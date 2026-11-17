@@ -117,7 +117,7 @@ export function PresetSamplersCard({
     return (
       <FolderCard
         title="Samplers"
-        subtitle="Local LLM generation parameters"
+        subtitle="Local model parameters"
         icon="sliders"
         defaultOpen={defaultOpen}
       >
@@ -182,9 +182,7 @@ export function PresetSamplersCard({
       ? 'flex'
       : 'standard';
 
-  const samplersSubtitle = activeModelMeta?.modelId
-    ? `Context, length & ${caps.familyLabel} (${activeModelMeta.modelName || activeModelMeta.modelId}) parameters`
-    : 'Context window, response length & model sampling parameters';
+  const samplersSubtitle = 'Context, length & model parameters';
 
   return (
     <FolderCard
