@@ -12,14 +12,16 @@ import {
   ScenarioBindingBar,
 } from '../../molecules/ScenarioBindingBar/ScenarioBindingBar.jsx';
 import { PromptManager } from '../PromptManager/PromptManager.jsx';
-import { PresetSamplersTab } from './PresetSamplersTab.jsx';
-import { PresetPromptsUtilities } from './PresetPromptsUtilities.jsx';
+import {
+  PresetSamplersCard,
+  PresetSamplersTab,
+} from './PresetSamplersTab.jsx';
 import { PresetManageModals } from './PresetManageModals.jsx';
 import './PresetVaultInspector.css';
 
 const PRESET_SUB_TABS = [
   { id: 'prompts', label: 'Prompts' },
-  { id: 'samplers', label: 'Samplers' },
+  { id: 'samplers', label: 'Settings' },
 ];
 
 function formatPresetTimestamp(item) {
@@ -113,9 +115,10 @@ export function PresetVaultInspector({
   onUnbindAllCharactersFromPreset,
   onSelectCharacter,
 }) {
-  const [internalAiSubTab, setInternalAiSubTab] = useState('prompts'); // 'prompts' | 'samplers'
+  const [internalAiSubTab, setInternalAiSubTab] = useState('prompts'); // 'prompts' | 'samplers' (Settings)
   const rawSubTab = controlledAiSubTab || internalAiSubTab;
-  const aiSubTab = rawSubTab === 'samplers' ? 'samplers' : 'prompts';
+  const aiSubTab =
+    rawSubTab === 'samplers' || rawSubTab === 'settings' ? 'samplers' : 'prompts';
   const handleSelectAiSubTab = (val) => {
     setInternalAiSubTab(val);
     onChangeAiSubTab?.(val);
@@ -500,8 +503,8 @@ export function PresetVaultInspector({
           />
         )}
 
-        {aiSubTab === 'samplers' && (
-          <PresetSamplersTab
+        {currentSelectedName && (
+          <PresetSamplersCard
             isOpenai={isOpenai}
             oaiData={oaiData}
             patchOaiField={patchOaiField}
@@ -511,29 +514,33 @@ export function PresetVaultInspector({
           />
         )}
 
-        {activeOpenaiDoc && aiSubTab === 'prompts' && (
-          <>
-            <PresetPromptsUtilities oaiData={oaiData} patchOaiField={patchOaiField} />
-            {promptManagerSlot || (
-              <PromptManager
-                orderedPrompts={orderedPrompts}
-                unlinkedPrompts={unlinkedPrompts}
-                oaiData={oaiData}
-                onPatchOaiField={patchOaiField}
-                tokenContext={promptTokenContext}
-                activeEditorSelection={editingPromptSelection}
-                onChangeEditorSelection={onChangeEditingPromptSelection}
-                onChangePrompts={({ orderedPrompts: nextOrdered, unlinkedPrompts: nextUnlinked }) => {
-                  onChangeOpenaiDoc?.({
-                    ...activeOpenaiDoc,
-                    orderedPrompts: nextOrdered,
-                    unlinkedPrompts: nextUnlinked,
-                  });
-                }}
-              />
-            )}
-          </>
+        {aiSubTab === 'samplers' && (
+          <PresetSamplersTab
+            isOpenai={isOpenai}
+            oaiData={oaiData}
+            patchOaiField={patchOaiField}
+          />
         )}
+
+        {activeOpenaiDoc && aiSubTab === 'prompts' &&
+          (promptManagerSlot || (
+            <PromptManager
+              orderedPrompts={orderedPrompts}
+              unlinkedPrompts={unlinkedPrompts}
+              oaiData={oaiData}
+              onPatchOaiField={patchOaiField}
+              tokenContext={promptTokenContext}
+              activeEditorSelection={editingPromptSelection}
+              onChangeEditorSelection={onChangeEditingPromptSelection}
+              onChangePrompts={({ orderedPrompts: nextOrdered, unlinkedPrompts: nextUnlinked }) => {
+                onChangeOpenaiDoc?.({
+                  ...activeOpenaiDoc,
+                  orderedPrompts: nextOrdered,
+                  unlinkedPrompts: nextUnlinked,
+                });
+              }}
+            />
+          ))}
 
         <PresetManageModals
           isOpenai={isOpenai}

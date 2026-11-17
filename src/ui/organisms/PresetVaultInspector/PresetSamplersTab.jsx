@@ -12,6 +12,7 @@ import {
   parseAdditionalBodyExclude,
   parseAdditionalHeadersInclude,
 } from '@core/presets/additionalParameters.js';
+import { PresetPromptsUtilities } from './PresetPromptsUtilities.jsx';
 
 const REASONING_EFFORT_OPTIONS = [
   { value: 'auto', label: 'Auto' },
@@ -87,13 +88,14 @@ function getReasoningEffortHint(caps) {
   return 'Constrains reasoning depth (low / medium / high; min & max map per provider). Auto omits explicit effort.';
 }
 
-export function PresetSamplersTab({
+export function PresetSamplersCard({
   isOpenai = true,
   oaiData = {},
   patchOaiField,
   tgData = {},
   patchTgField,
   activeModelMeta = null,
+  defaultOpen = false,
 }) {
   const caps = useMemo(
     () =>
@@ -111,29 +113,13 @@ export function PresetSamplersTab({
     ],
   );
 
-  const additionalDiag = useMemo(() => {
-    const inc = parseAdditionalBodyInclude(oaiData.custom_include_body);
-    const exc = parseAdditionalBodyExclude(oaiData.custom_exclude_body);
-    const hdr = parseAdditionalHeadersInclude(oaiData.custom_include_headers);
-    const hasError = !inc.valid || !exc.valid || !hdr.valid;
-    const activeFields =
-      (inc.valid && inc.count > 0 ? 1 : 0) +
-      (exc.valid && exc.count > 0 ? 1 : 0) +
-      (hdr.valid && hdr.count > 0 ? 1 : 0);
-    return { hasError, activeFields };
-  }, [
-    oaiData.custom_include_body,
-    oaiData.custom_exclude_body,
-    oaiData.custom_include_headers,
-  ]);
-
   if (!isOpenai) {
     return (
       <FolderCard
-        title="TextGen Samplers"
+        title="Samplers"
         subtitle="Local LLM generation parameters"
         icon="sliders"
-        defaultOpen
+        defaultOpen={defaultOpen}
       >
         <Slider
           label="Temperature"
@@ -191,107 +177,80 @@ export function PresetSamplersTab({
     ? rawVerbosity
     : 'auto';
 
-  const mediaInliningEnabled = Boolean(
-    oaiData.media_inlining ?? oaiData.image_inlining ?? true,
-  );
-  const activeImageQuality = INLINE_IMAGE_QUALITY_OPTIONS.some(
-    (o) => o.value === String(oaiData.inline_image_quality || '').toLowerCase(),
-  )
-    ? String(oaiData.inline_image_quality).toLowerCase()
-    : 'auto';
-
   const activeGeminiServiceTier =
     String(oaiData.gemini_service_tier || 'standard').trim().toLowerCase() === 'flex'
       ? 'flex'
       : 'standard';
 
-  const rawContinuePostfix =
-    oaiData.continue_postfix !== undefined && oaiData.continue_postfix !== null
-      ? String(oaiData.continue_postfix)
-      : ' ';
-  const activeContinuePostfix = CONTINUE_POSTFIX_OPTIONS.some(
-    (o) => o.value === rawContinuePostfix,
-  )
-    ? rawContinuePostfix
-    : ' ';
+  const samplersSubtitle = activeModelMeta?.modelId
+    ? `Context, length & ${caps.familyLabel} (${activeModelMeta.modelName || activeModelMeta.modelId}) parameters`
+    : 'Context window, response length & model sampling parameters';
 
   return (
-    <>
-      <FolderCard
-        title="Chat Settings (Context & Length)"
-        subtitle="Context window budget & max response length"
-        icon="sliders"
-        defaultOpen
-      >
-        {oaiData._nexus_has_proxy_password && (
-          <div
-            className="bb-caption-text"
-            style={{
-              padding: '6px 10px',
-              borderRadius: 6,
-              background: 'var(--bb-m3-surface-container-highest, rgba(201, 151, 91, 0.12))',
-              border: '1px solid var(--bb-m3-outline-variant, rgba(201, 151, 91, 0.3))',
-            }}
-          >
-            Zero-Trust Protected: preset contains embedded <code>proxy_password</code> (
-            <strong>{oaiData._nexus_proxy_password_masked}</strong>).
-          </div>
-        )}
+    <FolderCard
+      title="Samplers"
+      subtitle={samplersSubtitle}
+      icon="sliders"
+      defaultOpen={defaultOpen}
+    >
+      {oaiData._nexus_has_proxy_password && (
+        <div
+          className="bb-caption-text"
+          style={{
+            padding: '6px 10px',
+            borderRadius: 6,
+            background: 'var(--bb-m3-surface-container-highest, rgba(201, 151, 91, 0.12))',
+            border: '1px solid var(--bb-m3-outline-variant, rgba(201, 151, 91, 0.3))',
+          }}
+        >
+          Zero-Trust Protected: preset contains embedded <code>proxy_password</code> (
+          <strong>{oaiData._nexus_proxy_password_masked}</strong>).
+        </div>
+      )}
 
-        <Slider
-          label="Context Size (Tokens)"
-          value={Math.min(2000000, Number(oaiData.openai_max_context ?? 16384))}
-          min={512}
-          max={2000000}
-          inputMax={2000000}
-          step={512}
-          defaultValue={16384}
-          unit="tok"
-          onChange={(val) =>
-            patchOaiField?.({
-              openai_max_context: val,
-              max_context_unlocked: true,
-            })
-          }
-        />
-        <Slider
-          label="Max Response Length (Tokens)"
-          value={Math.min(256000, Number(oaiData.openai_max_tokens ?? 1000))}
-          min={32}
-          max={256000}
-          inputMax={256000}
-          step={32}
-          defaultValue={1024}
-          unit="tok"
-          onChange={(val) =>
-            patchOaiField?.({
-              openai_max_tokens: val,
-              max_context_unlocked: true,
-            })
-          }
-        />
-        {caps.samplers.service_tier && (
-          <Dropdown
-            label="Gemini Service Tier"
-            hint="Flex cuts input, thinking & output token costs by 50% using queued capacity (up to 1–10 min wait; works alongside implicit context caching)."
-            options={GEMINI_SERVICE_TIER_OPTIONS}
-            value={activeGeminiServiceTier}
-            searchable={false}
-            allowStars={false}
-            onChange={(val) => patchOaiField?.({ gemini_service_tier: val })}
-          />
-        )}
-      </FolderCard>
-      <FolderCard
-        title="Model Parameters (Samplers)"
-        subtitle={
-          activeModelMeta?.modelId
-            ? `${caps.familyLabel} (${activeModelMeta.modelName || activeModelMeta.modelId}) — compatible parameters`
-            : 'Temperature, nucleus sampling & repetition penalties'
+      <Slider
+        label="Context Size (Tokens)"
+        value={Math.min(2000000, Number(oaiData.openai_max_context ?? 16384))}
+        min={512}
+        max={2000000}
+        inputMax={2000000}
+        step={512}
+        defaultValue={16384}
+        unit="tok"
+        onChange={(val) =>
+          patchOaiField?.({
+            openai_max_context: val,
+            max_context_unlocked: true,
+          })
         }
-        icon="sliders"
-        defaultOpen
-      >
+      />
+      <Slider
+        label="Max Response Length (Tokens)"
+        value={Math.min(256000, Number(oaiData.openai_max_tokens ?? 1000))}
+        min={32}
+        max={256000}
+        inputMax={256000}
+        step={32}
+        defaultValue={1024}
+        unit="tok"
+        onChange={(val) =>
+          patchOaiField?.({
+            openai_max_tokens: val,
+            max_context_unlocked: true,
+          })
+        }
+      />
+      {caps.samplers.service_tier && (
+        <Dropdown
+          label="Gemini Service Tier"
+          hint="Flex cuts input, thinking & output token costs by 50% using queued capacity (up to 1–10 min wait; works alongside implicit context caching)."
+          options={GEMINI_SERVICE_TIER_OPTIONS}
+          value={activeGeminiServiceTier}
+          searchable={false}
+          allowStars={false}
+          onChange={(val) => patchOaiField?.({ gemini_service_tier: val })}
+        />
+      )}
         {!caps.samplers.temperature &&
           !caps.samplers.top_p &&
           !caps.samplers.top_k &&
@@ -398,7 +357,6 @@ export function PresetSamplersTab({
             onChange={(e) => patchOaiField?.({ seed: Number(e.target.value) })}
           />
         )}
-      </FolderCard>
 
       <FolderCard
         title="Reasoning & Effort"
@@ -406,6 +364,13 @@ export function PresetSamplersTab({
         icon="lightbulb"
         defaultOpen={false}
       >
+        {!caps.samplers.reasoning_effort && !caps.samplers.verbosity && (
+          <div className="bb-caption-text" style={{ padding: '4px 2px' }}>
+            <strong>{caps.familyLabel}</strong> manages reasoning internally and does not expose
+            explicit effort controls.
+          </div>
+        )}
+
         {caps.samplers.reasoning_effort && (
           <Dropdown
             label="Reasoning Effort"
@@ -437,7 +402,56 @@ export function PresetSamplersTab({
           />
         )}
       </FolderCard>
+    </FolderCard>
+  );
+}
 
+export function PresetSamplersTab({
+  isOpenai = true,
+  oaiData = {},
+  patchOaiField,
+}) {
+  const additionalDiag = useMemo(() => {
+    const inc = parseAdditionalBodyInclude(oaiData.custom_include_body);
+    const exc = parseAdditionalBodyExclude(oaiData.custom_exclude_body);
+    const hdr = parseAdditionalHeadersInclude(oaiData.custom_include_headers);
+    const hasError = !inc.valid || !exc.valid || !hdr.valid;
+    const activeFields =
+      (inc.valid && inc.count > 0 ? 1 : 0) +
+      (exc.valid && exc.count > 0 ? 1 : 0) +
+      (hdr.valid && hdr.count > 0 ? 1 : 0);
+    return { hasError, activeFields };
+  }, [
+    oaiData.custom_include_body,
+    oaiData.custom_exclude_body,
+    oaiData.custom_include_headers,
+  ]);
+
+  if (!isOpenai) {
+    return null;
+  }
+
+  const mediaInliningEnabled = Boolean(
+    oaiData.media_inlining ?? oaiData.image_inlining ?? true,
+  );
+  const activeImageQuality = INLINE_IMAGE_QUALITY_OPTIONS.some(
+    (o) => o.value === String(oaiData.inline_image_quality || '').toLowerCase(),
+  )
+    ? String(oaiData.inline_image_quality).toLowerCase()
+    : 'auto';
+
+  const rawContinuePostfix =
+    oaiData.continue_postfix !== undefined && oaiData.continue_postfix !== null
+      ? String(oaiData.continue_postfix)
+      : ' ';
+  const activeContinuePostfix = CONTINUE_POSTFIX_OPTIONS.some(
+    (o) => o.value === rawContinuePostfix,
+  )
+    ? rawContinuePostfix
+    : ' ';
+
+  return (
+    <>
       <FolderCard
         title="Prompt Processing & Behavior"
         subtitle="Role post-processing, character names, continue & inline media"
@@ -496,6 +510,8 @@ export function PresetSamplersTab({
           />
         )}
       </FolderCard>
+
+      <PresetPromptsUtilities oaiData={oaiData} patchOaiField={patchOaiField} />
 
       <FolderCard
         title="Additional Parameters"
