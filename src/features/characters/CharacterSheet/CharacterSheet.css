@@ -111,6 +111,12 @@
   opacity: 1;
 }
 
+@media (hover: none), (pointer: coarse) {
+  .bb-cs-portrait__overlay {
+    opacity: 0.88;
+  }
+}
+
 .bb-cs-controls {
   flex: 1 1 auto;
   min-width: 0;
@@ -454,6 +460,14 @@
 
 .bb-cs-gallery__thumb:hover .bb-cs-gallery__del-btn {
   opacity: 1;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .bb-cs-gallery__del-btn:not(:disabled):not(.is-disabled) {
+    opacity: 0.92;
+    width: 22px;
+    height: 22px;
+  }
 }
 
 .bb-cs-gallery__del-btn:hover:not(:disabled) {

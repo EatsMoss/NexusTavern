@@ -107,12 +107,32 @@
   display: none;
 }
 
+.bb-conn-picker__seg--provider.can-reveal-name.is-active .bb-conn-picker__seg-text--masked,
+.bb-conn-picker__seg--provider.can-reveal-name:focus-visible .bb-conn-picker__seg-text--masked {
+  display: none;
+}
+
+.bb-conn-picker__seg--provider.can-reveal-name.is-active .bb-conn-picker__seg-text--real,
+.bb-conn-picker__seg--provider.can-reveal-name:focus-visible .bb-conn-picker__seg-text--real {
+  display: inline;
+}
+
 @media (hover: hover) {
   .bb-conn-picker__seg--provider.can-reveal-name:hover .bb-conn-picker__seg-text--masked {
     display: none;
   }
 
   .bb-conn-picker__seg--provider.can-reveal-name:hover .bb-conn-picker__seg-text--real {
+    display: inline;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .bb-conn-picker__seg--provider.can-reveal-name .bb-conn-picker__seg-text--masked {
+    display: none;
+  }
+
+  .bb-conn-picker__seg--provider.can-reveal-name .bb-conn-picker__seg-text--real {
     display: inline;
   }
 }

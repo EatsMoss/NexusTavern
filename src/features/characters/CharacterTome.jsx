@@ -2,6 +2,15 @@ import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react'
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import {
+  TOUCH_LONG_PRESS_MS,
+  MOUSE_DRAG_THRESHOLD_PX,
+  resolvePointerDragMode,
+  shouldCancelLongPressOnMove,
+  triggerDragHaptic,
+  installTouchDragGuard,
+  swallowNextSyntheticClick,
+} from '@core/hooks/touchGestureMath.js';
+import {
   Icon,
   SafeImage,
   CharacterCardTile,
@@ -14,9 +23,10 @@ import { sortCards } from './tagFilters.js';
 import { usePinnedSplit } from './usePinnedSplit.js';
 import './CharacterTome.css';
 
-const DRAG_THRESHOLD_PX = 6;
 const REORDER_DWELL_MS = 45;
 const PIN_TAB_SWITCH_DWELL_MS = 340;
+const CHAR_AUTO_SCROLL_EDGE_PX = 52;
+const CHAR_AUTO_SCROLL_MAX_STEP_PX = 12;
 
 /**
  * Captures the baseline (un-transformed) slot rectangles of a grid container
@@ -450,9 +460,14 @@ export function CharacterTome({
 
   const handleStartPointerDrag = useCallback(
     (e, meta) => {
-      if (e.button !== 0) return;
+      if (e.button !== undefined && e.button !== 0) return;
       const targetEl = e.currentTarget;
       if (!targetEl) return;
+
+      const dragMode = resolvePointerDragMode({
+        pointerType: e.pointerType,
+        onHandle: false,
+      });
 
       const startX = e.clientX;
       const startY = e.clientY;
@@ -487,8 +502,15 @@ export function CharacterTome({
       let pendingReorderKey = null;
       let reorderDwellTimer = null;
       let pinTabSwitchTimer = null;
+      let longPressTimer = null;
+      let autoScrollRaf = null;
       let lastGhost = null;
       let outsidePopover = false;
+      let latestClientX = startX;
+      let latestClientY = startY;
+
+      const disposeTouchGuard =
+        dragMode !== 'threshold' ? installTouchDragGuard(() => active) : () => {};
 
       const clearReorderTimer = () => {
         if (reorderDwellTimer !== null) {
@@ -503,6 +525,13 @@ export function CharacterTome({
         if (pinTabSwitchTimer !== null) {
           clearTimeout(pinTabSwitchTimer);
           pinTabSwitchTimer = null;
+        }
+      };
+
+      const clearLongPressTimer = () => {
+        if (longPressTimer !== null) {
+          clearTimeout(longPressTimer);
+          longPressTimer = null;
         }
       };
 
@@ -525,33 +554,144 @@ export function CharacterTome({
         });
       };
 
+      const runAutoScrollLoop = () => {
+        if (!active) {
+          autoScrollRaf = null;
+          return;
+        }
+        const candidates = [
+          popoverGridRef.current,
+          latestGalleryRef.current?.splitView ? pinnedGridRef.current : null,
+          allScrollRef.current,
+        ].filter(Boolean);
+
+        for (const scrollEl of candidates) {
+          if (scrollEl.scrollHeight <= scrollEl.clientHeight + 2) continue;
+          const spRect = scrollEl.getBoundingClientRect();
+          if (
+            latestClientX < spRect.left - 12 ||
+            latestClientX > spRect.right + 12 ||
+            latestClientY < spRect.top - 12 ||
+            latestClientY > spRect.bottom + 12
+          ) {
+            continue;
+          }
+          let delta = 0;
+          if (latestClientY < spRect.top + CHAR_AUTO_SCROLL_EDGE_PX) {
+            const ratio =
+              (spRect.top + CHAR_AUTO_SCROLL_EDGE_PX - latestClientY) /
+              CHAR_AUTO_SCROLL_EDGE_PX;
+            delta = -Math.ceil(Math.min(1, ratio) * CHAR_AUTO_SCROLL_MAX_STEP_PX);
+          } else if (latestClientY > spRect.bottom - CHAR_AUTO_SCROLL_EDGE_PX) {
+            const ratio =
+              (latestClientY - (spRect.bottom - CHAR_AUTO_SCROLL_EDGE_PX)) /
+              CHAR_AUTO_SCROLL_EDGE_PX;
+            delta = Math.ceil(Math.min(1, ratio) * CHAR_AUTO_SCROLL_MAX_STEP_PX);
+          }
+          if (delta !== 0) {
+            const prevScroll = scrollEl.scrollTop;
+            scrollEl.scrollTop += delta;
+            if (scrollEl.scrollTop !== prevScroll) {
+              if (pinnedGridRef.current) {
+                pinnedMetrics = measureGridSlots(
+                  pinnedGridRef.current,
+                  '[data-bb-pinned-slot]',
+                  colsCount,
+                );
+              }
+              if (popoverGridRef.current && meta.sourceFolderType === 'folder') {
+                popoverMetrics = measureGridSlots(
+                  popoverGridRef.current,
+                  '[data-bb-popover-slot]',
+                  colsCount,
+                );
+              }
+              pushDragState();
+            }
+            break;
+          }
+        }
+        autoScrollRaf = requestAnimationFrame(runAutoScrollLoop);
+      };
+
+      const activateDrag = () => {
+        if (active) return;
+        active = true;
+        if (dragMode !== 'threshold') {
+          triggerDragHaptic(10);
+        }
+        document.body.classList.add('bb-char-dragging');
+        if (meta.sourceType === 'folder' || meta.sourceType === 'tag-folder') {
+          latestPinnedRef.current?.setOpenFolderId?.(null);
+          setOpenAllTagId(null);
+        }
+        pinnedMetrics = measureGridSlots(
+          pinnedGridRef.current,
+          '[data-bb-pinned-slot]',
+          colsCount,
+        );
+        if (popoverGridRef.current && meta.sourceFolderType === 'folder') {
+          popoverMetrics = measureGridSlots(
+            popoverGridRef.current,
+            '[data-bb-popover-slot]',
+            colsCount,
+          );
+        }
+        lastGhost = {
+          x: latestClientX - offsetX,
+          y: latestClientY - offsetY,
+          width: ghostW,
+          height: ghostH,
+        };
+        if (!autoScrollRaf) {
+          autoScrollRaf = requestAnimationFrame(runAutoScrollLoop);
+        }
+        pushDragState();
+      };
+
+      const cleanupListeners = () => {
+        clearLongPressTimer();
+        clearReorderTimer();
+        clearPinTabTimer();
+        disposeTouchGuard();
+        if (autoScrollRaf !== null) {
+          cancelAnimationFrame(autoScrollRaf);
+          autoScrollRaf = null;
+        }
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerCancel);
+        document.body.classList.remove('bb-char-dragging');
+      };
+
+      if (dragMode === 'long-press') {
+        longPressTimer = setTimeout(() => {
+          longPressTimer = null;
+          activateDrag();
+        }, TOUCH_LONG_PRESS_MS);
+      }
+
       const onPointerMove = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        latestClientX = ev.clientX;
+        latestClientY = ev.clientY;
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
 
         if (!active) {
-          if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
-          active = true;
-          document.body.classList.add('bb-char-dragging');
-          if (meta.sourceType === 'folder' || meta.sourceType === 'tag-folder') {
-            latestPinnedRef.current?.setOpenFolderId?.(null);
-            setOpenAllTagId(null);
+          if (dragMode === 'long-press') {
+            if (shouldCancelLongPressOnMove(dx, dy)) {
+              cleanupListeners();
+            }
+            return;
           }
-          pinnedMetrics = measureGridSlots(
-            pinnedGridRef.current,
-            '[data-bb-pinned-slot]',
-            colsCount,
-          );
-          if (popoverGridRef.current && meta.sourceFolderType === 'folder') {
-            popoverMetrics = measureGridSlots(
-              popoverGridRef.current,
-              '[data-bb-popover-slot]',
-              colsCount,
-            );
-          }
+          if (Math.hypot(dx, dy) < MOUSE_DRAG_THRESHOLD_PX) return;
+          activateDrag();
         }
 
-        ev.preventDefault();
+        if (ev.cancelable) {
+          ev.preventDefault();
+        }
 
         const ghostX = ev.clientX - offsetX;
         const ghostY = ev.clientY - offsetY;
@@ -741,14 +881,16 @@ export function CharacterTome({
         pushDragState();
       };
 
+      const onPointerCancel = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        cleanupListeners();
+        setDragState(null);
+      };
+
       const onPointerUp = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
         const effectiveHover = currentHover || pendingRawHover;
-        clearReorderTimer();
-        clearPinTabTimer();
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        window.removeEventListener('pointercancel', onPointerUp);
-        document.body.classList.remove('bb-char-dragging');
+        cleanupListeners();
 
         if (!active) {
           if (meta.sourceType === 'folder' || meta.sourceType === 'tag-folder') {
@@ -757,7 +899,10 @@ export function CharacterTome({
           return;
         }
 
-        ev.preventDefault();
+        if (ev.cancelable) {
+          ev.preventDefault();
+        }
+        swallowNextSyntheticClick();
         setDragState(null);
 
         const ctrl = latestPinnedRef.current;
@@ -834,7 +979,7 @@ export function CharacterTome({
 
       window.addEventListener('pointermove', onPointerMove, { passive: false });
       window.addEventListener('pointerup', onPointerUp);
-      window.addEventListener('pointercancel', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
     },
     [colsCount, gallery.cardSize, gallery.aspect],
   );

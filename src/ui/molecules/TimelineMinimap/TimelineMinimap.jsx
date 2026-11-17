@@ -251,20 +251,39 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
                   />
 
                   {fam.edges.map((edge) => {
-                    const sx =
-                      projection.offsetX + (edge.from.x + nodeWidth) * projection.scale;
-                    const sy = projection.offsetY + edge.from.y * projection.scale;
-                    const tx = projection.offsetX + edge.to.x * projection.scale;
-                    const ty = projection.offsetY + edge.to.y * projection.scale;
-                    const mid = Math.max(2, (tx - sx) / 2);
+                    let pathD;
+                    if (layout?.orientation === 'vertical') {
+                      const sx =
+                        projection.offsetX + (edge.from.x + nodeWidth / 2) * projection.scale;
+                      const sy =
+                        projection.offsetY + (edge.from.y + nodeHeight / 2) * projection.scale;
+                      const tx =
+                        projection.offsetX + (edge.to.x + nodeWidth / 2) * projection.scale;
+                      const ty =
+                        projection.offsetY + (edge.to.y - nodeHeight / 2) * projection.scale;
+                      const midY = Math.max(2, (ty - sy) / 2);
+                      pathD = `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${sx.toFixed(1)} ${(
+                        sy + midY
+                      ).toFixed(1)}, ${tx.toFixed(1)} ${(ty - midY).toFixed(1)}, ${tx.toFixed(
+                        1,
+                      )} ${ty.toFixed(1)}`;
+                    } else {
+                      const sx =
+                        projection.offsetX + (edge.from.x + nodeWidth) * projection.scale;
+                      const sy = projection.offsetY + edge.from.y * projection.scale;
+                      const tx = projection.offsetX + edge.to.x * projection.scale;
+                      const ty = projection.offsetY + edge.to.y * projection.scale;
+                      const mid = Math.max(2, (tx - sx) / 2);
+                      pathD = `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${(sx + mid).toFixed(
+                        1,
+                      )} ${sy.toFixed(1)}, ${(tx - mid).toFixed(1)} ${ty.toFixed(
+                        1,
+                      )}, ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+                    }
                     return (
                       <path
                         key={edge.id}
-                        d={`M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${(sx + mid).toFixed(
-                          1,
-                        )} ${sy.toFixed(1)}, ${(tx - mid).toFixed(1)} ${ty.toFixed(
-                          1,
-                        )}, ${tx.toFixed(1)} ${ty.toFixed(1)}`}
+                        d={pathD}
                         className="bb-tl-minimap__edge"
                       />
                     );

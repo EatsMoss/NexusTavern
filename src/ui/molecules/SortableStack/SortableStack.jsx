@@ -1,8 +1,17 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  TOUCH_LONG_PRESS_MS,
+  MOUSE_DRAG_THRESHOLD_PX,
+  TOUCH_HANDLE_THRESHOLD_PX,
+  resolvePointerDragMode,
+  shouldCancelLongPressOnMove,
+  triggerDragHaptic,
+  installTouchDragGuard,
+  swallowNextSyntheticClick,
+} from '@core/hooks/touchGestureMath.js';
 import './SortableStack.css';
 
-const DRAG_THRESHOLD_PX = 6;
 const AUTO_SCROLL_EDGE_PX = 52;
 const AUTO_SCROLL_MAX_STEP_PX = 12;
 
@@ -121,6 +130,7 @@ export function SortableStack({
   renderItem,
   onReorder,
   disabled = false,
+  dragHandleSelector = '[data-bb-drag-handle], .bb-intro-card__grip, .bb-rx-item__grip, .bb-pm-grip',
   ignoreDragSelector = 'input, textarea, select, [data-no-drag], .bb-m3-btn, .bb-kebab-menu, .bb-inline-title, .bb-intro-card__portrait-btn',
   className = '',
 }) {
@@ -133,7 +143,14 @@ export function SortableStack({
       if (disabled || items.length <= 1) return;
       if (e.button !== undefined && e.button !== 0) return;
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (ignoreDragSelector && e.target.closest(ignoreDragSelector)) return;
+
+      const onHandle = Boolean(dragHandleSelector && e.target.closest(dragHandleSelector));
+      if (!onHandle && ignoreDragSelector && e.target.closest(ignoreDragSelector)) return;
+
+      const dragMode = resolvePointerDragMode({
+        pointerType: e.pointerType,
+        onHandle,
+      });
 
       const slotEl = e.currentTarget;
       const slotRect = slotEl.getBoundingClientRect();
@@ -149,6 +166,10 @@ export function SortableStack({
       let latestClientY = startY;
       let scrollParent = null;
       let rafId = null;
+      let longPressTimer = null;
+
+      const disposeTouchGuard =
+        dragMode !== 'threshold' ? installTouchDragGuard(() => active) : () => {};
 
       const updateGhostAndHover = () => {
         if (!active || !metrics) return;
@@ -165,6 +186,21 @@ export function SortableStack({
             height: slotRect.height,
           },
         });
+      };
+
+      const activateDrag = () => {
+        if (active) return;
+        active = true;
+        if (dragMode !== 'threshold') {
+          triggerDragHaptic(10);
+        }
+        document.body.classList.add('bb-char-dragging');
+        metrics = measureStackSlots(containerRef.current);
+        scrollParent = findNearestScrollParent(containerRef.current);
+        if (scrollParent && !rafId) {
+          rafId = requestAnimationFrame(runAutoScrollLoop);
+        }
+        updateGhostAndHover();
       };
 
       const runAutoScrollLoop = () => {
@@ -209,7 +245,16 @@ export function SortableStack({
         rafId = requestAnimationFrame(runAutoScrollLoop);
       };
 
+      const clearLongPress = () => {
+        if (longPressTimer !== null) {
+          clearTimeout(longPressTimer);
+          longPressTimer = null;
+        }
+      };
+
       const cleanup = () => {
+        clearLongPress();
+        disposeTouchGuard();
         if (rafId) {
           cancelAnimationFrame(rafId);
           rafId = null;
@@ -221,40 +266,47 @@ export function SortableStack({
         document.body.classList.remove('bb-char-dragging');
       };
 
-      const swallowNextClick = () => {
-        const blocker = (clickEv) => {
-          clickEv.preventDefault();
-          clickEv.stopPropagation();
-          window.removeEventListener('click', blocker, true);
-        };
-        window.addEventListener('click', blocker, true);
-        setTimeout(() => window.removeEventListener('click', blocker, true), 80);
-      };
+      if (dragMode === 'long-press') {
+        longPressTimer = setTimeout(() => {
+          longPressTimer = null;
+          activateDrag();
+        }, TOUCH_LONG_PRESS_MS);
+      }
+
       const onPointerMove = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
         latestClientX = ev.clientX;
         latestClientY = ev.clientY;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
 
         if (!active) {
-          if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD_PX) {
+          if (dragMode === 'long-press') {
+            if (shouldCancelLongPressOnMove(dx, dy)) {
+              cleanup();
+            }
             return;
           }
-          active = true;
-          document.body.classList.add('bb-char-dragging');
-          metrics = measureStackSlots(containerRef.current);
-          scrollParent = findNearestScrollParent(containerRef.current);
-          if (scrollParent && !rafId) {
-            rafId = requestAnimationFrame(runAutoScrollLoop);
+
+          const minMove =
+            dragMode === 'handle' ? TOUCH_HANDLE_THRESHOLD_PX : MOUSE_DRAG_THRESHOLD_PX;
+          if (Math.hypot(dx, dy) < minMove) {
+            return;
           }
+          activateDrag();
         }
 
-        ev.preventDefault();
+        if (ev.cancelable) {
+          ev.preventDefault();
+        }
         updateGhostAndHover();
       };
 
-      const onPointerUp = () => {
+      const onPointerUp = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
         cleanup();
         if (active) {
-          swallowNextClick();
+          swallowNextSyntheticClick();
           const finalTarget = latestTargetIdx;
           if (finalTarget !== index) {
             setSettling(true);
@@ -269,7 +321,8 @@ export function SortableStack({
         setDragState(null);
       };
 
-      const onPointerCancel = () => {
+      const onPointerCancel = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
         cleanup();
         setDragState(null);
       };
@@ -283,12 +336,12 @@ export function SortableStack({
         }
       };
 
-      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointermove', onPointerMove, { passive: false });
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerCancel);
       window.addEventListener('keydown', onKeyDown, true);
     },
-    [disabled, items.length, ignoreDragSelector, onReorder],
+    [disabled, items.length, dragHandleSelector, ignoreDragSelector, onReorder],
   );
 
   const dropSlotBox =

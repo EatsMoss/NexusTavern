@@ -407,5 +407,168 @@ export function getTimelineNodeNeighbors(
     }
   }
 
+  if (layout.orientation === 'vertical') {
+    const parentNode = left;
+    const childNode = right;
+    const prevSibling = up;
+    const nextSibling = down;
+    return {
+      up: parentNode,
+      down: childNode,
+      left: prevSibling,
+      right: nextSibling,
+    };
+  }
+
   return { left, right, up, down };
+}
+
+/**
+ * Computes 2D canvas coordinates for all timeline nodes and edges in either:
+ * - `'horizontal'` (Desktop/Tablet: depth grows Left -> Right, leaves stack Top -> Bottom)
+ * - `'vertical'`   (Smartphone: depth grows Top -> Bottom, leaves fan Left -> Right)
+ *
+ * Node coordinate convention across both orientations:
+ * - `node.x` = left edge of the node card (`centerX = node.x + nodeWidth / 2`)
+ * - `node.y` = vertical center of the node card (`top = node.y - nodeHeight / 2`)
+ */
+export function buildTimelineLayout(
+  chats = [],
+  {
+    orientation = 'horizontal',
+    nodeWidth = 264,
+    nodeHeight = 84,
+    gapX = 96,
+    gapY = 28,
+    rootGapY = 44,
+    verticalGapX = 24,
+    verticalGapY = 64,
+    verticalRootGapX = 56,
+  } = {},
+) {
+  const mode = orientation === 'vertical' ? 'vertical' : 'horizontal';
+  const forest = buildTimelineForest(chats);
+  if (forest.roots.length === 0) {
+    return {
+      orientation: mode,
+      nodes: [],
+      edges: [],
+      roots: [],
+      byFile: new Map(),
+      bounds: { w: 0, h: 0 },
+    };
+  }
+
+  const nodes = [];
+  const edges = [];
+  let maxRight = 0;
+  let maxBottom = 0;
+
+  if (mode === 'vertical') {
+    let cursorX = 32;
+
+    forest.roots.forEach((root, familyIdx) => {
+      if (familyIdx > 0) {
+        cursorX += verticalRootGapX - verticalGapX;
+      }
+
+      const placeVerticalSubtree = (node, depth) => {
+        node.depth = depth;
+        node.familyIndex = familyIdx;
+        node.rootFile = root.fileName;
+        node.y = 40 + nodeHeight / 2 + depth * (nodeHeight + verticalGapY);
+
+        if (node.children.length === 0) {
+          node.x = cursorX;
+          cursorX += nodeWidth + verticalGapX;
+        } else {
+          const placedChildren = node.children.map((child) => {
+            const placed = placeVerticalSubtree(child, depth + 1);
+            edges.push({
+              id: `${node.fileName}->${child.fileName}`,
+              from: node,
+              to: placed,
+              familyIndex: familyIdx,
+              rootFile: root.fileName,
+            });
+            return placed;
+          });
+          node.x =
+            (placedChildren[0].x + placedChildren[placedChildren.length - 1].x) / 2;
+        }
+
+        maxRight = Math.max(maxRight, node.x + nodeWidth);
+        maxBottom = Math.max(maxBottom, node.y + nodeHeight / 2);
+        nodes.push(node);
+        return node;
+      };
+
+      placeVerticalSubtree(root, 0);
+    });
+
+    return {
+      orientation: mode,
+      nodes,
+      edges,
+      roots: forest.roots,
+      byFile: forest.byFile,
+      bounds: {
+        w: Math.max(320, maxRight + 64),
+        h: Math.max(240, maxBottom + 96),
+      },
+    };
+  }
+
+  let cursorY = 40;
+
+  forest.roots.forEach((root, familyIdx) => {
+    if (familyIdx > 0) {
+      cursorY += rootGapY - gapY;
+    }
+
+    const placeHorizontalSubtree = (node, depth) => {
+      node.depth = depth;
+      node.familyIndex = familyIdx;
+      node.rootFile = root.fileName;
+      node.x = 48 + depth * (nodeWidth + gapX);
+
+      if (node.children.length === 0) {
+        node.y = cursorY + nodeHeight / 2;
+        cursorY += nodeHeight + gapY;
+      } else {
+        const placedChildren = node.children.map((child) => {
+          const placed = placeHorizontalSubtree(child, depth + 1);
+          edges.push({
+            id: `${node.fileName}->${child.fileName}`,
+            from: node,
+            to: placed,
+            familyIndex: familyIdx,
+            rootFile: root.fileName,
+          });
+          return placed;
+        });
+        node.y =
+          (placedChildren[0].y + placedChildren[placedChildren.length - 1].y) / 2;
+      }
+
+      maxRight = Math.max(maxRight, node.x + nodeWidth);
+      maxBottom = Math.max(maxBottom, node.y + nodeHeight / 2);
+      nodes.push(node);
+      return node;
+    };
+
+    placeHorizontalSubtree(root, 0);
+  });
+
+  return {
+    orientation: mode,
+    nodes,
+    edges,
+    roots: forest.roots,
+    byFile: forest.byFile,
+    bounds: {
+      w: Math.max(400, maxRight + 120),
+      h: Math.max(240, maxBottom + 80),
+    },
+  };
 }

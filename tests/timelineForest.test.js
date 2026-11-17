@@ -4,6 +4,7 @@ import {
   parseChatTitleAndBranch,
   resolvePreferredCharacterChatFile,
   buildTimelineForest,
+  buildTimelineLayout,
   getTimelineNodeNeighbors,
 } from '../src/core/chats/timelineForest.js';
 
@@ -106,5 +107,57 @@ describe('timelineForest — SillyTavern branch naming, tree topology & navigati
       }),
       'Active Story.jsonl',
     );
+  });
+
+  it('lays out mobile vertical timeline trees top-to-bottom without overlapping siblings', () => {
+    const chats = [
+      { fileName: 'Root.jsonl', messageCount: 6, sortTimestampMs: 1000 },
+      { fileName: 'Root - Branch #1.jsonl', messageCount: 10, sortTimestampMs: 2000 },
+      { fileName: 'Root - Branch #2.jsonl', messageCount: 12, sortTimestampMs: 3000 },
+      {
+        fileName: 'Sub 1A.jsonl',
+        parentChat: 'Root - Branch #1.jsonl',
+        messageCount: 15,
+        sortTimestampMs: 4000,
+      },
+      {
+        fileName: 'Sub 1B.jsonl',
+        parentChat: 'Root - Branch #1.jsonl',
+        messageCount: 16,
+        sortTimestampMs: 5000,
+      },
+    ];
+
+    const vLayout = buildTimelineLayout(chats, {
+      orientation: 'vertical',
+      nodeWidth: 264,
+      nodeHeight: 84,
+      verticalGapX: 24,
+      verticalGapY: 64,
+    });
+
+    assert.equal(vLayout.orientation, 'vertical');
+    const root = vLayout.byFile.get('Root.jsonl');
+    const b1 = vLayout.byFile.get('Root - Branch #1.jsonl');
+    const b2 = vLayout.byFile.get('Root - Branch #2.jsonl');
+    const s1a = vLayout.byFile.get('Sub 1A.jsonl');
+    const s1b = vLayout.byFile.get('Sub 1B.jsonl');
+
+    // Depth grows strictly Top -> Bottom
+    assert.ok(root.y < b1.y && b1.y === b2.y && b1.y < s1a.y && s1a.y === s1b.y);
+    // Siblings never overlap horizontally (264px width + 24px gap)
+    assert.ok(s1a.x + 264 <= s1b.x);
+    assert.ok(b1.x + 264 <= b2.x);
+    // Parent sits centered horizontally above its children
+    assert.equal(b1.x, (s1a.x + s1b.x) / 2);
+    assert.equal(root.x, (b1.x + b2.x) / 2);
+
+    // Directional neighbors map naturally to vertical orientation (up=parent, down=child, right=sibling)
+    const vNeighbors = getTimelineNodeNeighbors(b1, vLayout, {
+      activeChatFile: 'Sub 1B.jsonl',
+    });
+    assert.equal(vNeighbors.up?.fileName, 'Root.jsonl');
+    assert.equal(vNeighbors.down?.fileName, 'Sub 1B.jsonl');
+    assert.equal(vNeighbors.right?.fileName, 'Root - Branch #2.jsonl');
   });
 });

@@ -454,7 +454,7 @@ export function RegexManager({
             />
           </div>
         ) : (
-          <span className="bb-rx-item__grip" title="Drag to reorder">
+          <span className="bb-rx-item__grip" data-bb-drag-handle="true" title="Drag to reorder">
             <Icon name="gripVertical" size={14} />
           </span>
         )}

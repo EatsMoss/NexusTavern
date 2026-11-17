@@ -7,11 +7,19 @@ import React, {
   useCallback,
 } from 'react';
 import {
-  buildTimelineForest,
+  buildTimelineLayout,
   familyColorFor,
   formatShortChatDate as formatShortDate,
   getTimelineNodeNeighbors,
 } from '@core/chats/timelineForest.js';
+import { useViewport } from '@core/hooks/useViewport.js';
+import {
+  TIMELINE_COMPACT_PREVIEW_MAX_W,
+  computePinchAnchor,
+  computePinchCameraUpdate,
+  swallowNextSyntheticClick,
+} from '@core/hooks/touchGestureMath.js';
+import { Button } from '../../atoms/Button/Button.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
@@ -24,6 +32,7 @@ import {
   FloatingPaletteReadout,
 } from '../../molecules/FloatingPalette/FloatingPalette.jsx';
 import { TimelineMinimap } from '../../molecules/TimelineMinimap/TimelineMinimap.jsx';
+import { BottomSheet } from '../BottomSheet/BottomSheet.jsx';
 import { ChatMessageCard } from '../ChatMessageCard/ChatMessageCard.jsx';
 import './TimelineTree.css';
 
@@ -38,75 +47,6 @@ const ZOOM_MIN = 0.17;
 const ZOOM_MAX = 2.0;
 const CULL_OVERSCAN_PX = 560;
 const CULL_COMMIT_STEP_PX = 220;
-
-function buildTimelineLayout(chats = []) {
-  const forest = buildTimelineForest(chats);
-  if (forest.roots.length === 0) {
-    return {
-      nodes: [],
-      edges: [],
-      roots: [],
-      byFile: new Map(),
-      bounds: { w: 0, h: 0 },
-    };
-  }
-
-  let cursorY = 40;
-  let maxRight = 0;
-  let maxBottom = 0;
-  const nodes = [];
-  const edges = [];
-
-  forest.roots.forEach((root, familyIdx) => {
-    if (familyIdx > 0) {
-      cursorY += ROOT_GAP_Y - GAP_Y;
-    }
-
-    const placeSubtree = (node, depth) => {
-      node.depth = depth;
-      node.familyIndex = familyIdx;
-      node.rootFile = root.fileName;
-      node.x = 48 + depth * (NODE_W + GAP_X);
-
-      if (node.children.length === 0) {
-        node.y = cursorY + NODE_H / 2;
-        cursorY += NODE_H + GAP_Y;
-      } else {
-        const placedChildren = node.children.map((child) => {
-          const placed = placeSubtree(child, depth + 1);
-          edges.push({
-            id: `${node.fileName}->${child.fileName}`,
-            from: node,
-            to: placed,
-            familyIndex: familyIdx,
-            rootFile: root.fileName,
-          });
-          return placed;
-        });
-        node.y =
-          (placedChildren[0].y + placedChildren[placedChildren.length - 1].y) / 2;
-      }
-
-      maxRight = Math.max(maxRight, node.x + NODE_W);
-      maxBottom = Math.max(maxBottom, node.y + NODE_H / 2);
-      nodes.push(node);
-      return node;
-    };
-
-    placeSubtree(root, 0);
-  });
-
-  return {
-    nodes,
-    edges,
-    roots: forest.roots,
-    byFile: forest.byFile,
-    bounds: {
-      w: Math.max(400, maxRight + 120),
-      h: Math.max(240, maxBottom + 80),
-    },
-  };
-}
 
 function buildLastMessageForPreview(node, characterName) {
   const lm = node?.lastMessage;
@@ -268,6 +208,7 @@ export function TimelineTree({
   lowGpu = false,
   onSelectChatFile,
 }) {
+  const { isMobile, width: windowWidth } = useViewport();
   const viewportRef = useRef(null);
   const worldRef = useRef(null);
   const minimapRef = useRef(null);
@@ -278,10 +219,23 @@ export function TimelineTree({
   const wheelSettleTimerRef = useRef(0);
   const [pan, setPan] = useState({ x: 40, y: 40 });
   const [zoom, setZoom] = useState(1);
-  const [viewportSize, setViewportSize] = useState({ w: 1280, h: 800 });
+  const [viewportSize, setViewportSize] = useState(() => ({
+    w: windowWidth || 1280,
+    h: 800,
+  }));
+  const isCompactPreview = isMobile || viewportSize.w < TIMELINE_COMPACT_PREVIEW_MAX_W;
+  const isCompactPreviewRef = useRef(isCompactPreview);
+  isCompactPreviewRef.current = isCompactPreview;
   const [isPanning, setIsPanning] = useState(false);
-  const [selectedFile, setSelectedFile] = useState(() => activeChatFile || '');
+  const [selectedFile, setSelectedFile] = useState(() =>
+    isMobile || (windowWidth || 1280) < TIMELINE_COMPACT_PREVIEW_MAX_W
+      ? ''
+      : activeChatFile || '',
+  );
   const panDragRef = useRef(null);
+  const activePointersRef = useRef(new Map());
+  const pinchAnchorRef = useRef(null);
+  const gestureHadMultiTouchRef = useRef(false);
   const didInitialCenterRef = useRef(false);
   const initialImmediatePreviewRef = useRef(true);
   const prevCharacterRef = useRef(characterName);
@@ -293,11 +247,25 @@ export function TimelineTree({
       prevCharacterRef.current = characterName;
       didInitialCenterRef.current = false;
       initialImmediatePreviewRef.current = true;
-      setSelectedFile(activeChatFile || '');
+      setSelectedFile(isCompactPreviewRef.current ? '' : activeChatFile || '');
     }
   }, [characterName, activeChatFile]);
 
-  const layout = useMemo(() => buildTimelineLayout(chats), [chats]);
+  const treeOrientation = isMobile ? 'vertical' : 'horizontal';
+  const prevOrientationRef = useRef(treeOrientation);
+
+  const layout = useMemo(
+    () =>
+      buildTimelineLayout(chats, {
+        orientation: treeOrientation,
+        nodeWidth: NODE_W,
+        nodeHeight: NODE_H,
+        gapX: GAP_X,
+        gapY: GAP_Y,
+        rootGapY: ROOT_GAP_Y,
+      }),
+    [chats, treeOrientation],
+  );
   const hasNodes = layout.nodes.length > 0;
 
   useEffect(() => {
@@ -514,6 +482,23 @@ export function TimelineTree({
       const vw = vp.clientWidth || 900;
       const vh = vp.clientHeight || 600;
 
+      const compactMode = isCompactPreviewRef.current || vw < TIMELINE_COMPACT_PREVIEW_MAX_W;
+
+      if (withPreview && compactMode) {
+        const curZ = cameraStateRef.current.zoom || 1;
+        const targetZoom = Math.max(0.76, Math.min(1.06, curZ));
+        const centerX = node.x + NODE_W / 2;
+        const centerY = node.y;
+        const visibleCenterY = Math.max(84, Math.round(vh * 0.3));
+        animateCameraTo(
+          vw / 2 - centerX * targetZoom,
+          visibleCenterY - centerY * targetZoom,
+          targetZoom,
+          { immediate },
+        );
+        return;
+      }
+
       if (withPreview) {
         const previewEl = previewAnchorRef.current;
         const previewH = previewEl ? previewEl.offsetHeight || 260 : 260;
@@ -631,7 +616,9 @@ export function TimelineTree({
     [animateCameraTo],
   );
 
-  // Auto-select and center on [activeChat + open last-message preview] upon opening Timelines
+  // Auto-center upon opening Timelines:
+  // - Desktop (>= 900px): select active chat and frame [node + 720px preview].
+  // - Compact (< 900px / mobile): center active node cleanly on canvas without auto-opening BottomSheet.
   useEffect(() => {
     if (didInitialCenterRef.current || layout.nodes.length === 0) return;
     const target =
@@ -640,6 +627,15 @@ export function TimelineTree({
       layout.nodes[0];
     if (!target) return;
     didInitialCenterRef.current = true;
+
+    if (isCompactPreviewRef.current) {
+      initialImmediatePreviewRef.current = false;
+      requestAnimationFrame(() => {
+        focusNodeAndPreview(target, { withPreview: false, immediate: true });
+      });
+      return;
+    }
+
     initialImmediatePreviewRef.current = true;
     if (selectedFile === target.fileName) {
       requestAnimationFrame(() => {
@@ -651,6 +647,25 @@ export function TimelineTree({
       setSelectedFile(target.fileName);
     }
   }, [layout, activeChatFile, latestNode, selectedFile, focusNodeAndPreview]);
+
+  // Re-center camera cleanly if viewport crosses between desktop horizontal and mobile vertical tree
+  useEffect(() => {
+    if (prevOrientationRef.current === treeOrientation) return;
+    prevOrientationRef.current = treeOrientation;
+    if (layout.nodes.length === 0) return;
+    const target =
+      (selectedFile && layout.byFile.get(selectedFile)) ||
+      (activeChatFile && layout.byFile.get(activeChatFile)) ||
+      latestNode ||
+      layout.nodes[0];
+    if (!target) return;
+    requestAnimationFrame(() => {
+      focusNodeAndPreview(target, {
+        withPreview: Boolean(selectedFile && target.fileName === selectedFile),
+        immediate: true,
+      });
+    });
+  }, [treeOrientation, layout, selectedFile, activeChatFile, latestNode, focusNodeAndPreview]);
 
   const lastAppliedFocusSeqRef = useRef(0);
 
@@ -733,7 +748,6 @@ export function TimelineTree({
 
   const handlePointerDown = (e) => {
     if (
-      e.target.closest('.bb-tl-node') ||
       e.target.closest('.bb-tl-preview-anchor') ||
       e.target.closest('.bb-tl-minimap') ||
       e.target.closest('.bb-tl-bottom-dock') ||
@@ -741,10 +755,52 @@ export function TimelineTree({
     ) {
       return;
     }
-    if (e.button !== 0 && e.button !== 1) return;
+    if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+
+    const vp = viewportRef.current;
+    const startedOnNode = Boolean(e.target.closest('.bb-tl-node'));
+
+    if (e.pointerType !== 'mouse') {
+      activePointersRef.current.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+        startedOnNode,
+      });
+
+      if (activePointersRef.current.size >= 2) {
+        stopCameraAnimation();
+        gestureHadMultiTouchRef.current = true;
+        panDragRef.current = null;
+        setIsPanning(true);
+        for (const pid of activePointersRef.current.keys()) {
+          try {
+            vp?.setPointerCapture?.(pid);
+          } catch {
+            // ignore
+          }
+        }
+        const rect = vp?.getBoundingClientRect() || { left: 0, top: 0 };
+        const [p1, p2] = Array.from(activePointersRef.current.values());
+        pinchAnchorRef.current = computePinchAnchor(
+          p1,
+          p2,
+          rect.left,
+          rect.top,
+          cameraStateRef.current,
+        );
+        return;
+      }
+      gestureHadMultiTouchRef.current = false;
+    }
+
+    if (startedOnNode && e.pointerType === 'mouse') {
+      return;
+    }
+
     stopCameraAnimation();
     const cur = cameraStateRef.current;
     panDragRef.current = {
+      pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       origX: cur.x,
@@ -752,18 +808,67 @@ export function TimelineTree({
       latestX: cur.x,
       latestY: cur.y,
       moved: false,
+      startedOnNode,
+      captured: !startedOnNode,
     };
-    setIsPanning(true);
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (!startedOnNode) {
+      setIsPanning(true);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
   };
 
   const handlePointerMove = (e) => {
+    const vp = viewportRef.current;
+    if (activePointersRef.current.has(e.pointerId)) {
+      const prevEntry = activePointersRef.current.get(e.pointerId);
+      activePointersRef.current.set(e.pointerId, {
+        ...prevEntry,
+        x: e.clientX,
+        y: e.clientY,
+      });
+    }
+
+    if (activePointersRef.current.size >= 2 && pinchAnchorRef.current) {
+      if (!panRafRef.current) {
+        panRafRef.current = requestAnimationFrame(() => {
+          panRafRef.current = 0;
+          if (activePointersRef.current.size < 2 || !pinchAnchorRef.current) return;
+          const rect = vp?.getBoundingClientRect() || { left: 0, top: 0 };
+          const [p1, p2] = Array.from(activePointersRef.current.values());
+          const next = computePinchCameraUpdate(
+            p1,
+            p2,
+            rect.left,
+            rect.top,
+            pinchAnchorRef.current,
+            ZOOM_MIN,
+            ZOOM_MAX,
+          );
+          applyCameraImmediate(next.x, next.y, next.zoom, { commit: false });
+        });
+      }
+      return;
+    }
+
     const drag = panDragRef.current;
-    if (!drag) return;
+    if (!drag || (drag.pointerId !== undefined && drag.pointerId !== e.pointerId)) return;
     const dx = e.clientX - drag.startX;
     const dy = e.clientY - drag.startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+    const threshold = drag.startedOnNode ? 8 : 3;
+    if (!drag.moved && Math.hypot(dx, dy) <= threshold) {
+      return;
+    }
+    if (!drag.moved) {
       drag.moved = true;
+      if (!drag.captured) {
+        drag.captured = true;
+        setIsPanning(true);
+        try {
+          vp?.setPointerCapture?.(e.pointerId);
+        } catch {
+          // ignore
+        }
+      }
     }
     drag.latestX = drag.origX + dx;
     drag.latestY = drag.origY + dy;
@@ -784,20 +889,92 @@ export function TimelineTree({
   };
 
   const handlePointerUp = (e) => {
+    const vp = viewportRef.current;
+    const wasTrackedTouch = activePointersRef.current.has(e.pointerId);
+    const touchMeta = activePointersRef.current.get(e.pointerId) || null;
+    if (wasTrackedTouch) {
+      activePointersRef.current.delete(e.pointerId);
+    }
+
+    if (wasTrackedTouch && activePointersRef.current.size >= 2) {
+      const rect = vp?.getBoundingClientRect() || { left: 0, top: 0 };
+      const [p1, p2] = Array.from(activePointersRef.current.values());
+      pinchAnchorRef.current = computePinchAnchor(
+        p1,
+        p2,
+        rect.left,
+        rect.top,
+        cameraStateRef.current,
+      );
+      return;
+    }
+
+    if (wasTrackedTouch && activePointersRef.current.size === 1) {
+      pinchAnchorRef.current = null;
+      const [[remId, remPt]] = Array.from(activePointersRef.current.entries());
+      const cur = cameraStateRef.current;
+      panDragRef.current = {
+        pointerId: remId,
+        startX: remPt.x,
+        startY: remPt.y,
+        origX: cur.x,
+        origY: cur.y,
+        latestX: cur.x,
+        latestY: cur.y,
+        moved: true,
+        startedOnNode: remPt.startedOnNode,
+        captured: true,
+      };
+      return;
+    }
+
+    pinchAnchorRef.current = null;
+    const hadMultiTouch = gestureHadMultiTouchRef.current;
+    gestureHadMultiTouchRef.current = false;
+
     const drag = panDragRef.current;
-    if (!drag) return;
     if (panRafRef.current) {
       cancelAnimationFrame(panRafRef.current);
       panRafRef.current = 0;
     }
+
+    if (!drag && hadMultiTouch) {
+      setIsPanning(false);
+      try {
+        vp?.releasePointerCapture?.(e.pointerId);
+      } catch {
+        // ignore
+      }
+      const settled = cameraStateRef.current;
+      applyCameraImmediate(settled.x, settled.y, settled.zoom, { commit: true });
+      if (touchMeta?.startedOnNode) {
+        swallowNextSyntheticClick();
+      }
+      return;
+    }
+
+    if (!drag) return;
     const finalX = drag.latestX;
     const finalY = drag.latestY;
-    const didMove = drag.moved;
+    const didMove = drag.moved || hadMultiTouch;
+    const startedOnNode = Boolean(drag.startedOnNode);
     panDragRef.current = null;
     setIsPanning(false);
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
-    applyCameraImmediate(finalX, finalY, cameraStateRef.current.zoom, { commit: true });
-    if (!didMove && selectedFile) {
+    if (drag.captured) {
+      try {
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
+    if (didMove) {
+      applyCameraImmediate(finalX, finalY, cameraStateRef.current.zoom, { commit: true });
+      if (startedOnNode) {
+        swallowNextSyntheticClick();
+      }
+      return;
+    }
+    if (!startedOnNode && selectedFile) {
       setSelectedFile('');
     }
   };
@@ -946,14 +1123,16 @@ export function TimelineTree({
         }
         return;
       }
-      if (dir === 'left') {
+      const parentDir = layout.orientation === 'vertical' ? 'up' : 'left';
+      const childDir = layout.orientation === 'vertical' ? 'down' : 'right';
+      if (dir === parentDir) {
         lastVisitedChildRef.current.set(target.fileName, navAnchorNode.fileName);
-      } else if (dir === 'right' && target.parentFile === navAnchorNode.fileName) {
+      } else if (dir === childDir && target.parentFile === navAnchorNode.fileName) {
         lastVisitedChildRef.current.set(navAnchorNode.fileName, target.fileName);
       }
       setSelectedFile(target.fileName);
     },
-    [navAnchorNode, navNeighbors, selectedNode],
+    [navAnchorNode, navNeighbors, selectedNode, layout.orientation],
   );
 
   useEffect(() => {
@@ -971,7 +1150,7 @@ export function TimelineTree({
       ) {
         return;
       }
-      if (document.querySelector('.bb-modal-backdrop')) return;
+      if (document.querySelector('.bb-modal-backdrop, .bb-bottom-sheet__scrim')) return;
 
       if (e.key === '[') {
         e.preventDefault();
@@ -1066,8 +1245,22 @@ export function TimelineTree({
       );
     });
 
+    const isVerticalLayout = layout.orientation === 'vertical';
+
     const edgesInView = layout.edges.filter((edge) => {
       if (highlightedEdgeIds.has(edge.id)) return true;
+      if (isVerticalLayout) {
+        const minX = Math.min(edge.from.x, edge.to.x);
+        const maxX = Math.max(edge.from.x, edge.to.x) + NODE_W;
+        const sy = edge.from.y + NODE_H / 2;
+        const ty = edge.to.y - NODE_H / 2;
+        return (
+          maxX >= minWorldX &&
+          minX <= maxWorldX &&
+          ty >= minWorldY &&
+          sy <= maxWorldY
+        );
+      }
       const sx = edge.from.x + NODE_W;
       const tx = edge.to.x;
       const minY = Math.min(edge.from.y, edge.to.y);
@@ -1082,6 +1275,7 @@ export function TimelineTree({
 
     return { visibleNodes: nodesInView, visibleEdges: edgesInView };
   }, [
+    layout.orientation,
     layout.nodes,
     layout.edges,
     pan.x,
@@ -1146,12 +1340,22 @@ export function TimelineTree({
         >
           <svg className="bb-tl-tree__edges" width="1" height="1">
             {visibleEdges.map((edge) => {
-              const sx = edge.from.x + NODE_W;
-              const sy = edge.from.y;
-              const tx = edge.to.x;
-              const ty = edge.to.y;
-              const mid = Math.max(28, (tx - sx) / 2);
-              const d = `M ${sx} ${sy} C ${sx + mid} ${sy}, ${tx - mid} ${ty}, ${tx} ${ty}`;
+              let d;
+              if (layout.orientation === 'vertical') {
+                const sx = edge.from.x + NODE_W / 2;
+                const sy = edge.from.y + NODE_H / 2;
+                const tx = edge.to.x + NODE_W / 2;
+                const ty = edge.to.y - NODE_H / 2;
+                const midY = Math.max(22, (ty - sy) / 2);
+                d = `M ${sx} ${sy} C ${sx} ${sy + midY}, ${tx} ${ty - midY}, ${tx} ${ty}`;
+              } else {
+                const sx = edge.from.x + NODE_W;
+                const sy = edge.from.y;
+                const tx = edge.to.x;
+                const ty = edge.to.y;
+                const mid = Math.max(28, (tx - sx) / 2);
+                d = `M ${sx} ${sy} C ${sx + mid} ${sy}, ${tx - mid} ${ty}, ${tx} ${ty}`;
+              }
               const isSelectedPath = highlightedEdgeIds.has(edge.id);
               const isActiveFamily =
                 activeRootFile && edge.rootFile === activeRootFile;
@@ -1188,7 +1392,7 @@ export function TimelineTree({
               onDoubleClickNode={handleNodeDoubleClick}
             />
           ))}
-        {selectedNode && previewMessage && (
+        {!isCompactPreview && selectedNode && previewMessage && (
           <div
             ref={previewAnchorRef}
             className="bb-tl-preview-anchor"
@@ -1361,6 +1565,120 @@ export function TimelineTree({
           onCenterWorldPoint={handleCenterWorldPoint}
         />
       </div>
+
+      {isCompactPreview && (
+        <BottomSheet
+          open={Boolean(selectedNode)}
+          onClose={() => setSelectedFile('')}
+          icon="codeBranch"
+          title={
+            selectedNode
+              ? selectedNode.branchLabel
+                ? `${selectedNode.branchLabel} · ${selectedNode.baseTitle || selectedNode.fileName}`
+                : `Main · ${selectedNode.baseTitle || selectedNode.fileName}`
+              : 'Branch Preview'
+          }
+          subtitle={
+            selectedNode
+              ? `${selectedNode.messageCount || 0} messages · ${formatShortDate(selectedNode)}${
+                  selectedNode.fileName === activeChatFile ? ' · Active chat' : ''
+                }`
+              : ''
+          }
+          maxWidth={680}
+          maxHeight="min(74dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 64px))"
+          bodyClassName="bb-tl-sheet-preview__body"
+          footer={
+            selectedNode ? (
+              <div className="bb-tl-sheet-preview__footer">
+                {activeTimelineSequence.length > 1 ? (
+                  <div className="bb-tl-sheet-preview__stepper">
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="chevronLeft"
+                      title="Previous branch in family"
+                      aria-label="Previous branch"
+                      onClick={() => stepTimelineChat(-1)}
+                    >
+                      Prev
+                    </Button>
+                    <span className="bb-tl-sheet-preview__step-readout">
+                      {currentStepIndex + 1} / {activeTimelineSequence.length}
+                    </span>
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      iconRight="chevronRight"
+                      title="Next branch in family"
+                      aria-label="Next branch"
+                      onClick={() => stepTimelineChat(1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                ) : (
+                  <span />
+                )}
+
+                <div className="bb-tl-sheet-preview__actions">
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    onClick={() => setSelectedFile('')}
+                  >
+                    Close
+                  </Button>
+                  <Button
+                    variant="b1"
+                    size="sm"
+                    emphasis="filled"
+                    icon="comments"
+                    onClick={() => {
+                      const targetFile = selectedNode.fileName;
+                      setSelectedFile('');
+                      onSelectChatFile?.(targetFile);
+                    }}
+                  >
+                    Open Chat
+                  </Button>
+                </div>
+              </div>
+            ) : null
+          }
+        >
+          {selectedNode && previewMessage ? (
+            <div className="bb-tl-sheet-preview__card">
+              <PearlescentShader
+                variant="last-message"
+                shaderStyle={shaderStyle}
+                intensity={shaderIntensity}
+                speed={0.283}
+                lowGpu={lowGpu}
+              >
+                <ChatMessageCard
+                  message={previewMessage}
+                  isLast={true}
+                  dimmed={false}
+                  userName={selectedNode.personaName || defaultPersonaName}
+                  userAvatarUrl={
+                    selectedNode.personaAvatarMissing
+                      ? null
+                      : selectedNode.personaAvatarUrl || defaultPersonaAvatarUrl
+                  }
+                  charName={characterName}
+                  charAvatarUrl={characterAvatarUrl}
+                  charInitials={characterInitials}
+                />
+              </PearlescentShader>
+            </div>
+          ) : (
+            <div className="bb-tl-sheet-preview__empty">
+              No messages in this branch yet.
+            </div>
+          )}
+        </BottomSheet>
+      )}
     </div>
   );
 }

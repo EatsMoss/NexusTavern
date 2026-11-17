@@ -204,6 +204,17 @@
   opacity: 0.88;
 }
 
+@media (hover: none), (pointer: coarse) {
+  .bb-inline-title__trigger:not(:disabled) .bb-inline-title__icon {
+    opacity: 0.72;
+    transform: translateX(0);
+  }
+
+  .bb-inline-title__clear {
+    opacity: 0.85;
+  }
+}
+
 .bb-inline-title__clear:hover {
   opacity: 1;
   background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-highest));

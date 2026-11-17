@@ -313,7 +313,15 @@
   height: 28px;
   color: var(--bb-ink-muted);
   cursor: grab;
+  touch-action: none;
   flex-shrink: 0;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .bb-rx-item__grip {
+    width: 28px;
+    height: 32px;
+  }
 }
 
 .bb-rx-item__body {

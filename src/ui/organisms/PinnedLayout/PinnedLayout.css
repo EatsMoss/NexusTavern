@@ -263,6 +263,12 @@
   opacity: 1;
 }
 
+@media (hover: none), (pointer: coarse) {
+  .bb-kebab-btn {
+    opacity: 0.92;
+  }
+}
+
 .bb-kebab-popover {
   position: absolute;
   top: 30px;

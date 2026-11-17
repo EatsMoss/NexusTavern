@@ -16,11 +16,15 @@
   position: relative;
   z-index: 2;
   border-radius: var(--md-sys-shape-corner-sm);
-  will-change: transform;
+  -webkit-touch-callout: none;
   transition:
     transform 230ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 150ms ease,
     box-shadow 150ms ease;
+}
+
+body.bb-char-dragging .bb-sortable-stack__slot {
+  will-change: transform;
 }
 
 .bb-sortable-stack.is-settling .bb-sortable-stack__slot {

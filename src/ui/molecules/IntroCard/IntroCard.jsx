@@ -204,6 +204,7 @@ export function IntroCard({
         <button
           type="button"
           className="bb-intro-card__grip"
+          data-bb-drag-handle={draggable ? 'true' : undefined}
           disabled={!draggable}
           tabIndex={-1}
           title={

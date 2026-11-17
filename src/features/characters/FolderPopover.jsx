@@ -304,7 +304,7 @@ export function FolderPopover({
                 style={memberDisplacement}
                 className={`${isUserFolder ? 'bb-pinned-slot' : 'bb-char-gallery__item'} ${isPopoverSource ? 'is-dragging-source' : ''}`.trim()}
                 onPointerDown={(e) => {
-                  if (isMobile) return;
+                  if (isMobile && !isUserFolder) return;
                   if (
                     e.target.closest(
                       '.bb-folder-member-remove, .bb-char-tile__actions, .bb-kebab-menu',

@@ -534,6 +534,7 @@
 .bb-char-gallery__item {
   position: relative;
   min-width: 0;
+  -webkit-touch-callout: none;
 }
 
 .bb-char-gallery__item.is-dragging-source,

@@ -16,6 +16,7 @@
   contain: layout paint style;
   cursor: pointer;
   user-select: none;
+  -webkit-touch-callout: none;
   transition: border-color 0.12s ease, background-color 0.12s ease,
     transform 0.12s ease, box-shadow 0.12s ease;
 }
@@ -131,4 +132,10 @@
 .bb-char-tile__actions:focus-within,
 .bb-char-tile__actions[data-kebab-open='true'] {
   opacity: 1;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .bb-char-tile__actions {
+    opacity: 0.92;
+  }
 }

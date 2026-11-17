@@ -181,10 +181,10 @@
 - [x] Перевести центральные редакторы (`CreateScenarioSheet`, `PersonaSheet`, `PromptEditorSheet`, `IntroEditorSheet`) в чистый Full-Screen режим на смартфонах + однострочный прокручиваемый тулбар в `MarkdownEditor`.
 - **Живая проверка A5**: фильтрация по тегам, открытие папок, создание карточки, редактирование промпта и приветствия на экране `360px` и в узком томе на ПК.
 
-### Шаг A6 — Сенсорная физика (Touch Drag & Drop, Hover-элементы и Pinch-to-Zoom в `TimelineTree`)
-- [ ] Разделить `mouse` и `touch` физику в `SortableStack`, `PromptManager` и `CharacterTome`: свободный вертикальный скролл пальцем без случайного захвата карточек; старт перетаскивания на тач-экранах только по ручке `.bb-pm-grip` или `long-press (240ms)` с тактильным откликом `navigator.vibrate?.(10)`.
-- [ ] Открыть доступ ко всем hover-only действиям на тач-устройствах (`@media (hover: none)` для плиток карточек, строк промптов, папок, выемки из папки и имени провайдера).
-- [ ] Добавить двухпальцевый **Pinch-to-Zoom** в `TimelineTree` и заменить десктопный `720px` поповер превью на мобильный `BottomSheet` выбранного узла графа.
+### Шаг A6 — Сенсорная физика (Touch Drag & Drop, Hover-элементы и Pinch-to-Zoom в `TimelineTree`) *(Выполнено)*
+- [x] Разделить `mouse` и `touch` физику в `SortableStack`, `PromptManager` и `CharacterTome`: свободный вертикальный скролл пальцем без случайного захвата карточек; старт перетаскивания на тач-экранах только по ручке `.bb-pm-grip` или `long-press (240ms)` с тактильным откликом `navigator.vibrate?.(10)`.
+- [x] Открыть доступ ко всем hover-only действиям на тач-устройствах (`@media (hover: none)` для плиток карточек, строк промптов, папок, выемки из папки и имени провайдера).
+- [x] Добавить двухпальцевый **Pinch-to-Zoom** в `TimelineTree` и заменить десктопный `720px` поповер превью на мобильный `BottomSheet` выбранного узла графа.
 - **Живая проверка A6**: плавный скролл пальцем в `PromptManager`, `Regex Studio` и галерее персонажей, сортировка удержанием, жест щипка двумя пальцами и выбор ветки на графе `TimelineTree`.
 
 ### Шаг A7 — Финальная полировка (Landscape, Safe-Area, Accessibility Zoom) и регрессионный прогон
@@ -277,6 +277,17 @@
   - В `compact`-режиме `.bb-center-column__sheet` и `.bb-center-column__sheet-surface` разворачиваются на `100% × 100%` без внешних отступов, рамок и скруглений с учётом `safe-area-inset-bottom`.
   - Во всех четырёх центральных редакторах на смартфонах добавлена закреплённая M3-навигация с кнопкой `← Back` и контекстной кнопкой сохранения (`Save` / `Create` / `Import`) прямо в шапке, а карточки портрета и мета-полей уложены компактно по горизонтали, сохраняя максимум высоты под текст.
   - Тулбар `MarkdownEditor` на узких контейнерах (`@container (max-width: 560px)`) и смартфонах переведён в чистую однострочную горизонтально прокручиваемую полосу (`.bb-md-toolbar-track`) с закреплённым справа тумблером `LiveMD`.
+
+### Выполнено: Шаг A6 — Сенсорная физика (Touch Drag & Drop, Hover-элементы и Pinch-to-Zoom в `TimelineTree`)
+- [x] **Единое ядро сенсорных жестов и разделение `mouse` / `touch` Drag & Drop (`src/core/hooks/touchGestureMath.js`, `SortableStack`, `PromptManager`, `CharacterTome`, `FolderPopover`, `IntroCard`, `RegexManager`)**:
+  - На мыши (`pointerType === 'mouse'`) сохранён мгновенный захват по сдвигу `5–6px`.
+  - На тач-экранах (`touch` / `pen`) вертикальный скролл в `PromptManager`, `Regex Studio`, `Intros` и библиотеке персонажей `CharacterTome` полностью свободен: касание ручки захвата (`.bb-pm-grip`, `.bb-rx-item__grip`, `.bb-intro-card__grip`, включая ручку XML-групп в `PromptManager`) стартует перетаскивание сразу с `touch-action: none`, а касание тела карточки/строки ждёт `long-press (240ms)` с мгновенной отменой при начале скролла (`> 9px`), тактильным откликом `navigator.vibrate?.(10)`, подавлением `contextmenu`, перехватом `touchmove`, автоскроллом у краёв контейнера и гашением синтетического клика после броска.
+- [x] **Раскрытие всех `hover-only` действий на сенсорных устройствах (`@media (hover: none), (pointer: coarse)`)**:
+  - Открыты кнопки `⋮` на плитках карточек (`CharacterCardTile.css`), пользовательских папках (`PinnedSection.css`, `PinnedLayout.css`), укрупнена кнопка выемки карточки из папки (`.bb-folder-member-remove`), открыты вторичные действия и ручки в `PromptManager.css`, оверлеи портретов и очистки бейджей в `CharacterSheet.css`, `IntroCard.css`, `InlineEditableTitle.css`, а также настоящее имя API-провайдера (`can-reveal-name`) в `ConnectionModelPicker.css`.
+- [x] **Вертикальная мобильная раскладка, двухпальцевый `Pinch-to-Zoom` и M3 `BottomSheet` превью узла в `TimelineTree` (`timelineForest.js`, `TimelineTree.jsx`, `TimelineTree.css`, `TimelineMinimap.jsx`, `tests/touchGestures.test.js`, `tests/timelineForest.test.js`)**:
+  - На смартфонах (`isMobile`) граф таймлайнов автоматически перестраивается в **вертикальное дерево (`Top → Down`)**: корень сверху, ветвления расходятся вниз и в стороны с вертикальными S-кривыми Безье без пересечений узлов, тогда как на ПК сохраняется горизонтальное дерево (`Left → Right`).
+  - Добавлен плавный мультитач `Pinch-to-Zoom` вокруг живого центра между двумя пальцами с бесшовным переходом `1 палец pan ↔ 2 пальца pinch+pan ↔ 1 палец pan` без рывков камеры и ложных кликов по узлам.
+  - На экранах `< 900px` и смартфонах при открытии `Timelines` граф центрируется на активном узле без авто-перекрытия экрана шторкой, а тап по любому узлу (или степпер `Prev / Next`) открывает компактный M3 `BottomSheet` превью последнего сообщения на `PearlescentShader` с кнопками `Prev / Next`, `Close` и `Open Chat`.
 
 
 
