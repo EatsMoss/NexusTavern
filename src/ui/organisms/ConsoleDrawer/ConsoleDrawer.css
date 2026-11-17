@@ -21,7 +21,7 @@
   max-width: var(--bb-chat-column-max, 100%);
   height: var(--bb-console-height, 290px);
   min-height: 168px;
-  max-height: 62dvh;
+  max-height: min(62dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 148px));
   margin: 0 var(--bb-chat-column-gutter, 0px) 12px;
   border-radius: var(--md-sys-shape-corner-sm, 11px);
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
@@ -797,9 +797,13 @@
   color: var(--bb-ink-heading);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .bb-console-drawer {
-    height: min(var(--bb-console-height, 260px), 52dvh);
+    height: min(
+      var(--bb-console-height, 240px),
+      calc(var(--bb-visual-viewport-height, 100dvh) - 142px)
+    );
+    min-height: 140px;
     margin-bottom: 8px;
   }
 
@@ -816,6 +820,22 @@
   .bb-console-entry__head-right .bb-console-meta-pill {
     display: none;
   }
+}
+
+[data-short-viewport='true'] .bb-console-drawer:not(.bb-console-drawer--embedded),
+[data-keyboard-open='true'] .bb-console-drawer:not(.bb-console-drawer--embedded) {
+  height: min(
+    var(--bb-console-height, 180px),
+    clamp(116px, 38dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 118px))
+  );
+  min-height: 112px;
+  max-height: clamp(116px, 42dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 118px));
+  margin-bottom: 6px;
+}
+
+[data-short-viewport='true'] .bb-console-drawer__header {
+  gap: 5px;
+  padding: 2px 10px 6px;
 }
 
 

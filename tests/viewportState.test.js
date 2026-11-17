@@ -16,13 +16,13 @@ import {
 } from '../src/core/hooks/mobileShellMath.js';
 
 describe('viewportMath — M3 Window Size Classes & visualViewport keyboard detection', () => {
-  it('classifies compact, medium, expanded-single, and expanded-dual accurately', () => {
+  it('classifies compact, medium, and expanded-dual accurately', () => {
     assert.equal(resolveLayoutMode(360), 'compact');
     assert.equal(resolveLayoutMode(767), 'compact');
     assert.equal(resolveLayoutMode(768), 'medium');
-    assert.equal(resolveLayoutMode(1179), 'medium');
-    assert.equal(resolveLayoutMode(1180), 'expanded-single');
-    assert.equal(resolveLayoutMode(1536), 'expanded-single');
+    assert.equal(resolveLayoutMode(1180), 'medium');
+    assert.equal(resolveLayoutMode(1536), 'medium');
+    assert.equal(resolveLayoutMode(1679), 'medium');
     assert.equal(resolveLayoutMode(1680), 'expanded-dual');
     assert.equal(resolveLayoutMode(1920), 'expanded-dual');
   });
@@ -30,7 +30,7 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
   it('expands dual-tome threshold dynamically when chatColumnMaxWidth is widened', () => {
     // 1100px chat column + 2 * 448px tome clearance = 1996px
     assert.equal(computeDualTomeMinWidth(1100), 1996);
-    assert.equal(resolveLayoutMode(1920, 1100), 'expanded-single');
+    assert.equal(resolveLayoutMode(1920, 1100), 'medium');
     assert.equal(resolveLayoutMode(2048, 1100), 'expanded-dual');
   });
 
@@ -71,28 +71,32 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
     assert.equal(landscapePhone.isShortViewport, true);
   });
 
-  it('transitions panes cleanly across expanded-dual, expanded-single, and medium modes', () => {
+  it('preserves full shell height and avoids false keyboard state during browser accessibility pinch-zoom', () => {
+    const zoomedReading = computeViewportSnapshot({
+      width: 390,
+      height: 844,
+      visualHeight: 562, // 844 / 1.5 browser accessibility zoom
+      visualOffsetTop: 120,
+      visualScale: 1.5,
+      isCoarsePointer: true,
+      editableFocused: false,
+    });
+    assert.equal(zoomedReading.isKeyboardOpen, false);
+    assert.equal(zoomedReading.keyboardInset, 0);
+    assert.equal(zoomedReading.visualHeight, 843);
+    assert.equal(zoomedReading.isShortViewport, false);
+  });
+
+  it('transitions panes cleanly between expanded-dual and centered medium drawer mode', () => {
     const desktopPanes = { leftOpen: true, rightOpen: true };
 
-    // Dual -> Single keeps only the last active side open (0 overlap)
-    const single = resolveModeTransitionPanes({
+    // Dual -> Medium collapses both side drawers so chat stays centered with zero scrim cover
+    const medium = resolveModeTransitionPanes({
       prevMode: 'expanded-dual',
-      nextMode: 'expanded-single',
+      nextMode: 'medium',
       leftOpen: true,
       rightOpen: true,
       desktopPanes,
-      lastActiveSide: 'right',
-    });
-    assert.deepEqual(single, { leftOpen: false, rightOpen: true });
-
-    // Single -> Medium collapses drawers automatically so scrim doesn't cover chat on resize
-    const medium = resolveModeTransitionPanes({
-      prevMode: 'expanded-single',
-      nextMode: 'medium',
-      leftOpen: false,
-      rightOpen: true,
-      desktopPanes,
-      lastActiveSide: 'right',
     });
     assert.deepEqual(medium, { leftOpen: false, rightOpen: false });
 
@@ -103,36 +107,36 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
       leftOpen: false,
       rightOpen: false,
       desktopPanes,
-      lastActiveSide: 'right',
     });
     assert.deepEqual(restoredDual, { leftOpen: true, rightOpen: true });
   });
 
-  it('computes non-overlapping tome geometry in expanded-single and medium modes', () => {
-    const singleGeo = computeAdaptiveTomeGeometry({
-      layoutMode: 'expanded-single',
-      viewportWidth: 1366,
+  it('computes centered overlay drawer geometry in medium mode and docked geometry in expanded-dual', () => {
+    const dualGeo = computeAdaptiveTomeGeometry({
+      layoutMode: 'expanded-dual',
+      viewportWidth: 1920,
       chatColumnMaxWidth: 784,
       leftOpen: true,
-      rightOpen: false,
-      leftWidth: 550,
-      rightWidth: 550,
+      rightOpen: true,
+      leftWidth: 500,
+      rightWidth: 500,
     });
-    assert.equal(singleGeo.allowResize, true);
-    assert.equal(singleGeo.isOverlayDrawer, false);
-    assert.equal(singleGeo.leftTomeInset, 0);
-    assert.equal(singleGeo.rightTomeInset, 0);
-    assert.ok(singleGeo.effectiveLeftWidth >= 380 && singleGeo.effectiveLeftWidth <= 640);
+    assert.equal(dualGeo.allowResize, true);
+    assert.equal(dualGeo.isOverlayDrawer, false);
+    assert.equal(dualGeo.leftTomeInset, 500);
+    assert.equal(dualGeo.rightTomeInset, 500);
 
     const mediumGeo = computeAdaptiveTomeGeometry({
       layoutMode: 'medium',
-      viewportWidth: 960,
+      viewportWidth: 1366,
       leftOpen: true,
       rightOpen: false,
     });
     assert.equal(mediumGeo.allowResize, false);
     assert.equal(mediumGeo.isOverlayDrawer, true);
-    assert.equal(mediumGeo.effectiveLeftWidth, 420);
+    assert.equal(mediumGeo.leftTomeInset, 0);
+    assert.equal(mediumGeo.rightTomeInset, 0);
+    assert.equal(mediumGeo.effectiveLeftWidth, 460);
   });
 
   it('formats SillyTavern mobile branch subtitles and hides BottomNavBar when editors or chat keyboard open', () => {

@@ -313,6 +313,21 @@
   border-top: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
 }
 
+@media (max-width: 767px) {
+  .bb-color-field__hex-input,
+  .bb-color-picker__channel-input {
+    font-size: 16px;
+  }
+
+  .bb-color-field__hex-input {
+    width: 78px;
+  }
+
+  .bb-color-picker__channel-input {
+    height: 38px;
+  }
+}
+
 @media (max-width: 640px) {
   .bb-color-field__pill {
     height: 44px;
@@ -325,12 +340,9 @@
     border-radius: 6px;
   }
 
-  .bb-color-field__hex-input {
-    font-size: 16px;
-    width: 78px;
-  }
-
   .bb-color-picker__overlay {
+    inset: 0 0 auto 0;
+    height: var(--bb-visual-viewport-height, 100dvh);
     pointer-events: auto;
     background: rgba(0, 0, 0, 0.54);
     display: flex;
@@ -343,10 +355,21 @@
     left: auto;
     width: 100vw;
     max-width: 100vw;
-    max-height: 86dvh;
+    max-height: min(86dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 10px));
     border-radius: var(--md-sys-shape-corner-xl, 28px) var(--md-sys-shape-corner-xl, 28px) 0 0;
     border-bottom: none;
+    padding-left: var(--bb-safe-area-left, env(safe-area-inset-left, 0px));
+    padding-right: var(--bb-safe-area-right, env(safe-area-inset-right, 0px));
     padding-bottom: env(safe-area-inset-bottom, 12px);
+  }
+
+  [data-keyboard-open='true'] .bb-color-picker__sheet {
+    padding-bottom: 4px;
+  }
+
+  .bb-color-picker__body {
+    overflow-y: auto;
+    min-height: 0;
   }
 
   .bb-color-picker__grabber {
@@ -376,9 +399,20 @@
     width: 38px;
     height: 38px;
   }
+}
 
-  .bb-color-picker__channel-input {
-    height: 38px;
-    font-size: 16px;
-  }
+[data-short-viewport='true'] .bb-color-picker__sheet {
+  max-height: calc(var(--bb-visual-viewport-height, 100dvh) - 12px);
+}
+
+[data-short-viewport='true'] .bb-color-picker__body {
+  overflow-y: auto;
+  min-height: 0;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+[data-short-viewport='true'] .bb-color-picker__sv {
+  height: 120px;
+  flex-shrink: 0;
 }

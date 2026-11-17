@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import {
   COMPACT_MAX_WIDTH,
-  MEDIUM_MAX_WIDTH,
-  EXPANDED_SINGLE_MIN_WIDTH,
+  TABLET_TOUCH_FALLBACK_MAX_WIDTH,
   DEFAULT_EXPANDED_DUAL_MIN_WIDTH,
   SHORT_VIEWPORT_MAX_HEIGHT,
   KEYBOARD_OPEN_THRESHOLD_PX,
@@ -14,8 +13,7 @@ import {
 
 export {
   COMPACT_MAX_WIDTH,
-  MEDIUM_MAX_WIDTH,
-  EXPANDED_SINGLE_MIN_WIDTH,
+  TABLET_TOUCH_FALLBACK_MAX_WIDTH,
   DEFAULT_EXPANDED_DUAL_MIN_WIDTH,
   SHORT_VIEWPORT_MAX_HEIGHT,
   KEYBOARD_OPEN_THRESHOLD_PX,
@@ -65,6 +63,7 @@ function readBrowserSnapshot() {
     height: window.innerHeight,
     visualHeight: vv ? vv.height : window.innerHeight,
     visualOffsetTop: vv ? vv.offsetTop : 0,
+    visualScale: vv ? vv.scale : 1,
     isCoarsePointer: Boolean(coarseMql?.matches),
     editableFocused: typeof document !== 'undefined' ? isEditableElementFocused(document) : false,
   });

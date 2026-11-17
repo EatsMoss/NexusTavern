@@ -645,10 +645,15 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .bb-rx-editor-modal.bb-modal-frame {
-    height: 78dvh !important;
-    max-height: 78dvh !important;
+    height: min(
+      680px,
+      calc(var(--bb-visual-viewport-height, 100dvh) - max(10px, var(--bb-safe-area-top, 0px)))
+    ) !important;
+    max-height: calc(
+      var(--bb-visual-viewport-height, 100dvh) - max(10px, var(--bb-safe-area-top, 0px))
+    ) !important;
   }
 
   .bb-rx-search-input,
@@ -664,6 +669,21 @@
     min-height: 58px;
     padding: 8px;
   }
+}
+
+[data-short-viewport='true'] .bb-rx-editor-modal.bb-modal-frame,
+[data-keyboard-open='true'] .bb-rx-editor-modal.bb-modal-frame {
+  height: calc(
+    var(--bb-visual-viewport-height, 100dvh) - max(8px, var(--bb-safe-area-top, 0px))
+  ) !important;
+  max-height: calc(
+    var(--bb-visual-viewport-height, 100dvh) - max(8px, var(--bb-safe-area-top, 0px))
+  ) !important;
+}
+
+[data-short-viewport='true'] .bb-rx-debug-raw-out,
+[data-short-viewport='true'] .bb-rx-debug-card-preview {
+  max-height: 120px;
 }
 
 

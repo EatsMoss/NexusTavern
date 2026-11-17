@@ -153,8 +153,12 @@
   width: 100%;
 }
 
-/* Smartphone M3 API Hub Modal Overrides */
-@media (max-width: 640px) {
+/* Smartphone M3 API Hub Modal & Short-Viewport Overrides */
+@media (max-width: 767px) {
+  .bb-api-modal__keys-box {
+    font-size: 16px;
+  }
+
   .bb-api-modal__preset-chip {
     height: 36px;
     padding: 0 14px;
@@ -170,4 +174,21 @@
     justify-content: center;
     min-height: 40px;
   }
+}
+
+[data-short-viewport='true'] .bb-api-modal__form,
+[data-keyboard-open='true'] .bb-api-modal__form {
+  gap: 9px;
+}
+
+[data-short-viewport='true'] .bb-api-modal__desc,
+[data-keyboard-open='true'] .bb-api-modal__desc {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+[data-short-viewport='true'] .bb-api-modal__keys-box,
+[data-keyboard-open='true'] .bb-api-modal__keys-box {
+  min-height: 54px;
+  max-height: 96px;
 }

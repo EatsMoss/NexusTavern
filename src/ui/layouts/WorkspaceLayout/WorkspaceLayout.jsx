@@ -6,8 +6,9 @@ import './WorkspaceLayout.css';
 
 /**
  * Pure M3 Adaptive Workspace Layout (UI-Kit Layout Primitive).
- * Supports 4 canonical M3 Window Size Classes (`expanded-dual`, `expanded-single`,
- * `medium` Modal Drawer with Scrim, and `compact`) with zero `@features/*` or `@core/*` imports.
+ * Supports 3 canonical M3 Window Size Classes (`expanded-dual` 3-column desktop,
+ * `medium` centered stage + M3 Modal Overlay Drawers with Scrim, and `compact` mobile shell)
+ * with zero `@features/*` or `@core/*` imports.
  */
 export function WorkspaceLayout({
   layoutMode = 'expanded-dual',

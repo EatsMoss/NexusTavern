@@ -52,7 +52,10 @@ export function Modal({
     frameStyle.width = typeof width === 'number' ? `min(${width}px, 94vw)` : width;
   }
   if (height) {
-    frameStyle.height = typeof height === 'number' ? `min(${height}px, 84dvh)` : height;
+    frameStyle.height =
+      typeof height === 'number'
+        ? `min(${height}px, calc(var(--bb-visual-viewport-height, 100dvh) - 16px))`
+        : height;
   }
 
   return (

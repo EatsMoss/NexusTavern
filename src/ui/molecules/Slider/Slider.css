@@ -199,7 +199,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .bb-m3-slider__num {
     width: 104px;
     font-size: 16px;

@@ -266,7 +266,7 @@ nexus-tavern/
 
 ### Этап 5. Оптимизация, Мобильная доводка и Сборка (EXE / APK)
 - [x] **Шаг 5.0**: Выравнивание выпадающих списков (`Dropdown`, `KebabMenu`, `TagPicker`), поповеров, кнопок (M3 pill/circular геометрия и единая шкала контролов) и модальных окон (`Modal`, `ApiHubModal`, `PersonaModal`, `CreateScenarioModal`, `MultiSelectBar`) по всему интерфейсу под эталонный непрозрачный M3 Solid Sheet стиль сендформы (`PersonaPicker` / `ConnectionModelPicker`) с адаптивными мобильными bottom-sheets.
-- [ ] **Шаг 5.1**: Профилирование на слабых устройствах, проверка LAN-режима с телефона, PWA/мобильные жесты.
+- [x] **Шаг 5.1**: Профилирование на слабых устройствах и больших библиотеках (`OPTIMIZATION.md`, Этапы P1–P6), полная UX-разгрузка и M3-адаптация под узкие окна ПК, планшеты и смартфоны по LAN / E2EE-туннелю, сенсорная физика (`long-press` Drag & Drop, `Pinch-to-Zoom` в `TimelineTree`, `BottomNavBar` / `NavigationRail`, `visualViewport` клавиатура, `safe-area` и доступный зум — `adaptation.md`, Шаги A0–A7).
 - [ ] **Шаг 5.2**: Упаковка портативной сборки для Windows (`.exe` лаунчер по типу ComfyUI) и `.apk` для Android.
 
 

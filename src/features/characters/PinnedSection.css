@@ -453,6 +453,11 @@ body.bb-char-dragging .bb-pinned-slot {
   overflow: hidden;
 }
 
+[data-short-viewport='true'] .bb-folder-popover-sheet__stage {
+  max-height: calc(var(--bb-visual-viewport-height, 100dvh) - 96px);
+  min-height: 120px;
+}
+
 .bb-folder-popover-sheet__stage .bb-folder-popover-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--bb-char-card-size, 92px)), 1fr));
   padding: 2px 0 8px;
@@ -462,7 +467,13 @@ body.bb-char-dragging .bb-pinned-slot {
   width: min(190px, 48vw);
   height: var(--bb-control-height-sm);
   padding: 0 9px;
-  font-size: 14px;
+  font-size: 16px;
+}
+
+@media (max-width: 767px) {
+  .bb-folder-title-input {
+    font-size: 16px;
+  }
 }
 
 .bb-folder-member-remove:hover {

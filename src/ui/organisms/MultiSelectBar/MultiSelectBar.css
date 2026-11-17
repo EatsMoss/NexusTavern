@@ -543,4 +543,10 @@
   background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
 }
 
+@media (max-width: 767px) {
+  .bb-m3-ms-pop__input {
+    font-size: 16px;
+  }
+}
+
 

@@ -25,12 +25,17 @@
 
 .bb-modal-overlay {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto 0;
+  height: var(--bb-visual-viewport-height, 100dvh);
   z-index: 3000;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: max(12px, var(--bb-safe-area-top, 0px))
+    max(16px, var(--bb-safe-area-right, 0px))
+    max(12px, var(--bb-safe-area-bottom, 0px))
+    max(16px, var(--bb-safe-area-left, 0px));
+  box-sizing: border-box;
   background-color: rgba(8, 7, 10, 0.72);
   animation: bb-modal-backdrop-in 160ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -44,13 +49,14 @@
   display: flex;
   flex-direction: column;
   width: min(640px, 94vw);
-  max-height: min(88vh, 88dvh);
+  max-height: min(88dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 24px));
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   border-radius: var(--bb-control-radius, 8px);
   background-color: var(--bb-sheet-bg, #1e1e25);
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   box-shadow: var(--md-sys-elevation-5, 0 16px 42px rgba(0, 0, 0, 0.52));
   overflow: hidden;
+  box-sizing: border-box;
   animation: bb-modal-pop-in 165ms cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -165,19 +171,27 @@
 }
 
 /* Smartphone M3 Modal Bottom Sheet — Applies to every Modal in NexusTavern */
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .bb-modal-overlay {
     align-items: flex-end;
-    padding: 0;
+    padding: max(6px, var(--bb-safe-area-top, 0px)) 0 0;
   }
 
   .bb-modal-frame {
     width: 100vw !important;
     max-width: 100vw !important;
-    max-height: 92dvh;
+    max-height: calc(
+      var(--bb-visual-viewport-height, 100dvh) - max(6px, var(--bb-safe-area-top, 0px))
+    );
     border-radius: var(--md-sys-shape-corner-xl, 28px) var(--md-sys-shape-corner-xl, 28px) 0 0;
     border-bottom: none;
-    padding-bottom: env(safe-area-inset-bottom, 8px);
+    padding-left: var(--bb-safe-area-left, env(safe-area-inset-left, 0px));
+    padding-right: var(--bb-safe-area-right, env(safe-area-inset-right, 0px));
+    padding-bottom: var(--bb-safe-area-bottom, env(safe-area-inset-bottom, 8px));
+  }
+
+  [data-keyboard-open='true'] .bb-modal-frame {
+    padding-bottom: 0;
   }
 
   .bb-modal-grabber {
@@ -208,8 +222,45 @@
     padding: 10px 14px;
   }
 
-  .bb-modal-frame input,
+  .bb-modal-frame input:not([type='range']):not([type='checkbox']):not([type='radio']),
   .bb-modal-frame textarea {
     font-size: 16px !important;
   }
+}
+
+/* Short Viewport (Landscape Smartphone / Half-Height Window) & Open Keyboard Compaction */
+[data-short-viewport='true'] .bb-modal-overlay,
+[data-keyboard-open='true'] .bb-modal-overlay {
+  padding-top: max(4px, var(--bb-safe-area-top, 0px));
+  padding-bottom: 0;
+}
+
+[data-short-viewport='true'] .bb-modal-frame {
+  max-height: calc(
+    var(--bb-visual-viewport-height, 100dvh) - max(6px, var(--bb-safe-area-top, 0px))
+  );
+}
+
+[data-short-viewport='true'] .bb-modal-grabber,
+[data-keyboard-open='true'] .bb-modal-grabber {
+  display: none;
+}
+
+[data-short-viewport='true'] .bb-modal-header,
+[data-keyboard-open='true'] .bb-modal-header {
+  padding: 8px 14px;
+}
+
+[data-short-viewport='true'] .bb-modal-subtitle {
+  display: none;
+}
+
+[data-short-viewport='true'] .bb-modal-body {
+  gap: 10px;
+  padding: 10px 14px 12px;
+}
+
+[data-short-viewport='true'] .bb-modal-footer,
+[data-keyboard-open='true'] .bb-modal-footer {
+  padding: 7px 14px;
 }

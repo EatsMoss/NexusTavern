@@ -208,10 +208,12 @@
   color: var(--bb-ink-heading);
 }
 
-@media (max-width: 640px) {
-  /* 16px prevents mobile browser auto-zoom on input focus */
+@media (max-width: 767px) {
+  /* >= 16px prevents mobile browser auto-zoom on input focus across portrait & landscape */
   .bb-m3-input,
+  .bb-m3-input--sm,
   .bb-m3-textarea,
+  .bb-m3-textarea--mono,
   .bb-m3-search .bb-m3-input,
   .bb-m3-search--sm .bb-m3-input {
     font-size: 16px;

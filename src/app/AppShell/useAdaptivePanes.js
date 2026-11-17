@@ -17,8 +17,7 @@ export {
   DEFAULT_CHAT_COLUMN_WIDTH,
 };
 
-function applySideChange(curr, side, nextOpen, mode, desktopPanesRef, lastActiveSideRef) {
-  if (nextOpen) lastActiveSideRef.current = side;
+function applySideChange(curr, side, nextOpen, mode, desktopPanesRef) {
   const isLeft = side === 'left';
 
   if (mode === 'expanded-dual') {
@@ -27,18 +26,9 @@ function applySideChange(curr, side, nextOpen, mode, desktopPanesRef, lastActive
     return curr.leftOpen === next.leftOpen && curr.rightOpen === next.rightOpen ? curr : next;
   }
 
+  // In overlay drawer mode (`medium`), opening one side closes the opposite drawer cleanly
   const nextLeft = isLeft ? nextOpen : nextOpen ? false : curr.leftOpen;
   const nextRight = !isLeft ? nextOpen : nextOpen ? false : curr.rightOpen;
-
-  if (mode === 'expanded-single') {
-    if (nextOpen) {
-      desktopPanesRef.current = isLeft
-        ? { ...desktopPanesRef.current, leftOpen: true }
-        : { ...desktopPanesRef.current, rightOpen: true };
-    } else if (!nextLeft && !nextRight) {
-      desktopPanesRef.current = { leftOpen: false, rightOpen: false };
-    }
-  }
 
   return curr.leftOpen === nextLeft && curr.rightOpen === nextRight
     ? curr
@@ -68,7 +58,6 @@ export function useAdaptivePanes({
     leftOpen: Boolean(initialLeftOpen),
     rightOpen: Boolean(initialRightOpen),
   });
-  const lastActiveSideRef = useRef(initialLeftOpen || !initialRightOpen ? 'left' : 'right');
   const layoutModeRef = useRef(layoutMode);
   layoutModeRef.current = layoutMode;
 
@@ -79,7 +68,6 @@ export function useAdaptivePanes({
       leftOpen: Boolean(initialLeftOpen),
       rightOpen: Boolean(initialRightOpen),
       desktopPanes: desktopPanesRef.current,
-      lastActiveSide: lastActiveSideRef.current,
     }),
   );
 
@@ -96,7 +84,6 @@ export function useAdaptivePanes({
         leftOpen: curr.leftOpen,
         rightOpen: curr.rightOpen,
         desktopPanes: desktopPanesRef.current,
-        lastActiveSide: lastActiveSideRef.current,
       }),
     );
   }, [layoutMode]);
@@ -104,28 +91,14 @@ export function useAdaptivePanes({
   const setLeftOpen = useCallback((updater) => {
     setPanes((curr) => {
       const nextOpen = Boolean(typeof updater === 'function' ? updater(curr.leftOpen) : updater);
-      return applySideChange(
-        curr,
-        'left',
-        nextOpen,
-        layoutModeRef.current,
-        desktopPanesRef,
-        lastActiveSideRef,
-      );
+      return applySideChange(curr, 'left', nextOpen, layoutModeRef.current, desktopPanesRef);
     });
   }, []);
 
   const setRightOpen = useCallback((updater) => {
     setPanes((curr) => {
       const nextOpen = Boolean(typeof updater === 'function' ? updater(curr.rightOpen) : updater);
-      return applySideChange(
-        curr,
-        'right',
-        nextOpen,
-        layoutModeRef.current,
-        desktopPanesRef,
-        lastActiveSideRef,
-      );
+      return applySideChange(curr, 'right', nextOpen, layoutModeRef.current, desktopPanesRef);
     });
   }, []);
 
@@ -147,7 +120,6 @@ export function useAdaptivePanes({
         leftOpen: Boolean(srvLeftOpen),
         rightOpen: Boolean(srvRightOpen),
         desktopPanes: desktopPanesRef.current,
-        lastActiveSide: lastActiveSideRef.current,
       }),
     );
   }, []);

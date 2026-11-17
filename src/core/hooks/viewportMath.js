@@ -1,6 +1,5 @@
 export const COMPACT_MAX_WIDTH = 767;
-export const MEDIUM_MAX_WIDTH = 1179;
-export const EXPANDED_SINGLE_MIN_WIDTH = 1180;
+export const TABLET_TOUCH_FALLBACK_MAX_WIDTH = 1179;
 export const DEFAULT_EXPANDED_DUAL_MIN_WIDTH = 1680;
 export const SHORT_VIEWPORT_MAX_HEIGHT = 520;
 export const KEYBOARD_OPEN_THRESHOLD_PX = 132;
@@ -25,13 +24,14 @@ export function computeDualTomeMinWidth(chatColumnMaxWidth = DEFAULT_CHAT_COLUMN
 
 /**
  * Resolves the canonical M3 Window Size Class:
- * `'compact' | 'medium' | 'expanded-single' | 'expanded-dual'`
+ * - `'compact'` (`<= 767px`): Native smartphone shell with BottomNavBar / NavigationRail
+ * - `'medium'` (`768px` up to `dualTomeMinWidth - 1`): Centered chat stage + M3 Modal Overlay Drawers with Scrim
+ * - `'expanded-dual'` (`>= dualTomeMinWidth`): Full 3-column desktop workspace with both Side Tomes docked
  */
 export function resolveLayoutMode(width, chatColumnMaxWidth = DEFAULT_CHAT_COLUMN_WIDTH) {
   const w = Number(width) || 0;
   if (w <= COMPACT_MAX_WIDTH) return 'compact';
-  if (w <= MEDIUM_MAX_WIDTH) return 'medium';
-  if (w < computeDualTomeMinWidth(chatColumnMaxWidth)) return 'expanded-single';
+  if (w < computeDualTomeMinWidth(chatColumnMaxWidth)) return 'medium';
   return 'expanded-dual';
 }
 
@@ -43,29 +43,38 @@ export function computeViewportSnapshot({
   height = 800,
   visualHeight = height,
   visualOffsetTop = 0,
+  visualScale = 1,
   isCoarsePointer = false,
   editableFocused = false,
   chatColumnMaxWidth = DEFAULT_CHAT_COLUMN_WIDTH,
 } = {}) {
   const safeWidth = Math.max(0, Math.round(Number(width) || 0));
   const safeHeight = Math.max(0, Math.round(Number(height) || 0));
+  const rawScale = Number(visualScale);
+  const safeScale = Number.isFinite(rawScale) && rawScale > 0 ? rawScale : 1;
+  const isPageZoomed = safeScale > 1.05;
+
   const rawVisualHeight = Number(visualHeight);
-  const safeVisualHeight =
+  // Normalize zoomed visualViewport height back to layout CSS pixels so accessibility
+  // pinch-zoom never shrinks fixed 100dvh shells or falsely triggers `isKeyboardOpen`.
+  const normalizedVisualHeight =
     Number.isFinite(rawVisualHeight) && rawVisualHeight > 0
-      ? Math.min(safeHeight || Math.round(rawVisualHeight), Math.round(rawVisualHeight))
+      ? Math.round(isPageZoomed ? rawVisualHeight * safeScale : rawVisualHeight)
       : safeHeight;
-  const safeOffsetTop = Math.max(0, Math.round(Number(visualOffsetTop) || 0));
+  const safeVisualHeight =
+    safeHeight > 0 ? Math.min(safeHeight, normalizedVisualHeight) : normalizedVisualHeight;
+  const safeOffsetTop = isPageZoomed ? 0 : Math.max(0, Math.round(Number(visualOffsetTop) || 0));
 
   const layoutMode = resolveLayoutMode(safeWidth, chatColumnMaxWidth);
   const isMobile = layoutMode === 'compact';
   const isTablet = layoutMode === 'medium';
 
   const rawHeightDelta = Math.max(0, safeHeight - safeVisualHeight - safeOffsetTop);
-  const isTouchLike = Boolean(isCoarsePointer) || safeWidth <= MEDIUM_MAX_WIDTH;
+  const isTouchLike = Boolean(isCoarsePointer) || safeWidth <= TABLET_TOUCH_FALLBACK_MAX_WIDTH;
   const isKeyboardOpen =
     isTouchLike &&
     rawHeightDelta >= KEYBOARD_OPEN_THRESHOLD_PX &&
-    (editableFocused || rawHeightDelta >= 180);
+    (editableFocused || (!isPageZoomed && rawHeightDelta >= 180));
   const keyboardInset = isKeyboardOpen ? rawHeightDelta : 0;
 
   const effectiveShellHeight = isKeyboardOpen ? safeHeight : safeVisualHeight || safeHeight;

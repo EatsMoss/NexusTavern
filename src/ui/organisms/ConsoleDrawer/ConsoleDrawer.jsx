@@ -121,10 +121,12 @@ export function ConsoleDrawer({
       const handleMove = (moveEvt) => {
         if (!dragStateRef.current) return;
         const delta = dragStateRef.current.startY - moveEvt.clientY;
-        const maxAllowed = Math.max(MIN_HEIGHT, Math.round(window.innerHeight * 0.62));
+        const liveViewportHeight = window.visualViewport?.height || window.innerHeight;
+        const minAllowed = liveViewportHeight <= 520 ? 116 : MIN_HEIGHT;
+        const maxAllowed = Math.max(minAllowed, Math.round(liveViewportHeight * 0.62));
         const next = Math.min(
           maxAllowed,
-          Math.max(MIN_HEIGHT, Math.round(dragStateRef.current.startHeight + delta)),
+          Math.max(minAllowed, Math.round(dragStateRef.current.startHeight + delta)),
         );
         setHeight(next);
       };

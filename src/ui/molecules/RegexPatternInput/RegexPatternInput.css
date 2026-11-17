@@ -166,15 +166,17 @@
   color: var(--md-sys-color-error);
 }
 
+@media (max-width: 767px) {
+  .bb-rx-pattern-box__input,
+  .bb-rx-pattern-expert {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 640px) {
   .bb-rx-pattern-box {
     flex-wrap: wrap;
     padding: 6px 10px;
-  }
-
-  .bb-rx-pattern-box__input,
-  .bb-rx-pattern-expert {
-    font-size: 16px;
   }
 
   .bb-rx-pattern-box__flags {

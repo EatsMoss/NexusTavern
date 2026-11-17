@@ -220,3 +220,16 @@
   background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-highest));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }
+
+@media (max-width: 767px) {
+  .bb-inline-title__input,
+  .bb-inline-title--md .bb-inline-title__input,
+  .bb-inline-title--sm .bb-inline-title__input {
+    font-size: 16px;
+  }
+
+  .bb-inline-title--badge .bb-inline-title__input {
+    height: 30px;
+    font-size: 16px;
+  }
+}

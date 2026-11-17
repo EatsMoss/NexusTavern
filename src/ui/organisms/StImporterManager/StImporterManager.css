@@ -531,6 +531,13 @@
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
 }
 
+@media (max-width: 767px) {
+  .bb-sti-path-input {
+    height: 44px;
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 640px) {
   .bb-sti-path-row {
     flex-wrap: wrap;
@@ -538,11 +545,6 @@
 
   .bb-sti-path-input-wrap {
     flex: 1 1 100%;
-  }
-
-  .bb-sti-path-input {
-    height: 44px;
-    font-size: 16px;
   }
 
   .bb-sti-cat-row {

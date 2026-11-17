@@ -411,28 +411,8 @@
   }
 }
 
-/* 1. `expanded-single` (1180px – 1679px):
-   In-flow M3 Supporting Pane — max 1 tome open alongside elastic center stage.
-   Zero overlap over chat messages, composer, or TopBar! */
-.bb-app-shell--expanded-single .bb-tome {
-  position: relative;
-  top: auto;
-  bottom: auto;
-  left: auto;
-  right: auto;
-  z-index: 20;
-  opacity: 1;
-}
-
-.bb-app-shell--expanded-single .bb-center-column {
-  flex: 1 1 0%;
-  width: auto;
-  min-width: 0;
-  margin: 0;
-}
-
-/* 2. `medium` (768px – 1179px):
-   Single-column stage + M3 Modal Navigation Drawer with Scrim backdrop */
+/* 1. `medium` (768px up to dual-tome threshold, e.g. < 1680px):
+   Centered single-column chat stage + M3 Modal Navigation Drawers with Scrim backdrop */
 .bb-tome-scrim {
   position: fixed;
   inset: 0;
@@ -447,7 +427,7 @@
   top: 0;
   bottom: 0;
   z-index: 60;
-  width: min(420px, 86vw) !important;
+  width: min(460px, 86vw) !important;
   max-width: calc(100vw - 24px);
   opacity: 1 !important;
   background-color: var(--bb-sheet-bg, var(--bb-page-bg));

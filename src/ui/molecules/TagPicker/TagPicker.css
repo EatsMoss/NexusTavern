@@ -344,7 +344,7 @@
   cursor: pointer;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .bb-tag-pick-pill {
     height: 36px;
   }
