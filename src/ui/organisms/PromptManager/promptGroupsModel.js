@@ -35,6 +35,7 @@ const VOID_HTML_TAGS = new Set([
 ]);
 
 export const NON_GROUPABLE_PROMPT_IDS = new Set(['chatHistory']);
+export const ASSISTANT_PREFILL_PROMPT_ID = '__nexus_assistant_prefill__';
 
 const TRIM_LEADING_WS_AND_BRAILLE_RE = /^[\s\u2800\u200B\uFEFF]+/u;
 const LEADING_PROMPT_EMOJI_RE =
@@ -620,6 +621,34 @@ export function createNewXmlGroupPair(existingPrompts = [], xmlTagRaw = 'prompt_
   return { groupId, xmlTag, openPrompt, closePrompt };
 }
 
+export function buildAssistantPrefillPrompt(oaiData = {}, tokenContext = null) {
+  const content = String(oaiData?.claude_assistant_prefill ?? '');
+  const enabled =
+    typeof oaiData?.assistant_prefill_enabled === 'boolean'
+      ? oaiData.assistant_prefill_enabled
+      : Boolean(content.trim());
+  const prompt = {
+    identifier: ASSISTANT_PREFILL_PROMPT_ID,
+    name: 'Assistant Prefill',
+    role: 'assistant',
+    content,
+    enabled,
+    marker: false,
+    system_prompt: true,
+    isAssistantPrefill: true,
+    injection_position: 0,
+    injection_depth: 0,
+    injection_order: 9999,
+    forbid_overrides: false,
+    injection_trigger: [],
+    bb_icon: '',
+  };
+  return {
+    prompt,
+    tokens: estimatePromptTokens(prompt, tokenContext),
+  };
+}
+
 /**
  * Resolves a lightweight selection descriptor (`{ mode: 'prompt' | 'group', id }`)
  * against the live `orderedPrompts` array, returning `{ mode, id, target, isInherited }`
@@ -629,8 +658,17 @@ export function resolvePromptEditorTarget(
   orderedPrompts = [],
   selection = null,
   tokenContext = null,
+  oaiData = null,
 ) {
   if (!selection || !selection.id) return null;
+  if (selection.mode === 'prompt' && selection.id === ASSISTANT_PREFILL_PROMPT_ID) {
+    return {
+      mode: 'prompt',
+      id: ASSISTANT_PREFILL_PROMPT_ID,
+      target: buildAssistantPrefillPrompt(oaiData || {}, tokenContext).prompt,
+      isInherited: false,
+    };
+  }
   const tree = buildPromptTree(orderedPrompts, tokenContext);
 
   const searchNodes = (nodes, scopeId) => {

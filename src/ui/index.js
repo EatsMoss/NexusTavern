@@ -40,6 +40,10 @@ export { KebabMenu } from './molecules/KebabMenu/KebabMenu.jsx';
 export { MessageDecorator } from './molecules/MessageDecorator/MessageDecorator.jsx';
 export { MessageRecapBox } from './molecules/MessageRecapBox/MessageRecapBox.jsx';
 export { ToggleGroup } from './molecules/ToggleGroup/ToggleGroup.jsx';
+export {
+  IconToggleButton,
+  IconToggleGroup,
+} from './molecules/IconToggleGroup/IconToggleGroup.jsx';
 export { ChipScrollStrip } from './molecules/ChipScrollStrip/ChipScrollStrip.jsx';
 export { TagPicker } from './molecules/TagPicker/TagPicker.jsx';
 export { CharacterCardTile } from './molecules/CharacterCardTile/CharacterCardTile.jsx';
@@ -111,6 +115,8 @@ export { ChatMessageCard } from './organisms/ChatMessageCard/ChatMessageCard.jsx
 export { MultiSelectBar } from './organisms/MultiSelectBar/MultiSelectBar.jsx';
 export { TimelineBranchList } from './organisms/TimelineBranchList/TimelineBranchList.jsx';
 export {
+  ASSISTANT_PREFILL_PROMPT_ID,
+  buildAssistantPrefillPrompt,
   resolvePromptEditorTarget,
   applyEditedPromptToOrdered,
   applyEditedGroupToOrdered,

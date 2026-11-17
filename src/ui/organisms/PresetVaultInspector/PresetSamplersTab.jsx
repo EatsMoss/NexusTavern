@@ -219,7 +219,7 @@ export function PresetSamplersTab({
     <>
       <FolderCard
         title="Chat Settings (Context & Length)"
-        subtitle="Context window budget, response length & streaming"
+        subtitle="Context window budget & max response length"
         icon="sliders"
         defaultOpen
       >
@@ -242,7 +242,7 @@ export function PresetSamplersTab({
           label="Context Size (Tokens)"
           value={Math.min(2000000, Number(oaiData.openai_max_context ?? 16384))}
           min={512}
-          max={oaiData.max_context_unlocked ? 2000000 : 200000}
+          max={2000000}
           inputMax={2000000}
           step={512}
           defaultValue={16384}
@@ -250,9 +250,7 @@ export function PresetSamplersTab({
           onChange={(val) =>
             patchOaiField?.({
               openai_max_context: val,
-              ...(val > 200000 && !oaiData.max_context_unlocked
-                ? { max_context_unlocked: true }
-                : {}),
+              max_context_unlocked: true,
             })
           }
         />
@@ -260,7 +258,7 @@ export function PresetSamplersTab({
           label="Max Response Length (Tokens)"
           value={Math.min(256000, Number(oaiData.openai_max_tokens ?? 1000))}
           min={32}
-          max={oaiData.max_context_unlocked ? 256000 : 131072}
+          max={256000}
           inputMax={256000}
           step={32}
           defaultValue={1024}
@@ -268,23 +266,9 @@ export function PresetSamplersTab({
           onChange={(val) =>
             patchOaiField?.({
               openai_max_tokens: val,
-              ...(val > 131072 && !oaiData.max_context_unlocked
-                ? { max_context_unlocked: true }
-                : {}),
+              max_context_unlocked: true,
             })
           }
-        />
-        <Switch
-          checked={Boolean(oaiData.max_context_unlocked ?? false)}
-          onChange={(val) => patchOaiField?.({ max_context_unlocked: val })}
-          label="Unlocked Context Size"
-          description="Expand context slider up to 2,000,000 tokens and max output up to 256,000 tokens"
-        />
-        <Switch
-          checked={Boolean(oaiData.stream_openai ?? true)}
-          onChange={(val) => patchOaiField?.({ stream_openai: val })}
-          label="Streaming"
-          description="Stream tokens incrementally as they are generated"
         />
         {caps.samplers.service_tier && (
           <Dropdown
@@ -452,13 +436,6 @@ export function PresetSamplersTab({
             onChange={(val) => patchOaiField?.({ verbosity: val })}
           />
         )}
-
-        <Switch
-          checked={Boolean(oaiData.show_thoughts ?? true)}
-          onChange={(val) => patchOaiField?.({ show_thoughts: val })}
-          label="Request Model Reasoning / Thoughts"
-          description="Include thinking process blocks when supported by the model"
-        />
       </FolderCard>
 
       <FolderCard
@@ -491,13 +468,6 @@ export function PresetSamplersTab({
           }}
         />
 
-        <Switch
-          checked={Boolean(oaiData.squash_system_messages ?? false)}
-          onChange={(val) => patchOaiField?.({ squash_system_messages: val })}
-          label="Squash System Messages"
-          description="Combine consecutive system prompts into a single block (excluding example dialogues)"
-        />
-
         <Dropdown
           label="Continue Postfix"
           hint="Separator inserted before the next chunk when continuing an assistant message."
@@ -515,15 +485,6 @@ export function PresetSamplersTab({
           description="Send the last message as an assistant turn instead of appending a system continue nudge"
         />
 
-        <Switch
-          checked={mediaInliningEnabled}
-          onChange={(val) =>
-            patchOaiField?.({ media_inlining: val, image_inlining: val })
-          }
-          label="Send Inline Media"
-          description="Attach chat images directly in prompts when supported by the model"
-        />
-
         {mediaInliningEnabled && (
           <Dropdown
             label="Inline Image Quality"
@@ -532,15 +493,6 @@ export function PresetSamplersTab({
             searchable={false}
             allowStars={false}
             onChange={(val) => patchOaiField?.({ inline_image_quality: val })}
-          />
-        )}
-
-        {caps.samplers.web_search && (
-          <Switch
-            checked={Boolean(oaiData.enable_web_search ?? false)}
-            onChange={(val) => patchOaiField?.({ enable_web_search: val })}
-            label="Enable Web Search"
-            description="Allow backend web search grounding when supported by the provider"
           />
         )}
       </FolderCard>

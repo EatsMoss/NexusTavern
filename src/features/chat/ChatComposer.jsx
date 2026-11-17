@@ -21,7 +21,7 @@ import {
   ConnectionModelPicker,
   PersonaPicker,
   AttachmentTray,
-  ConsoleToggleButton,
+  IconToggleGroup,
   createAttachmentDraft,
   revokeAttachmentDraft,
 } from '@ui/index.js';
@@ -63,6 +63,13 @@ export const ChatComposer = memo(
       onCloseEmoji,
       consoleOpen = false,
       onToggleConsole,
+      webSearchEnabled = false,
+      requestReasoningEnabled = true,
+      sendInlineMediaEnabled = true,
+      streamingEnabled = true,
+      systemPromptEnabled = true,
+      presetTogglesDisabled = false,
+      onPatchOpenaiData,
       onSendMessage,
       onStopGeneration,
       modelLabel = 'No Model Selected',
@@ -435,6 +442,35 @@ export const ChatComposer = memo(
       dispatchSubmit();
     };
 
+    const handleBottomEdgePointerDown = useCallback(
+      (e) => {
+        if (consoleOpen) return;
+        if (e.button !== undefined && e.button !== 0) return;
+        const startY = e.clientY;
+        let opened = false;
+
+        const handleMove = (moveEvt) => {
+          if (opened) return;
+          if (startY - moveEvt.clientY >= 14) {
+            opened = true;
+            onToggleConsole?.();
+            cleanup();
+          }
+        };
+
+        const cleanup = () => {
+          window.removeEventListener('pointermove', handleMove);
+          window.removeEventListener('pointerup', cleanup);
+          window.removeEventListener('pointercancel', cleanup);
+        };
+
+        window.addEventListener('pointermove', handleMove);
+        window.addEventListener('pointerup', cleanup);
+        window.addEventListener('pointercancel', cleanup);
+      },
+      [consoleOpen, onToggleConsole],
+    );
+
     return (
       <form
         className={[
@@ -648,14 +684,73 @@ export const ChatComposer = memo(
               />
 
               {!isCompact && (
-                <ConsoleToggleButton
-                  open={consoleOpen}
-                  onClick={onToggleConsole}
-                  title={
-                    consoleOpen
-                      ? 'Hide live output console'
-                      : 'Open live output console (prompts, LLM outputs & workspace logs)'
-                  }
+                <IconToggleGroup
+                  variant="ghost"
+                  collapsible
+                  defaultExpanded={false}
+                  storageKey="bb_composer_toggles_expanded_v1"
+                  expandTooltip="Show generation toggles"
+                  collapseTooltip="Hide generation toggles"
+                  ariaLabel="Preset generation toggles"
+                  items={[
+                    {
+                      id: 'web-search',
+                      icon: 'globe',
+                      label: 'Web Search',
+                      active: webSearchEnabled,
+                      disabled: presetTogglesDisabled,
+                      tooltip: `Web Search: ${webSearchEnabled ? 'On' : 'Off'} — allow provider web search grounding`,
+                      onToggle: (next) =>
+                        onPatchOpenaiData?.({ enable_web_search: next }),
+                    },
+                    {
+                      id: 'request-reasoning',
+                      icon: 'lightbulb',
+                      label: 'Request Reasoning',
+                      active: requestReasoningEnabled,
+                      disabled: presetTogglesDisabled,
+                      tooltip: `Request Reasoning: ${requestReasoningEnabled ? 'On' : 'Off'} — request model thinking blocks`,
+                      onToggle: (next) =>
+                        onPatchOpenaiData?.({ show_thoughts: next }),
+                    },
+                    {
+                      id: 'inline-media',
+                      icon: 'image',
+                      label: 'Send Inline Media',
+                      active: sendInlineMediaEnabled,
+                      disabled: presetTogglesDisabled,
+                      tooltip: `Send Inline Media: ${sendInlineMediaEnabled ? 'On' : 'Off'} — attach chat images in prompts`,
+                      onToggle: (next) =>
+                        onPatchOpenaiData?.({
+                          media_inlining: next,
+                          image_inlining: next,
+                        }),
+                    },
+                    {
+                      id: 'streaming',
+                      icon: 'bolt',
+                      label: 'Streaming',
+                      active: streamingEnabled,
+                      disabled: presetTogglesDisabled,
+                      tooltip: `Streaming: ${streamingEnabled ? 'On' : 'Off'} — stream tokens incrementally`,
+                      onToggle: (next) =>
+                        onPatchOpenaiData?.({ stream_openai: next }),
+                    },
+                    {
+                      id: 'system-prompt',
+                      icon: 'terminal',
+                      label: 'Use System Prompt',
+                      active: systemPromptEnabled,
+                      disabled: presetTogglesDisabled,
+                      tooltip: `Use System Prompt: ${systemPromptEnabled ? 'On' : 'Off'} — send leading system instructions in native system role`,
+                      onToggle: (next) =>
+                        onPatchOpenaiData?.({
+                          use_sysprompt: next,
+                          claude_use_sysprompt: next,
+                          use_makersuite_sysprompt: next,
+                        }),
+                    },
+                  ]}
                 />
               )}
             </div>
@@ -679,6 +774,24 @@ export const ChatComposer = memo(
               onDuplicatePersona={onDuplicatePersona}
               onDeletePersona={onDeletePersona}
             />
+          </div>
+        )}
+
+        {!consoleOpen && (
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Pull up or double-click bottom edge to open live console"
+            title="Drag up or double-click bottom edge to open console"
+            className="bb-chat-viewport__composer-edge"
+            onDoubleClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleConsole?.();
+            }}
+            onPointerDown={handleBottomEdgePointerDown}
+          >
+            <span className="bb-chat-viewport__composer-edge-bar" aria-hidden="true" />
           </div>
         )}
       </form>

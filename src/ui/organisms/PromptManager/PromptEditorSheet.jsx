@@ -17,6 +17,7 @@ import { InlineEditableTitle } from '../../molecules/InlineEditableTitle/InlineE
 import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor.jsx';
 import { useViewport } from '@core/hooks/useViewport.js';
 import {
+  ASSISTANT_PREFILL_PROMPT_ID,
   sanitizeXmlTagName,
   estimatePromptTokens,
   normalizePromptNameAndEmoji,
@@ -284,8 +285,12 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
   }
 
   const isMarker = mode === 'prompt' && Boolean(draft.marker);
+  const isAssistantPrefill =
+    mode === 'prompt' &&
+    Boolean(draft.isAssistantPrefill || draft.identifier === ASSISTANT_PREFILL_PROMPT_ID);
   const canResetName =
     mode === 'prompt' &&
+    !isAssistantPrefill &&
     Boolean(draft.defaultName) &&
     draft.name !== draft.defaultName;
 
@@ -350,69 +355,58 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
           />
         )}
         <div className="bb-pm-sheet__icon-slot">
-          <button
-            ref={emojiTriggerRef}
-            type="button"
-            className="bb-pm-sheet__emoji-btn"
-            title="Choose emoji icon"
-            aria-label="Choose emoji icon"
-            onClick={() => {
-              if (!emojiPickerOpen && typeof document !== 'undefined') {
-                document.activeElement?.blur?.();
-              }
-              setEmojiPickerOpen((v) => !v);
-            }}
-          >
-            {draft.bb_icon ? (
-              <span className="bb-pm-sheet__emoji-glyph">{draft.bb_icon}</span>
-            ) : (
-              <Icon
-                name={mode === 'group' ? 'folder' : isMarker ? 'pin' : 'smile'}
-                size={20}
+          {isAssistantPrefill ? (
+            <span
+              className="bb-pm-sheet__emoji-btn"
+              style={{ cursor: 'default' }}
+              title="Pinned Assistant Prefill"
+            >
+              <Icon name="editNote" size={20} />
+            </span>
+          ) : (
+            <>
+              <button
+                ref={emojiTriggerRef}
+                type="button"
+                className="bb-pm-sheet__emoji-btn"
+                title="Choose emoji icon"
+                aria-label="Choose emoji icon"
+                onClick={() => {
+                  if (!emojiPickerOpen && typeof document !== 'undefined') {
+                    document.activeElement?.blur?.();
+                  }
+                  setEmojiPickerOpen((v) => !v);
+                }}
+              >
+                {draft.bb_icon ? (
+                  <span className="bb-pm-sheet__emoji-glyph">{draft.bb_icon}</span>
+                ) : (
+                  <Icon
+                    name={mode === 'group' ? 'folder' : isMarker ? 'pin' : 'smile'}
+                    size={20}
+                  />
+                )}
+              </button>
+              <EmojiPicker
+                open={emojiPickerOpen}
+                onOpenChange={setEmojiPickerOpen}
+                anchorRef={emojiTriggerRef}
+                placement="bottom-start"
+                selectedEmoji={draft.bb_icon || ''}
+                allowClear={Boolean(draft.bb_icon)}
+                closeOnSelect
+                onClear={() => setDraft((prev) => ({ ...prev, bb_icon: '' }))}
+                onSelect={(em) => setDraft((prev) => ({ ...prev, bb_icon: em }))}
               />
-            )}
-          </button>
-          <EmojiPicker
-            open={emojiPickerOpen}
-            onOpenChange={setEmojiPickerOpen}
-            anchorRef={emojiTriggerRef}
-            placement="bottom-start"
-            selectedEmoji={draft.bb_icon || ''}
-            allowClear={Boolean(draft.bb_icon)}
-            closeOnSelect
-            onClear={() => setDraft((prev) => ({ ...prev, bb_icon: '' }))}
-            onSelect={(em) => setDraft((prev) => ({ ...prev, bb_icon: em }))}
-          />
+            </>
+          )}
         </div>
 
         <div className="bb-pm-sheet__head-main">
-          <InlineEditableTitle
-            value={mode === 'group' ? cleanXmlTag : draft.name || ''}
-            formatDisplay={mode === 'group' ? (val) => `<${val}>` : null}
-            onChange={handleTitleChange}
-            placeholder={mode === 'group' ? 'prompt_group' : 'Unnamed Prompt'}
-            size="lg"
-            className={mode === 'group' ? 'bb-pm-sheet__group-title' : ''}
-            editTooltip={
-              mode === 'group'
-                ? 'Click to rename XML group tag (auto-converted to lowercase)'
-                : 'Click to rename prompt'
-            }
-            trailing={
+          {isAssistantPrefill ? (
+            <div className="bb-pm-sheet__static-title-row">
+              <span className="bb-pm-sheet__static-title">Assistant Prefill</span>
               <div className="bb-pm-sheet__head-actions">
-                {canResetName && (
-                  <Button
-                    variant="b2"
-                    size="sm"
-                    icon="refresh"
-                    title={`Restore default name: "${draft.defaultName}"`}
-                    onClick={() =>
-                      setDraft((prev) => ({ ...prev, name: prev.defaultName }))
-                    }
-                  >
-                    Reset
-                  </Button>
-                )}
                 {isMobile && isDirty && (
                   <Button
                     variant="b1"
@@ -436,8 +430,61 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                   />
                 )}
               </div>
-            }
-          />
+            </div>
+          ) : (
+            <InlineEditableTitle
+              value={mode === 'group' ? cleanXmlTag : draft.name || ''}
+              formatDisplay={mode === 'group' ? (val) => `<${val}>` : null}
+              onChange={handleTitleChange}
+              placeholder={mode === 'group' ? 'prompt_group' : 'Unnamed Prompt'}
+              size="lg"
+              className={mode === 'group' ? 'bb-pm-sheet__group-title' : ''}
+              editTooltip={
+                mode === 'group'
+                  ? 'Click to rename XML group tag (auto-converted to lowercase)'
+                  : 'Click to rename prompt'
+              }
+              trailing={
+                <div className="bb-pm-sheet__head-actions">
+                  {canResetName && (
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="refresh"
+                      title={`Restore default name: "${draft.defaultName}"`}
+                      onClick={() =>
+                        setDraft((prev) => ({ ...prev, name: prev.defaultName }))
+                      }
+                    >
+                      Reset
+                    </Button>
+                  )}
+                  {isMobile && isDirty && (
+                    <Button
+                      variant="b1"
+                      size="sm"
+                      emphasis="filled"
+                      icon="check"
+                      title="Apply prompt changes"
+                      onClick={handleApply}
+                    >
+                      Save
+                    </Button>
+                  )}
+                  {!isMobile && onClose && (
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="collapse"
+                      active
+                      title="Close prompt editor and return to chat"
+                      onClick={onClose}
+                    />
+                  )}
+                </div>
+              }
+            />
+          )}
 
           <div className="bb-pm-sheet__telemetry">
             {mode === 'group' ? (
@@ -464,6 +511,17 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
                 <span className="bb-pm-sheet__mono-id">ID: {draft.identifier}</span>
               </>
+            ) : isAssistantPrefill ? (
+              <>
+                <span className="bb-pm-sheet__telemetry-item" title="Estimated prefill tokens">
+                  Tokens <strong>~{tokenCount.toLocaleString()}</strong>
+                </span>
+                <span className="bb-pm-sheet__telemetry-dot">·</span>
+                <span className="bb-pm-sheet__pill">Assistant</span>
+                <span className="bb-pm-sheet__pill bb-pm-sheet__pill--subtle">
+                  Pinned at End
+                </span>
+              </>
             ) : (
               <>
                 <span className="bb-pm-sheet__telemetry-item" title="Estimated prompt tokens">
@@ -484,7 +542,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       </header>
 
       {/* 2. COMPACT TOP SETTINGS STRIP */}
-      {!isMarker && (
+      {!isMarker && !isAssistantPrefill && (
         <section
           className={`bb-pm-sheet__settings ${isInherited ? 'is-inherited' : ''}`}
           aria-label="Prompt delivery settings"
@@ -650,7 +708,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
         ) : (
           <div className="bb-pm-sheet__editor-fill">
             <MarkdownEditor
-              label="Prompt Content"
+              label={isAssistantPrefill ? 'Assistant Prefill Content' : 'Prompt Content'}
               headerActions={
                 <span className="bb-caption-text">
                   Supports <code>{'{{char}}'}</code>, <code>{'{{user}}'}</code> &amp; Markdown
@@ -659,7 +717,11 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               fillHeight
               value={draft.content || ''}
               onChange={(val) => setDraft((prev) => ({ ...prev, content: val }))}
-              placeholder="Write system instructions, style guidelines, or in-chat prompt content..."
+              placeholder={
+                isAssistantPrefill
+                  ? 'Optional assistant response starter injected at the very end of the prompt...'
+                  : 'Write system instructions, style guidelines, or in-chat prompt content...'
+              }
             />
           </div>
         )}

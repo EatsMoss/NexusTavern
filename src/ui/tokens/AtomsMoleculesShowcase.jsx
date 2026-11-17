@@ -14,6 +14,7 @@ import {
   OverlayScrollArea,
   TagChip,
   ToggleGroup,
+  IconToggleGroup,
   ChipScrollStrip,
   TagPicker,
   CharacterCardTile,
@@ -89,6 +90,12 @@ export function AtomsMoleculesShowcase() {
   );
   const [streamingEnabled, setStreamingEnabled] = useState(true);
   const [promptCacheEnabled, setPromptCacheEnabled] = useState(true);
+  const [demoPresetQuickFlags, setDemoPresetQuickFlags] = useState({
+    webSearch: false,
+    reasoning: true,
+    inlineMedia: true,
+    streaming: true,
+  });
   const [temperature, setTemperature] = useState(1.05);
   const [minP, setMinP] = useState(0.08);
   const [contextTokens, setContextTokens] = useState(16384);
@@ -1091,6 +1098,61 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
+        title="IconToggleGroup (M3 Ghost & Tonal Multi-Toggle Icons)"
+        subtitle="Reusable M3 multi-toggle buttons with portal Tooltips (variant='ghost' matches ConsoleToggleButton in ChatComposer)"
+        icon="sliders"
+        defaultOpen
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingTop: 8 }}>
+          <IconToggleGroup
+            variant="ghost"
+            ariaLabel="Preset quick toggles demo"
+            items={[
+              {
+                id: 'web-search',
+                icon: 'globe',
+                label: 'Web Search',
+                active: demoPresetQuickFlags.webSearch,
+                onToggle: (next) =>
+                  setDemoPresetQuickFlags((p) => ({ ...p, webSearch: next })),
+              },
+              {
+                id: 'request-reasoning',
+                icon: 'lightbulb',
+                label: 'Request Reasoning',
+                active: demoPresetQuickFlags.reasoning,
+                onToggle: (next) =>
+                  setDemoPresetQuickFlags((p) => ({ ...p, reasoning: next })),
+              },
+              {
+                id: 'inline-media',
+                icon: 'image',
+                label: 'Send Inline Media',
+                active: demoPresetQuickFlags.inlineMedia,
+                onToggle: (next) =>
+                  setDemoPresetQuickFlags((p) => ({ ...p, inlineMedia: next })),
+              },
+              {
+                id: 'streaming',
+                icon: 'bolt',
+                label: 'Streaming',
+                active: demoPresetQuickFlags.streaming,
+                onToggle: (next) =>
+                  setDemoPresetQuickFlags((p) => ({ ...p, streaming: next })),
+              },
+            ]}
+          />
+          <span className="bb-caption-text">
+            Active:{' '}
+            {Object.entries(demoPresetQuickFlags)
+              .filter(([, v]) => v)
+              .map(([k]) => k)
+              .join(', ') || 'none'}
+          </span>
+        </div>
+      </FolderCard>
+
+      <FolderCard
         title="ScenarioBindingBar & ScenarioLinkActionButton (Preset ↔ Scenario Bindings)"
         subtitle="M3 circular row-tail link button (with +N badge) and tonal bound-scenarios chip strip"
         icon="link"
@@ -1127,6 +1189,7 @@ export function AtomsMoleculesShowcase() {
           </div>
 
           <ScenarioBindingBar
+            defaultOpen
             entityName="NexusTavern Prose v3"
             linkedScenarios={demoBindScenarios.filter((s) =>
               demoBoundAvatars.includes(s.avatar),

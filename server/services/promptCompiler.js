@@ -1005,7 +1005,12 @@ export function compileChatPrompt({
     }
   }
 
-  const prefill = resolveMacros(String(oaiData.claude_assistant_prefill || ''), macroCtx).trim();
+  const rawPrefill = String(oaiData.claude_assistant_prefill || '');
+  const isPrefillEnabled =
+    typeof oaiData.assistant_prefill_enabled === 'boolean'
+      ? oaiData.assistant_prefill_enabled
+      : Boolean(rawPrefill.trim());
+  const prefill = isPrefillEnabled ? resolveMacros(rawPrefill, macroCtx).trim() : '';
   if (prefill && !(continueMode && continuePrefill)) {
     compiledMessages.push({
       role: 'assistant',
@@ -1016,9 +1021,7 @@ export function compileChatPrompt({
     });
   }
 
-  if (oaiData.squash_system_messages) {
-    compiledMessages = squashConsecutiveSystemMessages(compiledMessages);
-  }
+  compiledMessages = squashConsecutiveSystemMessages(compiledMessages);
 
   const postProcessingMode = String(oaiData.custom_prompt_post_processing || '').trim();
   if (postProcessingMode) {
@@ -1031,6 +1034,12 @@ export function compileChatPrompt({
   )
     .trim()
     .toLowerCase();
+  const unifiedUseSysprompt = Boolean(
+    oaiData.use_sysprompt ??
+      oaiData.claude_use_sysprompt ??
+      oaiData.use_makersuite_sysprompt ??
+      true,
+  );
 
   return {
     elapsedMs: Number((performance.now() - t0).toFixed(2)),
@@ -1053,8 +1062,9 @@ export function compileChatPrompt({
       seed: Number(oaiData.seed ?? -1),
       max_tokens: maxTokens,
       max_context: maxContext,
-      claude_use_sysprompt: Boolean(oaiData.claude_use_sysprompt ?? true),
-      use_makersuite_sysprompt: Boolean(oaiData.use_makersuite_sysprompt ?? true),
+      use_sysprompt: unifiedUseSysprompt,
+      claude_use_sysprompt: unifiedUseSysprompt,
+      use_makersuite_sysprompt: unifiedUseSysprompt,
       reasoning_effort: rawReasoningEffort || 'auto',
       verbosity: String(oaiData.verbosity || 'auto')
         .trim()

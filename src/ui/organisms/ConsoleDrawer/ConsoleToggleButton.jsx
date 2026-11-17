@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './ConsoleToggleButton.css';
 
 /**
@@ -13,12 +14,11 @@ export function ConsoleToggleButton({
   className = '',
 }) {
   const iconOnly = !label;
-  return (
+  const btn = (
     <button
       type="button"
       onClick={onClick}
-      title={title}
-      aria-label={label || 'Toggle output console'}
+      aria-label={label || title || 'Toggle output console'}
       aria-expanded={open}
       className={[
         'bb-console-toggle-btn',
@@ -33,4 +33,7 @@ export function ConsoleToggleButton({
       {label && <span>{label}</span>}
     </button>
   );
+
+  if (!title) return btn;
+  return <Tooltip content={title}>{btn}</Tooltip>;
 }

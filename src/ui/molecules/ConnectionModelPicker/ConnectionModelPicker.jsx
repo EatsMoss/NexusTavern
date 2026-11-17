@@ -434,8 +434,11 @@ export function ConnectionModelPicker({
               {activeConn.aliveKeysCount === 0 ? 'DEAD' : `!${activeConn.deadKeysCount}`}
             </span>
           )}
-          <Icon name="chevronDown" size={13} className="bb-conn-picker__chevron" />
         </button>
+
+        <span className="bb-conn-picker__sep" aria-hidden="true">
+          |
+        </span>
 
         <button
           type="button"
@@ -447,7 +450,6 @@ export function ConnectionModelPicker({
           onClick={() => setOpenPane((prev) => (prev === 'model' ? null : 'model'))}
         >
           <span className="bb-conn-picker__seg-text">{displayModelLabel}</span>
-          <Icon name="chevronDown" size={13} className="bb-conn-picker__chevron" />
         </button>
       </div>
 

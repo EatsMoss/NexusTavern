@@ -1,0 +1,124 @@
+/* ==========================================================================
+   NEXUSTAVERN UI — M3 ICON TOGGLE BUTTON & MULTI-TOGGLE GROUP
+   Circular 1:1 M3 Outlined/Tonal unselected -> Filled Tonal selected states
+   ========================================================================== */
+
+.bb-icon-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.bb-icon-toggle-btn {
+  appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--bb-control-height-md);
+  height: var(--bb-control-height-md);
+  min-width: var(--bb-control-height-md);
+  min-height: var(--bb-control-height-md);
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container));
+  color: var(--md-sys-color-on-surface-muted);
+  box-shadow: var(--md-sys-elevation-1);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.bb-icon-toggle-btn--sm {
+  width: var(--bb-control-height-sm);
+  height: var(--bb-control-height-sm);
+  min-width: var(--bb-control-height-sm);
+  min-height: var(--bb-control-height-sm);
+}
+
+.bb-icon-toggle-btn--lg {
+  width: var(--bb-control-height-lg);
+  height: var(--bb-control-height-lg);
+  min-width: var(--bb-control-height-lg);
+  min-height: var(--bb-control-height-lg);
+}
+
+.bb-icon-toggle-btn:hover:not(:disabled):not(.is-active) {
+  background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-high));
+  border-color: var(--bb-btn-hover-border, var(--md-sys-color-outline));
+  color: var(--md-sys-color-on-surface);
+}
+
+.bb-icon-toggle-btn.is-active {
+  background: var(--md-sys-color-primary-container);
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.bb-icon-toggle-btn.is-active:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 82%,
+    var(--md-sys-color-primary)
+  );
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.bb-icon-toggle-group--ghost {
+  gap: 2px;
+}
+
+.bb-icon-toggle-btn--ghost {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  transition: color 140ms ease, opacity 140ms ease;
+}
+
+.bb-icon-toggle-btn--ghost:hover:not(:disabled):not(.is-active) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-icon-toggle-btn--ghost.is-active,
+.bb-icon-toggle-btn--ghost.is-active:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+.bb-icon-toggle-group__chevron {
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.bb-icon-toggle-group__chevron.is-expanded {
+  transform: rotate(180deg);
+}
+
+.bb-icon-toggle-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--md-sys-color-primary);
+}
+
+.bb-icon-toggle-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}

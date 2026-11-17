@@ -22,6 +22,7 @@ import {
   resolveCharacterBoundPreset,
 } from '@core/presets/presetsApi.js';
 import {
+  ASSISTANT_PREFILL_PROMPT_ID,
   applyEditedPromptToOrdered,
   applyEditedGroupToOrdered,
 } from '@ui/index.js';
@@ -644,7 +645,8 @@ export function usePresetsWorkspace({
         nextSelection.mode === editingPromptSelection.mode &&
         (nextSelection.mode === 'group'
           ? nextSelection.groupId === editingPromptSelection.groupId
-          : nextSelection.identifier === editingPromptSelection.identifier);
+          : (nextSelection.id ?? nextSelection.identifier) ===
+            (editingPromptSelection.id ?? editingPromptSelection.identifier));
       if (isSamePrompt) return;
 
       runWithWorkspaceUnsavedGuard(
@@ -683,9 +685,32 @@ export function usePresetsWorkspace({
     ],
   );
 
+  const handlePatchOpenaiData = useCallback((patch) => {
+    if (!patch || typeof patch !== 'object') return;
+    setActiveOpenaiDoc((prev) =>
+      prev ? { ...prev, data: { ...(prev.data || {}), ...patch } } : prev,
+    );
+  }, []);
+
   const handleSaveEditedPromptInDoc = useCallback((updatedPrompt) => {
     setActiveOpenaiDoc((prev) => {
       if (!prev) return prev;
+      if (updatedPrompt?.identifier === ASSISTANT_PREFILL_PROMPT_ID) {
+        const nextContent = String(updatedPrompt.content ?? '');
+        const prevContent = String(prev.data?.claude_assistant_prefill ?? '');
+        const shouldAutoEnable =
+          !prevContent.trim() &&
+          nextContent.trim().length > 0 &&
+          prev.data?.assistant_prefill_enabled === undefined;
+        return {
+          ...prev,
+          data: {
+            ...(prev.data || {}),
+            claude_assistant_prefill: nextContent,
+            ...(shouldAutoEnable ? { assistant_prefill_enabled: true } : {}),
+          },
+        };
+      }
       return {
         ...prev,
         orderedPrompts: applyEditedPromptToOrdered(prev.orderedPrompts || [], updatedPrompt),
@@ -741,6 +766,7 @@ export function usePresetsWorkspace({
     handleUnbindAllCharactersFromPreset,
     handleRefreshActivePresetScripts,
     handleChangeEditingPromptSelection,
+    handlePatchOpenaiData,
     handleSaveEditedPromptInDoc,
     handleSaveEditedGroupInDoc,
   };

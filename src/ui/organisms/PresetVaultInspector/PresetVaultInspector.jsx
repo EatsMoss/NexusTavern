@@ -1,6 +1,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
@@ -97,7 +98,6 @@ export function PresetVaultInspector({
   onSaveTextgenDoc,
   aiSubTab: controlledAiSubTab,
   onChangeAiSubTab,
-  presetStatusMsg = '',
   savingPreset = false,
   loadingPreset = false,
   promptTokenContext = null,
@@ -339,7 +339,8 @@ export function PresetVaultInspector({
           )}
 
           <Dropdown
-              label="Chat Completion Preset"
+              label="Chat Completion Presets"
+              labelMeta={currentList.length}
               options={currentList.map((item) => {
                 const ts = formatPresetTimestamp(item);
                 return {
@@ -359,6 +360,7 @@ export function PresetVaultInspector({
                 };
               })}
               value={currentSelectedName || ''}
+              triggerSuffix={isPresetDirty ? '· unsaved edits' : ''}
               onChange={handleRequestSwitchPreset}
               starredValues={starredPresets}
               onToggleStar={(val) => onToggleStarPreset?.(val, currentCategory)}
@@ -379,6 +381,42 @@ export function PresetVaultInspector({
               }
               enableBulkEdit
               onBulkDelete={(names) => onBulkDeletePresets?.(currentCategory, names)}
+              triggerAction={
+                <div className="bb-preset-action-group">
+                  {isPresetDirty && (
+                    <Tooltip content="Revert unsaved edits">
+                      <Button
+                        variant="b2"
+                        size="md"
+                        icon="undo"
+                        aria-label="Revert unsaved edits"
+                        onClick={() => onRevertPreset?.(currentCategory, currentSelectedName)}
+                      />
+                    </Tooltip>
+                  )}
+                  <Tooltip
+                    content={
+                      savingPreset
+                        ? 'Saving preset...'
+                        : 'Save changes to active preset file'
+                    }
+                  >
+                    <Button
+                      variant="b2"
+                      size="md"
+                      icon="save"
+                      disabled={savingPreset}
+                      aria-label={
+                        savingPreset
+                          ? 'Saving preset'
+                          : 'Save changes to active preset file'
+                      }
+                      onClick={isOpenai ? onSaveOpenaiDoc : onSaveTextgenDoc}
+                    />
+                  </Tooltip>
+                  <KebabMenu size="md" items={manageMenuItems} title="More preset actions" />
+                </div>
+              }
               renderTriggerTail={() => {
                 const selectedBound =
                   boundScenariosByPreset.get(currentSelectedName) || [];
@@ -428,73 +466,6 @@ export function PresetVaultInspector({
                 );
               }}
             />
-
-            {currentSelectedName && (
-              <ScenarioBindingBar
-                entityName={currentSelectedName}
-                linkedScenarios={boundScenariosByPreset.get(currentSelectedName) || []}
-                availableScenarios={enrichedAvailableScenarios}
-                activeScenario={effectiveActiveScenario}
-                activeScenarioBoundOther={(() => {
-                  const activeAv =
-                    effectiveActiveScenario?.avatar || effectiveActiveScenario?.id || '';
-                  const cur = activeAv ? characterBindings?.[activeAv] || '' : '';
-                  return cur && cur !== currentSelectedName ? cur : '';
-                })()}
-                onBindScenario={(av) =>
-                  onBindCharacterPreset?.(av, currentSelectedName)
-                }
-                onUnbindScenario={(av) => onBindCharacterPreset?.(av, null)}
-                onUnbindAll={
-                  onUnbindAllCharactersFromPreset
-                    ? () => onUnbindAllCharactersFromPreset(currentSelectedName)
-                    : undefined
-                }
-                onSelectScenario={onSelectCharacter}
-              />
-            )}
-          <div className="bb-preset-action-row">
-            <div className="bb-preset-action-status">
-              {isPresetDirty ? (
-                <span className="bb-preset-dirty-pill">
-                  <span className="bb-preset-dirty-dot" aria-hidden="true" />
-                  <span>Unsaved edits</span>
-                </span>
-              ) : presetStatusMsg ? (
-                <span className="bb-caption-text" style={{ fontSize: 11 }}>
-                  {presetStatusMsg}
-                </span>
-              ) : (
-                <span className="bb-caption-text" style={{ fontSize: 11 }}>
-                  {currentList.length} presets · drop .json to import
-                </span>
-              )}
-            </div>
-
-            <div className="bb-preset-action-group">
-              {isPresetDirty && (
-                <Button
-                  variant="b2"
-                  size="sm"
-                  icon="undo"
-                  title="Revert unsaved edits"
-                  onClick={() => onRevertPreset?.(currentCategory, currentSelectedName)}
-                />
-              )}
-              <Button
-                variant="b1"
-                size="sm"
-                emphasis={isPresetDirty ? 'filled' : 'tonal'}
-                icon="check"
-                disabled={savingPreset}
-                onClick={isOpenai ? onSaveOpenaiDoc : onSaveTextgenDoc}
-                title="Save changes to active preset file"
-              >
-                {savingPreset ? 'Saving...' : 'Save'}
-              </Button>
-              <KebabMenu items={manageMenuItems} title="More preset actions" />
-            </div>
-          </div>
         </section>
 
         <BookmarkRibbons
@@ -503,6 +474,31 @@ export function PresetVaultInspector({
           activeId={aiSubTab}
           onChange={handleSelectAiSubTab}
         />
+
+        {currentSelectedName && (
+          <ScenarioBindingBar
+            entityName={currentSelectedName}
+            linkedScenarios={boundScenariosByPreset.get(currentSelectedName) || []}
+            availableScenarios={enrichedAvailableScenarios}
+            activeScenario={effectiveActiveScenario}
+            activeScenarioBoundOther={(() => {
+              const activeAv =
+                effectiveActiveScenario?.avatar || effectiveActiveScenario?.id || '';
+              const cur = activeAv ? characterBindings?.[activeAv] || '' : '';
+              return cur && cur !== currentSelectedName ? cur : '';
+            })()}
+            onBindScenario={(av) =>
+              onBindCharacterPreset?.(av, currentSelectedName)
+            }
+            onUnbindScenario={(av) => onBindCharacterPreset?.(av, null)}
+            onUnbindAll={
+              onUnbindAllCharactersFromPreset
+                ? () => onUnbindAllCharactersFromPreset(currentSelectedName)
+                : undefined
+            }
+            onSelectScenario={onSelectCharacter}
+          />
+        )}
 
         {aiSubTab === 'samplers' && (
           <PresetSamplersTab
@@ -522,6 +518,8 @@ export function PresetVaultInspector({
               <PromptManager
                 orderedPrompts={orderedPrompts}
                 unlinkedPrompts={unlinkedPrompts}
+                oaiData={oaiData}
+                onPatchOaiField={patchOaiField}
                 tokenContext={promptTokenContext}
                 activeEditorSelection={editingPromptSelection}
                 onChangeEditorSelection={onChangeEditingPromptSelection}

@@ -64,6 +64,7 @@ function sortDropdownOptions(list, sortMode) {
 
 export function Dropdown({
   label,
+  labelMeta = null,
   hint,
   options = [],
   value,
@@ -85,6 +86,8 @@ export function Dropdown({
   onAssignFolder,
   enableBulkEdit = false,
   onBulkDelete,
+  triggerSuffix = null,
+  triggerAction = null,
   renderTriggerTail,
   renderOptionTail,
   placeholder = 'Select an option...',
@@ -149,10 +152,11 @@ export function Dropdown({
       return;
     }
     const rect = triggerEl.getBoundingClientRect();
+    const wrapRect = wrapRef.current ? wrapRef.current.getBoundingClientRect() : rect;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const width = Math.max(Math.round(rect.width), 240);
-    let left = Math.round(rect.left);
+    const width = Math.max(Math.round(wrapRect.width), 240);
+    let left = Math.round(wrapRect.left);
     if (left + width > vw - 10) left = Math.max(10, vw - width - 10);
     const spaceBelow = vh - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
@@ -565,36 +569,51 @@ export function Dropdown({
 
   return (
     <div ref={wrapRef} className={`bb-dropdown-wrap ${className}`.trim()}>
-      {label && <span className="bb-dropdown-label">{label}</span>}
-      <button
-        ref={triggerRef}
-        type="button"
-        disabled={disabled}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        className={`bb-custom-select-trigger ${isOpen ? 'is-open' : ''}`}
-        onClick={() => {
-          if (disabled) return;
-          if (!isOpen) updatePopoverPosition();
-          setIsOpen((v) => !v);
-        }}
-      >
-        <span className="bb-custom-select-trigger-text">
-          {!multiple && allowStars && selectedOption && starSet.has(selectedOption.value) && (
-            <Icon name="star" size={14} className="bb-custom-select-trigger-star" />
+      {label && (
+        <div className="bb-dropdown-label-row">
+          <span className="bb-dropdown-label">{label}</span>
+          {labelMeta !== null && labelMeta !== undefined && labelMeta !== '' && (
+            <span className="bb-dropdown-label-meta">{labelMeta}</span>
           )}
-          <span>{triggerDisplayText}</span>
-        </span>
-        <span className="bb-custom-select-trigger-right">
-          {multiple && selectedOptions.length > 0 && !renderTriggerTail ? (
-            <span className="bb-custom-select-trigger-count">{selectedOptions.length}</span>
-          ) : null}
-          {renderTriggerTail
-            ? renderTriggerTail(multiple ? selectedOptions : selectedOption)
-            : null}
-          <Icon name="chevronDown" size={16} className="bb-custom-select-trigger-caret" />
-        </span>
-      </button>
+        </div>
+      )}
+      <div className="bb-dropdown-trigger-row">
+        <button
+          ref={triggerRef}
+          type="button"
+          disabled={disabled}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          className={`bb-custom-select-trigger ${isOpen ? 'is-open' : ''}`}
+          onClick={() => {
+            if (disabled) return;
+            if (!isOpen) updatePopoverPosition();
+            setIsOpen((v) => !v);
+          }}
+        >
+          <span className="bb-custom-select-trigger-text">
+            {!multiple && allowStars && selectedOption && starSet.has(selectedOption.value) && (
+              <Icon name="star" size={14} className="bb-custom-select-trigger-star" />
+            )}
+            <span className="bb-custom-select-trigger-label">{triggerDisplayText}</span>
+            {triggerSuffix && (
+              <span className="bb-custom-select-trigger-suffix">{triggerSuffix}</span>
+            )}
+          </span>
+          <span className="bb-custom-select-trigger-right">
+            {multiple && selectedOptions.length > 0 && !renderTriggerTail ? (
+              <span className="bb-custom-select-trigger-count">{selectedOptions.length}</span>
+            ) : null}
+            {renderTriggerTail
+              ? renderTriggerTail(multiple ? selectedOptions : selectedOption)
+              : null}
+            <Icon name="chevronDown" size={16} className="bb-custom-select-trigger-caret" />
+          </span>
+        </button>
+        {triggerAction && (
+          <div className="bb-dropdown-trigger-action">{triggerAction}</div>
+        )}
+      </div>
       {hint && <span className="bb-dropdown-hint">{hint}</span>}
 
       {isOpen &&

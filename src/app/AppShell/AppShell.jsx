@@ -590,8 +590,14 @@ export function AppShell({ serverStatus, onToggleTunnel, tunnelBusy, onRefreshSt
         presets.activeOpenaiDoc?.orderedPrompts || [],
         presets.editingPromptSelection,
         promptTokenContext,
+        presets.activeOpenaiDoc?.data || null,
       ),
-    [presets.activeOpenaiDoc?.orderedPrompts, presets.editingPromptSelection, promptTokenContext],
+    [
+      presets.activeOpenaiDoc?.orderedPrompts,
+      presets.activeOpenaiDoc?.data,
+      presets.editingPromptSelection,
+      promptTokenContext,
+    ],
   );
 
   useEffect(() => {

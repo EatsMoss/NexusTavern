@@ -10,8 +10,11 @@
 }
 
 .bb-persona-picker.is-open .bb-persona-chip {
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+.bb-persona-picker.is-open .bb-persona-chip__avatar {
   border-color: var(--bb-accent-border, var(--md-sys-color-primary));
-  background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-highest));
 }
 
 .bb-persona-picker__overlay {

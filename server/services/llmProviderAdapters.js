@@ -210,6 +210,11 @@ export function calculateGeminiThinkingConfig(
 
 export function buildOpenAiPayload(target, compiled, caps, continueMode = false) {
   const { samplers } = compiled;
+  const useSysPrompt =
+    samplers.use_sysprompt !== undefined
+      ? samplers.use_sysprompt !== false
+      : samplers.claude_use_sysprompt !== false &&
+        samplers.use_makersuite_sysprompt !== false;
   const allowContinuePrefill = Boolean(continueMode && samplers.continue_prefill);
   const sanitized = sanitizeMessagesForCapabilities(compiled.messages, caps, {
     charName: compiled.charName,
@@ -226,7 +231,7 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
       const text = m.content.trim();
       const imgs = Array.isArray(m.images) ? m.images : [];
       if (!text && imgs.length === 0) continue;
-      if (m.role === 'system' && !seenDialogue && imgs.length === 0) {
+      if (m.role === 'system' && useSysPrompt && !seenDialogue && imgs.length === 0) {
         systemLead.push(text);
       } else {
         seenDialogue = true;
@@ -269,7 +274,7 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
     messages = sanitized
       .filter((m) => m.content.trim().length > 0 || (m.images && m.images.length > 0))
       .map((m) => ({
-        role: m.role,
+        role: !useSysPrompt && m.role === 'system' ? 'user' : m.role,
         ...(m.name ? { name: m.name } : {}),
         content: formatOpenAiTurnContent(m.content, m.images),
       }));
@@ -343,7 +348,10 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
 
 export function buildAnthropicPayload(target, compiled, caps, continueMode = false) {
   const { samplers } = compiled;
-  const useSysPrompt = samplers.claude_use_sysprompt !== false;
+  const useSysPrompt =
+    samplers.use_sysprompt !== undefined
+      ? samplers.use_sysprompt !== false
+      : samplers.claude_use_sysprompt !== false;
   const claudeThinking = calculateClaudeThinkingConfig(
     samplers.max_tokens,
     samplers.reasoning_effort,
@@ -461,7 +469,10 @@ export function buildAnthropicPayload(target, compiled, caps, continueMode = fal
 
 export function buildGeminiPayload(target, compiled, caps, continueMode = false) {
   const { samplers } = compiled;
-  const useSysPrompt = samplers.use_makersuite_sysprompt !== false;
+  const useSysPrompt =
+    samplers.use_sysprompt !== undefined
+      ? samplers.use_sysprompt !== false
+      : samplers.use_makersuite_sysprompt !== false;
   const sanitized = sanitizeMessagesForCapabilities(compiled.messages, caps, {
     charName: compiled.charName,
     continueMode,

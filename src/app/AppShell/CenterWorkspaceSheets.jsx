@@ -447,6 +447,22 @@ export function CenterWorkspaceSheets({
       consoleStream={consoleStream}
       consoleOpen={consoleOpen}
       onChangeConsoleOpen={onChangeConsoleOpen}
+      webSearchEnabled={Boolean(presets.activeOpenaiDoc?.data?.enable_web_search ?? false)}
+      requestReasoningEnabled={Boolean(presets.activeOpenaiDoc?.data?.show_thoughts ?? true)}
+      sendInlineMediaEnabled={Boolean(
+        presets.activeOpenaiDoc?.data?.media_inlining ??
+          presets.activeOpenaiDoc?.data?.image_inlining ??
+          true,
+      )}
+      streamingEnabled={Boolean(presets.activeOpenaiDoc?.data?.stream_openai ?? true)}
+      systemPromptEnabled={Boolean(
+        presets.activeOpenaiDoc?.data?.use_sysprompt ??
+          presets.activeOpenaiDoc?.data?.claude_use_sysprompt ??
+          presets.activeOpenaiDoc?.data?.use_makersuite_sysprompt ??
+          true,
+      )}
+      presetTogglesDisabled={!presets.activeOpenaiDoc}
+      onPatchOpenaiData={presets.handlePatchOpenaiData}
       recapCompressDepth={
         recapConfig.enabled && recapConfig.stripEnabled
           ? recapConfig.keepFullDepth

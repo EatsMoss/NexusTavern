@@ -404,6 +404,38 @@
   opacity: 0.9;
 }
 
+.bb-pm-row.is-pinned-prefill:active {
+  cursor: pointer;
+}
+
+.bb-pm-grip.is-locked {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.bb-pm-row:hover .bb-pm-grip.is-locked {
+  opacity: 0.72;
+  color: var(--bb-ink-muted);
+}
+
+.bb-pm-sheet__static-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bb-pm-sheet__static-title {
+  font-family: var(--bb-font-heading);
+  font-size: calc(17px * var(--bb-font-scale, 1));
+  font-weight: 700;
+  color: var(--bb-ink-heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .bb-pm-grip {
   display: inline-flex;
   align-items: center;

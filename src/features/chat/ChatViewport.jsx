@@ -167,6 +167,13 @@ export function ChatViewport({
   consoleStream = null,
   consoleOpen: controlledConsoleOpen,
   onChangeConsoleOpen,
+  webSearchEnabled = false,
+  requestReasoningEnabled = true,
+  sendInlineMediaEnabled = true,
+  streamingEnabled = true,
+  systemPromptEnabled = true,
+  presetTogglesDisabled = false,
+  onPatchOpenaiData,
   recapCompressDepth = null,
   hasActiveScenario = true,
   switchingScenario = false,
@@ -1458,6 +1465,13 @@ export function ChatViewport({
         onCloseEmoji={handleCloseComposerEmoji}
         consoleOpen={consoleOpen}
         onToggleConsole={handleToggleConsole}
+        webSearchEnabled={webSearchEnabled}
+        requestReasoningEnabled={requestReasoningEnabled}
+        sendInlineMediaEnabled={sendInlineMediaEnabled}
+        streamingEnabled={streamingEnabled}
+        systemPromptEnabled={systemPromptEnabled}
+        presetTogglesDisabled={presetTogglesDisabled}
+        onPatchOpenaiData={onPatchOpenaiData}
         onSendMessage={onSendMessage}
         onStopGeneration={onStopGeneration}
         modelLabel={modelLabel}

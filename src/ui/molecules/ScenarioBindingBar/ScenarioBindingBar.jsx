@@ -2,7 +2,9 @@ import React, { useMemo } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Dropdown } from '../Dropdown/Dropdown.jsx';
+import { FolderCard } from '../FolderCard/FolderCard.jsx';
 import './ScenarioBindingBar.css';
 
 function toInitials(name, fallback = 'SC') {
@@ -127,6 +129,8 @@ export function ScenarioBindingBar({
   onUnbindScenario,
   onUnbindAll,
   onSelectScenario,
+  collapsible = true,
+  defaultOpen = false,
   disabled = false,
   className = '',
 }) {
@@ -152,77 +156,69 @@ export function ScenarioBindingBar({
   }, [availableScenarios, linkedScenarios]);
 
   const activeName = activeScenario?.name || 'Current Scenario';
-  const activeThumb = activeScenario?.thumbnailUrl || activeScenario?.avatarUrl || null;
+  const canClearAll = linkedScenarios.length > 1 && Boolean(onUnbindAll);
+
+  const quickBindTooltip = isActiveLinkedHere
+    ? `Bound to ${activeName} — click to unbind`
+    : `Bind "${entityName}" to ${activeName}${
+        activeScenarioBoundOther ? ` (replaces "${activeScenarioBoundOther}")` : ''
+      }`;
+
+  const subtitleText =
+    linkedScenarios.length > 0
+      ? `${linkedScenarios.length} bound ${linkedScenarios.length === 1 ? 'scenario' : 'scenarios'}`
+      : 'Auto-load preset when a bound scenario opens';
 
   return (
-    <div className={`bb-scenario-bind-bar ${className}`.trim()}>
-      <div className="bb-scenario-bind-bar__head">
-        <div className="bb-scenario-bind-bar__title-group">
-          <Icon name="link" size={14} className="bb-scenario-bind-bar__icon" />
-          <span className="bb-scenario-bind-bar__title">Bound Scenarios</span>
+    <FolderCard
+      title="Bound Scenarios"
+      subtitle={subtitleText}
+      icon="link"
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
+      className={`bb-scenario-bind-bar ${className}`.trim()}
+      actions={
+        <>
+          {hasRealActive && (
+            <Tooltip content={quickBindTooltip}>
+              <Button
+                variant="b2"
+                size="sm"
+                icon="link"
+                active={isActiveLinkedHere}
+                disabled={disabled}
+                aria-pressed={isActiveLinkedHere}
+                aria-label={quickBindTooltip}
+                onClick={() => {
+                  if (isActiveLinkedHere) {
+                    onUnbindScenario?.(activeAvatar);
+                  } else {
+                    onBindScenario?.(activeAvatar);
+                  }
+                }}
+              />
+            </Tooltip>
+          )}
           <span className="bb-scenario-bind-bar__count">
             {linkedScenarios.length}
           </span>
-        </div>
-
+        </>
+      }
+    >
+      {canClearAll && (
         <div className="bb-scenario-bind-bar__actions">
-          {hasRealActive && (
-            <button
-              type="button"
-              disabled={disabled}
-              className={`bb-scenario-bind-bar__quick-btn ${
-                isActiveLinkedHere ? 'is-bound' : ''
-              }`}
-              title={
-                isActiveLinkedHere
-                  ? `Unbind "${entityName}" from ${activeName}`
-                  : `Bind "${entityName}" to ${activeName}${
-                      activeScenarioBoundOther
-                        ? ` (replaces "${activeScenarioBoundOther}")`
-                        : ''
-                    }`
-              }
-              onClick={() => {
-                if (isActiveLinkedHere) {
-                  onUnbindScenario?.(activeAvatar);
-                } else {
-                  onBindScenario?.(activeAvatar);
-                }
-              }}
-            >
-              <span className="bb-scenario-bind-bar__quick-avatar">
-                <SafeImage
-                  src={activeThumb}
-                  alt=""
-                  draggable={false}
-                  className="bb-scenario-bind-bar__quick-img"
-                  fallback={
-                    <span className="bb-scenario-bind-bar__quick-initials">
-                      {toInitials(activeName)}
-                    </span>
-                  }
-                />
-              </span>
-              <Icon name={isActiveLinkedHere ? 'unlink' : 'link'} size={12} />
-              <span className="bb-scenario-bind-bar__quick-label">
-                {isActiveLinkedHere ? 'Unbind Current' : `Bind ${activeName}`}
-              </span>
-            </button>
-          )}
-          {linkedScenarios.length > 1 && onUnbindAll && (
-            <Button
-              variant="b2"
-              size="sm"
-              icon="unlink"
-              disabled={disabled}
-              title={`Unbind all scenarios from "${entityName}"`}
-              onClick={onUnbindAll}
-            >
-              Clear
-            </Button>
-          )}
+          <Button
+            variant="b2"
+            size="sm"
+            icon="unlink"
+            disabled={disabled}
+            title={`Unbind all scenarios from "${entityName}"`}
+            onClick={onUnbindAll}
+          >
+            Clear
+          </Button>
         </div>
-      </div>
+      )}
 
       {linkedScenarios.length > 0 ? (
         <div className="bb-scenario-bind-bar__chips" role="list">
@@ -299,6 +295,6 @@ export function ScenarioBindingBar({
           className="bb-scenario-bind-bar__picker"
         />
       )}
-    </div>
+    </FolderCard>
   );
 }

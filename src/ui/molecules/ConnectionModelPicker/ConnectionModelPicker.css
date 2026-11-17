@@ -20,8 +20,15 @@
 .bb-conn-picker--full .bb-conn-picker__empty-pill {
   width: 100%;
   max-width: 100%;
-  height: 34px;
+  height: 30px;
+}
+
+.bb-conn-picker--full .bb-conn-picker__empty-pill {
   justify-content: center;
+}
+
+.bb-conn-picker--full .bb-conn-picker__capsule {
+  justify-content: flex-start;
 }
 
 /* Empty state single pill: [+ Connect Proxy / API] */
@@ -48,57 +55,63 @@
   border-style: solid;
 }
 
-/* 2-Segment M3 Split Capsule */
+/* Flat 2-Label Inline Trigger: Proxy | claude-opus-4-8 */
 .bb-conn-picker__capsule {
   display: inline-flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 6px;
   height: 30px;
   max-width: min(490px, 72vw);
-  border-radius: 9999px;
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
-  overflow: hidden;
-  transition: border-color 140ms ease;
+  padding: 0 2px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
 }
 
-.bb-conn-picker__capsule:hover,
-.bb-conn-picker__capsule.is-open {
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+.bb-conn-picker__sep {
+  flex-shrink: 0;
+  color: var(--bb-page-border-strong, var(--md-sys-color-outline));
+  font-family: var(--bb-font-body);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  font-weight: 400;
+  line-height: 1;
+  opacity: 0.65;
+  user-select: none;
 }
 
 .bb-conn-picker__seg {
   appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   height: 100%;
-  padding: 0 11px;
+  padding: 0 2px;
   margin: 0;
   border: none;
   background: transparent;
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   font-family: var(--bb-font-heading);
-  font-size: calc(12px * var(--bb-font-scale, 1));
+  font-size: calc(12.5px * var(--bb-font-scale, 1));
   cursor: pointer;
   user-select: none;
-  transition: background-color 130ms ease, color 130ms ease;
+  transition: color 130ms ease;
 }
 
-.bb-conn-picker__seg:hover,
-.bb-conn-picker__seg.is-active {
-  background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-highest));
+.bb-conn-picker__seg:hover {
+  background: transparent;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }
 
+.bb-conn-picker__seg.is-active {
+  background: transparent;
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
 .bb-conn-picker__seg--provider {
-  flex: 0 1 auto;
-  min-width: 58px;
+  flex: 0 0 auto;
   max-width: 185px;
-  justify-content: center;
-  padding-left: 11px;
-  padding-right: 9px;
-  border-right: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   font-weight: 600;
 }
@@ -138,9 +151,8 @@
 }
 
 .bb-conn-picker__seg--model {
-  flex: 1 1 auto;
-  padding-left: 10px;
-  padding-right: 11px;
+  flex: 0 1 auto;
+  min-width: 0;
   font-weight: 700;
 }
 
@@ -149,17 +161,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
-}
-
-.bb-conn-picker__chevron {
-  flex-shrink: 0;
-  opacity: 0.72;
-  transition: transform 150ms ease;
-}
-
-.bb-conn-picker__seg.is-active .bb-conn-picker__chevron {
-  transform: rotate(180deg);
-  opacity: 1;
 }
 
 /* Connection Health Dots */
@@ -932,15 +933,11 @@
 @media (max-width: 640px) {
   .bb-conn-picker__capsule {
     max-width: 62vw;
+    gap: 5px;
   }
 
   .bb-conn-picker__seg--provider {
     max-width: 112px;
-    padding: 0 8px;
-  }
-
-  .bb-conn-picker__seg--model {
-    padding: 0 9px;
   }
 
   .bb-conn-picker__overlay {

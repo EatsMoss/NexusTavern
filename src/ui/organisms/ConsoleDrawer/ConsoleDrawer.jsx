@@ -111,27 +111,16 @@ export function ConsoleDrawer({
   const handleResizePointerDown = useCallback(
     (e) => {
       if (!resizable) return;
-      e.preventDefault();
+      if (e.button !== undefined && e.button !== 0) return;
+      const initialHeight = height;
       dragStateRef.current = {
         startY: e.clientY,
-        startHeight: height,
+        startHeight: initialHeight,
+        lastRawHeight: initialHeight,
       };
       setResizing(true);
 
-      const handleMove = (moveEvt) => {
-        if (!dragStateRef.current) return;
-        const delta = dragStateRef.current.startY - moveEvt.clientY;
-        const liveViewportHeight = window.visualViewport?.height || window.innerHeight;
-        const minAllowed = liveViewportHeight <= 520 ? 116 : MIN_HEIGHT;
-        const maxAllowed = Math.max(minAllowed, Math.round(liveViewportHeight * 0.62));
-        const next = Math.min(
-          maxAllowed,
-          Math.max(minAllowed, Math.round(dragStateRef.current.startHeight + delta)),
-        );
-        setHeight(next);
-      };
-
-      const handleUp = () => {
+      const cleanup = () => {
         setResizing(false);
         dragStateRef.current = null;
         window.removeEventListener('pointermove', handleMove);
@@ -139,11 +128,51 @@ export function ConsoleDrawer({
         window.removeEventListener('pointercancel', handleUp);
       };
 
-      window.addEventListener('pointermove', handleMove);
+      const handleMove = (moveEvt) => {
+        if (!dragStateRef.current) return;
+        if (moveEvt.cancelable) moveEvt.preventDefault();
+        const delta = dragStateRef.current.startY - moveEvt.clientY;
+        const liveViewportHeight = window.visualViewport?.height || window.innerHeight;
+        const minAllowed = liveViewportHeight <= 520 ? 116 : MIN_HEIGHT;
+        const maxAllowed = Math.max(minAllowed, Math.round(liveViewportHeight * 0.62));
+        const rawNext = Math.round(dragStateRef.current.startHeight + delta);
+        dragStateRef.current.lastRawHeight = rawNext;
+
+        if (onClose && rawNext <= minAllowed - 52) {
+          setHeight(dragStateRef.current.startHeight);
+          cleanup();
+          onClose();
+          return;
+        }
+
+        const clampedMin = onClose ? Math.max(88, minAllowed - 50) : minAllowed;
+        const next = Math.min(maxAllowed, Math.max(clampedMin, rawNext));
+        setHeight(next);
+      };
+
+      const handleUp = () => {
+        const st = dragStateRef.current;
+        if (st && onClose) {
+          const liveViewportHeight = window.visualViewport?.height || window.innerHeight;
+          const minAllowed = liveViewportHeight <= 520 ? 116 : MIN_HEIGHT;
+          if (st.lastRawHeight < minAllowed - 22) {
+            setHeight(st.startHeight);
+            cleanup();
+            onClose();
+            return;
+          }
+          if (st.lastRawHeight < minAllowed) {
+            setHeight(minAllowed);
+          }
+        }
+        cleanup();
+      };
+
+      window.addEventListener('pointermove', handleMove, { passive: false });
       window.addEventListener('pointerup', handleUp);
       window.addEventListener('pointercancel', handleUp);
     },
-    [resizable, height],
+    [resizable, height, onClose],
   );
 
   useEffect(() => {
@@ -184,9 +213,14 @@ export function ConsoleDrawer({
         <div
           role="separator"
           aria-orientation="horizontal"
-          aria-label="Resize console height"
-          title="Drag to resize console height"
+          aria-label="Resize or close console"
+          title="Drag to resize · Drag down or double-click to close console"
           className="bb-console-drawer__resizer"
+          onDoubleClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onClose?.();
+          }}
           onPointerDown={handleResizePointerDown}
         >
           <span className="bb-console-drawer__grabber" />

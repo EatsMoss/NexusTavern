@@ -7,6 +7,8 @@ import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollAr
 import {
   NON_GROUPABLE_PROMPT_IDS,
   UNDELETABLE_SYSTEM_PROMPT_IDS,
+  ASSISTANT_PREFILL_PROMPT_ID,
+  buildAssistantPrefillPrompt,
   normalizePromptNameAndEmoji,
   sanitizeXmlTagName,
   buildPromptTree,
@@ -187,6 +189,8 @@ function computeDropIndicatorBox(hover, metrics, draggedHeight = 42) {
 export function PromptManager({
   orderedPrompts = [],
   unlinkedPrompts = [],
+  oaiData = null,
+  onPatchOaiField = null,
   onChangePrompts,
   tokenContext = null,
   activeEditorSelection = null,
@@ -211,10 +215,17 @@ export function PromptManager({
   );
   treeRef.current = promptTree;
 
-  const totalEnabledTokens = useMemo(
-    () => computeTotalEnabledTreeTokens(promptTree, tokenContext),
-    [promptTree, tokenContext],
+  const prefillEntry = useMemo(
+    () => (onPatchOaiField ? buildAssistantPrefillPrompt(oaiData || {}, tokenContext) : null),
+    [oaiData, tokenContext, onPatchOaiField],
   );
+
+  const totalEnabledTokens = useMemo(() => {
+    const base = computeTotalEnabledTreeTokens(promptTree, tokenContext);
+    const prefillTok =
+      prefillEntry && prefillEntry.prompt.enabled ? prefillEntry.tokens || 0 : 0;
+    return base + prefillTok;
+  }, [promptTree, tokenContext, prefillEntry]);
 
   const chatHistoryRawTokens = Math.max(
     Number(tokenContext?.chatHistoryTokens) || 0,
@@ -804,7 +815,7 @@ export function PromptManager({
     }
     return (
       <span className="bb-pm-role-icon is-system" title="Role: System">
-        <Icon name="wrench" size={14} />
+        <Icon name="terminal" size={14} />
       </span>
     );
   };
@@ -1282,6 +1293,76 @@ export function PromptManager({
           }
           return renderPromptRow(node, 'root', idx);
         })}
+
+        {prefillEntry && (!isFilterActive || matchesFilter(prefillEntry.prompt)) && (
+          <div className="bb-pm-pinned-tail">
+            <div
+              className={[
+                'bb-pm-row',
+                'is-pinned-prefill',
+                !prefillEntry.prompt.enabled ? 'is-disabled' : '',
+                activeEditorSelection?.mode === 'prompt' &&
+                activeEditorSelection?.id === ASSISTANT_PREFILL_PROMPT_ID
+                  ? 'is-editing'
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onClick={() => handleOpenEditPrompt(prefillEntry.prompt)}
+              title="Click to edit Assistant Prefill (pinned at the very end of the prompt)"
+            >
+              <span
+                className="bb-pm-grip is-locked"
+                aria-hidden="true"
+                title="Pinned at the very end of the prompt"
+              >
+                <Icon name="lock" size={13} />
+              </span>
+
+              <div className="bb-pm-main-col">
+                <span className="bb-pm-emoji-slot" aria-hidden="true">
+                  <Icon
+                    name="editNote"
+                    size={16}
+                    className="bb-pm-chat-lock-icon"
+                  />
+                </span>
+                <span className="bb-pm-name">{prefillEntry.prompt.name}</span>
+                {renderRoleIndicator(false, 'assistant')}
+              </div>
+
+              <div
+                className="bb-pm-cols"
+                data-pm-nodrag="1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="bb-pm-col-empty" aria-hidden="true" />
+                <span className="bb-pm-col-empty" aria-hidden="true" />
+                <span
+                  className="bb-pm-tokens"
+                  title={`${prefillEntry.tokens || 0} estimated prefill tokens`}
+                >
+                  {formatCompactTokens(prefillEntry.tokens)}
+                </span>
+                <span className="bb-pm-switch-cell">
+                  <Switch
+                    bare
+                    size="sm"
+                    checked={Boolean(prefillEntry.prompt.enabled)}
+                    title={
+                      prefillEntry.prompt.enabled
+                        ? 'Disable Assistant Prefill'
+                        : 'Enable Assistant Prefill'
+                    }
+                    onChange={(val) =>
+                      onPatchOaiField?.({ assistant_prefill_enabled: val })
+                    }
+                  />
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="bb-pm-footer">

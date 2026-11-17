@@ -342,17 +342,46 @@
 .bb-chat-viewport__composer-chips-left {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
+}
+
+.bb-chat-viewport__composer-chips-left > .bb-conn-picker {
+  margin-right: 4px;
 }
 
 .bb-chat-viewport.is-console-open > .bb-chat-viewport__composer {
   margin-bottom: 6px;
 }
 
-.bb-chat-viewport__composer:focus-within {
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+.bb-chat-viewport__composer-edge {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -5px;
+  height: 10px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.bb-chat-viewport__composer-edge-bar {
+  width: 36px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--bb-page-border-strong, rgba(255, 255, 255, 0.28));
+  opacity: 0;
+  transition: opacity 140ms ease, width 140ms ease;
+}
+
+.bb-chat-viewport__composer-edge:hover .bb-chat-viewport__composer-edge-bar {
+  width: 48px;
+  opacity: 0.72;
 }
 
 .bb-chat-viewport__composer.is-drag-over {
