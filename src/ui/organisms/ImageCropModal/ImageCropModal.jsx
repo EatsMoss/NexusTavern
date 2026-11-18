@@ -7,6 +7,10 @@ import React, {
   useCallback,
 } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  normalizeWheelDeltas,
+  computeSmoothWheelZoom,
+} from '@core/hooks/wheelGestureMath.js';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { ProgressIndicator } from '@ui/atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { Slider } from '@ui/molecules/Slider/Slider.jsx';
@@ -53,6 +57,10 @@ export function ImageCropModal({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const zoomRef = useRef(1);
+  const offsetRef = useRef({ x: 0, y: 0 });
+  zoomRef.current = zoom;
+  offsetRef.current = offset;
 
   useEffect(() => {
     if (!open) {
@@ -152,10 +160,10 @@ export function ImageCropModal({
     (nextZoomVal, focalX = 0, focalY = 0) => {
       if (!naturalSize.width || !naturalSize.height) return;
       const result = zoomAroundFocalPoint({
-        currentZoom: zoom,
+        currentZoom: zoomRef.current,
         nextZoom: nextZoomVal,
-        offsetX: offset.x,
-        offsetY: offset.y,
+        offsetX: offsetRef.current.x,
+        offsetY: offsetRef.current.y,
         focalX,
         focalY,
         naturalWidth: naturalSize.width,
@@ -163,13 +171,19 @@ export function ImageCropModal({
         frameWidth: frameSize.width,
         frameHeight: frameSize.height,
       });
-      setZoom(Number(result.zoom.toFixed(3)));
-      setOffset({ x: result.offsetX, y: result.offsetY });
+      const roundedZoom = Number(result.zoom.toFixed(4));
+      const nextOffset = { x: result.offsetX, y: result.offsetY };
+      zoomRef.current = roundedZoom;
+      offsetRef.current = nextOffset;
+      setZoom(roundedZoom);
+      setOffset(nextOffset);
     },
-    [zoom, offset.x, offset.y, naturalSize.width, naturalSize.height, frameSize.width, frameSize.height],
+    [naturalSize.width, naturalSize.height, frameSize.width, frameSize.height],
   );
 
   const handleReset = useCallback(() => {
+    zoomRef.current = 1;
+    offsetRef.current = { x: 0, y: 0 };
     setZoom(1);
     setOffset({ x: 0, y: 0 });
   }, []);
@@ -179,8 +193,15 @@ export function ImageCropModal({
     if (!open || !stageEl) return undefined;
 
     const onWheel = (e) => {
-      if (!naturalSize.width || !naturalSize.height) return;
       e.preventDefault();
+      if (!naturalSize.width || !naturalSize.height || submitting) return;
+      const norm = normalizeWheelDeltas(e, {
+        pageWidthPx: stageEl.clientWidth || 400,
+        pageHeightPx: stageEl.clientHeight || 400,
+      });
+      const effectiveDelta = norm.dy !== 0 ? norm.dy : norm.dx;
+      if (effectiveDelta === 0) return;
+
       const frameEl = frameRef.current;
       let focalX = 0;
       let focalY = 0;
@@ -189,13 +210,20 @@ export function ImageCropModal({
         focalX = e.clientX - (rect.left + rect.width / 2);
         focalY = e.clientY - (rect.top + rect.height / 2);
       }
-      const deltaFactor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-      applyZoomChange(zoom * deltaFactor, focalX, focalY);
+
+      const nextZoom = computeSmoothWheelZoom(zoomRef.current, effectiveDelta, {
+        minZoom: MIN_CROP_ZOOM,
+        maxZoom: MAX_CROP_ZOOM,
+        isPinch: norm.ctrlKey || norm.metaKey,
+        deltaMode: norm.deltaMode,
+      });
+      if (Math.abs(nextZoom - zoomRef.current) < 1e-4) return;
+      applyZoomChange(nextZoom, focalX, focalY);
     };
 
     stageEl.addEventListener('wheel', onWheel, { passive: false });
     return () => stageEl.removeEventListener('wheel', onWheel);
-  }, [open, naturalSize.width, naturalSize.height, zoom, applyZoomChange]);
+  }, [open, naturalSize.width, naturalSize.height, submitting, applyZoomChange]);
 
   const handlePointerDown = (e) => {
     if (!naturalSize.width || !naturalSize.height) return;

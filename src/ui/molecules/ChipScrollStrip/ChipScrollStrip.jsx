@@ -1,4 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import {
+  createWheelGestureTracker,
+  resolveHorizontalStripWheelDelta,
+} from '@core/hooks/wheelGestureMath.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import './ChipScrollStrip.css';
 
@@ -17,6 +21,10 @@ export function ChipScrollStrip({
   ariaLabel,
 }) {
   const trackRef = useRef(null);
+  const wheelTrackerRef = useRef(null);
+  if (!wheelTrackerRef.current) {
+    wheelTrackerRef.current = createWheelGestureTracker();
+  }
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
@@ -50,10 +58,18 @@ export function ChipScrollStrip({
     }
 
     const handleWheel = (e) => {
-      if (el.scrollWidth <= el.clientWidth + 1) return;
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
+      const stripDelta = resolveHorizontalStripWheelDelta(
+        e,
+        {
+          scrollLeft: el.scrollLeft,
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        },
+        wheelTrackerRef.current,
+      );
+      if (stripDelta !== 0) {
         e.preventDefault();
-        el.scrollLeft += e.deltaY;
+        el.scrollLeft += stripDelta;
         updateScrollState();
       }
     };

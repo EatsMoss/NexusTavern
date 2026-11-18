@@ -248,20 +248,24 @@ export function getRichSelectionOffsets(richEl) {
       let total = 0;
       const limit = Math.min(offset, lines.length);
       for (let i = 0; i < limit; i += 1) {
-        total += (lines[i].textContent || '').length + 1;
+        total += (lines[i].textContent || '').length;
+        if (i < lines.length - 1) {
+          total += 1;
+        }
       }
       return Math.max(0, total);
     }
     let total = 0;
     for (let i = 0; i < lines.length; i += 1) {
       const lineEl = lines[i];
+      const lineLen = (lineEl.textContent || '').length;
       if (lineEl === container || lineEl.contains(container)) {
         const sub = document.createRange();
         sub.selectNodeContents(lineEl);
         sub.setEnd(container, offset);
-        return total + sub.toString().length;
+        return total + Math.min(lineLen, sub.toString().length);
       }
-      total += (lineEl.textContent || '').length + 1;
+      total += lineLen + 1;
     }
     return total;
   };

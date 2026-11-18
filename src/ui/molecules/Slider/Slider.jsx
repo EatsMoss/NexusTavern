@@ -242,6 +242,11 @@ export function Slider({
           disabled={disabled}
           aria-label={ariaLabel || label || 'Slider value'}
           onChange={(e) => clampSliderAndEmit(e.target.value)}
+          onWheel={(e) => {
+            if (typeof document !== 'undefined' && document.activeElement === e.currentTarget) {
+              e.currentTarget.blur();
+            }
+          }}
           className="bb-m3-slider__range"
           style={{ '--bb-slider-pct': `${pct}%` }}
         />
@@ -285,6 +290,11 @@ export function Slider({
             }}
             onChange={handleTextInputChange}
             onKeyDown={handleTextInputKeyDown}
+            onWheel={(e) => {
+              if (typeof document !== 'undefined' && document.activeElement === e.currentTarget) {
+                e.currentTarget.blur();
+              }
+            }}
             className="bb-m3-slider__num"
           />
           {unit && <span className="bb-m3-slider__unit">{unit}</span>}
@@ -309,6 +319,11 @@ export function Slider({
           value={sliderClampedVal}
           disabled={disabled}
           onChange={(e) => clampSliderAndEmit(e.target.value)}
+          onWheel={(e) => {
+            if (typeof document !== 'undefined' && document.activeElement === e.currentTarget) {
+              e.currentTarget.blur();
+            }
+          }}
           className="bb-m3-slider__range"
           style={{ '--bb-slider-pct': `${pct}%` }}
         />

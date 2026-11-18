@@ -9,12 +9,25 @@ export function Input({
   size = 'md',
   className = '',
   id,
+  onWheel,
   ...rest
 }) {
+  const handleWheel = (e) => {
+    if (
+      rest.type === 'number' &&
+      typeof document !== 'undefined' &&
+      document.activeElement === e.currentTarget
+    ) {
+      e.currentTarget.blur();
+    }
+    onWheel?.(e);
+  };
+
   const content = (
     <div className="bb-m3-input-wrap">
       <input
         id={id}
+        onWheel={handleWheel}
         className={`bb-m3-input ${size === 'sm' ? 'bb-m3-input--sm' : ''} ${className}`.trim()}
         {...rest}
       />

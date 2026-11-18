@@ -39,7 +39,27 @@ export function toggleInlineWrap(
   const cLen = closeSym.length;
 
   if (start !== end) {
-    const selected = val.slice(start, end);
+    const rawSelected = val.slice(start, end);
+    let effStart = start;
+    let effEnd = end;
+
+    // In Mozilla Firefox (Gecko), double-click and triple-click selections routinely include
+    // trailing spaces or paragraph line breaks (`\n` / `\r\n`). Keep them outside inline markers
+    // (`**text**\n` instead of invalid `**text\n**`) and allow clean re-toggle unwrapping.
+    if (rawSelected.trim().length > 0) {
+      const leadNlMatch = rawSelected.match(/^[\r\n]+/);
+      if (leadNlMatch) {
+        effStart += leadNlMatch[0].length;
+      }
+      const afterLead = val.slice(effStart, effEnd);
+      const trailPattern = openSym === '"' ? /[\r\n]+$/ : /[ \t\r\n]+$/;
+      const trailMatch = afterLead.match(trailPattern);
+      if (trailMatch && trailMatch[0].length < afterLead.length) {
+        effEnd -= trailMatch[0].length;
+      }
+    }
+
+    const selected = val.slice(effStart, effEnd);
 
     if (
       selected.length >= oLen + cLen &&
@@ -55,31 +75,24 @@ export function toggleInlineWrap(
     ) {
       const inner = selected.slice(oLen, selected.length - cLen);
       return {
-        text: val.slice(0, start) + inner + val.slice(end),
-        start,
-        end: start + inner.length,
+        text: val.slice(0, effStart) + inner + val.slice(effEnd),
+        start: effStart,
+        end: effStart + inner.length,
       };
     }
 
-    if (hasExactSurroundingMarkers(val, start, end, openSym, closeSym)) {
+    if (hasExactSurroundingMarkers(val, effStart, effEnd, openSym, closeSym)) {
       return {
-        text: val.slice(0, start - oLen) + selected + val.slice(end + cLen),
-        start: start - oLen,
-        end: end - oLen,
+        text: val.slice(0, effStart - oLen) + selected + val.slice(effEnd + cLen),
+        start: effStart - oLen,
+        end: effEnd - oLen,
       };
-    }
-
-    let trimmedSel = selected;
-    let trailingSpace = '';
-    if (openSym !== '"' && trimmedSel.endsWith(' ') && trimmedSel.trim().length > 0) {
-      trimmedSel = trimmedSel.slice(0, -1);
-      trailingSpace = ' ';
     }
 
     return {
-      text: val.slice(0, start) + openSym + trimmedSel + closeSym + trailingSpace + val.slice(end),
-      start: start + oLen,
-      end: start + oLen + trimmedSel.length,
+      text: val.slice(0, effStart) + openSym + selected + closeSym + val.slice(effEnd),
+      start: effStart + oLen,
+      end: effStart + oLen + selected.length,
     };
   }
 

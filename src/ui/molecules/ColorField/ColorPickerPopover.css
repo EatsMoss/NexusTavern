@@ -113,6 +113,33 @@
   border-color: var(--bb-page-border, var(--md-sys-color-outline-variant));
 }
 
+.bb-color-picker__native-trigger {
+  position: relative;
+  overflow: hidden;
+}
+
+.bb-color-picker__native-trigger.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.bb-color-picker__native-trigger:focus-within {
+  outline: 2px solid var(--bb-accent-border, var(--md-sys-color-primary));
+  outline-offset: 1px;
+}
+
+.bb-color-picker__native-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .bb-color-picker__body {
   display: flex;
   flex-direction: column;

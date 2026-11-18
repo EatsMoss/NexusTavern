@@ -206,6 +206,7 @@
   background: var(--bb-sheet-header-bg, #18181e);
   border-bottom: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   flex-shrink: 0;
 }
 

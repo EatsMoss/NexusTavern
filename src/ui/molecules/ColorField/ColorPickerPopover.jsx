@@ -171,16 +171,38 @@ export function ColorPickerPopover({
           </div>
 
           <div className="bb-color-picker__header-actions">
-            {supportsEyeDropper && (
+            {supportsEyeDropper ? (
               <button
                 type="button"
                 className="bb-color-picker__icon-btn"
+                disabled={disabled}
                 title="Sample color from screen"
                 aria-label="Sample color from screen"
                 onClick={handleEyeDropper}
               >
                 <Icon name="eyedropper" size={16} />
               </button>
+            ) : (
+              <label
+                className={`bb-color-picker__icon-btn bb-color-picker__native-trigger ${
+                  disabled ? 'is-disabled' : ''
+                }`.trim()}
+                title="Open system color picker & eyedropper"
+              >
+                <Icon name="eyedropper" size={16} />
+                <input
+                  type="color"
+                  value={effectiveHex}
+                  disabled={disabled}
+                  aria-label="Open system color picker and eyedropper"
+                  className="bb-color-picker__native-input"
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      onEmitColor(e.target.value);
+                    }
+                  }}
+                />
+              </label>
             )}
             <button
               type="button"
@@ -294,6 +316,14 @@ export function ColorPickerPopover({
                   min={0}
                   max={255}
                   value={rgb[ch]}
+                  onWheel={(e) => {
+                    if (
+                      typeof document !== 'undefined' &&
+                      document.activeElement === e.currentTarget
+                    ) {
+                      e.currentTarget.blur();
+                    }
+                  }}
                   onChange={(e) => {
                     const num = clamp(Math.round(Number(e.target.value) || 0), 0, 255);
                     const next = { ...rgb, [ch]: num };
@@ -312,6 +342,14 @@ export function ColorPickerPopover({
                   min={0}
                   max={100}
                   value={Math.round(safeAlpha * 100)}
+                  onWheel={(e) => {
+                    if (
+                      typeof document !== 'undefined' &&
+                      document.activeElement === e.currentTarget
+                    ) {
+                      e.currentTarget.blur();
+                    }
+                  }}
                   onChange={(e) => {
                     const pct = clamp(Math.round(Number(e.target.value) || 0), 0, 100);
                     onAlphaChange?.(Number((pct / 100).toFixed(2)));

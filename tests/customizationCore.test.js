@@ -15,6 +15,7 @@ import {
   JRPG_BACKDROP_PATTERNS,
   buildJrpgPatternDataUri,
 } from '@core/customization/jrpgPatterns.js';
+import { resolveSurfaceBackdropFilter } from '@core/customization/customizationDom.js';
 import {
   decorateInlineText,
   tokenizeStreamingInline,
@@ -136,5 +137,24 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     const hexPat = buildJrpgPatternDataUri('arcane-hex', '#ECECF4', '#6575B3');
     assert.equal(hexPat.baseWidth, 40);
     assert.equal(hexPat.baseHeight, 46);
+  });
+
+  await t.test('returns strict "none" backdrop-filter when blur is 0, surface is opaque, or lowGpu is enabled', () => {
+    assert.deepEqual(
+      resolveSurfaceBackdropFilter({ blurPx: 0, opacityPct: 85, lowGpu: false }),
+      { blurPx: 0, cssFilter: 'none' },
+    );
+    assert.deepEqual(
+      resolveSurfaceBackdropFilter({ blurPx: 12, opacityPct: 100, lowGpu: false }),
+      { blurPx: 0, cssFilter: 'none' },
+    );
+    assert.deepEqual(
+      resolveSurfaceBackdropFilter({ blurPx: 12, opacityPct: 85, lowGpu: true }),
+      { blurPx: 0, cssFilter: 'none' },
+    );
+    assert.deepEqual(
+      resolveSurfaceBackdropFilter({ blurPx: 10, opacityPct: 85, lowGpu: false }),
+      { blurPx: 10, cssFilter: 'blur(10px)' },
+    );
   });
 });

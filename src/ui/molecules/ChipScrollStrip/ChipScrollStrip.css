@@ -20,7 +20,7 @@
   flex-wrap: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
-  scroll-behavior: smooth;
+  overscroll-behavior-x: contain;
 }
 
 .bb-chip-scroll-strip__edge {

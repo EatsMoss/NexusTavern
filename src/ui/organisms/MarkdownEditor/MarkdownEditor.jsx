@@ -210,7 +210,8 @@ export function MarkdownEditor({
   useLayoutEffect(() => {
     if (!liveMd || !richRef.current || composingRef.current) return;
     const el = richRef.current;
-    if (lastRenderedValueRef.current === strValue && el.childNodes.length > 0) {
+    const hasLineDom = el.querySelector(':scope > .bb-md-line') !== null;
+    if (lastRenderedValueRef.current === strValue && hasLineDom) {
       if (pendingSelectionRef.current) {
         const { start, end } = pendingSelectionRef.current;
         pendingSelectionRef.current = null;
@@ -469,6 +470,11 @@ export function MarkdownEditor({
     recordHistorySnapshot(plain, resolvedSel.start, resolvedSel.end, 'typing');
     setActiveHeadingLevel(detectActiveHeadingLevel(plain, resolvedSel.start));
     lastRenderedValueRef.current = null;
+    if (plain === strValue && !el.querySelector(':scope > .bb-md-line')) {
+      el.innerHTML = renderLiveMarkdownHtml(plain);
+      lastRenderedValueRef.current = plain;
+      setRichSelectionOffsets(el, resolvedSel.start, resolvedSel.end);
+    }
     onChange?.(plain);
   };
 

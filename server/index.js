@@ -198,11 +198,39 @@ app.use('/api/thumbnails', thumbnailsRouter);
 
 // Serve built frontend in production / standalone mode
 if (fs.existsSync(DIST_DIR)) {
-  app.use(express.static(DIST_DIR));
+  const assetsDir = path.join(DIST_DIR, 'assets');
+  if (fs.existsSync(assetsDir)) {
+    app.use(
+      '/assets',
+      express.static(assetsDir, {
+        immutable: true,
+        maxAge: '1y',
+        fallthrough: false,
+      }),
+    );
+  }
+
+  app.use(
+    express.static(DIST_DIR, {
+      etag: false,
+      lastModified: false,
+      setHeaders(res, filePath) {
+        if (filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        }
+      },
+    }),
+  );
+
   app.get('/{*splat}', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/user-data')) {
+    if (
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/user-data') ||
+      req.path.startsWith('/assets/')
+    ) {
       return next();
     }
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.sendFile(path.join(DIST_DIR, 'index.html'));
   });
 }

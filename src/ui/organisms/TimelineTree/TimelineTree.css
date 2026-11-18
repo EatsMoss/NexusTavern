@@ -304,6 +304,7 @@
   max-height: 460px;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
 }
 
 .bb-scroll-indicator--tl-preview {

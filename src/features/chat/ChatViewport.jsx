@@ -23,6 +23,10 @@ import {
   ToastStack,
 } from '@ui/index.js';
 import { useViewport } from '@core/hooks/useViewport.js';
+import {
+  createStreamWheelDetachState,
+  shouldDetachStreamOnWheel,
+} from '@core/hooks/wheelGestureMath.js';
 import { buildTimelineForest } from '@core/chats/timelineForest.js';
 import { postClientConsoleLog } from '@core/system/consoleApi.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
@@ -346,6 +350,11 @@ export function ChatViewport({
     cancelPendingAutoScroll();
     syncScrollEdges(resolvedStreamRef.current);
   }, [cancelPendingAutoScroll, resolvedStreamRef, syncScrollEdges]);
+
+  const wheelDetachStateRef = useRef(null);
+  if (!wheelDetachStateRef.current) {
+    wheelDetachStateRef.current = createStreamWheelDetachState();
+  }
 
   const applyProgrammaticScrollToBottom = useCallback(
     (el) => {
@@ -682,7 +691,7 @@ export function ChatViewport({
     if (!streamEl) return undefined;
 
     const handleUserWheel = (e) => {
-      if (e.deltaY < 0) {
+      if (shouldDetachStreamOnWheel(e, wheelDetachStateRef.current)) {
         detachFromBottom();
       }
     };
@@ -782,6 +791,12 @@ export function ChatViewport({
   const scrollToLatest = useCallback(() => {
     isPinnedToBottomRef.current = true;
     smoothJumpActiveRef.current = true;
+    if (wheelDetachStateRef.current) {
+      wheelDetachStateRef.current.upwardAccumPx = 0;
+      wheelDetachStateRef.current.manualPinTimeMs =
+        typeof performance !== 'undefined' ? performance.now() : Date.now();
+    }
+    setShowJumpBottom(false);
     const el = resolvedStreamRef.current;
     if (!el) return;
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });

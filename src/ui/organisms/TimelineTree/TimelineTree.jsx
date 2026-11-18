@@ -19,6 +19,12 @@ import {
   computePinchCameraUpdate,
   swallowNextSyntheticClick,
 } from '@core/hooks/touchGestureMath.js';
+import {
+  normalizeWheelDeltas,
+  createWheelGestureTracker,
+  classifyWheelGesture,
+  computeSmoothWheelZoom,
+} from '@core/hooks/wheelGestureMath.js';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx';
@@ -241,6 +247,10 @@ export function TimelineTree({
   const prevCharacterRef = useRef(characterName);
   const cameraStateRef = useRef({ x: 40, y: 40, zoom: 1 });
   const committedCullRef = useRef({ x: 40, y: 40, zoom: 1 });
+  const wheelGestureTrackerRef = useRef(null);
+  if (!wheelGestureTrackerRef.current) {
+    wheelGestureTrackerRef.current = createWheelGestureTracker();
+  }
 
   useEffect(() => {
     if (prevCharacterRef.current !== characterName) {
@@ -703,27 +713,79 @@ export function TimelineTree({
 
   const handleWheel = useCallback(
     (e) => {
-      if (e.target?.closest?.('.bb-tl-preview-anchor')) return;
-      e.preventDefault();
-      stopCameraAnimation();
+      const targetEl = e.target && typeof e.target.closest === 'function' ? e.target : null;
+
+      if (targetEl?.closest('.bb-tl-bottom-dock, .bb-tl-minimap, .bb-floating-palette')) {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+        }
+        return;
+      }
+
       const vp = viewportRef.current;
       if (!vp) return;
-      const rect = vp.getBoundingClientRect();
-      const cursorX = e.clientX - rect.left;
-      const cursorY = e.clientY - rect.top;
+
+      const norm = normalizeWheelDeltas(e, {
+        pageWidthPx: vp.clientWidth || 800,
+        pageHeightPx: vp.clientHeight || 800,
+      });
+
+      if (targetEl?.closest('.bb-tl-preview-anchor') && !norm.ctrlKey && !norm.metaKey) {
+        const previewScrollEl = targetEl.closest('.bb-tl-preview-anchor__scroll');
+        const hasVerticalOverflow = Boolean(
+          previewScrollEl && previewScrollEl.scrollHeight > previewScrollEl.clientHeight + 1,
+        );
+        if (hasVerticalOverflow) {
+          if (Math.abs(norm.dy) > Math.abs(norm.dx) && norm.dy !== 0) {
+            const canScrollUp = norm.dy < 0 && previewScrollEl.scrollTop > 0.5;
+            const canScrollDown =
+              norm.dy > 0 &&
+              previewScrollEl.scrollTop + previewScrollEl.clientHeight <
+                previewScrollEl.scrollHeight - 0.5;
+            if (canScrollUp || canScrollDown) {
+              return;
+            }
+          }
+          e.preventDefault();
+          return;
+        }
+      }
+
+      e.preventDefault();
+      stopCameraAnimation();
 
       const { x: curX, y: curY, zoom: curZoom } = cameraStateRef.current;
-      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-      const nextZoom = Math.max(
-        ZOOM_MIN,
-        Math.min(ZOOM_MAX, Number((curZoom * factor).toFixed(3))),
-      );
-      if (Math.abs(nextZoom - curZoom) < 0.001) return;
+      const gesture = classifyWheelGesture(e, wheelGestureTrackerRef.current);
 
-      const worldX = (cursorX - curX) / curZoom;
-      const worldY = (cursorY - curY) / curZoom;
-      const nextX = cursorX - worldX * nextZoom;
-      const nextY = cursorY - worldY * nextZoom;
+      let nextX;
+      let nextY;
+      let nextZoom = curZoom;
+
+      if (gesture === 'trackpad-pan') {
+        const panDx = norm.shiftKey && norm.dx === 0 ? norm.dy : norm.dx;
+        const panDy = norm.shiftKey && norm.dx === 0 ? 0 : norm.dy;
+        if (panDx === 0 && panDy === 0) return;
+        nextX = curX - panDx;
+        nextY = curY - panDy;
+      } else {
+        const effectiveDelta = norm.dy !== 0 ? norm.dy : norm.dx;
+        if (effectiveDelta === 0) return;
+        nextZoom = computeSmoothWheelZoom(curZoom, effectiveDelta, {
+          minZoom: ZOOM_MIN,
+          maxZoom: ZOOM_MAX,
+          isPinch: gesture === 'pinch-zoom',
+          deltaMode: norm.deltaMode,
+        });
+        if (Math.abs(nextZoom - curZoom) < 0.0001) return;
+
+        const rect = vp.getBoundingClientRect();
+        const cursorX = e.clientX - rect.left;
+        const cursorY = e.clientY - rect.top;
+        const worldX = (cursorX - curX) / curZoom;
+        const worldY = (cursorY - curY) / curZoom;
+        nextX = cursorX - worldX * nextZoom;
+        nextY = cursorY - worldY * nextZoom;
+      }
 
       applyCameraImmediate(nextX, nextY, nextZoom, { commit: false });
 
@@ -734,7 +796,7 @@ export function TimelineTree({
         wheelSettleTimerRef.current = 0;
         const settled = cameraStateRef.current;
         applyCameraImmediate(settled.x, settled.y, settled.zoom, { commit: true });
-      }, 90);
+      }, 110);
     },
     [stopCameraAnimation, applyCameraImmediate],
   );

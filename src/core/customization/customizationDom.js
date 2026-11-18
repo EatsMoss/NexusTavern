@@ -101,6 +101,20 @@ function syncUserCustomCss(cfg) {
   }
 }
 
+export function resolveSurfaceBackdropFilter({
+  blurPx = 0,
+  opacityPct = 100,
+  lowGpu = false,
+} = {}) {
+  const safeBlur = Number.isFinite(Number(blurPx)) ? Math.max(0, Math.round(Number(blurPx))) : 0;
+  const safeOpacity = Number.isFinite(Number(opacityPct)) ? Number(opacityPct) : 100;
+  const effectiveBlur = !lowGpu && safeBlur > 0 && safeOpacity < 100 ? safeBlur : 0;
+  return {
+    blurPx: effectiveBlur,
+    cssFilter: effectiveBlur > 0 ? `blur(${effectiveBlur}px)` : 'none',
+  };
+}
+
 export function applyCustomizationToDom(rawConfig, options = {}) {
   if (typeof document === 'undefined') return null;
   const cfg = normalizeCustomizationConfig(rawConfig || DEFAULT_CUSTOMIZATION_CONFIG);
@@ -167,24 +181,26 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
 
   // 3. Message Card & Side Tome Surface Opacity / Blur
   const mesAlpha = Number((cfg.mesBgOpacity / 100).toFixed(3));
-  const effectiveMesBlur =
-    !lowGpu && cfg.mesBackdropBlur > 0 && cfg.mesBgOpacity < 100 ? cfg.mesBackdropBlur : 0;
-  const effectiveTomeBlur =
-    !lowGpu && cfg.tomeBackdropBlur > 0 && cfg.tomeSurfaceOpacity < 100 ? cfg.tomeBackdropBlur : 0;
+  const mesBackdrop = resolveSurfaceBackdropFilter({
+    blurPx: cfg.mesBackdropBlur,
+    opacityPct: cfg.mesBgOpacity,
+    lowGpu,
+  });
+  const tomeBackdrop = resolveSurfaceBackdropFilter({
+    blurPx: cfg.tomeBackdropBlur,
+    opacityPct: cfg.tomeSurfaceOpacity,
+    lowGpu,
+  });
 
+  root.setAttribute('data-mes-blur', mesBackdrop.blurPx > 0 ? 'true' : 'false');
+  root.setAttribute('data-tome-blur', tomeBackdrop.blurPx > 0 ? 'true' : 'false');
   root.style.setProperty('--bb-mes-card-bg', hexToRgba(derived.slots.bgCardHex, mesAlpha));
-  root.style.setProperty('--bb-mes-backdrop-blur', `${effectiveMesBlur}px`);
-  root.style.setProperty(
-    '--bb-mes-backdrop-filter',
-    effectiveMesBlur > 0 ? `blur(${effectiveMesBlur}px)` : 'none',
-  );
+  root.style.setProperty('--bb-mes-backdrop-blur', `${mesBackdrop.blurPx}px`);
+  root.style.setProperty('--bb-mes-backdrop-filter', mesBackdrop.cssFilter);
   root.style.setProperty('--bb-tome-idle-opacity', String(Number((cfg.tomeIdleOpacity / 100).toFixed(2))));
   root.style.setProperty('--bb-tome-surface-bg', hexToRgba(derived.slots.bgDeepHex, cfg.tomeSurfaceOpacity / 100));
-  root.style.setProperty('--bb-tome-backdrop-blur', `${effectiveTomeBlur}px`);
-  root.style.setProperty(
-    '--bb-tome-backdrop-filter',
-    effectiveTomeBlur > 0 ? `blur(${effectiveTomeBlur}px)` : 'none',
-  );
+  root.style.setProperty('--bb-tome-backdrop-blur', `${tomeBackdrop.blurPx}px`);
+  root.style.setProperty('--bb-tome-backdrop-filter', tomeBackdrop.cssFilter);
 
   // 4. Stage Backdrop / JRPG Pattern
   if (cfg.backdropMode === 'jrpg-pattern') {
