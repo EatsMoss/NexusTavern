@@ -542,7 +542,7 @@ export function flattenPromptTree(
       flat.push(closePrompt);
     } else if (node.type === 'prompt' && node.prompt) {
       const p = { ...node.prompt };
-      if (parentGroupConfig && !p.marker) {
+      if (parentGroupConfig && p.identifier !== 'chatHistory') {
         p.role = parentGroupConfig.role;
         p.injection_position = parentGroupConfig.injection_position;
         p.injection_depth = parentGroupConfig.injection_depth;

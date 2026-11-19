@@ -75,6 +75,7 @@ export function RightTomeContent({
     starredPresets,
     presetCategoryMeta,
     handleSelectPreset: onSelectPreset,
+    handleRevertPreset: onRevertPreset,
     handlePresetMetaPatch: onPresetMetaPatch,
     handleSaveAsPreset: onSaveAsPreset,
     handleRenamePreset: onRenamePreset,
@@ -213,7 +214,7 @@ export function RightTomeContent({
             onBulkDeletePresets={onBulkDeletePresets}
             onExportPreset={onExportPreset}
             onImportPresetFiles={onImportPresetFiles}
-            onRevertPreset={onSelectPreset}
+            onRevertPreset={onRevertPreset}
             isPresetDirty={isCurrentPresetDirty}
             activeOpenaiDoc={activeOpenaiDoc}
             onChangeOpenaiDoc={setActiveOpenaiDoc}

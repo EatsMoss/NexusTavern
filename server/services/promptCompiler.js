@@ -34,22 +34,44 @@ import {
   buildRecapSyntheticRegexScript,
 } from '../../src/core/recap/recapEngine.js';
 import { applyTextFormattingRules } from '../../src/core/messages/messageDecorator.js';
+import {
+  normalizePromptRole,
+  resolveEffectiveOrderedPrompts,
+} from '../../src/core/presets/promptCompilationRules.js';
 
 /**
  * Resolves the active user persona for a given character & chat from `settings.json`.
  * Placement in the compiled prompt is controlled exclusively by Prompt Manager (`personaDescription`).
  */
-function resolveActivePersonaContext(settings, card, chatHeader = {}, chatMessages = []) {
+function resolveActivePersonaContext(
+  settings,
+  card,
+  chatHeader = {},
+  chatMessages = [],
+  personaAvatarOverride = '',
+) {
   const pu = settings?.power_user || {};
   const personasMap = pu.personas || {};
   const descMap = pu.persona_descriptions || {};
 
-  // Priority: 1. Persona active in existing chat, 2. Character-connected persona, 3. Active user_avatar
+  // Priority: 1. Persona locked in existing chat, 2. Explicit client-selected persona,
+  // 3. Character-connected persona, 4. Active user_avatar in settings.json
   const chatPersona = resolveChatPersonaState(
     { header: chatHeader, messages: chatMessages },
     settings,
   );
   let avatarKey = chatPersona.chatPersonaAvatar || '';
+
+  if (!avatarKey && personaAvatarOverride) {
+    const cleanOverride = path.basename(String(personaAvatarOverride).trim());
+    if (
+      cleanOverride &&
+      (Object.prototype.hasOwnProperty.call(personasMap, cleanOverride) ||
+        Object.prototype.hasOwnProperty.call(descMap, cleanOverride))
+    ) {
+      avatarKey = cleanOverride;
+    }
+  }
 
   if (!avatarKey && card?.avatar) {
     const stem = card.avatar.replace(/\.(png|json)$/i, '');
@@ -86,6 +108,7 @@ function resolveActivePersonaContext(settings, card, chatHeader = {}, chatMessag
     avatar: avatarKey,
     userName: String(userName).trim() || 'User',
     description: String(meta.description || '').trim(),
+    role: normalizePromptRole(meta.role, 'system'),
   };
 }
 
@@ -322,8 +345,10 @@ export function compileChatPrompt({
   messagesOverride = null,
   presetOverride = null,
   recapOverride = null,
+  personaAvatar = '',
   draftUserMessage = '',
   continueMode = false,
+  generationType = '',
   historyEndExclusiveIndex = null,
 } = {}) {
   const t0 = performance.now();
@@ -396,7 +421,13 @@ export function compileChatPrompt({
   }
 
   // 3. Resolve active Persona & Preset
-  const persona = resolveActivePersonaContext(settings, card, chatHeader, rawChatMessages);
+  const persona = resolveActivePersonaContext(
+    settings,
+    card,
+    chatHeader,
+    rawChatMessages,
+    personaAvatar,
+  );
   const charName = String(card.nickname || card.name || 'Character').trim();
   const userName = persona.userName;
 
@@ -615,7 +646,12 @@ export function compileChatPrompt({
     }
   }
 
-  // 7. Walk Prompt Manager `orderedPrompts` into pre-history & post-history segments
+  // 7. Walk Prompt Manager `orderedPrompts` into pre-history, post-history & @Depth segments
+  const effectiveGenerationType = generationType || (continueMode ? 'continue' : 'normal');
+  const effectiveOrderedPrompts = resolveEffectiveOrderedPrompts(orderedPrompts, {
+    generationType: effectiveGenerationType,
+  });
+
   const preHistoryMessages = [];
   const postHistoryMessages = [];
   let seenChatHistoryMarker = false;
@@ -634,7 +670,31 @@ export function compileChatPrompt({
     });
   };
 
-  for (const p of orderedPrompts) {
+  const pushRelativeOrDepth = (p, bucket, { role, content, label, source }) => {
+    const trimmed = String(content || '').trim();
+    if (!trimmed) return;
+    const resolvedRole = normalizePromptRole(role, 'system');
+    if (Number(p.injection_position) === 1) {
+      depthInjections.push({
+        identifier: p.identifier,
+        name: label || p.name || p.identifier,
+        role: resolvedRole,
+        content: trimmed,
+        injection_depth: Number(p.injection_depth ?? 4),
+        injection_order: Number(p.injection_order ?? 100),
+        source: source || 'promptManagerDepth',
+      });
+      return;
+    }
+    pushEntry(bucket, {
+      role: resolvedRole,
+      content: trimmed,
+      label: label || p.name || p.identifier,
+      source: source || p.identifier,
+    });
+  };
+
+  for (const p of effectiveOrderedPrompts) {
     if (!p || !p.enabled) continue;
     const id = p.identifier;
 
@@ -643,51 +703,53 @@ export function compileChatPrompt({
       continue;
     }
 
-    if (!p.marker && Number(p.injection_position) === 1) {
-      let rawContent = p.content || '';
-      if (id === 'main') {
-        rawContent = applyOverrideWithOriginal(
-          rawContent,
-          card.system_prompt,
-          p.forbid_overrides || !aiCfg.preferCharacterPrompt,
-        );
-      } else if (id === 'jailbreak') {
-        rawContent = applyOverrideWithOriginal(
-          rawContent,
-          card.post_history_instructions,
-          p.forbid_overrides || !aiCfg.preferCharacterJailbreak,
-        );
-      }
-      const expanded = resolveMacros(rawContent, { ...macroCtx, original: p.content || '' }).trim();
-      if (expanded) {
-        depthInjections.push({
-          identifier: id,
-          name: p.name || id,
-          role: p.role || 'system',
-          content: expanded,
-          injection_depth: Number(p.injection_depth ?? 4),
-          injection_order: Number(p.injection_order ?? 100),
-          source: 'promptManagerDepth',
-        });
-      }
-      continue;
-    }
-
     const bucket = seenChatHistoryMarker ? postHistoryMessages : preHistoryMessages;
+    const itemRole = normalizePromptRole(p.role, 'system');
 
     if (p.marker) {
       if (id === 'charDescription' && resolvedCharDesc) {
-        pushEntry(bucket, { role: 'system', content: resolvedCharDesc, label: `Char Description (${charName})`, source: 'charDescription' });
+        pushRelativeOrDepth(p, bucket, {
+          role: itemRole,
+          content: resolvedCharDesc,
+          label: `Char Description (${charName})`,
+          source: 'charDescription',
+        });
       } else if (id === 'charPersonality' && resolvedCharPers) {
-        pushEntry(bucket, { role: 'system', content: resolveMacros(String(oaiData.personality_format || '{{personality}}'), macroCtx), label: 'Char Personality', source: 'charPersonality' });
+        pushRelativeOrDepth(p, bucket, {
+          role: itemRole,
+          content: resolveMacros(String(oaiData.personality_format || '{{personality}}'), macroCtx),
+          label: 'Char Personality',
+          source: 'charPersonality',
+        });
       } else if (id === 'scenario' && resolvedCharScen) {
-        pushEntry(bucket, { role: 'system', content: resolveMacros(String(oaiData.scenario_format || '{{scenario}}'), macroCtx), label: 'Scenario', source: 'scenario' });
-      } else if (id === 'personaDescription' && resolvedPersonaDesc && persona.position === 0) {
-        pushEntry(bucket, { role: persona.role || 'system', content: resolvedPersonaDesc, label: `Persona (${userName})`, source: 'personaDescription' });
+        pushRelativeOrDepth(p, bucket, {
+          role: itemRole,
+          content: resolveMacros(String(oaiData.scenario_format || '{{scenario}}'), macroCtx),
+          label: 'Scenario',
+          source: 'scenario',
+        });
+      } else if (id === 'personaDescription' && resolvedPersonaDesc) {
+        const personaMarkerRole = p.role ? itemRole : persona.role || 'system';
+        pushRelativeOrDepth(p, bucket, {
+          role: personaMarkerRole,
+          content: resolvedPersonaDesc,
+          label: `Persona (${userName})`,
+          source: 'personaDescription',
+        });
       } else if (id === 'worldInfoBefore' && worldInfo.beforeText) {
-        pushEntry(bucket, { role: 'system', content: worldInfo.beforeText, label: 'World Info (Before)', source: 'worldInfoBefore' });
+        pushRelativeOrDepth(p, bucket, {
+          role: itemRole,
+          content: worldInfo.beforeText,
+          label: 'World Info (Before)',
+          source: 'worldInfoBefore',
+        });
       } else if (id === 'worldInfoAfter' && worldInfo.afterText) {
-        pushEntry(bucket, { role: 'system', content: worldInfo.afterText, label: 'World Info (After)', source: 'worldInfoAfter' });
+        pushRelativeOrDepth(p, bucket, {
+          role: itemRole,
+          content: worldInfo.afterText,
+          label: 'World Info (After)',
+          source: 'worldInfoAfter',
+        });
       } else if (
         id === 'dialogueExamples' &&
         card.mes_example &&
@@ -715,11 +777,11 @@ export function compileChatPrompt({
       );
     }
 
-    pushEntry(bucket, {
-      role: p.role || 'system',
+    pushRelativeOrDepth(p, bucket, {
+      role: itemRole,
       content: resolveMacros(rawPromptContent, { ...macroCtx, original: p.content || '' }),
       label: p.name || id,
-      source: id,
+      source: Number(p.injection_position) === 1 ? 'promptManagerDepth' : id,
     });
   }
 
@@ -1021,7 +1083,9 @@ export function compileChatPrompt({
     });
   }
 
-  compiledMessages = squashConsecutiveSystemMessages(compiledMessages);
+  if (oaiData.squash_system_messages !== false) {
+    compiledMessages = squashConsecutiveSystemMessages(compiledMessages);
+  }
 
   const postProcessingMode = String(oaiData.custom_prompt_post_processing || '').trim();
   if (postProcessingMode) {

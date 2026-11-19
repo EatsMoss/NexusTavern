@@ -1,0 +1,153 @@
+/**
+ * NexusTavern — Isomorphic Preset Draft Helpers (`localStorage` + `session.json`).
+ *
+ * Ensures unsaved Prompt Manager edits (prompt text edits from PromptEditorSheet,
+ * prompt toggles/order/XML groups) and sampler tweaks survive both browser reloads
+ * and full NexusTavern server restarts without touching the preset `.json` file on
+ * disk until the user explicitly clicks Save, while supporting 1-click Revert.
+ */
+
+/**
+ * Strips heavy duplicate SillyTavern `prompts` and `prompt_order` arrays from the
+ * `data` object of an OpenAI preset draft, since live prompt state is already stored
+ * in `orderedPrompts` and `unlinkedPrompts`. Keeps draft payloads well under the
+ * browser's ~64 KB `fetch(..., { keepalive: true })` unload limit.
+ */
+export function stripRedundantOpenaiDraftData(rawData) {
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+    return {};
+  }
+  const { prompts: _prompts, prompt_order: _promptOrder, ...rest } = rawData;
+  return rest;
+}
+
+export function serializeOpenaiComparable(doc) {
+  if (!doc) return '';
+  return JSON.stringify({
+    data: stripRedundantOpenaiDraftData(doc.data),
+    orderedPrompts: doc.orderedPrompts || [],
+    unlinkedPrompts: doc.unlinkedPrompts || [],
+  });
+}
+
+export function serializeTextgenComparable(doc) {
+  if (!doc) return '';
+  return JSON.stringify({ data: doc.data || {} });
+}
+
+export function buildCompactOpenaiPresetDraft(doc, updatedAtMs = Date.now()) {
+  if (!doc || !doc.name) return null;
+  return {
+    category: 'openai',
+    presetName: doc.name,
+    data: stripRedundantOpenaiDraftData(doc.data),
+    orderedPrompts: Array.isArray(doc.orderedPrompts) ? doc.orderedPrompts : [],
+    unlinkedPrompts: Array.isArray(doc.unlinkedPrompts) ? doc.unlinkedPrompts : [],
+    updatedAtMs,
+  };
+}
+
+export function applyOpenaiPresetDraftToDiskPreset(diskPreset, draft) {
+  if (!diskPreset) return null;
+  if (
+    !draft ||
+    draft.cleared ||
+    draft.category !== 'openai' ||
+    draft.presetName !== diskPreset.name
+  ) {
+    return diskPreset;
+  }
+  const cleanDraftData = stripRedundantOpenaiDraftData(draft.data);
+  return {
+    ...diskPreset,
+    data: {
+      ...(diskPreset.data || {}),
+      ...cleanDraftData,
+    },
+    orderedPrompts: Array.isArray(draft.orderedPrompts)
+      ? draft.orderedPrompts
+      : diskPreset.orderedPrompts,
+    unlinkedPrompts: Array.isArray(draft.unlinkedPrompts)
+      ? draft.unlinkedPrompts
+      : diskPreset.unlinkedPrompts,
+  };
+}
+
+/**
+ * Resolves the authoritative unsaved preset draft across `localStorage` (which may
+ * contain either an active draft or a `{ cleared: true, updatedAtMs }` tombstone
+ * written on Save/Revert) and the server's `session.json` (`presetDraft` +
+ * `presetDraftUpdatedAtMs`), preventing stale drafts from resurrecting after Revert
+ * while preserving drafts across full server restarts and port switches.
+ */
+export function resolveAuthoritativePresetDraft({
+  localRecord = null,
+  serverDraft = null,
+  serverDraftUpdatedAtMs = 0,
+} = {}) {
+  const hasLocal = Boolean(localRecord && typeof localRecord === 'object');
+  const localTs = hasLocal ? Number(localRecord.updatedAtMs) || 0 : 0;
+  const localDraft =
+    hasLocal && !localRecord.cleared && localRecord.category && localRecord.presetName
+      ? localRecord
+      : null;
+
+  const validServerDraft =
+    serverDraft &&
+    typeof serverDraft === 'object' &&
+    !serverDraft.cleared &&
+    serverDraft.category &&
+    serverDraft.presetName
+      ? serverDraft
+      : null;
+  const serverTs = Math.max(
+    Number(validServerDraft?.updatedAtMs) || 0,
+    Number(serverDraftUpdatedAtMs) || 0,
+  );
+
+  if (hasLocal && (validServerDraft || serverTs > 0)) {
+    if (localTs >= serverTs) {
+      return {
+        draft: localDraft,
+        source: 'local',
+        needsServerSync: Boolean(
+          (localDraft && !validServerDraft) ||
+            (!localDraft && validServerDraft) ||
+            localTs > serverTs,
+        ),
+        needsLocalSync: false,
+      };
+    }
+    return {
+      draft: validServerDraft,
+      source: 'server',
+      needsServerSync: false,
+      needsLocalSync: true,
+    };
+  }
+
+  if (hasLocal) {
+    return {
+      draft: localDraft,
+      source: 'local',
+      needsServerSync: Boolean(localDraft),
+      needsLocalSync: false,
+    };
+  }
+
+  if (validServerDraft) {
+    return {
+      draft: validServerDraft,
+      source: 'server',
+      needsServerSync: false,
+      needsLocalSync: true,
+    };
+  }
+
+  return {
+    draft: null,
+    source: 'none',
+    needsServerSync: false,
+    needsLocalSync: false,
+  };
+}

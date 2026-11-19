@@ -85,13 +85,18 @@ export function useSessionBoot({
   }, []);
 
   const queueSessionPatch = useCallback(
-    (partialPatch) => {
+    (partialPatch, options = {}) => {
       pendingSessionPatchRef.current = {
         ...pendingSessionPatchRef.current,
         ...partialPatch,
       };
       if (sessionPatchTimerRef.current) {
         clearTimeout(sessionPatchTimerRef.current);
+        sessionPatchTimerRef.current = null;
+      }
+      if (options.immediate) {
+        flushPendingSessionPatch(Boolean(options.preferKeepalive));
+        return;
       }
       sessionPatchTimerRef.current = setTimeout(() => {
         flushPendingSessionPatch(false);

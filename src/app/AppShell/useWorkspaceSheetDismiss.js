@@ -61,7 +61,7 @@ export function isWorkspaceSheetExemptClickTarget(target, sheetSurfaceEl, active
   if (
     activeKind === 'prompt' &&
     target.closest(
-      '.bb-pm-row, .bb-pm-group-header, .bb-pm-header, .bb-pm-toolbar, .bb-preset-action-row',
+      '.bb-pm-row, .bb-pm-group-header, .bb-pm-header, .bb-pm-toolbar, .bb-preset-action-row, .bb-preset-action-group, .bb-aiconfig-preset-bar',
     )
   ) {
     return true;

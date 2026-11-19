@@ -1194,17 +1194,6 @@ export function PromptManager({
         <div className="bb-pm-header-title-row">
           <Icon name="bookOpen" size={17} style={{ color: 'var(--bb-ink-accent)' }} />
           <span>Prompts</span>
-          <span className="bb-pm-header-count">
-            {orderedPrompts.filter((p) => p.enabled).length}/{orderedPrompts.length}
-          </span>
-          {chatHistorySavedTokens > 0 && (
-            <span
-              className="bb-pm-badge is-saved bb-pm-header-saved"
-              title={`Saving ~${chatHistorySavedTokens.toLocaleString('en-US')} chat tokens (-${chatHistorySavedPct}%) via Message Recap / Regex`}
-            >
-              -{formatCompactTokens(chatHistorySavedTokens)} tok
-            </span>
-          )}
         </div>
 
         <div className="bb-pm-cols bb-pm-cols--header">
@@ -1221,11 +1210,7 @@ export function PromptManager({
           </span>
           <span
             className="bb-pm-tokens is-header"
-            title={
-              chatHistorySavedTokens > 0
-                ? `${totalEnabledTokens.toLocaleString('en-US')} total active tokens (saved ${chatHistorySavedTokens.toLocaleString('en-US')} chat tokens via regex/recap)`
-                : `${totalEnabledTokens.toLocaleString('en-US')} total enabled tokens`
-            }
+            title={`${totalEnabledTokens.toLocaleString('en-US')} total enabled tokens`}
           >
             {formatCompactTokens(totalEnabledTokens)}
           </span>

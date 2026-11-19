@@ -37,26 +37,6 @@
   color: var(--bb-ink-heading);
 }
 
-.bb-pm-header-saved {
-  height: 22px;
-  padding: 0 8px;
-}
-
-.bb-pm-header-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-family: var(--bb-font-body);
-  font-size: calc(11.5px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  background: var(--bb-btn-flat-bg, #2f2f37);
-  color: var(--bb-ink-muted);
-}
-
 .bb-pm-header-right {
   display: inline-flex;
   align-items: center;

@@ -959,11 +959,19 @@ function serializePromptToSTFormat(item, orig = {}) {
     }
     updatedDef.enabled = Boolean(item.enabled);
   } else {
+    if (item.role || orig.role) {
+      updatedDef.role = item.role || orig.role;
+    }
     if (item.injection_position !== undefined) {
       updatedDef.injection_position = Number(item.injection_position);
     }
     if (item.injection_depth !== undefined) {
       updatedDef.injection_depth = Number(item.injection_depth);
+    }
+    if (item.injection_order !== undefined || orig.injection_order !== undefined) {
+      updatedDef.injection_order = Number(
+        item.injection_order ?? orig.injection_order ?? 100,
+      );
     }
   }
 

@@ -3,9 +3,16 @@ import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { fetchApiHubState } from '@core/api/apiHubApi.js';
 import {
   readCachedPresetDraft,
+  readCachedPresetDraftRecord,
   writeCachedPresetDraft,
-  pickNewestSessionSlice,
 } from '@core/session/sessionApi.js';
+import {
+  serializeOpenaiComparable,
+  serializeTextgenComparable,
+  buildCompactOpenaiPresetDraft,
+  applyOpenaiPresetDraftToDiskPreset,
+  resolveAuthoritativePresetDraft,
+} from '@core/presets/presetDraftHelpers.js';
 import {
   fetchPresetsOverview,
   patchPresetAndConnectionSettings,
@@ -23,22 +30,45 @@ import {
 } from '@core/presets/presetsApi.js';
 import {
   ASSISTANT_PREFILL_PROMPT_ID,
+  resolvePromptEditorTarget,
   applyEditedPromptToOrdered,
   applyEditedGroupToOrdered,
 } from '@ui/index.js';
 
-function serializeOpenaiComparable(doc) {
-  if (!doc) return '';
-  return JSON.stringify({
-    data: doc.data || {},
-    orderedPrompts: doc.orderedPrompts || [],
-    unlinkedPrompts: doc.unlinkedPrompts || [],
-  });
+function computeDocWithEditedPrompt(prev, updatedPrompt) {
+  if (!prev || !updatedPrompt) return prev;
+  if (updatedPrompt.identifier === ASSISTANT_PREFILL_PROMPT_ID) {
+    const nextContent = String(updatedPrompt.content ?? '');
+    const prevContent = String(prev.data?.claude_assistant_prefill ?? '');
+    const shouldAutoEnable =
+      !prevContent.trim() &&
+      nextContent.trim().length > 0 &&
+      prev.data?.assistant_prefill_enabled === undefined;
+    return {
+      ...prev,
+      data: {
+        ...(prev.data || {}),
+        claude_assistant_prefill: nextContent,
+        ...(shouldAutoEnable ? { assistant_prefill_enabled: true } : {}),
+      },
+    };
+  }
+  return {
+    ...prev,
+    orderedPrompts: applyEditedPromptToOrdered(prev.orderedPrompts || [], updatedPrompt),
+  };
 }
 
-function serializeTextgenComparable(doc) {
-  if (!doc) return '';
-  return JSON.stringify({ data: doc.data || {} });
+function computeDocWithEditedGroup(prev, updatedGroup, promptTokenContext) {
+  if (!prev || !updatedGroup) return prev;
+  return {
+    ...prev,
+    orderedPrompts: applyEditedGroupToOrdered(
+      prev.orderedPrompts || [],
+      updatedGroup,
+      promptTokenContext,
+    ),
+  };
 }
 
 /**
@@ -91,8 +121,35 @@ export function usePresetsWorkspace({
 
   const presetsBootReadyRef = useRef(false);
   const lastSavedPresetDraftSigRef = useRef(null);
+  const activeOpenaiDocRef = useRef(null);
+  activeOpenaiDocRef.current = activeOpenaiDoc;
+  const cleanOpenaiSnapshotRef = useRef('');
+  cleanOpenaiSnapshotRef.current = cleanOpenaiSnapshot;
   const onHydrateApiHubRef = useRef(onHydrateApiHub);
   onHydrateApiHubRef.current = onHydrateApiHub;
+
+  const syncOpenaiDraftPersistence = useCallback(
+    (doc, cleanSnap, { immediate = false } = {}) => {
+      if (!doc?.name || !cleanSnap) return;
+      const currentSig = serializeOpenaiComparable(doc);
+      if (currentSig !== cleanSnap) {
+        if (!immediate && lastSavedPresetDraftSigRef.current === currentSig) return;
+        lastSavedPresetDraftSigRef.current = currentSig;
+        const compactDraft = buildCompactOpenaiPresetDraft(doc, Date.now());
+        const storedDraft = writeCachedPresetDraft(compactDraft);
+        queueSessionPatch({ presetDraft: storedDraft }, { immediate });
+      } else if (
+        lastSavedPresetDraftSigRef.current !== null ||
+        readCachedPresetDraft()?.category === 'openai'
+      ) {
+        const clearTs = Date.now();
+        lastSavedPresetDraftSigRef.current = null;
+        writeCachedPresetDraft(null, { updatedAtMs: clearTs });
+        queueSessionPatch({ presetDraft: null }, { immediate });
+      }
+    },
+    [queueSessionPatch],
+  );
 
   const loadPresetsAndVault = useCallback(async () => {
     const sessionPromise = ensureSessionPromise();
@@ -105,17 +162,33 @@ export function usePresetsWorkspace({
         sessionPromise,
       ]);
 
-      const localPresetDraft = readCachedPresetDraft();
-      const serverPresetDraft = sessionRes?.presetDraft || null;
-      const savedPresetDraft = pickNewestSessionSlice(localPresetDraft, serverPresetDraft);
-      if (savedPresetDraft && !localPresetDraft) {
-        writeCachedPresetDraft(savedPresetDraft);
-      } else if (
-        localPresetDraft &&
-        (!serverPresetDraft ||
-          (Number(localPresetDraft.updatedAtMs) || 0) > (Number(serverPresetDraft.updatedAtMs) || 0))
-      ) {
-        queueSessionPatch({ presetDraft: localPresetDraft });
+      const resolvedDraftState = resolveAuthoritativePresetDraft({
+        localRecord: readCachedPresetDraftRecord(),
+        serverDraft: sessionRes?.presetDraft || null,
+        serverDraftUpdatedAtMs: sessionRes?.presetDraftUpdatedAtMs || 0,
+      });
+      const savedPresetDraft = resolvedDraftState.draft;
+
+      if (resolvedDraftState.needsLocalSync) {
+        writeCachedPresetDraft(savedPresetDraft, {
+          updatedAtMs:
+            savedPresetDraft?.updatedAtMs || sessionRes?.presetDraftUpdatedAtMs || Date.now(),
+        });
+      }
+      if (resolvedDraftState.needsServerSync) {
+        const compactForServer =
+          savedPresetDraft?.category === 'openai'
+            ? buildCompactOpenaiPresetDraft(
+                {
+                  name: savedPresetDraft.presetName,
+                  data: savedPresetDraft.data,
+                  orderedPrompts: savedPresetDraft.orderedPrompts,
+                  unlinkedPrompts: savedPresetDraft.unlinkedPrompts,
+                },
+                savedPresetDraft.updatedAtMs,
+              )
+            : savedPresetDraft;
+        queueSessionPatch({ presetDraft: compactForServer || null }, { immediate: true });
       }
 
       if (overview?.mainApi) setMainApi(overview.mainApi);
@@ -137,64 +210,59 @@ export function usePresetsWorkspace({
       }
 
       const oaiName = overview?.activePresets?.openai || oaiRes?.presets?.[0]?.name;
-      if (oaiName) {
-        const oaiDoc = await fetchPresetDetails('openai', oaiName);
-        if (oaiDoc?.preset) {
-          setCleanOpenaiSnapshot(serializeOpenaiComparable(oaiDoc.preset));
-          if (
-            savedPresetDraft?.category === 'openai' &&
-            savedPresetDraft?.presetName === oaiDoc.preset.name
-          ) {
-            const restoredDoc = {
-              ...oaiDoc.preset,
-              data:
-                savedPresetDraft.data && typeof savedPresetDraft.data === 'object'
-                  ? { ...oaiDoc.preset.data, ...savedPresetDraft.data }
-                  : oaiDoc.preset.data,
-              orderedPrompts: Array.isArray(savedPresetDraft.orderedPrompts)
-                ? savedPresetDraft.orderedPrompts
-                : oaiDoc.preset.orderedPrompts,
-              unlinkedPrompts: Array.isArray(savedPresetDraft.unlinkedPrompts)
-                ? savedPresetDraft.unlinkedPrompts
-                : oaiDoc.preset.unlinkedPrompts,
-            };
-            lastSavedPresetDraftSigRef.current = serializeOpenaiComparable(restoredDoc);
-            setActiveOpenaiDoc(restoredDoc);
-          } else {
-            lastSavedPresetDraftSigRef.current = null;
-            setActiveOpenaiDoc(oaiDoc.preset);
-            if (savedPresetDraft?.category === 'openai') {
-              writeCachedPresetDraft(null);
-              queueSessionPatch({ presetDraft: null });
-            }
+      const tgName = overview?.activePresets?.textgen || tgRes?.presets?.[0]?.name;
+
+      const [oaiDoc, tgDoc] = await Promise.all([
+        oaiName ? fetchPresetDetails('openai', oaiName) : Promise.resolve(null),
+        tgName ? fetchPresetDetails('textgen', tgName) : Promise.resolve(null),
+      ]);
+
+      if (oaiDoc?.preset) {
+        const diskSnap = serializeOpenaiComparable(oaiDoc.preset);
+        cleanOpenaiSnapshotRef.current = diskSnap;
+        setCleanOpenaiSnapshot(diskSnap);
+
+        if (
+          savedPresetDraft?.category === 'openai' &&
+          savedPresetDraft?.presetName === oaiDoc.preset.name
+        ) {
+          const restoredDoc = applyOpenaiPresetDraftToDiskPreset(
+            oaiDoc.preset,
+            savedPresetDraft,
+          );
+          lastSavedPresetDraftSigRef.current = serializeOpenaiComparable(restoredDoc);
+          activeOpenaiDocRef.current = restoredDoc;
+          setActiveOpenaiDoc(restoredDoc);
+        } else {
+          lastSavedPresetDraftSigRef.current = null;
+          activeOpenaiDocRef.current = oaiDoc.preset;
+          setActiveOpenaiDoc(oaiDoc.preset);
+          if (savedPresetDraft?.category === 'openai') {
+            writeCachedPresetDraft(null);
+            queueSessionPatch({ presetDraft: null }, { immediate: true });
           }
         }
       }
 
-      const tgName = overview?.activePresets?.textgen || tgRes?.presets?.[0]?.name;
-      if (tgName) {
-        const tgDoc = await fetchPresetDetails('textgen', tgName);
-        if (tgDoc?.preset) {
-          setCleanTextgenSnapshot(serializeTextgenComparable(tgDoc.preset));
-          if (
-            savedPresetDraft?.category === 'textgen' &&
-            savedPresetDraft?.presetName === tgDoc.preset.name
-          ) {
-            const restoredTg = {
-              ...tgDoc.preset,
-              data:
-                savedPresetDraft.data && typeof savedPresetDraft.data === 'object'
-                  ? { ...tgDoc.preset.data, ...savedPresetDraft.data }
-                  : tgDoc.preset.data,
-            };
-            lastSavedPresetDraftSigRef.current = serializeTextgenComparable(restoredTg);
-            setActiveTextgenDoc(restoredTg);
-          } else {
-            setActiveTextgenDoc(tgDoc.preset);
-            if (savedPresetDraft?.category === 'textgen') {
-              writeCachedPresetDraft(null);
-              queueSessionPatch({ presetDraft: null });
-            }
+      if (tgDoc?.preset) {
+        setCleanTextgenSnapshot(serializeTextgenComparable(tgDoc.preset));
+        if (
+          savedPresetDraft?.category === 'textgen' &&
+          savedPresetDraft?.presetName === tgDoc.preset.name
+        ) {
+          const restoredTg = {
+            ...tgDoc.preset,
+            data:
+              savedPresetDraft.data && typeof savedPresetDraft.data === 'object'
+                ? { ...tgDoc.preset.data, ...savedPresetDraft.data }
+                : tgDoc.preset.data,
+          };
+          setActiveTextgenDoc(restoredTg);
+        } else {
+          setActiveTextgenDoc(tgDoc.preset);
+          if (savedPresetDraft?.category === 'textgen') {
+            writeCachedPresetDraft(null);
+            queueSessionPatch({ presetDraft: null }, { immediate: true });
           }
         }
       }
@@ -231,16 +299,20 @@ export function usePresetsWorkspace({
           patchPresetAndConnectionSettings({ activePresets: { [category]: nextName } }),
         ]);
         if (docRes?.preset) {
+          const clearTs = Date.now();
           if (category === 'openai') {
             lastSavedPresetDraftSigRef.current = null;
-            writeCachedPresetDraft(null);
-            queueSessionPatch({ presetDraft: null });
+            writeCachedPresetDraft(null, { updatedAtMs: clearTs });
+            queueSessionPatch({ presetDraft: null }, { immediate: true });
+            const nextSnap = serializeOpenaiComparable(docRes.preset);
+            cleanOpenaiSnapshotRef.current = nextSnap;
+            activeOpenaiDocRef.current = docRes.preset;
             setActiveOpenaiDoc(docRes.preset);
-            setCleanOpenaiSnapshot(serializeOpenaiComparable(docRes.preset));
+            setCleanOpenaiSnapshot(nextSnap);
           } else if (category === 'textgen') {
             lastSavedPresetDraftSigRef.current = null;
-            writeCachedPresetDraft(null);
-            queueSessionPatch({ presetDraft: null });
+            writeCachedPresetDraft(null, { updatedAtMs: clearTs });
+            queueSessionPatch({ presetDraft: null }, { immediate: true });
             setActiveTextgenDoc(docRes.preset);
             setCleanTextgenSnapshot(serializeTextgenComparable(docRes.preset));
           }
@@ -255,32 +327,102 @@ export function usePresetsWorkspace({
     [queueSessionPatch],
   );
 
+  const handleRevertPreset = useCallback(
+    async (category = 'openai', explicitName = '') => {
+      const targetName =
+        explicitName ||
+        (category === 'openai'
+          ? activeOpenaiDocRef.current?.name || activePresets.openai
+          : activePresets.textgen);
+      if (!targetName) return;
+
+      setLoadingPreset(true);
+      try {
+        const docRes = await fetchPresetDetails(category, targetName);
+        if (!docRes?.preset) return;
+
+        const clearTs = Date.now();
+        lastSavedPresetDraftSigRef.current = null;
+        writeCachedPresetDraft(null, { updatedAtMs: clearTs });
+        queueSessionPatch({ presetDraft: null }, { immediate: true });
+
+        if (category === 'openai') {
+          const diskPreset = docRes.preset;
+          const nextSnap = serializeOpenaiComparable(diskPreset);
+          cleanOpenaiSnapshotRef.current = nextSnap;
+          activeOpenaiDocRef.current = diskPreset;
+          setActiveOpenaiDoc(diskPreset);
+          setCleanOpenaiSnapshot(nextSnap);
+
+          if (editingPromptSelection) {
+            const freshResolved = resolvePromptEditorTarget(
+              diskPreset.orderedPrompts || [],
+              editingPromptSelection,
+              null,
+              diskPreset.data || null,
+            );
+            if (freshResolved?.target) {
+              promptEditorSheetRef.current?.discard?.(freshResolved.target);
+            } else {
+              setEditingPromptSelection(null);
+            }
+          }
+        } else if (category === 'textgen') {
+          setActiveTextgenDoc(docRes.preset);
+          setCleanTextgenSnapshot(serializeTextgenComparable(docRes.preset));
+        }
+
+        setPresetStatusMsg(`Reverted unsaved edits for "${targetName}"`);
+      } catch (err) {
+        setPresetStatusMsg(`Revert failed: ${err.message}`);
+      } finally {
+        setLoadingPreset(false);
+      }
+    },
+    [activePresets, editingPromptSelection, queueSessionPatch],
+  );
+
   const handleSavePresetDoc = useCallback(
     async (category, doc) => {
       if (!doc || !doc.name || savingPreset) return;
+      let effectiveDoc = doc;
+      if (category === 'openai' && promptEditorSheetRef.current?.isDirty) {
+        const applied = await promptEditorSheetRef.current.save?.();
+        if (applied && typeof applied === 'object') {
+          if (applied.mode === 'prompt' && applied.value) {
+            effectiveDoc = computeDocWithEditedPrompt(effectiveDoc, applied.value);
+          } else if (applied.mode === 'group' && applied.value) {
+            effectiveDoc = computeDocWithEditedGroup(effectiveDoc, applied.value, null);
+          }
+        }
+      }
       setSavingPreset(true);
       try {
-        const res = await savePresetDetails(category, doc.name, {
-          data: doc.data,
-          orderedPrompts: doc.orderedPrompts,
-          unlinkedPrompts: doc.unlinkedPrompts,
+        const res = await savePresetDetails(category, effectiveDoc.name, {
+          data: effectiveDoc.data,
+          orderedPrompts: effectiveDoc.orderedPrompts,
+          unlinkedPrompts: effectiveDoc.unlinkedPrompts,
         });
         if (res?.preset) {
+          const clearTs = Date.now();
           if (category === 'openai') {
             lastSavedPresetDraftSigRef.current = null;
-            writeCachedPresetDraft(null);
-            queueSessionPatch({ presetDraft: null });
+            writeCachedPresetDraft(null, { updatedAtMs: clearTs });
+            queueSessionPatch({ presetDraft: null }, { immediate: true });
+            const nextSnap = serializeOpenaiComparable(res.preset);
+            cleanOpenaiSnapshotRef.current = nextSnap;
+            activeOpenaiDocRef.current = res.preset;
             setActiveOpenaiDoc(res.preset);
-            setCleanOpenaiSnapshot(serializeOpenaiComparable(res.preset));
+            setCleanOpenaiSnapshot(nextSnap);
           } else if (category === 'textgen') {
             lastSavedPresetDraftSigRef.current = null;
-            writeCachedPresetDraft(null);
-            queueSessionPatch({ presetDraft: null });
+            writeCachedPresetDraft(null, { updatedAtMs: clearTs });
+            queueSessionPatch({ presetDraft: null }, { immediate: true });
             setActiveTextgenDoc(res.preset);
             setCleanTextgenSnapshot(serializeTextgenComparable(res.preset));
           }
           await refreshCategoryListState(category);
-          setPresetStatusMsg(`Saved ${doc.name} (${res.preset.elapsedMs} ms)`);
+          setPresetStatusMsg(`Saved ${effectiveDoc.name} (${res.preset.elapsedMs} ms)`);
         }
       } catch (err) {
         setPresetStatusMsg(`Save failed: ${err.message}`);
@@ -448,7 +590,7 @@ export function usePresetsWorkspace({
   }, []);
 
   const isCurrentPresetDirty = useMemo(() => {
-    if (mainApi === 'openai' && activeOpenaiDoc) {
+    if (activeOpenaiDoc) {
       const snap = serializeOpenaiComparable(activeOpenaiDoc);
       return Boolean(cleanOpenaiSnapshot && snap !== cleanOpenaiSnapshot);
     }
@@ -539,30 +681,10 @@ export function usePresetsWorkspace({
 
   // Persist unsaved prompt/sampler changes for the active preset (without overwriting its .json file)
   useEffect(() => {
-    if (!presetsBootReadyRef.current) return;
+    if (!presetsBootReadyRef.current || !presetsBootDone) return;
 
-    if (mainApi === 'openai' && activeOpenaiDoc?.name && cleanOpenaiSnapshot) {
-      const currentSig = serializeOpenaiComparable(activeOpenaiDoc);
-      if (currentSig !== cleanOpenaiSnapshot) {
-        if (lastSavedPresetDraftSigRef.current === currentSig) return;
-        lastSavedPresetDraftSigRef.current = currentSig;
-        const draft = writeCachedPresetDraft({
-          category: 'openai',
-          presetName: activeOpenaiDoc.name,
-          data: activeOpenaiDoc.data || {},
-          orderedPrompts: activeOpenaiDoc.orderedPrompts || [],
-          unlinkedPrompts: activeOpenaiDoc.unlinkedPrompts || [],
-          updatedAtMs: Date.now(),
-        });
-        queueSessionPatch({ presetDraft: draft });
-      } else if (
-        lastSavedPresetDraftSigRef.current !== null ||
-        readCachedPresetDraft()?.category === 'openai'
-      ) {
-        lastSavedPresetDraftSigRef.current = null;
-        writeCachedPresetDraft(null);
-        queueSessionPatch({ presetDraft: null });
-      }
+    if (activeOpenaiDoc?.name && cleanOpenaiSnapshot) {
+      syncOpenaiDraftPersistence(activeOpenaiDoc, cleanOpenaiSnapshot, { immediate: false });
     } else if (mainApi !== 'openai' && activeTextgenDoc?.name && cleanTextgenSnapshot) {
       const currentSig = serializeTextgenComparable(activeTextgenDoc);
       if (currentSig !== cleanTextgenSnapshot) {
@@ -585,11 +707,13 @@ export function usePresetsWorkspace({
       }
     }
   }, [
+    presetsBootDone,
     mainApi,
     activeOpenaiDoc,
     cleanOpenaiSnapshot,
     activeTextgenDoc,
     cleanTextgenSnapshot,
+    syncOpenaiDraftPersistence,
     queueSessionPatch,
   ]);
 
@@ -692,45 +816,29 @@ export function usePresetsWorkspace({
     );
   }, []);
 
-  const handleSaveEditedPromptInDoc = useCallback((updatedPrompt) => {
-    setActiveOpenaiDoc((prev) => {
-      if (!prev) return prev;
-      if (updatedPrompt?.identifier === ASSISTANT_PREFILL_PROMPT_ID) {
-        const nextContent = String(updatedPrompt.content ?? '');
-        const prevContent = String(prev.data?.claude_assistant_prefill ?? '');
-        const shouldAutoEnable =
-          !prevContent.trim() &&
-          nextContent.trim().length > 0 &&
-          prev.data?.assistant_prefill_enabled === undefined;
-        return {
-          ...prev,
-          data: {
-            ...(prev.data || {}),
-            claude_assistant_prefill: nextContent,
-            ...(shouldAutoEnable ? { assistant_prefill_enabled: true } : {}),
-          },
-        };
-      }
-      return {
-        ...prev,
-        orderedPrompts: applyEditedPromptToOrdered(prev.orderedPrompts || [], updatedPrompt),
-      };
-    });
-  }, []);
+  const handleSaveEditedPromptInDoc = useCallback(
+    (updatedPrompt) => {
+      const baseDoc = activeOpenaiDocRef.current;
+      if (!baseDoc) return;
+      const nextDoc = computeDocWithEditedPrompt(baseDoc, updatedPrompt);
+      activeOpenaiDocRef.current = nextDoc;
+      setActiveOpenaiDoc(nextDoc);
+      syncOpenaiDraftPersistence(nextDoc, cleanOpenaiSnapshotRef.current, { immediate: true });
+    },
+    [syncOpenaiDraftPersistence],
+  );
 
-  const handleSaveEditedGroupInDoc = useCallback((updatedGroup, promptTokenContext) => {
-    setActiveOpenaiDoc((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        orderedPrompts: applyEditedGroupToOrdered(
-          prev.orderedPrompts || [],
-          updatedGroup,
-          promptTokenContext,
-        ),
-      };
-    });
-  }, []);
+  const handleSaveEditedGroupInDoc = useCallback(
+    (updatedGroup, promptTokenContext) => {
+      const baseDoc = activeOpenaiDocRef.current;
+      if (!baseDoc) return;
+      const nextDoc = computeDocWithEditedGroup(baseDoc, updatedGroup, promptTokenContext);
+      activeOpenaiDocRef.current = nextDoc;
+      setActiveOpenaiDoc(nextDoc);
+      syncOpenaiDraftPersistence(nextDoc, cleanOpenaiSnapshotRef.current, { immediate: true });
+    },
+    [syncOpenaiDraftPersistence],
+  );
 
   return {
     promptEditorSheetRef,
@@ -753,6 +861,7 @@ export function usePresetsWorkspace({
     setEditingPromptSelection,
     refreshCategoryListState,
     handleSelectPreset,
+    handleRevertPreset,
     handleSavePresetDoc,
     handleSaveAsPreset,
     handleRenamePreset,

@@ -66,26 +66,46 @@ export function writeCachedUiState(uiState) {
   return normalized;
 }
 
-export function readCachedPresetDraft() {
+export function readCachedPresetDraftRecord() {
   if (typeof localStorage === 'undefined') return null;
   try {
     const raw = localStorage.getItem(PRESET_DRAFT_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !parsed.category || !parsed.presetName) {
-      return null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.cleared) {
+      return {
+        cleared: true,
+        updatedAtMs: Number(parsed.updatedAtMs) || 0,
+      };
     }
+    if (!parsed.category || !parsed.presetName) return null;
     return parsed;
   } catch {
     return null;
   }
 }
 
-export function writeCachedPresetDraft(draft) {
+export function readCachedPresetDraft() {
+  const record = readCachedPresetDraftRecord();
+  return record && !record.cleared ? record : null;
+}
+
+export function writeCachedPresetDraft(draft, options = {}) {
   if (typeof localStorage === 'undefined') return null;
   try {
     if (!draft) {
-      localStorage.removeItem(PRESET_DRAFT_STORAGE_KEY);
+      if (options.removeCompletely) {
+        localStorage.removeItem(PRESET_DRAFT_STORAGE_KEY);
+      } else {
+        localStorage.setItem(
+          PRESET_DRAFT_STORAGE_KEY,
+          JSON.stringify({
+            cleared: true,
+            updatedAtMs: Number(options.updatedAtMs) || Date.now(),
+          }),
+        );
+      }
       return null;
     }
     const payload = {
@@ -285,6 +305,7 @@ export async function fetchSession() {
     lastChats,
     uiState: sanitizeUiState(session?.uiState),
     presetDraft: session?.presetDraft || null,
+    presetDraftUpdatedAtMs: Number(session?.presetDraftUpdatedAtMs) || 0,
     onboardingDismissed: Boolean(session?.onboardingDismissed),
   };
 }

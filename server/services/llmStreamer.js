@@ -519,6 +519,7 @@ export async function streamChatGeneration({
   chatFileName = '',
   messagesOverride = null,
   presetOverride = null,
+  personaAvatar = '',
   mode = 'reply',
   targetMessageIndex = null,
   connectionId = '',
@@ -563,7 +564,9 @@ export async function streamChatGeneration({
     chatFileName,
     messagesOverride,
     presetOverride,
+    personaAvatar,
     continueMode: normalizedMode === 'continue',
+    generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
     historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
   });
 

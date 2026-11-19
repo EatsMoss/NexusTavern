@@ -189,7 +189,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
   );
 
   const handleApply = useCallback(() => {
-    if (!draft) return;
+    if (!draft) return null;
     if (mode === 'group') {
       const normG = normalizePromptNameAndEmoji(
         draft.xmlTag || draft.groupName,
@@ -205,25 +205,30 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       setDraft(savedGroup);
       setBaselineSnapshot(serializePromptDraftSnapshot('group', savedGroup));
       onSaveGroup?.(savedGroup);
-    } else {
-      const normP = normalizePromptNameAndEmoji(draft.name, draft.bb_icon);
-      const savedPrompt = {
-        ...draft,
-        name: normP.name.trim() || draft.identifier,
-        bb_icon: normP.bb_icon || '',
-      };
-      setDraft(savedPrompt);
-      setBaselineSnapshot(serializePromptDraftSnapshot('prompt', savedPrompt));
-      onSavePrompt?.(savedPrompt);
+      return { mode: 'group', value: savedGroup };
     }
+    const normP = normalizePromptNameAndEmoji(draft.name, draft.bb_icon);
+    const savedPrompt = {
+      ...draft,
+      name: normP.name.trim() || draft.identifier,
+      bb_icon: normP.bb_icon || '',
+    };
+    setDraft(savedPrompt);
+    setBaselineSnapshot(serializePromptDraftSnapshot('prompt', savedPrompt));
+    onSavePrompt?.(savedPrompt);
+    return { mode: 'prompt', value: savedPrompt };
   }, [draft, mode, onSaveGroup, onSavePrompt]);
 
-  const handleDiscard = useCallback(() => {
-    if (!target) return;
-    const restored = buildNormalizedDraft(mode, target);
-    setDraft(restored);
-    setBaselineSnapshot(serializePromptDraftSnapshot(mode, restored));
-  }, [mode, target]);
+  const handleDiscard = useCallback(
+    (explicitTarget) => {
+      const resolvedTarget = explicitTarget !== undefined ? explicitTarget : target;
+      if (!resolvedTarget) return;
+      const restored = buildNormalizedDraft(mode, resolvedTarget);
+      setDraft(restored);
+      setBaselineSnapshot(serializePromptDraftSnapshot(mode, restored));
+    },
+    [mode, target],
+  );
 
   useEffect(() => {
     const label = draft
@@ -247,11 +252,10 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       canSave: Boolean(draft),
       save: async () => {
         if (!draft) return false;
-        handleApply();
-        return true;
+        return handleApply() || true;
       },
-      discard: () => {
-        handleDiscard();
+      discard: (explicitTarget) => {
+        handleDiscard(explicitTarget);
       },
     }),
     [isDirty, draft, handleApply, handleDiscard],

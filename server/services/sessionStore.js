@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { NEXUSTAVERN_SESSION_FILE } from '../utils/paths.js';
+import { stripRedundantOpenaiDraftData } from '../../src/core/presets/presetDraftHelpers.js';
 
 /**
  * Persists the UI session state so the app restores the last opened chat, active tabs,
@@ -30,6 +31,7 @@ function createDefaultSession() {
     lastChats: {},
     uiState: null,
     presetDraft: null,
+    presetDraftUpdatedAtMs: 0,
     onboardingDismissed: false,
     updatedAt: new Date().toISOString(),
   };
@@ -125,9 +127,14 @@ function normalizePresetDraft(raw) {
   const category = VALID_PRESET_DRAFT_CATEGORIES.has(raw.category) ? raw.category : '';
   const presetName = typeof raw.presetName === 'string' ? raw.presetName.trim() : '';
   if (!category || !presetName) return null;
-  const data = raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data) ? raw.data : {};
+  const rawData =
+    raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data) ? raw.data : {};
   const orderedPrompts = Array.isArray(raw.orderedPrompts) ? raw.orderedPrompts : undefined;
   const unlinkedPrompts = Array.isArray(raw.unlinkedPrompts) ? raw.unlinkedPrompts : undefined;
+  const data =
+    category === 'openai' && orderedPrompts !== undefined
+      ? stripRedundantOpenaiDraftData(rawData)
+      : rawData;
 
   return {
     category,
@@ -145,12 +152,18 @@ function normalizeSession(raw) {
   const base = createDefaultSession();
   if (!raw || typeof raw !== 'object') return base;
   const normalizedLastChat = normalizeLastChat(raw.lastChat);
+  const normalizedPresetDraft = normalizePresetDraft(raw.presetDraft);
+  const rawDraftTs = Number(raw.presetDraftUpdatedAtMs) || 0;
   return {
     version: 3,
     lastChat: normalizedLastChat,
     lastChats: normalizeLastChatsMap(raw.lastChats, normalizedLastChat),
     uiState: normalizeUiState(raw.uiState),
-    presetDraft: normalizePresetDraft(raw.presetDraft),
+    presetDraft: normalizedPresetDraft,
+    presetDraftUpdatedAtMs: Math.max(
+      rawDraftTs,
+      Number(normalizedPresetDraft?.updatedAtMs) || 0,
+    ),
     onboardingDismissed: Boolean(raw.onboardingDismissed),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : base.updatedAt,
   };
@@ -212,6 +225,8 @@ export async function saveSession(patch = {}) {
     }
     if ('presetDraft' in patch) {
       nextRaw.presetDraft = patch.presetDraft;
+      const explicitTs = Number(patch.presetDraft?.updatedAtMs) || 0;
+      nextRaw.presetDraftUpdatedAtMs = explicitTs || Date.now();
     }
     if ('onboardingDismissed' in patch) {
       nextRaw.onboardingDismissed = Boolean(patch.onboardingDismissed);

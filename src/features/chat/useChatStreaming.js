@@ -351,6 +351,7 @@ export function useChatStreaming({
   activeChatFile,
   activeCharacterName,
   activeCardFull,
+  activePersonaAvatar = '',
   messages,
   activeOpenaiDoc,
   apiHubState,
@@ -637,6 +638,7 @@ export function useChatStreaming({
             presetOverride: activeOpenaiDoc
               ? { data: activeOpenaiDoc.data || {}, orderedPrompts: activeOpenaiDoc.orderedPrompts || [] }
               : null,
+            personaAvatar: activePersonaAvatar || '',
             mode,
             targetMessageIndex,
             persist: Boolean(isRealCard && targetFile),
@@ -810,6 +812,7 @@ export function useChatStreaming({
       selectedCardId,
       activeCharacterName,
       activeCardFull,
+      activePersonaAvatar,
       messages,
       activeOpenaiDoc,
       apiHubState,

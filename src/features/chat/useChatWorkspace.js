@@ -1303,6 +1303,7 @@ export function useChatWorkspace({
     activeChatFile,
     activeCharacterName: activeCharacter?.name || 'Character',
     activeCardFull,
+    activePersonaAvatar,
     messages,
     activeOpenaiDoc,
     apiHubState,
