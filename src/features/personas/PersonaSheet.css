@@ -21,7 +21,7 @@
   gap: 12px;
   flex-wrap: wrap;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   flex: 0 0 auto;
 }
 
@@ -102,7 +102,7 @@
   gap: 12px;
   padding: 10px 12px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-low));
   flex: 0 0 auto;
 }
@@ -390,7 +390,7 @@
   height: 32px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--bb-page-border-mid);
+  border: 1px solid transparent;
   background: var(--bb-btn-flat-bg, #2f2f37);
   color: var(--bb-ink-heading);
   font-family: var(--bb-font-body);
@@ -402,12 +402,12 @@
 
 .bb-persona-sheet__pill-btn:hover:not(:disabled) {
   background: var(--bb-btn-flat-hover-bg, #3b3e49);
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
 }
 
 .bb-persona-sheet__pill-btn.is-danger:hover:not(:disabled) {
   background: var(--bb-danger-surface);
-  border-color: var(--bb-danger-border);
+  border-color: transparent;
   color: var(--bb-danger-ink);
 }
 
@@ -433,13 +433,12 @@
   border-radius: var(--md-sys-shape-corner-xs, 6px);
   font-size: 12.5px;
   background: var(--bb-sheet-well-bg, #131318);
-  border: 1px solid var(--bb-page-border-mid);
+  border: none;
   color: var(--bb-ink-main);
 }
 
 .bb-persona-sheet__banner.is-error {
   background: var(--bb-danger-surface);
-  border-color: var(--bb-danger-border);
   color: var(--bb-danger-ink);
 }
 
@@ -450,7 +449,7 @@
   flex-wrap: wrap;
   gap: 10px;
   padding-top: 8px;
-  border-top: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border-top: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   flex: 0 0 auto;
 }
 
@@ -468,7 +467,7 @@
   height: 34px;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid var(--bb-page-border-mid);
+  border: 1px solid transparent;
   background: var(--bb-btn-flat-bg, #2f2f37);
   color: var(--bb-ink-main);
   display: inline-flex;
@@ -480,13 +479,13 @@
 
 .bb-persona-sheet__circle-btn:hover:not(:disabled) {
   background: var(--bb-btn-flat-hover-bg, #3b3e49);
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
   color: var(--bb-ink-heading);
 }
 
 .bb-persona-sheet__circle-btn.is-danger:hover:not(:disabled) {
   background: var(--bb-danger-surface);
-  border-color: var(--bb-danger-border);
+  border-color: transparent;
   color: var(--bb-danger-ink);
 }
 

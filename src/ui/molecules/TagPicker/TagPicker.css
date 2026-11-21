@@ -28,8 +28,8 @@
   min-width: var(--bb-control-height-md);
   padding: 0;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-page-border);
-  background-color: var(--bb-page-input-bg);
+  border: 1px solid transparent;
+  background-color: var(--bb-btn-flat-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-muted);
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease,
@@ -41,17 +41,17 @@
 }
 
 .bb-tag-picker__icon-trigger:hover:not(:disabled) {
-  background-color: var(--bb-page-input-hover);
-  border-color: var(--bb-page-border-strong);
+  background-color: var(--bb-btn-flat-hover-bg, var(--bb-page-input-hover));
+  border-color: transparent;
   color: var(--bb-ink-heading);
 }
 
 .bb-tag-picker__icon-trigger.is-open,
 .bb-tag-picker__icon-trigger.has-active {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
   color: var(--bb-ink-heading);
-  box-shadow: var(--bb-inset-shadow);
+  box-shadow: none;
 }
 
 .bb-tag-picker__badge {
@@ -80,7 +80,7 @@
   flex-direction: column;
   border-radius: var(--bb-control-radius, 8px);
   background-color: var(--bb-sheet-bg, #1e1e25);
-  border: 1px solid var(--bb-page-border-mid);
+  border: 1px solid var(--bb-page-border-subtle, var(--bb-page-border));
   box-shadow: var(--md-sys-elevation-5, 0 14px 36px rgba(0, 0, 0, 0.48));
   overflow: hidden;
 }
@@ -91,7 +91,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--bb-page-border);
+  border-bottom: none;
   background-color: var(--bb-sheet-header-bg, #18181e);
 }
 
@@ -187,13 +187,14 @@
   height: 30px;
   border-radius: var(--md-sys-shape-corner-xs, 6px);
   overflow: hidden;
-  border: 1px solid var(--bb-page-border-mid);
+  border: 1px solid transparent;
   background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
 .bb-tag-pick-pill:hover {
-  border-color: var(--bb-page-border-strong);
+  background-color: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
+  border-color: transparent;
 }
 
 .bb-tag-pick-pill.is-active-or {
@@ -304,7 +305,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border-top: 1px solid var(--bb-page-border);
+  border-top: none;
   background-color: var(--bb-sheet-header-bg, #18181e);
 }
 
@@ -314,7 +315,7 @@
   height: var(--bb-control-height-md);
   padding: 0 10px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid);
+  border: 1px solid var(--bb-field-border-idle, var(--bb-page-border));
   background-color: var(--bb-sheet-well-bg, var(--bb-page-card-bg));
   color: var(--bb-ink-main);
   font-family: var(--bb-font-body);
@@ -335,7 +336,7 @@
   padding: 0 13px;
   flex-shrink: 0;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-page-border-mid);
+  border: 1px solid transparent;
   background-color: var(--bb-btn-flat-bg, var(--bb-page-card-bg));
   color: var(--bb-ink-heading);
   font-family: var(--bb-font-body);

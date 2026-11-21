@@ -24,7 +24,7 @@
   padding: 6px 2px 12px;
   border-radius: 0;
   border: none;
-  border-bottom: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: transparent;
   box-shadow: none;
 }
@@ -36,7 +36,7 @@
   min-height: 164px;
   padding: 10px 12px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-sheet-bg, var(--bb-page-card-bg, var(--md-sys-color-surface-container)));
   box-shadow: var(--md-sys-elevation-1);
   box-sizing: border-box;
@@ -52,7 +52,7 @@
   padding: 0;
   margin: 0;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid transparent;
   background: var(--md-sys-color-surface-container-lowest);
   overflow: hidden;
   cursor: pointer;
@@ -214,8 +214,8 @@
   height: 30px;
   padding: 0 11px;
   border-radius: 999px;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid transparent;
+  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
   color: var(--md-sys-color-on-surface);
   font-size: 12px;
   font-weight: 600;
@@ -225,8 +225,8 @@
 }
 
 .bb-cs-adv-btn:hover {
-  background: var(--md-sys-color-surface-container-highest);
-  border-color: var(--md-sys-color-outline);
+  background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-highest));
+  border-color: transparent;
 }
 
 /* Narrow Tome (380px on desktop) & Smartphone Card tab (360px):
@@ -319,8 +319,8 @@
   gap: 6px;
   padding: 6px 8px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid transparent;
+  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-low));
 }
 
 .bb-cs-gallery.is-drag-over {
@@ -381,7 +381,7 @@
   flex: 0 0 54px;
   border-radius: 6px;
   overflow: hidden;
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid transparent;
   background: var(--md-sys-color-surface-container-lowest);
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }

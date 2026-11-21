@@ -11,14 +11,14 @@
   max-width: 100%;
   border-radius: 999px;
   overflow: hidden;
-  background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: 1px solid var(--bb-page-border-mid);
+  background-color: var(--bb-btn-flat-bg, var(--bb-sheet-well-bg));
+  border: 1px solid transparent;
   transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
 .bb-tag-chip:hover {
-  background-color: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
-  border-color: var(--bb-page-border-strong);
+  background-color: var(--bb-btn-flat-hover-bg, var(--bb-sheet-item-hover));
+  border-color: transparent;
 }
 
 .bb-tag-chip__body {

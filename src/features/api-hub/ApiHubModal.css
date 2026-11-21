@@ -32,7 +32,7 @@
   padding: 10px 12px;
   border-radius: var(--bb-control-radius, 8px);
   background: var(--bb-sheet-well-bg, #131318);
-  border: 1px solid var(--bb-page-border);
+  border: none;
 }
 
 .bb-api-modal__presets {
@@ -50,7 +50,7 @@
   height: 32px;
   padding: 0 13px;
   border-radius: 9999px;
-  border: 1px solid var(--bb-page-border-mid);
+  border: 1px solid transparent;
   background: var(--bb-sheet-well-bg, #131318);
   color: var(--bb-ink-main);
   font-family: var(--bb-font-body);
@@ -62,13 +62,13 @@
 
 .bb-api-modal__preset-chip:hover {
   background: var(--bb-sheet-item-hover, #282832);
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
   color: var(--bb-ink-heading);
 }
 
 .bb-api-modal__preset-chip.is-active {
   background: var(--bb-sheet-item-selected, #2d3452);
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
   color: var(--bb-ink-heading);
 }
 
@@ -104,7 +104,7 @@
   resize: vertical;
   padding: 9px 12px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid);
+  border: 1px solid var(--bb-field-border-idle, var(--bb-page-border));
   background: var(--bb-sheet-well-bg, #131318);
   color: var(--bb-ink-main);
   font-family: var(--bb-font-mono, monospace);
@@ -134,7 +134,7 @@
   border-radius: var(--bb-control-radius, 8px);
   font-size: calc(12.5px * var(--bb-font-scale, 1));
   line-height: 1.4;
-  border: 1px solid var(--bb-page-border-mid);
+  border: none;
   background: var(--bb-sheet-well-bg, #131318);
   color: var(--bb-ink-main);
 }

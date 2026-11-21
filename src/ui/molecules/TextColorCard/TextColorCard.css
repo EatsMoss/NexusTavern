@@ -78,7 +78,7 @@
   height: 24px;
   padding: 0 7px;
   border-radius: 999px;
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid transparent;
   background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   font-family: var(--bb-font-body);
@@ -94,7 +94,8 @@
 }
 
 .bb-text-color-card__auto-btn:hover {
-  border-color: var(--bb-page-border-strong, var(--md-sys-color-outline));
+  background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-highest));
+  border-color: transparent;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }
 
@@ -114,7 +115,7 @@
   min-height: 44px;
   padding: 8px 10px;
   border-radius: 6px;
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
   font-family: var(--bb-font-body);
   font-size: calc(13px * var(--bb-font-scale, 1));

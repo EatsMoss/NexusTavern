@@ -11,7 +11,7 @@
   gap: 12px;
   padding: 13px 24px;
   border-radius: var(--md-sys-shape-corner-xs, 7px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-mes-card-bg, var(--bb-page-card-bg, var(--md-sys-color-surface-container)));
   backdrop-filter: var(--bb-mes-backdrop-filter, none);
   -webkit-backdrop-filter: var(--bb-mes-backdrop-filter, none);
@@ -68,7 +68,7 @@
   width: 80px;
   height: var(--bb-msg-avatar-height, 120px);
   border-radius: var(--md-sys-shape-corner-xs, 7px);
-  border: 1px solid var(--bb-page-border-soft, rgba(125, 113, 98, 0.28));
+  border: none;
   background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   font-family: var(--bb-font-heading);
@@ -535,8 +535,8 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 2px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--bb-page-border-soft, var(--md-sys-color-outline-variant));
+  padding-top: 4px;
+  border-top: none;
 }
 
 .bb-chat-msg-card__swipes {
@@ -556,13 +556,13 @@
 
 .bb-chat-msg-card__ctrl-btn.is-generate-next:not(:disabled) {
   color: var(--md-sys-color-primary);
-  border-color: color-mix(in srgb, var(--md-sys-color-primary) 42%, transparent);
-  background: color-mix(in srgb, var(--md-sys-color-primary-container) 28%, transparent);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 34%, transparent);
 }
 
 .bb-chat-msg-card__ctrl-btn.is-generate-next:not(:disabled):hover {
-  background: color-mix(in srgb, var(--md-sys-color-primary-container) 48%, transparent);
-  border-color: var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 54%, transparent);
+  border-color: transparent;
 }
 
 .bb-chat-msg-card__ctrl-sep {
@@ -803,7 +803,7 @@
   width: 36px;
   height: 36px;
   border-radius: var(--md-sys-shape-corner-xs, 6px);
-  border: 1px solid var(--bb-page-border-soft, rgba(125, 113, 98, 0.34));
+  border: none;
   background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   font-family: var(--bb-font-heading);

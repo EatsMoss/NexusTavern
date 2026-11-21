@@ -9,8 +9,8 @@
   min-height: var(--bb-list-row-2line-height, 58px);
   padding: 10px 12px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
-  background: var(--bb-list-card-bg, var(--bb-sheet-well-bg));
+  border: 1px solid transparent;
+  background: var(--bb-sheet-bg, var(--bb-list-card-bg));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   cursor: pointer;
   user-select: none;
@@ -21,12 +21,16 @@
     box-shadow 130ms ease;
 }
 
+.bb-m3-folder .bb-module-nav-card {
+  background: var(--bb-list-card-bg, var(--bb-sheet-well-bg));
+}
+
 .bb-module-nav-card:hover:not(.is-disabled),
 .bb-module-nav-card:focus-visible:not(.is-disabled) {
   outline: none;
   background: var(--bb-list-card-hover-bg, var(--bb-sheet-item-hover));
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
-  box-shadow: var(--md-sys-elevation-1);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .bb-module-nav-card.is-disabled {
@@ -90,8 +94,8 @@
   font-family: var(--bb-font-mono);
   font-size: calc(10.5px * var(--bb-font-scale, 1));
   font-weight: 700;
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-high));
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
+  border: 1px solid transparent;
   color: var(--bb-ink-muted);
   white-space: nowrap;
   flex-shrink: 0;
@@ -100,18 +104,18 @@
 .bb-module-nav-card__badge--active {
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
-  border-color: color-mix(in srgb, var(--md-sys-color-primary) 40%, transparent);
+  border-color: transparent;
 }
 
 .bb-module-nav-card__badge--saved {
-  border-color: rgba(129, 178, 154, 0.48);
-  background: rgba(129, 178, 154, 0.15);
+  border-color: transparent;
+  background: rgba(129, 178, 154, 0.18);
   color: #a8d5ba;
 }
 
 [data-theme='light'] .bb-module-nav-card__badge--saved {
-  border-color: rgba(45, 118, 86, 0.42);
-  background: rgba(45, 118, 86, 0.12);
+  border-color: transparent;
+  background: rgba(45, 118, 86, 0.14);
   color: #216648;
 }
 

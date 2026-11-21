@@ -10,7 +10,7 @@
   width: 100%;
   box-sizing: border-box;
   background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: 1px solid var(--bb-page-border);
+  border: none;
   border-radius: var(--bb-control-radius, 8px);
   overflow-x: auto;
   overflow-y: hidden;

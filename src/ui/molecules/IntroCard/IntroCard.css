@@ -10,7 +10,7 @@
   gap: 10px;
   padding: 10px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid transparent;
   background: var(--bb-sheet-bg, var(--md-sys-color-surface-container-low));
   color: var(--md-sys-color-on-surface);
   transition:
@@ -22,7 +22,7 @@
 
 .bb-intro-card:hover {
   background: var(--bb-sheet-item-hover, var(--md-sys-color-surface-container));
-  border-color: var(--md-sys-color-outline);
+  border-color: transparent;
 }
 
 .bb-intro-card.is-selected {
@@ -97,7 +97,7 @@
   padding: 0;
   margin: 0;
   border-radius: var(--bb-control-radius);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid transparent;
   background: var(--md-sys-color-surface-container-lowest);
   overflow: hidden;
   cursor: pointer;
@@ -275,7 +275,7 @@
   width: 264px;
   padding: 10px 12px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-bg, #1e1e25);
   box-shadow: var(--md-sys-elevation-5, 0 14px 36px rgba(0, 0, 0, 0.48));
   color: var(--md-sys-color-on-surface);
@@ -307,7 +307,7 @@
   aspect-ratio: 2 / 3;
   padding: 0;
   border-radius: var(--md-sys-shape-corner-xs);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: 1px solid transparent;
   background: var(--md-sys-color-surface-container-lowest);
   overflow: hidden;
   cursor: pointer;

@@ -11,8 +11,8 @@
   height: 22px;
   padding: 0 10px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--md-sys-color-outline-variant, var(--bb-page-border-mid));
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  border: 1px solid transparent;
+  background: var(--bb-btn-flat-bg, var(--bb-sheet-well-bg));
   color: var(--md-sys-color-on-surface-variant, var(--bb-ink-muted));
   font-family: var(--bb-font-body);
   font-size: var(--bb-caption-size, 11px);
@@ -38,20 +38,16 @@
 .bb-m3-badge--tonal {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-primary, #6575b3) 14%,
+    var(--md-sys-color-primary, #6575b3) 18%,
     var(--bb-sheet-well-bg, var(--bb-page-card-bg, #1b1b22))
   );
-  border-color: color-mix(
-    in srgb,
-    var(--md-sys-color-primary, #6575b3) 34%,
-    var(--md-sys-color-outline-variant, var(--bb-page-border-mid))
-  );
+  border-color: transparent;
   color: var(--md-sys-color-on-surface, var(--bb-ink-heading));
 }
 
 .bb-m3-badge--outlined {
   background: transparent;
-  border-color: var(--md-sys-color-outline-variant, var(--bb-page-border-strong));
+  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   color: var(--md-sys-color-on-surface-variant, var(--bb-ink-muted));
 }
 

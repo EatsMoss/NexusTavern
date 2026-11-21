@@ -16,7 +16,7 @@
   padding: 6px 7px 7px;
   box-sizing: border-box;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-bg, var(--bb-page-card-bg));
   box-shadow: var(--md-sys-elevation-2);
   user-select: none;
@@ -84,7 +84,7 @@
   position: relative;
   width: 100%;
   border-radius: 5px;
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-lowest));
   overflow: hidden;
   cursor: crosshair;

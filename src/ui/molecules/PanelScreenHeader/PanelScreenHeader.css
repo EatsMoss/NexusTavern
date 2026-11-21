@@ -9,7 +9,7 @@
   gap: 10px;
   min-height: 40px;
   padding: 2px 0 8px;
-  border-bottom: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   flex-shrink: 0;
   box-sizing: border-box;
 }

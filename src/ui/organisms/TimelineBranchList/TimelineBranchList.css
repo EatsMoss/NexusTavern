@@ -94,7 +94,7 @@
   flex-direction: column;
   border-radius: var(--bb-control-radius, 8px);
   background: var(--bb-sheet-bg, var(--bb-page-card-bg));
-  border: 1px solid var(--bb-page-border);
+  border: 1px solid transparent;
   overflow: hidden;
   contain: layout paint style;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
@@ -106,7 +106,7 @@
 }
 
 .bb-tl-group-card.has-active {
-  border-color: color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 55%, var(--bb-page-border));
+  border-color: color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 38%, transparent);
 }
 
 .bb-tl-group-card__head {
@@ -115,7 +115,7 @@
   gap: 8px;
   padding: 9px 10px 9px 12px;
   background: var(--bb-sheet-header-bg, var(--bb-page-input-bg));
-  border-bottom: 1px solid var(--bb-page-border);
+  border-bottom: none;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.14s ease;
@@ -206,16 +206,16 @@
 
 .bb-tl-leaf-item:hover {
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
-  border-color: var(--bb-page-border-mid);
+  border-color: transparent;
 }
 
 .bb-tl-leaf-item.is-active {
   background: var(--bb-sheet-item-selected, var(--bb-page-card-bg));
-  border-color: var(--bb-tl-family-color, var(--bb-accent-color));
+  border-color: color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 50%, transparent);
 }
 
 .bb-tl-leaf-item.is-focused-on-tree:not(.is-active) {
-  border-color: var(--bb-page-border-mid);
+  border-color: transparent;
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
 }
 
@@ -278,19 +278,19 @@
 
 .bb-tl-leaf-item__pill--depth {
   background: var(--bb-page-card-bg);
-  border: 1px solid var(--bb-page-border);
+  border: none;
   color: var(--bb-ink-muted);
 }
 
 .bb-tl-leaf-item__pill--fork {
-  background: color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 45%, transparent);
+  background: color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 18%, transparent);
+  border: none;
   color: var(--bb-ink-heading);
 }
 
 .bb-tl-leaf-item__pill--active {
   background: var(--bb-accent-surface-top);
-  border: 1px solid var(--bb-accent-color);
+  border: none;
   color: var(--bb-ink-heading);
 }
 

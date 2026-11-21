@@ -43,7 +43,7 @@
   min-height: 42px;
   padding: 8px 12px 10px 12px;
   border-radius: 12px;
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background-color: var(--bb-sheet-bg, var(--bb-page-card-bg));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   box-shadow: var(--md-sys-elevation-3);
@@ -236,7 +236,7 @@
   height: var(--bb-control-height-sm, 26px);
   padding: 0 10px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid transparent;
   background: var(--bb-btn-flat-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
   font-family: var(--bb-font-body);
@@ -248,7 +248,7 @@
 
 .bb-toast__action-btn:hover {
   background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+  border-color: transparent;
 }
 
 .bb-toast__progress-track {

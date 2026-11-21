@@ -14,7 +14,7 @@
   max-width: min(360px, calc(100vw - 24px));
   padding: 5px 10px;
   border-radius: var(--md-sys-shape-corner-xs, 6px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-bg, #1e1e25);
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
   font-family: var(--bb-font-body);

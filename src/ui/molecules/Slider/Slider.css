@@ -10,7 +10,7 @@
   padding: 9px 12px;
   border-radius: var(--bb-control-radius, 8px);
   background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: 1px solid var(--bb-page-border-mid, var(--bb-page-border));
+  border: none;
 }
 
 .bb-m3-slider--inline {
@@ -95,7 +95,7 @@
   font-weight: 600;
   color: var(--bb-ink-heading);
   background-color: var(--bb-page-card-bg);
-  border: 1px solid var(--bb-page-border-mid, var(--bb-page-border));
+  border: 1px solid var(--bb-field-border-idle, var(--bb-page-border));
   border-radius: var(--md-sys-shape-corner-xs, 6px);
   box-sizing: border-box;
   appearance: textfield;
@@ -110,7 +110,7 @@
 }
 
 .bb-m3-slider__num:hover:not(:disabled):not(:focus) {
-  border-color: var(--bb-page-border-strong);
+  border-color: var(--bb-page-border-mid);
   background-color: var(--bb-page-input-hover);
 }
 
@@ -164,19 +164,17 @@
   height: 15px;
   border-radius: 50%;
   background: linear-gradient(180deg, var(--bb-accent-color) 0%, var(--bb-accent-soft) 100%);
-  border: 1px solid var(--bb-page-border-strong);
+  border: none;
   box-shadow: var(--md-sys-elevation-1);
   cursor: pointer;
 }
 
 [data-theme='light'] .bb-m3-slider__range::-webkit-slider-thumb {
-  border-color: var(--bb-accent-border);
   box-shadow: var(--md-sys-elevation-1);
 }
 
 .bb-m3-slider__range:hover::-webkit-slider-thumb {
   background: linear-gradient(180deg, var(--bb-accent-bright) 0%, var(--bb-accent-color) 100%);
-  border-color: var(--bb-ink-heading);
 }
 
 .bb-m3-slider__range::-moz-range-track {
@@ -190,19 +188,17 @@
   height: 15px;
   border-radius: 50%;
   background: linear-gradient(180deg, var(--bb-accent-color) 0%, var(--bb-accent-soft) 100%);
-  border: 1px solid var(--bb-page-border-strong);
+  border: none;
   box-shadow: var(--md-sys-elevation-1);
   cursor: pointer;
 }
 
 [data-theme='light'] .bb-m3-slider__range::-moz-range-thumb {
-  border-color: var(--bb-accent-border);
   box-shadow: var(--md-sys-elevation-1);
 }
 
 .bb-m3-slider__range:hover::-moz-range-thumb {
   background: linear-gradient(180deg, var(--bb-accent-bright) 0%, var(--bb-accent-color) 100%);
-  border-color: var(--bb-ink-heading);
 }
 
 @container (max-width: 340px) {

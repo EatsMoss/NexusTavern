@@ -16,8 +16,8 @@
   height: 20px;
   padding: 0 7px;
   border-radius: 999px;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: 1px solid var(--bb-page-border);
+  background: var(--bb-btn-flat-bg, var(--bb-sheet-well-bg));
+  border: none;
   color: var(--bb-ink-muted);
   font-family: var(--bb-font-mono, monospace);
   font-size: calc(10.5px * var(--bb-font-scale, 1));
@@ -42,7 +42,7 @@
 .bb-yaml-field__pill.is-valid {
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
 }
 
 .bb-yaml-field__pill.is-warning {

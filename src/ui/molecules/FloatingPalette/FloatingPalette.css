@@ -12,7 +12,7 @@
   gap: 5px;
   padding: 4px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-bg, var(--bb-page-card-bg));
   box-shadow: var(--md-sys-elevation-2);
   box-sizing: border-box;
@@ -28,7 +28,7 @@
   height: var(--bb-control-height-sm, 28px);
   min-height: var(--bb-control-height-sm, 28px);
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-btn-border, var(--bb-page-border-mid));
+  border: 1px solid transparent;
   background: var(--bb-btn-flat-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   font-family: var(--bb-font-body);
@@ -67,12 +67,12 @@
 .bb-floating-palette__btn:hover:not(:disabled) {
   color: var(--bb-ink-hover, var(--bb-ink-heading));
   background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
-  border-color: var(--bb-btn-hover-border, var(--bb-page-border-strong));
+  border-color: transparent;
 }
 
 .bb-floating-palette__btn.is-active {
   color: var(--md-sys-color-on-primary-container, var(--bb-ink-heading));
-  border-color: var(--md-sys-color-primary, var(--bb-accent-color));
+  border-color: transparent;
   background: var(--md-sys-color-primary-container, var(--bb-accent-surface-top));
 }
 

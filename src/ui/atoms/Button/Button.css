@@ -26,26 +26,26 @@
   overflow: hidden;
   background: var(--bb-btn-flat-bg, var(--bb-page-card-bg));
   color: var(--bb-ink-heading);
-  border: 1px solid var(--bb-btn-border);
+  border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   font-family: var(--bb-font-body);
   font-size: calc(13px * var(--bb-font-scale, 1));
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
   cursor: pointer;
   user-select: none;
   transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
 [data-theme='light'] .bb-m3-btn {
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 .bb-m3-btn:hover:not(:disabled) {
   background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
-  border-color: var(--bb-btn-hover-border);
+  border-color: transparent;
   color: var(--bb-ink-hover);
 }
 
@@ -58,7 +58,7 @@
   opacity: 0.38;
   cursor: not-allowed;
   pointer-events: none;
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 .bb-m3-btn__label {
@@ -133,26 +133,26 @@
 /* --- B1 Variants (NexusTavern subtle surface hierarchy) --- */
 .bb-m3-btn--b1-filled {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
   color: var(--bb-ink-heading);
 }
 
 .bb-m3-btn--b1-filled:hover:not(:disabled) {
-  background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
-  border-color: var(--bb-accent-color);
+  background: var(--bb-btn-soft-hover-bg, var(--bb-btn-flat-hover-bg));
+  border-color: transparent;
 }
 
 .bb-m3-btn--b1-tonal {
   background: var(--bb-btn-flat-bg, var(--bb-page-card-bg));
-  border-color: var(--bb-btn-border);
+  border-color: transparent;
   color: var(--bb-ink-heading);
 }
 
 .bb-m3-btn--b1-outlined {
-  background: var(--bb-page-input-bg);
-  border-color: var(--bb-page-border);
+  background: transparent;
+  border-color: var(--bb-page-border-mid);
   color: var(--bb-ink-main);
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 .bb-m3-btn--b1-outlined:hover:not(:disabled) {
@@ -197,7 +197,7 @@
   border: 1px solid transparent;
   background: transparent;
   color: var(--bb-ink-muted);
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 .bb-m3-btn--b2.bb-m3-btn--icon-only.bb-m3-btn--lg {
@@ -220,13 +220,13 @@
 
 .bb-m3-btn--b2:hover:not(:disabled) {
   background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
-  border-color: var(--bb-btn-hover-border);
+  border-color: transparent;
   color: var(--bb-ink-hover);
 }
 
 .bb-m3-btn--b2-active {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
   color: var(--bb-ink-heading);
 }
 
@@ -239,13 +239,13 @@
   gap: 3px;
   padding: 3px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-page-border-mid);
+  border: none;
   background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 [data-theme='light'] .bb-m3-segmented {
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 .bb-m3-segmented--full {
@@ -279,15 +279,15 @@
 }
 
 .bb-m3-btn--b3:hover:not(:disabled):not(.bb-m3-btn--b3-active) {
-  background: transparent;
+  background: var(--bb-page-input-hover);
   border-color: transparent;
   color: var(--bb-ink-main);
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 .bb-m3-btn--b3-active {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
   color: var(--bb-ink-hover);
   box-shadow: var(--md-sys-elevation-1);
 }
@@ -300,12 +300,12 @@
 .bb-m3-btn--b4 {
   background: var(--bb-danger-surface);
   color: var(--bb-danger-ink);
-  border: 1px solid var(--bb-danger-border);
-  box-shadow: var(--md-sys-elevation-1);
+  border: 1px solid transparent;
+  box-shadow: none;
 }
 
 [data-theme='light'] .bb-m3-btn--b4 {
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 .bb-m3-btn--b4 .bb-m3-btn__icon {
@@ -314,6 +314,10 @@
 
 .bb-m3-btn--b4:hover:not(:disabled) {
   background: var(--bb-danger-hover-bg);
-  border-color: var(--bb-danger-hover-border);
+  border-color: transparent;
   color: var(--bb-danger-ink);
+}
+
+.bb-m3-btn--b4:focus-visible {
+  border-color: var(--bb-danger-hover-border);
 }

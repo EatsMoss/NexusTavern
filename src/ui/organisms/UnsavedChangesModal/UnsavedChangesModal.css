@@ -23,7 +23,7 @@
   gap: 8px;
   padding: 9px 11px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-danger-border, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-danger-surface, var(--bb-sheet-well-bg));
   color: var(--bb-danger-ink, var(--bb-ink-heading));
   font-family: var(--bb-font-body);

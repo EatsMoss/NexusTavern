@@ -14,16 +14,16 @@
   min-width: var(--bb-control-height-sm);
   padding: 0;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-btn-border);
+  border: 1px solid transparent;
   background: var(--bb-btn-flat-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-main);
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 .bb-kebab-menu__trigger.bb-btn:hover,
 .bb-kebab-menu.is-open .bb-kebab-menu__trigger.bb-btn {
   background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
   color: var(--bb-ink-heading);
 }
 
@@ -37,7 +37,7 @@
   z-index: 9990;
   padding: 6px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-bg, #1e1e25);
   box-shadow: var(--md-sys-elevation-5, 0 12px 32px rgba(0, 0, 0, 0.48));
   display: flex;
@@ -68,7 +68,7 @@
 
 .bb-kebab-menu__item:hover:not(:disabled) {
   background: var(--bb-sheet-item-hover, var(--md-sys-color-surface-container-highest));
-  border-color: var(--bb-page-border);
+  border-color: transparent;
   color: var(--bb-ink-hover, var(--md-sys-color-on-surface));
 }
 

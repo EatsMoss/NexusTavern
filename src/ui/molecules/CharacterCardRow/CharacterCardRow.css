@@ -12,7 +12,7 @@
   min-height: var(--bb-list-row-2line-height, 56px);
   padding: 8px 10px;
   border-radius: var(--md-sys-shape-corner-xs, 6px);
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
   border: 1px solid transparent;
   contain: layout paint style;
   cursor: pointer;
@@ -25,12 +25,12 @@
 
 .bb-char-row:hover {
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
-  border-color: var(--bb-page-border-mid);
+  border-color: transparent;
 }
 
 .bb-char-row.is-selected {
   background: var(--bb-sheet-item-selected, var(--bb-page-card-bg));
-  border-color: var(--bb-accent-color);
+  border-color: color-mix(in srgb, var(--bb-accent-color) 55%, transparent);
 }
 
 .bb-char-row.is-multi-selected {
@@ -51,8 +51,8 @@
   flex: 0 0 44px;
   border-radius: var(--md-sys-shape-corner-xs, 6px);
   overflow: hidden;
-  background-color: var(--bb-page-card-bg);
-  border: 1px solid var(--bb-page-border);
+  background-color: var(--bb-sheet-well-bg, var(--bb-page-card-bg));
+  border: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -136,9 +136,9 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 1.3;
-  background: var(--bb-page-card-bg);
+  background: var(--bb-btn-flat-bg, var(--bb-page-card-bg));
   color: var(--bb-ink-muted);
-  border: 1px solid var(--bb-page-border);
+  border: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -146,7 +146,6 @@
 
 .bb-char-row.is-selected .bb-char-row__subtitle {
   background: var(--bb-accent-surface-top);
-  border-color: var(--bb-accent-color);
   color: var(--bb-ink-heading);
 }
 

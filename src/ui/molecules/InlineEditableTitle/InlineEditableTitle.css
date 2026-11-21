@@ -46,7 +46,7 @@
 
 .bb-inline-title__trigger:hover:not(:disabled) {
   background: var(--md-sys-color-surface-container-high);
-  border-color: var(--md-sys-color-outline-variant);
+  border-color: transparent;
 }
 
 .bb-inline-title__trigger:focus-visible {
@@ -145,7 +145,7 @@
   height: 22px;
   padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border: 1px solid transparent;
   background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
   font-family: var(--bb-font-body, inherit);
@@ -155,6 +155,7 @@
 }
 
 .bb-inline-title--badge .bb-inline-title__trigger.is-placeholder {
+  border-color: var(--bb-page-border-mid);
   border-style: dashed;
   background: transparent;
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
@@ -166,7 +167,7 @@
   opacity: 1;
   background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-highest));
   border-style: solid;
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+  border-color: transparent;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }
 

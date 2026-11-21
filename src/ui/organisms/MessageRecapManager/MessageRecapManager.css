@@ -7,7 +7,7 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-list-surface-bg, var(--bb-sheet-bg, #1e1e25));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   overflow: hidden;
@@ -30,13 +30,17 @@
   opacity: 0.64;
 }
 
+.bb-mr-sheet.is-subscreen .bb-mr-card {
+  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+}
+
 .bb-mr-sheet__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 12px 12px 11px 15px;
-  border-bottom: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border-bottom: none;
   background: var(--bb-sheet-header-bg, #18181e);
   transition: background-color 120ms ease;
 }
@@ -139,7 +143,7 @@
   padding: 6px 10px;
   border-radius: var(--bb-control-radius, 8px);
   background: var(--bb-sheet-header-bg, #18181e);
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border: none;
   font-family: var(--bb-font-body);
   font-size: 12px;
   line-height: 1.35;

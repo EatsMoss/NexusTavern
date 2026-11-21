@@ -22,7 +22,7 @@
   height: clamp(148px, calc(var(--bb-visual-viewport-height, 100dvh) - 216px), 410px);
   min-height: 148px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-lowest));
   overflow: hidden;
   user-select: none;
@@ -174,7 +174,7 @@
   gap: 10px;
   padding: 8px 10px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-sheet-header-bg, var(--md-sys-color-surface-container-low));
 }
 

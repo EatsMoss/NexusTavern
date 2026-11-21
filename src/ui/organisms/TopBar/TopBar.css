@@ -42,7 +42,7 @@
 
 .bb-topbar.is-timelines-open .bb-topbar__center {
   padding: 5px 6px;
-  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border-color: var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background-color: var(--bb-sheet-bg, var(--bb-page-card-bg));
   box-shadow: var(--md-sys-elevation-2);
 }
@@ -214,7 +214,7 @@
 .bb-top-qr-btn.is-open {
   color: var(--bb-ink-hover, #EFEAE2);
   background: var(--bb-page-card-hover);
-  border-color: var(--bb-page-border-mid);
+  border-color: transparent;
 }
 
 .bb-top-qr-btn:hover {

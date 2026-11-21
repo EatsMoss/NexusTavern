@@ -42,6 +42,8 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     const darkPal = buildDerivedTavernPalette(DEFAULT_CUSTOMIZATION_CONFIG);
     assert.equal(darkPal.themeMode, 'dark');
     assert.ok(darkPal.vars['--bb-sheet-bg']);
+    assert.ok(darkPal.vars['--bb-page-border-subtle']);
+    assert.ok(darkPal.vars['--bb-field-border-idle']);
     const chatColors = resolveEffectiveChatTextColors(DEFAULT_CUSTOMIZATION_CONFIG, darkPal);
     assert.match(chatColors.apostrophe, /^#[0-9A-F]{6}$/);
     assert.match(chatColors.quote, /^#[0-9A-F]{6}$/);
@@ -53,6 +55,9 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
       accentColor: '#B08248',
     });
     assert.equal(lightPal.themeMode, 'light');
+    assert.ok(lightPal.vars['--bb-page-border-subtle']);
+    assert.ok(lightPal.vars['--bb-field-border-idle']);
+    assert.notEqual(lightPal.vars['--bb-sheet-bg'], lightPal.vars['--bb-sheet-well-bg']);
     assert.ok(lightPal.chatTextPalette.apostrophe);
     assert.ok(darkPal.vars['--md-sys-color-tertiary']);
     assert.ok(lightPal.vars['--md-sys-color-tertiary']);

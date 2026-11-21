@@ -11,7 +11,7 @@
   aspect-ratio: var(--bb-char-aspect, 2 / 3);
   border-radius: 8px;
   background-color: var(--bb-page-card-bg);
-  border: 1px solid var(--bb-page-border);
+  border: 1px solid transparent;
   overflow: hidden;
   contain: layout paint style;
   cursor: pointer;
@@ -23,7 +23,7 @@
 
 .bb-char-tile:hover {
   background-color: var(--bb-page-card-hover);
-  border-color: var(--bb-page-border-strong);
+  border-color: transparent;
   box-shadow: var(--md-sys-elevation-2, 0 2px 6px rgba(0, 0, 0, 0.22));
 }
 

@@ -205,13 +205,15 @@ export function buildDerivedTavernPalette({
     const onPrimaryHex = effAccHsl.l > 62 ? inkHeadingHex : '#ffffff';
 
     const pageBgRgba = hexToRgba(bgMidHex, 0.94);
-    const cardBgRgba = hexToRgba(bgCardHex, 0.92);
-    const cardHoverRgba = hslToRgba(h, sLight(16, 24), clamp(surfBaseL - 2.5, 84, 93), 0.96);
-    const inputBgRgba = hslToRgba(h, sLight(12, 18), clamp(surfBaseL + 5.5, 94, 99.2), 0.94);
-    const inputHoverRgba = hslToRgba(h, sLight(13, 20), clamp(surfBaseL + 3.5, 92, 98.5), 0.97);
+    const cardBgRgba = hexToRgba(bgCardHex, 0.94);
+    const cardHoverRgba = hslToRgba(h, sLight(16, 24), clamp(surfBaseL - 3, 84, 93), 0.96);
+    const inputBgRgba = hslToRgba(h, sLight(13, 19), clamp(surfBaseL - 2, 87, 94.5), 0.94);
+    const inputHoverRgba = hslToRgba(h, sLight(14, 21), clamp(surfBaseL - 4, 85, 93), 0.97);
     const inputFocusRgba = hslToRgba(h, sLight(10, 16), clamp(surfBaseL + 6.5, 96, 99.8), 0.99);
-    const borderSoftRgba = hexToRgba(borderBaseHex, 0.34);
-    const borderMidRgba = hexToRgba(borderBaseHex, 0.48);
+    const borderSubtleRgba = hexToRgba(borderBaseHex, 0.18);
+    const fieldBorderIdleRgba = hexToRgba(borderBaseHex, 0.24);
+    const borderSoftRgba = hexToRgba(borderBaseHex, 0.24);
+    const borderMidRgba = hexToRgba(borderBaseHex, 0.36);
     const codeBgHex = hslToHex(h, sLight(14, 22), clamp(surfBaseL - 3.5, 83, 94));
 
     const chatTextPalette = {
@@ -240,6 +242,9 @@ export function buildDerivedTavernPalette({
         '--bb-page-input-bg': inputBgRgba,
         '--bb-page-input-hover': inputHoverRgba,
         '--bb-page-input-focus': inputFocusRgba,
+        '--bb-page-border-subtle': borderSubtleRgba,
+        '--bb-page-border-soft': borderSubtleRgba,
+        '--bb-field-border-idle': fieldBorderIdleRgba,
         '--bb-page-border': borderSoftRgba,
         '--bb-page-border-mid': borderMidRgba,
         '--bb-page-border-strong': borderBaseHex,
@@ -255,25 +260,25 @@ export function buildDerivedTavernPalette({
         '--bb-accent-surface-top': accentSurfaceTop,
         '--bb-accent-surface-bot': accentSurfaceBot,
         '--bb-accent-surface-grad': `linear-gradient(180deg, ${accentSurfaceTop} 0%, ${accentSurfaceBot} 100%)`,
-        '--bb-btn-flat-bg': hslToHex(h, sLight(14, 20), clamp(surfBaseL - 3, 85, 94)),
-        '--bb-btn-flat-hover-bg': hslToHex(accH, clamp(accS * 0.3, 0, 24), clamp(surfBaseL - 6.5, 81, 91)),
+        '--bb-btn-flat-bg': hslToHex(h, sLight(15, 22), clamp(surfBaseL - 4.5, 83, 92)),
+        '--bb-btn-flat-hover-bg': hslToHex(accH, clamp(accS * 0.32, 0, 26), clamp(surfBaseL - 8, 79, 89)),
         '--bb-btn-soft-bg': accentSurfaceTop,
         '--bb-btn-soft-hover-bg': accentSurfaceBot,
-        '--bb-btn-border': borderMidRgba,
+        '--bb-btn-border': borderSubtleRgba,
         '--bb-btn-hover-border': accentBorderHex,
         '--bb-danger-bg': 'linear-gradient(180deg, #f3dcda 0%, #e9c9c6 100%)',
         '--bb-danger-hover-bg': 'linear-gradient(180deg, #eecbc8 0%, #e1b8b4 100%)',
-        '--bb-danger-border': 'rgba(176, 86, 78, 0.45)',
+        '--bb-danger-border': 'rgba(176, 86, 78, 0.32)',
         '--bb-danger-hover-border': '#b5564e',
         '--bb-danger-ink': '#6b201a',
         '--bb-danger-surface': '#f6e1df',
         '--md-sys-color-background': bgDeepHex,
         '--md-sys-color-on-background': inkHeadingHex,
         '--md-sys-color-surface': bgMidHex,
-        '--bb-sheet-bg': hslToHex(h, sLight(12, 18), clamp(surfBaseL + 4, 93, 98.5)),
-        '--bb-sheet-header-bg': hslToHex(h, sLight(13, 19), clamp(surfBaseL + 1.5, 90, 96.5)),
-        '--bb-sheet-well-bg': hslToHex(h, sLight(11, 16), clamp(surfBaseL + 6, 95, 99.5)),
-        '--bb-sheet-item-hover': hslToHex(h, sLight(15, 22), clamp(surfBaseL - 2, 86, 93.5)),
+        '--bb-sheet-bg': hslToHex(h, sLight(12, 18), clamp(surfBaseL + 4.5, 93.5, 99)),
+        '--bb-sheet-header-bg': hslToHex(h, sLight(13, 19), clamp(surfBaseL + 1, 89.5, 96)),
+        '--bb-sheet-well-bg': hslToHex(h, sLight(13, 19), clamp(surfBaseL - 2, 87, 94.5)),
+        '--bb-sheet-item-hover': hslToHex(h, sLight(15, 22), clamp(surfBaseL - 4.5, 84, 92)),
         '--bb-sheet-item-selected': accentSurfaceTop,
         '--md-sys-color-surface-container-lowest': inputBgRgba,
         '--md-sys-color-surface-container-low': pageBgRgba,
@@ -339,8 +344,10 @@ export function buildDerivedTavernPalette({
   const borderBaseL = clamp(Math.max(44 + lShift * 0.65, darkBaseL + 18), 30, 78);
   const borderSat = clamp(pHsl.s, 0, 40);
   const borderBaseHex = normalizeHexColor(ov.borderBaseHex, hslToHex(h, borderSat, borderBaseL));
-  const borderSoftRgba = hexToRgba(borderBaseHex, 0.25);
-  const borderMidRgba = hexToRgba(borderBaseHex, 0.35);
+  const borderSubtleRgba = hexToRgba(borderBaseHex, 0.13);
+  const fieldBorderIdleRgba = hexToRgba(borderBaseHex, 0.16);
+  const borderSoftRgba = hexToRgba(borderBaseHex, 0.18);
+  const borderMidRgba = hexToRgba(borderBaseHex, 0.26);
 
   const lightTextBoost = darkBaseL > 18 ? (darkBaseL - 18) * 0.42 : 0;
   const inkMainHex = normalizeHexColor(
@@ -427,6 +434,9 @@ export function buildDerivedTavernPalette({
       '--bb-page-input-bg': inputBgRgba,
       '--bb-page-input-hover': inputHoverRgba,
       '--bb-page-input-focus': inputFocusRgba,
+      '--bb-page-border-subtle': borderSubtleRgba,
+      '--bb-page-border-soft': borderSubtleRgba,
+      '--bb-field-border-idle': fieldBorderIdleRgba,
       '--bb-page-border': borderSoftRgba,
       '--bb-page-border-mid': borderMidRgba,
       '--bb-page-border-strong': borderBaseHex,
@@ -446,21 +456,21 @@ export function buildDerivedTavernPalette({
       '--bb-btn-flat-hover-bg': btnFlatHoverHex,
       '--bb-btn-soft-bg': accentSurfaceTop,
       '--bb-btn-soft-hover-bg': accentSurfaceBot,
-      '--bb-btn-border': borderMidRgba,
+      '--bb-btn-border': borderSubtleRgba,
       '--bb-btn-hover-border': accentBorderHex,
       '--bb-danger-bg': 'linear-gradient(180deg, #3d2f2c 0%, #342825 100%)',
       '--bb-danger-hover-bg': 'linear-gradient(180deg, #4a3935 0%, #3f2f2b 100%)',
-      '--bb-danger-border': 'rgba(176, 122, 112, 0.45)',
+      '--bb-danger-border': 'rgba(176, 122, 112, 0.32)',
       '--bb-danger-hover-border': '#ab7a70',
       '--bb-danger-ink': '#ebd9d4',
       '--bb-danger-surface': '#3a2b28',
       '--md-sys-color-background': bgDeepHex,
       '--md-sys-color-on-background': inkHeadingHex,
       '--md-sys-color-surface': bgMidHex,
-      '--bb-sheet-bg': hslToHex(h, sScaled(14, 18), clamp(darkBaseL + 6, 11, 64)),
+      '--bb-sheet-bg': hslToHex(h, sScaled(14, 18), clamp(darkBaseL + 6.5, 11.5, 64)),
       '--bb-sheet-header-bg': hslToHex(h, sScaled(13, 17), clamp(darkBaseL + 3.5, 8.5, 60)),
-      '--bb-sheet-well-bg': hslToHex(h, sScaled(12, 16), clamp(darkBaseL + 1.5, 6.5, 56)),
-      '--bb-sheet-item-hover': hslToHex(h, sScaled(15, 20), clamp(darkBaseL + 11, 16, 68)),
+      '--bb-sheet-well-bg': hslToHex(h, sScaled(12, 16), clamp(darkBaseL + 2, 7, 56)),
+      '--bb-sheet-item-hover': hslToHex(h, sScaled(15, 20), clamp(darkBaseL + 11.5, 16.5, 68)),
       '--bb-sheet-item-selected': accentSurfaceTop,
       '--md-sys-color-surface-container-lowest': inputBgRgba,
       '--md-sys-color-surface-container-low': pageBgRgba,

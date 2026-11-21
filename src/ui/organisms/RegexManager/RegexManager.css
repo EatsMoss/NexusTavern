@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-list-surface-bg, var(--bb-sheet-bg, #1e1e25));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   overflow: hidden;
@@ -34,13 +34,27 @@
   flex: 1 1 auto;
 }
 
+.bb-rx-sheet.is-subscreen .bb-rx-folder__header,
+.bb-rx-sheet.is-subscreen .bb-rx-item {
+  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+}
+
+.bb-rx-sheet.is-subscreen .bb-rx-folder__header:hover,
+.bb-rx-sheet.is-subscreen .bb-rx-item:hover {
+  background: var(--bb-sheet-item-hover, #282832);
+}
+
+.bb-rx-sheet.is-subscreen .bb-rx-item.is-selected {
+  background: var(--bb-list-card-selected-bg, var(--bb-sheet-item-selected, #2d3452));
+}
+
 .bb-rx-sheet__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 12px 12px 11px 15px;
-  border-bottom: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border-bottom: none;
   background: var(--bb-sheet-header-bg, #18181e);
   transition: background-color 120ms ease;
 }
@@ -154,7 +168,7 @@
   height: 40px;
   padding: 0 36px 0 38px;
   border-radius: 9999px;
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-field-border-idle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-well-bg, #131318);
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   font-family: var(--bb-font-body);
@@ -478,7 +492,7 @@
   height: 24px;
   padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid var(--bb-page-border-mid);
+  border: 1px solid transparent;
   background: var(--bb-btn-flat-bg, #2f2f37);
   color: var(--bb-ink-main);
   font-family: var(--bb-font-body);
@@ -490,7 +504,7 @@
 
 .bb-rx-inline-btn:hover {
   background: var(--bb-btn-flat-hover-bg, #3b3e49);
-  border-color: var(--bb-accent-border);
+  border-color: transparent;
 }
 
 .bb-rx-mono-textarea {
@@ -499,7 +513,7 @@
   padding: 9px 12px;
   border-radius: var(--bb-control-radius, 8px);
   background: var(--bb-sheet-well-bg, #131318);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-field-border-idle, var(--md-sys-color-outline-variant));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   font-family: var(--bb-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 13px;
@@ -527,7 +541,7 @@
 /* Clean M3 Accordion Disclosures (Test Rule & More Options) */
 .bb-rx-disclosure {
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border: none;
   background: var(--bb-sheet-header-bg, #18181e);
   overflow: hidden;
 }

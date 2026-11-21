@@ -50,7 +50,7 @@
   flex-direction: column;
   width: min(640px, 94vw);
   max-height: min(88dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 24px));
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   border-radius: var(--bb-control-radius, 8px);
   background-color: var(--bb-sheet-bg, #1e1e25);
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
@@ -70,7 +70,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 13px 16px 11px 18px;
-  border-bottom: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border-bottom: none;
   background: var(--bb-sheet-header-bg, #18181e);
   flex-shrink: 0;
 }
@@ -125,7 +125,7 @@
   justify-content: center;
   padding: 0;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-btn-border);
+  border: 1px solid transparent;
   background: var(--bb-btn-flat-bg);
   color: var(--bb-ink-heading);
   cursor: pointer;
@@ -134,7 +134,7 @@
 
 .bb-modal-close-btn:hover {
   background: var(--bb-btn-flat-hover-bg);
-  border-color: var(--bb-btn-hover-border);
+  border-color: transparent;
 }
 
 .bb-modal-body-wrap {
@@ -165,7 +165,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 11px 16px;
-  border-top: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  border-top: none;
   background: var(--bb-sheet-header-bg, #18181e);
   flex-shrink: 0;
 }

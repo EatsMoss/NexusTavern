@@ -57,7 +57,7 @@
   height: 24px;
   min-width: 24px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid transparent;
   background: var(--md-sys-color-primary-container);
   display: inline-flex;
   align-items: center;

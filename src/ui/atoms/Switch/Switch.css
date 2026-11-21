@@ -52,21 +52,21 @@
   height: 24px;
   flex-shrink: 0;
   border-radius: 999px;
-  background-color: var(--bb-page-card-bg);
+  background-color: var(--bb-sheet-well-bg, var(--bb-page-card-bg));
   border: 1px solid var(--bb-page-border-mid);
   padding: 0;
   cursor: inherit;
-  box-shadow: var(--bb-inset-shadow);
+  box-shadow: none;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 [data-theme='light'] .bb-m3-switch {
-  box-shadow: var(--bb-inset-shadow);
+  box-shadow: none;
 }
 
 .bb-m3-switch--checked {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
-  border-color: var(--bb-accent-color);
+  border-color: transparent;
 }
 
 .bb-m3-switch__thumb {

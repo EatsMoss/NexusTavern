@@ -73,13 +73,13 @@
   height: 40px;
   padding: 0 10px 0 4px;
   border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-field-border-idle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   transition: border-color 130ms ease, background-color 130ms ease, opacity 130ms ease;
 }
 
 .bb-color-field__pill:hover:not(.is-disabled) {
-  border-color: var(--bb-page-border-strong, var(--md-sys-color-outline));
+  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline));
 }
 
 .bb-color-field__pill:focus-within,

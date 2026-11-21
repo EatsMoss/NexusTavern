@@ -68,7 +68,7 @@
   top: 50%;
   height: 1px;
   transform: translateY(-50%);
-  background: var(--bb-page-border-mid);
+  background: var(--bb-page-border-subtle);
   transition: background-color 0.12s ease;
 }
 

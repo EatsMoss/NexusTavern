@@ -44,7 +44,13 @@
 
   /* 3. M3 Outline & Divider Roles */
   --md-sys-color-outline: #6d6d83;
-  --md-sys-color-outline-variant: #3b3b48;
+  --md-sys-color-outline-variant: rgba(109, 109, 131, 0.18);
+  --bb-page-border-subtle: rgba(109, 109, 131, 0.13);
+  --bb-page-border-soft: rgba(109, 109, 131, 0.13);
+  --bb-field-border-idle: rgba(109, 109, 131, 0.16);
+  --bb-page-border: rgba(109, 109, 131, 0.18);
+  --bb-page-border-mid: rgba(109, 109, 131, 0.26);
+  --bb-page-border-strong: #6d6d83;
 
   /* 4. M3 Semantic Status Roles */
   --md-sys-color-error: #ffb4ab;
@@ -142,8 +148,14 @@
   --md-sys-color-tertiary-container: #dce4f9;
   --md-sys-color-on-tertiary-container: #142242;
 
-  --md-sys-color-outline: #b4b7cf;
-  --md-sys-color-outline-variant: rgba(140, 144, 176, 0.28);
+  --md-sys-color-outline: #9094b2;
+  --md-sys-color-outline-variant: rgba(124, 128, 162, 0.22);
+  --bb-page-border-subtle: rgba(124, 128, 162, 0.18);
+  --bb-page-border-soft: rgba(124, 128, 162, 0.18);
+  --bb-field-border-idle: rgba(124, 128, 162, 0.24);
+  --bb-page-border: rgba(124, 128, 162, 0.24);
+  --bb-page-border-mid: rgba(124, 128, 162, 0.36);
+  --bb-page-border-strong: #8d91b0;
 
   --md-sys-color-error: #ba1a1a;
   --md-sys-color-on-error: #ffffff;
@@ -168,10 +180,10 @@
 
   --bb-btn-grad: linear-gradient(180deg, #ffffff 0%, #f3f4fb 100%);
   --bb-btn-hover-grad: linear-gradient(180deg, #ffffff 0%, #e7eaf8 100%);
-  --bb-btn-flat-bg: #f7f7fc;
-  --bb-btn-flat-hover-bg: #eef1fb;
-  --bb-btn-soft-bg: #e6eaf6;
-  --bb-btn-soft-hover-bg: #dde3f3;
+  --bb-btn-flat-bg: #e9ecf8;
+  --bb-btn-flat-hover-bg: #dfe4f6;
+  --bb-btn-soft-bg: #e2e7f7;
+  --bb-btn-soft-hover-bg: #d7def4;
   --bb-accent-grad: linear-gradient(180deg, #6878b8 0%, #5262a1 100%);
   --bb-tonal-grad: linear-gradient(180deg, #eef1fd 0%, #e0e5fa 100%);
   --bb-card-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(246, 247, 253, 0.90) 100%);
@@ -279,8 +291,8 @@
   --bb-list-card-bg: var(--bb-sheet-well-bg);
   --bb-list-card-hover-bg: var(--bb-sheet-item-hover);
   --bb-list-card-selected-bg: var(--bb-sheet-item-selected);
-  --bb-list-card-border: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-  --bb-list-card-hover-border: var(--bb-page-border-strong, var(--md-sys-color-outline));
+  --bb-list-card-border: transparent;
+  --bb-list-card-hover-border: transparent;
   --bb-list-card-radius: var(--md-sys-shape-corner-xs, 6px);
   --bb-list-card-gap: 6px;
 

@@ -20,9 +20,7 @@
   flex-shrink: 0;
   background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-  box-shadow:
-    inset 0 0 0 1px var(--bb-page-border-mid, rgba(255, 255, 255, 0.18)),
-    0 1px 3px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   transition: transform 0.16s ease, filter 0.16s ease;
 }
 
@@ -42,9 +40,7 @@
 }
 
 [data-theme='light'] .bb-avatar-stack__item {
-  box-shadow:
-    inset 0 0 0 1px var(--bb-page-border-mid, rgba(90, 78, 64, 0.28)),
-    0 1px 2px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
 }
 
 [data-theme='light'] .bb-avatar-stack__item.is-under {

@@ -36,7 +36,7 @@
 
 .bb-scenario-link-btn:hover:not(:disabled) {
   background: var(--md-sys-color-surface-container-high);
-  border-color: var(--md-sys-color-outline-variant);
+  border-color: transparent;
   color: var(--md-sys-color-on-surface);
 }
 
@@ -53,7 +53,7 @@
   align-items: center;
   justify-content: center;
   background: var(--md-sys-color-primary-container);
-  border: 1.5px solid var(--md-sys-color-outline-variant);
+  border: 1.5px solid transparent;
   box-shadow: var(--md-sys-elevation-1);
 }
 
@@ -135,8 +135,8 @@
   max-width: 100%;
   padding: 0 4px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid transparent;
+  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
   color: var(--md-sys-color-on-surface);
   transition: border-color 0.12s ease, background-color 0.12s ease;
 }
@@ -178,7 +178,7 @@
   align-items: center;
   justify-content: center;
   background: var(--md-sys-color-primary-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border: none;
 }
 
 .bb-scenario-bind-chip__img {
