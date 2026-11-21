@@ -33,6 +33,14 @@
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
+.bb-toggle-group--xs .bb-toggle-group__item {
+  min-width: 24px;
+  height: calc(var(--bb-control-height-sm) - 4px);
+  padding: 0 7px;
+  gap: 4px;
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+}
+
 .bb-toggle-group--sm .bb-toggle-group__item {
   min-width: 26px;
   height: var(--bb-control-height-sm);

@@ -7,7 +7,7 @@
 
 export const SPLIT_DEFAULTS = {
   pinnedHeaderH: 30,
-  allChromeH: 84,
+  allChromeH: 36,
   splitterH: 12,
   oneRowH: 150,
   totalH: 600,

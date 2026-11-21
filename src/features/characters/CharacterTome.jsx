@@ -11,6 +11,13 @@ import {
   swallowNextSyntheticClick,
 } from '@core/hooks/touchGestureMath.js';
 import {
+  Button,
+  SearchInput,
+  TagChip,
+  TagPicker,
+  FilterChipStrip,
+  IconToggleButton,
+  KebabMenu,
   Icon,
   SafeImage,
   CharacterCardTile,
@@ -19,7 +26,7 @@ import {
 import { PinnedSection } from './PinnedSection.jsx';
 import { FolderPopover } from './FolderPopover.jsx';
 import { CharacterGallery } from './CharacterGallery.jsx';
-import { sortCards } from './tagFilters.js';
+import { sortCards, countCardsByTag, TAG_MODES } from './tagFilters.js';
 import { usePinnedSplit } from './usePinnedSplit.js';
 import './CharacterTome.css';
 
@@ -335,6 +342,8 @@ export function CharacterTome({
   splitRatio = null,
   onSplitRatioChange,
 }) {
+  const tomeRef = useRef(null);
+  const topChromeRef = useRef(null);
   const rootRef = useRef(null);
   const pinnedRef = useRef(null);
   const pinnedHeaderRef = useRef(null);
@@ -344,15 +353,56 @@ export function CharacterTome({
   const allWrapRef = useRef(null);
   const allChromeRef = useRef(null);
   const allScrollRef = useRef(null);
+  const importFileInputRef = useRef(null);
 
   const [dragState, setDragState] = useState(null);
   const [openAllTagId, setOpenAllTagId] = useState(null);
+  const [tagPickerOpen, setTagPickerOpen] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const { isMobile } = useViewport();
   const latestPinnedRef = useRef(pinnedLayout);
   latestPinnedRef.current = pinnedLayout;
   const latestGalleryRef = useRef(gallery);
   latestGalleryRef.current = gallery;
+  const canSplitView = Boolean(gallery?.setSplitView && !isMobile);
   const isSplitMode = Boolean(gallery?.splitView && !isMobile);
+  const isPinnedMode = !isSplitMode && gallery?.entityFilter === 'pinned';
+
+  const tagById = useMemo(() => {
+    const map = new Map();
+    for (const tag of tags || []) map.set(String(tag.id), tag);
+    return map;
+  }, [tags]);
+
+  const tagCounts = useMemo(() => countCardsByTag(cards || []), [cards]);
+
+  const pickerTags = useMemo(
+    () =>
+      (tags || []).map((tag) => ({
+        id: tag.id,
+        name: tag.name,
+        count: tagCounts[String(tag.id)] || 0,
+      })),
+    [tags, tagCounts],
+  );
+
+  const activeChips = useMemo(
+    () =>
+      (gallery?.activeChipIds || [])
+        .map((id) => {
+          const tag = tagById.get(String(id));
+          if (!tag) return null;
+          const rawMode = gallery?.chipState?.[id];
+          return {
+            id,
+            name: tag.name,
+            mode: TAG_MODES.includes(rawMode) ? rawMode : 'or',
+            count: tagCounts[String(id)] || 0,
+          };
+        })
+        .filter(Boolean),
+    [gallery?.activeChipIds, gallery?.chipState, tagById, tagCounts],
+  );
 
   useEffect(() => {
     if (gallery.entityFilter !== 'tags' && openAllTagId !== null) {
@@ -714,7 +764,7 @@ export function CharacterTome({
           (latestGalleryRef.current?.splitView ? pinnedRef.current : pinnedGridRef.current)?.getBoundingClientRect() ||
           null;
         const popoverBox = popoverRef.current?.getBoundingClientRect() || null;
-        const pinTabEl = rootRef.current?.querySelector('[data-bb-pin-drop-tab="true"]');
+        const pinTabEl = tomeRef.current?.querySelector('[data-bb-pin-drop-tab="true"]');
         const pinTabBox = pinTabEl?.getBoundingClientRect() || null;
 
         // 1. Dragging from inside an open folder popover:
@@ -983,10 +1033,16 @@ export function CharacterTome({
     },
     [colsCount, gallery.cardSize, gallery.aspect],
   );
+  const pinnedDropHovered = Boolean(
+    dragState?.active && dragState.hover?.scope === 'pin-tab',
+  );
+  const supportsTagFilter =
+    gallery.entityFilter === 'scenarios' || gallery.entityFilter === 'groups';
+
   const pinnedSectionNode = (
     <PinnedSection
       entries={pinnedLayout?.resolvedEntries || []}
-      query={isSplitMode ? '' : gallery.query}
+      query={gallery.query}
       showHeader={isSplitMode}
       selectedId={selectedCardId}
       openFolderId={pinnedLayout?.openFolderId || null}
@@ -1005,7 +1061,7 @@ export function CharacterTome({
       dragState={dragState}
       gridStyle={gridStyle}
       headerRef={pinnedHeaderRef}
-      anchorHeaderRef={allChromeRef}
+      anchorHeaderRef={topChromeRef}
       gridRef={pinnedGridRef}
       popoverRef={popoverRef}
       popoverGridRef={popoverGridRef}
@@ -1013,7 +1069,201 @@ export function CharacterTome({
   );
 
   return (
-    <div className={`bb-char-tome ${multiSelectActive ? 'is-multi-select-active' : ''}`.trim()}>
+    <div
+      ref={tomeRef}
+      className={[
+        'bb-char-tome',
+        multiSelectActive ? 'is-multi-select-active' : '',
+        isDraggingFiles ? 'is-dropping-files' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      onDragOver={(e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!isDraggingFiles) setIsDraggingFiles(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setIsDraggingFiles(false);
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer?.files?.length > 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsDraggingFiles(false);
+          onDropImportFiles?.(e.dataTransfer.files);
+        }
+      }}
+    >
+      <div className="bb-char-tome__top-chrome" ref={topChromeRef}>
+        <div className="bb-char-tome__search-bar">
+          <div className="bb-char-tome__search-field">
+            <SearchInput
+              value={gallery.query}
+              onFocus={() => {
+                if (!isMobile && supportsTagFilter) setTagPickerOpen(true);
+              }}
+              onClick={() => {
+                if (!isMobile && supportsTagFilter) setTagPickerOpen(true);
+              }}
+              onChange={(next) => {
+                gallery.setQuery(next);
+                if (!isMobile && supportsTagFilter) setTagPickerOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && tagPickerOpen) setTagPickerOpen(false);
+              }}
+              placeholder={
+                gallery.entityFilter === 'tags'
+                  ? 'Search tags...'
+                  : gallery.entityFilter === 'groups'
+                    ? 'Search groups or tags...'
+                    : isPinnedMode
+                      ? 'Filter pinned cards & folders...'
+                      : 'Search scenarios, tags or creators...'
+              }
+            />
+            {supportsTagFilter && (
+              <TagPicker
+                compact
+                hideTrigger={!isMobile}
+                open={tagPickerOpen}
+                onOpenChange={setTagPickerOpen}
+                tags={pickerTags}
+                chipState={gallery.chipState}
+                selectedIds={gallery.activeChipIds}
+                externalQuery={isMobile ? '' : gallery.query}
+                onSelectMode={gallery.setTagChipMode}
+                onToggleTag={(id) =>
+                  gallery.chipState[id] ? gallery.removeTagChip(id) : gallery.toggleTagChip(id)
+                }
+                onClearAll={gallery.clearTagChips}
+                onCreateTag={onCreateTag}
+              />
+            )}
+          </div>
+
+          {onOpenCreateModal && (
+            <Button
+              variant="b2"
+              size="md"
+              icon="plus"
+              title="Create a new character"
+              aria-label="Create a new character"
+              onClick={() => onOpenCreateModal('create')}
+            />
+          )}
+
+          <KebabMenu
+            size="md"
+            align="right"
+            title="Library actions"
+            items={[
+              onDropImportFiles && {
+                id: 'import-cards',
+                label: 'Import Cards (.png / .json)...',
+                icon: 'upload',
+                onClick: () => importFileInputRef.current?.click(),
+              },
+              gallery.entityFilter !== 'tags' &&
+                onToggleMultiSelectMode && {
+                  id: 'toggle-select',
+                  label: multiSelectActive ? 'Exit Multi-Select' : 'Select Multiple',
+                  icon: 'selectAll',
+                  active: multiSelectActive,
+                  onClick: () => onToggleMultiSelectMode(!multiSelectActive),
+                },
+              canSplitView && { divider: true },
+              canSplitView && {
+                id: 'toggle-split-view',
+                label: 'Split Pinned / All',
+                icon: 'splitRows',
+                active: isSplitMode,
+                onClick: () => gallery.setSplitView(!isSplitMode),
+              },
+            ].filter(Boolean)}
+          />
+
+          {onDropImportFiles && (
+            <input
+              ref={importFileInputRef}
+              type="file"
+              accept=".png,.json,image/png,application/json"
+              multiple
+              hidden
+              onChange={(e) => {
+                if (e.target.files?.length > 0) onDropImportFiles(e.target.files);
+                e.target.value = '';
+              }}
+            />
+          )}
+        </div>
+        <FilterChipStrip
+          ariaLabel="Library view"
+          value={gallery.entityFilter}
+          onChange={(nextId) => {
+            setTagPickerOpen(false);
+            gallery.setEntityFilter(nextId);
+          }}
+          items={[
+            { id: 'scenarios', label: 'All' },
+            { id: 'groups', label: 'Groups' },
+            { id: 'tags', label: 'Tags' },
+            !isSplitMode && {
+              id: 'pinned',
+              label: 'Pinned',
+              highlighted: pinnedDropHovered,
+              dataAttrs: { 'data-bb-pin-drop-tab': 'true' },
+            },
+          ].filter(Boolean)}
+          trailing={
+            canSplitView ? (
+              <IconToggleButton
+                size="sm"
+                icon="splitRows"
+                active={isSplitMode}
+                label="Split Pinned / All"
+                tooltip={
+                  isSplitMode
+                    ? 'Merge Pinned back into chips'
+                    : 'Split screen into Pinned / All'
+                }
+                onToggle={(nextVal) => {
+                  setTagPickerOpen(false);
+                  gallery.setSplitView(nextVal);
+                }}
+              />
+            ) : null
+          }
+        />
+
+        {!isPinnedMode && activeChips.length > 0 && (
+          <div className="bb-char-tome__active-tags">
+            {activeChips.map((chip) => (
+              <TagChip
+                key={chip.id}
+                label={chip.name}
+                state={chip.mode}
+                count={chip.count}
+                onCycle={() => gallery.toggleTagChip(chip.id)}
+                onRemove={() => gallery.removeTagChip(chip.id)}
+              />
+            ))}
+            <button
+              type="button"
+              className="bb-char-tome__clear-tags"
+              title="Clear all tag filters"
+              onClick={gallery.clearTagChips}
+            >
+              <Icon name="close" size={12} />
+              Clear
+            </button>
+          </div>
+        )}
+      </div>
+
       <div className={isSplitMode ? 'bb-char-tome__split' : 'bb-char-tome__stage'} ref={rootRef}>
         {isSplitMode && (
           <>
@@ -1055,7 +1305,6 @@ export function CharacterTome({
             multiSelectActive={multiSelectActive}
             multiSelectedIds={multiSelectedIds}
             onToggleMultiSelect={onToggleMultiSelect}
-            onToggleMultiSelectMode={onToggleMultiSelectMode}
             hiddenTagIds={hiddenTagIds}
             onSelect={onSelect}
             onOpen={onOpen}
@@ -1066,20 +1315,13 @@ export function CharacterTome({
               onOpenTag?.(tagId);
             }}
             onToggleTagHidden={onToggleTagHidden}
-            onCreateTag={onCreateTag}
-            onOpenCreateModal={onOpenCreateModal}
-            onDropImportFiles={onDropImportFiles}
             onStartPointerDrag={handleStartPointerDrag}
             dragState={dragState}
             kebabItemsFor={kebabItemsFor}
             kebabItemsForTagFolder={kebabItemsForTagFolder}
             userName={userName}
-            pinnedCount={pinnedEntriesCount}
-            pinnedDropHovered={Boolean(
-              dragState?.active && dragState.hover?.scope === 'pin-tab',
-            )}
             pinnedSlot={isSplitMode ? null : pinnedSectionNode}
-            hideSplitToggle={isMobile}
+            isSplitMode={isSplitMode}
             chromeRef={allChromeRef}
             scrollRef={allScrollRef}
             loading={loading}

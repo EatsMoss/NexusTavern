@@ -7,7 +7,7 @@ import {
 } from './splitGeometry.js';
 
 const RATIO_KEY = 'nexustavern_char_split_ratio';
-const GALLERY_MARGINS_H = 24;
+const GALLERY_MARGINS_H = 10;
 
 function readStoredSplitRatio(fallbackRatio = SPLIT_DEFAULTS.ratio) {
   const safeFallback = normalizeSplitRatio(fallbackRatio, SPLIT_DEFAULTS.ratio);

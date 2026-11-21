@@ -9,6 +9,77 @@
   gap: 8px;
   min-height: 0;
   height: 100%;
+  padding-top: 2px;
+  box-sizing: border-box;
+}
+
+.bb-char-tome.is-dropping-files {
+  box-shadow: inset 0 0 0 1px var(--bb-accent-border);
+  background: var(--bb-page-card-hover);
+  border-radius: 8px;
+}
+
+/* Top Workspace Chrome: Search + Create Icon + Kebab, then Full-Width Chips + Split */
+.bb-char-tome__top-chrome {
+  position: relative;
+  z-index: 20;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bb-char-tome__search-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.bb-char-tome__search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bb-char-tome__search-field .bb-m3-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bb-char-tome__search-field .bb-tag-picker {
+  z-index: 25;
+}
+
+.bb-char-tome__active-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.bb-char-tome__clear-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px dashed var(--bb-page-border-mid);
+  background: transparent;
+  color: var(--bb-ink-muted);
+  font-family: var(--bb-font-body);
+  font-size: var(--bb-caption-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bb-char-tome__clear-tags:hover {
+  color: var(--bb-ink-heading);
+  border-color: var(--bb-page-border-strong);
 }
 
 .bb-char-tome.is-multi-select-active .bb-char-gallery__scroll {

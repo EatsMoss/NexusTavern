@@ -39,27 +39,13 @@ function readStored(key, allowed, fallback) {
   }
 }
 
-function readStoredCardSize() {
-  if (typeof localStorage === 'undefined') return CARD_SIZE_DEFAULT;
-  try {
-    const raw = Number(localStorage.getItem(STORAGE_KEYS.cardSize));
-    if (Number.isFinite(raw) && raw >= CARD_SIZE_MIN && raw <= CARD_SIZE_MAX) {
-      return Math.round(raw);
-    }
-  } catch {
-    // ignore
-  }
-  return CARD_SIZE_DEFAULT;
-}
-
 export function useCharacterGallery() {
   const [query, setQuery] = useState('');
   const [chipState, setChipState] = useState({}); // { [tagId]: 'or'|'and'|'not' }
   const [cols, setCols] = useState(() => readStored(STORAGE_KEYS.cols, VALID_COLS, '5'));
-  const [cardSize, setCardSizeState] = useState(readStoredCardSize);
-  const [aspect, setAspectState] = useState(() =>
-    readStored(STORAGE_KEYS.aspect, VALID_ASPECTS, 'portrait'),
-  );
+  const [cardSize, setCardSizeState] = useState(CARD_SIZE_DEFAULT);
+  // Card aspect ratio selection is currently disabled; lock cards to 2:3 portrait.
+  const [aspect, setAspectState] = useState('portrait');
   const [layoutMode, setLayoutModeState] = useState(() =>
     readStored(STORAGE_KEYS.layoutMode, VALID_LAYOUT_MODES, 'grid'),
   );

@@ -5,6 +5,7 @@ import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
+import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
 import {
   NON_GROUPABLE_PROMPT_IDS,
   UNDELETABLE_SYSTEM_PROMPT_IDS,
@@ -1272,17 +1273,6 @@ export function PromptManager({
 
           <div className="bb-pm-cols bb-pm-cols--header">
             <span
-              className="bb-pm-all-label"
-              onClick={handleMasterToggleAll}
-              title={
-                isBulkOff
-                  ? 'Restore previously enabled prompts'
-                  : 'Disable all prompts except Chat History'
-              }
-            >
-              All
-            </span>
-            <span
               className="bb-pm-tokens is-header"
               title={`${totalEnabledTokens.toLocaleString('en-US')} total enabled tokens`}
             >
@@ -1312,27 +1302,19 @@ export function PromptManager({
         className="bb-pm-search"
       />
 
-      <div className="bb-pm-filter-strip bb-scrollbar--hidden" role="tablist" aria-label="Filter prompts">
-        {[
+      <FilterChipStrip
+        ariaLabel="Filter prompts"
+        value={filterMode}
+        onChange={setFilterMode}
+        items={[
           { id: 'all', label: 'All' },
           { id: 'enabled', label: 'Enabled' },
           { id: 'depth', label: '@Depth' },
           { id: 'system', label: 'System' },
           { id: 'user', label: 'User' },
           { id: 'assistant', label: 'Assistant' },
-        ].map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="tab"
-            aria-selected={filterMode === f.id}
-            className={`bb-pm-filter-pill ${filterMode === f.id ? 'is-active' : ''}`}
-            onClick={() => setFilterMode(f.id)}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+        ]}
+      />
       <div ref={rootListRef} className="bb-pm-list">
         {rootDropIndicator && (
           <div

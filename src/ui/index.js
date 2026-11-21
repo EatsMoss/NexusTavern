@@ -44,6 +44,7 @@ export {
   IconToggleButton,
   IconToggleGroup,
 } from './molecules/IconToggleGroup/IconToggleGroup.jsx';
+export { FilterChipStrip } from './molecules/FilterChipStrip/FilterChipStrip.jsx';
 export { ChipScrollStrip } from './molecules/ChipScrollStrip/ChipScrollStrip.jsx';
 export { TagPicker } from './molecules/TagPicker/TagPicker.jsx';
 export { CharacterCardTile } from './molecules/CharacterCardTile/CharacterCardTile.jsx';

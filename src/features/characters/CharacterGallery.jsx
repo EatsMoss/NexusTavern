@@ -1,13 +1,6 @@
-import React, { useMemo, useState, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import {
-  Button,
-  SearchInput,
-  Slider,
-  Switch,
-  TagChip,
-  TagPicker,
   ToggleGroup,
-  PopoverSheet,
   CharacterCardTile,
   CharacterCardRow,
   KebabMenu,
@@ -18,18 +11,16 @@ import {
   SkeletonListRow,
 } from '@ui/index.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
-import { useViewport } from '@core/hooks/useViewport.js';
 import { useVirtualWindow } from '@core/hooks/useVirtualWindow.js';
-import { filterCards, sortCards, countCardsByTag, TAG_MODES } from './tagFilters.js';
-import { CARD_SIZE_MIN, CARD_SIZE_MAX, CARD_SIZE_DEFAULT } from './useCharacterGallery.js';
+import { filterCards, sortCards, countCardsByTag } from './tagFilters.js';
 import './CharacterGallery.css';
 
 /**
- * NexusTavern — character gallery (ALL tab of the right tome).
+ * NexusTavern — character gallery section (All / Groups / Tags / Pinned).
  *
- * Renders the searchable, tag-filterable grid of character and scenario cards.
- * All view state comes from `useCharacterGallery`; this component stays a
- * renderer plus event wiring, so the filtering rules stay testable in isolation.
+ * Top workspace search & category chips live at the top of `CharacterTome`.
+ * This component renders the section header (with `Cards / List` and `Recent / A–Z`
+ * toggles) and the virtualized 2:3 card grid or compact list.
  */
 export function CharacterGallery({
   cards = [],
@@ -43,74 +34,43 @@ export function CharacterGallery({
   multiSelectActive = false,
   multiSelectedIds = [],
   onToggleMultiSelect,
-  onToggleMultiSelectMode,
   onSelect,
   onOpen,
   onTogglePin,
   openTagFolderId = null,
   onOpenTag,
   onToggleTagHidden: _onToggleTagHidden,
-  onCreateTag,
-  onOpenCreateModal,
-  onDropImportFiles,
   onStartPointerDrag,
   dragState = null,
   hiddenTagIds = [],
   kebabItemsFor,
   kebabItemsForTagFolder,
   userName = 'User',
-  pinnedCount = 0,
-  pinnedDropHovered = false,
   pinnedSlot = null,
-  hideSplitToggle = false,
+  isSplitMode = false,
   chromeRef,
   scrollRef: externalScrollRef,
   loading = false,
 }) {
-  const { isMobile } = useViewport();
-  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
-  const [tagPickerOpen, setTagPickerOpen] = useState(false);
-  const importFileInputRef = useRef(null);
   const internalScrollRef = useRef(null);
   const resolvedScrollRef = externalScrollRef || internalScrollRef;
   const {
     query,
-    setQuery,
     chipState,
     activeChipIds,
-    toggleTagChip,
-    setTagChipMode,
-    removeTagChip,
-    clearTagChips,
-    cardSize,
-    setCardSize,
-    aspect,
-    setAspect,
     layoutMode = 'grid',
-    viewSwitcherValue,
+    setLayoutMode,
     sortMode,
     setSortMode,
     entityFilter,
-    setEntityFilter,
-    splitView = false,
-    setSplitView,
     gridStyle: galleryGridStyle,
   } = gallery;
 
-  const effectiveSplitView = Boolean(splitView && !hideSplitToggle);
-  const canSplitView = Boolean(setSplitView && !hideSplitToggle);
-  const isPinnedMode = !effectiveSplitView && entityFilter === 'pinned';
+  const isPinnedMode = !isSplitMode && entityFilter === 'pinned';
   const supportsListMode = entityFilter === 'scenarios' || entityFilter === 'groups';
   const isListMode = layoutMode === 'list' && supportsListMode;
-  const activeViewOption = supportsListMode ? viewSwitcherValue || aspect : aspect;
 
   const gridStyle = externalGridStyle || galleryGridStyle;
-
-  const tagById = useMemo(() => {
-    const map = new Map();
-    for (const tag of tags) map.set(String(tag.id), tag);
-    return map;
-  }, [tags]);
 
   const tagNameById = useMemo(() => {
     const map = new Map();
@@ -136,33 +96,6 @@ export function CharacterGallery({
     }
     return map;
   }, [cards]);
-
-  const pickerTags = useMemo(
-    () =>
-      tags.map((tag) => ({
-        id: tag.id,
-        name: tag.name,
-        count: tagCounts[String(tag.id)] || 0,
-      })),
-    [tags, tagCounts],
-  );
-
-  const activeChips = useMemo(
-    () =>
-      activeChipIds
-        .map((id) => {
-          const tag = tagById.get(String(id));
-          if (!tag) return null;
-          return {
-            id,
-            name: tag.name,
-            mode: TAG_MODES.includes(chipState[id]) ? chipState[id] : 'or',
-            count: tagCounts[String(id)] || 0,
-          };
-        })
-        .filter(Boolean),
-    [activeChipIds, tagById, chipState, tagCounts],
-  );
 
   const hiddenTagSet = useMemo(
     () => new Set((hiddenTagIds || []).map(String)),
@@ -250,7 +183,7 @@ export function CharacterGallery({
     totalItems: totalShown,
     cols: isListMode ? 1 : colsCount,
     isList: isListMode,
-    aspect,
+    aspect: 'portrait',
     rowGap: isListMode ? 6 : 8,
     colGap: 8,
     horizontalPadding: isListMode ? 16 : 0,
@@ -285,341 +218,55 @@ export function CharacterGallery({
     return isListMode ? padStyle : { ...gridStyle, ...padStyle };
   }, [isListMode, gridStyle, topPaddingPx, bottomPaddingPx]);
 
+  const baseCount =
+    entityFilter === 'tags'
+      ? tags.length
+      : entityFilter === 'groups'
+        ? groups.length
+        : cards.length;
+  const sectionLabel =
+    entityFilter === 'tags' ? 'Tags' : entityFilter === 'groups' ? 'Groups' : 'All';
+  const countReadout =
+    totalShown !== baseCount ? `${totalShown} / ${baseCount}` : `${baseCount}`;
+
   return (
-    <div
-      className={`bb-char-gallery ${isDraggingFiles ? 'is-dropping-files' : ''}`.trim()}
-      onDragOver={(e) => {
-        if (e.dataTransfer?.types?.includes('Files')) {
-          e.preventDefault();
-          e.stopPropagation();
-          if (!isDraggingFiles) setIsDraggingFiles(true);
-        }
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) {
-          setIsDraggingFiles(false);
-        }
-      }}
-      onDrop={(e) => {
-        if (e.dataTransfer?.files?.length > 0) {
-          e.preventDefault();
-          e.stopPropagation();
-          setIsDraggingFiles(false);
-          onDropImportFiles?.(e.dataTransfer.files);
-        }
-      }}
-    >
-      <div className="bb-char-gallery__chrome" ref={chromeRef}>
-        <div
-          className="bb-char-gallery__tabs bb-scrollbar--hidden"
-          role="tablist"
-          aria-label="Library view"
-        >
-          {[
-            { id: 'scenarios', label: 'All', count: cards.length },
-            !splitView && {
-              id: 'pinned',
-              label: 'Pinned',
-              icon: 'starFilled',
-              count: pinnedCount,
-              isPinDropTab: true,
-            },
-            { id: 'groups', label: 'Groups', count: groups.length },
-            { id: 'tags', label: 'Tags', count: tags.length },
-          ]
-            .filter(Boolean)
-            .map((tab) => {
-            const active = entityFilter === tab.id;
-            const isDropTarget = Boolean(tab.isPinDropTab && pinnedDropHovered);
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                data-bb-pin-drop-tab={tab.isPinDropTab ? 'true' : undefined}
-                className={[
-                  'bb-char-gallery__tab',
-                  active ? 'is-active' : '',
-                  isDropTarget ? 'is-pin-drop-target' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                onClick={() => {
-                  setTagPickerOpen(false);
-                  setEntityFilter(tab.id);
-                }}
-              >
-                {tab.icon && (
-                  <Icon
-                    name={tab.icon}
-                    size={13}
-                    className="bb-char-gallery__tab-icon"
-                  />
-                )}
-                <span>{tab.label}</span>
-                {tab.count > 0 && (
-                  <span className="bb-char-gallery__tab-count">{tab.count}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+    <div className="bb-char-gallery">
+      {!isPinnedMode && (
+        <div className="bb-char-gallery__chrome" ref={chromeRef}>
+          <div className="bb-char-gallery__section-header">
+            <span className="bb-char-gallery__section-title">
+              <span>{sectionLabel}</span>
+              <span className="bb-char-gallery__section-count">({countReadout})</span>
+            </span>
 
-        <div className="bb-char-gallery__search">
-          <div className="bb-char-gallery__action-row">
-            <div className="bb-char-gallery__search-row">
-              <SearchInput
-                value={query}
-                onFocus={() => {
-                  if (!isMobile && (entityFilter === 'scenarios' || entityFilter === 'groups')) {
-                    setTagPickerOpen(true);
-                  }
-                }}
-                onClick={() => {
-                  if (!isMobile && (entityFilter === 'scenarios' || entityFilter === 'groups')) {
-                    setTagPickerOpen(true);
-                  }
-                }}
-                onChange={(next) => {
-                  setQuery(next);
-                  if (!isMobile && (entityFilter === 'scenarios' || entityFilter === 'groups')) {
-                    setTagPickerOpen(true);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape' && tagPickerOpen) {
-                    setTagPickerOpen(false);
-                  }
-                }}
-                placeholder={
-                  entityFilter === 'tags'
-                    ? 'Search tags...'
-                    : entityFilter === 'groups'
-                      ? 'Search groups or tags...'
-                      : entityFilter === 'pinned'
-                        ? 'Filter pinned cards & folders...'
-                        : 'Search scenarios, tags or creators...'
-                }
-              />
-              {(entityFilter === 'scenarios' || entityFilter === 'groups') && (
-                <TagPicker
-                  compact
-                  hideTrigger={!isMobile}
-                  open={tagPickerOpen}
-                  onOpenChange={setTagPickerOpen}
-                  tags={pickerTags}
-                  chipState={chipState}
-                  selectedIds={activeChipIds}
-                  externalQuery={isMobile ? '' : query}
-                  onSelectMode={setTagChipMode}
-                  onToggleTag={(id) => (chipState[id] ? removeTagChip(id) : toggleTagChip(id))}
-                  onClearAll={clearTagChips}
-                  onCreateTag={onCreateTag}
-                />
-              )}
-            </div>
-
-            <PopoverSheet
-              icon="sliders"
-              size="sm"
-              align="right"
-              title="View & Sort"
-              width={272}
-              activeIndicator={
-                sortMode !== 'recent' ||
-                activeViewOption !== 'portrait' ||
-                (cardSize && cardSize !== CARD_SIZE_DEFAULT)
-              }
-            >
-              <div className="bb-popover-sheet__section">
-                <div className="bb-popover-sheet__label">
-                  <span>Layout</span>
-                </div>
+            <div className="bb-char-gallery__toggles">
+              {supportsListMode && (
                 <ToggleGroup
-                  size="sm"
-                  value={activeViewOption}
-                  onChange={setAspect}
-                  title="Card layout"
-                  options={
-                    supportsListMode
-                      ? [
-                          { value: 'portrait', icon: 'aspectPortrait', label: '2:3', title: 'Portrait grid (2:3)' },
-                          { value: 'square', icon: 'aspectSquare', label: '1:1', title: 'Square grid (1:1)' },
-                          { value: 'list', icon: 'bars', label: 'List', title: 'Horizontal list' },
-                        ]
-                      : [
-                          { value: 'portrait', icon: 'aspectPortrait', label: '2:3', title: 'Portrait grid (2:3)' },
-                          { value: 'square', icon: 'aspectSquare', label: '1:1', title: 'Square grid (1:1)' },
-                        ]
-                  }
+                  size="xs"
+                  value={isListMode ? 'list' : 'grid'}
+                  onChange={setLayoutMode}
+                  title="Display mode"
+                  options={[
+                    { value: 'grid', icon: 'gridView', label: 'Cards', title: 'Cards grid' },
+                    { value: 'list', icon: 'bars', label: 'List', title: 'Compact list' },
+                  ]}
                 />
-              </div>
-
-              {!isPinnedMode ? (
-                <div className="bb-popover-sheet__section">
-                  <div className="bb-popover-sheet__label">
-                    <span>Sort By</span>
-                  </div>
-                  <ToggleGroup
-                    size="sm"
-                    value={sortMode}
-                    onChange={setSortMode}
-                    title="Sort order"
-                    options={[
-                      { value: 'recent', label: 'Recent Activity', title: 'Sort by recent activity' },
-                      { value: 'az', label: 'Name (A–Z)', title: 'Sort alphabetically (A–Z)' },
-                    ]}
-                  />
-                </div>
-              ) : (
-                <div className="bb-popover-sheet__section">
-                  <div className="bb-popover-sheet__label">
-                    <span>Order</span>
-                    <span style={{ textTransform: 'none', fontWeight: 500 }}>
-                      Custom drag &amp; drop
-                    </span>
-                  </div>
-                </div>
               )}
 
-              {!isListMode && (
-                <div className="bb-popover-sheet__section">
-                  <div className="bb-popover-sheet__label">
-                    <span>Card Size</span>
-                    <span>{cardSize || CARD_SIZE_DEFAULT}px</span>
-                  </div>
-                  <Slider
-                    variant="inline"
-                    icon="gridView"
-                    min={CARD_SIZE_MIN}
-                    max={CARD_SIZE_MAX}
-                    step={2}
-                    value={cardSize || CARD_SIZE_DEFAULT}
-                    defaultValue={CARD_SIZE_DEFAULT}
-                    unit="px"
-                    ariaLabel="Card size"
-                    title="Target card width — double-click to reset"
-                    onChange={setCardSize}
-                  />
-                </div>
-              )}
-
-              {canSplitView && (
-                <div className="bb-popover-sheet__section">
-                  <div className="bb-popover-sheet__label">
-                    <span style={{ textTransform: 'none', fontSize: '12.5px', color: 'var(--bb-ink-main)' }}>
-                      Split Pinned / All
-                    </span>
-                    <Switch
-                      size="sm"
-                      bare
-                      checked={effectiveSplitView}
-                      onChange={(val) => setSplitView(val)}
-                      title="Show Pinned and All stacked with a resizable splitter"
-                    />
-                  </div>
-                </div>
-              )}
-            </PopoverSheet>
-
-            {onOpenCreateModal && (
-              <Button
-                variant="b1"
-                size="sm"
-                emphasis="tonal"
-                icon="plus"
-                title="Create a new scenario card"
-                className="bb-char-gallery__create-btn"
-                onClick={() => onOpenCreateModal('create')}
-              >
-                <span className="bb-char-gallery__create-btn-label">New</span>
-              </Button>
-            )}
-
-            <KebabMenu
-              size="sm"
-              align="right"
-              title="Library actions"
-              items={[
-                onDropImportFiles && {
-                  id: 'import-cards',
-                  label: 'Import Cards (.png / .json)...',
-                  icon: 'upload',
-                  onClick: () => importFileInputRef.current?.click(),
-                },
-                entityFilter !== 'tags' &&
-                  onToggleMultiSelectMode && {
-                    id: 'toggle-select',
-                    label: multiSelectActive ? 'Exit Multi-Select' : 'Select Multiple',
-                    icon: 'selectAll',
-                    active: multiSelectActive,
-                    onClick: () => onToggleMultiSelectMode(!multiSelectActive),
-                  },
-                canSplitView && { divider: true },
-                canSplitView && {
-                  id: 'toggle-split-view',
-                  label: 'Split Pinned / All',
-                  icon: 'window',
-                  active: effectiveSplitView,
-                  onClick: () => setSplitView(!effectiveSplitView),
-                },
-              ].filter(Boolean)}
-            />
-
-            {onDropImportFiles && (
-              <input
-                ref={importFileInputRef}
-                type="file"
-                accept=".png,.json,image/png,application/json"
-                multiple
-                hidden
-                onChange={(e) => {
-                  if (e.target.files?.length > 0) {
-                    onDropImportFiles(e.target.files);
-                  }
-                  e.target.value = '';
-                }}
+              <ToggleGroup
+                size="xs"
+                value={sortMode}
+                onChange={setSortMode}
+                title="Sort order"
+                options={[
+                  { value: 'recent', label: 'Recent', title: 'Sort by recent activity' },
+                  { value: 'az', label: 'A–Z', title: 'Sort alphabetically (A–Z)' },
+                ]}
               />
-            )}
+            </div>
           </div>
         </div>
-
-        {!isPinnedMode && activeChips.length > 0 && (
-          <div className="bb-char-gallery__chips">
-            {activeChips.map((chip) => (
-              <TagChip
-                key={chip.id}
-                label={chip.name}
-                state={chip.mode}
-                count={chip.count}
-                onCycle={() => toggleTagChip(chip.id)}
-                onRemove={() => removeTagChip(chip.id)}
-              />
-            ))}
-            <button
-              type="button"
-              className="bb-char-gallery__clear-tags"
-              title="Clear all tag filters"
-              onClick={clearTagChips}
-            >
-              <Icon name="close" size={12} />
-              Clear
-            </button>
-          </div>
-        )}
-
-        {!isPinnedMode &&
-          entityFilter === 'scenarios' &&
-          cards.length > 0 &&
-          totalShown !== cards.length && (
-            <div className="bb-char-gallery__filter-readout">
-              <span>
-                Showing <strong>{totalShown}</strong> of {cards.length} scenarios
-              </span>
-            </div>
-          )}
-      </div>
+      )}
 
       <div className="bb-char-gallery__stage">
         {loading && visibleCards.length > 0 && (
@@ -671,9 +318,7 @@ export function CharacterGallery({
                     <Skeleton
                       key={`sk-grp-card-${idx}`}
                       variant="card"
-                      style={
-                        aspect === 'square' ? { aspectRatio: '1 / 1' } : { aspectRatio: '2 / 3' }
-                      }
+                      style={{ aspectRatio: '2 / 3' }}
                     />
                   ))}
             </>
@@ -781,9 +426,7 @@ export function CharacterGallery({
               <Skeleton
                 key={`sk-tag-${idx}`}
                 variant="card"
-                style={
-                  aspect === 'square' ? { aspectRatio: '1 / 1' } : { aspectRatio: '2 / 3' }
-                }
+                style={{ aspectRatio: '2 / 3' }}
               />
             ))}
           {tags.length === 0 && !loading && (
@@ -866,9 +509,7 @@ export function CharacterGallery({
                     <Skeleton
                       key={`sk-card-${idx}`}
                       variant="card"
-                      style={
-                        aspect === 'square' ? { aspectRatio: '1 / 1' } : { aspectRatio: '2 / 3' }
-                      }
+                      style={{ aspectRatio: '2 / 3' }}
                     />
                   ))}
             </>

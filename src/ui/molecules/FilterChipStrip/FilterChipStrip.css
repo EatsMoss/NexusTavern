@@ -1,0 +1,113 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — M3 FULL-WIDTH FILTER CHIP STRIP MOLECULE
+   ========================================================================== */
+
+.bb-filter-chip-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.bb-filter-chip-strip__track {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+
+.bb-filter-chip-strip__pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: var(--bb-control-height-sm, 28px);
+  padding: 0 10px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1px solid transparent;
+  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
+  font-family: var(--bb-font-body);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 130ms ease,
+    border-color 130ms ease,
+    color 130ms ease,
+    box-shadow 130ms ease;
+}
+
+.bb-filter-chip-strip--full .bb-filter-chip-strip__pill {
+  flex: 1 1 auto;
+  min-width: max-content;
+}
+
+.bb-filter-chip-strip__pill:hover:not(:disabled):not(.is-active) {
+  background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
+  border-color: transparent;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-filter-chip-strip__pill.is-active {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-color: transparent;
+}
+
+.bb-filter-chip-strip__pill.is-highlighted {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 72%,
+    var(--bb-sheet-bg)
+  );
+  color: var(--md-sys-color-on-primary-container);
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 35%, transparent);
+}
+
+.bb-filter-chip-strip__pill:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.bb-filter-chip-strip__icon {
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+.bb-filter-chip-strip__pill.is-active .bb-filter-chip-strip__icon,
+.bb-filter-chip-strip__pill.is-highlighted .bb-filter-chip-strip__icon {
+  color: currentColor;
+}
+
+.bb-filter-chip-strip__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-family: var(--bb-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: calc(10.5px * var(--bb-font-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.bb-filter-chip-strip__trailing {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+}

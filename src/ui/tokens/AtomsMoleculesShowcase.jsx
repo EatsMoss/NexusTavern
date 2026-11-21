@@ -14,7 +14,9 @@ import {
   OverlayScrollArea,
   TagChip,
   ToggleGroup,
+  IconToggleButton,
   IconToggleGroup,
+  FilterChipStrip,
   ChipScrollStrip,
   TagPicker,
   CharacterCardTile,
@@ -368,6 +370,32 @@ export function AtomsMoleculesShowcase() {
                   { value: 'pinned', label: 'Pinned Favorites (8)', icon: 'star' },
                   { value: 'folders', label: 'Tag Folders (5)', icon: 'folder' },
                 ]}
+              />
+            </div>
+
+            <div>
+              <div className="bb-caption-text" style={{ marginBottom: 6 }}>
+                FilterChipStrip (Full-Width M3 Chips + Trailing Split Toggle):
+              </div>
+              <FilterChipStrip
+                ariaLabel="Library category demo"
+                value={viewMode}
+                onChange={setViewMode}
+                items={[
+                  { id: 'all', label: 'All', count: 42 },
+                  { id: 'groups', label: 'Groups', count: 3 },
+                  { id: 'folders', label: 'Tags', count: 12 },
+                  !favPinned && { id: 'pinned', label: 'Pinned', icon: 'starFilled', count: 8 },
+                ].filter(Boolean)}
+                trailing={
+                  <IconToggleButton
+                    size="sm"
+                    icon="splitRows"
+                    active={favPinned}
+                    label="Split Pinned / All"
+                    onToggle={setFavPinned}
+                  />
+                }
               />
             </div>
             <div>

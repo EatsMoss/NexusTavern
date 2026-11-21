@@ -13,10 +13,11 @@ export function ToggleGroup({
   options = [],
   value,
   onChange,
-  size = 'md', // 'sm' | 'md'
+  size = 'md', // 'xs' | 'sm' | 'md'
   title,
   className = '',
 }) {
+  const iconSize = size === 'xs' ? 12 : size === 'sm' ? 13 : 15;
   return (
     <div
       role="radiogroup"
@@ -37,7 +38,7 @@ export function ToggleGroup({
             className={`bb-toggle-group__item ${isActive ? 'is-active' : ''}`}
             onClick={() => onChange?.(opt.value)}
           >
-            {opt.icon && <Icon name={opt.icon} size={size === 'sm' ? 13 : 15} />}
+            {opt.icon && <Icon name={opt.icon} size={iconSize} />}
             {opt.label && <span className="bb-toggle-group__label">{opt.label}</span>}
           </button>
         );
