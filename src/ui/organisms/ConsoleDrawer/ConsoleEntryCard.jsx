@@ -203,6 +203,12 @@ function PromptDetailsView({ details }) {
 
 function OutputDetailsView({ details }) {
   const [showThoughts, setShowThoughts] = useState(true);
+  const tu = details.tokenUsage && typeof details.tokenUsage === 'object' ? details.tokenUsage : null;
+  const cachedTok = Number(tu?.cachedTokens) || 0;
+  const writeTok = Number(tu?.cacheWriteTokens) || 0;
+  const promptTok = Number(tu?.promptTokens) || 0;
+  const cachePct =
+    promptTok > 0 && cachedTok > 0 ? Math.min(100, Math.round((cachedTok / promptTok) * 100)) : 0;
 
   return (
     <div className="bb-console-entry__body">
@@ -229,6 +235,20 @@ function OutputDetailsView({ details }) {
           <span className="bb-console-sampler-chip">
             <span className="bb-console-sampler-chip__k">Speed:</span>
             <span className="bb-console-sampler-chip__v">{details.tokensPerSec} tok/s</span>
+          </span>
+        )}
+        {tu && (
+          <span className="bb-console-sampler-chip">
+            <span className="bb-console-sampler-chip__k">Cache:</span>
+            <span className="bb-console-sampler-chip__v">
+              {!tu.reportedByProvider
+                ? `${tu.breakpointsInjected || 0} bp sent`
+                : cachedTok > 0
+                  ? `${cachedTok.toLocaleString('en-US')} / ${promptTok.toLocaleString('en-US')} tok (${cachePct}%)`
+                  : writeTok > 0
+                    ? `Write ${writeTok.toLocaleString('en-US')} / ${promptTok.toLocaleString('en-US')} tok`
+                    : `0 / ${promptTok.toLocaleString('en-US')} tok`}
+            </span>
           </span>
         )}
         {details.savedFile && (

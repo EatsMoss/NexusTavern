@@ -6,6 +6,7 @@ const SENSITIVE_KEY_RE =
 
 const logBuffer = [];
 let nextSeq = 1;
+const SERVER_BOOT_ID = Date.now().toString(36);
 const subscribers = new Set();
 
 const USE_COLOR = !process.env.NO_COLOR;
@@ -395,7 +396,8 @@ export function recordConsoleLog({
   nextSeq += 1;
 
   const entry = {
-    id: `log_${seq}`,
+    id: `log_${SERVER_BOOT_ID}_${seq}`,
+    bootId: SERVER_BOOT_ID,
     seq,
     timestamp: new Date().toISOString(),
     category,
@@ -438,20 +440,12 @@ export function recordConsoleLog({
   return entry;
 }
 
-export function getConsoleLogsSnapshot({ afterSeq = 0, freshSession = false } = {}) {
-  if (freshSession) {
-    if (subscribers.size === 0) {
-      logBuffer.length = 0;
-    }
-    return {
-      entries: [],
-      latestSeq: nextSeq - 1,
-      totalBuffered: logBuffer.length,
-    };
-  }
-  const minSeq = Number(afterSeq) || 0;
+export function getConsoleLogsSnapshot({ afterSeq = 0, bootId = '' } = {}) {
+  const sameBoot = !bootId || bootId === SERVER_BOOT_ID;
+  const minSeq = sameBoot ? Number(afterSeq) || 0 : 0;
   const entries = minSeq > 0 ? logBuffer.filter((e) => e.seq > minSeq) : [...logBuffer];
   return {
+    bootId: SERVER_BOOT_ID,
     entries,
     latestSeq: nextSeq - 1,
     totalBuffered: logBuffer.length,

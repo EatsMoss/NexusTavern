@@ -30,6 +30,7 @@ export async function persistGeneratedOutput({
   durationMs,
   target,
   fallbackInfo = null,
+  tokenUsage = null,
 }) {
   const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0;
   if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
@@ -45,6 +46,7 @@ export async function persistGeneratedOutput({
     gen_finished: genFinishedIso,
     time_spent: durationMs,
     send_date: formatSillyTavernSendDate(),
+    ...(tokenUsage ? { token_usage: tokenUsage } : {}),
     ...(normalizedMode === 'continue'
       ? fallbackInfo
         ? { fallback_info: fallbackInfo }
@@ -95,6 +97,7 @@ export async function finalizeAndPersistStreamResponse({
     durationMs,
     ttftMs,
     reasoningDurationMs,
+    tokenUsage = null,
   } = attemptResult;
 
   const rawCleanText =
@@ -170,6 +173,7 @@ export async function finalizeAndPersistStreamResponse({
     durationMs,
     target: activeTarget,
     fallbackInfo,
+    tokenUsage,
   });
 
   const responseTokens = estimateTokens(finalCleanText);
@@ -180,6 +184,12 @@ export async function finalizeAndPersistStreamResponse({
       ? Number(((outputTokens / durationMs) * 1000).toFixed(1))
       : null;
 
+  const cachedTok = Number(tokenUsage?.cachedTokens) || 0;
+  const cacheWriteTok = Number(tokenUsage?.cacheWriteTokens) || 0;
+  const promptTok = Number(tokenUsage?.promptTokens) || 0;
+  const cachePct =
+    promptTok > 0 && cachedTok > 0 ? Math.min(100, Math.round((cachedTok / promptTok) * 100)) : 0;
+
   recordConsoleLog({
     category: 'output',
     level: stoppedByUser ? 'warn' : 'success',
@@ -187,12 +197,23 @@ export async function finalizeAndPersistStreamResponse({
     title: `${stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${activeTarget.modelName}`,
     summary: `~${outputTokens} tok in ${(durationMs / 1000).toFixed(2)}s${
       tokensPerSec ? ` (${tokensPerSec} tok/s)` : ''
+    }${
+      cachedTok > 0
+        ? ` • Cached ${cachedTok.toLocaleString('en-US')} tok (${cachePct}%)`
+        : cacheWriteTok > 0
+          ? ` • Cache write ${cacheWriteTok.toLocaleString('en-US')} tok`
+          : ''
     }${chatFileName ? ` • Saved to "${chatFileName}"` : ''}`,
     badges: [
       { label: stoppedByUser ? 'STOPPED' : 'OK', tone: stoppedByUser ? 'warn' : 'ok' },
       { label: `~${outputTokens} tok`, tone: 'neutral' },
       { label: `${durationMs}ms`, tone: 'neutral' },
       ...(tokensPerSec ? [{ label: `${tokensPerSec} t/s`, tone: 'accent' }] : []),
+      ...(cachedTok > 0
+        ? [{ label: `CACHE ${cachePct}%`, tone: 'ok' }]
+        : cacheWriteTok > 0
+          ? [{ label: 'CACHE WRITE', tone: 'accent' }]
+          : []),
     ],
     details: {
       status: stoppedByUser ? 'stopped' : 'completed',
@@ -206,6 +227,7 @@ export async function finalizeAndPersistStreamResponse({
       reasoningTokens,
       outputTokens,
       tokensPerSec,
+      tokenUsage: tokenUsage || null,
       reasoning: finalCleanReasoning,
       response: finalCleanText,
       savedFile: chatFileName || null,
@@ -225,6 +247,7 @@ export async function finalizeAndPersistStreamResponse({
     api: activeTarget.connectionName,
     model: activeTarget.modelName,
     fallbackInfo: fallbackInfo || null,
+    tokenUsage: tokenUsage || null,
     totalMessages: savedResult?.totalMessages ?? null,
     message: savedResult?.message ?? null,
     hub: getApiHubState(),

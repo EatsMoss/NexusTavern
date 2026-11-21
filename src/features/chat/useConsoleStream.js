@@ -12,7 +12,7 @@ export function useConsoleStream({ enabled = true } = {}) {
   const [connected, setConnected] = useState(false);
 
   const latestSeqRef = useRef(0);
-  const sessionBootedRef = useRef(false);
+  const serverBootIdRef = useRef('');
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -23,13 +23,12 @@ export function useConsoleStream({ enabled = true } = {}) {
     const connect = async () => {
       if (cancelled) return;
       abortCtrl = new AbortController();
-      const isFreshBoot = !sessionBootedRef.current;
 
       try {
         setConnected(true);
         await streamConsoleLogs({
           afterSeq: latestSeqRef.current,
-          freshSession: isFreshBoot,
+          bootId: serverBootIdRef.current,
           signal: abortCtrl.signal,
           onEvent: (evt) => {
             if (!evt || cancelled) return;
@@ -40,23 +39,38 @@ export function useConsoleStream({ enabled = true } = {}) {
             }
 
             if (evt.type === 'snapshot' && Array.isArray(evt.entries)) {
-              sessionBootedRef.current = true;
-              if (Number.isFinite(Number(evt.latestSeq)) && Number(evt.latestSeq) >= latestSeqRef.current) {
+              const incomingBootId = String(evt.bootId || '');
+              const bootChanged =
+                Boolean(incomingBootId) &&
+                Boolean(serverBootIdRef.current) &&
+                incomingBootId !== serverBootIdRef.current;
+
+              if (incomingBootId) {
+                serverBootIdRef.current = incomingBootId;
+              }
+              if (bootChanged) {
+                latestSeqRef.current = Number(evt.latestSeq) || 0;
+              } else if (
+                Number.isFinite(Number(evt.latestSeq)) &&
+                Number(evt.latestSeq) >= latestSeqRef.current
+              ) {
                 latestSeqRef.current = Number(evt.latestSeq);
               }
-              if (evt.entries.length > 0) {
+
+              if (evt.entries.length > 0 || bootChanged) {
                 setEntries((prev) => {
-                  const seen = new Set(prev.map((x) => x.seq));
-                  const merged = [...prev];
+                  const base = bootChanged ? [] : prev;
+                  const seen = new Set(base.map((x) => x.id));
+                  const merged = [...base];
                   for (const item of evt.entries) {
-                    if (item && !seen.has(item.seq)) {
+                    if (item && !seen.has(item.id)) {
+                      seen.add(item.id);
                       merged.push(item);
                       if (item.seq > latestSeqRef.current) {
                         latestSeqRef.current = item.seq;
                       }
                     }
                   }
-                  merged.sort((a, b) => a.seq - b.seq);
                   return merged.length > MAX_CLIENT_LOGS
                     ? merged.slice(merged.length - MAX_CLIENT_LOGS)
                     : merged;
@@ -67,11 +81,14 @@ export function useConsoleStream({ enabled = true } = {}) {
 
             if (evt.type === 'entry' && evt.entry) {
               const nextEntry = evt.entry;
-              if (nextEntry.seq > latestSeqRef.current) {
+              if (nextEntry.bootId && nextEntry.bootId !== serverBootIdRef.current) {
+                serverBootIdRef.current = nextEntry.bootId;
+                latestSeqRef.current = nextEntry.seq || 0;
+              } else if (nextEntry.seq > latestSeqRef.current) {
                 latestSeqRef.current = nextEntry.seq;
               }
               setEntries((prev) => {
-                if (prev.some((x) => x.seq === nextEntry.seq)) return prev;
+                if (prev.some((x) => x.id === nextEntry.id)) return prev;
                 const next = [...prev, nextEntry];
                 return next.length > MAX_CLIENT_LOGS
                   ? next.slice(next.length - MAX_CLIENT_LOGS)
@@ -97,7 +114,7 @@ export function useConsoleStream({ enabled = true } = {}) {
       if (retryTimer) window.clearTimeout(retryTimer);
       if (abortCtrl) abortCtrl.abort();
     };
-  }, []);
+  }, [enabled]);
 
   const clearLogs = useCallback(async () => {
     setEntries([]);

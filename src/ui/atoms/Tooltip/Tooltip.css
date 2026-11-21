@@ -8,6 +8,35 @@
   justify-content: center;
 }
 
+.bb-m3-help-tooltip-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: transparent;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
+  opacity: 0.78;
+  cursor: help;
+  flex-shrink: 0;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    opacity 120ms ease;
+}
+
+.bb-m3-help-tooltip-btn:hover,
+.bb-m3-help-tooltip-btn:focus-visible {
+  outline: none;
+  opacity: 1;
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
+}
+
 .bb-m3-tooltip {
   position: fixed;
   z-index: 4500;

@@ -1,12 +1,14 @@
 import React from 'react';
 import { maybePlayCompletionChime } from '@core/customization/customizationRuntimeStore.js';
 import {
+  Icon,
   Button,
   SegmentedGroup,
   Switch,
   Slider,
   Dropdown,
   FolderCard,
+  HelpTooltip,
 } from '@ui/index.js';
 
 const ENTER_SEND_OPTIONS = [
@@ -317,9 +319,45 @@ export function ChatAndAiSection({
           />
 
           <div className="bb-cust-subcard">
-            <span className="bb-cust-subcard__title">
-              LLM Prompt Caching (Claude &amp; OpenRouter Token Saver)
-            </span>
+            <div className="bb-cust-subcard__head">
+              <span className="bb-cust-subcard__title">
+                LLM Prompt Caching (Token Saver)
+              </span>
+              <HelpTooltip
+                placement="top"
+                ariaLabel="When does Prompt Caching work?"
+                content={
+                  <div className="bb-m3-tooltip-detail" style={{ maxWidth: 340 }}>
+                    <div className="bb-m3-tooltip-detail__head">
+                      <Icon name="bolt" size={13} />
+                      <span>When Prompt Caching Works</span>
+                    </div>
+                    <div className="bb-m3-tooltip-detail__row">
+                      <span className="bb-m3-tooltip-detail__label">Works</span>
+                      <span className="bb-m3-tooltip-detail__value">
+                        Personal API keys (Anthropic, OpenRouter, Google AI, OpenAI, DeepSeek, xAI)
+                        or sticky-key proxies when the prompt exceeds ~1,024–2,048 tok and is reused
+                        within TTL (5m / 1h).
+                      </span>
+                    </div>
+                    <div className="bb-m3-tooltip-detail__row">
+                      <span className="bb-m3-tooltip-detail__label">0 Cached</span>
+                      <span className="bb-m3-tooltip-detail__value">
+                        Multi-key RP proxies rotating pooled keys per request (cache is isolated per
+                        upstream API key/project), stealth/experimental models without implicit
+                        cache, expired TTL, or macros changing the prompt start.
+                      </span>
+                    </div>
+                    <div className="bb-m3-tooltip-detail__row">
+                      <span className="bb-m3-tooltip-detail__label">Badge</span>
+                      <span className="bb-m3-tooltip-detail__value">
+                        Shown contextually in Prompt Manager only when cache read/write is active.
+                      </span>
+                    </div>
+                  </div>
+                }
+              />
+            </div>
             <Switch
               checked={cache.enabled}
               onChange={(enabled) => patchCache({ enabled })}

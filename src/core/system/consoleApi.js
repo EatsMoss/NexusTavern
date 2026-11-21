@@ -21,12 +21,12 @@ export async function postClientConsoleLog(payload = {}) {
 
 export async function streamConsoleLogs({
   afterSeq = 0,
-  freshSession = false,
+  bootId = '',
   signal,
   onEvent,
 } = {}) {
   return apiFetchSse('/api/system/logs/stream', {
-    body: { afterSeq, freshSession },
+    body: { afterSeq, bootId },
     signal,
     onEvent,
   });

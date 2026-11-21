@@ -159,6 +159,9 @@ function applyStreamDonePayload({
         tokens: Math.max(1, Math.ceil(finalBody.length / 3.8)),
         api: evt.api || streamApiName,
         model: evt.model || streamModelName,
+        tokenUsage:
+          evt.tokenUsage ||
+          (mode === 'continue' ? m.tokenUsage || null : null),
         fallbackInfo:
           evt.fallbackInfo ||
           streamFallbackInfo ||

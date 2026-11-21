@@ -141,6 +141,7 @@ export function useChatWorkspace({
       api: m.extra?.api || null,
       model: m.extra?.model || null,
       fallbackInfo: m.fallbackInfo || m.extra?.fallback_info || null,
+      tokenUsage: m.tokenUsage || m.extra?.token_usage || null,
       userAvatarUrl: m.userAvatarUrl || null,
       userAvatarMissing: Boolean(m.userAvatarMissing),
       attachments: Array.isArray(m.attachments) ? m.attachments : [],

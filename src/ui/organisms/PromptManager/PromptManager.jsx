@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import {
   NON_GROUPABLE_PROMPT_IDS,
@@ -17,6 +18,7 @@ import {
   formatCompactTokens,
   createNewPromptEntry,
   createNewXmlGroupPair,
+  resolvePromptCacheStatus,
 } from './promptGroupsModel.js';
 import {
   TOUCH_LONG_PRESS_MS,
@@ -239,6 +241,64 @@ export function PromptManager({
     chatHistoryRawTokens > 0 && chatHistorySavedTokens > 0
       ? Math.max(1, Math.round((chatHistorySavedTokens / chatHistoryRawTokens) * 100))
       : 0;
+
+  const cacheStatus = useMemo(
+    () => resolvePromptCacheStatus(tokenContext?.promptCacheInfo || null),
+    [tokenContext?.promptCacheInfo],
+  );
+
+  const cacheTooltipNode = useMemo(() => {
+    if (!cacheStatus) return null;
+    return (
+      <div className="bb-m3-tooltip-detail bb-pm-cache-tooltip">
+        <div className="bb-m3-tooltip-detail__head">
+          <Icon name="bolt" size={13} />
+          <span>{cacheStatus.headline}</span>
+        </div>
+        <div className="bb-m3-tooltip-detail__row">
+          <span className="bb-m3-tooltip-detail__label">Status</span>
+          <span className="bb-m3-tooltip-detail__value">{cacheStatus.statusText}</span>
+        </div>
+        {cacheStatus.cachedTokens > 0 && (
+          <div className="bb-m3-tooltip-detail__row">
+            <span className="bb-m3-tooltip-detail__label">Cached</span>
+            <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">
+              {cacheStatus.cachedTokens.toLocaleString('en-US')} /{' '}
+              {cacheStatus.promptTokens.toLocaleString('en-US')} tok ({cacheStatus.hitPct}%)
+            </span>
+          </div>
+        )}
+        {cacheStatus.cacheWriteTokens > 0 && (
+          <div className="bb-m3-tooltip-detail__row">
+            <span className="bb-m3-tooltip-detail__label">Warmed</span>
+            <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">
+              +{cacheStatus.cacheWriteTokens.toLocaleString('en-US')} tok written to cache
+            </span>
+          </div>
+        )}
+        {cacheStatus.promptTokens > 0 && (
+          <div className="bb-m3-tooltip-detail__row">
+            <span className="bb-m3-tooltip-detail__label">Uncached</span>
+            <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">
+              {cacheStatus.uncachedTokens.toLocaleString('en-US')} tok
+            </span>
+          </div>
+        )}
+        <div className="bb-m3-tooltip-detail__row">
+          <span className="bb-m3-tooltip-detail__label">Mode</span>
+          <span className="bb-m3-tooltip-detail__value">{cacheStatus.modeSummary}</span>
+        </div>
+        {cacheStatus.sourceModel && (
+          <div className="bb-m3-tooltip-detail__row">
+            <span className="bb-m3-tooltip-detail__label">Model</span>
+            <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">
+              {cacheStatus.sourceModel}
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  }, [cacheStatus]);
 
   const nonHistoryEnabledCount = useMemo(() => {
     return orderedPrompts.filter((p) => p.identifier !== 'chatHistory' && p.enabled).length;
@@ -1196,37 +1256,52 @@ export function PromptManager({
           <span>Prompts</span>
         </div>
 
-        <div className="bb-pm-cols bb-pm-cols--header">
-          <span
-            className="bb-pm-all-label"
-            onClick={handleMasterToggleAll}
-            title={
-              isBulkOff
-                ? 'Restore previously enabled prompts'
-                : 'Disable all prompts except Chat History'
-            }
-          >
-            All
-          </span>
-          <span
-            className="bb-pm-tokens is-header"
-            title={`${totalEnabledTokens.toLocaleString('en-US')} total enabled tokens`}
-          >
-            {formatCompactTokens(totalEnabledTokens)}
-          </span>
-          <span className="bb-pm-switch-cell">
-            <Switch
-              bare
-              size="sm"
-              checked={!isBulkOff}
+        <div className="bb-pm-header-right">
+          {cacheStatus && (
+            <Tooltip content={cacheTooltipNode} rich placement="bottom">
+              <span
+                tabIndex={0}
+                className={`bb-pm-cache-chip is-${cacheStatus.tone}`}
+                aria-label={`${cacheStatus.headline}: ${cacheStatus.statusText}`}
+              >
+                <Icon name="bolt" size={12} className="bb-pm-cache-chip__icon" />
+                <span>{cacheStatus.label}</span>
+              </span>
+            </Tooltip>
+          )}
+
+          <div className="bb-pm-cols bb-pm-cols--header">
+            <span
+              className="bb-pm-all-label"
+              onClick={handleMasterToggleAll}
               title={
                 isBulkOff
                   ? 'Restore previously enabled prompts'
                   : 'Disable all prompts except Chat History'
               }
-              onChange={handleMasterToggleAll}
-            />
-          </span>
+            >
+              All
+            </span>
+            <span
+              className="bb-pm-tokens is-header"
+              title={`${totalEnabledTokens.toLocaleString('en-US')} total enabled tokens`}
+            >
+              {formatCompactTokens(totalEnabledTokens)}
+            </span>
+            <span className="bb-pm-switch-cell">
+              <Switch
+                bare
+                size="sm"
+                checked={!isBulkOff}
+                title={
+                  isBulkOff
+                    ? 'Restore previously enabled prompts'
+                    : 'Disable all prompts except Chat History'
+                }
+                onChange={handleMasterToggleAll}
+              />
+            </span>
+          </div>
         </div>
       </div>
 

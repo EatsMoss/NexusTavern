@@ -297,6 +297,7 @@
 }
 
 .bb-tl-preview-anchor__scroll {
+  --bb-msg-avatar-sticky-top: 13px;
   max-height: 460px;
   overflow-y: auto;
   overflow-x: hidden;

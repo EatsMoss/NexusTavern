@@ -22,7 +22,7 @@ export { ScrollIndicator } from './atoms/ScrollIndicator/ScrollIndicator.jsx';
 export { OverlayScrollArea } from './atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 export { PearlescentShader } from './atoms/PearlescentShader/PearlescentShader.jsx';
 export { TagChip, TAG_FILTER_STATES } from './atoms/TagChip/TagChip.jsx';
-export { Tooltip } from './atoms/Tooltip/Tooltip.jsx';
+export { Tooltip, HelpTooltip } from './atoms/Tooltip/Tooltip.jsx';
 export {
   ModelIcon,
   inferModelFamily,
@@ -118,6 +118,7 @@ export {
   ASSISTANT_PREFILL_PROMPT_ID,
   buildAssistantPrefillPrompt,
   resolvePromptEditorTarget,
+  resolvePromptCacheStatus,
   applyEditedPromptToOrdered,
   applyEditedGroupToOrdered,
 } from './organisms/PromptManager/promptGroupsModel.js';

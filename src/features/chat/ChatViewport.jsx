@@ -226,6 +226,38 @@ export function ChatViewport({
     };
   }, []);
 
+  // Zero-rerender IntersectionObserver that lifts `content-visibility: auto` paint
+  // containment on older slots currently intersecting the stream so native CSS
+  // `position: sticky` portraits glide smoothly on every message in long histories.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const streamEl = resolvedStreamRef.current;
+    const trackEl = streamTrackRef.current;
+    if (!streamEl || !trackEl || messages.length <= 22) return undefined;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
+          entry.target.toggleAttribute('data-in-view', entry.isIntersecting);
+        }
+      },
+      {
+        root: streamEl,
+        rootMargin: '360px 0px',
+      },
+    );
+
+    const slots = trackEl.querySelectorAll('.bb-chat-viewport__slot');
+    for (let i = 0; i < slots.length; i += 1) {
+      io.observe(slots[i]);
+    }
+
+    return () => {
+      io.disconnect();
+    };
+  }, [messages.length, activeChatFile, switchingScenario, resolvedStreamRef]);
+
   const handleTriggerCreateBranch = useCallback(
     async (mIdx) => {
       if (!onCreateBranch || branchingAtIndex !== null) return;

@@ -24,6 +24,8 @@ export function usePromptTokenTelemetry({
   activePersonaObj,
   regexWorkspace,
   recapConfig,
+  promptCachingConfig = null,
+  activeModelMeta = null,
 }) {
   const activePromptRegexScripts = useMemo(() => {
     if (!regexWorkspace.masterEnabled) return [];
@@ -185,6 +187,32 @@ export function usePromptTokenTelemetry({
     [recapConfig, activeCardFull?.name, activeCharacter?.name, personaName],
   );
 
+  const latestReplyCacheMeta = useMemo(() => {
+    if (!hasActiveScenario || committedChatCardId !== selectedCardId || !Array.isArray(messages)) {
+      return null;
+    }
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const m = messages[i];
+      if (m && !m.isUser && !m.isStreaming) {
+        return {
+          api: m.api || null,
+          model: m.model || null,
+          tokenUsage: m.tokenUsage || null,
+        };
+      }
+    }
+    return null;
+  }, [hasActiveScenario, committedChatCardId, selectedCardId, messages]);
+
+  const promptCacheInfo = useMemo(
+    () => ({
+      config: promptCachingConfig || null,
+      activeModelMeta: activeModelMeta || null,
+      latestReplyMeta: latestReplyCacheMeta,
+    }),
+    [promptCachingConfig, activeModelMeta, latestReplyCacheMeta],
+  );
+
   const promptTokenContext = useMemo(
     () => ({
       charName: activeCardFull?.name || activeCharacter?.name || 'Character',
@@ -198,6 +226,7 @@ export function usePromptTokenTelemetry({
       chatHistoryRawTokens: chatHistoryTokenBreakdown.rawTokens,
       chatHistorySavedTokens: chatHistoryTokenBreakdown.savedTokens,
       pluginExtraPromptTokens: recapPluginPromptTokens,
+      promptCacheInfo,
     }),
     [
       activeCardFull?.name,
@@ -210,6 +239,7 @@ export function usePromptTokenTelemetry({
       activePersonaObj?.description,
       chatHistoryTokenBreakdown,
       recapPluginPromptTokens,
+      promptCacheInfo,
     ],
   );
 

@@ -631,17 +631,19 @@ function ChatMessageCardInner({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <div className="bb-chat-msg-card__avatar">
-        <SafeImage
-          src={avatarSrc}
-          alt={senderLabel}
-          loading="lazy"
-          className="bb-chat-msg-card__avatar-img"
-          fallback={<span>{avatarFallback}</span>}
-        />
-        {!isLast && (
-          <span className="bb-chat-msg-card__avatar-num">#{msgNum}</span>
-        )}
+      <div className="bb-chat-msg-card__avatar-rail">
+        <div className="bb-chat-msg-card__avatar">
+          <SafeImage
+            src={avatarSrc}
+            alt={senderLabel}
+            loading="lazy"
+            className="bb-chat-msg-card__avatar-img"
+            fallback={<span>{avatarFallback}</span>}
+          />
+          {!isLast && (
+            <span className="bb-chat-msg-card__avatar-num">#{msgNum}</span>
+          )}
+        </div>
       </div>
 
       <div className="bb-chat-msg-card__content">

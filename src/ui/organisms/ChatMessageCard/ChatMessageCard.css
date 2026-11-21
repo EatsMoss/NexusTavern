@@ -5,6 +5,8 @@
 .bb-chat-msg-card {
   --bb-msg-avatar-height: 120px;
   position: relative;
+  box-sizing: border-box;
+  min-height: calc(var(--bb-msg-avatar-height, 120px) + 26px);
   display: flex;
   flex-direction: row;
   align-items: flex-start;
@@ -62,7 +64,23 @@
   );
 }
 
-/* --- Avatar (2:3 portrait format, barely-there outline) --- */
+/* --- Sticky Avatar Rail & Portrait (2:3 format, glides down card on scroll) --- */
+.bb-chat-msg-card__avatar-rail {
+  position: sticky;
+  top: var(--bb-msg-avatar-sticky-top, 24px);
+  align-self: flex-start;
+  width: 80px;
+  height: var(--bb-msg-avatar-height, 120px);
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+/* Match the 75% scaled visual height (+2px top shift) so dimmed portraits glide
+   all the way down to the card's bottom padding instead of stopping 28px early */
+.bb-chat-msg-card--dimmed .bb-chat-msg-card__avatar-rail {
+  height: calc(var(--bb-msg-avatar-height, 120px) * 0.75 + 2px);
+}
+
 .bb-chat-msg-card__avatar {
   position: relative;
   width: 80px;
@@ -792,9 +810,14 @@
 [data-hide-msg-tokens='true'] .bb-chat-msg-card__pill--tokens,
 [data-hide-model-icons='true'] .bb-chat-msg-card__model-badge,
 [data-hide-msg-ids='true'] .bb-chat-msg-card__avatar-num,
+[data-hide-chat-avatars='true'] .bb-chat-msg-card__avatar-rail,
 [data-hide-chat-avatars='true'] .bb-chat-msg-card__avatar,
 [data-hide-chat-avatars='true'] .bb-chat-msg-card__inline-avatar {
   display: none !important;
+}
+
+[data-hide-chat-avatars='true'] .bb-chat-msg-card {
+  min-height: 0;
 }
 
 /* Inline Rounded-Square Header Portrait (Persona-style 1:1 framing, hidden on wide desktop) */
@@ -832,10 +855,12 @@
 @media (max-width: 640px) {
   .bb-chat-msg-card {
     --bb-msg-avatar-height: 96px;
+    min-height: 0;
     padding: 11px 13px;
     gap: 8px;
   }
 
+  .bb-chat-msg-card__avatar-rail,
   .bb-chat-msg-card__avatar {
     display: none;
   }

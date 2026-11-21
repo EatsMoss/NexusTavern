@@ -6,8 +6,12 @@ import {
   buildAnthropicPayload,
   buildGeminiPayload,
   buildHeadersForProtocol,
+  createUsageAccumulator,
+  ingestChunkUsage,
+  finalizeUsageAccumulator,
 } from '../server/services/llmProviderAdapters.js';
 import { resolveModelCapabilities } from '../server/services/modelCapabilities.js';
+import { resolvePromptCacheStatus } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
 
 test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injection', async (t) => {
   const defaultCacheCfg = {
@@ -196,5 +200,163 @@ test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injec
     );
     assert.equal(geminiBody.contents.at(-1).role, 'user');
     assert.equal(geminiBody.contents.at(-1).parts[0].text, '[Continue the roleplay naturally.]');
+  });
+
+  await t.test('extracts exact prompt cache hit & write telemetry across Anthropic, OpenRouter/OpenAI/DeepSeek, and Gemini', () => {
+    // 1. Anthropic SSE (`message_start` + `message_delta`)
+    const anthAcc = createUsageAccumulator('anthropic');
+    ingestChunkUsage(anthAcc, {
+      type: 'message_start',
+      message: {
+        usage: {
+          input_tokens: 420,
+          cache_creation_input_tokens: 1800,
+          cache_read_input_tokens: 14200,
+          output_tokens: 1,
+        },
+      },
+    });
+    ingestChunkUsage(anthAcc, {
+      type: 'message_delta',
+      usage: { output_tokens: 312 },
+    });
+    const anthFinal = finalizeUsageAccumulator(anthAcc, 2);
+    assert.deepEqual(anthFinal, {
+      promptTokens: 16420,
+      cachedTokens: 14200,
+      cacheWriteTokens: 1800,
+      completionTokens: 312,
+      breakpointsInjected: 2,
+      reportedByProvider: true,
+    });
+
+    // 2. OpenRouter / OpenAI (`prompt_tokens_details.cached_tokens` + `cache_write_tokens`)
+    const oaiAcc = createUsageAccumulator('openai');
+    ingestChunkUsage(oaiAcc, {
+      choices: [],
+      usage: {
+        prompt_tokens: 18500,
+        completion_tokens: 245,
+        prompt_tokens_details: {
+          cached_tokens: 15100,
+          cache_write_tokens: 0,
+        },
+      },
+    });
+    assert.deepEqual(finalizeUsageAccumulator(oaiAcc, 2), {
+      promptTokens: 18500,
+      cachedTokens: 15100,
+      cacheWriteTokens: 0,
+      completionTokens: 245,
+      breakpointsInjected: 2,
+      reportedByProvider: true,
+    });
+
+    // 3. DeepSeek (`prompt_cache_hit_tokens`)
+    const dsAcc = createUsageAccumulator('openai');
+    ingestChunkUsage(dsAcc, {
+      usage: {
+        prompt_tokens: 9600,
+        completion_tokens: 190,
+        prompt_cache_hit_tokens: 8192,
+      },
+    });
+    assert.deepEqual(finalizeUsageAccumulator(dsAcc, 0), {
+      promptTokens: 9600,
+      cachedTokens: 8192,
+      cacheWriteTokens: 0,
+      completionTokens: 190,
+      breakpointsInjected: 0,
+      reportedByProvider: true,
+    });
+
+    // 4. Google Gemini (`usageMetadata.cachedContentTokenCount`)
+    const gemAcc = createUsageAccumulator('gemini');
+    ingestChunkUsage(gemAcc, {
+      usageMetadata: {
+        promptTokenCount: 24000,
+        cachedContentTokenCount: 19500,
+        candidatesTokenCount: 280,
+        thoughtsTokenCount: 120,
+      },
+    });
+    assert.deepEqual(finalizeUsageAccumulator(gemAcc, 0), {
+      promptTokens: 24000,
+      cachedTokens: 19500,
+      cacheWriteTokens: 0,
+      completionTokens: 400,
+      breakpointsInjected: 0,
+      reportedByProvider: true,
+    });
+  });
+
+  await t.test('resolves contextual M3 PromptManager cache chip only when cache hit or write is active', () => {
+    const hitStatus = resolvePromptCacheStatus({
+      config: { enabled: true, cacheSystemPrompt: true, cacheHistoryAtDepth: true, historyDepth: 2, ttl: '5m' },
+      activeModelMeta: { protocol: 'anthropic', modelId: 'claude-sonnet-4-5', modelName: 'Claude Sonnet 4.5' },
+      latestReplyMeta: {
+        model: 'Claude Sonnet 4.5',
+        tokenUsage: {
+          promptTokens: 16800,
+          cachedTokens: 14200,
+          cacheWriteTokens: 1800,
+          completionTokens: 300,
+          breakpointsInjected: 2,
+          reportedByProvider: true,
+        },
+      },
+    });
+    assert.equal(hitStatus.state, 'hit');
+    assert.equal(hitStatus.tone, 'hit');
+    assert.equal(hitStatus.label, '14.2k (85%)');
+    assert.equal(hitStatus.uncachedTokens, 800);
+
+    const writeStatus = resolvePromptCacheStatus({
+      config: { enabled: true, cacheSystemPrompt: true, cacheHistoryAtDepth: false, ttl: '1h' },
+      activeModelMeta: { protocol: 'anthropic', modelId: 'claude-opus-4', modelName: 'Claude Opus 4' },
+      latestReplyMeta: {
+        model: 'Claude Opus 4',
+        tokenUsage: {
+          promptTokens: 12400,
+          cachedTokens: 0,
+          cacheWriteTokens: 12000,
+          completionTokens: 210,
+          breakpointsInjected: 1,
+          reportedByProvider: true,
+        },
+      },
+    });
+    assert.equal(writeStatus.state, 'write');
+    assert.equal(writeStatus.tone, 'write');
+    assert.equal(writeStatus.label, 'Write 12k');
+
+    // Contextual suppression: returns null when 0 tokens cached, idle, or disabled
+    assert.equal(
+      resolvePromptCacheStatus({
+        config: { enabled: true },
+        activeModelMeta: { protocol: 'gemini', modelId: 'gemini-4-argon' },
+        latestReplyMeta: {
+          model: 'Gemini 4 Argon',
+          tokenUsage: {
+            promptTokens: 39457,
+            cachedTokens: 0,
+            cacheWriteTokens: 0,
+            completionTokens: 1151,
+            breakpointsInjected: 0,
+            reportedByProvider: true,
+          },
+        },
+      }),
+      null,
+    );
+
+    assert.equal(
+      resolvePromptCacheStatus({
+        config: { enabled: false },
+        activeModelMeta: { protocol: 'anthropic', modelId: 'claude-sonnet-4' },
+        latestReplyMeta: null,
+      }),
+      null,
+    );
   });
 });

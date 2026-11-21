@@ -742,3 +742,102 @@ export function applyEditedGroupToOrdered(
     });
   return flattenPromptTree(updateInTree(tree), 1, null);
 }
+
+/**
+ * Resolves the contextual M3 Prompt Cache chip & rich tooltip state for PromptManager.
+ * Returns a status object ONLY when prompt caching is actively working (`cachedTokens > 0`
+ * or `cacheWriteTokens > 0`); returns `null` when 0 tokens are cached, idle, or disabled.
+ */
+export function resolvePromptCacheStatus(cacheInfo = null) {
+  if (!cacheInfo || typeof cacheInfo !== 'object') return null;
+
+  const cfg = cacheInfo.config || {};
+  const modelMeta = cacheInfo.activeModelMeta || {};
+  const replyMeta = cacheInfo.latestReplyMeta || null;
+  const tu =
+    replyMeta?.tokenUsage && typeof replyMeta.tokenUsage === 'object'
+      ? replyMeta.tokenUsage
+      : null;
+
+  if (!tu) return null;
+
+  const promptTokens = Math.max(0, Number(tu.promptTokens) || 0);
+  const cachedTokens = Math.max(0, Number(tu.cachedTokens) || 0);
+  const cacheWriteTokens = Math.max(0, Number(tu.cacheWriteTokens) || 0);
+
+  if (cachedTokens <= 0 && cacheWriteTokens <= 0) {
+    return null;
+  }
+
+  const uncachedTokens = Math.max(0, promptTokens - cachedTokens - cacheWriteTokens);
+  const hitPct =
+    promptTokens > 0 && cachedTokens > 0
+      ? Math.min(100, Math.max(1, Math.round((cachedTokens / promptTokens) * 100)))
+      : 0;
+
+  const protocol = String(modelMeta.protocol || 'openai').toLowerCase();
+  const modelIdLower = String(modelMeta.modelId || '').toLowerCase();
+  const routeLower = String(modelMeta.routeId || '').toLowerCase();
+  const connType = String(modelMeta.connectionType || '').toLowerCase();
+
+  const isClaude =
+    protocol === 'anthropic' ||
+    modelIdLower.includes('claude') ||
+    routeLower.includes('anthropic') ||
+    routeLower.includes('claude');
+  const isProxy =
+    connType === 'oai_proxy' || connType === 'rp_proxy' || connType === 'custom';
+  const explicitBreakpointsActive =
+    isClaude &&
+    Boolean(cfg.enabled) &&
+    Boolean(cfg.cacheSystemPrompt || cfg.cacheHistoryAtDepth) &&
+    (protocol === 'anthropic' ||
+      routeLower.includes('openrouter') ||
+      (isProxy && cfg.enableOnProxies !== false));
+
+  const bpParts = [];
+  if (cfg.cacheSystemPrompt) bpParts.push('System');
+  if (cfg.cacheHistoryAtDepth) {
+    bpParts.push(`History @D${Math.max(1, Math.min(12, Number(cfg.historyDepth) || 2))}`);
+  }
+  const modeSummary =
+    isClaude && explicitBreakpointsActive
+      ? `Ephemeral (${bpParts.join(' + ')} • ${cfg.ttl === '1h' ? '1h TTL' : '5m TTL'})`
+      : 'Automatic provider prefix cache';
+  const sourceModel = replyMeta?.model || modelMeta.modelName || modelMeta.modelId || '';
+
+  if (cachedTokens > 0) {
+    return {
+      state: 'hit',
+      tone: 'hit',
+      label:
+        hitPct > 0
+          ? `${formatCompactTokens(cachedTokens)} (${hitPct}%)`
+          : formatCompactTokens(cachedTokens),
+      headline: `Prompt Cache • Hit${hitPct > 0 ? ` (${hitPct}%)` : ''}`,
+      statusText: 'Active — reading cached context prefix',
+      promptTokens,
+      cachedTokens,
+      cacheWriteTokens,
+      uncachedTokens,
+      hitPct,
+      modeSummary,
+      sourceModel,
+    };
+  }
+
+  return {
+    state: 'write',
+    tone: 'write',
+    label: `Write ${formatCompactTokens(cacheWriteTokens)}`,
+    headline: 'Prompt Cache • Warmed',
+    statusText: 'Prefix written to cache — next turn will hit',
+    promptTokens,
+    cachedTokens: 0,
+    cacheWriteTokens,
+    uncachedTokens,
+    hitPct: 0,
+    modeSummary,
+    sourceModel,
+  };
+}

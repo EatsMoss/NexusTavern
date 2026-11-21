@@ -164,6 +164,7 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
         ? { reasoning_duration: payload.reasoning_duration }
         : {}),
       ...(typeof payload.time_spent === 'number' ? { time_spent: payload.time_spent } : {}),
+      ...(payload.token_usage ? { token_usage: payload.token_usage } : {}),
       ...(payload.fallback_info ? { fallback_info: payload.fallback_info } : {}),
       ...attachmentExtra,
       ...(payload.extra || {}),
@@ -196,6 +197,7 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
               ...(typeof payload.time_spent === 'number'
                 ? { time_spent: payload.time_spent }
                 : {}),
+              ...(payload.token_usage ? { token_usage: payload.token_usage } : {}),
               ...(payload.fallback_info ? { fallback_info: payload.fallback_info } : {}),
             }
           : {}),
@@ -304,6 +306,13 @@ export async function patchChatMessage(
     if (typeof patch.time_spent === 'number') {
       sInfo.extra.time_spent = patch.time_spent;
     }
+    if (patch.token_usage !== undefined) {
+      if (patch.token_usage) {
+        sInfo.extra.token_usage = patch.token_usage;
+      } else {
+        delete sInfo.extra.token_usage;
+      }
+    }
     if (patch.fallback_info !== undefined) {
       if (patch.fallback_info) {
         sInfo.extra.fallback_info = patch.fallback_info;
@@ -351,6 +360,9 @@ export async function patchChatMessage(
       if (msg.extra?.fallback_info && !s0.extra.fallback_info) {
         s0.extra.fallback_info = msg.extra.fallback_info;
       }
+      if (msg.extra?.token_usage && !s0.extra.token_usage) {
+        s0.extra.token_usage = msg.extra.token_usage;
+      }
       if (msg.gen_started && !s0.gen_started) s0.gen_started = msg.gen_started;
       if (msg.gen_finished && !s0.gen_finished) s0.gen_finished = msg.gen_finished;
     }
@@ -377,6 +389,7 @@ export async function patchChatMessage(
     if (patch.gen_finished) sInfo.gen_finished = patch.gen_finished;
     if (patch.api) sInfo.extra.api = String(patch.api);
     if (patch.model) sInfo.extra.model = String(patch.model);
+    if (patch.token_usage) sInfo.extra.token_usage = patch.token_usage;
     if (patch.fallback_info) sInfo.extra.fallback_info = patch.fallback_info;
     if (patch.reasoning) {
       sInfo.extra.reasoning = sInfo.extra.reasoning
@@ -447,6 +460,14 @@ export async function patchChatMessage(
       msg.extra.fallback_info = patch.fallback_info;
     } else {
       delete msg.extra.fallback_info;
+    }
+  }
+  if (patch.token_usage !== undefined) {
+    if (!msg.extra) msg.extra = {};
+    if (patch.token_usage) {
+      msg.extra.token_usage = patch.token_usage;
+    } else {
+      delete msg.extra.token_usage;
     }
   }
 

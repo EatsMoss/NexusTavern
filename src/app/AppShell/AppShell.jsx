@@ -563,6 +563,8 @@ export function AppShell({ serverStatus, onToggleTunnel, tunnelBusy, onRefreshSt
     activePersonaObj: personasWs.activePersonaObj,
     regexWorkspace,
     recapConfig: messageRecap.config,
+    promptCachingConfig: customization.config?.chatAndAi?.promptCaching || null,
+    activeModelMeta: apiHub.activeModelMeta,
   });
 
   const topBarParticipants = [

@@ -302,6 +302,7 @@
   --bb-chat-column-gutter: 18px;
   --bb-chat-column-max: 784px;
   --bb-chat-column-width: calc(100% - var(--bb-chat-column-gutter) * 2);
+  --bb-msg-avatar-sticky-top: 24px;
 
   /* Adaptive M3 Shell, Safe-Area, Bottom Sheet & Navigation Tokens (Step A1) */
   --bb-safe-area-top: env(safe-area-inset-top, 0px);

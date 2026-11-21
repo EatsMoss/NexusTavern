@@ -1,5 +1,6 @@
 import React, { useState, useRef, useLayoutEffect, useEffect, useId, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from '../Icon/Icon.jsx';
 import './Tooltip.css';
 
 /**
@@ -152,5 +153,30 @@ export function Tooltip({
           document.body,
         )}
     </>
+  );
+}
+
+/**
+ * Reusable M3 Contextual Help Icon Atom (`?` trigger + Portal Tooltip).
+ * Works on desktop hover/focus and mobile tap.
+ */
+export function HelpTooltip({
+  content,
+  placement = 'top',
+  size = 15,
+  ariaLabel = 'More information',
+  className = '',
+}) {
+  return (
+    <Tooltip content={content} rich placement={placement} delayMs={80}>
+      <button
+        type="button"
+        className={`bb-m3-help-tooltip-btn ${className}`.trim()}
+        aria-label={ariaLabel}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Icon name="helpCircle" size={size} />
+      </button>
+    </Tooltip>
   );
 }

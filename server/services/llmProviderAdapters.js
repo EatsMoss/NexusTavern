@@ -343,6 +343,26 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
     body.safety_settings = DEFAULT_GEMINI_SAFETY_SETTINGS.map((s) => ({ ...s }));
   }
 
+  const endpointLower = String(target?.endpointUrl || '').toLowerCase();
+  const routeLower = String(target?.routeId || '').toLowerCase();
+  const supportsStreamUsageOption =
+    isOpenRouterTarget ||
+    routeLower === 'openai' ||
+    routeLower === 'deepseek' ||
+    routeLower === 'xai' ||
+    routeLower === 'moonshot' ||
+    routeLower === 'zai' ||
+    routeLower === 'vertex' ||
+    routeLower === 'vertex-ai' ||
+    endpointLower.includes('api.openai.com') ||
+    endpointLower.includes('api.deepseek.com') ||
+    endpointLower.includes('api.x.ai') ||
+    endpointLower.includes('api.moonshot');
+
+  if (supportsStreamUsageOption) {
+    body.stream_options = { include_usage: true };
+  }
+
   return body;
 }
 
@@ -611,10 +631,22 @@ export function applyPromptCachingBreakpoints(payload, target, promptCaching) {
   const isOneHour = promptCaching.ttl === '1h';
   const cacheCtrl = isOneHour ? { type: 'ephemeral', ttl: '1h' } : { type: 'ephemeral' };
   const depth = Math.max(1, Math.min(12, Number(promptCaching.historyDepth) || 2));
+  let breakpointsCount = 0;
+
+  const recordBreakpointsCount = (count) => {
+    if (count > 0) {
+      Object.defineProperty(payload, '_cacheBreakpointsCount', {
+        value: count,
+        enumerable: false,
+        configurable: true,
+      });
+    }
+  };
 
   if (target?.protocol === 'anthropic') {
     if (promptCaching.cacheSystemPrompt && typeof payload.system === 'string' && payload.system) {
       payload.system = [{ type: 'text', text: payload.system, cache_control: cacheCtrl }];
+      breakpointsCount += 1;
     }
     if (
       promptCaching.cacheHistoryAtDepth &&
@@ -628,6 +660,7 @@ export function applyPromptCachingBreakpoints(payload, target, promptCaching) {
           ...turn,
           content: attachCacheControlToTurnContent(turn.content, cacheCtrl),
         };
+        breakpointsCount += 1;
       }
     }
     if (isOneHour) {
@@ -640,6 +673,7 @@ export function applyPromptCachingBreakpoints(payload, target, promptCaching) {
         });
       }
     }
+    recordBreakpointsCount(breakpointsCount);
     return payload;
   }
 
@@ -671,6 +705,7 @@ export function applyPromptCachingBreakpoints(payload, target, promptCaching) {
           ...payload.messages[sysIdx],
           content: attachCacheControlToTurnContent(payload.messages[sysIdx].content, oaiCacheCtrl),
         };
+        breakpointsCount += 1;
       }
     }
     if (promptCaching.cacheHistoryAtDepth && payload.messages.length >= 3) {
@@ -683,8 +718,10 @@ export function applyPromptCachingBreakpoints(payload, target, promptCaching) {
             oaiCacheCtrl,
           ),
         };
+        breakpointsCount += 1;
       }
     }
+    recordBreakpointsCount(breakpointsCount);
   }
 
   return payload;
@@ -979,24 +1016,176 @@ export async function openUpstreamStreamWithFailover(
   });
 }
 
+export function createUsageAccumulator(protocol = 'openai') {
+  return {
+    protocol: String(protocol || 'openai').toLowerCase(),
+    hasUsage: false,
+    promptTokens: 0,
+    uncachedInputTokens: 0,
+    cachedTokens: 0,
+    cacheWriteTokens: 0,
+    completionTokens: 0,
+  };
+}
+
+export function ingestChunkUsage(acc, json) {
+  if (!acc || !json || typeof json !== 'object') return;
+
+  if (acc.protocol === 'anthropic') {
+    const u =
+      json.type === 'message_start' && json.message?.usage
+        ? json.message.usage
+        : json.usage && typeof json.usage === 'object'
+          ? json.usage
+          : null;
+    if (!u) return;
+    if (
+      u.input_tokens !== undefined ||
+      u.cache_read_input_tokens !== undefined ||
+      u.cache_creation_input_tokens !== undefined ||
+      u.output_tokens !== undefined
+    ) {
+      acc.hasUsage = true;
+    }
+    if (Number.isFinite(Number(u.input_tokens))) {
+      acc.uncachedInputTokens = Math.max(acc.uncachedInputTokens, Number(u.input_tokens));
+    }
+    if (Number.isFinite(Number(u.cache_read_input_tokens))) {
+      acc.cachedTokens = Math.max(acc.cachedTokens, Number(u.cache_read_input_tokens));
+    }
+    if (Number.isFinite(Number(u.cache_creation_input_tokens))) {
+      acc.cacheWriteTokens = Math.max(acc.cacheWriteTokens, Number(u.cache_creation_input_tokens));
+    }
+    if (Number.isFinite(Number(u.output_tokens))) {
+      acc.completionTokens = Math.max(acc.completionTokens, Number(u.output_tokens));
+    }
+    acc.promptTokens = acc.uncachedInputTokens + acc.cachedTokens + acc.cacheWriteTokens;
+    return;
+  }
+
+  if (acc.protocol === 'gemini') {
+    const um =
+      (json.usageMetadata && typeof json.usageMetadata === 'object' ? json.usageMetadata : null) ||
+      (json.usage_metadata && typeof json.usage_metadata === 'object'
+        ? json.usage_metadata
+        : null);
+    if (um) {
+      const promptCnt = um.promptTokenCount ?? um.prompt_token_count;
+      const cachedCnt = um.cachedContentTokenCount ?? um.cached_content_token_count;
+      const candCnt = um.candidatesTokenCount ?? um.candidates_token_count;
+      const thoughtCnt = um.thoughtsTokenCount ?? um.thoughts_token_count;
+      if (promptCnt !== undefined || cachedCnt !== undefined || candCnt !== undefined) {
+        acc.hasUsage = true;
+      }
+      if (Number.isFinite(Number(promptCnt))) {
+        acc.promptTokens = Math.max(acc.promptTokens, Number(promptCnt));
+      }
+      if (Number.isFinite(Number(cachedCnt))) {
+        acc.cachedTokens = Math.max(acc.cachedTokens, Number(cachedCnt));
+      }
+      const cand = Number(candCnt) || 0;
+      const thoughts = Number(thoughtCnt) || 0;
+      if (cand + thoughts > 0) {
+        acc.completionTokens = Math.max(acc.completionTokens, cand + thoughts);
+      }
+      if (acc.cachedTokens > acc.promptTokens) {
+        acc.promptTokens = acc.cachedTokens;
+      }
+      return;
+    }
+    // Fall through if an RP proxy injected an OpenAI-style `usage` object on a Gemini route
+  }
+
+  const u =
+    json.usage && typeof json.usage === 'object'
+      ? json.usage
+      : json.x_groq?.usage && typeof json.x_groq.usage === 'object'
+        ? json.x_groq.usage
+        : null;
+  if (!u) return;
+
+  const rawCached =
+    u.prompt_tokens_details?.cached_tokens ??
+    u.prompt_cache_hit_tokens ??
+    u.cache_read_input_tokens;
+  const rawWrite =
+    u.prompt_tokens_details?.cache_write_tokens ?? u.cache_creation_input_tokens;
+  const rawComp = u.completion_tokens ?? u.output_tokens;
+
+  if (
+    u.prompt_tokens !== undefined ||
+    u.input_tokens !== undefined ||
+    rawCached !== undefined ||
+    rawWrite !== undefined ||
+    rawComp !== undefined
+  ) {
+    acc.hasUsage = true;
+  }
+
+  if (Number.isFinite(Number(rawCached))) {
+    acc.cachedTokens = Math.max(acc.cachedTokens, Number(rawCached));
+  }
+  if (Number.isFinite(Number(rawWrite))) {
+    acc.cacheWriteTokens = Math.max(acc.cacheWriteTokens, Number(rawWrite));
+  }
+  if (Number.isFinite(Number(rawComp))) {
+    acc.completionTokens = Math.max(acc.completionTokens, Number(rawComp));
+  }
+
+  if (Number.isFinite(Number(u.prompt_tokens))) {
+    acc.promptTokens = Math.max(
+      acc.promptTokens,
+      Number(u.prompt_tokens),
+      acc.cachedTokens + acc.cacheWriteTokens,
+    );
+  } else if (Number.isFinite(Number(u.input_tokens))) {
+    acc.uncachedInputTokens = Math.max(acc.uncachedInputTokens, Number(u.input_tokens));
+    acc.promptTokens = Math.max(
+      acc.promptTokens,
+      acc.uncachedInputTokens + acc.cachedTokens + acc.cacheWriteTokens,
+    );
+  }
+}
+
+export function finalizeUsageAccumulator(acc, breakpointsInjected = 0) {
+  const bp = Math.max(0, Number(breakpointsInjected) || 0);
+  if (!acc || (!acc.hasUsage && bp === 0)) {
+    return null;
+  }
+  return {
+    promptTokens: Math.max(0, Math.round(acc.promptTokens || 0)),
+    cachedTokens: Math.max(0, Math.round(acc.cachedTokens || 0)),
+    cacheWriteTokens: Math.max(0, Math.round(acc.cacheWriteTokens || 0)),
+    completionTokens: Math.max(0, Math.round(acc.completionTokens || 0)),
+    breakpointsInjected: bp,
+    reportedByProvider: Boolean(acc.hasUsage),
+  };
+}
+
 export async function readUpstreamSseBody({
   res,
   protocol,
   signal,
   emitReasoning,
   inlineSplitter,
+  breakpointsInjected = 0,
 }) {
   let stoppedByUser = false;
+  const usageAcc = createUsageAccumulator(protocol);
   const contentType = String(res.headers.get('content-type') || '').toLowerCase();
 
   if (!res.body || contentType.includes('application/json')) {
     const fullJson = await res.json().catch(() => null);
     if (fullJson) {
+      ingestChunkUsage(usageAcc, fullJson);
       parseProtocolSseDataPayload(protocol, fullJson, emitReasoning, (raw) =>
         inlineSplitter.push(raw),
       );
     }
-    return { stoppedByUser };
+    return {
+      stoppedByUser,
+      tokenUsage: finalizeUsageAccumulator(usageAcc, breakpointsInjected),
+    };
   }
 
   const reader = res.body.getReader();
@@ -1011,7 +1200,10 @@ export async function readUpstreamSseBody({
     if (signal.aborted) {
       stoppedByUser = true;
       await reader.cancel().catch(() => {});
-      return { stoppedByUser };
+      return {
+        stoppedByUser,
+        tokenUsage: finalizeUsageAccumulator(usageAcc, breakpointsInjected),
+      };
     }
     signal.addEventListener('abort', cancelReaderOnAbort, { once: true });
   }
@@ -1042,6 +1234,7 @@ export async function readUpstreamSseBody({
           parsedChunk = null;
         }
         if (parsedChunk) {
+          ingestChunkUsage(usageAcc, parsedChunk);
           parseProtocolSseDataPayload(protocol, parsedChunk, emitReasoning, (raw) =>
             inlineSplitter.push(raw),
           );
@@ -1059,7 +1252,9 @@ export async function readUpstreamSseBody({
     const dataStr = tail.slice(5).trim();
     if (dataStr && dataStr !== '[DONE]') {
       try {
-        parseProtocolSseDataPayload(protocol, JSON.parse(dataStr), emitReasoning, (raw) =>
+        const parsedTail = JSON.parse(dataStr);
+        ingestChunkUsage(usageAcc, parsedTail);
+        parseProtocolSseDataPayload(protocol, parsedTail, emitReasoning, (raw) =>
           inlineSplitter.push(raw),
         );
       } catch {
@@ -1068,7 +1263,10 @@ export async function readUpstreamSseBody({
     }
   }
 
-  return { stoppedByUser };
+  return {
+    stoppedByUser,
+    tokenUsage: finalizeUsageAccumulator(usageAcc, breakpointsInjected),
+  };
 }
 
 

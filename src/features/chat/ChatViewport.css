@@ -106,6 +106,7 @@
 
 [data-hide-edge-fade='true'] .bb-chat-viewport__stream,
 [data-gpu-mode='low'] .bb-chat-viewport__stream {
+  --bb-msg-avatar-sticky-top: 20px;
   -webkit-mask-image: none;
   mask-image: none;
 }
@@ -146,7 +147,9 @@
 }
 
 /* Keep the tail window's real layout heights resolved at all times so scroll-to-composer
-   and branch glide calculations never jump due to intrinsic-size placeholders */
+   and branch glide calculations never jump due to intrinsic-size placeholders, and release
+   paint containment on intersecting older slots so sticky portraits glide smoothly. */
+.bb-chat-viewport__slot[data-in-view],
 .bb-chat-viewport__slot:nth-last-child(-n + 22) {
   content-visibility: visible;
 }

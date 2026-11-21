@@ -527,6 +527,9 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
   const fallbackInfo = activeSwipeInfo
     ? activeSwipeInfo.extra?.fallback_info || null
     : rawMsg.extra?.fallback_info || null;
+  const tokenUsage = activeSwipeInfo
+    ? activeSwipeInfo.extra?.token_usage || (activeSwipeId === 0 ? rawMsg.extra?.token_usage || null : null)
+    : rawMsg.extra?.token_usage || null;
 
   const rawForceAvatar = rawMsg.force_avatar || null;
   let userAvatarUrl = null;
@@ -564,13 +567,15 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
     userAvatarMissing,
     attachments,
     fallbackInfo,
+    tokenUsage,
     extra:
-      apiName || modelName || durationMs || fallbackInfo
+      apiName || modelName || durationMs || fallbackInfo || tokenUsage
         ? {
             api: apiName,
             model: modelName,
             time_spent: durationMs,
             ...(fallbackInfo ? { fallback_info: fallbackInfo } : {}),
+            ...(tokenUsage ? { token_usage: tokenUsage } : {}),
           }
         : null,
   };

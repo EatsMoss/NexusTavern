@@ -28,6 +28,7 @@ import {
   ScenarioLinkActionButton,
   ScenarioBindingBar,
   Tooltip,
+  HelpTooltip,
   ModelIcon,
   ToastStack,
   useToastQueue,
@@ -911,6 +912,10 @@ export function AtomsMoleculesShowcase() {
               </span>
             </Tooltip>
           ))}
+          <HelpTooltip
+            ariaLabel="Contextual HelpTooltip demo"
+            content="Reusable HelpTooltip atom (?) for contextual M3 guidance across settings and headers."
+          />
         </div>
       </FolderCard>
 

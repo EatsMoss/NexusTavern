@@ -408,6 +408,7 @@ async function executeSingleTargetAttempt({
     onText: emitText,
   });
 
+  let tokenUsage = null;
   try {
     const outcome = await readUpstreamSseBody({
       res,
@@ -415,7 +416,9 @@ async function executeSingleTargetAttempt({
       signal: streamAbortCtrl.signal,
       emitReasoning,
       inlineSplitter,
+      breakpointsInjected: Number(payload?._cacheBreakpointsCount) || 0,
     });
+    tokenUsage = outcome.tokenUsage || null;
     stoppedByUser = Boolean(outcome.stoppedByUser && !caughtRefusal && signal?.aborted);
   } catch (streamErr) {
     if (caughtRefusal) {
@@ -510,6 +513,7 @@ async function executeSingleTargetAttempt({
     durationMs,
     ttftMs: firstChunkMs,
     reasoningDurationMs,
+    tokenUsage,
   };
 }
 
