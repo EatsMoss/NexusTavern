@@ -142,7 +142,7 @@ app.use(
       callback(null, isAllowedOrigin(origin));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-BB-Auth', 'X-BB-E2EE'],
+    allowedHeaders: ['Content-Type', 'X-BB-Auth', 'X-BB-E2EE', 'X-BB-E2EE-Comp'],
   }),
 );
 app.use(httpCompressionMiddleware);

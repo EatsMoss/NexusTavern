@@ -71,7 +71,7 @@ export function App() {
   }, [fetchServerStatus]);
 
   const handleToggleTunnel = useCallback(
-    async (rotateToken = false, targetPort) => {
+    async (rotateToken = false, targetPort, provider = 'serveo') => {
       const { status: curStatus, tunnelBusy: curBusy } = latestStateRef.current;
       if (curBusy) return undefined;
       setTunnelBusy(true);
@@ -80,7 +80,7 @@ export function App() {
         const endpoint = isStopping
           ? '/api/system/tunnel/stop'
           : '/api/system/tunnel/start';
-        const bodyPayload = { rotateToken };
+        const bodyPayload = { rotateToken, provider };
         if (Number.isFinite(Number(targetPort)) && Number(targetPort) > 0) {
           bodyPayload.targetPort = Number(targetPort);
         }

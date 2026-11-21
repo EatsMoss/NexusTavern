@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { NEXUSTAVERN_PAIRING_SECRET_FILE } from './paths.js';
 
 /**
@@ -105,30 +106,40 @@ function getMasterKeyBuffer() {
   return masterKeyBuffer;
 }
 
+const MIN_E2EE_GZIP_BYTES = 512;
+
 /**
  * Encrypts any JSON-serializable payload using AES-256-GCM compatible with Web Crypto API.
- * Web Crypto AES-GCM expects ciphertext + 16-byte authTag concatenated.
+ * When `allowCompression` is enabled and plaintext >= 512 bytes, compresses JSON with Gzip
+ * BEFORE encryption so ciphertext shrinks by 3.5-5x over remote tunnels while preserving Zero-Trust E2EE.
  */
-export function encryptJsonPayload(payload) {
+export function encryptJsonPayload(payload, { allowCompression = false } = {}) {
   const iv = crypto.randomBytes(12);
   const key = getMasterKeyBuffer();
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
 
-  const plaintext = Buffer.from(JSON.stringify(payload), 'utf8');
-  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const rawPlaintext = Buffer.from(JSON.stringify(payload), 'utf8');
+  const useGzip = allowCompression && rawPlaintext.length >= MIN_E2EE_GZIP_BYTES;
+  const bytesToEncrypt = useGzip ? zlib.gzipSync(rawPlaintext) : rawPlaintext;
+
+  const encrypted = Buffer.concat([cipher.update(bytesToEncrypt), cipher.final()]);
   const authTag = cipher.getAuthTag();
   const combined = Buffer.concat([encrypted, authTag]);
 
-  return {
+  const envelope = {
     e2ee: true,
     alg: 'AES-256-GCM',
     iv: iv.toString('base64'),
     data: combined.toString('base64'),
   };
+  if (useGzip) {
+    envelope.enc = 'gzip';
+  }
+  return envelope;
 }
 
 /**
- * Decrypts an AES-256-GCM envelope sent from the mobile Web Crypto API client.
+ * Decrypts an AES-256-GCM envelope (with optional inner Gzip compression) sent from the Web Crypto client.
  */
 export function decryptJsonPayload(envelope) {
   if (!envelope || !envelope.e2ee || !envelope.iv || !envelope.data) {
@@ -151,7 +162,8 @@ export function decryptJsonPayload(envelope) {
     decipher.update(ciphertext),
     decipher.final(),
   ]);
-  return JSON.parse(decrypted.toString('utf8'));
+  const utf8Buf = envelope.enc === 'gzip' ? zlib.gunzipSync(decrypted) : decrypted;
+  return JSON.parse(utf8Buf.toString('utf8'));
 }
 
 function isLoopbackAddress(rawAddr = '') {
@@ -186,7 +198,12 @@ export function isLocalHostRequest(req) {
   const forwardedHost = String(req.headers['x-forwarded-host'] || '').trim();
   const host = String(req.headers.host || '').trim().toLowerCase();
 
-  if (host.endsWith('.lhr.life') || host.endsWith('.trycloudflare.com')) {
+  if (
+    host.endsWith('.lhr.life') ||
+    host.endsWith('.trycloudflare.com') ||
+    host.endsWith('.serveousercontent.com') ||
+    host.endsWith('.serveo.net')
+  ) {
     return false;
   }
 
@@ -260,12 +277,13 @@ export function securityGuard(req, res, next) {
 
   // Wrap res.json to encrypt outgoing API responses with AES-256-GCM when requested by mobile client
   if (req.headers['x-bb-e2ee'] === '1') {
+    const allowCompression = req.headers['x-bb-e2ee-comp'] === 'gzip';
     const originalJson = res.json.bind(res);
     res.json = (body) => {
       if (body && body.e2ee === true) {
         return originalJson(body);
       }
-      const encryptedEnvelope = encryptJsonPayload(body);
+      const encryptedEnvelope = encryptJsonPayload(body, { allowCompression });
       return originalJson(encryptedEnvelope);
     };
   }

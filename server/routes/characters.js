@@ -652,7 +652,7 @@ thumbnailsRouter.get('/portrait/:slug/:filename', async (req, res) => {
     if (!thumbPath) {
       return res.status(404).json({ ok: false, error: 'Portrait thumbnail source not found' });
     }
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
     res.sendFile(thumbPath);
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -669,7 +669,7 @@ thumbnailsRouter.get('/:type/:filename', async (req, res) => {
     if (!thumbPath) {
       return res.status(404).json({ ok: false, error: 'Thumbnail source not found' });
     }
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
     res.sendFile(thumbPath);
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });

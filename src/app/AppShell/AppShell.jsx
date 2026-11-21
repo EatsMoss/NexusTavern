@@ -177,7 +177,6 @@ export function AppShell({
   const [chatListOpen, setChatListOpen] = useState(false);
   const [timelinesOpen, setTimelinesOpen] = useState(() => Boolean(initialUi.timelinesOpen));
   const [consoleOpen, setConsoleOpen] = useState(false);
-  const consoleStream = useConsoleStream();
 
   const loadCardsAndPersonasRef = useRef(null);
   const presetBridgeRef = useRef({
@@ -234,6 +233,14 @@ export function AppShell({
     },
     onHydrateServerUiState: handleHydrateServerUiState,
     loadCardsAndPersonasRef,
+  });
+
+  const isRemoteHost =
+    typeof window !== 'undefined' &&
+    !/^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(window.location.hostname);
+  const backgroundReady = !boot.bootSplashOpen;
+  const consoleStream = useConsoleStream({
+    enabled: isRemoteHost ? consoleOpen : backgroundReady || consoleOpen,
   });
 
   const scrollToChatBottom = useCallback(() => {
@@ -471,6 +478,7 @@ export function AppShell({
   }, [leftWidth, rightWidth]);
 
   const regexWorkspace = useRegexWorkspace({
+    enabled: backgroundReady,
     activeCardAvatar: scenario.hasActiveScenario
       ? scenario.activeCharacter.avatar || scenario.activeCharacter.id
       : '',
@@ -490,6 +498,7 @@ export function AppShell({
   });
 
   const refusalCatcher = useRefusalCatcher({
+    enabled: backgroundReady,
     connections: apiHub.apiHubState?.connections || [],
     activeConnectionId:
       apiHub.apiHubState?.activeConnectionId || apiHub.apiHubState?.activeProviderId || '',
@@ -498,10 +507,12 @@ export function AppShell({
   });
 
   const messageRecap = useMessageRecap({
+    enabled: backgroundReady,
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });
 
   const stImporter = useStImporter({
+    enabled: backgroundReady,
     onImportCompleted: async () => {
       boot.markOnboardingDismissed({ closeModal: false });
       await Promise.all([
@@ -536,10 +547,10 @@ export function AppShell({
   }, [scenario.galleryStatus, pushToast]);
 
   const handleToggleTunnelWithToast = useCallback(
-    async (rotate = false, targetPort) => {
+    async (rotate = false, targetPort, provider = 'serveo') => {
       if (!onToggleTunnel) return;
       try {
-        const res = await onToggleTunnel(rotate, targetPort);
+        const res = await onToggleTunnel(rotate, targetPort, provider);
         if (res?.isStopping) {
           pushToast({ variant: 'info', message: 'Mobile tunnel stopped' });
         } else if (rotate) {

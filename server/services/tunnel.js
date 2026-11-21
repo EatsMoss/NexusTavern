@@ -8,16 +8,35 @@ import {
   rotateMasterKey,
 } from '../utils/auth.js';
 import { DEFAULT_USER_DIR, DIST_DIR, ROOT_DIR } from '../utils/paths.js';
+import { ensureCloudflaredBinary } from './cloudflaredBinary.js';
 
 const ANSI_ESCAPE_REGEX = /\x1B\[[0-9;]*[a-zA-Z]/g;
 const LHR_URL_REGEX = /https:\/\/[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.lhr\.life\b/i;
+const SERVEO_URL_REGEX =
+  /https:\/\/[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.(?:serveousercontent\.com|serveo\.net)\b/i;
+const TRYCLOUDFLARE_URL_REGEX = /https:\/\/(?!api\.)[a-zA-Z0-9-]+\.trycloudflare\.com\b/i;
 const SSH_KEY_PATH = path.join(DEFAULT_USER_DIR, 'user', 'tunnel_ed25519');
 const qrSvgCache = new Map();
 
+export function normalizeTunnelProvider(rawProvider) {
+  const clean = String(rawProvider || '').trim().toLowerCase();
+  if (clean === 'cloudflare' || clean === 'cf') {
+    return 'cloudflare';
+  }
+  if (clean === 'lhr' || clean === 'localhost.run') {
+    return 'lhr';
+  }
+  return 'serveo';
+}
+
 export function extractTunnelPublicUrl(rawText = '') {
   const clean = String(rawText || '').replace(ANSI_ESCAPE_REGEX, '');
-  const match = clean.match(LHR_URL_REGEX);
-  return match ? match[0] : null;
+  const cfMatch = clean.match(TRYCLOUDFLARE_URL_REGEX);
+  if (cfMatch) return cfMatch[0];
+  const serveoMatch = clean.match(SERVEO_URL_REGEX);
+  if (serveoMatch) return serveoMatch[0];
+  const lhrMatch = clean.match(LHR_URL_REGEX);
+  return lhrMatch ? lhrMatch[0] : null;
 }
 
 export function buildPairingUrl(baseUrl) {
@@ -25,7 +44,9 @@ export function buildPairingUrl(baseUrl) {
   const cleanBase = String(baseUrl).replace(/\/+$/, '');
   const masterKey = getMasterKeyHex();
   const authId = getDerivedAuthId();
-  return `${cleanBase}/#bbkey=${masterKey}&bbauth=${authId}`;
+  const isServeo = /\.(?:serveousercontent\.com|serveo\.net)$/i.test(cleanBase);
+  const queryPart = isServeo ? '?serveo-skip-browser-warning=true' : '';
+  return `${cleanBase}/${queryPart}#bbkey=${masterKey}&bbauth=${authId}`;
 }
 
 function ensureTunnelSshKey() {
@@ -50,7 +71,10 @@ function ensureTunnelSshKey() {
 const tunnelState = {
   active: false,
   desired: false,
+  provider: 'serveo', // 'serveo' | 'cloudflare' | 'lhr'
+  requestedProvider: 'serveo',
   status: 'idle', // 'idle' | 'starting' | 'online' | 'reconnecting' | 'error'
+  statusMessage: null,
   url: null,
   authorizedUrl: null,
   targetPort: 8088,
@@ -94,7 +118,10 @@ export function getTunnelStatus(includeAuthSecret = false) {
   return {
     active: tunnelState.active,
     desired: tunnelState.desired,
+    provider: tunnelState.provider,
+    requestedProvider: tunnelState.requestedProvider,
     status: tunnelState.status,
+    statusMessage: tunnelState.statusMessage,
     url: tunnelState.url,
     publicUrl: tunnelState.url,
     authorizedUrl: includeAuthSecret ? tunnelState.authorizedUrl : null,
@@ -132,6 +159,7 @@ export async function stopTunnel() {
   }
   tunnelState.active = false;
   tunnelState.status = 'idle';
+  tunnelState.statusMessage = null;
   tunnelState.url = null;
   tunnelState.authorizedUrl = null;
   tunnelState.qrSvg = null;
@@ -147,38 +175,219 @@ function scheduleReconnect() {
   tunnelState.reconnectTimer = setTimeout(() => {
     tunnelState.reconnectTimer = null;
     if (tunnelState.desired) {
-      spawnSshTunnel(tunnelState.targetPort);
+      if (tunnelState.provider === 'cloudflare') {
+        spawnCloudflareTunnel(tunnelState.targetPort, { allowFallback: false });
+      } else {
+        spawnSshTunnel(tunnelState.targetPort, tunnelState.provider, { allowFallback: false });
+      }
     }
   }, 2500);
 }
 
-function spawnSshTunnel(targetPort) {
+async function activateDetectedTunnelUrl(publicUrl, provider) {
+  if (tunnelState.active && tunnelState.url === publicUrl) return;
+  const authUrl = buildPairingUrl(publicUrl);
+  tunnelState.provider = provider;
+  tunnelState.url = publicUrl;
+  tunnelState.authorizedUrl = authUrl;
+  tunnelState.active = true;
+  tunnelState.status = 'online';
+  tunnelState.statusMessage = null;
+  tunnelState.error = null;
+  tunnelState.startedAt = new Date().toISOString();
+  tunnelState.qrSvg = await generateQrSvg(authUrl);
+  const label =
+    provider === 'cloudflare'
+      ? 'Cloudflare HTTP/2'
+      : provider === 'serveo'
+        ? 'Serveo High-Speed SSH'
+        : 'localhost.run SSH';
+  console.log(`\n  [NexusTavern Remote Tunnel · ${label}] Mobile access ready: ${publicUrl}\n`);
+}
+
+async function spawnCloudflareTunnel(targetPort, { allowFallback = true } = {}) {
   const targetUrl = `http://127.0.0.1:${targetPort}`;
   tunnelState.targetPort = targetPort;
   tunnelState.targetUrl = targetUrl;
+  tunnelState.provider = 'cloudflare';
+  tunnelState.statusMessage = 'Preparing Cloudflare HTTP/2 tunnel...';
+
+  const cfBin = await ensureCloudflaredBinary({
+    onProgressStatus: (msg) => {
+      tunnelState.statusMessage = msg;
+    },
+  });
+
+  if (!tunnelState.desired) {
+    return getTunnelStatus(true);
+  }
+
+  if (!cfBin) {
+    if (allowFallback) {
+      tunnelState.logs.push('cloudflared unavailable — falling back to Serveo SSH');
+      return spawnSshTunnel(targetPort, 'serveo', { allowFallback: true });
+    }
+    tunnelState.status = 'error';
+    tunnelState.statusMessage = null;
+    tunnelState.error = 'Cloudflared binary could not be downloaded or executed.';
+    return getTunnelStatus(true);
+  }
+
+  tunnelState.statusMessage = 'Registering Cloudflare Edge connection (port 7844)...';
 
   return new Promise((resolve) => {
     let resolved = false;
+    let fallbackTriggered = false;
+    let pendingPublicUrl = null;
+    let edgeRegistered = false;
 
-    const finish = () => {
+    const finish = (customResult = null) => {
       if (!resolved) {
         resolved = true;
-        resolve(getTunnelStatus(true));
+        resolve(customResult || getTunnelStatus(true));
       }
     };
 
-    const activateUrl = async (publicUrl) => {
-      if (tunnelState.active && tunnelState.url === publicUrl) return;
-      const authUrl = buildPairingUrl(publicUrl);
-      tunnelState.url = publicUrl;
-      tunnelState.authorizedUrl = authUrl;
-      tunnelState.active = true;
-      tunnelState.status = 'online';
-      tunnelState.error = null;
-      tunnelState.startedAt = new Date().toISOString();
-      tunnelState.qrSvg = await generateQrSvg(authUrl);
-      console.log(`\n  [NexusTavern Remote Tunnel] Mobile access ready: ${publicUrl}\n`);
+    const triggerFallbackOrFail = (reasonMsg) => {
+      if (fallbackTriggered) return;
+      if (allowFallback && tunnelState.desired && !tunnelState.active) {
+        fallbackTriggered = true;
+        if (tunnelState.childProcess) {
+          try {
+            tunnelState.childProcess.kill();
+          } catch {
+            // ignore
+          }
+          tunnelState.childProcess = null;
+        }
+        tunnelState.logs.push(
+          `Cloudflare Edge port 7844 unreachable (${reasonMsg}); switching to Serveo SSH`,
+        );
+        finish(spawnSshTunnel(targetPort, 'serveo', { allowFallback: true }));
+        return;
+      }
+      tunnelState.active = false;
+      tunnelState.status = 'error';
+      tunnelState.statusMessage = null;
+      tunnelState.error = reasonMsg;
       finish();
+      scheduleReconnect();
+    };
+
+    const cfArgs = [
+      'tunnel',
+      '--url',
+      targetUrl,
+      '--no-autoupdate',
+      '--no-prechecks',
+      '--protocol',
+      'http2',
+      '--edge-ip-version',
+      '4',
+    ];
+    const child = spawn(cfBin, cfArgs, {
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    tunnelState.childProcess = child;
+
+    const handleOutput = (chunk) => {
+      const text = chunk.toString('utf8');
+      const cleanText = text.replace(ANSI_ESCAPE_REGEX, '');
+      const lines = cleanText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      tunnelState.logs.push(...lines);
+      if (tunnelState.logs.length > 40) {
+        tunnelState.logs = tunnelState.logs.slice(-40);
+      }
+
+      const detectedUrl = extractTunnelPublicUrl(cleanText);
+      if (detectedUrl && detectedUrl.endsWith('.trycloudflare.com')) {
+        pendingPublicUrl = detectedUrl;
+      }
+      if (/Registered tunnel connection/i.test(cleanText)) {
+        edgeRegistered = true;
+      }
+
+      // Activate ONLY once both the URL and Edge registration succeed (prevents HTTP 530)
+      if (pendingPublicUrl && edgeRegistered && !tunnelState.active) {
+        activateDetectedTunnelUrl(pendingPublicUrl, 'cloudflare').then(() => finish());
+      }
+    };
+
+    child.stdout.on('data', handleOutput);
+    child.stderr.on('data', handleOutput);
+
+    child.on('error', (err) => {
+      triggerFallbackOrFail(err.message || 'Failed to spawn cloudflared');
+    });
+
+    child.on('exit', (code) => {
+      if (fallbackTriggered) return;
+      if (tunnelState.childProcess === child) {
+        tunnelState.childProcess = null;
+        tunnelState.active = false;
+        if (!tunnelState.url && tunnelState.status === 'starting') {
+          const tailMsg =
+            tunnelState.logs.find((l) =>
+              /failed to request quick Tunnel|error|refused|timeout|unreachable/i.test(l),
+            ) || (code ? `cloudflared exited with code ${code}` : 'Cloudflare tunnel closed early');
+          triggerFallbackOrFail(tailMsg);
+          return;
+        }
+        finish();
+        if (tunnelState.desired) {
+          scheduleReconnect();
+        }
+      }
+    });
+
+    setTimeout(() => {
+      if (!resolved && !tunnelState.active && tunnelState.status === 'starting') {
+        triggerFallbackOrFail('Cloudflare Edge port 7844 blocked by ISP/VPN');
+      }
+    }, 11_000);
+  });
+}
+
+function spawnSshTunnel(targetPort, sshProvider = 'serveo', { allowFallback = true } = {}) {
+  const isServeo = sshProvider === 'serveo';
+  const sshHost = isServeo ? 'serveo.net' : 'nokey@localhost.run';
+  const targetUrl = `http://127.0.0.1:${targetPort}`;
+  tunnelState.targetPort = targetPort;
+  tunnelState.targetUrl = targetUrl;
+  tunnelState.provider = isServeo ? 'serveo' : 'lhr';
+  tunnelState.statusMessage = isServeo
+    ? 'Negotiating high-speed Serveo SSH tunnel...'
+    : 'Negotiating SSH tunnel via localhost.run...';
+
+  return new Promise((resolve) => {
+    let resolved = false;
+    let fallbackTriggered = false;
+
+    const finish = (customResult = null) => {
+      if (!resolved) {
+        resolved = true;
+        resolve(customResult || getTunnelStatus(true));
+      }
+    };
+
+    const fallbackToLhrIfPossible = (reason) => {
+      if (fallbackTriggered) return false;
+      if (isServeo && allowFallback && tunnelState.desired && !tunnelState.active) {
+        fallbackTriggered = true;
+        if (tunnelState.childProcess) {
+          try {
+            tunnelState.childProcess.kill();
+          } catch {
+            // ignore
+          }
+          tunnelState.childProcess = null;
+        }
+        tunnelState.logs.push(`Serveo unavailable (${reason}); falling back to localhost.run`);
+        finish(spawnSshTunnel(targetPort, 'lhr', { allowFallback: false }));
+        return true;
+      }
+      return false;
     };
 
     const sshArgs = [
@@ -202,7 +411,7 @@ function spawnSshTunnel(targetPort) {
       sshArgs.push('-i', keyFile);
     }
 
-    sshArgs.push('-R', `80:127.0.0.1:${targetPort}`, 'nokey@localhost.run');
+    sshArgs.push('-R', `80:127.0.0.1:${targetPort}`, sshHost);
 
     const child = spawn('ssh', sshArgs, {
       windowsHide: true,
@@ -222,7 +431,7 @@ function spawnSshTunnel(targetPort) {
 
       const detectedUrl = extractTunnelPublicUrl(cleanText);
       if (detectedUrl) {
-        activateUrl(detectedUrl);
+        activateDetectedTunnelUrl(detectedUrl, isServeo ? 'serveo' : 'lhr').then(() => finish());
       }
     };
 
@@ -230,14 +439,17 @@ function spawnSshTunnel(targetPort) {
     child.stderr.on('data', handleOutput);
 
     child.on('error', (err) => {
+      if (fallbackToLhrIfPossible(err.message || 'SSH spawn error')) return;
       tunnelState.active = false;
       tunnelState.status = 'error';
+      tunnelState.statusMessage = null;
       tunnelState.error = err.message || 'Failed to start SSH tunnel';
       finish();
       scheduleReconnect();
     });
 
     child.on('exit', (code) => {
+      if (fallbackTriggered) return;
       if (tunnelState.childProcess === child) {
         tunnelState.childProcess = null;
         tunnelState.active = false;
@@ -245,7 +457,9 @@ function spawnSshTunnel(targetPort) {
           const tailMsg =
             tunnelState.logs.find((l) => /permission denied|refused|timed out|could not resolve/i.test(l)) ||
             (code ? `SSH exited with code ${code}` : 'SSH tunnel closed before receiving URL');
+          if (fallbackToLhrIfPossible(tailMsg)) return;
           tunnelState.status = 'error';
+          tunnelState.statusMessage = null;
           tunnelState.error = tailMsg;
         }
         finish();
@@ -256,11 +470,13 @@ function spawnSshTunnel(targetPort) {
     });
 
     setTimeout(() => {
-      if (!tunnelState.url && tunnelState.status === 'starting') {
+      if (!resolved && !tunnelState.active && tunnelState.status === 'starting') {
+        if (fallbackToLhrIfPossible('Connection timeout')) return;
+        tunnelState.statusMessage = null;
         tunnelState.error = 'Timed out waiting for tunnel URL (retrying in background)';
         finish();
       }
-    }, 12000);
+    }, 10_000);
   });
 }
 
@@ -342,27 +558,44 @@ export async function ensureFreshDistBuild() {
   return inFlightDistBuildPromise;
 }
 
-export async function startTunnel(targetPort = 8088, rotateToken = false) {
+export async function startTunnel(targetPort = 8088, rotateToken = false, rawProvider = 'serveo') {
+  const provider = normalizeTunnelProvider(rawProvider);
+
   if (rotateToken) {
     rotateMasterKey();
-    if (tunnelState.active && tunnelState.url && tunnelState.targetPort === targetPort) {
+    if (
+      tunnelState.active &&
+      tunnelState.url &&
+      tunnelState.targetPort === targetPort &&
+      tunnelState.provider === provider
+    ) {
       return refreshActiveTunnelPairing();
     }
   }
   if (
     tunnelState.status === 'starting' ||
-    (tunnelState.active && tunnelState.url && tunnelState.targetPort === targetPort && !rotateToken)
+    (tunnelState.active &&
+      tunnelState.url &&
+      tunnelState.targetPort === targetPort &&
+      tunnelState.provider === provider &&
+      !rotateToken)
   ) {
     return getTunnelStatus(true);
   }
 
   await stopTunnel();
   tunnelState.desired = true;
+  tunnelState.requestedProvider = provider;
+  tunnelState.provider = provider;
   tunnelState.status = 'starting';
+  tunnelState.statusMessage = null;
   tunnelState.error = null;
   tunnelState.logs = [];
 
-  return spawnSshTunnel(targetPort);
+  if (provider === 'cloudflare') {
+    return spawnCloudflareTunnel(targetPort, { allowFallback: true });
+  }
+  return spawnSshTunnel(targetPort, provider, { allowFallback: provider === 'serveo' });
 }
 
 process.on('exit', () => {

@@ -12,9 +12,17 @@ let cachedAuthIdPromise = null;
 export function initMobileE2EEKeyFromUrl() {
   if (typeof window === 'undefined') return null;
 
-  const hash = window.location.hash || '';
-  const keyMatch = hash.match(/bbkey=([a-fA-F0-9]{64})/);
-  const authMatch = hash.match(/bbauth=([a-fA-F0-9]{64})/);
+  const rawHash = window.location.hash || '';
+  const rawSearch = window.location.search || '';
+  let decodedSource = `${rawHash}&${rawSearch}`;
+  try {
+    decodedSource = `${decodeURIComponent(rawHash)}&${decodeURIComponent(rawSearch)}`;
+  } catch {
+    // keep raw string if malformed percent-encoding
+  }
+
+  const keyMatch = decodedSource.match(/bbkey=([a-fA-F0-9]{64})/);
+  const authMatch = decodedSource.match(/bbauth=([a-fA-F0-9]{64})/);
 
   if (keyMatch || authMatch) {
     const keyHex = keyMatch ? keyMatch[1].toLowerCase() : null;
@@ -34,7 +42,10 @@ export function initMobileE2EEKeyFromUrl() {
     } catch {
       // ignore storage errors
     }
-    const cleanUrl = window.location.pathname + window.location.search;
+    const strippedSearch = rawSearch
+      .replace(/([?&])(?:bbkey|bbauth)=[a-fA-F0-9]{64}&?/gi, '$1')
+      .replace(/[?&]$/, '');
+    const cleanUrl = window.location.pathname + strippedSearch;
     window.history.replaceState(null, '', cleanUrl);
     if (keyHex) return keyHex;
   }
@@ -76,7 +87,8 @@ function bytesToHex(bytes) {
 }
 
 function base64ToBytes(b64) {
-  const binString = window.atob(b64);
+  const decodeB64 = (typeof window !== 'undefined' && window.atob) || globalThis.atob;
+  const binString = decodeB64(b64);
   const len = binString.length;
   const bytes = new Uint8Array(len);
   for (let i = 0; i < len; i += 1) {
@@ -86,11 +98,14 @@ function base64ToBytes(b64) {
 }
 
 function bytesToBase64(bytes) {
+  const encodeB64 = (typeof window !== 'undefined' && window.btoa) || globalThis.btoa;
+  const chunkSize = 0x4000;
   let binString = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binString += String.fromCharCode(bytes[i]);
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const sub = bytes.subarray(i, i + chunkSize);
+    binString += String.fromCharCode(...sub);
   }
-  return window.btoa(binString);
+  return encodeB64(binString);
 }
 
 const utf8Encoder = new TextEncoder();
@@ -163,9 +178,11 @@ function importAesKey(masterKeyHex) {
     return cachedAesKeyPromise;
   }
 
+  const cryptoApi =
+    (typeof window !== 'undefined' && window.crypto) || globalThis.crypto;
   cachedAesKeyHex = masterKeyHex;
   const rawKey = hexToBytes(masterKeyHex);
-  const pending = window.crypto.subtle
+  const pending = cryptoApi.subtle
     .importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
     .catch((err) => {
       if (cachedAesKeyPromise === pending) {
@@ -179,34 +196,78 @@ function importAesKey(masterKeyHex) {
   return pending;
 }
 
-async function encryptPayloadClient(payload, masterKeyHex) {
+function supportsGzipStreams() {
+  return (
+    typeof DecompressionStream === 'function' &&
+    typeof Response === 'function' &&
+    typeof Blob === 'function'
+  );
+}
+
+async function gzipCompressBytes(uint8) {
+  if (typeof CompressionStream !== 'function' || !supportsGzipStreams()) {
+    return null;
+  }
+  const stream = new Blob([uint8]).stream().pipeThrough(new CompressionStream('gzip'));
+  const ab = await new Response(stream).arrayBuffer();
+  return new Uint8Array(ab);
+}
+
+async function gzipDecompressToText(bufferSource) {
+  const stream = new Blob([bufferSource]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).text();
+}
+
+export async function encryptPayloadClient(payload, masterKeyHex) {
+  const cryptoApi =
+    (typeof window !== 'undefined' && window.crypto) || globalThis.crypto;
   const aesKey = await importAesKey(masterKeyHex);
-  const iv = window.crypto.getRandomValues(new Uint8Array(12));
+  const iv = cryptoApi.getRandomValues(new Uint8Array(12));
   const encoded = utf8Encoder.encode(JSON.stringify(payload));
-  const cipherBuffer = await window.crypto.subtle.encrypt(
+  let bytesToEncrypt = encoded;
+  let usedGzip = false;
+
+  if (encoded.byteLength >= 1024) {
+    const compressed = await gzipCompressBytes(encoded).catch(() => null);
+    if (compressed && compressed.byteLength < encoded.byteLength) {
+      bytesToEncrypt = compressed;
+      usedGzip = true;
+    }
+  }
+
+  const cipherBuffer = await cryptoApi.subtle.encrypt(
     { name: 'AES-GCM', iv },
     aesKey,
-    encoded,
+    bytesToEncrypt,
   );
 
-  return {
+  const envelope = {
     e2ee: true,
     alg: 'AES-256-GCM',
     iv: bytesToBase64(iv),
     data: bytesToBase64(new Uint8Array(cipherBuffer)),
   };
+  if (usedGzip) {
+    envelope.enc = 'gzip';
+  }
+  return envelope;
 }
 
-async function decryptPayloadClient(envelope, masterKeyHex) {
+export async function decryptPayloadClient(envelope, masterKeyHex) {
+  const cryptoApi =
+    (typeof window !== 'undefined' && window.crypto) || globalThis.crypto;
   const aesKey = await importAesKey(masterKeyHex);
   const iv = base64ToBytes(envelope.iv);
   const cipherBytes = base64ToBytes(envelope.data);
-  const plainBuffer = await window.crypto.subtle.decrypt(
+  const plainBuffer = await cryptoApi.subtle.decrypt(
     { name: 'AES-GCM', iv },
     aesKey,
     cipherBytes,
   );
-  const text = utf8Decoder.decode(plainBuffer);
+  const text =
+    envelope.enc === 'gzip'
+      ? await gzipDecompressToText(plainBuffer)
+      : utf8Decoder.decode(plainBuffer);
   return JSON.parse(text);
 }
 
@@ -235,6 +296,9 @@ export async function apiFetchJson(url, options = {}) {
 
   if (canEncrypt) {
     headers['X-BB-E2EE'] = '1';
+    if (supportsGzipStreams()) {
+      headers['X-BB-E2EE-Comp'] = 'gzip';
+    }
 
     if (body && typeof body === 'object' && !(body instanceof FormData)) {
       const encryptedBody = await encryptPayloadClient(body, masterKeyHex);
@@ -266,7 +330,9 @@ export async function apiFetchJson(url, options = {}) {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(data?.error || `HTTP ${response.status}`);
+    const err = new Error(data?.error || `HTTP ${response.status}`);
+    err.status = response.status;
+    throw err;
   }
 
   if (data && data.e2ee === true && masterKeyHex && window.crypto?.subtle) {
@@ -299,6 +365,9 @@ export async function apiFetchSse(url, { body: rawBody, signal, onEvent, headers
 
   if (useE2EE) {
     headers['X-BB-E2EE'] = '1';
+    if (supportsGzipStreams()) {
+      headers['X-BB-E2EE-Comp'] = 'gzip';
+    }
     if (body && typeof body === 'object' && !(body instanceof FormData)) {
       const encryptedBody = await encryptPayloadClient(body, masterKeyHex);
       headers['Content-Type'] = 'application/json';
@@ -318,7 +387,9 @@ export async function apiFetchSse(url, { body: rawBody, signal, onEvent, headers
 
   if (!response.ok) {
     const errData = await response.json().catch(() => null);
-    throw new Error(errData?.error || `HTTP ${response.status}`);
+    const err = new Error(errData?.error || `HTTP ${response.status}`);
+    err.status = response.status;
+    throw err;
   }
 
   if (!response.body) {

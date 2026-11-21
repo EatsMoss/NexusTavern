@@ -76,11 +76,72 @@ export async function compilePromptDryRun(payload = {}) {
 }
 
 export async function streamApiHubGeneration(payload = {}, { signal, onEvent } = {}) {
-  return apiFetchSse('/api/hub/generate', {
-    body: payload,
-    signal,
-    onEvent,
-  });
+  const requestId =
+    typeof payload?.requestId === 'string' && payload.requestId.trim()
+      ? payload.requestId.trim()
+      : `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const bodyWithId = { ...payload, requestId };
+
+  let lastSeq = 0;
+  let reachedTerminal = false;
+  let stalledErrors = 0;
+  let attempt = 0;
+  const maxResumes = 45;
+
+  const handleEvent = (evt) => {
+    if (!evt || typeof evt !== 'object') return;
+    if (Number.isInteger(evt._seq)) {
+      if (evt._seq <= lastSeq) return;
+      lastSeq = evt._seq;
+    }
+    if (evt.type === 'done' || evt.type === 'error') {
+      reachedTerminal = true;
+    }
+    onEvent?.(evt);
+  };
+
+  while (!reachedTerminal && !signal?.aborted && attempt <= maxResumes) {
+    const seqBeforeAttempt = lastSeq;
+    const isInitial = attempt === 0;
+    attempt += 1;
+
+    try {
+      await apiFetchSse(isInitial ? '/api/hub/generate' : '/api/hub/generate/resume', {
+        body: isInitial ? bodyWithId : { requestId, afterSeq: lastSeq },
+        signal,
+        onEvent: handleEvent,
+      });
+
+      if (reachedTerminal || signal?.aborted) {
+        return;
+      }
+
+      // Stream closed cleanly by an intermediary proxy (e.g. Serveo 10s cap) before `done`:
+      // reconnect immediately from `lastSeq`.
+      stalledErrors = lastSeq > seqBeforeAttempt ? 0 : stalledErrors + 1;
+      if (stalledErrors > 6) {
+        throw new Error('Generation stream interrupted before completion');
+      }
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'AbortError') {
+        throw err;
+      }
+      // Fatal HTTP errors (401 Unauthorized, 404 session missing on initial call, 400 bad request)
+      if (err?.status === 400 || err?.status === 401 || err?.status === 403) {
+        throw err;
+      }
+      if (!isInitial && err?.status === 404) {
+        if (lastSeq > 0) return;
+        throw err;
+      }
+
+      stalledErrors = lastSeq > seqBeforeAttempt ? 0 : stalledErrors + 1;
+      if (stalledErrors > 4) {
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250 * stalledErrors));
+    }
+  }
 }
 
 export async function stopApiHubGeneration(requestId = '') {

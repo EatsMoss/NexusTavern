@@ -198,12 +198,21 @@ export function useScenarioWorkspace({
         personasCount: loadedPersonas.length,
         selectedId: chosenBootCardId,
       };
-    } catch {
+    } catch (err) {
+      const msg =
+        err?.status === 401
+          ? 'Remote device is not paired (or QR key changed). Copy or scan the active pairing link from your PC.'
+          : `Failed to load library: ${err?.message || 'Connection error'}`;
+      pushToast?.({
+        variant: 'error',
+        duration: 9000,
+        message: msg,
+      });
       return { count: 0, personasCount: 0, selectedId: '' };
     } finally {
       setLoadingCards(false);
     }
-  }, [consumeRestoredCardAvatar]);
+  }, [consumeRestoredCardAvatar, pushToast]);
 
   const patchCardChatSummary = useCallback((cardId, patch) => {
     if (!cardId || !patch || isDemoCardId(cardId)) return;

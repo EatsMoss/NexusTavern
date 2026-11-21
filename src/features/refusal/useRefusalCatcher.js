@@ -11,6 +11,7 @@ import {
 } from '@core/refusal/refusalEngine.js';
 
 export function useRefusalCatcher({
+  enabled = true,
   connections = [],
   activeConnectionId = '',
   activeModelId = '',
@@ -30,8 +31,9 @@ export function useRefusalCatcher({
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     syncRefusalConfig();
-  }, [syncRefusalConfig]);
+  }, [enabled, syncRefusalConfig]);
 
   const handleToggleEnabled = useCallback(
     async (enabled) => {

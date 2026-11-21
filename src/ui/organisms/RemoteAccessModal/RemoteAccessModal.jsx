@@ -71,16 +71,22 @@ export function RemoteAccessModal({
   const [lanPortMode, setLanPortMode] = useState(() =>
     resolveDefaultLanPortMode(serverStatus),
   );
+  const [tunnelProvider, setTunnelProvider] = useState(() =>
+    serverStatus?.tunnel?.provider || 'serveo',
+  );
 
   useEffect(() => {
     if (!open) return;
     setLanPortMode(resolveDefaultLanPortMode(serverStatus));
+    if (tunnelActive && tunnel?.provider) {
+      setTunnelProvider(tunnel.provider);
+    }
     if (tunnelActive || tunnel?.status === 'starting') {
       setMode('tunnel');
     } else if (lanList.length > 0) {
       setMode((prev) => prev || 'lan');
     }
-  }, [open, tunnelActive, tunnel?.status, lanList.length, serverStatus]);
+  }, [open, tunnelActive, tunnel?.status, tunnel?.provider, lanList.length, serverStatus]);
 
   const safeAdapterIdx =
     lanList.length > 0 ? Math.min(selectedAdapterIdx, lanList.length - 1) : 0;
@@ -190,6 +196,8 @@ export function RemoteAccessModal({
               tunnelQrSvg={tunnelQrSvg}
               tunnelPublicUrl={tunnelPublicUrl}
               tunnelPairingUrl={tunnelPairingUrl}
+              tunnelProvider={tunnelProvider}
+              onChangeTunnelProvider={setTunnelProvider}
               showPortSelector={false}
               portMode="server"
               onChangePortMode={() => {}}

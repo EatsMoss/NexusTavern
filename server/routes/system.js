@@ -127,17 +127,35 @@ systemRouter.post('/tunnel/start', async (req, res) => {
     }
 
     const rotate = Boolean(req.body?.rotateToken);
-    const status = await startTunnel(effectivePort, rotate);
+    const provider = req.body?.provider || 'serveo';
+    const status = await startTunnel(effectivePort, rotate, provider);
+    const engineLabel =
+      status?.provider === 'cloudflare'
+        ? 'Cloudflare Tunnel'
+        : status?.provider === 'lhr'
+          ? 'localhost.run Tunnel'
+          : 'Serveo Tunnel';
     recordConsoleLog({
       category: 'system',
       level: status?.active ? 'success' : 'warning',
       scope: 'Tunnel',
-      title: status?.active ? 'SSH Tunnel started' : 'SSH Tunnel connecting',
+      title: status?.active ? `${engineLabel} started` : `${engineLabel} connecting`,
       summary:
         status?.publicUrl ||
         status?.error ||
-        `Forwarding port ${effectivePort} via localhost.run`,
-      badges: [{ label: `Port ${effectivePort}`, tone: status?.active ? 'ok' : 'neutral' }],
+        `Forwarding port ${effectivePort} via ${engineLabel}`,
+      badges: [
+        {
+          label:
+            status?.provider === 'cloudflare'
+              ? 'Cloudflare HTTP/2'
+              : status?.provider === 'lhr'
+                ? 'localhost.run'
+                : 'Serveo Fast SSH',
+          tone: status?.active ? 'ok' : 'neutral',
+        },
+        { label: `Port ${effectivePort}`, tone: status?.active ? 'ok' : 'neutral' },
+      ],
     });
     res.json({ ok: true, tunnel: status });
   } catch (err) {
@@ -279,6 +297,7 @@ systemRouter.post('/logs/client', (req, res) => {
  */
 function handleLogsSseStream(req, res) {
   const useE2EE = req.headers['x-bb-e2ee'] === '1';
+  const allowE2eeComp = req.headers['x-bb-e2ee-comp'] === 'gzip';
   const afterSeq = Number(req.body?.afterSeq ?? req.query?.afterSeq ?? 0) || 0;
   const clientBootId = String(req.body?.bootId ?? req.query?.bootId ?? '');
 
@@ -293,7 +312,9 @@ function handleLogsSseStream(req, res) {
 
   const writeSse = (payload) => {
     if (res.writableEnded) return;
-    const wire = useE2EE ? encryptJsonPayload(payload) : payload;
+    const wire = useE2EE
+      ? encryptJsonPayload(payload, { allowCompression: allowE2eeComp })
+      : payload;
     res.write(`data: ${JSON.stringify(wire)}\n\n`);
   };
 

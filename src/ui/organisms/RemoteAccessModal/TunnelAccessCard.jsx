@@ -12,6 +12,8 @@ export function TunnelAccessCard({
   tunnelQrSvg,
   tunnelPublicUrl,
   tunnelPairingUrl,
+  tunnelProvider = 'serveo',
+  onChangeTunnelProvider,
   showPortSelector,
   portMode,
   onChangePortMode,
@@ -22,6 +24,20 @@ export function TunnelAccessCard({
   onToggleTunnel,
   onCopy,
 }) {
+  const activeEngineLabel =
+    tunnel?.provider === 'cloudflare'
+      ? 'Cloudflare · AES-256-GCM'
+      : tunnel?.provider === 'lhr'
+        ? 'localhost.run · AES-256-GCM'
+        : 'Serveo · AES-256-GCM';
+  const startingHint =
+    tunnel?.statusMessage ||
+    (tunnelProvider === 'cloudflare'
+      ? 'Registering Cloudflare Edge connection...'
+      : tunnelProvider === 'lhr'
+        ? 'Negotiating SSH tunnel via localhost.run...'
+        : 'Negotiating high-speed Serveo SSH tunnel...');
+
   return (
     <div className="bb-remote-modal__card">
       {tunnelBusy && (
@@ -29,7 +45,7 @@ export function TunnelAccessCard({
           variant="linear"
           size="sm"
           overlay="top"
-          ariaLabel="Connecting encrypted SSH tunnel..."
+          ariaLabel="Connecting encrypted tunnel..."
         />
       )}
 
@@ -46,15 +62,13 @@ export function TunnelAccessCard({
         ) : tunnelBusy || tunnel?.status === 'starting' ? (
           <>
             <ProgressIndicator variant="circular" size="sm" ariaLabel="Starting tunnel" />
-            <span className="bb-remote-modal__qr-caption">
-              Negotiating SSH tunnel via localhost.run...
-            </span>
+            <span className="bb-remote-modal__qr-caption">{startingHint}</span>
           </>
         ) : (
           <>
             <Icon name="globe" size={32} />
             <span className="bb-remote-modal__qr-caption">
-              Start the SSH tunnel to generate an encrypted public QR code
+              Start the encrypted tunnel to generate a public QR code
             </span>
           </>
         )}
@@ -63,13 +77,13 @@ export function TunnelAccessCard({
       <div className="bb-remote-modal__details">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="bb-remote-modal__status-row">
-            <span className="bb-remote-modal__title">Encrypted SSH Tunnel</span>
+            <span className="bb-remote-modal__title">Encrypted Internet Tunnel</span>
             <Badge
               variant={tunnelActive ? 'tonal' : 'outlined'}
               icon={tunnelActive ? 'lock' : 'globe'}
             >
               {tunnelActive
-                ? 'Online · AES-256-GCM'
+                ? `Online · ${activeEngineLabel}`
                 : tunnel?.status === 'reconnecting'
                   ? 'Reconnecting...'
                   : 'Stopped'}
@@ -80,6 +94,30 @@ export function TunnelAccessCard({
             QR <code>#hash</code> and all API traffic is encrypted end-to-end.
           </p>
         </div>
+
+        {!tunnelActive && isHostPc && onChangeTunnelProvider && (
+          <div className="bb-remote-modal__controls-grid">
+            <Dropdown
+              label="Tunnel Transport"
+              options={[
+                {
+                  value: 'serveo',
+                  label: 'Serveo Fast SSH (Unthrottled · Recommended)',
+                },
+                {
+                  value: 'cloudflare',
+                  label: 'Cloudflare Quick Tunnel (HTTP/2 · Port 7844)',
+                },
+                {
+                  value: 'lhr',
+                  label: 'localhost.run SSH (Fallback · Throttled ~30 KB/s)',
+                },
+              ]}
+              value={tunnelProvider}
+              onChange={onChangeTunnelProvider}
+            />
+          </div>
+        )}
 
         {showPortSelector && !tunnelActive && isHostPc && (
           <div className="bb-remote-modal__controls-grid">
@@ -127,7 +165,7 @@ export function TunnelAccessCard({
               emphasis={tunnelActive ? undefined : 'filled'}
               icon={tunnelActive ? 'stopCircle' : 'link'}
               disabled={tunnelBusy}
-              onClick={() => onToggleTunnel(false, targetPort)}
+              onClick={() => onToggleTunnel(false, targetPort, tunnelProvider)}
             >
               {tunnelActive ? 'Stop Tunnel' : 'Start Encrypted Tunnel'}
             </Button>

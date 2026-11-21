@@ -144,8 +144,8 @@ export function SystemSection({
 
             <SettingsExpander
               icon="lock"
-              title="Mobile E2EE SSH Tunnel"
-              description="AES-256-GCM zero-trust remote access from outside your home Wi-Fi"
+              title="Mobile E2EE Internet Tunnel"
+              description="AES-256-GCM zero-trust remote access via Cloudflare HTTP/2 or SSH fallback"
               defaultOpen
               forceOpen={forceOpen}
               paddedContent
@@ -155,7 +155,15 @@ export function SystemSection({
                   size="sm"
                   icon={tunnelActive ? 'chatLock' : 'globe'}
                 >
-                  {tunnelActive ? 'Active · AES-256-GCM' : 'Local Only'}
+                  {tunnelActive
+                    ? `Active · ${
+                        serverStatus?.tunnel?.provider === 'cloudflare'
+                          ? 'Cloudflare'
+                          : serverStatus?.tunnel?.provider === 'lhr'
+                            ? 'localhost.run'
+                            : 'Serveo'
+                      }`
+                    : 'Local Only'}
                 </Badge>
               }
             >

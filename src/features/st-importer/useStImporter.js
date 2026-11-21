@@ -17,7 +17,7 @@ const DEFAULT_CATEGORIES = {
   chats: true,
 };
 
-export function useStImporter({ onImportCompleted, onNotify } = {}) {
+export function useStImporter({ enabled = true, onImportCompleted, onNotify } = {}) {
   const [isLocalHost, setIsLocalHost] = useState(true);
   const [canBrowseNative, setCanBrowseNative] = useState(true);
   const [rootPath, setRootPath] = useState('');
@@ -87,6 +87,7 @@ export function useStImporter({ onImportCompleted, onNotify } = {}) {
   }, [stopPolling]);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     let cancelled = false;
     fetchStImporterState()
       .then((res) => {
@@ -120,7 +121,7 @@ export function useStImporter({ onImportCompleted, onNotify } = {}) {
         browseAbortRef.current = null;
       }
     };
-  }, [startPollingJob, stopPolling]);
+  }, [enabled, startPollingJob, stopPolling]);
 
   const handleChangeRootPath = useCallback(
     (nextValue) => {

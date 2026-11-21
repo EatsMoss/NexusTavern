@@ -8,7 +8,7 @@ import { normalizeRecapConfig } from '@core/recap/recapEngine.js';
 
 const SAVE_DEBOUNCE_MS = 350;
 
-export function useMessageRecap({ onNotify } = {}) {
+export function useMessageRecap({ enabled = true, onNotify } = {}) {
   const [config, setConfig] = useState(() => normalizeRecapConfig(null));
   const pendingPatchRef = useRef({});
   const debounceTimerRef = useRef(null);
@@ -25,8 +25,9 @@ export function useMessageRecap({ onNotify } = {}) {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     syncRecapConfig();
-  }, [syncRecapConfig]);
+  }, [enabled, syncRecapConfig]);
 
   const flushPendingPatch = useCallback(async () => {
     if (debounceTimerRef.current) {

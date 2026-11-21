@@ -14,7 +14,14 @@ import {
 import { testAndFetchProviderModels } from '../services/modelFetcher.js';
 import { compileChatPrompt } from '../services/promptCompiler.js';
 import { streamChatGeneration } from '../services/llmStreamer.js';
-import { encryptJsonPayload } from '../utils/auth.js';
+import {
+  createOrGetGenerationSession,
+  getGenerationSession,
+  pushGenerationEvent,
+  finalizeGenerationSession,
+  abortGenerationByRequestId,
+  attachResponseToGenerationSession,
+} from '../services/generationSessionHub.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
 
 export const apiHubRouter = Router();
@@ -261,83 +268,42 @@ apiHubRouter.post('/dry-run', (req, res) => {
   }
 });
 
-const activeGenerationControllers = new Map();
-
 /**
  * POST /api/hub/stop
  * Explicitly aborts an active generation stream by `requestId` (or all active
- * streams when omitted) so upstream proxy connections close immediately even
- * when sitting behind a dev proxy or tunnel during the waiting phase.
+ * streams when omitted) so upstream proxy connections close immediately.
  */
 apiHubRouter.post('/stop', (req, res) => {
   const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId.trim() : '';
-  let stoppedCount = 0;
-
-  if (requestId) {
-    const ctrl = activeGenerationControllers.get(requestId);
-    if (ctrl) {
-      ctrl.abort();
-      activeGenerationControllers.delete(requestId);
-      stoppedCount = 1;
-    }
-  } else {
-    for (const [id, ctrl] of activeGenerationControllers.entries()) {
-      ctrl.abort();
-      activeGenerationControllers.delete(id);
-      stoppedCount += 1;
-    }
-  }
-
+  const stoppedCount = abortGenerationByRequestId(requestId);
   res.json({ ok: true, stoppedCount });
 });
 
 /**
  * POST /api/hub/generate
  * Live SSE token + Chain-of-Thought streaming endpoint (`reply` | `swipe` | `continue`)
- * with automatic key rotation, E2EE mobile tunnel envelope support, and atomic `.jsonl` save.
+ * with resumable cursor buffering so short-lived mobile tunnels (e.g. Serveo 10s cap
+ * or Wi-Fi/LTE handoffs) seamlessly continue streaming without dropping tokens.
  */
 apiHubRouter.post('/generate', async (req, res) => {
-  const useE2EE = req.headers['x-bb-e2ee'] === '1';
   const requestId =
     typeof req.body?.requestId === 'string' && req.body.requestId.trim()
       ? req.body.requestId.trim()
       : `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-  res.status(200);
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
-  res.setHeader('X-Accel-Buffering', 'no');
-  if (typeof res.flushHeaders === 'function') {
-    res.flushHeaders();
-  }
-
-  const abortCtrl = new AbortController();
-  activeGenerationControllers.set(requestId, abortCtrl);
-
-  const abortFromDisconnect = () => {
-    if (!res.writableEnded) {
-      abortCtrl.abort();
-    }
-  };
-  req.on('aborted', abortFromDisconnect);
-  res.on('close', abortFromDisconnect);
-
-  const writeSseEvent = (eventObj) => {
-    if (res.writableEnded) return;
-    const wireObj = useE2EE ? encryptJsonPayload(eventObj) : eventObj;
-    res.write(`data: ${JSON.stringify(wireObj)}\n\n`);
-  };
+  const { session, isNew } = createOrGetGenerationSession(requestId);
+  attachResponseToGenerationSession(req, res, session, Number(req.body?.afterSeq) || 0);
+  if (!isNew) return;
 
   try {
     await streamChatGeneration({
       ...(req.body || {}),
-      signal: abortCtrl.signal,
-      onEvent: writeSseEvent,
+      signal: session.abortCtrl.signal,
+      onEvent: (evt) => pushGenerationEvent(session, evt),
     });
   } catch (err) {
-    if (!abortCtrl.signal.aborted && err?.name !== 'AbortError') {
-      writeSseEvent({
+    if (!session.abortCtrl.signal.aborted && err?.name !== 'AbortError') {
+      pushGenerationEvent(session, {
         type: 'error',
         error: err?.message || 'Generation failed',
         refusalDetected: Boolean(err?.refusalDetected),
@@ -350,13 +316,27 @@ apiHubRouter.post('/generate', async (req, res) => {
       });
     }
   } finally {
-    activeGenerationControllers.delete(requestId);
-    req.off('aborted', abortFromDisconnect);
-    res.off('close', abortFromDisconnect);
-    if (!res.writableEnded) {
-      res.write('data: [DONE]\n\n');
-      res.end();
-    }
+    finalizeGenerationSession(session);
   }
+});
+
+/**
+ * POST /api/hub/generate/resume
+ * Resumes an in-flight or recently completed generation SSE stream from `afterSeq`.
+ */
+apiHubRouter.post('/generate/resume', (req, res) => {
+  const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId.trim() : '';
+  const afterSeq = Number(req.body?.afterSeq) || 0;
+  const session = getGenerationSession(requestId);
+
+  if (!session) {
+    return res.status(404).json({
+      ok: false,
+      error: 'Generation session expired or not found',
+    });
+  }
+
+  attachResponseToGenerationSession(req, res, session, afterSeq);
+  return undefined;
 });
 

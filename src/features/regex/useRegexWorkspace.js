@@ -10,6 +10,7 @@ import { normalizeRegexScript } from '@core/regex/regexEngine.js';
 import { setRegexDisplayState } from '@core/regex/regexDisplayStore.js';
 
 export function useRegexWorkspace({
+  enabled = true,
   activeCardAvatar = '',
   hasActiveScenario = false,
   activePresetName = '',
@@ -56,8 +57,9 @@ export function useRegexWorkspace({
   }, [activeCardAvatar, activePresetName, hasActiveScenario]);
 
   useEffect(() => {
+    if (!enabled) return;
     syncWorkspace();
-  }, [syncWorkspace]);
+  }, [enabled, syncWorkspace]);
 
   useEffect(() => {
     if (!Array.isArray(livePresetScripts)) return;
