@@ -593,8 +593,27 @@
 .bb-md-syn-quote {
   color: var(--bb-ink-heading);
   background: color-mix(in srgb, var(--bb-accent-surface-top) 35%, transparent);
+  font-style: normal;
   padding: 0 3px;
   border-radius: 3px;
+}
+
+.bb-md-syn-quote .bb-md-syn-italic,
+.bb-md-syn-quote .bb-md-syn-bold {
+  color: inherit;
+}
+
+.bb-md-syn-apostrophe {
+  color: var(--bb-chat-apostrophe-color, var(--bb-ink-muted));
+  background: color-mix(in srgb, var(--bb-accent-surface-top) 18%, transparent);
+  font-style: normal;
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.bb-md-syn-apostrophe .bb-md-syn-italic,
+.bb-md-syn-apostrophe .bb-md-syn-bold {
+  color: inherit;
 }
 
 .bb-md-syn-macro {

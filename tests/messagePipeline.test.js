@@ -10,6 +10,7 @@ import {
   replaceRecapBlockInRawText,
   decorateInlineText,
   tokenizeStreamingInline,
+  applyTextFormattingRules,
   stripNonHtmlXmlTags,
 } from '../src/core/messages/messageDecorator.js';
 
@@ -126,5 +127,49 @@ describe('messageHtml & messageDecorator — CSS sandbox, sanitization & tag ext
       '<story><div class="card">Hello</div> `<story>kept</story>`</story>',
     );
     assert.equal(xmlCleaned, '<div class="card">Hello</div> `<story>kept</story>`');
+  });
+
+  it('decorates multi-thousand-character speech, multi-line quotes, nested emphasis, and inch marks without limits', () => {
+    const longClause = "I'm still holding Elowen's seal until dawn, ";
+    const hugeSingleQuote = `'${longClause.repeat(30)}don't waver.'`;
+    assert.ok(hugeSingleQuote.length > 1200);
+    const singleDecorated = decorateInlineText(`She didn't flinch. ${hugeSingleQuote}`);
+    assert.match(singleDecorated, /^She didn&#39;t flinch\. <span class="bb-decorator-apostrophe">/);
+    assert.ok(singleDecorated.endsWith('don&#39;t waver.&#39;</span>'));
+
+    const hugeSpeech = `"${'Listen carefully to every word,\n'.repeat(80)}never turn back!"`;
+    assert.ok(hugeSpeech.length > 2400);
+    const speechDecorated = decorateInlineText(hugeSpeech);
+    assert.ok(speechDecorated.startsWith('<span class="bb-decorator-quote">&quot;'));
+    assert.ok(speechDecorated.endsWith('never turn back!&quot;</span>'));
+
+    // Bidirectional nesting + inch mark safety (`6'2"`) + low-high quotes `„...“` + nested `«...»`
+    const complex =
+      `He stood 6'2" tall. *She leaned closer, whispering "I *never* trusted **him**!" in the dark.* „Правда?“ «Он ответил: «Идём» — и шагнул.»`;
+    const complexHtml = decorateInlineText(complex);
+    assert.ok(complexHtml.includes('He stood 6&#39;2&quot; tall.'));
+    assert.ok(
+      complexHtml.includes(
+        '<em class="bb-decorator-thought">She leaned closer, whispering <span class="bb-decorator-quote">&quot;I <em class="bb-decorator-thought">never</em> trusted <strong class="bb-decorator-bold">him</strong>!&quot;</span> in the dark.</em>',
+      ),
+    );
+    assert.ok(complexHtml.includes('<span class="bb-decorator-quote">„Правда?“</span>'));
+    assert.ok(
+      complexHtml.includes('<span class="bb-decorator-quote">«Он ответил: «Идём» — и шагнул.»</span>'),
+    );
+
+    // Multi-paragraph literary speech continuation & multi-line speech in autoFixMarkdown
+    const multiParaDialogue =
+      '"First paragraph of a long monologue without closing quote.\n\n"Second paragraph concludes the monologue."';
+    assert.equal(applyTextFormattingRules(multiParaDialogue), multiParaDialogue);
+    assert.ok(
+      decorateInlineText(
+        '"First paragraph of a long monologue without closing quote.',
+        { allowTrailingOpenQuote: true },
+      ).startsWith('<span class="bb-decorator-quote">'),
+    );
+
+    const multilineSpeech = '"Line one of speech,\nline two of the same speech."';
+    assert.equal(applyTextFormattingRules(multilineSpeech), multilineSpeech);
   });
 });

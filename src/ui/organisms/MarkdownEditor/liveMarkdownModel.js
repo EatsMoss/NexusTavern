@@ -4,6 +4,11 @@
  * - Reads/restores character selection offsets inside `.bb-md-rich-editor`
  */
 
+import {
+  startsWithDialogueOpenQuote,
+  hasUnclosedDialogueQuote,
+  parseInlineTree,
+} from '@core/messages/inlineTokenizer.js';
 import { DEFAULT_IMG_PLACEHOLDER } from './markdownEditTransforms.js';
 
 export {
@@ -32,45 +37,67 @@ function isSafeImagePreviewSrc(rawSrc) {
   return true;
 }
 
-function highlightInlineMarkdown(escapedLine) {
+function escapeAttr(str) {
+  return escapeHtml(str).replace(/"/g, '&quot;');
+}
+
+const LIVE_MD_NODE_CLASS_MAP = {
+  quote: 'bb-md-syn-quote',
+  apostrophe: 'bb-md-syn-apostrophe',
+  bold: 'bb-md-syn-bold',
+  thought: 'bb-md-syn-italic',
+  'bold-thought': 'bb-md-syn-bold bb-md-syn-italic',
+  underline: 'bb-md-syn-underline',
+  strike: 'bb-md-syn-strike',
+};
+
+const LINE_SPLIT_SENTINEL = '\u0000NL\u0000';
+
+function stashAtomicInlineConstructs(rawBlockText) {
   const tokens = [];
-  const stash = (html) => {
-    const key = `\u0000T${tokens.length}\u0000`;
+  const stash = (kindChar, html) => {
+    const key = `\u0000${kindChar}${tokens.length}\u0000`;
     tokens.push(html);
     return key;
   };
 
-  let out = escapedLine;
+  let out = String(rawBlockText ?? '');
 
-  out = out.replace(/(`+)([^`]+?)\1/g, (_m, ticks, body) =>
+  out = out.replace(/(`+)([^`\n]+?)\1/g, (_m, ticks, body) =>
     stash(
-      `<span class="bb-md-syn-code"><span class="bb-md-syn-marker">${ticks}</span>${body}<span class="bb-md-syn-marker">${ticks}</span></span>`,
+      'C',
+      `<span class="bb-md-syn-code"><span class="bb-md-syn-marker">${ticks}</span>${escapeHtml(body)}<span class="bb-md-syn-marker">${ticks}</span></span>`,
     ),
   );
 
   out = out.replace(/(\{\{)([^{}\n]+?)(\}\})/g, (_m, open, body, close) =>
     stash(
-      `<span class="bb-md-syn-macro"><span class="bb-md-syn-marker">${open}</span>${body}<span class="bb-md-syn-marker">${close}</span></span>`,
+      'M',
+      `<span class="bb-md-syn-macro"><span class="bb-md-syn-marker">${open}</span>${escapeHtml(body)}<span class="bb-md-syn-marker">${close}</span></span>`,
     ),
   );
 
   out = out.replace(
-    /(&lt;\/?)([a-zA-Z0-9_:-]+)((?:\s+[^&]*?)?\/?&gt;)/g,
+    /(<\/?)([a-zA-Z0-9_:-]+)((?:\s+[^<>\n]*?)?\/?>)/g,
     (_m, open, name, rest) => {
-      const isClosing = open === '&lt;/';
+      const isClosing = open === '</';
+      const escOpen = escapeHtml(open);
+      const escName = escapeHtml(name);
+      const escRest = escapeHtml(rest);
       if (!isClosing && name.toLowerCase() === 'img') {
-        const srcMatch = rest.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'&]+))/i);
+        const srcMatch = rest.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i);
         const rawSrc = srcMatch ? (srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? '').trim() : '';
-        const safeAttrSrc = rawSrc.replace(/"/g, '&quot;');
         const previewHtml = isSafeImagePreviewSrc(rawSrc)
-          ? `<span class="bb-md-img-preview-box" contenteditable="false" data-bb-md-ignore="true"><img class="bb-md-img-preview" src="${safeAttrSrc}" alt="" loading="lazy" decoding="async" /></span>`
+          ? `<span class="bb-md-img-preview-box" contenteditable="false" data-bb-md-ignore="true"><img class="bb-md-img-preview" src="${escapeAttr(rawSrc)}" alt="" loading="lazy" decoding="async" /></span>`
           : '';
         return stash(
-          `<span class="bb-md-img-widget"><span class="bb-md-syn-xml"><span class="bb-md-syn-marker">${open}</span>${name}<span class="bb-md-syn-marker">${rest}</span></span>${previewHtml}</span>`,
+          'X',
+          `<span class="bb-md-img-widget"><span class="bb-md-syn-xml"><span class="bb-md-syn-marker">${escOpen}</span>${escName}<span class="bb-md-syn-marker">${escRest}</span></span>${previewHtml}</span>`,
         );
       }
       return stash(
-        `<span class="bb-md-syn-xml"><span class="bb-md-syn-marker">${open}</span>${name}<span class="bb-md-syn-marker">${rest}</span></span>`,
+        'X',
+        `<span class="bb-md-syn-xml"><span class="bb-md-syn-marker">${escOpen}</span>${escName}<span class="bb-md-syn-marker">${escRest}</span></span>`,
       );
     },
   );
@@ -78,59 +105,124 @@ function highlightInlineMarkdown(escapedLine) {
   out = out.replace(
     /(!\[)([^\]\n]*)(\]\()([^)\s\n]+)(\))/g,
     (_m, bangOpen, alt, mid, rawSrc, closeParen) => {
-      const safeAttrSrc = rawSrc.trim().replace(/"/g, '&quot;');
-      const previewHtml = isSafeImagePreviewSrc(rawSrc)
-        ? `<span class="bb-md-img-preview-box" contenteditable="false" data-bb-md-ignore="true"><img class="bb-md-img-preview" src="${safeAttrSrc}" alt="" loading="lazy" decoding="async" /></span>`
+      const cleanSrc = rawSrc.trim();
+      const previewHtml = isSafeImagePreviewSrc(cleanSrc)
+        ? `<span class="bb-md-img-preview-box" contenteditable="false" data-bb-md-ignore="true"><img class="bb-md-img-preview" src="${escapeAttr(cleanSrc)}" alt="" loading="lazy" decoding="async" /></span>`
         : '';
       return stash(
-        `<span class="bb-md-img-widget"><span class="bb-md-syn-xml"><span class="bb-md-syn-marker">${bangOpen}</span>${alt}<span class="bb-md-syn-marker">${mid}</span>${rawSrc}<span class="bb-md-syn-marker">${closeParen}</span></span>${previewHtml}</span>`,
+        'I',
+        `<span class="bb-md-img-widget"><span class="bb-md-syn-xml"><span class="bb-md-syn-marker">${escapeHtml(bangOpen)}</span>${escapeHtml(alt)}<span class="bb-md-syn-marker">${escapeHtml(mid)}</span>${escapeHtml(rawSrc)}<span class="bb-md-syn-marker">${escapeHtml(closeParen)}</span></span>${previewHtml}</span>`,
       );
     },
   );
 
-  out = out.replace(/(\*\*\*)([^\s*](?:.*?[^\s*])?)\1/g, (_m, sym, body) =>
-    stash(
-      `<span class="bb-md-syn-bold bb-md-syn-italic"><span class="bb-md-syn-marker">${sym}</span>${body}<span class="bb-md-syn-marker">${sym}</span></span>`,
-    ),
-  );
+  return { workText: out, tokens };
+}
 
-  out = out.replace(/(\*\*)([^\s*](?:.*?[^\s*])?)\1/g, (_m, sym, body) =>
-    stash(
-      `<span class="bb-md-syn-bold"><span class="bb-md-syn-marker">${sym}</span>${body}<span class="bb-md-syn-marker">${sym}</span></span>`,
-    ),
-  );
-
-  out = out.replace(/(__)([^\s_](?:.*?[^\s_])?)\1/g, (_m, sym, body) =>
-    stash(
-      `<span class="bb-md-syn-underline"><span class="bb-md-syn-marker">${sym}</span>${body}<span class="bb-md-syn-marker">${sym}</span></span>`,
-    ),
-  );
-
-  out = out.replace(/(~~)([^\s~](?:.*?[^\s~])?)\1/g, (_m, sym, body) =>
-    stash(
-      `<span class="bb-md-syn-strike"><span class="bb-md-syn-marker">${sym}</span>${body}<span class="bb-md-syn-marker">${sym}</span></span>`,
-    ),
-  );
-
-  out = out.replace(/(^|[^*])(\*)([^\s*](?:.*?[^\s*])?)\2(?!\*)/g, (_m, pre, sym, body) =>
-    `${pre}${stash(
-      `<span class="bb-md-syn-italic"><span class="bb-md-syn-marker">${sym}</span>${body}<span class="bb-md-syn-marker">${sym}</span></span>`,
-    )}`,
-  );
-
-  out = out.replace(/(")([^"\n]{1,400}?)(")/g, (_m, q1, body, q2) =>
-    stash(
-      `<span class="bb-md-syn-quote"><span class="bb-md-syn-marker">${q1}</span>${body}<span class="bb-md-syn-marker">${q2}</span></span>`,
-    ),
-  );
-
+function unstashAtomicConstructs(html, tokens) {
+  if (!tokens.length || !html.includes('\u0000')) return html;
+  let out = html;
   let prev;
   do {
     prev = out;
-    out = out.replace(/\u0000T(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] || '');
-  } while (out !== prev && out.includes('\u0000T'));
+    out = out.replace(/\u0000[CMXI](\d+)\u0000/g, (_, idx) => tokens[Number(idx)] || '');
+  } while (out !== prev && out.includes('\u0000'));
+  return out;
+}
+
+function renderLiveMdNodesWithLineSplits(nodes, activeClasses = []) {
+  let out = '';
+
+  const emitTextWithNewlines = (rawStr) => {
+    if (!rawStr) return;
+    if (!rawStr.includes('\n')) {
+      out += escapeHtml(rawStr);
+      return;
+    }
+    const parts = rawStr.split('\n');
+    const closeActive = '</span>'.repeat(activeClasses.length);
+    const reopenActive = activeClasses.map((cls) => `<span class="${cls}">`).join('');
+    for (let p = 0; p < parts.length; p += 1) {
+      if (p > 0) {
+        out += `${closeActive}${LINE_SPLIT_SENTINEL}${reopenActive}`;
+      }
+      if (parts[p]) {
+        out += escapeHtml(parts[p]);
+      }
+    }
+  };
+
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i];
+    if (node.type === 'text') {
+      emitTextWithNewlines(node.raw);
+      continue;
+    }
+    if (node.type === 'code') {
+      out += `<span class="bb-md-syn-code"><span class="bb-md-syn-marker">${escapeHtml(node.openRaw)}</span>${escapeHtml(node.innerRaw)}<span class="bb-md-syn-marker">${escapeHtml(node.closeRaw)}</span></span>`;
+      continue;
+    }
+
+    const synClass = LIVE_MD_NODE_CLASS_MAP[node.type];
+    if (!synClass) {
+      emitTextWithNewlines(node.raw || '');
+      continue;
+    }
+
+    out += `<span class="${synClass}">`;
+    activeClasses.push(synClass);
+    if (node.openRaw) {
+      out += `<span class="bb-md-syn-marker">${escapeHtml(node.openRaw)}</span>`;
+    }
+    out += renderLiveMdNodesWithLineSplits(node.children || [], activeClasses);
+    if (node.closeRaw) {
+      out += `<span class="bb-md-syn-marker">${escapeHtml(node.closeRaw)}</span>`;
+    }
+    activeClasses.pop();
+    out += '</span>';
+  }
 
   return out;
+}
+
+function highlightMultilineBlock(rawLines, { allowTrailingOpenQuote = false } = {}) {
+  if (!Array.isArray(rawLines) || rawLines.length === 0) return [];
+  const joinedRaw = rawLines.join('\n');
+  const { workText, tokens } = stashAtomicInlineConstructs(joinedRaw);
+  const tree = parseInlineTree(workText, {
+    allowOpenTail: false,
+    allowTrailingOpenQuote: Boolean(allowTrailingOpenQuote),
+    enableExtendedMarkdown: true,
+  });
+  const rendered = renderLiveMdNodesWithLineSplits(tree, []);
+  const restored = unstashAtomicConstructs(rendered, tokens);
+  return restored.split(LINE_SPLIT_SENTINEL);
+}
+
+function highlightSingleRawSegment(rawSegment) {
+  if (!rawSegment) return '';
+  return highlightMultilineBlock([rawSegment])[0] ?? '';
+}
+
+function isPlainProseLine(rawLine) {
+  if (!rawLine) return false;
+  if (/^(\s*)(`{3,})(.*)$/.test(rawLine)) return false;
+  if (/^\s*(?:[-]{3,}|[*]{3,}|[_]{3,})\s*$/.test(rawLine)) return false;
+  if (/^(\s*)(#{1,6})(\s+)(.*)$/.test(rawLine)) return false;
+  if (/^(\s*)(>\s?)(.*)$/.test(rawLine)) return false;
+  if (/^(\s*)([-*+]|\d+\.)(\s+)(.*)$/.test(rawLine)) return false;
+  return true;
+}
+
+function findNextParagraphFirstLine(lines, afterIdx) {
+  let k = afterIdx;
+  while (k < lines.length && !lines[k]) {
+    k += 1;
+  }
+  if (k < lines.length && isPlainProseLine(lines[k])) {
+    return lines[k];
+  }
+  return '';
 }
 
 export function renderLiveMarkdownHtml(rawText) {
@@ -138,76 +230,111 @@ export function renderLiveMarkdownHtml(rawText) {
   const lines = normalized.split('\n');
   const htmlLines = [];
   let inCodeFence = false;
+  let i = 0;
 
-  for (let i = 0; i < lines.length; i += 1) {
+  while (i < lines.length) {
     const rawLine = lines[i];
-    const escaped = escapeHtml(rawLine);
 
     if (!rawLine) {
       htmlLines.push('<div class="bb-md-line bb-md-empty-line"><br></div>');
+      i += 1;
       continue;
     }
 
-    const fenceMatch = escaped.match(/^(\s*)(`{3,})(.*)$/);
+    const fenceMatch = rawLine.match(/^(\s*)(`{3,})(.*)$/);
     if (fenceMatch) {
       inCodeFence = !inCodeFence;
       const [, indent, ticks, info] = fenceMatch;
       htmlLines.push(
-        `<div class="bb-md-line bb-md-codeblock-line">${indent}<span class="bb-md-syn-marker">${ticks}</span><span class="bb-md-syn-code-lang">${info}</span></div>`,
+        `<div class="bb-md-line bb-md-codeblock-line">${escapeHtml(indent)}<span class="bb-md-syn-marker">${escapeHtml(ticks)}</span><span class="bb-md-syn-code-lang">${escapeHtml(info)}</span></div>`,
       );
+      i += 1;
       continue;
     }
 
     if (inCodeFence) {
-      htmlLines.push(`<div class="bb-md-line bb-md-codeblock-line">${escaped}</div>`);
+      htmlLines.push(`<div class="bb-md-line bb-md-codeblock-line">${escapeHtml(rawLine)}</div>`);
+      i += 1;
       continue;
     }
 
     if (/^\s*(?:[-]{3,}|[*]{3,}|[_]{3,})\s*$/.test(rawLine)) {
       htmlLines.push(
-        `<div class="bb-md-line bb-md-hr-line"><span class="bb-md-syn-marker">${escaped}</span></div>`,
+        `<div class="bb-md-line bb-md-hr-line"><span class="bb-md-syn-marker">${escapeHtml(rawLine)}</span></div>`,
       );
+      i += 1;
       continue;
     }
 
-    const headingMatch = escaped.match(/^(\s*)(#{1,6})(\s+)(.*)$/);
+    const headingMatch = rawLine.match(/^(\s*)(#{1,6})(\s+)(.*)$/);
     if (headingMatch) {
       const [, indent, hashes, space, rest] = headingMatch;
       const level = Math.min(hashes.length, 6);
       htmlLines.push(
-        `<div class="bb-md-line bb-md-h-line bb-md-h${level}">${indent}<span class="bb-md-syn-marker">${hashes}${space}</span><span class="bb-md-syn-heading">${highlightInlineMarkdown(rest)}</span></div>`,
+        `<div class="bb-md-line bb-md-h-line bb-md-h${level}">${escapeHtml(indent)}<span class="bb-md-syn-marker">${escapeHtml(hashes)}${escapeHtml(space)}</span><span class="bb-md-syn-heading">${highlightSingleRawSegment(rest)}</span></div>`,
       );
+      i += 1;
       continue;
     }
 
-    const quoteMatch = escaped.match(/^(\s*)(&gt;\s?)(.*)$/);
+    const quoteMatch = rawLine.match(/^(\s*)(>\s?)(.*)$/);
     if (quoteMatch) {
-      const [, indent, marker, rest] = quoteMatch;
-      htmlLines.push(
-        `<div class="bb-md-line bb-md-quote-line">${indent}<span class="bb-md-syn-marker">${marker}</span>${highlightInlineMarkdown(rest)}</div>`,
-      );
+      const quoteGroup = [];
+      while (i < lines.length) {
+        const qm = lines[i].match(/^(\s*)(>\s?)(.*)$/);
+        if (!qm) break;
+        quoteGroup.push({ indent: qm[1], marker: qm[2], rest: qm[3] });
+        i += 1;
+      }
+      const highlightedRests = highlightMultilineBlock(quoteGroup.map((q) => q.rest));
+      for (let qIdx = 0; qIdx < quoteGroup.length; qIdx += 1) {
+        const q = quoteGroup[qIdx];
+        htmlLines.push(
+          `<div class="bb-md-line bb-md-quote-line">${escapeHtml(q.indent)}<span class="bb-md-syn-marker">${escapeHtml(q.marker)}</span>${highlightedRests[qIdx] ?? ''}</div>`,
+        );
+      }
       continue;
     }
 
-    const ulMatch = escaped.match(/^(\s*)([-*+])(\s+)(.*)$/);
+    const ulMatch = rawLine.match(/^(\s*)([-*+])(\s+)(.*)$/);
     if (ulMatch) {
       const [, indent, bullet, space, rest] = ulMatch;
       htmlLines.push(
-        `<div class="bb-md-line bb-md-list-line bb-md-ul-line">${indent}<span class="bb-md-syn-marker bb-md-list-marker">${bullet}${space}</span>${highlightInlineMarkdown(rest)}</div>`,
+        `<div class="bb-md-line bb-md-list-line bb-md-ul-line">${escapeHtml(indent)}<span class="bb-md-syn-marker bb-md-list-marker">${escapeHtml(bullet)}${escapeHtml(space)}</span>${highlightSingleRawSegment(rest)}</div>`,
       );
+      i += 1;
       continue;
     }
 
-    const olMatch = escaped.match(/^(\s*)(\d+\.)(\s+)(.*)$/);
+    const olMatch = rawLine.match(/^(\s*)(\d+\.)(\s+)(.*)$/);
     if (olMatch) {
       const [, indent, num, space, rest] = olMatch;
       htmlLines.push(
-        `<div class="bb-md-line bb-md-list-line bb-md-ol-line">${indent}<span class="bb-md-syn-marker bb-md-list-marker">${num}${space}</span>${highlightInlineMarkdown(rest)}</div>`,
+        `<div class="bb-md-line bb-md-list-line bb-md-ol-line">${escapeHtml(indent)}<span class="bb-md-syn-marker bb-md-list-marker">${escapeHtml(num)}${escapeHtml(space)}</span>${highlightSingleRawSegment(rest)}</div>`,
       );
+      i += 1;
       continue;
     }
 
-    htmlLines.push(`<div class="bb-md-line">${highlightInlineMarkdown(escaped)}</div>`);
+    const paraLines = [];
+    while (i < lines.length && isPlainProseLine(lines[i])) {
+      paraLines.push(lines[i]);
+      i += 1;
+    }
+
+    const nextParaFirstLine = findNextParagraphFirstLine(lines, i);
+    const joinedPara = paraLines.join('\n');
+    const continuesSpeech =
+      Boolean(nextParaFirstLine) &&
+      startsWithDialogueOpenQuote(nextParaFirstLine) &&
+      hasUnclosedDialogueQuote(joinedPara);
+
+    const highlightedParaLines = highlightMultilineBlock(paraLines, {
+      allowTrailingOpenQuote: continuesSpeech,
+    });
+    for (let pIdx = 0; pIdx < paraLines.length; pIdx += 1) {
+      htmlLines.push(`<div class="bb-md-line">${highlightedParaLines[pIdx] ?? ''}</div>`);
+    }
   }
 
   return htmlLines.join('');

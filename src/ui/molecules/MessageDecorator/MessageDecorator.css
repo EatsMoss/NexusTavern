@@ -309,11 +309,13 @@
   }
 }
 
-/* Direct Speech / Dialogue Quotes ("...", «...», “...”, <q>) — never underlined */
+/* Direct Speech / Dialogue Quotes ("...", «...», “...”, „...“, <q>) — never underlined */
 .bb-decorator-quote,
 .bb-decorator-body q {
   color: var(--bb-chat-quote-color, var(--bb-quote-color, var(--md-sys-color-on-primary-container, #dce2ff)));
   font-weight: 450;
+  font-style: normal;
+  opacity: 1;
   text-decoration: none;
 }
 
@@ -327,19 +329,8 @@
 .bb-decorator-apostrophe,
 .bb-decorator-body .bb-apostrophe {
   color: var(--bb-chat-apostrophe-color, var(--bb-ink-muted, #8a8a9e));
+  font-style: normal;
   text-decoration: none;
-}
-
-/* Keep nested emphasis inside spoken quotes cohesive with the quote color */
-.bb-decorator-quote em,
-.bb-decorator-quote i,
-.bb-decorator-quote strong,
-.bb-decorator-quote b,
-.bb-decorator-body q em,
-.bb-decorator-body q i,
-.bb-decorator-body q strong,
-.bb-decorator-body q b {
-  color: inherit;
 }
 
 /* Narrative Thoughts & Actions (*...*, <em>, <i>) */
@@ -357,6 +348,26 @@
 .bb-decorator-body b {
   font-weight: 650;
   color: var(--bb-chat-bold-color, var(--md-sys-color-on-surface));
+}
+
+/* Keep nested emphasis inside spoken/inner quotes cohesive with the quote color */
+.bb-decorator-quote .bb-decorator-thought,
+.bb-decorator-quote .bb-decorator-bold,
+.bb-decorator-quote em,
+.bb-decorator-quote i,
+.bb-decorator-quote strong,
+.bb-decorator-quote b,
+.bb-decorator-apostrophe .bb-decorator-thought,
+.bb-decorator-apostrophe .bb-decorator-bold,
+.bb-decorator-apostrophe em,
+.bb-decorator-apostrophe i,
+.bb-decorator-apostrophe strong,
+.bb-decorator-apostrophe b,
+.bb-decorator-body q em,
+.bb-decorator-body q i,
+.bb-decorator-body q strong,
+.bb-decorator-body q b {
+  color: inherit;
 }
 
 /* Inline Code (`...`, <code>) */

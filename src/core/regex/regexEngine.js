@@ -357,7 +357,7 @@ function expandReplacementTemplate(template, fullMatch, captureArgs, namedGroups
 export function runRegexScript(
   script,
   rawString,
-  { charName = 'Character', userName = 'User', maxInputCharsForDanger = 24000 } = {},
+  { charName = 'Character', userName = 'User', maxInputCharsForDanger = 100000 } = {},
 ) {
   const input = String(rawString ?? '');
   if (!input || !script || script.disabled) return input;

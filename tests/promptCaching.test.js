@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyPromptCachingBreakpoints,
+  buildOpenAiPayload,
+  buildAnthropicPayload,
   buildGeminiPayload,
   buildHeadersForProtocol,
 } from '../server/services/llmProviderAdapters.js';
@@ -143,5 +145,56 @@ test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injec
       connectionType: 'official_api',
     });
     assert.equal(legacyCaps.samplers.service_tier, false);
+  });
+
+  await t.test('appends neutral "[Continue the roleplay naturally.]" trailing assistant guard when required', () => {
+    const compiledTrailingAi = {
+      charName: 'Elowen',
+      messages: [
+        { role: 'system', content: 'System prompt' },
+        { role: 'user', content: 'Hello' },
+        { role: 'assistant', content: 'Greeting from AI.' },
+      ],
+      samplers: {
+        max_tokens: 512,
+        temperature: 1.0,
+        top_p: 1.0,
+        top_k: 0,
+        seed: -1,
+        use_sysprompt: true,
+        claude_use_sysprompt: true,
+        use_makersuite_sysprompt: true,
+      },
+    };
+
+    const oaiCaps = resolveModelCapabilities({ modelId: 'gpt-4o', protocol: 'openai' });
+    const oaiBody = buildOpenAiPayload(
+      { protocol: 'openai', upstreamModelId: 'gpt-4o' },
+      compiledTrailingAi,
+      oaiCaps,
+      false,
+    );
+    assert.equal(oaiBody.messages.at(-1).role, 'user');
+    assert.equal(oaiBody.messages.at(-1).content, '[Continue the roleplay naturally.]');
+
+    const claudeCaps = resolveModelCapabilities({ modelId: 'claude-sonnet-4-5', protocol: 'anthropic' });
+    const claudeBody = buildAnthropicPayload(
+      { protocol: 'anthropic', upstreamModelId: 'claude-sonnet-4-5' },
+      compiledTrailingAi,
+      claudeCaps,
+      false,
+    );
+    assert.equal(claudeBody.messages.at(-1).role, 'user');
+    assert.equal(claudeBody.messages.at(-1).content, '[Continue the roleplay naturally.]');
+
+    const geminiCaps = resolveModelCapabilities({ modelId: 'gemini-2.5-pro', protocol: 'gemini' });
+    const geminiBody = buildGeminiPayload(
+      { protocol: 'gemini', upstreamModelId: 'gemini-2.5-pro' },
+      compiledTrailingAi,
+      geminiCaps,
+      false,
+    );
+    assert.equal(geminiBody.contents.at(-1).role, 'user');
+    assert.equal(geminiBody.contents.at(-1).parts[0].text, '[Continue the roleplay naturally.]');
   });
 });

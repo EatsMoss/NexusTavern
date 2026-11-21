@@ -60,7 +60,7 @@ export function formatAnthropicTurnContent(text, images = []) {
 export function sanitizeMessagesForCapabilities(
   rawMessages,
   caps,
-  { charName, continueMode, allowContinuePrefill = false },
+  { continueMode, allowContinuePrefill = false },
 ) {
   const list = Array.isArray(rawMessages)
     ? rawMessages.map((m) => ({
@@ -87,7 +87,7 @@ export function sanitizeMessagesForCapabilities(
         role: 'user',
         content: continueMode
           ? '[Continue your previous message seamlessly from where it left off without repeating yourself.]'
-          : `[Continue the roleplay naturally as ${charName || 'Character'}.]`,
+          : '[Continue the roleplay naturally.]',
         source: 'trailingAssistantGuard',
       });
     }
@@ -257,7 +257,7 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
         role: 'user',
         text: continueMode
           ? '[Continue your previous message seamlessly without repeating yourself.]'
-          : `[Continue the roleplay naturally as ${compiled.charName || 'Character'}.]`,
+          : '[Continue the roleplay naturally.]',
         images: [],
       });
     }
@@ -400,7 +400,7 @@ export function buildAnthropicPayload(target, compiled, caps, continueMode = fal
       role: 'user',
       text: continueMode
         ? '[Continue your previous message seamlessly without repeating yourself.]'
-        : `[Continue the roleplay naturally as ${compiled.charName || 'Character'}.]`,
+        : '[Continue the roleplay naturally.]',
       images: [],
     });
   }
@@ -524,7 +524,7 @@ export function buildGeminiPayload(target, compiled, caps, continueMode = false)
         {
           text: continueMode
             ? '[Continue your previous message seamlessly without repeating yourself.]'
-            : `[Continue the roleplay naturally as ${compiled.charName || 'Character'}.]`,
+            : '[Continue the roleplay naturally.]',
         },
       ],
     });

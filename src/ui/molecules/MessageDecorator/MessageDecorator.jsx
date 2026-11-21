@@ -10,6 +10,8 @@ import {
   decorateInlineText,
   decorateTextNodesInHtml,
   tokenizeStreamingInline,
+  startsWithDialogueOpenQuote,
+  hasUnclosedDialogueQuote,
   stripNonHtmlXmlTags,
   hasHtmlMarkup,
 } from '@core/messages/messageDecorator.js';
@@ -125,6 +127,19 @@ function parseMessageBlocks(cleanText) {
     pushProseSegment(cleanText.slice(lastIdx));
   }
 
+  for (let i = 0; i < blocks.length - 1; i += 1) {
+    const cur = blocks[i];
+    const next = blocks[i + 1];
+    if (
+      cur.type === 'paragraph' &&
+      next.type === 'paragraph' &&
+      startsWithDialogueOpenQuote(next.content) &&
+      hasUnclosedDialogueQuote(cur.content)
+    ) {
+      cur.allowTrailingOpenQuote = true;
+    }
+  }
+
   return blocks;
 }
 
@@ -164,12 +179,13 @@ function renderStreamingInlineContent(
   keyScope = '',
   animateWords = true,
   trailingNode = null,
+  tokenizeOptions = undefined,
 ) {
   const prefix = keyScope ? `${keyScope}-` : '';
   const sourceContent = trailingNode
     ? String(content || '').replace(/[ \t\r\n]+$/, '')
     : content;
-  const segments = tokenizeStreamingInline(sourceContent);
+  const segments = tokenizeStreamingInline(sourceContent, tokenizeOptions);
   if (segments.length === 0) {
     return trailingNode || null;
   }
@@ -220,42 +236,49 @@ function renderStreamingInlineContent(
       return tokEl;
     });
 
-    if (seg.kind === 'code') {
+    const segKey = `${prefix}s-${seg.offset}`;
+    if (seg.isCode || seg.kind === 'code') {
       return (
-        <code key={`${prefix}s-${seg.offset}`} className="bb-decorator-inline-code">
+        <code key={segKey} className="bb-decorator-inline-code">
           {children}
         </code>
       );
     }
-    if (seg.kind === 'bold') {
-      return (
-        <strong key={`${prefix}s-${seg.offset}`} className="bb-decorator-bold">
-          {children}
-        </strong>
-      );
+
+    let wrapped = children;
+    const hasOuterWrapper = Boolean(seg.quoteKind || seg.isBold || seg.isThought);
+    if (!hasOuterWrapper) {
+      return <React.Fragment key={segKey}>{children}</React.Fragment>;
     }
-    if (seg.kind === 'thought') {
-      return (
-        <em key={`${prefix}s-${seg.offset}`} className="bb-decorator-thought">
-          {children}
+
+    if (seg.isThought) {
+      wrapped = (
+        <em key={seg.quoteKind || seg.isBold ? undefined : segKey} className="bb-decorator-thought">
+          {wrapped}
         </em>
       );
     }
-    if (seg.kind === 'apostrophe') {
-      return (
-        <span key={`${prefix}s-${seg.offset}`} className="bb-decorator-apostrophe">
-          {children}
+    if (seg.isBold) {
+      wrapped = (
+        <strong key={seg.quoteKind ? undefined : segKey} className="bb-decorator-bold">
+          {wrapped}
+        </strong>
+      );
+    }
+    if (seg.quoteKind === 'apostrophe') {
+      wrapped = (
+        <span key={segKey} className="bb-decorator-apostrophe">
+          {wrapped}
+        </span>
+      );
+    } else if (seg.quoteKind === 'quote') {
+      wrapped = (
+        <span key={segKey} className="bb-decorator-quote">
+          {wrapped}
         </span>
       );
     }
-    if (seg.kind === 'quote') {
-      return (
-        <span key={`${prefix}s-${seg.offset}`} className="bb-decorator-quote">
-          {children}
-        </span>
-      );
-    }
-    return <React.Fragment key={`${prefix}s-${seg.offset}`}>{children}</React.Fragment>;
+    return wrapped;
   });
 }
 
@@ -823,6 +846,7 @@ export const MessageDecorator = memo(function MessageDecorator({
 
             const currentParaIdx = paraCounter++;
             if (isStreaming) {
+              const isActiveStreamTailBlock = idx === lastTextBlockIdx;
               return (
                 <p
                   key={`b-${idx}`}
@@ -834,6 +858,10 @@ export const MessageDecorator = memo(function MessageDecorator({
                     `b-${idx}`,
                     smoothStreaming,
                     tailDotsEl,
+                    {
+                      allowOpenTail: isActiveStreamTailBlock,
+                      allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
+                    },
                   )}
                 </p>
               );
@@ -844,7 +872,11 @@ export const MessageDecorator = memo(function MessageDecorator({
                 key={`b-${idx}`}
                 className="bb-decorator-p"
                 data-para-index={currentParaIdx}
-                dangerouslySetInnerHTML={{ __html: decorateInlineText(block.content) }}
+                dangerouslySetInnerHTML={{
+                  __html: decorateInlineText(block.content, {
+                    allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
+                  }),
+                }}
               />
             );
           })}

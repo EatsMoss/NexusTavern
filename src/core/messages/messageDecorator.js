@@ -7,8 +7,14 @@
  * (tables, <details>, inputs, custom structures) is never rewritten.
  */
 
-const INLINE_TOKEN_REGEX =
-  /(`[^`\n]+`|\*\*[\s\S]+?\*\*|\*[^*\n]+\*|"[^"\n]+"|“[^”\n]+”|«[^»\n]+»|(?<![\p{L}\p{N}])'(?:[^'\n]|(?<=[\p{L}\p{N}])'(?=[\p{L}\p{N}])){1,300}'(?![\p{L}\p{N}])|‘[^’\n]{1,300}’)/gu;
+import {
+  startsWithDialogueOpenQuote,
+  hasUnclosedDialogueQuote,
+  parseInlineTree,
+  flattenInlineTreeToSegments,
+} from './inlineTokenizer.js';
+
+export { startsWithDialogueOpenQuote, hasUnclosedDialogueQuote };
 
 const THINKING_REGEX = /<(?:think|thinking|reasoning)>([\s\S]*?)<\/(?:think|thinking|reasoning)>/gi;
 const OPEN_STREAM_THINKING_REGEX = /<(?:think|thinking|reasoning)\b[^>]*>([\s\S]*)$/i;
@@ -251,47 +257,42 @@ const STRUCTURAL_CONTAINER_TAGS = new Set([
 const HR_BLOCK_SPLIT_REGEX =
   /(?:^|\n+)[ \t]*(?:-\s*-\s*-+|\*\s*\*\s*\*+|_\s*_\s*_+)[ \t]*(?=\n+|$)\n*/g;
 
+function renderInlineTreeToHtml(nodes) {
+  let html = '';
+  for (let i = 0; i < nodes.length; i += 1) {
+    const node = nodes[i];
+    if (node.type === 'text') {
+      html += escapeHtml(node.raw);
+    } else if (node.type === 'code') {
+      html += `<code class="bb-decorator-inline-code">${escapeHtml(node.innerRaw)}</code>`;
+    } else if (node.type === 'quote') {
+      html += `<span class="bb-decorator-quote">${escapeHtml(node.openRaw)}${renderInlineTreeToHtml(node.children)}${escapeHtml(node.closeRaw)}</span>`;
+    } else if (node.type === 'apostrophe') {
+      html += `<span class="bb-decorator-apostrophe">${escapeHtml(node.openRaw)}${renderInlineTreeToHtml(node.children)}${escapeHtml(node.closeRaw)}</span>`;
+    } else if (node.type === 'bold') {
+      html += `<strong class="bb-decorator-bold">${renderInlineTreeToHtml(node.children)}</strong>`;
+    } else if (node.type === 'thought') {
+      html += `<em class="bb-decorator-thought">${renderInlineTreeToHtml(node.children)}</em>`;
+    } else if (node.type === 'bold-thought') {
+      html += `<strong class="bb-decorator-bold"><em class="bb-decorator-thought">${renderInlineTreeToHtml(node.children)}</em></strong>`;
+    }
+  }
+  return html;
+}
+
 /**
  * Decorates a single plain-text chunk into markup (inline code, bold,
- * thoughts, direct speech quotes). Tokenization runs before HTML escaping
- * so straight double quotes ("...") match before becoming `&quot;`.
+ * thoughts, direct speech quotes, and nested combinations). Tokenization runs
+ * before HTML escaping so straight double quotes ("...") match before becoming `&quot;`.
  */
-export function decorateInlineText(text = '') {
+export function decorateInlineText(text = '', { allowTrailingOpenQuote = false } = {}) {
   const source = String(text);
   if (!source) return '';
-
-  const out = [];
-  let cursor = 0;
-  const re = new RegExp(INLINE_TOKEN_REGEX.source, 'gu');
-  let match;
-
-  while ((match = re.exec(source)) !== null) {
-    if (match.index > cursor) {
-      out.push(escapeHtml(source.slice(cursor, match.index)));
-    }
-    const segment = match[0];
-    if (segment.startsWith('`') && segment.endsWith('`') && segment.length > 2) {
-      out.push(`<code class="bb-decorator-inline-code">${escapeHtml(segment.slice(1, -1))}</code>`);
-    } else if (segment.startsWith('**') && segment.endsWith('**') && segment.length > 4) {
-      out.push(`<strong class="bb-decorator-bold">${escapeHtml(segment.slice(2, -2))}</strong>`);
-    } else if (segment.startsWith('*') && segment.endsWith('*') && segment.length > 2) {
-      out.push(`<em class="bb-decorator-thought">${escapeHtml(segment.slice(1, -1))}</em>`);
-    } else if (
-      (segment.startsWith("'") && segment.endsWith("'")) ||
-      (segment.startsWith('‘') && segment.endsWith('’'))
-    ) {
-      out.push(`<span class="bb-decorator-apostrophe">${escapeHtml(segment)}</span>`);
-    } else {
-      out.push(`<span class="bb-decorator-quote">${escapeHtml(segment)}</span>`);
-    }
-    cursor = match.index + segment.length;
-  }
-
-  if (cursor < source.length) {
-    out.push(escapeHtml(source.slice(cursor)));
-  }
-
-  return out.join('');
+  const nodes = parseInlineTree(source, {
+    allowOpenTail: false,
+    allowTrailingOpenQuote: Boolean(allowTrailingOpenQuote),
+  });
+  return renderInlineTreeToHtml(nodes);
 }
 
 /**
@@ -305,7 +306,17 @@ function formatProseSegmentLines(segment = '') {
 
   const parts = normalized.split(/\n{2,}/);
   return parts
-    .map((part) => decorateInlineText(part).replace(/\n/g, '<br />'))
+    .map((part, idx) => {
+      const nextPart = idx + 1 < parts.length ? parts[idx + 1] : '';
+      const continuesSpeech =
+        Boolean(nextPart) &&
+        startsWithDialogueOpenQuote(nextPart) &&
+        hasUnclosedDialogueQuote(part);
+      return decorateInlineText(part, { allowTrailingOpenQuote: continuesSpeech }).replace(
+        /\n/g,
+        '<br />',
+      );
+    })
     .join('<span class="bb-decorator-para-gap" aria-hidden="true"></span>');
 }
 
@@ -338,9 +349,6 @@ function formatProseTextNode(rawText = '') {
   return chunks.join('');
 }
 
-const STREAM_OPEN_TAIL_REGEX =
-  /(`[^`\n]*|\*\*[^*]*|\*[^*\n]*|"[^"\n]*|“[^”\n]*|«[^»\n]*|(?<![\p{L}\p{N}])'(?:[^'\n]|(?<=[\p{L}\p{N}])'(?=[\p{L}\p{N}]))*|‘[^’\n]*)$/u;
-
 function splitSegmentIntoWordTokens(rawSlice, baseOffset) {
   const out = [];
   const wordRegex = /(\s+|\S+)/g;
@@ -358,133 +366,33 @@ function splitSegmentIntoWordTokens(rawSlice, baseOffset) {
 
 /**
  * Tokenizes an active streaming paragraph into inline styled segments
- * (`plain` | `code` | `bold` | `thought` | `quote`) — including an unclosed
- * trailing marker while the LLM is mid-sentence — and splits each segment into
- * word tokens keyed by exact character offset from the start of the paragraph.
+ * (`plain` | `code` | `bold` | `thought` | `bold-thought` | `apostrophe` | `quote`
+ * plus nested flags) — including an unclosed trailing marker while the LLM is
+ * mid-sentence — and splits each segment into word tokens keyed by exact
+ * character offset from the start of the paragraph.
  */
-export function tokenizeStreamingInline(text = '') {
+export function tokenizeStreamingInline(
+  text = '',
+  { allowOpenTail = true, allowTrailingOpenQuote = false } = {},
+) {
   const source = String(text || '');
   if (!source) return [];
 
-  const segments = [];
-  let cursor = 0;
-  const closedRegex = new RegExp(INLINE_TOKEN_REGEX.source, 'gu');
-  let match;
+  const nodes = parseInlineTree(source, {
+    allowOpenTail: Boolean(allowOpenTail),
+    allowTrailingOpenQuote: Boolean(allowTrailingOpenQuote),
+  });
+  const flat = flattenInlineTreeToSegments(nodes, 0);
 
-  const pushPlainWithOptionalOpenTail = (slice, startOffset) => {
-    if (!slice) return;
-    const isAtVeryEnd = startOffset + slice.length === source.length;
-    if (isAtVeryEnd) {
-      const openMatch = STREAM_OPEN_TAIL_REGEX.exec(slice);
-      if (openMatch && openMatch[0].length >= 2) {
-        const plainBefore = slice.slice(0, openMatch.index);
-        if (plainBefore) {
-          segments.push({
-            kind: 'plain',
-            offset: startOffset,
-            tokens: splitSegmentIntoWordTokens(plainBefore, startOffset),
-          });
-        }
-        const tailStr = openMatch[0];
-        const tailOffset = startOffset + openMatch.index;
-        if (tailStr.startsWith('`')) {
-          segments.push({
-            kind: 'code',
-            offset: tailOffset,
-            tokens: splitSegmentIntoWordTokens(tailStr.slice(1), tailOffset + 1),
-          });
-          return;
-        }
-        if (tailStr.startsWith('**')) {
-          segments.push({
-            kind: 'bold',
-            offset: tailOffset,
-            tokens: splitSegmentIntoWordTokens(tailStr.slice(2), tailOffset + 2),
-          });
-          return;
-        }
-        if (tailStr.startsWith('*')) {
-          segments.push({
-            kind: 'thought',
-            offset: tailOffset,
-            tokens: splitSegmentIntoWordTokens(tailStr.slice(1), tailOffset + 1),
-          });
-          return;
-        }
-        if (tailStr.startsWith("'") || tailStr.startsWith('‘')) {
-          segments.push({
-            kind: 'apostrophe',
-            offset: tailOffset,
-            tokens: splitSegmentIntoWordTokens(tailStr, tailOffset),
-          });
-          return;
-        }
-        segments.push({
-          kind: 'quote',
-          offset: tailOffset,
-          tokens: splitSegmentIntoWordTokens(tailStr, tailOffset),
-        });
-        return;
-      }
-    }
-
-    segments.push({
-      kind: 'plain',
-      offset: startOffset,
-      tokens: splitSegmentIntoWordTokens(slice, startOffset),
-    });
-  };
-
-  while ((match = closedRegex.exec(source)) !== null) {
-    if (match.index > cursor) {
-      pushPlainWithOptionalOpenTail(source.slice(cursor, match.index), cursor);
-    }
-    const seg = match[0];
-    const segOffset = match.index;
-
-    if (seg.startsWith('`') && seg.endsWith('`') && seg.length > 2) {
-      segments.push({
-        kind: 'code',
-        offset: segOffset,
-        tokens: splitSegmentIntoWordTokens(seg.slice(1, -1), segOffset + 1),
-      });
-    } else if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
-      segments.push({
-        kind: 'bold',
-        offset: segOffset,
-        tokens: splitSegmentIntoWordTokens(seg.slice(2, -2), segOffset + 2),
-      });
-    } else if (seg.startsWith('*') && seg.endsWith('*') && seg.length > 2) {
-      segments.push({
-        kind: 'thought',
-        offset: segOffset,
-        tokens: splitSegmentIntoWordTokens(seg.slice(1, -1), segOffset + 1),
-      });
-    } else if (
-      (seg.startsWith("'") && seg.endsWith("'")) ||
-      (seg.startsWith('‘') && seg.endsWith('’'))
-    ) {
-      segments.push({
-        kind: 'apostrophe',
-        offset: segOffset,
-        tokens: splitSegmentIntoWordTokens(seg, segOffset),
-      });
-    } else {
-      segments.push({
-        kind: 'quote',
-        offset: segOffset,
-        tokens: splitSegmentIntoWordTokens(seg, segOffset),
-      });
-    }
-
-    cursor = segOffset + seg.length;
-  }
-
-  if (cursor < source.length) {
-    pushPlainWithOptionalOpenTail(source.slice(cursor), cursor);
-  }
-
-  return segments;
+  return flat.map((seg) => ({
+    kind: seg.kind,
+    isCode: seg.isCode,
+    quoteKind: seg.quoteKind,
+    isBold: seg.isBold,
+    isThought: seg.isThought,
+    offset: seg.offset,
+    tokens: splitSegmentIntoWordTokens(seg.raw, seg.tokenOffset),
+  }));
 }
 
 /**
@@ -634,9 +542,11 @@ export function hasHtmlMarkup(text = '') {
 export function decoratorStyles() {
   return `
 .bb-decorator-bold { font-weight: 650; color: var(--bb-chat-bold-color, inherit); }
-.bb-decorator-quote { color: var(--bb-chat-quote-color, var(--bb-quote-color, inherit)); font-weight: 450; text-decoration: none; }
-.bb-decorator-apostrophe { color: var(--bb-chat-apostrophe-color, inherit); text-decoration: none; }
+.bb-decorator-quote { color: var(--bb-chat-quote-color, var(--bb-quote-color, inherit)); font-weight: 450; font-style: normal; opacity: 1; text-decoration: none; }
+.bb-decorator-apostrophe { color: var(--bb-chat-apostrophe-color, inherit); font-style: normal; text-decoration: none; }
 .bb-decorator-thought { font-style: italic; color: var(--bb-chat-italic-color, var(--bb-thought-color, inherit)); opacity: 0.94; }
+.bb-decorator-quote .bb-decorator-thought, .bb-decorator-quote em, .bb-decorator-quote .bb-decorator-bold, .bb-decorator-quote strong { color: inherit; }
+.bb-decorator-apostrophe .bb-decorator-thought, .bb-decorator-apostrophe em, .bb-decorator-apostrophe .bb-decorator-bold, .bb-decorator-apostrophe strong { color: inherit; }
 .bb-decorator-para-gap { display: block; height: 9px; }
 .bb-decorator-inline-code {
   padding: 1px 5px;
@@ -664,73 +574,68 @@ export function decoratorStyles() {
 `.trim();
 }
 
-function repairLineUnclosedTokens(line) {
-  const trimmed = line.trim();
-  if (!trimmed || trimmed.startsWith('>') || /^#{1,6}\s/.test(trimmed) || /[<>]/.test(trimmed)) {
-    return line;
+function closingMarkForOpenRaw(openRaw) {
+  if (openRaw === '***') return '***';
+  if (openRaw === '**') return '**';
+  if (openRaw === '*') return '*';
+  if (openRaw === '`') return '`';
+  if (openRaw === '"') return '"';
+  if (openRaw === '“') return '”';
+  if (openRaw === '„') return '“';
+  if (openRaw === '«') return '»';
+  if (openRaw === "'") return "'";
+  if (openRaw === '‘') return '’';
+  return '';
+}
+
+function collectUnclosedTailMarks(nodes, isRootLevel = true, continuesInNextPara = false) {
+  if (!Array.isArray(nodes) || nodes.length === 0) return '';
+  const last = nodes[nodes.length - 1];
+  if (!last || last.type === 'text') return '';
+
+  let suffix = '';
+  if (Array.isArray(last.children) && last.children.length > 0) {
+    suffix += collectUnclosedTailMarks(last.children, false, false);
+  }
+
+  if (last.closeRaw === '') {
+    if (isRootLevel && last.type === 'quote' && continuesInNextPara) {
+      return suffix;
+    }
+    if (String(last.innerRaw || '').trim().length > 0) {
+      suffix += closingMarkForOpenRaw(last.openRaw);
+    }
+  }
+
+  return suffix;
+}
+
+function repairParagraphUnclosedTokens(paragraph, continuesInNextPara = false) {
+  const trimmed = paragraph.trim();
+  if (
+    !trimmed ||
+    trimmed.startsWith('>') ||
+    /^#{1,6}\s/.test(trimmed) ||
+    /[<>]/.test(trimmed)
+  ) {
+    return paragraph;
   }
   if (/^(?:-\s*-\s*-+|\*\s*\*\s*\*+|_\s*_\s*_+)$/.test(trimmed)) {
-    return line;
+    return paragraph;
   }
 
-  let fixed = line
+  const fixed = paragraph
     .replace(/(^|[\s"“«'(])\*\*[ \t]+([^*\n]+?)[ \t]+\*\*(?=[\s"”»'.,!?;:)]|$)/gm, '$1**$2**')
-    .replace(/(^|[\s"“«'(])(?<!\*)\*[ \t]+([^*\n]+?)[ \t]+\*(?!\*)(?=[\s"”»'.,!?;:)]|$)/gm, '$1*$2*');
+    .replace(
+      /(^|[\s"“«'(])(?<!\*)\*[ \t]+([^*\n]+?)[ \t]+\*(?!\*)(?=[\s"”»'.,!?;:)]|$)/gm,
+      '$1*$2*',
+    );
 
-  const closedRe = new RegExp(INLINE_TOKEN_REGEX.source, 'gu');
-  let cursor = 0;
-  let m;
-  while ((m = closedRe.exec(fixed)) !== null) {
-    cursor = m.index + m[0].length;
-  }
+  const tree = parseInlineTree(fixed, { allowOpenTail: true });
+  const missingClosing = collectUnclosedTailMarks(tree, true, continuesInNextPara);
+  if (!missingClosing) return fixed;
 
-  const tail = fixed.slice(cursor);
-  if (!tail) return fixed;
-
-  const openMatch = STREAM_OPEN_TAIL_REGEX.exec(tail);
-  if (!openMatch) return fixed;
-
-  const openStr = openMatch[0];
-  if (openStr.startsWith('**')) {
-    return openStr.slice(2).trim().length > 0 ? `${fixed.trimEnd()}**` : fixed;
-  }
-  if (openStr.startsWith('*')) {
-    const isLineStartBullet =
-      cursor === 0 &&
-      /^\s*$/.test(tail.slice(0, openMatch.index)) &&
-      /^\*[ \t]+/.test(openStr);
-    if (!isLineStartBullet && openStr.slice(1).trim().length > 0) {
-      let innerFixed = fixed.trimEnd();
-      const innerBody = openStr.slice(1);
-      if ((innerBody.match(/"/g) || []).length % 2 === 1) innerFixed += '"';
-      else if ((innerBody.match(/«/g) || []).length > (innerBody.match(/»/g) || []).length) {
-        innerFixed += '»';
-      } else if ((innerBody.match(/“/g) || []).length > (innerBody.match(/”/g) || []).length) {
-        innerFixed += '”';
-      }
-      return `${innerFixed}*`;
-    }
-    return fixed;
-  }
-  if (openStr.startsWith('`')) {
-    return openStr.slice(1).trim().length > 0 ? `${fixed.trimEnd()}\`` : fixed;
-  }
-  if (openStr.startsWith('"')) {
-    return openStr.slice(1).trim().length > 0 ? `${fixed.trimEnd()}"` : fixed;
-  }
-  if (openStr.startsWith('“')) {
-    return openStr.slice(1).trim().length > 0 ? `${fixed.trimEnd()}”` : fixed;
-  }
-  if (openStr.startsWith('«')) {
-    return openStr.slice(1).trim().length > 0 ? `${fixed.trimEnd()}»` : fixed;
-  }
-  if (openStr.startsWith("'")) {
-    return openStr.slice(1).trim().length > 0 ? `${fixed.trimEnd()}'` : fixed;
-  }
-  if (openStr.startsWith('‘')) {
-    return openStr.slice(1).trim().length > 0 ? `${fixed.trimEnd()}’` : fixed;
-  }
-  return fixed;
+  return `${fixed.trimEnd()}${missingClosing}`;
 }
 
 /**
@@ -773,10 +678,15 @@ export function applyTextFormattingRules(
     out = protectedSplit
       .map((chunk, idx) => {
         if (idx % 2 === 1) return chunk;
-        return chunk
-          .split('\n')
-          .map((line) => repairLineUnclosedTokens(line))
-          .join('\n');
+        const paraSplit = chunk.split(/(\n{2,})/);
+        return paraSplit
+          .map((part, pIdx) => {
+            if (pIdx % 2 === 1) return part;
+            const nextPara = pIdx + 2 < paraSplit.length ? paraSplit[pIdx + 2] : '';
+            const continuesSpeech = Boolean(nextPara) && startsWithDialogueOpenQuote(nextPara);
+            return repairParagraphUnclosedTokens(part, continuesSpeech);
+          })
+          .join('');
       })
       .join('');
   }
