@@ -22,8 +22,43 @@
 }
 
 .bb-sti-sheet.is-subscreen > .bb-sti-sheet__body {
-  padding-left: 0;
-  padding-right: 0;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+.bb-sti-sheet.is-subscreen .bb-sti-scan-status,
+.bb-sti-sheet.is-subscreen .bb-sti-progress-card,
+.bb-sti-sheet.is-subscreen .bb-sti-report {
+  padding: 8px 2px 12px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
+}
+
+.bb-sti-sheet.is-subscreen .bb-sti-cat-list {
+  gap: 0;
+  border-top: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+}
+
+.bb-sti-sheet.is-subscreen .bb-sti-cat-row {
+  padding: 10px 4px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
+}
+
+.bb-sti-sheet.is-subscreen .bb-sti-cat-row:last-child {
+  border-bottom-color: transparent;
+}
+
+.bb-sti-sheet.is-subscreen .bb-sti-cat-row:hover:not(.is-disabled),
+.bb-sti-sheet.is-subscreen .bb-sti-cat-row.is-selected,
+.bb-sti-sheet.is-subscreen .bb-sti-cat-row.is-selected:hover:not(.is-disabled) {
+  background: transparent;
+  border-bottom-color: var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
 }
 
 .bb-sti-sheet__header {

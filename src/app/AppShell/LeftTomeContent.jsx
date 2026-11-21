@@ -29,6 +29,7 @@ export function LeftTomeContent({
   onRefreshStatus,
   onOpenQrModal,
   onOpenWelcomeGuide,
+  onBackToWorkspace = null,
 }) {
   const {
     pinnedLayout,
@@ -204,6 +205,7 @@ export function LeftTomeContent({
             onRefreshStatus={onRefreshStatus}
             onOpenQrModal={onOpenQrModal}
             onOpenWelcomeGuide={onOpenWelcomeGuide}
+            onBackToWorkspace={onBackToWorkspace}
           />
         </Suspense>
       )}

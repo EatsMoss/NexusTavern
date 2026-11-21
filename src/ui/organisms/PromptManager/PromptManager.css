@@ -772,25 +772,12 @@
 .bb-pm-group.is-level-2 {
   border-radius: var(--bb-list-card-radius, 6px);
   border-color: var(--bb-page-border-mid, var(--bb-page-border));
-  background: color-mix(
-    in srgb,
-    var(--bb-sheet-well-bg, var(--bb-page-input-bg)) 58%,
-    #000000
-  );
 }
 
 [data-theme='light'] .bb-pm-group {
   background: color-mix(
     in srgb,
     var(--bb-sheet-well-bg, var(--bb-page-input-bg)) 86%,
-    var(--md-sys-color-outline, #9094b2)
-  );
-}
-
-[data-theme='light'] .bb-pm-group.is-level-2 {
-  background: color-mix(
-    in srgb,
-    var(--bb-sheet-well-bg, var(--bb-page-input-bg)) 76%,
     var(--md-sys-color-outline, #9094b2)
   );
 }

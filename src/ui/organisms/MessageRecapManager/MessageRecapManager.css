@@ -30,8 +30,17 @@
   opacity: 0.64;
 }
 
+.bb-mr-sheet.is-subscreen .bb-mr-status-bar,
 .bb-mr-sheet.is-subscreen .bb-mr-card {
-  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+  padding: 10px 2px 14px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
+}
+
+.bb-mr-sheet.is-subscreen .bb-mr-card:last-child {
+  border-bottom-color: transparent;
 }
 
 .bb-mr-sheet__header {

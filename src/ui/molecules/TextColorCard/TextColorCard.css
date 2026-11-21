@@ -109,6 +109,37 @@
   filter: brightness(1.08);
 }
 
+.bb-text-color-card__horiz-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bb-text-color-card__horiz-body > .bb-text-color-card__sample {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+.bb-text-color-card__controls--side {
+  flex: 0 0 132px;
+  width: 132px;
+}
+
+@container (max-width: 340px) {
+  .bb-text-color-card__horiz-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bb-text-color-card__controls--side {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+
 .bb-text-color-card__sample {
   display: flex;
   align-items: center;

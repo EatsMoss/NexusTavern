@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
-import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
 import { Modal } from '../Modal/Modal.jsx';
@@ -49,8 +48,6 @@ export function RemoteAccessModal({
   onToggleTunnel,
   onRotateKey,
   onRefreshStatus,
-  autoOpenBrowser = true,
-  onChangeAutoOpenBrowser,
   onNotify,
 }) {
   const lanList = useMemo(
@@ -231,15 +228,6 @@ export function RemoteAccessModal({
                   {keyRotating ? 'Rotating...' : 'Rotate Key'}
                 </Button>
               </div>
-            )}
-
-            {typeof onChangeAutoOpenBrowser === 'function' && (
-              <Switch
-                checked={Boolean(autoOpenBrowser)}
-                onChange={onChangeAutoOpenBrowser}
-                label="Auto-Open Browser on Startup"
-                description="Automatically launch your default browser when starting NexusTavern"
-              />
             )}
 
             <div className="bb-remote-modal__meta-strip">

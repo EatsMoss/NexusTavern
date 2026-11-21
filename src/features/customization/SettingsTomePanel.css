@@ -28,8 +28,14 @@
 .bb-settings-tome__scroll {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   padding: 2px 2px 18px 0;
+}
+
+.bb-settings-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .bb-settings-tome__search-banner {
@@ -80,10 +86,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: var(--bb-control-radius, 8px);
+  padding: 6px 2px 2px;
+  border-radius: 0;
   border: none;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  background: transparent;
 }
 
 .bb-cust-portrait-swatches {
@@ -100,36 +106,27 @@
   border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
-/* Advanced 7-Slot Palette Overrides Subcard */
-.bb-cust-subcard {
+/* RP Chat Text Colors Horizontal Stack (Flat + HR Dividers) */
+.bb-cust-textcards-grid {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 10px 11px;
-  border-radius: var(--bb-control-radius, 8px);
+  gap: 0;
+}
+
+.bb-cust-textcards-grid .bb-text-color-card {
+  padding: 10px 2px 12px;
+  border-radius: 0;
   border: none;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
 }
 
-.bb-cust-subcard__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.bb-cust-textcards-grid .bb-text-color-card:last-child {
+  border-bottom-color: transparent;
 }
 
-.bb-cust-subcard__title {
-  font-family: var(--bb-font-heading);
-  font-size: calc(12.5px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  color: var(--bb-ink-heading);
-}
-
-/* RP Chat Text Colors 2-Column M3 Grid */
-.bb-cust-textcards-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.bb-cust-textcards-grid .bb-text-color-card:hover:not(.is-disabled) {
+  border-bottom-color: var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
 }
 
 /* JRPG Stage Pattern Cards 2-Column M3 Grid */
@@ -140,11 +137,7 @@
 }
 
 @container (max-width: 430px) {
-  .bb-cust-presets-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .bb-cust-textcards-grid,
+  .bb-cust-presets-grid,
   .bb-cust-patterns-grid {
     grid-template-columns: 1fr;
   }
@@ -205,11 +198,11 @@
   background: var(--bb-danger-surface);
 }
 
-/* System Section — LAN / Tunnel Rows & Storage Readout */
+/* System Section — LAN / Tunnel Rows */
 .bb-cust-net-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
 }
 
 .bb-cust-net-row {
@@ -217,10 +210,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 9px;
-  border-radius: 6px;
+  padding: 8px 2px;
+  border-radius: 0;
   border: none;
-  background: var(--bb-sheet-well-bg, var(--bb-page-card-bg));
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
+}
+
+.bb-cust-net-row:last-child {
+  border-bottom-color: transparent;
 }
 
 .bb-cust-net-row__meta {
@@ -243,14 +241,5 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.bb-cust-storage-note {
-  padding: 7px 10px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: none;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  font-size: calc(12px * var(--bb-font-scale, 1));
-  color: var(--bb-ink-muted);
 }
 

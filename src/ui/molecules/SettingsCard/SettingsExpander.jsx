@@ -1,0 +1,207 @@
+import React, { useState } from 'react';
+import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Switch } from '../../atoms/Switch/Switch.jsx';
+
+export function SettingsExpander({
+  icon = '',
+  title,
+  description = '',
+  badge = null,
+  tooltip = null,
+  actions = null,
+  checked,
+  onToggle,
+  defaultOpen = false,
+  forceOpen = false,
+  disabled = false,
+  paddedContent = false,
+  children,
+  className = '',
+}) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const effectiveOpen = forceOpen || isOpen;
+  const hasToggle = typeof checked === 'boolean' && typeof onToggle === 'function';
+
+  const handleToggleOpen = () => {
+    if (disabled || forceOpen) return;
+    setIsOpen((prev) => !prev);
+  };
+
+  const handleHeaderKeyDown = (e) => {
+    if (disabled || forceOpen) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleToggleOpen();
+    }
+  };
+
+  return (
+    <div
+      className={[
+        'bb-settings-expander',
+        effectiveOpen ? 'is-open' : '',
+        hasToggle && !checked ? 'is-inactive' : '',
+        disabled ? 'is-disabled' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-expanded={effectiveOpen}
+        onClick={handleToggleOpen}
+        onKeyDown={handleHeaderKeyDown}
+        className={`bb-settings-expander__header ${disabled ? 'is-disabled' : ''}`.trim()}
+      >
+        <div className="bb-settings-card__lead">
+          {icon && (
+            <span className="bb-settings-card__icon" aria-hidden="true">
+              <Icon name={icon} size={17} />
+            </span>
+          )}
+          <div className="bb-settings-card__copy">
+            {(title || badge || tooltip) && (
+              <div className="bb-settings-card__title-row">
+                {title && <span className="bb-settings-card__title">{title}</span>}
+                {badge}
+                {tooltip && (
+                  <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                    {tooltip}
+                  </span>
+                )}
+              </div>
+            )}
+            {description && <span className="bb-settings-card__desc">{description}</span>}
+          </div>
+        </div>
+
+        <div className="bb-settings-card__trailing">
+          {actions && (
+            <div
+              className="bb-settings-card__control-wrap"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              {actions}
+            </div>
+          )}
+          {hasToggle && (
+            <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              <Switch
+                bare
+                size="sm"
+                checked={checked}
+                disabled={disabled}
+                title={typeof title === 'string' ? `Toggle ${title}` : undefined}
+                onChange={(nextVal) => {
+                  onToggle(nextVal);
+                  if (nextVal && !effectiveOpen) setIsOpen(true);
+                }}
+              />
+            </span>
+          )}
+          {!forceOpen && (
+            <Icon name="chevronDown" size={18} className="bb-settings-expander__chevron" />
+          )}
+        </div>
+      </div>
+
+      {effectiveOpen && (
+        <div className="bb-settings-expander__body">
+          {paddedContent ? <div className="bb-settings-expander__content">{children}</div> : children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SettingsSubRow({
+  icon = '',
+  title,
+  description = '',
+  badge = null,
+  tooltip = null,
+  control = null,
+  checked,
+  onToggle,
+  disabled = false,
+  children = null,
+  className = '',
+}) {
+  const hasToggle = typeof checked === 'boolean' && typeof onToggle === 'function';
+  const isInteractive = !disabled && hasToggle && !children;
+
+  const handleRowClick = () => {
+    if (!isInteractive) return;
+    onToggle(!checked);
+  };
+
+  return (
+    <div
+      role={isInteractive ? 'button' : undefined}
+      tabIndex={isInteractive ? 0 : undefined}
+      onClick={isInteractive ? handleRowClick : undefined}
+      onKeyDown={
+        isInteractive
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleRowClick();
+              }
+            }
+          : undefined
+      }
+      className={[
+        'bb-settings-subrow',
+        isInteractive ? 'bb-settings-subrow--interactive' : '',
+        disabled ? 'is-disabled' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {(title || description || icon || control || hasToggle) && (
+        <div className="bb-settings-subrow__top">
+          <div className="bb-settings-subrow__lead">
+            {icon && <Icon name={icon} size={15} className="bb-settings-subrow__icon" />}
+            <div className="bb-settings-card__copy">
+              {(title || badge || tooltip) && (
+                <div className="bb-settings-card__title-row">
+                  {title && <span className="bb-settings-card__title">{title}</span>}
+                  {badge}
+                  {tooltip}
+                </div>
+              )}
+              {description && <span className="bb-settings-card__desc">{description}</span>}
+            </div>
+          </div>
+
+          {(control || hasToggle) && (
+            <div
+              className="bb-settings-card__trailing"
+              onClick={(e) => {
+                if (!hasToggle) e.stopPropagation();
+              }}
+            >
+              {control && <div className="bb-settings-card__control-wrap">{control}</div>}
+              {hasToggle && (
+                <Switch
+                  bare
+                  size="sm"
+                  checked={checked}
+                  disabled={disabled}
+                  title={typeof title === 'string' ? title : undefined}
+                  onChange={onToggle}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {children && <div className="bb-settings-subrow__body">{children}</div>}
+    </div>
+  );
+}

@@ -16,6 +16,7 @@ export function TextColorCard({
   subtitle,
   hint,
   type = 'text', // 'text' | 'pair'
+  horizontal = false,
   fullSpan = false,
   isAuto = true,
   onToggleAuto,
@@ -40,7 +41,8 @@ export function TextColorCard({
       className={[
         'bb-text-color-card',
         isAuto ? 'is-auto' : 'is-custom',
-        isPair || fullSpan ? 'is-full-span' : '',
+        horizontal ? 'is-horizontal' : '',
+        isPair || fullSpan || horizontal ? 'is-full-span' : '',
         disabled ? 'is-disabled' : '',
         className,
       ]
@@ -72,31 +74,15 @@ export function TextColorCard({
         )}
       </div>
 
-      <div className="bb-text-color-card__sample">{children}</div>
-
-      <div className="bb-text-color-card__controls">
-        {!isPair ? (
-          <ColorField
-            variant="compact"
-            size="sm"
-            fullWidth
-            showAutoSwitch={false}
-            value={value}
-            autoValue={autoValue}
-            isAuto={isAuto}
-            onToggleAuto={onToggleAuto}
-            swatches={swatches}
-            disabled={disabled}
-            onChange={onChange}
-          />
-        ) : (
-          <div className="bb-text-color-card__pair-grid">
+      {horizontal && !isPair ? (
+        <div className="bb-text-color-card__horiz-body">
+          <div className="bb-text-color-card__sample">{children}</div>
+          <div className="bb-text-color-card__controls bb-text-color-card__controls--side">
             <ColorField
               variant="compact"
               size="sm"
               fullWidth
               showAutoSwitch={false}
-              label="Text"
               value={value}
               autoValue={autoValue}
               isAuto={isAuto}
@@ -105,44 +91,83 @@ export function TextColorCard({
               disabled={disabled}
               onChange={onChange}
             />
-            <ColorField
-              variant="compact"
-              size="sm"
-              fullWidth
-              showAutoSwitch={false}
-              label="Background"
-              value={bgValue}
-              autoValue={autoBgValue}
-              isAuto={isAuto}
-              onToggleAuto={onToggleAuto}
-              swatches={swatches}
-              disabled={disabled}
-              onChange={onBgChange}
-            />
-            <div className="bb-text-color-card__opacity-col">
-              <div className="bb-text-color-card__opacity-head">
-                <span>Opacity</span>
-                <span className="bb-text-color-card__opacity-val">{clampedOpacity}%</span>
-              </div>
-              <Slider
-                variant="inline"
-                showValue={false}
-                min={0}
-                max={100}
-                value={clampedOpacity}
-                disabled={disabled}
-                title={`${title} background opacity (${clampedOpacity}%)`}
-                ariaLabel={`${title} background opacity`}
-                className="bb-text-color-card__opacity-slider"
-                onChange={(pct) => {
-                  if (isAuto && typeof onToggleAuto === 'function') onToggleAuto(false);
-                  onBgOpacityChange?.(pct);
-                }}
-              />
-            </div>
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <>
+          <div className="bb-text-color-card__sample">{children}</div>
+
+          <div className="bb-text-color-card__controls">
+            {!isPair ? (
+              <ColorField
+                variant="compact"
+                size="sm"
+                fullWidth
+                showAutoSwitch={false}
+                value={value}
+                autoValue={autoValue}
+                isAuto={isAuto}
+                onToggleAuto={onToggleAuto}
+                swatches={swatches}
+                disabled={disabled}
+                onChange={onChange}
+              />
+            ) : (
+              <div className="bb-text-color-card__pair-grid">
+                <ColorField
+                  variant="compact"
+                  size="sm"
+                  fullWidth
+                  showAutoSwitch={false}
+                  label="Text"
+                  value={value}
+                  autoValue={autoValue}
+                  isAuto={isAuto}
+                  onToggleAuto={onToggleAuto}
+                  swatches={swatches}
+                  disabled={disabled}
+                  onChange={onChange}
+                />
+                <ColorField
+                  variant="compact"
+                  size="sm"
+                  fullWidth
+                  showAutoSwitch={false}
+                  label="Background"
+                  value={bgValue}
+                  autoValue={autoBgValue}
+                  isAuto={isAuto}
+                  onToggleAuto={onToggleAuto}
+                  swatches={swatches}
+                  disabled={disabled}
+                  onChange={onBgChange}
+                />
+                <div className="bb-text-color-card__opacity-col">
+                  <div className="bb-text-color-card__opacity-head">
+                    <span>Opacity</span>
+                    <span className="bb-text-color-card__opacity-val">{clampedOpacity}%</span>
+                  </div>
+                  <Slider
+                    variant="inline"
+                    showValue={false}
+                    min={0}
+                    max={100}
+                    value={clampedOpacity}
+                    disabled={disabled}
+                    title={`${title} background opacity (${clampedOpacity}%)`}
+                    ariaLabel={`${title} background opacity`}
+                    className="bb-text-color-card__opacity-slider"
+                    onChange={(pct) => {
+                      if (isAuto && typeof onToggleAuto === 'function') onToggleAuto(false);
+                      onBgOpacityChange?.(pct);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

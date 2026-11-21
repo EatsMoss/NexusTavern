@@ -26,22 +26,28 @@
 
 .bb-rx-sheet.is-subscreen > .bb-rx-sheet__controls,
 .bb-rx-sheet.is-subscreen > .bb-rx-sheet__body {
-  padding-left: 0;
-  padding-right: 0;
+  padding-left: 2px;
+  padding-right: 2px;
 }
 
 .bb-rx-sheet.is-subscreen > .bb-rx-sheet__body {
   flex: 1 1 auto;
 }
 
+.bb-rx-sheet.is-subscreen .bb-rx-folder,
 .bb-rx-sheet.is-subscreen .bb-rx-folder__header,
 .bb-rx-sheet.is-subscreen .bb-rx-item {
-  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+  background: transparent;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
 }
 
 .bb-rx-sheet.is-subscreen .bb-rx-folder__header:hover,
 .bb-rx-sheet.is-subscreen .bb-rx-item:hover {
-  background: var(--bb-sheet-item-hover, #282832);
+  background: transparent;
 }
 
 .bb-rx-sheet.is-subscreen .bb-rx-item.is-selected {

@@ -4,7 +4,8 @@ import { normalizeThemePreset } from '@core/customization/customizationDefaults.
 import {
   Button,
   Input,
-  FolderCard,
+  SettingsGroup,
+  SettingsCard,
   ThemePresetCard,
   Modal,
 } from '@ui/index.js';
@@ -21,7 +22,7 @@ function downloadJsonFile(fileName, dataObj) {
   URL.revokeObjectURL(url);
 }
 
-export function ThemePresetsSection({ customization, forceOpen = false, onNotify }) {
+export function ThemePresetsSection({ customization, onNotify }) {
   const {
     config,
     allPresets,
@@ -66,51 +67,56 @@ export function ThemePresetsSection({ customization, forceOpen = false, onNotify
 
   return (
     <>
-      <FolderCard
-        title="Theme Presets"
-        subtitle="Indigo Slate standard & BookboundUI library"
-        icon="book"
-        forceOpen={forceOpen}
-      >
-        <div className="bb-cust-toolbar">
-          <Button
-            variant="b1"
-            size="sm"
-            emphasis="filled"
-            icon="plus"
-            onClick={() => {
-              setDraftName('');
-              setModalMode({ type: 'create', preset: null });
-            }}
-          >
-            Save Preset
-          </Button>
-          <Button
-            variant="b2"
-            size="sm"
-            icon="upload"
-            onClick={() => importInputRef.current?.click()}
-          >
-            Import
-          </Button>
-          <Button
-            variant="b2"
-            size="sm"
-            icon="refresh"
-            title="Reset appearance to default Indigo Slate"
-            onClick={() => setConfirmResetOpen(true)}
-          >
-            Reset
-          </Button>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            onChange={handleImportFile}
-          />
-        </div>
+      <SettingsGroup title="Preset Actions" icon="save">
+        <SettingsCard
+          icon="book"
+          title="Save or Import Theme"
+          description="Save current colors as a reusable preset or import a .json theme"
+          wrapNarrow
+          control={
+            <div className="bb-cust-toolbar">
+              <Button
+                variant="b1"
+                size="sm"
+                emphasis="filled"
+                icon="plus"
+                onClick={() => {
+                  setDraftName('');
+                  setModalMode({ type: 'create', preset: null });
+                }}
+              >
+                Save Preset
+              </Button>
+              <Button
+                variant="b2"
+                size="sm"
+                icon="upload"
+                onClick={() => importInputRef.current?.click()}
+              >
+                Import
+              </Button>
+              <Button
+                variant="b2"
+                size="sm"
+                icon="refresh"
+                title="Reset appearance to default Indigo Slate"
+                onClick={() => setConfirmResetOpen(true)}
+              >
+                Reset
+              </Button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={handleImportFile}
+              />
+            </div>
+          }
+        />
+      </SettingsGroup>
 
+      <SettingsGroup title="Theme Library" icon="palette">
         <div className="bb-cust-presets-grid">
           {allPresets.map((preset) => {
             const isBuiltin = Boolean(preset.builtin);
@@ -166,7 +172,7 @@ export function ThemePresetsSection({ customization, forceOpen = false, onNotify
             );
           })}
         </div>
-      </FolderCard>
+      </SettingsGroup>
 
       <Modal
         open={Boolean(modalMode)}

@@ -2,12 +2,15 @@ import React from 'react';
 import { maybePlayCompletionChime } from '@core/customization/customizationRuntimeStore.js';
 import {
   Icon,
+  Badge,
   Button,
-  SegmentedGroup,
-  Switch,
+  ToggleGroup,
   Slider,
   Dropdown,
-  FolderCard,
+  SettingsGroup,
+  SettingsCard,
+  SettingsExpander,
+  SettingsSubRow,
   HelpTooltip,
 } from '@ui/index.js';
 
@@ -47,338 +50,385 @@ export function ChatAndAiSection({
   return (
     <>
       {show('chatai-input') && (
-        <FolderCard
-          title="Composer, Window & Streaming"
-          subtitle="Keyboard shortcuts, tail-first load & token pacing"
-          icon="keyboard"
-          forceOpen={forceOpen}
-        >
-          <Dropdown
-            label="Enter Key Behavior"
-            searchable={false}
-            allowStars={false}
-            options={ENTER_SEND_OPTIONS}
-            value={ai.enterToSend}
-            onChange={(enterToSend) => patchAi({ enterToSend })}
-          />
-          <Switch
-            checked={ai.sendEmptyToContinue}
-            onChange={(sendEmptyToContinue) => patchAi({ sendEmptyToContinue })}
-            label="Send Empty Input to Continue"
-            description="Submitting an empty composer continues the last AI reply"
-          />
-          <Switch
-            checked={ai.restoreUnsavedDraft}
-            onChange={(restoreUnsavedDraft) => patchAi({ restoreUnsavedDraft })}
-            label="Restore Unsaved Composer Draft"
-            description="Keep typed message text across page reloads"
-          />
-          <Switch
-            checked={ai.confirmMessageDelete}
-            onChange={(confirmMessageDelete) => patchAi({ confirmMessageDelete })}
-            label="Confirm Message Deletion"
-            description="Ask before deleting messages from the timeline"
-          />
-          <Switch
-            checked={ai.clickMessageToEdit === 'double-click'}
-            onChange={(on) =>
-              patchAi({ clickMessageToEdit: on ? 'double-click' : 'off' })
-            }
-            label="Double-Click Message to Edit"
-            description="Open Delta Editor by double-clicking message prose"
-          />
+        <>
+          <SettingsGroup title="Composer & Input Shortcuts" icon="keyboard">
+            <SettingsCard
+              icon="keyboard"
+              title="Enter Key Behavior"
+              description="Choose how keyboard shortcuts submit or insert line breaks"
+            >
+              <Dropdown
+                searchable={false}
+                allowStars={false}
+                options={ENTER_SEND_OPTIONS}
+                value={ai.enterToSend}
+                onChange={(enterToSend) => patchAi({ enterToSend })}
+              />
+            </SettingsCard>
 
-          <Dropdown
-            label="Initial Messages Window (Tail-First)"
-            hint="Number of latest messages fetched upfront; AI prompt compiler always reads full .jsonl on disk"
-            searchable={false}
-            allowStars={false}
-            options={TAIL_WINDOW_OPTIONS}
-            value={ai.tailLoadCount}
-            onChange={(tailLoadCount) => patchAi({ tailLoadCount: Number(tailLoadCount) })}
-          />
-          <Switch
-            checked={ai.autoLoadLastChat}
-            onChange={(autoLoadLastChat) => patchAi({ autoLoadLastChat })}
-            label="Auto-Load Last Chat on Startup"
-            description="Automatically reopen your most recent scenario and branch"
-          />
-          <Switch
-            checked={ai.autoScrollOnStream}
-            onChange={(autoScrollOnStream) => patchAi({ autoScrollOnStream })}
-            label="Auto-Scroll During Streaming"
-            description="Follow live tokens while pinned to the bottom of the chat"
-          />
-          <Switch
-            checked={ai.smoothStreaming}
-            onChange={(smoothStreaming) => patchAi({ smoothStreaming })}
-            label="Smooth Word-Paced Streaming"
-            description="Silky word-boundary reveal during live generation"
-          />
-          {ai.smoothStreaming && (
-            <Switch
-              checked={ai.bypassSmoothingInThinking}
-              onChange={(bypassSmoothingInThinking) =>
-                patchAi({ bypassSmoothingInThinking })
-              }
-              label="Bypass Smoothing in Thinking Blocks"
-              description="Render Chain-of-Thought deltas immediately without pacing"
+            <SettingsCard
+              icon="send"
+              title="Send Empty Input to Continue"
+              description="Submitting an empty composer continues the last AI reply"
+              checked={Boolean(ai.sendEmptyToContinue)}
+              onToggle={(sendEmptyToContinue) => patchAi({ sendEmptyToContinue })}
             />
-          )}
-        </FolderCard>
+
+            <SettingsCard
+              icon="editNote"
+              title="Restore Unsaved Composer Draft"
+              description="Keep typed message text across page reloads"
+              checked={Boolean(ai.restoreUnsavedDraft)}
+              onToggle={(restoreUnsavedDraft) => patchAi({ restoreUnsavedDraft })}
+            />
+
+            <SettingsCard
+              icon="trash"
+              title="Confirm Message Deletion"
+              description="Ask before deleting messages from the timeline"
+              checked={Boolean(ai.confirmMessageDelete)}
+              onToggle={(confirmMessageDelete) => patchAi({ confirmMessageDelete })}
+            />
+
+            <SettingsCard
+              icon="edit"
+              title="Double-Click Message to Edit"
+              description="Open Delta Editor by double-clicking message prose"
+              checked={ai.clickMessageToEdit === 'double-click'}
+              onToggle={(on) => patchAi({ clickMessageToEdit: on ? 'double-click' : 'off' })}
+            />
+          </SettingsGroup>
+
+          <SettingsGroup title="History Window & Live Streaming" icon="bolt">
+            <SettingsCard
+              icon="layers"
+              title="Initial Messages Window (Tail-First)"
+              description="Latest messages fetched upfront; AI compiler always reads full .jsonl on disk"
+            >
+              <Dropdown
+                searchable={false}
+                allowStars={false}
+                options={TAIL_WINDOW_OPTIONS}
+                value={ai.tailLoadCount}
+                onChange={(tailLoadCount) => patchAi({ tailLoadCount: Number(tailLoadCount) })}
+              />
+            </SettingsCard>
+
+            <SettingsCard
+              icon="refresh"
+              title="Auto-Load Last Chat on Startup"
+              description="Automatically reopen your most recent scenario and branch"
+              checked={Boolean(ai.autoLoadLastChat)}
+              onToggle={(autoLoadLastChat) => patchAi({ autoLoadLastChat })}
+            />
+
+            <SettingsCard
+              icon="chevronDown"
+              title="Auto-Scroll During Streaming"
+              description="Follow live tokens while pinned to the bottom of the chat"
+              checked={Boolean(ai.autoScrollOnStream)}
+              onToggle={(autoScrollOnStream) => patchAi({ autoScrollOnStream })}
+            />
+
+            <SettingsExpander
+              icon="sparkles"
+              title="Smooth Word-Paced Streaming"
+              description="Silky word-boundary reveal during live generation"
+              checked={Boolean(ai.smoothStreaming)}
+              onToggle={(smoothStreaming) => patchAi({ smoothStreaming })}
+              defaultOpen={Boolean(ai.smoothStreaming)}
+              forceOpen={forceOpen}
+            >
+              <SettingsSubRow
+                icon="brain"
+                title="Bypass Smoothing in Thinking Blocks"
+                description="Render Chain-of-Thought deltas immediately without pacing"
+                disabled={!ai.smoothStreaming}
+                checked={Boolean(ai.bypassSmoothingInThinking)}
+                onToggle={(bypassSmoothingInThinking) => patchAi({ bypassSmoothingInThinking })}
+              />
+            </SettingsExpander>
+          </SettingsGroup>
+        </>
       )}
 
       {show('chatai-badges') && (
-        <FolderCard
-          title="Message Card Badges & Visibility"
-          subtitle="Instant zero-rerender telemetry, portraits & touch gestures"
-          icon="eye"
-          defaultOpen={false}
-          forceOpen={forceOpen}
-        >
-          <Switch
-            checked={ai.showMessageTimer}
-            onChange={(showMessageTimer) => patchAi({ showMessageTimer })}
-            label="Generation Timer & Speed"
-            description="Show duration and tokens/sec badge in message header"
-          />
-          <Switch
-            checked={ai.showMessageTimestamps}
-            onChange={(showMessageTimestamps) => patchAi({ showMessageTimestamps })}
-            label="Message Timestamps"
-            description="Show send date and time on each card"
-          />
-          <Switch
-            checked={ai.showModelIcons}
-            onChange={(showModelIcons) => patchAi({ showModelIcons })}
-            label="Provider & Model Icons"
-            description="Show model family emblem next to speaker name"
-          />
-          <Switch
-            checked={ai.showMessageIds}
-            onChange={(showMessageIds) => patchAi({ showMessageIds })}
-            label="Sequential Message #IDs"
-            description="Display #1, #2, #3 index tag on message portraits"
-          />
-          <Switch
-            checked={ai.showMessageTokens}
-            onChange={(showMessageTokens) => patchAi({ showMessageTokens })}
-            label="Message Token Count"
-            description="Display estimated token badge on every card"
-          />
-          <Switch
-            checked={ai.hideChatAvatars}
-            onChange={(hideChatAvatars) => patchAi({ hideChatAvatars })}
-            label="Hide Chat Portraits"
-            description="Pure prose novel mode without side portraits in chat"
-          />
-          <Switch
-            checked={ai.mobileSwipeGestures}
-            onChange={(mobileSwipeGestures) => patchAi({ mobileSwipeGestures })}
-            label="Mobile Horizontal Swipe Gestures"
-            description="Swipe left/right on touchscreens to switch or generate replies"
-          />
-          <Switch
-            checked={ai.forbidExternalMedia}
-            onChange={(forbidExternalMedia) => patchAi({ forbidExternalMedia })}
-            label="Block External Remote Media"
-            description="Prevent cards from loading external https:// images or CSS URLs"
-          />
-        </FolderCard>
+        <>
+          <SettingsGroup title="Message Telemetry Badges" icon="timer">
+            <SettingsCard
+              icon="timer"
+              title="Generation Timer & Speed"
+              description="Show duration and tokens/sec badge in message header"
+              checked={Boolean(ai.showMessageTimer)}
+              onToggle={(showMessageTimer) => patchAi({ showMessageTimer })}
+            />
+            <SettingsCard
+              icon="clock"
+              title="Message Timestamps"
+              description="Show send date and time on each card"
+              checked={Boolean(ai.showMessageTimestamps)}
+              onToggle={(showMessageTimestamps) => patchAi({ showMessageTimestamps })}
+            />
+            <SettingsCard
+              icon="robot"
+              title="Provider & Model Icons"
+              description="Show model family emblem next to speaker name"
+              checked={Boolean(ai.showModelIcons)}
+              onToggle={(showModelIcons) => patchAi({ showModelIcons })}
+            />
+            <SettingsCard
+              icon="hashtag"
+              title="Sequential Message #IDs"
+              description="Display #1, #2, #3 index tag on message portraits"
+              checked={Boolean(ai.showMessageIds)}
+              onToggle={(showMessageIds) => patchAi({ showMessageIds })}
+            />
+            <SettingsCard
+              icon="code"
+              title="Message Token Count"
+              description="Display estimated token badge on every card"
+              checked={Boolean(ai.showMessageTokens)}
+              onToggle={(showMessageTokens) => patchAi({ showMessageTokens })}
+            />
+          </SettingsGroup>
+
+          <SettingsGroup title="Portraits, Touch & Media Safety" icon="eye">
+            <SettingsCard
+              icon="eyeOff"
+              title="Hide Chat Portraits"
+              description="Pure prose novel mode without side portraits in chat"
+              checked={Boolean(ai.hideChatAvatars)}
+              onToggle={(hideChatAvatars) => patchAi({ hideChatAvatars })}
+            />
+            <SettingsCard
+              icon="swipe"
+              title="Mobile Horizontal Swipe Gestures"
+              description="Swipe left/right on touchscreens to switch or generate replies"
+              checked={Boolean(ai.mobileSwipeGestures)}
+              onToggle={(mobileSwipeGestures) => patchAi({ mobileSwipeGestures })}
+            />
+            <SettingsCard
+              icon="shieldAlert"
+              title="Block External Remote Media"
+              description="Prevent cards from loading external https:// images or CSS URLs"
+              checked={Boolean(ai.forbidExternalMedia)}
+              onToggle={(forbidExternalMedia) => patchAi({ forbidExternalMedia })}
+            />
+          </SettingsGroup>
+        </>
       )}
 
       {show('chatai-formatting') && (
-        <FolderCard
-          title="Text Hygiene, Formatting & Reasoning"
-          subtitle="Auto-clean rules (enabled by default) & Chain-of-Thought"
-          icon="paragraph"
-          defaultOpen={false}
-          forceOpen={forceOpen}
-        >
-          <Switch
-            checked={ai.trimSpaces}
-            onChange={(trimSpaces) => patchAi({ trimSpaces })}
-            label="Trim Trailing & Edge Spaces"
-            description="Strip stray whitespace from prompt history and AI replies (recommended ON)"
-          />
-          <Switch
-            checked={ai.collapseNewlines}
-            onChange={(collapseNewlines) => patchAi({ collapseNewlines })}
-            label="Collapse Consecutive Newlines"
-            description="Normalize 3+ blank lines into clean paragraph breaks (recommended ON)"
-          />
-          <Switch
-            checked={ai.autoFixMarkdown}
-            onChange={(autoFixMarkdown) => patchAi({ autoFixMarkdown })}
-            label="Auto-Fix Unclosed Markdown & Quotes"
-            description="Automatically close missing *, **, `, quotes & RP apostrophes in AI replies and user messages"
-          />
-          <Switch
-            checked={ai.trimIncompleteSentences}
-            onChange={(trimIncompleteSentences) => patchAi({ trimIncompleteSentences })}
-            label="Trim Incomplete Trailing Sentences"
-            description="Cut unfinished final clauses when generation hits max_tokens"
-          />
-          <div className="bb-cust-subcard">
-            <span className="bb-cust-subcard__title">Chain-of-Thought / Reasoning</span>
-            <Switch
-              checked={ai.reasoningAutoParse}
-              onChange={(reasoningAutoParse) => patchAi({ reasoningAutoParse })}
-              label="Auto-Parse <think> Blocks"
-              description="Extract inline <think> / <reasoning> tags into collapsible pill"
+        <>
+          <SettingsGroup title="Automatic Text Hygiene (ST Formatting)" icon="autoFix">
+            <SettingsCard
+              icon="scissors"
+              title="Trim Trailing & Edge Spaces"
+              description="Strip stray whitespace from prompt history and AI replies"
+              checked={Boolean(ai.trimSpaces)}
+              onToggle={(trimSpaces) => patchAi({ trimSpaces })}
             />
-            <Switch
-              checked={ai.reasoningAutoExpand}
-              onChange={(reasoningAutoExpand) => patchAi({ reasoningAutoExpand })}
-              label="Auto-Expand Reasoning Pill"
-              description="Open Chain-of-Thought traces by default"
+            <SettingsCard
+              icon="splitRows"
+              title="Collapse Consecutive Newlines"
+              description="Normalize 3+ blank lines into clean paragraph breaks"
+              checked={Boolean(ai.collapseNewlines)}
+              onToggle={(collapseNewlines) => patchAi({ collapseNewlines })}
             />
-            <Switch
-              checked={ai.reasoningIncludeInPrompts}
-              onChange={(reasoningIncludeInPrompts) => patchAi({ reasoningIncludeInPrompts })}
-              label="Include Previous Reasoning in Prompts"
-              description="Re-send recent <think> blocks into the model context"
+            <SettingsCard
+              icon="autoFix"
+              title="Auto-Fix Unclosed Markdown & Quotes"
+              description="Automatically close missing *, **, `, quotes & RP apostrophes"
+              checked={Boolean(ai.autoFixMarkdown)}
+              onToggle={(autoFixMarkdown) => patchAi({ autoFixMarkdown })}
             />
-            {ai.reasoningIncludeInPrompts && (
-              <Slider
-                label="Max Reasoning Blocks Sent"
-                hint="Counted from the end of the chat"
-                value={ai.reasoningMaxAdditions}
-                min={1}
-                max={16}
-                step={1}
-                defaultValue={2}
-                onChange={(reasoningMaxAdditions) => patchAi({ reasoningMaxAdditions })}
-              />
-            )}
-          </div>
+            <SettingsCard
+              icon="editNote"
+              title="Trim Incomplete Trailing Sentences"
+              description="Cut unfinished final clauses when generation hits max_tokens"
+              checked={Boolean(ai.trimIncompleteSentences)}
+              onToggle={(trimIncompleteSentences) => patchAi({ trimIncompleteSentences })}
+            />
+          </SettingsGroup>
 
-          <div className="bb-cust-subcard">
-            <div className="bb-cust-subcard__head">
-              <span className="bb-cust-subcard__title">Completion Sound</span>
-              <Button
-                variant="b2"
-                size="sm"
-                icon="bullhorn"
-                onClick={() =>
-                  maybePlayCompletionChime({
-                    playCompletionSound: true,
-                    soundOnlyWhenUnfocused: false,
-                  })
-                }
-              >
-                Preview
-              </Button>
-            </div>
-            <Switch
-              checked={ai.playCompletionSound}
-              onChange={(playCompletionSound) => patchAi({ playCompletionSound })}
-              label="Play Chime When Generation Finishes"
-              description="Soft two-note Web Audio chime on reply completion"
-            />
-            {ai.playCompletionSound && (
-              <Switch
-                checked={ai.soundOnlyWhenUnfocused}
-                onChange={(soundOnlyWhenUnfocused) => patchAi({ soundOnlyWhenUnfocused })}
-                label="Background Tab Only"
-                description="Play chime only when the browser window is unfocused"
+          <SettingsGroup title="Reasoning & Audio Feedback" icon="brain">
+            <SettingsExpander
+              icon="brain"
+              title="Chain-of-Thought (<think>)"
+              description="Extract inline <think> / <reasoning> tags into a collapsible pill"
+              checked={Boolean(ai.reasoningAutoParse)}
+              onToggle={(reasoningAutoParse) => patchAi({ reasoningAutoParse })}
+              defaultOpen={Boolean(ai.reasoningAutoParse)}
+              forceOpen={forceOpen}
+              badge={
+                <Badge variant={ai.reasoningAutoParse ? 'tonal' : 'neutral'} size="sm" mono>
+                  {ai.reasoningAutoParse ? 'Active' : 'Off'}
+                </Badge>
+              }
+            >
+              <SettingsSubRow
+                icon="expand"
+                title="Auto-Expand Reasoning Pill"
+                description="Open Chain-of-Thought traces by default"
+                checked={Boolean(ai.reasoningAutoExpand)}
+                onToggle={(reasoningAutoExpand) => patchAi({ reasoningAutoExpand })}
               />
-            )}
-          </div>
-        </FolderCard>
+              <SettingsSubRow
+                icon="layers"
+                title="Include Previous Reasoning in Prompts"
+                description="Re-send recent <think> blocks into the model context"
+                checked={Boolean(ai.reasoningIncludeInPrompts)}
+                onToggle={(reasoningIncludeInPrompts) => patchAi({ reasoningIncludeInPrompts })}
+              >
+                {ai.reasoningIncludeInPrompts && (
+                  <Slider
+                    label="Max Reasoning Blocks Sent"
+                    hint="Counted from the end of the chat"
+                    value={ai.reasoningMaxAdditions}
+                    min={1}
+                    max={16}
+                    step={1}
+                    defaultValue={2}
+                    onChange={(reasoningMaxAdditions) => patchAi({ reasoningMaxAdditions })}
+                  />
+                )}
+              </SettingsSubRow>
+            </SettingsExpander>
+
+            <SettingsExpander
+              icon="volumeUp"
+              title="Completion Chime"
+              description="Soft two-note Web Audio chime when generation finishes"
+              checked={Boolean(ai.playCompletionSound)}
+              onToggle={(playCompletionSound) => patchAi({ playCompletionSound })}
+              defaultOpen={Boolean(ai.playCompletionSound)}
+              forceOpen={forceOpen}
+              actions={
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon="volumeUp"
+                  onClick={() =>
+                    maybePlayCompletionChime({
+                      playCompletionSound: true,
+                      soundOnlyWhenUnfocused: false,
+                    })
+                  }
+                >
+                  Preview
+                </Button>
+              }
+            >
+              <SettingsSubRow
+                icon="moon"
+                title="Background Tab Only"
+                description="Play chime only when the browser window is unfocused"
+                disabled={!ai.playCompletionSound}
+                checked={Boolean(ai.soundOnlyWhenUnfocused)}
+                onToggle={(soundOnlyWhenUnfocused) => patchAi({ soundOnlyWhenUnfocused })}
+              />
+            </SettingsExpander>
+          </SettingsGroup>
+        </>
       )}
 
       {show('chatai-caching') && (
-        <FolderCard
-          title="Card Context & LLM Prompt Caching"
-          subtitle="Card overrides & Anthropic / OpenRouter ephemeral Token Saver"
-          icon="sliders"
-          defaultOpen={false}
-          forceOpen={forceOpen}
-        >
-          <Dropdown
-            label="Example Dialogues Behavior"
-            hint="Synced with settings.json -> example_messages_behavior"
-            searchable={false}
-            allowStars={false}
-            options={EXAMPLE_BEHAVIOR_OPTIONS}
-            value={ai.exampleMessagesBehavior}
-            onChange={(exampleMessagesBehavior) => patchAi({ exampleMessagesBehavior })}
-          />
-          <Switch
-            checked={ai.preferCharacterPrompt}
-            onChange={(preferCharacterPrompt) => patchAi({ preferCharacterPrompt })}
-            label="Prefer Card System Prompt"
-            description="Allow character card System Prompt override when present"
-          />
-          <Switch
-            checked={ai.preferCharacterJailbreak}
-            onChange={(preferCharacterJailbreak) => patchAi({ preferCharacterJailbreak })}
-            label="Prefer Card Post-History Instructions"
-            description="Allow character card Post-History override when present"
-          />
-
-          <div className="bb-cust-subcard">
-            <div className="bb-cust-subcard__head">
-              <span className="bb-cust-subcard__title">
-                LLM Prompt Caching (Token Saver)
-              </span>
-              <HelpTooltip
-                placement="top"
-                ariaLabel="When does Prompt Caching work?"
-                content={
-                  <div className="bb-m3-tooltip-detail" style={{ maxWidth: 340 }}>
-                    <div className="bb-m3-tooltip-detail__head">
-                      <Icon name="bolt" size={13} />
-                      <span>When Prompt Caching Works</span>
-                    </div>
-                    <div className="bb-m3-tooltip-detail__row">
-                      <span className="bb-m3-tooltip-detail__label">Works</span>
-                      <span className="bb-m3-tooltip-detail__value">
-                        Personal API keys (Anthropic, OpenRouter, Google AI, OpenAI, DeepSeek, xAI)
-                        or sticky-key proxies when the prompt exceeds ~1,024–2,048 tok and is reused
-                        within TTL (5m / 1h).
-                      </span>
-                    </div>
-                    <div className="bb-m3-tooltip-detail__row">
-                      <span className="bb-m3-tooltip-detail__label">0 Cached</span>
-                      <span className="bb-m3-tooltip-detail__value">
-                        Multi-key RP proxies rotating pooled keys per request (cache is isolated per
-                        upstream API key/project), stealth/experimental models without implicit
-                        cache, expired TTL, or macros changing the prompt start.
-                      </span>
-                    </div>
-                    <div className="bb-m3-tooltip-detail__row">
-                      <span className="bb-m3-tooltip-detail__label">Badge</span>
-                      <span className="bb-m3-tooltip-detail__value">
-                        Shown contextually in Prompt Manager only when cache read/write is active.
-                      </span>
-                    </div>
-                  </div>
-                }
+        <>
+          <SettingsGroup title="Character Card Context Overrides" icon="book">
+            <SettingsCard
+              icon="comments"
+              title="Example Dialogues Behavior"
+              description="Synced with settings.json -> example_messages_behavior"
+            >
+              <Dropdown
+                searchable={false}
+                allowStars={false}
+                options={EXAMPLE_BEHAVIOR_OPTIONS}
+                value={ai.exampleMessagesBehavior}
+                onChange={(exampleMessagesBehavior) => patchAi({ exampleMessagesBehavior })}
               />
-            </div>
-            <Switch
-              checked={cache.enabled}
-              onChange={(enabled) => patchCache({ enabled })}
-              label="Enable Ephemeral Prompt Caching"
-              description="Saves up to 90% input cost on Anthropic & Claude via OpenRouter"
+            </SettingsCard>
+
+            <SettingsCard
+              icon="terminal"
+              title="Prefer Card System Prompt"
+              description="Allow character card System Prompt override when present"
+              checked={Boolean(ai.preferCharacterPrompt)}
+              onToggle={(preferCharacterPrompt) => patchAi({ preferCharacterPrompt })}
             />
-            {cache.enabled && (
-              <>
-                <Switch
-                  checked={cache.cacheSystemPrompt}
-                  onChange={(cacheSystemPrompt) => patchCache({ cacheSystemPrompt })}
-                  label="Cache System & Character Prefix"
-                  description="Place cache breakpoint on the assembled system prompt"
+
+            <SettingsCard
+              icon="lock"
+              title="Prefer Card Post-History Instructions"
+              description="Allow character card Post-History override when present"
+              checked={Boolean(ai.preferCharacterJailbreak)}
+              onToggle={(preferCharacterJailbreak) => patchAi({ preferCharacterJailbreak })}
+            />
+          </SettingsGroup>
+
+          <SettingsGroup title="LLM Prompt Caching (Token Saver)" icon="bolt">
+            <SettingsExpander
+              icon="bolt"
+              title="Ephemeral Prompt Caching"
+              description="Saves up to 90% input cost on Anthropic & Claude via OpenRouter"
+              checked={Boolean(cache.enabled)}
+              onToggle={(enabled) => patchCache({ enabled })}
+              defaultOpen={Boolean(cache.enabled)}
+              forceOpen={forceOpen}
+              tooltip={
+                <HelpTooltip
+                  placement="top"
+                  ariaLabel="When does Prompt Caching work?"
+                  content={
+                    <div className="bb-m3-tooltip-detail" style={{ maxWidth: 340 }}>
+                      <div className="bb-m3-tooltip-detail__head">
+                        <Icon name="bolt" size={13} />
+                        <span>When Prompt Caching Works</span>
+                      </div>
+                      <div className="bb-m3-tooltip-detail__row">
+                        <span className="bb-m3-tooltip-detail__label">Works</span>
+                        <span className="bb-m3-tooltip-detail__value">
+                          Personal API keys (Anthropic, OpenRouter, Google AI, OpenAI, DeepSeek, xAI)
+                          or sticky-key proxies when the prompt exceeds ~1,024–2,048 tok and is reused
+                          within TTL (5m / 1h).
+                        </span>
+                      </div>
+                      <div className="bb-m3-tooltip-detail__row">
+                        <span className="bb-m3-tooltip-detail__label">0 Cached</span>
+                        <span className="bb-m3-tooltip-detail__value">
+                          Multi-key RP proxies rotating pooled keys per request (cache is isolated per
+                          upstream API key/project), stealth/experimental models without implicit
+                          cache, expired TTL, or macros changing the prompt start.
+                        </span>
+                      </div>
+                      <div className="bb-m3-tooltip-detail__row">
+                        <span className="bb-m3-tooltip-detail__label">Badge</span>
+                        <span className="bb-m3-tooltip-detail__value">
+                          Shown contextually in Prompt Manager only when cache read/write is active.
+                        </span>
+                      </div>
+                    </div>
+                  }
                 />
-                <Switch
-                  checked={cache.cacheHistoryAtDepth}
-                  onChange={(cacheHistoryAtDepth) => patchCache({ cacheHistoryAtDepth })}
-                  label="Cache Conversation History"
-                  description="Place rolling cache breakpoint near the tail of chat history"
-                />
-                {cache.cacheHistoryAtDepth && (
+              }
+            >
+              <SettingsSubRow
+                icon="sparkles"
+                title="Cache System & Character Prefix"
+                description="Place cache breakpoint on the assembled system prompt"
+                disabled={!cache.enabled}
+                checked={Boolean(cache.cacheSystemPrompt)}
+                onToggle={(cacheSystemPrompt) => patchCache({ cacheSystemPrompt })}
+              />
+              <SettingsSubRow
+                icon="layers"
+                title="Cache Conversation History"
+                description="Place rolling cache breakpoint near the tail of chat history"
+                disabled={!cache.enabled}
+                checked={Boolean(cache.cacheHistoryAtDepth)}
+                onToggle={(cacheHistoryAtDepth) => patchCache({ cacheHistoryAtDepth })}
+              >
+                {cache.enabled && cache.cacheHistoryAtDepth && (
                   <Slider
                     label="History Breakpoint Depth"
                     hint="Messages from the end of the conversation"
@@ -390,25 +440,35 @@ export function ChatAndAiSection({
                     onChange={(historyDepth) => patchCache({ historyDepth })}
                   />
                 )}
-                <SegmentedGroup
-                  fullWidth
-                  value={cache.ttl}
-                  onChange={(ttl) => patchCache({ ttl })}
-                  options={[
-                    { value: '5m', label: 'Standard 5m TTL' },
-                    { value: '1h', label: 'Extended 1h TTL (Claude)' },
-                  ]}
-                />
-                <Switch
-                  checked={cache.enableOnProxies}
-                  onChange={(enableOnProxies) => patchCache({ enableOnProxies })}
-                  label="Enable on Custom Claude Proxies"
-                  description="Forward cache_control blocks to custom/RP proxies running Claude"
-                />
-              </>
-            )}
-          </div>
-        </FolderCard>
+              </SettingsSubRow>
+              <SettingsSubRow
+                icon="timer"
+                title="Cache Time-to-Live (TTL)"
+                description="Standard 5m window or extended 1h TTL for Claude"
+                disabled={!cache.enabled}
+                control={
+                  <ToggleGroup
+                    size="sm"
+                    value={cache.ttl}
+                    onChange={(ttl) => patchCache({ ttl })}
+                    options={[
+                      { value: '5m', label: '5m TTL' },
+                      { value: '1h', label: '1h TTL' },
+                    ]}
+                  />
+                }
+              />
+              <SettingsSubRow
+                icon="globe"
+                title="Enable on Custom Claude Proxies"
+                description="Forward cache_control blocks to custom/RP proxies running Claude"
+                disabled={!cache.enabled}
+                checked={Boolean(cache.enableOnProxies)}
+                onToggle={(enableOnProxies) => patchCache({ enableOnProxies })}
+              />
+            </SettingsExpander>
+          </SettingsGroup>
+        </>
       )}
     </>
   );

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NEXUSTAVERN UI-KIT — MODULE NAV CARD MOLECULE (M3 TONAL SUB-SCREEN ITEM)
+   NEXUSTAVERN UI-KIT — MODULE NAV CARD MOLECULE (FLAT M3 + HR DIVIDER)
    ========================================================================== */
 
 .bb-module-nav-card {
@@ -7,30 +7,35 @@
   align-items: center;
   gap: 12px;
   min-height: var(--bb-list-row-2line-height, 58px);
-  padding: 10px 12px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid transparent;
-  background: var(--bb-sheet-bg, var(--bb-list-card-bg));
+  padding: 12px 4px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   cursor: pointer;
   user-select: none;
   box-sizing: border-box;
-  transition:
-    background-color 130ms ease,
-    border-color 130ms ease,
-    box-shadow 130ms ease;
+  transition: color 130ms ease, border-color 130ms ease;
+}
+
+.bb-module-nav-card:last-child {
+  border-bottom-color: transparent;
 }
 
 .bb-m3-folder .bb-module-nav-card {
-  background: var(--bb-list-card-bg, var(--bb-sheet-well-bg));
+  background: transparent;
 }
 
 .bb-module-nav-card:hover:not(.is-disabled),
 .bb-module-nav-card:focus-visible:not(.is-disabled) {
   outline: none;
-  background: var(--bb-list-card-hover-bg, var(--bb-sheet-item-hover));
-  border-color: transparent;
-  box-shadow: none;
+  background: transparent;
+}
+
+.bb-module-nav-card:hover:not(.is-disabled) .bb-module-nav-card__title,
+.bb-module-nav-card:focus-visible:not(.is-disabled) .bb-module-nav-card__title {
+  color: var(--bb-ink-hover, var(--bb-ink-heading));
 }
 
 .bb-module-nav-card.is-disabled {

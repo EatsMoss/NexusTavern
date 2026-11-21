@@ -93,7 +93,6 @@ export function OrganismsShowcase() {
   const [welcomeDemoOpen, setWelcomeDemoOpen] = useState(false);
   const [unsavedDemoOpen, setUnsavedDemoOpen] = useState(false);
   const [qrDemoOpen, setQrDemoOpen] = useState(false);
-  const [demoAutoOpenBrowser, setDemoAutoOpenBrowser] = useState(true);
   const [demoChatListOpen, setDemoChatListOpen] = useState(false);
   const [demoSwipeId, setDemoSwipeId] = useState(1);
   const [demoSwipeCount, setDemoSwipeCount] = useState(3);
@@ -709,8 +708,6 @@ export function OrganismsShowcase() {
         onToggleTunnel={() => {}}
         onRotateKey={() => {}}
         onRefreshStatus={() => {}}
-        autoOpenBrowser={demoAutoOpenBrowser}
-        onChangeAutoOpenBrowser={setDemoAutoOpenBrowser}
       />
     </section>
   );

@@ -2,8 +2,9 @@ import React, { useState, useRef } from 'react';
 import {
   Badge,
   Button,
-  Switch,
-  FolderCard,
+  SettingsGroup,
+  SettingsCard,
+  SettingsExpander,
   Modal,
   ProgressIndicator,
 } from '@ui/index.js';
@@ -126,240 +127,277 @@ export function SystemSection({
   return (
     <>
       {show('system-network') && (
-        <FolderCard
-          title="Network, LAN & Remote E2EE Tunnel"
-          subtitle="Local Wi-Fi addresses, encrypted mobile access & startup launch"
-          icon="globe"
-          forceOpen={forceOpen}
-        >
-          <div className="bb-cust-subcard">
-            {tunnelBusy && (
-              <ProgressIndicator
-                variant="linear"
-                size="sm"
-                ariaLabel="Updating encrypted mobile tunnel"
+        <>
+          <SettingsGroup title="Remote Pairing & Encrypted Tunnel" icon="wifi">
+            {onOpenQrModal && (
+              <SettingsCard
+                icon="qr"
+                title="QR Pairing & Remote Access Hub"
+                description="Scan a QR code to pair smartphones over local Wi-Fi or encrypted SSH tunnel"
+                control={
+                  <Button variant="b1" size="sm" emphasis="tonal" icon="qr" onClick={onOpenQrModal}>
+                    QR &amp; Pairing
+                  </Button>
+                }
               />
             )}
-            <div className="bb-cust-subcard__head">
-              <span className="bb-cust-subcard__title">Mobile Access &amp; E2EE Tunnel</span>
-              <Badge
-                variant={tunnelActive ? 'tonal' : 'outlined'}
-                icon={tunnelActive ? 'chatLock' : 'globe'}
-              >
-                {tunnelActive ? 'Active · AES-256-GCM' : 'Local Only'}
-              </Badge>
-            </div>
 
-            {tunnelActive && (serverStatus?.tunnel?.publicUrl || serverStatus?.tunnel?.url) && (
-              <div className="bb-cust-net-row">
-                <div className="bb-cust-net-row__meta">
-                  <span className="bb-cust-net-row__label">Public Tunnel Endpoint</span>
-                  <code className="bb-cust-net-row__url">
-                    {serverStatus.tunnel.publicUrl || serverStatus.tunnel.url}
-                  </code>
-                </div>
-                <Button
-                  variant="b2"
+            <SettingsExpander
+              icon="lock"
+              title="Mobile E2EE SSH Tunnel"
+              description="AES-256-GCM zero-trust remote access from outside your home Wi-Fi"
+              defaultOpen
+              forceOpen={forceOpen}
+              paddedContent
+              badge={
+                <Badge
+                  variant={tunnelActive ? 'tonal' : 'neutral'}
                   size="sm"
-                  icon="copy"
-                  onClick={() =>
-                    handleCopyUrl(
-                      serverStatus.tunnel.authorizedUrl ||
-                        serverStatus.tunnel.publicUrl ||
-                        serverStatus.tunnel.url,
-                      'authorized tunnel link',
-                    )
-                  }
+                  icon={tunnelActive ? 'chatLock' : 'globe'}
                 >
-                  Copy
-                </Button>
+                  {tunnelActive ? 'Active · AES-256-GCM' : 'Local Only'}
+                </Badge>
+              }
+            >
+              {tunnelBusy && (
+                <ProgressIndicator
+                  variant="linear"
+                  size="sm"
+                  ariaLabel="Updating encrypted mobile tunnel"
+                />
+              )}
+
+              {tunnelActive && (serverStatus?.tunnel?.publicUrl || serverStatus?.tunnel?.url) && (
+                <div className="bb-cust-net-row">
+                  <div className="bb-cust-net-row__meta">
+                    <span className="bb-cust-net-row__label">Public Tunnel Endpoint</span>
+                    <code className="bb-cust-net-row__url">
+                      {serverStatus.tunnel.publicUrl || serverStatus.tunnel.url}
+                    </code>
+                  </div>
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="copy"
+                    onClick={() =>
+                      handleCopyUrl(
+                        serverStatus.tunnel.authorizedUrl ||
+                          serverStatus.tunnel.publicUrl ||
+                          serverStatus.tunnel.url,
+                        'authorized tunnel link',
+                      )
+                    }
+                  >
+                    Copy
+                  </Button>
+                </div>
+              )}
+
+              <div className="bb-cust-toolbar">
+                {isHostPc && onToggleTunnelWithToast && (
+                  <Button
+                    variant="b1"
+                    size="sm"
+                    emphasis="filled"
+                    icon={tunnelActive ? 'stopCircle' : 'link'}
+                    disabled={tunnelBusy}
+                    onClick={() => onToggleTunnelWithToast(false)}
+                  >
+                    {tunnelActive ? 'Stop Tunnel' : 'Enable Mobile Tunnel'}
+                  </Button>
+                )}
+                {isHostPc && tunnelActive && onToggleTunnelWithToast && (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="key"
+                    disabled={tunnelBusy}
+                    onClick={() => onToggleTunnelWithToast(true)}
+                  >
+                    Rotate Key
+                  </Button>
+                )}
+                {onRefreshStatus && (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="refresh"
+                    disabled={tunnelBusy}
+                    onClick={onRefreshStatus}
+                  >
+                    Refresh
+                  </Button>
+                )}
               </div>
+
+              {!isHostPc && (
+                <span className="bb-caption-text">
+                  Connected from a remote or LAN client — starting/stopping the SSH tunnel is
+                  restricted to the host PC.
+                </span>
+              )}
+            </SettingsExpander>
+
+            <SettingsExpander
+              icon="wifi"
+              title="Host PC LAN Addresses"
+              description="Private IPv4 endpoints for devices connected to the same router"
+              defaultOpen={lanList.length > 0}
+              forceOpen={forceOpen}
+              paddedContent
+              badge={
+                <Badge variant="neutral" size="sm" mono>
+                  {lanList.length} {lanList.length === 1 ? 'adapter' : 'adapters'}
+                </Badge>
+              }
+            >
+              {lanList.length > 0 ? (
+                <div className="bb-cust-net-list">
+                  {lanList.map((item) => {
+                    const { displayUrl, copyUrl } = resolvePreferredLanUrls(item, serverStatus);
+                    return (
+                      <div key={`${item.interface}-${item.address}`} className="bb-cust-net-row">
+                        <div className="bb-cust-net-row__meta">
+                          <span className="bb-cust-net-row__label">{item.interface}</span>
+                          <code className="bb-cust-net-row__url">{displayUrl}</code>
+                        </div>
+                        <Button
+                          variant="b2"
+                          size="sm"
+                          icon="copy"
+                          onClick={() => handleCopyUrl(copyUrl, 'authorized LAN link')}
+                        >
+                          Copy
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <span className="bb-caption-text">
+                  {serverStatus
+                    ? 'No active private LAN IPv4 interfaces detected on the host.'
+                    : 'Reading network status from NexusTavern Server...'}
+                </span>
+              )}
+            </SettingsExpander>
+          </SettingsGroup>
+
+          <SettingsGroup title="Standalone Startup" icon="globe">
+            <SettingsCard
+              icon="globe"
+              title="Auto-Open Browser on Startup"
+              description="Automatically launch your default browser when starting NexusTavern in standalone mode"
+              checked={Boolean(sys.autoOpenBrowser)}
+              onToggle={(autoOpenBrowser) => patchSys({ autoOpenBrowser })}
+            />
+          </SettingsGroup>
+        </>
+      )}
+
+      {show('system-performance') && (
+        <SettingsGroup title="GPU & Motion Efficiency" icon="gauge">
+          <SettingsCard
+            icon="cpu"
+            title="Low-GPU Mode"
+            description="Disables the pearlescent shader, frosted backdrop-blur filters, and heavy compositing for higher FPS and lower battery drain"
+            checked={Boolean(sys.lowGpu)}
+            onToggle={(lowGpu) => patchSys({ lowGpu })}
+          />
+          <SettingsCard
+            icon="eye"
+            title="Reduced Motion"
+            description="Disable non-essential UI animations and floating avatar motion"
+            checked={Boolean(config.reducedMotion)}
+            onToggle={(reducedMotion) => updateConfig({ reducedMotion })}
+          />
+        </SettingsGroup>
+      )}
+
+      {show('system-backup') && (
+        <>
+          <SettingsGroup title="Workspace Configuration Archive" icon="database">
+            <SettingsCard
+              icon="save"
+              title="Export or Restore Settings JSON"
+              description="Bundles customization.json and custom theme presets (cards, chats, and API keys stay untouched)"
+              wrapNarrow
+              control={
+                <div className="bb-cust-toolbar">
+                  <Button
+                    variant="b1"
+                    size="sm"
+                    emphasis="filled"
+                    icon="download"
+                    onClick={handleExportWorkspaceBackup}
+                  >
+                    Export Backup
+                  </Button>
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="upload"
+                    disabled={importingBackup}
+                    onClick={() => backupInputRef.current?.click()}
+                  >
+                    {importingBackup ? 'Importing...' : 'Import Backup'}
+                  </Button>
+                  <input
+                    ref={backupInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    hidden
+                    onChange={handleImportWorkspaceFile}
+                  />
+                </div>
+              }
+            />
+
+            {serverStatus?.storage && (
+              <SettingsCard
+                icon="folder"
+                title="SillyTavern-Compatible Data Directories"
+                description="Verified local user-data folders on disk"
+                badge={
+                  <Badge variant="tonal" size="sm" mono>
+                    {serverStatus.storage.readyDirectories}/{serverStatus.storage.totalDirectories} ready
+                  </Badge>
+                }
+              />
+            )}
+          </SettingsGroup>
+
+          <SettingsGroup title="Onboarding & Factory Defaults" icon="refresh">
+            {onOpenWelcomeGuide && (
+              <SettingsCard
+                icon="bookOpen"
+                title="Welcome & Migration Guide"
+                description="Reopen the interactive onboarding & SillyTavern import assistant"
+                control={
+                  <Button variant="b2" size="sm" icon="bookOpen" onClick={onOpenWelcomeGuide}>
+                    Open Guide
+                  </Button>
+                }
+              />
             )}
 
-            <div className="bb-cust-toolbar">
-              {isHostPc && onToggleTunnelWithToast && (
-                <Button
-                  variant="b1"
-                  size="sm"
-                  emphasis="filled"
-                  icon={tunnelActive ? 'stopCircle' : 'link'}
-                  disabled={tunnelBusy}
-                  onClick={() => onToggleTunnelWithToast(false)}
-                >
-                  {tunnelActive ? 'Stop Tunnel' : 'Enable Mobile Tunnel'}
-                </Button>
-              )}
-              {isHostPc && tunnelActive && onToggleTunnelWithToast && (
-                <Button
-                  variant="b2"
-                  size="sm"
-                  icon="key"
-                  disabled={tunnelBusy}
-                  onClick={() => onToggleTunnelWithToast(true)}
-                >
-                  Rotate Key
-                </Button>
-              )}
-              {onOpenQrModal && (
-                <Button variant="b2" size="sm" icon="qr" onClick={onOpenQrModal}>
-                  QR &amp; Pairing
-                </Button>
-              )}
-              {onRefreshStatus && (
+            <SettingsCard
+              icon="refresh"
+              title="Reset All Workspace Settings"
+              description="Restore Appearance, Chat & AI, and System options to factory baseline"
+              control={
                 <Button
                   variant="b2"
                   size="sm"
                   icon="refresh"
-                  disabled={tunnelBusy}
-                  onClick={onRefreshStatus}
+                  onClick={() => setConfirmResetAllOpen(true)}
                 >
-                  Refresh
+                  Reset All
                 </Button>
-              )}
-            </div>
-
-            {!isHostPc && (
-              <span className="bb-caption-text">
-                Connected from a remote or LAN client — starting/stopping the SSH tunnel is
-                restricted to the host PC.
-              </span>
-            )}
-          </div>
-
-          <div className="bb-cust-subcard">
-            <div className="bb-cust-subcard__head">
-              <span className="bb-cust-subcard__title">Host PC LAN Addresses</span>
-              <Badge variant="neutral" mono>
-                {lanList.length} {lanList.length === 1 ? 'adapter' : 'adapters'}
-              </Badge>
-            </div>
-
-            {lanList.length > 0 ? (
-              <div className="bb-cust-net-list">
-                {lanList.map((item) => {
-                  const { displayUrl, copyUrl } = resolvePreferredLanUrls(item, serverStatus);
-                  return (
-                    <div
-                      key={`${item.interface}-${item.address}`}
-                      className="bb-cust-net-row"
-                    >
-                      <div className="bb-cust-net-row__meta">
-                        <span className="bb-cust-net-row__label">{item.interface}</span>
-                        <code className="bb-cust-net-row__url">{displayUrl}</code>
-                      </div>
-                      <Button
-                        variant="b2"
-                        size="sm"
-                        icon="copy"
-                        onClick={() => handleCopyUrl(copyUrl, 'authorized LAN link')}
-                      >
-                        Copy
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <span className="bb-caption-text">
-                {serverStatus
-                  ? 'No active private LAN IPv4 interfaces detected on the host.'
-                  : 'Reading network status from NexusTavern Server...'}
-              </span>
-            )}
-          </div>
-
-          <Switch
-            checked={sys.autoOpenBrowser}
-            onChange={(autoOpenBrowser) => patchSys({ autoOpenBrowser })}
-            label="Auto-Open Browser on Startup"
-            description="Automatically launch your default browser when starting NexusTavern in standalone mode"
-          />
-        </FolderCard>
-      )}
-
-      {show('system-performance') && (
-        <FolderCard
-          title="Performance & Hardware"
-          subtitle="GPU compositing, backdrop blur & battery efficiency"
-          icon="sliders"
-          forceOpen={forceOpen}
-        >
-          <Switch
-            checked={sys.lowGpu}
-            onChange={(lowGpu) => patchSys({ lowGpu })}
-            label="Low-GPU Mode"
-            description="Disables the pearlescent shader, frosted backdrop-blur filters, and heavy compositing effects for smoother frame rates and lower battery drain"
-          />
-        </FolderCard>
-      )}
-
-      {show('system-backup') && (
-        <FolderCard
-          title="Workspace Backup & Onboarding"
-          subtitle="Export/import full settings & custom themes JSON or reopen Welcome Guide"
-          icon="folder"
-          forceOpen={forceOpen}
-        >
-          <p className="bb-caption-text">
-            Backups bundle your entire <code>customization.json</code> configuration together with
-            all custom theme presets. Character cards, chat logs, and API keys remain untouched.
-          </p>
-
-          <div className="bb-cust-toolbar">
-            <Button
-              variant="b1"
-              size="sm"
-              emphasis="filled"
-              icon="download"
-              onClick={handleExportWorkspaceBackup}
-            >
-              Export Backup
-            </Button>
-            <Button
-              variant="b2"
-              size="sm"
-              icon="upload"
-              disabled={importingBackup}
-              onClick={() => backupInputRef.current?.click()}
-            >
-              {importingBackup ? 'Importing...' : 'Import Backup'}
-            </Button>
-            {onOpenWelcomeGuide && (
-              <Button
-                variant="b2"
-                size="sm"
-                icon="bookOpen"
-                onClick={onOpenWelcomeGuide}
-              >
-                Show Welcome Guide
-              </Button>
-            )}
-            <Button
-              variant="b2"
-              size="sm"
-              icon="refresh"
-              onClick={() => setConfirmResetAllOpen(true)}
-            >
-              Reset All Settings
-            </Button>
-            <input
-              ref={backupInputRef}
-              type="file"
-              accept=".json,application/json"
-              hidden
-              onChange={handleImportWorkspaceFile}
+              }
             />
-          </div>
-
-          {serverStatus?.storage && (
-            <div className="bb-cust-storage-note">
-              <span>
-                Data Directories: <strong>{serverStatus.storage.readyDirectories}</strong> /{' '}
-                {serverStatus.storage.totalDirectories} SillyTavern-compatible folders ready
-              </span>
-            </div>
-          )}
-        </FolderCard>
+          </SettingsGroup>
+        </>
       )}
 
       <Modal

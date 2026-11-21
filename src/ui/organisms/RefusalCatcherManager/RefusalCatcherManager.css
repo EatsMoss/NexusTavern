@@ -44,6 +44,32 @@
   overflow: visible;
 }
 
+.bb-rc-sheet.is-subscreen .bb-rc-status-bar,
+.bb-rc-sheet.is-subscreen .bb-rc-fallback-box {
+  padding: 8px 2px 12px;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+}
+
+.bb-rc-sheet.is-subscreen .bb-rc-item {
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  padding: 6px 4px;
+}
+
+.bb-rc-sheet.is-subscreen .bb-rc-item:last-child {
+  border-bottom-color: transparent;
+}
+
+.bb-rc-sheet.is-subscreen .bb-rc-item:hover {
+  background: transparent;
+  border-bottom-color: var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+}
+
 .bb-rc-sheet.is-disabled .bb-rc-sheet__body {
   opacity: 0.64;
 }
@@ -415,7 +441,12 @@
 .bb-rc-plugins-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
+  padding: 6px 6px 14px;
+}
+
+.bb-rc-plugins-stack .bb-module-nav-card {
+  padding: 14px 6px;
 }
 
 @media (max-width: 767px) {

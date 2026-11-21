@@ -59,6 +59,10 @@ import {
   ThemePresetCard,
   PanelScreenHeader,
   ModuleNavCard,
+  SettingsGroup,
+  SettingsCard,
+  SettingsExpander,
+  SettingsSubRow,
   PopoverSheet,
 } from '@ui/index.js';
 
@@ -1435,7 +1439,7 @@ export function AtomsMoleculesShowcase() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-            <Badge variant="tonal" mono>0.5.0-beta.1</Badge>
+            <Badge variant="tonal" mono>0.5.1-beta</Badge>
             <Badge variant="neutral">Neutral Pill</Badge>
             <Badge variant="outlined" icon="tags">Outlined</Badge>
             <Badge variant="tonal" size="md" icon="sparkles">M3 Badge MD</Badge>
@@ -1891,6 +1895,31 @@ export function AtomsMoleculesShowcase() {
               }
             />
           </div>
+
+          <SettingsGroup title="Windows 11 + M3 Settings Cards & Expanders" icon="settings">
+            <SettingsCard
+              icon="gauge"
+              title="Low-GPU Compositing Mode"
+              description="Disables frosted backdrop blur and heavy shaders for smoother battery life"
+              checked={tileChecked}
+              onToggle={setTileChecked}
+            />
+            <SettingsExpander
+              icon="bolt"
+              title="Ephemeral Prompt Caching"
+              description="Anthropic & OpenRouter token saver with rolling history breakpoints"
+              checked={promptCacheEnabled}
+              onToggle={setPromptCacheEnabled}
+            >
+              <SettingsSubRow
+                icon="sparkles"
+                title="Cache System & Character Prefix"
+                description="Pin static scenario instructions in upstream KV cache"
+                checked={streamingEnabled}
+                onToggle={setStreamingEnabled}
+              />
+            </SettingsExpander>
+          </SettingsGroup>
         </div>
       </FolderCard>
 

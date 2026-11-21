@@ -30,15 +30,12 @@ export function MobileWorkspaceHub({
   if (subScreen === 'settings') {
     return (
       <div className="bb-mobile-pane bb-mobile-pane--settings">
-        <PanelScreenHeader
-          title="Settings & Themes"
-          subtitle="Appearance, Chat & AI, LAN & Backup"
-          icon="settings"
-          backLabel="Back to Workspace"
-          onBack={() => onChangeSubScreen(null)}
-        />
         <div className="bb-mobile-pane__fill">
-          <LeftTomeContent {...leftTomeSharedProps} leftTab="usersettings" />
+          <LeftTomeContent
+            {...leftTomeSharedProps}
+            leftTab="usersettings"
+            onBackToWorkspace={() => onChangeSubScreen(null)}
+          />
         </div>
       </div>
     );

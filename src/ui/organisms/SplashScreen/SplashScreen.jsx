@@ -4,7 +4,7 @@ import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicat
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import './SplashScreen.css';
 
-export const APP_VERSION = '0.5.0-beta.1';
+export const APP_VERSION = '0.5.1-beta';
 
 /**
  * Lightweight frameless M3 Splash Screen for NexusTavern.

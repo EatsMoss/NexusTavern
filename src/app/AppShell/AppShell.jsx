@@ -878,7 +878,6 @@ export function AppShell({
       onRefreshStatus={onRefreshStatus}
       onToggleTunnelWithToast={handleToggleTunnelWithToast}
       onRotatePairingKeyWithToast={handleRotatePairingKeyWithToast}
-      customization={customization}
       onNotifyToast={(message, tone = 'info') => pushToast({ message, tone })}
     />
   );

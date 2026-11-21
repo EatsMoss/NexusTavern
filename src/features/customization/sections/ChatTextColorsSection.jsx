@@ -3,7 +3,7 @@ import { CHAT_TEXT_CARDS } from '@core/customization/customizationDefaults.js';
 import { hexToRgba } from '@core/customization/paletteEngine.js';
 import {
   Button,
-  FolderCard,
+  SettingsGroup,
   TextColorCard,
 } from '@ui/index.js';
 
@@ -81,7 +81,7 @@ function renderLivePreviewSample(card, resolved) {
   );
 }
 
-export function ChatTextColorsSection({ customization, forceOpen = false }) {
+export function ChatTextColorsSection({ customization }) {
   const { config, derivedPalette, effectiveChatText, updateConfig } = customization;
   const autoPal = derivedPalette.chatTextPalette;
   const swatches = config.portraitPalette?.swatches || undefined;
@@ -97,12 +97,9 @@ export function ChatTextColorsSection({ customization, forceOpen = false }) {
   };
 
   return (
-    <FolderCard
-      title="RP Chat Text Colors"
-      subtitle="8 live-preview prose slots (quotes & apostrophes without underline)"
+    <SettingsGroup
+      title="RP Prose & Dialogue Color Slots"
       icon="font"
-      defaultOpen={false}
-      forceOpen={forceOpen}
       actions={
         hasManualCard ? (
           <Button variant="b2" size="sm" icon="sparkles" onClick={resetAllToAuto}>
@@ -115,7 +112,6 @@ export function ChatTextColorsSection({ customization, forceOpen = false }) {
         {CHAT_TEXT_CARDS.map((card) => {
           const isAuto = config.chatTextAuto?.[card.key] !== false;
           const isPair = card.type === 'pair';
-          const isLeadProse = card.key === 'text';
 
           const handleToggleAuto = (nextAuto) => {
             if (nextAuto) {
@@ -140,9 +136,10 @@ export function ChatTextColorsSection({ customization, forceOpen = false }) {
               <TextColorCard
                 key={card.key}
                 type="text"
-                fullSpan={isLeadProse}
+                horizontal
+                fullSpan
                 title={card.label}
-                subtitle={isLeadProse ? card.hint : undefined}
+                subtitle={card.hint}
                 hint={card.hint}
                 isAuto={isAuto}
                 onToggleAuto={handleToggleAuto}
@@ -166,6 +163,7 @@ export function ChatTextColorsSection({ customization, forceOpen = false }) {
             <TextColorCard
               key={card.key}
               type="pair"
+              horizontal
               fullSpan
               title={card.label}
               subtitle={card.hint}
@@ -214,7 +212,7 @@ export function ChatTextColorsSection({ customization, forceOpen = false }) {
           );
         })}
       </div>
-    </FolderCard>
+    </SettingsGroup>
   );
 }
 

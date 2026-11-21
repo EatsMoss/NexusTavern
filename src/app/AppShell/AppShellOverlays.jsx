@@ -42,7 +42,6 @@ export function AppShellOverlays({
   onRefreshStatus,
   onToggleTunnelWithToast,
   onRotatePairingKeyWithToast,
-  customization,
   onNotifyToast,
 }) {
   const {
@@ -123,12 +122,6 @@ export function AppShellOverlays({
         onToggleTunnel={onToggleTunnelWithToast}
         onRotateKey={onRotatePairingKeyWithToast}
         onRefreshStatus={onRefreshStatus}
-        autoOpenBrowser={customization?.config?.system?.autoOpenBrowser !== false}
-        onChangeAutoOpenBrowser={
-          customization?.updateConfig
-            ? (val) => customization.updateConfig({ system: { autoOpenBrowser: val } })
-            : undefined
-        }
         onNotify={onNotifyToast}
       />
 
