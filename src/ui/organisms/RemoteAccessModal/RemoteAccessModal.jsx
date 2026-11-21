@@ -26,7 +26,7 @@ async function copyTextSafe(text) {
   return true;
 }
 
-function resolveDefaultPortMode(serverStatus) {
+function resolveDefaultLanPortMode(serverStatus) {
   if (typeof window !== 'undefined') {
     const curPort = Number(window.location.port);
     if (curPort && curPort === Number(serverStatus?.clientPort)) {
@@ -68,11 +68,13 @@ export function RemoteAccessModal({
     tunnelActive || lanList.length === 0 ? 'tunnel' : 'lan',
   );
   const [selectedAdapterIdx, setSelectedAdapterIdx] = useState(0);
-  const [portMode, setPortMode] = useState(() => resolveDefaultPortMode(serverStatus));
+  const [lanPortMode, setLanPortMode] = useState(() =>
+    resolveDefaultLanPortMode(serverStatus),
+  );
 
   useEffect(() => {
     if (!open) return;
-    setPortMode(resolveDefaultPortMode(serverStatus));
+    setLanPortMode(resolveDefaultLanPortMode(serverStatus));
     if (tunnelActive || tunnel?.status === 'starting') {
       setMode('tunnel');
     } else if (lanList.length > 0) {
@@ -83,18 +85,18 @@ export function RemoteAccessModal({
   const safeAdapterIdx =
     lanList.length > 0 ? Math.min(selectedAdapterIdx, lanList.length - 1) : 0;
   const activeLan = lanList[safeAdapterIdx] || null;
-  const targetPort = portMode === 'dev' ? clientPort : serverPort;
+  const lanTargetPort = lanPortMode === 'dev' ? clientPort : serverPort;
 
   const lanBaseUrl = activeLan
-    ? portMode === 'dev' ? activeLan.devUrl : activeLan.serverUrl
+    ? lanPortMode === 'dev' ? activeLan.devUrl : activeLan.serverUrl
     : '';
   const lanPairingUrl = activeLan
-    ? portMode === 'dev'
+    ? lanPortMode === 'dev'
       ? activeLan.authorizedDevUrl || activeLan.devUrl
       : activeLan.authorizedServerUrl || activeLan.serverUrl
     : '';
   const lanQrSvg = activeLan
-    ? portMode === 'dev' ? activeLan.devQrSvg : activeLan.serverQrSvg
+    ? lanPortMode === 'dev' ? activeLan.devQrSvg : activeLan.serverQrSvg
     : null;
 
   const tunnelPublicUrl = tunnel?.publicUrl || tunnel?.url || '';
@@ -106,9 +108,9 @@ export function RemoteAccessModal({
       lanList.map((item, idx) => ({
         value: String(idx),
         label: `${item.interface} (${item.address})`,
-        meta: `:${targetPort}`,
+        meta: `:${lanTargetPort}`,
       })),
-    [lanList, targetPort],
+    [lanList, lanTargetPort],
   );
 
   const handleCopy = async (text, label) => {
@@ -169,11 +171,11 @@ export function RemoteAccessModal({
               safeAdapterIdx={safeAdapterIdx}
               onSelectAdapterIdx={setSelectedAdapterIdx}
               showPortSelector={showPortSelector}
-              portMode={portMode}
-              onChangePortMode={setPortMode}
+              portMode={lanPortMode}
+              onChangePortMode={setLanPortMode}
               serverPort={serverPort}
               clientPort={clientPort}
-              targetPort={targetPort}
+              targetPort={lanTargetPort}
               lanBaseUrl={lanBaseUrl}
               lanPairingUrl={lanPairingUrl}
               lanQrSvg={lanQrSvg}
@@ -188,12 +190,12 @@ export function RemoteAccessModal({
               tunnelQrSvg={tunnelQrSvg}
               tunnelPublicUrl={tunnelPublicUrl}
               tunnelPairingUrl={tunnelPairingUrl}
-              showPortSelector={showPortSelector}
-              portMode={portMode}
-              onChangePortMode={setPortMode}
+              showPortSelector={false}
+              portMode="server"
+              onChangePortMode={() => {}}
               serverPort={serverPort}
               clientPort={clientPort}
-              targetPort={targetPort}
+              targetPort={serverPort}
               isHostPc={isHostPc}
               onToggleTunnel={onToggleTunnel}
               onCopy={handleCopy}

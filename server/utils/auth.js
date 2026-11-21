@@ -1,34 +1,81 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
+import { NEXUSTAVERN_PAIRING_SECRET_FILE } from './paths.js';
 
 /**
  * 256-bit (32 bytes = 64 hex chars) Master Key for Mobile QR E2EE & Auth.
  * Transmitted ONLY optically via QR URL fragment (#bbkey=...), so the tunnel
  * intermediary server never sees this key in HTTP requests.
+ * Persisted in private `.nexustavern/pairing-secret.json` so server restarts
+ * (e.g. `node --watch-path=server`) do not unexpectedly invalidate paired phones.
  */
 let masterKeyHex = '';
 let masterKeyBuffer = null;
 let derivedAuthIdHex = '';
 let derivedAuthIdBuffer = null;
 
-function applyMasterKeyHex(nextHex) {
-  masterKeyHex = nextHex;
-  masterKeyBuffer = Buffer.from(nextHex, 'hex');
+function isValidHexKey(val) {
+  return typeof val === 'string' && /^[a-f0-9]{64}$/i.test(val.trim());
+}
+
+function persistMasterKeyToDisk(hex) {
+  try {
+    const dir = path.dirname(NEXUSTAVERN_PAIRING_SECRET_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const tmpFile = `${NEXUSTAVERN_PAIRING_SECRET_FILE}.tmp`;
+    fs.writeFileSync(
+      tmpFile,
+      JSON.stringify({ masterKeyHex: hex, updatedAt: new Date().toISOString() }, null, 2),
+      { encoding: 'utf8', mode: 0o600 },
+    );
+    fs.renameSync(tmpFile, NEXUSTAVERN_PAIRING_SECRET_FILE);
+  } catch {
+    // Fallback to in-memory key if disk is read-only
+  }
+}
+
+function loadOrCreateMasterKeyHex() {
+  try {
+    if (fs.existsSync(NEXUSTAVERN_PAIRING_SECRET_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(NEXUSTAVERN_PAIRING_SECRET_FILE, 'utf8'));
+      if (isValidHexKey(raw?.masterKeyHex)) {
+        return raw.masterKeyHex.trim().toLowerCase();
+      }
+    }
+  } catch {
+    // Regenerate below if corrupted
+  }
+  const fresh = crypto.randomBytes(32).toString('hex');
+  persistMasterKeyToDisk(fresh);
+  return fresh;
+}
+
+function applyMasterKeyHex(nextHex, persist = false) {
+  const normalized = String(nextHex).trim().toLowerCase();
+  masterKeyHex = normalized;
+  masterKeyBuffer = Buffer.from(normalized, 'hex');
   derivedAuthIdHex = crypto
     .createHash('sha256')
-    .update(`bb-auth-v1:${nextHex}`, 'utf8')
+    .update(`bb-auth-v1:${normalized}`, 'utf8')
     .digest('hex');
   derivedAuthIdBuffer = Buffer.from(derivedAuthIdHex, 'utf8');
+  if (persist) {
+    persistMasterKeyToDisk(normalized);
+  }
   return masterKeyHex;
 }
 
-applyMasterKeyHex(crypto.randomBytes(32).toString('hex'));
+applyMasterKeyHex(loadOrCreateMasterKeyHex(), false);
 
 export function getMasterKeyHex() {
   return masterKeyHex;
 }
 
 export function rotateMasterKey() {
-  return applyMasterKeyHex(crypto.randomBytes(32).toString('hex'));
+  return applyMasterKeyHex(crypto.randomBytes(32).toString('hex'), true);
 }
 
 /**

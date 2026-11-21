@@ -17,6 +17,7 @@ import { customizationRouter } from './routes/customization.js';
 import { readCustomizationConfig } from './services/customizationStore.js';
 import { getLanAddresses } from './utils/network.js';
 import { securityGuard } from './utils/auth.js';
+import { httpCompressionMiddleware } from './utils/httpCompression.js';
 import { getTunnelStatus } from './services/tunnel.js';
 import { recordConsoleLog } from './services/consoleLogger.js';
 import {
@@ -66,7 +67,7 @@ function isPrivateLanIpv4(hostname) {
   return false;
 }
 
-function isAllowedOrigin(rawOrigin) {
+function isAllowedOrigin(rawOrigin, req = null) {
   if (!rawOrigin) return true;
   const normalized = String(rawOrigin).trim().replace(/\/+$/, '').toLowerCase();
   if (!normalized || normalized === 'null') return false;
@@ -86,6 +87,17 @@ function isAllowedOrigin(rawOrigin) {
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return false;
+  }
+
+  // Allow same-origin POST/PUT requests when the browser's Origin host matches the request Host / X-Forwarded-Host
+  if (req && req.headers) {
+    const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    if (reqHost && parsed.host.toLowerCase() === reqHost) {
+      return true;
+    }
   }
 
   const hostname = parsed.hostname;
@@ -115,7 +127,7 @@ ensureUserDirectories();
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && !isAllowedOrigin(origin)) {
+  if (origin && !isAllowedOrigin(origin, req)) {
     return res.status(403).json({
       ok: false,
       error: 'Cross-origin request blocked by NexusTavern Zero-Trust CORS policy.',
@@ -133,6 +145,7 @@ app.use(
     allowedHeaders: ['Content-Type', 'X-BB-Auth', 'X-BB-E2EE'],
   }),
 );
+app.use(httpCompressionMiddleware);
 app.use(express.json({ limit: '50mb' }));
 app.use(securityGuard);
 
@@ -196,44 +209,47 @@ app.use('/api/st-import', stImportRouter);
 app.use('/api/customization', customizationRouter);
 app.use('/api/thumbnails', thumbnailsRouter);
 
-// Serve built frontend in production / standalone mode
-if (fs.existsSync(DIST_DIR)) {
-  const assetsDir = path.join(DIST_DIR, 'assets');
-  if (fs.existsSync(assetsDir)) {
-    app.use(
-      '/assets',
-      express.static(assetsDir, {
-        immutable: true,
-        maxAge: '1y',
-        fallthrough: false,
-      }),
-    );
-  }
-
-  app.use(
-    express.static(DIST_DIR, {
-      etag: false,
-      lastModified: false,
-      setHeaders(res, filePath) {
-        if (filePath.endsWith('.html')) {
-          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        }
-      },
-    }),
-  );
-
-  app.get('/{*splat}', (req, res, next) => {
-    if (
-      req.path.startsWith('/api') ||
-      req.path.startsWith('/user-data') ||
-      req.path.startsWith('/assets/')
-    ) {
-      return next();
+// Serve built frontend in production / standalone & remote tunnel mode
+// Mounted unconditionally so on-demand `ensureFreshDistBuild()` works without restarting Express
+const distAssetsDir = path.join(DIST_DIR, 'assets');
+const staticAssetsMiddleware = express.static(distAssetsDir, {
+  immutable: true,
+  maxAge: '1y',
+  fallthrough: false,
+});
+const staticRootMiddleware = express.static(DIST_DIR, {
+  etag: false,
+  lastModified: false,
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.sendFile(path.join(DIST_DIR, 'index.html'));
-  });
-}
+  },
+});
+
+app.use('/assets', (req, res, next) => {
+  if (!fs.existsSync(distAssetsDir)) return next();
+  return staticAssetsMiddleware(req, res, next);
+});
+
+app.use((req, res, next) => {
+  if (!fs.existsSync(DIST_DIR)) return next();
+  return staticRootMiddleware(req, res, next);
+});
+
+app.get('/{*splat}', (req, res, next) => {
+  const distIndex = path.join(DIST_DIR, 'index.html');
+  if (
+    !fs.existsSync(distIndex) ||
+    req.path.startsWith('/api') ||
+    req.path.startsWith('/user-data') ||
+    req.path.startsWith('/assets/')
+  ) {
+    return next();
+  }
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  return res.sendFile(distIndex);
+});
 
 app.listen(PORT, HOST, () => {
   const lanList = getLanAddresses();

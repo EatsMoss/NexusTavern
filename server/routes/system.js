@@ -20,6 +20,7 @@ import {
   buildPairingUrl,
   generateQrSvg,
   refreshActiveTunnelPairing,
+  ensureFreshDistBuild,
 } from '../services/tunnel.js';
 import { readSession, saveSession } from '../services/sessionStore.js';
 import {
@@ -111,14 +112,19 @@ systemRouter.post('/tunnel/start', async (req, res) => {
   try {
     const serverPort = Number(process.env.NEXUSTAVERN_SERVER_PORT) || 8088;
     const clientPort = Number(process.env.NEXUSTAVERN_CLIENT_PORT) || 5173;
-    const hasDistBuild = fs.existsSync(path.join(DIST_DIR, 'index.html'));
     const requestedPort = Number(req.body?.targetPort);
     const allowedPorts = new Set([serverPort, clientPort]);
-    const effectivePort = allowedPorts.has(requestedPort)
-      ? requestedPort
-      : hasDistBuild
-        ? serverPort
-        : clientPort;
+
+    // Default internet SSH tunnels to `serverPort` (8088) serving compressed `dist/` bundles
+    // instead of unbundled Vite Dev Server (`5173`), which stalls mobile browsers with ~400 ESM requests.
+    let effectivePort = allowedPorts.has(requestedPort) ? requestedPort : serverPort;
+
+    if (effectivePort === serverPort) {
+      const distReady = await ensureFreshDistBuild();
+      if (!distReady && !fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
+        effectivePort = clientPort;
+      }
+    }
 
     const rotate = Boolean(req.body?.rotateToken);
     const status = await startTunnel(effectivePort, rotate);

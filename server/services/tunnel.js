@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFile, execFileSync } from 'node:child_process';
 import QRCode from 'qrcode';
 import {
   getMasterKeyHex,
   getDerivedAuthId,
   rotateMasterKey,
 } from '../utils/auth.js';
-import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { DEFAULT_USER_DIR, DIST_DIR, ROOT_DIR } from '../utils/paths.js';
 
 const ANSI_ESCAPE_REGEX = /\x1B\[[0-9;]*[a-zA-Z]/g;
 const LHR_URL_REGEX = /https:\/\/[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.lhr\.life\b/i;
@@ -262,6 +262,84 @@ function spawnSshTunnel(targetPort) {
       }
     }, 12000);
   });
+}
+
+function findNewestSourceMtimeMs(dirPath) {
+  let maxMs = 0;
+  try {
+    const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      const fullPath = path.join(dirPath, entry.name);
+      if (entry.isDirectory()) {
+        const subMax = findNewestSourceMtimeMs(fullPath);
+        if (subMax > maxMs) maxMs = subMax;
+      } else if (entry.isFile()) {
+        const mtime = fs.statSync(fullPath).mtimeMs;
+        if (mtime > maxMs) maxMs = mtime;
+      }
+    }
+  } catch {
+    // ignore missing folders
+  }
+  return maxMs;
+}
+
+let inFlightDistBuildPromise = null;
+
+/**
+ * Ensures `dist/` exists and reflects the latest `index.html` & `src/` files before
+ * exposing the standalone server over an external SSH tunnel.
+ * Forwarding Vite Dev Server (`:5173`) over `localhost.run` causes ~400 unbundled module
+ * waterfall requests and HMR WebSocket reload loops on smartphones; serving `dist/`
+ * from `:8088` delivers 6 compressed chunks in ~1 second.
+ */
+export async function ensureFreshDistBuild() {
+  if (inFlightDistBuildPromise) {
+    return inFlightDistBuildPromise;
+  }
+
+  const distIndexPath = path.join(DIST_DIR, 'index.html');
+  let distMtimeMs = 0;
+  try {
+    if (fs.existsSync(distIndexPath)) {
+      distMtimeMs = fs.statSync(distIndexPath).mtimeMs;
+    }
+  } catch {
+    distMtimeMs = 0;
+  }
+
+  const rootIndexPath = path.join(ROOT_DIR, 'index.html');
+  const rootIndexMtime = fs.existsSync(rootIndexPath) ? fs.statSync(rootIndexPath).mtimeMs : 0;
+  const newestSrcMtime = Math.max(rootIndexMtime, findNewestSourceMtimeMs(path.join(ROOT_DIR, 'src')));
+
+  // Rebuild only if `dist/index.html` is missing or older than source edits (> 1s tolerance)
+  if (distMtimeMs > 0 && newestSrcMtime <= distMtimeMs + 1000) {
+    return true;
+  }
+
+  const viteCliPath = path.join(ROOT_DIR, 'node_modules', 'vite', 'bin', 'vite.js');
+  if (!fs.existsSync(viteCliPath)) {
+    return distMtimeMs > 0;
+  }
+
+  inFlightDistBuildPromise = new Promise((resolve) => {
+    execFile(
+      process.execPath,
+      [viteCliPath, 'build'],
+      { cwd: ROOT_DIR, windowsHide: true, timeout: 90_000 },
+      (err) => {
+        inFlightDistBuildPromise = null;
+        if (err) {
+          resolve(fs.existsSync(distIndexPath));
+          return;
+        }
+        resolve(true);
+      },
+    );
+  });
+
+  return inFlightDistBuildPromise;
 }
 
 export async function startTunnel(targetPort = 8088, rotateToken = false) {
