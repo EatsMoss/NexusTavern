@@ -25,9 +25,22 @@ const VALID_LAYOUT_MODES = ['grid', 'list'];
 const VALID_SORTS = ['recent', 'az'];
 const VALID_ENTITIES = ['scenarios', 'pinned', 'groups', 'tags'];
 
-export const CARD_SIZE_MIN = 64;
+export const CARD_SIZE_MIN = 56;
 export const CARD_SIZE_MAX = 150;
 export const CARD_SIZE_DEFAULT = 88;
+
+export const CARD_SIZE_PRESETS = {
+  small: 60,
+  medium: 74,
+  big: 88,
+};
+
+export function resolveCardSizePreset(px) {
+  const num = Number(px) || CARD_SIZE_DEFAULT;
+  if (num <= 67) return 'small';
+  if (num <= 81) return 'medium';
+  return 'big';
+}
 
 function readStored(key, allowed, fallback) {
   if (typeof localStorage === 'undefined') return fallback;
@@ -39,11 +52,24 @@ function readStored(key, allowed, fallback) {
   }
 }
 
+function readStoredCardSize() {
+  if (typeof localStorage === 'undefined') return CARD_SIZE_DEFAULT;
+  try {
+    const raw = Number(localStorage.getItem(STORAGE_KEYS.cardSize));
+    if (Number.isFinite(raw) && raw >= CARD_SIZE_MIN && raw <= CARD_SIZE_MAX) {
+      return Math.round(raw);
+    }
+  } catch {
+    // ignore
+  }
+  return CARD_SIZE_DEFAULT;
+}
+
 export function useCharacterGallery() {
   const [query, setQuery] = useState('');
   const [chipState, setChipState] = useState({}); // { [tagId]: 'or'|'and'|'not' }
   const [cols, setCols] = useState(() => readStored(STORAGE_KEYS.cols, VALID_COLS, '5'));
-  const [cardSize, setCardSizeState] = useState(CARD_SIZE_DEFAULT);
+  const [cardSize, setCardSizeState] = useState(readStoredCardSize);
   // Card aspect ratio selection is currently disabled; lock cards to 2:3 portrait.
   const [aspect, setAspectState] = useState('portrait');
   const [layoutMode, setLayoutModeState] = useState(() =>
@@ -95,7 +121,14 @@ export function useCharacterGallery() {
     setCardSizeState(clamped);
   }, []);
 
-  // Persist the layout preferences only when they actually change.
+  const setCardSizePreset = useCallback((presetKey) => {
+    const targetPx = CARD_SIZE_PRESETS[presetKey];
+    if (targetPx) {
+      setCardSizeState(targetPx);
+    }
+  }, []);
+
+  const cardSizePreset = useMemo(() => resolveCardSizePreset(cardSize), [cardSize]);
   const firstRunRef = useRef(true);
   useEffect(() => {
     if (firstRunRef.current) {
@@ -179,6 +212,8 @@ export function useCharacterGallery() {
     setCols,
     cardSize,
     setCardSize,
+    cardSizePreset,
+    setCardSizePreset,
     aspect,
     setAspect,
     layoutMode,

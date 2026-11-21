@@ -9,6 +9,19 @@
   flex-shrink: 0;
 }
 
+.bb-popover-sheet__trigger--ghost.bb-m3-btn,
+.bb-popover-sheet__trigger--ghost.bb-m3-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.bb-popover-sheet__trigger--ghost.is-ghost-active.bb-m3-btn,
+.bb-popover-sheet__trigger--ghost.is-ghost-active.bb-m3-btn:hover:not(:disabled) {
+  background: transparent;
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
 .bb-popover-sheet__surface {
   z-index: 9985;
   display: flex;

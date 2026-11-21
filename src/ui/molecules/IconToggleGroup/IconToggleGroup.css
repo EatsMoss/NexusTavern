@@ -92,6 +92,13 @@
   transition: color 140ms ease, opacity 140ms ease;
 }
 
+.bb-icon-toggle-btn--ghost.bb-icon-toggle-btn--sm {
+  width: var(--bb-control-height-sm);
+  height: var(--bb-control-height-sm);
+  min-width: var(--bb-control-height-sm);
+  min-height: var(--bb-control-height-sm);
+}
+
 .bb-icon-toggle-btn--ghost:hover:not(:disabled):not(.is-active) {
   background: transparent;
   border-color: transparent;

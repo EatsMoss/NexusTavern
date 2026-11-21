@@ -17,7 +17,6 @@ import {
   TagPicker,
   FilterChipStrip,
   IconToggleButton,
-  KebabMenu,
   Icon,
   SafeImage,
   CharacterCardTile,
@@ -317,7 +316,7 @@ export function CharacterTome({
   multiSelectActive = false,
   multiSelectedIds = [],
   onToggleMultiSelect,
-  onToggleMultiSelectMode,
+  onToggleMultiSelectMode: _onToggleMultiSelectMode,
   onSelectAllResults,
   onClearMultiSelect,
   onExitMultiSelect,
@@ -1147,57 +1146,38 @@ export function CharacterTome({
 
           {onOpenCreateModal && (
             <Button
-              variant="b2"
+              variant="b1"
+              emphasis="filled"
               size="md"
-              icon="plus"
+              icon="cardPortraitPlus"
               title="Create a new character"
               aria-label="Create a new character"
               onClick={() => onOpenCreateModal('create')}
             />
           )}
 
-          <KebabMenu
-            size="md"
-            align="right"
-            title="Library actions"
-            items={[
-              onDropImportFiles && {
-                id: 'import-cards',
-                label: 'Import Cards (.png / .json)...',
-                icon: 'upload',
-                onClick: () => importFileInputRef.current?.click(),
-              },
-              gallery.entityFilter !== 'tags' &&
-                onToggleMultiSelectMode && {
-                  id: 'toggle-select',
-                  label: multiSelectActive ? 'Exit Multi-Select' : 'Select Multiple',
-                  icon: 'selectAll',
-                  active: multiSelectActive,
-                  onClick: () => onToggleMultiSelectMode(!multiSelectActive),
-                },
-              canSplitView && { divider: true },
-              canSplitView && {
-                id: 'toggle-split-view',
-                label: 'Split Pinned / All',
-                icon: 'splitRows',
-                active: isSplitMode,
-                onClick: () => gallery.setSplitView(!isSplitMode),
-              },
-            ].filter(Boolean)}
-          />
-
           {onDropImportFiles && (
-            <input
-              ref={importFileInputRef}
-              type="file"
-              accept=".png,.json,image/png,application/json"
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files?.length > 0) onDropImportFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
+            <>
+              <Button
+                variant="b2"
+                size="md"
+                icon="upload"
+                title="Import cards (.png / .json)"
+                aria-label="Import cards (.png / .json)"
+                onClick={() => importFileInputRef.current?.click()}
+              />
+              <input
+                ref={importFileInputRef}
+                type="file"
+                accept=".png,.json,image/png,application/json"
+                multiple
+                hidden
+                onChange={(e) => {
+                  if (e.target.files?.length > 0) onDropImportFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+            </>
           )}
         </div>
         <FilterChipStrip
@@ -1208,12 +1188,13 @@ export function CharacterTome({
             gallery.setEntityFilter(nextId);
           }}
           items={[
-            { id: 'scenarios', label: 'All' },
-            { id: 'groups', label: 'Groups' },
-            { id: 'tags', label: 'Tags' },
+            { id: 'scenarios', label: 'All', icon: 'gridView' },
+            { id: 'groups', label: 'Groups', icon: 'users' },
+            { id: 'tags', label: 'Tags', icon: 'tags' },
             !isSplitMode && {
               id: 'pinned',
               label: 'Pinned',
+              icon: 'pin',
               highlighted: pinnedDropHovered,
               dataAttrs: { 'data-bb-pin-drop-tab': 'true' },
             },
@@ -1221,6 +1202,7 @@ export function CharacterTome({
           trailing={
             canSplitView ? (
               <IconToggleButton
+                variant="ghost"
                 size="sm"
                 icon="splitRows"
                 active={isSplitMode}

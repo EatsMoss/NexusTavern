@@ -401,7 +401,7 @@
   padding: 4px 18px 4px 7px;
   border-radius: var(--bb-list-card-radius, 6px);
   border: 1px solid var(--bb-list-card-border, var(--bb-page-border));
-  background: var(--bb-list-card-bg, var(--bb-page-input-bg));
+  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
   box-sizing: border-box;
   cursor: pointer;
   touch-action: pan-y;
@@ -409,7 +409,7 @@
 }
 
 .bb-pm-row:hover {
-  background: var(--bb-list-card-hover-bg, var(--bb-page-input-hover));
+  background: var(--bb-sheet-item-hover, var(--bb-page-card-hover));
   border-color: var(--bb-list-card-hover-border);
 }
 
@@ -418,11 +418,11 @@
 }
 
 .bb-pm-row.is-disabled {
-  opacity: 0.56;
+  opacity: 0.42;
 }
 
 .bb-pm-row.is-disabled:hover {
-  opacity: 0.86;
+  opacity: 0.72;
 }
 
 /* Chat History Row: standard uncolored row with locked chat icon in the emoji slot */
@@ -707,14 +707,6 @@
   background: var(--bb-sheet-item-hover, var(--bb-page-card-hover));
 }
 
-.bb-tome__body .bb-pm-group-body .bb-pm-row {
-  background: var(--bb-list-card-bg, var(--bb-sheet-well-bg));
-}
-
-.bb-tome__body .bb-pm-group-body .bb-pm-row:hover {
-  background: var(--bb-list-card-hover-bg, var(--bb-sheet-item-hover));
-}
-
 .bb-pm-row:hover .bb-pm-act-btn,
 .bb-pm-row:focus-within .bb-pm-act-btn,
 .bb-pm-group-header:hover .bb-pm-act-btn,
@@ -771,10 +763,13 @@
       var(--bb-accent-border, var(--md-sys-color-primary)) 22%,
       var(--bb-page-border-subtle, transparent)
     );
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-primary-container, #2d3452) 22%,
-    var(--bb-list-surface-bg, var(--bb-sheet-bg, var(--bb-page-card-bg)))
+  background: var(
+    --bb-group-tonal-bg,
+    color-mix(
+      in srgb,
+      var(--md-sys-color-primary-container, #2d3452) 22%,
+      var(--bb-list-surface-bg, var(--bb-sheet-bg, var(--bb-page-card-bg)))
+    )
   );
   overflow: hidden;
   box-sizing: border-box;
@@ -807,7 +802,12 @@
 }
 
 .bb-pm-group.is-disabled {
-  opacity: 0.56;
+  opacity: 0.42;
+}
+
+.bb-pm-group.is-disabled .bb-pm-row.is-disabled,
+.bb-pm-group.is-disabled .bb-pm-group.is-disabled {
+  opacity: 1;
 }
 
 .bb-pm-group-header {

@@ -200,9 +200,6 @@ export function PinnedSection({
             <Icon name="pin" size={14} style={{ color: 'var(--bb-ink-accent)' }} />
             Pinned ({entries.length})
           </span>
-          <span className="bb-char-section-hint">
-            drag between cards to reorder · drop onto center to create folder
-          </span>
         </div>
       )}
 

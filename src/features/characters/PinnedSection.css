@@ -52,12 +52,6 @@
   color: var(--bb-ink-heading);
 }
 
-.bb-char-section-hint {
-  font-family: var(--bb-font-body);
-  font-size: var(--bb-caption-size);
-  color: var(--bb-ink-muted);
-}
-
 .bb-pinned-grid-wrap {
   position: relative;
   display: flex;

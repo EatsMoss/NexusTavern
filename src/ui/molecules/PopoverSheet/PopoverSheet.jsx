@@ -17,6 +17,7 @@ export function PopoverSheet({
   label = '',
   size = 'sm',
   variant = 'b2',
+  ghostTrigger = false,
   align = 'right',
   title = 'Options',
   activeIndicator = false,
@@ -136,12 +137,19 @@ export function PopoverSheet({
         variant={variant}
         size={size}
         icon={icon}
-        active={open || activeIndicator}
+        active={!ghostTrigger && (open || activeIndicator)}
         disabled={disabled}
         title={title}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`bb-popover-sheet__trigger ${triggerClassName}`.trim()}
+        className={[
+          'bb-popover-sheet__trigger',
+          ghostTrigger ? 'bb-popover-sheet__trigger--ghost' : '',
+          ghostTrigger && (open || activeIndicator) ? 'is-ghost-active' : '',
+          triggerClassName,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();

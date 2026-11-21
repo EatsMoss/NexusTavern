@@ -51,7 +51,9 @@ export function IconToggleButton({
       aria-label={label || (typeof resolvedTooltip === 'string' ? resolvedTooltip : undefined)}
       className={[
         'bb-icon-toggle-btn',
-        variant === 'ghost' ? 'bb-icon-toggle-btn--ghost' : `bb-icon-toggle-btn--${size}`,
+        variant === 'ghost'
+          ? `bb-icon-toggle-btn--ghost bb-icon-toggle-btn--${size}`
+          : `bb-icon-toggle-btn--${size}`,
         active ? 'is-active' : '',
         className,
       ]

@@ -139,20 +139,20 @@
 .bb-skeleton-row {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   width: 100%;
   box-sizing: border-box;
   min-height: var(--bb-list-row-2line-height, 56px);
-  padding: 8px 10px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
-  background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg, var(--md-sys-color-surface-container-low)));
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  padding: 8px 8px;
+  border-radius: var(--bb-control-radius, 8px);
+  background: transparent;
+  border: none;
 }
 
 .bb-skeleton-row--stack {
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 11px;
+  padding: 8px 8px;
 }
 
 .bb-skeleton-row__portrait {
@@ -196,16 +196,14 @@
   min-width: 0;
 }
 
-/* Composite M3 Timeline Group Card (1:1 with .bb-tl-group-card) */
+/* Composite M3 Timeline Group Section (1:1 with flat .bb-tl-group-card) */
 .bb-skeleton-tl-group {
   display: flex;
   flex-direction: column;
   width: 100%;
   box-sizing: border-box;
-  border-radius: var(--bb-control-radius, 8px);
-  background-color: var(--bb-sheet-bg, var(--bb-page-card-bg, var(--md-sys-color-surface-container)));
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
-  overflow: hidden;
+  background: transparent;
+  border: none;
   flex-shrink: 0;
 }
 
@@ -213,9 +211,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 10px 9px 12px;
-  background-color: var(--bb-sheet-header-bg, var(--bb-page-input-bg, var(--md-sys-color-surface-container-low)));
-  border-bottom: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  min-height: 40px;
+  padding: 5px 8px;
+  background: transparent;
+  border: none;
 }
 
 .bb-skeleton-tl-group__title-wrap {
@@ -229,8 +228,8 @@
 .bb-skeleton-tl-group__branches {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  gap: 2px;
+  padding: 2px 0;
 }
 
 /* Composite M3 Character Sheet Skeleton (1:1 with .bb-character-sheet) */

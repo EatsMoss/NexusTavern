@@ -67,7 +67,7 @@
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding-bottom: 8px;
 }
 
@@ -77,27 +77,28 @@
 
 .bb-tl-branch-list__empty {
   flex-shrink: 0;
-  padding: 28px 16px;
+  padding: 24px 14px;
   text-align: center;
   color: var(--bb-ink-muted);
   font-size: 13px;
   border-radius: var(--bb-control-radius, 8px);
-  background: var(--bb-page-card-bg);
-  border: 1px dashed var(--bb-page-border);
+  background: transparent;
+  border: 1px dashed var(--bb-page-border-mid);
 }
 
-/* Timeline Family Card (M3 Surface Container) */
+/* Backgroundless Timeline Family Section with Timeline-Colored Outline */
 .bb-tl-group-card {
   position: relative;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
+  padding: 3px 4px;
   border-radius: var(--bb-control-radius, 8px);
-  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
-  border: 1px solid transparent;
-  overflow: hidden;
-  contain: layout paint style;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  background: transparent;
+  border: 1px solid
+    color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 42%, transparent);
+  box-sizing: border-box;
+  contain: layout style;
 }
 
 .bb-tl-group-card.is-collapsed {
@@ -105,24 +106,19 @@
   contain-intrinsic-size: auto 48px;
 }
 
-.bb-tl-group-card.has-active {
-  border-color: color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 38%, transparent);
-}
-
 .bb-tl-group-card__head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 10px 9px 12px;
-  background: var(--bb-sheet-header-bg, var(--bb-page-input-bg));
-  border-bottom: none;
+  min-height: 40px;
+  padding: 5px 8px;
+  border-radius: var(--bb-control-radius, 8px);
+  background: transparent;
+  border: none;
+  box-sizing: border-box;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.14s ease;
-}
-
-.bb-tl-group-card.is-collapsed .bb-tl-group-card__head {
-  border-bottom-color: transparent;
 }
 
 .bb-tl-group-card__head:hover {
@@ -130,12 +126,11 @@
 }
 
 .bb-tl-group-card__swatch {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
   background: var(--bb-tl-family-color, var(--bb-accent-color));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 24%, transparent);
 }
 
 .bb-tl-group-card__chevron {
@@ -157,7 +152,8 @@
 }
 
 .bb-tl-group-card__title {
-  font-size: 13.5px;
+  font-family: var(--bb-font-body);
+  font-size: calc(13.5px * var(--bb-font-scale, 1));
   font-weight: 700;
   color: var(--bb-ink-heading);
   white-space: nowrap;
@@ -178,49 +174,53 @@
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
+  opacity: 0.65;
+  transition: opacity 0.12s ease;
+}
+
+.bb-tl-group-card__head:hover .bb-tl-group-card__actions,
+.bb-tl-group-card__actions:focus-within,
+.bb-tl-group-card__actions[data-kebab-open='true'] {
+  opacity: 1;
 }
 
 .bb-tl-group-card__branches {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  gap: 2px;
+  padding: 2px 0;
 }
-/* Leaf Branch Row (M3 List Item) */
+
+/* Leaf Branch Row (Unified M3 Borderless & Backgroundless Row matching .bb-char-row) */
 .bb-tl-leaf-item {
   position: relative;
   flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 11px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: 1px solid transparent;
+  padding: 8px 8px;
+  border-radius: var(--bb-control-radius, 8px);
+  background: transparent;
+  border: none;
   contain: layout paint style;
   content-visibility: auto;
-  contain-intrinsic-size: auto 86px;
+  contain-intrinsic-size: auto 82px;
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
+  user-select: none;
+  transition: background-color 0.14s ease;
 }
 
 .bb-tl-leaf-item:hover {
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
-  border-color: transparent;
 }
 
-.bb-tl-leaf-item.is-active {
-  background: var(--bb-sheet-item-selected, var(--bb-page-card-bg));
-  border-color: color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 50%, transparent);
-}
-
-.bb-tl-leaf-item.is-focused-on-tree:not(.is-active) {
-  border-color: transparent;
-  background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
-}
-
+.bb-tl-leaf-item.is-active,
 .bb-tl-leaf-item.is-selected {
-  border-color: var(--bb-accent-color);
+  background: var(--bb-group-tonal-bg);
+}
+
+.bb-tl-leaf-item.is-focused-on-tree:not(.is-active):not(.is-selected) {
+  background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
 }
 
 .bb-tl-leaf-item__avatar-stack {
@@ -251,12 +251,28 @@
 }
 
 .bb-tl-leaf-item__name {
-  font-size: 14px;
+  font-family: var(--bb-font-body);
+  font-size: calc(14px * var(--bb-font-scale, 1));
   font-weight: 600;
+  line-height: 1.25;
   color: var(--bb-ink-heading);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.bb-tl-leaf-item__actions {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.65;
+  transition: opacity 0.12s ease;
+}
+
+.bb-tl-leaf-item:hover .bb-tl-leaf-item__actions,
+.bb-tl-leaf-item__actions:focus-within,
+.bb-tl-leaf-item__actions[data-kebab-open='true'] {
+  opacity: 1;
 }
 
 .bb-tl-leaf-item__badges {
@@ -277,13 +293,13 @@
 }
 
 .bb-tl-leaf-item__pill--depth {
-  background: var(--bb-page-card-bg);
+  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   border: none;
   color: var(--bb-ink-muted);
 }
 
 .bb-tl-leaf-item__pill--fork {
-  background: color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 18%, transparent);
+  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   border: none;
   color: var(--bb-ink-heading);
 }
@@ -300,11 +316,20 @@
 }
 
 .bb-tl-leaf-item__preview {
-  font-size: 12.5px;
-  line-height: 1.38;
+  font-family: var(--bb-font-body);
+  font-size: calc(12.5px * var(--bb-font-scale, 1));
+  line-height: 1.36;
   color: var(--bb-ink-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  word-break: break-word;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .bb-tl-group-card__actions,
+  .bb-tl-leaf-item__actions {
+    opacity: 1;
+  }
 }

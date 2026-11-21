@@ -288,6 +288,11 @@
 
   /* Unified Plugin & Manager List Surface Tokens (Lighter Container + Darker Item Cards) */
   --bb-list-surface-bg: var(--bb-sheet-bg);
+  --bb-group-tonal-bg: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container, #2d3452) 22%,
+    var(--bb-list-surface-bg, var(--bb-sheet-bg, var(--bb-page-card-bg)))
+  );
   --bb-list-card-bg: var(--bb-sheet-well-bg);
   --bb-list-card-hover-bg: var(--bb-sheet-item-hover);
   --bb-list-card-selected-bg: var(--bb-sheet-item-selected);

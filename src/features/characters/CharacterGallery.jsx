@@ -1,6 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import {
   ToggleGroup,
+  PopoverSheet,
   CharacterCardTile,
   CharacterCardRow,
   KebabMenu,
@@ -58,6 +59,8 @@ export function CharacterGallery({
     query,
     chipState,
     activeChipIds,
+    cardSizePreset = 'big',
+    setCardSizePreset,
     layoutMode = 'grid',
     setLayoutMode,
     sortMode,
@@ -184,10 +187,10 @@ export function CharacterGallery({
     cols: isListMode ? 1 : colsCount,
     isList: isListMode,
     aspect: 'portrait',
-    rowGap: isListMode ? 6 : 8,
+    rowGap: isListMode ? 2 : 8,
     colGap: 8,
-    horizontalPadding: isListMode ? 16 : 0,
-    basePaddingTop: isListMode ? 8 : 0,
+    horizontalPadding: 0,
+    basePaddingTop: isListMode ? 2 : 0,
     basePaddingBottom: 8,
     overscanRows: isListMode ? 5 : colsCount <= 3 ? 3 : 2,
     enabled: true,
@@ -239,31 +242,79 @@ export function CharacterGallery({
               <span className="bb-char-gallery__section-count">({countReadout})</span>
             </span>
 
-            <div className="bb-char-gallery__toggles">
+            <PopoverSheet
+              icon="filter"
+              size="sm"
+              ghostTrigger
+              align="right"
+              title="View & Sort"
+              width={204}
+              popoverClassName="bb-char-gallery__view-popover"
+              activeIndicator={
+                sortMode !== 'recent' ||
+                isListMode ||
+                cardSizePreset !== 'big'
+              }
+            >
               {supportsListMode && (
-                <ToggleGroup
-                  size="xs"
-                  value={isListMode ? 'list' : 'grid'}
-                  onChange={setLayoutMode}
-                  title="Display mode"
-                  options={[
-                    { value: 'grid', icon: 'gridView', label: 'Cards', title: 'Cards grid' },
-                    { value: 'list', icon: 'bars', label: 'List', title: 'Compact list' },
-                  ]}
-                />
+                <div className="bb-popover-sheet__section">
+                  <div className="bb-popover-sheet__label">
+                    <span>Display</span>
+                  </div>
+                  <ToggleGroup
+                    size="sm"
+                    value={isListMode ? 'list' : 'grid'}
+                    onChange={setLayoutMode}
+                    title="Display mode"
+                    className="bb-char-gallery__popover-toggle"
+                    options={[
+                      { value: 'grid', icon: 'gridView', label: 'Cards', title: 'Cards grid' },
+                      { value: 'list', icon: 'bars', label: 'List', title: 'Compact list' },
+                    ]}
+                  />
+                </div>
               )}
 
-              <ToggleGroup
-                size="xs"
-                value={sortMode}
-                onChange={setSortMode}
-                title="Sort order"
-                options={[
-                  { value: 'recent', label: 'Recent', title: 'Sort by recent activity' },
-                  { value: 'az', label: 'A–Z', title: 'Sort alphabetically (A–Z)' },
-                ]}
-              />
-            </div>
+              <div className="bb-popover-sheet__section">
+                <div className="bb-popover-sheet__label">
+                  <span>Sort By</span>
+                </div>
+                <ToggleGroup
+                  size="sm"
+                  value={sortMode}
+                  onChange={setSortMode}
+                  title="Sort order"
+                  className="bb-char-gallery__popover-toggle"
+                  options={[
+                    { value: 'recent', label: 'Recent', title: 'Sort by recent activity' },
+                    { value: 'az', label: 'A–Z', title: 'Sort alphabetically (A–Z)' },
+                  ]}
+                />
+              </div>
+
+              <div className="bb-popover-sheet__section">
+                <div className="bb-popover-sheet__label">
+                  <span>Card Size</span>
+                </div>
+                <ToggleGroup
+                  size="sm"
+                  value={cardSizePreset}
+                  onChange={(nextPreset) => {
+                    setCardSizePreset?.(nextPreset);
+                    if (isListMode) {
+                      setLayoutMode?.('grid');
+                    }
+                  }}
+                  title="Card size"
+                  className="bb-char-gallery__popover-toggle"
+                  options={[
+                    { value: 'small', label: 'Small', title: 'Small cards' },
+                    { value: 'medium', label: 'Medium', title: 'Medium cards' },
+                    { value: 'big', label: 'Big', title: 'Big cards (default)' },
+                  ]}
+                />
+              </div>
+            </PopoverSheet>
           </div>
         </div>
       )}

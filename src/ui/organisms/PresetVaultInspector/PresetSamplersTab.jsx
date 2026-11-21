@@ -356,19 +356,6 @@ export function PresetSamplersCard({
           />
         )}
 
-      <FolderCard
-        title="Reasoning & Effort"
-        subtitle="Chain-of-Thought depth, thinking budget & output effort"
-        icon="lightbulb"
-        defaultOpen={false}
-      >
-        {!caps.samplers.reasoning_effort && !caps.samplers.verbosity && (
-          <div className="bb-caption-text" style={{ padding: '4px 2px' }}>
-            <strong>{caps.familyLabel}</strong> manages reasoning internally and does not expose
-            explicit effort controls.
-          </div>
-        )}
-
         {caps.samplers.reasoning_effort && (
           <Dropdown
             label="Reasoning Effort"
@@ -399,7 +386,6 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ verbosity: val })}
           />
         )}
-      </FolderCard>
     </FolderCard>
   );
 }

@@ -405,7 +405,8 @@ export function PresetVaultInspector({
                     }
                   >
                     <Button
-                      variant="b2"
+                      variant="b1"
+                      emphasis="filled"
                       size="md"
                       icon="save"
                       disabled={savingPreset}

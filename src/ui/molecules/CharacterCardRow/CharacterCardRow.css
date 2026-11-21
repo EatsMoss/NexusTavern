@@ -1,41 +1,34 @@
 /* ==========================================================================
-   NEXUSTAVERN UI — CHARACTER CARD ROW (M3 Horizontal List Card)
-   Matches TimelineBranchList leaf branch row (.bb-tl-leaf-item) tonal colors.
+   NEXUSTAVERN UI — CHARACTER CARD ROW (Unified M3 Borderless & Backgroundless Row)
+   Shared visual language with TimelineBranchList leaf rows (.bb-tl-leaf-item).
    ========================================================================== */
 
 .bb-char-row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   min-width: 0;
   min-height: var(--bb-list-row-2line-height, 56px);
-  padding: 8px 10px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
-  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
-  border: 1px solid transparent;
+  padding: 8px 8px;
+  border-radius: var(--bb-control-radius, 8px);
+  background: transparent;
+  border: none;
   contain: layout paint style;
   cursor: pointer;
   user-select: none;
   transition:
     background-color 0.14s ease,
-    border-color 0.14s ease,
     transform 0.12s ease;
 }
 
 .bb-char-row:hover {
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
-  border-color: transparent;
 }
 
-.bb-char-row.is-selected {
-  background: var(--bb-sheet-item-selected, var(--bb-page-card-bg));
-  border-color: color-mix(in srgb, var(--bb-accent-color) 55%, transparent);
-}
-
+.bb-char-row.is-selected,
 .bb-char-row.is-multi-selected {
-  background: var(--bb-sheet-item-selected, var(--bb-accent-surface-top));
-  border-color: var(--bb-accent-color);
+  background: var(--bb-group-tonal-bg);
 }
 
 .bb-char-row.is-dragging {
@@ -117,7 +110,7 @@
 
 .bb-char-row__name {
   font-family: var(--bb-font-body);
-  font-size: calc(14.5px * var(--bb-font-scale, 1));
+  font-size: calc(14px * var(--bb-font-scale, 1));
   font-weight: 600;
   line-height: 1.25;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
@@ -136,7 +129,7 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 1.3;
-  background: var(--bb-btn-flat-bg, var(--bb-page-card-bg));
+  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-muted);
   border: none;
   white-space: nowrap;
@@ -164,8 +157,8 @@
   height: 21px;
   padding: 0 7px;
   border-radius: 999px;
-  background: var(--bb-page-card-bg);
-  border: 1px solid var(--bb-page-border);
+  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  border: none;
   color: var(--bb-ink-muted);
   font-family: var(--bb-font-mono);
   font-size: 11px;

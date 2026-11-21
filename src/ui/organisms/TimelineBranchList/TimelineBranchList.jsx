@@ -552,8 +552,8 @@ export function TimelineBranchList({
               const branchRange = virtualSlice.branchRanges[localGroupIdx] || {
                 startIndex: 0,
                 endIndex: grp.visibleRows.length,
-                topPadPx: 8,
-                bottomPadPx: 8,
+                topPadPx: 2,
+                bottomPadPx: 2,
               };
               const slicedBranches = isCollapsed
                 ? []

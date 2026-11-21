@@ -1,8 +1,9 @@
-export const TL_GROUP_GAP = 10;
-export const TL_GROUP_HEAD_HEIGHT = 48;
-export const TL_BRANCHES_PAD_Y = 8;
-export const TL_LEAF_ROW_HEIGHT = 86;
-export const TL_LEAF_ROW_GAP = 6;
+export const TL_GROUP_GAP = 8;
+export const TL_GROUP_PAD_Y = 3;
+export const TL_GROUP_HEAD_HEIGHT = 40;
+export const TL_BRANCHES_PAD_Y = 2;
+export const TL_LEAF_ROW_HEIGHT = 82;
+export const TL_LEAF_ROW_GAP = 2;
 export const TL_LEAF_STRIDE = TL_LEAF_ROW_HEIGHT + TL_LEAF_ROW_GAP;
 export const TL_BRANCH_WINDOW_THRESHOLD = 12;
 export const TL_OVERSCAN_PX = 520;
@@ -39,9 +40,11 @@ export function computeTimelineVirtualSlice({
     const isCollapsed =
       Boolean(collapsedRoots && collapsedRoots.has(grp.rootFile)) && !hasSearchQuery;
     const rowsCount = grp.visibleRows?.length || 0;
+    const outerPad = TL_GROUP_PAD_Y * 2 + 2; // top/bottom pad + 1px top/bottom border
     const height = isCollapsed
-      ? TL_GROUP_HEAD_HEIGHT
+      ? TL_GROUP_HEAD_HEIGHT + outerPad
       : TL_GROUP_HEAD_HEIGHT +
+        outerPad +
         TL_BRANCHES_PAD_Y * 2 +
         (rowsCount > 0
           ? rowsCount * TL_LEAF_ROW_HEIGHT + Math.max(0, rowsCount - 1) * TL_LEAF_ROW_GAP
@@ -97,7 +100,8 @@ export function computeTimelineVirtualSlice({
       continue;
     }
 
-    const branchesOriginY = layout.top + TL_GROUP_HEAD_HEIGHT + TL_BRANCHES_PAD_Y;
+    const branchesOriginY =
+      layout.top + TL_GROUP_PAD_Y + 1 + TL_GROUP_HEAD_HEIGHT + TL_BRANCHES_PAD_Y;
     const relTop = Math.max(0, winTop - branchesOriginY);
     const relBottom = Math.max(0, winBottom - branchesOriginY);
 
