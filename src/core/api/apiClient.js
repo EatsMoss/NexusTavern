@@ -1,36 +1,64 @@
 const STORAGE_KEY = 'bb_e2ee_master_key';
+const AUTH_STORAGE_KEY = 'bb_e2ee_auth_id';
+
+let cachedAuthKeyHex = null;
+let cachedAuthIdHex = null;
+let cachedAuthIdPromise = null;
 
 /**
- * Captures #bbkey=<64-hex> from URL hash on mobile QR scan, saves it in localStorage,
+ * Captures `#bbkey=<64-hex>&bbauth=<64-hex>` from URL hash on QR scan, saves in localStorage,
  * and immediately strips the hash from the address bar so it never leaks.
  */
 export function initMobileE2EEKeyFromUrl() {
   if (typeof window === 'undefined') return null;
 
   const hash = window.location.hash || '';
-  const match = hash.match(/bbkey=([a-fA-F0-9]{64})/);
-  if (match) {
-    const keyHex = match[1].toLowerCase();
+  const keyMatch = hash.match(/bbkey=([a-fA-F0-9]{64})/);
+  const authMatch = hash.match(/bbauth=([a-fA-F0-9]{64})/);
+
+  if (keyMatch || authMatch) {
+    const keyHex = keyMatch ? keyMatch[1].toLowerCase() : null;
+    const authHex = authMatch ? authMatch[1].toLowerCase() : null;
     try {
-      window.localStorage.setItem(STORAGE_KEY, keyHex);
+      if (keyHex) {
+        window.localStorage.setItem(STORAGE_KEY, keyHex);
+      }
+      if (authHex) {
+        window.localStorage.setItem(AUTH_STORAGE_KEY, authHex);
+        cachedAuthIdHex = authHex;
+        if (keyHex) cachedAuthKeyHex = keyHex;
+      } else if (keyHex) {
+        window.localStorage.removeItem(AUTH_STORAGE_KEY);
+        cachedAuthIdHex = null;
+      }
     } catch {
       // ignore storage errors
     }
-    // Strip secret hash from browser address bar
     const cleanUrl = window.location.pathname + window.location.search;
     window.history.replaceState(null, '', cleanUrl);
-    return keyHex;
+    if (keyHex) return keyHex;
   }
 
   try {
+    if (!cachedAuthIdHex) {
+      const storedAuth = window.localStorage.getItem(AUTH_STORAGE_KEY);
+      if (storedAuth && /^[a-f0-9]{64}$/i.test(storedAuth)) {
+        cachedAuthIdHex = storedAuth.toLowerCase();
+      }
+    }
     return window.localStorage.getItem(STORAGE_KEY);
   } catch {
     return null;
   }
 }
 
+export function getStoredMobileAuthId() {
+  initMobileE2EEKeyFromUrl();
+  return cachedAuthIdHex;
+}
+
 export function hasMobileE2EEKey() {
-  return Boolean(initMobileE2EEKeyFromUrl());
+  return Boolean(initMobileE2EEKeyFromUrl() || cachedAuthIdHex);
 }
 
 function hexToBytes(hex) {
@@ -68,14 +96,20 @@ function bytesToBase64(bytes) {
 const utf8Encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder('utf-8');
 
-let cachedAuthKeyHex = null;
-let cachedAuthIdHex = null;
-let cachedAuthIdPromise = null;
-
 let cachedAesKeyHex = null;
 let cachedAesKeyPromise = null;
 
-async function deriveAuthIdHex(masterKeyHex) {
+function isLoopbackWindowHost() {
+  if (typeof window === 'undefined') return true;
+  const h = window.location.hostname;
+  return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1';
+}
+
+async function resolveClientAuthId(masterKeyHex) {
+  const storedAuth = getStoredMobileAuthId();
+  if (storedAuth) return storedAuth;
+  if (!masterKeyHex || !window.crypto?.subtle) return null;
+
   if (cachedAuthKeyHex === masterKeyHex) {
     if (cachedAuthIdHex) return cachedAuthIdHex;
     if (cachedAuthIdPromise) return cachedAuthIdPromise;
@@ -91,6 +125,11 @@ async function deriveAuthIdHex(masterKeyHex) {
       const derived = bytesToHex(new Uint8Array(hashBuffer));
       if (cachedAuthKeyHex === targetKeyHex) {
         cachedAuthIdHex = derived;
+        try {
+          window.localStorage.setItem(AUTH_STORAGE_KEY, derived);
+        } catch {
+          // ignore storage errors
+        }
       }
       return derived;
     })
@@ -107,16 +146,16 @@ async function deriveAuthIdHex(masterKeyHex) {
 }
 
 /**
- * Appends `?auth=<derivedAuthId>` to image/thumbnail URLs when accessed over the remote mobile tunnel.
+ * Appends `?auth=<derivedAuthId>` to image/thumbnail URLs when accessed over LAN or remote tunnel.
  */
 export function getAuthorizedAssetUrl(url) {
   if (!url || typeof window === 'undefined') return url;
-  const isLocalHost =
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1';
-  if (isLocalHost || !cachedAuthIdHex) return url;
+  if (isLoopbackWindowHost()) return url;
+  const authId = getStoredMobileAuthId();
+  if (!authId) return url;
+  if (url.includes('auth=')) return url;
   const sep = url.includes('?') ? '&' : '?';
-  return `${url}${sep}auth=${cachedAuthIdHex}`;
+  return `${url}${sep}auth=${authId}`;
 }
 
 function importAesKey(masterKeyHex) {
@@ -174,25 +213,27 @@ async function decryptPayloadClient(envelope, masterKeyHex) {
 /**
  * Universal API JSON fetcher:
  * - On Local PC (localhost / 127.0.0.1): zero-overhead direct fetch.
- * - On Mobile Tunnel: attaches derived SHA-256 auth header and encrypts/decrypts
- *   all JSON payloads end-to-end with AES-256-GCM using the optical QR key.
+ * - On LAN (HTTP): attaches derived SHA-256 `X-BB-Auth` token from QR pairing hash.
+ * - On Remote Tunnel (HTTPS): attaches `X-BB-Auth` and encrypts/decrypts all JSON payloads
+ *   end-to-end with `AES-256-GCM` (`WebCrypto`).
  */
 export async function apiFetchJson(url, options = {}) {
   const masterKeyHex = initMobileE2EEKeyFromUrl();
-  const isLocalHost =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1');
+  const isLocalHost = isLoopbackWindowHost();
 
   const headers = {
     ...(options.headers || {}),
   };
 
   let body = options.body;
+  const authId = !isLocalHost ? await resolveClientAuthId(masterKeyHex) : null;
+  const canEncrypt = Boolean(!isLocalHost && authId && masterKeyHex && window.crypto?.subtle);
 
-  if (!isLocalHost && masterKeyHex && window.crypto?.subtle) {
-    const authId = await deriveAuthIdHex(masterKeyHex);
+  if (!isLocalHost && authId) {
     headers['X-BB-Auth'] = authId;
+  }
+
+  if (canEncrypt) {
     headers['X-BB-E2EE'] = '1';
 
     if (body && typeof body === 'object' && !(body instanceof FormData)) {
@@ -237,13 +278,11 @@ export async function apiFetchJson(url, options = {}) {
 
 /**
  * Universal SSE stream consumer (`POST` or `GET` returning `text/event-stream`).
- * Transparently supports both direct localhost streaming and E2EE mobile tunnel decryption.
+ * Transparently supports direct localhost, LAN token auth, and E2EE mobile tunnel decryption.
  */
 export async function apiFetchSse(url, { body: rawBody, signal, onEvent, headers: extraHeaders } = {}) {
   const masterKeyHex = initMobileE2EEKeyFromUrl();
-  const isLocalHost =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  const isLocalHost = isLoopbackWindowHost();
 
   const headers = {
     Accept: 'text/event-stream',
@@ -251,11 +290,14 @@ export async function apiFetchSse(url, { body: rawBody, signal, onEvent, headers
   };
 
   let body = rawBody;
-  const useE2EE = Boolean(!isLocalHost && masterKeyHex && window.crypto?.subtle);
+  const authId = !isLocalHost ? await resolveClientAuthId(masterKeyHex) : null;
+  const useE2EE = Boolean(!isLocalHost && authId && masterKeyHex && window.crypto?.subtle);
+
+  if (!isLocalHost && authId) {
+    headers['X-BB-Auth'] = authId;
+  }
 
   if (useE2EE) {
-    const authId = await deriveAuthIdHex(masterKeyHex);
-    headers['X-BB-Auth'] = authId;
     headers['X-BB-E2EE'] = '1';
     if (body && typeof body === 'object' && !(body instanceof FormData)) {
       const encryptedBody = await encryptPayloadClient(body, masterKeyHex);

@@ -125,6 +125,16 @@ export function MobileCompactTopBar({
         }
         actions={
           <>
+            {onOpenQrModal && (
+              <Button
+                variant="b2"
+                size="sm"
+                icon="qr"
+                title="Remote Access & QR Pairing"
+                aria-label="Remote Access & QR Pairing"
+                onClick={onOpenQrModal}
+              />
+            )}
             <Button
               variant={timelinesOpen ? 'b1' : 'b2'}
               size="sm"

@@ -107,6 +107,7 @@ export { Modal } from './organisms/Modal/Modal.jsx';
 export { ImageCropModal } from './organisms/ImageCropModal/ImageCropModal.jsx';
 export { useImageCropQueue } from './organisms/ImageCropModal/useImageCropQueue.js';
 export { UnsavedChangesModal } from './organisms/UnsavedChangesModal/UnsavedChangesModal.jsx';
+export { RemoteAccessModal } from './organisms/RemoteAccessModal/RemoteAccessModal.jsx';
 export {
   TopBar,
   formatTopBarChatTitle,

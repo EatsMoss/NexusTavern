@@ -210,13 +210,13 @@
   transition: background-color 0.14s ease;
 }
 
-.bb-tl-leaf-item:hover {
+.bb-tl-leaf-item:hover:not(.is-active):not(.is-selected) {
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
 }
 
 .bb-tl-leaf-item.is-active,
 .bb-tl-leaf-item.is-selected {
-  background: var(--bb-group-tonal-bg);
+  background: var(--bb-page-card-bg);
 }
 
 .bb-tl-leaf-item.is-focused-on-tree:not(.is-active):not(.is-selected) {

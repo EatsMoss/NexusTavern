@@ -17,9 +17,10 @@ function computeStatusSignature(data) {
 export function App() {
   const [status, setStatus] = useState(null);
   const [tunnelBusy, setTunnelBusy] = useState(false);
+  const [keyRotating, setKeyRotating] = useState(false);
   const lastStatusSigRef = useRef('');
-  const latestStateRef = useRef({ status: null, tunnelBusy: false });
-  latestStateRef.current = { status, tunnelBusy };
+  const latestStateRef = useRef({ status: null, tunnelBusy: false, keyRotating: false });
+  latestStateRef.current = { status, tunnelBusy, keyRotating };
 
   const applyNextStatus = useCallback((nextData) => {
     if (!nextData) return;
@@ -70,7 +71,7 @@ export function App() {
   }, [fetchServerStatus]);
 
   const handleToggleTunnel = useCallback(
-    async (rotateToken = false) => {
+    async (rotateToken = false, targetPort) => {
       const { status: curStatus, tunnelBusy: curBusy } = latestStateRef.current;
       if (curBusy) return undefined;
       setTunnelBusy(true);
@@ -79,9 +80,13 @@ export function App() {
         const endpoint = isStopping
           ? '/api/system/tunnel/stop'
           : '/api/system/tunnel/start';
+        const bodyPayload = { rotateToken };
+        if (Number.isFinite(Number(targetPort)) && Number(targetPort) > 0) {
+          bodyPayload.targetPort = Number(targetPort);
+        }
         const data = await apiFetchJson(endpoint, {
           method: 'POST',
-          body: { rotateToken },
+          body: bodyPayload,
         });
         if (data.tunnel) {
           setStatus((prev) => {
@@ -100,11 +105,34 @@ export function App() {
     [fetchServerStatus],
   );
 
+  const handleRotatePairingKey = useCallback(async () => {
+    if (latestStateRef.current.keyRotating) return undefined;
+    setKeyRotating(true);
+    try {
+      const data = await apiFetchJson('/api/system/auth/rotate', { method: 'POST' });
+      setStatus((prev) => {
+        if (!prev) return prev;
+        const merged = {
+          ...prev,
+          tunnel: data.tunnel || prev.tunnel,
+          lanAddresses: Array.isArray(data.lanAddresses) ? data.lanAddresses : prev.lanAddresses,
+        };
+        lastStatusSigRef.current = computeStatusSignature(merged);
+        return merged;
+      });
+      return data;
+    } finally {
+      setKeyRotating(false);
+    }
+  }, []);
+
   return (
     <AppShell
       serverStatus={status}
       onToggleTunnel={handleToggleTunnel}
+      onRotatePairingKey={handleRotatePairingKey}
       tunnelBusy={tunnelBusy}
+      keyRotating={keyRotating}
       onRefreshStatus={fetchServerStatus}
     />
   );

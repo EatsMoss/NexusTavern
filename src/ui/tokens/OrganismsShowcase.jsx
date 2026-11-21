@@ -9,6 +9,7 @@ import {
   Modal,
   ImageCropModal,
   UnsavedChangesModal,
+  RemoteAccessModal,
   TopBar,
   ChatMessageCard,
   ConsoleToggleButton,
@@ -91,6 +92,8 @@ export function OrganismsShowcase() {
   const [cropDemoOpen, setCropDemoOpen] = useState(false);
   const [welcomeDemoOpen, setWelcomeDemoOpen] = useState(false);
   const [unsavedDemoOpen, setUnsavedDemoOpen] = useState(false);
+  const [qrDemoOpen, setQrDemoOpen] = useState(false);
+  const [demoAutoOpenBrowser, setDemoAutoOpenBrowser] = useState(true);
   const [demoChatListOpen, setDemoChatListOpen] = useState(false);
   const [demoSwipeId, setDemoSwipeId] = useState(1);
   const [demoSwipeCount, setDemoSwipeCount] = useState(3);
@@ -175,6 +178,9 @@ export function OrganismsShowcase() {
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Button variant="b1" emphasis="tonal" icon="qr" onClick={() => setQrDemoOpen(true)}>
+            Preview RemoteAccessModal
+          </Button>
           <Button variant="b1" emphasis="tonal" icon="crop" onClick={() => setCropDemoOpen(true)}>
             Preview M3 ImageCropModal
           </Button>
@@ -218,6 +224,8 @@ export function OrganismsShowcase() {
               onBackToChat={() => setDemoChatListOpen(false)}
               onToggleLeft={() => {}}
               onToggleRight={() => {}}
+              qrModalOpen={qrDemoOpen}
+              onClickQrButton={() => setQrDemoOpen(true)}
               onToggleTimelines={() => {}}
               onCreateNewChat={() => {}}
               style={{ margin: 0, width: '100%' }}
@@ -674,6 +682,35 @@ export function OrganismsShowcase() {
         onCancel={() => setUnsavedDemoOpen(false)}
         onDiscard={() => setUnsavedDemoOpen(false)}
         onSave={() => setUnsavedDemoOpen(false)}
+      />
+
+      <RemoteAccessModal
+        open={qrDemoOpen}
+        onClose={() => setQrDemoOpen(false)}
+        serverStatus={{
+          isLocalHost: true,
+          serverPort: 8088,
+          clientPort: 5173,
+          hasDistBuild: true,
+          lanAddresses: [
+            {
+              interface: 'Wi-Fi',
+              address: '192.168.1.42',
+              serverUrl: 'http://192.168.1.42:8088',
+              devUrl: 'http://192.168.1.42:5173',
+              authorizedServerUrl: 'http://192.168.1.42:8088/#bbkey=demo',
+              serverQrSvg:
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#f8f8fc"/><rect x="3" y="3" width="7" height="7" fill="#14141a"/><rect x="14" y="3" width="7" height="7" fill="#14141a"/><rect x="3" y="14" width="7" height="7" fill="#14141a"/><rect x="14" y="14" width="4" height="4" fill="#14141a"/></svg>',
+            },
+          ],
+          tunnel: { active: false, status: 'idle', url: null, publicUrl: null },
+          storage: { readyDirectories: 12, totalDirectories: 12 },
+        }}
+        onToggleTunnel={() => {}}
+        onRotateKey={() => {}}
+        onRefreshStatus={() => {}}
+        autoOpenBrowser={demoAutoOpenBrowser}
+        onChangeAutoOpenBrowser={setDemoAutoOpenBrowser}
       />
     </section>
   );

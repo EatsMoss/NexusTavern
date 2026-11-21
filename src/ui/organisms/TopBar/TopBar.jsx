@@ -57,7 +57,7 @@ export function TopBar({
   qrModalOpen = false,
   tunnelActive = false,
   onClickQrButton,
-  showQrButton = false,
+  showQrButton = true,
   isDemoCard = false,
   loadingChat = false,
   onCreateNewChat,
@@ -149,63 +149,61 @@ export function TopBar({
         </div>
       )}
 
-      {/* Hidden QR button kept for future re-enable */}
-      {showQrButton && onClickQrButton && (
-        <div className="bb-topbar__qr-slot">
-          <button
-            type="button"
-            id="bb-top-qr-button"
-            className={`bb-top-qr-btn ${qrModalOpen ? 'is-open' : ''} ${
-              tunnelActive ? 'is-tunnel-active' : ''
-            }`.trim()}
-            title={
-              tunnelActive
-                ? 'Mobile Access QR & Encrypted Tunnel (Active)'
-                : 'Mobile Access QR & Server Status'
-            }
-            aria-label="Open Mobile Access QR Code"
-            aria-expanded={qrModalOpen}
-            onClick={onClickQrButton}
-          >
-            <Icon name="qr" size={15} className="bb-top-qr-icon" />
-          </button>
-        </div>
-      )}
-
-      {/* Right Edge of Chat Width: Chat Actions (Timelines + New Chat) */}
-      {!isDemoCard && (
+      {/* Right Edge of Chat Width: QR Pairing + Chat Actions (Timelines + New Chat) */}
+      {(showQrButton && onClickQrButton) || !isDemoCard ? (
         <div className="bb-topbar__chat-actions">
-          <Button
-            variant="b1"
-            size="sm"
-            emphasis={timelinesOpen ? 'filled' : 'outlined'}
-            icon="timeline"
-            className="bb-topbar__action-btn"
-            title={
-              timelinesOpen
-                ? 'Close Timelines and return to chat'
-                : 'Open horizontal timeline branch tree'
-            }
-            aria-label="Timelines"
-            aria-pressed={timelinesOpen}
-            onClick={onToggleTimelines}
-          >
-            Timelines
-          </Button>
-          <Button
-            variant="b1"
-            size="sm"
-            icon="plus"
-            className="bb-topbar__action-btn"
-            disabled={loadingChat}
-            title="Create a new .jsonl chat from current greeting"
-            aria-label="New Chat"
-            onClick={onCreateNewChat}
-          >
-            New Chat
-          </Button>
+          {showQrButton && onClickQrButton && (
+            <Button
+              variant="b1"
+              size="sm"
+              emphasis={qrModalOpen ? 'filled' : 'outlined'}
+              icon="qr"
+              className={`bb-topbar__qr-btn ${tunnelActive ? 'is-tunnel-active' : ''}`.trim()}
+              title={
+                tunnelActive
+                  ? 'Remote Access & QR Pairing (Tunnel Active)'
+                  : 'Remote Access & QR Pairing'
+              }
+              aria-label="Remote Access & QR Pairing"
+              aria-expanded={qrModalOpen}
+              onClick={onClickQrButton}
+            />
+          )}
+          {!isDemoCard && (
+            <>
+              <Button
+                variant="b1"
+                size="sm"
+                emphasis={timelinesOpen ? 'filled' : 'outlined'}
+                icon="timeline"
+                className="bb-topbar__action-btn"
+                title={
+                  timelinesOpen
+                    ? 'Close Timelines and return to chat'
+                    : 'Open horizontal timeline branch tree'
+                }
+                aria-label="Timelines"
+                aria-pressed={timelinesOpen}
+                onClick={onToggleTimelines}
+              >
+                Timelines
+              </Button>
+              <Button
+                variant="b1"
+                size="sm"
+                icon="plus"
+                className="bb-topbar__action-btn"
+                disabled={loadingChat}
+                title="Create a new .jsonl chat from current greeting"
+                aria-label="New Chat"
+                onClick={onCreateNewChat}
+              >
+                New Chat
+              </Button>
+            </>
+          )}
         </div>
-      )}
+      ) : null}
       </div>
 
       {/* Right Tome Toggle — positioned outside chat width right at the Right Tome edge */}

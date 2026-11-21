@@ -1,8 +1,15 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
 import { getLanAddresses } from '../utils/network.js';
-import { isLocalHostRequest, encryptJsonPayload } from '../utils/auth.js';
+import {
+  isLocalHostRequest,
+  encryptJsonPayload,
+  rotateMasterKey,
+} from '../utils/auth.js';
 import {
   DEFAULT_USER_DIR,
+  DIST_DIR,
   ensureUserDirectories,
   countFilesInUserDir,
 } from '../utils/paths.js';
@@ -10,6 +17,9 @@ import {
   getTunnelStatus,
   startTunnel,
   stopTunnel,
+  buildPairingUrl,
+  generateQrSvg,
+  refreshActiveTunnelPairing,
 } from '../services/tunnel.js';
 import { readSession, saveSession } from '../services/sessionStore.js';
 import {
@@ -21,12 +31,45 @@ import {
 
 export const systemRouter = Router();
 
-systemRouter.get('/status', (req, res) => {
+async function buildLanPayloadList(isLocalHost, serverPort, clientPort) {
+  const rawList = getLanAddresses();
+  return Promise.all(
+    rawList.map(async (item) => {
+      const serverUrl = `http://${item.address}:${serverPort}`;
+      const devUrl = `http://${item.address}:${clientPort}`;
+      if (!isLocalHost) {
+        return {
+          ...item,
+          serverUrl,
+          devUrl,
+        };
+      }
+      const authorizedServerUrl = buildPairingUrl(serverUrl);
+      const authorizedDevUrl = buildPairingUrl(devUrl);
+      const [serverQrSvg, devQrSvg] = await Promise.all([
+        generateQrSvg(authorizedServerUrl),
+        generateQrSvg(authorizedDevUrl),
+      ]);
+      return {
+        ...item,
+        serverUrl,
+        devUrl,
+        authorizedServerUrl,
+        authorizedDevUrl,
+        serverQrSvg,
+        devQrSvg,
+      };
+    }),
+  );
+}
+
+systemRouter.get('/status', async (req, res) => {
   const directories = ensureUserDirectories();
-  const lanAddresses = getLanAddresses();
   const serverPort = Number(process.env.NEXUSTAVERN_SERVER_PORT) || 8088;
   const clientPort = Number(process.env.NEXUSTAVERN_CLIENT_PORT) || 5173;
   const isLocalHost = isLocalHostRequest(req);
+  const hasDistBuild = fs.existsSync(path.join(DIST_DIR, 'index.html'));
+  const lanAddresses = await buildLanPayloadList(isLocalHost, serverPort, clientPort);
 
   res.json({
     ok: true,
@@ -35,17 +78,14 @@ systemRouter.get('/status', (req, res) => {
     timestamp: new Date().toISOString(),
     serverPort,
     clientPort,
+    hasDistBuild,
     isLocalHost,
     security: {
       qrTokenProtected: true,
       secretsIsolatedOnServer: true,
     },
     tunnel: getTunnelStatus(isLocalHost),
-    lanAddresses: lanAddresses.map((item) => ({
-      ...item,
-      devUrl: `http://${item.address}:${clientPort}`,
-      serverUrl: `http://${item.address}:${serverPort}`,
-    })),
+    lanAddresses,
     storage: {
       root: DEFAULT_USER_DIR,
       totalDirectories: directories.length,
@@ -70,15 +110,28 @@ systemRouter.post('/tunnel/start', async (req, res) => {
   }
   try {
     const serverPort = Number(process.env.NEXUSTAVERN_SERVER_PORT) || 8088;
+    const clientPort = Number(process.env.NEXUSTAVERN_CLIENT_PORT) || 5173;
+    const hasDistBuild = fs.existsSync(path.join(DIST_DIR, 'index.html'));
+    const requestedPort = Number(req.body?.targetPort);
+    const allowedPorts = new Set([serverPort, clientPort]);
+    const effectivePort = allowedPorts.has(requestedPort)
+      ? requestedPort
+      : hasDistBuild
+        ? serverPort
+        : clientPort;
+
     const rotate = Boolean(req.body?.rotateToken);
-    const status = await startTunnel(serverPort, rotate);
+    const status = await startTunnel(effectivePort, rotate);
     recordConsoleLog({
       category: 'system',
-      level: 'success',
+      level: status?.active ? 'success' : 'warning',
       scope: 'Tunnel',
-      title: 'SSH Tunnel started',
-      summary: status?.publicUrl || 'Remote E2EE mobile tunnel is online',
-      badges: [{ label: 'E2EE', tone: 'ok' }],
+      title: status?.active ? 'SSH Tunnel started' : 'SSH Tunnel connecting',
+      summary:
+        status?.publicUrl ||
+        status?.error ||
+        `Forwarding port ${effectivePort} via localhost.run`,
+      badges: [{ label: `Port ${effectivePort}`, tone: status?.active ? 'ok' : 'neutral' }],
     });
     res.json({ ok: true, tunnel: status });
   } catch (err) {
@@ -89,6 +142,29 @@ systemRouter.post('/tunnel/start', async (req, res) => {
       title: 'Failed to start SSH Tunnel',
       summary: err.message,
     });
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+systemRouter.post('/auth/rotate', async (req, res) => {
+  if (!isLocalHostRequest(req)) {
+    return res.status(403).json({ ok: false, error: 'Key rotation is restricted to the host PC.' });
+  }
+  try {
+    const serverPort = Number(process.env.NEXUSTAVERN_SERVER_PORT) || 8088;
+    const clientPort = Number(process.env.NEXUSTAVERN_CLIENT_PORT) || 5173;
+    rotateMasterKey();
+    const tunnel = await refreshActiveTunnelPairing();
+    const lanAddresses = await buildLanPayloadList(true, serverPort, clientPort);
+    recordConsoleLog({
+      category: 'system',
+      level: 'info',
+      scope: 'Security',
+      title: 'Pairing key rotated',
+      summary: 'All previous QR pairing links have been invalidated.',
+    });
+    res.json({ ok: true, tunnel, lanAddresses });
+  } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });

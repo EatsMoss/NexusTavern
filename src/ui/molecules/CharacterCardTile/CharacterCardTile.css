@@ -34,7 +34,7 @@
 
 .bb-char-tile.is-multi-selected {
   border-color: var(--bb-accent-bright);
-  background-color: var(--bb-accent-surface-top);
+  background-color: var(--bb-page-card-bg);
 }
 
 .bb-char-tile.is-dragging {

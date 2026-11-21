@@ -22,13 +22,13 @@
     transform 0.12s ease;
 }
 
-.bb-char-row:hover {
+.bb-char-row:hover:not(.is-selected):not(.is-multi-selected) {
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
 }
 
 .bb-char-row.is-selected,
 .bb-char-row.is-multi-selected {
-  background: var(--bb-group-tonal-bg);
+  background: var(--bb-page-card-bg);
 }
 
 .bb-char-row.is-dragging {

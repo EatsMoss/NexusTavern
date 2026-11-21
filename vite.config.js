@@ -33,10 +33,12 @@ export default defineConfig({
       '/api': {
         target: `http://127.0.0.1:${SERVER_PORT}`,
         changeOrigin: true,
+        xfwd: true,
       },
       '/user-data': {
         target: `http://127.0.0.1:${SERVER_PORT}`,
         changeOrigin: true,
+        xfwd: true,
       },
     },
   },

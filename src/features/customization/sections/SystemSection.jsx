@@ -35,13 +35,21 @@ async function copyTextToClipboard(text) {
   ta.remove();
 }
 
-function resolvePreferredLanUrl(lanItem, serverStatus) {
-  if (!lanItem) return '';
+function resolvePreferredLanUrls(lanItem, serverStatus) {
+  if (!lanItem) return { displayUrl: '', copyUrl: '' };
   const currentPort = typeof window !== 'undefined' ? String(window.location.port || '') : '';
-  if (currentPort && Number(currentPort) === Number(serverStatus?.clientPort) && lanItem.devUrl) {
-    return lanItem.devUrl;
+  const isDev = currentPort && Number(currentPort) === Number(serverStatus?.clientPort);
+  if (isDev && lanItem.devUrl) {
+    return {
+      displayUrl: lanItem.devUrl,
+      copyUrl: lanItem.authorizedDevUrl || lanItem.devUrl,
+    };
   }
-  return lanItem.serverUrl || lanItem.devUrl || `http://${lanItem.address}:8088`;
+  const displayUrl = lanItem.serverUrl || lanItem.devUrl || `http://${lanItem.address}:8088`;
+  return {
+    displayUrl,
+    copyUrl: lanItem.authorizedServerUrl || displayUrl,
+  };
 }
 
 export function SystemSection({
@@ -142,11 +150,13 @@ export function SystemSection({
               </Badge>
             </div>
 
-            {tunnelActive && serverStatus?.tunnel?.publicUrl && (
+            {tunnelActive && (serverStatus?.tunnel?.publicUrl || serverStatus?.tunnel?.url) && (
               <div className="bb-cust-net-row">
                 <div className="bb-cust-net-row__meta">
                   <span className="bb-cust-net-row__label">Public Tunnel Endpoint</span>
-                  <code className="bb-cust-net-row__url">{serverStatus.tunnel.publicUrl}</code>
+                  <code className="bb-cust-net-row__url">
+                    {serverStatus.tunnel.publicUrl || serverStatus.tunnel.url}
+                  </code>
                 </div>
                 <Button
                   variant="b2"
@@ -154,7 +164,9 @@ export function SystemSection({
                   icon="copy"
                   onClick={() =>
                     handleCopyUrl(
-                      serverStatus.tunnel.authorizedUrl || serverStatus.tunnel.publicUrl,
+                      serverStatus.tunnel.authorizedUrl ||
+                        serverStatus.tunnel.publicUrl ||
+                        serverStatus.tunnel.url,
                       'authorized tunnel link',
                     )
                   }
@@ -225,7 +237,7 @@ export function SystemSection({
             {lanList.length > 0 ? (
               <div className="bb-cust-net-list">
                 {lanList.map((item) => {
-                  const lanUrl = resolvePreferredLanUrl(item, serverStatus);
+                  const { displayUrl, copyUrl } = resolvePreferredLanUrls(item, serverStatus);
                   return (
                     <div
                       key={`${item.interface}-${item.address}`}
@@ -233,13 +245,13 @@ export function SystemSection({
                     >
                       <div className="bb-cust-net-row__meta">
                         <span className="bb-cust-net-row__label">{item.interface}</span>
-                        <code className="bb-cust-net-row__url">{lanUrl}</code>
+                        <code className="bb-cust-net-row__url">{displayUrl}</code>
                       </div>
                       <Button
                         variant="b2"
                         size="sm"
                         icon="copy"
-                        onClick={() => handleCopyUrl(lanUrl, 'LAN address')}
+                        onClick={() => handleCopyUrl(copyUrl, 'authorized LAN link')}
                       >
                         Copy
                       </Button>

@@ -2,11 +2,31 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import QRCode from 'qrcode';
-import { getMasterKeyHex, rotateMasterKey } from '../utils/auth.js';
+import {
+  getMasterKeyHex,
+  getDerivedAuthId,
+  rotateMasterKey,
+} from '../utils/auth.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 
-const LHR_URL_REGEX = /https:\/\/[a-zA-Z0-9-]+\.lhr\.life/;
+const ANSI_ESCAPE_REGEX = /\x1B\[[0-9;]*[a-zA-Z]/g;
+const LHR_URL_REGEX = /https:\/\/[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.lhr\.life\b/i;
 const SSH_KEY_PATH = path.join(DEFAULT_USER_DIR, 'user', 'tunnel_ed25519');
+const qrSvgCache = new Map();
+
+export function extractTunnelPublicUrl(rawText = '') {
+  const clean = String(rawText || '').replace(ANSI_ESCAPE_REGEX, '');
+  const match = clean.match(LHR_URL_REGEX);
+  return match ? match[0] : null;
+}
+
+export function buildPairingUrl(baseUrl) {
+  if (!baseUrl) return null;
+  const cleanBase = String(baseUrl).replace(/\/+$/, '');
+  const masterKey = getMasterKeyHex();
+  const authId = getDerivedAuthId();
+  return `${cleanBase}/#bbkey=${masterKey}&bbauth=${authId}`;
+}
 
 function ensureTunnelSshKey() {
   try {
@@ -43,18 +63,28 @@ const tunnelState = {
   logs: [],
 };
 
-async function generateQrSvg(url) {
+export async function generateQrSvg(url) {
   if (!url) return null;
+  if (qrSvgCache.has(url)) {
+    return qrSvgCache.get(url);
+  }
   try {
-    return await QRCode.toString(url, {
+    const svg = await QRCode.toString(url, {
       type: 'svg',
-      margin: 1,
-      width: 196,
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 220,
       color: {
-        dark: '#ece2d0',
-        light: '#1e1916',
+        dark: '#14141a',
+        light: '#f8f8fc',
       },
     });
+    if (qrSvgCache.size >= 32) {
+      const oldestKey = qrSvgCache.keys().next().value;
+      qrSvgCache.delete(oldestKey);
+    }
+    qrSvgCache.set(url, svg);
+    return svg;
   } catch {
     return null;
   }
@@ -66,12 +96,23 @@ export function getTunnelStatus(includeAuthSecret = false) {
     desired: tunnelState.desired,
     status: tunnelState.status,
     url: tunnelState.url,
+    publicUrl: tunnelState.url,
     authorizedUrl: includeAuthSecret ? tunnelState.authorizedUrl : null,
+    targetPort: tunnelState.targetPort,
     targetUrl: tunnelState.targetUrl,
     qrSvg: includeAuthSecret ? tunnelState.qrSvg : null,
     error: tunnelState.error,
     startedAt: tunnelState.startedAt,
   };
+}
+
+export async function refreshActiveTunnelPairing() {
+  if (tunnelState.active && tunnelState.url) {
+    const authUrl = buildPairingUrl(tunnelState.url);
+    tunnelState.authorizedUrl = authUrl;
+    tunnelState.qrSvg = await generateQrSvg(authUrl);
+  }
+  return getTunnelStatus(true);
 }
 
 export async function stopTunnel() {
@@ -128,9 +169,7 @@ function spawnSshTunnel(targetPort) {
 
     const activateUrl = async (publicUrl) => {
       if (tunnelState.active && tunnelState.url === publicUrl) return;
-      const masterKey = getMasterKeyHex();
-      // Optical-only key inside URL #hash — never sent over HTTP to tunnel proxy
-      const authUrl = `${publicUrl}/#bbkey=${masterKey}`;
+      const authUrl = buildPairingUrl(publicUrl);
       tunnelState.url = publicUrl;
       tunnelState.authorizedUrl = authUrl;
       tunnelState.active = true;
@@ -138,7 +177,7 @@ function spawnSshTunnel(targetPort) {
       tunnelState.error = null;
       tunnelState.startedAt = new Date().toISOString();
       tunnelState.qrSvg = await generateQrSvg(authUrl);
-      console.log(`\n  [NexusTavern E2EE Tunnel] Mobile access ready: ${publicUrl}\n`);
+      console.log(`\n  [NexusTavern Remote Tunnel] Mobile access ready: ${publicUrl}\n`);
       finish();
     };
 
@@ -146,6 +185,8 @@ function spawnSshTunnel(targetPort) {
       '-T',
       '-o',
       'StrictHostKeyChecking=no',
+      '-o',
+      'ConnectTimeout=10',
       '-o',
       'ServerAliveInterval=15',
       '-o',
@@ -172,15 +213,16 @@ function spawnSshTunnel(targetPort) {
 
     const handleOutput = (chunk) => {
       const text = chunk.toString('utf8');
-      const lines = text.split(/\r?\n/).filter(Boolean);
+      const cleanText = text.replace(ANSI_ESCAPE_REGEX, '');
+      const lines = cleanText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
       tunnelState.logs.push(...lines);
       if (tunnelState.logs.length > 30) {
         tunnelState.logs = tunnelState.logs.slice(-30);
       }
 
-      const match = text.match(LHR_URL_REGEX);
-      if (match) {
-        activateUrl(match[0]);
+      const detectedUrl = extractTunnelPublicUrl(cleanText);
+      if (detectedUrl) {
+        activateUrl(detectedUrl);
       }
     };
 
@@ -195,10 +237,17 @@ function spawnSshTunnel(targetPort) {
       scheduleReconnect();
     });
 
-    child.on('exit', () => {
+    child.on('exit', (code) => {
       if (tunnelState.childProcess === child) {
         tunnelState.childProcess = null;
         tunnelState.active = false;
+        if (!tunnelState.url && tunnelState.status === 'starting') {
+          const tailMsg =
+            tunnelState.logs.find((l) => /permission denied|refused|timed out|could not resolve/i.test(l)) ||
+            (code ? `SSH exited with code ${code}` : 'SSH tunnel closed before receiving URL');
+          tunnelState.status = 'error';
+          tunnelState.error = tailMsg;
+        }
         finish();
         if (tunnelState.desired) {
           scheduleReconnect();
@@ -208,17 +257,24 @@ function spawnSshTunnel(targetPort) {
 
     setTimeout(() => {
       if (!tunnelState.url && tunnelState.status === 'starting') {
+        tunnelState.error = 'Timed out waiting for tunnel URL (retrying in background)';
         finish();
       }
-    }, 10000);
+    }, 12000);
   });
 }
 
 export async function startTunnel(targetPort = 8088, rotateToken = false) {
   if (rotateToken) {
     rotateMasterKey();
+    if (tunnelState.active && tunnelState.url && tunnelState.targetPort === targetPort) {
+      return refreshActiveTunnelPairing();
+    }
   }
-  if (tunnelState.status === 'starting' || (tunnelState.active && tunnelState.url && !rotateToken)) {
+  if (
+    tunnelState.status === 'starting' ||
+    (tunnelState.active && tunnelState.url && tunnelState.targetPort === targetPort && !rotateToken)
+  ) {
     return getTunnelStatus(true);
   }
 

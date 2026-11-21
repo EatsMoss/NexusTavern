@@ -79,7 +79,14 @@ function loadInitialTomeWidths() {
   }
 }
 
-export function AppShell({ serverStatus, onToggleTunnel, tunnelBusy, onRefreshStatus }) {
+export function AppShell({
+  serverStatus,
+  onToggleTunnel,
+  onRotatePairingKey,
+  tunnelBusy,
+  keyRotating,
+  onRefreshStatus,
+}) {
   const { width: viewportWidth, isShortViewport, isKeyboardOpen } = useViewport();
   const initialUiRef = useRef(null);
   if (initialUiRef.current === null) {
@@ -529,16 +536,18 @@ export function AppShell({ serverStatus, onToggleTunnel, tunnelBusy, onRefreshSt
   }, [scenario.galleryStatus, pushToast]);
 
   const handleToggleTunnelWithToast = useCallback(
-    async (rotate = false) => {
+    async (rotate = false, targetPort) => {
       if (!onToggleTunnel) return;
       try {
-        const res = await onToggleTunnel(rotate);
+        const res = await onToggleTunnel(rotate, targetPort);
         if (res?.isStopping) {
           pushToast({ variant: 'info', message: 'Mobile tunnel stopped' });
         } else if (rotate) {
           pushToast({ variant: 'success', message: 'Encrypted tunnel key rotated' });
         } else if (res?.tunnel?.active) {
           pushToast({ variant: 'success', message: 'Encrypted mobile tunnel enabled' });
+        } else if (res?.tunnel?.error) {
+          pushToast({ variant: 'error', message: res.tunnel.error });
         }
       } catch (err) {
         pushToast({
@@ -549,6 +558,19 @@ export function AppShell({ serverStatus, onToggleTunnel, tunnelBusy, onRefreshSt
     },
     [onToggleTunnel, pushToast],
   );
+
+  const handleRotatePairingKeyWithToast = useCallback(async () => {
+    if (!onRotatePairingKey) return;
+    try {
+      await onRotatePairingKey();
+      pushToast({ variant: 'success', message: 'Session pairing key rotated' });
+    } catch (err) {
+      pushToast({
+        variant: 'error',
+        message: err?.message || 'Failed to rotate pairing key',
+      });
+    }
+  }, [onRotatePairingKey, pushToast]);
 
   const { chatHistoryTokenBreakdown, promptTokenContext } = usePromptTokenTelemetry({
     hasActiveScenario: scenario.hasActiveScenario,
@@ -775,7 +797,7 @@ export function AppShell({ serverStatus, onToggleTunnel, tunnelBusy, onRefreshSt
         qrModalOpen={qrModalOpen}
         tunnelActive={Boolean(serverStatus?.tunnel?.active)}
         onClickQrButton={() => setQrModalOpen(true)}
-        showQrButton={false}
+        showQrButton={true}
         isDemoCard={!scenario.hasActiveScenario || isDemoCardId(scenario.selectedCardId)}
         loadingChat={chat.loadingChat}
         onCreateNewChat={chat.handleCreateNewChat}
@@ -852,8 +874,12 @@ export function AppShell({ serverStatus, onToggleTunnel, tunnelBusy, onRefreshSt
       onCloseQrModal={() => setQrModalOpen(false)}
       serverStatus={serverStatus}
       tunnelBusy={tunnelBusy}
+      keyRotating={keyRotating}
       onRefreshStatus={onRefreshStatus}
       onToggleTunnelWithToast={handleToggleTunnelWithToast}
+      onRotatePairingKeyWithToast={handleRotatePairingKeyWithToast}
+      customization={customization}
+      onNotifyToast={(message, tone = 'info') => pushToast({ message, tone })}
     />
   );
 

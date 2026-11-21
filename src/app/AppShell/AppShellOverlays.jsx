@@ -7,8 +7,8 @@ import {
   Modal,
   ImageCropModal,
   UnsavedChangesModal,
+  RemoteAccessModal,
   SplashScreen,
-  ProgressIndicator,
   OverlayScrollArea,
 } from '@ui/index.js';
 
@@ -38,8 +38,12 @@ export function AppShellOverlays({
   onCloseQrModal,
   serverStatus,
   tunnelBusy,
+  keyRotating,
   onRefreshStatus,
   onToggleTunnelWithToast,
+  onRotatePairingKeyWithToast,
+  customization,
+  onNotifyToast,
 }) {
   const {
     welcomeModalOpen,
@@ -110,93 +114,23 @@ export function AppShellOverlays({
         </Suspense>
       )}
 
-      <Modal
+      <RemoteAccessModal
         open={qrModalOpen}
         onClose={onCloseQrModal}
-        title="Mobile Access & Server Status"
-        subtitle="SSH Tunnel + End-to-End AES-256-GCM Encryption"
-        icon="qr"
-        width={620}
-        footer={
-          <>
-            <Button variant="b1" emphasis="outlined" icon="refresh" onClick={onRefreshStatus}>
-              Refresh Status
-            </Button>
-            <Button variant="b1" emphasis="filled" icon="check" onClick={onCloseQrModal}>
-              Close
-            </Button>
-          </>
+        serverStatus={serverStatus}
+        tunnelBusy={tunnelBusy}
+        keyRotating={keyRotating}
+        onToggleTunnel={onToggleTunnelWithToast}
+        onRotateKey={onRotatePairingKeyWithToast}
+        onRefreshStatus={onRefreshStatus}
+        autoOpenBrowser={customization?.config?.system?.autoOpenBrowser !== false}
+        onChangeAutoOpenBrowser={
+          customization?.updateConfig
+            ? (val) => customization.updateConfig({ system: { autoOpenBrowser: val } })
+            : undefined
         }
-      >
-        {serverStatus ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="bb-tunnel-box">
-              {tunnelBusy && (
-                <ProgressIndicator
-                  variant="linear"
-                  size="sm"
-                  overlay="top"
-                  ariaLabel="Updating encrypted tunnel..."
-                />
-              )}
-              {serverStatus.tunnel?.qrSvg && (
-                <div
-                  className="bb-qr-wrap"
-                  dangerouslySetInnerHTML={{ __html: serverStatus.tunnel.qrSvg }}
-                />
-              )}
-              <div className="bb-tunnel-info">
-                <div className="bb-lan-label">
-                  Tunnel Status:{' '}
-                  <strong>
-                    {serverStatus.tunnel?.active ? 'Active (Encrypted)' : 'Local Only'}
-                  </strong>
-                </div>
-                {serverStatus.tunnel?.publicUrl && (
-                  <a
-                    href={serverStatus.tunnel.authorizedUrl || serverStatus.tunnel.publicUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="bb-link"
-                  >
-                    {serverStatus.tunnel.publicUrl}
-                  </a>
-                )}
-                <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                  <Button
-                    variant="b1"
-                    emphasis="filled"
-                    disabled={tunnelBusy}
-                    onClick={() => onToggleTunnelWithToast(false)}
-                  >
-                    {serverStatus.tunnel?.active ? 'Stop Tunnel' : 'Enable Mobile Access'}
-                  </Button>
-                  {serverStatus.tunnel?.active && (
-                    <Button
-                      variant="b1"
-                      emphasis="outlined"
-                      disabled={tunnelBusy}
-                      onClick={() => onToggleTunnelWithToast(true)}
-                    >
-                      Rotate Key
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="bb-caption-text">
-              Storage: {serverStatus.storage?.readyDirectories}/
-              {serverStatus.storage?.totalDirectories} SillyTavern folders ready (
-              {serverStatus.storage?.root})
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0' }}>
-            <ProgressIndicator variant="circular" size="sm" ariaLabel="Connecting to server" />
-            <span className="bb-caption-text">Connecting to NexusTavern Server...</span>
-          </div>
-        )}
-      </Modal>
+        onNotify={onNotifyToast}
+      />
 
       {/* Rename Card / Tag / Folder Modal */}
       <Modal

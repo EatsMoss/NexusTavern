@@ -74,13 +74,6 @@
   align-items: center;
 }
 
-.bb-topbar__qr-slot {
-  width: auto;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-}
-
 .bb-top-back-btn {
   appearance: none;
   display: inline-flex;
@@ -189,44 +182,13 @@
   color: var(--bb-ink-hover, #EFEAE2);
 }
 
-.bb-top-qr-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  margin-left: 2px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  cursor: pointer;
-  color: var(--bb-ink-muted, #9a8d7e);
-  flex-shrink: 0;
-  transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
-}
-
-.bb-top-qr-icon {
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.75));
-}
-
-.bb-top-qr-btn:hover,
-.bb-top-qr-btn.is-open {
-  color: var(--bb-ink-hover, #EFEAE2);
-  background: var(--bb-page-card-hover);
-  border-color: transparent;
-}
-
-.bb-top-qr-btn:hover {
-  transform: scale(1.06);
-}
-
-.bb-top-qr-btn.is-tunnel-active {
-  color: #63b876;
-}
-
-.bb-top-qr-btn.is-tunnel-active:hover {
-  color: #7cd48f;
+.bb-topbar__qr-btn.is-tunnel-active.bb-m3-btn:not(.bb-m3-btn--filled) {
+  color: var(--md-sys-color-success, #8fd4a0);
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-success, #8fd4a0) 45%,
+    transparent
+  );
 }
 
 /* 1. Container narrower than chat column + side toggle clearances:
@@ -266,6 +228,7 @@
     gap: 6px;
   }
 
+  .bb-topbar__qr-btn.bb-m3-btn,
   .bb-topbar__action-btn.bb-m3-btn {
     width: var(--bb-control-height-md, 34px);
     min-width: var(--bb-control-height-md, 34px);

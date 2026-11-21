@@ -107,29 +107,66 @@ export function decryptJsonPayload(envelope) {
   return JSON.parse(decrypted.toString('utf8'));
 }
 
+function isLoopbackAddress(rawAddr = '') {
+  const addr = String(rawAddr || '').trim().toLowerCase();
+  return (
+    addr === '127.0.0.1' ||
+    addr === '::1' ||
+    addr === '[::1]' ||
+    addr === '::ffff:127.0.0.1' ||
+    addr === 'localhost'
+  );
+}
+
+function isLoopbackHostHeader(rawHost = '') {
+  const clean = String(rawHost || '').trim().toLowerCase();
+  if (!clean) return true;
+  if (clean.startsWith('[')) {
+    const endIdx = clean.indexOf(']');
+    const bracketHost = endIdx !== -1 ? clean.slice(0, endIdx + 1) : clean;
+    return isLoopbackAddress(bracketHost);
+  }
+  const hostOnly = clean.split(':')[0];
+  return isLoopbackAddress(hostOnly);
+}
+
 /**
  * Checks whether the incoming request originates directly from the host PC
- * (and NOT forwarded through an external tunnel proxy).
+ * (and NOT forwarded through an external tunnel proxy or LAN client).
  */
 export function isLocalHostRequest(req) {
-  const forwardedFor = req.headers['x-forwarded-for'];
-  const forwardedHost = req.headers['x-forwarded-host'];
-  const host = String(req.headers.host || '').toLowerCase();
-
-  if (forwardedFor || forwardedHost) {
-    return false;
-  }
+  const forwardedFor = String(req.headers['x-forwarded-for'] || '').trim();
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '').trim();
+  const host = String(req.headers.host || '').trim().toLowerCase();
 
   if (host.endsWith('.lhr.life') || host.endsWith('.trycloudflare.com')) {
     return false;
   }
 
+  if (!isLoopbackHostHeader(host)) {
+    return false;
+  }
+
+  if (forwardedHost) {
+    const allHostsLoopback = forwardedHost
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .every(isLoopbackHostHeader);
+    if (!allHostsLoopback) return false;
+  }
+
+  if (forwardedFor) {
+    const allAddrsLoopback = forwardedFor
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .every(isLoopbackAddress);
+    if (!allAddrsLoopback) return false;
+  }
+
   const remoteAddr = req.socket?.remoteAddress || '';
-  return (
-    remoteAddr === '127.0.0.1' ||
-    remoteAddr === '::1' ||
-    remoteAddr === '::ffff:127.0.0.1'
-  );
+  return isLoopbackAddress(remoteAddr);
 }
 
 /**
