@@ -147,6 +147,7 @@ export function ColorField({
     if (!open) return undefined;
 
     const handlePointerDown = (e) => {
+      if (typeof window !== 'undefined' && window.innerWidth <= 767) return;
       if (
         triggerRef.current &&
         !triggerRef.current.contains(e.target) &&

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
@@ -101,13 +102,13 @@ export function PersonaPicker({
     setOpen(false);
     setPendingTarget(null);
     setPendingDeleteTarget(null);
-    setQuery('');
   }, []);
 
   const {
     rendered,
     isClosing,
     dragOffsetY,
+    closeStartY,
     isDragging,
     scrimProgress,
     dragZoneHandlers,
@@ -117,6 +118,24 @@ export function PersonaPicker({
     onClose: closePicker,
     sheetRef: popoverRef,
     enabled: isMobile,
+  });
+
+  useEffect(() => {
+    if (!rendered && query) {
+      setQuery('');
+    }
+  }, [rendered, query]);
+
+  useMobileBackIntercept(Boolean(open && isMobile), () => {
+    if (pendingDeleteTarget) {
+      setPendingDeleteTarget(null);
+      return;
+    }
+    if (pendingTarget) {
+      setPendingTarget(null);
+      return;
+    }
+    closePicker();
   });
 
   const cardsByAvatar = useMemo(() => {
@@ -196,6 +215,7 @@ export function PersonaPicker({
     updatePosition();
 
     const onPointerDown = (e) => {
+      if (isMobile) return;
       const target = e.target;
       if (wrapRef.current?.contains(target)) return;
       if (popoverRef.current?.contains(target)) return;
@@ -226,7 +246,7 @@ export function PersonaPicker({
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [open, pendingTarget, pendingDeleteTarget, updatePosition, closePicker]);
+  }, [open, isMobile, pendingTarget, pendingDeleteTarget, updatePosition, closePicker]);
 
   useEffect(() => {
     if (
@@ -285,8 +305,13 @@ export function PersonaPicker({
         isDragging ? 'is-dragging' : ''
       }`.trim()}
       style={
-        isMobile && isDragging
-          ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * scrimProgress).toFixed(3)})` }
+        isMobile
+          ? {
+              '--bb-scrim-close-from': scrimProgress.toFixed(3),
+              ...(isDragging
+                ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * scrimProgress).toFixed(3)})` }
+                : null),
+            }
           : undefined
       }
       onClick={(e) => {
@@ -304,6 +329,7 @@ export function PersonaPicker({
           '--bb-pp-left': `${popoverPos.left}px`,
           '--bb-pp-bottom': `${popoverPos.bottom}px`,
           '--bb-pp-width': `${popoverPos.width}px`,
+          '--bb-sheet-close-from-y': `${closeStartY}px`,
           ...(isMobile && !isClosing && dragOffsetY !== 0
             ? { transform: `translate3d(0, ${Math.round(dragOffsetY)}px, 0)` }
             : null),

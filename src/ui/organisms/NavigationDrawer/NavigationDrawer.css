@@ -15,7 +15,7 @@
 
 @keyframes bb-nd-scrim-out {
   from {
-    opacity: 1;
+    opacity: var(--bb-scrim-close-from, 1);
   }
   to {
     opacity: 0;
@@ -33,7 +33,7 @@
 
 @keyframes bb-nd-slide-out {
   from {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(var(--bb-drawer-close-from-x, 0px), 0, 0);
   }
   to {
     transform: translate3d(-104%, 0, 0);
@@ -97,7 +97,8 @@
 
 .bb-nav-drawer.is-closing {
   pointer-events: none;
-  animation: bb-nd-slide-out 185ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  transition: none;
+  animation: bb-nd-slide-out 185ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
 }
 
 .bb-nav-drawer.is-dragging {

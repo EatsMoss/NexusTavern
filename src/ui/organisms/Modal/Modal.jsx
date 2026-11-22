@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { useBottomSheetDrag } from '../BottomSheet/useBottomSheetDrag.js';
@@ -32,6 +33,7 @@ export function Modal({
     rendered,
     isClosing,
     dragOffsetY,
+    closeStartY,
     isDragging,
     scrimProgress,
     dragZoneHandlers,
@@ -41,6 +43,10 @@ export function Modal({
     onClose,
     sheetRef: frameRef,
     enabled: isMobile,
+  });
+
+  useMobileBackIntercept(Boolean(open && isMobile), () => {
+    onClose?.();
   });
 
   useEffect(() => {
@@ -66,7 +72,9 @@ export function Modal({
   const stackOrder = existingIdx !== -1 ? existingIdx : openModalStack.length;
   const computedZIndex = zIndex ?? 3000 + stackOrder * 20;
 
-  const frameStyle = {};
+  const frameStyle = {
+    '--bb-sheet-close-from-y': `${closeStartY}px`,
+  };
   if (width) {
     frameStyle.width = typeof width === 'number' ? `min(${width}px, 94vw)` : width;
   }
@@ -87,6 +95,7 @@ export function Modal({
       }`.trim()}
       style={{
         zIndex: computedZIndex,
+        '--bb-scrim-close-from': scrimProgress.toFixed(3),
         ...(isMobile && isDragging
           ? { backgroundColor: `rgba(8, 7, 10, ${(0.72 * scrimProgress).toFixed(3)})` }
           : null),

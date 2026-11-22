@@ -4,6 +4,7 @@ import {
   resolveMobileBackAction,
   shouldAllowMobileDrawerEdgeSwipe,
 } from '@core/hooks/mobileShellMath.js';
+import { useMobileRootBackShield } from '@core/hooks/backNavigationStack.js';
 
 /**
  * Coordinates smartphone (`compact` <= 767px) slide-out `NavigationDrawer`, direct destination
@@ -153,64 +154,44 @@ export function useMobileNavigation({
     setMobileTabState,
   };
 
-  const historyGuardActiveRef = useRef(false);
+  // Persistent root Back shield on smartphones (`isCompact`):
+  // 1. Any open Modal / BottomSheet / Picker / Dropdown / Lightbox / NavigationDrawer intercepts first via LIFO stack.
+  // 2. Otherwise, sub-screens/tabs step back toward `Chat`.
+  // 3. At the root `Chat` surface, the history sentinel immediately re-arms so Back never exits the page.
+  useMobileRootBackShield(isCompact, () => {
+    const action = backActionRef.current;
+    if (!action) return;
 
-  // Push a lightweight sentinel history entry while any dismissible mobile layer/tab is active
-  // so Android/iOS system Back returns step-by-step instead of exiting the tab prematurely.
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.history) return;
-    if (pendingBackAction && !historyGuardActiveRef.current) {
-      try {
-        window.history.pushState({ ...(window.history.state || {}), nexusMobileGuard: true }, '');
-        historyGuardActiveRef.current = true;
-      } catch {
-        // ignore restricted history environments
-      }
+    const h = handlersRef.current;
+    switch (action) {
+      case 'close-drawer':
+        h.closeMobileDrawer?.();
+        break;
+      case 'close-chat-branches':
+        h.closeChatBranchesSheet?.();
+        break;
+      case 'exit-sandbox':
+        h.setViewMode?.('tavern');
+        break;
+      case 'close-workspace-sheet':
+        h.requestCloseActiveWorkspaceSheet?.();
+        break;
+      case 'close-timelines':
+        h.onCloseTimelines?.();
+        break;
+      case 'exit-card-advanced':
+        h.setActiveSheetTab?.('description');
+        break;
+      case 'exit-plugin-subscreen':
+        h.setActivePluginId?.(null);
+        break;
+      case 'return-to-chat':
+        h.setMobileTabState?.('chat');
+        break;
+      default:
+        break;
     }
-  }, [pendingBackAction]);
-
-  useEffect(() => {
-    if (!isCompact || typeof window === 'undefined') return undefined;
-
-    const handlePopState = () => {
-      const action = backActionRef.current;
-      historyGuardActiveRef.current = false;
-      if (!action) return;
-
-      const h = handlersRef.current;
-      switch (action) {
-        case 'close-drawer':
-          h.closeMobileDrawer?.();
-          break;
-        case 'close-chat-branches':
-          h.closeChatBranchesSheet?.();
-          break;
-        case 'exit-sandbox':
-          h.setViewMode?.('tavern');
-          break;
-        case 'close-workspace-sheet':
-          h.requestCloseActiveWorkspaceSheet?.();
-          break;
-        case 'close-timelines':
-          h.onCloseTimelines?.();
-          break;
-        case 'exit-card-advanced':
-          h.setActiveSheetTab?.('description');
-          break;
-        case 'exit-plugin-subscreen':
-          h.setActivePluginId?.(null);
-          break;
-        case 'return-to-chat':
-          h.setMobileTabState?.('chat');
-          break;
-        default:
-          break;
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [isCompact]);
+  });
 
   return {
     isCompact,

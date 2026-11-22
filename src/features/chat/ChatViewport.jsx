@@ -1268,7 +1268,14 @@ export function ChatViewport({
         </div>
       )}
 
-      <div className="bb-chat-viewport__stage" aria-hidden={timelinesOpen || undefined}>
+      <div
+        className="bb-chat-viewport__stage"
+        style={{
+          '--bb-chat-inset-left': leftTomeInset > 0 ? `${leftTomeInset}px` : '0px',
+          '--bb-chat-inset-right': rightTomeInset > 0 ? `${rightTomeInset}px` : '0px',
+        }}
+        aria-hidden={timelinesOpen || undefined}
+      >
         {loadingChat && !switchingScenario && messages.length > 0 && !chatMetaStats.hasMoreOlder && (
           <ProgressIndicator
             variant="linear"

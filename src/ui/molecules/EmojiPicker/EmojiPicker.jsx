@@ -11,6 +11,7 @@ import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Skeleton } from '@ui/atoms/Skeleton/Skeleton.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import './EmojiPicker.css';
 
 const PICKER_WIDTH = 348;
@@ -508,6 +509,10 @@ export function EmojiPicker({
     },
     [catalogMod, closeOnSelect, inline, onOpenChange, onSelect],
   );
+
+  useMobileBackIntercept(Boolean(open && !inline && isMobile), () => {
+    onOpenChange?.(false);
+  });
 
   if (!isVisible) return null;
 

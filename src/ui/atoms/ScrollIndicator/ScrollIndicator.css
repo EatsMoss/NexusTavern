@@ -1,30 +1,30 @@
 /* ==========================================================================
    NEXUSTAVERN UI-KIT — OVERLAY SCROLL INDICATOR
-   Thin thumb painted above the content. Occupies no layout space, so the
-   scroll container keeps the same content width with or without overflow.
+   Thin thumb pinned to the outer right edge so it never overlaps content
+   and occupies zero layout space.
    ========================================================================== */
 
 .bb-scroll-indicator {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(calc(100% - 36px), 784px);
+  top: 2px;
+  bottom: 2px;
+  left: auto;
+  right: var(--bb-scroll-indicator-right, 0px);
+  transform: none;
+  width: 10px;
   z-index: 26;
   pointer-events: none;
   opacity: 0;
   transition: opacity 220ms ease;
 }
 
-/* Interactive strip hugging the right edge of the chat column only,
-   so it never intercepts clicks on message cards. */
+/* Narrow interactive hit-strip flush with the outer right edge */
 .bb-scroll-indicator__track {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 12px;
+  width: 10px;
   pointer-events: auto;
   background: transparent;
 }
@@ -42,8 +42,8 @@
 .bb-scroll-indicator__thumb {
   position: absolute;
   top: 0;
-  right: 0;
-  width: 6px;
+  right: 1px;
+  width: 5px;
   height: 0;
   transform: translate3d(0, 0, 0);
   border-radius: var(--bb-scrollbar-radius, 9999px);
@@ -60,50 +60,45 @@
 
 .bb-scroll-indicator.is-dragging .bb-scroll-indicator__thumb {
   cursor: grabbing;
-  width: 8px;
+  width: 7px;
   background: var(--bb-scrollbar-thumb-hover);
 }
 
 /* Modifier for side tome panels, modals, lists & editors */
 .bb-scroll-indicator--panel {
   left: auto;
-  right: 2px;
+  right: var(--bb-scroll-indicator-right, 0px);
   top: 2px;
   bottom: 2px;
   transform: none;
-  width: 12px;
+  width: 10px;
 }
 
 /* Slimmer corner-safe variant for compact popovers & text inputs */
 .bb-scroll-indicator--compact {
-  right: 2px;
+  right: var(--bb-scroll-indicator-right, 1px);
   top: 4px;
   bottom: 4px;
-  width: 10px;
+  width: 8px;
 }
 
 .bb-scroll-indicator--compact .bb-scroll-indicator__track {
-  width: 10px;
+  width: 8px;
 }
 
 .bb-scroll-indicator--compact .bb-scroll-indicator__thumb {
-  width: 5px;
+  right: 1px;
+  width: 4px;
 }
 
 .bb-scroll-indicator--compact.is-dragging .bb-scroll-indicator__thumb {
-  width: 7px;
+  width: 6px;
 }
 
 /* Modifier for full-width inner stage containers (e.g. Chat History List) */
 .bb-scroll-indicator--chat-history {
-  left: 0;
-  right: 0;
+  left: auto;
+  right: var(--bb-scroll-indicator-right, 0px);
   transform: none;
-  width: 100%;
-}
-
-@media (max-width: 768px) {
-  .bb-scroll-indicator:not(.bb-scroll-indicator--panel):not(.bb-scroll-indicator--chat-history) {
-    width: calc(100% - 20px);
-  }
+  width: 10px;
 }

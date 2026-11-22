@@ -561,34 +561,33 @@
 }
 
 .bb-chat-msg-card__swipes {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-}
-
-.bb-chat-msg-card__swipes.no-stepper {
-  display: flex;
-  justify-content: space-between;
-}
-
-.bb-chat-msg-card__swipes-left {
   display: inline-flex;
   align-items: center;
-  justify-self: start;
-  gap: 3px;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
   min-width: 0;
 }
 
+.bb-chat-msg-card__swipes-left,
 .bb-chat-msg-card__swipes-right {
   display: inline-flex;
   align-items: center;
-  justify-self: end;
-  margin-left: auto;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
+}
+
+.bb-chat-msg-card__swipes-left:empty,
+.bb-chat-msg-card__swipes-right:empty {
+  display: none;
+}
+
+.bb-chat-msg-card__ctrl-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--bb-page-border-soft, var(--md-sys-color-outline-variant));
+  margin: 0 3px;
+  flex-shrink: 0;
 }
 
 .bb-chat-msg-card__ctrl-btn.bb-m3-btn--b2.bb-m3-btn--icon-only {
@@ -621,89 +620,31 @@
   border-color: transparent;
 }
 
-/* M3 Symmetric Tonal Capsule Swipe Stepper */
+/* Flat Swipe Stepper (no outer capsule; prev/next buttons match Edit & Branch size) */
 .bb-chat-msg-card__swipe-stepper {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  height: 32px;
-  padding: 2px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-surface-container-high, #222228) 72%,
-    var(--bb-page-card-bg, #1a1a1f)
-  );
-  box-sizing: border-box;
+  padding: 0;
+  border: none;
+  background: transparent;
   user-select: none;
   flex-shrink: 0;
-}
-
-.bb-chat-msg-card__stepper-btn {
-  appearance: none;
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  padding: 0;
-  margin: 0;
-  border: none;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: transparent;
-  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 120ms ease,
-    color 120ms ease,
-    transform 95ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.bb-chat-msg-card__stepper-btn:hover:not(:disabled) {
-  background: var(--bb-btn-flat-hover-bg, rgba(255, 255, 255, 0.08));
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-}
-
-.bb-chat-msg-card__stepper-btn:active:not(:disabled) {
-  transform: scale(0.88);
-  background: var(--bb-btn-flat-hover-bg, rgba(255, 255, 255, 0.12));
-}
-
-.bb-chat-msg-card__stepper-btn:disabled {
-  opacity: 0.32;
-  cursor: default;
-  pointer-events: none;
-}
-
-.bb-chat-msg-card__stepper-btn.is-generate-next:not(:disabled) {
-  background: color-mix(in srgb, var(--md-sys-color-primary-container) 68%, transparent);
-  color: var(--md-sys-color-on-primary-container, var(--md-sys-color-primary));
-}
-
-.bb-chat-msg-card__stepper-btn.is-generate-next:hover:not(:disabled),
-.bb-chat-msg-card__stepper-btn.is-generate-next:active:not(:disabled) {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
 }
 
 .bb-chat-msg-card__swipe-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
-  min-width: 44px;
-  padding: 0 5px;
+  min-width: 42px;
+  padding: 0 4px;
   font-family: var(--bb-font-mono);
   font-size: calc(11.5px * var(--bb-font-scale, 1));
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: var(--bb-ink-main, var(--md-sys-color-on-surface-variant));
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
   text-align: center;
   white-space: nowrap;
 }
@@ -1016,32 +957,53 @@
     height: 34px;
   }
 
-  /* Thumb-friendly M3 swipe stepper & balanced utility controls */
+  /* Thumb-friendly M3 swipe stepper & balanced 3-zone mobile utility controls */
   .bb-chat-msg-card__footer {
     padding-top: 6px;
     margin-top: 4px;
   }
 
   .bb-chat-msg-card__swipes {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
     gap: 6px;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .bb-chat-msg-card__swipes.no-stepper {
+    display: flex;
+    justify-content: space-between;
   }
 
   .bb-chat-msg-card__swipes-left,
   .bb-chat-msg-card__swipes-right {
+    display: inline-flex;
     gap: 2px;
+  }
+
+  .bb-chat-msg-card__swipes-left:empty,
+  .bb-chat-msg-card__swipes-right:empty {
+    display: inline-flex;
+  }
+
+  .bb-chat-msg-card__swipes-left {
+    justify-self: start;
+  }
+
+  .bb-chat-msg-card__swipes-right {
+    justify-self: end;
+    margin-left: auto;
+  }
+
+  .bb-chat-msg-card__ctrl-sep {
+    display: none;
   }
 
   .bb-chat-msg-card__swipe-stepper {
     justify-self: center;
-    height: 38px;
-    padding: 3px;
     gap: 2px;
-  }
-
-  .bb-chat-msg-card__stepper-btn {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
   }
 
   .bb-chat-msg-card__ctrl-btn.bb-m3-btn--b2.bb-m3-btn--icon-only {

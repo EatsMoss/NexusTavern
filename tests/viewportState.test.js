@@ -15,6 +15,7 @@ import {
   shouldAllowMobileDrawerEdgeSwipe,
   resolveMobileBackAction,
 } from '../src/core/hooks/mobileShellMath.js';
+import { createBackStackController } from '../src/core/hooks/backNavigationStack.js';
 
 describe('viewportMath — M3 Window Size Classes & visualViewport keyboard detection', () => {
   it('classifies compact, medium, and expanded-dual accurately', () => {
@@ -263,5 +264,29 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
     assert.equal(resolveMobileBackAction({ mobileTab: 'scenarios' }), 'return-to-chat');
     assert.equal(resolveMobileBackAction({ mobileTab: 'settings' }), 'return-to-chat');
     assert.equal(resolveMobileBackAction({ mobileTab: 'chat' }), null);
+  });
+
+  it('pops mobile overlays in strict LIFO order before reaching root shell', () => {
+    const stack = createBackStackController();
+    const events = [];
+    const unregisterModal = stack.register('modal-1', () => {
+      events.push('close-modal');
+    });
+    const unregisterMenu = stack.register('kebab-1', () => {
+      events.push('close-kebab');
+    });
+
+    assert.equal(stack.size(), 2);
+    assert.equal(stack.popTop(), true);
+    assert.deepEqual(events, ['close-kebab']);
+
+    unregisterMenu();
+    assert.equal(stack.size(), 1);
+    assert.equal(stack.popTop(), true);
+    assert.deepEqual(events, ['close-kebab', 'close-modal']);
+
+    unregisterModal();
+    assert.equal(stack.size(), 0);
+    assert.equal(stack.popTop(), false);
   });
 });

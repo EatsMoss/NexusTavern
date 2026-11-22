@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
@@ -17,10 +19,14 @@ export function AttachmentLightbox({
   onClose,
   onChangeIndex,
 }) {
+  const { isMobile } = useViewport();
   const [zoomed, setZoomed] = useState(false);
   const [fetchedText, setFetchedText] = useState({ url: '', text: null, loading: false });
 
   const isOpen = activeIndex >= 0 && activeIndex < items.length;
+  useMobileBackIntercept(Boolean(isOpen && isMobile), () => {
+    onClose?.();
+  });
   const current = isOpen ? items[activeIndex] : null;
   const kind = current ? current.kind || inferAttachmentKind(current) : 'file';
   const ext = current ? (current.ext || getFileExtension(current.name)).toUpperCase() : '';

@@ -109,10 +109,23 @@
 }
 
 .bb-tome__body-wrap {
+  position: relative;
   flex: 1 1 0%;
   min-height: 0;
   width: 100%;
-  contain: layout paint;
+}
+
+/* Place scrollbars in the 12px outer right gutter of `.bb-tome` so they never overlap cards, switches, or kebab buttons */
+.bb-tome > .bb-tome__body-wrap > .bb-scroll-indicator {
+  --bb-scroll-indicator-right: -11px;
+}
+
+.bb-tome__body .bb-scroll-indicator--panel:not(.bb-overlay-scroll-area .bb-scroll-indicator) {
+  --bb-scroll-indicator-right: -11px;
+}
+
+.bb-tome__body .bb-settings-tome__scroll-wrap > .bb-scroll-indicator {
+  --bb-scroll-indicator-right: -11px;
 }
 
 .bb-tome__body {

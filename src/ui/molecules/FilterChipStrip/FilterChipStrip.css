@@ -81,7 +81,17 @@
 }
 
 .bb-filter-chip-strip__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
   color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+.bb-filter-chip-strip__label {
+  display: inline-block;
+  line-height: 1.15;
+  transform: translateY(0.5px);
 }
 
 .bb-filter-chip-strip__pill.is-active .bb-filter-chip-strip__icon,

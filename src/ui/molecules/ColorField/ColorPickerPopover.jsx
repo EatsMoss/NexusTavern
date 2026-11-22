@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
@@ -90,6 +91,7 @@ export function ColorPickerPopover({
     rendered,
     isClosing,
     dragOffsetY,
+    closeStartY,
     isDragging,
     scrimProgress,
     dragZoneHandlers,
@@ -99,6 +101,10 @@ export function ColorPickerPopover({
     onClose,
     sheetRef,
     enabled: isMobile,
+  });
+
+  useMobileBackIntercept(Boolean(open && isMobile), () => {
+    onClose?.();
   });
 
   const svAreaRef = useRef(null);
@@ -147,6 +153,7 @@ export function ColorPickerPopover({
   if (!rendered || typeof document === 'undefined') return null;
 
   const sheetInlineStyle = {
+    '--bb-sheet-close-from-y': `${closeStartY}px`,
     ...(coords.top || coords.left
       ? {
           '--bb-cp-top': `${coords.top}px`,
@@ -165,8 +172,13 @@ export function ColorPickerPopover({
         isDragging ? 'is-dragging' : ''
       }`.trim()}
       style={
-        isMobile && isDragging
-          ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * scrimProgress).toFixed(3)})` }
+        isMobile
+          ? {
+              '--bb-scrim-close-from': scrimProgress.toFixed(3),
+              ...(isDragging
+                ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * scrimProgress).toFixed(3)})` }
+                : null),
+            }
           : undefined
       }
       onClick={(e) => {

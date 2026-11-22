@@ -38,21 +38,31 @@ export function useNavigationDrawerDrag({
   const [rendered, setRendered] = useState(Boolean(open));
   const [isClosing, setIsClosing] = useState(false);
   const [dragTranslateX, setDragTranslateX] = useState(null);
+  const [closeStartX, setCloseStartX] = useState(0);
   const [isPeeking, setIsPeeking] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const closeGestureRef = useRef(null);
+  const dragTranslateRef = useRef(null);
+
+  const updateDragTranslate = useCallback((nextX) => {
+    dragTranslateRef.current = nextX;
+    setDragTranslateX(nextX);
+  }, []);
 
   useEffect(() => {
     if (inline) {
       setRendered(Boolean(open));
       setIsClosing(false);
+      setCloseStartX(0);
+      dragTranslateRef.current = null;
       return undefined;
     }
 
     if (open) {
       setRendered(true);
       setIsClosing(false);
-      setDragTranslateX(null);
+      setCloseStartX(0);
+      updateDragTranslate(null);
       setIsDragging(false);
       setIsPeeking(false);
       closeGestureRef.current = null;
@@ -65,14 +75,16 @@ export function useNavigationDrawerDrag({
 
     if (!rendered) return undefined;
 
+    setCloseStartX(Math.min(0, Math.round(dragTranslateRef.current ?? 0)));
     setIsClosing(true);
     const timer = setTimeout(() => {
       setIsClosing(false);
       setRendered(false);
-      setDragTranslateX(null);
+      setCloseStartX(0);
+      updateDragTranslate(null);
     }, 185);
     return () => clearTimeout(timer);
-  }, [open, inline, rendered]);
+  }, [open, inline, rendered, updateDragTranslate]);
 
   const measureWidth = useCallback(() => {
     const elWidth = drawerRef?.current?.offsetWidth;
@@ -128,7 +140,7 @@ export function useNavigationDrawerDrag({
       st.lastX = t.clientX;
       st.lastTime = now;
 
-      setDragTranslateX(
+      updateDragTranslate(
         computeDrawerDragTranslateX({
           mode: 'closing',
           deltaX: dx,
@@ -136,7 +148,7 @@ export function useNavigationDrawerDrag({
         }),
       );
     },
-    [open, inline],
+    [open, inline, updateDragTranslate],
   );
 
   const finishCloseGesture = useCallback(
@@ -149,7 +161,6 @@ export function useNavigationDrawerDrag({
       const endX = e.changedTouches?.[0]?.clientX ?? st.lastX;
       const dx = endX - st.startX;
       setIsDragging(false);
-      setDragTranslateX(null);
 
       if (
         shouldCommitDrawerClose({
@@ -158,10 +169,19 @@ export function useNavigationDrawerDrag({
           drawerWidth: st.width,
         })
       ) {
+        updateDragTranslate(
+          computeDrawerDragTranslateX({
+            mode: 'closing',
+            deltaX: dx,
+            drawerWidth: st.width,
+          }),
+        );
         onClose?.();
+      } else {
+        updateDragTranslate(null);
       }
     },
-    [onClose],
+    [onClose, updateDragTranslate],
   );
 
   useEffect(() => {
@@ -243,7 +263,7 @@ export function useNavigationDrawerDrag({
         edgeState.width = measured;
       }
 
-      setDragTranslateX(
+      updateDragTranslate(
         computeDrawerDragTranslateX({
           mode: 'opening',
           deltaX: dx,
@@ -268,7 +288,7 @@ export function useNavigationDrawerDrag({
 
       setIsDragging(false);
       setIsPeeking(false);
-      setDragTranslateX(null);
+      updateDragTranslate(null);
 
       if (commitOpen) {
         onOpen();
@@ -286,12 +306,13 @@ export function useNavigationDrawerDrag({
       document.removeEventListener('touchend', finishEdgeSwipe);
       document.removeEventListener('touchcancel', finishEdgeSwipe);
     };
-  }, [inline, open, edgeSwipeEnabled, onOpen, drawerRef]);
+  }, [inline, open, edgeSwipeEnabled, onOpen, drawerRef, updateDragTranslate]);
 
   const widthForProgress = measureWidth();
+  const effectiveX = isClosing ? closeStartX : dragTranslateX;
   const scrimProgress =
-    dragTranslateX !== null
-      ? computeDrawerOpenProgress(dragTranslateX, widthForProgress)
+    effectiveX !== null
+      ? computeDrawerOpenProgress(effectiveX, widthForProgress)
       : open
         ? 1
         : 0;
@@ -301,6 +322,7 @@ export function useNavigationDrawerDrag({
     isClosing,
     isDragging,
     dragTranslateX,
+    closeStartX,
     scrimProgress,
     drawerTouchHandlers: {
       onTouchStart: onDrawerTouchStart,

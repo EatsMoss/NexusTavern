@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { Checkbox } from '@ui/atoms/Checkbox/Checkbox.jsx';
@@ -125,6 +126,7 @@ export function Dropdown({
     rendered: ddRendered,
     isClosing: ddClosing,
     dragOffsetY: ddDragY,
+    closeStartY: ddCloseStartY,
     isDragging: ddDragging,
     scrimProgress: ddScrimProgress,
     dragZoneHandlers: ddDragZoneHandlers,
@@ -134,6 +136,10 @@ export function Dropdown({
     onClose: closeDropdown,
     sheetRef: popoverRef,
     enabled: isMobile,
+  });
+
+  useMobileBackIntercept(Boolean(isOpen && isMobile), () => {
+    closeDropdown();
   });
 
   const starSet = useMemo(() => new Set(starredValues), [starredValues]);
@@ -210,6 +216,7 @@ export function Dropdown({
     updatePopoverPosition();
 
     const onDocPointerDown = (e) => {
+      if (isMobile) return;
       const target = e.target;
       if (wrapRef.current?.contains(target)) return;
       if (popoverRef.current?.contains(target)) return;
@@ -239,7 +246,7 @@ export function Dropdown({
       window.removeEventListener('resize', onScrollOrResize);
       window.removeEventListener('scroll', onScrollOrResize, true);
     };
-  }, [isOpen, searchable, updatePopoverPosition]);
+  }, [isOpen, isMobile, searchable, updatePopoverPosition]);
 
   const filteredAndSorted = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -643,8 +650,13 @@ export function Dropdown({
               ddDragging ? 'is-dragging' : ''
             }`.trim()}
             style={
-              isMobile && ddDragging
-                ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * ddScrimProgress).toFixed(3)})` }
+              isMobile
+                ? {
+                    '--bb-scrim-close-from': ddScrimProgress.toFixed(3),
+                    ...(ddDragging
+                      ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * ddScrimProgress).toFixed(3)})` }
+                      : null),
+                  }
                 : undefined
             }
             onClick={(e) => {
@@ -660,6 +672,7 @@ export function Dropdown({
               aria-multiselectable={multiple || undefined}
               style={{
                 ...popoverStyle,
+                '--bb-sheet-close-from-y': `${ddCloseStartY}px`,
                 ...(isMobile && !ddClosing && ddDragY !== 0
                   ? { transform: `translate3d(0, ${Math.round(ddDragY)}px, 0)` }
                   : null),

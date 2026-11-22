@@ -91,12 +91,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  line-height: 0;
   color: inherit;
 }
 
 .bb-floating-palette__label {
   display: inline-block;
-  line-height: 1;
+  line-height: 1.15;
+  transform: translateY(0.5px);
 }
 
 .bb-floating-palette__divider {

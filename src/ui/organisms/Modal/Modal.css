@@ -180,7 +180,7 @@
 
 @keyframes bb-modal-backdrop-out {
   from {
-    opacity: 1;
+    opacity: var(--bb-scrim-close-from, 1);
   }
   to {
     opacity: 0;
@@ -200,7 +200,7 @@
 
 @keyframes bb-modal-sheet-up {
   from {
-    opacity: 0.92;
+    opacity: 0.96;
     transform: translate3d(0, 100%, 0);
   }
   to {
@@ -212,10 +212,10 @@
 @keyframes bb-modal-sheet-down {
   from {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, var(--bb-sheet-close-from-y, 0px), 0);
   }
   to {
-    opacity: 0.92;
+    opacity: 0.96;
     transform: translate3d(0, 104%, 0);
   }
 }
@@ -249,12 +249,14 @@
     );
     border-radius: var(--md-sys-shape-corner-xl, 28px) var(--md-sys-shape-corner-xl, 28px) 0 0;
     border-bottom: none;
+    will-change: transform;
     animation: bb-modal-sheet-up 215ms cubic-bezier(0.22, 1, 0.36, 1);
     transition: transform 185ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .bb-modal-frame.is-closing {
-    animation: bb-modal-sheet-down 185ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    transition: none;
+    animation: bb-modal-sheet-down 185ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
   }
 
   .bb-modal-frame.is-dragging {

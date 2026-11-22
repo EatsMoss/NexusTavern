@@ -200,7 +200,7 @@ export function AdaptiveShellShowcase() {
               actions={
                 <>
                   <Button variant="b2" size="sm" icon="timeline" title="Timelines" />
-                  <Button variant="b2" size="sm" icon="plus" title="New Chat" />
+                  <Button variant="b2" size="sm" icon="chatPlus" title="New Chat" />
                 </>
               }
             />

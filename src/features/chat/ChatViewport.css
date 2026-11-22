@@ -265,20 +265,30 @@
 }
 
 /* --- 3. Floating M3 "Jump to Latest" Icon Button --- */
-/* Anchored inside the stage, whose bottom edge is the composer's top edge, so
-   the button keeps a constant gap above the composer no matter how tall the
-   textarea or the chip row grows. */
+/* Anchored inside `.bb-chat-viewport__stage` so it stays a constant gap above
+   the composer, tracks `--bb-chat-column-max`, and clamps inside the visible
+   chat area between docked side tomes without ever overflowing the viewport. */
 .bb-chat-viewport__jump-bottom {
   position: absolute;
   bottom: 12px;
-  right: max(24px, calc(50% - 390px));
+  left: auto;
+  right: clamp(
+    calc(var(--bb-chat-inset-right, 0px) + var(--bb-chat-column-gutter, 18px) + 6px),
+    calc(50% - (var(--bb-chat-column-max, 784px) / 2) + 8px),
+    calc(100% - var(--bb-chat-inset-left, 0px) - 56px)
+  );
   z-index: 28;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: var(--bb-control-height-lg);
+  min-width: var(--bb-control-height-lg);
+  max-width: var(--bb-control-height-lg);
   height: var(--bb-control-height-lg);
+  min-height: var(--bb-control-height-lg);
+  max-height: var(--bb-control-height-lg);
   padding: 0;
+  margin: 0;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   border: none;
   background: var(--md-sys-color-primary-container);
@@ -286,6 +296,15 @@
   box-shadow: var(--md-sys-elevation-3);
   cursor: pointer;
   transition: transform 140ms ease, opacity 140ms ease;
+}
+
+/* Place chat stream scrollbar strictly outside the right edge of the chat column
+   (5px right of chat cards, 10px wide track — never inside cards and never stuck to side tomes) */
+.bb-chat-viewport__stage > .bb-scroll-indicator {
+  --bb-scroll-indicator-right: max(
+    0px,
+    calc(50% - (min(var(--bb-chat-column-width), var(--bb-chat-column-max)) / 2) - 11px)
+  );
 }
 
 .bb-chat-viewport__jump-bottom:hover {
@@ -575,6 +594,7 @@
 
   .bb-chat-viewport__jump-bottom {
     right: 14px;
+    left: auto;
     bottom: 12px;
   }
 

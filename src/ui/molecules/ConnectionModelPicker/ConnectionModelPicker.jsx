@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Input } from '@ui/atoms/Input/Input.jsx';
@@ -184,6 +185,7 @@ export function ConnectionModelPicker({
     rendered: paneRendered,
     isClosing: paneClosing,
     dragOffsetY: paneDragY,
+    closeStartY: paneCloseStartY,
     isDragging: paneDragging,
     scrimProgress: paneScrimProgress,
     dragZoneHandlers: paneDragZoneHandlers,
@@ -195,6 +197,10 @@ export function ConnectionModelPicker({
     enabled: isMobile,
   });
   const activeRenderedPane = openPane || (paneRendered ? lastPaneRef.current : null);
+
+  useMobileBackIntercept(Boolean(openPane && isMobile), () => {
+    closePane();
+  });
   const [popoverPos, setPopoverPos] = useState({
     left: 12,
     bottom: 64,
@@ -267,6 +273,7 @@ export function ConnectionModelPicker({
     updatePosition();
 
     const onPointerDown = (e) => {
+      if (isMobile) return;
       const t = e.target;
       if (wrapRef.current?.contains(t)) return;
       if (sheetRef.current?.contains(t)) return;
@@ -410,6 +417,7 @@ export function ConnectionModelPicker({
   const popoverVars = {
     '--bb-cp-left': `${popoverPos.left}px`,
     '--bb-cp-width': `${popoverPos.width}px`,
+    '--bb-sheet-close-from-y': `${paneCloseStartY}px`,
     ...(popoverPos.top !== null
       ? {
           '--bb-cp-top': `${popoverPos.top}px`,
@@ -426,10 +434,14 @@ export function ConnectionModelPicker({
   const overlayClassName = `bb-conn-picker__overlay ${paneClosing ? 'is-closing' : ''} ${
     paneDragging ? 'is-dragging' : ''
   }`.trim();
-  const overlayStyle =
-    isMobile && paneDragging
-      ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * paneScrimProgress).toFixed(3)})` }
-      : undefined;
+  const overlayStyle = isMobile
+    ? {
+        '--bb-scrim-close-from': paneScrimProgress.toFixed(3),
+        ...(paneDragging
+          ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * paneScrimProgress).toFixed(3)})` }
+          : null),
+      }
+    : undefined;
   const popoverSheetClassName = [
     'bb-conn-picker__popover',
     popoverPos.top !== null ? 'is-bottom' : '',

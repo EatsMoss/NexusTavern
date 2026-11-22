@@ -28,7 +28,15 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+}
+
+.bb-mobile-pane .bb-scroll-indicator--panel:not(.bb-overlay-scroll-area .bb-scroll-indicator),
+.bb-mobile-pane .bb-settings-tome__scroll-wrap > .bb-scroll-indicator {
+  --bb-scroll-indicator-right: -9px;
+}
+
+.bb-mobile-branches-sheet__stage .bb-scroll-indicator--panel {
+  --bb-scroll-indicator-right: -10px;
 }
 
 .bb-mobile-scroll-wrap {

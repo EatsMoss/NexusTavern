@@ -34,28 +34,39 @@ export function useBottomSheetDrag({
 }) {
   const dragStateRef = useRef(null);
   const bodyTouchRef = useRef(null);
+  const dragOffsetRef = useRef(0);
   const [rendered, setRendered] = useState(Boolean(open));
   const [isClosing, setIsClosing] = useState(false);
   const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [closeStartY, setCloseStartY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+
+  const updateDragOffset = useCallback((nextY) => {
+    dragOffsetRef.current = nextY;
+    setDragOffsetY(nextY);
+  }, []);
 
   useEffect(() => {
     if (inline) {
       setRendered(Boolean(open));
       setIsClosing(false);
+      setCloseStartY(0);
+      dragOffsetRef.current = 0;
       return undefined;
     }
 
     if (open) {
       setRendered(true);
       setIsClosing(false);
-      setDragOffsetY(0);
+      setCloseStartY(0);
+      updateDragOffset(0);
       setIsDragging(false);
       return undefined;
     }
 
     if (!rendered) return undefined;
 
+    setCloseStartY(Math.max(0, Math.round(dragOffsetRef.current)));
     setIsClosing(true);
     setIsDragging(false);
     dragStateRef.current = null;
@@ -64,11 +75,12 @@ export function useBottomSheetDrag({
     const timer = setTimeout(() => {
       setIsClosing(false);
       setRendered(false);
-      setDragOffsetY(0);
+      setCloseStartY(0);
+      updateDragOffset(0);
     }, closeDurationMs);
 
     return () => clearTimeout(timer);
-  }, [open, inline, rendered, closeDurationMs]);
+  }, [open, inline, rendered, closeDurationMs, updateDragOffset]);
 
   const onPointerDown = useCallback(
     (e) => {
@@ -104,8 +116,8 @@ export function useBottomSheetDrag({
     st.velocityY = (e.clientY - st.lastY) / dt;
     st.lastY = e.clientY;
     st.lastTime = now;
-    setDragOffsetY(dy < 0 ? Math.max(-14, dy * 0.16) : dy);
-  }, []);
+    updateDragOffset(dy < 0 ? Math.max(-14, dy * 0.16) : dy);
+  }, [updateDragOffset]);
 
   const finishPointerGesture = useCallback(
     (e) => {
@@ -117,12 +129,13 @@ export function useBottomSheetDrag({
       const sheetHeight = sheetRef?.current?.offsetHeight || 320;
       const threshold = Math.min(DISMISS_DISTANCE_PX, sheetHeight * 0.26);
       if (totalDy >= threshold || (totalDy > 22 && st.velocityY >= DISMISS_VELOCITY_PX_PER_MS)) {
+        updateDragOffset(totalDy);
         onClose?.();
       } else {
-        setDragOffsetY(0);
+        updateDragOffset(0);
       }
     },
-    [onClose, sheetRef],
+    [onClose, sheetRef, updateDragOffset],
   );
 
   const onSheetTouchStart = useCallback(
@@ -179,8 +192,8 @@ export function useBottomSheetDrag({
     st.velocityY = (t.clientY - st.lastY) / dt;
     st.lastY = t.clientY;
     st.lastTime = now;
-    setDragOffsetY(Math.max(0, dy));
-  }, []);
+    updateDragOffset(Math.max(0, dy));
+  }, [updateDragOffset]);
 
   const finishSheetTouch = useCallback(
     (e) => {
@@ -195,22 +208,25 @@ export function useBottomSheetDrag({
       const sheetHeight = sheetRef?.current?.offsetHeight || 320;
       const threshold = Math.min(DISMISS_DISTANCE_PX, sheetHeight * 0.26);
       if (totalDy >= threshold || (totalDy > 22 && st.velocityY >= DISMISS_VELOCITY_PX_PER_MS)) {
+        updateDragOffset(totalDy);
         onClose?.();
       } else {
-        setDragOffsetY(0);
+        updateDragOffset(0);
       }
     },
-    [onClose, sheetRef],
+    [onClose, sheetRef, updateDragOffset],
   );
 
   const estHeight = sheetRef?.current?.offsetHeight || 360;
+  const effectiveOffset = isClosing ? closeStartY : dragOffsetY;
   const scrimProgress =
-    dragOffsetY > 0 ? Math.max(0, 1 - dragOffsetY / Math.max(220, estHeight)) : 1;
+    effectiveOffset > 0 ? Math.max(0, 1 - effectiveOffset / Math.max(220, estHeight)) : 1;
 
   return {
     rendered: inline ? Boolean(open) : rendered,
     isClosing,
     dragOffsetY,
+    closeStartY,
     isDragging,
     scrimProgress,
     dragZoneHandlers: enabled

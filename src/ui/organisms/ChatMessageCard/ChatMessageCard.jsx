@@ -1175,15 +1175,22 @@ function ChatMessageCardInner({
                       )}
                     </div>
 
+                    {canSwipe &&
+                      Boolean(
+                        canUserTriggerReply || (canSwipe && onContinue) || canReturnToParentChat,
+                      ) && <span className="bb-chat-msg-card__ctrl-sep" aria-hidden="true" />}
+
                     {canSwipe && (
                       <div
                         className="bb-chat-msg-card__swipe-stepper"
                         role="group"
                         aria-label="Response variants"
                       >
-                        <button
-                          type="button"
-                          className="bb-chat-msg-card__stepper-btn"
+                        <Button
+                          variant="b2"
+                          size="md"
+                          className="bb-chat-msg-card__ctrl-btn"
+                          icon={<Icon name="chevronLeft" size={18} />}
                           disabled={isStreaming || currentSwipeIdx <= 0}
                           title="Previous swipe (←)"
                           aria-label="Previous swipe"
@@ -1193,19 +1200,19 @@ function ChatMessageCardInner({
                               onSwipe(message, currentSwipeIdx - 1);
                             }
                           }}
-                        >
-                          <Icon name="chevronLeft" size={18} />
-                        </button>
+                        />
 
                         <span className="bb-chat-msg-card__swipe-count">
                           {currentSwipeIdx + 1} / {totalSwipes}
                         </span>
 
-                        <button
-                          type="button"
-                          className={`bb-chat-msg-card__stepper-btn ${
+                        <Button
+                          variant="b2"
+                          size="md"
+                          className={`bb-chat-msg-card__ctrl-btn ${
                             isAtLastSwipe && canGenerateNextSwipe ? 'is-generate-next' : ''
                           }`.trim()}
+                          icon={<Icon name="chevronRight" size={18} />}
                           disabled={isStreaming || (isAtLastSwipe && !canGenerateNextSwipe)}
                           title={
                             isAtLastSwipe && canGenerateNextSwipe
@@ -1225,11 +1232,16 @@ function ChatMessageCardInner({
                               onSwipe(message, currentSwipeIdx + 1);
                             }
                           }}
-                        >
-                          <Icon name="chevronRight" size={18} />
-                        </button>
+                        />
                       </div>
                     )}
+
+                    {(canSwipe
+                      ? Boolean(canCreateBranch || canEdit)
+                      : Boolean(
+                          (canUserTriggerReply || canReturnToParentChat) &&
+                            (canCreateBranch || canEdit),
+                        )) && <span className="bb-chat-msg-card__ctrl-sep" aria-hidden="true" />}
 
                     <div className="bb-chat-msg-card__swipes-right">
                       {canCreateBranch && (

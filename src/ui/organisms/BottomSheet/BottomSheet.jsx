@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { useBottomSheetDrag } from './useBottomSheetDrag.js';
@@ -35,10 +37,12 @@ export function BottomSheet({
   const sheetId = useId();
   const sheetRef = useRef(null);
   const scrimPressRef = useRef(false);
+  const { isMobile } = useViewport();
   const {
     rendered,
     isClosing,
     dragOffsetY,
+    closeStartY,
     isDragging,
     scrimProgress,
     dragZoneHandlers,
@@ -48,6 +52,10 @@ export function BottomSheet({
     onClose,
     sheetRef,
     inline,
+  });
+
+  useMobileBackIntercept(Boolean(open && !inline && isMobile), () => {
+    onClose?.();
   });
 
   useEffect(() => {
@@ -76,6 +84,7 @@ export function BottomSheet({
 
   const surfaceStyle = {
     '--bb-bs-max-width': typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth,
+    '--bb-sheet-close-from-y': `${closeStartY}px`,
     ...(maxHeight
       ? { '--bb-bs-max-height': typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight }
       : null),
@@ -168,6 +177,7 @@ export function BottomSheet({
       }`.trim()}
       style={{
         zIndex: computedZIndex,
+        '--bb-scrim-close-from': scrimProgress.toFixed(3),
         ...(isDragging
           ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * scrimProgress).toFixed(3)})` }
           : null),

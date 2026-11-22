@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { NavigationDrawerHeader } from './NavigationDrawerHeader.jsx';
@@ -32,16 +34,28 @@ export function NavigationDrawer({
   const drawerId = useId();
   const drawerRef = useRef(null);
   const scrimPressRef = useRef(false);
+  const { isMobile } = useViewport();
 
-  const { visible, isClosing, isDragging, dragTranslateX, scrimProgress, drawerTouchHandlers } =
-    useNavigationDrawerDrag({
-      open,
-      onOpen,
-      onClose,
-      edgeSwipeEnabled,
-      inline,
-      drawerRef,
-    });
+  const {
+    visible,
+    isClosing,
+    isDragging,
+    dragTranslateX,
+    closeStartX,
+    scrimProgress,
+    drawerTouchHandlers,
+  } = useNavigationDrawerDrag({
+    open,
+    onOpen,
+    onClose,
+    edgeSwipeEnabled,
+    inline,
+    drawerRef,
+  });
+
+  useMobileBackIntercept(Boolean(open && !inline && isMobile), () => {
+    onClose?.();
+  });
 
   useEffect(() => {
     if (!open || inline) return undefined;
@@ -77,6 +91,7 @@ export function NavigationDrawer({
   const computedZIndex = zIndex ?? 9960 + stackOrder * 10;
 
   const drawerStyle = {
+    '--bb-drawer-close-from-x': `${closeStartX}px`,
     ...(width
       ? { '--bb-nav-drawer-custom-width': typeof width === 'number' ? `${width}px` : width }
       : null),
@@ -219,6 +234,7 @@ export function NavigationDrawer({
       }`.trim()}
       style={{
         zIndex: computedZIndex,
+        '--bb-scrim-close-from': scrimProgress.toFixed(3),
         ...(isDragging
           ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * scrimProgress).toFixed(3)})` }
           : null),

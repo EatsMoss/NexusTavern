@@ -261,7 +261,7 @@ body,
 
 @keyframes bb-bs-scrim-out {
   from {
-    opacity: 1;
+    opacity: var(--bb-scrim-close-from, 1);
   }
   to {
     opacity: 0;
