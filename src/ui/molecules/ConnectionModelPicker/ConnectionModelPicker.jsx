@@ -1,10 +1,12 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Input } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { ChipScrollStrip } from '@ui/molecules/ChipScrollStrip/ChipScrollStrip.jsx';
+import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
 import './ConnectionModelPicker.css';
 
 function formatTokensShort(val) {
@@ -109,8 +111,13 @@ export function ConnectionModelPicker({
   onOpenAddConnection,
   className = '',
 }) {
+  const { isMobile } = useViewport();
   // 'provider' | 'model' | null
   const [openPane, setOpenPane] = useState(null);
+  const lastPaneRef = useRef('provider');
+  if (openPane) {
+    lastPaneRef.current = openPane;
+  }
   const [modelQuery, setModelQuery] = useState('');
   const [familyFilter, setFamilyFilter] = useState('all'); // 'all' | 'starred' | family | custom.id
   const [addingFamily, setAddingFamily] = useState(false);
@@ -172,6 +179,22 @@ export function ConnectionModelPicker({
   const wrapRef = useRef(null);
   const sheetRef = useRef(null);
   const searchRef = useRef(null);
+  const closePane = useCallback(() => setOpenPane(null), []);
+  const {
+    rendered: paneRendered,
+    isClosing: paneClosing,
+    dragOffsetY: paneDragY,
+    isDragging: paneDragging,
+    scrimProgress: paneScrimProgress,
+    dragZoneHandlers: paneDragZoneHandlers,
+    sheetTouchHandlers: paneTouchHandlers,
+  } = useBottomSheetDrag({
+    open: Boolean(openPane),
+    onClose: closePane,
+    sheetRef,
+    enabled: isMobile,
+  });
+  const activeRenderedPane = openPane || (paneRendered ? lastPaneRef.current : null);
   const [popoverPos, setPopoverPos] = useState({
     left: 12,
     bottom: 64,
@@ -182,7 +205,7 @@ export function ConnectionModelPicker({
 
   const updatePosition = useCallback(() => {
     if (!wrapRef.current || typeof window === 'undefined') return;
-    if (window.innerWidth <= 640) return;
+    if (window.innerWidth <= 767) return;
     const rect = wrapRef.current.getBoundingClientRect();
     const width = Math.min(420, window.innerWidth - 24);
     let left = rect.left;
@@ -395,7 +418,26 @@ export function ConnectionModelPicker({
       : {
           '--bb-cp-bottom': `${popoverPos.bottom ?? 64}px`,
         }),
+    ...(isMobile && !paneClosing && paneDragY !== 0
+      ? { transform: `translate3d(0, ${Math.round(paneDragY)}px, 0)` }
+      : null),
   };
+
+  const overlayClassName = `bb-conn-picker__overlay ${paneClosing ? 'is-closing' : ''} ${
+    paneDragging ? 'is-dragging' : ''
+  }`.trim();
+  const overlayStyle =
+    isMobile && paneDragging
+      ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * paneScrimProgress).toFixed(3)})` }
+      : undefined;
+  const popoverSheetClassName = [
+    'bb-conn-picker__popover',
+    popoverPos.top !== null ? 'is-bottom' : '',
+    paneClosing ? 'is-closing' : '',
+    paneDragging ? 'is-dragging' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div
@@ -453,27 +495,26 @@ export function ConnectionModelPicker({
         </button>
       </div>
 
-      {openPane === 'provider' &&
+      {activeRenderedPane === 'provider' &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="bb-conn-picker__overlay"
+            className={overlayClassName}
+            style={overlayStyle}
             onClick={(e) => {
               if (e.target === e.currentTarget) setOpenPane(null);
             }}
           >
             <div
               ref={sheetRef}
-              className={`bb-conn-picker__popover ${
-                popoverPos.top !== null ? 'is-bottom' : ''
-              }`.trim()}
+              className={popoverSheetClassName}
               role="dialog"
               aria-label="Connections & Keychains"
               style={popoverVars}
+              {...paneTouchHandlers}
             >
-              <div className="bb-conn-picker__grabber" aria-hidden="true" />
-
-              <div className="bb-conn-picker__header">
+              <div className="bb-conn-picker__header" {...paneDragZoneHandlers}>
+                <div className="bb-conn-picker__grabber" aria-hidden="true" />
                 <div className="bb-conn-picker__header-title-row">
                   <div className="bb-conn-picker__title-group">
                     <Icon name="plug" size={16} />
@@ -830,28 +871,27 @@ export function ConnectionModelPicker({
           document.body,
         )}
 
-      {openPane === 'model' &&
+      {activeRenderedPane === 'model' &&
         activeConn &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="bb-conn-picker__overlay"
+            className={overlayClassName}
+            style={overlayStyle}
             onClick={(e) => {
               if (e.target === e.currentTarget) setOpenPane(null);
             }}
           >
             <div
               ref={sheetRef}
-              className={`bb-conn-picker__popover ${
-                popoverPos.top !== null ? 'is-bottom' : ''
-              }`.trim()}
+              className={popoverSheetClassName}
               role="dialog"
               aria-label="Model Switcher"
               style={popoverVars}
+              {...paneTouchHandlers}
             >
-              <div className="bb-conn-picker__grabber" aria-hidden="true" />
-
-              <div className="bb-conn-picker__header">
+              <div className="bb-conn-picker__header" {...paneDragZoneHandlers}>
+                <div className="bb-conn-picker__grabber" aria-hidden="true" />
                 <div className="bb-conn-picker__header-title-row">
                   <div className="bb-conn-picker__title-group">
                     <Icon name="sparkles" size={16} />

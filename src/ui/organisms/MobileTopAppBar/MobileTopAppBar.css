@@ -157,3 +157,30 @@
   gap: 6px;
   flex-shrink: 0;
 }
+
+.bb-mobile-topbar__icon-btn.bb-m3-btn--icon-only,
+.bb-mobile-topbar__kebab .bb-kebab-menu__trigger.bb-m3-btn--icon-only {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  max-height: 38px;
+}
+
+.bb-mobile-topbar__new-chat-btn.bb-m3-btn--b1-filled:not(:disabled) {
+  background: var(--bb-btn-soft-bg, var(--md-sys-color-primary-container));
+  color: var(--md-sys-color-on-primary-container, var(--bb-ink-heading));
+}
+
+.bb-mobile-topbar__new-chat-btn.bb-m3-btn--b1-filled:not(:disabled) .bb-m3-btn__icon {
+  color: inherit;
+}
+
+[data-short-viewport='true'] .bb-mobile-topbar__icon-btn.bb-m3-btn--icon-only,
+[data-short-viewport='true'] .bb-mobile-topbar__kebab .bb-kebab-menu__trigger.bb-m3-btn--icon-only {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+}

@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { Checkbox } from '@ui/atoms/Checkbox/Checkbox.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
+import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
 import './Dropdown.css';
 
 const SORT_MODES = [
@@ -95,6 +97,7 @@ export function Dropdown({
   disabled = false,
   className = '',
 }) {
+  const { isMobile } = useViewport();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [sortMode, setSortMode] = useState(defaultSort);
@@ -116,6 +119,22 @@ export function Dropdown({
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
   const searchInputRef = useRef(null);
+
+  const closeDropdown = useCallback(() => setIsOpen(false), []);
+  const {
+    rendered: ddRendered,
+    isClosing: ddClosing,
+    dragOffsetY: ddDragY,
+    isDragging: ddDragging,
+    scrimProgress: ddScrimProgress,
+    dragZoneHandlers: ddDragZoneHandlers,
+    sheetTouchHandlers: ddTouchHandlers,
+  } = useBottomSheetDrag({
+    open: isOpen,
+    onClose: closeDropdown,
+    sheetRef: popoverRef,
+    enabled: isMobile,
+  });
 
   const starSet = useMemo(() => new Set(starredValues), [starredValues]);
   const bulkSet = useMemo(() => new Set(bulkSelected), [bulkSelected]);
@@ -147,7 +166,7 @@ export function Dropdown({
   const updatePopoverPosition = useCallback(() => {
     const triggerEl = triggerRef.current;
     if (!triggerEl || typeof window === 'undefined') return;
-    if (window.innerWidth <= 640) {
+    if (window.innerWidth <= 767) {
       setPopoverStyle({});
       return;
     }
@@ -211,7 +230,7 @@ export function Dropdown({
     document.addEventListener('keydown', onDocKeyDown, true);
     window.addEventListener('resize', onScrollOrResize);
     window.addEventListener('scroll', onScrollOrResize, true);
-    if (searchable && typeof window !== 'undefined' && window.innerWidth > 640) {
+    if (searchable && typeof window !== 'undefined' && window.innerWidth > 767) {
       requestAnimationFrame(() => searchInputRef.current?.focus());
     }
     return () => {
@@ -616,31 +635,53 @@ export function Dropdown({
       </div>
       {hint && <span className="bb-dropdown-hint">{hint}</span>}
 
-      {isOpen &&
+      {ddRendered &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="bb-starred-dropdown-overlay">
+          <div
+            className={`bb-starred-dropdown-overlay ${ddClosing ? 'is-closing' : ''} ${
+              ddDragging ? 'is-dragging' : ''
+            }`.trim()}
+            style={
+              isMobile && ddDragging
+                ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * ddScrimProgress).toFixed(3)})` }
+                : undefined
+            }
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsOpen(false);
+            }}
+          >
             <div
               ref={popoverRef}
-              className="bb-starred-dropdown-popover"
+              className={`bb-starred-dropdown-popover ${ddClosing ? 'is-closing' : ''} ${
+                ddDragging ? 'is-dragging' : ''
+              }`.trim()}
               role="listbox"
               aria-multiselectable={multiple || undefined}
-              style={popoverStyle}
+              style={{
+                ...popoverStyle,
+                ...(isMobile && !ddClosing && ddDragY !== 0
+                  ? { transform: `translate3d(0, ${Math.round(ddDragY)}px, 0)` }
+                  : null),
+              }}
               onClick={(e) => e.stopPropagation()}
+              {...ddTouchHandlers}
             >
-              <div className="bb-starred-dropdown-grabber" aria-hidden="true" />
-              <div className="bb-starred-dropdown-mobile-hdr">
-                <span className="bb-starred-dropdown-mobile-title">
-                  {label || placeholder || 'Select Option'}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Close selector"
-                  className="bb-starred-dropdown-mobile-close"
-                  onClick={() => setIsOpen(false)}
-                >
-                  <Icon name="close" size={16} />
-                </button>
+              <div className="bb-starred-dropdown-mobile-hdr" {...ddDragZoneHandlers}>
+                <div className="bb-starred-dropdown-grabber" aria-hidden="true" />
+                <div className="bb-starred-dropdown-mobile-hdr__row">
+                  <span className="bb-starred-dropdown-mobile-title">
+                    {label || placeholder || 'Select Option'}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Close selector"
+                    className="bb-starred-dropdown-mobile-close"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
+                </div>
               </div>
 
               {searchable && (

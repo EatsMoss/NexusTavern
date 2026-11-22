@@ -87,7 +87,7 @@ export function AppShell({
   keyRotating,
   onRefreshStatus,
 }) {
-  const { width: viewportWidth, isShortViewport, isKeyboardOpen } = useViewport();
+  const { width: viewportWidth } = useViewport();
   const initialUiRef = useRef(null);
   if (initialUiRef.current === null) {
     initialUiRef.current = readCachedUiState() || {};
@@ -235,12 +235,9 @@ export function AppShell({
     loadCardsAndPersonasRef,
   });
 
-  const isRemoteHost =
-    typeof window !== 'undefined' &&
-    !/^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(window.location.hostname);
   const backgroundReady = !boot.bootSplashOpen;
   const consoleStream = useConsoleStream({
-    enabled: isRemoteHost ? consoleOpen : backgroundReady || consoleOpen,
+    enabled: Boolean(consoleOpen),
   });
 
   const scrollToChatBottom = useCallback(() => {
@@ -689,7 +686,6 @@ export function AppShell({
 
   const mobileNav = useMobileNavigation({
     layoutMode,
-    isKeyboardOpen,
     viewMode,
     setViewMode,
     activeWorkspaceSheetKind: sheetDismiss.activeWorkspaceSheetKind,
@@ -843,10 +839,9 @@ export function AppShell({
 
   const rightTomeContent = <RightTomeContent rightTab={rightTab} {...rightTomeSharedProps} />;
 
-  const { mobileTopBarNode, mobileNavNode, mobileNavRail, mobileStageNode } =
+  const { mobileTopBarNode, mobileDrawerNode, mobileStageNode } =
     useMobileCompactChrome({
       mobileNav,
-      isShortViewport,
       viewMode,
       setViewMode,
       timelinesOpen,
@@ -921,8 +916,7 @@ export function AppShell({
       rightContent={rightTomeContent}
       onCloseDrawers={closeDrawers}
       mobileTopBar={mobileTopBarNode}
-      mobileNav={mobileNavNode}
-      mobileNavRail={mobileNavRail}
+      mobileDrawer={mobileDrawerNode}
       overlays={overlaysContent}
     >
       {isCompactLayout ? mobileStageNode : centerContent}

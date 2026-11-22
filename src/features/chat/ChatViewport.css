@@ -40,6 +40,7 @@
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
   padding: 14px 0 20px;
   display: flex;
   flex-direction: column;
@@ -502,12 +503,13 @@
   }
 
   .bb-chat-viewport__composer {
-    margin: 0 var(--bb-chat-column-gutter) 8px;
+    margin: 0 var(--bb-chat-column-gutter)
+      max(18px, calc(var(--bb-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 14px));
     padding: 5px 10px;
   }
 
   [data-keyboard-open='true'] .bb-chat-viewport__composer {
-    margin-bottom: 6px;
+    margin-bottom: 12px;
   }
 
   /* Prevent iOS Safari / mobile Chrome forced focus zoom (< 16px) */
@@ -519,28 +521,43 @@
   /* Single elastic row for [Provider | Model] + [Persona] without wrapping */
   .bb-chat-viewport__composer-chips {
     flex-wrap: nowrap;
-    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
   }
 
   .bb-chat-viewport__composer-chips-left {
     flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
   }
 
-  .bb-chat-viewport__composer-chips-left .bb-conn-picker {
-    flex: 1 1 auto;
+  .bb-chat-viewport__composer-chips-left > .bb-conn-picker {
+    flex: 0 1 auto;
     min-width: 0;
+    max-width: 100%;
+    margin-right: 0;
   }
 
   .bb-chat-viewport__composer-chips-left .bb-conn-picker__capsule {
-    width: 100%;
+    width: auto;
     max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
   }
 
   .bb-chat-viewport__composer-chips > .bb-persona-picker {
-    flex: 0 1 42%;
-    min-width: 92px;
-    max-width: 44%;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 46%;
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+
+  .bb-chat-viewport__composer-chips > .bb-persona-picker .bb-persona-chip {
+    max-width: 100%;
+    justify-content: flex-end;
   }
 
   .bb-chat-viewport.is-emoji-tray-open > .bb-chat-viewport__composer {

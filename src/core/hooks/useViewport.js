@@ -8,6 +8,7 @@ import {
   computeDualTomeMinWidth,
   resolveLayoutMode,
   computeViewportSnapshot,
+  shouldBlockKeyboardOverscroll,
   snapshotsEqual,
 } from './viewportMath.js';
 
@@ -20,6 +21,7 @@ export {
   computeDualTomeMinWidth,
   resolveLayoutMode,
   computeViewportSnapshot,
+  shouldBlockKeyboardOverscroll,
 };
 
 const NON_TEXT_INPUT_TYPES = new Set([
@@ -83,7 +85,52 @@ function syncRootViewportAttributes(snap) {
   else root.removeAttribute('data-coarse-pointer');
 
   root.style.setProperty('--bb-visual-viewport-height', `${snap.visualHeight}px`);
+  root.style.setProperty('--bb-visual-viewport-offset-top', `${snap.visualOffsetTop || 0}px`);
   root.style.setProperty('--bb-keyboard-inset', `${snap.keyboardInset}px`);
+}
+
+function findVerticalScrollAncestor(startTarget) {
+  if (typeof window === 'undefined' || !startTarget || startTarget.nodeType !== 1) {
+    return null;
+  }
+  let el = startTarget;
+  const docBody = document.body;
+  const docRoot = document.documentElement;
+  while (el && el !== docBody && el !== docRoot) {
+    const tag = el.tagName;
+    if (tag === 'TEXTAREA') {
+      return el.scrollHeight > el.clientHeight + 1 ? el : null;
+    }
+    const style = window.getComputedStyle(el);
+    const overflowY = style.overflowY;
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') &&
+      el.scrollHeight > el.clientHeight + 1
+    ) {
+      return el;
+    }
+    el = el.parentElement;
+  }
+  return null;
+}
+
+function isGestureExemptTarget(target) {
+  if (!target || target.nodeType !== 1) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' && String(target.type || '').toLowerCase() === 'range') {
+    return true;
+  }
+  if (target.isContentEditable) return true;
+  if (typeof target.closest === 'function') {
+    if (
+      target.closest(
+        '[contenteditable="true"], .bb-bottom-sheet, .bb-tl-canvas, .bb-crop-stage',
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function ensureGlobalViewportStore() {
@@ -95,17 +142,80 @@ function ensureGlobalViewportStore() {
   if (teardownGlobalListeners) return;
 
   let rafId = null;
+  const applyLiveUpdate = () => {
+    const vv = window.visualViewport;
+    const isZoomed = (vv?.scale || 1) > 1.05;
+    const next = readBrowserSnapshot();
+    if (next.isKeyboardOpen && !isZoomed && (window.scrollY !== 0 || window.scrollX !== 0)) {
+      window.scrollTo(0, 0);
+    }
+    // Sync CSS viewport offset/height immediately so fixed shells never lag behind iOS keyboard pan
+    if (
+      cachedSnapshot &&
+      (cachedSnapshot.visualHeight !== next.visualHeight ||
+        cachedSnapshot.visualOffsetTop !== next.visualOffsetTop)
+    ) {
+      syncRootViewportAttributes(next);
+    }
+    if (!snapshotsEqual(cachedSnapshot, next)) {
+      cachedSnapshot = next;
+      syncRootViewportAttributes(next);
+      listeners.forEach((fn) => fn());
+    }
+  };
+
   const scheduleUpdate = () => {
     if (rafId !== null) return;
     rafId = window.requestAnimationFrame(() => {
       rafId = null;
-      const next = readBrowserSnapshot();
-      if (!snapshotsEqual(cachedSnapshot, next)) {
-        cachedSnapshot = next;
-        syncRootViewportAttributes(next);
-        listeners.forEach((fn) => fn());
-      }
+      applyLiveUpdate();
     });
+  };
+
+  let touchStartPoint = null;
+  const handleTouchStart = (e) => {
+    if (!cachedSnapshot?.isKeyboardOpen || e.touches.length !== 1) {
+      touchStartPoint = null;
+      return;
+    }
+    const t = e.touches[0];
+    touchStartPoint = {
+      x: t.clientX,
+      y: t.clientY,
+      exempt: isGestureExemptTarget(e.target),
+      scrollEl: findVerticalScrollAncestor(e.target),
+    };
+  };
+
+  const handleTouchMove = (e) => {
+    if (!touchStartPoint || !cachedSnapshot?.isKeyboardOpen) return;
+    if (touchStartPoint.exempt || e.touches.length !== 1) return;
+    const vv = window.visualViewport;
+    const isPageZoomed = (vv?.scale || 1) > 1.05;
+    const t = e.touches[0];
+    const deltaX = t.clientX - touchStartPoint.x;
+    const deltaY = t.clientY - touchStartPoint.y;
+    const scrollEl = touchStartPoint.scrollEl;
+
+    const shouldBlock = shouldBlockKeyboardOverscroll({
+      isKeyboardOpen: true,
+      isPageZoomed,
+      touchCount: e.touches.length,
+      deltaX,
+      deltaY,
+      hasScrollableAncestor: Boolean(scrollEl),
+      scrollTop: scrollEl ? scrollEl.scrollTop : 0,
+      clientHeight: scrollEl ? scrollEl.clientHeight : 0,
+      scrollHeight: scrollEl ? scrollEl.scrollHeight : 0,
+    });
+
+    if (shouldBlock && e.cancelable) {
+      e.preventDefault();
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchStartPoint = null;
   };
 
   const vv = window.visualViewport;
@@ -115,20 +225,30 @@ function ensureGlobalViewportStore() {
       : null;
 
   window.addEventListener('resize', scheduleUpdate, { passive: true });
+  window.addEventListener('scroll', applyLiveUpdate, { passive: true });
   window.addEventListener('orientationchange', scheduleUpdate, { passive: true });
   document.addEventListener('focusin', scheduleUpdate, true);
   document.addEventListener('focusout', scheduleUpdate, true);
-  vv?.addEventListener('resize', scheduleUpdate, { passive: true });
-  vv?.addEventListener('scroll', scheduleUpdate, { passive: true });
+  document.addEventListener('touchstart', handleTouchStart, { passive: true });
+  document.addEventListener('touchmove', handleTouchMove, { passive: false });
+  document.addEventListener('touchend', handleTouchEnd, { passive: true });
+  document.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+  vv?.addEventListener('resize', applyLiveUpdate, { passive: true });
+  vv?.addEventListener('scroll', applyLiveUpdate, { passive: true });
   coarseMql?.addEventListener?.('change', scheduleUpdate);
 
   teardownGlobalListeners = () => {
     window.removeEventListener('resize', scheduleUpdate);
+    window.removeEventListener('scroll', applyLiveUpdate);
     window.removeEventListener('orientationchange', scheduleUpdate);
     document.removeEventListener('focusin', scheduleUpdate, true);
     document.removeEventListener('focusout', scheduleUpdate, true);
-    vv?.removeEventListener('resize', scheduleUpdate);
-    vv?.removeEventListener('scroll', scheduleUpdate);
+    document.removeEventListener('touchstart', handleTouchStart);
+    document.removeEventListener('touchmove', handleTouchMove);
+    document.removeEventListener('touchend', handleTouchEnd);
+    document.removeEventListener('touchcancel', handleTouchEnd);
+    vv?.removeEventListener('resize', applyLiveUpdate);
+    vv?.removeEventListener('scroll', applyLiveUpdate);
     coarseMql?.removeEventListener?.('change', scheduleUpdate);
     if (rafId !== null) window.cancelAnimationFrame(rafId);
     teardownGlobalListeners = null;

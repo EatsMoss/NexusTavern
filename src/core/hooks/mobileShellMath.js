@@ -1,9 +1,13 @@
 export const MOBILE_NAV_TAB_IDS = Object.freeze([
   'chat',
   'scenarios',
+  'chats',
   'card',
   'prompts',
-  'workspace',
+  'worldinfo',
+  'media',
+  'plugins',
+  'settings',
 ]);
 
 /**
@@ -18,7 +22,7 @@ export function formatMobileChatSubtitle({
   isSwitchingScenario = false,
 } = {}) {
   if (!hasActiveScenario) {
-    return 'Tap Scenarios below to pick a card';
+    return 'Open menu to pick a scenario';
   }
   if (isSwitchingScenario) {
     return 'Loading chat...';
@@ -44,17 +48,16 @@ export function formatMobileChatSubtitle({
 }
 
 /**
- * Determines when the mobile `BottomNavBar` / `NavigationRail` must hide to give 100%
- * screen height to full-screen editors or the soft-keyboard chat viewport.
+ * Determines when edge-swipe opening of the mobile `NavigationDrawer` should be active.
  */
-export function shouldHideMobileNavBar({
+export function shouldAllowMobileDrawerEdgeSwipe({
   hasActiveFullScreenEditor = false,
   mobileTab = 'chat',
-  isKeyboardOpen = false,
+  timelinesOpen = false,
 } = {}) {
-  if (hasActiveFullScreenEditor) return true;
-  if (mobileTab === 'chat' && isKeyboardOpen) return true;
-  return false;
+  if (hasActiveFullScreenEditor) return false;
+  if (mobileTab === 'chat' && timelinesOpen) return false;
+  return true;
 }
 
 /**
@@ -64,14 +67,18 @@ export function shouldHideMobileNavBar({
  * Returns `null` when already at the root `Chat` surface with nothing open.
  */
 export function resolveMobileBackAction({
+  mobileDrawerOpen = false,
   chatBranchesOpen = false,
   viewMode = 'tavern',
   activeWorkspaceSheetKind = null,
   mobileTab = 'chat',
   timelinesOpen = false,
   activeSheetTab = 'description',
-  workspaceSubScreen = null,
+  activePluginId = null,
 } = {}) {
+  if (mobileDrawerOpen) {
+    return 'close-drawer';
+  }
   if (chatBranchesOpen) {
     return 'close-chat-branches';
   }
@@ -87,8 +94,8 @@ export function resolveMobileBackAction({
   if (mobileTab === 'card' && activeSheetTab === 'advanced') {
     return 'exit-card-advanced';
   }
-  if (mobileTab === 'workspace' && workspaceSubScreen) {
-    return 'exit-workspace-subscreen';
+  if (mobileTab === 'plugins' && activePluginId) {
+    return 'exit-plugin-subscreen';
   }
   if (mobileTab !== 'chat') {
     return 'return-to-chat';

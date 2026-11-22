@@ -5,7 +5,8 @@ import {
 } from '@core/system/consoleApi.js';
 
 const MAX_CLIENT_LOGS = 250;
-const RECONNECT_DELAY_MS = 2200;
+const BASE_RECONNECT_DELAY_MS = 2500;
+const MAX_RECONNECT_DELAY_MS = 30000;
 
 export function useConsoleStream({ enabled = true } = {}) {
   const [entries, setEntries] = useState([]);
@@ -15,13 +16,21 @@ export function useConsoleStream({ enabled = true } = {}) {
   const serverBootIdRef = useRef('');
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!enabled) {
+      setConnected(false);
+      return undefined;
+    }
     let cancelled = false;
     let abortCtrl = null;
     let retryTimer = null;
+    let failureCount = 0;
 
     const connect = async () => {
       if (cancelled) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        retryTimer = window.setTimeout(connect, BASE_RECONNECT_DELAY_MS);
+        return;
+      }
       abortCtrl = new AbortController();
 
       try {
@@ -32,6 +41,7 @@ export function useConsoleStream({ enabled = true } = {}) {
           signal: abortCtrl.signal,
           onEvent: (evt) => {
             if (!evt || cancelled) return;
+            failureCount = 0;
 
             if (evt.type === 'clear') {
               setEntries([]);
@@ -103,7 +113,12 @@ export function useConsoleStream({ enabled = true } = {}) {
 
       if (!cancelled) {
         setConnected(false);
-        retryTimer = window.setTimeout(connect, RECONNECT_DELAY_MS);
+        failureCount += 1;
+        const backoffMs = Math.min(
+          MAX_RECONNECT_DELAY_MS,
+          BASE_RECONNECT_DELAY_MS * 2 ** Math.min(failureCount - 1, 4),
+        );
+        retryTimer = window.setTimeout(connect, backoffMs);
       }
     };
 

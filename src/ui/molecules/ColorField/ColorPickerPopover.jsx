@@ -1,7 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
 import {
   normalizeHex,
   isValidHexDraft,
@@ -57,6 +59,7 @@ function createPointerDragHandler(elementRef, disabled, onMoveFraction) {
 }
 
 export function ColorPickerPopover({
+  open = true,
   sheetRef,
   coords,
   label,
@@ -78,9 +81,25 @@ export function ColorPickerPopover({
   onAlphaChange,
   onClose,
 }) {
+  const { isMobile } = useViewport();
   const [hexDraft, setHexDraft] = useState(effectiveHex);
   const [editingHex, setEditingHex] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const {
+    rendered,
+    isClosing,
+    dragOffsetY,
+    isDragging,
+    scrimProgress,
+    dragZoneHandlers,
+    sheetTouchHandlers,
+  } = useBottomSheetDrag({
+    open,
+    onClose,
+    sheetRef,
+    enabled: isMobile,
+  });
 
   const svAreaRef = useRef(null);
   const hueTrackRef = useRef(null);
@@ -125,12 +144,32 @@ export function ColorPickerPopover({
     }
   };
 
-  if (typeof document === 'undefined') return null;
+  if (!rendered || typeof document === 'undefined') return null;
+
+  const sheetInlineStyle = {
+    ...(coords.top || coords.left
+      ? {
+          '--bb-cp-top': `${coords.top}px`,
+          '--bb-cp-left': `${coords.left}px`,
+        }
+      : null),
+    visibility: isMobile || coords.ready ? 'visible' : 'hidden',
+    ...(isMobile && !isClosing && dragOffsetY !== 0
+      ? { transform: `translate3d(0, ${Math.round(dragOffsetY)}px, 0)` }
+      : null),
+  };
 
   return createPortal(
     <div
-      className="bb-color-picker__overlay"
-      onPointerDown={(e) => {
+      className={`bb-color-picker__overlay ${isClosing ? 'is-closing' : ''} ${
+        isDragging ? 'is-dragging' : ''
+      }`.trim()}
+      style={
+        isMobile && isDragging
+          ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * scrimProgress).toFixed(3)})` }
+          : undefined
+      }
+      onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
@@ -138,23 +177,18 @@ export function ColorPickerPopover({
         ref={sheetRef}
         role="dialog"
         aria-label={label ? `${label} color picker` : 'Color picker'}
-        className="bb-color-picker__sheet"
-        style={
-          coords.top || coords.left
-            ? {
-                '--bb-cp-top': `${coords.top}px`,
-                '--bb-cp-left': `${coords.left}px`,
-                visibility: coords.ready ? 'visible' : 'hidden',
-              }
-            : { visibility: coords.ready ? 'visible' : 'hidden' }
-        }
+        className={`bb-color-picker__sheet ${isClosing ? 'is-closing' : ''} ${
+          isDragging ? 'is-dragging' : ''
+        }`.trim()}
+        style={sheetInlineStyle}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
+        {...sheetTouchHandlers}
       >
-        <div className="bb-color-picker__grabber" aria-hidden="true" />
-
-        <header className="bb-color-picker__header">
-          <div className="bb-color-picker__header-title">
+        <header className="bb-color-picker__header" {...dragZoneHandlers}>
+          <div className="bb-color-picker__grabber" aria-hidden="true" />
+          <div className="bb-color-picker__header-row">
+            <div className="bb-color-picker__header-title">
             <span className="bb-color-picker__compare" aria-hidden="true">
               <span
                 className="bb-color-picker__compare-half"
@@ -222,6 +256,7 @@ export function ColorPickerPopover({
             >
               <Icon name="close" size={16} />
             </button>
+          </div>
           </div>
         </header>
 

@@ -37,35 +37,70 @@ export function App() {
       initMobileE2EEKeyFromUrl();
       const data = await apiFetchJson('/api/system/status');
       applyNextStatus(data);
+      return true;
     } catch (_err) {
       // Keep previous status if polling fails transiently
+      return false;
     }
   }, [applyNextStatus]);
 
   useEffect(() => {
-    fetchServerStatus();
+    let cancelled = false;
+    let timer = null;
+    let consecutiveFailures = 0;
 
-    const timer = setInterval(() => {
+    const scheduleNext = (delayMs) => {
+      if (cancelled) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(pollOnce, delayMs);
+    };
+
+    const pollOnce = async () => {
+      if (cancelled) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        scheduleNext(STATUS_POLL_INTERVAL_MS);
         return;
       }
-      fetchServerStatus();
-    }, STATUS_POLL_INTERVAL_MS);
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        fetchServerStatus();
+      const ok = await fetchServerStatus();
+      if (cancelled) return;
+      if (ok) {
+        consecutiveFailures = 0;
+        scheduleNext(STATUS_POLL_INTERVAL_MS);
+      } else {
+        consecutiveFailures += 1;
+        const backoff = Math.min(
+          60000,
+          STATUS_POLL_INTERVAL_MS * 2 ** Math.min(consecutiveFailures, 4),
+        );
+        scheduleNext(backoff);
       }
     };
 
+    pollOnce();
+
+    const handleWakeUp = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return;
+      }
+      consecutiveFailures = 0;
+      pollOnce();
+    };
+
     if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', handleVisibilityChange);
+      document.addEventListener('visibilitychange', handleWakeUp);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleWakeUp);
     }
 
     return () => {
-      clearInterval(timer);
+      cancelled = true;
+      if (timer) clearTimeout(timer);
       if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        document.removeEventListener('visibilitychange', handleWakeUp);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleWakeUp);
       }
     };
   }, [fetchServerStatus]);

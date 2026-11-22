@@ -1,20 +1,61 @@
 import React, { useMemo } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { formatMobileChatSubtitle } from '@core/hooks/mobileShellMath.js';
-import { Button, KebabMenu, MobileTopAppBar } from '@ui/index.js';
+import { Button, Icon, KebabMenu, MobileTopAppBar } from '@ui/index.js';
+
+const SCREEN_HEADER_META = {
+  scenarios: {
+    icon: 'addressCard',
+    title: 'Scenarios',
+    subtitle: 'Character & scenario library',
+  },
+  chats: {
+    icon: 'timeline',
+    title: 'Chats & Branches',
+    subtitle: 'Conversation history & timelines',
+  },
+  card: {
+    icon: 'bookOpen',
+    title: 'Scenario Card',
+    subtitle: 'Definitions, greetings & links',
+  },
+  prompts: {
+    icon: 'sliders',
+    title: 'Prompts & Presets',
+    subtitle: 'Prompt stack & sampling parameters',
+  },
+  worldinfo: {
+    icon: 'bookAtlas',
+    title: 'Journal & Lorebooks',
+    subtitle: "World Info & Author's Notes",
+  },
+  media: {
+    icon: 'images',
+    title: 'Media & Backgrounds',
+    subtitle: 'Scenario backgrounds & gallery',
+  },
+  plugins: {
+    icon: 'puzzle',
+    title: 'Plugins & Automation',
+    subtitle: 'Regex Studio, Recap, Refusal & Importer',
+  },
+  settings: {
+    icon: 'settings',
+    title: 'Settings & Themes',
+    subtitle: 'Material You palettes, AI & system',
+  },
+};
 
 /**
- * Single-Bar M3 MobileTopAppBar resolver (Option 1):
- * Renders on `Chat` (when no full-screen editor is active) and on the root `Workspace` hub.
- * Returns `null` on `Scenarios`, `Card`, `Prompts`, full-screen editors, and `Workspace`
- * sub-screens so there are never stacked double headers.
+ * Single-Bar M3 MobileTopAppBar resolver with Messenger-style `☰` drawer button.
  */
 export function MobileCompactTopBar({
   mobileTab = 'chat',
-  workspaceSubScreen = null,
+  activePluginId = null,
   hasActiveFullScreenEditor = false,
   timelinesOpen = false,
   chatBranchesOpen = false,
+  onOpenMobileDrawer,
   onOpenChatBranches,
   onNavigateMobileTab,
   scenario,
@@ -90,21 +131,40 @@ export function MobileCompactTopBar({
   );
 
   if (hasActiveFullScreenEditor) return null;
+  if (mobileTab === 'plugins' && activePluginId) return null;
+
+  const menuButton = (
+    <Button
+      variant="b2"
+      size="md"
+      icon={<Icon name="bars" size={24} />}
+      className="bb-mobile-topbar__icon-btn"
+      title="Open navigation menu"
+      aria-label="Open navigation menu"
+      onClick={onOpenMobileDrawer}
+    />
+  );
 
   if (mobileTab === 'chat') {
     return (
       <MobileTopAppBar
         leading={
           timelinesOpen ? (
-            <Button
-              variant="b2"
-              size="sm"
-              icon="arrowLeft"
-              title="Back to Chat"
-              aria-label="Back to Chat"
-              onClick={chat.handleBackToChat}
-            />
-          ) : null
+            <>
+              {menuButton}
+              <Button
+                variant="b2"
+                size="md"
+                icon={<Icon name="arrowLeft" size={24} />}
+                className="bb-mobile-topbar__icon-btn"
+                title="Back to Chat"
+                aria-label="Back to Chat"
+                onClick={chat.handleBackToChat}
+              />
+            </>
+          ) : (
+            menuButton
+          )
         }
         avatarUrl={scenario.hasActiveScenario ? chat.activeScenarioAvatarUrl : ''}
         avatarInitials={
@@ -125,21 +185,12 @@ export function MobileCompactTopBar({
         }
         actions={
           <>
-            {onOpenQrModal && (
-              <Button
-                variant="b2"
-                size="sm"
-                icon="qr"
-                title="Remote Access & QR Pairing"
-                aria-label="Remote Access & QR Pairing"
-                onClick={onOpenQrModal}
-              />
-            )}
             <Button
               variant={timelinesOpen ? 'b1' : 'b2'}
-              size="sm"
+              size="md"
               emphasis={timelinesOpen ? 'filled' : 'flat'}
-              icon="timeline"
+              icon={<Icon name="timeline" size={23} />}
+              className="bb-mobile-topbar__icon-btn"
               active={timelinesOpen}
               disabled={isDemo}
               title={timelinesOpen ? 'Close Timeline Graph' : 'Open Timeline Graph'}
@@ -147,19 +198,22 @@ export function MobileCompactTopBar({
               onClick={chat.handleToggleTimelines}
             />
             <Button
-              variant="b2"
-              size="sm"
-              icon="plus"
+              variant="b1"
+              size="md"
+              emphasis="filled"
+              icon={<Icon name="chatPlus" size={23} />}
+              className="bb-mobile-topbar__icon-btn bb-mobile-topbar__new-chat-btn"
               disabled={isDemo || chat.loadingChat}
-              title="Start New Chat"
+              title="New Chat"
               aria-label="New Chat"
               onClick={() => chat.handleCreateNewChat?.()}
             />
             <KebabMenu
-              icon="moreVert"
-              size="sm"
+              icon={<Icon name="moreVert" size={24} />}
+              size="md"
               align="right"
               title="Chat actions"
+              className="bb-mobile-topbar__kebab"
               items={chatMenuItems}
             />
           </>
@@ -168,25 +222,31 @@ export function MobileCompactTopBar({
     );
   }
 
-  if (mobileTab === 'workspace' && !workspaceSubScreen) {
-    return (
-      <MobileTopAppBar
-        icon="puzzle"
-        title="Workspace"
-        subtitle="Settings, Personas, API Vault & Plugins"
-        actions={
-          <Button
-            variant="b2"
-            size="sm"
-            icon="qr"
-            title="Remote Access & QR Pairing"
-            aria-label="Remote Access & QR Pairing"
-            onClick={onOpenQrModal}
-          />
-        }
-      />
-    );
-  }
+  const meta = SCREEN_HEADER_META[mobileTab] || SCREEN_HEADER_META.scenarios;
+  const resolvedSubtitle =
+    mobileTab === 'card' && scenario.hasActiveScenario
+      ? scenario.activeCharacter.name
+      : mobileTab === 'chats' && scenario.hasActiveScenario
+        ? scenario.activeCharacter.name
+        : meta.subtitle;
 
-  return null;
+  return (
+    <MobileTopAppBar
+      leading={menuButton}
+      icon={meta.icon}
+      title={meta.title}
+      subtitle={resolvedSubtitle}
+      actions={
+        <Button
+          variant="b2"
+          size="md"
+          icon={<Icon name="comments" size={22} />}
+          className="bb-mobile-topbar__icon-btn"
+          title="Return to Active Chat"
+          aria-label="Return to Active Chat"
+          onClick={() => onNavigateMobileTab('chat')}
+        />
+      }
+    />
+  );
 }

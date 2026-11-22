@@ -35,8 +35,7 @@ export function WorkspaceLayout({
   rightContent = null,
   onCloseDrawers,
   mobileTopBar = null,
-  mobileNav = null,
-  mobileNavRail = false,
+  mobileDrawer = null,
   overlays = null,
   children,
 }) {
@@ -52,21 +51,18 @@ export function WorkspaceLayout({
         className={[
           'bb-app-shell',
           'bb-app-shell--compact',
-          mobileNavRail ? 'bb-app-shell--compact-rail' : 'bb-app-shell--compact-bar',
           mobileTopBar ? 'has-mobile-topbar' : 'no-mobile-topbar',
         ]
           .filter(Boolean)
           .join(' ')}
         data-shell-mode="compact"
       >
-        {mobileNavRail && mobileNav}
-
         <div className="bb-compact-main">
           {mobileTopBar}
           <main className="bb-compact-stage">{children}</main>
-          {!mobileNavRail && mobileNav}
         </div>
 
+        {mobileDrawer}
         {overlays}
       </div>
     );

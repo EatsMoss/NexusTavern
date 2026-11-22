@@ -102,22 +102,23 @@
 
 .bb-reasoning-box__header {
   width: 100%;
-  min-height: 32px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 11px;
+  gap: 10px;
+  padding: 6px 13px;
   border: none;
   background: transparent;
   color: var(--bb-ink-main, var(--md-sys-color-on-surface-variant));
   font-family: var(--bb-font-body);
-  font-size: calc(12.5px * var(--bb-font-scale, 1));
+  font-size: calc(13.5px * var(--bb-font-scale, 1));
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.2;
   cursor: pointer;
   text-align: left;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -137,7 +138,7 @@
 .bb-reasoning-box__title {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -193,15 +194,23 @@
 
 .bb-reasoning-box__badge {
   flex-shrink: 0;
-  padding: 2px 7px;
+  padding: 3px 8px;
   border-radius: 999px;
   border: none;
   background: color-mix(in srgb, var(--md-sys-color-secondary-container) 56%, transparent);
   color: var(--bb-ink-muted, var(--md-sys-color-on-secondary-container));
   font-family: var(--bb-font-mono);
-  font-size: calc(10.5px * var(--bb-font-scale, 1));
-  font-weight: 500;
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  font-weight: 600;
   line-height: 1.2;
+}
+
+@media (max-width: 767px) {
+  .bb-reasoning-box__header {
+    min-height: 44px;
+    padding: 7px 14px;
+    font-size: calc(14px * var(--bb-font-scale, 1));
+  }
 }
 
 .bb-reasoning-box__chevron {

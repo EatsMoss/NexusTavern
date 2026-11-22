@@ -1,11 +1,13 @@
 import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { PersonaChip } from '@ui/molecules/PersonaChip/PersonaChip.jsx';
 import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
+import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
 import './PersonaPicker.css';
 
 const EMPTY_LOOKUP_MAP = new Map();
@@ -82,6 +84,7 @@ export function PersonaPicker({
   onDuplicatePersona,
   onDeletePersona,
 }) {
+  const { isMobile } = useViewport();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [pendingTarget, setPendingTarget] = useState(null);
@@ -94,8 +97,30 @@ export function PersonaPicker({
   const popoverRef = useRef(null);
   const searchInputRef = useRef(null);
 
+  const closePicker = useCallback(() => {
+    setOpen(false);
+    setPendingTarget(null);
+    setPendingDeleteTarget(null);
+    setQuery('');
+  }, []);
+
+  const {
+    rendered,
+    isClosing,
+    dragOffsetY,
+    isDragging,
+    scrimProgress,
+    dragZoneHandlers,
+    sheetTouchHandlers,
+  } = useBottomSheetDrag({
+    open,
+    onClose: closePicker,
+    sheetRef: popoverRef,
+    enabled: isMobile,
+  });
+
   const cardsByAvatar = useMemo(() => {
-    if (!open) return EMPTY_LOOKUP_MAP;
+    if (!rendered) return EMPTY_LOOKUP_MAP;
     const map = new Map();
     for (const c of cards || []) {
       if (!c) continue;
@@ -106,10 +131,10 @@ export function PersonaPicker({
       }
     }
     return map;
-  }, [open, cards]);
+  }, [rendered, cards]);
 
   const groupsById = useMemo(() => {
-    if (!open) return EMPTY_LOOKUP_MAP;
+    if (!rendered) return EMPTY_LOOKUP_MAP;
     const map = new Map();
     for (const g of groups || []) {
       if (g && g.id !== undefined && g.id !== null) {
@@ -117,7 +142,7 @@ export function PersonaPicker({
       }
     }
     return map;
-  }, [open, groups]);
+  }, [rendered, groups]);
 
   const activeCharAvatar = activeCharacter?.avatar || activeCharacter?.id || '';
   const isRealChar = Boolean(
@@ -130,18 +155,18 @@ export function PersonaPicker({
     activeCharacter?.thumbnailUrl || activeCharacter?.avatarUrl || null;
 
   const filteredPersonas = useMemo(() => {
-    if (!open) return EMPTY_PERSONA_LIST;
+    if (!rendered) return EMPTY_PERSONA_LIST;
     const q = query.trim().toLowerCase();
     if (!q) return personas;
     return personas.filter((p) => {
       const hay = `${p.name || ''} ${p.title || ''} ${p.description || ''}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [open, personas, query]);
+  }, [rendered, personas, query]);
 
   const updatePosition = useCallback(() => {
     if (!wrapRef.current || typeof window === 'undefined') return;
-    if (window.innerWidth <= 640) return;
+    if (window.innerWidth <= 767) return;
     const rect = wrapRef.current.getBoundingClientRect();
     const width = Math.min(420, window.innerWidth - 24);
     let left = rect.right - width;
@@ -151,13 +176,6 @@ export function PersonaPicker({
     }
     const bottom = Math.max(12, window.innerHeight - rect.top + 10);
     setPopoverPos({ left: Math.round(left), bottom: Math.round(bottom), width });
-  }, []);
-
-  const closePicker = useCallback(() => {
-    setOpen(false);
-    setPendingTarget(null);
-    setPendingDeleteTarget(null);
-    setQuery('');
   }, []);
 
   const handleToggleOpen = () => {
@@ -263,44 +281,59 @@ export function PersonaPicker({
 
   const renderPopoverContent = () => (
     <div
-      className="bb-persona-picker__overlay"
+      className={`bb-persona-picker__overlay ${isClosing ? 'is-closing' : ''} ${
+        isDragging ? 'is-dragging' : ''
+      }`.trim()}
+      style={
+        isMobile && isDragging
+          ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * scrimProgress).toFixed(3)})` }
+          : undefined
+      }
       onClick={(e) => {
         if (e.target === e.currentTarget) closePicker();
       }}
     >
       <div
         ref={popoverRef}
-        className="bb-persona-picker__sheet"
+        className={`bb-persona-picker__sheet ${isClosing ? 'is-closing' : ''} ${
+          isDragging ? 'is-dragging' : ''
+        }`.trim()}
         role="dialog"
         aria-label="Switch Persona"
         style={{
           '--bb-pp-left': `${popoverPos.left}px`,
           '--bb-pp-bottom': `${popoverPos.bottom}px`,
           '--bb-pp-width': `${popoverPos.width}px`,
+          ...(isMobile && !isClosing && dragOffsetY !== 0
+            ? { transform: `translate3d(0, ${Math.round(dragOffsetY)}px, 0)` }
+            : null),
         }}
+        {...sheetTouchHandlers}
       >
-        <div className="bb-persona-picker__grabber" aria-hidden="true" />
+        <div className="bb-persona-picker__header" {...dragZoneHandlers}>
+          <div className="bb-persona-picker__grabber" aria-hidden="true" />
 
-        <div className="bb-persona-picker__header">
-          <div className="bb-persona-picker__title-group">
-            <Icon name="user" size={15} />
-            <span className="bb-persona-picker__title">Personas</span>
-            <span className="bb-persona-picker__count">{personas.length}</span>
-          </div>
+          <div className="bb-persona-picker__header-row">
+            <div className="bb-persona-picker__title-group">
+              <Icon name="user" size={15} />
+              <span className="bb-persona-picker__title">Personas</span>
+              <span className="bb-persona-picker__count">{personas.length}</span>
+            </div>
 
-          <div className="bb-persona-picker__header-actions">
-            <button
-              type="button"
-              className="bb-persona-picker__hdr-btn is-primary"
-              title="Create new persona"
-              onClick={() => {
-                closePicker();
-                onOpenCreateModal?.();
-              }}
-            >
-              <Icon name="plus" size={14} />
-              <span>New</span>
-            </button>
+            <div className="bb-persona-picker__header-actions">
+              <button
+                type="button"
+                className="bb-persona-picker__hdr-btn is-primary"
+                title="Create new persona"
+                onClick={() => {
+                  closePicker();
+                  onOpenCreateModal?.();
+                }}
+              >
+                <Icon name="plus" size={14} />
+                <span>New</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -647,7 +680,7 @@ export function PersonaPicker({
         disabled={disabled}
         onClick={handleToggleOpen}
       />
-      {open && typeof document !== 'undefined'
+      {rendered && typeof document !== 'undefined'
         ? createPortal(renderPopoverContent(), document.body)
         : null}
     </div>

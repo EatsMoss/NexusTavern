@@ -678,7 +678,7 @@ export const MessageDecorator = memo(function MessageDecorator({
             <span className="bb-reasoning-box__title">
               <Icon
                 name="lightbulb"
-                size={14}
+                size={18}
                 className="bb-reasoning-box__icon"
               />
               {showCollapsedLiveHeading ? (
@@ -697,7 +697,7 @@ export const MessageDecorator = memo(function MessageDecorator({
             </span>
             <Icon
               name="chevronDown"
-              size={15}
+              size={19}
               className="bb-reasoning-box__chevron"
             />
           </button>

@@ -35,10 +35,19 @@ export function BottomSheet({
   const sheetId = useId();
   const sheetRef = useRef(null);
   const scrimPressRef = useRef(false);
-  const { dragOffsetY, isDragging, dragZoneHandlers } = useBottomSheetDrag({
+  const {
+    rendered,
+    isClosing,
+    dragOffsetY,
+    isDragging,
+    scrimProgress,
+    dragZoneHandlers,
+    sheetTouchHandlers,
+  } = useBottomSheetDrag({
     open,
     onClose,
     sheetRef,
+    inline,
   });
 
   useEffect(() => {
@@ -58,7 +67,7 @@ export function BottomSheet({
     };
   }, [open, inline, onClose, sheetId]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   const existingIdx = openSheetStack.indexOf(sheetId);
   const stackOrder = existingIdx !== -1 ? existingIdx : openSheetStack.length;
@@ -70,7 +79,7 @@ export function BottomSheet({
     ...(maxHeight
       ? { '--bb-bs-max-height': typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight }
       : null),
-    ...(dragOffsetY !== 0
+    ...(!isClosing && dragOffsetY !== 0
       ? { transform: `translate3d(0, ${Math.round(dragOffsetY)}px, 0)` }
       : null),
   };
@@ -85,6 +94,7 @@ export function BottomSheet({
         'bb-bottom-sheet',
         inline ? 'bb-bottom-sheet--inline' : '',
         isDragging ? 'is-dragging' : '',
+        isClosing ? 'is-closing' : '',
         className,
       ]
         .filter(Boolean)
@@ -92,6 +102,7 @@ export function BottomSheet({
       style={surfaceStyle}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
+      {...(!inline ? sheetTouchHandlers : null)}
     >
       {(showGrabber || hasHeader) && (
         <div className="bb-bottom-sheet__drag-zone" {...dragZoneHandlers}>
@@ -152,8 +163,15 @@ export function BottomSheet({
 
   return createPortal(
     <div
-      className="bb-bottom-sheet__scrim"
-      style={{ zIndex: computedZIndex }}
+      className={`bb-bottom-sheet__scrim ${isClosing ? 'is-closing' : ''} ${
+        isDragging ? 'is-dragging' : ''
+      }`.trim()}
+      style={{
+        zIndex: computedZIndex,
+        ...(isDragging
+          ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * scrimProgress).toFixed(3)})` }
+          : null),
+      }}
       onPointerDown={(e) => {
         scrimPressRef.current =
           e.target === e.currentTarget && (e.button === 0 || e.button === undefined);

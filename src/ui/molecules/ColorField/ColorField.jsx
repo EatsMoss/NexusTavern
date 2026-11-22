@@ -105,7 +105,7 @@ export function ColorField({
 
   const updatePosition = useCallback(() => {
     if (typeof window === 'undefined') return;
-    if (window.innerWidth <= 640) {
+    if (window.innerWidth <= 767) {
       setCoords({ top: 0, left: 0, ready: true });
       return;
     }
@@ -285,8 +285,9 @@ export function ColorField({
     </div>
   );
 
-  const popoverNode = open ? (
+  const popoverNode = (
     <ColorPickerPopover
+      open={open}
       sheetRef={sheetRef}
       coords={coords}
       label={label}
@@ -308,7 +309,7 @@ export function ColorField({
       onAlphaChange={onAlphaChange}
       onClose={() => setOpen(false)}
     />
-  ) : null;
+  );
 
   if (variant === 'compact') {
     return (

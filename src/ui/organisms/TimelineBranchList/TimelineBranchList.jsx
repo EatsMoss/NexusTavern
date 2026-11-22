@@ -1,5 +1,6 @@
 import React, { useState, useRef, useLayoutEffect, useEffect, useCallback, useMemo } from 'react';
 import { buildTimelineForest } from '@core/chats/timelineForest.js';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
@@ -52,6 +53,7 @@ export function TimelineBranchList({
   onDeleteAllChats,
   busyBulkAction = false,
 }) {
+  const { isMobile } = useViewport();
   const scrollRef = useRef(null);
   const importInputRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -466,27 +468,29 @@ export function TimelineBranchList({
             <div className="bb-tl-branch-list__top-actions">
               <Button
                 variant="b1"
-                size="sm"
+                size={isMobile ? 'md' : 'sm'}
                 emphasis={timelinesOpen ? 'filled' : 'outlined'}
-                icon="timeline"
+                icon={isMobile ? <Icon name="timeline" size={20} /> : 'timeline'}
                 onClick={onToggleTimelines}
                 title="Open interactive timeline graph in center column"
+                aria-label="Tree"
               >
-                Tree
+                {isMobile ? null : 'Tree'}
               </Button>
               <Button
                 variant="b1"
-                size="sm"
+                size={isMobile ? 'md' : 'sm'}
                 emphasis="filled"
-                icon="plus"
+                icon={isMobile ? <Icon name="chatPlus" size={20} /> : 'chatPlus'}
                 disabled={loadingChat}
                 onClick={onCreateNewChat}
-                title="Start a new timeline"
+                title="Start a new chat"
+                aria-label="New Chat"
               >
-                New
+                {isMobile ? null : 'New Chat'}
               </Button>
               <KebabMenu
-                size="sm"
+                size={isMobile ? 'md' : 'sm'}
                 title="Character chat actions"
                 items={headerKebabItems}
               />

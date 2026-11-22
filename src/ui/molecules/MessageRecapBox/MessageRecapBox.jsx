@@ -130,7 +130,7 @@ export function MessageRecapBox({
         }}
       >
         <span className="bb-recap-box__toggle">
-          <Icon name="scissors" size={13} className="bb-recap-box__icon" />
+          <Icon name="scissors" size={18} className="bb-recap-box__icon" />
           <span className="bb-recap-box__label">
             {isStreaming ? 'Writing recap…' : 'Scene Recap'}
           </span>
@@ -148,7 +148,7 @@ export function MessageRecapBox({
               aria-label="What is Scene Recap?"
               onClick={(e) => e.stopPropagation()}
             >
-              <Icon name="helpCircle" size={14} />
+              <Icon name="helpCircle" size={17} />
             </span>
           </Tooltip>
         </span>
@@ -162,7 +162,7 @@ export function MessageRecapBox({
                 aria-label="Quick-edit scene recap"
                 onClick={handleStartEdit}
               >
-                <Icon name="edit" size={13} />
+                <Icon name="edit" size={16} />
               </button>
             </Tooltip>
           )}
@@ -170,7 +170,7 @@ export function MessageRecapBox({
             className={`bb-recap-box__chevron-wrap ${effectiveOpen ? 'is-open' : ''}`}
             aria-hidden="true"
           >
-            <Icon name="chevronDown" size={15} />
+            <Icon name="chevronDown" size={19} />
           </span>
         </div>
       </div>

@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
+import { useBottomSheetDrag } from '../BottomSheet/useBottomSheetDrag.js';
 import './Modal.css';
 
 const openModalStack = [];
@@ -23,6 +25,23 @@ export function Modal({
 }) {
   const modalId = useId();
   const overlayPressStartedRef = useRef(false);
+  const frameRef = useRef(null);
+  const { isMobile } = useViewport();
+
+  const {
+    rendered,
+    isClosing,
+    dragOffsetY,
+    isDragging,
+    scrimProgress,
+    dragZoneHandlers,
+    sheetTouchHandlers,
+  } = useBottomSheetDrag({
+    open,
+    onClose,
+    sheetRef: frameRef,
+    enabled: isMobile,
+  });
 
   useEffect(() => {
     if (!open) return undefined;
@@ -41,7 +60,7 @@ export function Modal({
     };
   }, [open, onClose, modalId]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   const existingIdx = openModalStack.indexOf(modalId);
   const stackOrder = existingIdx !== -1 ? existingIdx : openModalStack.length;
@@ -57,13 +76,24 @@ export function Modal({
         ? `min(${height}px, calc(var(--bb-visual-viewport-height, 100dvh) - 16px))`
         : height;
   }
+  if (isMobile && !isClosing && dragOffsetY !== 0) {
+    frameStyle.transform = `translate3d(0, ${Math.round(dragOffsetY)}px, 0)`;
+  }
 
   return (
     <div
-      className="bb-modal-overlay"
-      style={{ zIndex: computedZIndex }}
+      className={`bb-modal-overlay ${isClosing ? 'is-closing' : ''} ${
+        isDragging ? 'is-dragging' : ''
+      }`.trim()}
+      style={{
+        zIndex: computedZIndex,
+        ...(isMobile && isDragging
+          ? { backgroundColor: `rgba(8, 7, 10, ${(0.72 * scrimProgress).toFixed(3)})` }
+          : null),
+      }}
       onPointerDown={(e) => {
-        overlayPressStartedRef.current = e.target === e.currentTarget && e.button === 0;
+        overlayPressStartedRef.current =
+          e.target === e.currentTarget && (e.button === 0 || e.button === undefined);
       }}
       onClick={(e) => {
         const shouldClose =
@@ -77,28 +107,39 @@ export function Modal({
       aria-modal="true"
     >
       <div
-        className={`bb-modal-frame ${className}`.trim()}
+        ref={frameRef}
+        className={[
+          'bb-modal-frame',
+          isDragging ? 'is-dragging' : '',
+          isClosing ? 'is-closing' : '',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
         style={Object.keys(frameStyle).length > 0 ? frameStyle : undefined}
         onClick={(e) => e.stopPropagation()}
+        {...sheetTouchHandlers}
       >
-        <div className="bb-modal-grabber" aria-hidden="true" />
-        <header className="bb-modal-header">
-          <div className="bb-modal-title-group">
-            {icon && <Icon name={icon} size={18} className="bb-modal-icon" />}
-            <div className="bb-modal-title-copy">
-              <h3 className="bb-modal-title">{title}</h3>
-              {subtitle && <div className="bb-modal-subtitle">{subtitle}</div>}
+        <header className="bb-modal-header" {...dragZoneHandlers}>
+          <div className="bb-modal-grabber" aria-hidden="true" />
+          <div className="bb-modal-header__row">
+            <div className="bb-modal-title-group">
+              {icon && <Icon name={icon} size={18} className="bb-modal-icon" />}
+              <div className="bb-modal-title-copy">
+                <h3 className="bb-modal-title">{title}</h3>
+                {subtitle && <div className="bb-modal-subtitle">{subtitle}</div>}
+              </div>
             </div>
-          </div>
 
-          <button
-            type="button"
-            aria-label="Close window"
-            className="bb-modal-close-btn"
-            onClick={onClose}
-          >
-            <Icon name="close" size={16} />
-          </button>
+            <button
+              type="button"
+              aria-label="Close window"
+              className="bb-modal-close-btn"
+              onClick={onClose}
+            >
+              <Icon name="close" size={16} />
+            </button>
+          </div>
         </header>
 
         <OverlayScrollArea

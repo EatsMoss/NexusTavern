@@ -2,16 +2,15 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   MOBILE_NAV_TAB_IDS,
   resolveMobileBackAction,
-  shouldHideMobileNavBar,
+  shouldAllowMobileDrawerEdgeSwipe,
 } from '@core/hooks/mobileShellMath.js';
 
 /**
- * Coordinates smartphone (`compact` <= 767px) navigation tabs, `Workspace` sub-screens,
- * quick `Chats & Branches` BottomSheet, and Android/iOS hardware/gesture Back (`popstate`).
+ * Coordinates smartphone (`compact` <= 767px) slide-out `NavigationDrawer`, direct destination
+ * screens, quick `Chats & Branches` BottomSheet, and Android/iOS hardware/gesture Back (`popstate`).
  */
 export function useMobileNavigation({
   layoutMode,
-  isKeyboardOpen = false,
   viewMode = 'tavern',
   setViewMode,
   activeWorkspaceSheetKind = null,
@@ -27,36 +26,54 @@ export function useMobileNavigation({
 }) {
   const isCompact = layoutMode === 'compact';
   const [mobileTab, setMobileTabState] = useState('chat');
-  const [workspaceSubScreen, setWorkspaceSubScreen] = useState(null);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [activePluginId, setActivePluginId] = useState(null);
   const [chatBranchesOpen, setChatBranchesOpen] = useState(false);
 
-  // Close desktop-only dual-pane expanded sheet & mobile branch sheet when crossing layout boundaries
+  // Close desktop-only dual-pane expanded sheet & mobile overlays when crossing layout boundaries
   useEffect(() => {
     if (isCompact && sheetExpanded) {
       setSheetExpanded(false);
     }
-    if (!isCompact && chatBranchesOpen) {
-      setChatBranchesOpen(false);
+    if (!isCompact) {
+      if (chatBranchesOpen) setChatBranchesOpen(false);
+      if (mobileDrawerOpen) setMobileDrawerOpen(false);
     }
-  }, [isCompact, sheetExpanded, setSheetExpanded, chatBranchesOpen]);
+  }, [isCompact, sheetExpanded, setSheetExpanded, chatBranchesOpen, mobileDrawerOpen]);
+
+  const openMobileDrawer = useCallback(() => {
+    setMobileDrawerOpen(true);
+  }, []);
+
+  const closeMobileDrawer = useCallback(() => {
+    setMobileDrawerOpen(false);
+  }, []);
+
+  const toggleMobileDrawer = useCallback(() => {
+    setMobileDrawerOpen((prev) => !prev);
+  }, []);
 
   const navigateMobileTab = useCallback(
     (nextTabId) => {
       if (!MOBILE_NAV_TAB_IDS.includes(nextTabId)) return;
 
       const proceed = () => {
+        setMobileDrawerOpen(false);
         setChatBranchesOpen(false);
         if (nextTabId === 'chat' && mobileTab === 'chat' && timelinesOpen) {
           onCloseTimelines?.();
           return;
         }
-        if (nextTabId === 'workspace' && mobileTab === 'workspace' && workspaceSubScreen) {
-          setWorkspaceSubScreen(null);
+        if (nextTabId === 'plugins' && mobileTab === 'plugins' && activePluginId) {
+          setActivePluginId(null);
           return;
         }
         if (nextTabId === 'card' && mobileTab === 'card' && activeSheetTab === 'advanced') {
           setActiveSheetTab?.('description');
           return;
+        }
+        if (nextTabId !== 'plugins') {
+          setActivePluginId(null);
         }
         setMobileTabState(nextTabId);
       };
@@ -78,7 +95,7 @@ export function useMobileNavigation({
       mobileTab,
       timelinesOpen,
       onCloseTimelines,
-      workspaceSubScreen,
+      activePluginId,
       activeSheetTab,
       setActiveSheetTab,
       activeWorkspaceSheetKind,
@@ -88,6 +105,7 @@ export function useMobileNavigation({
   );
 
   const openChatBranchesSheet = useCallback(() => {
+    setMobileDrawerOpen(false);
     setChatBranchesOpen(true);
     onRefreshChatBranches?.();
   }, [onRefreshChatBranches]);
@@ -101,21 +119,22 @@ export function useMobileNavigation({
       (activeWorkspaceSheetKind && activeWorkspaceSheetKind !== 'expandedCharacter'),
   );
 
-  const hideMobileNav = shouldHideMobileNavBar({
+  const allowDrawerEdgeSwipe = shouldAllowMobileDrawerEdgeSwipe({
     hasActiveFullScreenEditor,
     mobileTab,
-    isKeyboardOpen,
+    timelinesOpen,
   });
 
   const pendingBackAction = isCompact
     ? resolveMobileBackAction({
+        mobileDrawerOpen,
         chatBranchesOpen,
         viewMode,
         activeWorkspaceSheetKind,
         mobileTab,
         timelinesOpen,
         activeSheetTab,
-        workspaceSubScreen,
+        activePluginId,
       })
     : null;
 
@@ -124,12 +143,13 @@ export function useMobileNavigation({
 
   const handlersRef = useRef({});
   handlersRef.current = {
+    closeMobileDrawer,
     closeChatBranchesSheet,
     setViewMode,
     requestCloseActiveWorkspaceSheet,
     onCloseTimelines,
     setActiveSheetTab,
-    setWorkspaceSubScreen,
+    setActivePluginId,
     setMobileTabState,
   };
 
@@ -159,6 +179,9 @@ export function useMobileNavigation({
 
       const h = handlersRef.current;
       switch (action) {
+        case 'close-drawer':
+          h.closeMobileDrawer?.();
+          break;
         case 'close-chat-branches':
           h.closeChatBranchesSheet?.();
           break;
@@ -174,8 +197,8 @@ export function useMobileNavigation({
         case 'exit-card-advanced':
           h.setActiveSheetTab?.('description');
           break;
-        case 'exit-workspace-subscreen':
-          h.setWorkspaceSubScreen?.(null);
+        case 'exit-plugin-subscreen':
+          h.setActivePluginId?.(null);
           break;
         case 'return-to-chat':
           h.setMobileTabState?.('chat');
@@ -193,12 +216,16 @@ export function useMobileNavigation({
     isCompact,
     mobileTab,
     navigateMobileTab,
-    workspaceSubScreen,
-    setWorkspaceSubScreen,
+    mobileDrawerOpen,
+    openMobileDrawer,
+    closeMobileDrawer,
+    toggleMobileDrawer,
+    activePluginId,
+    setActivePluginId,
     chatBranchesOpen,
     openChatBranchesSheet,
     closeChatBranchesSheet,
     hasActiveFullScreenEditor,
-    hideMobileNav,
+    allowDrawerEdgeSwipe,
   };
 }

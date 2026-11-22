@@ -207,42 +207,42 @@ export function KebabMenu({
         }}
       />
 
-      {open &&
-        (useMobileBottomSheet ? (
-          <BottomSheet
-            open={open}
-            onClose={() => setOpen(false)}
-            title={title}
-            subtitle={subtitle}
-            zIndex={9992}
-            bodyClassName="bb-kebab-menu__sheet-body"
+      {useMobileBottomSheet ? (
+        <BottomSheet
+          open={open}
+          onClose={() => setOpen(false)}
+          title={title}
+          subtitle={subtitle}
+          zIndex={9992}
+          bodyClassName="bb-kebab-menu__sheet-body"
+        >
+          <div role="menu" className="bb-kebab-menu__sheet-list">
+            {renderMenuItems(true)}
+          </div>
+        </BottomSheet>
+      ) : (
+        open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            className={`bb-kebab-menu__popover bb-kebab-menu__popover--${align}`}
+            style={{
+              position: 'fixed',
+              top: `${coords.top}px`,
+              left: `${coords.left}px`,
+              visibility: coords.ready ? 'visible' : 'hidden',
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
           >
-            <div role="menu" className="bb-kebab-menu__sheet-list">
-              {renderMenuItems(true)}
-            </div>
-          </BottomSheet>
-        ) : (
-          typeof document !== 'undefined' &&
-          createPortal(
-            <div
-              ref={menuRef}
-              role="menu"
-              className={`bb-kebab-menu__popover bb-kebab-menu__popover--${align}`}
-              style={{
-                position: 'fixed',
-                top: `${coords.top}px`,
-                left: `${coords.left}px`,
-                visibility: coords.ready ? 'visible' : 'hidden',
-              }}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              onDoubleClick={(e) => e.stopPropagation()}
-            >
-              {renderMenuItems(false)}
-            </div>,
-            document.body,
-          )
-        ))}
+            {renderMenuItems(false)}
+          </div>,
+          document.body,
+        )
+      )}
     </div>
   );
 }

@@ -191,7 +191,8 @@ export function TopBar({
               <Button
                 variant="b1"
                 size="sm"
-                icon="plus"
+                emphasis="filled"
+                icon="chatPlus"
                 className="bb-topbar__action-btn"
                 disabled={loadingChat}
                 title="Create a new .jsonl chat from current greeting"

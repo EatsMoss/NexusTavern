@@ -25,7 +25,9 @@
 
 .bb-modal-overlay {
   position: fixed;
-  inset: 0 0 auto 0;
+  top: var(--bb-visual-viewport-offset-top, 0px);
+  left: 0;
+  right: 0;
   height: var(--bb-visual-viewport-height, 100dvh);
   z-index: 3000;
   display: flex;
@@ -66,13 +68,19 @@
 
 .bb-modal-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
   padding: 13px 16px 11px 18px;
   border-bottom: none;
   background: var(--bb-sheet-header-bg, #18181e);
   flex-shrink: 0;
+}
+
+.bb-modal-header__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
 }
 
 .bb-modal-title-group {
@@ -170,11 +178,67 @@
   flex-shrink: 0;
 }
 
+@keyframes bb-modal-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes bb-modal-pop-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+@keyframes bb-modal-sheet-up {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bb-modal-sheet-down {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0.92;
+    transform: translate3d(0, 104%, 0);
+  }
+}
+
+.bb-modal-overlay.is-closing {
+  pointer-events: none;
+  animation: bb-modal-backdrop-out 185ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.bb-modal-frame.is-closing {
+  pointer-events: none;
+  animation: bb-modal-pop-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
 /* Smartphone M3 Modal Bottom Sheet — Applies to every Modal in NexusTavern */
 @media (max-width: 767px) {
   .bb-modal-overlay {
     align-items: flex-end;
     padding: max(6px, var(--bb-safe-area-top, 0px)) 0 0;
+  }
+
+  .bb-modal-overlay.is-dragging {
+    animation: none;
   }
 
   .bb-modal-frame {
@@ -185,13 +249,27 @@
     );
     border-radius: var(--md-sys-shape-corner-xl, 28px) var(--md-sys-shape-corner-xl, 28px) 0 0;
     border-bottom: none;
-    padding-left: var(--bb-safe-area-left, env(safe-area-inset-left, 0px));
-    padding-right: var(--bb-safe-area-right, env(safe-area-inset-right, 0px));
-    padding-bottom: var(--bb-safe-area-bottom, env(safe-area-inset-bottom, 8px));
+    animation: bb-modal-sheet-up 215ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 185ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  [data-keyboard-open='true'] .bb-modal-frame {
-    padding-bottom: 0;
+  .bb-modal-frame.is-closing {
+    animation: bb-modal-sheet-down 185ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .bb-modal-frame.is-dragging {
+    animation: none;
+    transition: none;
+    user-select: none;
+  }
+
+  .bb-modal-header {
+    padding: 9px calc(14px + var(--bb-safe-area-right, 0px)) 10px
+      calc(16px + var(--bb-safe-area-left, 0px));
+    background: var(--bb-sheet-header-bg, #18181e);
+    touch-action: none;
+    cursor: grab;
+    gap: 7px;
   }
 
   .bb-modal-grabber {
@@ -199,14 +277,10 @@
     width: 36px;
     height: 4px;
     border-radius: 999px;
-    margin: 9px auto 0;
-    background: var(--bb-page-border-mid, rgba(255, 255, 255, 0.28));
+    margin: 0 auto 2px;
+    background: var(--md-sys-color-outline, rgba(255, 255, 255, 0.32));
+    opacity: 0.7;
     flex-shrink: 0;
-  }
-
-  .bb-modal-header {
-    padding: 10px 14px 10px 16px;
-    background: var(--bb-sheet-bg, #1e1e25);
   }
 
   .bb-modal-close-btn {
@@ -215,11 +289,24 @@
   }
 
   .bb-modal-body {
-    padding: 14px 14px 16px;
+    padding: 14px calc(14px + var(--bb-safe-area-right, 0px))
+      calc(16px + var(--bb-safe-area-bottom, env(safe-area-inset-bottom, 0px)))
+      calc(14px + var(--bb-safe-area-left, 0px));
+  }
+
+  .bb-modal-frame:has(> .bb-modal-footer) .bb-modal-body,
+  [data-keyboard-open='true'] .bb-modal-body {
+    padding-bottom: 16px;
   }
 
   .bb-modal-footer {
-    padding: 10px 14px;
+    padding: 10px calc(14px + var(--bb-safe-area-right, 0px))
+      calc(10px + var(--bb-safe-area-bottom, env(safe-area-inset-bottom, 0px)))
+      calc(14px + var(--bb-safe-area-left, 0px));
+  }
+
+  [data-keyboard-open='true'] .bb-modal-footer {
+    padding-bottom: 10px;
   }
 
   .bb-modal-frame input:not([type='range']):not([type='checkbox']):not([type='radio']),

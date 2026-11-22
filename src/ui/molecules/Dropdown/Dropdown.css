@@ -748,22 +748,71 @@
 }
 
 /* Smartphone M3 Bottom Sheet Mode (Matches PersonaPicker Standard) */
+@keyframes bb-dd-pop-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+@keyframes bb-dd-sheet-up {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bb-dd-sheet-down {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0.92;
+    transform: translate3d(0, 104%, 0);
+  }
+}
+
+.bb-starred-dropdown-popover.is-closing {
+  pointer-events: none;
+  animation: bb-dd-pop-out 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
 @media (max-width: 767px) {
   .bb-dropdown-folder-rename-input,
   .bb-dropdown-inline-folder-input,
   .bb-starred-dropdown-popover input:not([type='checkbox']):not([type='radio']) {
     font-size: 16px;
   }
-}
 
-@media (max-width: 640px) {
   .bb-starred-dropdown-overlay {
-    inset: 0 0 auto 0;
+    top: var(--bb-visual-viewport-offset-top, 0px);
+    left: 0;
+    right: 0;
+    bottom: auto;
     height: var(--bb-visual-viewport-height, 100dvh);
     pointer-events: auto;
-    background: rgba(0, 0, 0, 0.56);
+    background: var(--bb-drawer-scrim-bg, rgba(8, 8, 12, 0.56));
     display: flex;
     align-items: flex-end;
+    animation: bb-bs-scrim-in 175ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .bb-starred-dropdown-overlay.is-dragging {
+    animation: none;
+  }
+
+  .bb-starred-dropdown-overlay.is-closing {
+    pointer-events: none;
+    animation: bb-bs-scrim-out 185ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
   .bb-starred-dropdown-popover {
@@ -776,13 +825,39 @@
     max-height: min(82dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 12px)) !important;
     border-radius: var(--md-sys-shape-corner-xl, 28px) var(--md-sys-shape-corner-xl, 28px) 0 0;
     border-bottom: none;
-    padding-left: var(--bb-safe-area-left, env(safe-area-inset-left, 0px));
-    padding-right: var(--bb-safe-area-right, env(safe-area-inset-right, 0px));
-    padding-bottom: env(safe-area-inset-bottom, 10px);
+    animation: bb-dd-sheet-up 215ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 185ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  [data-keyboard-open='true'] .bb-starred-dropdown-popover {
-    padding-bottom: 4px;
+  .bb-starred-dropdown-popover.is-closing {
+    animation: bb-dd-sheet-down 185ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .bb-starred-dropdown-popover.is-dragging {
+    animation: none;
+    transition: none;
+    user-select: none;
+  }
+
+  .bb-starred-dropdown-mobile-hdr {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 9px calc(14px + var(--bb-safe-area-right, 0px)) 10px
+      calc(16px + var(--bb-safe-area-left, 0px));
+    border-bottom: none;
+    background: var(--bb-sheet-header-bg, #18181e);
+    flex-shrink: 0;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .bb-starred-dropdown-mobile-hdr__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
   }
 
   .bb-starred-dropdown-grabber {
@@ -790,20 +865,27 @@
     width: 36px;
     height: 4px;
     border-radius: 999px;
-    margin: 10px auto 2px;
-    background: var(--bb-page-border-mid, rgba(255, 255, 255, 0.28));
+    margin: 0 auto 2px;
+    background: var(--md-sys-color-outline, rgba(255, 255, 255, 0.32));
+    opacity: 0.7;
     flex-shrink: 0;
   }
 
-  .bb-starred-dropdown-mobile-hdr {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 14px 10px 16px;
-    border-bottom: none;
-    background: var(--bb-sheet-bg, #1e1e25);
-    flex-shrink: 0;
+  .bb-starred-dropdown-search,
+  .bb-dropdown-toolbar,
+  .bb-dropdown-inline-folder-create {
+    margin-left: calc(10px + var(--bb-safe-area-left, 0px));
+    margin-right: calc(10px + var(--bb-safe-area-right, 0px));
+  }
+
+  .bb-starred-dropdown-list {
+    padding-left: calc(6px + var(--bb-safe-area-left, 0px));
+    padding-right: calc(6px + var(--bb-safe-area-right, 0px));
+    padding-bottom: calc(10px + var(--bb-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+
+  [data-keyboard-open='true'] .bb-starred-dropdown-list {
+    padding-bottom: 6px;
   }
 
   .bb-starred-dropdown-mobile-title {

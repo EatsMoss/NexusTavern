@@ -4,6 +4,7 @@ import {
   computeDualTomeMinWidth,
   resolveLayoutMode,
   computeViewportSnapshot,
+  shouldBlockKeyboardOverscroll,
 } from '../src/core/hooks/viewportMath.js';
 import {
   computeAdaptiveTomeGeometry,
@@ -11,7 +12,7 @@ import {
 } from '../src/core/hooks/adaptivePanesMath.js';
 import {
   formatMobileChatSubtitle,
-  shouldHideMobileNavBar,
+  shouldAllowMobileDrawerEdgeSwipe,
   resolveMobileBackAction,
 } from '../src/core/hooks/mobileShellMath.js';
 
@@ -55,8 +56,74 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
     });
     assert.equal(keyboardOpen.isKeyboardOpen, true);
     assert.equal(keyboardOpen.keyboardInset, 334);
+    assert.equal(keyboardOpen.visualOffsetTop, 0);
     // Portrait phone with open keyboard should NOT falsely trigger landscape short-viewport mode
     assert.equal(keyboardOpen.isShortViewport, false);
+
+    // iOS Safari visualViewport pan must NOT cancel keyboard detection or expose gap below composer
+    const iosShiftedKeyboard = computeViewportSnapshot({
+      width: 390,
+      height: 844,
+      visualHeight: 510,
+      visualOffsetTop: 260,
+      isCoarsePointer: true,
+      editableFocused: true,
+    });
+    assert.equal(iosShiftedKeyboard.isKeyboardOpen, true);
+    assert.equal(iosShiftedKeyboard.keyboardInset, 334);
+    assert.equal(iosShiftedKeyboard.visualOffsetTop, 260);
+  });
+
+  it('blocks vertical overscroll below composer when keyboard is open while preserving inner & horizontal gestures', () => {
+    // Dragging non-scrollable composer / header upward while keyboard is open -> block!
+    assert.equal(
+      shouldBlockKeyboardOverscroll({
+        isKeyboardOpen: true,
+        deltaX: 2,
+        deltaY: -28,
+        hasScrollableAncestor: false,
+      }),
+      true,
+    );
+
+    // Chat stream already at bottom and user tries to drag further down under composer -> block!
+    assert.equal(
+      shouldBlockKeyboardOverscroll({
+        isKeyboardOpen: true,
+        deltaX: 0,
+        deltaY: -24,
+        hasScrollableAncestor: true,
+        scrollTop: 1200,
+        clientHeight: 400,
+        scrollHeight: 1600,
+      }),
+      true,
+    );
+
+    // Normal mid-stream chat scrolling while keyboard is open -> allow!
+    assert.equal(
+      shouldBlockKeyboardOverscroll({
+        isKeyboardOpen: true,
+        deltaX: 0,
+        deltaY: -24,
+        hasScrollableAncestor: true,
+        scrollTop: 800,
+        clientHeight: 400,
+        scrollHeight: 1600,
+      }),
+      false,
+    );
+
+    // Horizontal swipe on message card or edge drawer while keyboard is open -> allow!
+    assert.equal(
+      shouldBlockKeyboardOverscroll({
+        isKeyboardOpen: true,
+        deltaX: 36,
+        deltaY: -6,
+        hasScrollableAncestor: false,
+      }),
+      false,
+    );
   });
 
   it('flags landscape short viewports cleanly', () => {
@@ -139,7 +206,7 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
     assert.equal(mediumGeo.effectiveLeftWidth, 460);
   });
 
-  it('formats SillyTavern mobile branch subtitles and hides BottomNavBar when editors or chat keyboard open', () => {
+  it('formats SillyTavern mobile branch subtitles and resolves drawer edge-swipe eligibility', () => {
     assert.equal(
       formatMobileChatSubtitle({
         activeChatFile: '2026-11-17@14h20m - Branch #3.jsonl',
@@ -155,20 +222,24 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
       'Branch #2 · Lantern Parapet',
     );
     assert.equal(
-      shouldHideMobileNavBar({ hasActiveFullScreenEditor: false, mobileTab: 'chat', isKeyboardOpen: true }),
+      shouldAllowMobileDrawerEdgeSwipe({ hasActiveFullScreenEditor: false, mobileTab: 'chat', timelinesOpen: false }),
       true,
     );
     assert.equal(
-      shouldHideMobileNavBar({ hasActiveFullScreenEditor: false, mobileTab: 'scenarios', isKeyboardOpen: true }),
+      shouldAllowMobileDrawerEdgeSwipe({ hasActiveFullScreenEditor: false, mobileTab: 'chat', timelinesOpen: true }),
       false,
     );
     assert.equal(
-      shouldHideMobileNavBar({ hasActiveFullScreenEditor: true, mobileTab: 'prompts', isKeyboardOpen: false }),
-      true,
+      shouldAllowMobileDrawerEdgeSwipe({ hasActiveFullScreenEditor: true, mobileTab: 'prompts', timelinesOpen: false }),
+      false,
     );
   });
 
-  it('resolves compact Back navigation priority step-by-step', () => {
+  it('resolves compact Back navigation priority step-by-step with slide-out NavigationDrawer', () => {
+    assert.equal(
+      resolveMobileBackAction({ mobileDrawerOpen: true, chatBranchesOpen: true, mobileTab: 'scenarios' }),
+      'close-drawer',
+    );
     assert.equal(
       resolveMobileBackAction({ chatBranchesOpen: true, mobileTab: 'chat' }),
       'close-chat-branches',
@@ -186,10 +257,11 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
       'exit-card-advanced',
     );
     assert.equal(
-      resolveMobileBackAction({ mobileTab: 'workspace', workspaceSubScreen: 'regex' }),
-      'exit-workspace-subscreen',
+      resolveMobileBackAction({ mobileTab: 'plugins', activePluginId: 'regex' }),
+      'exit-plugin-subscreen',
     );
     assert.equal(resolveMobileBackAction({ mobileTab: 'scenarios' }), 'return-to-chat');
+    assert.equal(resolveMobileBackAction({ mobileTab: 'settings' }), 'return-to-chat');
     assert.equal(resolveMobileBackAction({ mobileTab: 'chat' }), null);
   });
 });

@@ -1,16 +1,14 @@
-import React, { useMemo } from 'react';
-import { BottomNavBar, OverlayScrollArea, ToastStack } from '@ui/index.js';
+import React, { useMemo, useCallback } from 'react';
+import { NavigationDrawer, OverlayScrollArea, ToastStack } from '@ui/index.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
 import { CenterWorkspaceSheets } from './CenterWorkspaceSheets.jsx';
 import { MobileCompactTopBar } from './MobileCompactTopBar.jsx';
-import { MobileWorkspaceHub } from './MobileWorkspaceHub.jsx';
 import { MobileChatBranchesSheet } from './MobileChatBranchesSheet.jsx';
 import './MobileCompactStage.css';
 
 export function useMobileCompactChrome({
   mobileNav,
-  isShortViewport = false,
   viewMode,
   setViewMode,
   timelinesOpen,
@@ -34,22 +32,30 @@ export function useMobileCompactChrome({
   const {
     mobileTab,
     navigateMobileTab,
-    workspaceSubScreen,
-    setWorkspaceSubScreen,
+    mobileDrawerOpen,
+    openMobileDrawer,
+    closeMobileDrawer,
+    activePluginId,
+    setActivePluginId,
     chatBranchesOpen,
     openChatBranchesSheet,
     closeChatBranchesSheet,
     hasActiveFullScreenEditor,
-    hideMobileNav,
+    allowDrawerEdgeSwipe,
   } = mobileNav;
+
+  const hasTopBar = Boolean(
+    !hasActiveFullScreenEditor && !(mobileTab === 'plugins' && activePluginId),
+  );
 
   const mobileTopBarNode = (
     <MobileCompactTopBar
       mobileTab={mobileTab}
-      workspaceSubScreen={workspaceSubScreen}
+      activePluginId={activePluginId}
       hasActiveFullScreenEditor={hasActiveFullScreenEditor}
       timelinesOpen={timelinesOpen}
       chatBranchesOpen={chatBranchesOpen}
+      onOpenMobileDrawer={openMobileDrawer}
       onOpenChatBranches={openChatBranchesSheet}
       onNavigateMobileTab={navigateMobileTab}
       scenario={scenario}
@@ -61,64 +67,198 @@ export function useMobileCompactChrome({
     />
   );
 
-  const hasTopBar = Boolean(
-    !hasActiveFullScreenEditor &&
-      (mobileTab === 'chat' || (mobileTab === 'workspace' && !workspaceSubScreen)),
+  const personaName = personasWs.activePersonaObj?.name || personasWs.personaName || 'User';
+  const personasCount = Array.isArray(personasWs.personas) ? personasWs.personas.length : 0;
+  const cardsCount = Array.isArray(scenario.cards) ? scenario.cards.length : 0;
+  const chatsCount =
+    chat.committedChatCardId === scenario.selectedCardId || !chat.loadingCardAndChats
+      ? (chat.timelineChats?.length || chat.chatFiles?.length || 0)
+      : 0;
+  const tunnelActive = Boolean(serverStatus?.tunnel?.active);
+
+  const drawerProfile = useMemo(
+    () => ({
+      name: personaName,
+      subtitle: 'Active Persona · Tap to switch',
+      avatarUrl: personasWs.activePersonaAvatarUrl || '',
+      badge: personasCount > 1 ? `${personasCount}` : '',
+      onClick: () => personasWs.handleOpenManagePersonaModal?.(),
+      secondaryLabel: apiHub.selectedModelLabel || 'Connect API Provider',
+      secondaryDotTone: apiHub.selectedModelLabel ? 'ok' : '',
+      onSecondaryClick: () => apiHub.setApiModalOpen(true),
+    }),
+    [personaName, personasWs, personasCount, apiHub],
   );
 
-  const navItems = useMemo(
+  const drawerSections = useMemo(
     () => [
-      {
-        id: 'chat',
-        label: 'Chat',
-        icon: 'comments',
-        dot: Boolean(chat.isGenerating),
-        dotTone: 'live',
-      },
-      {
-        id: 'scenarios',
-        label: 'Scenarios',
-        icon: 'addressCard',
-      },
-      {
-        id: 'card',
-        label: 'Card',
-        icon: 'bookOpen',
-        dot: Boolean(scenario.isActiveCardDirty),
-        dotTone: 'warning',
-      },
-      {
-        id: 'prompts',
-        label: 'Prompts',
-        icon: 'sliders',
-        dot: Boolean(presets.isCurrentPresetDirty),
-        dotTone: 'warning',
-      },
       {
         id: 'workspace',
         label: 'Workspace',
-        icon: 'puzzle',
-        dot: Boolean(stImporter?.job?.running || serverStatus?.tunnel?.active),
-        dotTone: stImporter?.job?.running ? 'live' : 'primary',
+        items: [
+          {
+            id: 'chat',
+            label: 'Active Chat',
+            subtitle: scenario.hasActiveScenario ? scenario.activeCharacter.name : '',
+            icon: 'comments',
+            dot: Boolean(chat.isGenerating),
+            dotTone: 'live',
+          },
+          {
+            id: 'scenarios',
+            label: 'Scenarios',
+            icon: 'addressCard',
+            badge: cardsCount > 0 ? cardsCount : null,
+          },
+          {
+            id: 'chats',
+            label: 'Chats & Branches',
+            icon: 'timeline',
+            badge: chatsCount > 0 ? chatsCount : null,
+          },
+          {
+            id: 'card',
+            label: 'Scenario Card',
+            icon: 'bookOpen',
+            dot: Boolean(scenario.isActiveCardDirty),
+            dotTone: 'warning',
+          },
+          {
+            id: 'prompts',
+            label: 'Prompts & Presets',
+            icon: 'sliders',
+            dot: Boolean(presets.isCurrentPresetDirty),
+            dotTone: 'warning',
+          },
+        ],
+      },
+      {
+        id: 'world-plugins',
+        label: 'World & Automation',
+        items: [
+          {
+            id: 'worldinfo',
+            label: 'Journal & Lorebooks',
+            icon: 'bookAtlas',
+          },
+          {
+            id: 'media',
+            label: 'Media & Backgrounds',
+            icon: 'images',
+          },
+          {
+            id: 'plugins',
+            label: 'Plugins & Regex',
+            icon: 'puzzle',
+            dot: Boolean(stImporter?.job?.running),
+            dotTone: 'live',
+          },
+        ],
+      },
+      {
+        id: 'system',
+        label: 'System',
+        items: [
+          {
+            id: 'settings',
+            label: 'Settings & Themes',
+            icon: 'settings',
+          },
+          {
+            id: 'action-api-vault',
+            label: 'API Vault & Models',
+            icon: 'plug',
+            active: false,
+            onClick: () => apiHub.setApiModalOpen(true),
+          },
+          {
+            id: 'action-remote-qr',
+            label: 'Remote Access & QR',
+            icon: 'qr',
+            active: false,
+            badge: tunnelActive ? 'Live' : null,
+            badgeTone: 'live',
+            onClick: onOpenQrModal,
+          },
+          {
+            id: 'action-console',
+            label: 'Live Output Console',
+            icon: 'code',
+            active: false,
+            badge: consoleOpen ? 'Open' : null,
+            badgeTone: 'primary',
+            onClick: onOpenConsoleInChat,
+          },
+          {
+            id: 'action-sandbox',
+            label: 'UI-Kit & Token Sandbox',
+            icon: 'palette',
+            active: false,
+            onClick: () => setViewMode('sandbox'),
+          },
+        ],
       },
     ],
     [
-      chat.isGenerating,
+      scenario.hasActiveScenario,
+      scenario.activeCharacter?.name,
       scenario.isActiveCardDirty,
+      chat.isGenerating,
+      cardsCount,
+      chatsCount,
       presets.isCurrentPresetDirty,
       stImporter?.job?.running,
-      serverStatus?.tunnel?.active,
+      apiHub,
+      tunnelActive,
+      onOpenQrModal,
+      consoleOpen,
+      onOpenConsoleInChat,
+      setViewMode,
     ],
   );
 
-  const mobileNavNode = (
-    <BottomNavBar
-      items={navItems}
+  const mobileChatsBridge = useMemo(
+    () => ({
+      ...chat,
+      handleSelectChatFromList: async (fileName) => {
+        await chat.handleSelectChatFromList?.(fileName);
+        navigateMobileTab('chat');
+      },
+      handleBranchChatFromList: async (fileName) => {
+        await chat.handleBranchChatFromList?.(fileName);
+        navigateMobileTab('chat');
+      },
+      handleCreateNewChat: async (introPayload) => {
+        await chat.handleCreateNewChat?.(introPayload);
+        navigateMobileTab('chat');
+      },
+      handleToggleTimelines: () => {
+        navigateMobileTab('chat');
+        chat.handleToggleTimelines?.();
+      },
+      handleFocusNodeOnTree: (fileName, opts) => {
+        navigateMobileTab('chat');
+        chat.handleFocusNodeOnTree?.(fileName, opts);
+      },
+    }),
+    [chat, navigateMobileTab],
+  );
+
+  const handleOpenMobileDrawer = useCallback(() => {
+    openMobileDrawer();
+  }, [openMobileDrawer]);
+
+  const mobileDrawerNode = (
+    <NavigationDrawer
+      open={mobileDrawerOpen}
+      onOpen={handleOpenMobileDrawer}
+      onClose={closeMobileDrawer}
+      edgeSwipeEnabled={allowDrawerEdgeSwipe}
+      profile={drawerProfile}
+      sections={drawerSections}
       activeId={mobileTab}
-      onChange={navigateMobileTab}
-      orientation={isShortViewport ? 'rail' : 'horizontal'}
-      hidden={hideMobileNav}
-      ariaLabel="NexusTavern workspace navigation"
+      onSelect={navigateMobileTab}
+      ariaLabel="NexusTavern navigation menu"
     />
   );
 
@@ -140,6 +280,14 @@ export function useMobileCompactChrome({
         <LeftTomeContent {...leftTomeSharedProps} leftTab="characters" />
       </div>
     );
+  } else if (mobileTab === 'chats') {
+    activeScreenNode = (
+      <div className="bb-mobile-pane">
+        <div className="bb-mobile-pane__fill">
+          <LeftTomeContent {...leftTomeSharedProps} chat={mobileChatsBridge} leftTab="chats" />
+        </div>
+      </div>
+    );
   } else if (mobileTab === 'card') {
     activeScreenNode = (
       <div className="bb-mobile-pane">
@@ -155,21 +303,45 @@ export function useMobileCompactChrome({
         <RightTomeContent {...rightTomeSharedProps} rightTab="aiconfig" sheetExpanded={false} />
       </OverlayScrollArea>
     );
-  } else if (mobileTab === 'workspace') {
+  } else if (mobileTab === 'worldinfo') {
     activeScreenNode = (
-      <MobileWorkspaceHub
-        subScreen={workspaceSubScreen}
-        onChangeSubScreen={setWorkspaceSubScreen}
-        leftTomeSharedProps={leftTomeSharedProps}
-        rightTomeSharedProps={rightTomeSharedProps}
-        personasWs={personasWs}
-        apiHub={apiHub}
-        serverStatus={serverStatus}
-        consoleOpen={consoleOpen}
-        onOpenConsoleInChat={onOpenConsoleInChat}
-        onOpenQrModal={onOpenQrModal}
-        onOpenSandbox={() => setViewMode('sandbox')}
-      />
+      <OverlayScrollArea
+        className="bb-mobile-scroll-wrap"
+        viewportClassName="bb-mobile-scroll"
+      >
+        <LeftTomeContent {...leftTomeSharedProps} leftTab="worldinfo" />
+      </OverlayScrollArea>
+    );
+  } else if (mobileTab === 'media') {
+    activeScreenNode = (
+      <OverlayScrollArea
+        className="bb-mobile-scroll-wrap"
+        viewportClassName="bb-mobile-scroll"
+      >
+        <RightTomeContent {...rightTomeSharedProps} rightTab="media" sheetExpanded={false} />
+      </OverlayScrollArea>
+    );
+  } else if (mobileTab === 'plugins') {
+    activeScreenNode = (
+      <OverlayScrollArea
+        className="bb-mobile-scroll-wrap"
+        viewportClassName="bb-mobile-scroll"
+      >
+        <RightTomeContent
+          {...rightTomeSharedProps}
+          rightTab="extensions"
+          activeExtensionId={activePluginId}
+          onChangeExtensionId={setActivePluginId}
+        />
+      </OverlayScrollArea>
+    );
+  } else if (mobileTab === 'settings') {
+    activeScreenNode = (
+      <div className="bb-mobile-pane bb-mobile-pane--settings">
+        <div className="bb-mobile-pane__fill">
+          <LeftTomeContent {...leftTomeSharedProps} leftTab="usersettings" />
+        </div>
+      </div>
     );
   }
 
@@ -190,8 +362,7 @@ export function useMobileCompactChrome({
 
   return {
     mobileTopBarNode: hasTopBar ? mobileTopBarNode : null,
-    mobileNavNode,
-    mobileNavRail: Boolean(isShortViewport && !hideMobileNav),
+    mobileDrawerNode,
     mobileStageNode,
   };
 }

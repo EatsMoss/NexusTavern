@@ -69,13 +69,14 @@ export function computeViewportSnapshot({
   const isMobile = layoutMode === 'compact';
   const isTablet = layoutMode === 'medium';
 
-  const rawHeightDelta = Math.max(0, safeHeight - safeVisualHeight - safeOffsetTop);
+  const rawHeightDelta = Math.max(0, safeHeight - safeVisualHeight);
   const isTouchLike = Boolean(isCoarsePointer) || safeWidth <= TABLET_TOUCH_FALLBACK_MAX_WIDTH;
   const isKeyboardOpen =
     isTouchLike &&
     rawHeightDelta >= KEYBOARD_OPEN_THRESHOLD_PX &&
     (editableFocused || (!isPageZoomed && rawHeightDelta >= 180));
   const keyboardInset = isKeyboardOpen ? rawHeightDelta : 0;
+  const effectiveOffsetTop = isKeyboardOpen ? safeOffsetTop : 0;
 
   const effectiveShellHeight = isKeyboardOpen ? safeHeight : safeVisualHeight || safeHeight;
   const isShortViewport =
@@ -85,6 +86,7 @@ export function computeViewportSnapshot({
     width: safeWidth,
     height: safeHeight,
     visualHeight: safeVisualHeight,
+    visualOffsetTop: effectiveOffsetTop,
     keyboardInset,
     isKeyboardOpen,
     layoutMode,
@@ -95,6 +97,50 @@ export function computeViewportSnapshot({
   };
 }
 
+/**
+ * Pure vertical scroll-chaining guard for open mobile soft keyboards.
+ * Returns `true` when a vertical single-finger touch gesture would otherwise leak
+ * out to pan the browser's `visualViewport` underneath the fixed chat composer.
+ */
+export function shouldBlockKeyboardOverscroll({
+  isKeyboardOpen = false,
+  isPageZoomed = false,
+  touchCount = 1,
+  deltaX = 0,
+  deltaY = 0,
+  hasScrollableAncestor = false,
+  scrollTop = 0,
+  clientHeight = 0,
+  scrollHeight = 0,
+} = {}) {
+  if (!isKeyboardOpen || isPageZoomed || touchCount !== 1) return false;
+  const absX = Math.abs(deltaX);
+  const absY = Math.abs(deltaY);
+  // Ignore micro-jitter and horizontal swipe gestures (e.g. message swipe / drawer swipe)
+  if (absY < 3 || absX > absY) return false;
+
+  if (!hasScrollableAncestor) {
+    return true;
+  }
+
+  const maxScrollTop = Math.max(0, scrollHeight - clientHeight);
+  if (maxScrollTop <= 1) {
+    return true;
+  }
+
+  // Swiping finger down (scrolling content up) while already at top boundary
+  if (deltaY > 0 && scrollTop <= 0) {
+    return true;
+  }
+
+  // Swiping finger up (scrolling content down) while already at bottom boundary
+  if (deltaY < 0 && scrollTop >= maxScrollTop - 1) {
+    return true;
+  }
+
+  return false;
+}
+
 export function snapshotsEqual(a, b) {
   if (a === b) return true;
   if (!a || !b) return false;
@@ -102,6 +148,7 @@ export function snapshotsEqual(a, b) {
     a.width === b.width &&
     a.height === b.height &&
     a.visualHeight === b.visualHeight &&
+    a.visualOffsetTop === b.visualOffsetTop &&
     a.keyboardInset === b.keyboardInset &&
     a.isKeyboardOpen === b.isKeyboardOpen &&
     a.layoutMode === b.layoutMode &&

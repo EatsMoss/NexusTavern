@@ -12,8 +12,32 @@ import {
   Switch,
   BottomSheet,
   BottomNavBar,
+  NavigationDrawer,
   MobileTopAppBar,
 } from '@ui/index.js';
+
+const DEMO_DRAWER_SECTIONS = [
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    items: [
+      { id: 'chat', label: 'Active Chat', icon: 'comments', dot: true, dotTone: 'live' },
+      { id: 'scenarios', label: 'Scenarios', icon: 'addressCard', badge: 24 },
+      { id: 'chats', label: 'Chats & Branches', icon: 'timeline', badge: 5 },
+      { id: 'card', label: 'Scenario Card', icon: 'bookOpen', dot: true, dotTone: 'warning' },
+      { id: 'prompts', label: 'Prompts & Presets', icon: 'sliders' },
+    ],
+  },
+  {
+    id: 'tools',
+    label: 'World & Plugins',
+    items: [
+      { id: 'worldinfo', label: 'Journal & Lorebooks', icon: 'bookAtlas' },
+      { id: 'plugins', label: 'Plugins & Regex', icon: 'puzzle', badge: 3 },
+      { id: 'settings', label: 'Settings & Themes', icon: 'settings' },
+    ],
+  },
+];
 
 const DEMO_NAV_ITEMS = [
   { id: 'chat', label: 'Chat', icon: 'comments', dot: true, dotTone: 'live' },
@@ -33,6 +57,7 @@ export function AdaptiveShellShowcase() {
   const vp = useViewport();
   const [navTab, setNavTab] = useState('chat');
   const [navOrientation, setNavOrientation] = useState('auto');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activeBranchId, setActiveBranchId] = useState('b1');
   const [viewLayout, setViewLayout] = useState('portrait');
@@ -61,7 +86,10 @@ export function AdaptiveShellShowcase() {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <Button variant="b1" size="sm" emphasis="filled" icon="window" onClick={() => setSheetOpen(true)}>
+          <Button variant="b1" size="sm" emphasis="filled" icon="bars" onClick={() => setDrawerOpen(true)}>
+            Open M3 NavigationDrawer
+          </Button>
+          <Button variant="b2" size="sm" icon="window" onClick={() => setSheetOpen(true)}>
             Open BottomSheet
           </Button>
 
@@ -154,6 +182,16 @@ export function AdaptiveShellShowcase() {
           )}
           <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minWidth: 0 }}>
             <MobileTopAppBar
+              leading={
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon="bars"
+                  title="Open NavigationDrawer"
+                  aria-label="Open NavigationDrawer"
+                  onClick={() => setDrawerOpen(true)}
+                />
+              }
               avatarInitials="EV"
               title="Elowen Vane"
               subtitle={activeBranch.name}
@@ -181,6 +219,21 @@ export function AdaptiveShellShowcase() {
           </div>
         </div>
       </div>
+
+      <NavigationDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        activeId={navTab}
+        onSelect={setNavTab}
+        profile={{
+          name: 'Alistair Sterling',
+          subtitle: 'Active Persona · Tap to manage',
+          avatarInitials: 'AS',
+          secondaryLabel: 'OpenRouter · claude-sonnet-4',
+          secondaryDotTone: 'ok',
+        }}
+        sections={DEMO_DRAWER_SECTIONS}
+      />
 
       <BottomSheet
         open={sheetOpen}

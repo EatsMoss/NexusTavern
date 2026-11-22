@@ -123,6 +123,8 @@ function ChatMessageCardInner({
   const [copied, setCopied] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState(-1);
   const touchStartRef = useRef(null);
+  const lastSwipeReleaseXRef = useRef(0);
+  const snapBackTimerRef = useRef(null);
 
   const isStreamingProp = Boolean(message?.isStreaming);
   const [postStreamHold, setPostStreamHold] = useState(false);
@@ -156,6 +158,7 @@ function ChatMessageCardInner({
   useEffect(() => () => {
     if (swipeTimerRef.current) clearTimeout(swipeTimerRef.current);
     if (swipeRafRef.current) cancelAnimationFrame(swipeRafRef.current);
+    if (snapBackTimerRef.current) clearTimeout(snapBackTimerRef.current);
   }, []);
 
   useLayoutEffect(() => {
@@ -274,11 +277,21 @@ function ChatMessageCardInner({
 
         const nextSeq = swipeSeqRef.current + 1;
         swipeSeqRef.current = nextSeq;
+        const releaseStartX = lastSwipeReleaseXRef.current || 0;
+        lastSwipeReleaseXRef.current = 0;
+        if (activeSwipePaneRef.current) {
+          activeSwipePaneRef.current.style.transition = '';
+          activeSwipePaneRef.current.style.transform = '';
+        }
+        if (swipeStageRef.current) {
+          swipeStageRef.current.classList.remove('is-touch-dragging');
+        }
         setActivePaneSeq(nextSeq);
         setActivePaneDir(dir);
         setSwipeTransition({
           seq: nextSeq,
           dir,
+          startX: releaseStartX,
           outgoing:
             !prev.isStreaming && (prev.text || prev.reasoning)
               ? {
@@ -556,6 +569,33 @@ function ChatMessageCardInner({
     onToggleMultiSelect(message.index, { shiftKey: e.shiftKey });
   };
 
+  const triggerSwipeHaptic = () => {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(8);
+      } catch {
+        // ignore restricted vibration environments
+      }
+    }
+  };
+
+  const animatePaneSnapBack = () => {
+    const paneEl = activeSwipePaneRef.current;
+    const stageEl = swipeStageRef.current;
+    if (!paneEl) return;
+    if (snapBackTimerRef.current) clearTimeout(snapBackTimerRef.current);
+    paneEl.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+    paneEl.style.transform = 'translate3d(0px, 0, 0)';
+    snapBackTimerRef.current = setTimeout(() => {
+      snapBackTimerRef.current = null;
+      if (activeSwipePaneRef.current === paneEl) {
+        paneEl.style.transition = '';
+        paneEl.style.transform = '';
+      }
+      stageEl?.classList.remove('is-touch-dragging');
+    }, 230);
+  };
+
   const handleTouchStart = (e) => {
     if (!canSwipe || isEditing || isStreaming || multiSelectActive) return;
     if (
@@ -564,32 +604,131 @@ function ChatMessageCardInner({
     ) {
       return;
     }
+    if (
+      e.target.closest(
+        'button, a, input, textarea, .bb-kebab-menu, .bb-decorator-table-scroll, pre, code',
+      )
+    ) {
+      return;
+    }
+    const t = e.touches?.[0];
+    // Reserve <= 24px left screen edge for NavigationDrawer edge-swipe
+    if (!t || t.clientX <= 24) {
+      touchStartRef.current = null;
+      return;
+    }
+    if (snapBackTimerRef.current) {
+      clearTimeout(snapBackTimerRef.current);
+      snapBackTimerRef.current = null;
+    }
+    touchStartRef.current = {
+      x: t.clientX,
+      y: t.clientY,
+      lastX: t.clientX,
+      lastTime: performance.now(),
+      velocityX: 0,
+      liveOffset: 0,
+      axis: 'pending',
+    };
+  };
+
+  const handleTouchMove = (e) => {
+    const st = touchStartRef.current;
+    if (!st || !canSwipe || isEditing || isStreaming) return;
     const t = e.touches?.[0];
     if (!t) return;
-    touchStartRef.current = { x: t.clientX, y: t.clientY };
+    const dx = t.clientX - st.x;
+    const dy = t.clientY - st.y;
+
+    if (st.axis === 'pending') {
+      if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+        st.axis = 'horizontal';
+        swipeStageRef.current?.classList.add('is-touch-dragging');
+        if (activeSwipePaneRef.current) {
+          activeSwipePaneRef.current.style.transition = 'none';
+        }
+      } else {
+        touchStartRef.current = null;
+        return;
+      }
+    }
+
+    if (st.axis !== 'horizontal') return;
+    if (e.cancelable) e.preventDefault();
+
+    const now = performance.now();
+    const dt = Math.max(1, now - st.lastTime);
+    st.velocityX = (t.clientX - st.lastX) / dt;
+    st.lastX = t.clientX;
+    st.lastTime = now;
+
+    const blockedRight = dx > 0 && currentSwipeIdx <= 0;
+    const blockedLeft = dx < 0 && isAtLastSwipe && !canGenerateNextSwipe;
+    const liveOffset = blockedRight || blockedLeft ? dx * 0.22 : dx;
+    st.liveOffset = liveOffset;
+
+    if (activeSwipePaneRef.current) {
+      activeSwipePaneRef.current.style.transform = `translate3d(${liveOffset.toFixed(1)}px, 0, 0)`;
+    }
+  };
+
+  const resetTouchDrag = () => {
+    const st = touchStartRef.current;
+    touchStartRef.current = null;
+    if (st?.axis === 'horizontal') {
+      animatePaneSnapBack();
+    }
   };
 
   const handleTouchEnd = (e) => {
-    if (!touchStartRef.current || !canSwipe || isEditing || isStreaming) return;
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    const t = e.changedTouches?.[0];
-    if (!t) return;
-    if (typeof window !== 'undefined' && window.getSelection?.()?.toString()) return;
+    if (!start || !canSwipe || isEditing || isStreaming) return;
+    if (start.axis !== 'horizontal') return;
 
-    const dx = t.clientX - start.x;
-    const dy = t.clientY - start.y;
-    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    const t = e.changedTouches?.[0];
+    const endX = t ? t.clientX : start.lastX;
+    const dx = endX - start.x;
+    const stageWidth = swipeStageRef.current?.offsetWidth || 320;
+    const distanceThreshold = Math.min(82, Math.max(48, stageWidth * 0.22));
+    const passedByDistance = Math.abs(dx) >= distanceThreshold;
+    const passedByFlick = Math.abs(dx) >= 24 && Math.abs(start.velocityX) >= 0.42;
+
+    if (
+      (typeof window !== 'undefined' && window.getSelection?.()?.toString()) ||
+      (!passedByDistance && !passedByFlick)
+    ) {
+      animatePaneSnapBack();
+      return;
+    }
 
     if (dx > 0) {
       if (currentSwipeIdx > 0 && onSwipe) {
+        lastSwipeReleaseXRef.current = Math.round(start.liveOffset);
+        triggerSwipeHaptic();
         onSwipe(message, currentSwipeIdx - 1);
+        return;
       }
-    } else if (!isAtLastSwipe && onSwipe) {
-      onSwipe(message, currentSwipeIdx + 1);
-    } else if (canGenerateNextSwipe) {
-      onGenerateSwipe(message);
+      animatePaneSnapBack();
+      return;
     }
+
+    if (!isAtLastSwipe && onSwipe) {
+      lastSwipeReleaseXRef.current = Math.round(start.liveOffset);
+      triggerSwipeHaptic();
+      onSwipe(message, currentSwipeIdx + 1);
+      return;
+    }
+
+    if (canGenerateNextSwipe) {
+      lastSwipeReleaseXRef.current = Math.round(start.liveOffset);
+      triggerSwipeHaptic();
+      onGenerateSwipe(message);
+      return;
+    }
+
+    animatePaneSnapBack();
   };
 
   const handleDoubleClickBody = (e) => {
@@ -629,7 +768,9 @@ function ChatMessageCardInner({
       onClick={multiSelectActive ? handleCardClick : undefined}
       onDoubleClick={handleDoubleClickBody}
       onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
+      onTouchCancel={resetTouchDrag}
     >
       <div className="bb-chat-msg-card__avatar-rail">
         <div className="bb-chat-msg-card__avatar">
@@ -836,6 +977,11 @@ function ChatMessageCardInner({
                   <div
                     key={`out-${swipeTransition.seq}`}
                     className={`bb-chat-msg-card__swipe-pane bb-chat-msg-card__swipe-pane--outgoing bb-chat-msg-card__swipe-pane--out-${swipeTransition.dir}`}
+                    style={
+                      swipeTransition.startX
+                        ? { '--bb-swipe-start-x': `${swipeTransition.startX}px` }
+                        : undefined
+                    }
                     aria-hidden="true"
                   >
                     <MessageDecorator
@@ -983,72 +1129,83 @@ function ChatMessageCardInner({
 
               {showSwipeBar && (
                 <footer className="bb-chat-msg-card__footer">
-                  <div className="bb-chat-msg-card__swipes">
-                    {canUserTriggerReply && (
-                      <Button
-                        variant="b2"
-                        size="md"
-                        className="bb-chat-msg-card__ctrl-btn is-generate-next"
-                        icon={<Icon name="sparkles" size={16} />}
-                        disabled={isStreaming}
-                        title={`Generate ${charName}'s reply`}
-                        aria-label={`Generate ${charName}'s reply`}
-                        onClick={() => onGenerateSwipe(message)}
-                      />
-                    )}
+                  <div
+                    className={`bb-chat-msg-card__swipes ${
+                      canSwipe ? 'has-stepper' : 'no-stepper'
+                    }`.trim()}
+                  >
+                    <div className="bb-chat-msg-card__swipes-left">
+                      {canUserTriggerReply && (
+                        <Button
+                          variant="b2"
+                          size="md"
+                          className="bb-chat-msg-card__ctrl-btn is-generate-next"
+                          icon={<Icon name="sparkles" size={16} />}
+                          disabled={isStreaming}
+                          title={`Generate ${charName}'s reply`}
+                          aria-label={`Generate ${charName}'s reply`}
+                          onClick={() => onGenerateSwipe(message)}
+                        />
+                      )}
 
-                    {canSwipe && onContinue && (
-                      <Button
-                        variant="b2"
-                        size="md"
-                        className="bb-chat-msg-card__ctrl-btn"
-                        icon={<Icon name="continueArrow" size={17} />}
-                        disabled={isStreaming}
-                        title="Continue message"
-                        aria-label="Continue message"
-                        onClick={() => onContinue(message)}
-                      />
-                    )}
-
-                    {canReturnToParentChat && (
-                      <Button
-                        variant="b2"
-                        size="md"
-                        className="bb-chat-msg-card__ctrl-btn"
-                        icon={<Icon name="undo" size={17} />}
-                        disabled={isStreaming}
-                        title={returnToParentTitle}
-                        aria-label={returnToParentTitle}
-                        onClick={() => onReturnToParentChat()}
-                      />
-                    )}
-
-                    {canSwipe && (onContinue || canReturnToParentChat) && (
-                      <span className="bb-chat-msg-card__ctrl-sep" aria-hidden="true" />
-                    )}
-
-                    {canSwipe && (
-                      <>
+                      {canSwipe && onContinue && (
                         <Button
                           variant="b2"
                           size="md"
                           className="bb-chat-msg-card__ctrl-btn"
-                          icon={<Icon name="chevronLeft" size={20} />}
-                          disabled={isStreaming || currentSwipeIdx <= 0}
-                          title="Previous swipe (←)"
-                          aria-label="Previous swipe"
-                          onClick={() => onSwipe && onSwipe(message, currentSwipeIdx - 1)}
+                          icon={<Icon name="continueArrow" size={17} />}
+                          disabled={isStreaming}
+                          title="Continue message"
+                          aria-label="Continue message"
+                          onClick={() => onContinue(message)}
                         />
-                        <span className="bb-chat-msg-card__swipe-count">
-                          {currentSwipeIdx + 1} / {totalSwipes}
-                        </span>
+                      )}
+
+                      {canReturnToParentChat && (
                         <Button
                           variant="b2"
                           size="md"
-                          className={`bb-chat-msg-card__ctrl-btn ${
+                          className="bb-chat-msg-card__ctrl-btn"
+                          icon={<Icon name="undo" size={17} />}
+                          disabled={isStreaming}
+                          title={returnToParentTitle}
+                          aria-label={returnToParentTitle}
+                          onClick={() => onReturnToParentChat()}
+                        />
+                      )}
+                    </div>
+
+                    {canSwipe && (
+                      <div
+                        className="bb-chat-msg-card__swipe-stepper"
+                        role="group"
+                        aria-label="Response variants"
+                      >
+                        <button
+                          type="button"
+                          className="bb-chat-msg-card__stepper-btn"
+                          disabled={isStreaming || currentSwipeIdx <= 0}
+                          title="Previous swipe (←)"
+                          aria-label="Previous swipe"
+                          onClick={() => {
+                            if (onSwipe) {
+                              triggerSwipeHaptic();
+                              onSwipe(message, currentSwipeIdx - 1);
+                            }
+                          }}
+                        >
+                          <Icon name="chevronLeft" size={18} />
+                        </button>
+
+                        <span className="bb-chat-msg-card__swipe-count">
+                          {currentSwipeIdx + 1} / {totalSwipes}
+                        </span>
+
+                        <button
+                          type="button"
+                          className={`bb-chat-msg-card__stepper-btn ${
                             isAtLastSwipe && canGenerateNextSwipe ? 'is-generate-next' : ''
                           }`.trim()}
-                          icon={<Icon name="chevronRight" size={20} />}
                           disabled={isStreaming || (isAtLastSwipe && !canGenerateNextSwipe)}
                           title={
                             isAtLastSwipe && canGenerateNextSwipe
@@ -1061,44 +1218,47 @@ function ChatMessageCardInner({
                               : 'Next swipe'
                           }
                           onClick={() => {
+                            triggerSwipeHaptic();
                             if (isAtLastSwipe && canGenerateNextSwipe) {
                               onGenerateSwipe(message);
                             } else if (onSwipe) {
                               onSwipe(message, currentSwipeIdx + 1);
                             }
                           }}
+                        >
+                          <Icon name="chevronRight" size={18} />
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="bb-chat-msg-card__swipes-right">
+                      {canCreateBranch && (
+                        <Button
+                          variant="b2"
+                          size="md"
+                          className="bb-chat-msg-card__ctrl-btn"
+                          icon={<Icon name="codeBranch" size={17} />}
+                          disabled={isStreaming}
+                          title="Create branch from this message"
+                          aria-label="Create branch from this message"
+                          onClick={() => onCreateBranch(message.index)}
                         />
-                      </>
-                    )}
-                    {(canSwipe || canUserTriggerReply || canReturnToParentChat) &&
-                      (canCreateBranch || canEdit) && (
-                        <span className="bb-chat-msg-card__ctrl-sep" aria-hidden="true" />
                       )}
-                    {canCreateBranch && (
-                      <Button
-                        variant="b2"
-                        size="md"
-                        className="bb-chat-msg-card__ctrl-btn"
-                        icon={<Icon name="codeBranch" size={18} />}
-                        disabled={isStreaming}
-                        title="Create branch from this message"
-                        aria-label="Create branch from this message"
-                        onClick={() => onCreateBranch(message.index)}
-                      />
-                    )}
-                    {canEdit && (
-                      <Button
-                        variant="b2"
-                        size="md"
-                        className="bb-chat-msg-card__ctrl-btn"
-                        icon={<Icon name="edit" size={16} />}
-                        active={isEditing}
-                        disabled={isStreaming}
-                        title="Edit message"
-                        aria-label="Edit message"
-                        onClick={() => setIsEditing((prev) => !prev)}
-                      />
-                    )}
+
+                      {canEdit && (
+                        <Button
+                          variant="b2"
+                          size="md"
+                          className="bb-chat-msg-card__ctrl-btn"
+                          icon={<Icon name="edit" size={16} />}
+                          active={isEditing}
+                          disabled={isStreaming}
+                          title="Edit message"
+                          aria-label="Edit message"
+                          onClick={() => setIsEditing((prev) => !prev)}
+                        />
+                      )}
+                    </div>
                   </div>
                 </footer>
               )}

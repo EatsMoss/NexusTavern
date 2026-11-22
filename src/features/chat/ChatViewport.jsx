@@ -197,7 +197,9 @@ export function ChatViewport({
   const consoleOpen =
     controlledConsoleOpen !== undefined ? controlledConsoleOpen : uncontrolledConsoleOpen;
   const setConsoleOpen = onChangeConsoleOpen || setUncontrolledConsoleOpen;
-  const internalConsoleStream = useConsoleStream({ enabled: !consoleStream });
+  const internalConsoleStream = useConsoleStream({
+    enabled: Boolean(!consoleStream && consoleOpen),
+  });
   const activeConsoleStream = consoleStream || internalConsoleStream;
   const {
     entries: consoleEntries,

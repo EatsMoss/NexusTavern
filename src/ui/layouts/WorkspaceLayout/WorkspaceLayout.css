@@ -456,10 +456,18 @@
 }
 
 /* 3. `compact` (<= 767px):
-   Native Smartphone M3 Shell — Single-Bar Top Chrome + Full-Screen Stage +
-   BottomNavBar (Portrait) / Left NavigationRail (Landscape `isShortViewport`) */
-.bb-app-shell--compact {
+   Native Smartphone M3 Shell — Single-Bar Top Chrome + Full-Screen Stage */
+.bb-app-shell--compact,
+[data-keyboard-open='true'] .bb-app-shell {
+  position: fixed;
+  top: var(--bb-visual-viewport-offset-top, 0px);
+  left: 0;
+  right: 0;
   height: var(--bb-visual-viewport-height, 100dvh);
+}
+
+[data-keyboard-open='true'] .bb-center-column {
+  height: 100%;
 }
 
 .bb-compact-main {
@@ -485,18 +493,14 @@
   overflow: hidden;
 }
 
-/* When a compact tab omits `MobileTopAppBar` (Scenarios, Card, Prompts, Sub-screens),
+/* When a compact screen omits `MobileTopAppBar` (full-screen editors / plugin sub-screens),
    preserve top notch / status-bar safe-area without rendering a duplicate second header */
 .bb-app-shell--compact.no-mobile-topbar .bb-compact-stage {
   padding-top: var(--bb-safe-area-top, env(safe-area-inset-top, 0px));
 }
 
-.bb-app-shell--compact-bar .bb-compact-stage {
+.bb-app-shell--compact .bb-compact-stage {
   padding-left: var(--bb-safe-area-left, env(safe-area-inset-left, 0px));
-  padding-right: var(--bb-safe-area-right, env(safe-area-inset-right, 0px));
-}
-
-.bb-app-shell--compact-rail .bb-compact-stage {
   padding-right: var(--bb-safe-area-right, env(safe-area-inset-right, 0px));
 }
 

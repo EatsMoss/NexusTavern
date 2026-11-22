@@ -160,42 +160,42 @@ export function PopoverSheet({
         {label || null}
       </Button>
 
-      {open &&
-        (useMobileBottomSheet ? (
-          <BottomSheet
-            open={open}
-            onClose={() => setOpen(false)}
-            title={title}
-            icon={icon}
-            zIndex={9988}
-            bodyClassName={`bb-popover-sheet__mobile-body ${popoverClassName}`.trim()}
+      {useMobileBottomSheet ? (
+        <BottomSheet
+          open={open}
+          onClose={() => setOpen(false)}
+          title={title}
+          icon={icon}
+          zIndex={9988}
+          bodyClassName={`bb-popover-sheet__mobile-body ${popoverClassName}`.trim()}
+        >
+          {resolvedContent}
+        </BottomSheet>
+      ) : (
+        open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            role="dialog"
+            aria-label={title}
+            className={`bb-popover-sheet__surface ${popoverClassName}`.trim()}
+            style={{
+              position: 'fixed',
+              top: `${coords.top}px`,
+              left: `${coords.left}px`,
+              width: typeof width === 'number' ? `${width}px` : width,
+              maxWidth: 'calc(100vw - 16px)',
+              visibility: coords.ready ? 'visible' : 'hidden',
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
           >
             {resolvedContent}
-          </BottomSheet>
-        ) : (
-          typeof document !== 'undefined' &&
-          createPortal(
-            <div
-              ref={popoverRef}
-              role="dialog"
-              aria-label={title}
-              className={`bb-popover-sheet__surface ${popoverClassName}`.trim()}
-              style={{
-                position: 'fixed',
-                top: `${coords.top}px`,
-                left: `${coords.left}px`,
-                width: typeof width === 'number' ? `${width}px` : width,
-                maxWidth: 'calc(100vw - 16px)',
-                visibility: coords.ready ? 'visible' : 'hidden',
-              }}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {resolvedContent}
-            </div>,
-            document.body,
-          )
-        ))}
+          </div>,
+          document.body,
+        )
+      )}
     </div>
   );
 }
