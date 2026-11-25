@@ -99,8 +99,19 @@ function CharacterCardRowInner({
     onSelect?.(item.id);
   };
 
+  const handleKeyDown = (e) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleClick(e);
+    }
+  };
+
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-pressed={multiSelectActive ? multiSelected : selected}
       className={[
         'bb-char-row',
         selected ? 'is-selected' : '',
@@ -117,6 +128,7 @@ function CharacterCardRowInner({
       onDragOver={onDragOver}
       onDrop={onDrop}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
       onDoubleClick={() => {
         if (multiSelectActive) return;
         onSelect?.(item.id);

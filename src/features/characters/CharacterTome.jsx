@@ -316,7 +316,7 @@ export function CharacterTome({
   multiSelectActive = false,
   multiSelectedIds = [],
   onToggleMultiSelect,
-  onToggleMultiSelectMode: _onToggleMultiSelectMode,
+  onToggleMultiSelectMode,
   onSelectAllResults,
   onClearMultiSelect,
   onExitMultiSelect,
@@ -1060,7 +1060,7 @@ export function CharacterTome({
       dragState={dragState}
       gridStyle={gridStyle}
       headerRef={pinnedHeaderRef}
-      anchorHeaderRef={topChromeRef}
+      anchorHeaderRef={isSplitMode ? topChromeRef : allChromeRef}
       gridRef={pinnedGridRef}
       popoverRef={popoverRef}
       popoverGridRef={popoverGridRef}
@@ -1100,16 +1100,10 @@ export function CharacterTome({
         <div className="bb-char-tome__search-bar">
           <div className="bb-char-tome__search-field">
             <SearchInput
+              size="sm"
               value={gallery.query}
-              onFocus={() => {
-                if (!isMobile && supportsTagFilter) setTagPickerOpen(true);
-              }}
-              onClick={() => {
-                if (!isMobile && supportsTagFilter) setTagPickerOpen(true);
-              }}
               onChange={(next) => {
                 gallery.setQuery(next);
-                if (!isMobile && supportsTagFilter) setTagPickerOpen(true);
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Escape' && tagPickerOpen) setTagPickerOpen(false);
@@ -1118,22 +1112,20 @@ export function CharacterTome({
                 gallery.entityFilter === 'tags'
                   ? 'Search tags...'
                   : gallery.entityFilter === 'groups'
-                    ? 'Search groups or tags...'
+                    ? 'Search groups...'
                     : isPinnedMode
-                      ? 'Filter pinned cards & folders...'
-                      : 'Search scenarios, tags or creators...'
+                      ? 'Search pinned...'
+                      : 'Search characters...'
               }
             />
             {supportsTagFilter && (
               <TagPicker
                 compact
-                hideTrigger={!isMobile}
                 open={tagPickerOpen}
                 onOpenChange={setTagPickerOpen}
                 tags={pickerTags}
                 chipState={gallery.chipState}
                 selectedIds={gallery.activeChipIds}
-                externalQuery={isMobile ? '' : gallery.query}
                 onSelectMode={gallery.setTagChipMode}
                 onToggleTag={(id) =>
                   gallery.chipState[id] ? gallery.removeTagChip(id) : gallery.toggleTagChip(id)
@@ -1153,7 +1145,9 @@ export function CharacterTome({
               title="Create a new character"
               aria-label="Create a new character"
               onClick={() => onOpenCreateModal('create')}
-            />
+            >
+              Create New
+            </Button>
           )}
 
           {onDropImportFiles && (
@@ -1189,8 +1183,6 @@ export function CharacterTome({
           }}
           items={[
             { id: 'scenarios', label: 'All', icon: 'gridView' },
-            { id: 'groups', label: 'Groups', icon: 'users' },
-            { id: 'tags', label: 'Tags', icon: 'tags' },
             !isSplitMode && {
               id: 'pinned',
               label: 'Pinned',
@@ -1198,6 +1190,8 @@ export function CharacterTome({
               highlighted: pinnedDropHovered,
               dataAttrs: { 'data-bb-pin-drop-tab': 'true' },
             },
+            { id: 'groups', label: 'Groups', icon: 'users' },
+            { id: 'tags', label: 'Tags', icon: 'tags' },
           ].filter(Boolean)}
           trailing={
             canSplitView ? (
@@ -1233,15 +1227,15 @@ export function CharacterTome({
                 onRemove={() => gallery.removeTagChip(chip.id)}
               />
             ))}
-            <button
-              type="button"
-              className="bb-char-tome__clear-tags"
+            <Button
+              variant="b2"
+              size="sm"
+              icon="close"
               title="Clear all tag filters"
               onClick={gallery.clearTagChips}
             >
-              <Icon name="close" size={12} />
               Clear
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -1281,12 +1275,14 @@ export function CharacterTome({
             visibleCards={visibleCards}
             visibleGroups={visibleGroups}
             tags={tags}
+            pinnedEntries={pinnedLayout?.resolvedEntries || []}
             gallery={gallery}
             gridStyle={gridStyle}
             selectedId={selectedCardId}
             multiSelectActive={multiSelectActive}
             multiSelectedIds={multiSelectedIds}
             onToggleMultiSelect={onToggleMultiSelect}
+            onToggleMultiSelectMode={onToggleMultiSelectMode}
             hiddenTagIds={hiddenTagIds}
             onSelect={onSelect}
             onOpen={onOpen}
@@ -1304,6 +1300,7 @@ export function CharacterTome({
             userName={userName}
             pinnedSlot={isSplitMode ? null : pinnedSectionNode}
             isSplitMode={isSplitMode}
+            canSplitView={canSplitView}
             chromeRef={allChromeRef}
             scrollRef={allScrollRef}
             loading={loading}

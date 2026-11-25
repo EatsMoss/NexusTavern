@@ -28,7 +28,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 26px;
+  min-height: 28px;
+}
+
+.bb-char-gallery__header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .bb-char-gallery__section-title {

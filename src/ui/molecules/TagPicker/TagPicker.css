@@ -58,16 +58,22 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 5px;
   border-radius: 999px;
-  background-color: rgba(0, 0, 0, 0.45);
-  color: var(--bb-ink-heading);
+  background-color: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
   font-family: var(--bb-font-mono);
-  font-size: var(--bb-caption-size);
+  font-variant-numeric: tabular-nums;
+  font-size: calc(10.5px * var(--bb-font-scale, 1));
   font-weight: 700;
   line-height: 1;
+}
+
+.bb-tag-picker__search-wrap {
+  padding: 0 10px 8px;
+  background-color: var(--bb-sheet-header-bg, #18181e);
 }
 
 .bb-tag-picker__popover {

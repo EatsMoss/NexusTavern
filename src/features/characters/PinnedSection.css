@@ -20,12 +20,12 @@
 }
 
 .bb-pinned-section.is-drop-active {
-  background-color: rgba(125, 113, 98, 0.06);
+  background-color: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
   box-shadow: inset 0 0 0 1px var(--bb-accent-border);
 }
 
 .bb-pinned-section.is-unpin-warning {
-  background-color: rgba(180, 60, 50, 0.08);
+  background-color: color-mix(in srgb, var(--md-sys-color-error, #c85a50) 10%, transparent);
   box-shadow:
     inset 0 0 0 1px var(--bb-danger-hover-border, #c85a50),
     var(--bb-inset-shadow);
@@ -126,7 +126,7 @@ body.bb-char-dragging .bb-pinned-slot {
   z-index: 1;
   border-radius: 8px;
   border: 2px dashed var(--bb-accent-border);
-  background: rgba(168, 156, 141, 0.1);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
   box-shadow: var(--bb-inset-shadow);
   pointer-events: none;
   transition:
@@ -356,26 +356,34 @@ body.bb-char-dragging .bb-pinned-slot {
   background-color: var(--bb-page-card-hover);
 }
 
-.bb-folder-popover-close {
+.bb-folder-title-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 4px;
+  font-family: var(--bb-font-heading);
+  font-size: var(--bb-t3-size);
+  font-weight: 700;
+  color: var(--bb-ink-heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-folder-popover-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--bb-control-height-md);
-  height: var(--bb-control-height-md);
-  padding: 0;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid var(--bb-page-border-mid);
-  background-color: var(--bb-page-input-bg);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-muted);
-  cursor: pointer;
+  font-family: var(--bb-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--bb-caption-size);
+  font-weight: 600;
   flex-shrink: 0;
-  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
-}
-
-.bb-folder-popover-close:hover {
-  color: var(--bb-ink-heading);
-  border-color: var(--bb-page-border-strong);
-  background-color: var(--bb-page-card-hover);
 }
 
 .bb-folder-popover-grid-wrap {
@@ -413,11 +421,11 @@ body.bb-char-dragging .bb-pinned-slot {
   padding: 0;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   border: 1px solid var(--bb-page-border-mid);
-  background-color: rgba(17, 16, 13, 0.85);
-  color: var(--bb-ink-main);
+  background-color: color-mix(in srgb, var(--bb-sheet-bg, #18181e) 88%, transparent);
+  color: var(--bb-ink-heading);
   opacity: 0;
   cursor: pointer;
-  transition: opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  transition: opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .bb-pinned-slot:hover .bb-folder-member-remove {
@@ -472,7 +480,7 @@ body.bb-char-dragging .bb-pinned-slot {
 .bb-folder-member-remove:hover {
   background-color: var(--bb-danger-hover-bg, #5c2824);
   border-color: var(--bb-danger-hover-border, #a84a42);
-  color: #fff;
+  color: var(--bb-danger-ink, #fff);
 }
 
 /* Floating drag ghost following the pointer */

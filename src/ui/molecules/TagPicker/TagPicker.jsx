@@ -75,12 +75,12 @@ export function TagPicker({
     };
     document.addEventListener('pointerdown', onDocPointerDown);
     document.addEventListener('keydown', onDocKeyDown);
-    if (!compact && !hideTrigger) requestAnimationFrame(() => searchInputRef.current?.focus());
+    if (!hideTrigger) requestAnimationFrame(() => searchInputRef.current?.focus());
     return () => {
       document.removeEventListener('pointerdown', onDocPointerDown);
       document.removeEventListener('keydown', onDocKeyDown);
     };
-  }, [isOpen, useMobileBottomSheet, compact, hideTrigger, setIsOpen]);
+  }, [isOpen, useMobileBottomSheet, hideTrigger, setIsOpen]);
 
   const effectiveFilter = (internalQuery.trim() || externalQuery.trim()).toLowerCase();
 
@@ -318,15 +318,16 @@ export function TagPicker({
               </div>
             </div>
 
-            {!compact && !hideTrigger && (
-              <SearchInput
-                size="sm"
-                inputRef={searchInputRef}
-                value={internalQuery}
-                onChange={(next) => setInternalQuery(next)}
-                placeholder="Search tags..."
-                className="bb-starred-dropdown-search"
-              />
+            {!hideTrigger && (
+              <div className="bb-tag-picker__search-wrap">
+                <SearchInput
+                  size="sm"
+                  inputRef={searchInputRef}
+                  value={internalQuery}
+                  onChange={(next) => setInternalQuery(next)}
+                  placeholder="Search tags..."
+                />
+              </div>
             )}
 
             <OverlayScrollArea

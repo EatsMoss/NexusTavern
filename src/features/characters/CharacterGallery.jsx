@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import {
   ToggleGroup,
   PopoverSheet,
+  IconToggleButton,
   CharacterCardTile,
   CharacterCardRow,
   KebabMenu,
@@ -29,12 +30,14 @@ export function CharacterGallery({
   visibleCards: externalVisibleCards = null,
   visibleGroups: externalVisibleGroups = null,
   tags = [],
+  pinnedEntries = [],
   gallery,
   gridStyle: externalGridStyle,
   selectedId,
   multiSelectActive = false,
   multiSelectedIds = [],
   onToggleMultiSelect,
+  onToggleMultiSelectMode,
   onSelect,
   onOpen,
   onTogglePin,
@@ -49,6 +52,7 @@ export function CharacterGallery({
   userName = 'User',
   pinnedSlot = null,
   isSplitMode = false,
+  canSplitView = false,
   chromeRef,
   scrollRef: externalScrollRef,
   loading = false,
@@ -149,8 +153,27 @@ export function CharacterGallery({
     return list;
   }, [tags, query, sortMode]);
 
-  const totalShown =
-    entityFilter === 'tags'
+  const visiblePinnedCount = useMemo(() => {
+    if (!isPinnedMode) return pinnedEntries.length;
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return pinnedEntries.length;
+    return pinnedEntries.filter((entry) => {
+      if (entry.type === 'folder' || entry.type === 'tag-folder') {
+        if (String(entry.name || '').toLowerCase().includes(q)) return true;
+        return (entry.items || []).some((m) => String(m?.name || '').toLowerCase().includes(q));
+      }
+      const c = entry.card;
+      if (!c) return false;
+      return (
+        String(c.name || '').toLowerCase().includes(q) ||
+        String(c.creator || '').toLowerCase().includes(q)
+      );
+    }).length;
+  }, [isPinnedMode, pinnedEntries, query]);
+
+  const totalShown = isPinnedMode
+    ? visiblePinnedCount
+    : entityFilter === 'tags'
       ? visibleTags.length
       : entityFilter === 'groups'
         ? visibleGroups.length
@@ -221,26 +244,48 @@ export function CharacterGallery({
     return isListMode ? padStyle : { ...gridStyle, ...padStyle };
   }, [isListMode, gridStyle, topPaddingPx, bottomPaddingPx]);
 
-  const baseCount =
-    entityFilter === 'tags'
+  const baseCount = isPinnedMode
+    ? pinnedEntries.length
+    : entityFilter === 'tags'
       ? tags.length
       : entityFilter === 'groups'
         ? groups.length
         : cards.length;
-  const sectionLabel =
-    entityFilter === 'tags' ? 'Tags' : entityFilter === 'groups' ? 'Groups' : 'All';
+  const sectionLabel = isPinnedMode
+    ? 'Pinned'
+    : entityFilter === 'tags'
+      ? 'Tags'
+      : entityFilter === 'groups'
+        ? 'Groups'
+        : 'All';
   const countReadout =
     totalShown !== baseCount ? `${totalShown} / ${baseCount}` : `${baseCount}`;
 
   return (
     <div className="bb-char-gallery">
-      {!isPinnedMode && (
-        <div className="bb-char-gallery__chrome" ref={chromeRef}>
-          <div className="bb-char-gallery__section-header">
-            <span className="bb-char-gallery__section-title">
-              <span>{sectionLabel}</span>
-              <span className="bb-char-gallery__section-count">({countReadout})</span>
-            </span>
+      <div className="bb-char-gallery__chrome" ref={chromeRef}>
+        <div className="bb-char-gallery__section-header">
+          <span className="bb-char-gallery__section-title">
+            <span>{sectionLabel}</span>
+            <span className="bb-char-gallery__section-count">({countReadout})</span>
+          </span>
+
+          <div className="bb-char-gallery__header-actions">
+            {entityFilter !== 'tags' && onToggleMultiSelectMode && (
+              <IconToggleButton
+                variant="ghost"
+                size="sm"
+                icon="selectAll"
+                active={multiSelectActive}
+                label={multiSelectActive ? 'Exit multi-select' : 'Select multiple'}
+                tooltip={
+                  multiSelectActive
+                    ? 'Exit multi-select mode'
+                    : 'Select multiple cards'
+                }
+                onToggle={() => onToggleMultiSelectMode(!multiSelectActive)}
+              />
+            )}
 
             <PopoverSheet
               icon="filter"
@@ -248,12 +293,13 @@ export function CharacterGallery({
               ghostTrigger
               align="right"
               title="View & Sort"
-              width={204}
+              width={212}
               popoverClassName="bb-char-gallery__view-popover"
               activeIndicator={
-                sortMode !== 'recent' ||
+                (!isPinnedMode && sortMode !== 'recent') ||
                 isListMode ||
-                cardSizePreset !== 'big'
+                cardSizePreset !== 'big' ||
+                isSplitMode
               }
             >
               {supportsListMode && (
@@ -275,22 +321,24 @@ export function CharacterGallery({
                 </div>
               )}
 
-              <div className="bb-popover-sheet__section">
-                <div className="bb-popover-sheet__label">
-                  <span>Sort By</span>
+              {!isPinnedMode && (
+                <div className="bb-popover-sheet__section">
+                  <div className="bb-popover-sheet__label">
+                    <span>Sort By</span>
+                  </div>
+                  <ToggleGroup
+                    size="sm"
+                    value={sortMode}
+                    onChange={setSortMode}
+                    title="Sort order"
+                    className="bb-char-gallery__popover-toggle"
+                    options={[
+                      { value: 'recent', label: 'Recent', title: 'Sort by recent activity' },
+                      { value: 'az', label: 'A–Z', title: 'Sort alphabetically (A–Z)' },
+                    ]}
+                  />
                 </div>
-                <ToggleGroup
-                  size="sm"
-                  value={sortMode}
-                  onChange={setSortMode}
-                  title="Sort order"
-                  className="bb-char-gallery__popover-toggle"
-                  options={[
-                    { value: 'recent', label: 'Recent', title: 'Sort by recent activity' },
-                    { value: 'az', label: 'A–Z', title: 'Sort alphabetically (A–Z)' },
-                  ]}
-                />
-              </div>
+              )}
 
               <div className="bb-popover-sheet__section">
                 <div className="bb-popover-sheet__label">
@@ -314,10 +362,38 @@ export function CharacterGallery({
                   ]}
                 />
               </div>
+
+              {canSplitView && gallery?.setSplitView && (
+                <div className="bb-popover-sheet__section">
+                  <div className="bb-popover-sheet__label">
+                    <span>Layout</span>
+                  </div>
+                  <ToggleGroup
+                    size="sm"
+                    value={isSplitMode ? 'split' : 'unified'}
+                    onChange={(nextMode) => gallery.setSplitView(nextMode === 'split')}
+                    title="Pinned section layout"
+                    className="bb-char-gallery__popover-toggle"
+                    options={[
+                      {
+                        value: 'unified',
+                        label: 'Unified',
+                        title: 'Single scroll with Pinned tab',
+                      },
+                      {
+                        value: 'split',
+                        icon: 'splitRows',
+                        label: 'Split Pinned',
+                        title: 'Show Pinned above All simultaneously',
+                      },
+                    ]}
+                  />
+                </div>
+              )}
             </PopoverSheet>
           </div>
         </div>
-      )}
+      </div>
 
       <div className="bb-char-gallery__stage">
         {loading && visibleCards.length > 0 && (
@@ -482,7 +558,7 @@ export function CharacterGallery({
             ))}
           {tags.length === 0 && !loading && (
             <div className="bb-char-gallery__empty">
-              No tags yet. Create one from the tag picker in the Scenarios view.
+              No tags yet. Create one from the tag filter button in the All view.
             </div>
           )}
         </div>

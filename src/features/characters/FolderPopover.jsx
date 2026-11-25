@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { CharacterCardTile } from '@ui/molecules/CharacterCardTile/CharacterCardTile.jsx';
@@ -423,35 +424,40 @@ export function FolderPopover({
           size={14}
           style={{ color: 'var(--bb-ink-accent)', flexShrink: 0 }}
         />
-        <input
-          type="text"
-          className="bb-folder-title-input"
-          aria-label="Folder name"
-          defaultValue={activeFolder.name}
-          key={`${activeFolder.id}:${activeFolder.name}`}
-          onBlur={(e) => onRenameFolder?.(activeFolder.id, e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              e.currentTarget.blur();
-            } else if (e.key === 'Escape') {
-              e.preventDefault();
-              onClose?.();
-            }
-          }}
-        />
-        <span className="bb-char-section-hint" style={{ flexShrink: 0 }}>
+        {activeFolder.type === 'folder' && onRenameFolder ? (
+          <input
+            type="text"
+            className="bb-folder-title-input"
+            aria-label="Folder name"
+            defaultValue={activeFolder.name}
+            key={`${activeFolder.id}:${activeFolder.name}`}
+            onBlur={(e) => onRenameFolder?.(activeFolder.id, e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                e.currentTarget.blur();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                onClose?.();
+              }
+            }}
+          />
+        ) : (
+          <span className="bb-folder-title-label" title={activeFolder.name}>
+            {activeFolder.name}
+          </span>
+        )}
+        <span className="bb-folder-popover-count">
           {members.length}
         </span>
-        <button
-          type="button"
-          className="bb-folder-popover-close"
+        <Button
+          variant="b2"
+          size="sm"
+          icon="close"
           title="Close folder"
           aria-label="Close folder"
           onClick={() => onClose?.()}
-        >
-          <Icon name="close" size={13} />
-        </button>
+        />
       </div>
 
       {gridStageNode}
