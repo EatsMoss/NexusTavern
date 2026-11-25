@@ -12,6 +12,7 @@ import {
   tokenizeStreamingInline,
   applyTextFormattingRules,
   stripNonHtmlXmlTags,
+  hasHtmlMarkup,
 } from '../src/core/messages/messageDecorator.js';
 
 describe('messageHtml & messageDecorator — CSS sandbox, sanitization & tag extraction', () => {
@@ -127,6 +128,24 @@ describe('messageHtml & messageDecorator — CSS sandbox, sanitization & tag ext
       '<story><div class="card">Hello</div> `<story>kept</story>`</story>',
     );
     assert.equal(xmlCleaned, '<div class="card">Hello</div> `<story>kept</story>`');
+  });
+
+  it('forbids <u> formatting in chat messages while keeping inner text, code spans, and <ul> lists', () => {
+    const strippedPlain = stripNonHtmlXmlTags(
+      'She murmured <u class="em">never again</u> beside `<u>literal</u>`.',
+    );
+    assert.equal(strippedPlain, 'She murmured never again beside `<u>literal</u>`.');
+    assert.equal(hasHtmlMarkup('<u>underlined</u>'), false);
+    assert.equal(hasHtmlMarkup('<ul><li>item</li></ul>'), true);
+
+    const sanitizedRich = sanitizeMessageHtml(
+      '<div><u> Plain text </u><ul><li>Keep list</li></ul></div>',
+    );
+    assert.equal(sanitizedRich.includes('<u '), false);
+    assert.equal(sanitizedRich.includes('<u>'), false);
+    assert.equal(sanitizedRich.includes('</u>'), false);
+    assert.equal(sanitizedRich.includes('Plain text'), true);
+    assert.equal(sanitizedRich.includes('<ul><li>Keep list</li></ul>'), true);
   });
 
   it('decorates multi-thousand-character speech, multi-line quotes, nested emphasis, and inch marks without limits', () => {

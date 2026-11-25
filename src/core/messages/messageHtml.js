@@ -318,7 +318,7 @@ function ensureHooks(purifier) {
 const HEADLESS_DROP_CONTAINER_RE =
   /<(script|iframe|object|embed|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi;
 const HEADLESS_FORBID_TAG_RE =
-  /<\/?(?:script|iframe|object|embed|base|link|meta|form|noscript)\b[^>]*>/gi;
+  /<\/?(?:script|iframe|object|embed|base|link|meta|form|noscript|u)\b[^>]*>/gi;
 
 /**
  * Pure isomorphic fallback used only in headless Node environments without a DOM window
@@ -403,6 +403,7 @@ export function sanitizeMessageHtml(rawHtml = '', { allowExternalMedia = true } 
         'meta',
         'form',
         'noscript',
+        'u',
       ],
       ALLOW_DATA_ATTR: false,
       KEEP_CONTENT: true,

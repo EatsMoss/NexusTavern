@@ -374,6 +374,11 @@
   text-decoration: none;
 }
 
+/* Forbid <u> underline formatting inside chat messages */
+.bb-decorator-body u {
+  text-decoration: none;
+}
+
 /* Narrative Thoughts & Actions (*...*, <em>, <i>) */
 .bb-decorator-thought,
 .bb-decorator-body em,

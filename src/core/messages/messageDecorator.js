@@ -474,7 +474,7 @@ const KNOWN_HTML_TAGS = new Set([
   's', 'samp', 'section', 'select', 'small', 'source', 'span', 'strike',
   'strong', 'style', 'sub', 'summary', 'sup', 'svg',
   'table', 'tbody', 'td', 'textarea', 'tfoot', 'th', 'thead', 'tr', 'track',
-  'u', 'ul', 'video', 'wbr',
+  'ul', 'video', 'wbr',
 ]);
 
 /**
@@ -542,6 +542,7 @@ export function hasHtmlMarkup(text = '') {
 export function decoratorStyles() {
   return `
 .bb-decorator-bold { font-weight: 650; color: var(--bb-chat-bold-color, inherit); }
+.bb-decorator-body u { text-decoration: none; }
 .bb-decorator-quote { color: var(--bb-chat-quote-color, var(--bb-quote-color, inherit)); font-weight: 450; font-style: normal; opacity: 1; text-decoration: none; }
 .bb-decorator-apostrophe { color: var(--bb-chat-apostrophe-color, inherit); font-style: normal; text-decoration: none; }
 .bb-decorator-thought { font-style: italic; color: var(--bb-chat-italic-color, var(--bb-thought-color, inherit)); opacity: 0.94; }
