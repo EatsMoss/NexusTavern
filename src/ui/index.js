@@ -61,6 +61,7 @@ export { EmptyState } from './molecules/EmptyState/EmptyState.jsx';
 export {
   CharacterCardRow,
   resolveCharacterRowSnippet,
+  resolveCharacterRowChatMeta,
 } from './molecules/CharacterCardRow/CharacterCardRow.jsx';
 export { TomeResizeCurtain } from './molecules/TomeResizeCurtain/TomeResizeCurtain.jsx';
 export { InlineEditableTitle } from './molecules/InlineEditableTitle/InlineEditableTitle.jsx';

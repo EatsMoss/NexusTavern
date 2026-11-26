@@ -848,6 +848,7 @@ export function useChatWorkspace({
               chats: files,
               activeChatFile: branched.fileName,
               activeMessages: branchedUiMessages,
+              activeTotalMessages: branched.totalMessages ?? branchedUiMessages.length,
               fallbackMtimeIso: new Date().toISOString(),
             }),
           );
@@ -1203,6 +1204,7 @@ export function useChatWorkspace({
               chats: files,
               activeChatFile: created.fileName,
               activeMessages: createdUiMessages,
+              activeTotalMessages: created.totalMessages ?? createdUiMessages.length,
               fallbackMtimeIso: new Date().toISOString(),
             }),
           );
@@ -1283,11 +1285,16 @@ export function useChatWorkspace({
     const effectiveChatsCount = chatListMeta.hasMore
       ? Math.max(Number(committedCharacterObj?.chatsCount ?? 0), liveChatsCount)
       : liveChatsCount;
+    const effectiveTotalMessages = Math.max(
+      Number(chatMetaStats.totalMessages || 0),
+      messages.length,
+    );
     const derived = deriveCardChatSummaryPatch({
       chatsCount: effectiveChatsCount,
       chats: chatFiles,
       activeChatFile,
       activeMessages: messages,
+      activeTotalMessages: effectiveTotalMessages,
     });
 
     const patch = {
@@ -1299,7 +1306,13 @@ export function useChatWorkspace({
             latestChatIsUser: derived.latestChatIsUser,
           }
         : {}),
+      ...(derived.latestChatMessageCount !== undefined
+        ? { latestChatMessageCount: derived.latestChatMessageCount }
+        : {}),
       ...(derived.latestChatMtime ? { latestChatMtime: derived.latestChatMtime } : {}),
+      ...(derived.latestChatLastMessageAt
+        ? { latestChatLastMessageAt: derived.latestChatLastMessageAt }
+        : {}),
     };
 
     patchCardChatSummary(committedChatCardId, patch);
@@ -1311,6 +1324,7 @@ export function useChatWorkspace({
     loadingChat,
     activeChatFile,
     messages,
+    chatMetaStats.totalMessages,
     chatFiles,
     chatListMeta.totalChats,
     chatListMeta.hasMore,
@@ -1678,6 +1692,7 @@ export function useChatWorkspace({
               chats: files,
               activeChatFile: branched.fileName,
               activeMessages: branchedUiMessages,
+              activeTotalMessages: branched.totalMessages ?? branchedUiMessages.length,
               fallbackMtimeIso: new Date().toISOString(),
             }),
           );
@@ -1862,6 +1877,7 @@ export function useChatWorkspace({
         }
 
         if (targetFile) {
+          let appendedTotalMessages = null;
           if (hasPayload) {
             let savedAttachments = [];
             if (attachmentsSnapshot.length > 0) {
@@ -1890,6 +1906,8 @@ export function useChatWorkspace({
 
             if (appended?.message) {
               const newUi = mapServerMsgToUi(appended.message);
+              appendedTotalMessages =
+                appended.totalMessages || Number(newUi.index || 0) + 1;
               setMessages((prev) => [...prev, newUi]);
               sessionPersonaHintRef.current = {
                 chatPersonaAvatar: activePersonaAvatar,
@@ -1909,8 +1927,13 @@ export function useChatWorkspace({
           }
 
           if (hasPayload || createdFreshChat) {
+            const nowIso = new Date().toISOString();
             patchCardChatSummary(selectedCardId, {
-              latestChatMtime: new Date().toISOString(),
+              latestChatMtime: nowIso,
+              latestChatLastMessageAt: nowIso,
+              ...(appendedTotalMessages !== null
+                ? { latestChatMessageCount: appendedTotalMessages }
+                : {}),
             });
             scrollToChatBottom();
           }

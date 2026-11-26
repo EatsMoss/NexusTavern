@@ -10,6 +10,7 @@ import {
   filterPinnedEntries,
   sortCards,
 } from '../src/features/characters/tagFilters.js';
+import { resolveCharacterRowChatMeta } from '../src/ui/molecules/CharacterCardRow/characterCardRowUtils.js';
 
 describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast filtering on 800+ cards', () => {
   it('sorts 800+ pre-normalized cards with zero Date.parse calls inside Array.sort', () => {
@@ -132,12 +133,16 @@ describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast fil
     assert.equal(patch.latestChatSender, 'User');
     assert.equal(patch.latestChatIsUser, true);
     assert.equal(patch.latestChatMtime, newIso);
+    assert.equal(patch.latestChatMessageCount, 3);
+    assert.equal(patch.latestChatLastMessageAt, newIso);
 
     const updatedCards = applyCardChatSummaryPatch(baseCards, 'Card_42.png', patch);
     assert.notEqual(updatedCards, baseCards);
     assert.equal(updatedCards.length, 800);
     assert.notEqual(updatedCards[42], baseCards[42]);
     assert.equal(updatedCards[42].chatsCount, 2);
+    assert.equal(updatedCards[42].latestChatMessageCount, 3);
+    assert.equal(updatedCards[42].latestChatLastMessageAt, newIso);
     assert.equal(updatedCards[42].latestChatPreview, 'Let us take the northern path.');
     assert.equal(updatedCards[42].sortTimestampMs, Date.parse(newIso));
 
@@ -151,13 +156,43 @@ describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast fil
     const noopResult = applyCardChatSummaryPatch(updatedCards, 'Card_42.png', patch);
     assert.equal(noopResult, updatedCards);
 
-    // Deleting all chats resets count, preview, mtime, and falls back to `dateAdded` for sortTimestampMs
+    // Deleting all chats resets count, preview, mtime, message count, and falls back to `dateAdded`
     const emptyPatch = deriveCardChatSummaryPatch({ chatsCount: 0, chats: [] });
     const clearedCards = applyCardChatSummaryPatch(updatedCards, 'Card_42.png', emptyPatch);
     assert.equal(clearedCards[42].chatsCount, 0);
+    assert.equal(clearedCards[42].latestChatMessageCount, 0);
+    assert.equal(clearedCards[42].latestChatLastMessageAt, null);
     assert.equal(clearedCards[42].latestChatPreview, '');
     assert.equal(clearedCards[42].latestChatMtime, null);
     assert.equal(clearedCards[42].sortTimestampMs, baseCards[42].dateAdded);
+  });
+
+  it('formats single-line latest chat metadata in CharacterCardRow and hides it when chatsCount is 0', () => {
+    assert.equal(resolveCharacterRowChatMeta({ chatsCount: 0 }), null);
+
+    const activeRowMeta = resolveCharacterRowChatMeta(
+      {
+        chatsCount: 4,
+        latestChatMessageCount: 24,
+        latestChatLastMessageAt: '2026-11-27T01:40:00.000Z',
+      },
+      { nowYear: 2026 },
+    );
+    assert.ok(activeRowMeta);
+    assert.equal(activeRowMeta.countLabel, '24 msgs');
+    assert.match(activeRowMeta.dateLabel, /^Nov \d{2}, \d{2}:\d{2}$/);
+
+    const singleMsgPastYear = resolveCharacterRowChatMeta(
+      {
+        chatsCount: 1,
+        latestChatMessageCount: 1,
+        latestChatLastMessageAt: '2025-10-16T16:31:00.000Z',
+      },
+      { nowYear: 2026 },
+    );
+    assert.ok(singleMsgPastYear);
+    assert.equal(singleMsgPastYear.countLabel, '1 msg');
+    assert.match(singleMsgPastYear.dateLabel, /2025/);
   });
 
   it('filters Pinned entries across text query, OR/AND/NOT tag chips, and Split All/Groups/Tags modes', () => {

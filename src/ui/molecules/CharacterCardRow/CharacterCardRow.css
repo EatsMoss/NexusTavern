@@ -50,7 +50,7 @@
 .bb-char-row__portrait {
   position: relative;
   width: 44px;
-  height: 60px;
+  height: 66px;
   flex: 0 0 44px;
   border-radius: var(--md-sys-shape-corner-xs, 6px);
   overflow: hidden;
@@ -99,7 +99,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .bb-char-row__top {
@@ -108,7 +108,7 @@
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  min-height: var(--bb-control-height-sm, 28px);
+  min-height: 24px;
 }
 
 .bb-char-row__identity {
@@ -187,7 +187,7 @@
   align-items: center;
   justify-content: center;
   width: var(--bb-control-height-sm, 28px);
-  height: var(--bb-control-height-sm, 28px);
+  height: 24px;
   flex: 0 0 var(--bb-control-height-sm, 28px);
 }
 
@@ -207,6 +207,33 @@
 .bb-char-row__actions:focus-within,
 .bb-char-row__actions[data-kebab-open='true'] {
   opacity: 1;
+}
+
+/* Single-line Latest Chat Metadata (aligned with .bb-tl-leaf-item__meta) */
+.bb-char-row__meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-family: var(--bb-font-body);
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-char-row__meta-item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-char-row__meta-sep {
+  flex-shrink: 0;
+  opacity: 0.65;
 }
 
 /* Bottom Snippet Line (2-line clamp) */

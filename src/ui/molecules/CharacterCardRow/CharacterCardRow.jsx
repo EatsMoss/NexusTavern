@@ -3,55 +3,13 @@ import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Checkbox } from '@ui/atoms/Checkbox/Checkbox.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
 import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
+import {
+  resolveCharacterRowSnippet,
+  resolveCharacterRowChatMeta,
+} from './characterCardRowUtils.js';
 import './CharacterCardRow.css';
 
-function cleanSnippetText(rawText, charName = 'Character', userName = 'User') {
-  if (!rawText) return '';
-  return String(rawText)
-    .replace(/<(?:think|thinking|reasoning|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thought)>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\{\{\s*char\s*\}\}/gi, charName || 'Character')
-    .replace(/\{\{\s*user\s*\}\}/gi, userName || 'User')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/__([^_]+)__/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-export function resolveCharacterRowSnippet(item, { userName = 'User' } = {}) {
-  if (!item) return { text: '', isIntro: false };
-  const charName = item.name || 'Character';
-  const chatsCount = Number(item.chatsCount ?? item.chatStats?.chatsCount ?? 0);
-
-  if (chatsCount > 0 && item.latestChatPreview) {
-    const text = cleanSnippetText(item.latestChatPreview, charName, userName);
-    if (text) return { text, isIntro: false };
-  }
-
-  const introText = cleanSnippetText(
-    item.firstMesPreview || item.first_mes || '',
-    charName,
-    userName,
-  );
-  if (introText) return { text: introText, isIntro: true };
-
-  if (item.isGroup) {
-    const membersCount = Number(item.memberCount ?? item.members?.length ?? 0);
-    return {
-      text: membersCount > 0 ? `Group scenario • ${membersCount} members` : 'Group scenario',
-      isIntro: false,
-    };
-  }
-
-  return {
-    text: cleanSnippetText(item.descriptionPreview || '', charName, userName),
-    isIntro: false,
-  };
-}
+export { resolveCharacterRowSnippet, resolveCharacterRowChatMeta };
 
 function CharacterCardRowInner({
   item,
@@ -85,6 +43,7 @@ function CharacterCardRowInner({
   const avatarSrc = item.thumbnailUrl || item.avatarUrl || null;
   const subtitle = String(item.subtitle || item.scenarioMeta?.subtitle || '').trim();
   const chatsCount = Math.max(0, Number(item.chatsCount ?? item.chatStats?.chatsCount ?? 0));
+  const chatMeta = resolveCharacterRowChatMeta(item);
   const { text: snippetText, isIntro } = resolveCharacterRowSnippet(item, { userName });
   const hasKebab = typeof kebabItemsFor === 'function' || kebabItems.length > 0;
 
@@ -208,6 +167,22 @@ function CharacterCardRowInner({
           </div>
         </div>
 
+        {chatMeta && (
+          <div className="bb-char-row__meta" title={chatMeta.title || undefined}>
+            {chatMeta.countLabel && (
+              <span className="bb-char-row__meta-item">{chatMeta.countLabel}</span>
+            )}
+            {chatMeta.countLabel && chatMeta.dateLabel && (
+              <span className="bb-char-row__meta-sep" aria-hidden="true">
+                ·
+              </span>
+            )}
+            {chatMeta.dateLabel && (
+              <span className="bb-char-row__meta-item">{chatMeta.dateLabel}</span>
+            )}
+          </div>
+        )}
+
         <div className="bb-char-row__snippet">
           {snippetText ? (
             <>
@@ -238,6 +213,18 @@ function areRowItemsEqual(a, b) {
       (b.subtitle || b.scenarioMeta?.subtitle || '') &&
     (a.chatsCount ?? a.chatStats?.chatsCount ?? 0) ===
       (b.chatsCount ?? b.chatStats?.chatsCount ?? 0) &&
+    (a.latestChatMessageCount ?? a.chatStats?.latestChatMessageCount ?? null) ===
+      (b.latestChatMessageCount ?? b.chatStats?.latestChatMessageCount ?? null) &&
+    (a.latestChatLastMessageAt ??
+      a.chatStats?.latestChatLastMessageAt ??
+      a.latestChatMtime ??
+      a.chatStats?.latestChatMtime ??
+      null) ===
+      (b.latestChatLastMessageAt ??
+        b.chatStats?.latestChatLastMessageAt ??
+        b.latestChatMtime ??
+        b.chatStats?.latestChatMtime ??
+        null) &&
     a.latestChatPreview === b.latestChatPreview &&
     a.firstMesPreview === b.firstMesPreview &&
     a.first_mes === b.first_mes &&

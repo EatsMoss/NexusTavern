@@ -298,6 +298,184 @@ function parseEmbeddedChatStampMs(raw = '') {
   return Number.isFinite(ts) && ts > 0 ? ts : 0;
 }
 
+function parseChatSendDateMs(rawSendDate = '') {
+  const str = String(rawSendDate || '').trim();
+  if (!str) return 0;
+  if (/^\d{10,15}$/.test(str)) {
+    const num = Number(str);
+    return num < 1e11 ? num * 1000 : num;
+  }
+  const embedded = parseEmbeddedChatStampMs(str);
+  if (embedded > 0) return embedded;
+
+  const normalized = str.replace(/(\d)(am|pm)\b/i, '$1 $2');
+  const parsed = Date.parse(normalized);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function isJsonlMetadataHeaderLine(rawLine) {
+  const trimmed = String(rawLine || '').trim();
+  if (!trimmed || !trimmed.startsWith('{')) return false;
+  try {
+    const parsed = JSON.parse(trimmed);
+    return Boolean(
+      parsed &&
+        typeof parsed === 'object' &&
+        parsed.mes === undefined &&
+        !Array.isArray(parsed.swipes) &&
+        (parsed.chat_metadata !== undefined || parsed.user_name !== undefined),
+    );
+  } catch {
+    return false;
+  }
+}
+
+function createJsonlMessageLineCounter() {
+  let nonEmptyLines = 0;
+  let lineHasNonWs = false;
+  let firstLineResolved = false;
+  let firstLineParts = [];
+  let hasHeader = false;
+
+  return {
+    feed(buf, bytesRead) {
+      let firstLineSliceStart = 0;
+      for (let i = 0; i < bytesRead; i += 1) {
+        const byte = buf[i];
+        if (byte === 0x0a) {
+          if (lineHasNonWs) {
+            if (!firstLineResolved) {
+              firstLineParts.push(buf.subarray(firstLineSliceStart, i));
+              hasHeader = isJsonlMetadataHeaderLine(
+                Buffer.concat(firstLineParts).toString('utf8'),
+              );
+              firstLineParts = [];
+              firstLineResolved = true;
+            }
+            nonEmptyLines += 1;
+            lineHasNonWs = false;
+          } else if (!firstLineResolved) {
+            firstLineParts = [];
+            firstLineSliceStart = i + 1;
+          }
+        } else if (byte > 0x20) {
+          lineHasNonWs = true;
+        }
+      }
+
+      if (!firstLineResolved && lineHasNonWs) {
+        firstLineParts.push(Buffer.from(buf.subarray(firstLineSliceStart, bytesRead)));
+      }
+    },
+    finish() {
+      if (lineHasNonWs) {
+        if (!firstLineResolved && firstLineParts.length > 0) {
+          hasHeader = isJsonlMetadataHeaderLine(
+            Buffer.concat(firstLineParts).toString('utf8'),
+          );
+        }
+        nonEmptyLines += 1;
+      }
+      return Math.max(0, hasHeader ? nonEmptyLines - 1 : nonEmptyLines);
+    },
+  };
+}
+
+function countJsonlMessagesSync(filePath, fileSize = 0) {
+  try {
+    const size = fileSize || fs.statSync(filePath).size;
+    if (!size || size <= 2) return 0;
+
+    const chunkSize = Math.min(size, 65536);
+    const buf = Buffer.allocUnsafe(chunkSize);
+    const counter = createJsonlMessageLineCounter();
+    let offset = 0;
+
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      while (offset < size) {
+        const bytesRead = fs.readSync(fd, buf, 0, Math.min(chunkSize, size - offset), offset);
+        if (bytesRead <= 0) break;
+        counter.feed(buf, bytesRead);
+        offset += bytesRead;
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+
+    return counter.finish();
+  } catch {
+    return 0;
+  }
+}
+
+async function countJsonlMessagesAsync(filePath, fileSize = 0) {
+  try {
+    const size = fileSize || (await fsp.stat(filePath)).size;
+    if (!size || size <= 2) return 0;
+
+    const chunkSize = Math.min(size, 65536);
+    const buf = Buffer.allocUnsafe(chunkSize);
+    const counter = createJsonlMessageLineCounter();
+    let offset = 0;
+
+    const fh = await fsp.open(filePath, 'r');
+    try {
+      while (offset < size) {
+        const { bytesRead } = await fh.read(
+          buf,
+          0,
+          Math.min(chunkSize, size - offset),
+          offset,
+        );
+        if (bytesRead <= 0) break;
+        counter.feed(buf, bytesRead);
+        offset += bytesRead;
+      }
+    } finally {
+      await fh.close();
+    }
+
+    return counter.finish();
+  } catch {
+    return 0;
+  }
+}
+
+function resolveChosenChatLastMessageIso({
+  chosenFile = '',
+  chosenEntryMtimeMs = 0,
+  lastSendDate = '',
+  fallbackMtimeMs = 0,
+} = {}) {
+  const embeddedMs = parseEmbeddedChatStampMs(chosenFile);
+  const parsedSendMs = parseChatSendDateMs(lastSendDate);
+  let resolvedMs;
+
+  if (parsedSendMs > 0) {
+    resolvedMs = parsedSendMs;
+    if (
+      chosenEntryMtimeMs >= parsedSendMs &&
+      chosenEntryMtimeMs - parsedSendMs <= 120_000
+    ) {
+      resolvedMs = Math.max(resolvedMs, chosenEntryMtimeMs);
+    }
+  } else {
+    resolvedMs = chosenEntryMtimeMs || fallbackMtimeMs || embeddedMs || 0;
+  }
+
+  return resolvedMs > 0 ? new Date(resolvedMs).toISOString() : null;
+}
+
+function hasCompleteCachedChatStats(cachedStats) {
+  const st = cachedStats?.stats;
+  return Boolean(
+    st &&
+      typeof st.latestChatMessageCount === 'number' &&
+      st.latestChatLastMessageAt !== undefined,
+  );
+}
+
 function cleanChatRecordText(msg) {
   if (!msg || typeof msg !== 'object') return '';
   const swipes = Array.isArray(msg.swipes) ? msg.swipes : null;
@@ -332,6 +510,7 @@ const EMPTY_CHAT_SNIPPET = Object.freeze({
   preview: '',
   sender: '',
   isUser: false,
+  lastSendDate: '',
   hasMessages: false,
   hasConversation: false,
 });
@@ -409,10 +588,14 @@ function finalizeChatSnippetResult(scanState) {
     : hasChatRecordAttachment(chosenMsg)
       ? '[Attachment]'
       : '';
+  const newestSendDate = String(
+    scanState.newestMsg?.send_date ?? chosenMsg.send_date ?? '',
+  ).trim();
   return {
     preview,
     sender: String(chosenMsg.name || '').trim(),
     isUser: Boolean(chosenMsg.is_user),
+    lastSendDate: newestSendDate,
     hasMessages: scanState.messageLinesSeen > 0,
     hasConversation: Boolean(
       scanState.messageLinesSeen > 1 || scanState.sawUserMessage,
@@ -496,6 +679,8 @@ function createEmptyChatFolderStats(chatFolder) {
     chatsCount: 0,
     latestChatFile: null,
     latestChatMtime: null,
+    latestChatLastMessageAt: null,
+    latestChatMessageCount: 0,
     latestChatPreview: '',
     latestChatSender: '',
     latestChatIsUser: false,
@@ -564,8 +749,10 @@ export function getCharacterChatStats(card, options = {}) {
 
     const cacheKey = `${card.avatar || folderName}::${folderName}`;
     const cachedStats = chatFolderCache.get(cacheKey);
+    const cacheHasRowTelemetry = hasCompleteCachedChatStats(cachedStats);
     if (
       cachedStats &&
+      cacheHasRowTelemetry &&
       cachedStats.dirMtimeMs === dirStat.mtimeMs &&
       cachedStats.rememberedFile === preferredRemembered &&
       cachedStats.preferredCardChat === preferredCardChat
@@ -612,7 +799,7 @@ export function getCharacterChatStats(card, options = {}) {
     }
 
     const cacheSignature = `${entries.length}:${latestFile || ''}:${latestMtime}:${latestSize}:${totalBytes}:${preferredRemembered}:${preferredCardChat}`;
-    if (cachedStats && cachedStats.signature === cacheSignature) {
+    if (cachedStats && cacheHasRowTelemetry && cachedStats.signature === cacheSignature) {
       cachedStats.dirMtimeMs = dirStat.mtimeMs;
       cachedStats.latestFile = latestFile;
       cachedStats.latestFileMtimeMs = latestMtime;
@@ -674,11 +861,26 @@ export function getCharacterChatStats(card, options = {}) {
       }
     }
 
+    const chosenEntry = chosenFile ? findEntryMetaByName(entryMeta, chosenFile) : null;
+    const latestChatMessageCount = chosenEntry
+      ? countJsonlMessagesSync(path.join(dirPath, chosenEntry.name), chosenEntry.size)
+      : 0;
+    const latestChatLastMessageAt = chosenFile
+      ? resolveChosenChatLastMessageIso({
+          chosenFile,
+          chosenEntryMtimeMs: chosenEntry?.mtimeMs || 0,
+          lastSendDate: latestSnippet.lastSendDate,
+          fallbackMtimeMs: latestMtime,
+        })
+      : null;
+
     const stats = {
       chatFolder: folderName,
       chatsCount: entries.length,
       latestChatFile: chosenFile,
       latestChatMtime: latestMtime ? new Date(latestMtime).toISOString() : null,
+      latestChatLastMessageAt,
+      latestChatMessageCount,
       latestChatPreview: latestSnippet.preview,
       latestChatSender: latestSnippet.sender,
       latestChatIsUser: latestSnippet.isUser,
@@ -807,8 +1009,10 @@ async function getCharacterChatStatsAsync(
 
     const cacheKey = `${cardCore.avatar || folderName}::${folderName}`;
     const cachedStats = chatFolderCache.get(cacheKey);
+    const cacheHasRowTelemetry = hasCompleteCachedChatStats(cachedStats);
     if (
       cachedStats &&
+      cacheHasRowTelemetry &&
       cachedStats.dirMtimeMs === dirStat.mtimeMs &&
       cachedStats.rememberedFile === preferredRemembered &&
       cachedStats.preferredCardChat === preferredCardChat
@@ -860,7 +1064,7 @@ async function getCharacterChatStatsAsync(
     }
 
     const cacheSignature = `${entries.length}:${latestFile || ''}:${latestMtime}:${latestSize}:${totalBytes}:${preferredRemembered}:${preferredCardChat}`;
-    if (cachedStats && cachedStats.signature === cacheSignature) {
+    if (cachedStats && cacheHasRowTelemetry && cachedStats.signature === cacheSignature) {
       cachedStats.dirMtimeMs = dirStat.mtimeMs;
       cachedStats.latestFile = latestFile;
       cachedStats.latestFileMtimeMs = latestMtime;
@@ -890,11 +1094,26 @@ async function getCharacterChatStatsAsync(
       readEntrySnippetAsync,
     );
 
+    const chosenEntry = chosenFile ? findEntryMetaByName(entryMeta, chosenFile) : null;
+    const latestChatMessageCount = chosenEntry
+      ? await countJsonlMessagesAsync(path.join(dirPath, chosenEntry.name), chosenEntry.size)
+      : 0;
+    const latestChatLastMessageAt = chosenFile
+      ? resolveChosenChatLastMessageIso({
+          chosenFile,
+          chosenEntryMtimeMs: chosenEntry?.mtimeMs || 0,
+          lastSendDate: latestSnippet.lastSendDate,
+          fallbackMtimeMs: latestMtime,
+        })
+      : null;
+
     const stats = {
       chatFolder: folderName,
       chatsCount: entries.length,
       latestChatFile: chosenFile,
       latestChatMtime: latestMtime ? new Date(latestMtime).toISOString() : null,
+      latestChatLastMessageAt,
+      latestChatMessageCount,
       latestChatPreview: latestSnippet.preview,
       latestChatSender: latestSnippet.sender,
       latestChatIsUser: latestSnippet.isUser,
@@ -1221,6 +1440,8 @@ export async function listCharacterCards() {
           chatsCount: chatStats.chatsCount,
           latestChatFile: chatStats.latestChatFile,
           latestChatMtime: chatStats.latestChatMtime,
+          latestChatLastMessageAt: chatStats.latestChatLastMessageAt,
+          latestChatMessageCount: chatStats.latestChatMessageCount,
           latestChatPreview: chatStats.latestChatPreview,
           latestChatSender: chatStats.latestChatSender,
           latestChatIsUser: chatStats.latestChatIsUser,
