@@ -12,6 +12,8 @@ import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { CharacterCardTile } from '@ui/molecules/CharacterCardTile/CharacterCardTile.jsx';
+import { InlineEditableTitle } from '@ui/molecules/InlineEditableTitle/InlineEditableTitle.jsx';
+import { EmptyState } from '@ui/molecules/EmptyState/EmptyState.jsx';
 import { BottomSheet } from '@ui/organisms/BottomSheet/BottomSheet.jsx';
 import { useVirtualWindow } from '@core/hooks/useVirtualWindow.js';
 import { computeSlotDisplacement, computeDropSlotBox } from './PinnedSection.jsx';
@@ -357,7 +359,12 @@ export function FolderPopover({
           })}
 
           {members.length === 0 && (
-            <div className="bb-pinned-empty">This folder is empty.</div>
+            <EmptyState
+              compact
+              icon={activeFolder.type === 'tag-folder' ? 'tags' : 'folder'}
+              title="Folder is empty"
+              description="Drag character cards onto this folder to add them."
+            />
           )}
         </div>
         <ScrollIndicator
@@ -380,20 +387,14 @@ export function FolderPopover({
         bodyClassName="bb-folder-popover-sheet__body"
         headerActions={
           activeFolder.type === 'folder' && onRenameFolder ? (
-            <input
-              type="text"
-              className="bb-folder-title-input bb-folder-title-input--sheet"
-              aria-label="Folder name"
-              defaultValue={activeFolder.name}
-              key={`${activeFolder.id}:${activeFolder.name}`}
-              onPointerDown={(e) => e.stopPropagation()}
-              onBlur={(e) => onRenameFolder(activeFolder.id, e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                }
-              }}
+            <InlineEditableTitle
+              size="sm"
+              value={activeFolder.name}
+              placeholder="Folder"
+              maxLength={40}
+              editTooltip="Tap to rename folder"
+              onChange={(nextName) => onRenameFolder(activeFolder.id, nextName)}
+              className="bb-folder-popover-inline-title"
             />
           ) : null
         }
@@ -422,25 +423,17 @@ export function FolderPopover({
         <Icon
           name={activeFolder.type === 'tag-folder' ? 'tags' : 'folder'}
           size={14}
-          style={{ color: 'var(--bb-ink-accent)', flexShrink: 0 }}
+          style={{ color: 'var(--md-sys-color-primary)', flexShrink: 0 }}
         />
         {activeFolder.type === 'folder' && onRenameFolder ? (
-          <input
-            type="text"
-            className="bb-folder-title-input"
-            aria-label="Folder name"
-            defaultValue={activeFolder.name}
-            key={`${activeFolder.id}:${activeFolder.name}`}
-            onBlur={(e) => onRenameFolder?.(activeFolder.id, e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                e.currentTarget.blur();
-              } else if (e.key === 'Escape') {
-                e.preventDefault();
-                onClose?.();
-              }
-            }}
+          <InlineEditableTitle
+            size="sm"
+            value={activeFolder.name}
+            placeholder="Folder"
+            maxLength={40}
+            editTooltip="Click to rename folder"
+            onChange={(nextName) => onRenameFolder?.(activeFolder.id, nextName)}
+            className="bb-folder-popover-inline-title"
           />
         ) : (
           <span className="bb-folder-title-label" title={activeFolder.name}>

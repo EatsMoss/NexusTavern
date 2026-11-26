@@ -108,6 +108,152 @@ export function filterCards(cards = [], { query = '', chipState = {}, tagNameByI
 }
 
 /**
+ * Filters Pinned entries (`item`, `folder`, `tag-folder`) using the exact same
+ * free-text search (`matchesTextQuery`), OR/AND/NOT tag chips (`chipState`), and
+ * top category filter (`scenarios` / `groups` / `tags` when `isSplitMode` is active).
+ *
+ * Returns the original `entries` reference in O(1) when no filter is active.
+ */
+export function filterPinnedEntries(
+  entries = [],
+  {
+    query = '',
+    chipState = {},
+    entityFilter = 'scenarios',
+    isSplitMode = false,
+    tagNameById = null,
+  } = {},
+) {
+  const trimmedQuery = String(query || '').trim();
+  const parsedChips = splitTagChips(chipState);
+  const hasChips =
+    parsedChips.or.length > 0 ||
+    parsedChips.and.length > 0 ||
+    parsedChips.not.length > 0;
+  const splitEntity =
+    isSplitMode && (entityFilter === 'groups' || entityFilter === 'tags')
+      ? entityFilter
+      : 'all';
+
+  if (!trimmedQuery && !hasChips && splitEntity === 'all') {
+    return entries;
+  }
+
+  const cardMatchesConstraints = (card) => {
+    if (!card) return false;
+    if (splitEntity === 'groups' && !card.isGroup) return false;
+    if (hasChips && !matchesSplitTagChips(card.tagIds || card.tags || [], parsedChips)) {
+      return false;
+    }
+    return true;
+  };
+
+  const out = [];
+
+  for (const entry of entries) {
+    if (!entry) continue;
+
+    if (entry.type === 'item') {
+      if (splitEntity === 'tags') continue;
+      const card = entry.card;
+      if (!cardMatchesConstraints(card)) continue;
+      if (trimmedQuery && !matchesTextQuery(card, trimmedQuery, tagNameById)) continue;
+      out.push(entry);
+      continue;
+    }
+
+    if (entry.type === 'folder') {
+      if (splitEntity === 'tags') continue;
+      const constrainedItems = (entry.items || []).filter(cardMatchesConstraints);
+      if (constrainedItems.length === 0) continue;
+
+      if (!trimmedQuery) {
+        out.push(
+          constrainedItems.length === (entry.items || []).length
+            ? entry
+            : { ...entry, items: constrainedItems },
+        );
+        continue;
+      }
+
+      if (matchesSearch(entry.name || '', trimmedQuery)) {
+        out.push(
+          constrainedItems.length === (entry.items || []).length
+            ? entry
+            : { ...entry, items: constrainedItems },
+        );
+        continue;
+      }
+
+      const matchedItems = constrainedItems.filter((m) =>
+        matchesTextQuery(m, trimmedQuery, tagNameById),
+      );
+      if (matchedItems.length > 0) {
+        out.push({ ...entry, items: matchedItems });
+      }
+      continue;
+    }
+
+    if (entry.type === 'tag-folder') {
+      if (splitEntity === 'groups') continue;
+      const folderTagId = String(entry.tagId ?? '');
+      if (hasChips && parsedChips.not.includes(folderTagId)) continue;
+
+      const folderNameMatches = trimmedQuery
+        ? matchesSearch(entry.name || '', trimmedQuery)
+        : true;
+
+      if (splitEntity === 'tags') {
+        if (folderNameMatches) {
+          out.push(entry);
+        } else {
+          const matchedByMember = (entry.items || []).filter((m) =>
+            matchesTextQuery(m, trimmedQuery, tagNameById),
+          );
+          if (matchedByMember.length > 0) {
+            out.push({ ...entry, items: matchedByMember });
+          }
+        }
+        continue;
+      }
+
+      const constrainedItems = hasChips
+        ? (entry.items || []).filter((m) =>
+            matchesSplitTagChips(m.tagIds || m.tags || [], parsedChips),
+          )
+        : entry.items || [];
+
+      if (hasChips && constrainedItems.length === 0 && !parsedChips.or.includes(folderTagId) && !parsedChips.and.includes(folderTagId)) {
+        continue;
+      }
+
+      if (!trimmedQuery) {
+        out.push(
+          constrainedItems.length === (entry.items || []).length
+            ? entry
+            : { ...entry, items: constrainedItems },
+        );
+      } else if (folderNameMatches) {
+        out.push(
+          constrainedItems.length === (entry.items || []).length
+            ? entry
+            : { ...entry, items: constrainedItems },
+        );
+      } else {
+        const matchedItems = constrainedItems.filter((m) =>
+          matchesTextQuery(m, trimmedQuery, tagNameById),
+        );
+        if (matchedItems.length > 0) {
+          out.push({ ...entry, items: matchedItems });
+        }
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
  * Counts how many cards carry each tag, so the picker can show a badge per tag.
  * Returns a `{ [tagId]: count }` map.
  */

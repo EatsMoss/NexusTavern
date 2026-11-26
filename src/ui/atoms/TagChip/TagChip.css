@@ -87,42 +87,37 @@
   background-color: var(--bb-page-card-hover);
 }
 
-/* Filter states: OR include (green), AND require (blue), NOT exclude (red) */
+/* Filter states: OR include (success), AND require (primary), NOT exclude (error) */
 .bb-tag-chip--or {
-  border-color: color-mix(in srgb, #4caf7d 45%, var(--bb-page-border-mid));
+  border-color: color-mix(in srgb, var(--md-sys-color-success) 42%, var(--bb-page-border-mid));
 }
 .bb-tag-chip--or .bb-tag-chip__bar,
 .bb-tag-chip--or .bb-tag-chip__prefix {
-  background-color: #4caf7d;
-  color: #0d1f16;
+  background-color: var(--md-sys-color-success);
+  color: var(--md-sys-color-on-success);
   padding: 0 2px;
 }
 
 .bb-tag-chip--and {
-  border-color: color-mix(in srgb, #5b8def 45%, var(--bb-page-border-mid));
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 45%, var(--bb-page-border-mid));
 }
 .bb-tag-chip--and .bb-tag-chip__bar,
 .bb-tag-chip--and .bb-tag-chip__prefix {
-  background-color: #5b8def;
-  color: #0c1526;
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
   padding: 0 2px;
 }
 
 .bb-tag-chip--not {
-  border-color: color-mix(in srgb, #e2685f 45%, var(--bb-page-border-mid));
+  border-color: color-mix(in srgb, var(--md-sys-color-error) 45%, var(--bb-page-border-mid));
 }
 .bb-tag-chip--not .bb-tag-chip__bar,
 .bb-tag-chip--not .bb-tag-chip__prefix {
-  background-color: #e2685f;
-  color: #2a0f0c;
+  background-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
   padding: 0 2px;
 }
 .bb-tag-chip--not .bb-tag-chip__label {
   text-decoration: line-through;
   opacity: 0.85;
-}
-
-[data-theme='light'] .bb-tag-chip__bar,
-[data-theme='light'] .bb-tag-chip__prefix {
-  color: #ffffff;
 }

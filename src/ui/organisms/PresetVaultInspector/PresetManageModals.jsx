@@ -164,7 +164,7 @@ export function PresetManageModals({
         onClose={() => setExportModalOpen(false)}
         title="Export Chat Completion Preset"
         subtitle={`Preset: ${currentSelectedName}`}
-        icon="download"
+        icon="fileExport"
         width={460}
         footer={
           <>
@@ -174,7 +174,7 @@ export function PresetManageModals({
             <Button
               variant="b1"
               emphasis="filled"
-              icon="download"
+              icon="fileExport"
               onClick={() => {
                 onExportPreset?.(currentCategory, currentSelectedName, exportWithConnection);
                 setExportModalOpen(false);

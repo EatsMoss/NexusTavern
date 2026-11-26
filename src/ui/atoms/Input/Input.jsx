@@ -9,6 +9,7 @@ export function Input({
   size = 'md',
   className = '',
   id,
+  inputRef,
   onWheel,
   ...rest
 }) {
@@ -26,6 +27,7 @@ export function Input({
   const content = (
     <div className="bb-m3-input-wrap">
       <input
+        ref={inputRef}
         id={id}
         onWheel={handleWheel}
         className={`bb-m3-input ${size === 'sm' ? 'bb-m3-input--sm' : ''} ${className}`.trim()}

@@ -1,18 +1,18 @@
 import React, { useMemo, useRef } from 'react';
 import {
+  Button,
   ToggleGroup,
   PopoverSheet,
   IconToggleButton,
   CharacterCardTile,
   CharacterCardRow,
-  KebabMenu,
-  SafeImage,
+  FolderTile,
+  EmptyState,
   ProgressIndicator,
   ScrollIndicator,
   Skeleton,
   SkeletonListRow,
 } from '@ui/index.js';
-import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { useVirtualWindow } from '@core/hooks/useVirtualWindow.js';
 import { filterCards, sortCards, countCardsByTag } from './tagFilters.js';
 import './CharacterGallery.css';
@@ -31,6 +31,7 @@ export function CharacterGallery({
   visibleGroups: externalVisibleGroups = null,
   tags = [],
   pinnedEntries = [],
+  visiblePinnedCount: externalVisiblePinnedCount = null,
   gallery,
   gridStyle: externalGridStyle,
   selectedId,
@@ -38,12 +39,16 @@ export function CharacterGallery({
   multiSelectedIds = [],
   onToggleMultiSelect,
   onToggleMultiSelectMode,
+  onTriggerImportFiles,
+  onOpenCreateModal,
+  onOpenCreateGroup,
+  onStartCreateTag,
+  onResetFilters,
   onSelect,
   onOpen,
   onTogglePin,
   openTagFolderId = null,
   onOpenTag,
-  onToggleTagHidden: _onToggleTagHidden,
   onStartPointerDrag,
   dragState = null,
   hiddenTagIds = [],
@@ -153,23 +158,10 @@ export function CharacterGallery({
     return list;
   }, [tags, query, sortMode]);
 
-  const visiblePinnedCount = useMemo(() => {
-    if (!isPinnedMode) return pinnedEntries.length;
-    const q = String(query || '').trim().toLowerCase();
-    if (!q) return pinnedEntries.length;
-    return pinnedEntries.filter((entry) => {
-      if (entry.type === 'folder' || entry.type === 'tag-folder') {
-        if (String(entry.name || '').toLowerCase().includes(q)) return true;
-        return (entry.items || []).some((m) => String(m?.name || '').toLowerCase().includes(q));
-      }
-      const c = entry.card;
-      if (!c) return false;
-      return (
-        String(c.name || '').toLowerCase().includes(q) ||
-        String(c.creator || '').toLowerCase().includes(q)
-      );
-    }).length;
-  }, [isPinnedMode, pinnedEntries, query]);
+  const visiblePinnedCount =
+    typeof externalVisiblePinnedCount === 'number'
+      ? externalVisiblePinnedCount
+      : pinnedEntries.length;
 
   const totalShown = isPinnedMode
     ? visiblePinnedCount
@@ -260,17 +252,52 @@ export function CharacterGallery({
         : 'All';
   const countReadout =
     totalShown !== baseCount ? `${totalShown} / ${baseCount}` : `${baseCount}`;
+  const isFilteredSubset = totalShown !== baseCount;
+  const unifiedSubtitle = isFilteredSubset
+    ? `Showing ${totalShown} of ${baseCount}`
+    : isPinnedMode
+      ? 'Custom order · drag to arrange'
+      : sortMode === 'az'
+        ? 'Alphabetical (A–Z)'
+        : 'Sorted by recent';
 
   return (
     <div className="bb-char-gallery">
       <div className="bb-char-gallery__chrome" ref={chromeRef}>
         <div className="bb-char-gallery__section-header">
-          <span className="bb-char-gallery__section-title">
-            <span>{sectionLabel}</span>
-            <span className="bb-char-gallery__section-count">({countReadout})</span>
-          </span>
+          <div className="bb-char-gallery__section-meta">
+            {isSplitMode ? (
+              <span className="bb-char-gallery__section-title">
+                <span>{sectionLabel}</span>
+                <span className="bb-char-gallery__section-count">({countReadout})</span>
+              </span>
+            ) : (
+              <span
+                className={[
+                  'bb-char-gallery__section-subtitle',
+                  isFilteredSubset ? 'bb-char-gallery__section-subtitle--filtered' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {unifiedSubtitle}
+              </span>
+            )}
+          </div>
 
           <div className="bb-char-gallery__header-actions">
+            {entityFilter !== 'groups' && entityFilter !== 'tags' && onTriggerImportFiles && (
+              <IconToggleButton
+                variant="ghost"
+                size="sm"
+                icon="fileImport"
+                active={false}
+                label="Import cards"
+                tooltip="Import cards (.png / .json)"
+                onToggle={() => onTriggerImportFiles()}
+              />
+            )}
+
             {entityFilter !== 'tags' && onToggleMultiSelectMode && (
               <IconToggleButton
                 variant="ghost"
@@ -288,12 +315,12 @@ export function CharacterGallery({
             )}
 
             <PopoverSheet
-              icon="filter"
+              icon="sliders"
               size="sm"
               ghostTrigger
               align="right"
               title="View & Sort"
-              width={212}
+              width={224}
               popoverClassName="bb-char-gallery__view-popover"
               activeIndicator={
                 (!isPinnedMode && sortMode !== 'recent') ||
@@ -418,21 +445,64 @@ export function CharacterGallery({
           style={virtualContainerStyle}
         >
           {slicedGroups.map((groupItem) => {
-            const CardComponent = isListMode ? CharacterCardRow : CharacterCardTile;
+            const isDraggingGroup =
+              dragState?.active &&
+              dragState.sourceOrigin === 'all' &&
+              dragState.draggedCard?.id === groupItem.id;
             return (
-              <CardComponent
+              <div
                 key={groupItem.id}
-                item={groupItem}
-                userName={userName}
-                showPinBadge={true}
-                selected={groupItem.id === selectedId}
-                multiSelectActive={multiSelectActive}
-                multiSelected={multiSelectedSet.has(groupItem.id)}
-                onToggleMultiSelect={onToggleMultiSelect}
-                onSelect={onSelect}
-                onOpen={onOpen}
-                kebabItemsFor={kebabItemsFor}
-              />
+                className={`bb-char-gallery__item ${isDraggingGroup ? 'is-dragging-source' : ''}`.trim()}
+                onPointerDown={(e) => {
+                  if (
+                    e.target.closest(
+                      '.bb-char-tile__actions, .bb-char-tile__pin--btn, .bb-char-row__actions, .bb-kebab-menu',
+                    )
+                  ) {
+                    return;
+                  }
+                  if (multiSelectActive || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                  onStartPointerDrag?.(e, {
+                    sourceOrigin: 'all',
+                    sourceType: 'item',
+                    fromRow: isListMode,
+                    card: groupItem,
+                    onClick: () => onSelect?.(groupItem.id),
+                    onDoubleClick: () => {
+                      onSelect?.(groupItem.id);
+                      onOpen?.(groupItem.id);
+                    },
+                  });
+                }}
+              >
+                {isListMode ? (
+                  <CharacterCardRow
+                    item={groupItem}
+                    userName={userName}
+                    showPinBadge={true}
+                    selected={groupItem.id === selectedId}
+                    multiSelectActive={multiSelectActive}
+                    multiSelected={multiSelectedSet.has(groupItem.id)}
+                    onToggleMultiSelect={onToggleMultiSelect}
+                    onSelect={onSelect}
+                    onOpen={onOpen}
+                    kebabItemsFor={kebabItemsFor}
+                  />
+                ) : (
+                  <CharacterCardTile
+                    item={groupItem}
+                    showPinBadge={true}
+                    selected={groupItem.id === selectedId}
+                    multiSelectActive={multiSelectActive}
+                    multiSelected={multiSelectedSet.has(groupItem.id)}
+                    onToggleMultiSelect={onToggleMultiSelect}
+                    onSelect={onSelect}
+                    onOpen={onOpen}
+                    onTogglePin={onTogglePin}
+                    kebabItemsFor={kebabItemsFor}
+                  />
+                )}
+              </div>
             );
           })}
           {loading && visibleGroups.length === 0 && (
@@ -451,10 +521,34 @@ export function CharacterGallery({
             </>
           )}
           {visibleGroups.length === 0 && !loading && (
-            <div className="bb-char-gallery__empty">
-              No group chats yet. Group definitions live in{' '}
-              <code>data/default-user/groups</code>.
-            </div>
+            <EmptyState
+              icon="users"
+              title={groups.length === 0 ? 'No group scenarios yet' : 'No matching groups'}
+              description={
+                groups.length === 0
+                  ? 'Combine multiple characters into a shared group scenario.'
+                  : 'No group scenarios match the current search and tag filters.'
+              }
+              actions={
+                groups.length === 0 ? (
+                  onOpenCreateGroup ? (
+                    <Button
+                      variant="b1"
+                      emphasis="filled"
+                      size="sm"
+                      icon="users"
+                      onClick={onOpenCreateGroup}
+                    >
+                      Create Group
+                    </Button>
+                  ) : null
+                ) : onResetFilters ? (
+                  <Button variant="b2" size="sm" icon="close" onClick={onResetFilters}>
+                    Reset filters
+                  </Button>
+                ) : null
+              }
+            />
           )}
         </div>
       ) : entityFilter === 'tags' ? (
@@ -472,29 +566,24 @@ export function CharacterGallery({
             const isOpenTagFolder =
               openTagFolderId != null && String(openTagFolderId) === String(tag.id);
             const tagKebabItems = kebabItemsForTagFolder ? kebabItemsForTagFolder(tag) : [];
+            const cardCount = tagCounts[String(tag.id)] || 0;
             return (
-              <div
+              <FolderTile
                 key={tag.id}
-                role="button"
-                tabIndex={0}
-                data-bb-folder-trigger-key={`all:tag:${tag.id}`}
-                className={[
-                  'bb-tag-folder',
-                  isHidden ? 'is-hidden' : '',
-                  isOpenTagFolder ? 'is-open' : '',
-                  isDraggingTag ? 'is-dragging-source' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                title={`${tagCounts[String(tag.id)] || 0} cards · click to open folder · drag to pin`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onOpenTag?.(String(tag.id));
-                  }
-                }}
+                name={tag.name}
+                icon="tags"
+                items={previewMembers}
+                count={cardCount}
+                open={isOpenTagFolder}
+                hidden={isHidden}
+                isDragging={isDraggingTag}
+                kebabItems={tagKebabItems}
+                kebabTitle="Tag folder actions"
+                triggerKey={`all:tag:${tag.id}`}
+                title={`${cardCount} cards · click to open folder · drag to pin`}
+                onClick={() => onOpenTag?.(String(tag.id))}
                 onPointerDown={(e) => {
-                  if (e.target.closest('.bb-tag-folder__actions, .bb-kebab-menu')) return;
+                  if (e.target.closest('.bb-folder-tile__actions, .bb-kebab-menu')) return;
                   onStartPointerDrag?.(e, {
                     sourceOrigin: 'all-tag',
                     sourceType: 'tag-folder',
@@ -509,43 +598,7 @@ export function CharacterGallery({
                     onClick: () => onOpenTag?.(String(tag.id)),
                   });
                 }}
-              >
-                {isHidden ? (
-                  <span className="bb-tag-folder__hidden-overlay" title="Hidden tag">
-                    <Icon name="eyeSlash" size={20} />
-                  </span>
-                ) : (
-                  <span className="bb-tag-folder__grid">
-                    {[0, 1, 2, 3].map((slot) => {
-                      const member = previewMembers[slot];
-                      return (
-                        <span key={slot} className="bb-tag-folder__cell">
-                          {member ? (
-                            <SafeImage
-                              src={member.thumbnailUrl || member.avatarUrl}
-                              alt={member.name}
-                              loading="lazy"
-                              draggable={false}
-                              className="bb-tag-folder__img"
-                              fallback={<span>{member.initials || member.name?.[0]}</span>}
-                            />
-                          ) : null}
-                        </span>
-                      );
-                    })}
-                  </span>
-                )}
-                <span className="bb-tag-folder__name">
-                  <Icon name="tags" size={11} style={{ color: 'var(--bb-ink-accent)' }} />
-                  {tag.name}
-                </span>
-                <span className="bb-tag-folder__count">{tagCounts[String(tag.id)] || 0}</span>
-                {tagKebabItems.length > 0 && (
-                  <div className="bb-tag-folder__actions">
-                    <KebabMenu size="sm" title="Tag folder actions" items={tagKebabItems} />
-                  </div>
-                )}
-              </div>
+              />
             );
           })}
           {loading && visibleTags.length === 0 &&
@@ -556,10 +609,35 @@ export function CharacterGallery({
                 style={{ aspectRatio: '2 / 3' }}
               />
             ))}
-          {tags.length === 0 && !loading && (
-            <div className="bb-char-gallery__empty">
-              No tags yet. Create one from the tag filter button in the All view.
-            </div>
+          {visibleTags.length === 0 && !loading && (
+            <EmptyState
+              icon="tags"
+              title={tags.length === 0 ? 'No tags yet' : 'No matching tags'}
+              description={
+                tags.length === 0
+                  ? 'Organize your character library with custom tags and smart tag folders.'
+                  : 'No tags match your current search.'
+              }
+              actions={
+                tags.length === 0 ? (
+                  onStartCreateTag ? (
+                    <Button
+                      variant="b1"
+                      emphasis="filled"
+                      size="sm"
+                      icon="plus"
+                      onClick={onStartCreateTag}
+                    >
+                      Create Tag
+                    </Button>
+                  ) : null
+                ) : onResetFilters ? (
+                  <Button variant="b2" size="sm" icon="close" onClick={onResetFilters}>
+                    Clear search
+                  </Button>
+                ) : null
+              }
+            />
           )}
         </div>
       ) : (
@@ -579,7 +657,7 @@ export function CharacterGallery({
                 onPointerDown={(e) => {
                   if (
                     e.target.closest(
-                      '.bb-char-tile__actions, .bb-char-row__actions, .bb-kebab-menu',
+                      '.bb-char-tile__actions, .bb-char-tile__pin--btn, .bb-char-row__actions, .bb-kebab-menu',
                     )
                   ) {
                     return;
@@ -642,9 +720,47 @@ export function CharacterGallery({
             </>
           )}
           {visibleCards.length === 0 && !loading && (
-            <div className="bb-char-gallery__empty">
-              No cards match the current search and tag filters.
-            </div>
+            <EmptyState
+              icon={cards.length === 0 ? 'cardPortraitPlus' : 'search'}
+              title={cards.length === 0 ? 'Your library is empty' : 'No matching characters'}
+              description={
+                cards.length === 0
+                  ? 'Create a new character or drop .png / .json cards anywhere in this panel.'
+                  : 'No cards match your current search and tag filters.'
+              }
+              actions={
+                cards.length === 0 ? (
+                  <>
+                    {onOpenCreateModal && (
+                      <Button
+                        variant="b1"
+                        emphasis="filled"
+                        size="sm"
+                        icon="plus"
+                        onClick={() => onOpenCreateModal('create')}
+                      >
+                        Create Character
+                      </Button>
+                    )}
+                    {onTriggerImportFiles && (
+                      <Button
+                        variant="b1"
+                        emphasis="tonal"
+                        size="sm"
+                        icon="fileImport"
+                        onClick={onTriggerImportFiles}
+                      >
+                        Import Cards
+                      </Button>
+                    )}
+                  </>
+                ) : onResetFilters ? (
+                  <Button variant="b2" size="sm" icon="close" onClick={onResetFilters}>
+                    Reset filters
+                  </Button>
+                ) : null
+              }
+            />
           )}
         </div>
       )}

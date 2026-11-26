@@ -942,7 +942,7 @@ export function useChatWorkspace({
       const exported = await downloadCharacterChatsZip(selectedCardId);
       pushToast({
         variant: 'success',
-        icon: 'download',
+        icon: 'fileExport',
         message: `Exported ${exported.count || 0} chat${exported.count === 1 ? '' : 's'} (${exported.fileName})`,
       });
     } catch (err) {
@@ -999,7 +999,7 @@ export function useChatWorkspace({
           res?.skippedCount > 0 ? ` (${res.skippedCount} skipped)` : '';
         pushToast({
           variant: 'success',
-          icon: 'upload',
+          icon: 'fileImport',
           message: `Imported ${count} chat${count === 1 ? '' : 's'}${skippedNote}`,
         });
       } catch (err) {

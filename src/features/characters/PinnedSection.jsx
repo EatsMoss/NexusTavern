@@ -1,28 +1,12 @@
 import React, { useMemo, useRef } from 'react';
+import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
-import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { CharacterCardTile } from '@ui/molecules/CharacterCardTile/CharacterCardTile.jsx';
-import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
+import { FolderTile } from '@ui/molecules/FolderTile/FolderTile.jsx';
+import { EmptyState } from '@ui/molecules/EmptyState/EmptyState.jsx';
 import { FolderPopover } from './FolderPopover.jsx';
 import './PinnedSection.css';
-
-function renderMiniPreviewCell(member, key, extraClass = '') {
-  return (
-    <div key={key} className={`bb-folder-mini-cell ${extraClass}`.trim()}>
-      {member ? (
-        <SafeImage
-          src={member.thumbnailUrl || member.avatarUrl}
-          alt={member.name}
-          loading="lazy"
-          draggable={false}
-          className="bb-folder-mini-img"
-          fallback={<span>{member.initials || member.name?.[0] || 'CH'}</span>}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 /**
  * Computes the 2D translation `translate3d(dx, dy, 0)` for tile `index`
@@ -111,7 +95,10 @@ export function computeDropSlotBox(dragHover, slotMetrics) {
 }
 export function PinnedSection({
   entries = [],
-  query = '',
+  filteredEntries = null,
+  entityFilter = 'scenarios',
+  isSplitMode = false,
+  onResetFilters,
   showHeader = false,
   selectedId,
   openFolderId,
@@ -146,49 +133,69 @@ export function PinnedSection({
     [multiSelectedIds],
   );
 
-  const trimmedQuery = String(query || '').trim().toLowerCase();
-  const displayedEntries = useMemo(() => {
-    if (!trimmedQuery) return entries;
-    return entries.filter((entry) => {
-      if (entry.type === 'folder' || entry.type === 'tag-folder') {
-        if (String(entry.name || '').toLowerCase().includes(trimmedQuery)) return true;
-        return (entry.items || []).some((m) =>
-          String(m?.name || '').toLowerCase().includes(trimmedQuery),
-        );
-      }
-      const c = entry.card;
-      if (!c) return false;
-      return (
-        String(c.name || '').toLowerCase().includes(trimmedQuery) ||
-        String(c.creator || '').toLowerCase().includes(trimmedQuery)
-      );
-    });
-  }, [entries, trimmedQuery]);
+  const displayedEntries = Array.isArray(filteredEntries) ? filteredEntries : entries;
+  const isFilteredSubset = displayedEntries !== entries;
 
   const activeFolder = useMemo(
     () =>
+      displayedEntries.find(
+        (e) => (e.type === 'folder' || e.type === 'tag-folder') && e.id === openFolderId,
+      ) ||
       entries.find(
         (e) => (e.type === 'folder' || e.type === 'tag-folder') && e.id === openFolderId,
-      ) || null,
-    [entries, openFolderId],
+      ) ||
+      null,
+    [displayedEntries, entries, openFolderId],
   );
 
-  const isPinnedDragActive = Boolean(dragState?.active && !trimmedQuery);
+  const isPinnedSlotDragActive = Boolean(dragState?.active && !isFilteredSubset);
+  const isExternalDropHighlight = Boolean(
+    dragState?.active && isFilteredSubset && dragState.hover?.scope === 'pinned',
+  );
   const isUnpinWarning = Boolean(
-    isPinnedDragActive && dragState.hover?.mode === 'unpin',
+    isPinnedSlotDragActive && dragState.hover?.mode === 'unpin',
   );
 
   const mainHover =
-    isPinnedDragActive && dragState.hover?.scope === 'pinned' ? dragState.hover : null;
+    isPinnedSlotDragActive && dragState.hover?.scope === 'pinned' ? dragState.hover : null;
 
   const mainDropSlotBox = computeDropSlotBox(mainHover, dragState?.pinnedMetrics);
+
+  const emptyMeta = useMemo(() => {
+    if (isSplitMode && entityFilter === 'groups' && !entries.some((e) => e.card?.isGroup || (e.items || []).some((m) => m?.isGroup))) {
+      return {
+        title: 'No pinned groups yet',
+        desc: 'Pin any group scenario via its ★ badge, ⋮ menu, or by dragging it here.',
+        canReset: false,
+      };
+    }
+    if (isSplitMode && entityFilter === 'tags' && !entries.some((e) => e.type === 'tag-folder')) {
+      return {
+        title: 'No pinned tag folders yet',
+        desc: 'Pin any tag folder from the Tags section below for quick access.',
+        canReset: false,
+      };
+    }
+    if (isFilteredSubset) {
+      return {
+        title: 'No matching pinned items',
+        desc: 'No pinned items match the current search and tag filters.',
+        canReset: true,
+      };
+    }
+    return {
+      title: 'No pinned characters yet',
+      desc: 'Star any card, use its ⋮ menu, or drag it here. Drop one card onto another to create a folder.',
+      canReset: false,
+    };
+  }, [isSplitMode, entityFilter, entries, isFilteredSubset]);
 
   return (
     <div
       ref={sectionRef}
       className={[
         'bb-pinned-section',
-        isPinnedDragActive && mainHover ? 'is-drop-active' : '',
+        (isPinnedSlotDragActive && mainHover) || isExternalDropHighlight ? 'is-drop-active' : '',
         isUnpinWarning ? 'is-unpin-warning' : '',
       ]
         .filter(Boolean)
@@ -197,8 +204,19 @@ export function PinnedSection({
       {showHeader && (
         <div className="bb-char-section-header" ref={resolvedHeaderRef}>
           <span className="bb-char-section-title">
-            <Icon name="pin" size={14} style={{ color: 'var(--bb-ink-accent)' }} />
-            Pinned ({entries.length})
+            <Icon
+              name="pin"
+              size={13}
+              style={{ color: 'var(--md-sys-color-primary)', alignSelf: 'center' }}
+            />
+            <span>Pinned</span>
+            <span className="bb-char-section-count">
+              (
+              {displayedEntries.length !== entries.length
+                ? `${displayedEntries.length} / ${entries.length}`
+                : `${entries.length}`}
+              )
+            </span>
           </span>
         </div>
       )}
@@ -208,7 +226,7 @@ export function PinnedSection({
           className={[
             'bb-pinned-grid',
             'bb-scrollbar--hidden',
-            isPinnedDragActive ? 'is-drag-active' : '',
+            isPinnedSlotDragActive ? 'is-drag-active' : '',
           ]
             .filter(Boolean)
             .join(' ')}
@@ -229,14 +247,14 @@ export function PinnedSection({
 
         {displayedEntries.map((entry, index) => {
           const isSourceTile =
-            isPinnedDragActive &&
+            isPinnedSlotDragActive &&
             dragState.sourceOrigin === 'pinned' &&
             dragState.sourceIndex === index;
 
           const isMergeTarget =
             mainHover?.mode === 'merge' && mainHover.targetIndex === index && !isSourceTile;
 
-          const displacementStyle = isPinnedDragActive
+          const displacementStyle = isPinnedSlotDragActive
             ? computeSlotDisplacement(
                 index,
                 mainHover,
@@ -250,6 +268,8 @@ export function PinnedSection({
               isMergeTarget && dragState?.draggedCard
                 ? [...members.slice(0, 3), dragState.draggedCard]
                 : members.slice(0, 4);
+            const incomingSlot =
+              isMergeTarget && dragState?.draggedCard ? Math.min(3, members.length) : -1;
             const folderKebabItems = kebabItemsForFolder ? kebabItemsForFolder(entry) : [];
 
             return (
@@ -258,7 +278,6 @@ export function PinnedSection({
                 data-bb-pinned-slot={index}
                 data-bb-slot-type={entry.type}
                 data-bb-folder-id={entry.id}
-                data-bb-folder-trigger-key={`pinned:${entry.id}`}
                 style={displacementStyle}
                 className={[
                   'bb-pinned-slot',
@@ -267,66 +286,34 @@ export function PinnedSection({
                 ]
                   .filter(Boolean)
                   .join(' ')}
-                onPointerDown={(e) => {
-                  if (e.target.closest('.bb-pinned-folder__actions, .bb-kebab-menu')) return;
-                  if (trimmedQuery) {
-                    onOpenFolder?.(entry.id);
-                    return;
-                  }
-                  onStartPointerDrag?.(e, {
-                    sourceOrigin: 'pinned',
-                    sourceType: entry.type,
-                    sourceIndex: index,
-                    folderEntry: entry,
-                    onClick: () => onOpenFolder?.(entry.id),
-                  });
-                }}
               >
-                <div
-                  className={[
-                    'bb-pinned-folder',
-                    openFolderId === entry.id ? 'is-open' : '',
-                    entry.isHidden ? 'is-hidden' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  title={`${entry.name} (${members.length})`}
-                >
-                  {entry.isHidden ? (
-                    <div className="bb-folder-hidden-overlay" title="Hidden tag">
-                      <Icon name="eyeSlash" size={20} />
-                    </div>
-                  ) : (
-                    <div className="bb-folder-mini-grid">
-                      {[0, 1, 2, 3].map((slot) => {
-                        const m = previewMembers[slot];
-                        const isIncoming =
-                          isMergeTarget &&
-                          dragState?.draggedCard &&
-                          slot === Math.min(3, members.length);
-                        return renderMiniPreviewCell(
-                          m,
-                          slot,
-                          isIncoming ? 'is-preview-incoming' : '',
-                        );
-                      })}
-                    </div>
-                  )}
-                  <span className="bb-pinned-folder__name">
-                    <Icon
-                      name={entry.type === 'tag-folder' ? 'tags' : 'folder'}
-                      size={11}
-                      style={{ color: 'var(--bb-ink-accent)' }}
-                    />
-                    {entry.name}
-                  </span>
-                  <span className="bb-pinned-folder__count">{members.length}</span>
-                  {!multiSelectActive && folderKebabItems.length > 0 && (
-                    <div className="bb-pinned-folder__actions">
-                      <KebabMenu size="sm" title="Folder actions" items={folderKebabItems} />
-                    </div>
-                  )}
-                </div>
+                <FolderTile
+                  name={entry.name}
+                  icon={entry.type === 'tag-folder' ? 'tags' : 'folder'}
+                  items={previewMembers}
+                  count={members.length}
+                  open={openFolderId === entry.id}
+                  hidden={Boolean(entry.isHidden)}
+                  incomingIndex={incomingSlot}
+                  kebabItems={folderKebabItems}
+                  hideKebab={multiSelectActive}
+                  triggerKey={`pinned:${entry.id}`}
+                  onClick={() => onOpenFolder?.(entry.id)}
+                  onPointerDown={(e) => {
+                    if (e.target.closest('.bb-folder-tile__actions, .bb-kebab-menu')) return;
+                    if (isFilteredSubset) {
+                      onOpenFolder?.(entry.id);
+                      return;
+                    }
+                    onStartPointerDrag?.(e, {
+                      sourceOrigin: 'pinned',
+                      sourceType: entry.type,
+                      sourceIndex: index,
+                      folderEntry: entry,
+                      onClick: () => onOpenFolder?.(entry.id),
+                    });
+                  }}
+                />
               </div>
             );
           }
@@ -348,9 +335,15 @@ export function PinnedSection({
                 .filter(Boolean)
                 .join(' ')}
               onPointerDown={(e) => {
-                if (e.target.closest('.bb-char-tile__actions, .bb-kebab-menu')) return;
+                if (
+                  e.target.closest(
+                    '.bb-char-tile__actions, .bb-char-tile__pin--btn, .bb-kebab-menu',
+                  )
+                ) {
+                  return;
+                }
                 if (multiSelectActive || e.ctrlKey || e.metaKey || e.shiftKey) return;
-                if (trimmedQuery) {
+                if (isFilteredSubset) {
                   onSelect?.(card.id);
                   return;
                 }
@@ -383,16 +376,14 @@ export function PinnedSection({
               {/* Live 2x2 folder morph preview when dragging another card onto the center of this card */}
               {isMergeTarget && dragState?.draggedCard && (
                 <div className="bb-temp-folder-preview">
-                  <div className="bb-folder-mini-grid">
-                    {renderMiniPreviewCell(card, 0)}
-                    {renderMiniPreviewCell(dragState.draggedCard, 1, 'is-preview-incoming')}
-                    {renderMiniPreviewCell(null, 2)}
-                    {renderMiniPreviewCell(null, 3)}
-                  </div>
-                  <span className="bb-pinned-folder__name">
-                    <Icon name="folder" size={11} style={{ color: 'var(--bb-ink-accent)' }} />
-                    New Folder
-                  </span>
+                  <FolderTile
+                    interactive={false}
+                    name="New Folder"
+                    icon="folder"
+                    items={[card, dragState.draggedCard]}
+                    count={2}
+                    incomingIndex={1}
+                  />
                 </div>
               )}
             </div>
@@ -400,11 +391,19 @@ export function PinnedSection({
         })}
 
         {displayedEntries.length === 0 && (
-          <div className="bb-pinned-empty">
-            {trimmedQuery
-              ? 'No pinned cards or folders match your search.'
-              : 'Star any card in All or drag a card onto ★ Pinned — drop one card onto another to create a folder.'}
-          </div>
+          <EmptyState
+            compact={showHeader}
+            icon="pin"
+            title={emptyMeta.title}
+            description={emptyMeta.desc}
+            actions={
+              emptyMeta.canReset && onResetFilters ? (
+                <Button variant="b2" size="sm" icon="close" onClick={onResetFilters}>
+                  Reset filters
+                </Button>
+              ) : null
+            }
+          />
         )}
         </div>
         <ScrollIndicator scrollRef={resolvedGridRef} className="bb-scroll-indicator--panel" />

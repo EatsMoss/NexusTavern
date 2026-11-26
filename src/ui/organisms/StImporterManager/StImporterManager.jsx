@@ -223,7 +223,7 @@ export function StImporterManager({
       {onBack ? (
         <PanelScreenHeader
           title="SillyTavern Importer"
-          icon="download"
+          icon="fileImport"
           backLabel={backLabel}
           onBack={onBack}
           badge={
@@ -242,7 +242,7 @@ export function StImporterManager({
       ) : (
       <div className="bb-sti-sheet__header" onClick={handleHeaderClick}>
         <div className="bb-sti-sheet__title-group">
-          <Icon name="download" size={17} className="bb-sti-sheet__title-icon" />
+          <Icon name="fileImport" size={17} className="bb-sti-sheet__title-icon" />
           <span>SillyTavern Importer</span>
           <span
             className={`bb-sti-sheet__badge ${
@@ -504,7 +504,7 @@ export function StImporterManager({
                   size="md"
                   pill
                   fullWidth
-                  icon="download"
+                  icon="fileImport"
                   disabled={!canSubmitImport}
                   onClick={() => onStartImport?.()}
                 >

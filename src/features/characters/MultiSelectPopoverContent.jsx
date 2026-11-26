@@ -1,5 +1,5 @@
 import React from 'react';
-import { Icon, OverlayScrollArea } from '@ui/index.js';
+import { Button, Icon, Input, OverlayScrollArea } from '@ui/index.js';
 
 /**
  * Renders the M3 sub-popover body (`folder` | `tags` | `export`) inside `CharacterTome`'s
@@ -33,34 +33,35 @@ export function MultiSelectPopoverContent({
             <Icon name="folderPlus" size={14} />
             <span>Move to folder · {selectedCount} selected</span>
           </span>
-          <button
-            type="button"
-            className="bb-m3-ms-pop__close"
+          <Button
+            variant="b2"
+            size="sm"
+            icon="close"
             title="Close"
+            aria-label="Close"
             onClick={onClose}
-          >
-            <Icon name="close" size={13} />
-          </button>
+          />
         </div>
 
         <div className="bb-m3-ms-pop__input-row">
-          <input
-            type="text"
-            className="bb-m3-ms-pop__input"
+          <Input
+            size="sm"
             value={folderInput}
             placeholder="New folder name..."
             maxLength={40}
             onChange={(e) => onChangeFolderInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && folderInput.trim()) {
                 e.preventDefault();
                 onMoveToFolder(null, folderInput);
               }
             }}
           />
-          <button
-            type="button"
-            className="bb-m3-ms-pop__btn"
+          <Button
+            variant="b1"
+            emphasis={folderInput.trim() ? 'filled' : 'tonal'}
+            size="sm"
+            icon="plus"
             disabled={!folderInput.trim()}
             title={
               selectedCount < 2
@@ -69,9 +70,8 @@ export function MultiSelectPopoverContent({
             }
             onClick={() => onMoveToFolder(null, folderInput)}
           >
-            <Icon name="plus" size={13} />
-            <span>Create</span>
-          </button>
+            Create
+          </Button>
         </div>
 
         {userFolders.length > 0 ? (
@@ -115,14 +115,14 @@ export function MultiSelectPopoverContent({
             <Icon name="tags" size={14} />
             <span>Manage tags · {charCount} selected</span>
           </span>
-          <button
-            type="button"
-            className="bb-m3-ms-pop__close"
+          <Button
+            variant="b2"
+            size="sm"
+            icon="close"
             title="Close"
+            aria-label="Close"
             onClick={onClose}
-          >
-            <Icon name="close" size={13} />
-          </button>
+          />
         </div>
 
         {charCount === 0 ? (
@@ -132,9 +132,8 @@ export function MultiSelectPopoverContent({
         ) : (
           <>
             <div className="bb-m3-ms-pop__input-row">
-              <input
-                type="text"
-                className="bb-m3-ms-pop__input"
+              <Input
+                size="sm"
                 value={tagInput}
                 placeholder="Filter or create new tag..."
                 maxLength={40}
@@ -146,15 +145,16 @@ export function MultiSelectPopoverContent({
                   }
                 }}
               />
-              <button
-                type="button"
-                className="bb-m3-ms-pop__btn"
+              <Button
+                variant="b1"
+                emphasis={tagInput.trim() ? 'filled' : 'tonal'}
+                size="sm"
+                icon="plus"
                 disabled={!tagInput.trim()}
                 onClick={() => onCreateAndAssignTag(tagInput)}
               >
-                <Icon name="plus" size={13} />
-                <span>Add</span>
-              </button>
+                Add
+              </Button>
             </div>
 
             {filteredTags.length > 0 ? (
@@ -222,17 +222,17 @@ export function MultiSelectPopoverContent({
       <>
         <div className="bb-m3-ms-pop__header">
           <span className="bb-m3-ms-pop__title">
-            <Icon name="download" size={14} />
+            <Icon name="fileExport" size={14} />
             <span>Export ZIP archive · {charCount} selected</span>
           </span>
-          <button
-            type="button"
-            className="bb-m3-ms-pop__close"
+          <Button
+            variant="b2"
+            size="sm"
+            icon="close"
             title="Close"
+            aria-label="Close"
             onClick={onClose}
-          >
-            <Icon name="close" size={13} />
-          </button>
+          />
         </div>
 
         <div className="bb-m3-ms-pop__grid-2">
@@ -243,7 +243,7 @@ export function MultiSelectPopoverContent({
             title="Download selected scenarios packed as a PNG .zip archive"
             onClick={() => onBulkExport('png')}
           >
-            <Icon name="image" size={15} />
+            <Icon name="fileExport" size={15} />
             <span>PNG Archive (.zip)</span>
           </button>
           <button
@@ -253,7 +253,7 @@ export function MultiSelectPopoverContent({
             title="Download selected scenarios packed as a JSON .zip archive"
             onClick={() => onBulkExport('json')}
           >
-            <Icon name="download" size={15} />
+            <Icon name="fileExport" size={15} />
             <span>JSON Archive (.zip)</span>
           </button>
         </div>

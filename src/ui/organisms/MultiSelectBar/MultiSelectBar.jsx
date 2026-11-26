@@ -27,11 +27,14 @@ export function MultiSelectBar({
 }) {
   if (!open) return null;
 
+  const useSingleRow = Boolean(inlineActions || (actions.length <= 1 && !popover));
+  const showClearBtn = Boolean(onClear && count > 0 && !allSelected);
+
   return (
     <div
       className={[
         'bb-m3-multiselect-bar',
-        inlineActions ? 'bb-m3-multiselect-bar--inline' : '',
+        useSingleRow ? 'bb-m3-multiselect-bar--inline' : '',
         className,
       ]
         .filter(Boolean)
@@ -53,50 +56,53 @@ export function MultiSelectBar({
       )}
 
       <div className="bb-m3-multiselect-bar__surface">
-        {/* Top Row: Selection Counter + Quick Selection Pills */}
+        {/* Top Strip: Close Button + Counter + Quick Selection Controls */}
         <div className="bb-m3-multiselect-bar__header">
           <div className="bb-m3-multiselect-bar__status">
-            <span className="bb-m3-multiselect-bar__badge">{count}</span>
-            <span className="bb-m3-multiselect-bar__label">Selected</span>
+            {onClose && (
+              <button
+                type="button"
+                className="bb-m3-multiselect-bar__close"
+                title="Exit selection mode (Esc)"
+                aria-label="Exit selection mode"
+                onClick={onClose}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            )}
+            <span className={`bb-m3-multiselect-bar__badge ${count > 0 ? 'has-items' : ''}`.trim()}>
+              {count}
+            </span>
+            <span className="bb-m3-multiselect-bar__label">selected</span>
           </div>
 
           <div className="bb-m3-multiselect-bar__quick">
-            {onSelectAll && (
+            {onSelectAll && totalSelectable > 0 && (
               <button
                 type="button"
                 className={`bb-m3-multiselect-bar__pill ${allSelected && count > 0 ? 'is-active' : ''}`.trim()}
                 title={
-                  allSelected
-                    ? 'Deselect all cards in the current view'
-                    : `Select all cards in the current view (${totalSelectable})`
+                  allSelected && count > 0
+                    ? 'Deselect all items in the current view'
+                    : `Select all in current view (${totalSelectable})`
                 }
                 onClick={onSelectAll}
               >
-                All results
+                {allSelected && count > 0 && <Icon name="check" size={12} />}
+                <span>{allSelected && count > 0 ? 'All selected' : 'Select all'}</span>
               </button>
             )}
-            {onClear && (
+            {showClearBtn && (
               <button
                 type="button"
                 className="bb-m3-multiselect-bar__pill"
-                disabled={count === 0}
-                title="Deselect all cards"
+                title="Clear selection"
                 onClick={onClear}
               >
                 Clear
               </button>
             )}
-            {onClose && (
-              <button
-                type="button"
-                className="bb-m3-multiselect-bar__pill bb-m3-multiselect-bar__pill--done"
-                title="Exit selection mode (Esc)"
-                onClick={onClose}
-              >
-                Done
-              </button>
-            )}
-            {inlineActions && actions.length > 0 && (
+            {useSingleRow && actions.length > 0 && (
               <>
                 <span className="bb-m3-multiselect-bar__sep" aria-hidden="true" />
                 {actions.map((act) => {
@@ -128,8 +134,8 @@ export function MultiSelectBar({
           </div>
         </div>
 
-        {/* Bottom Row: Batch Action Buttons */}
-        {!inlineActions && actions.length > 0 && (
+        {/* Seamless M3 Action Dock */}
+        {!useSingleRow && actions.length > 0 && (
           <div
             className="bb-m3-multiselect-bar__actions"
             style={{
@@ -154,7 +160,11 @@ export function MultiSelectBar({
                     .join(' ')}
                   onClick={() => act.onClick?.()}
                 >
-                  {act.icon && <Icon name={act.icon} size={15} />}
+                  {act.icon && (
+                    <span className="bb-m3-multiselect-bar__action-icon">
+                      <Icon name={act.icon} size={16} />
+                    </span>
+                  )}
                   <span className="bb-m3-multiselect-bar__action-label">{act.label}</span>
                 </button>
               );

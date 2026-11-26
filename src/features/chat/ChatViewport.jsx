@@ -1346,7 +1346,7 @@ export function ChatViewport({
                     variant="b1"
                     size="sm"
                     emphasis="outlined"
-                    icon="upload"
+                    icon="fileImport"
                     onClick={onOpenImportScenario}
                   >
                     Import Card

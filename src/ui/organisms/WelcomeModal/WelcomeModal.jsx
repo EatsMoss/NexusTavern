@@ -51,7 +51,7 @@ export function WelcomeModal({
           ? 'Select your SillyTavern folder to migrate backgrounds, characters, personas, regex & chats'
           : 'Your library is clean — bring your SillyTavern collection or create a new persona'
       }
-      icon={step === 'import' ? 'download' : 'sparkles'}
+      icon={step === 'import' ? 'fileImport' : 'sparkles'}
       width={step === 'import' ? 580 : 540}
       scrollWatchValue={step}
       footer={
@@ -109,7 +109,7 @@ export function WelcomeModal({
               onClick={handleOpenImportStep}
             >
               <span className="bb-welcome-card__icon-box bb-welcome-card__icon-box--primary" aria-hidden="true">
-                <Icon name="download" size={22} />
+                <Icon name="fileImport" size={22} />
               </span>
               <div className="bb-welcome-card__body">
                 <div className="bb-welcome-card__title-row">

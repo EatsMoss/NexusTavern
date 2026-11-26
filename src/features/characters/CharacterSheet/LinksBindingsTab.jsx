@@ -223,7 +223,7 @@ export function LinksBindingsTab({
               variant="b1"
               size="sm"
               emphasis="tonal"
-              icon="download"
+              icon="fileImport"
               disabled={busyAction}
               title="Import embedded PNG/JSON tags into global tag map"
               onClick={onImportEmbeddedTags}
@@ -516,7 +516,7 @@ export function LinksBindingsTab({
                 variant="b1"
                 size="sm"
                 emphasis="tonal"
-                icon="download"
+                icon="fileExport"
                 disabled={busyAction}
                 title="Extract embedded character_book into data/default-user/worlds/ and link as Primary World"
                 onClick={onImportEmbeddedLore}

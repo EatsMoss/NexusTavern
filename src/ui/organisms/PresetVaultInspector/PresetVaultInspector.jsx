@@ -263,13 +263,13 @@ export function PresetVaultInspector({
       {
         id: 'import',
         label: 'Import JSON Preset(s)...',
-        icon: 'upload',
+        icon: 'fileImport',
         onClick: () => fileInputRef.current?.click(),
       },
       {
         id: 'export',
         label: 'Export Preset...',
-        icon: 'download',
+        icon: 'fileExport',
         onClick: () => {
           setExportWithConnection(false);
           setExportModalOpen(true);
@@ -336,7 +336,7 @@ export function PresetVaultInspector({
         >
           {isDraggingFiles && (
             <div className="bb-preset-dropzone-overlay">
-              <Icon name="upload" size={22} />
+              <Icon name="fileImport" size={22} />
               <span>Drop .json preset file(s) to import</span>
             </div>
           )}

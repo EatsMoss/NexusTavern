@@ -56,9 +56,9 @@ export function LeftTomeContent({
     stableHandleSelectCard: onSelectCard,
     stableHandleGalleryOpenCard: onOpenCard,
     stableHandleGalleryTogglePin: onTogglePinCard,
-    handleToggleTagHidden: onToggleTagHidden,
     handleCreateTag: onCreateTag,
     handleOpenCreateScenarioModal: onOpenCreateScenarioModal,
+    handleOpenCreateGroupModal: onOpenCreateGroupModal,
     stableHandleDropImportGalleryFiles: onDropImportGalleryFiles,
     stableKebabItemsForCard: kebabItemsForCard,
     kebabItemsForPinnedFolder,
@@ -121,9 +121,9 @@ export function LeftTomeContent({
           onSelect={onSelectCard}
           onOpen={onOpenCard}
           onTogglePin={onTogglePinCard}
-          onToggleTagHidden={onToggleTagHidden}
           onCreateTag={onCreateTag}
           onOpenCreateModal={onOpenCreateScenarioModal}
+          onOpenCreateGroup={onOpenCreateGroupModal}
           onDropImportFiles={onDropImportGalleryFiles}
           kebabItemsFor={kebabItemsForCard}
           kebabItemsForFolder={kebabItemsForPinnedFolder}

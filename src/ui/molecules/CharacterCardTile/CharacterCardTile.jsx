@@ -14,7 +14,7 @@ function CharacterCardTileInner({
   onSelect,
   onOpen,
   onToggleMultiSelect,
-  onTogglePin: _onTogglePin,
+  onTogglePin = null,
   kebabItems = [],
   kebabItemsFor = null,
   draggable = false,
@@ -96,10 +96,29 @@ function CharacterCardTileInner({
           fallback={<span className="bb-char-tile__initials">{initials}</span>}
         />
 
-        {showPinBadge && item.pinned && (
+        {showPinBadge && item.pinned && !onTogglePin && (
           <span className="bb-char-tile__pin" title="Pinned">
             <Icon name="starFilled" size={11} />
           </span>
+        )}
+
+        {showPinBadge && onTogglePin && !multiSelectActive && (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={item.pinned ? `Unpin ${item.name}` : `Pin ${item.name}`}
+            title={item.pinned ? 'Pinned · click to unpin' : 'Pin card'}
+            className={`bb-char-tile__pin bb-char-tile__pin--btn ${item.pinned ? 'is-pinned' : ''}`.trim()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onTogglePin(item.id);
+            }}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            <Icon name={item.pinned ? 'starFilled' : 'starOutline'} size={11} />
+          </button>
         )}
 
         {multiSelectActive && (
@@ -110,6 +129,8 @@ function CharacterCardTileInner({
             className="bb-char-tile__check"
           />
         )}
+
+        <span className="bb-char-tile__scrim" aria-hidden="true" />
 
         {/* The name overlays the bottom of the portrait so the tile keeps its
             strict 1:1 / 2:3 ratio instead of being stretched by a footer. */}

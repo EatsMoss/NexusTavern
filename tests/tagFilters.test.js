@@ -5,7 +5,11 @@ import {
   deriveCardChatSummaryPatch,
   applyCardChatSummaryPatch,
 } from '../src/core/cards/cardsApi.js';
-import { filterCards, sortCards } from '../src/features/characters/tagFilters.js';
+import {
+  filterCards,
+  filterPinnedEntries,
+  sortCards,
+} from '../src/features/characters/tagFilters.js';
 
 describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast filtering on 800+ cards', () => {
   it('sorts 800+ pre-normalized cards with zero Date.parse calls inside Array.sort', () => {
@@ -154,5 +158,70 @@ describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast fil
     assert.equal(clearedCards[42].latestChatPreview, '');
     assert.equal(clearedCards[42].latestChatMtime, null);
     assert.equal(clearedCards[42].sortTimestampMs, baseCards[42].dateAdded);
+  });
+
+  it('filters Pinned entries across text query, OR/AND/NOT tag chips, and Split All/Groups/Tags modes', () => {
+    const tagNameById = new Map([
+      ['t_elf', 'Elf'],
+      ['t_scifi', 'Sci-Fi'],
+    ]);
+    const elfCard = { id: 'c1', name: 'Elowen', subtitle: 'Archivist', tagIds: ['t_elf'] };
+    const sciCard = { id: 'c2', name: 'Vespera', subtitle: 'Ship AI', tagIds: ['t_scifi'] };
+    const grpCard = { id: 'g1', name: 'Tavern Party', isGroup: true, tagIds: ['t_elf'] };
+
+    const entries = [
+      { type: 'item', id: 'c1', card: elfCard },
+      { type: 'item', id: 'g1', card: grpCard },
+      { type: 'folder', id: 'f1', name: 'Favorites', items: [elfCard, sciCard] },
+      { type: 'tag-folder', id: 'tag:t_scifi', tagId: 't_scifi', name: 'Sci-Fi', items: [sciCard] },
+    ];
+
+    // O(1) pass-through when idle
+    assert.equal(filterPinnedEntries(entries, { query: '', chipState: {}, isSplitMode: false }), entries);
+
+    // Search by tag name or subtitle reaches inside pinned cards & folders
+    const bySubtitle = filterPinnedEntries(entries, { query: 'ship ai', tagNameById });
+    assert.deepEqual(
+      bySubtitle.map((e) => e.id),
+      ['f1', 'tag:t_scifi'],
+    );
+    assert.equal(bySubtitle[0].items.length, 1);
+    assert.equal(bySubtitle[0].items[0].id, 'c2');
+
+    // Tag chip filtering applies to Pinned items and narrows folder members
+    const byElfChip = filterPinnedEntries(entries, {
+      chipState: { t_elf: 'and' },
+      tagNameById,
+    });
+    assert.deepEqual(
+      byElfChip.map((e) => e.id),
+      ['c1', 'g1', 'f1'],
+    );
+    assert.deepEqual(
+      byElfChip[2].items.map((m) => m.id),
+      ['c1'],
+    );
+
+    // Split mode + Groups chip narrows Pinned to groups
+    const splitGroups = filterPinnedEntries(entries, {
+      entityFilter: 'groups',
+      isSplitMode: true,
+      tagNameById,
+    });
+    assert.deepEqual(
+      splitGroups.map((e) => e.id),
+      ['g1'],
+    );
+
+    // Split mode + Tags chip narrows Pinned to pinned tag folders
+    const splitTags = filterPinnedEntries(entries, {
+      entityFilter: 'tags',
+      isSplitMode: true,
+      tagNameById,
+    });
+    assert.deepEqual(
+      splitTags.map((e) => e.id),
+      ['tag:t_scifi'],
+    );
   });
 });

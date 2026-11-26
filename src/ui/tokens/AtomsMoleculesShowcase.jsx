@@ -20,6 +20,8 @@ import {
   ChipScrollStrip,
   TagPicker,
   CharacterCardTile,
+  FolderTile,
+  EmptyState,
   CharacterCardRow,
   InlineEditableTitle,
   IntroCard,
@@ -786,6 +788,32 @@ export function AtomsMoleculesShowcase() {
                   ]}
                 />
               ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--bb-space-2)' }}>
+            <span className="bb-t3-heading">FolderTile &amp; EmptyState (Concentric M3 Shapes)</span>
+            <div style={{ display: 'grid', gridTemplateColumns: '104px 104px minmax(0, 1fr)', gap: 10, alignItems: 'start', maxWidth: 520 }}>
+              <FolderTile
+                name="Favorites"
+                icon="folder"
+                items={demoTiles}
+                count={demoTiles.length}
+                kebabItems={[{ id: 'ren', label: 'Rename', icon: 'edit' }]}
+              />
+              <FolderTile
+                name="Fantasy"
+                icon="tags"
+                items={demoTiles.slice(0, 2)}
+                count={14}
+                open
+              />
+              <EmptyState
+                icon="search"
+                title="No matching characters"
+                description="Clear search or reset active tag filters."
+                actions={<Button variant="b2" size="sm" icon="close">Reset</Button>}
+              />
             </div>
           </div>
         </div>
@@ -1767,7 +1795,7 @@ export function AtomsMoleculesShowcase() {
                 previewColors: ['#F6F1E7', '#EDE3D2', '#B08248', '#7A5629'],
                 menuItems: [
                   { id: 'dup', label: 'Duplicate Preset', icon: 'copy', onClick: () => {} },
-                  { id: 'exp', label: 'Export JSON', icon: 'download', onClick: () => {} },
+                  { id: 'exp', label: 'Export JSON', icon: 'fileExport', onClick: () => {} },
                 ],
               },
             ].map((preset) => (

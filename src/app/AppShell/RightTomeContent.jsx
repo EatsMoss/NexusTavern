@@ -387,7 +387,7 @@ export function RightTomeContent({
               />
 
               <ModuleNavCard
-                icon="download"
+                icon="fileImport"
                 title="SillyTavern Importer"
                 badge={
                   stImporter?.job?.running

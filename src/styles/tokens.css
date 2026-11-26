@@ -231,6 +231,10 @@
 
   /* Control geometry: every clickable control shares one corner radius */
   --bb-control-radius: 8px;
+  /* Portrait & folder gallery card geometry (concentric M3 shape pair: 11px outer - 4px pad = 7px cell) */
+  --bb-char-card-radius: var(--md-sys-shape-corner-sm, 11px);
+  --bb-char-folder-pad: 4px;
+  --bb-char-folder-cell-radius: 7px;
   /* Search fields use the M3 full corner shape, text fields stay rounded-rect */
   --bb-input-radius: 8px;
   --bb-search-radius: 9999px;

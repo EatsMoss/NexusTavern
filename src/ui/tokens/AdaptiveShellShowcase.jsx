@@ -141,7 +141,7 @@ export function AdaptiveShellShowcase() {
               { id: 'new', label: 'Start New Chat', icon: 'chatPlus', onClick: () => {} },
               { id: 'split', label: 'Split Pinned / All', icon: 'starFilled', active: splitPinned, onClick: () => setSplitPinned((v) => !v) },
               { divider: true },
-              { id: 'export', label: 'Export PNG', icon: 'download', onClick: () => {} },
+              { id: 'export', label: 'Export PNG', icon: 'fileExport', onClick: () => {} },
               { divider: true },
               { id: 'delete', label: 'Delete Scenario', icon: 'trash', danger: true, onClick: () => {} },
             ]}

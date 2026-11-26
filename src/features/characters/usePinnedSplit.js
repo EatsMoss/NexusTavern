@@ -65,7 +65,7 @@ export function usePinnedSplit({
     let oneRowH = SPLIT_DEFAULTS.oneRowH;
     const grid = pinnedGridRef.current;
     if (grid) {
-      const tile = grid.querySelector('.bb-char-tile, .bb-pinned-folder');
+      const tile = grid.querySelector('.bb-char-tile, .bb-folder-tile');
       if (tile && tile.offsetHeight > 30) {
         const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 8;
         oneRowH = tile.offsetHeight + gap;
@@ -132,7 +132,7 @@ export function usePinnedSplit({
     observer.observe(rootRef.current);
     if (pinnedHeaderRef.current) observer.observe(pinnedHeaderRef.current);
     if (allChromeRef.current) observer.observe(allChromeRef.current);
-    const firstTile = pinnedGridRef.current?.querySelector('.bb-char-tile, .bb-pinned-folder');
+    const firstTile = pinnedGridRef.current?.querySelector('.bb-char-tile, .bb-folder-tile');
     if (firstTile) observer.observe(firstTile);
     return () => {
       observer.disconnect();
@@ -194,6 +194,35 @@ export function usePinnedSplit({
     [enabled, measure, layout.pinnedH, pinnedRef],
   );
 
+  const stepSplit = useCallback(
+    (deltaPx) => {
+      if (!enabled) return;
+      const metrics = measure();
+      if (!metrics) return;
+      const startPinnedH = pinnedRef.current?.offsetHeight || layout.pinnedH;
+      const { minPinnedH, maxPinnedH, availableH } = computeSplitLayout(metrics);
+      const next = clampPinnedDrag({
+        startPinnedH,
+        dy: deltaPx,
+        minPinnedH,
+        maxPinnedH,
+        availableH,
+      });
+      ratioRef.current = next.ratio;
+      const saved = Number(next.ratio.toFixed(6));
+      persistSplitRatio(saved);
+      onRatioChangeRef.current?.(saved);
+      setLayout((prev) => ({
+        ...prev,
+        pinnedH: next.pinnedH,
+        minPinnedH,
+        maxPinnedH,
+        availableH,
+      }));
+    },
+    [enabled, measure, layout.pinnedH, pinnedRef],
+  );
+
   const resetSplit = useCallback(() => {
     ratioRef.current = SPLIT_DEFAULTS.ratio;
     persistSplitRatio(null);
@@ -201,5 +230,12 @@ export function usePinnedSplit({
     apply();
   }, [apply]);
 
-  return { layout, isDragging: isDraggingRef, handleSplitterPointerDown, resetSplit, apply };
+  return {
+    layout,
+    isDragging: isDraggingRef,
+    handleSplitterPointerDown,
+    stepSplit,
+    resetSplit,
+    apply,
+  };
 }

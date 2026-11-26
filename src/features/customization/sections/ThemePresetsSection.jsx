@@ -90,7 +90,7 @@ export function ThemePresetsSection({ customization, onNotify }) {
               <Button
                 variant="b2"
                 size="sm"
-                icon="upload"
+                icon="fileImport"
                 onClick={() => importInputRef.current?.click()}
               >
                 Import
@@ -139,7 +139,7 @@ export function ThemePresetsSection({ customization, onNotify }) {
               {
                 id: 'export',
                 label: 'Export JSON',
-                icon: 'download',
+                icon: 'fileExport',
                 onClick: () =>
                   downloadJsonFile(
                     `${preset.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-theme.json`,

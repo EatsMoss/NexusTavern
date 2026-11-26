@@ -395,7 +395,7 @@ export function TimelineBranchList({
       {
         id: 'import-chats',
         label: 'Import Chats (.jsonl / .zip)',
-        icon: 'upload',
+        icon: 'fileImport',
         disabled: Boolean(busyBulkAction || loadingChat),
         hidden: !onImportChats,
         onClick: () => importInputRef.current?.click(),
@@ -406,7 +406,7 @@ export function TimelineBranchList({
           totalChatFilesCount > 0
             ? `Export All Chats (${totalChatFilesCount})`
             : 'Export All Chats',
-        icon: 'download',
+        icon: 'fileExport',
         disabled: Boolean(totalChatFilesCount === 0 || busyBulkAction),
         hidden: !onExportAllChats,
         onClick: () => onExportAllChats?.(),

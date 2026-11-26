@@ -12,20 +12,19 @@ import {
 } from '@core/hooks/touchGestureMath.js';
 import {
   Button,
+  Input,
   SearchInput,
   TagChip,
   TagPicker,
   FilterChipStrip,
-  IconToggleButton,
-  Icon,
-  SafeImage,
   CharacterCardTile,
+  FolderTile,
   MultiSelectBar,
 } from '@ui/index.js';
 import { PinnedSection } from './PinnedSection.jsx';
 import { FolderPopover } from './FolderPopover.jsx';
 import { CharacterGallery } from './CharacterGallery.jsx';
-import { sortCards, countCardsByTag, TAG_MODES } from './tagFilters.js';
+import { sortCards, countCardsByTag, filterPinnedEntries, TAG_MODES } from './tagFilters.js';
 import { usePinnedSplit } from './usePinnedSplit.js';
 import './CharacterTome.css';
 
@@ -329,9 +328,9 @@ export function CharacterTome({
   onOpen,
   onTogglePin,
   onOpenTag,
-  onToggleTagHidden,
   onCreateTag,
   onOpenCreateModal,
+  onOpenCreateGroup,
   onDropImportFiles,
   kebabItemsFor,
   kebabItemsForFolder,
@@ -357,7 +356,10 @@ export function CharacterTome({
   const [dragState, setDragState] = useState(null);
   const [openAllTagId, setOpenAllTagId] = useState(null);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
+  const [newTagBarOpen, setNewTagBarOpen] = useState(false);
+  const [newTagDraft, setNewTagDraft] = useState('');
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const newTagInputRef = useRef(null);
   const { isMobile } = useViewport();
   const latestPinnedRef = useRef(pinnedLayout);
   latestPinnedRef.current = pinnedLayout;
@@ -372,6 +374,40 @@ export function CharacterTome({
     for (const tag of tags || []) map.set(String(tag.id), tag);
     return map;
   }, [tags]);
+
+  const tagNameById = useMemo(() => {
+    const map = new Map();
+    for (const tag of tags || []) map.set(String(tag.id), String(tag.name || ''));
+    return map;
+  }, [tags]);
+
+  const filteredPinnedEntries = useMemo(
+    () =>
+      filterPinnedEntries(pinnedLayout?.resolvedEntries || [], {
+        query: gallery.query,
+        chipState: gallery.chipState,
+        entityFilter: gallery.entityFilter,
+        isSplitMode,
+        tagNameById,
+      }),
+    [
+      pinnedLayout?.resolvedEntries,
+      gallery.query,
+      gallery.chipState,
+      gallery.entityFilter,
+      isSplitMode,
+      tagNameById,
+    ],
+  );
+  const matchingTagsCount = useMemo(() => {
+    const q = String(gallery.query || '').trim().toLowerCase();
+    if (!q) return (tags || []).length;
+    return (tags || []).filter((t) => String(t.name || '').toLowerCase().includes(q)).length;
+  }, [tags, gallery.query]);
+
+  const isPinnedSubset = filteredPinnedEntries !== (pinnedLayout?.resolvedEntries || []);
+  const isPinnedSubsetRef = useRef(isPinnedSubset);
+  isPinnedSubsetRef.current = isPinnedSubset;
 
   const tagCounts = useMemo(() => countCardsByTag(cards || []), [cards]);
 
@@ -404,10 +440,22 @@ export function CharacterTome({
   );
 
   useEffect(() => {
-    if (gallery.entityFilter !== 'tags' && openAllTagId !== null) {
-      setOpenAllTagId(null);
+    if (gallery.entityFilter !== 'tags') {
+      if (openAllTagId !== null) setOpenAllTagId(null);
+      if (newTagBarOpen) {
+        setNewTagBarOpen(false);
+        setNewTagDraft('');
+      }
     }
-  }, [gallery.entityFilter, openAllTagId]);
+  }, [gallery.entityFilter, openAllTagId, newTagBarOpen]);
+
+  const handleCommitQuickTag = useCallback(() => {
+    const trimmed = newTagDraft.trim();
+    if (!trimmed) return;
+    onCreateTag?.(trimmed);
+    setNewTagDraft('');
+    setNewTagBarOpen(false);
+  }, [newTagDraft, onCreateTag]);
 
   const activeAllTagFolder = useMemo(() => {
     if (!openAllTagId || gallery.entityFilter !== 'tags') return null;
@@ -479,9 +527,9 @@ export function CharacterTome({
   }, [measuredGridWidth, gallery.cardSize]);
 
   const pinnedEntriesCount = pinnedLayout?.resolvedEntries?.length || 0;
-  const splitRecomputeKey = `${isSplitMode}:${pinnedEntriesCount}:${colsCount}:${gallery.cardSize}:${gallery.aspect}:${gallery.entityFilter}:${gallery.activeChipIds?.length || 0}`;
+  const splitRecomputeKey = `${isSplitMode}:${pinnedEntriesCount}:${colsCount}:${gallery.cardSize}:${gallery.entityFilter}:${gallery.activeChipIds?.length || 0}`;
 
-  const { layout, handleSplitterPointerDown, resetSplit } = usePinnedSplit({
+  const { layout, handleSplitterPointerDown, stepSplit, resetSplit } = usePinnedSplit({
     enabled: isSplitMode,
     rootRef,
     pinnedRef,
@@ -537,7 +585,7 @@ export function CharacterTome({
         }
         if (ghostW === tileRect.width) {
           ghostW = Number(gallery.cardSize) || 88;
-          ghostH = gallery.aspect === 'square' ? ghostW : Math.round(ghostW * 1.5);
+          ghostH = Math.round(ghostW * 1.5);
         }
         offsetX = Math.round(ghostW / 2);
         offsetY = Math.round(ghostH / 2);
@@ -989,6 +1037,16 @@ export function CharacterTome({
         }
 
         if (effectiveHover.scope === 'pinned') {
+          if (isPinnedSubsetRef.current) {
+            const endIdx = (ctrl.resolvedEntries || []).length;
+            if (meta.card) {
+              ctrl.pinOrMoveItemToIndex?.(meta.card.id, endIdx);
+            } else if (meta.sourceOrigin === 'all-tag' && meta.tagId != null) {
+              ctrl.pinTagFolderToIndex?.(meta.tagId, endIdx);
+            }
+            return;
+          }
+
           if (effectiveHover.mode === 'unpin') {
             if (meta.sourceOrigin === 'pinned') {
               ctrl.unpinEntryAt?.(meta.sourceIndex);
@@ -1030,18 +1088,33 @@ export function CharacterTome({
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerCancel);
     },
-    [colsCount, gallery.cardSize, gallery.aspect],
+    [colsCount, gallery.cardSize],
   );
   const pinnedDropHovered = Boolean(
     dragState?.active && dragState.hover?.scope === 'pin-tab',
   );
   const supportsTagFilter =
-    gallery.entityFilter === 'scenarios' || gallery.entityFilter === 'groups';
+    gallery.entityFilter === 'scenarios' ||
+    gallery.entityFilter === 'pinned' ||
+    gallery.entityFilter === 'groups';
+
+  const handleOpenNewTagBar = useCallback(() => {
+    setNewTagBarOpen(true);
+    requestAnimationFrame(() => newTagInputRef.current?.focus());
+  }, []);
+
+  const handleResetSearchAndFilters = useCallback(() => {
+    gallery.setQuery('');
+    gallery.clearTagChips();
+  }, [gallery]);
 
   const pinnedSectionNode = (
     <PinnedSection
       entries={pinnedLayout?.resolvedEntries || []}
-      query={gallery.query}
+      filteredEntries={filteredPinnedEntries}
+      entityFilter={gallery.entityFilter}
+      isSplitMode={isSplitMode}
+      onResetFilters={handleResetSearchAndFilters}
       showHeader={isSplitMode}
       selectedId={selectedCardId}
       openFolderId={pinnedLayout?.openFolderId || null}
@@ -1136,44 +1209,75 @@ export function CharacterTome({
             )}
           </div>
 
-          {onOpenCreateModal && (
+          {gallery.entityFilter === 'tags' && onCreateTag ? (
+            <Button
+              variant="b1"
+              emphasis={newTagBarOpen ? 'tonal' : 'filled'}
+              size="md"
+              icon={newTagBarOpen ? 'close' : 'plus'}
+              className="bb-char-tome__primary-cta"
+              title={newTagBarOpen ? 'Cancel creating tag' : 'Create a new tag'}
+              aria-label={newTagBarOpen ? 'Cancel creating tag' : 'Create a new tag'}
+              onClick={() => {
+                setNewTagBarOpen((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    requestAnimationFrame(() => newTagInputRef.current?.focus());
+                  } else {
+                    setNewTagDraft('');
+                  }
+                  return next;
+                });
+              }}
+            >
+              {newTagBarOpen ? 'Cancel' : 'New Tag'}
+            </Button>
+          ) : gallery.entityFilter === 'groups' && onOpenCreateGroup ? (
             <Button
               variant="b1"
               emphasis="filled"
               size="md"
-              icon="cardPortraitPlus"
-              title="Create a new character"
-              aria-label="Create a new character"
-              onClick={() => onOpenCreateModal('create')}
+              icon="users"
+              className="bb-char-tome__primary-cta"
+              title="Create a new group scenario"
+              aria-label="Create a new group scenario"
+              onClick={onOpenCreateGroup}
             >
-              Create New
+              New Group
             </Button>
+          ) : (
+            onOpenCreateModal &&
+            gallery.entityFilter !== 'groups' && (
+              <Button
+                variant="b1"
+                emphasis="filled"
+                size="md"
+                icon="plus"
+                className="bb-char-tome__primary-cta"
+                title="Create or import character"
+                aria-label="Create or import character"
+                onClick={() => onOpenCreateModal('create')}
+              >
+                New
+              </Button>
+            )
           )}
 
           {onDropImportFiles && (
-            <>
-              <Button
-                variant="b2"
-                size="md"
-                icon="upload"
-                title="Import cards (.png / .json)"
-                aria-label="Import cards (.png / .json)"
-                onClick={() => importFileInputRef.current?.click()}
-              />
-              <input
-                ref={importFileInputRef}
-                type="file"
-                accept=".png,.json,image/png,application/json"
-                multiple
-                hidden
-                onChange={(e) => {
-                  if (e.target.files?.length > 0) onDropImportFiles(e.target.files);
-                  e.target.value = '';
-                }}
-              />
-            </>
+            <input
+              ref={importFileInputRef}
+              type="file"
+              accept=".png,.json,image/png,application/json"
+              multiple
+              hidden
+              onChange={(e) => {
+                if (e.target.files?.length > 0) onDropImportFiles(e.target.files);
+                e.target.value = '';
+              }}
+            />
           )}
         </div>
+
         <FilterChipStrip
           ariaLabel="Library view"
           value={gallery.entityFilter}
@@ -1182,40 +1286,64 @@ export function CharacterTome({
             gallery.setEntityFilter(nextId);
           }}
           items={[
-            { id: 'scenarios', label: 'All', icon: 'gridView' },
+            {
+              id: 'scenarios',
+              label: 'All',
+              icon: 'gridView',
+              count: Array.isArray(visibleCards) ? visibleCards.length : cards?.length || 0,
+            },
             !isSplitMode && {
               id: 'pinned',
               label: 'Pinned',
               icon: 'pin',
+              count: filteredPinnedEntries.length,
               highlighted: pinnedDropHovered,
               dataAttrs: { 'data-bb-pin-drop-tab': 'true' },
             },
-            { id: 'groups', label: 'Groups', icon: 'users' },
-            { id: 'tags', label: 'Tags', icon: 'tags' },
+            {
+              id: 'groups',
+              label: 'Groups',
+              icon: 'users',
+              count: Array.isArray(visibleGroups) ? visibleGroups.length : groups?.length || 0,
+            },
+            { id: 'tags', label: 'Tags', icon: 'tags', count: matchingTagsCount },
           ].filter(Boolean)}
-          trailing={
-            canSplitView ? (
-              <IconToggleButton
-                variant="ghost"
-                size="sm"
-                icon="splitRows"
-                active={isSplitMode}
-                label="Split Pinned / All"
-                tooltip={
-                  isSplitMode
-                    ? 'Merge Pinned back into chips'
-                    : 'Split screen into Pinned / All'
-                }
-                onToggle={(nextVal) => {
-                  setTagPickerOpen(false);
-                  gallery.setSplitView(nextVal);
-                }}
-              />
-            ) : null
-          }
         />
 
-        {!isPinnedMode && activeChips.length > 0 && (
+        {gallery.entityFilter === 'tags' && newTagBarOpen && onCreateTag && (
+          <div className="bb-char-tome__new-tag-bar">
+            <Input
+              size="sm"
+              inputRef={newTagInputRef}
+              value={newTagDraft}
+              placeholder="New tag name..."
+              maxLength={40}
+              onChange={(val) => setNewTagDraft(typeof val === 'string' ? val : val?.target?.value || '')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleCommitQuickTag();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setNewTagBarOpen(false);
+                  setNewTagDraft('');
+                }
+              }}
+            />
+            <Button
+              variant="b1"
+              emphasis="filled"
+              size="sm"
+              icon="check"
+              disabled={!newTagDraft.trim()}
+              onClick={handleCommitQuickTag}
+            >
+              Create
+            </Button>
+          </div>
+        )}
+
+        {supportsTagFilter && activeChips.length > 0 && (
           <div className="bb-char-tome__active-tags">
             {activeChips.map((chip) => (
               <TagChip
@@ -1254,10 +1382,27 @@ export function CharacterTome({
             <div
               className="bb-char-splitter"
               role="separator"
+              tabIndex={0}
               aria-orientation="horizontal"
-              title="Drag to resize the Pinned section (double-click to reset)"
+              aria-label="Resize Pinned section"
+              aria-valuemin={Math.round(layout.minPinnedH || 0)}
+              aria-valuemax={Math.round(layout.maxPinnedH || 0)}
+              aria-valuenow={Math.round(layout.pinnedH || 0)}
+              title="Drag or use ↑ / ↓ keys to resize Pinned (double-click or Home to reset)"
               onPointerDown={handleSplitterPointerDown}
               onDoubleClick={resetSplit}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  stepSplit(-24);
+                } else if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  stepSplit(24);
+                } else if (e.key === 'Home') {
+                  e.preventDefault();
+                  resetSplit();
+                }
+              }}
             >
               <span className="bb-char-splitter-grip" />
             </div>
@@ -1276,6 +1421,7 @@ export function CharacterTome({
             visibleGroups={visibleGroups}
             tags={tags}
             pinnedEntries={pinnedLayout?.resolvedEntries || []}
+            visiblePinnedCount={filteredPinnedEntries.length}
             gallery={gallery}
             gridStyle={gridStyle}
             selectedId={selectedCardId}
@@ -1283,6 +1429,13 @@ export function CharacterTome({
             multiSelectedIds={multiSelectedIds}
             onToggleMultiSelect={onToggleMultiSelect}
             onToggleMultiSelectMode={onToggleMultiSelectMode}
+            onTriggerImportFiles={
+              onDropImportFiles ? () => importFileInputRef.current?.click() : null
+            }
+            onOpenCreateModal={onOpenCreateModal}
+            onOpenCreateGroup={onOpenCreateGroup}
+            onStartCreateTag={onCreateTag ? handleOpenNewTagBar : null}
+            onResetFilters={handleResetSearchAndFilters}
             hiddenTagIds={hiddenTagIds}
             onSelect={onSelect}
             onOpen={onOpen}
@@ -1292,7 +1445,6 @@ export function CharacterTome({
               handleToggleAllTagFolder(tagId);
               onOpenTag?.(tagId);
             }}
-            onToggleTagHidden={onToggleTagHidden}
             onStartPointerDrag={handleStartPointerDrag}
             dragState={dragState}
             kebabItemsFor={kebabItemsFor}
@@ -1363,34 +1515,12 @@ export function CharacterTome({
             {dragState.draggedCard ? (
               <CharacterCardTile item={dragState.draggedCard} showPinBadge={false} />
             ) : dragState.folderEntry ? (
-              <div className="bb-pinned-folder" style={{ width: '100%', height: '100%' }}>
-                <div className="bb-folder-mini-grid">
-                  {[0, 1, 2, 3].map((slot) => {
-                    const m = (dragState.folderEntry.items || [])[slot];
-                    return (
-                      <div key={slot} className="bb-folder-mini-cell">
-                        {m ? (
-                          <SafeImage
-                            src={m.thumbnailUrl || m.avatarUrl}
-                            alt={m.name}
-                            draggable={false}
-                            className="bb-folder-mini-img"
-                            fallback={<span>{m.initials || m.name?.[0] || 'CH'}</span>}
-                          />
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-                <span className="bb-pinned-folder__name">
-                  <Icon
-                    name={dragState.folderEntry.type === 'tag-folder' ? 'tags' : 'folder'}
-                    size={11}
-                    style={{ color: 'var(--bb-ink-accent)' }}
-                  />
-                  {dragState.folderEntry.name}
-                </span>
-              </div>
+              <FolderTile
+                interactive={false}
+                name={dragState.folderEntry.name}
+                icon={dragState.folderEntry.type === 'tag-folder' ? 'tags' : 'folder'}
+                items={dragState.folderEntry.items || []}
+              />
             ) : null}
           </div>,
           document.body,

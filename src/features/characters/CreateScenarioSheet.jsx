@@ -255,7 +255,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
             />
           ) : (
             <span className="bb-create-scen-sheet__icon-badge" aria-hidden="true">
-              <Icon name={mode === 'import' ? 'upload' : 'userPlus'} size={16} />
+              <Icon name={mode === 'import' ? 'fileImport' : 'userPlus'} size={16} />
             </span>
           )}
           <div className="bb-create-scen-sheet__titles">
@@ -287,7 +287,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
               variant="b1"
               size="sm"
               emphasis={canSubmit ? 'filled' : 'tonal'}
-              icon={mode === 'import' ? 'upload' : 'check'}
+              icon={mode === 'import' ? 'fileImport' : 'check'}
               disabled={!canSubmit}
               onClick={handleSubmit}
             >
@@ -474,7 +474,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
               handleQueueImportFiles(e.dataTransfer?.files);
             }}
           >
-            <Icon name="upload" size={28} />
+            <Icon name="fileImport" size={28} />
             <div className="bb-create-scen-sheet__dropzone-title">
               Drop SillyTavern Card files here or click to browse
             </div>
@@ -570,7 +570,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
             variant="b1"
             size="sm"
             emphasis="filled"
-            icon={mode === 'import' ? 'upload' : 'check'}
+            icon={mode === 'import' ? 'fileImport' : 'check'}
             disabled={!canSubmit}
             onClick={handleSubmit}
           >

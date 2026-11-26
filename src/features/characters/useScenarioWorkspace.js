@@ -14,6 +14,7 @@ import {
   bulkSetCardTags,
   fetchGroups,
   createGroupChat,
+  updateGroupChat,
   duplicateCharacterCard,
   deleteCharacterCard,
   deleteCharacterCards,
@@ -43,7 +44,7 @@ import {
 } from './CharacterSheet/IntrosTab.jsx';
 import { useCharacterGallery } from './useCharacterGallery.js';
 import { usePinnedLayout, isCardInPinnedEntries } from './usePinnedLayout.js';
-import { filterCards, sortCards } from './tagFilters.js';
+import { filterCards, filterPinnedEntries, sortCards } from './tagFilters.js';
 import { MultiSelectPopoverContent } from './MultiSelectPopoverContent.jsx';
 
 export { isDemoCardId };
@@ -998,6 +999,27 @@ export function useScenarioWorkspace({
 
   const handleGalleryTogglePin = useCallback(
     async (id, forcePin) => {
+      const targetGroup = groups.find((g) => g.id === id);
+      if (targetGroup) {
+        const nextPinned = forcePin !== undefined ? Boolean(forcePin) : !targetGroup.pinned;
+        if (Boolean(targetGroup.pinned) === nextPinned && Boolean(targetGroup.fav) === nextPinned) {
+          return;
+        }
+        setGroups((prev) =>
+          prev.map((g) => (g.id === id ? { ...g, pinned: nextPinned, fav: nextPinned } : g)),
+        );
+        if (!String(id).startsWith('group_')) {
+          try {
+            await updateGroupChat(id, { fav: nextPinned });
+          } catch {
+            setGroups((prev) =>
+              prev.map((g) => (g.id === id ? { ...g, pinned: !nextPinned, fav: !nextPinned } : g)),
+            );
+          }
+        }
+        return;
+      }
+
       const target = cards.find((c) => c.id === id);
       if (!target) return;
       const nextPinned = forcePin !== undefined ? Boolean(forcePin) : !target.pinned;
@@ -1019,7 +1041,7 @@ export function useScenarioWorkspace({
         }
       }
     },
-    [cards],
+    [cards, groups],
   );
 
   const handleToggleActiveCardPin = useCallback(() => {
@@ -1221,7 +1243,16 @@ export function useScenarioWorkspace({
       if (activeCardFull && selectedCardId === id) {
         setActiveCardFull((prev) => (prev ? { ...prev, name: trimmed } : prev));
       }
-      if (!isDemoCardId(id)) {
+      const isGroupTarget = groups.some((g) => g.id === id);
+      if (isGroupTarget) {
+        if (!String(id).startsWith('group_')) {
+          try {
+            await updateGroupChat(id, { name: trimmed });
+          } catch {
+            // ignore
+          }
+        }
+      } else if (!isDemoCardId(id)) {
         try {
           await updateCharacterCard(id, { name: trimmed });
         } catch {
@@ -1229,7 +1260,7 @@ export function useScenarioWorkspace({
         }
       }
     },
-    [activeCardFull, selectedCardId],
+    [activeCardFull, selectedCardId, groups],
   );
 
   const handleDeleteTag = useCallback(
@@ -1373,8 +1404,10 @@ export function useScenarioWorkspace({
     }
   }, []);
 
+  const pinnableItems = useMemo(() => [...cards, ...groups], [cards, groups]);
+
   const pinnedLayout = usePinnedLayout({
-    cards,
+    cards: pinnableItems,
     tags,
     hiddenTagIds,
     onSyncCardPinServer: handleGalleryTogglePin,
@@ -1384,13 +1417,11 @@ export function useScenarioWorkspace({
   });
 
   const visibleSelectableIds = useMemo(() => {
-    if (gallery.entityFilter === 'groups') {
-      return visibleGalleryGroups.map((g) => g.id);
-    }
-    if (gallery.entityFilter === 'pinned') {
+    const isSplit = Boolean(gallery.splitView && !isMobile);
+    const collectPinnedIds = (entriesList) => {
       const ids = [];
       const seen = new Set();
-      for (const entry of pinnedLayout.resolvedEntries || []) {
+      for (const entry of entriesList || []) {
         if (entry.type === 'item' && entry.card?.id && !seen.has(entry.card.id)) {
           seen.add(entry.card.id);
           ids.push(entry.card.id);
@@ -1404,10 +1435,39 @@ export function useScenarioWorkspace({
         }
       }
       return ids;
+    };
+
+    const visiblePinned = filterPinnedEntries(pinnedLayout.resolvedEntries || [], {
+      query: gallery.query,
+      chipState: gallery.chipState,
+      entityFilter: gallery.entityFilter,
+      isSplitMode: isSplit,
+      tagNameById,
+    });
+
+    if (!isSplit && gallery.entityFilter === 'pinned') {
+      return collectPinnedIds(visiblePinned);
     }
-    return visibleGalleryCards.map((c) => c.id);
+
+    const mainIds =
+      gallery.entityFilter === 'groups'
+        ? visibleGalleryGroups.map((g) => g.id)
+        : gallery.entityFilter === 'tags'
+          ? []
+          : visibleGalleryCards.map((c) => c.id);
+
+    if (!isSplit) {
+      return mainIds;
+    }
+
+    return Array.from(new Set([...collectPinnedIds(visiblePinned), ...mainIds]));
   }, [
+    isMobile,
+    gallery.splitView,
     gallery.entityFilter,
+    gallery.query,
+    gallery.chipState,
+    tagNameById,
     visibleGalleryCards,
     visibleGalleryGroups,
     pinnedLayout.resolvedEntries,
@@ -1574,6 +1634,8 @@ export function useScenarioWorkspace({
     (card) => {
       if (!card) return [];
       const isSelectedInMulti = multiSelectActive && multiSelectedIds.includes(card.id);
+      const isPinned =
+        Boolean(card.pinned) || isCardInPinnedEntries(pinnedLayout.entries, card.id);
       return [
         {
           id: 'open-sheet',
@@ -1583,9 +1645,21 @@ export function useScenarioWorkspace({
           onClick: () => handleOpenCardSheetFromGallery(card.id),
         },
         {
+          id: 'toggle-pin',
+          label: isPinned ? 'Unpin' : 'Pin to Pinned',
+          icon: 'pin',
+          onClick: () => {
+            if (isPinned) {
+              pinnedLayout.bulkUnpinCards([card.id]);
+            } else {
+              pinnedLayout.pinOrMoveItemToIndex(card.id);
+            }
+          },
+        },
+        {
           id: 'select',
           label: isSelectedInMulti ? 'Deselect' : 'Select',
-          icon: 'check',
+          icon: 'selectAll',
           onClick: () => {
             if (!multiSelectActive) {
               setMultiSelectActive(true);
@@ -1615,6 +1689,7 @@ export function useScenarioWorkspace({
           hidden: Boolean(card.isGroup),
           onClick: () => handleDuplicateCard(card.id),
         },
+        { id: 'div-danger', divider: true },
         {
           id: 'delete',
           label: 'Delete',
@@ -1634,6 +1709,7 @@ export function useScenarioWorkspace({
     [
       multiSelectActive,
       multiSelectedIds,
+      pinnedLayout,
       handleOpenCardSheetFromGallery,
       handleToggleMultiSelectCard,
       handleDuplicateCard,
@@ -1882,19 +1958,28 @@ export function useScenarioWorkspace({
   );
 
   const handleOpenCreateGroupModal = useCallback(() => {
-    if (selectedCharacterCards.length === 0) return;
     setMultiSelectSubpopover(null);
-    const previewNames = selectedCharacterCards
-      .slice(0, 3)
-      .map((c) => c.name)
-      .join(', ');
-    const defaultName = `Group: ${previewNames}${
-      selectedCharacterCards.length > 3 ? '...' : ''
-    }`;
+    if (selectedCharacterCards.length > 0) {
+      const previewNames = selectedCharacterCards
+        .slice(0, 3)
+        .map((c) => c.name)
+        .join(', ');
+      const defaultName = `Group: ${previewNames}${
+        selectedCharacterCards.length > 3 ? '...' : ''
+      }`;
+      setCreateGroupDialog({
+        name: defaultName,
+        initialName: defaultName,
+        members: selectedCharacterCards,
+        query: '',
+      });
+      return;
+    }
     setCreateGroupDialog({
-      name: defaultName,
-      initialName: defaultName,
-      members: selectedCharacterCards,
+      name: '',
+      initialName: '',
+      members: [],
+      query: '',
     });
   }, [selectedCharacterCards]);
 
@@ -2094,7 +2179,7 @@ export function useScenarioWorkspace({
       {
         id: 'export',
         label: 'Export',
-        icon: 'download',
+        icon: 'fileExport',
         disabled: selectedCharacterCards.length === 0,
         title: 'Export selected scenarios as a ZIP archive (PNG or JSON)',
         onClick: () =>
@@ -2139,7 +2224,22 @@ export function useScenarioWorkspace({
       if (!tag) return [];
       const tid = String(tag.id);
       const isHidden = hiddenTagIds.includes(tid);
+      const isTagPinned = (pinnedLayout.entries || []).some(
+        (e) => e.type === 'tag-folder' && String(e.tagId) === tid,
+      );
       return [
+        {
+          id: 'pin-tag-folder',
+          label: isTagPinned ? 'Unpin folder' : 'Pin to Pinned',
+          icon: 'pin',
+          onClick: () => {
+            if (isTagPinned) {
+              pinnedLayout.unpinTagFolder(tid);
+            } else {
+              pinnedLayout.pinTagFolderToIndex(tid);
+            }
+          },
+        },
         {
           id: 'rename-tag',
           label: 'Rename tag',
@@ -2158,6 +2258,7 @@ export function useScenarioWorkspace({
           icon: isHidden ? 'eye' : 'eyeSlash',
           onClick: () => handleToggleTagHidden(tid),
         },
+        { id: 'div-tag-danger', divider: true },
         {
           id: 'delete-tag',
           label: 'Delete tag',
@@ -2167,7 +2268,7 @@ export function useScenarioWorkspace({
         },
       ];
     },
-    [hiddenTagIds, handleToggleTagHidden],
+    [hiddenTagIds, handleToggleTagHidden, pinnedLayout],
   );
 
   const kebabItemsForPinnedFolder = useCallback(
@@ -2465,6 +2566,7 @@ export function useScenarioWorkspace({
     handleUpdateAuxWorlds,
     handleImportEmbeddedLoreOnActiveCard,
     handleOpenCreateScenarioModal,
+    handleOpenCreateGroupModal,
     handleCreateScenario,
     handleImportScenarioFiles,
     handleSelectCard,

@@ -1,0 +1,101 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — M3 EMPTY STATE MOLECULE
+   Clean tonal surface, soft primary medallion & contextual CTA row.
+   ========================================================================== */
+
+.bb-m3-empty-state {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 26px 16px;
+  box-sizing: border-box;
+  border-radius: var(--bb-char-card-radius, 11px);
+  background: color-mix(
+    in srgb,
+    var(--bb-sheet-well-bg, var(--bb-page-input-bg)) 72%,
+    transparent
+  );
+  border: 1px solid var(--bb-page-border-subtle);
+  text-align: center;
+}
+
+.bb-m3-empty-state--compact {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.bb-m3-empty-state__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 56%,
+    var(--bb-page-card-bg)
+  );
+  color: var(--md-sys-color-primary);
+}
+
+.bb-m3-empty-state--compact .bb-m3-empty-state__badge {
+  width: 32px;
+  height: 32px;
+}
+
+.bb-m3-empty-state__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 34ch;
+  min-width: 0;
+}
+
+.bb-m3-empty-state--compact .bb-m3-empty-state__copy {
+  align-items: flex-start;
+  max-width: none;
+  flex: 1 1 auto;
+}
+
+.bb-m3-empty-state__title {
+  font-family: var(--bb-font-body);
+  font-size: calc(13.5px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-m3-empty-state--compact .bb-m3-empty-state__title {
+  font-size: calc(12.5px * var(--bb-font-scale, 1));
+}
+
+.bb-m3-empty-state__desc {
+  font-family: var(--bb-font-body);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  line-height: 1.45;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+}
+
+.bb-m3-empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.bb-m3-empty-state--compact .bb-m3-empty-state__actions {
+  margin-top: 0;
+  flex-shrink: 0;
+}

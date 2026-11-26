@@ -108,6 +108,7 @@
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
+  min-height: var(--bb-control-height-sm, 28px);
 }
 
 .bb-char-row__identity {
@@ -181,6 +182,15 @@
   opacity: 0.62;
 }
 
+.bb-char-row__action-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--bb-control-height-sm, 28px);
+  height: var(--bb-control-height-sm, 28px);
+  flex: 0 0 var(--bb-control-height-sm, 28px);
+}
+
 .bb-char-row__check {
   pointer-events: none;
 }
@@ -188,6 +198,7 @@
 .bb-char-row__actions {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   opacity: 0.65;
   transition: opacity 0.12s ease;
 }

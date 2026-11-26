@@ -92,13 +92,13 @@ export function MessageRecapManager({
     {
       id: 'export-config',
       label: 'Export Config (.json)',
-      icon: 'download',
+      icon: 'fileExport',
       onClick: handleExportJson,
     },
     {
       id: 'import-config',
       label: 'Import Config (.json)',
-      icon: 'upload',
+      icon: 'fileImport',
       onClick: () => fileInputRef.current?.click(),
     },
   ];

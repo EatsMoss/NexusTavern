@@ -1,7 +1,16 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useCallback,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
-import { SearchInput } from '@ui/atoms/Input/Input.jsx';
+import { Input, SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { BottomSheet } from '../../organisms/BottomSheet/BottomSheet.jsx';
 import './TagPicker.css';
@@ -37,7 +46,14 @@ export function TagPicker({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [internalQuery, setInternalQuery] = useState('');
   const [newTagName, setNewTagName] = useState('');
+  const [popoverCoords, setPopoverCoords] = useState({
+    top: 0,
+    left: 0,
+    width: 320,
+    ready: false,
+  });
   const wrapRef = useRef(null);
+  const popoverRef = useRef(null);
   const searchInputRef = useRef(null);
 
   const isOpen = controlledOpen !== undefined ? controlledOpen : uncontrolledOpen;
@@ -59,25 +75,63 @@ export function TagPicker({
 
   const activeCount = useMemo(() => Object.keys(activeMap).length, [activeMap]);
 
+  const updatePopoverPosition = useCallback(() => {
+    const anchor = wrapRef.current;
+    if (!anchor || typeof window === 'undefined') return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const wideHost = anchor.closest('.bb-char-tome__top-chrome, .bb-char-tome__search-bar');
+    const hostRect = (wideHost || anchor).getBoundingClientRect();
+    const triggerRect = anchor.getBoundingClientRect();
+
+    let width = Math.max(Math.round(hostRect.width), compact ? 304 : Math.round(triggerRect.width));
+    width = Math.min(width, vw - 16);
+    let left = Math.round(hostRect.left);
+    if (left + width > vw - 8) left = Math.max(8, vw - width - 8);
+    if (left < 8) left = 8;
+
+    let top = Math.round(triggerRect.bottom + 6);
+    const popEl = popoverRef.current;
+    if (popEl && top + popEl.offsetHeight > vh - 8) {
+      top = Math.max(8, Math.round(triggerRect.top - popEl.offsetHeight - 6));
+    }
+
+    setPopoverCoords({ top, left, width, ready: true });
+  }, [compact]);
+
+  useLayoutEffect(() => {
+    if (!isOpen || useMobileBottomSheet) {
+      setPopoverCoords((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      return undefined;
+    }
+    updatePopoverPosition();
+    window.addEventListener('resize', updatePopoverPosition);
+    return () => window.removeEventListener('resize', updatePopoverPosition);
+  }, [isOpen, useMobileBottomSheet, updatePopoverPosition]);
+
   useEffect(() => {
     if (!isOpen || useMobileBottomSheet) return undefined;
     const onDocPointerDown = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
-        const searchScope = wrapRef.current.closest(
-          '.bb-char-gallery__search, .bb-char-gallery__search-row',
-        );
-        if (searchScope && searchScope.contains(e.target)) return;
+      if (
+        wrapRef.current &&
+        !wrapRef.current.contains(e.target) &&
+        (!popoverRef.current || !popoverRef.current.contains(e.target))
+      ) {
+        if (hideTrigger) {
+          const searchBar = wrapRef.current.closest('.bb-char-tome__search-field');
+          if (searchBar && searchBar.contains(e.target)) return;
+        }
         setIsOpen(false);
       }
     };
     const onDocKeyDown = (e) => {
       if (e.key === 'Escape') setIsOpen(false);
     };
-    document.addEventListener('pointerdown', onDocPointerDown);
+    document.addEventListener('pointerdown', onDocPointerDown, true);
     document.addEventListener('keydown', onDocKeyDown);
     if (!hideTrigger) requestAnimationFrame(() => searchInputRef.current?.focus());
     return () => {
-      document.removeEventListener('pointerdown', onDocPointerDown);
+      document.removeEventListener('pointerdown', onDocPointerDown, true);
       document.removeEventListener('keydown', onDocKeyDown);
     };
   }, [isOpen, useMobileBottomSheet, hideTrigger, setIsOpen]);
@@ -187,8 +241,8 @@ export function TagPicker({
 
   const createRowNode = onCreateTag ? (
     <div className="bb-tag-picker__create">
-      <input
-        type="text"
+      <Input
+        size="sm"
         value={newTagName}
         onChange={(e) => setNewTagName(e.target.value)}
         onKeyDown={(e) => {
@@ -198,18 +252,18 @@ export function TagPicker({
           }
         }}
         placeholder="New tag name..."
-        className="bb-tag-picker__create-input"
       />
-      <button
-        type="button"
+      <Button
+        variant="b1"
+        emphasis={canCreate ? 'filled' : 'tonal'}
+        size="sm"
+        icon="plus"
         disabled={!canCreate}
         title="Create new tag"
-        className="bb-tag-picker__create-btn"
         onClick={handleCreate}
       >
-        <Icon name="plus" size={13} />
-        <span>Create</span>
-      </button>
+        Create
+      </Button>
     </div>
   ) : null;
 
@@ -264,14 +318,15 @@ export function TagPicker({
             bodyClassName="bb-tag-picker__mobile-body"
             headerActions={
               activeCount > 0 && onClearAll ? (
-                <button
-                  type="button"
-                  className="bb-tag-picker__clear-btn"
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon="close"
                   title="Clear all active tag filters"
                   onClick={() => onClearAll()}
                 >
                   Clear ({activeCount})
-                </button>
+                </Button>
               ) : null
             }
             footer={createRowNode}
@@ -291,54 +346,70 @@ export function TagPicker({
             </div>
           </BottomSheet>
         ) : (
-          <div className="bb-tag-picker__popover" role="dialog" aria-label="Tag filter picker">
-            <div className="bb-tag-picker__header">
-              {legendNode}
-
-              <div className="bb-tag-picker__header-actions">
-                {activeCount > 0 && onClearAll && (
-                  <button
-                    type="button"
-                    className="bb-tag-picker__clear-btn"
-                    title="Clear all active tag filters"
-                    onClick={() => onClearAll()}
-                  >
-                    Clear ({activeCount})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="bb-tag-picker__close-btn"
-                  title="Close tag list"
-                  aria-label="Close tag list"
-                  onClick={() => setIsOpen(false)}
-                >
-                  <Icon name="close" size={12} />
-                </button>
-              </div>
-            </div>
-
-            {!hideTrigger && (
-              <div className="bb-tag-picker__search-wrap">
-                <SearchInput
-                  size="sm"
-                  inputRef={searchInputRef}
-                  value={internalQuery}
-                  onChange={(next) => setInternalQuery(next)}
-                  placeholder="Search tags..."
-                />
-              </div>
-            )}
-
-            <OverlayScrollArea
-              viewportClassName="bb-tag-picker__cloud"
-              variant="compact"
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              ref={popoverRef}
+              role="dialog"
+              aria-label="Tag filter picker"
+              className="bb-tag-picker__popover"
+              style={{
+                position: 'fixed',
+                top: `${popoverCoords.top}px`,
+                left: `${popoverCoords.left}px`,
+                width: `${popoverCoords.width}px`,
+                visibility: popoverCoords.ready ? 'visible' : 'hidden',
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
             >
-              {renderCloudItems()}
-            </OverlayScrollArea>
+              <div className="bb-tag-picker__header">
+                {legendNode}
 
-            {createRowNode}
-          </div>
+                <div className="bb-tag-picker__header-actions">
+                  {activeCount > 0 && onClearAll && (
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      title="Clear all active tag filters"
+                      onClick={() => onClearAll()}
+                    >
+                      Clear ({activeCount})
+                    </Button>
+                  )}
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="close"
+                    title="Close tag list"
+                    aria-label="Close tag list"
+                    onClick={() => setIsOpen(false)}
+                  />
+                </div>
+              </div>
+
+              {!hideTrigger && (
+                <div className="bb-tag-picker__search-wrap">
+                  <SearchInput
+                    size="sm"
+                    inputRef={searchInputRef}
+                    value={internalQuery}
+                    onChange={(next) => setInternalQuery(next)}
+                    placeholder="Search tags..."
+                  />
+                </div>
+              )}
+
+              <OverlayScrollArea
+                viewportClassName="bb-tag-picker__cloud"
+                variant="compact"
+              >
+                {renderCloudItems()}
+              </OverlayScrollArea>
+
+              {createRowNode}
+            </div>,
+            document.body,
+          )
         ))}
     </div>
   );

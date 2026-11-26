@@ -1,8 +1,11 @@
 import React, { lazy, Suspense } from 'react';
 import {
+  Icon,
   SafeImage,
   Button,
   Input,
+  SearchInput,
+  Checkbox,
   Switch,
   Modal,
   ImageCropModal,
@@ -194,8 +197,8 @@ export function AppShellOverlays({
             <Input
               label="Name"
               value={renameDialog.name}
-              onChange={(val) =>
-                setRenameDialog((prev) => (prev ? { ...prev, name: val } : null))
+              onChange={(e) =>
+                setRenameDialog((prev) => (prev ? { ...prev, name: e.target.value } : null))
               }
               placeholder="Enter new name..."
             />
@@ -325,7 +328,10 @@ export function AppShellOverlays({
               variant="b1"
               emphasis="filled"
               icon="check"
-              disabled={!createGroupDialog?.name?.trim()}
+              disabled={
+                !createGroupDialog?.name?.trim() ||
+                (createGroupDialog?.members || []).length === 0
+              }
               onClick={onConfirmCreateGroup}
             >
               Create Group
@@ -337,7 +343,11 @@ export function AppShellOverlays({
           <div
             style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && createGroupDialog.name.trim()) {
+              if (
+                e.key === 'Enter' &&
+                createGroupDialog.name.trim() &&
+                (createGroupDialog.members || []).length > 0
+              ) {
                 e.preventDefault();
                 onConfirmCreateGroup();
               }
@@ -346,41 +356,121 @@ export function AppShellOverlays({
             <Input
               label="Group Name"
               value={createGroupDialog.name}
-              onChange={(val) =>
-                setCreateGroupDialog((prev) => (prev ? { ...prev, name: val } : null))
+              onChange={(e) =>
+                setCreateGroupDialog((prev) =>
+                  prev
+                    ? { ...prev, name: e.target.value, customNameEdited: true }
+                    : null,
+                )
               }
               placeholder="Enter group name..."
             />
 
-            <div>
-              <div
-                className="bb-caption-text"
-                style={{ marginBottom: 6, fontWeight: 600 }}
-              >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="bb-caption-text" style={{ fontWeight: 600 }}>
                 Members ({(createGroupDialog.members || []).length})
               </div>
-              <OverlayScrollArea
-                viewportClassName="bb-m3-ms-modal-members"
-                variant="compact"
-              >
-                {(createGroupDialog.members || []).map((member) => {
-                  const avatarSrc = member.thumbnailUrl || member.avatarUrl || null;
-                  return (
-                    <span key={member.id} className="bb-m3-ms-modal-member-pill">
-                      <SafeImage
-                        src={avatarSrc}
-                        alt={member.name}
-                        className="bb-m3-ms-modal-member-avatar"
-                        fallback={
-                          <span className="bb-m3-ms-modal-member-avatar">
-                            {member.initials || member.name?.[0] || 'CH'}
-                          </span>
+
+              {(createGroupDialog.members || []).length > 0 && (
+                <OverlayScrollArea viewportClassName="bb-m3-ms-modal-members" variant="compact">
+                  {(createGroupDialog.members || []).map((member) => {
+                    const avatarSrc = member.thumbnailUrl || member.avatarUrl || null;
+                    return (
+                      <span key={member.id} className="bb-m3-ms-modal-member-pill">
+                        <SafeImage
+                          src={avatarSrc}
+                          alt={member.name}
+                          className="bb-m3-ms-modal-member-avatar"
+                          fallback={
+                            <span className="bb-m3-ms-modal-member-avatar">
+                              {member.initials || member.name?.[0] || 'CH'}
+                            </span>
+                          }
+                        />
+                        <span className="bb-m3-ms-modal-member-name">{member.name}</span>
+                        <button
+                          type="button"
+                          className="bb-m3-ms-modal-member-remove"
+                          title={`Remove ${member.name}`}
+                          aria-label={`Remove ${member.name}`}
+                          onClick={() =>
+                            setCreateGroupDialog((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    members: (prev.members || []).filter((m) => m.id !== member.id),
+                                  }
+                                : null,
+                            )
+                          }
+                        >
+                          <Icon name="close" size={11} />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </OverlayScrollArea>
+              )}
+
+              <SearchInput
+                size="sm"
+                value={createGroupDialog.query || ''}
+                onChange={(nextQ) =>
+                  setCreateGroupDialog((prev) => (prev ? { ...prev, query: nextQ } : null))
+                }
+                placeholder="Search characters to add..."
+              />
+
+              <OverlayScrollArea viewportClassName="bb-m3-ms-modal-picker" variant="compact">
+                {(scenario.cards || [])
+                  .filter((c) => {
+                    const q = String(createGroupDialog.query || '').trim().toLowerCase();
+                    return !q || String(c.name || '').toLowerCase().includes(q);
+                  })
+                  .map((card) => {
+                    const isPicked = (createGroupDialog.members || []).some((m) => m.id === card.id);
+                    const avatarSrc = card.thumbnailUrl || card.avatarUrl || null;
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        className={`bb-m3-ms-modal-pick-row ${isPicked ? 'is-picked' : ''}`.trim()}
+                        onClick={() =>
+                          setCreateGroupDialog((prev) => {
+                            if (!prev) return null;
+                            const exists = (prev.members || []).some((m) => m.id === card.id);
+                            const nextMembers = exists
+                              ? (prev.members || []).filter((m) => m.id !== card.id)
+                              : [...(prev.members || []), card];
+                            let nextName = prev.name;
+                            if (!prev.customNameEdited && !prev.initialName) {
+                              const preview = nextMembers
+                                .slice(0, 3)
+                                .map((m) => m.name)
+                                .join(', ');
+                              nextName = preview
+                                ? `Group: ${preview}${nextMembers.length > 3 ? '...' : ''}`
+                                : '';
+                            }
+                            return { ...prev, members: nextMembers, name: nextName };
+                          })
                         }
-                      />
-                      <span>{member.name}</span>
-                    </span>
-                  );
-                })}
+                      >
+                        <Checkbox checked={isPicked} interactive={false} />
+                        <SafeImage
+                          src={avatarSrc}
+                          alt={card.name}
+                          className="bb-m3-ms-modal-member-avatar"
+                          fallback={
+                            <span className="bb-m3-ms-modal-member-avatar">
+                              {card.initials || card.name?.[0] || 'CH'}
+                            </span>
+                          }
+                        />
+                        <span className="bb-m3-ms-modal-pick-label">{card.name}</span>
+                      </button>
+                    );
+                  })}
               </OverlayScrollArea>
             </div>
           </div>

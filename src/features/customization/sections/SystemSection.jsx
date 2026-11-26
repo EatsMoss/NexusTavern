@@ -336,7 +336,7 @@ export function SystemSection({
                     variant="b1"
                     size="sm"
                     emphasis="filled"
-                    icon="download"
+                    icon="fileExport"
                     onClick={handleExportWorkspaceBackup}
                   >
                     Export Backup
@@ -344,7 +344,7 @@ export function SystemSection({
                   <Button
                     variant="b2"
                     size="sm"
-                    icon="upload"
+                    icon="fileImport"
                     disabled={importingBackup}
                     onClick={() => backupInputRef.current?.click()}
                   >

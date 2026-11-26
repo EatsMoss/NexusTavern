@@ -83,21 +83,21 @@ export function CharacterSheetHeader({
       {
         id: 'export-png',
         label: 'Export PNG Card',
-        icon: 'image',
+        icon: 'fileExport',
         disabled: String(card?.avatar || '').toLowerCase().endsWith('.json'),
         onClick: () => onExportCard?.('png'),
       },
       {
         id: 'export-json',
         label: 'Export JSON Metadata',
-        icon: 'download',
+        icon: 'fileExport',
         onClick: () => onExportCard?.('json'),
       },
       { divider: true },
       {
         id: 'replace-file',
         label: 'Replace / Update from File...',
-        icon: 'upload',
+        icon: 'fileImport',
         onClick: () => replaceCardInputRef.current?.click(),
       },
       {

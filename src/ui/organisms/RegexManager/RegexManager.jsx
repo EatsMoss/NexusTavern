@@ -423,7 +423,7 @@ export function RegexManager({
       })),
       {
         label: 'Export .json',
-        icon: 'download',
+        icon: 'fileExport',
         onClick: () =>
           downloadJsonBlob(`${sanitizeDownloadFilename(script.scriptName)}.json`, script),
       },
@@ -544,7 +544,7 @@ export function RegexManager({
     {
       id: 'export',
       label: 'Export',
-      icon: 'download',
+      icon: 'fileExport',
       onClick: () => {
         const set = new Set(selectedIds);
         const picked = currentScripts.filter((s) => set.has(s.id));
@@ -582,7 +582,7 @@ export function RegexManager({
           },
           {
             label: 'Export Scope (.json)',
-            icon: 'download',
+            icon: 'fileExport',
             onClick: () =>
               downloadJsonBlob(`nexustavern_${activeScope}_regex.json`, currentScripts),
           },
@@ -706,7 +706,7 @@ export function RegexManager({
             variant="b1"
             emphasis="tonal"
             fullWidth
-            icon="upload"
+            icon="fileImport"
             disabled={Boolean(scopeLockedReason)}
             title={scopeLockedReason || `Import SillyTavern regex .json into ${scopeLabel}`}
             onClick={() => fileInputRef.current?.click()}

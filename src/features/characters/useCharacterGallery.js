@@ -10,17 +10,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
  */
 
 const STORAGE_KEYS = {
-  cols: 'nexustavern_char_cols',
   cardSize: 'nexustavern_char_card_size',
-  aspect: 'nexustavern_char_aspect',
   layoutMode: 'nexustavern_char_layout_mode',
   sort: 'nexustavern_char_sort',
   entity: 'nexustavern_char_entity',
   splitView: 'nexustavern_char_split_view',
 };
 
-const VALID_COLS = ['4', '5', '6'];
-const VALID_ASPECTS = ['square', 'portrait'];
 const VALID_LAYOUT_MODES = ['grid', 'list'];
 const VALID_SORTS = ['recent', 'az'];
 const VALID_ENTITIES = ['scenarios', 'pinned', 'groups', 'tags'];
@@ -68,10 +64,7 @@ function readStoredCardSize() {
 export function useCharacterGallery() {
   const [query, setQuery] = useState('');
   const [chipState, setChipState] = useState({}); // { [tagId]: 'or'|'and'|'not' }
-  const [cols, setCols] = useState(() => readStored(STORAGE_KEYS.cols, VALID_COLS, '5'));
   const [cardSize, setCardSizeState] = useState(readStoredCardSize);
-  // Card aspect ratio selection is currently disabled; lock cards to 2:3 portrait.
-  const [aspect, setAspectState] = useState('portrait');
   const [layoutMode, setLayoutModeState] = useState(() =>
     readStored(STORAGE_KEYS.layoutMode, VALID_LAYOUT_MODES, 'grid'),
   );
@@ -95,17 +88,6 @@ export function useCharacterGallery() {
       }
       return resolved;
     });
-  }, []);
-
-  const setAspect = useCallback((nextVal) => {
-    if (nextVal === 'list') {
-      setLayoutModeState('list');
-      return;
-    }
-    if (VALID_ASPECTS.includes(nextVal)) {
-      setAspectState(nextVal);
-      setLayoutModeState('grid');
-    }
   }, []);
 
   const setLayoutMode = useCallback((nextMode) => {
@@ -136,9 +118,7 @@ export function useCharacterGallery() {
       return;
     }
     try {
-      localStorage.setItem(STORAGE_KEYS.cols, cols);
       localStorage.setItem(STORAGE_KEYS.cardSize, String(cardSize));
-      localStorage.setItem(STORAGE_KEYS.aspect, aspect);
       localStorage.setItem(STORAGE_KEYS.layoutMode, layoutMode);
       localStorage.setItem(STORAGE_KEYS.sort, sortMode);
       localStorage.setItem(STORAGE_KEYS.entity, entityFilter);
@@ -146,7 +126,7 @@ export function useCharacterGallery() {
     } catch {
       // Storage can be unavailable in private mode; the layout still works.
     }
-  }, [cols, cardSize, aspect, layoutMode, sortMode, entityFilter, splitView]);
+  }, [cardSize, layoutMode, sortMode, entityFilter, splitView]);
 
   /**
    * Cycles a tag chip through OR -> AND -> NOT -> OR, or adds it as OR when it is
@@ -193,11 +173,10 @@ export function useCharacterGallery() {
 
   const gridStyle = useMemo(() => {
     return {
-      '--bb-char-cols': Number(cols),
       '--bb-char-card-size': `${cardSize}px`,
-      '--bb-char-aspect': aspect === 'square' ? '1 / 1' : '2 / 3',
+      '--bb-char-aspect': '2 / 3',
     };
-  }, [cols, cardSize, aspect]);
+  }, [cardSize]);
 
   return {
     query,
@@ -208,17 +187,12 @@ export function useCharacterGallery() {
     setTagChipMode,
     removeTagChip,
     clearTagChips,
-    cols,
-    setCols,
     cardSize,
     setCardSize,
     cardSizePreset,
     setCardSizePreset,
-    aspect,
-    setAspect,
     layoutMode,
     setLayoutMode,
-    viewSwitcherValue: layoutMode === 'list' ? 'list' : aspect,
     sortMode,
     setSortMode,
     entityFilter,

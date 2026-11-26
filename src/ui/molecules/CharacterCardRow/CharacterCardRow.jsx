@@ -181,28 +181,30 @@ function CharacterCardRowInner({
               <span>{chatsCount}</span>
             </span>
 
-            {multiSelectActive ? (
-              <Checkbox
-                variant="overlay"
-                checked={multiSelected}
-                interactive={false}
-                className="bb-char-row__check"
-              />
-            ) : (
-              hasKebab && (
-                <div
-                  className="bb-char-row__actions"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <KebabMenu
-                    size="sm"
-                    align="right"
-                    items={kebabItems}
-                    getItems={typeof kebabItemsFor === 'function' ? resolveLazyKebab : null}
-                  />
-                </div>
-              )
-            )}
+            <div
+              className="bb-char-row__action-slot"
+              onClick={multiSelectActive ? undefined : (e) => e.stopPropagation()}
+            >
+              {multiSelectActive ? (
+                <Checkbox
+                  variant="overlay"
+                  checked={multiSelected}
+                  interactive={false}
+                  className="bb-char-row__check"
+                />
+              ) : (
+                hasKebab && (
+                  <div className="bb-char-row__actions">
+                    <KebabMenu
+                      size="sm"
+                      align="right"
+                      items={kebabItems}
+                      getItems={typeof kebabItemsFor === 'function' ? resolveLazyKebab : null}
+                    />
+                  </div>
+                )
+              )}
+            </div>
           </div>
         </div>
 

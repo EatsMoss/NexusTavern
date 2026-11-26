@@ -15,7 +15,7 @@
   user-select: none;
 }
 
-.bb-char-section-header {
+.bb-pinned-layout .bb-char-section-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -26,7 +26,7 @@
   border-bottom: 1px solid var(--bb-page-border-subtle);
 }
 
-.bb-char-section-title {
+.bb-pinned-layout .bb-char-section-title {
   font-family: var(--bb-font-heading);
   font-size: var(--bb-t2-size);
   font-weight: 700;
@@ -35,14 +35,14 @@
   color: var(--bb-ink-heading);
 }
 
-.bb-card-size-toolbar {
+.bb-pinned-layout .bb-card-size-toolbar {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
 }
 
-.bb-all-sort-filter {
+.bb-pinned-layout .bb-all-sort-filter {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -52,7 +52,7 @@
   background: var(--bb-page-input-bg);
 }
 
-.bb-sort-filter-btn {
+.bb-pinned-layout .bb-sort-filter-btn {
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
@@ -69,19 +69,19 @@
   transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
-.bb-sort-filter-btn:hover:not(.active) {
+.bb-pinned-layout .bb-sort-filter-btn:hover:not(.active) {
   color: var(--bb-ink-main);
   background: var(--bb-page-input-hover);
 }
 
-.bb-sort-filter-btn.active {
+.bb-pinned-layout .bb-sort-filter-btn.active {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
   border-color: transparent;
   color: var(--bb-ink-hover);
 }
 
 /* Pinned Section & Drop Target */
-.bb-pinned-section {
+.bb-pinned-layout .bb-pinned-section {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -93,12 +93,12 @@
   transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.bb-pinned-section.is-drop-target {
+.bb-pinned-layout .bb-pinned-section.is-drop-target {
   border-color: var(--bb-accent-border);
   background-color: var(--bb-page-input-hover);
 }
 
-.bb-pinned-grid {
+.bb-pinned-layout .bb-pinned-grid {
   display: grid;
   grid-template-columns: repeat(var(--bb-char-cols, 4), minmax(0, 1fr));
   gap: 8px;
@@ -106,7 +106,7 @@
   padding: 2px 0;
 }
 
-.bb-pinned-empty {
+.bb-pinned-layout .bb-pinned-empty {
   grid-column: 1 / -1;
   padding: 12px 10px;
   border-radius: 6px;
@@ -118,12 +118,12 @@
 }
 
 /* Pinned & All Tile Cards */
-.bb-pinned-tile {
+.bb-pinned-layout .bb-pinned-tile {
   position: relative;
   cursor: pointer;
 }
 
-.bb-pinned-tile-card {
+.bb-pinned-layout .bb-pinned-tile-card {
   position: relative;
   display: block;
   min-width: 0;
@@ -136,17 +136,17 @@
   transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
-.bb-pinned-tile:hover .bb-pinned-tile-card {
+.bb-pinned-layout .bb-pinned-tile:hover .bb-pinned-tile-card {
   background-color: var(--bb-page-card-hover);
   border-color: transparent;
 }
 
-.bb-pinned-tile.is-selected .bb-pinned-tile-card {
+.bb-pinned-layout .bb-pinned-tile.is-selected .bb-pinned-tile-card {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
   border-color: var(--bb-accent-border);
 }
 
-.bb-pinned-avatar {
+.bb-pinned-layout .bb-pinned-avatar {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -161,12 +161,12 @@
   color: var(--bb-ink-muted);
 }
 
-.bb-pinned-tile.is-selected .bb-pinned-avatar {
+.bb-pinned-layout .bb-pinned-tile.is-selected .bb-pinned-avatar {
   color: var(--bb-ink-heading);
 }
 
 /* 2x2 Folder Grid Preview inside Pinned Folder Tile */
-.bb-folder-mini-grid {
+.bb-pinned-layout .bb-folder-mini-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
@@ -178,7 +178,7 @@
   background: var(--bb-page-input-bg);
 }
 
-.bb-folder-mini-cell {
+.bb-pinned-layout .bb-folder-mini-cell {
   border-radius: var(--bb-control-radius, 8px);
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
   border: none;
@@ -313,7 +313,7 @@
 }
 
 /* Resizable Splitter Bar (.bb-char-splitter) */
-.bb-char-splitter {
+.bb-pinned-layout .bb-char-splitter {
   height: 12px;
   width: 100%;
   display: flex;
@@ -324,7 +324,7 @@
   position: relative;
 }
 
-.bb-char-splitter::before {
+.bb-pinned-layout .bb-char-splitter::before {
   content: '';
   position: absolute;
   left: 4px;
@@ -333,7 +333,7 @@
   background: var(--bb-page-border-mid);
 }
 
-.bb-char-splitter-grip {
+.bb-pinned-layout .bb-char-splitter-grip {
   position: relative;
   z-index: 1;
   width: 38px;
@@ -344,13 +344,13 @@
   transition: width 0.14s ease, background-color 0.14s ease;
 }
 
-.bb-char-splitter:hover .bb-char-splitter-grip {
+.bb-pinned-layout .bb-char-splitter:hover .bb-char-splitter-grip {
   width: 48px;
   background: var(--bb-ink-heading);
 }
 
 /* Opened Folder Popover Strip */
-.bb-opened-folder-box {
+.bb-pinned-layout .bb-opened-folder-box {
   margin: 4px 0 6px;
   padding: 8px 10px;
   border-radius: 6px;
