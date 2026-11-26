@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback } from 'react';
-import { NavigationDrawer, OverlayScrollArea, ToastStack } from '@ui/index.js';
+import { NavigationDrawer, OverlayScrollArea } from '@ui/index.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
 import { CenterWorkspaceSheets } from './CenterWorkspaceSheets.jsx';
@@ -9,7 +9,6 @@ import './MobileCompactStage.css';
 
 export function useMobileCompactChrome({
   mobileNav,
-  viewMode,
   setViewMode,
   timelinesOpen,
   leftTomeSharedProps,
@@ -21,8 +20,6 @@ export function useMobileCompactChrome({
   presets,
   chat,
   stImporter,
-  toasts,
-  dismissToast,
   serverStatus,
   consoleOpen = false,
   onToggleConsole,
@@ -347,7 +344,6 @@ export function useMobileCompactChrome({
 
   const mobileStageNode = (
     <>
-      {viewMode !== 'sandbox' && <ToastStack toasts={toasts} onDismiss={dismissToast} />}
       {activeScreenNode}
       <MobileChatBranchesSheet
         open={chatBranchesOpen}

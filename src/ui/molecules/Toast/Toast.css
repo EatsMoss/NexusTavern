@@ -1,28 +1,23 @@
 /* ==========================================================================
    NEXUSTAVERN UI — M3 SMART NOTIFICATION TOAST & STACK
-   Solid M3 sheet surface anchored below TopBar or overlaid directly above Composer
+   Solid M3 sheet surface anchored at the top beneath TopBar / MobileTopAppBar
    ========================================================================== */
 
 .bb-toast-stack {
-  position: absolute;
-  top: 58px;
+  position: fixed;
+  top: calc(
+    max(58px, var(--bb-safe-area-top, 0px) + 52px) +
+      var(--bb-visual-viewport-offset-top, 0px)
+  );
   left: 50%;
   transform: translateX(-50%);
-  z-index: 48;
+  z-index: 3500;
   width: min(448px, calc(100% - 24px));
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
   pointer-events: none;
-}
-
-.bb-toast-stack--composer {
-  top: auto;
-  bottom: 10px;
-  z-index: 36;
-  width: min(520px, var(--bb-chat-column-width, calc(100% - 36px)));
-  flex-direction: column-reverse;
 }
 
 .bb-toast-stack--inline {
@@ -76,36 +71,26 @@
   border-color: var(--bb-danger-hover-border, #ab7a70);
 }
 
+.bb-toast--branch {
+  gap: 13px;
+  padding: 9px 14px 11px 10px;
+  border-radius: 14px;
+}
+
+.bb-toast--branch .bb-toast__title {
+  font-size: calc(13.5px * var(--bb-font-scale, 1));
+}
+
 .bb-toast.is-exiting {
   opacity: 0;
   transform: translateY(-8px) scale(0.985);
   pointer-events: none;
 }
 
-.bb-toast-stack--composer .bb-toast {
-  animation: bb-toast-enter-up 190ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
-}
-
-.bb-toast-stack--composer .bb-toast.is-exiting {
-  opacity: 0;
-  transform: translateY(8px) scale(0.985);
-}
-
 @keyframes bb-toast-enter {
   0% {
     opacity: 0;
     transform: translateY(-10px) scale(0.98);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes bb-toast-enter-up {
-  0% {
-    opacity: 0;
-    transform: translateY(10px) scale(0.98);
   }
   100% {
     opacity: 1;
@@ -282,6 +267,10 @@
   background: #63b876;
 }
 
+.bb-toast--branch .bb-toast__progress-bar {
+  background: var(--md-sys-color-primary, var(--bb-accent-color));
+}
+
 .bb-toast__progress-bar--running {
   animation-name: bb-toast-countdown;
   animation-timing-function: linear;
@@ -310,12 +299,10 @@
 
 @media (max-width: 768px) {
   .bb-toast-stack--top {
-    top: 54px;
+    top: calc(
+      max(54px, var(--bb-safe-area-top, 0px) + 50px) +
+        var(--bb-visual-viewport-offset-top, 0px)
+    );
     width: calc(100% - 16px);
-  }
-
-  .bb-toast-stack--composer {
-    bottom: 8px;
-    width: calc(100% - 20px);
   }
 }

@@ -155,11 +155,19 @@
   width: 100%;
 }
 
-/* M3 Pill Search Field (1:1 with PersonaPicker) */
+/* M3 Pill Search Field + Multi-Select Toggle (1:1 with CharacterGallery & Chats) */
+.bb-rx-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .bb-rx-search-wrap {
   position: relative;
   display: flex;
   align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .bb-rx-search-icon {

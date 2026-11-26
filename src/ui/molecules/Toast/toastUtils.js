@@ -148,6 +148,7 @@ export function useToastQueue({ maxVisible = MAX_VISIBLE_TOASTS } = {}) {
           const updated = {
             ...existing,
             icon: obj.icon || existing.icon,
+            visual: obj.visual ?? existing.visual,
             badge: parsed.badge,
             title: parsed.title,
             message: parsed.message,
@@ -172,6 +173,7 @@ export function useToastQueue({ maxVisible = MAX_VISIBLE_TOASTS } = {}) {
             dedupeKey,
             variant,
             icon: obj.icon || '',
+            visual: obj.visual || '',
             badge: parsed.badge,
             title: parsed.title,
             message: parsed.message,

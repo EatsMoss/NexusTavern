@@ -528,7 +528,7 @@ function ChatMessageCardInner({
     },
     onEnterMultiSelect && {
       id: 'select',
-      icon: 'check',
+      icon: 'selectAll',
       label: 'Select Messages',
       onClick: () => onEnterMultiSelect(message.index),
     },

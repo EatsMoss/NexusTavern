@@ -37,6 +37,7 @@ import {
   ToastStack,
   useToastQueue,
   BrandLogo,
+  BranchSplitVisual,
   ProgressIndicator,
   TypingDots,
   Skeleton,
@@ -715,10 +716,18 @@ export function AtomsMoleculesShowcase() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--bb-space-2)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span className="bb-t3-heading">CharacterCardTile</span>
-              <Switch
-                checked={multiSelectActive}
-                onChange={setMultiSelectActive}
-                label="Multi-select mode"
+              <IconToggleButton
+                variant="ghost"
+                size="sm"
+                icon="selectAll"
+                active={multiSelectActive}
+                label={multiSelectActive ? 'Exit multi-select' : 'Select multiple'}
+                tooltip={
+                  multiSelectActive
+                    ? 'Exit multi-select mode'
+                    : 'Select multiple cards'
+                }
+                onToggle={setMultiSelectActive}
               />
             </div>
             <div
@@ -745,6 +754,15 @@ export function AtomsMoleculesShowcase() {
                   }
                   kebabItems={[
                     { id: 'open', label: 'Open sheet', icon: 'bookOpen' },
+                    {
+                      id: 'select',
+                      label: 'Select',
+                      icon: 'selectAll',
+                      onClick: () => {
+                        setMultiSelectActive(true);
+                        setMultiSelectedIds([tile.id]);
+                      },
+                    },
                     { id: 'dupe', label: 'Duplicate', icon: 'copy' },
                     { id: 'del', label: 'Delete', icon: 'trash', danger: true },
                   ]}
@@ -783,6 +801,15 @@ export function AtomsMoleculesShowcase() {
                   }
                   kebabItems={[
                     { id: 'open', label: 'Open sheet', icon: 'bookOpen' },
+                    {
+                      id: 'select',
+                      label: 'Select',
+                      icon: 'selectAll',
+                      onClick: () => {
+                        setMultiSelectActive(true);
+                        setMultiSelectedIds([tile.id]);
+                      },
+                    },
                     { id: 'dupe', label: 'Duplicate', icon: 'copy' },
                     { id: 'del', label: 'Delete', icon: 'trash', danger: true },
                   ]}
@@ -1326,9 +1353,10 @@ export function AtomsMoleculesShowcase() {
               icon="codeBranch"
               onClick={() =>
                 pushSandboxToast({
-                  variant: 'success',
-                  icon: 'codeBranch',
-                  message: 'Branch #12 created',
+                  variant: 'info',
+                  visual: 'branch-created',
+                  title: 'Branch #12 created',
+                  message: 'Switched to new branch',
                 })
               }
             >
@@ -1347,6 +1375,12 @@ export function AtomsMoleculesShowcase() {
             >
               Trigger Save Toast
             </Button>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <BranchSplitVisual replayKey={sandboxToasts.length} />
+            <span className="bb-caption-text">
+              <code>BranchSplitVisual</code> atom (88×54px tonal micro-viewport · 3-beat fork &amp; camera focus)
+            </span>
           </div>
           <ToastStack toasts={sandboxToasts} onDismiss={dismissSandboxToast} inline />
         </div>

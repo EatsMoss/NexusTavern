@@ -4,6 +4,7 @@ export {
   BrandLogo,
   BRAND_LOGO_PATH_D,
 } from './atoms/BrandLogo/BrandLogo.jsx';
+export { BranchSplitVisual } from './atoms/BranchSplitVisual/BranchSplitVisual.jsx';
 export { ProgressIndicator } from './atoms/ProgressIndicator/ProgressIndicator.jsx';
 export { TypingDots } from './atoms/TypingDots/TypingDots.jsx';
 export {

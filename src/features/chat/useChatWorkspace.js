@@ -26,6 +26,7 @@ import {
 } from '@core/chats/chatsApi.js';
 import {
   buildTimelineForest,
+  parseChatTitleAndBranch,
   resolvePreferredCharacterChatFile,
 } from '@core/chats/timelineForest.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
@@ -84,7 +85,6 @@ export function useChatWorkspace({
   chatComposerRef: _chatComposerRef,
   scrollToChatBottom,
   pushToast,
-  pushComposerToast,
 }) {
   const [committedChatCardId, setCommittedChatCardId] = useState('');
   const [loadingCardAndChats, setLoadingCardAndChats] = useState(false);
@@ -824,10 +824,14 @@ export function useChatWorkspace({
               fallbackMtimeIso: new Date().toISOString(),
             }),
           );
+          const parsedBranch = parseChatTitleAndBranch(branched.fileName);
           pushToast({
-            variant: 'success',
-            icon: 'codeBranch',
-            message: 'Branch created',
+            variant: 'info',
+            visual: 'branch-created',
+            title: parsedBranch.branchLabel
+              ? `${parsedBranch.branchLabel} created`
+              : 'Branch created',
+            message: 'Switched to new branch',
           });
         }
       } catch (err) {
@@ -1319,10 +1323,10 @@ export function useChatWorkspace({
   const retryGenRef = useRef(handleRetryGeneration);
   retryGenRef.current = handleRetryGeneration;
 
-  // Route streaming / generation / reply errors into the M3 overlay directly above the composer
+  // Route streaming / generation / reply errors into the unified top M3 notification stack
   useEffect(() => {
     if (!generationError) return;
-    pushComposerToast({
+    pushToast({
       variant: 'error',
       message: generationError,
       actionLabel: 'Retry',
@@ -1330,17 +1334,17 @@ export function useChatWorkspace({
       onAction: () => retryGenRef.current?.(),
     });
     dismissGenerationError();
-  }, [generationError, pushComposerToast, dismissGenerationError]);
+  }, [generationError, pushToast, dismissGenerationError]);
 
   useEffect(() => {
     if (!generationNotice) return;
-    pushComposerToast({
+    pushToast({
       variant: 'warning',
       icon: 'shieldAlert',
       message: generationNotice,
     });
     dismissGenerationNotice();
-  }, [generationNotice, pushComposerToast, dismissGenerationNotice]);
+  }, [generationNotice, pushToast, dismissGenerationNotice]);
 
   const handleSwipeMessage = async (mes, nextSwipeId) => {
     if (isGenerating) return;
@@ -1407,7 +1411,7 @@ export function useChatWorkspace({
         }));
       }
     } catch (err) {
-      pushComposerToast({
+      pushToast({
         variant: 'error',
         message: err?.message || 'Failed to delete message',
       });
@@ -1443,7 +1447,7 @@ export function useChatWorkspace({
       }
       return false;
     } catch (err) {
-      pushComposerToast({
+      pushToast({
         variant: 'error',
         message: err?.message || 'Failed to delete selected messages',
       });
@@ -1500,7 +1504,7 @@ export function useChatWorkspace({
         }));
       }
     } catch (err) {
-      pushComposerToast({
+      pushToast({
         variant: 'error',
         message: err?.message || 'Failed to remove attachment',
       });
@@ -1541,7 +1545,7 @@ export function useChatWorkspace({
       }
       return false;
     } catch (err) {
-      pushComposerToast({
+      pushToast({
         variant: 'error',
         message: err?.message || 'Failed to save message edit',
       });
@@ -1659,7 +1663,7 @@ export function useChatWorkspace({
           apply: applyBranchState,
         };
       } catch (err) {
-        pushComposerToast({
+        pushToast({
           variant: 'error',
           message: err?.message || 'Failed to create chat branch',
         });
@@ -1675,7 +1679,7 @@ export function useChatWorkspace({
       syncSessionPersona,
       recordSessionPointer,
       patchCardChatSummary,
-      pushComposerToast,
+      pushToast,
     ],
   );
 

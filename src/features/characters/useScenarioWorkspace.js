@@ -2318,7 +2318,7 @@ export function useScenarioWorkspace({
         {
           id: 'select-folder',
           label: 'Select',
-          icon: 'check',
+          icon: 'selectAll',
           onClick: () => {
             setMultiSelectActive(true);
             setMultiSelectedIds((prev) => Array.from(new Set([...prev, ...memberIds])));

@@ -37,7 +37,7 @@ export function usePersonasWorkspace({
   setRightOpen,
   runWithWorkspaceUnsavedGuard,
   markOnboardingDismissed,
-  pushComposerToast,
+  pushToast,
 }) {
   const personaSheetRef = useRef(null);
 
@@ -349,12 +349,12 @@ export function usePersonasWorkspace({
             prev.map((m) => (m.isUser ? { ...m, sender: found.name } : m)),
           );
         }
-        pushComposerToast({
+        pushToast({
           variant: 'success',
           message: `Switched chat persona to "${found.name}"`,
         });
       } catch (err) {
-        pushComposerToast({
+        pushToast({
           variant: 'error',
           message: err?.message || 'Failed to replace persona in chat',
         });
@@ -365,7 +365,7 @@ export function usePersonasWorkspace({
       applyResolvedPersonaLocally,
       selectedCardId,
       chatSessionBridgeRef,
-      pushComposerToast,
+      pushToast,
     ],
   );
 

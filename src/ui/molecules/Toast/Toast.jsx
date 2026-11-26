@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { BranchSplitVisual } from '@ui/atoms/BranchSplitVisual/BranchSplitVisual.jsx';
 import {
   DEFAULT_DURATION_BY_VARIANT,
   DEFAULT_ICON_BY_VARIANT,
@@ -19,6 +20,7 @@ export function Toast({
   id,
   variant = 'info',
   icon,
+  visual = '',
   badge = '',
   title = '',
   message = '',
@@ -31,11 +33,14 @@ export function Toast({
   onAction,
   onDismiss,
 }) {
+  const isBranchVisual = visual === 'branch-created';
   const resolvedVariant = DEFAULT_DURATION_BY_VARIANT[variant] ? variant : 'info';
   const effectiveDuration =
     Number.isFinite(Number(durationMs)) && Number(durationMs) > 0
       ? Number(durationMs)
-      : DEFAULT_DURATION_BY_VARIANT[resolvedVariant];
+      : isBranchVisual
+        ? 4400
+        : DEFAULT_DURATION_BY_VARIANT[resolvedVariant];
   const resolvedIcon = icon || DEFAULT_ICON_BY_VARIANT[resolvedVariant];
 
   const [hovered, setHovered] = useState(false);
@@ -118,15 +123,26 @@ export function Toast({
       aria-live={resolvedVariant === 'error' ? 'assertive' : 'polite'}
       tabIndex={0}
       title={tooltipText}
-      className={`bb-toast bb-toast--${resolvedVariant} ${exiting ? 'is-exiting' : ''}`.trim()}
+      className={[
+        'bb-toast',
+        `bb-toast--${resolvedVariant}`,
+        isBranchVisual ? 'bb-toast--branch' : '',
+        exiting ? 'is-exiting' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={triggerExit}
       onKeyDown={handleToastKeyDown}
     >
-      <span className="bb-toast__icon-wrap" aria-hidden="true">
-        <Icon name={resolvedIcon} size={15} />
-      </span>
+      {isBranchVisual ? (
+        <BranchSplitVisual replayKey={resetToken} />
+      ) : (
+        <span className="bb-toast__icon-wrap" aria-hidden="true">
+          <Icon name={resolvedIcon} size={15} />
+        </span>
+      )}
 
       <div
         className={`bb-toast__content ${!hasHeaderRow ? 'bb-toast__content--single' : ''}`.trim()}
@@ -175,23 +191,18 @@ export function Toast({
 }
 
 /**
- * Floating M3 Toast Stack positioned directly beneath TopBar (`placement="top"`),
- * directly above the chat composer (`placement="composer"`), or inline in Sandbox.
+ * Floating M3 Toast Stack positioned directly beneath TopBar (`placement="top"`)
+ * or inline inside TokenSandbox (`inline`).
  */
 export function ToastStack({
   toasts = [],
   onDismiss,
-  placement = 'top',
   inline = false,
   className = '',
 }) {
   if (!Array.isArray(toasts) || toasts.length === 0) return null;
 
-  const placementClass = inline
-    ? 'bb-toast-stack--inline'
-    : placement === 'composer'
-      ? 'bb-toast-stack--composer'
-      : 'bb-toast-stack--top';
+  const placementClass = inline ? 'bb-toast-stack--inline' : 'bb-toast-stack--top';
 
   return (
     <div

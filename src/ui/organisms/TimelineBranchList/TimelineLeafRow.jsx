@@ -82,7 +82,7 @@ function TimelineLeafRowInner({
       {
         id: 'select',
         label: 'Select',
-        icon: 'check',
+        icon: 'selectAll',
         onClick: () => onStartSelectBranch?.(branch.fileName),
       },
       {

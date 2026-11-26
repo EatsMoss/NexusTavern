@@ -9,6 +9,7 @@ import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { SkeletonTimelineGroup } from '../../atoms/Skeleton/Skeleton.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
+import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import { TimelineLeafRow } from './TimelineLeafRow.jsx';
@@ -130,6 +131,14 @@ export function TimelineBranchList({
     setSelectedFiles([]);
     setLastClick({ fileName: null, selected: true });
   }, []);
+
+  const handleToggleMultiSelectMode = useCallback(() => {
+    if (multiSelectActive) {
+      handleExitMultiSelect();
+    } else {
+      setMultiSelectActive(true);
+    }
+  }, [multiSelectActive, handleExitMultiSelect]);
 
   useEffect(() => {
     if (!multiSelectActive || deleteConfirm) return undefined;
@@ -393,6 +402,14 @@ export function TimelineBranchList({
   const headerKebabItems = useMemo(
     () => [
       {
+        id: 'select-multiple',
+        label: multiSelectActive ? 'Exit Multi-Select' : 'Select Multiple',
+        icon: 'selectAll',
+        active: multiSelectActive,
+        hidden: allVisibleRowFiles.length === 0 && !multiSelectActive,
+        onClick: handleToggleMultiSelectMode,
+      },
+      {
         id: 'import-chats',
         label: 'Import Chats (.jsonl / .zip)',
         icon: 'fileImport',
@@ -426,8 +443,11 @@ export function TimelineBranchList({
       },
     ],
     [
+      allVisibleRowFiles.length,
       busyBulkAction,
+      handleToggleMultiSelectMode,
       loadingChat,
+      multiSelectActive,
       onImportChats,
       onExportAllChats,
       onDeleteAllChats,
@@ -498,12 +518,29 @@ export function TimelineBranchList({
           )}
         </div>
 
-        <SearchInput
-          value={searchQuery}
-          onChange={(val) => setSearchQuery(val)}
-          placeholder="Search timelines & branches..."
-          size="md"
-        />
+        <div className="bb-tl-branch-list__search-row">
+          <SearchInput
+            value={searchQuery}
+            onChange={(val) => setSearchQuery(val)}
+            placeholder="Search timelines & branches..."
+            size="md"
+          />
+          {!isDemoCard && (allVisibleRowFiles.length > 0 || multiSelectActive) && (
+            <IconToggleButton
+              variant="ghost"
+              size={isMobile ? 'md' : 'sm'}
+              icon="selectAll"
+              active={multiSelectActive}
+              label={multiSelectActive ? 'Exit multi-select' : 'Select multiple'}
+              tooltip={
+                multiSelectActive
+                  ? 'Exit multi-select mode'
+                  : 'Select multiple branches'
+              }
+              onToggle={handleToggleMultiSelectMode}
+            />
+          )}
+        </div>
       </div>
 
       <div className="bb-tl-branch-list__stage">
@@ -579,7 +616,7 @@ export function TimelineBranchList({
                 {
                   id: 'select-leaves',
                   label: 'Select Endpoints',
-                  icon: 'check',
+                  icon: 'selectAll',
                   onClick: () => {
                     const leafNames = grp.visibleRows.map((r) => r.fileName);
                     setMultiSelectActive(true);

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
@@ -6,6 +6,7 @@ import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
+import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
 import { SortableStack } from '../../molecules/SortableStack/SortableStack.jsx';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
@@ -110,6 +111,27 @@ export function RegexManager({
   const [folderModal, setFolderModal] = useState(null); // { mode: 'create'|'rename', folderId?, name, initialName? }
   const [folderUnsavedOpen, setFolderUnsavedOpen] = useState(false);
   const [assignModal, setAssignModal] = useState(null); // { scriptIds: string[] }
+
+  const handleToggleMultiSelectMode = useCallback(() => {
+    setMultiSelect((prev) => {
+      if (prev) setSelectedIds([]);
+      return !prev;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!multiSelect || editorTarget || folderModal || assignModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setMultiSelect(false);
+        setSelectedIds([]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [multiSelect, editorTarget, folderModal, assignModal]);
 
   const currentScripts = useMemo(() => {
     if (activeScope === 'card') return cardScripts;
@@ -398,6 +420,18 @@ export function RegexManager({
         onClick: () => setEditorTarget({ script, isNew: false }),
       },
       {
+        label: multiSelect && isChecked ? 'Deselect' : 'Select',
+        icon: 'selectAll',
+        onClick: () => {
+          if (!multiSelect) {
+            setMultiSelect(true);
+            setSelectedIds([script.id]);
+          } else {
+            handleToggleSelectId(script.id);
+          }
+        },
+      },
+      {
         label: 'Duplicate',
         icon: 'copy',
         onClick: () => handleDuplicateScript(script),
@@ -575,10 +609,8 @@ export function RegexManager({
           {
             label: multiSelect ? 'Exit Multi-Select' : 'Select Multiple',
             icon: 'selectAll',
-            onClick: () => {
-              setMultiSelect((v) => !v);
-              setSelectedIds([]);
-            },
+            active: multiSelect,
+            onClick: handleToggleMultiSelectMode,
           },
           {
             label: 'Export Scope (.json)',
@@ -727,25 +759,42 @@ export function RegexManager({
           allowStars={false}
         />
 
-        {!scopeLockedReason && (currentScripts.length > 0 || Boolean(searchQuery)) && (
-          <div className="bb-rx-search-wrap">
-            <Icon name="search" size={16} className="bb-rx-search-icon" />
-            <input
-              type="text"
-              className="bb-rx-search-input"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search rules..."
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="bb-rx-search-clear"
-                aria-label="Clear search"
-                onClick={() => setSearchQuery('')}
-              >
-                <Icon name="close" size={14} />
-              </button>
+        {!scopeLockedReason && (currentScripts.length > 0 || Boolean(searchQuery) || multiSelect) && (
+          <div className="bb-rx-search-row">
+            <div className="bb-rx-search-wrap">
+              <Icon name="search" size={16} className="bb-rx-search-icon" />
+              <input
+                type="text"
+                className="bb-rx-search-input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search rules..."
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="bb-rx-search-clear"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              )}
+            </div>
+            {(currentScripts.length > 0 || multiSelect) && (
+              <IconToggleButton
+                variant="ghost"
+                size="sm"
+                icon="selectAll"
+                active={multiSelect}
+                label={multiSelect ? 'Exit multi-select' : 'Select multiple'}
+                tooltip={
+                  multiSelect
+                    ? 'Exit multi-select mode'
+                    : 'Select multiple rules'
+                }
+                onToggle={handleToggleMultiSelectMode}
+              />
             )}
           </div>
         )}

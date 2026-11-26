@@ -128,11 +128,6 @@ export function AppShell({
 
   const [viewMode, setViewMode] = useState('tavern'); // 'tavern' | 'sandbox'
   const { toasts, pushToast, dismissToast } = useToastQueue();
-  const {
-    toasts: composerToasts,
-    pushToast: pushComposerToast,
-    dismissToast: dismissComposerToast,
-  } = useToastQueue();
   const [leftTab, setLeftTab] = useState(() => initialUi.leftTab || 'chats');
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
   const [aiSubTab, setAiSubTab] = useState(() => initialUi.aiSubTab || 'prompts');
@@ -330,7 +325,7 @@ export function AppShell({
     setRightOpen,
     runWithWorkspaceUnsavedGuard,
     markOnboardingDismissed: boot.markOnboardingDismissed,
-    pushComposerToast,
+    pushToast,
   });
 
   personaBridgeRef.current = {
@@ -412,7 +407,6 @@ export function AppShell({
     chatComposerRef,
     scrollToChatBottom,
     pushToast,
-    pushComposerToast,
   });
 
   chatSessionBridgeRef.current = {
@@ -766,9 +760,7 @@ export function AppShell({
     shaderStyle,
     shaderIntensity,
     lowGpu,
-    pushComposerToast,
-    composerToasts,
-    dismissComposerToast,
+    pushToast,
     consoleStream,
     consoleOpen,
     onChangeConsoleOpen: setConsoleOpen,
@@ -810,10 +802,6 @@ export function AppShell({
         onCreateNewChat={chat.handleCreateNewChat}
       />
 
-      {viewMode !== 'sandbox' && (
-        <ToastStack toasts={toasts} onDismiss={dismissToast} />
-      )}
-
       <CenterWorkspaceSheets {...centerSheetsSharedProps} />
     </>
   );
@@ -842,7 +830,6 @@ export function AppShell({
   const { mobileTopBarNode, mobileDrawerNode, mobileStageNode } =
     useMobileCompactChrome({
       mobileNav,
-      viewMode,
       setViewMode,
       timelinesOpen,
       leftTomeSharedProps,
@@ -854,8 +841,6 @@ export function AppShell({
       presets,
       chat,
       stImporter,
-      toasts,
-      dismissToast,
       serverStatus,
       consoleOpen,
       onToggleConsole: () => setConsoleOpen((prev) => !prev),
@@ -867,25 +852,30 @@ export function AppShell({
     });
 
   const overlaysContent = (
-    <AppShellOverlays
-      viewMode={viewMode}
-      boot={boot}
-      scenario={scenario}
-      personasWs={personasWs}
-      apiHub={apiHub}
-      sheetDismiss={sheetDismiss}
-      lowGpu={lowGpu}
-      stImporter={stImporter}
-      qrModalOpen={qrModalOpen}
-      onCloseQrModal={() => setQrModalOpen(false)}
-      serverStatus={serverStatus}
-      tunnelBusy={tunnelBusy}
-      keyRotating={keyRotating}
-      onRefreshStatus={onRefreshStatus}
-      onToggleTunnelWithToast={handleToggleTunnelWithToast}
-      onRotatePairingKeyWithToast={handleRotatePairingKeyWithToast}
-      onNotifyToast={(message, tone = 'info') => pushToast({ message, tone })}
-    />
+    <>
+      {viewMode !== 'sandbox' && (
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      )}
+      <AppShellOverlays
+        viewMode={viewMode}
+        boot={boot}
+        scenario={scenario}
+        personasWs={personasWs}
+        apiHub={apiHub}
+        sheetDismiss={sheetDismiss}
+        lowGpu={lowGpu}
+        stImporter={stImporter}
+        qrModalOpen={qrModalOpen}
+        onCloseQrModal={() => setQrModalOpen(false)}
+        serverStatus={serverStatus}
+        tunnelBusy={tunnelBusy}
+        keyRotating={keyRotating}
+        onRefreshStatus={onRefreshStatus}
+        onToggleTunnelWithToast={handleToggleTunnelWithToast}
+        onRotatePairingKeyWithToast={handleRotatePairingKeyWithToast}
+        onNotifyToast={(message, tone = 'info') => pushToast({ message, tone })}
+      />
+    </>
   );
 
   return (

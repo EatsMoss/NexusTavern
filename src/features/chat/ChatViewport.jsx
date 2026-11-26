@@ -20,7 +20,6 @@ import {
   ChatMessageCard,
   ScrollIndicator,
   EmojiPicker,
-  ToastStack,
 } from '@ui/index.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import {
@@ -163,8 +162,6 @@ export function ChatViewport({
   onDeleteMessagesBatch,
   onCreateBranch,
   onNotify,
-  composerToasts = [],
-  onDismissComposerToast,
   onSendMessage,
   isGenerating = false,
   onStopGeneration,
@@ -287,13 +284,14 @@ export function ChatViewport({
 
         if (branchRes?.fileName) {
           const parsed = parseChatTitleAndBranch(branchRes.fileName);
-          const label = parsed.branchLabel
+          const title = parsed.branchLabel
             ? `${parsed.branchLabel} created`
             : 'Branch created';
           onNotify?.({
-            variant: 'success',
-            icon: 'codeBranch',
-            message: label,
+            variant: 'info',
+            visual: 'branch-created',
+            title,
+            message: 'Switched to new branch',
           });
         }
       } catch {
@@ -1498,12 +1496,6 @@ export function ChatViewport({
               onClick: () => setMsgDeleteConfirm([...selectedMsgIndices]),
             },
           ]}
-        />
-
-        <ToastStack
-          toasts={composerToasts}
-          onDismiss={onDismissComposerToast}
-          placement="composer"
         />
       </div>
 

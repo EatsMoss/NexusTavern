@@ -50,6 +50,17 @@
   flex-shrink: 0;
 }
 
+.bb-tl-branch-list__search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bb-tl-branch-list__search-row .bb-m3-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .bb-tl-branch-list__stage {
   position: relative;
   flex: 1 1 0%;
