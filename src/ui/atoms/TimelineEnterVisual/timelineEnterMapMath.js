@@ -33,7 +33,9 @@ export function buildTimelineEnterMapModel({
       nodes: [],
       edges: [],
       activeNode: null,
+      parentNode: null,
       overviewTransform: 'translate3d(0px, 0px, 0px) scale(1)',
+      spawnStartTransform: 'translate3d(0px, 0px, 0px) scale(1)',
       focusTransform: 'translate3d(0px, 0px, 0px) scale(1)',
     };
   }
@@ -61,7 +63,9 @@ export function buildTimelineEnterMapModel({
       nodes: [seed],
       edges: [],
       activeNode: seed,
+      parentNode: null,
       overviewTransform: 'translate3d(0px, 0px, 0px) scale(1)',
+      spawnStartTransform: 'translate3d(0px, 0px, 0px) scale(1)',
       focusTransform: `translate3d(${r2(cx - cx * fs)}px, ${r2(cy - cy * fs)}px, 0px) scale(${fs})`,
     };
   }
@@ -151,7 +155,10 @@ export function buildTimelineEnterMapModel({
     const mid = r2(Math.max(8, (tx - sx) * 0.5));
     return {
       id: e.id,
+      fromId: e.from.fileName,
+      toId: e.to.fileName,
       d: `M ${sx} ${sy} C ${r2(sx + mid)} ${sy}, ${r2(tx - mid)} ${ty}, ${tx} ${ty}`,
+      isSpawnEdge: Boolean(targetRaw && e.to.fileName === targetRaw.fileName),
       isOnActivePath:
         activeChainFiles.has(e.from.fileName) && activeChainFiles.has(e.to.fileName),
     };
@@ -172,8 +179,26 @@ export function buildTimelineEnterMapModel({
   const overviewScale = r2(fitScale);
   const overviewTx = r2(stageWidth / 2 - ((minX + maxX) / 2) * overviewScale);
   const overviewTy = r2(stageHeight / 2 - ((minY + maxY) / 2) * overviewScale);
+  const overviewTransform = `translate3d(${overviewTx}px, ${overviewTy}px, 0px) scale(${overviewScale})`;
 
   const activeMapped = (targetRaw && nodeByFile.get(targetRaw.fileName)) || mappedNodes[0];
+  const parentMapped =
+    (targetRaw?.parentFile && nodeByFile.get(targetRaw.parentFile)) || null;
+
+  let spawnStartTransform = overviewTransform;
+  if (overviewScale < 0.72) {
+    const localScale = r2(Math.max(overviewScale, isWideStage ? 0.84 : 0.88));
+    const anchorX = parentMapped
+      ? (parentMapped.cx + activeMapped.cx) / 2
+      : activeMapped.cx;
+    const anchorY = parentMapped
+      ? (parentMapped.cy + activeMapped.cy) / 2
+      : activeMapped.cy;
+    const localTx = r2(stageWidth / 2 - anchorX * localScale);
+    const localTy = r2(stageHeight / 2 - anchorY * localScale);
+    spawnStartTransform = `translate3d(${localTx}px, ${localTy}px, 0px) scale(${localScale})`;
+  }
+
   const focusScale = r2(
     Math.min(isWideStage ? 1.68 : 1.82, Math.max(overviewScale * 1.42, isWideStage ? 1.15 : 1.18)),
   );
@@ -187,7 +212,9 @@ export function buildTimelineEnterMapModel({
     nodes: mappedNodes,
     edges: mappedEdges,
     activeNode: activeMapped,
-    overviewTransform: `translate3d(${overviewTx}px, ${overviewTy}px, 0px) scale(${overviewScale})`,
+    parentNode: parentMapped,
+    overviewTransform,
+    spawnStartTransform,
     focusTransform: `translate3d(${focusTx}px, ${focusTy}px, 0px) scale(${focusScale})`,
   };
 }

@@ -1,3 +1,5 @@
+import { buildTimelineForest } from '@core/chats/timelineForest.js';
+
 /**
  * Pure geometry & timeline descriptor utilities for `ScenarioEnterStage`.
  * Computes distortion-free GPU FLIP transforms (`translate3d` + uniform `scale` +
@@ -8,93 +10,185 @@
 function parseBranchFromChatFile(fileName = '') {
   const stem = String(fileName || '').replace(/\.jsonl$/i, '').trim();
   if (!stem) {
-    return { baseTitle: '', branchNumber: null, branchLabel: null };
+    return { baseTitle: '', branchNumber: null };
   }
 
   const suffixMatch = stem.match(/^(.+?)\s*-\s*Branch\s*#(\d+)$/i);
   if (suffixMatch) {
-    const num = suffixMatch[2];
+    const num = Number(suffixMatch[2]);
     return {
       baseTitle: suffixMatch[1].trim(),
-      branchNumber: num,
-      branchLabel: `Branch #${num}`,
+      branchNumber: Number.isFinite(num) && num > 0 ? num : null,
     };
   }
 
   const prefixMatch = stem.match(/^Branch\s*#(\d+)\s*-\s*(.+)$/i);
   if (prefixMatch) {
-    const num = prefixMatch[1];
+    const num = Number(prefixMatch[1]);
     return {
       baseTitle: prefixMatch[2].trim(),
-      branchNumber: num,
-      branchLabel: `Branch #${num}`,
+      branchNumber: Number.isFinite(num) && num > 0 ? num : null,
     };
   }
 
   return {
     baseTitle: stem,
     branchNumber: null,
-    branchLabel: null,
+  };
+}
+
+function resolveNumbersFromChats(chats, cleanFile) {
+  if (!Array.isArray(chats) || chats.length === 0) {
+    return { chatNumber: 1, derivedBranchNumber: null, totalRoots: 0 };
+  }
+
+  const forest = buildTimelineForest(chats);
+  if (!forest.groups.length) {
+    return { chatNumber: 1, derivedBranchNumber: null, totalRoots: 0 };
+  }
+
+  // Order root chats chronologically (oldest created = Chat #1, newest = Chat #N)
+  // with deterministic fileName tie-breaking so Chat #N never jumps on message edits.
+  const chronologicalGroups = [...forest.groups].sort((a, b) => {
+    const tsA = Number(a.rootNode?.timestampMs) || 0;
+    const tsB = Number(b.rootNode?.timestampMs) || 0;
+    if (tsA !== tsB) return tsA - tsB;
+    return String(a.rootFile || '').localeCompare(String(b.rootFile || ''));
+  });
+
+  if (!cleanFile) {
+    return {
+      chatNumber: chronologicalGroups.length + 1,
+      derivedBranchNumber: null,
+      totalRoots: chronologicalGroups.length,
+    };
+  }
+
+  const lower = cleanFile.toLowerCase();
+  let matchedNode = forest.byFile.get(cleanFile) || null;
+  if (!matchedNode) {
+    for (const node of forest.byFile.values()) {
+      if (node.fileName.toLowerCase() === lower) {
+        matchedNode = node;
+        break;
+      }
+    }
+  }
+
+  if (!matchedNode) {
+    return { chatNumber: 1, derivedBranchNumber: null, totalRoots: chronologicalGroups.length };
+  }
+
+  const groupIdx = chronologicalGroups.findIndex((g) => g.rootFile === matchedNode.rootFile);
+  const chatNumber = groupIdx >= 0 ? groupIdx + 1 : 1;
+
+  if (!matchedNode.parentFile) {
+    return {
+      chatNumber,
+      derivedBranchNumber: 1,
+      totalRoots: chronologicalGroups.length,
+    };
+  }
+
+  const group = groupIdx >= 0 ? chronologicalGroups[groupIdx] : null;
+  if (matchedNode.branchNumber && matchedNode.branchNumber > 0) {
+    return {
+      chatNumber,
+      derivedBranchNumber: matchedNode.branchNumber,
+      totalRoots: chronologicalGroups.length,
+    };
+  }
+
+  if (group) {
+    const nonRootNodes = group.allNodes.filter((n) => Boolean(n.parentFile));
+    const childIdx = nonRootNodes.findIndex((n) => n.fileName === matchedNode.fileName);
+    if (childIdx >= 0) {
+      return {
+        chatNumber,
+        derivedBranchNumber: childIdx + 2,
+        totalRoots: chronologicalGroups.length,
+      };
+    }
+  }
+
+  return {
+    chatNumber,
+    derivedBranchNumber: Math.max(2, (Number(matchedNode.depth) || 1) + 1),
+    totalRoots: chronologicalGroups.length,
   };
 }
 
 /**
- * Resolves the M3 timeline badge & subtitle displayed while entering a character's chat.
+ * Resolves concise, scannable chat & branch numbers displayed while entering a character's chat.
+ * Contains strictly the chat number and branch/intro number — no status eyebrows or message/chat totals.
  */
 export function resolveScenarioTimelineDescriptor({
   activeChatFile = '',
-  totalMessages = 0,
+  chats = null,
+  chatNumber: explicitChatNumber = null,
+  branchNumber: explicitBranchNumber = null,
   isBranchChild = false,
   branchDepth = 0,
   activeIntroIdx = 0,
   loading = false,
 } = {}) {
   const cleanFile = String(activeChatFile || '').trim();
-  const msgCount = Math.max(0, Number(totalMessages) || 0);
-  const countLabel =
-    msgCount > 0 ? `${msgCount} ${msgCount === 1 ? 'message' : 'messages'}` : '';
+  const fromChats = resolveNumbersFromChats(chats, cleanFile);
+  const resolvedChatNum =
+    Number.isFinite(Number(explicitChatNumber)) && Number(explicitChatNumber) > 0
+      ? Math.floor(Number(explicitChatNumber))
+      : fromChats.chatNumber;
+  const chatLabel = `Chat #${resolvedChatNum}`;
 
   if (loading && !cleanFile) {
+    const branchLabel = 'Branch #1';
     return {
       variant: 'main',
-      eyebrow: 'Timeline',
-      title: 'Entering current timeline…',
-      subtitle: '',
+      chatNumber: resolvedChatNum,
+      branchNumber: 1,
+      chatLabel,
+      branchLabel,
+      title: `${chatLabel} · ${branchLabel}`,
     };
   }
 
   if (!cleanFile) {
     const introNum = Math.max(1, (Number(activeIntroIdx) || 0) + 1);
+    const branchLabel = `Intro #${introNum}`;
     return {
       variant: 'intro',
-      eyebrow: 'New Story',
-      title: `Intro #${introNum}`,
-      subtitle: 'Opening greeting',
+      chatNumber: resolvedChatNum,
+      branchNumber: introNum,
+      chatLabel,
+      branchLabel,
+      title: `${chatLabel} · ${branchLabel}`,
     };
   }
 
   const parsed = parseBranchFromChatFile(cleanFile);
-  const isBranched = Boolean(parsed.branchLabel || isBranchChild || branchDepth > 0);
+  const isBranched = Boolean(
+    parsed.branchNumber ||
+      isBranchChild ||
+      branchDepth > 0 ||
+      (fromChats.derivedBranchNumber && fromChats.derivedBranchNumber > 1),
+  );
 
-  if (isBranched) {
-    const branchTitle =
-      parsed.branchLabel ||
-      (branchDepth > 0 ? `Branch · Gen ${branchDepth}` : 'Timeline Branch');
-    const subParts = [parsed.baseTitle, countLabel].filter(Boolean);
-    return {
-      variant: 'branch',
-      eyebrow: 'Active Branch',
-      title: branchTitle,
-      subtitle: subParts.join(' · '),
-    };
-  }
+  const resolvedBranchNum =
+    Number.isFinite(Number(explicitBranchNumber)) && Number(explicitBranchNumber) > 0
+      ? Math.floor(Number(explicitBranchNumber))
+      : parsed.branchNumber ||
+        fromChats.derivedBranchNumber ||
+        (isBranched ? Math.max(2, (Number(branchDepth) || 1) + 1) : 1);
 
-  const subParts = [parsed.baseTitle, countLabel].filter(Boolean);
+  const branchLabel = `Branch #${resolvedBranchNum}`;
+
   return {
-    variant: 'main',
-    eyebrow: 'Active Timeline',
-    title: 'Main Timeline',
-    subtitle: subParts.join(' · '),
+    variant: isBranched ? 'branch' : 'main',
+    chatNumber: resolvedChatNum,
+    branchNumber: resolvedBranchNum,
+    chatLabel,
+    branchLabel,
+    title: `${chatLabel} · ${branchLabel}`,
   };
 }
 

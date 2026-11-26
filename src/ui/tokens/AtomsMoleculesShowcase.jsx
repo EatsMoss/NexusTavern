@@ -1356,6 +1356,25 @@ export function AtomsMoleculesShowcase() {
                 pushSandboxToast({
                   variant: 'info',
                   visual: 'branch-created',
+                  timelineChats: [
+                    { fileName: 'Moonlit Archive.jsonl', messageCount: 20 },
+                    {
+                      fileName: 'Moonlit Archive - Branch #1.jsonl',
+                      parentChat: 'Moonlit Archive.jsonl',
+                      messageCount: 14,
+                    },
+                    {
+                      fileName: 'Moonlit Archive - Branch #2.jsonl',
+                      parentChat: 'Moonlit Archive.jsonl',
+                      messageCount: 9,
+                    },
+                    {
+                      fileName: 'Moonlit Archive - Branch #12.jsonl',
+                      parentChat: 'Moonlit Archive - Branch #1.jsonl',
+                      messageCount: 16,
+                    },
+                  ],
+                  activeChatFile: 'Moonlit Archive - Branch #12.jsonl',
                   title: 'Branch #12 created',
                   message: 'Switched to new branch',
                 })

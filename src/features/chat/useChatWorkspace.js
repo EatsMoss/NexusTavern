@@ -855,6 +855,8 @@ export function useChatWorkspace({
           pushToast({
             variant: 'info',
             visual: 'branch-created',
+            timelineChats: files,
+            activeChatFile: branched.fileName,
             title: parsedBranch.branchLabel
               ? `${parsedBranch.branchLabel} created`
               : 'Branch created',
@@ -1687,6 +1689,7 @@ export function useChatWorkspace({
 
         return {
           fileName: branched.fileName,
+          chats: files,
           apply: applyBranchState,
         };
       } catch (err) {

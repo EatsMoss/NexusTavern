@@ -7,38 +7,56 @@ import {
 import { buildTimelineEnterMapModel } from '../src/ui/atoms/TimelineEnterVisual/timelineEnterMapMath.js';
 
 describe('scenarioEnterMath — timeline descriptors & distortion-free FLIP geometry', () => {
-  test('resolves Main Timeline, Branch #N (both ST conventions), and Intro descriptors', () => {
+  test('resolves clean Chat #N and Branch #M / Intro #K labels without status eyebrows or counts', () => {
+    const sampleChats = [
+      { fileName: 'Elowen - 2026-11-18@12h00m00s.jsonl', messageCount: 12 },
+      { fileName: 'Elowen - 2026-11-20@18h10m00s.jsonl', messageCount: 24 },
+      {
+        fileName: 'Elowen - 2026-11-20@18h10m00s - Branch #3.jsonl',
+        parentChat: 'Elowen - 2026-11-20@18h10m00s.jsonl',
+        messageCount: 15,
+      },
+    ];
+
     const main = resolveScenarioTimelineDescriptor({
       activeChatFile: 'Elowen - 2026-11-20@18h10m00s.jsonl',
-      totalMessages: 24,
+      chats: sampleChats,
     });
     assert.equal(main.variant, 'main');
-    assert.equal(main.title, 'Main Timeline');
-    assert.match(main.subtitle, /24 messages/);
+    assert.equal(main.chatNumber, 2);
+    assert.equal(main.branchNumber, 1);
+    assert.equal(main.chatLabel, 'Chat #2');
+    assert.equal(main.branchLabel, 'Branch #1');
+    assert.equal(main.title, 'Chat #2 · Branch #1');
+    assert.equal('eyebrow' in main, false);
+    assert.equal('subtitle' in main, false);
 
     const suffixBranch = resolveScenarioTimelineDescriptor({
       activeChatFile: 'Elowen - 2026-11-20@18h10m00s - Branch #3.jsonl',
-      totalMessages: 15,
+      chats: sampleChats,
       isBranchChild: true,
     });
     assert.equal(suffixBranch.variant, 'branch');
-    assert.equal(suffixBranch.title, 'Branch #3');
-    assert.match(suffixBranch.subtitle, /15 messages/);
+    assert.equal(suffixBranch.chatNumber, 2);
+    assert.equal(suffixBranch.branchNumber, 3);
+    assert.equal(suffixBranch.chatLabel, 'Chat #2');
+    assert.equal(suffixBranch.branchLabel, 'Branch #3');
 
     const prefixBranch = resolveScenarioTimelineDescriptor({
       activeChatFile: 'Branch #7 - Moonlit Archive.jsonl',
-      totalMessages: 1,
     });
     assert.equal(prefixBranch.variant, 'branch');
-    assert.equal(prefixBranch.title, 'Branch #7');
-    assert.equal(prefixBranch.subtitle, 'Moonlit Archive · 1 message');
+    assert.equal(prefixBranch.chatLabel, 'Chat #1');
+    assert.equal(prefixBranch.branchLabel, 'Branch #7');
 
     const intro = resolveScenarioTimelineDescriptor({
       activeChatFile: '',
+      chats: sampleChats,
       activeIntroIdx: 1,
     });
     assert.equal(intro.variant, 'intro');
-    assert.equal(intro.title, 'Intro #2');
+    assert.equal(intro.chatLabel, 'Chat #3');
+    assert.equal(intro.branchLabel, 'Intro #2');
   });
 
   test('computes uncropped uniform 2:3 -> 2:3 FLIP transform on desktop', () => {
@@ -119,5 +137,13 @@ describe('scenarioEnterMath — timeline descriptors & distortion-free FLIP geom
     assert.equal(byId.get('Archive - Branch #1.jsonl')?.isOnActivePath, true);
     assert.equal(byId.get('Archive - Branch #3.jsonl')?.isActive, true);
     assert.equal(byId.get('Archive - Branch #2.jsonl')?.isOnActivePath, false);
+
+    // Marks parent fork node and exact spawn edge leading into the newly created branch
+    assert.equal(model.parentNode?.id, 'Archive - Branch #1.jsonl');
+    const spawnEdges = model.edges.filter((e) => e.isSpawnEdge);
+    assert.equal(spawnEdges.length, 1);
+    assert.equal(spawnEdges[0].fromId, 'Archive - Branch #1.jsonl');
+    assert.equal(spawnEdges[0].toId, 'Archive - Branch #3.jsonl');
+    assert.ok(model.spawnStartTransform.includes('translate3d('));
   });
 });

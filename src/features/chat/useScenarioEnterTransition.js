@@ -5,6 +5,8 @@ const HOLD_ON_SWITCH_MS = 820;
 const HOLD_ON_BOOT_MS = 920;
 const FADE_FALLBACK_MS = 230;
 const FLIGHT_SAFETY_TIMEOUT_MS = 640;
+const TOP_BRANCH_HOLD_MS = 3000;
+const TOP_BRANCH_EXIT_MS = 440;
 
 function shouldSkipPortraitFlight() {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -97,6 +99,23 @@ export function useScenarioEnterTransition({
     [onCompleteScenarioEnter],
   );
 
+  const enterTopHold = useCallback(
+    (tokenToHold) => {
+      setTransition((prev) => {
+        if (prev.phase === 'idle' || prev.token !== tokenToHold) return prev;
+        return {
+          ...prev,
+          phase: 'lingering',
+          flight: null,
+          holdDone: false,
+        };
+      });
+      if (tokenToHold > 0) {
+        onCompleteScenarioEnter?.(tokenToHold);
+      }
+    },
+    [onCompleteScenarioEnter],
+  );
   const activeTokenRef = useRef(transition.token);
   useEffect(() => {
     activeTokenRef.current = transition.token;
@@ -139,12 +158,22 @@ export function useScenarioEnterTransition({
 
     const runToken = transition.token;
 
-    if (timelinesOpen || messagesCount <= 0 || shouldSkipPortraitFlight()) {
+    if (timelinesOpen) {
       setTransition((prev) =>
         prev.token === runToken ? { ...prev, phase: 'fading', flight: null } : prev,
       );
       const fadeTimer = setTimeout(() => {
         finishTransition(runToken);
+      }, FADE_FALLBACK_MS);
+      return () => clearTimeout(fadeTimer);
+    }
+
+    if (messagesCount <= 0 || shouldSkipPortraitFlight()) {
+      setTransition((prev) =>
+        prev.token === runToken ? { ...prev, phase: 'fading', flight: null } : prev,
+      );
+      const fadeTimer = setTimeout(() => {
+        enterTopHold(runToken);
       }, FADE_FALLBACK_MS);
       return () => clearTimeout(fadeTimer);
     }
@@ -195,7 +224,7 @@ export function useScenarioEnterTransition({
           setTransition((prev) =>
             prev.token === runToken ? { ...prev, phase: 'fading', flight: null } : prev,
           );
-          safetyTimer = setTimeout(() => finishTransition(runToken), FADE_FALLBACK_MS);
+          safetyTimer = setTimeout(() => enterTopHold(runToken), FADE_FALLBACK_MS);
           return;
         }
 
@@ -222,6 +251,7 @@ export function useScenarioEnterTransition({
     messagesCount,
     streamRef,
     finishTransition,
+    enterTopHold,
   ]);
 
   // Frame 2 of 2-frame FLIP: flush the armed resting styles, then trigger `flying`
@@ -285,16 +315,48 @@ export function useScenarioEnterTransition({
     };
   }, [transition.phase, transition.token]);
 
-  // Step 3b (`settling`): smoothly dissolve the landed clone over 145ms
+  // Step 3b (`settling`): smoothly dissolve the landed clone over 145ms, then keep the top branch map visible for 3s
   useEffect(() => {
     if (transition.phase !== 'settling') {
       return undefined;
     }
     const runToken = transition.token;
     const settleTimer = setTimeout(() => {
-      finishTransition(runToken);
+      enterTopHold(runToken);
     }, 150);
     return () => clearTimeout(settleTimer);
+  }, [transition.phase, transition.token, enterTopHold]);
+
+  // Step 4a (`lingering`): hold the top branch visual on its soft surface for 3 seconds
+  useEffect(() => {
+    if (transition.phase !== 'lingering') {
+      return undefined;
+    }
+    if (timelinesOpen) {
+      finishTransition(transition.token);
+      return undefined;
+    }
+    const runToken = transition.token;
+    const holdTimer = setTimeout(() => {
+      setTransition((prev) =>
+        prev.token === runToken && prev.phase === 'lingering'
+          ? { ...prev, phase: 'lingering-out' }
+          : prev,
+      );
+    }, TOP_BRANCH_HOLD_MS);
+    return () => clearTimeout(holdTimer);
+  }, [transition.phase, transition.token, timelinesOpen, finishTransition]);
+
+  // Step 4b (`lingering-out`): fade out the top branch visual smoothly
+  useEffect(() => {
+    if (transition.phase !== 'lingering-out') {
+      return undefined;
+    }
+    const runToken = transition.token;
+    const exitTimer = setTimeout(() => {
+      finishTransition(runToken);
+    }, TOP_BRANCH_EXIT_MS);
+    return () => clearTimeout(exitTimer);
   }, [transition.phase, transition.token, finishTransition]);
 
   const handleFlightTransitionEnd = useCallback(() => {

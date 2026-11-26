@@ -45,6 +45,27 @@ export function ScenarioEnterShowcase() {
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 
+  const finishFlightIntoTopHold = useCallback(() => {
+    clearTimers();
+    setStageState('settling');
+    timersRef.current.push(
+      setTimeout(() => {
+        setStageState('lingering');
+        setFlight(null);
+        timersRef.current.push(
+          setTimeout(() => {
+            setStageState('lingering-out');
+            timersRef.current.push(
+              setTimeout(() => {
+                setStageState('idle');
+              }, 440),
+            );
+          }, 3000),
+        );
+      }, 145),
+    );
+  }, [clearTimers]);
+
   const measureAndFly = useCallback(() => {
     const srcEl = heroPortraitRef.current;
     const wrapEl = stageWrapRef.current;
@@ -87,17 +108,11 @@ export function ScenarioEnterShowcase() {
       setStageState('flying');
       timersRef.current.push(
         setTimeout(() => {
-          setStageState('settling');
-          timersRef.current.push(
-            setTimeout(() => {
-              setStageState('idle');
-              setFlight(null);
-            }, 125),
-          );
-        }, 560),
+          finishFlightIntoTopHold();
+        }, 600),
       );
     });
-  }, []);
+  }, [finishFlightIntoTopHold]);
 
   const triggerPlay = useCallback(
     (holdOnly = false) => {
@@ -124,7 +139,7 @@ export function ScenarioEnterShowcase() {
         : timelineMode === 'main'
           ? 'Moonlit Archive.jsonl'
           : '',
-    totalMessages: timelineMode === 'intro' ? 1 : 24,
+    chatNumber: timelineMode === 'branch' ? 2 : 1,
     isBranchChild: timelineMode === 'branch',
     activeIntroIdx: 0,
   });
@@ -164,7 +179,7 @@ export function ScenarioEnterShowcase() {
   return (
     <FolderCard
       title="ScenarioEnterStage — Character Selection & Timeline Entry Choreography"
-      subtitle="Centered 2:3 hero portrait + character name + active timeline entry card, flying smoothly into the last message portrait slot"
+      subtitle="Top soft-surface timeline map + centered 2:3 hero portrait, character name, chat number & branch number"
       icon="sparkles"
       defaultOpen
     >
@@ -259,20 +274,10 @@ export function ScenarioEnterShowcase() {
             personaAvatarUrl={DEMO_PERSONA_PORTRAIT}
             personaInitials="AI"
             timelineVariant={descriptor.variant}
-            timelineEyebrow={descriptor.eyebrow}
-            timelineTitle={descriptor.title}
-            timelineSubtitle={descriptor.subtitle}
+            chatLabel={descriptor.chatLabel}
+            branchLabel={descriptor.branchLabel}
             flight={flight}
-            onFlightTransitionEnd={() => {
-              clearTimers();
-              setStageState('settling');
-              timersRef.current.push(
-                setTimeout(() => {
-                  setStageState('idle');
-                  setFlight(null);
-                }, 125),
-              );
-            }}
+            onFlightTransitionEnd={finishFlightIntoTopHold}
           />
         </div>
       </div>

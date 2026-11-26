@@ -17,7 +17,7 @@ const RESTING_MOVER_STYLE = {
 export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
   {
     open = false,
-    phase = 'entering', // 'entering' | 'arming' | 'flying' | 'reveal-underneath' | 'settling' | 'fading'
+    phase = 'entering', // 'entering' | 'arming' | 'flying' | 'reveal-underneath' | 'settling' | 'fading' | 'lingering' | 'lingering-out'
     inline = false,
     replayKey = 0,
     characterName = 'Character',
@@ -31,9 +31,8 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
     activeChatFile = '',
     timelineLoading = false,
     timelineVariant = 'main',
-    timelineEyebrow = 'Active Timeline',
-    timelineTitle = 'Main Timeline',
-    timelineSubtitle = '',
+    chatLabel = 'Chat #1',
+    branchLabel = 'Branch #1',
     flight = null,
     onFlightTransitionEnd,
     className = '',
@@ -42,6 +41,8 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
 ) {
   if (!open) return null;
 
+  const isLingering = phase === 'lingering' || phase === 'lingering-out';
+  const isTopExiting = phase === 'lingering-out';
   const isArming = phase === 'arming' && Boolean(flight);
   const isFlying =
     (phase === 'flying' || phase === 'reveal-underneath' || phase === 'settling') &&
@@ -71,6 +72,8 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
         isFlying ? 'is-flying' : '',
         isSettling ? 'is-settling' : '',
         isFading ? 'is-fading' : '',
+        isLingering ? 'is-lingering' : '',
+        isTopExiting ? 'is-top-exiting' : '',
         className,
       ]
         .filter(Boolean)
@@ -81,90 +84,102 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
     >
       <div className="bb-scenario-enter__backdrop" aria-hidden="true" />
 
-      <div key={replayKey} className="bb-scenario-enter__center">
-        <div className="bb-scenario-enter__portrait-slot">
-          <div className="bb-scenario-enter__halo" aria-hidden="true" />
+      <div key={`top-${replayKey}`} className="bb-scenario-enter__top-track" aria-hidden="true">
+        <div className="bb-scenario-enter__top-pill">
+          <TimelineEnterVisual
+            frameless
+            chats={timelineChats}
+            activeChatFile={activeChatFile}
+            loading={timelineLoading}
+            variant={timelineVariant}
+            replayKey={replayKey}
+          />
+        </div>
+      </div>
 
-          <div
-            ref={portraitRef}
-            className={[
-              'bb-scenario-enter__mover',
-              isArming || isFlying ? 'is-armed' : '',
-              isFlying ? 'is-flying' : '',
-              isSettling ? 'is-settling' : '',
-              crossfadeToPersona ? 'has-persona-crossfade' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            style={moverStyle}
-            onTransitionEnd={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.propertyName !== 'transform') return;
-              onFlightTransitionEnd?.();
-            }}
-          >
-            <div className="bb-scenario-enter__portrait">
-              <div className="bb-scenario-enter__layer bb-scenario-enter__layer--character">
-                <SafeImage
-                  src={characterAvatarUrl}
-                  alt={characterName}
-                  loading="eager"
-                  className="bb-scenario-enter__img"
-                  fallback={
-                    <span className="bb-scenario-enter__initials">
-                      {characterInitials || 'CH'}
-                    </span>
-                  }
-                />
-              </div>
+      {!isLingering && (
+        <div key={`center-${replayKey}`} className="bb-scenario-enter__center">
+          <div className="bb-scenario-enter__portrait-slot">
+            <div className="bb-scenario-enter__halo" aria-hidden="true" />
 
-              {crossfadeToPersona && (
-                <div
-                  className="bb-scenario-enter__layer bb-scenario-enter__layer--persona"
-                  aria-hidden="true"
-                >
+            <div
+              ref={portraitRef}
+              className={[
+                'bb-scenario-enter__mover',
+                isArming || isFlying ? 'is-armed' : '',
+                isFlying ? 'is-flying' : '',
+                isSettling ? 'is-settling' : '',
+                crossfadeToPersona ? 'has-persona-crossfade' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={moverStyle}
+              onTransitionEnd={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.propertyName !== 'transform') return;
+                onFlightTransitionEnd?.();
+              }}
+            >
+              <div className="bb-scenario-enter__portrait">
+                <div className="bb-scenario-enter__layer bb-scenario-enter__layer--character">
                   <SafeImage
-                    src={personaAvatarUrl}
-                    alt={personaName}
+                    src={characterAvatarUrl}
+                    alt={characterName}
                     loading="eager"
                     className="bb-scenario-enter__img"
                     fallback={
                       <span className="bb-scenario-enter__initials">
-                        {personaInitials || 'US'}
+                        {characterInitials || 'CH'}
                       </span>
                     }
                   />
                 </div>
-              )}
+
+                {crossfadeToPersona && (
+                  <div
+                    className="bb-scenario-enter__layer bb-scenario-enter__layer--persona"
+                    aria-hidden="true"
+                  >
+                    <SafeImage
+                      src={personaAvatarUrl}
+                      alt={personaName}
+                      loading="eager"
+                      className="bb-scenario-enter__img"
+                      fallback={
+                        <span className="bb-scenario-enter__initials">
+                          {personaInitials || 'US'}
+                        </span>
+                      }
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="bb-scenario-enter__meta">
-          <div className="bb-scenario-enter__name">{characterName}</div>
+          <div className="bb-scenario-enter__meta">
+            <div className="bb-scenario-enter__name">{characterName}</div>
 
-          <div className="bb-scenario-enter__timeline-header">
-            {timelineEyebrow && (
-              <span className="bb-scenario-enter__eyebrow">{timelineEyebrow}</span>
-            )}
-            <span className="bb-scenario-enter__timeline-title">{timelineTitle}</span>
-            {timelineSubtitle && (
-              <span className="bb-scenario-enter__timeline-sub">· {timelineSubtitle}</span>
+            {(chatLabel || branchLabel) && (
+              <div className="bb-scenario-enter__numbers">
+                {chatLabel && (
+                  <span className="bb-scenario-enter__number-item">{chatLabel}</span>
+                )}
+                {chatLabel && branchLabel && (
+                  <span className="bb-scenario-enter__number-sep" aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                {branchLabel && (
+                  <span className="bb-scenario-enter__number-item bb-scenario-enter__number-item--accent">
+                    {branchLabel}
+                  </span>
+                )}
+              </div>
             )}
           </div>
-
-          <div className="bb-scenario-enter__timeline-stage">
-            <TimelineEnterVisual
-              frameless
-              chats={timelineChats}
-              activeChatFile={activeChatFile}
-              loading={timelineLoading}
-              variant={timelineVariant}
-              replayKey={replayKey}
-            />
-          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 });

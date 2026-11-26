@@ -28,23 +28,26 @@ export function TimelineEnterVisual({
   activeChatFile = '',
   loading = false,
   frameless = false,
+  spawnActiveBranch = false,
   variant = 'main',
   replayKey = 0,
   className = '',
 }) {
-  const stageW = frameless ? 680 : 118;
-  const stageH = frameless ? 124 : 52;
+  const stageW = frameless ? 460 : 118;
+  const stageH = frameless ? 76 : 52;
 
   const effectiveChats = useMemo(() => {
     if (Array.isArray(chats)) return chats;
     if (variant === 'intro') return [];
-    return variant === 'branch' ? DEMO_FALLBACK_CHATS.branch : DEMO_FALLBACK_CHATS.main;
-  }, [chats, variant]);
+    return variant === 'branch' || spawnActiveBranch
+      ? DEMO_FALLBACK_CHATS.branch
+      : DEMO_FALLBACK_CHATS.main;
+  }, [chats, variant, spawnActiveBranch]);
 
   const effectiveActiveFile =
     activeChatFile ||
     (!Array.isArray(chats)
-      ? variant === 'branch'
+      ? variant === 'branch' || spawnActiveBranch
         ? 'Root - Branch #3.jsonl'
         : variant === 'main'
           ? 'Root.jsonl'
@@ -63,31 +66,42 @@ export function TimelineEnterVisual({
     [effectiveChats, effectiveActiveFile, stageW, stageH, loading],
   );
 
-  const cycleSignature = `${frameless ? 'wide' : 'chip'}::${mapModel.status}::${effectiveActiveFile}::${effectiveChats.length}::${replayKey}`;
+  const cycleSignature = `${frameless ? 'wide' : 'chip'}::${spawnActiveBranch ? 'spawn' : 'enter'}::${mapModel.status}::${effectiveActiveFile}::${effectiveChats.length}::${replayKey}`;
   const [focusedSig, setFocusedSig] = useState('');
   const isFocused = focusedSig === cycleSignature;
 
   useEffect(() => {
     if (mapModel.status === 'loading') return undefined;
+    const focusDelayMs = spawnActiveBranch ? 540 : 170;
     const timer = setTimeout(() => {
       setFocusedSig(cycleSignature);
-    }, 170);
+    }, focusDelayMs);
     return () => clearTimeout(timer);
-  }, [mapModel.status, cycleSignature]);
+  }, [mapModel.status, cycleSignature, spawnActiveBranch]);
 
   const inactiveEdges = mapModel.edges.filter((e) => !e.isOnActivePath);
-  const activeEdges = mapModel.edges.filter((e) => e.isOnActivePath);
+  const activeLineageEdges = mapModel.edges.filter(
+    (e) => e.isOnActivePath && !(spawnActiveBranch && e.isSpawnEdge),
+  );
+  const spawnedEdge = spawnActiveBranch
+    ? mapModel.edges.find((e) => e.isSpawnEdge) || null
+    : null;
   const inactiveNodes = mapModel.nodes.filter((n) => !n.isActive);
   const activeNode = mapModel.activeNode;
+  const parentNode = mapModel.parentNode;
   const haloPad = frameless ? 6 : 3.5;
   const reticlePad = frameless ? 3.2 : 2;
   const dotR = frameless ? 2.4 : 1.65;
+  const startTransform = spawnActiveBranch
+    ? mapModel.spawnStartTransform
+    : mapModel.overviewTransform;
 
   return (
     <span
       className={[
         'bb-tl-enter-visual',
         frameless ? 'bb-tl-enter-visual--frameless' : '',
+        spawnActiveBranch ? 'bb-tl-enter-visual--spawn' : '',
         `bb-tl-enter-visual--${mapModel.status}`,
         isFocused ? 'is-focused' : '',
         className,
@@ -97,6 +111,7 @@ export function TimelineEnterVisual({
       aria-hidden="true"
     >
       <svg
+        key={spawnActiveBranch ? cycleSignature : undefined}
         viewBox={`0 0 ${mapModel.stageWidth} ${mapModel.stageHeight}`}
         width={mapModel.stageWidth}
         height={mapModel.stageHeight}
@@ -108,7 +123,7 @@ export function TimelineEnterVisual({
           <g
             className="bb-tl-enter-visual__camera"
             style={{
-              transform: isFocused ? mapModel.focusTransform : mapModel.overviewTransform,
+              transform: isFocused ? mapModel.focusTransform : startTransform,
             }}
           >
             {inactiveEdges.map((edge) => (
@@ -119,13 +134,28 @@ export function TimelineEnterVisual({
               />
             ))}
 
-            {activeEdges.map((edge) => (
+            {activeLineageEdges.map((edge) => (
               <path
                 key={edge.id}
                 d={edge.d}
                 className="bb-tl-enter-visual__edge bb-tl-enter-visual__edge--active"
               />
             ))}
+
+            {spawnedEdge && (
+              <g>
+                <path
+                  d={spawnedEdge.d}
+                  pathLength="100"
+                  className="bb-tl-enter-visual__edge bb-tl-enter-visual__edge--spawn-glow"
+                />
+                <path
+                  d={spawnedEdge.d}
+                  pathLength="100"
+                  className="bb-tl-enter-visual__edge bb-tl-enter-visual__edge--spawn"
+                />
+              </g>
+            )}
 
             {inactiveNodes.map((node) => (
               <rect
@@ -143,8 +173,35 @@ export function TimelineEnterVisual({
               />
             ))}
 
+            {spawnActiveBranch && parentNode && (
+              <circle
+                cx={parentNode.rawRightX}
+                cy={parentNode.cy}
+                r={frameless ? 3.4 : 2.3}
+                className="bb-tl-enter-visual__fork-dot"
+              />
+            )}
+
             {activeNode && (
-              <g>
+              <g
+                className={spawnActiveBranch ? 'bb-tl-enter-visual__spawn-node-group' : undefined}
+                style={
+                  spawnActiveBranch
+                    ? { transformOrigin: `${activeNode.cx}px ${activeNode.cy}px` }
+                    : undefined
+                }
+              >
+                {spawnActiveBranch && (
+                  <rect
+                    x={activeNode.x - haloPad * 1.15}
+                    y={activeNode.y - haloPad * 1.15}
+                    width={activeNode.w + haloPad * 2.3}
+                    height={activeNode.h + haloPad * 2.3}
+                    rx={(activeNode.h + haloPad * 2.3) / 2}
+                    style={{ transformOrigin: `${activeNode.cx}px ${activeNode.cy}px` }}
+                    className="bb-tl-enter-visual__spawn-pulse"
+                  />
+                )}
                 <rect
                   x={activeNode.x - haloPad}
                   y={activeNode.y - haloPad}

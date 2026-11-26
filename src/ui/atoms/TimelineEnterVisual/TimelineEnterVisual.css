@@ -32,11 +32,11 @@
   pointer-events: none;
 }
 
-/* Wide frameless chat-width map floating beneath the hero portrait */
+/* Wide frameless map inside the soft top M3 banner */
 .bb-tl-enter-visual--frameless {
   display: flex;
   width: 100%;
-  height: 124px;
+  height: 76px;
   flex: 0 0 auto;
   border: none;
   border-radius: 0;
@@ -45,22 +45,22 @@
   -webkit-mask-image: linear-gradient(
     to right,
     transparent 0%,
-    #000 10%,
-    #000 90%,
+    #000 9%,
+    #000 91%,
     transparent 100%
   );
   mask-image: linear-gradient(
     to right,
     transparent 0%,
-    #000 10%,
-    #000 90%,
+    #000 9%,
+    #000 91%,
     transparent 100%
   );
 }
 
 @media (max-width: 767px) {
   .bb-tl-enter-visual--frameless {
-    height: 96px;
+    height: 64px;
   }
 }
 
@@ -105,6 +105,45 @@
   stroke-width: 2.5px;
 }
 
+.bb-tl-enter-visual__edge--spawn-glow {
+  stroke: var(--md-sys-color-primary);
+  stroke-opacity: 0.28;
+  stroke-width: 6.5px;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: bb-tl-spawn-stroke 390ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) 140ms forwards;
+}
+
+.bb-tl-enter-visual__edge--spawn {
+  stroke: var(--md-sys-color-primary);
+  stroke-opacity: 0.96;
+  stroke-width: 2.6px;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: bb-tl-spawn-stroke 380ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) 140ms forwards;
+}
+
+.bb-tl-enter-visual__fork-dot {
+  fill: color-mix(in srgb, var(--md-sys-color-primary) 72%, var(--md-sys-color-on-surface));
+  opacity: 0;
+  animation: bb-tl-fork-dot-in 240ms cubic-bezier(0.2, 0, 0, 1) 80ms forwards;
+}
+
+.bb-tl-enter-visual__spawn-node-group {
+  opacity: 0;
+  transform: scale(0.25);
+  animation: bb-tl-spawn-node-pop 340ms cubic-bezier(0.2, 0, 0, 1) 410ms forwards;
+}
+
+.bb-tl-enter-visual__spawn-pulse {
+  fill: none;
+  stroke: var(--md-sys-color-primary);
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+  opacity: 0;
+  animation: bb-tl-spawn-pulse-ring 720ms cubic-bezier(0.2, 0, 0, 1) 460ms forwards;
+}
+
 .bb-tl-enter-visual__node--muted {
   fill: var(--md-sys-color-on-surface-muted);
   fill-opacity: 0.28;
@@ -147,11 +186,50 @@
   100% { opacity: 1; }
 }
 
+@keyframes bb-tl-spawn-stroke {
+  0% { stroke-dashoffset: 100; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes bb-tl-fork-dot-in {
+  0% { opacity: 0; }
+  100% { opacity: 0.95; }
+}
+
+@keyframes bb-tl-spawn-node-pop {
+  0% { opacity: 0; transform: scale(0.25); }
+  72% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes bb-tl-spawn-pulse-ring {
+  0% { opacity: 0.85; transform: scale(0.85); }
+  100% { opacity: 0; transform: scale(1.75); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bb-tl-enter-visual__camera,
   .bb-tl-enter-visual__focus-reticle {
     animation: none !important;
     transition: none !important;
+  }
+
+  .bb-tl-enter-visual__edge--spawn-glow,
+  .bb-tl-enter-visual__edge--spawn {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .bb-tl-enter-visual__fork-dot,
+  .bb-tl-enter-visual__spawn-node-group {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: scale(1) !important;
+  }
+
+  .bb-tl-enter-visual__spawn-pulse {
+    animation: none !important;
+    opacity: 0 !important;
   }
 }
 
@@ -159,5 +237,23 @@
 [data-reduced-motion='true'] .bb-tl-enter-visual__focus-reticle {
   animation: none !important;
   transition: none !important;
+}
+
+[data-reduced-motion='true'] .bb-tl-enter-visual__edge--spawn-glow,
+[data-reduced-motion='true'] .bb-tl-enter-visual__edge--spawn {
+  animation: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+[data-reduced-motion='true'] .bb-tl-enter-visual__fork-dot,
+[data-reduced-motion='true'] .bb-tl-enter-visual__spawn-node-group {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: scale(1) !important;
+}
+
+[data-reduced-motion='true'] .bb-tl-enter-visual__spawn-pulse {
+  animation: none !important;
+  opacity: 0 !important;
 }
 

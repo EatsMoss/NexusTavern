@@ -299,6 +299,8 @@ export function ChatViewport({
           onNotify?.({
             variant: 'info',
             visual: 'branch-created',
+            timelineChats: branchRes.chats || null,
+            activeChatFile: branchRes.fileName,
             title,
             message: 'Switched to new branch',
           });
@@ -1244,7 +1246,7 @@ export function ChatViewport({
     () =>
       resolveScenarioTimelineDescriptor({
         activeChatFile,
-        totalMessages: Number(chatMetaStats?.totalMessages) || messages.length,
+        chats: allTimelineChats,
         isBranchChild: Boolean(activeTimelineNode?.parentFile),
         branchDepth: Number(activeTimelineNode?.depth) || 0,
         activeIntroIdx,
@@ -1252,8 +1254,7 @@ export function ChatViewport({
       }),
     [
       activeChatFile,
-      chatMetaStats?.totalMessages,
-      messages.length,
+      allTimelineChats,
       activeTimelineNode,
       activeIntroIdx,
       switchingScenario,
@@ -1599,9 +1600,8 @@ export function ChatViewport({
           activeChatFile={activeChatFile}
           timelineLoading={Boolean(switchingScenario)}
           timelineVariant={scenarioTimelineDescriptor.variant}
-          timelineEyebrow={scenarioTimelineDescriptor.eyebrow}
-          timelineTitle={scenarioTimelineDescriptor.title}
-          timelineSubtitle={scenarioTimelineDescriptor.subtitle}
+          chatLabel={scenarioTimelineDescriptor.chatLabel}
+          branchLabel={scenarioTimelineDescriptor.branchLabel}
           flight={enterStageFlight}
           onFlightTransitionEnd={handleFlightTransitionEnd}
         />

@@ -26,7 +26,8 @@
 }
 
 .bb-scenario-enter.is-flying,
-.bb-scenario-enter.is-fading {
+.bb-scenario-enter.is-fading,
+.bb-scenario-enter.is-lingering {
   pointer-events: none;
 }
 
@@ -35,7 +36,7 @@
   inset: 0;
   background:
     radial-gradient(
-      circle at 50% 42%,
+      circle at 50% 44%,
       color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-background)) 0%,
       var(--md-sys-color-background) 68%
     );
@@ -44,8 +45,57 @@
 }
 
 .bb-scenario-enter.is-flying .bb-scenario-enter__backdrop,
-.bb-scenario-enter.is-fading .bb-scenario-enter__backdrop {
+.bb-scenario-enter.is-fading .bb-scenario-enter__backdrop,
+.bb-scenario-enter.is-lingering .bb-scenario-enter__backdrop {
   opacity: 0;
+}
+
+/* --- Top Branch Map Banner (persists with soft M3 surface for 3s after flight) --- */
+.bb-scenario-enter__top-track {
+  position: absolute;
+  top: 12px;
+  left: calc(16px + var(--bb-chat-inset-left, 0px));
+  right: calc(16px + var(--bb-chat-inset-right, 0px));
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  animation: bb-scenario-top-in 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.bb-scenario-enter.is-top-exiting .bb-scenario-enter__top-track {
+  animation: bb-scenario-top-out 440ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) forwards;
+}
+
+.bb-scenario-enter__top-pill {
+  width: min(460px, var(--bb-chat-column-width, 100%), 100%);
+  padding: 4px 10px;
+  border-radius: var(--md-sys-shape-corner-lg, 18px);
+  background:
+    radial-gradient(
+      ellipse at 50% 50%,
+      color-mix(in srgb, var(--md-sys-color-primary) 13%, transparent) 0%,
+      transparent 74%
+    ),
+    color-mix(in srgb, var(--md-sys-color-surface-container-high) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 65%, transparent);
+  box-shadow: var(--md-sys-elevation-2);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+[data-gpu-mode='low'] .bb-scenario-enter__top-pill {
+  background:
+    radial-gradient(
+      ellipse at 50% 50%,
+      color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent) 0%,
+      transparent 74%
+    ),
+    var(--md-sys-color-surface-container);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .bb-scenario-enter__center {
@@ -54,7 +104,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  margin-top: 28px;
   width: min(var(--bb-chat-column-width, 100%), var(--bb-chat-column-max, 784px));
   max-width: 100%;
   text-align: center;
@@ -181,7 +232,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   max-width: 100%;
   animation: bb-scenario-meta-in 340ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) 70ms both;
@@ -209,48 +260,50 @@
   white-space: nowrap;
 }
 
-.bb-scenario-enter__timeline-header {
+.bb-scenario-enter__numbers {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
-  gap: 6px;
-  max-width: min(560px, 100%);
-  padding: 0 8px;
+  gap: 8px;
+  padding: 3px 12px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 72%, transparent);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
 }
 
-.bb-scenario-enter__timeline-stage {
-  width: 100%;
-  margin-top: 2px;
-}
-
-.bb-scenario-enter__eyebrow {
+.bb-scenario-enter__number-item {
   font-family: var(--bb-font-body);
-  font-size: calc(10.5px * var(--bb-font-scale, 1));
+  font-size: calc(13px * var(--bb-font-scale, 1));
   font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--md-sys-color-primary);
-  line-height: 1.3;
-}
-
-.bb-scenario-enter__timeline-title {
-  font-family: var(--bb-font-body);
-  font-size: var(--bb-body-size, 14px);
-  font-weight: 600;
-  color: var(--md-sys-color-on-surface);
-  line-height: 1.3;
-}
-
-.bb-scenario-enter__timeline-sub {
-  font-family: var(--bb-font-body);
-  font-size: var(--bb-caption-size, 12px);
-  color: var(--md-sys-color-on-surface-muted);
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  letter-spacing: 0.01em;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.35;
   white-space: nowrap;
-  max-width: 320px;
+}
+
+.bb-scenario-enter__number-item--accent {
+  color: var(--md-sys-color-primary);
+}
+
+.bb-scenario-enter__number-sep {
+  color: var(--md-sys-color-on-surface-muted);
+  font-size: calc(13px * var(--bb-font-scale, 1));
+  line-height: 1;
+}
+
+@keyframes bb-scenario-top-in {
+  0% { opacity: 0; transform: translate3d(0, -8px, 0) scale(0.985); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes bb-scenario-top-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.985); }
+}
+
+@keyframes bb-scenario-fade-out-only {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 @keyframes bb-scenario-portrait-in {
@@ -269,6 +322,22 @@
 }
 
 @media (max-width: 767px) {
+  .bb-scenario-enter__top-track {
+    top: 8px;
+    left: 10px;
+    right: 10px;
+  }
+
+  .bb-scenario-enter__top-pill {
+    width: min(360px, 100%);
+    padding: 3px 8px;
+    border-radius: 15px;
+  }
+
+  .bb-scenario-enter__center {
+    margin-top: 24px;
+  }
+
   .bb-scenario-enter__portrait-slot,
   .bb-scenario-enter__mover {
     width: 112px;
@@ -279,23 +348,29 @@
     font-size: calc(19px * var(--bb-font-scale, 1));
     max-width: 280px;
   }
-
-  .bb-scenario-enter__timeline-sub {
-    max-width: 180px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bb-scenario-enter__top-track,
   .bb-scenario-enter__portrait,
   .bb-scenario-enter__meta,
   .bb-scenario-enter__halo {
     animation: none;
   }
+
+  .bb-scenario-enter.is-top-exiting .bb-scenario-enter__top-track {
+    animation: bb-scenario-fade-out-only 320ms ease forwards;
+  }
 }
 
+[data-reduced-motion='true'] .bb-scenario-enter__top-track,
 [data-reduced-motion='true'] .bb-scenario-enter__portrait,
 [data-reduced-motion='true'] .bb-scenario-enter__meta,
 [data-reduced-motion='true'] .bb-scenario-enter__halo {
   animation: none;
+}
+
+[data-reduced-motion='true'] .bb-scenario-enter.is-top-exiting .bb-scenario-enter__top-track {
+  animation: bb-scenario-fade-out-only 320ms ease forwards;
 }
 
