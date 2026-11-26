@@ -63,6 +63,7 @@ export function CenterWorkspaceSheets({
   consoleOpen,
   onChangeConsoleOpen,
   recapConfig,
+  bootSplashActive = false,
 }) {
   const {
     createScenarioModalOpen,
@@ -423,7 +424,13 @@ export function CenterWorkspaceSheets({
       onClickModelBadge={apiHub.handleClickModelBadge}
       characterName={chat.chatDisplayCharacter.name}
       characterAvatarUrl={chat.chatScenarioAvatarUrl}
+      heroCharacterAvatarUrl={chat.heroScenarioAvatarUrl}
       characterInitials={chat.chatDisplayCharacter.initials || 'CH'}
+      activeIntroIdx={scenario.activeIntroIdx || 0}
+      bootSplashActive={bootSplashActive}
+      scenarioEnterToken={chat.scenarioEnterToken}
+      completedScenarioEnterToken={chat.completedScenarioEnterToken}
+      onCompleteScenarioEnter={chat.completeScenarioEnter}
       shaderStyle={shaderStyle}
       shaderIntensity={shaderIntensity}
       lowGpu={lowGpu}

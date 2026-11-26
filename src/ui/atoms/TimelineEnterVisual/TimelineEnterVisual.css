@@ -1,0 +1,163 @@
+/* ==========================================================================
+   NEXUSTAVERN UI — M3 TIMELINE ENTER VISUAL ATOM (118×52px Real Map Locator)
+   Displays the simplified topology of the character's actual timeline forest
+   and smoothly pans/zooms the camera from overview onto the active branch.
+   ========================================================================== */
+
+.bb-tl-enter-visual {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 118px;
+  height: 52px;
+  flex: 0 0 118px;
+  border-radius: 10px;
+  background-color: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-lowest));
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--md-sys-color-on-surface-muted, #8a8a9e) 6.5%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--md-sys-color-on-surface-muted, #8a8a9e) 6.5%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 13px 13px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  box-sizing: border-box;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Wide frameless chat-width map floating beneath the hero portrait */
+.bb-tl-enter-visual--frameless {
+  display: flex;
+  width: 100%;
+  height: 124px;
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  background-image: none;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+}
+
+@media (max-width: 767px) {
+  .bb-tl-enter-visual--frameless {
+    height: 96px;
+  }
+}
+
+.bb-tl-enter-visual__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.bb-tl-enter-visual__camera {
+  transform-origin: 0 0;
+  will-change: transform;
+  transition: transform 600ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+  animation: bb-tl-map-fade-in 180ms ease both;
+}
+
+.bb-tl-enter-visual__edge {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.bb-tl-enter-visual__edge--muted {
+  stroke: var(--md-sys-color-on-surface-muted);
+  stroke-opacity: 0.34;
+  stroke-width: 1.55px;
+}
+
+.bb-tl-enter-visual--frameless .bb-tl-enter-visual__edge--muted {
+  stroke-opacity: 0.36;
+  stroke-width: 1.85px;
+}
+
+.bb-tl-enter-visual__edge--active {
+  stroke: var(--md-sys-color-primary);
+  stroke-opacity: 0.9;
+  stroke-width: 2px;
+}
+
+.bb-tl-enter-visual--frameless .bb-tl-enter-visual__edge--active {
+  stroke-width: 2.5px;
+}
+
+.bb-tl-enter-visual__node--muted {
+  fill: var(--md-sys-color-on-surface-muted);
+  fill-opacity: 0.28;
+}
+
+.bb-tl-enter-visual__node--lineage {
+  fill: color-mix(in srgb, var(--md-sys-color-primary) 64%, var(--md-sys-color-surface-bright));
+  fill-opacity: 0.76;
+}
+
+.bb-tl-enter-visual__node--active {
+  fill: var(--md-sys-color-primary);
+}
+
+.bb-tl-enter-visual__active-halo {
+  fill: var(--md-sys-color-primary);
+  fill-opacity: 0.22;
+}
+
+.bb-tl-enter-visual__focus-reticle {
+  fill: none;
+  stroke: var(--md-sys-color-on-surface);
+  stroke-opacity: 0;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.35px;
+  transition: stroke-opacity 340ms ease;
+}
+
+.bb-tl-enter-visual.is-focused .bb-tl-enter-visual__focus-reticle {
+  stroke-opacity: 0.85;
+}
+
+.bb-tl-enter-visual__active-dot {
+  fill: var(--md-sys-color-on-primary, #ffffff);
+  fill-opacity: 0.95;
+}
+
+@keyframes bb-tl-map-fade-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-tl-enter-visual__camera,
+  .bb-tl-enter-visual__focus-reticle {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+[data-reduced-motion='true'] .bb-tl-enter-visual__camera,
+[data-reduced-motion='true'] .bb-tl-enter-visual__focus-reticle {
+  animation: none !important;
+  transition: none !important;
+}
+

@@ -1,0 +1,123 @@
+import test, { describe } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  resolveScenarioTimelineDescriptor,
+  computePortraitFlightTransform,
+} from '../src/ui/organisms/ScenarioEnterStage/scenarioEnterMath.js';
+import { buildTimelineEnterMapModel } from '../src/ui/atoms/TimelineEnterVisual/timelineEnterMapMath.js';
+
+describe('scenarioEnterMath — timeline descriptors & distortion-free FLIP geometry', () => {
+  test('resolves Main Timeline, Branch #N (both ST conventions), and Intro descriptors', () => {
+    const main = resolveScenarioTimelineDescriptor({
+      activeChatFile: 'Elowen - 2026-11-20@18h10m00s.jsonl',
+      totalMessages: 24,
+    });
+    assert.equal(main.variant, 'main');
+    assert.equal(main.title, 'Main Timeline');
+    assert.match(main.subtitle, /24 messages/);
+
+    const suffixBranch = resolveScenarioTimelineDescriptor({
+      activeChatFile: 'Elowen - 2026-11-20@18h10m00s - Branch #3.jsonl',
+      totalMessages: 15,
+      isBranchChild: true,
+    });
+    assert.equal(suffixBranch.variant, 'branch');
+    assert.equal(suffixBranch.title, 'Branch #3');
+    assert.match(suffixBranch.subtitle, /15 messages/);
+
+    const prefixBranch = resolveScenarioTimelineDescriptor({
+      activeChatFile: 'Branch #7 - Moonlit Archive.jsonl',
+      totalMessages: 1,
+    });
+    assert.equal(prefixBranch.variant, 'branch');
+    assert.equal(prefixBranch.title, 'Branch #7');
+    assert.equal(prefixBranch.subtitle, 'Moonlit Archive · 1 message');
+
+    const intro = resolveScenarioTimelineDescriptor({
+      activeChatFile: '',
+      activeIntroIdx: 1,
+    });
+    assert.equal(intro.variant, 'intro');
+    assert.equal(intro.title, 'Intro #2');
+  });
+
+  test('computes uncropped uniform 2:3 -> 2:3 FLIP transform on desktop', () => {
+    const sourceRect = { left: 500, top: 240, width: 132, height: 198 };
+    const targetRect = { left: 260, top: 520, width: 80, height: 120 };
+
+    const flight = computePortraitFlightTransform(sourceRect, targetRect, {
+      sourceRadiusPx: 12,
+      targetRadiusPx: 7,
+    });
+
+    assert.ok(flight);
+    assert.equal(flight.insetTop, 0);
+    assert.equal(flight.insetBottom, 0);
+    assert.equal(flight.insetLeft, 0);
+    assert.equal(flight.insetRight, 0);
+    assert.ok(Math.abs(flight.scale - 80 / 132) < 0.002);
+
+    // Source center (566, 339) -> Target center (300, 580) => dx = -266, dy = +241
+    assert.equal(flight.dx, -266);
+    assert.equal(flight.dy, 241);
+  });
+
+  test('computes focal-aligned 2:3 -> 1:1 square FLIP transform on mobile without stretching', () => {
+    const sourceRect = { left: 140, top: 200, width: 112, height: 168 };
+    const targetRect = { left: 20, top: 480, width: 36, height: 36 };
+
+    const flight = computePortraitFlightTransform(sourceRect, targetRect, {
+      sourceRadiusPx: 12,
+      targetRadiusPx: 9,
+      focalX: 0.5,
+      focalY: 0.2,
+    });
+
+    assert.ok(flight);
+    // Uniform cover scale matches width ratio (36 / 112 = 0.3214) rather than squashing Y
+    assert.ok(Math.abs(flight.scale - 36 / 112) < 0.002);
+    assert.equal(flight.insetLeft, 0);
+    assert.equal(flight.insetRight, 0);
+    // Unscaled visible height is 112px out of 168px => 56px cropped (20% top = 11.2, 80% bottom = 44.8)
+    assert.ok(Math.abs(flight.insetTop - 11.2) < 0.01);
+    assert.ok(Math.abs(flight.insetBottom - 44.8) < 0.01);
+
+    // Verify visible cropped box center lands exactly on target center (38, 498)
+    const visibleOffsetY = (flight.insetTop - flight.insetBottom) / 2;
+    const landedVisibleCenterY =
+      sourceRect.top + sourceRect.height / 2 + flight.dy + visibleOffsetY * flight.scale;
+    assert.ok(Math.abs(landedVisibleCenterY - (targetRect.top + targetRect.height / 2)) < 0.05);
+  });
+
+  test('builds simplified real timeline map model and centers camera on active branch', () => {
+    const chats = [
+      { fileName: 'Archive.jsonl', messageCount: 20 },
+      { fileName: 'Archive - Branch #1.jsonl', parentChat: 'Archive.jsonl', messageCount: 15 },
+      { fileName: 'Archive - Branch #2.jsonl', parentChat: 'Archive.jsonl', messageCount: 8 },
+      {
+        fileName: 'Archive - Branch #3.jsonl',
+        parentChat: 'Archive - Branch #1.jsonl',
+        messageCount: 30,
+      },
+    ];
+
+    const model = buildTimelineEnterMapModel({
+      chats,
+      activeChatFile: 'Archive - Branch #3.jsonl',
+      stageWidth: 118,
+      stageHeight: 52,
+    });
+
+    assert.equal(model.status, 'ready');
+    assert.equal(model.nodes.length, 4);
+    assert.equal(model.edges.length, 3);
+    assert.equal(model.activeNode?.id, 'Archive - Branch #3.jsonl');
+
+    // Ancestor chain: Archive -> Branch #1 -> Branch #3 are on active path; Branch #2 is muted
+    const byId = new Map(model.nodes.map((n) => [n.id, n]));
+    assert.equal(byId.get('Archive.jsonl')?.isOnActivePath, true);
+    assert.equal(byId.get('Archive - Branch #1.jsonl')?.isOnActivePath, true);
+    assert.equal(byId.get('Archive - Branch #3.jsonl')?.isActive, true);
+    assert.equal(byId.get('Archive - Branch #2.jsonl')?.isOnActivePath, false);
+  });
+});

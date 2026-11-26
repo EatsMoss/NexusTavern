@@ -21,6 +21,7 @@ import { MessageRecapManager } from '../organisms/MessageRecapManager/MessageRec
 import { StImporterManager } from '../organisms/StImporterManager/StImporterManager.jsx';
 import { ConsoleDrawer } from '../organisms/ConsoleDrawer/ConsoleDrawer.jsx';
 import { AdaptiveShellShowcase } from './AdaptiveShellShowcase.jsx';
+import { ScenarioEnterShowcase } from './ScenarioEnterShowcase.jsx';
 import { DEFAULT_BANNED_PHRASES } from '@core/refusal/refusalEngine.js';
 import { normalizeRecapConfig } from '@core/recap/recapEngine.js';
 
@@ -579,6 +580,10 @@ export function OrganismsShowcase() {
             onMoveToFolder={handleMoveToFolder}
           />
         </FolderCard>
+      </div>
+
+      <div style={{ marginTop: 18 }}>
+        <ScenarioEnterShowcase />
       </div>
 
       <div style={{ marginTop: 18 }}>

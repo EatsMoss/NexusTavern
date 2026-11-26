@@ -38,6 +38,7 @@ import {
   useToastQueue,
   BrandLogo,
   BranchSplitVisual,
+  TimelineEnterVisual,
   ProgressIndicator,
   TypingDots,
   Skeleton,
@@ -1380,6 +1381,14 @@ export function AtomsMoleculesShowcase() {
             <BranchSplitVisual replayKey={sandboxToasts.length} />
             <span className="bb-caption-text">
               <code>BranchSplitVisual</code> atom (88×54px tonal micro-viewport · 3-beat fork &amp; camera focus)
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            <TimelineEnterVisual variant="main" replayKey={sandboxToasts.length} />
+            <TimelineEnterVisual variant="branch" replayKey={sandboxToasts.length} />
+            <TimelineEnterVisual variant="intro" replayKey={sandboxToasts.length} />
+            <span className="bb-caption-text">
+              <code>TimelineEnterVisual</code> atom (76×44px · <code>main</code> / <code>branch</code> / <code>intro</code> entry choreography)
             </span>
           </div>
           <ToastStack toasts={sandboxToasts} onDismiss={dismissSandboxToast} inline />

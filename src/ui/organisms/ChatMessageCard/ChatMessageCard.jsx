@@ -777,7 +777,7 @@ function ChatMessageCardInner({
           <SafeImage
             src={avatarSrc}
             alt={senderLabel}
-            loading="lazy"
+            loading={isLast ? 'eager' : 'lazy'}
             className="bb-chat-msg-card__avatar-img"
             fallback={<span>{avatarFallback}</span>}
           />
@@ -794,7 +794,7 @@ function ChatMessageCardInner({
               <SafeImage
                 src={avatarSrc}
                 alt=""
-                loading="lazy"
+                loading={isLast ? 'eager' : 'lazy'}
                 className="bb-chat-msg-card__avatar-img"
                 fallback={<span>{avatarFallback}</span>}
               />

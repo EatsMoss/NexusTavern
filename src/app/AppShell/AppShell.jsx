@@ -765,6 +765,7 @@ export function AppShell({
     consoleOpen,
     onChangeConsoleOpen: setConsoleOpen,
     recapConfig: messageRecap.config,
+    bootSplashActive: Boolean(boot.bootSplashOpen && !boot.bootSplashExiting),
   };
 
   const centerContent = (

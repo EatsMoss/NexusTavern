@@ -109,6 +109,9 @@ const ICON_PATHS = {
   stop: (
     <path d="M8 6h8c1.1 0 2 .9 2 2v8c0 1.1-.9 2-2 2H8c-1.1 0-2-.9-2-2V8c0-1.1.9-2 2-2z" />
   ),
+  play: (
+    <path d="M8 5v14l11-7z" />
+  ),
   continueArrow: (
     <path d="M5 18l8.5-6L5 6v12zM15 6v12h2V6h-2z" />
   ),

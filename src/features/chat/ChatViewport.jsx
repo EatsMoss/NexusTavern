@@ -20,6 +20,8 @@ import {
   ChatMessageCard,
   ScrollIndicator,
   EmojiPicker,
+  ScenarioEnterStage,
+  resolveScenarioTimelineDescriptor,
 } from '@ui/index.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import {
@@ -30,6 +32,7 @@ import { buildTimelineForest } from '@core/chats/timelineForest.js';
 import { postClientConsoleLog } from '@core/system/consoleApi.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
 import { useConsoleStream } from './useConsoleStream.js';
+import { useScenarioEnterTransition } from './useScenarioEnterTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
 import './ChatViewport.css';
 
@@ -148,7 +151,13 @@ export function ChatViewport({
   onDeleteHubCustomFamily,
   characterName = 'Character',
   characterAvatarUrl = null,
+  heroCharacterAvatarUrl = null,
   characterInitials = 'CH',
+  activeIntroIdx = 0,
+  bootSplashActive = false,
+  scenarioEnterToken = 0,
+  completedScenarioEnterToken = 0,
+  onCompleteScenarioEnter,
   shaderStyle = 'silk',
   shaderIntensity = 0.78,
   lowGpu = false,
@@ -537,6 +546,9 @@ export function ChatViewport({
   // During assistant reply creation and streaming deltas, scroll ONLY while
   // `isPinnedToBottomRef.current` is true.
   useLayoutEffect(() => {
+    if (switchingScenario) {
+      return undefined;
+    }
     if (chatListOpen || timelinesOpen) {
       wasOverlayOpenRef.current = true;
       return undefined;
@@ -696,6 +708,7 @@ export function ChatViewport({
     return () => cancelPendingAutoScroll();
   }, [
     messages,
+    switchingScenario,
     isGenerating,
     activeChatFile,
     chatListOpen,
@@ -1214,6 +1227,74 @@ export function ChatViewport({
     }
   }, [chatListOpen, timelinesOpen]);
 
+  const activeTimelineNode = useMemo(() => {
+    if (!activeChatFile || !resolvedTimelineForest || resolvedTimelineForest.byFile.size === 0) {
+      return null;
+    }
+    const direct = resolvedTimelineForest.byFile.get(activeChatFile);
+    if (direct) return direct;
+    const lower = activeChatFile.toLowerCase();
+    for (const node of resolvedTimelineForest.byFile.values()) {
+      if (node.fileName.toLowerCase() === lower) return node;
+    }
+    return null;
+  }, [activeChatFile, resolvedTimelineForest]);
+
+  const scenarioTimelineDescriptor = useMemo(
+    () =>
+      resolveScenarioTimelineDescriptor({
+        activeChatFile,
+        totalMessages: Number(chatMetaStats?.totalMessages) || messages.length,
+        isBranchChild: Boolean(activeTimelineNode?.parentFile),
+        branchDepth: Number(activeTimelineNode?.depth) || 0,
+        activeIntroIdx,
+        loading: Boolean(switchingScenario || loadingChat),
+      }),
+    [
+      activeChatFile,
+      chatMetaStats?.totalMessages,
+      messages.length,
+      activeTimelineNode,
+      activeIntroIdx,
+      switchingScenario,
+      loadingChat,
+    ],
+  );
+
+  const {
+    heroPortraitRef,
+    enterStageOpen,
+    enterStagePhase,
+    enterStageReplayKey,
+    enterStageFlight,
+    hideTargetPortrait,
+    handleFlightTransitionEnd,
+  } = useScenarioEnterTransition({
+    scenarioEnterToken,
+    completedScenarioEnterToken,
+    onCompleteScenarioEnter,
+    hasActiveScenario,
+    isDemoCard: _isDemoCard,
+    bootSplashActive,
+    switchingScenario,
+    loadingChat,
+    timelinesOpen,
+    messagesCount: messages.length,
+    streamRef: resolvedStreamRef,
+  });
+
+  const lastLoadedMessage = messages.length > 0 ? messages[messages.length - 1] : null;
+  const isLastMsgPersona = Boolean(lastLoadedMessage?.isUser);
+  const lastMsgPersonaName =
+    (isLastMsgPersona && lastLoadedMessage?.sender) || personaName || 'User';
+  const lastMsgPersonaAvatarUrl = isLastMsgPersona
+    ? lastLoadedMessage?.userAvatarMissing
+      ? null
+      : lastLoadedMessage?.userAvatarUrl || personaAvatarUrl
+    : personaAvatarUrl;
+  const lastMsgPersonaInitials =
+    String(lastMsgPersonaName || 'ME').trim().slice(0, 2).toUpperCase() || 'ME';
+
   return (
     <section
       id="sheld"
@@ -1310,15 +1391,17 @@ export function ChatViewport({
         )}
 
         {(switchingScenario || (loadingChat && messages.length === 0)) ? (
-          <div className="bb-chat-viewport__loading-stage" role="status" aria-live="polite">
-            <ProgressIndicator
-              variant="linear"
-              size="sm"
-              label={`Opening ${characterName}...`}
-            />
-            <SkeletonMessage isUser={false} dimmed lines={4} />
-            <SkeletonMessage isUser={true} lines={2} />
-          </div>
+          enterStageOpen ? null : (
+            <div className="bb-chat-viewport__loading-stage" role="status" aria-live="polite">
+              <ProgressIndicator
+                variant="linear"
+                size="sm"
+                label={`Opening ${characterName}...`}
+              />
+              <SkeletonMessage isUser={false} dimmed lines={4} />
+              <SkeletonMessage isUser={true} lines={2} />
+            </div>
+          )
         ) : messages.length === 0 && !loadingChat && !hasActiveScenario ? (
           <div className="bb-chat-viewport__empty-stage">
             <BrandLogo size={42} badge />
@@ -1435,7 +1518,9 @@ export function ChatViewport({
             <div
               key={mes.id}
               data-msg-index={normalizedMessage.index}
-              className={`bb-chat-viewport__slot--last ${branchAnimClass}`.trim()}
+              className={`bb-chat-viewport__slot--last ${branchAnimClass} ${
+                hideTargetPortrait ? 'is-portrait-flight-target-hidden' : ''
+              }`.trim()}
             >
               <PearlescentShader
                 variant="last-message"
@@ -1496,6 +1581,29 @@ export function ChatViewport({
               onClick: () => setMsgDeleteConfirm([...selectedMsgIndices]),
             },
           ]}
+        />
+
+        <ScenarioEnterStage
+          ref={heroPortraitRef}
+          open={enterStageOpen}
+          phase={enterStagePhase}
+          replayKey={`${enterStageReplayKey}-${bootSplashActive ? 'boot' : 'live'}`}
+          characterName={characterName}
+          characterAvatarUrl={heroCharacterAvatarUrl || characterAvatarUrl}
+          characterInitials={characterInitials}
+          crossfadeToPersona={isLastMsgPersona}
+          personaName={lastMsgPersonaName}
+          personaAvatarUrl={lastMsgPersonaAvatarUrl}
+          personaInitials={lastMsgPersonaInitials}
+          timelineChats={allTimelineChats}
+          activeChatFile={activeChatFile}
+          timelineLoading={Boolean(switchingScenario)}
+          timelineVariant={scenarioTimelineDescriptor.variant}
+          timelineEyebrow={scenarioTimelineDescriptor.eyebrow}
+          timelineTitle={scenarioTimelineDescriptor.title}
+          timelineSubtitle={scenarioTimelineDescriptor.subtitle}
+          flight={enterStageFlight}
+          onFlightTransitionEnd={handleFlightTransitionEnd}
         />
       </div>
 

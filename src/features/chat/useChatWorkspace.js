@@ -88,6 +88,33 @@ export function useChatWorkspace({
 }) {
   const [committedChatCardId, setCommittedChatCardId] = useState('');
   const [loadingCardAndChats, setLoadingCardAndChats] = useState(false);
+  const [scenarioEnterState, setScenarioEnterState] = useState({
+    cardId: '',
+    token: 0,
+    completedToken: 0,
+  });
+
+  const effectiveScenarioCardId =
+    hasActiveScenario && selectedCardId && !isDemoCardId(selectedCardId)
+      ? selectedCardId
+      : '';
+
+  if (effectiveScenarioCardId !== scenarioEnterState.cardId) {
+    setScenarioEnterState((prev) => ({
+      cardId: effectiveScenarioCardId,
+      token: effectiveScenarioCardId ? prev.token + 1 : prev.token,
+      completedToken: prev.completedToken,
+    }));
+  }
+
+  const completeScenarioEnter = useCallback((finishedToken) => {
+    if (!finishedToken) return;
+    setScenarioEnterState((prev) =>
+      prev.completedToken >= finishedToken
+        ? prev
+        : { ...prev, completedToken: finishedToken },
+    );
+  }, []);
   const [activeChatWorld, setActiveChatWorld] = useState('');
   const [activeChatPortraitUrl, setActiveChatPortraitUrl] = useState(null);
   const [swipeIdx, setSwipeIdx] = useState(0);
@@ -2042,6 +2069,17 @@ export function useChatWorkspace({
       null;
   const chatScenarioAvatarUrl = toChatPortraitUrl(rawChatScenarioAvatarUrl);
 
+  const heroScenarioAvatarUrl = isSwitchingScenario
+    ? activeCharacter.avatarUrl || activeCharacter.thumbnailUrl || null
+    : activeChatPortraitUrl ||
+      (messages.length === 1 &&
+        messages[0]?.index === 0 &&
+        matchedCommittedCardFull?.scenarioMeta?.introsMeta?.[messages[0]?.swipeId || 0]
+          ?.portraitUrl) ||
+      chatDisplayCharacter.avatarUrl ||
+      chatDisplayCharacter.thumbnailUrl ||
+      null;
+
   const activeTimelineChats = timelineChats.length > 0 ? timelineChats : chatFiles;
   const timelineForest = useMemo(
     () => buildTimelineForest(activeTimelineChats),
@@ -2076,6 +2114,10 @@ export function useChatWorkspace({
     chatDisplayCharacter,
     activeScenarioAvatarUrl,
     chatScenarioAvatarUrl,
+    heroScenarioAvatarUrl,
+    scenarioEnterToken: scenarioEnterState.token,
+    completedScenarioEnterToken: scenarioEnterState.completedToken,
+    completeScenarioEnter,
     effectiveUserMessageCount,
     effectiveHasUserMessages,
     mapServerMsgToUi,

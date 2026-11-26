@@ -5,6 +5,7 @@ export {
   BRAND_LOGO_PATH_D,
 } from './atoms/BrandLogo/BrandLogo.jsx';
 export { BranchSplitVisual } from './atoms/BranchSplitVisual/BranchSplitVisual.jsx';
+export { TimelineEnterVisual } from './atoms/TimelineEnterVisual/TimelineEnterVisual.jsx';
 export { ProgressIndicator } from './atoms/ProgressIndicator/ProgressIndicator.jsx';
 export { TypingDots } from './atoms/TypingDots/TypingDots.jsx';
 export {
@@ -134,6 +135,11 @@ export {
   applyEditedGroupToOrdered,
 } from './organisms/PromptManager/promptGroupsModel.js';
 export { SplashScreen, APP_VERSION } from './organisms/SplashScreen/SplashScreen.jsx';
+export {
+  ScenarioEnterStage,
+  resolveScenarioTimelineDescriptor,
+  computePortraitFlightTransform,
+} from './organisms/ScenarioEnterStage/ScenarioEnterStage.jsx';
 export { ConsoleToggleButton } from './organisms/ConsoleDrawer/ConsoleToggleButton.jsx';
 export { BottomSheet } from './organisms/BottomSheet/BottomSheet.jsx';
 export { BottomNavBar } from './organisms/BottomNavBar/BottomNavBar.jsx';
