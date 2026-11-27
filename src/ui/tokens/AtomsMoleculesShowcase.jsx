@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Badge,
   Button,
@@ -202,6 +202,37 @@ export function AtomsMoleculesShowcase() {
     },
   ];
   const [demoBoundAvatars, setDemoBoundAvatars] = useState(['elowen.png', 'seraphina.png']);
+  const [personaDemoStep, setPersonaDemoStep] = useState({
+    idx: 0,
+    key: 0,
+    active: false,
+    collapsing: false,
+  });
+  const personaDemoTimerRef = useRef(null);
+  const personaDemoCollapseRef = useRef(null);
+  useEffect(
+    () => () => {
+      if (personaDemoTimerRef.current) clearTimeout(personaDemoTimerRef.current);
+      if (personaDemoCollapseRef.current) clearTimeout(personaDemoCollapseRef.current);
+    },
+    [],
+  );
+  const triggerPersonaDemoSwitch = () => {
+    if (personaDemoTimerRef.current) clearTimeout(personaDemoTimerRef.current);
+    if (personaDemoCollapseRef.current) clearTimeout(personaDemoCollapseRef.current);
+    setPersonaDemoStep((prev) => ({
+      idx: prev.idx === 0 ? 1 : 0,
+      key: prev.key + 1,
+      active: true,
+      collapsing: false,
+    }));
+    personaDemoTimerRef.current = setTimeout(() => {
+      setPersonaDemoStep((prev) => ({ ...prev, collapsing: true }));
+      personaDemoCollapseRef.current = setTimeout(() => {
+        setPersonaDemoStep((prev) => ({ ...prev, active: false, collapsing: false }));
+      }, 320);
+    }, 2850);
+  };
   const {
     toasts: sandboxToasts,
     pushToast: pushSandboxToast,
@@ -1143,17 +1174,45 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
-        title="PersonaChip (M3 Stretched-Edge Blur & 2/3 Portrait Capsule)"
-        subtitle="Composer persona selector: intact upper-2/3 portrait on the right + stretched & blurred left edge fade"
+        title="PersonaChip (M3 Inline Composer Persona Switch Capsule)"
+        subtitle="Expands inline inside SendForm ('Switched to <Name> [Old -> New]') and smoothly collapses back"
         icon="users"
         defaultOpen
       >
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, paddingTop: 8 }}>
           <PersonaChip
-            name="Alden Thorne"
-            avatarUrl={'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="80" height="120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="%234e5f9e"/><stop offset="55%" stop-color="%238565a4"/><stop offset="100%" stop-color="%23d2966e"/></linearGradient></defs><rect width="80" height="120" fill="url(%23g)"/><circle cx="40" cy="40" r="16" fill="rgba(255,255,255,0.88)"/><path d="M16 96c4-22 14-34 24-34s20 12 24 34" fill="rgba(255,255,255,0.88)"/></svg>'}
+            name={personaDemoStep.idx === 0 ? 'Alden Thorne' : 'Seraphina Vale'}
+            avatarUrl={
+              personaDemoStep.idx === 0
+                ? demoBindScenarios[2].avatarUrl
+                : demoBindScenarios[1].avatarUrl
+            }
+            switchTransition={
+              personaDemoStep.active
+                ? {
+                    active: true,
+                    collapsing: personaDemoStep.collapsing,
+                    key: personaDemoStep.key,
+                    fromName: personaDemoStep.idx === 0 ? 'Seraphina Vale' : 'Alden Thorne',
+                    fromAvatarUrl:
+                      personaDemoStep.idx === 0
+                        ? demoBindScenarios[1].avatarUrl
+                        : demoBindScenarios[2].avatarUrl,
+                  }
+                : null
+            }
+            onClick={triggerPersonaDemoSwitch}
           />
           <PersonaChip name="Wanderer (No Portrait)" />
+          <Button
+            variant="b1"
+            size="sm"
+            emphasis="tonal"
+            icon="refresh"
+            onClick={triggerPersonaDemoSwitch}
+          >
+            Replay Persona Switch
+          </Button>
         </div>
       </FolderCard>
 

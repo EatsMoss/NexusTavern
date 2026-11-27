@@ -48,29 +48,67 @@ export function usePersonasWorkspace({
   const [personaModalOpen, setPersonaModalOpen] = useState(false);
   const [personaModalMode, setPersonaModalMode] = useState('manage'); // 'manage' | 'create'
   const [personaModalTargetAvatar, setPersonaModalTargetAvatar] = useState('');
+  const [personaTransitionEvent, setPersonaTransitionEvent] = useState({
+    seq: 0,
+    source: 'init',
+    avatar: '',
+    fromPersona: null,
+  });
 
   const personasRef = useRef([]);
   const activePersonaAvatarRef = useRef('');
+  const hasLoadedPersonasOnceRef = useRef(false);
+  const personaBootSettledRef = useRef(false);
+  const handledPersonaTransitionSeqRef = useRef(0);
   const sessionPersonaHintRef = useRef({
     chatPersonaAvatar: null,
     hasUserMessages: false,
     cardAvatar: null,
   });
 
-  const applyResolvedPersonaLocally = useCallback((found, list = null) => {
-    if (!found) return;
-    activePersonaAvatarRef.current = found.avatar;
-    setActivePersonaAvatar(found.avatar);
-    setPersonaName(found.name);
-    setPersonaDesc(found.description || '');
-    if (Array.isArray(list)) {
-      personasRef.current = list;
-      setPersonas(list);
-    }
+  const recordPersonaTransition = useCallback((source, avatar, fromPersona = null) => {
+    setPersonaTransitionEvent((prev) => ({
+      seq: prev.seq + 1,
+      source,
+      avatar: String(avatar || ''),
+      fromPersona,
+    }));
   }, []);
 
+  const applyResolvedPersonaLocally = useCallback(
+    (found, list = null, source = 'manual') => {
+      if (!found) return;
+      const effectiveList = Array.isArray(list) ? list : personasRef.current;
+      const prevAvatar = activePersonaAvatarRef.current;
+      const prevFound =
+        prevAvatar && Array.isArray(effectiveList)
+          ? effectiveList.find((p) => p.avatar === prevAvatar) || null
+          : null;
+      const fromSnapshot = prevFound
+        ? {
+            avatar: prevFound.avatar,
+            name: prevFound.name || 'User',
+            avatarUrl: toChatPortraitUrl(
+              prevFound.thumbnailUrl || prevFound.avatarUrl || null,
+            ),
+          }
+        : null;
+
+      activePersonaAvatarRef.current = found.avatar;
+      setActivePersonaAvatar(found.avatar);
+      setPersonaName(found.name);
+      setPersonaDesc(found.description || '');
+      if (Array.isArray(list)) {
+        personasRef.current = list;
+        setPersonas(list);
+      }
+      recordPersonaTransition(source, found.avatar, fromSnapshot);
+    },
+    [recordPersonaTransition],
+  );
+
   const syncSessionPersona = useCallback(
-    (hint = {}, listOverride = null) => {
+    (hint = {}, listOverride = null, options = {}) => {
       const list = Array.isArray(listOverride) ? listOverride : personasRef.current;
       if (!Array.isArray(list) || list.length === 0) return;
 
@@ -104,7 +142,8 @@ export function usePersonasWorkspace({
 
       if (chosen) {
         const prevServerActive = list.find((p) => p.isActive)?.avatar || '';
-        applyResolvedPersonaLocally(chosen);
+        const source = options?.source || 'session';
+        applyResolvedPersonaLocally(chosen, null, source);
         if (chosen.avatar !== prevServerActive) {
           selectPersona(chosen.avatar)
             .then((res) => {
@@ -126,10 +165,14 @@ export function usePersonasWorkspace({
       personasRef.current = loadedPersonas;
       setPersonas(loadedPersonas);
       if (loadedPersonas.length > 0) {
+        const isFirstLoad = !hasLoadedPersonasOnceRef.current;
+        hasLoadedPersonasOnceRef.current = true;
         if (!activePersonaAvatarRef.current && personaRes?.activePersonaAvatar) {
           activePersonaAvatarRef.current = personaRes.activePersonaAvatar;
         }
-        syncSessionPersona(sessionPersonaHintRef.current, loadedPersonas);
+        syncSessionPersona(sessionPersonaHintRef.current, loadedPersonas, {
+          source: isFirstLoad ? 'init' : 'refresh',
+        });
       } else {
         activePersonaAvatarRef.current = '';
         setActivePersonaAvatar('');
@@ -254,10 +297,11 @@ export function usePersonasWorkspace({
       if (!avatar) return;
       const found = personas.find((p) => p.avatar === avatar);
       if (found) {
-        applyResolvedPersonaLocally(found);
+        applyResolvedPersonaLocally(found, null, 'manual');
       } else {
         activePersonaAvatarRef.current = avatar;
         setActivePersonaAvatar(avatar);
+        recordPersonaTransition('manual', avatar);
       }
       sessionPersonaHintRef.current = {
         ...sessionPersonaHintRef.current,
@@ -288,7 +332,13 @@ export function usePersonasWorkspace({
         // ignore
       }
     },
-    [personas, applyResolvedPersonaLocally, selectedCardId, chatSessionBridgeRef],
+    [
+      personas,
+      applyResolvedPersonaLocally,
+      recordPersonaTransition,
+      selectedCardId,
+      chatSessionBridgeRef,
+    ],
   );
 
   const handleConfirmReplacePersonaInChat = useCallback(
@@ -460,11 +510,12 @@ export function usePersonasWorkspace({
           setActivePersonaAvatar(created.avatar);
           setPersonaName(created.name);
           setPersonaDesc(created.description || '');
+          recordPersonaTransition('manual', created.avatar);
         }
       }
       return res;
     },
-    [markOnboardingDismissed],
+    [markOnboardingDismissed, recordPersonaTransition],
   );
 
   const handleSavePersonaById = useCallback(async (avatar, updates) => {
@@ -500,32 +551,36 @@ export function usePersonasWorkspace({
     return res;
   }, []);
 
-  const handleDeletePersona = useCallback(async (avatar) => {
-    const res = await deletePersona(avatar);
-    if (Array.isArray(res?.personas)) {
-      personasRef.current = res.personas;
-      setPersonas(res.personas);
-    }
-    setPersonaModalTargetAvatar((prevTarget) => {
-      if (prevTarget && prevTarget === avatar) {
-        setPersonaModalOpen(false);
-        return '';
+  const handleDeletePersona = useCallback(
+    async (avatar) => {
+      const res = await deletePersona(avatar);
+      if (Array.isArray(res?.personas)) {
+        personasRef.current = res.personas;
+        setPersonas(res.personas);
       }
-      return prevTarget;
-    });
-    if (res?.activePersonaAvatar) {
-      activePersonaAvatarRef.current = res.activePersonaAvatar;
-      setActivePersonaAvatar(res.activePersonaAvatar);
-      const found = (res.personas || []).find(
-        (p) => p.avatar === res.activePersonaAvatar,
-      );
-      if (found) {
-        setPersonaName(found.name);
-        setPersonaDesc(found.description || '');
+      setPersonaModalTargetAvatar((prevTarget) => {
+        if (prevTarget && prevTarget === avatar) {
+          setPersonaModalOpen(false);
+          return '';
+        }
+        return prevTarget;
+      });
+      if (res?.activePersonaAvatar) {
+        activePersonaAvatarRef.current = res.activePersonaAvatar;
+        setActivePersonaAvatar(res.activePersonaAvatar);
+        const found = (res.personas || []).find(
+          (p) => p.avatar === res.activePersonaAvatar,
+        );
+        if (found) {
+          setPersonaName(found.name);
+          setPersonaDesc(found.description || '');
+        }
+        recordPersonaTransition('manual', res.activePersonaAvatar);
       }
-    }
-    return res;
-  }, []);
+      return res;
+    },
+    [recordPersonaTransition],
+  );
 
   const activePersonaObj = useMemo(
     () => personas.find((p) => p.avatar === activePersonaAvatar) || null,
@@ -545,6 +600,9 @@ export function usePersonasWorkspace({
     personaDesc,
     activePersonaObj,
     activePersonaAvatarUrl,
+    personaTransitionEvent,
+    personaBootSettledRef,
+    handledPersonaTransitionSeqRef,
     personaModalOpen,
     setPersonaModalOpen,
     personaModalMode,

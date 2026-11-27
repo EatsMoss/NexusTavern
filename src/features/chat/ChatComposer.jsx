@@ -92,6 +92,7 @@ export const ChatComposer = memo(
       activePersonaAvatar = '',
       personaName = 'User',
       personaAvatarUrl = null,
+      personaChipTransition = null,
       cards = [],
       groups = [],
       activeCharacter = null,
@@ -118,7 +119,10 @@ export const ChatComposer = memo(
       }
     }, [isKeyboardOpen, manualKeyboardChipsOpen]);
 
-    const chipsCollapsed = Boolean(isCompact && isKeyboardOpen && !manualKeyboardChipsOpen);
+    const isPersonaSwitchShowing = Boolean(personaChipTransition?.active);
+    const chipsCollapsed = Boolean(
+      isCompact && isKeyboardOpen && !manualKeyboardChipsOpen && !isPersonaSwitchShowing,
+    );
 
     const [draftMsg, setDraftMsg] = useState(() => loadInitialComposerDraft());
     const [pendingAttachments, setPendingAttachments] = useState([]);
@@ -760,6 +764,7 @@ export const ChatComposer = memo(
               activePersonaAvatar={activePersonaAvatar}
               personaName={personaName}
               personaAvatarUrl={personaAvatarUrl}
+              switchTransition={personaChipTransition}
               cards={cards}
               groups={groups}
               activeCharacter={activeCharacter}

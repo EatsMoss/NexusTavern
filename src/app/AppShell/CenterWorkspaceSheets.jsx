@@ -335,6 +335,7 @@ export function CenterWorkspaceSheets({
       composerRef={chatComposerRef}
       isDemoCard={!scenario.hasActiveScenario || isDemoCardId(scenario.selectedCardId)}
       hasActiveScenario={scenario.hasActiveScenario}
+      loadingCards={scenario.loadingCards}
       switchingScenario={chat.isSwitchingScenario}
       onOpenCreateScenario={() => scenario.handleOpenCreateScenarioModal('create')}
       onOpenImportScenario={() => scenario.handleOpenCreateScenarioModal('import')}
@@ -389,6 +390,9 @@ export function CenterWorkspaceSheets({
       activePersonaAvatar={personasWs.activePersonaAvatar}
       personaName={personasWs.activePersonaObj?.name || personasWs.personaName}
       personaAvatarUrl={personasWs.activePersonaAvatarUrl}
+      personaTransitionEvent={personasWs.personaTransitionEvent}
+      personaBootSettledRef={personasWs.personaBootSettledRef}
+      handledPersonaTransitionSeqRef={personasWs.handledPersonaTransitionSeqRef}
       cards={scenario.cards}
       groups={scenario.groups}
       activeCharacter={scenario.activeCharacter}

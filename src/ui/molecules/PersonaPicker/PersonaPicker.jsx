@@ -77,6 +77,7 @@ export function PersonaPicker({
   hasUserMessages = false,
   userMessageCount = 0,
   disabled = false,
+  switchTransition = null,
   onSelectPersona,
   onConfirmReplacePersonaInChat,
   onToggleBindActiveCharacter,
@@ -704,6 +705,7 @@ export function PersonaPicker({
         avatarUrl={personaAvatarUrl}
         title="Switch or manage personas"
         disabled={disabled}
+        switchTransition={switchTransition}
         onClick={handleToggleOpen}
       />
       {rendered && typeof document !== 'undefined'

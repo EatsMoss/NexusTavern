@@ -33,6 +33,7 @@ import { postClientConsoleLog } from '@core/system/consoleApi.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
 import { useConsoleStream } from './useConsoleStream.js';
 import { useScenarioEnterTransition } from './useScenarioEnterTransition.js';
+import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
 import './ChatViewport.css';
 
@@ -120,6 +121,9 @@ export function ChatViewport({
   activePersonaAvatar = '',
   personaName = 'User',
   personaAvatarUrl = null,
+  personaTransitionEvent = null,
+  personaBootSettledRef = null,
+  handledPersonaTransitionSeqRef = null,
   cards = [],
   groups = [],
   activeCharacter = null,
@@ -186,6 +190,7 @@ export function ChatViewport({
   onPatchOpenaiData,
   recapCompressDepth = null,
   hasActiveScenario = true,
+  loadingCards = false,
   switchingScenario = false,
   onOpenCreateScenario,
   onOpenImportScenario,
@@ -1284,6 +1289,27 @@ export function ChatViewport({
     streamRef: resolvedStreamRef,
   });
 
+  const {
+    displayPersonaName,
+    displayPersonaAvatarUrl,
+    personaChipTransition,
+  } = usePersonaSwitchTransition({
+    activePersonaAvatar,
+    personaName,
+    personaAvatarUrl,
+    personaTransitionEvent,
+    personaBootSettledRef,
+    handledPersonaTransitionSeqRef,
+    loadingCards,
+    bootSplashActive,
+    enterStageOpen,
+    enterStagePhase,
+    switchingScenario,
+    loadingChat,
+    chatListOpen,
+    timelinesOpen,
+  });
+
   const lastLoadedMessage = messages.length > 0 ? messages[messages.length - 1] : null;
   const isLastMsgPersona = Boolean(lastLoadedMessage?.isUser);
   const lastMsgPersonaName =
@@ -1648,8 +1674,9 @@ export function ChatViewport({
         onClickModelBadge={onClickModelBadge}
         personas={personas}
         activePersonaAvatar={activePersonaAvatar}
-        personaName={personaName}
-        personaAvatarUrl={personaAvatarUrl}
+        personaName={displayPersonaName}
+        personaAvatarUrl={displayPersonaAvatarUrl}
+        personaChipTransition={personaChipTransition}
         cards={cards}
         groups={groups}
         activeCharacter={activeCharacter}

@@ -5,6 +5,7 @@ import {
   FolderCard,
   PearlescentShader,
   ChatMessageCard,
+  PersonaChip,
   ScenarioEnterStage,
   resolveScenarioTimelineDescriptor,
   computePortraitFlightTransform,
@@ -15,6 +16,9 @@ const DEMO_CHAR_PORTRAIT =
 
 const DEMO_PERSONA_PORTRAIT =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 360'><defs><linearGradient id='p' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%233d2e4f'/><stop offset='100%' stop-color='%238c6bb1'/></linearGradient></defs><rect width='240' height='360' fill='url(%23p)'/><circle cx='120' cy='102' r='42' fill='%23f5eefc' opacity='0.92'/><path d='M52 316c16-84 48-128 68-128s52 44 68 128' fill='%23f5eefc' opacity='0.86'/></svg>";
+
+const DEMO_PREV_PERSONA_PORTRAIT =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 360'><defs><linearGradient id='pv' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%234a352a'/><stop offset='100%' stop-color='%23a67356'/></linearGradient></defs><rect width='240' height='360' fill='url(%23pv)'/><circle cx='120' cy='102' r='42' fill='%23fff2e8' opacity='0.92'/><path d='M52 316c16-84 48-128 68-128s52 44 68 128' fill='%23fff2e8' opacity='0.86'/></svg>";
 
 const TIMELINE_MODES = [
   { value: 'main', label: 'Main Timeline' },
@@ -27,12 +31,22 @@ const LAST_SPEAKER_MODES = [
   { value: 'persona', label: 'Last Msg: Persona (Crossfade)' },
 ];
 
+const PERSONA_SWITCH_MODES = [
+  { value: 'changed', label: 'Persona Changed' },
+  { value: 'unchanged', label: 'Same Persona' },
+];
+
 export function ScenarioEnterShowcase() {
   const [timelineMode, setTimelineMode] = useState('branch');
   const [lastSpeaker, setLastSpeaker] = useState('character');
+  const [personaSwitchMode, setPersonaSwitchMode] = useState('changed');
   const [stageState, setStageState] = useState('entering');
   const [replayKey, setReplayKey] = useState(1);
   const [flight, setFlight] = useState(null);
+  const [composerPersonaAnim, setComposerPersonaAnim] = useState({
+    phase: 'settled', // 'holding-prev' | 'animating' | 'settled'
+    key: 0,
+  });
 
   const stageWrapRef = useRef(null);
   const heroPortraitRef = useRef(null);
@@ -52,6 +66,33 @@ export function ScenarioEnterShowcase() {
       setTimeout(() => {
         setStageState('lingering');
         setFlight(null);
+        if (personaSwitchMode === 'changed') {
+          setComposerPersonaAnim((prev) => ({
+            phase: 'animating',
+            collapsing: false,
+            key: prev.key + 1,
+          }));
+          timersRef.current.push(
+            setTimeout(() => {
+              setComposerPersonaAnim((prev) => ({ ...prev, collapsing: true }));
+              timersRef.current.push(
+                setTimeout(() => {
+                  setComposerPersonaAnim((prev) => ({
+                    ...prev,
+                    phase: 'settled',
+                    collapsing: false,
+                  }));
+                }, 320),
+              );
+            }, 2850),
+          );
+        } else {
+          setComposerPersonaAnim((prev) => ({
+            ...prev,
+            phase: 'settled',
+            collapsing: false,
+          }));
+        }
         timersRef.current.push(
           setTimeout(() => {
             setStageState('lingering-out');
@@ -64,7 +105,7 @@ export function ScenarioEnterShowcase() {
         );
       }, 145),
     );
-  }, [clearTimers]);
+  }, [clearTimers, personaSwitchMode]);
 
   const measureAndFly = useCallback(() => {
     const srcEl = heroPortraitRef.current;
@@ -120,6 +161,10 @@ export function ScenarioEnterShowcase() {
       setFlight(null);
       setReplayKey((k) => k + 1);
       setStageState('entering');
+      setComposerPersonaAnim((prev) => ({
+        ...prev,
+        phase: personaSwitchMode === 'changed' ? 'holding-prev' : 'settled',
+      }));
 
       if (!holdOnly) {
         timersRef.current.push(
@@ -129,7 +174,7 @@ export function ScenarioEnterShowcase() {
         );
       }
     },
-    [clearTimers, measureAndFly],
+    [clearTimers, measureAndFly, personaSwitchMode],
   );
 
   const descriptor = resolveScenarioTimelineDescriptor({
@@ -200,6 +245,12 @@ export function ScenarioEnterShowcase() {
             value={lastSpeaker}
             onChange={setLastSpeaker}
           />
+          <SegmentedGroup
+            size="sm"
+            options={PERSONA_SWITCH_MODES}
+            value={personaSwitchMode}
+            onChange={setPersonaSwitchMode}
+          />
           <Button
             variant="b1"
             size="sm"
@@ -221,64 +272,151 @@ export function ScenarioEnterShowcase() {
         </div>
 
         <div
-          ref={stageWrapRef}
           style={{
-            position: 'relative',
-            minHeight: 430,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
             borderRadius: 'var(--md-sys-shape-corner-lg, 20px)',
             border: '1px solid var(--bb-page-border-subtle)',
             background: 'var(--md-sys-color-background)',
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'flex-end',
-            padding: '18px 16px',
+            padding: '14px 16px',
             boxSizing: 'border-box',
           }}
         >
-          <style>{`
-            .bb-demo-hide-target-avatar .bb-chat-msg-card__avatar,
-            .bb-demo-hide-target-avatar .bb-chat-msg-card__inline-avatar {
-              opacity: 0 !important;
-              animation: none !important;
-            }
-          `}</style>
-
           <div
-            className={hideTargetPortrait ? 'bb-demo-hide-target-avatar' : ''}
-            style={{ width: '100%', maxWidth: 740, margin: '0 auto' }}
+            ref={stageWrapRef}
+            style={{
+              position: 'relative',
+              minHeight: 380,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'flex-end',
+              padding: '12px 0 4px',
+              boxSizing: 'border-box',
+            }}
           >
-            <PearlescentShader variant="last-message" intensity={0.34} speed={0.28}>
-              <ChatMessageCard
-                message={demoMessage}
-                isLast
-                userName="Aiden"
-                userAvatarUrl={DEMO_PERSONA_PORTRAIT}
-                charName="Elowen Vane"
-                charAvatarUrl={DEMO_CHAR_PORTRAIT}
-                charInitials="EV"
-              />
-            </PearlescentShader>
+            <style>{`
+              .bb-demo-hide-target-avatar .bb-chat-msg-card__avatar,
+              .bb-demo-hide-target-avatar .bb-chat-msg-card__inline-avatar {
+                opacity: 0 !important;
+                animation: none !important;
+              }
+            `}</style>
+
+            <div
+              className={hideTargetPortrait ? 'bb-demo-hide-target-avatar' : ''}
+              style={{ width: '100%', maxWidth: 740, margin: '0 auto' }}
+            >
+              <PearlescentShader variant="last-message" intensity={0.34} speed={0.28}>
+                <ChatMessageCard
+                  message={demoMessage}
+                  isLast
+                  userName="Aiden"
+                  userAvatarUrl={DEMO_PERSONA_PORTRAIT}
+                  charName="Elowen Vane"
+                  charAvatarUrl={DEMO_CHAR_PORTRAIT}
+                  charInitials="EV"
+                />
+              </PearlescentShader>
+            </div>
+
+            <ScenarioEnterStage
+              ref={heroPortraitRef}
+              open={stageState !== 'idle'}
+              phase={stageState === 'idle' ? 'entering' : stageState}
+              replayKey={replayKey}
+              characterName="Elowen Vane"
+              characterAvatarUrl={DEMO_CHAR_PORTRAIT}
+              characterInitials="EV"
+              crossfadeToPersona={isPersonaLast}
+              personaName="Aiden"
+              personaAvatarUrl={DEMO_PERSONA_PORTRAIT}
+              personaInitials="AI"
+              timelineVariant={descriptor.variant}
+              chatLabel={descriptor.chatLabel}
+              branchLabel={descriptor.branchLabel}
+              flight={flight}
+              onFlightTransitionEnd={finishFlightIntoTopHold}
+            />
           </div>
 
-          <ScenarioEnterStage
-            ref={heroPortraitRef}
-            open={stageState !== 'idle'}
-            phase={stageState === 'idle' ? 'entering' : stageState}
-            replayKey={replayKey}
-            characterName="Elowen Vane"
-            characterAvatarUrl={DEMO_CHAR_PORTRAIT}
-            characterInitials="EV"
-            crossfadeToPersona={isPersonaLast}
-            personaName="Aiden"
-            personaAvatarUrl={DEMO_PERSONA_PORTRAIT}
-            personaInitials="AI"
-            timelineVariant={descriptor.variant}
-            chatLabel={descriptor.chatLabel}
-            branchLabel={descriptor.branchLabel}
-            flight={flight}
-            onFlightTransitionEnd={finishFlightIntoTopHold}
-          />
+          <div
+            style={{
+              position: 'relative',
+              width: '100%',
+              maxWidth: 740,
+              margin: '0 auto',
+              padding: '8px 12px 6px',
+              borderRadius: 'var(--md-sys-shape-corner-sm, 11px)',
+              border: '1px solid var(--bb-field-border-idle, var(--bb-page-border-subtle))',
+              background: 'var(--bb-page-card-bg, var(--md-sys-color-surface-container))',
+              boxShadow: 'var(--md-sys-elevation-1)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              boxSizing: 'border-box',
+            }}
+          >
+            <div
+              style={{
+                fontFamily: 'var(--bb-font-body)',
+                fontSize: 'var(--bb-body-size, 14px)',
+                color: 'var(--md-sys-color-on-surface-muted)',
+                padding: '3px 2px',
+              }}
+            >
+              Message Elowen Vane…
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: 'var(--bb-font-body)',
+                  fontSize: 'calc(12px * var(--bb-font-scale, 1))',
+                  color: 'var(--md-sys-color-on-surface-muted)',
+                }}
+              >
+                claude-3-7-sonnet
+              </span>
+
+              <PersonaChip
+                name={
+                  composerPersonaAnim.phase === 'holding-prev' ? 'Alden Thorne' : 'Aiden'
+                }
+                avatarUrl={
+                  composerPersonaAnim.phase === 'holding-prev'
+                    ? DEMO_PREV_PERSONA_PORTRAIT
+                    : DEMO_PERSONA_PORTRAIT
+                }
+                switchTransition={
+                  composerPersonaAnim.phase === 'animating'
+                    ? {
+                        active: true,
+                        collapsing: Boolean(composerPersonaAnim.collapsing),
+                        key: composerPersonaAnim.key,
+                        fromName: 'Alden Thorne',
+                        fromAvatarUrl: DEMO_PREV_PERSONA_PORTRAIT,
+                      }
+                    : null
+                }
+                onClick={() =>
+                  setComposerPersonaAnim((prev) => ({
+                    phase: 'animating',
+                    collapsing: false,
+                    key: prev.key + 1,
+                  }))
+                }
+              />
+            </div>
+          </div>
         </div>
       </div>
     </FolderCard>

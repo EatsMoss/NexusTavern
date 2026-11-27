@@ -1,5 +1,6 @@
 /* ==========================================================================
    M3 Persona Chip Molecule — Clean Inline Text + Circular Avatar
+   Includes M3 tonal capsule highlight & slot-morph choreography on persona switch
    ========================================================================== */
 
 .bb-persona-chip {
@@ -12,22 +13,121 @@
   min-width: 0;
   max-width: 100%;
   height: 30px;
-  padding: 0 2px;
+  padding: 0 3px 0 6px;
   margin: 0;
-  border: none;
-  border-radius: 0;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
   background: transparent;
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   font-family: var(--bb-font-heading);
   cursor: pointer;
   user-select: none;
   box-shadow: none;
-  transition: color 140ms ease, opacity 140ms ease;
+  box-sizing: border-box;
+  transition:
+    color 180ms ease,
+    opacity 140ms ease,
+    background-color 240ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+    border-color 240ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+    padding 240ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .bb-persona-chip:hover:not(:disabled) {
   background: transparent;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-persona-chip.is-persona-switching,
+.bb-persona-chip.is-persona-switching:hover:not(:disabled) {
+  gap: 5px;
+  padding: 0 3px 0 11px;
+  background:
+    radial-gradient(
+      ellipse at 82% 50%,
+      color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent) 0%,
+      transparent 76%
+    ),
+    color-mix(in srgb, var(--md-sys-color-primary-container) 84%, var(--md-sys-color-surface-container));
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 58%, transparent);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.bb-persona-chip.is-persona-switching.is-persona-collapsing,
+.bb-persona-chip.is-persona-switching.is-persona-collapsing:hover:not(:disabled) {
+  gap: 7px;
+  padding: 0 3px 0 6px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+}
+
+.bb-persona-chip__switch-prefix-drawer,
+.bb-persona-chip__trail-drawer {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  flex-shrink: 0;
+  animation: bb-persona-chip-drawer-open 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bb-persona-chip.is-persona-collapsing .bb-persona-chip__switch-prefix-drawer,
+.bb-persona-chip.is-persona-collapsing .bb-persona-chip__trail-drawer {
+  animation: bb-persona-chip-drawer-close 300ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) forwards;
+}
+
+.bb-persona-chip__switch-prefix-inner,
+.bb-persona-chip__trail-inner {
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.bb-persona-chip__switch-prefix {
+  font-family: var(--bb-font-body);
+  font-size: calc(11px * var(--bb-font-scale, 1));
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: color-mix(in srgb, var(--md-sys-color-on-primary-container) 76%, var(--md-sys-color-on-surface-muted));
+  white-space: nowrap;
+  padding-right: 1px;
+}
+
+.bb-persona-chip__trail-inner {
+  gap: 3px;
+  padding-left: 2px;
+}
+
+.bb-persona-chip__from-avatar {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 0.72;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.bb-persona-chip__from-initials {
+  font-family: var(--bb-font-heading);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.bb-persona-chip__trail-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--md-sys-color-primary);
+  opacity: 0.9;
 }
 
 .bb-persona-chip:focus-visible {
@@ -41,7 +141,18 @@
   pointer-events: none;
 }
 
+.bb-persona-chip__label-stage {
+  position: relative;
+  display: inline-grid;
+  align-items: center;
+  justify-items: end;
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px 0;
+}
+
 .bb-persona-chip__label {
+  grid-area: 1 / 1;
   font-family: var(--bb-font-heading);
   font-size: calc(12.5px * var(--bb-font-scale, 1));
   font-weight: 600;
@@ -50,9 +161,41 @@
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+  max-width: 100%;
+}
+
+.bb-persona-chip__label--outgoing {
+  pointer-events: none;
+  animation: bb-persona-chip-label-out 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) forwards;
+}
+
+.bb-persona-chip__label--incoming {
+  animation: bb-persona-chip-label-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bb-persona-chip__avatar-wrap {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bb-persona-chip__pulse-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1.5px solid var(--md-sys-color-primary);
+  opacity: 0;
+  pointer-events: none;
+  animation: bb-persona-chip-ring-pulse 780ms var(--md-sys-motion-easing-decelerate, cubic-bezier(0, 0, 0, 1)) 40ms forwards;
 }
 
 .bb-persona-chip__avatar {
+  position: relative;
   width: 24px;
   height: 24px;
   min-width: 24px;
@@ -64,6 +207,30 @@
   justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
+  box-sizing: border-box;
+  transition: border-color 220ms ease;
+}
+
+.bb-persona-chip.is-persona-switching .bb-persona-chip__avatar {
+  border-color: var(--md-sys-color-primary);
+}
+
+.bb-persona-chip__avatar-layer {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bb-persona-chip__avatar-layer--outgoing {
+  z-index: 1;
+  animation: bb-persona-chip-avatar-out 300ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) forwards;
+}
+
+.bb-persona-chip__avatar-layer--incoming {
+  z-index: 2;
+  animation: bb-persona-chip-avatar-in 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .bb-persona-chip__img {
@@ -80,6 +247,94 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--md-sys-color-on-primary-container);
+}
+
+@keyframes bb-persona-chip-label-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, -105%, 0); }
+}
+
+@keyframes bb-persona-chip-label-in {
+  0% { opacity: 0; transform: translate3d(0, 105%, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes bb-persona-chip-avatar-out {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.72); }
+}
+
+@keyframes bb-persona-chip-avatar-in {
+  0% { opacity: 0; transform: scale(0.76); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes bb-persona-chip-ring-pulse {
+  0% { opacity: 0.85; transform: scale(0.86); }
+  100% { opacity: 0; transform: scale(1.48); }
+}
+
+@keyframes bb-persona-chip-drawer-open {
+  0% {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+  100% {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+}
+
+@keyframes bb-persona-chip-drawer-close {
+  0% {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+  100% {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .bb-persona-chip__switch-prefix-drawer {
+    display: none;
+  }
+
+  .bb-chat-viewport__composer-chips > .bb-persona-picker:has(.bb-persona-chip.is-persona-switching) {
+    max-width: 64%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-persona-chip__switch-prefix-drawer,
+  .bb-persona-chip__trail-drawer,
+  .bb-persona-chip__label--outgoing,
+  .bb-persona-chip__label--incoming,
+  .bb-persona-chip__avatar-layer--outgoing,
+  .bb-persona-chip__avatar-layer--incoming,
+  .bb-persona-chip__pulse-ring {
+    animation: none;
+  }
+  .bb-persona-chip__label--outgoing,
+  .bb-persona-chip__avatar-layer--outgoing {
+    display: none;
+  }
+}
+
+[data-reduced-motion='true'] .bb-persona-chip__switch-prefix-drawer,
+[data-reduced-motion='true'] .bb-persona-chip__trail-drawer,
+[data-reduced-motion='true'] .bb-persona-chip__label--outgoing,
+[data-reduced-motion='true'] .bb-persona-chip__label--incoming,
+[data-reduced-motion='true'] .bb-persona-chip__avatar-layer--outgoing,
+[data-reduced-motion='true'] .bb-persona-chip__avatar-layer--incoming,
+[data-reduced-motion='true'] .bb-persona-chip__pulse-ring {
+  animation: none;
+}
+
+[data-reduced-motion='true'] .bb-persona-chip__label--outgoing,
+[data-reduced-motion='true'] .bb-persona-chip__avatar-layer--outgoing {
+  display: none;
 }
 
 
