@@ -7,6 +7,7 @@ import {
 } from '@core/customization/customizationDefaults.js';
 import {
   buildDerivedTavernPalette,
+  resolveEffectiveAmbientLightColors,
   resolveEffectiveChatTextColors,
 } from '@core/customization/paletteEngine.js';
 import { extractPaletteFromImageUrl } from '@core/customization/portraitPalette.js';
@@ -115,6 +116,10 @@ export function useCustomizationWorkspace({
   const derivedPalette = useMemo(() => buildDerivedTavernPalette(config), [config]);
   const effectiveChatText = useMemo(
     () => resolveEffectiveChatTextColors(config, derivedPalette),
+    [config, derivedPalette],
+  );
+  const effectiveAmbientColors = useMemo(
+    () => resolveEffectiveAmbientLightColors(config, derivedPalette),
     [config, derivedPalette],
   );
 
@@ -304,6 +309,7 @@ export function useCustomizationWorkspace({
     customPresets,
     derivedPalette,
     effectiveChatText,
+    effectiveAmbientColors,
     updateConfig,
     applyPreset,
     handleExtractFromPortrait,

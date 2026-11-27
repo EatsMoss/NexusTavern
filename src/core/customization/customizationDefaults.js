@@ -355,6 +355,16 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   screenDimOpacity: 0, // 0..85 %
   stageBackdropBlur: 0, // 0..32 px
 
+  // Ambient Stage Lights (Atmospheric Background Glow)
+  ambientLightsEnabled: true,
+  ambientLightsStyle: 'aura', // 'aura' | 'bokeh' | 'fireflies'
+  ambientLightsIntensity: 34, // 5..100 %
+  ambientLightsSpeed: 45, // 0..100 %
+  ambientLightsScale: 100, // 50..180 %
+  ambientLightsColorAuto: true,
+  ambientLightsColorA: '#6575B3',
+  ambientLightsColorB: '#6D6D83',
+
   // Typography & Scale
   fontScale: 100, // 75..135 %
   fontHeading: 'PT Serif',
@@ -682,6 +692,38 @@ export function normalizeCustomizationConfig(raw = {}) {
     bgPatternScale: clampNum(Math.round(toFinite(src.bgPatternScale, def.bgPatternScale)), 50, 300),
     screenDimOpacity: clampNum(Math.round(toFinite(src.screenDimOpacity, def.screenDimOpacity)), 0, 85),
     stageBackdropBlur: clampNum(Math.round(toFinite(src.stageBackdropBlur, def.stageBackdropBlur)), 0, 32),
+
+    ambientLightsEnabled:
+      typeof src.ambientLightsEnabled === 'boolean'
+        ? src.ambientLightsEnabled
+        : def.ambientLightsEnabled,
+    ambientLightsStyle:
+      src.ambientLightsStyle === 'candlelight'
+        ? 'fireflies'
+        : ['aura', 'bokeh', 'fireflies'].includes(src.ambientLightsStyle)
+          ? src.ambientLightsStyle
+          : def.ambientLightsStyle,
+    ambientLightsIntensity: clampNum(
+      Math.round(toFinite(src.ambientLightsIntensity, def.ambientLightsIntensity)),
+      5,
+      100,
+    ),
+    ambientLightsSpeed: clampNum(
+      Math.round(toFinite(src.ambientLightsSpeed, def.ambientLightsSpeed)),
+      0,
+      100,
+    ),
+    ambientLightsScale: clampNum(
+      Math.round(toFinite(src.ambientLightsScale, def.ambientLightsScale)),
+      50,
+      180,
+    ),
+    ambientLightsColorAuto:
+      typeof src.ambientLightsColorAuto === 'boolean'
+        ? src.ambientLightsColorAuto
+        : def.ambientLightsColorAuto,
+    ambientLightsColorA: cleanHex(src.ambientLightsColorA, def.ambientLightsColorA),
+    ambientLightsColorB: cleanHex(src.ambientLightsColorB, def.ambientLightsColorB),
 
     fontScale: clampNum(Math.round(toFinite(src.fontScale, def.fontScale)), 75, 135),
     fontHeading: sanitizeFontName(src.fontHeading, def.fontHeading),

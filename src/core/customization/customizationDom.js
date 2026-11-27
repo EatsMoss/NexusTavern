@@ -12,6 +12,7 @@ import {
 } from './customizationDefaults.js';
 import {
   buildDerivedTavernPalette,
+  resolveEffectiveAmbientLightColors,
   resolveEffectiveChatTextColors,
   hexToRgba,
 } from './paletteEngine.js';
@@ -115,6 +116,32 @@ export function resolveSurfaceBackdropFilter({
   };
 }
 
+export function resolveAmbientLightsDomVars(cfg, derivedPalette) {
+  const colors = resolveEffectiveAmbientLightColors(cfg, derivedPalette);
+  const enabled = cfg.ambientLightsEnabled !== false;
+  const style = ['aura', 'bokeh', 'fireflies'].includes(cfg.ambientLightsStyle)
+    ? cfg.ambientLightsStyle
+    : 'aura';
+  const intensity = Number((cfg.ambientLightsIntensity / 100).toFixed(3));
+  const speed = Number((cfg.ambientLightsSpeed / 100).toFixed(3));
+  const scale = Number((cfg.ambientLightsScale / 100).toFixed(3));
+
+  return {
+    colors,
+    vars: {
+      '--bb-ambient-enabled': enabled ? '1' : '0',
+      '--bb-ambient-style': style,
+      '--bb-ambient-intensity': String(intensity),
+      '--bb-ambient-speed': String(speed),
+      '--bb-ambient-scale': String(scale),
+      '--bb-ambient-base': derivedPalette.slots.bgDeepHex,
+      '--bb-ambient-color-a': colors.colorA,
+      '--bb-ambient-color-b': colors.colorB,
+      '--bb-ambient-color-c': colors.colorC,
+    },
+  };
+}
+
 export function applyCustomizationToDom(rawConfig, options = {}) {
   if (typeof document === 'undefined') return null;
   const cfg = normalizeCustomizationConfig(rawConfig || DEFAULT_CUSTOMIZATION_CONFIG);
@@ -202,7 +229,10 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   root.style.setProperty('--bb-tome-backdrop-blur', `${tomeBackdrop.blurPx}px`);
   root.style.setProperty('--bb-tome-backdrop-filter', tomeBackdrop.cssFilter);
 
-  // 4. Stage Backdrop / JRPG Pattern
+  // 4. Stage Backdrop, Ambient Stage Lights & Dimming
+  const ambientDom = resolveAmbientLightsDomVars(cfg, derived);
+  Object.entries(ambientDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+
   if (cfg.backdropMode === 'jrpg-pattern') {
     const { dataUri, baseWidth, baseHeight } = buildJrpgPatternDataUri(
       cfg.bgPatternId,

@@ -21,10 +21,6 @@
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.bb-chat-msg-card--user {
-  background: var(--md-sys-color-surface-container-low-user, var(--md-sys-color-surface-container-low));
-}
-
 .bb-chat-msg-card--last {
   border-color: transparent;
   background: transparent;

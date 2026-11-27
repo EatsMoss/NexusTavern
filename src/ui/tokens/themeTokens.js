@@ -437,6 +437,10 @@ export function applyM3ThemeTokens({
     '--bb-shader-pearl-b': borderBaseHex,
     '--bb-shader-pearl-c': accentSurfaceTop,
     '--bb-shader-vignette': bgCardHex,
+    '--bb-ambient-base': bgDeepHex,
+    '--bb-ambient-color-a': accentHex,
+    '--bb-ambient-color-b': borderBaseHex,
+    '--bb-ambient-color-c': accentBrightHex,
     '--bb-scrollbar-thumb': hslToRgba(h, sScaled(8, 11), clamp(darkBaseL + 15, 19, 34), 0.72),
     '--bb-scrollbar-thumb-hover': hslToRgba(h, sScaled(9, 12), clamp(darkBaseL + 23, 27, 44), 0.86),
   };

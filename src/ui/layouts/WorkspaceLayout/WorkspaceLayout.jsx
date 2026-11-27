@@ -1,4 +1,5 @@
 import React from 'react';
+import { AmbientStageLights } from '../../atoms/AmbientStageLights/AmbientStageLights.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
 import { TomeResizeCurtain } from '../../molecules/TomeResizeCurtain/TomeResizeCurtain.jsx';
@@ -57,6 +58,7 @@ export function WorkspaceLayout({
           .join(' ')}
         data-shell-mode="compact"
       >
+        <AmbientStageLights className="bb-app-shell__ambient" />
         <div className="bb-compact-main">
           {mobileTopBar}
           <main className="bb-compact-stage">{children}</main>
@@ -73,6 +75,8 @@ export function WorkspaceLayout({
       className={`bb-app-shell bb-app-shell--${layoutMode}`}
       data-shell-mode={layoutMode}
     >
+      <AmbientStageLights className="bb-app-shell__ambient" />
+
       {showDrawerScrim && (
         <div
           className="bb-tome-scrim"

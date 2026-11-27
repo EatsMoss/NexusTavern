@@ -1,0 +1,334 @@
+import { mixUnitRgb, styleToShaderIndex } from './ambientLightsMath.js';
+
+export const AMBIENT_VERTEX_SHADER_SRC = `
+attribute vec2 a_position;
+varying vec2 v_uv;
+void main() {
+  v_uv = a_position * 0.5 + 0.5;
+  gl_Position = vec4(a_position, 0.0, 1.0);
+}
+`;
+
+export const AMBIENT_FRAGMENT_SHADER_SRC = `
+precision mediump float;
+varying vec2 v_uv;
+
+uniform float u_time;
+uniform vec2 u_resolution;
+uniform vec3 u_bg;
+uniform vec3 u_colorA;
+uniform vec3 u_colorB;
+uniform vec3 u_colorC;
+uniform float u_intensity;
+uniform float u_scale;
+uniform float u_style; // 0.0 = aura, 1.0 = bokeh, 2.0 = fireflies
+uniform float u_isLight;
+
+// Interleaved Gradient Noise eliminates 8-bit color banding in deep dark gradients
+float ign(vec2 fragCoord) {
+  vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);
+  return fract(magic.z * fract(dot(fragCoord, magic.xy)));
+}
+
+float softOrb(vec2 p, vec2 center, float radius, float softness) {
+  float d = length(p - center) / max(radius, 0.001);
+  return exp(-d * d * softness);
+}
+
+float bokehDisc(vec2 p, vec2 center, float radius) {
+  float d = length(p - center) / max(radius, 0.001);
+  float body = 1.0 - smoothstep(0.52, 1.08, d);
+  float rim = smoothstep(0.36, 0.84, d) * (1.0 - smoothstep(0.84, 1.12, d));
+  float halo = exp(-d * d * 1.45) * 0.42;
+  return body * 0.58 + rim * 0.34 + halo;
+}
+
+void main() {
+  vec2 uv = v_uv;
+  float aspect = u_resolution.x / max(u_resolution.y, 1.0);
+  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+  float sc = max(u_scale, 0.45);
+  float t = u_time;
+
+  vec3 accumLight = vec3(0.0);
+
+  if (u_style < 0.5) {
+    // 0: VELVET AURA — Slow enveloping peripheral ribbons & deep atmospheric pools
+    vec2 c1 = vec2(
+      -0.42 * aspect + 0.18 * aspect * sin(t * 0.31 + 0.4),
+      0.24 + 0.18 * cos(t * 0.23 + 1.1)
+    );
+    vec2 c2 = vec2(
+      0.44 * aspect + 0.17 * aspect * cos(t * 0.27 + 2.2),
+      -0.22 + 0.20 * sin(t * 0.21 + 0.7)
+    );
+    vec2 c3 = vec2(
+      0.14 * aspect * sin(t * 0.19 + 3.6),
+      0.36 * cos(t * 0.16 + 1.9)
+    );
+    vec2 c4 = vec2(
+      -0.34 * aspect * cos(t * 0.24 + 4.4),
+      -0.34 + 0.12 * sin(t * 0.29 + 2.8)
+    );
+
+    vec2 warp = vec2(
+      sin(p.y * 2.6 + t * 0.28) * 0.07,
+      cos(p.x * 2.2 - t * 0.24) * 0.07
+    );
+    vec2 pw = p + warp;
+
+    float g1 = softOrb(pw, c1, 0.62 * sc, 1.55);
+    float g2 = softOrb(pw, c2, 0.66 * sc, 1.45);
+    float g3 = softOrb(pw, c3, 0.54 * sc, 1.85);
+    float g4 = softOrb(pw, c4, 0.50 * sc, 1.75);
+
+    vec3 tint1 = mix(u_colorA, u_colorC, 0.5 + 0.5 * sin(t * 0.37));
+    vec3 tint2 = mix(u_colorB, u_colorA, 0.5 + 0.5 * cos(t * 0.31 + 1.4));
+    vec3 tint3 = mix(u_colorC, u_colorB, 0.5 + 0.5 * sin(t * 0.26 + 2.9));
+
+    accumLight += tint1 * g1 * 0.72;
+    accumLight += tint2 * g2 * 0.70;
+    accumLight += tint3 * g3 * 0.44;
+    accumLight += mix(tint1, tint2, 0.5) * g4 * 0.48;
+
+    float centerCalm = 0.80 + 0.20 * smoothstep(0.06, 0.52, abs(p.x) / max(aspect * 0.5, 0.5));
+    accumLight *= centerCalm;
+  } else if (u_style < 1.5) {
+    // 1: SOFT BOKEH — Multi-depth out-of-focus chamber lights drifting & shifting hue
+    vec2 bgA = vec2(-0.36 * aspect * cos(t * 0.18), 0.22 * sin(t * 0.15 + 0.8));
+    vec2 bgB = vec2(0.38 * aspect * sin(t * 0.16 + 1.7), -0.24 * cos(t * 0.19));
+    accumLight += u_colorA * softOrb(p, bgA, 0.64 * sc, 1.85) * 0.38;
+    accumLight += u_colorB * softOrb(p, bgB, 0.60 * sc, 1.85) * 0.36;
+
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i);
+      float seed = fi * 1.61803 + 0.73;
+      float freqX = 0.17 + mod(fi * 0.043, 0.11);
+      float freqY = 0.14 + mod(fi * 0.037, 0.09);
+
+      vec2 center = vec2(
+        sin(t * freqX + seed * 2.4) * 0.44 * aspect,
+        cos(t * freqY + seed * 3.1) * 0.38
+      );
+
+      float breathe = 0.66 + 0.34 * sin(t * (0.42 + fi * 0.06) + seed * 4.2);
+      float radius = (0.14 + 0.045 * mod(fi, 3.0)) * sc * (0.90 + 0.12 * breathe);
+      float disc = bokehDisc(p, center, radius);
+
+      float huePhase = 0.5 + 0.5 * sin(t * 0.29 + fi * 1.15);
+      vec3 orbColor = mix(u_colorA, u_colorB, huePhase);
+      orbColor = mix(orbColor, u_colorC, 0.32 * (0.5 + 0.5 * cos(t * 0.22 + seed)));
+
+      accumLight += orbColor * disc * breathe * 0.44;
+    }
+  } else {
+    // 2: FIREFLIES — Quiet nocturnal fireflies wandering & pulsing asynchronously in the dark
+    vec2 mistA = vec2(-0.34 * aspect * cos(t * 0.14), -0.22 + 0.14 * sin(t * 0.12));
+    vec2 mistB = vec2(0.36 * aspect * sin(t * 0.13 + 1.9), 0.20 * cos(t * 0.15));
+    accumLight += u_colorA * softOrb(p, mistA, 0.62 * sc, 2.1) * 0.20;
+    accumLight += u_colorB * softOrb(p, mistB, 0.58 * sc, 2.1) * 0.18;
+
+    for (int i = 0; i < 14; i++) {
+      float fi = float(i);
+      float seed = fi * 2.39996 + 1.17;
+      float depthLayer = mod(fi, 3.0); // 0 = near soft, 1 = mid, 2 = distant tiny spark
+
+      // Meandering organic flight path (slow drift + gentle local flutter)
+      float xBase = sin(t * (0.11 + 0.017 * mod(fi, 5.0)) + seed * 1.9) * 0.47 * aspect;
+      float xFlutter = sin(t * (0.46 + 0.05 * depthLayer) + seed * 3.7) * 0.045 * aspect;
+      float yDrift = fract(seed * 0.37 + t * (0.024 + 0.008 * mod(fi, 4.0))) - 0.5;
+      // Softly fade near vertical wrap boundaries so fireflies never pop
+      float edgeFade = smoothstep(0.50, 0.36, abs(yDrift));
+      float yFlutter = cos(t * (0.39 + 0.06 * mod(fi, 3.0)) + seed * 2.9) * 0.055;
+
+      vec2 pos = vec2(xBase + xFlutter, yDrift * 0.96 + yFlutter);
+
+      // Bioluminescent lantern pulse: spends time dim, swells warmly, then fades
+      float wave = 0.5 + 0.5 * sin(t * (0.68 + 0.09 * mod(fi, 4.0)) + seed * 5.3);
+      float pulse = (0.08 + 0.92 * pow(wave, 2.8)) * edgeFade;
+
+      float sizeMul = (depthLayer < 0.5 ? 1.25 : (depthLayer < 1.5 ? 0.92 : 0.66)) * sc;
+      float d = length(p - pos);
+      float coreR = 0.014 * sizeMul;
+      float haloR = 0.082 * sizeMul;
+
+      float core = exp(-(d * d) / max(coreR * coreR, 0.00002));
+      float halo = exp(-(d * d) / max(haloR * haloR, 0.0002));
+
+      float huePhase = 0.5 + 0.5 * sin(t * 0.27 + fi * 1.31);
+      vec3 baseTint = mix(u_colorA, u_colorB, huePhase);
+      vec3 glowTint = mix(baseTint, u_colorC, 0.55 + 0.35 * (0.5 + 0.5 * cos(seed * 2.1 + t * 0.2)));
+      // Brighter warm-ivory center on the tiny lantern point
+      vec3 coreTint = mix(glowTint, vec3(1.0, 0.96, 0.86), 0.38);
+
+      accumLight += (coreTint * core * 0.88 + glowTint * halo * 0.36) * pulse;
+    }
+  }
+
+  float gain = u_intensity * (u_isLight > 0.5 ? 0.48 : 0.62);
+  vec3 glow = accumLight * gain;
+  glow = glow / (1.0 + glow * 0.85);
+
+  vec3 finalCol;
+  if (u_isLight > 0.5) {
+    float lum = clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 0.55);
+    vec3 normTint = glow / max(lum, 0.0001);
+    vec3 targetTone = mix(u_bg, normTint, 0.45);
+    finalCol = mix(u_bg, targetTone, lum);
+  } else {
+    finalCol = 1.0 - (1.0 - u_bg) * (1.0 - clamp(glow, 0.0, 0.78));
+  }
+
+  float dither = (ign(gl_FragCoord.xy) - 0.5) * (1.5 / 255.0);
+  finalCol = clamp(finalCol + vec3(dither), 0.0, 1.0);
+
+  gl_FragColor = vec4(finalCol, 1.0);
+}
+`;
+
+function compileGlShader(gl, type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
+export function initAmbientGlPipeline(canvas) {
+  const gl = canvas.getContext('webgl', {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    powerPreference: 'low-power',
+  });
+  if (!gl) return null;
+
+  const vs = compileGlShader(gl, gl.VERTEX_SHADER, AMBIENT_VERTEX_SHADER_SRC);
+  const fs = compileGlShader(gl, gl.FRAGMENT_SHADER, AMBIENT_FRAGMENT_SHADER_SRC);
+  if (!vs || !fs) {
+    if (vs) gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
+    return null;
+  }
+
+  const program = gl.createProgram();
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return null;
+  }
+
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+    gl.STATIC_DRAW,
+  );
+
+  const uniforms = {
+    pos: gl.getAttribLocation(program, 'a_position'),
+    uTime: gl.getUniformLocation(program, 'u_time'),
+    uRes: gl.getUniformLocation(program, 'u_resolution'),
+    uBg: gl.getUniformLocation(program, 'u_bg'),
+    uColorA: gl.getUniformLocation(program, 'u_colorA'),
+    uColorB: gl.getUniformLocation(program, 'u_colorB'),
+    uColorC: gl.getUniformLocation(program, 'u_colorC'),
+    uIntensity: gl.getUniformLocation(program, 'u_intensity'),
+    uScale: gl.getUniformLocation(program, 'u_scale'),
+    uStyle: gl.getUniformLocation(program, 'u_style'),
+    uIsLight: gl.getUniformLocation(program, 'u_isLight'),
+  };
+
+  return {
+    gl,
+    program,
+    buffer,
+    uniforms,
+    draw(state, elapsedSec, width, height) {
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(uniforms.pos);
+      gl.vertexAttribPointer(uniforms.pos, 2, gl.FLOAT, false, 0, 0);
+
+      gl.uniform1f(uniforms.uTime, elapsedSec);
+      gl.uniform2f(uniforms.uRes, width, height);
+      gl.uniform3fv(uniforms.uBg, state.palette.baseRgb);
+      gl.uniform3fv(uniforms.uColorA, state.palette.colorARgb);
+      gl.uniform3fv(uniforms.uColorB, state.palette.colorBRgb);
+      gl.uniform3fv(uniforms.uColorC, state.palette.colorCRgb);
+      gl.uniform1f(uniforms.uIntensity, state.intensity);
+      gl.uniform1f(uniforms.uScale, state.scale);
+      gl.uniform1f(uniforms.uStyle, styleToShaderIndex(state.style));
+      gl.uniform1f(uniforms.uIsLight, state.isLightTheme ? 1.0 : 0.0);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    },
+    dispose() {
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+    },
+  };
+}
+
+function unitRgbToCssRgba(rgb, alpha) {
+  const r = Math.round(Math.max(0, Math.min(1, rgb[0])) * 255);
+  const g = Math.round(Math.max(0, Math.min(1, rgb[1])) * 255);
+  const b = Math.round(Math.max(0, Math.min(1, rgb[2])) * 255);
+  return `rgba(${r}, ${g}, ${b}, ${Number(alpha.toFixed(3))})`;
+}
+
+export function drawAmbientFallback2d(ctx2d, canvas, state, t) {
+  if (!ctx2d) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const { baseRgb, colorARgb, colorBRgb, colorCRgb } = state.palette;
+
+  ctx2d.globalCompositeOperation = 'source-over';
+  ctx2d.fillStyle = unitRgbToCssRgba(baseRgb, 1);
+  ctx2d.fillRect(0, 0, w, h);
+
+  ctx2d.globalCompositeOperation = state.isLightTheme ? 'source-over' : 'lighter';
+  const maxDim = Math.max(w, h);
+  const alphaBase = state.intensity * (state.isLightTheme ? 0.22 : 0.34);
+
+  const orbs = [
+    {
+      x: w * (0.22 + 0.14 * Math.sin(t * 0.31 + 0.4)),
+      y: h * (0.30 + 0.16 * Math.cos(t * 0.23 + 1.1)),
+      r: maxDim * 0.48 * state.scale,
+      rgb: mixUnitRgb(colorARgb, colorCRgb, 0.5 + 0.5 * Math.sin(t * 0.35)),
+    },
+    {
+      x: w * (0.78 + 0.14 * Math.cos(t * 0.27 + 2.2)),
+      y: h * (0.72 + 0.16 * Math.sin(t * 0.21 + 0.7)),
+      r: maxDim * 0.50 * state.scale,
+      rgb: mixUnitRgb(colorBRgb, colorARgb, 0.5 + 0.5 * Math.cos(t * 0.29 + 1.4)),
+    },
+    {
+      x: w * (0.50 + 0.20 * Math.sin(t * 0.19 + 3.6)),
+      y: h * (0.20 + 0.22 * Math.cos(t * 0.16 + 1.9)),
+      r: maxDim * 0.40 * state.scale,
+      rgb: colorCRgb,
+    },
+  ];
+
+  for (const orb of orbs) {
+    const grad = ctx2d.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, Math.max(4, orb.r));
+    grad.addColorStop(0, unitRgbToCssRgba(orb.rgb, alphaBase));
+    grad.addColorStop(0.55, unitRgbToCssRgba(orb.rgb, alphaBase * 0.38));
+    grad.addColorStop(1, unitRgbToCssRgba(orb.rgb, 0));
+    ctx2d.fillStyle = grad;
+    ctx2d.fillRect(0, 0, w, h);
+  }
+}

@@ -8,6 +8,7 @@ import {
 } from '@core/customization/customizationDefaults.js';
 import {
   buildDerivedTavernPalette,
+  resolveEffectiveAmbientLightColors,
   resolveEffectiveChatTextColors,
 } from '@core/customization/paletteEngine.js';
 import { extractColorClustersFromRgbSamples } from '@core/customization/portraitPalette.js';
@@ -15,7 +16,10 @@ import {
   JRPG_BACKDROP_PATTERNS,
   buildJrpgPatternDataUri,
 } from '@core/customization/jrpgPatterns.js';
-import { resolveSurfaceBackdropFilter } from '@core/customization/customizationDom.js';
+import {
+  resolveAmbientLightsDomVars,
+  resolveSurfaceBackdropFilter,
+} from '@core/customization/customizationDom.js';
 import {
   decorateInlineText,
   tokenizeStreamingInline,
@@ -161,5 +165,55 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
       resolveSurfaceBackdropFilter({ blurPx: 10, opacityPct: 85, lowGpu: false }),
       { blurPx: 10, cssFilter: 'blur(10px)' },
     );
+  });
+
+  await t.test('normalizes Ambient Stage Lights config and derives M3 Auto & Custom dual colors', () => {
+    const defCfg = normalizeCustomizationConfig({});
+    assert.equal(defCfg.ambientLightsEnabled, true);
+    assert.equal(defCfg.ambientLightsStyle, 'aura');
+    assert.equal(defCfg.ambientLightsIntensity, 34);
+    assert.equal(defCfg.ambientLightsSpeed, 45);
+    assert.equal(defCfg.ambientLightsScale, 100);
+    assert.equal(defCfg.ambientLightsColorAuto, true);
+
+    const clampedCfg = normalizeCustomizationConfig({
+      ambientLightsEnabled: false,
+      ambientLightsStyle: 'fireflies',
+      ambientLightsIntensity: 180,
+      ambientLightsSpeed: -10,
+      ambientLightsScale: 300,
+      ambientLightsColorAuto: false,
+      ambientLightsColorA: '#c97a4b',
+      ambientLightsColorB: '#5a3b6e',
+    });
+    assert.equal(clampedCfg.ambientLightsEnabled, false);
+    assert.equal(clampedCfg.ambientLightsStyle, 'fireflies');
+    assert.equal(clampedCfg.ambientLightsIntensity, 100);
+    assert.equal(clampedCfg.ambientLightsSpeed, 0);
+    assert.equal(clampedCfg.ambientLightsScale, 180);
+    assert.equal(clampedCfg.ambientLightsColorAuto, false);
+    assert.equal(clampedCfg.ambientLightsColorA, '#C97A4B');
+    assert.equal(clampedCfg.ambientLightsColorB, '#5A3B6E');
+
+    const monoPalette = buildDerivedTavernPalette({
+      themeMode: 'dark',
+      colorScheme: 'monochrome',
+      primaryColor: '#7D7162',
+      accentColor: '#C9975B',
+    });
+    const autoAmb = resolveEffectiveAmbientLightColors(defCfg, monoPalette);
+    assert.match(autoAmb.colorA, /^#[0-9A-F]{6}$/);
+    assert.match(autoAmb.colorB, /^#[0-9A-F]{6}$/);
+    assert.match(autoAmb.colorC, /^#[0-9A-F]{6}$/);
+    assert.notEqual(autoAmb.colorA, autoAmb.colorB);
+
+    const domOut = resolveAmbientLightsDomVars(clampedCfg, monoPalette);
+    assert.equal(domOut.vars['--bb-ambient-enabled'], '0');
+    assert.equal(domOut.vars['--bb-ambient-style'], 'fireflies');
+    assert.equal(domOut.vars['--bb-ambient-intensity'], '1');
+    assert.equal(domOut.vars['--bb-ambient-speed'], '0');
+    assert.equal(domOut.vars['--bb-ambient-scale'], '1.8');
+    assert.equal(domOut.vars['--bb-ambient-color-a'], '#C97A4B');
+    assert.equal(domOut.vars['--bb-ambient-color-b'], '#5A3B6E');
   });
 });

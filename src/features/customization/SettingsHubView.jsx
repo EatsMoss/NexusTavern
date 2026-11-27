@@ -27,6 +27,15 @@ export function SettingsHubView({
         ? 'Caustics'
         : 'Pearl';
 
+  const ambientLabel =
+    !config.ambientLightsEnabled || sys.lowGpu
+      ? 'Lights Off'
+      : config.ambientLightsStyle === 'bokeh'
+        ? 'Bokeh'
+        : config.ambientLightsStyle === 'fireflies'
+          ? 'Fireflies'
+          : 'Aura';
+
   const visibleBadgeCount = [
     ai.showMessageTimer,
     ai.showMessageTimestamps,
@@ -55,8 +64,8 @@ export function SettingsHubView({
         <ModuleNavCard
           icon="layers"
           title="Surfaces, Backdrop & Shader"
-          badge={`${config.chatColumnMaxWidth}px · ${shaderLabel}`}
-          subtitle="Chat width, glass translucency, JRPG patterns & WebGL glow"
+          badge={`${ambientLabel} · ${shaderLabel}`}
+          subtitle="Chat width, glass translucency, ambient stage lights, JRPG patterns & WebGL glow"
           onClick={() => onSelectScreen('surfaces-shader')}
         />
 

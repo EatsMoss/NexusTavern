@@ -23,6 +23,7 @@ export { Checkbox } from './atoms/Checkbox/Checkbox.jsx';
 export { ScrollIndicator } from './atoms/ScrollIndicator/ScrollIndicator.jsx';
 export { OverlayScrollArea } from './atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 export { PearlescentShader } from './atoms/PearlescentShader/PearlescentShader.jsx';
+export { AmbientStageLights } from './atoms/AmbientStageLights/AmbientStageLights.jsx';
 export { TagChip, TAG_FILTER_STATES } from './atoms/TagChip/TagChip.jsx';
 export { Tooltip, HelpTooltip } from './atoms/Tooltip/Tooltip.jsx';
 export {

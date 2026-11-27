@@ -149,6 +149,7 @@ export function SettingsTomePanel({
             )}
             {(matchedKeys.has('appearance-column') ||
               matchedKeys.has('appearance-shader') ||
+              matchedKeys.has('appearance-ambient-lights') ||
               matchedKeys.has('appearance-tomes-backdrop')) && (
               <LayoutAndSurfacesSection
                 customization={customization}

@@ -83,13 +83,9 @@
   box-sizing: border-box;
   padding: 13px 24px;
   border-radius: var(--md-sys-shape-corner-xs, 7px);
-  background-color: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
+  background-color: var(--bb-mes-card-bg, var(--bb-page-card-bg, var(--md-sys-color-surface-container)));
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   box-shadow: var(--md-sys-elevation-1);
-}
-
-.bb-skeleton-message--user {
-  background-color: var(--md-sys-color-surface-container-low-user, var(--md-sys-color-surface-container-low));
 }
 
 .bb-skeleton-message__avatar {

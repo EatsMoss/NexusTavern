@@ -68,12 +68,22 @@
   --md-sys-color-warning-container: #5d3d00;
   --md-sys-color-on-warning-container: #ffdea8;
 
-  /* 5. WebGL Pearlescent Shader Color Bridges */
+  /* 5. WebGL Pearlescent Shader & Ambient Stage Lights Color Bridges */
   --bb-shader-base: #131317;
   --bb-shader-pearl-a: #6575b3;
   --bb-shader-pearl-b: #6d6d83;
   --bb-shader-pearl-c: #92a0d6;
   --bb-shader-vignette: #131317;
+
+  --bb-ambient-enabled: 1;
+  --bb-ambient-style: aura;
+  --bb-ambient-intensity: 0.34;
+  --bb-ambient-speed: 0.45;
+  --bb-ambient-scale: 1;
+  --bb-ambient-base: var(--md-sys-color-background);
+  --bb-ambient-color-a: var(--md-sys-color-primary);
+  --bb-ambient-color-b: var(--md-sys-color-secondary);
+  --bb-ambient-color-c: var(--md-sys-color-tertiary);
 
   /* 6. M3 Elevation Shadows (Dark) — flat layers, no inner highlights */
   --md-sys-elevation-0: none;

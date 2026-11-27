@@ -46,6 +46,7 @@ import {
   SkeletonListRow,
   SkeletonTimelineGroup,
   SplashScreen,
+  AmbientStageLights,
   RegexPatternInput,
   YamlCodeField,
   EmojiPicker,
@@ -238,6 +239,10 @@ export function AtomsMoleculesShowcase() {
     pushToast: pushSandboxToast,
     dismissToast: dismissSandboxToast,
   } = useToastQueue();
+  const [demoAmbientStyle, setDemoAmbientStyle] = useState('aura');
+  const [demoAmbientIntensity, setDemoAmbientIntensity] = useState(42);
+  const [demoAmbientSpeed, setDemoAmbientSpeed] = useState(55);
+  const [demoAmbientScale, setDemoAmbientScale] = useState(100);
   const [demoIntros, setDemoIntros] = useState([
     {
       id: 'i1',
@@ -1759,6 +1764,94 @@ export function AtomsMoleculesShowcase() {
               <TagChip key={label} label={label} state={idx === 0 ? 'include' : 'neutral'} />
             ))}
           </ChipScrollStrip>
+        </div>
+      </FolderCard>
+
+      <FolderCard
+        title="AmbientStageLights (M3 Atmospheric Stage Glow Atom)"
+        subtitle="Low-power dithered WebGL / 2D chamber lights (Velvet Aura, Soft Bokeh & Fireflies) with zero 8-bit banding"
+        icon="sparkles"
+        defaultOpen
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
+          <div
+            style={{
+              position: 'relative',
+              height: 184,
+              borderRadius: 'var(--md-sys-shape-corner-md, 16px)',
+              border: '1px solid var(--bb-page-border-mid)',
+              overflow: 'hidden',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <AmbientStageLights
+              enabled
+              lightStyle={demoAmbientStyle}
+              intensity={demoAmbientIntensity / 100}
+              speed={(demoAmbientSpeed / 100) * 1.1}
+              scale={demoAmbientScale / 100}
+            />
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 2,
+                padding: '12px 16px',
+                borderRadius: 'var(--bb-control-radius, 8px)',
+                background: 'color-mix(in srgb, var(--bb-page-card-bg) 78%, transparent)',
+                border: '1px solid var(--bb-page-border)',
+                maxWidth: 360,
+                textAlign: 'center',
+                fontSize: 12.5,
+                color: 'var(--bb-ink-main)',
+              }}
+            >
+              &ldquo;The chamber lanterns breathe softly behind translucent M3 surfaces without washing out narrative prose.&rdquo;
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span className="bb-caption-text">Light Mood</span>
+            <ToggleGroup
+              size="sm"
+              value={demoAmbientStyle}
+              onChange={setDemoAmbientStyle}
+              options={[
+                { value: 'aura', label: 'Velvet Aura' },
+                { value: 'bokeh', label: 'Soft Bokeh' },
+                { value: 'fireflies', label: 'Fireflies' },
+              ]}
+            />
+          </div>
+
+          <Slider
+            label="Glow Intensity"
+            value={demoAmbientIntensity}
+            min={5}
+            max={100}
+            defaultValue={42}
+            unit="%"
+            onChange={setDemoAmbientIntensity}
+          />
+          <Slider
+            label="Flow Speed"
+            value={demoAmbientSpeed}
+            min={0}
+            max={100}
+            defaultValue={55}
+            unit="%"
+            onChange={setDemoAmbientSpeed}
+          />
+          <Slider
+            label="Light Diffusion Scale"
+            value={demoAmbientScale}
+            min={50}
+            max={180}
+            defaultValue={100}
+            unit="%"
+            onChange={setDemoAmbientScale}
+          />
         </div>
       </FolderCard>
 

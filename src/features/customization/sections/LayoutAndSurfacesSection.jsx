@@ -14,6 +14,7 @@ import {
   ColorField,
   PatternTileCard,
 } from '@ui/index.js';
+import { AmbientStageLightsExpander } from './AmbientStageLightsExpander.jsx';
 
 export function LayoutAndSurfacesSection({
   customization,
@@ -21,8 +22,9 @@ export function LayoutAndSurfacesSection({
   visibleKeys = null,
   subView = 'all', // 'all' | 'chat-shader' | 'tomes-backdrop'
 }) {
-  const { config, derivedPalette, updateConfig } = customization;
+  const { config, derivedPalette, effectiveAmbientColors, updateConfig } = customization;
   const lowGpu = Boolean(config.system?.lowGpu);
+  const portraitSwatches = config.portraitPalette?.swatches || undefined;
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showChatShader = subView === 'all' || subView === 'chat-shader';
   const showTomesBackdrop = subView === 'all' || subView === 'tomes-backdrop';
@@ -152,62 +154,77 @@ export function LayoutAndSurfacesSection({
         </SettingsGroup>
       )}
 
-      {showTomesBackdrop && show('appearance-tomes-backdrop') && (
+      {showTomesBackdrop && (show('appearance-tomes-backdrop') || show('appearance-ambient-lights')) && (
         <>
-          <SettingsGroup title="Side Tomes & Glass" icon="bookOpen">
-            <SettingsExpander
-              icon="eye"
-              title="Tome Idle Translucency"
-              description="Softly dim side tomes while your cursor rests in the chat"
-              checked={Boolean(config.idleFade)}
-              onToggle={(idleFade) => updateConfig({ idleFade })}
-              defaultOpen={Boolean(config.idleFade)}
-              forceOpen={forceOpen}
-            >
-              <SettingsSubRow icon="sliders" title="Idle Opacity Level">
+          {show('appearance-tomes-backdrop') && (
+            <SettingsGroup title="Side Tomes & Glass" icon="bookOpen">
+              <SettingsExpander
+                icon="eye"
+                title="Tome Idle Translucency"
+                description="Softly dim side tomes while your cursor rests in the chat"
+                checked={Boolean(config.idleFade)}
+                onToggle={(idleFade) => updateConfig({ idleFade })}
+                defaultOpen={Boolean(config.idleFade)}
+                forceOpen={forceOpen}
+              >
+                <SettingsSubRow icon="sliders" title="Idle Opacity Level">
+                  <Slider
+                    label="Idle Tome Opacity"
+                    value={config.tomeIdleOpacity}
+                    min={20}
+                    max={100}
+                    defaultValue={55}
+                    unit="%"
+                    onChange={(tomeIdleOpacity) => updateConfig({ tomeIdleOpacity })}
+                  />
+                </SettingsSubRow>
+              </SettingsExpander>
+
+              <SettingsCard
+                icon="layers"
+                title="Side Tome Surface & Blur"
+                description="Active panel opacity and frosted glass backdrop"
+              >
                 <Slider
-                  label="Idle Tome Opacity"
-                  value={config.tomeIdleOpacity}
-                  min={20}
+                  label="Tome Surface Opacity"
+                  value={config.tomeSurfaceOpacity}
+                  min={45}
                   max={100}
-                  defaultValue={55}
+                  defaultValue={92}
                   unit="%"
-                  onChange={(tomeIdleOpacity) => updateConfig({ tomeIdleOpacity })}
+                  onChange={(tomeSurfaceOpacity) => updateConfig({ tomeSurfaceOpacity })}
                 />
-              </SettingsSubRow>
-            </SettingsExpander>
+                <Slider
+                  label="Tome Backdrop Blur"
+                  value={config.tomeBackdropBlur}
+                  min={0}
+                  max={32}
+                  defaultValue={0}
+                  unit="px"
+                  disabled={lowGpu}
+                  onChange={(tomeBackdropBlur) => updateConfig({ tomeBackdropBlur })}
+                />
+              </SettingsCard>
+            </SettingsGroup>
+          )}
 
-            <SettingsCard
-              icon="layers"
-              title="Side Tome Surface & Blur"
-              description="Active panel opacity and frosted glass backdrop"
-            >
-              <Slider
-                label="Tome Surface Opacity"
-                value={config.tomeSurfaceOpacity}
-                min={45}
-                max={100}
-                defaultValue={92}
-                unit="%"
-                onChange={(tomeSurfaceOpacity) => updateConfig({ tomeSurfaceOpacity })}
+          <SettingsGroup title="Stage Backdrop & Atmosphere" icon="image">
+            {show('appearance-ambient-lights') && (
+              <AmbientStageLightsExpander
+                config={config}
+                effectiveAmbientColors={effectiveAmbientColors}
+                portraitSwatches={portraitSwatches}
+                lowGpu={lowGpu}
+                forceOpen={forceOpen}
+                updateConfig={updateConfig}
               />
-              <Slider
-                label="Tome Backdrop Blur"
-                value={config.tomeBackdropBlur}
-                min={0}
-                max={32}
-                defaultValue={0}
-                unit="px"
-                disabled={lowGpu}
-                onChange={(tomeBackdropBlur) => updateConfig({ tomeBackdropBlur })}
-              />
-            </SettingsCard>
-          </SettingsGroup>
+            )}
 
-          <SettingsGroup title="Stage Backdrop & Dimming" icon="image">
-            <SettingsExpander
-              icon="sparkles"
-              title="JRPG Geometric Stage Pattern"
+            {show('appearance-tomes-backdrop') && (
+              <>
+                <SettingsExpander
+                  icon="sparkles"
+                  title="JRPG Geometric Stage Pattern"
               description="Subtle vector lattice rendered across the background stage"
               checked={config.backdropMode === 'jrpg-pattern'}
               onToggle={(on) => updateConfig({ backdropMode: on ? 'jrpg-pattern' : 'solid' })}
@@ -278,6 +295,8 @@ export function LayoutAndSurfacesSection({
                 onChange={(screenDimOpacity) => updateConfig({ screenDimOpacity })}
               />
             </SettingsCard>
+              </>
+            )}
           </SettingsGroup>
         </>
       )}

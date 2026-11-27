@@ -10,7 +10,7 @@ export const SETTINGS_SCREEN_META = {
   },
   'surfaces-shader': {
     title: 'Surfaces, Backdrop & Shader',
-    subtitle: 'Chat column width, glass blur, JRPG patterns & WebGL glow',
+    subtitle: 'Chat width, glass blur, ambient stage lights, JRPG patterns & WebGL glow',
     icon: 'layers',
     tabs: [
       { id: 'chat-shader', label: 'Chat & Shader' },
@@ -100,6 +100,11 @@ export const SETTINGS_SEARCH_INDEX = [
     key: 'appearance-shader',
     keywords:
       'last message pearlescent shader pearl nacre chaotic flow intensity iridescent tint',
+  },
+  {
+    key: 'appearance-ambient-lights',
+    keywords:
+      'ambient stage lights background glow iridescent shimmer velvet aura soft bokeh orbs fireflies sparks bioluminescent intensity flow speed diffusion scale color harmony',
   },
   {
     key: 'appearance-tomes-backdrop',

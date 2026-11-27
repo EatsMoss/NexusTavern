@@ -574,3 +574,71 @@ export function buildPresetPreviewSwatches(preset) {
   ];
 }
 
+/**
+ * Resolves muted, atmospheric M3 companion colors (`colorA`, `colorB`, `colorC`) for
+ * `AmbientStageLights`. In Auto mode, harmonizes with any Dark, Light, Monochrome, or
+ * Auto-Portrait theme; in Custom mode, derives a smooth iridescent midpoint between A and B.
+ */
+export function resolveEffectiveAmbientLightColors(config = {}, derivedPalette) {
+  const isLight = derivedPalette?.themeMode === 'light';
+  const accentSeed = normalizeHexColor(derivedPalette?.slots?.accentHex, '#6575B3');
+  const secondarySeed = normalizeHexColor(derivedPalette?.slots?.borderBaseHex, '#6D6D83');
+
+  const aHsl = rgbToHsl(hexToRgb(accentSeed));
+  const bHsl = rgbToHsl(hexToRgb(secondarySeed));
+
+  const autoColorA = hslToHex(
+    aHsl.h,
+    clamp(Math.max(aHsl.s, 18), 18, 74),
+    isLight ? clamp(aHsl.l, 48, 68) : clamp(aHsl.l, 42, 62),
+  );
+
+  const hueGap = Math.min(Math.abs(aHsl.h - bHsl.h), 360 - Math.abs(aHsl.h - bHsl.h));
+  const autoBHue = hueGap < 16 ? (aHsl.h - 26 + 360) % 360 : bHsl.h;
+  const autoBSat = hueGap < 16 ? clamp(Math.max(aHsl.s * 0.78, 18), 18, 58) : clamp(Math.max(bHsl.s, 16), 16, 56);
+  const autoColorB = hslToHex(
+    autoBHue,
+    autoBSat,
+    isLight ? clamp(bHsl.l, 50, 70) : clamp(bHsl.l, 38, 56),
+  );
+
+  const autoColorC = hslToHex(
+    (aHsl.h + 24) % 360,
+    clamp(Math.max(aHsl.s * 0.88, 20), 20, 70),
+    isLight ? clamp(aHsl.l + 6, 52, 74) : clamp(aHsl.l + 8, 46, 68),
+  );
+
+  if (config?.ambientLightsColorAuto !== false) {
+    return {
+      autoColorA,
+      autoColorB,
+      colorA: autoColorA,
+      colorB: autoColorB,
+      colorC: autoColorC,
+    };
+  }
+
+  const customA = normalizeHexColor(config.ambientLightsColorA, autoColorA);
+  const customB = normalizeHexColor(config.ambientLightsColorB, autoColorB);
+  const cAHsl = rgbToHsl(hexToRgb(customA));
+  const cBHsl = rgbToHsl(hexToRgb(customB));
+
+  let deltaH = cBHsl.h - cAHsl.h;
+  if (deltaH > 180) deltaH -= 360;
+  if (deltaH < -180) deltaH += 360;
+  const midHue = (cAHsl.h + deltaH * 0.5 + 16 + 360) % 360;
+  const customC = hslToHex(
+    midHue,
+    clamp((cAHsl.s + cBHsl.s) * 0.5, 14, 82),
+    clamp((cAHsl.l + cBHsl.l) * 0.5 + 4, 32, 76),
+  );
+
+  return {
+    autoColorA,
+    autoColorB,
+    colorA: customA,
+    colorB: customB,
+    colorC: customC,
+  };
+}
+

@@ -16,12 +16,16 @@
   color: var(--bb-ink-main);
 }
 
+.bb-app-shell__ambient {
+  z-index: 0;
+}
+
 .bb-app-shell::before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
+  z-index: 1;
   background-image: var(--bb-stage-pattern-image, none);
   background-size: var(--bb-stage-pattern-size, 48px 48px);
   background-repeat: repeat;
