@@ -8,6 +8,7 @@ import React, {
   useImperativeHandle,
 } from 'react';
 import {
+  Badge,
   Button,
   Icon,
   InlineEditableTitle,
@@ -197,12 +198,7 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
         ? 'First Message'
         : `Intro #${index + 1}`;
 
-  const badgeLabel =
-    kind === 'group'
-      ? `Group-Only #${index + 1}`
-      : isFirst
-        ? '#1 First Message'
-        : `Alternate #${index + 1}`;
+  const badgeLabel = `#${index + 1}`;
 
   const effectivePortrait = draft.portraitUrl || defaultPortraitUrl || null;
   const hasCustomPortrait = Boolean(draft.rawPortraitUrl || draft.portraitUrl);
@@ -352,17 +348,18 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
           />
           <div className="bb-intro-sheet__meta-row">
             <div className="bb-intro-sheet__telemetry">
-              <span className="bb-intro-sheet__pill">{badgeLabel}</span>
+              <Badge variant="tonal" size="sm" mono>
+                {badgeLabel}
+              </Badge>
               {scenarioName && (
                 <>
                   <span className="bb-intro-sheet__telemetry-dot">·</span>
                   <span className="bb-intro-sheet__telemetry-item">{scenarioName}</span>
                 </>
               )}
-              <span className="bb-intro-sheet__telemetry-dot">·</span>
-              <span className="bb-intro-sheet__telemetry-item">
-                ~<strong>{tokens.toLocaleString()}</strong> tok
-              </span>
+              <Badge variant="neutral" size="sm" mono>
+                ~{tokens.toLocaleString()} tok
+              </Badge>
             </div>
 
             <div className="bb-intro-sheet__portrait-btns">
@@ -452,12 +449,6 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
       <div className="bb-intro-sheet__stage">
         <div className="bb-intro-sheet__editor-fill">
           <MarkdownEditor
-            label={`${badgeLabel} Content`}
-            headerActions={
-              <span className="bb-caption-text">
-                Supports <code>{'{{char}}'}</code>, <code>{'{{user}}'}</code> &amp; Live Markdown
-              </span>
-            }
             fillHeight
             value={draft.text}
             onChange={(val) => setDraft((prev) => ({ ...(prev || {}), text: val }))}

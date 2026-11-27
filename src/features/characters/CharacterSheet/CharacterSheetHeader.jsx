@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Badge,
   Button,
   Icon,
   InlineEditableTitle,
@@ -217,16 +218,25 @@ export function CharacterSheetHeader({
             size="lg"
             editTooltip="Click to rename scenario"
             trailing={
-              onToggleExpand ? (
-                <Button
-                  variant="b2"
+              <>
+                {onToggleExpand ? (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon={isExpanded ? 'collapse' : 'expand'}
+                    active={isExpanded}
+                    title={isExpanded ? 'Collapse sheet back to chat' : 'Expand sheet into full chat width'}
+                    onClick={onToggleExpand}
+                  />
+                ) : null}
+                <KebabMenu
+                  icon="moreVert"
                   size="sm"
-                  icon={isExpanded ? 'collapse' : 'expand'}
-                  active={isExpanded}
-                  title={isExpanded ? 'Collapse sheet back to chat' : 'Expand sheet into full chat width'}
-                  onClick={onToggleExpand}
+                  align="right"
+                  title="Scenario actions & export"
+                  items={scenarioMenuItems}
                 />
-              ) : null
+              </>
             }
           />
 
@@ -255,10 +265,12 @@ export function CharacterSheetHeader({
               {isHighPermanent && <Icon name="warning" size={12} />}
               Perm <strong>{tokenStats.permanent.toLocaleString()}</strong>
             </span>
-            <span className="bb-cs-badge">{specBadge}</span>
-            <span className="bb-cs-badge bb-cs-badge--subtle">
+            <Badge variant="tonal" size="sm" mono>
+              {specBadge}
+            </Badge>
+            <Badge variant="neutral" size="sm" mono>
               {chatsCount} {chatsCount === 1 ? 'chat' : 'chats'}
-            </span>
+            </Badge>
           </div>
         </div>
 
@@ -286,9 +298,11 @@ export function CharacterSheetHeader({
           </div>
 
           <div className="bb-cs-toolbar__right">
-            <button
-              type="button"
-              className={`bb-cs-adv-btn ${isExpanded || isAdvancedActive ? 'is-active' : ''}`.trim()}
+            <Button
+              variant="b2"
+              size="sm"
+              icon="sliders"
+              active={isExpanded || isAdvancedActive}
               title={
                 isAdvancedActive
                   ? 'Return to Scenario Description'
@@ -298,16 +312,8 @@ export function CharacterSheetHeader({
               }
               onClick={onOpenAdvanced}
             >
-              <Icon name="sliders" size={14} />
-              <span>Advanced</span>
-            </button>
-            <KebabMenu
-              icon="moreVert"
-              size="sm"
-              align="right"
-              title="Scenario actions & export"
-              items={scenarioMenuItems}
-            />
+              Advanced
+            </Button>
           </div>
         </div>
       </div>

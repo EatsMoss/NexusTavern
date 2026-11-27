@@ -1,5 +1,6 @@
 import React, { useState, useRef, useMemo, useEffect, lazy, Suspense } from 'react';
 import {
+  Badge,
   BookmarkRibbons,
   Button,
   Icon,
@@ -173,6 +174,9 @@ export function CharacterSheet({
         <AvatarGalleryStrip
           gallery={card.scenarioMeta?.avatarGallery || []}
           activePortraitId={card.scenarioMeta?.activePortraitId || null}
+          defaultPortraitUrl={card.avatarUrl || card.thumbnailUrl || null}
+          fallbackInitials={card.initials || 'CH'}
+          cardName={card.name || 'Character'}
           busy={busyPortrait}
           onSelectPortrait={onSelectGalleryPortrait}
           onUploadPortraits={onUploadGalleryPortraits}
@@ -214,7 +218,9 @@ export function CharacterSheet({
               <MarkdownEditor
                 label="Creator's Notes"
                 headerActions={
-                  <span className="bb-caption-text">Not sent to AI prompt</span>
+                  <Badge variant="neutral" size="sm">
+                    Not sent to AI prompt
+                  </Badge>
                 }
                 fillHeight
                 value={card.creator_notes || ''}

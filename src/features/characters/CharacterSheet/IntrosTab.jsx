@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import {
   Button,
-  FolderCard,
   IntroCard,
+  SettingsGroup,
   SortableStack,
   estimateIntroTokens,
 } from '@ui/index.js';
@@ -303,44 +303,35 @@ export function IntrosTab({
 
   return (
     <div className="bb-cs-intros">
-      <div className="bb-cs-intros__toolbar">
-        <div className="bb-cs-intros__summary">
-          <span className="bb-cs-intros__count">
-            {standardTexts.length} {standardTexts.length === 1 ? 'Greeting' : 'Greetings'}
-          </span>
-          <span className="bb-cs-intros__sep">•</span>
-          <span className="bb-cs-intros__meta">~{avgTokens} avg tok</span>
-          {groupTexts.length > 0 && (
-            <>
-              <span className="bb-cs-intros__sep">•</span>
-              <span className="bb-cs-intros__meta">{groupTexts.length} group</span>
-            </>
-          )}
-        </div>
-
-        <div className="bb-cs-intros__toolbar-actions">
-          <Button
-            variant="b2"
-            size="sm"
-            icon="users"
-            title="Add a Spec v3 Group-Only Greeting"
-            onClick={() => handleAddIntro('group')}
-          >
-            + Group
-          </Button>
-          <Button
-            variant="b1"
-            size="sm"
-            icon="plus"
-            title="Add a new greeting to this scenario"
-            onClick={() => handleAddIntro('standard')}
-          >
-            New Intro
-          </Button>
-        </div>
-      </div>
-
-      <SortableStack
+      <SettingsGroup
+        title={`Scenario Greetings (${standardTexts.length})`}
+        description={`~${avgTokens.toLocaleString()} avg tok · #1 is default opening message`}
+        surface="plain"
+        actions={
+          <>
+            <Button
+              variant="b2"
+              size="sm"
+              icon="users"
+              title="Add a Spec v3 Group-Only Greeting"
+              onClick={() => handleAddIntro('group')}
+            >
+              + Group
+            </Button>
+            <Button
+              variant="b1"
+              size="sm"
+              emphasis="tonal"
+              icon="plus"
+              title="Add a new greeting to this scenario"
+              onClick={() => handleAddIntro('standard')}
+            >
+              New Intro
+            </Button>
+          </>
+        }
+      >
+        <SortableStack
         items={standardTexts}
         getKey={(_txt, idx) => `std-${idx}`}
         onReorder={(fromIdx, toIdx) => reorderWithinKind('standard', fromIdx, toIdx)}
@@ -403,21 +394,22 @@ export function IntrosTab({
           );
         }}
       />
+      </SettingsGroup>
 
       {groupTexts.length > 0 && (
-        <FolderCard
+        <SettingsGroup
           title={`Group-Only Greetings (${groupTexts.length})`}
-          subtitle="Spec v3 greetings triggered exclusively in group chats"
-          icon="users"
-          defaultOpen
+          description="Spec v3 greetings triggered exclusively in group chats"
+          surface="plain"
           actions={
             <Button
-              variant="b2"
+              variant="b1"
               size="sm"
+              emphasis="tonal"
               icon="plus"
               onClick={() => handleAddIntro('group')}
             >
-              Add
+              Add Group
             </Button>
           }
         >
@@ -470,7 +462,7 @@ export function IntrosTab({
               );
             }}
           />
-        </FolderCard>
+        </SettingsGroup>
       )}
     </div>
   );

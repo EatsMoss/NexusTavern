@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
@@ -172,8 +173,7 @@ export function IntroCard({
     },
   ].filter(Boolean);
 
-  const badgeLabel =
-    kind === 'group' ? `G#${index + 1}` : isFirst ? '#1 First' : `#${index + 1}`;
+  const badgeLabel = `#${index + 1}`;
 
   return (
     <article
@@ -275,32 +275,30 @@ export function IntroCard({
 
       <div className="bb-intro-card__content">
         <header className="bb-intro-card__head">
-          <span
-            className={[
-              'bb-intro-card__badge',
-              isFirst ? 'bb-intro-card__badge--first' : '',
-              kind === 'group' ? 'bb-intro-card__badge--group' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
-            {badgeLabel}
-          </span>
-
-          <div className="bb-intro-card__title-wrap" onClick={(e) => e.stopPropagation()}>
-            <InlineEditableTitle
-              value={title}
-              placeholder={defaultTitle}
+          <div className="bb-intro-card__head-left">
+            <Badge
+              variant={isFirst ? 'tonal' : 'neutral'}
               size="sm"
-              allowEmpty
-              editTooltip="Click to name this intro"
-              onChange={(nextTitle) => onRenameTitle?.(nextTitle)}
-            />
+              mono
+            >
+              {badgeLabel}
+            </Badge>
+
+            <div className="bb-intro-card__title-wrap" onClick={(e) => e.stopPropagation()}>
+              <InlineEditableTitle
+                value={title}
+                placeholder={defaultTitle}
+                size="md"
+                allowEmpty
+                editTooltip="Click to name this intro"
+                onChange={(nextTitle) => onRenameTitle?.(nextTitle)}
+              />
+            </div>
           </div>
 
-          <span className="bb-intro-card__tokens" title="Estimated greeting tokens">
-            ~{tokens} tok
-          </span>
+          <div className="bb-intro-card__head-right" onClick={(e) => e.stopPropagation()}>
+            <KebabMenu items={kebabItems} size="sm" align="right" title="Intro actions" />
+          </div>
         </header>
 
         <button
@@ -343,7 +341,15 @@ export function IntroCard({
           </div>
 
           <div className="bb-intro-card__actions-right">
-            <KebabMenu items={kebabItems} size="sm" title="Intro actions" />
+            <Badge
+              variant="neutral"
+              size="sm"
+              mono
+              title="Estimated greeting tokens"
+              className="bb-intro-card__tokens-badge"
+            >
+              ~{tokens.toLocaleString()} tok
+            </Badge>
           </div>
         </footer>
       </div>

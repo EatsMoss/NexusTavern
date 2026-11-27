@@ -1,12 +1,17 @@
-import React, { useRef, useState } from 'react';
-import { Icon, SafeImage } from '@ui/index.js';
+import React, { useRef, useState, useMemo } from 'react';
+import { Badge, Button, Icon, SafeImage } from '@ui/index.js';
 
 /**
- * AvatarGalleryStrip — Smart M3 scenario portrait switcher.
+ * AvatarGalleryStrip — Always-visible M3 scenario portrait strip.
+ * Shows the current main portrait even when no alternate portraits have been
+ * uploaded yet, alongside a 1-click "+ Add" tile and drag-and-drop upload.
  */
 export function AvatarGalleryStrip({
   gallery = [],
   activePortraitId = null,
+  defaultPortraitUrl = null,
+  fallbackInitials = 'CH',
+  cardName = 'Portrait',
   busy = false,
   onSelectPortrait,
   onUploadPortraits,
@@ -16,8 +21,23 @@ export function AvatarGalleryStrip({
   const [collapsed, setCollapsed] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
-  const hasPortraits = Array.isArray(gallery) && gallery.length > 0;
+  const items = useMemo(() => {
+    if (Array.isArray(gallery) && gallery.length > 0) {
+      return gallery;
+    }
+    return [
+      {
+        id: '__default_main__',
+        url: defaultPortraitUrl,
+        label: `${cardName} (Main Portrait)`,
+        isOriginal: true,
+        isVirtualMain: true,
+      },
+    ];
+  }, [gallery, defaultPortraitUrl, cardName]);
+
   const canDeletePortraits = Array.isArray(gallery) && gallery.length > 1;
+  const effectiveActiveId = activePortraitId || items[0]?.id || null;
 
   const handleFiles = (fileList) => {
     const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
@@ -43,86 +63,68 @@ export function AvatarGalleryStrip({
     handleFiles(e.dataTransfer?.files);
   };
 
-  const hiddenInput = (
-    <input
-      ref={fileInputRef}
-      type="file"
-      accept="image/png,image/jpeg,image/webp,image/gif"
-      multiple
-      style={{ display: 'none' }}
-      onChange={(e) => {
-        handleFiles(e.target.files);
-        e.target.value = '';
-      }}
-    />
-  );
-
-  if (!hasPortraits) {
-    return (
-      <div
-        className={`bb-cs-gallery-slim ${dragOver ? 'is-drag-over' : ''}`}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
-      >
-        {hiddenInput}
-        <button
-          type="button"
-          className="bb-cs-gallery-slim__btn"
-          disabled={busy}
-          title="Upload alternate portraits for 1-click switching and per-intro avatars"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Icon name="plus" size={14} />
-          <span>
-            {busy ? 'Uploading portrait...' : 'Add Alternate Portrait (click or drop image)'}
-          </span>
-        </button>
-      </div>
-    );
-  }
-
-  const effectiveActiveId = activePortraitId || gallery[0]?.id || null;
-
   return (
     <section
-      className={`bb-cs-gallery ${dragOver ? 'is-drag-over' : ''}`}
+      className={`bb-cs-gallery ${collapsed ? 'is-collapsed' : ''} ${dragOver ? 'is-drag-over' : ''}`.trim()}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      {hiddenInput}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        multiple
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = '';
+        }}
+      />
+
       <div className="bb-cs-gallery__head">
         <button
           type="button"
           className="bb-cs-gallery__toggle"
+          aria-expanded={!collapsed}
           onClick={() => setCollapsed((v) => !v)}
           title={collapsed ? 'Expand portrait gallery' : 'Collapse portrait gallery'}
         >
-          <Icon name="images" size={13} />
-          <span>Scenario Portraits ({gallery.length})</span>
-          <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} size={14} />
+          <Icon name="images" size={14} className="bb-cs-gallery__head-icon" />
+          <span className="bb-cs-gallery__head-title">Scenario Portraits</span>
+          <Badge variant="neutral" size="sm" mono>
+            {items.length}
+          </Badge>
+          <Icon
+            name="chevronDown"
+            size={15}
+            className={`bb-cs-gallery__chevron ${!collapsed ? 'is-open' : ''}`.trim()}
+          />
         </button>
 
-        <button
-          type="button"
-          className="bb-cs-gallery__add-inline"
-          disabled={busy}
-          onClick={() => fileInputRef.current?.click()}
-          title="Upload another portrait to this scenario"
-        >
-          <Icon name="plus" size={13} />
-          <span>Add</span>
-        </button>
+        {collapsed && (
+          <Button
+            variant="b2"
+            size="sm"
+            icon="plus"
+            disabled={busy}
+            title="Upload alternate portraits (click or drop images)"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {busy ? 'Uploading...' : 'Add'}
+          </Button>
+        )}
       </div>
 
       {!collapsed && (
         <div className="bb-cs-gallery__strip">
-          {gallery.map((item, idx) => {
+          {items.map((item, idx) => {
             const isActive = item.id === effectiveActiveId;
-            const titleText = item.isOriginal
-              ? 'Original card portrait — click to restore as main portrait'
-              : `${item.label || `Portrait #${idx + 1}`} — click to set as main portrait`;
+            const titleText = item.isVirtualMain
+              ? 'Current main scenario portrait — upload more portraits to switch in 1 click'
+              : item.isOriginal
+                ? 'Original card portrait — click to restore as main portrait'
+                : `${item.label || `Portrait #${idx + 1}`} — click to set as main portrait`;
 
             return (
               <div key={item.id} className={`bb-cs-gallery__thumb ${isActive ? 'is-active' : ''}`}>
@@ -132,40 +134,43 @@ export function AvatarGalleryStrip({
                   disabled={busy}
                   title={titleText}
                   onClick={() => {
-                    if (!isActive) onSelectPortrait?.(item);
+                    if (!isActive && !item.isVirtualMain) onSelectPortrait?.(item);
                   }}
                 >
                   <SafeImage
                     src={item.url}
                     alt={item.label || `Portrait ${idx + 1}`}
                     draggable={false}
-                    fallback={<Icon name="image" size={16} />}
+                    fallback={
+                      <span className="bb-cs-gallery__thumb-fallback">{fallbackInitials}</span>
+                    }
                   />
-                  {item.isOriginal && <span className="bb-cs-gallery__orig-tag">Orig</span>}
                   {isActive && (
                     <span className="bb-cs-gallery__active-badge" aria-label="Active portrait">
-                      <Icon name="check" size={11} />
+                      <Icon name="check" size={10} />
                     </span>
                   )}
                 </button>
 
-                <button
-                  type="button"
-                  className={`bb-cs-gallery__del-btn ${!canDeletePortraits ? 'is-disabled' : ''}`.trim()}
-                  disabled={busy || !canDeletePortraits}
-                  title={
-                    canDeletePortraits
-                      ? 'Remove portrait from gallery'
-                      : 'Cannot remove the only remaining portrait'
-                  }
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!canDeletePortraits) return;
-                    onDeletePortrait?.(item);
-                  }}
-                >
-                  <Icon name="close" size={11} />
-                </button>
+                {!item.isVirtualMain && (
+                  <button
+                    type="button"
+                    className={`bb-cs-gallery__del-btn ${!canDeletePortraits ? 'is-disabled' : ''}`.trim()}
+                    disabled={busy || !canDeletePortraits}
+                    title={
+                      canDeletePortraits
+                        ? 'Remove portrait from gallery'
+                        : 'Cannot remove the only remaining portrait'
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!canDeletePortraits) return;
+                      onDeletePortrait?.(item);
+                    }}
+                  >
+                    <Icon name="close" size={11} />
+                  </button>
+                )}
               </div>
             );
           })}
@@ -174,10 +179,10 @@ export function AvatarGalleryStrip({
             type="button"
             className="bb-cs-gallery__add-tile"
             disabled={busy}
-            title="Upload alternate portrait"
+            title="Upload alternate portrait (or drop image files here)"
             onClick={() => fileInputRef.current?.click()}
           >
-            <Icon name="plus" size={16} />
+            <Icon name="plus" size={15} />
             <span>Add</span>
           </button>
         </div>

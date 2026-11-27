@@ -1,12 +1,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  FolderCard,
+  Badge,
   Button,
-  Input,
-  Switch,
   Dropdown,
   Icon,
+  Input,
   SafeImage,
+  SettingsCard,
+  SettingsGroup,
 } from '@ui/index.js';
 
 const EMPTY_ARRAY = Object.freeze([]);
@@ -208,15 +209,8 @@ export function LinksBindingsTab({
 
   return (
     <div className="bb-cs-links-tab">
-      <FolderCard
+      <SettingsGroup
         title="Scenario Tags"
-        subtitle={`${assignedTagObjs.length} assigned${
-          unimportedEmbeddedTags.length > 0
-            ? ` · ${unimportedEmbeddedTags.length} embedded in card`
-            : ''
-        }`}
-        icon="tags"
-        defaultOpen
         actions={
           unimportedEmbeddedTags.length > 0 ? (
             <Button
@@ -233,7 +227,7 @@ export function LinksBindingsTab({
           ) : null
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <SettingsCard>
           {assignedTagObjs.length > 0 || unimportedEmbeddedTags.length > 0 ? (
             <div className="bb-cs-tag-cloud">
               {assignedTagObjs.map((t) => (
@@ -263,21 +257,22 @@ export function LinksBindingsTab({
             <div className="bb-caption-text">No tags assigned to this scenario yet.</div>
           )}
 
-          <div className="bb-cs-tag-add-row">
-            <input
-              type="text"
-              className="bb-cs-tag-add-input"
-              value={tagQuery}
-              maxLength={40}
-              placeholder="Filter existing tags or type a new tag..."
-              onChange={(e) => setTagQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && tagQuery.trim()) {
-                  e.preventDefault();
-                  handleTagInputSubmit();
-                }
-              }}
-            />
+          <div className="bb-cs-inline-row">
+            <div className="bb-cs-inline-row__grow">
+              <Input
+                size="sm"
+                value={tagQuery}
+                maxLength={40}
+                placeholder="Filter existing tags or type a new tag..."
+                onChange={(e) => setTagQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && tagQuery.trim()) {
+                    e.preventDefault();
+                    handleTagInputSubmit();
+                  }
+                }}
+              />
+            </div>
             <Button
               variant="b1"
               size="sm"
@@ -309,34 +304,36 @@ export function LinksBindingsTab({
               ))}
             </div>
           )}
-        </div>
-      </FolderCard>
+        </SettingsCard>
+      </SettingsGroup>
 
-      <FolderCard
-        title="Connected Personas"
-        subtitle={
-          connectedPersonas.length > 0
-            ? `${connectedPersonas.length} persona(s) locked to this scenario`
-            : 'Auto-switch persona when opening this scenario'
-        }
-        icon="user"
-        defaultOpen
-        actions={
-          connectedPersonas.length > 1 ? (
-            <Button
-              variant="b2"
-              size="sm"
-              icon="unlink"
-              disabled={busyAction}
-              title="Unbind all personas from this scenario"
-              onClick={onUnbindAllPersonas}
-            >
-              Unbind All
-            </Button>
-          ) : null
-        }
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <SettingsGroup title="Persona & Preset Bindings">
+        <SettingsCard
+          icon="user"
+          title="Connected Personas"
+          description="Auto-switch persona when opening this scenario"
+          badge={
+            connectedPersonas.length > 0 ? (
+              <Badge variant="tonal" size="sm" mono>
+                {connectedPersonas.length}
+              </Badge>
+            ) : null
+          }
+          control={
+            connectedPersonas.length > 1 ? (
+              <Button
+                variant="b2"
+                size="sm"
+                icon="unlink"
+                disabled={busyAction}
+                title="Unbind all personas from this scenario"
+                onClick={onUnbindAllPersonas}
+              >
+                Unbind All
+              </Button>
+            ) : null
+          }
+        >
           {connectedPersonas.length > 0 ? (
             <div className="bb-cs-persona-list">
               {connectedPersonas.map((p) => (
@@ -359,7 +356,11 @@ export function LinksBindingsTab({
                       }
                     />
                     <span className="bb-cs-persona-row__name">{p.name}</span>
-                    {p.isActive && <span className="bb-cs-badge">Active</span>}
+                    {p.isActive && (
+                      <Badge variant="tonal" size="sm">
+                        Active
+                      </Badge>
+                    )}
                   </button>
                   <Button
                     variant="b2"
@@ -387,74 +388,52 @@ export function LinksBindingsTab({
               searchPlaceholder="Search personas..."
             />
           )}
-        </div>
-      </FolderCard>
+        </SettingsCard>
 
-      <FolderCard
-        title="Bound Completion Preset"
-        subtitle={
-          boundPresetName
-            ? `Auto-activates "${boundPresetName}" when opening this scenario`
-            : 'Auto-switch prompt preset when opening this scenario'
-        }
-        icon="sliders"
-        defaultOpen
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {boundPresetName ? (
-            <div className="bb-cs-persona-list">
-              <div className="bb-cs-persona-row">
-                <button
-                  type="button"
-                  className="bb-cs-persona-row__main"
-                  title={
-                    boundPresetName === activePresetName
-                      ? `"${boundPresetName}" is currently active`
-                      : `Click to activate "${boundPresetName}" now`
-                  }
-                  onClick={() => {
-                    if (boundPresetObj && boundPresetName !== activePresetName) {
-                      onActivatePreset?.(boundPresetName);
-                    }
-                  }}
-                >
-                  <span
-                    className={`bb-cs-preset-row__icon ${
-                      boundPresetName === activePresetName ? 'is-active' : ''
-                    }`}
+        <SettingsCard
+          icon="sliders"
+          title="Bound Completion Preset"
+          description="Auto-switch prompt preset when opening this scenario"
+          badge={
+            boundPresetName ? (
+              <Badge
+                variant={boundPresetName === activePresetName ? 'tonal' : 'neutral'}
+                size="sm"
+              >
+                {boundPresetName === activePresetName ? 'Active' : 'Bound'}
+              </Badge>
+            ) : null
+          }
+          control={
+            boundPresetName || onOpenPresetInspector ? (
+              <div className="bb-cs-preset-row__actions">
+                {boundPresetName && boundPresetObj && boundPresetName !== activePresetName && (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    disabled={busyAction}
+                    title={`Activate "${boundPresetName}" now`}
+                    onClick={() => onActivatePreset?.(boundPresetName)}
                   >
-                    <Icon name="sliders" size={17} />
-                  </span>
-                  <span className="bb-cs-preset-row__info">
-                    <span className="bb-cs-persona-row__name">{boundPresetName}</span>
-                    <span className="bb-cs-preset-row__sub">
-                      {boundPresetObj
-                        ? boundPresetObj.promptsCount !== undefined
-                          ? `${boundPresetObj.promptsCount} prompt blocks`
-                          : 'Chat Completion Preset'
-                        : 'Preset file not found on disk'}
-                    </span>
-                  </span>
-                  {boundPresetName === activePresetName && (
-                    <span className="bb-cs-badge">Active</span>
-                  )}
-                </button>
-                <div className="bb-cs-preset-row__actions">
-                  {onOpenPresetInspector && boundPresetObj && (
-                    <Button
-                      variant="b2"
-                      size="sm"
-                      icon="sliders"
-                      disabled={busyAction}
-                      title="Open Prompts inspector"
-                      onClick={() => {
-                        if (boundPresetName !== activePresetName) {
-                          onActivatePreset?.(boundPresetName);
-                        }
-                        onOpenPresetInspector();
-                      }}
-                    />
-                  )}
+                    Use
+                  </Button>
+                )}
+                {onOpenPresetInspector && (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="sliders"
+                    disabled={busyAction}
+                    title="Open Prompts inspector"
+                    onClick={() => {
+                      if (boundPresetName && boundPresetObj && boundPresetName !== activePresetName) {
+                        onActivatePreset?.(boundPresetName);
+                      }
+                      onOpenPresetInspector();
+                    }}
+                  />
+                )}
+                {boundPresetName && (
                   <Button
                     variant="b2"
                     size="sm"
@@ -463,55 +442,52 @@ export function LinksBindingsTab({
                     title={`Unbind "${boundPresetName}" from this scenario`}
                     onClick={() => onUnbindPreset?.()}
                   />
-                </div>
+                )}
               </div>
-            </div>
-          ) : (
-            <div className="bb-caption-text">
-              No completion preset is bound to this scenario.
-            </div>
-          )}
-
-          {presetPickerOptions.length > 0 && (
+            ) : null
+          }
+        >
+          {presetPickerOptions.length > 0 ? (
             <Dropdown
               options={presetPickerOptions}
-              value=""
+              value={boundPresetName || ''}
               onChange={(presetName) => {
-                if (presetName) onBindPreset?.(presetName);
+                if (!presetName) {
+                  onUnbindPreset?.();
+                } else {
+                  onBindPreset?.(presetName);
+                }
               }}
               starredValues={starredPresets}
               onToggleStar={onToggleStarPreset}
               allowStars={Boolean(onToggleStarPreset)}
-              placeholder={
-                boundPresetName
-                  ? 'Switch Bound Preset...'
-                  : '+ Bind Preset to Scenario...'
-              }
+              placeholder="— Follow Global Active Preset —"
               searchPlaceholder="Search presets..."
             />
+          ) : (
+            <div className="bb-caption-text">No completion presets available.</div>
           )}
-        </div>
-      </FolderCard>
+        </SettingsCard>
+      </SettingsGroup>
 
-      <FolderCard
-        title="Lorebooks & World Info"
-        subtitle="Embedded card lore, primary world, auxiliary worlds & chat lore"
-        icon="bookAtlas"
-        defaultOpen
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="bb-cs-lore-embedded-bar">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--md-sys-color-on-surface)' }}>
-                Embedded Character Book
-              </span>
-              <span className="bb-caption-text">
-                {loreEntriesCount > 0
-                  ? `${loreEntriesCount} embedded ${loreEntriesCount === 1 ? 'entry' : 'entries'} inside card`
-                  : 'No embedded character_book inside this card'}
-              </span>
-            </div>
-            {loreEntriesCount > 0 && (
+      <SettingsGroup title="Lorebooks & World Info">
+        <SettingsCard
+          icon="bookAtlas"
+          title="Embedded Character Book"
+          description={
+            loreEntriesCount > 0
+              ? 'Baked inside card metadata — extract to link as Primary World'
+              : 'No embedded character_book inside this card'
+          }
+          badge={
+            loreEntriesCount > 0 ? (
+              <Badge variant="tonal" size="sm" mono>
+                {loreEntriesCount}
+              </Badge>
+            ) : null
+          }
+          control={
+            loreEntriesCount > 0 ? (
               <Button
                 variant="b1"
                 size="sm"
@@ -523,11 +499,15 @@ export function LinksBindingsTab({
               >
                 Extract to Worlds
               </Button>
-            )}
-          </div>
+            ) : null
+          }
+        />
 
+        <SettingsCard
+          title="Primary Character World"
+          description="Stored in card extensions.world"
+        >
           <Dropdown
-            label="Primary Character World (extensions.world)"
             options={worldDropdownOptions}
             value={primaryWorld}
             onChange={(val) => onChangePrimaryWorld?.(val)}
@@ -535,50 +515,65 @@ export function LinksBindingsTab({
             placeholder="— None —"
             searchPlaceholder="Filter world files..."
           />
+        </SettingsCard>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span className="bb-caption-text" style={{ fontWeight: 700 }}>
-              Auxiliary Linked Worlds (settings.json → charLore)
-            </span>
-            {auxWorlds.length > 0 && (
-              <div className="bb-cs-tag-cloud">
-                {auxWorlds.map((wName) => (
-                  <span key={wName} className="bb-cs-tag-pill">
-                    <Icon name="bookAtlas" size={12} />
-                    <span>{wName}</span>
-                    <button
-                      type="button"
-                      className="bb-cs-tag-pill__rm"
-                      title={`Unlink auxiliary world "${wName}"`}
-                      onClick={() => onRemoveAuxWorld?.(wName)}
-                    >
-                      <Icon name="close" size={11} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            {auxCandidateOptions.length > 0 ? (
-              <Dropdown
-                options={auxCandidateOptions}
-                value=""
-                onChange={(val) => {
-                  if (val) onAddAuxWorld?.(val);
-                }}
-                allowStars={false}
-                placeholder="+ Link Auxiliary World..."
-                searchPlaceholder="Filter world files..."
-              />
-            ) : worlds.length === 0 ? (
-              <div className="bb-caption-text">
-                No `.json` lorebooks in `worlds/` yet.
-              </div>
-            ) : null}
-          </div>
-
-          {activeChatFile ? (
+        <SettingsCard
+          title="Auxiliary Linked Worlds"
+          description="Extra lorebooks linked in settings.json → charLore"
+          badge={
+            auxWorlds.length > 0 ? (
+              <Badge variant="neutral" size="sm" mono>
+                {auxWorlds.length}
+              </Badge>
+            ) : null
+          }
+        >
+          {auxWorlds.length > 0 && (
+            <div className="bb-cs-tag-cloud">
+              {auxWorlds.map((wName) => (
+                <span key={wName} className="bb-cs-tag-pill">
+                  <Icon name="bookAtlas" size={12} />
+                  <span>{wName}</span>
+                  <button
+                    type="button"
+                    className="bb-cs-tag-pill__rm"
+                    title={`Unlink auxiliary world "${wName}"`}
+                    onClick={() => onRemoveAuxWorld?.(wName)}
+                  >
+                    <Icon name="close" size={11} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {auxCandidateOptions.length > 0 ? (
             <Dropdown
-              label={`Active Chat Lore (${activeChatFile})`}
+              options={auxCandidateOptions}
+              value=""
+              onChange={(val) => {
+                if (val) onAddAuxWorld?.(val);
+              }}
+              allowStars={false}
+              placeholder="+ Link Auxiliary World..."
+              searchPlaceholder="Filter world files..."
+            />
+          ) : worlds.length === 0 ? (
+            <div className="bb-caption-text">
+              No `.json` lorebooks in `worlds/` yet.
+            </div>
+          ) : null}
+        </SettingsCard>
+
+        <SettingsCard
+          title="Active Chat Lore"
+          description={
+            activeChatFile
+              ? `Per-chat lorebook bound to ${activeChatFile}`
+              : 'Start or open a chat session to bind a per-chat lorebook (chat_metadata.world_info)'
+          }
+        >
+          {activeChatFile && (
+            <Dropdown
               options={worldDropdownOptions}
               value={activeChatWorld || ''}
               onChange={(val) => onChangeChatWorld?.(val)}
@@ -586,23 +581,17 @@ export function LinksBindingsTab({
               placeholder="— None —"
               searchPlaceholder="Filter world files..."
             />
-          ) : (
-            <div className="bb-caption-text">
-              Start or open a chat session to bind a per-chat lorebook (`chat_metadata.world_info`).
-            </div>
           )}
-        </div>
-      </FolderCard>
+        </SettingsCard>
+      </SettingsGroup>
 
-      <FolderCard
-        title="Theme, Source & Media"
-        subtitle="Per-scenario palette, card origin link & external media policy"
-        icon="palette"
-        defaultOpen
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <SettingsGroup title="Theme, Source & Media">
+        <SettingsCard
+          icon="palette"
+          title="Scenario Theme Preset"
+          description="Per-scenario palette applied automatically when this card is active"
+        >
           <Dropdown
-            label="Scenario Theme Preset"
             options={themeOptions}
             value={card?.scenarioMeta?.themePresetId || ''}
             onChange={(val) => onUpdateScenarioMeta?.({ themePresetId: val || null })}
@@ -610,23 +599,14 @@ export function LinksBindingsTab({
             searchable={false}
             placeholder="— Follow Global Theme —"
           />
+        </SettingsCard>
 
-          <div className="bb-cs-url-row">
-            <Input
-              label="Source URL"
-              placeholder="https://..."
-              value={sourceUrlDraft}
-              onChange={(e) => setSourceUrlDraft(e.target.value)}
-              onBlur={commitSourceUrl}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  commitSourceUrl();
-                  e.currentTarget.blur();
-                }
-              }}
-            />
-            {isValidExternalUrl && (
+        <SettingsCard
+          icon="externalLink"
+          title="Source URL"
+          description="Card origin link for updates or reference"
+          control={
+            isValidExternalUrl ? (
               <Button
                 variant="b1"
                 size="sm"
@@ -639,19 +619,35 @@ export function LinksBindingsTab({
               >
                 Open
               </Button>
-            )}
-          </div>
-
-          <Switch
-            checked={card?.scenarioMeta?.externalMediaAllowed !== false}
-            onChange={(checked) =>
-              onUpdateScenarioMeta?.({ externalMediaAllowed: Boolean(checked) })
-            }
-            label="Allow External Media"
-            description="Permit external images/audio embedded inside messages of this scenario"
+            ) : null
+          }
+        >
+          <Input
+            size="sm"
+            placeholder="https://..."
+            value={sourceUrlDraft}
+            onChange={(e) => setSourceUrlDraft(e.target.value)}
+            onBlur={commitSourceUrl}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitSourceUrl();
+                e.currentTarget.blur();
+              }
+            }}
           />
-        </div>
-      </FolderCard>
+        </SettingsCard>
+
+        <SettingsCard
+          icon="image"
+          title="Allow External Media"
+          description="Permit external images/audio embedded inside messages of this scenario"
+          checked={card?.scenarioMeta?.externalMediaAllowed !== false}
+          onToggle={(checked) =>
+            onUpdateScenarioMeta?.({ externalMediaAllowed: Boolean(checked) })
+          }
+        />
+      </SettingsGroup>
     </div>
   );
 }

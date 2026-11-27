@@ -1,22 +1,17 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   BookmarkRibbons,
   Button,
   Dropdown,
-  FolderCard,
   Icon,
   Input,
   MarkdownEditor,
   PanelScreenHeader,
   ScrollIndicator,
+  SettingsCard,
+  SettingsGroup,
   Slider,
 } from '@ui/index.js';
-import { computeCardTokenStats } from './CharacterSheetHeader.jsx';
-
-function approxFieldTokens(text) {
-  const s = String(text || '');
-  return s ? Math.ceil(s.length / 3.8) : 0;
-}
 
 const DEPTH_ROLE_OPTIONS = [
   { value: 'system', label: 'System' },
@@ -44,8 +39,6 @@ export function AdvancedDefinitionsPanel({
   const [activeTab, setActiveTab] = useState('personality');
   const [embeddedTagDraft, setEmbeddedTagDraft] = useState('');
   const scrollRef = useRef(null);
-
-  const tokenStats = useMemo(() => computeCardTokenStats(card), [card]);
 
   if (!card) {
     return (
@@ -172,7 +165,7 @@ export function AdvancedDefinitionsPanel({
           <PanelScreenHeader
             title="Advanced Definitions"
             icon="sliders"
-            subtitle={`Perm ${tokenStats.permanent.toLocaleString()} · Total ${tokenStats.total.toLocaleString()} tok`}
+            subtitle="Persona, example dialogues, prompt overrides & attribution"
             backLabel="Back to Scenario Sheet"
             onBack={onCollapseExpand}
           />
@@ -194,48 +187,36 @@ export function AdvancedDefinitionsPanel({
         >
           {activeTab === 'personality' && (
             <div className="bb-adv-modal__stack">
-              <div className="bb-adv-modal__editor-med">
-                <MarkdownEditor
-                  label="Personality Summary"
-                  headerActions={
-                    <span className="bb-caption-text">
-                      Permanent · ~{approxFieldTokens(personality)} tok
-                    </span>
-                  }
-                  value={personality}
-                  onChange={(val) => onChangeCardField?.({ personality: val })}
-                  placeholder="Concise summary of character traits, temperament, mannerisms, and core drives..."
-                />
-              </div>
+              <SettingsGroup title="Core Persona & Scenario" surface="plain">
+                <div className="bb-adv-modal__editor-med">
+                  <MarkdownEditor
+                    label="Personality Summary"
+                    value={personality}
+                    onChange={(val) => onChangeCardField?.({ personality: val })}
+                    placeholder="Concise summary of character traits, temperament, mannerisms, and core drives..."
+                  />
+                </div>
 
-              <div className="bb-adv-modal__editor-med">
-                <MarkdownEditor
-                  label="Scenario & Circumstances"
-                  headerActions={
-                    <span className="bb-caption-text">
-                      Permanent · ~{approxFieldTokens(scenario)} tok
-                    </span>
-                  }
-                  value={scenario}
-                  onChange={(val) => onChangeCardField?.({ scenario: val })}
-                  placeholder="Current setting, relationship context, and immediate narrative premise..."
-                />
-              </div>
+                <div className="bb-adv-modal__editor-med">
+                  <MarkdownEditor
+                    label="Scenario & Circumstances"
+                    value={scenario}
+                    onChange={(val) => onChangeCardField?.({ scenario: val })}
+                    placeholder="Current setting, relationship context, and immediate narrative premise..."
+                  />
+                </div>
+              </SettingsGroup>
 
-              <FolderCard
-                title="Group Chat Behavior"
-                subtitle="Controls how eagerly this character speaks during natural group chat turns"
-                icon="users"
-                defaultOpen
-              >
+              <SettingsGroup title="Group Chat Behavior">
                 <Slider
+                  variant="row"
                   label="Talkativeness"
-                  hint={
+                  description={
                     talkativenessNum <= 0.25
-                      ? 'Shy / reserved in groups'
+                      ? 'Shy / reserved during natural group chat turns'
                       : talkativenessNum >= 0.75
-                        ? 'Chatterbox / dominant speaker'
-                        : 'Balanced participation'
+                        ? 'Chatterbox / dominant speaker in group chats'
+                        : 'Balanced participation during group chat turns'
                   }
                   min={0}
                   max={1}
@@ -244,30 +225,24 @@ export function AdvancedDefinitionsPanel({
                   value={talkativenessNum}
                   onChange={handleChangeTalkativeness}
                 />
-              </FolderCard>
+              </SettingsGroup>
             </div>
           )}
 
           {activeTab === 'examples' && (
-            <div className="bb-cs-fill-tab" style={{ gap: 8 }}>
-              <div className="bb-adv-modal__hint-banner">
-                <div className="bb-adv-modal__hint-text">
-                  <Icon name="comments" size={15} />
-                  <span>
-                    Separate dialogue blocks with <code>&lt;START&gt;</code>.
-                  </span>
-                </div>
-                <Button variant="b2" size="sm" icon="plus" onClick={handleInsertExampleBlock}>
-                  Insert &lt;START&gt;
-                </Button>
-              </div>
-
+            <div className="bb-cs-fill-tab">
               <MarkdownEditor
                 label="Example Dialogue (mes_example)"
                 headerActions={
-                  <span className="bb-caption-text">
-                    Transient · ~{approxFieldTokens(mesExample)} tok
-                  </span>
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="plus"
+                    title="Insert <START> separator for a new example dialogue block"
+                    onClick={handleInsertExampleBlock}
+                  >
+                    &lt;START&gt;
+                  </Button>
                 }
                 fillHeight
                 value={mesExample}
@@ -278,184 +253,165 @@ export function AdvancedDefinitionsPanel({
           )}
           {activeTab === 'prompts' && (
             <div className="bb-adv-modal__stack">
-              <FolderCard
-                title="Character's Note (Depth Prompt)"
-                subtitle={`Injected @ Depth ${Number.isFinite(depthValue) ? depthValue : 4} as ${depthRole.toUpperCase()}`}
-                icon="pin"
-                defaultOpen
-              >
-                <div className="bb-adv-modal__depth-controls">
-                  <div className="bb-adv-modal__depth-num">
-                    <Input
-                      label="Injection @ Depth"
-                      hint="0 = bottom of chat"
-                      type="number"
-                      min={0}
-                      max={999}
-                      step={1}
-                      value={Number.isFinite(depthValue) ? depthValue : 4}
-                      onChange={(e) => {
-                        const raw = Number.parseInt(e.target.value, 10);
-                        const clamped = Number.isNaN(raw) ? 0 : Math.max(0, Math.min(999, raw));
-                        updateDepthPrompt({ depth: clamped });
-                      }}
-                    />
+              <SettingsGroup title="Character's Note (Depth Prompt)">
+                <SettingsCard
+                  icon="pin"
+                  title="Injection Placement"
+                  description={`Injected @ Depth ${Number.isFinite(depthValue) ? depthValue : 4} as ${depthRole.toUpperCase()}`}
+                >
+                  <div className="bb-adv-modal__depth-controls">
+                    <div className="bb-adv-modal__depth-num">
+                      <Input
+                        size="sm"
+                        label="Injection @ Depth"
+                        hint="0 = bottom of chat"
+                        type="number"
+                        min={0}
+                        max={999}
+                        step={1}
+                        value={Number.isFinite(depthValue) ? depthValue : 4}
+                        onChange={(e) => {
+                          const raw = Number.parseInt(e.target.value, 10);
+                          const clamped = Number.isNaN(raw) ? 0 : Math.max(0, Math.min(999, raw));
+                          updateDepthPrompt({ depth: clamped });
+                        }}
+                      />
+                    </div>
+
+                    <div className="bb-adv-modal__depth-role">
+                      <Dropdown
+                        label="Injection Role"
+                        searchable={false}
+                        allowStars={false}
+                        options={DEPTH_ROLE_OPTIONS}
+                        value={depthRole}
+                        onChange={(nextRole) => updateDepthPrompt({ role: nextRole })}
+                      />
+                    </div>
                   </div>
 
-                  <div className="bb-adv-modal__depth-role">
-                    <Dropdown
-                      label="Injection Role"
-                      searchable={false}
-                      allowStars={false}
-                      options={DEPTH_ROLE_OPTIONS}
-                      value={depthRole}
-                      onChange={(nextRole) => updateDepthPrompt({ role: nextRole })}
+                  <div className="bb-adv-modal__editor-sm">
+                    <MarkdownEditor
+                      label="Note Prompt"
+                      value={depthPromptText}
+                      onChange={(val) => updateDepthPrompt({ prompt: val })}
+                      placeholder="Persistent instructions anchored near the latest messages..."
                     />
                   </div>
-                </div>
+                </SettingsCard>
+              </SettingsGroup>
 
-                <div className="bb-adv-modal__editor-sm">
-                  <MarkdownEditor
-                    label="Character's Note Prompt"
-                    headerActions={
-                      <span className="bb-caption-text">
-                        Permanent · ~{approxFieldTokens(depthPromptText)} tok
-                      </span>
-                    }
-                    value={depthPromptText}
-                    onChange={(val) => updateDepthPrompt({ prompt: val })}
-                    placeholder="Persistent instructions anchored near the latest messages..."
-                  />
-                </div>
-              </FolderCard>
+              <SettingsGroup title="System & Post-History Overrides">
+                <SettingsCard
+                  icon="sparkles"
+                  title="Main System Prompt Override"
+                  description={
+                    systemPrompt.includes('{{original}}')
+                      ? 'Extends global system prompt'
+                      : systemPrompt.trim()
+                        ? 'Replaces global system prompt'
+                        : 'Uses global preset system prompt'
+                  }
+                  control={
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="plus"
+                      disabled={systemPrompt.includes('{{original}}')}
+                      title="Insert {{original}} macro to include the global System Prompt"
+                      onClick={() => appendOriginalMacro('system_prompt', systemPrompt)}
+                    >
+                      {'{{original}}'}
+                    </Button>
+                  }
+                >
+                  <div className="bb-adv-modal__editor-sm">
+                    <MarkdownEditor
+                      label="System Prompt"
+                      value={systemPrompt}
+                      onChange={(val) => onChangeCardField?.({ system_prompt: val })}
+                      placeholder="Optional character-specific system prompt. Include {{original}} to keep your preset's main prompt..."
+                    />
+                  </div>
+                </SettingsCard>
 
-              <FolderCard
-                title="Main System Prompt Override"
-                subtitle={
-                  systemPrompt.includes('{{original}}')
-                    ? 'Extends global system prompt'
-                    : systemPrompt.trim()
-                      ? 'Replaces global system prompt'
-                      : 'Uses global preset system prompt'
-                }
-                icon="sparkles"
-                defaultOpen
-              >
-                <div className="bb-adv-modal__editor-sm">
-                  <MarkdownEditor
-                    label="System Prompt"
-                    headerActions={
-                      <div className="bb-adv-modal__inline-actions">
-                        <span className="bb-caption-text">
-                          Permanent · ~{approxFieldTokens(systemPrompt)} tok
-                        </span>
-                        <Button
-                          variant="b2"
-                          size="sm"
-                          icon="plus"
-                          disabled={systemPrompt.includes('{{original}}')}
-                          title="Insert {{original}} macro to include the global System Prompt"
-                          onClick={() => appendOriginalMacro('system_prompt', systemPrompt)}
-                        >
-                          {'{{original}}'}
-                        </Button>
-                      </div>
-                    }
-                    value={systemPrompt}
-                    onChange={(val) => onChangeCardField?.({ system_prompt: val })}
-                    placeholder="Optional character-specific system prompt. Include {{original}} to keep your preset's main prompt..."
-                  />
-                </div>
-              </FolderCard>
-
-              <FolderCard
-                title="Post-History Instructions (UJB / Jailbreak)"
-                subtitle={
-                  postHistory.includes('{{original}}')
-                    ? 'Extends global post-history instructions'
-                    : postHistory.trim()
-                      ? 'Replaces global post-history instructions'
-                      : 'Uses global preset post-history instructions'
-                }
-                icon="doubleChevronDown"
-                defaultOpen
-              >
-                <div className="bb-adv-modal__editor-sm">
-                  <MarkdownEditor
-                    label="Post-History Prompt"
-                    headerActions={
-                      <div className="bb-adv-modal__inline-actions">
-                        <span className="bb-caption-text">
-                          Permanent · ~{approxFieldTokens(postHistory)} tok
-                        </span>
-                        <Button
-                          variant="b2"
-                          size="sm"
-                          icon="plus"
-                          disabled={postHistory.includes('{{original}}')}
-                          title="Insert {{original}} macro to include the global Post-History Instructions"
-                          onClick={() => appendOriginalMacro('post_history_instructions', postHistory)}
-                        >
-                          {'{{original}}'}
-                        </Button>
-                      </div>
-                    }
-                    value={postHistory}
-                    onChange={(val) => onChangeCardField?.({ post_history_instructions: val })}
-                    placeholder="Instructions placed after chat history. Include {{original}} to preserve preset PHI..."
-                  />
-                </div>
-              </FolderCard>
+                <SettingsCard
+                  icon="doubleChevronDown"
+                  title="Post-History Instructions (UJB)"
+                  description={
+                    postHistory.includes('{{original}}')
+                      ? 'Extends global post-history instructions'
+                      : postHistory.trim()
+                        ? 'Replaces global post-history instructions'
+                        : 'Uses global preset post-history instructions'
+                  }
+                  control={
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="plus"
+                      disabled={postHistory.includes('{{original}}')}
+                      title="Insert {{original}} macro to include the global Post-History Instructions"
+                      onClick={() =>
+                        appendOriginalMacro('post_history_instructions', postHistory)
+                      }
+                    >
+                      {'{{original}}'}
+                    </Button>
+                  }
+                >
+                  <div className="bb-adv-modal__editor-sm">
+                    <MarkdownEditor
+                      label="Post-History Prompt"
+                      value={postHistory}
+                      onChange={(val) => onChangeCardField?.({ post_history_instructions: val })}
+                      placeholder="Instructions placed after chat history. Include {{original}} to preserve preset PHI..."
+                    />
+                  </div>
+                </SettingsCard>
+              </SettingsGroup>
             </div>
           )}
 
           {activeTab === 'metadata' && (
             <div className="bb-adv-modal__stack">
-              <FolderCard
-                title="Card Attribution & Spec V3 Identity"
-                subtitle={
-                  card.spec === 'chara_card_v3' || card.hasCcv3Chunk || nickname
-                    ? 'Character Card Spec V3'
-                    : 'Character Card Spec V2'
-                }
-                icon="addressCard"
-                defaultOpen
-              >
-                <div className="bb-adv-panel__meta-fields">
-                  <Input
-                    size="sm"
-                    label="Creator"
-                    value={creator}
-                    onChange={(e) => onChangeCardField?.({ creator: e.target.value })}
-                    placeholder="Author handle or name..."
-                  />
-                  <Input
-                    size="sm"
-                    label="Character Version"
-                    value={charVersion}
-                    onChange={(e) => onChangeCardField?.({ character_version: e.target.value })}
-                    placeholder="1.0"
-                  />
-                  <Input
-                    size="sm"
-                    label="Nickname (CCv3 {{char}})"
-                    hint="Replaces {{char}} macro in prompts when set"
-                    value={nickname}
-                    onChange={(e) => onChangeCardField?.({ nickname: e.target.value })}
-                    placeholder="Optional short name..."
-                  />
-                </div>
-              </FolderCard>
-              <FolderCard
-                title="Embedded Card Tags"
-                subtitle={`${embeddedTags.length} tag${embeddedTags.length === 1 ? '' : 's'} baked into PNG/JSON file`}
-                icon="tags"
-                defaultOpen
+              <SettingsGroup title="Card Attribution & Spec V3 Identity">
+                <SettingsCard>
+                  <div className="bb-adv-panel__meta-fields">
+                    <Input
+                      size="sm"
+                      label="Creator"
+                      value={creator}
+                      onChange={(e) => onChangeCardField?.({ creator: e.target.value })}
+                      placeholder="Author handle or name..."
+                    />
+                    <Input
+                      size="sm"
+                      label="Character Version"
+                      value={charVersion}
+                      onChange={(e) => onChangeCardField?.({ character_version: e.target.value })}
+                      placeholder="1.0"
+                    />
+                    <Input
+                      size="sm"
+                      label="Nickname (CCv3 {{char}})"
+                      hint="Replaces {{char}} macro in prompts when set"
+                      value={nickname}
+                      onChange={(e) => onChangeCardField?.({ nickname: e.target.value })}
+                      placeholder="Optional short name..."
+                    />
+                  </div>
+                </SettingsCard>
+              </SettingsGroup>
+
+              <SettingsGroup
+                title={`Embedded Card Tags (${embeddedTags.length})`}
                 actions={
                   unembeddedGalleryCount > 0 ? (
                     <Button
-                      variant="b2"
+                      variant="b1"
                       size="sm"
+                      emphasis="tonal"
                       icon="copy"
                       title="Copy assigned gallery tags into the card's embedded PNG/JSON tags"
                       onClick={handleSyncGalleryTagsToEmbedded}
@@ -465,56 +421,59 @@ export function AdvancedDefinitionsPanel({
                   ) : null
                 }
               >
-                <div className="bb-adv-modal__tags-wrap">
-                  {embeddedTags.length > 0 ? (
-                    <div className="bb-cs-tag-cloud">
-                      {embeddedTags.map((tag) => (
-                        <span key={tag} className="bb-cs-tag-pill">
-                          <span>{tag}</span>
-                          <button
-                            type="button"
-                            className="bb-cs-tag-pill__rm"
-                            aria-label={`Remove embedded tag ${tag}`}
-                            onClick={() => handleRemoveEmbeddedTag(tag)}
-                          >
-                            <Icon name="close" size={11} />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="bb-caption-text">
-                      No tags are currently baked into this card file. Embedded tags travel with the PNG/JSON when exported.
-                    </div>
-                  )}
+                <SettingsCard>
+                  <div className="bb-adv-modal__tags-wrap">
+                    {embeddedTags.length > 0 ? (
+                      <div className="bb-cs-tag-cloud">
+                        {embeddedTags.map((tag) => (
+                          <span key={tag} className="bb-cs-tag-pill">
+                            <span>{tag}</span>
+                            <button
+                              type="button"
+                              className="bb-cs-tag-pill__rm"
+                              aria-label={`Remove embedded tag ${tag}`}
+                              onClick={() => handleRemoveEmbeddedTag(tag)}
+                            >
+                              <Icon name="close" size={11} />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="bb-caption-text">
+                        No tags are currently baked into this card file. Embedded tags travel with the PNG/JSON when exported.
+                      </div>
+                    )}
 
-                  <div className="bb-cs-inline-row">
-                    <div className="bb-cs-inline-row__grow">
-                      <Input
+                    <div className="bb-cs-inline-row">
+                      <div className="bb-cs-inline-row__grow">
+                        <Input
+                          size="sm"
+                          value={embeddedTagDraft}
+                          onChange={(e) => setEmbeddedTagDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddEmbeddedTag();
+                            }
+                          }}
+                          placeholder="Add embedded tag and press Enter..."
+                        />
+                      </div>
+                      <Button
+                        variant="b1"
                         size="sm"
-                        value={embeddedTagDraft}
-                        onChange={(e) => setEmbeddedTagDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddEmbeddedTag();
-                          }
-                        }}
-                        placeholder="Add embedded tag and press Enter..."
-                      />
+                        emphasis="tonal"
+                        icon="plus"
+                        disabled={!embeddedTagDraft.trim()}
+                        onClick={handleAddEmbeddedTag}
+                      >
+                        Add
+                      </Button>
                     </div>
-                    <Button
-                      variant="b2"
-                      size="sm"
-                      icon="plus"
-                      disabled={!embeddedTagDraft.trim()}
-                      onClick={handleAddEmbeddedTag}
-                    >
-                      Add
-                    </Button>
                   </div>
-                </div>
-              </FolderCard>
+                </SettingsCard>
+              </SettingsGroup>
             </div>
           )}
         </div>

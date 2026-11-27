@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   Button,
   Icon,
@@ -11,17 +11,14 @@ export function DescriptionTab({
   onChangeDescription,
   onToggleSpoilerBlur,
 }) {
-  const approxDescTokens = useMemo(
-    () => Math.max(0, Math.ceil(String(description || '').length / 3.8)),
-    [description],
-  );
-
   const isBlurredNow = Boolean(spoilerBlur);
 
   const spoilerActions = (
-    <button
-      type="button"
-      className={`bb-cs-spoiler-chip ${spoilerBlur ? 'is-active' : ''}`}
+    <Button
+      variant="b2"
+      size="sm"
+      icon={spoilerBlur ? 'eyeOff' : 'eye'}
+      active={spoilerBlur}
       onClick={() => onToggleSpoilerBlur?.(!spoilerBlur)}
       title={
         spoilerBlur
@@ -29,9 +26,8 @@ export function DescriptionTab({
           : 'Enable Spoiler Shield to blur description for blind roleplay'
       }
     >
-      <Icon name={spoilerBlur ? 'eyeOff' : 'eye'} size={13} />
-      <span>Spoiler Blur</span>
-    </button>
+      Spoiler Blur
+    </Button>
   );
 
   return (
@@ -54,7 +50,7 @@ export function DescriptionTab({
               <Icon name="eyeOff" size={20} />
               <div className="bb-cs-spoiler-veil__title">Spoiler Shield Active</div>
               <div className="bb-cs-spoiler-veil__sub">
-                Description (~{approxDescTokens.toLocaleString()} tok) is blurred for blind roleplay.
+                Character description is blurred for blind roleplay.
               </div>
               <div className="bb-cs-spoiler-veil__actions">
                 <Button
