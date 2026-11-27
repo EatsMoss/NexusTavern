@@ -20,6 +20,7 @@ import { usePresetsWorkspace } from '@features/settings-tome/usePresetsWorkspace
 import { useRegexWorkspace } from '@features/regex/useRegexWorkspace.js';
 import { useRefusalCatcher } from '@features/refusal/useRefusalCatcher.js';
 import { useMessageRecap } from '@features/recap/useMessageRecap.js';
+import { useTitleGenerator } from '@features/title-gen/useTitleGenerator.js';
 import { useStImporter } from '@features/st-importer/useStImporter.js';
 import { useCustomizationWorkspace } from '@features/customization/useCustomizationWorkspace.js';
 import { useWorkspaceSheetDismiss } from './useWorkspaceSheetDismiss.js';
@@ -502,6 +503,15 @@ export function AppShell({
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });
 
+  const titleGenerator = useTitleGenerator({
+    enabled: backgroundReady,
+    connections: apiHub.apiHubState?.connections || [],
+    activeConnectionId:
+      apiHub.apiHubState?.activeConnectionId || apiHub.apiHubState?.activeProviderId || '',
+    activeModelId: apiHub.apiHubState?.activeModelId || '',
+    onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
+  });
+
   const stImporter = useStImporter({
     enabled: backgroundReady,
     onImportCompleted: async () => {
@@ -778,9 +788,18 @@ export function AppShell({
         leftTomeInset={leftTomeInset}
         rightTomeInset={rightTomeInset}
         chatTitle={
-          (chat.committedChatCardId === scenario.selectedCardId ? chat.activeChatFile : '') ||
+          (chat.committedChatCardId === scenario.selectedCardId
+            ? chat.activeChatDisplayTitle || chat.activeChatFile
+            : '') ||
           (scenario.hasActiveScenario ? scenario.activeCharacter.name : 'NexusTavern')
         }
+        canRenameChat={Boolean(
+          scenario.hasActiveScenario &&
+            !isDemoCardId(scenario.selectedCardId) &&
+            chat.committedChatCardId === scenario.selectedCardId &&
+            chat.activeChatFile,
+        )}
+        onRenameChat={() => chat.handleOpenRenameChatBranch(chat.activeChatFile)}
         participants={topBarParticipants}
         chatListOpen={false}
         onToggleChatList={chat.handleToggleChatList}
@@ -821,6 +840,7 @@ export function AppShell({
     savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
     stImporter,
     messageRecap,
+    titleGenerator,
     refusalCatcher,
     regexWorkspace,
     onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
@@ -861,6 +881,8 @@ export function AppShell({
         viewMode={viewMode}
         boot={boot}
         scenario={scenario}
+        chat={chat}
+        titleGenerator={titleGenerator}
         personasWs={personasWs}
         apiHub={apiHub}
         sheetDismiss={sheetDismiss}

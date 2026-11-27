@@ -159,6 +159,33 @@ export function parseChatTitleAndBranch(fileName = '') {
     branchLabel: null,
   };
 }
+
+/**
+ * Resolves the human-readable title for an open chat/branch node (used in TopBar,
+ * mobile headers, and rename placeholders), honoring custom branch & timeline names.
+ */
+export function resolveChatDisplayTitle(nodeOrSummary, fallbackFileName = '') {
+  if (!nodeOrSummary || typeof nodeOrSummary !== 'object') {
+    return String(fallbackFileName || '').replace(/\.jsonl$/i, '').trim();
+  }
+  const customBranch = String(nodeOrSummary.customTitle || '').trim();
+  if (customBranch) return customBranch;
+
+  const customTl = String(
+    nodeOrSummary.timelineTitle || nodeOrSummary.customTimelineTitle || '',
+  ).trim();
+  const parsed = parseChatTitleAndBranch(nodeOrSummary.fileName || fallbackFileName);
+  const branchLabel = nodeOrSummary.branchLabel ?? parsed.branchLabel;
+  const baseTitle = parsed.baseTitle;
+
+  if (customTl && customTl !== baseTitle) {
+    return branchLabel ? `${customTl} — ${branchLabel}` : customTl;
+  }
+
+  return String(nodeOrSummary.fileName || fallbackFileName || '')
+    .replace(/\.jsonl$/i, '')
+    .trim();
+}
 /**
  * Builds the complete forest of timelines from a character's chat summaries.
  */
@@ -172,9 +199,15 @@ export function buildTimelineForest(chats = []) {
 
   const records = chats.map((c) => {
     const parsed = parseChatTitleAndBranch(c.fileName);
+    const customTitle = typeof c.customTitle === 'string' ? c.customTitle.trim() : '';
+    const customTimelineTitle =
+      typeof c.customTimelineTitle === 'string' ? c.customTimelineTitle.trim() : '';
     const rec = {
       ...c,
+      customTitle,
+      customTimelineTitle,
       baseTitle: parsed.baseTitle,
+      timelineTitle: customTimelineTitle || parsed.baseTitle,
       branchNumber: parsed.branchNumber,
       branchLabel: parsed.branchLabel,
       timestampMs: resolveChatTimestampMs(c),
@@ -296,10 +329,21 @@ export function buildTimelineForest(chats = []) {
       return diff !== 0 ? diff : (b.fileSize || 0) - (a.fileSize || 0);
     });
 
+    const resolvedTimelineTitle =
+      root.customTimelineTitle ||
+      root.baseTitle ||
+      root.fileName.replace(/\.jsonl$/i, '');
+
+    for (const n of allNodes) {
+      n.timelineTitle = resolvedTimelineTitle;
+    }
+
     return {
       rootFile: root.fileName,
       rootNode: root,
-      title: root.baseTitle || root.fileName.replace(/\.jsonl$/i, ''),
+      title: resolvedTimelineTitle,
+      defaultTitle: root.baseTitle || root.fileName.replace(/\.jsonl$/i, ''),
+      customTimelineTitle: root.customTimelineTitle || '',
       allNodes,
       leafNodes: sortedLeaves,
       latestTimestampMs,

@@ -52,6 +52,7 @@ export const NEXUSTAVERN_PORTRAITS_DIR = path.join(NEXUSTAVERN_DIR, 'portraits')
 export const NEXUSTAVERN_SESSION_FILE = path.join(NEXUSTAVERN_DIR, 'session.json');
 export const NEXUSTAVERN_REFUSAL_FILE = path.join(NEXUSTAVERN_DIR, 'refusal-catcher.json');
 export const NEXUSTAVERN_RECAP_FILE = path.join(NEXUSTAVERN_DIR, 'message-recap.json');
+export const NEXUSTAVERN_TITLE_GEN_FILE = path.join(NEXUSTAVERN_DIR, 'title-generator.json');
 export const NEXUSTAVERN_ST_IMPORTER_FILE = path.join(NEXUSTAVERN_DIR, 'st-importer.json');
 export const NEXUSTAVERN_CUSTOMIZATION_FILE = path.join(NEXUSTAVERN_DIR, 'customization.json');
 export const NEXUSTAVERN_INDEX_CACHE_FILE = path.join(NEXUSTAVERN_DIR, 'index-cache.json');

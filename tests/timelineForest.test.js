@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseChatTitleAndBranch,
+  resolveChatDisplayTitle,
   resolvePreferredCharacterChatFile,
   buildTimelineForest,
   buildTimelineLayout,
@@ -159,5 +160,36 @@ describe('timelineForest — SillyTavern branch naming, tree topology & navigati
     assert.equal(vNeighbors.up?.fileName, 'Root.jsonl');
     assert.equal(vNeighbors.down?.fileName, 'Sub 1B.jsonl');
     assert.equal(vNeighbors.right?.fileName, 'Root - Branch #2.jsonl');
+  });
+
+  it('propagates custom timeline & branch titles across forest groups and display helpers', () => {
+    const chats = [
+      {
+        fileName: '2026-11-12@10h00m00s.jsonl',
+        customTimelineTitle: 'Moonlit Observatory',
+        customTitle: 'Opening Scene',
+        messageCount: 4,
+      },
+      {
+        fileName: '2026-11-12@10h00m00s - Branch #1.jsonl',
+        parentChat: '2026-11-12@10h00m00s.jsonl',
+        customTitle: '',
+        messageCount: 9,
+      },
+      {
+        fileName: '2026-11-12@10h00m00s - Branch #2.jsonl',
+        parentChat: '2026-11-12@10h00m00s.jsonl',
+        customTitle: 'Crimson Pact',
+        messageCount: 14,
+      },
+    ];
+
+    const forest = buildTimelineForest(chats);
+    assert.equal(forest.groups[0].title, 'Moonlit Observatory');
+    const b1 = forest.byFile.get('2026-11-12@10h00m00s - Branch #1.jsonl');
+    const b2 = forest.byFile.get('2026-11-12@10h00m00s - Branch #2.jsonl');
+    assert.equal(b1.timelineTitle, 'Moonlit Observatory');
+    assert.equal(resolveChatDisplayTitle(b1), 'Moonlit Observatory — Branch #1');
+    assert.equal(resolveChatDisplayTitle(b2), 'Crimson Pact');
   });
 });

@@ -21,6 +21,7 @@ export { Input, SearchInput, Textarea } from './atoms/Input/Input.jsx';
 export { Switch } from './atoms/Switch/Switch.jsx';
 export { Checkbox } from './atoms/Checkbox/Checkbox.jsx';
 export { ScrollIndicator } from './atoms/ScrollIndicator/ScrollIndicator.jsx';
+export { CornerResizeHandle } from './atoms/CornerResizeHandle/CornerResizeHandle.jsx';
 export { OverlayScrollArea } from './atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 export { PearlescentShader } from './atoms/PearlescentShader/PearlescentShader.jsx';
 export { AmbientStageLights } from './atoms/AmbientStageLights/AmbientStageLights.jsx';
@@ -128,6 +129,10 @@ export {
 export { ChatMessageCard } from './organisms/ChatMessageCard/ChatMessageCard.jsx';
 export { MultiSelectBar } from './organisms/MultiSelectBar/MultiSelectBar.jsx';
 export { TimelineBranchList } from './organisms/TimelineBranchList/TimelineBranchList.jsx';
+export { DuplicateBranchesModal } from './organisms/DuplicateBranchesModal/DuplicateBranchesModal.jsx';
+export { DeadEndCleanupModal } from './organisms/DeadEndCleanupModal/DeadEndCleanupModal.jsx';
+export { TitleGeneratorManager } from './organisms/TitleGeneratorManager/TitleGeneratorManager.jsx';
+export { ChatRenameModal } from './organisms/ChatRenameModal/ChatRenameModal.jsx';
 export {
   ASSISTANT_PREFILL_PROMPT_ID,
   buildAssistantPrefillPrompt,

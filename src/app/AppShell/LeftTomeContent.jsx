@@ -91,6 +91,10 @@ export function LeftTomeContent({
     handleImportCharacterChats: onImportCharacterChats,
     handleExportAllCharacterChats: onExportAllCharacterChats,
     handleDeleteAllCharacterChats: onDeleteAllCharacterChats,
+    handleInspectDuplicateChats: onRemoveDuplicateBranches,
+    handleInspectDeadEndChats: onCleanDeadEndBranches,
+    handleOpenRenameChatBranch: onRenameBranch,
+    handleOpenRenameTimeline: onRenameTimeline,
     chatBulkBusy,
   } = chat;
   return (
@@ -169,6 +173,10 @@ export function LeftTomeContent({
           onImportChats={onImportCharacterChats}
           onExportAllChats={onExportAllCharacterChats}
           onDeleteAllChats={onDeleteAllCharacterChats}
+          onRemoveDuplicateBranches={onRemoveDuplicateBranches}
+          onCleanDeadEndBranches={onCleanDeadEndBranches}
+          onRenameBranch={onRenameBranch}
+          onRenameTimeline={onRenameTimeline}
           busyBulkAction={chatBulkBusy}
         />
       )}

@@ -59,3 +59,8 @@ export {
   patchChatMetadata,
   replacePersonaInChat,
 } from './chatMutations.js';
+
+export {
+  deduplicateCharacterChats,
+  cleanDeadEndCharacterChats,
+} from './timelineOps.js';

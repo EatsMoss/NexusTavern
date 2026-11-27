@@ -68,12 +68,20 @@ export function MobileCompactTopBar({
   const isDemo = !scenario.hasActiveScenario || isDemoCardId(scenario.selectedCardId);
   const activeChatFile =
     chat.committedChatCardId === scenario.selectedCardId ? chat.activeChatFile : '';
+  const activeChatCustomTitle =
+    chat.committedChatCardId === scenario.selectedCardId
+      ? chat.activeChatDisplayTitle || ''
+      : '';
 
-  const chatSubtitle = formatMobileChatSubtitle({
+  const defaultChatSubtitle = formatMobileChatSubtitle({
     activeChatFile,
     hasActiveScenario: scenario.hasActiveScenario,
     isSwitchingScenario: chat.isSwitchingScenario,
   });
+  const chatSubtitle =
+    activeChatFile && activeChatCustomTitle && !chat.isSwitchingScenario
+      ? activeChatCustomTitle
+      : defaultChatSubtitle;
 
   const chatMenuItems = useMemo(
     () => [
@@ -83,6 +91,13 @@ export function MobileCompactTopBar({
         icon: 'comments',
         disabled: isDemo,
         onClick: onOpenChatBranches,
+      },
+      {
+        id: 'rename-chat',
+        label: 'Rename Active Chat...',
+        icon: 'edit',
+        disabled: Boolean(isDemo || !activeChatFile),
+        onClick: () => chat.handleOpenRenameChatBranch?.(activeChatFile),
       },
       {
         id: 'open-card',
@@ -120,6 +135,8 @@ export function MobileCompactTopBar({
     ],
     [
       isDemo,
+      activeChatFile,
+      chat,
       onOpenChatBranches,
       scenario.hasActiveScenario,
       onNavigateMobileTab,

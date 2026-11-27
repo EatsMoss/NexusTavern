@@ -1,0 +1,117 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — DUPLICATE BRANCHES MODAL ORGANISM (M3 SOLID SHEET)
+   ========================================================================== */
+
+.bb-dup-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bb-dup-modal__lead {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.bb-dup-modal__scroll {
+  max-height: 320px;
+}
+
+.bb-dup-modal__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.bb-dup-modal__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: var(--bb-control-radius, 8px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
+}
+
+.bb-dup-modal__keeper {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bb-dup-modal__file {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--bb-label-size);
+  font-weight: 600;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-dup-modal__meta {
+  flex-shrink: 0;
+  font-family: var(--bb-font-mono);
+  font-size: var(--bb-caption-size);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+}
+
+.bb-dup-modal__snippet {
+  font-size: var(--bb-caption-size);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-dup-modal__dups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+}
+
+.bb-dup-modal__dup-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bb-dup-modal__dup-icon {
+  color: var(--md-sys-color-error, #e57373);
+  flex-shrink: 0;
+}
+
+.bb-dup-modal__dup-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--bb-caption-size);
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-dup-modal__badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.bb-dup-modal__badge--keep {
+  background: color-mix(in srgb, var(--md-sys-color-primary, #6575b3) 18%, transparent);
+  color: var(--md-sys-color-primary, #8fa0e0);
+}
+
+.bb-dup-modal__badge--dup {
+  background: color-mix(in srgb, var(--md-sys-color-error, #e57373) 16%, transparent);
+  color: var(--md-sys-color-error, #ef9a9a);
+}

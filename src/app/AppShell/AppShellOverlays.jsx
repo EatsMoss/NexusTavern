@@ -11,6 +11,9 @@ import {
   ImageCropModal,
   UnsavedChangesModal,
   RemoteAccessModal,
+  DuplicateBranchesModal,
+  DeadEndCleanupModal,
+  ChatRenameModal,
   SplashScreen,
   OverlayScrollArea,
 } from '@ui/index.js';
@@ -32,6 +35,8 @@ export function AppShellOverlays({
   viewMode,
   boot,
   scenario,
+  chat,
+  titleGenerator,
   personasWs,
   apiHub,
   sheetDismiss,
@@ -603,6 +608,43 @@ export function AppShellOverlays({
       />
 
       <ImageCropModal {...(scenario.portraitCropModalProps || {})} />
+
+      <DuplicateBranchesModal
+        open={Boolean(chat?.duplicatePlanDialog)}
+        plan={chat?.duplicatePlanDialog || null}
+        busy={Boolean(chat?.deduplicating)}
+        onClose={() => !chat?.deduplicating && chat?.setDuplicatePlanDialog?.(null)}
+        onConfirm={() => chat?.handleConfirmRemoveDuplicates?.()}
+      />
+
+      <DeadEndCleanupModal
+        open={Boolean(chat?.deadEndPlanDialog)}
+        plan={chat?.deadEndPlanDialog || null}
+        busy={Boolean(chat?.cleaningDeadEnds)}
+        onClose={() => !chat?.cleaningDeadEnds && chat?.setDeadEndPlanDialog?.(null)}
+        onConfirm={(selectedFiles) => chat?.handleConfirmCleanDeadEnds?.(selectedFiles)}
+      />
+
+      <ChatRenameModal
+        open={Boolean(chat?.chatRenameDialog)}
+        target={chat?.chatRenameDialog || null}
+        aiEnabled={Boolean(titleGenerator?.enabled)}
+        saving={Boolean(chat?.savingChatRename)}
+        onGenerateTitle={
+          titleGenerator?.enabled
+            ? ({ kind, file, previousTitle }) =>
+                titleGenerator.generateTitle({
+                  avatar: scenario.selectedCardId,
+                  file,
+                  kind,
+                  previousTitle,
+                  isGroup: scenario.groups.some((g) => g.id === scenario.selectedCardId),
+                })
+            : null
+        }
+        onSave={(nextTitle) => chat?.handleSaveChatRename?.(nextTitle)}
+        onClose={() => !chat?.savingChatRename && chat?.setChatRenameDialog?.(null)}
+      />
 
       <SplashScreen
         open={bootSplashOpen}

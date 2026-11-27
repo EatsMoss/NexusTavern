@@ -18,6 +18,8 @@ import {
   branchCharacterChat,
   deleteCharacterChatFiles,
   deleteAllCharacterChats,
+  deduplicateCharacterChats,
+  cleanDeadEndCharacterChats,
   exportCharacterChatsZip,
   importCharacterChats,
 } from '../services/chatStore.js';
@@ -134,6 +136,68 @@ chatsRouter.post('/:avatar/branch', async (req, res) => {
       badges: [{ label: 'BRANCH', tone: 'accent' }],
     });
     res.json({ ok: true, elapsedMs, ...windowData });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+chatsRouter.post('/:avatar/deduplicate', async (req, res) => {
+  try {
+    const startMs = performance.now();
+    const { dryRun = false, rootFile = null, activeChatFile = '' } = req.body || {};
+    const result = await deduplicateCharacterChats(req.params.avatar, {
+      dryRun: Boolean(dryRun),
+      rootFile: rootFile || null,
+      activeChatFile: activeChatFile || '',
+    });
+    const elapsedMs = Number((performance.now() - startMs).toFixed(2));
+    if (!dryRun && result.duplicateCount > 0) {
+      recordConsoleLog({
+        category: 'change',
+        level: 'info',
+        scope: 'Timeline',
+        title: `Removed ${result.duplicateCount} duplicate branch(es)`,
+        summary: `${req.params.avatar}: deleted ${result.deleted.join(', ')}${
+          result.reparentedCount > 0 ? ` • reparented ${result.reparentedCount} child branch(es)` : ''
+        }`,
+      });
+    }
+    res.json({ ok: true, elapsedMs, ...result });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+chatsRouter.post('/:avatar/dead-ends', async (req, res) => {
+  try {
+    const startMs = performance.now();
+    const {
+      dryRun = true,
+      rootFile = null,
+      activeChatFile = '',
+      maxNewMessages = 2,
+      minAgeDays = 7,
+      filesToDelete = null,
+    } = req.body || {};
+    const result = await cleanDeadEndCharacterChats(req.params.avatar, {
+      dryRun: Boolean(dryRun),
+      rootFile: rootFile || null,
+      activeChatFile: activeChatFile || '',
+      maxNewMessages: Number(maxNewMessages ?? 2),
+      minAgeDays: Number(minAgeDays ?? 7),
+      filesToDelete: Array.isArray(filesToDelete) ? filesToDelete : null,
+    });
+    const elapsedMs = Number((performance.now() - startMs).toFixed(2));
+    if (!dryRun && result.deletedCount > 0) {
+      recordConsoleLog({
+        category: 'change',
+        level: 'info',
+        scope: 'Timeline',
+        title: `Cleaned ${result.deletedCount} dead-end branch(es)`,
+        summary: `${req.params.avatar}: deleted ${result.deleted.join(', ')}`,
+      });
+    }
+    res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }

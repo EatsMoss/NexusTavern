@@ -39,6 +39,7 @@ import {
   BrandLogo,
   BranchSplitVisual,
   TimelineEnterVisual,
+  CornerResizeHandle,
   ProgressIndicator,
   TypingDots,
   Skeleton,
@@ -112,6 +113,7 @@ export function AtomsMoleculesShowcase() {
   const [minP, setMinP] = useState(0.08);
   const [contextTokens, setContextTokens] = useState(16384);
   const [favPinned, setFavPinned] = useState(true);
+  const [demoCornerBox, setDemoCornerBox] = useState({ width: 224, height: 112 });
   const scrollDemoRef = useRef(null);
 
   // Step 4.2.2 — character gallery kit demo state
@@ -2167,6 +2169,44 @@ export function AtomsMoleculesShowcase() {
                 onToggle={setStreamingEnabled}
               />
             </SettingsExpander>
+          </SettingsGroup>
+
+          <SettingsGroup title="M3 CornerResizeHandle (Floating Minimap & Card Grip)" icon="expand">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 4px 4px' }}>
+              <div
+                style={{
+                  position: 'relative',
+                  width: `${demoCornerBox.width}px`,
+                  height: `${demoCornerBox.height}px`,
+                  borderRadius: 'var(--bb-control-radius, 8px)',
+                  border: '1px solid var(--bb-page-border-subtle)',
+                  background: 'var(--bb-sheet-bg)',
+                  boxShadow: 'var(--md-sys-elevation-2)',
+                  padding: '8px 12px 8px 18px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <CornerResizeHandle
+                  corner="top-left"
+                  width={demoCornerBox.width}
+                  height={demoCornerBox.height}
+                  minWidth={176}
+                  maxWidth={420}
+                  minHeight={84}
+                  maxHeight={240}
+                  onResize={setDemoCornerBox}
+                  onReset={() => setDemoCornerBox({ width: 224, height: 112 })}
+                />
+                <span className="bb-caption-text" style={{ fontWeight: 600 }}>
+                  Drag top-left grip (or double-click to reset)
+                </span>
+                <span className="bb-caption-text" style={{ fontFamily: 'var(--bb-font-mono)' }}>
+                  {demoCornerBox.width} × {demoCornerBox.height} px
+                </span>
+              </div>
+            </div>
           </SettingsGroup>
         </div>
       </FolderCard>

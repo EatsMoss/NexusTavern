@@ -13,6 +13,8 @@ import {
   branchCharacterChat,
   deleteCharacterChats,
   deleteAllCharacterChats,
+  deduplicateCharacterChats,
+  cleanDeadEndCharacterChats,
   downloadCharacterChatsZip,
   importCharacterChats,
   uploadChatAttachments,
@@ -27,6 +29,7 @@ import {
 import {
   buildTimelineForest,
   parseChatTitleAndBranch,
+  resolveChatDisplayTitle,
   resolvePreferredCharacterChatFile,
 } from '@core/chats/timelineForest.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
@@ -145,6 +148,12 @@ export function useChatWorkspace({
   });
   const [loadingChat, setLoadingChat] = useState(false);
   const [chatBulkBusy, setChatBulkBusy] = useState(false);
+  const [duplicatePlanDialog, setDuplicatePlanDialog] = useState(null);
+  const [deduplicating, setDeduplicating] = useState(false);
+  const [deadEndPlanDialog, setDeadEndPlanDialog] = useState(null);
+  const [cleaningDeadEnds, setCleaningDeadEnds] = useState(false);
+  const [chatRenameDialog, setChatRenameDialog] = useState(null);
+  const [savingChatRename, setSavingChatRename] = useState(false);
   const [messages, setMessages] = useState([]);
 
   const loadedSessionRef = useRef({ cardId: null, chatFile: null });
@@ -1109,6 +1118,251 @@ export function useChatWorkspace({
       setTimelinesOpen,
       forgetDeletedCharacterChats,
       recordSessionPointer,
+      patchCardChatSummary,
+      pushToast,
+    ],
+  );
+
+  const handleInspectDuplicateChats = useCallback(
+    async ({ rootFile = null, scopeTitle = '' } = {}) => {
+      if (!selectedCardId || isDemoCardId(selectedCardId) || chatBulkBusy || deduplicating) {
+        return;
+      }
+      setChatBulkBusy(true);
+      try {
+        const res = await deduplicateCharacterChats(selectedCardId, {
+          dryRun: true,
+          rootFile: rootFile || null,
+          activeChatFile,
+        });
+        const count = Number(res?.duplicateCount) || 0;
+        if (count === 0) {
+          pushToast({
+            variant: 'info',
+            icon: 'check',
+            message: scopeTitle
+              ? `No duplicate branches in "${scopeTitle}"`
+              : 'No duplicate branches found — every chat is unique',
+          });
+          return;
+        }
+        setDuplicatePlanDialog({
+          ...res,
+          rootFile: rootFile || null,
+          scopeTitle: scopeTitle || '',
+        });
+      } catch (err) {
+        pushToast({
+          variant: 'error',
+          message: err?.message || 'Failed to inspect duplicate branches',
+        });
+      } finally {
+        setChatBulkBusy(false);
+      }
+    },
+    [selectedCardId, activeChatFile, chatBulkBusy, deduplicating, pushToast],
+  );
+
+  const handleConfirmRemoveDuplicates = useCallback(async () => {
+    if (
+      !duplicatePlanDialog ||
+      !selectedCardId ||
+      isDemoCardId(selectedCardId) ||
+      deduplicating
+    ) {
+      return;
+    }
+    setDeduplicating(true);
+    try {
+      const res = await deduplicateCharacterChats(selectedCardId, {
+        dryRun: false,
+        rootFile: duplicatePlanDialog.rootFile || null,
+        activeChatFile,
+      });
+      const deletedList = Array.isArray(res?.deleted) ? res.deleted : [];
+      if (deletedList.length > 0) {
+        forgetDeletedCharacterChats(selectedCardId, deletedList);
+      }
+      const files = Array.isArray(res?.chats) ? res.chats : [];
+      setChatFiles(files);
+      setTimelineChats(files);
+      setChatListMeta({
+        totalChats: res?.totalChats ?? files.length,
+        hasMore: false,
+        nextOffset: files.length,
+        loadingMore: false,
+      });
+
+      let nextActiveChatFile = activeChatFile;
+      if (deletedList.includes(activeChatFile)) {
+        const fallbackTarget =
+          res?.replacementActiveFile ||
+          resolvePreferredCharacterChatFile(files, {
+            cardChat: activeCardFull?.chat || '',
+          });
+        if (fallbackTarget) {
+          nextActiveChatFile = fallbackTarget;
+          await openChatFileWindow(selectedCardId, fallbackTarget, { force: true });
+        } else {
+          nextActiveChatFile = '';
+          loadedSessionRef.current = { cardId: selectedCardId, chatFile: '' };
+          setActiveChatFile('');
+          setMessages([]);
+          recordSessionPointer(selectedCardId, '', { clearCharacterChat: true });
+        }
+      }
+
+      patchCardChatSummary(
+        selectedCardId,
+        deriveCardChatSummaryPatch({
+          chatsCount: res?.totalChats ?? files.length,
+          chats: files,
+          activeChatFile: nextActiveChatFile,
+        }),
+      );
+
+      setDuplicatePlanDialog(null);
+      const removedCount = Number(res?.duplicateCount) || deletedList.length;
+      pushToast({
+        variant: 'success',
+        icon: 'deduplicate',
+        message: `Removed ${removedCount} duplicate ${removedCount === 1 ? 'branch' : 'branches'}`,
+      });
+    } catch (err) {
+      pushToast({
+        variant: 'error',
+        message: err?.message || 'Failed to remove duplicate branches',
+      });
+    } finally {
+      setDeduplicating(false);
+    }
+  }, [
+    duplicatePlanDialog,
+    selectedCardId,
+    activeChatFile,
+    activeCardFull?.chat,
+    deduplicating,
+    forgetDeletedCharacterChats,
+    openChatFileWindow,
+    recordSessionPointer,
+    patchCardChatSummary,
+    pushToast,
+  ]);
+
+  const handleInspectDeadEndChats = useCallback(
+    async ({ rootFile = null, scopeTitle = '' } = {}) => {
+      if (
+        !selectedCardId ||
+        isDemoCardId(selectedCardId) ||
+        chatBulkBusy ||
+        cleaningDeadEnds
+      ) {
+        return;
+      }
+      setChatBulkBusy(true);
+      try {
+        const res = await cleanDeadEndCharacterChats(selectedCardId, {
+          dryRun: true,
+          rootFile: rootFile || null,
+          activeChatFile,
+        });
+        const allLeafCandidates = Array.isArray(res?.candidates) ? res.candidates : [];
+        // Even if default (>=7d, <=2 new) has 0 matches, open modal if any <=4-new leaf exists so user can adjust age/count filters!
+        const hasAnyLowMessageLeaf = allLeafCandidates.some(
+          (c) => Number(c?.newMessagesCount ?? 99) <= 4,
+        );
+        if (!hasAnyLowMessageLeaf) {
+          pushToast({
+            variant: 'info',
+            icon: 'check',
+            message: scopeTitle
+              ? `No dead-end leaf branches found in "${scopeTitle}"`
+              : 'No dead-end leaf branches found',
+          });
+          return;
+        }
+        setDeadEndPlanDialog({
+          ...res,
+          rootFile: rootFile || null,
+          scopeTitle: scopeTitle || '',
+        });
+      } catch (err) {
+        pushToast({
+          variant: 'error',
+          message: err?.message || 'Failed to inspect dead-end branches',
+        });
+      } finally {
+        setChatBulkBusy(false);
+      }
+    },
+    [selectedCardId, activeChatFile, chatBulkBusy, cleaningDeadEnds, pushToast],
+  );
+
+  const handleConfirmCleanDeadEnds = useCallback(
+    async (filesToDelete = []) => {
+      if (
+        !deadEndPlanDialog ||
+        !selectedCardId ||
+        isDemoCardId(selectedCardId) ||
+        cleaningDeadEnds ||
+        !Array.isArray(filesToDelete) ||
+        filesToDelete.length === 0
+      ) {
+        return;
+      }
+      setCleaningDeadEnds(true);
+      try {
+        const res = await cleanDeadEndCharacterChats(selectedCardId, {
+          dryRun: false,
+          rootFile: deadEndPlanDialog.rootFile || null,
+          activeChatFile,
+          filesToDelete,
+        });
+        const deletedList = Array.isArray(res?.deleted) ? res.deleted : [];
+        if (deletedList.length > 0) {
+          forgetDeletedCharacterChats(selectedCardId, deletedList);
+        }
+        const files = Array.isArray(res?.chats) ? res.chats : [];
+        setChatFiles(files);
+        setTimelineChats(files);
+        setChatListMeta({
+          totalChats: res?.totalChats ?? files.length,
+          hasMore: false,
+          nextOffset: files.length,
+          loadingMore: false,
+        });
+
+        patchCardChatSummary(
+          selectedCardId,
+          deriveCardChatSummaryPatch({
+            chatsCount: res?.totalChats ?? files.length,
+            chats: files,
+            activeChatFile,
+          }),
+        );
+
+        setDeadEndPlanDialog(null);
+        const count = Number(res?.deletedCount) || deletedList.length;
+        pushToast({
+          variant: 'success',
+          icon: 'cleanBranches',
+          message: `Cleaned ${count} dead-end ${count === 1 ? 'branch' : 'branches'}`,
+        });
+      } catch (err) {
+        pushToast({
+          variant: 'error',
+          message: err?.message || 'Failed to clean dead-end branches',
+        });
+      } finally {
+        setCleaningDeadEnds(false);
+      }
+    },
+    [
+      deadEndPlanDialog,
+      selectedCardId,
+      activeChatFile,
+      cleaningDeadEnds,
+      forgetDeletedCharacterChats,
       patchCardChatSummary,
       pushToast,
     ],
@@ -2112,6 +2366,137 @@ export function useChatWorkspace({
     [activeTimelineChats],
   );
 
+  const activeChatNode = useMemo(
+    () => (activeChatFile ? timelineForest.byFile.get(activeChatFile) || null : null),
+    [timelineForest, activeChatFile],
+  );
+
+  const activeChatDisplayTitle = useMemo(
+    () => (activeChatFile ? resolveChatDisplayTitle(activeChatNode, activeChatFile) : ''),
+    [activeChatNode, activeChatFile],
+  );
+
+  const handleOpenRenameChatBranch = useCallback(
+    (fileName = null) => {
+      if (!selectedCardId || isDemoCardId(selectedCardId)) return;
+      const targetFile = fileName || activeChatFile;
+      if (!targetFile) return;
+
+      const node = timelineForest.byFile.get(targetFile) || null;
+      const parsed = parseChatTitleAndBranch(targetFile);
+      const defaultTitle = parsed.branchLabel
+        ? `${node?.timelineTitle || parsed.baseTitle} — ${parsed.branchLabel}`
+        : parsed.baseTitle;
+      const customTitle = String(node?.customTitle || '').trim();
+
+      setChatRenameDialog({
+        kind: 'branch',
+        targetFile,
+        contextFile: targetFile,
+        currentTitle: customTitle || defaultTitle,
+        defaultTitle,
+        hasCustomTitle: Boolean(customTitle),
+      });
+    },
+    [selectedCardId, activeChatFile, timelineForest],
+  );
+
+  const handleOpenRenameTimeline = useCallback(
+    (rootFile = null) => {
+      if (!selectedCardId || isDemoCardId(selectedCardId)) return;
+      const resolvedRoot =
+        rootFile ||
+        activeChatNode?.rootFile ||
+        activeChatFile;
+      if (!resolvedRoot) return;
+
+      const group = timelineForest.groups.find((g) => g.rootFile === resolvedRoot) || null;
+      const rootNode = group?.rootNode || timelineForest.byFile.get(resolvedRoot) || null;
+      const parsed = parseChatTitleAndBranch(resolvedRoot);
+      const defaultTitle = group?.defaultTitle || parsed.baseTitle;
+      const customTl = String(
+        group?.customTimelineTitle || rootNode?.customTimelineTitle || '',
+      ).trim();
+
+      // Use the active chat in this timeline (or freshest leaf) as context when generating a timeline title
+      const contextFile =
+        (activeChatNode?.rootFile === resolvedRoot && activeChatFile) ||
+        group?.leafNodes?.[0]?.fileName ||
+        resolvedRoot;
+
+      setChatRenameDialog({
+        kind: 'timeline',
+        targetFile: resolvedRoot,
+        contextFile,
+        currentTitle: customTl || defaultTitle,
+        defaultTitle,
+        hasCustomTitle: Boolean(customTl),
+      });
+    },
+    [selectedCardId, activeChatNode, activeChatFile, timelineForest],
+  );
+
+  const handleSaveChatRename = useCallback(
+    async (rawNextTitle = '') => {
+      if (!chatRenameDialog || !selectedCardId || isDemoCardId(selectedCardId) || savingChatRename) {
+        return;
+      }
+      const trimmed = String(rawNextTitle ?? '').trim();
+      const isResetOrSameAsDefault =
+        !trimmed || trimmed === chatRenameDialog.defaultTitle;
+      const valueToPersist = isResetOrSameAsDefault ? null : trimmed;
+      const metaKey =
+        chatRenameDialog.kind === 'timeline' ? 'timeline_title' : 'chat_title';
+
+      const isGroup = groups.some((g) => g.id === selectedCardId);
+
+      setSavingChatRename(true);
+      try {
+        await updateChatMetadata(
+          selectedCardId,
+          chatRenameDialog.targetFile,
+          { [metaKey]: valueToPersist },
+          isGroup,
+        );
+
+        const nextValueStr = valueToPersist || '';
+        const applyLocalPatch = (list) =>
+          Array.isArray(list)
+            ? list.map((item) =>
+                item.fileName === chatRenameDialog.targetFile
+                  ? {
+                      ...item,
+                      ...(metaKey === 'timeline_title'
+                        ? { customTimelineTitle: nextValueStr }
+                        : { customTitle: nextValueStr }),
+                    }
+                  : item,
+              )
+            : list;
+
+        setChatFiles(applyLocalPatch);
+        setTimelineChats(applyLocalPatch);
+        setChatRenameDialog(null);
+
+        pushToast({
+          variant: 'success',
+          icon: 'edit',
+          message: valueToPersist
+            ? `Renamed ${chatRenameDialog.kind === 'timeline' ? 'timeline' : 'branch'} to "${valueToPersist}"`
+            : `Restored default ${chatRenameDialog.kind === 'timeline' ? 'timeline' : 'branch'} title`,
+        });
+      } catch (err) {
+        pushToast({
+          variant: 'error',
+          message: err?.message || 'Failed to save title',
+        });
+      } finally {
+        setSavingChatRename(false);
+      }
+    },
+    [chatRenameDialog, selectedCardId, savingChatRename, groups, pushToast],
+  );
+
   return {
     committedChatCardId,
     loadingCardAndChats,
@@ -2122,6 +2507,7 @@ export function useChatWorkspace({
     setChatFiles,
     chatListMeta,
     activeChatFile,
+    activeChatDisplayTitle,
     timelineChats,
     timelineForest,
     setTimelineChats,
@@ -2162,6 +2548,22 @@ export function useChatWorkspace({
     handleExportAllCharacterChats,
     handleImportCharacterChats,
     handleDeleteAllCharacterChats,
+    handleInspectDuplicateChats,
+    handleConfirmRemoveDuplicates,
+    duplicatePlanDialog,
+    setDuplicatePlanDialog,
+    deduplicating,
+    handleInspectDeadEndChats,
+    handleConfirmCleanDeadEnds,
+    deadEndPlanDialog,
+    setDeadEndPlanDialog,
+    cleaningDeadEnds,
+    chatRenameDialog,
+    setChatRenameDialog,
+    savingChatRename,
+    handleOpenRenameChatBranch,
+    handleOpenRenameTimeline,
+    handleSaveChatRename,
     handleCreateNewChat,
     handleStopGeneration,
     stableHandleSwipeMessage,

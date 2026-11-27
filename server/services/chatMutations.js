@@ -839,11 +839,17 @@ export async function branchCharacterChat(avatarOrFolder, sourceFileName, option
   const sourceSlice =
     totalCount === 0 ? [] : parsed.messages.slice(0, forkMesIdx + 1);
 
+  const {
+    chat_title: _dropParentChatTitle,
+    timeline_title: _dropParentTimelineTitle,
+    ...inheritedChatMetadata
+  } = parsed.header?.chat_metadata || {};
+
   const newFilePath = path.join(dirPath, newFileName);
   const newHeader = {
     ...(parsed.header || {}),
     chat_metadata: {
-      ...(parsed.header?.chat_metadata || {}),
+      ...inheritedChatMetadata,
       main_chat: sourceStem,
       bbFork: {
         parent: sourceStem,

@@ -45,6 +45,8 @@ export function TopBar({
   leftTomeInset = 0,
   rightTomeInset = 0,
   chatTitle = '',
+  canRenameChat = false,
+  onRenameChat = null,
   participants = [],
   chatListOpen = false,
   onToggleChatList,
@@ -127,24 +129,37 @@ export function TopBar({
               Back to Chat
             </Button>
           ) : (
-            <button
-              type="button"
-              className={`bb-top-back-btn ${displayTitle ? 'has-title' : ''}`.trim()}
-              title={backButtonTooltip}
-              aria-label={backButtonTooltip}
-              aria-expanded={false}
-              onClick={onToggleChatList}
-            >
-              <AvatarStack
-                items={resolvedParticipants}
-                size={24}
-                overlap={0.35}
-                className="bb-top-back-avatars"
-              />
-              {displayTitle && (
-                <span className="bb-top-back-title">{displayTitle}</span>
+            <div className="bb-top-title-group">
+              <button
+                type="button"
+                className={`bb-top-back-btn ${displayTitle ? 'has-title' : ''}`.trim()}
+                title={backButtonTooltip}
+                aria-label={backButtonTooltip}
+                aria-expanded={false}
+                onClick={onToggleChatList}
+              >
+                <AvatarStack
+                  items={resolvedParticipants}
+                  size={24}
+                  overlap={0.35}
+                  className="bb-top-back-avatars"
+                />
+                {displayTitle && (
+                  <span className="bb-top-back-title">{displayTitle}</span>
+                )}
+              </button>
+              {canRenameChat && onRenameChat && (
+                <button
+                  type="button"
+                  className="bb-top-rename-btn"
+                  title="Rename current chat"
+                  aria-label="Rename current chat"
+                  onClick={onRenameChat}
+                >
+                  <Icon name="edit" size={13} />
+                </button>
               )}
-            </button>
+            </div>
           )}
         </div>
       )}

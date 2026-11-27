@@ -18,9 +18,9 @@ import './TimelineBranchList.css';
 
 function nodeMatchesQuery(node, q) {
   if (!q) return true;
-  const hay = `${node.fileName || ''} ${node.baseTitle || ''} ${node.branchLabel || ''} ${
-    node.lastPreview || ''
-  } ${node.personaName || ''}`.toLowerCase();
+  const hay = `${node.fileName || ''} ${node.customTitle || ''} ${node.timelineTitle || ''} ${
+    node.baseTitle || ''
+  } ${node.branchLabel || ''} ${node.lastPreview || ''} ${node.personaName || ''}`.toLowerCase();
   return hay.includes(q);
 }
 
@@ -52,6 +52,10 @@ export function TimelineBranchList({
   onImportChats,
   onExportAllChats,
   onDeleteAllChats,
+  onRemoveDuplicateBranches,
+  onCleanDeadEndBranches,
+  onRenameBranch,
+  onRenameTimeline,
   busyBulkAction = false,
 }) {
   const { isMobile } = useViewport();
@@ -207,6 +211,7 @@ export function TimelineBranchList({
     onFocusNodeOnTree,
     onSelectChatFile,
     onBranchChatFile,
+    onRenameBranch,
     handleToggleMultiSelectFile,
   };
 
@@ -237,6 +242,10 @@ export function TimelineBranchList({
 
   const handleRowBranchStable = useCallback((fileName) => {
     latestRowActionsRef.current.onBranchChatFile?.(fileName);
+  }, []);
+
+  const handleRowRenameStable = useCallback((fileName) => {
+    latestRowActionsRef.current.onRenameBranch?.(fileName);
   }, []);
 
   const handleRowStartSelectStable = useCallback((fileName) => {
@@ -429,6 +438,23 @@ export function TimelineBranchList({
         onClick: () => onExportAllChats?.(),
       },
       {
+        id: 'remove-duplicate-branches',
+        label: 'Remove Duplicate Branches',
+        icon: 'deduplicate',
+        disabled: Boolean(totalChatFilesCount < 2 || busyBulkAction || loadingChat),
+        hidden: !onRemoveDuplicateBranches,
+        onClick: () => onRemoveDuplicateBranches?.({ rootFile: null }),
+      },
+      {
+        id: 'clean-dead-end-branches',
+        label: 'Clean Dead-End Branches',
+        icon: 'cleanBranches',
+        disabled: Boolean(totalChatFilesCount < 2 || busyBulkAction || loadingChat),
+        hidden: !onCleanDeadEndBranches,
+        onClick: () => onCleanDeadEndBranches?.({ rootFile: null }),
+      },
+      { id: 'div-danger-all', divider: true, hidden: !onDeleteAllChats },
+      {
         id: 'delete-all-chats',
         label:
           totalChatFilesCount > 0
@@ -451,6 +477,8 @@ export function TimelineBranchList({
       onImportChats,
       onExportAllChats,
       onDeleteAllChats,
+      onRemoveDuplicateBranches,
+      onCleanDeadEndBranches,
       totalChatFilesCount,
     ],
   );
@@ -602,6 +630,13 @@ export function TimelineBranchList({
 
               const getGroupKebabItems = () => [
                 {
+                  id: 'rename-timeline',
+                  label: 'Rename Timeline',
+                  icon: 'edit',
+                  hidden: !onRenameTimeline,
+                  onClick: () => onRenameTimeline?.(grp.rootFile),
+                },
+                {
                   id: 'focus-tree',
                   label: 'Show in Timelines',
                   icon: 'timeline',
@@ -623,6 +658,31 @@ export function TimelineBranchList({
                     setSelectedFiles((prev) => Array.from(new Set([...prev, ...leafNames])));
                   },
                 },
+                {
+                  id: 'remove-group-duplicates',
+                  label: 'Remove Duplicate Branches',
+                  icon: 'deduplicate',
+                  disabled: Boolean(grp.totalChats < 2 || busyBulkAction || loadingChat),
+                  hidden: !onRemoveDuplicateBranches,
+                  onClick: () =>
+                    onRemoveDuplicateBranches?.({
+                      rootFile: grp.rootFile,
+                      scopeTitle: grp.title,
+                    }),
+                },
+                {
+                  id: 'clean-group-dead-ends',
+                  label: 'Clean Dead-End Branches',
+                  icon: 'cleanBranches',
+                  disabled: Boolean(grp.totalChats < 2 || busyBulkAction || loadingChat),
+                  hidden: !onCleanDeadEndBranches,
+                  onClick: () =>
+                    onCleanDeadEndBranches?.({
+                      rootFile: grp.rootFile,
+                      scopeTitle: grp.title,
+                    }),
+                },
+                { id: 'div-group-danger', divider: true },
                 {
                   id: 'delete-timeline',
                   label:
@@ -673,6 +733,19 @@ export function TimelineBranchList({
                       className="bb-tl-group-card__chevron"
                     />
                     <div className="bb-tl-group-card__actions">
+                      {!isMobile && onRenameTimeline && (
+                        <Button
+                          variant="b2"
+                          size="sm"
+                          icon="edit"
+                          title="Rename timeline"
+                          aria-label={`Rename timeline ${grp.title}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onRenameTimeline(grp.rootFile);
+                          }}
+                        />
+                      )}
                       <KebabMenu
                         size="sm"
                         title="Timeline actions"
@@ -712,6 +785,7 @@ export function TimelineBranchList({
                           onRowDoubleClick={handleRowDoubleClickStable}
                           onRowEnterKey={handleRowEnterKeyStable}
                           onBranchChat={handleRowBranchStable}
+                          onRenameBranch={onRenameBranch ? handleRowRenameStable : null}
                           onStartSelectBranch={handleRowStartSelectStable}
                           onRequestDeleteBranch={handleRowRequestDeleteStable}
                         />

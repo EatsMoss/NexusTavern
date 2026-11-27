@@ -110,6 +110,10 @@ export function MobileChatBranchesSheet({
           onImportChats={chat.handleImportCharacterChats}
           onExportAllChats={chat.handleExportAllCharacterChats}
           onDeleteAllChats={chat.handleDeleteAllCharacterChats}
+          onRemoveDuplicateBranches={chat.handleInspectDuplicateChats}
+          onCleanDeadEndBranches={chat.handleInspectDeadEndChats}
+          onRenameBranch={chat.handleOpenRenameChatBranch}
+          onRenameTimeline={chat.handleOpenRenameTimeline}
           busyBulkAction={chat.chatBulkBusy}
         />
       </div>

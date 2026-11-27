@@ -34,6 +34,11 @@
   justify-content: space-between;
   gap: 6px;
   min-width: 0;
+  padding-left: 13px;
+}
+
+.bb-tl-minimap.is-collapsed .bb-tl-minimap__header {
+  padding-left: 0;
 }
 
 .bb-tl-minimap__title {

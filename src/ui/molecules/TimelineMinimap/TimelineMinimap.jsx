@@ -9,7 +9,49 @@ import React, {
 } from 'react';
 import { familyColorFor } from '@core/chats/timelineForest.js';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { CornerResizeHandle } from '../../atoms/CornerResizeHandle/CornerResizeHandle.jsx';
+import {
+  MINIMAP_DEFAULT_WIDTH,
+  MINIMAP_MIN_WIDTH,
+  MINIMAP_MIN_STAGE_HEIGHT,
+  MINIMAP_CHROME_PAD_Y,
+  resolveClampedMinimapDimensions,
+} from '../../atoms/CornerResizeHandle/cornerResizeMath.js';
 import './TimelineMinimap.css';
+
+const MINIMAP_SIZE_STORAGE_KEY = 'bb_tl_minimap_size_v1';
+
+function readStoredMinimapSize() {
+  if (typeof window === 'undefined') {
+    return { width: MINIMAP_DEFAULT_WIDTH, stageHeight: null };
+  }
+  try {
+    const raw = window.localStorage.getItem(MINIMAP_SIZE_STORAGE_KEY);
+    if (!raw) return { width: MINIMAP_DEFAULT_WIDTH, stageHeight: null };
+    const parsed = JSON.parse(raw);
+    const w = Number(parsed?.width);
+    const sh = parsed?.stageHeight === null ? null : Number(parsed?.stageHeight);
+    return {
+      width: Number.isFinite(w) && w > 0 ? w : MINIMAP_DEFAULT_WIDTH,
+      stageHeight: sh !== null && Number.isFinite(sh) && sh > 0 ? sh : null,
+    };
+  } catch {
+    return { width: MINIMAP_DEFAULT_WIDTH, stageHeight: null };
+  }
+}
+
+function writeStoredMinimapSize(nextSize) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!nextSize || (nextSize.width === MINIMAP_DEFAULT_WIDTH && nextSize.stageHeight === null)) {
+      window.localStorage.removeItem(MINIMAP_SIZE_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(MINIMAP_SIZE_STORAGE_KEY, JSON.stringify(nextSize));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 /**
  * TimelineMinimap — M3 overview frame displaying simplified color-coded branching
@@ -39,15 +81,49 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
   const svgRef = useRef(null);
   const [hoveredRootFile, setHoveredRootFile] = useState('');
   const [collapsed, setCollapsed] = useState(false);
+  const [customSize, setCustomSize] = useState(readStoredMinimapSize);
 
   const worldW = Math.max(400, layout?.bounds?.w || 400);
   const worldH = Math.max(240, layout?.bounds?.h || 240);
 
-  const stageW = 186;
-  const stageH = useMemo(() => {
-    const rawH = Math.round((worldH / worldW) * stageW);
-    return Math.max(78, Math.min(142, rawH));
-  }, [worldW, worldH]);
+  const dims = useMemo(
+    () =>
+      resolveClampedMinimapDimensions({
+        width: customSize.width,
+        stageHeight: customSize.stageHeight,
+        worldW,
+        worldH,
+        viewportWidth,
+        viewportHeight,
+      }),
+    [customSize.width, customSize.stageHeight, worldW, worldH, viewportWidth, viewportHeight],
+  );
+
+  const stageW = dims.stageW;
+  const stageH = dims.stageH;
+
+  const handleResizeMinimap = useCallback((nextBox) => {
+    const next = {
+      width: nextBox.width,
+      stageHeight: nextBox.height,
+    };
+    setCustomSize(next);
+  }, []);
+
+  const handleResizeMinimapEnd = useCallback((nextBox) => {
+    const next = {
+      width: nextBox.width,
+      stageHeight: nextBox.height,
+    };
+    setCustomSize(next);
+    writeStoredMinimapSize(next);
+  }, []);
+
+  const handleResetMinimapSize = useCallback(() => {
+    const resetVal = { width: MINIMAP_DEFAULT_WIDTH, stageHeight: null };
+    setCustomSize(resetVal);
+    writeStoredMinimapSize(resetVal);
+  }, []);
 
   const projection = useMemo(() => {
     const pad = 8;
@@ -80,7 +156,7 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
           rootFile: key,
           familyIndex: n.familyIndex || 0,
           color: familyColorFor(n.familyIndex || 0),
-          title: n.baseTitle || key.replace(/\.jsonl$/i, ''),
+          title: n.timelineTitle || n.baseTitle || key.replace(/\.jsonl$/i, ''),
           nodes: [],
           edges: [],
           minX: Infinity,
@@ -173,9 +249,30 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
   return (
     <aside
       className={`bb-tl-minimap ${collapsed ? 'is-collapsed' : ''}`.trim()}
+      style={collapsed ? undefined : { width: `${dims.width}px` }}
       aria-label="Timeline Overview Map"
       onPointerDown={(e) => e.stopPropagation()}
     >
+      {!collapsed && (
+        <CornerResizeHandle
+          corner="top-left"
+          width={dims.width}
+          height={dims.stageH}
+          minWidth={MINIMAP_MIN_WIDTH}
+          maxWidth={dims.maxWidth}
+          minHeight={MINIMAP_MIN_STAGE_HEIGHT}
+          maxHeight={dims.maxStageHeight}
+          formatReadout={({ width: w, height: h }) =>
+            `${Math.round(w)} × ${Math.round(h + MINIMAP_CHROME_PAD_Y)} px`
+          }
+          title="Drag corner to resize overview map • Double-click to reset size"
+          ariaLabel="Resize timeline overview map"
+          onResize={handleResizeMinimap}
+          onResizeEnd={handleResizeMinimapEnd}
+          onReset={handleResetMinimapSize}
+        />
+      )}
+
       <div className="bb-tl-minimap__header">
         <span className="bb-tl-minimap__title">
           {hoveredFam ? (

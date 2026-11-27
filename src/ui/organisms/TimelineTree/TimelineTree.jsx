@@ -31,6 +31,7 @@ import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { PearlescentShader } from '../../atoms/PearlescentShader/PearlescentShader.jsx';
 import { AvatarStack } from '../../molecules/AvatarStack/AvatarStack.jsx';
+import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import {
   FloatingPalette,
   FloatingPaletteButton,
@@ -39,6 +40,7 @@ import {
 } from '../../molecules/FloatingPalette/FloatingPalette.jsx';
 import { TimelineMinimap } from '../../molecules/TimelineMinimap/TimelineMinimap.jsx';
 import { BottomSheet } from '../BottomSheet/BottomSheet.jsx';
+import { Modal } from '../Modal/Modal.jsx';
 import { ChatMessageCard } from '../ChatMessageCard/ChatMessageCard.jsx';
 import './TimelineTree.css';
 
@@ -104,6 +106,7 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
   defaultPersonaAvatarUrl,
   onClickNode,
   onDoubleClickNode,
+  getNodeMenuItems,
 }) {
   const famColor = familyColorFor(node.familyIndex);
   const msgCount = typeof node.messageCount === 'number' ? node.messageCount : 0;
@@ -171,9 +174,20 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
             <span className="bb-tl-node__root-pill">Main</span>
           )}
           {isCurrent && <span className="bb-tl-node__active-dot">Active</span>}
+          {getNodeMenuItems && (
+            <div className="bb-tl-node__actions">
+              <KebabMenu
+                size="sm"
+                title="Branch & timeline actions"
+                getItems={() => getNodeMenuItems(node)}
+              />
+            </div>
+          )}
         </div>
 
-        <div className="bb-tl-node__title">{node.baseTitle}</div>
+        <div className="bb-tl-node__title">
+          {node.customTitle || node.timelineTitle || node.baseTitle}
+        </div>
 
         <div className="bb-tl-node__meta">
           <span className="bb-tl-node__meta-item" title="Messages">
@@ -213,6 +227,13 @@ export function TimelineTree({
   shaderIntensity = 0.38,
   lowGpu = false,
   onSelectChatFile,
+  onBranchChatFile,
+  onDeleteChatFiles,
+  onRemoveDuplicateBranches,
+  onCleanDeadEndBranches,
+  onRenameBranch,
+  onRenameTimeline,
+  busyBulkAction = false,
 }) {
   const { isMobile, width: windowWidth } = useViewport();
   const viewportRef = useRef(null);
@@ -233,6 +254,8 @@ export function TimelineTree({
   const isCompactPreviewRef = useRef(isCompactPreview);
   isCompactPreviewRef.current = isCompactPreview;
   const [isPanning, setIsPanning] = useState(false);
+  const [nodeDeleteConfirm, setNodeDeleteConfirm] = useState(null);
+  const [deletingNode, setDeletingNode] = useState(false);
   const [selectedFile, setSelectedFile] = useState(() =>
     isMobile || (windowWidth || 1280) < TIMELINE_COMPACT_PREVIEW_MAX_W
       ? ''
@@ -1115,6 +1138,104 @@ export function TimelineTree({
     }
   }, [longestNode, selectedFile, focusNodeAndPreview]);
 
+  const getNodeMenuItems = useCallback(
+    (node) => {
+      if (!node) return [];
+      const rootNode = layout.byFile.get(node.rootFile) || node;
+      const timelineTitle =
+        rootNode?.timelineTitle || rootNode?.baseTitle || node.baseTitle || node.rootFile;
+      return [
+        {
+          id: 'open-chat',
+          label: 'Open Chat',
+          icon: 'comments',
+          hidden: !onSelectChatFile,
+          onClick: () => onSelectChatFile?.(node.fileName),
+        },
+        {
+          id: 'rename-branch',
+          label: 'Rename Branch',
+          icon: 'edit',
+          hidden: !onRenameBranch,
+          onClick: () => onRenameBranch?.(node.fileName),
+        },
+        {
+          id: 'rename-timeline',
+          label: 'Rename Timeline',
+          icon: 'edit',
+          hidden: !onRenameTimeline,
+          onClick: () => onRenameTimeline?.(node.rootFile || node.fileName),
+        },
+        {
+          id: 'branch-chat',
+          label: 'Create Branch',
+          icon: 'codeBranch',
+          hidden: !onBranchChatFile,
+          onClick: () => onBranchChatFile?.(node.fileName),
+        },
+        {
+          id: 'remove-duplicates',
+          label: 'Remove Duplicates in Timeline',
+          icon: 'deduplicate',
+          disabled: Boolean(busyBulkAction || chats.length < 2),
+          hidden: !onRemoveDuplicateBranches,
+          onClick: () =>
+            onRemoveDuplicateBranches?.({
+              rootFile: node.rootFile || null,
+              scopeTitle: timelineTitle,
+            }),
+        },
+        {
+          id: 'clean-dead-ends',
+          label: 'Clean Dead-Ends in Timeline',
+          icon: 'cleanBranches',
+          disabled: Boolean(busyBulkAction || chats.length < 2),
+          hidden: !onCleanDeadEndBranches,
+          onClick: () =>
+            onCleanDeadEndBranches?.({
+              rootFile: node.rootFile || null,
+              scopeTitle: timelineTitle,
+            }),
+        },
+        { id: 'div-node-danger', divider: true, hidden: !onDeleteChatFiles },
+        {
+          id: 'delete-branch',
+          label: 'Delete Branch',
+          icon: 'trash',
+          danger: true,
+          hidden: !onDeleteChatFiles,
+          onClick: () => setNodeDeleteConfirm(node),
+        },
+      ];
+    },
+    [
+      layout.byFile,
+      onSelectChatFile,
+      onRenameBranch,
+      onRenameTimeline,
+      onBranchChatFile,
+      onRemoveDuplicateBranches,
+      onCleanDeadEndBranches,
+      onDeleteChatFiles,
+      busyBulkAction,
+      chats.length,
+    ],
+  );
+
+  const handleConfirmDeleteNode = useCallback(async () => {
+    if (!nodeDeleteConfirm || !onDeleteChatFiles || deletingNode) return;
+    setDeletingNode(true);
+    try {
+      await onDeleteChatFiles([nodeDeleteConfirm.fileName]);
+      if (selectedFile === nodeDeleteConfirm.fileName) {
+        setSelectedFile('');
+      }
+      setNodeDeleteConfirm(null);
+    } finally {
+      setDeletingNode(false);
+    }
+  }, [nodeDeleteConfirm, onDeleteChatFiles, deletingNode, selectedFile]);
+
   // Ordered sequence of all nodes in the active/selected timeline family for BookboundUI Prev/Next stepper
   const activeTimelineSequence = useMemo(() => {
     if (!layout.roots?.length) return [];
@@ -1452,6 +1573,7 @@ export function TimelineTree({
               defaultPersonaAvatarUrl={defaultPersonaAvatarUrl}
               onClickNode={handleNodeClick}
               onDoubleClickNode={handleNodeDoubleClick}
+              getNodeMenuItems={getNodeMenuItems}
             />
           ))}
         {!isCompactPreview && selectedNode && previewMessage && (
@@ -1572,6 +1694,29 @@ export function TimelineTree({
                 ariaLabel="Focus longest chat with most messages"
                 onClick={handleFocusLongestChat}
               />
+            )}
+            {(onRemoveDuplicateBranches || onCleanDeadEndBranches) && chats.length >= 2 && (
+              <>
+                <FloatingPaletteDivider />
+                {onRemoveDuplicateBranches && (
+                  <FloatingPaletteButton
+                    icon="deduplicate"
+                    disabled={busyBulkAction}
+                    title="Remove duplicate branches across all timelines"
+                    ariaLabel="Remove duplicate branches"
+                    onClick={() => onRemoveDuplicateBranches({ rootFile: null })}
+                  />
+                )}
+                {onCleanDeadEndBranches && (
+                  <FloatingPaletteButton
+                    icon="cleanBranches"
+                    disabled={busyBulkAction}
+                    title="Clean abandoned dead-end leaf branches"
+                    ariaLabel="Clean dead-end branches"
+                    onClick={() => onCleanDeadEndBranches({ rootFile: null })}
+                  />
+                )}
+              </>
             )}
           </FloatingPalette>
 
@@ -1741,6 +1886,45 @@ export function TimelineTree({
           )}
         </BottomSheet>
       )}
+
+      <Modal
+        open={Boolean(nodeDeleteConfirm)}
+        onClose={() => !deletingNode && setNodeDeleteConfirm(null)}
+        title="Delete Branch"
+        subtitle="This action permanently deletes the .jsonl chat file"
+        icon="trash"
+        width={420}
+        footer={
+          <>
+            <Button
+              variant="b1"
+              emphasis="outlined"
+              disabled={deletingNode}
+              onClick={() => setNodeDeleteConfirm(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="b4"
+              icon="trash"
+              disabled={deletingNode}
+              onClick={handleConfirmDeleteNode}
+            >
+              {deletingNode ? 'Deleting...' : 'Delete Branch'}
+            </Button>
+          </>
+        }
+      >
+        {nodeDeleteConfirm && (
+          <p className="bb-caption-text">
+            Permanently delete branch{' '}
+            <strong>
+              &ldquo;{nodeDeleteConfirm.fileName.replace(/\.jsonl$/i, '')}&rdquo;
+            </strong>
+            ? A rotating safety backup is saved automatically.
+          </p>
+        )}
+      </Modal>
     </div>
   );
 }

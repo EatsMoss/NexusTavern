@@ -107,8 +107,13 @@ export function ChatViewport({
   loadingMoreChats: _loadingMoreChats = false,
   onLoadMoreChats: _onLoadMoreChats,
   onSelectChatFile,
-  onBranchChatFile: _onBranchChatFile,
-  onDeleteChatFiles: _onDeleteChatFiles,
+  onBranchChatFile,
+  onDeleteChatFiles,
+  onRemoveDuplicateBranches,
+  onCleanDeadEndBranches,
+  onRenameBranch,
+  onRenameTimeline,
+  busyBulkAction = false,
   onCloseChatList: _onCloseChatList,
   onCloseTimelines: _onCloseTimelines,
   activeChatFile = '',
@@ -1369,6 +1374,13 @@ export function ChatViewport({
               shaderIntensity={shaderIntensity}
               lowGpu={lowGpu}
               onSelectChatFile={onSelectChatFile}
+              onBranchChatFile={onBranchChatFile}
+              onDeleteChatFiles={onDeleteChatFiles}
+              onRemoveDuplicateBranches={onRemoveDuplicateBranches}
+              onCleanDeadEndBranches={onCleanDeadEndBranches}
+              onRenameBranch={onRenameBranch}
+              onRenameTimeline={onRenameTimeline}
+              busyBulkAction={busyBulkAction}
             />
           </Suspense>
         </div>

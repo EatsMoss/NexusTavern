@@ -22,6 +22,7 @@ function TimelineLeafRowInner({
   onRowDoubleClick,
   onRowEnterKey,
   onBranchChat,
+  onRenameBranch,
   onStartSelectBranch,
   onRequestDeleteBranch,
 }) {
@@ -63,16 +64,26 @@ function TimelineLeafRowInner({
     ],
   );
 
-  const displayBranchTitle = !branch.isLeaf
-    ? `${branch.branchLabel || 'Root'} (Current Fork)`
-    : branch.branchLabel
-      ? branch.branchLabel
-      : totalChatsInGroup === 1
-        ? 'Main Storyline'
-        : 'Main Line (Root)';
+  const hasCustomBranchTitle = Boolean(branch.customTitle);
+  const displayBranchTitle = hasCustomBranchTitle
+    ? branch.customTitle
+    : !branch.isLeaf
+      ? `${branch.branchLabel || 'Root'} (Current Fork)`
+      : branch.branchLabel
+        ? branch.branchLabel
+        : totalChatsInGroup === 1
+          ? 'Main Storyline'
+          : 'Main Line (Root)';
 
   const getRowKebabItems = useCallback(
     () => [
+      {
+        id: 'rename',
+        label: 'Rename Branch',
+        icon: 'edit',
+        hidden: !onRenameBranch,
+        onClick: () => onRenameBranch?.(branch.fileName),
+      },
       {
         id: 'branch',
         label: 'Create Branch',
@@ -93,7 +104,13 @@ function TimelineLeafRowInner({
         onClick: () => onRequestDeleteBranch?.(branch.fileName),
       },
     ],
-    [branch.fileName, onBranchChat, onStartSelectBranch, onRequestDeleteBranch],
+    [
+      branch.fileName,
+      onRenameBranch,
+      onBranchChat,
+      onStartSelectBranch,
+      onRequestDeleteBranch,
+    ],
   );
 
   const handleClick = useCallback(
@@ -175,6 +192,11 @@ function TimelineLeafRowInner({
         </div>
 
         <div className="bb-tl-leaf-item__badges">
+          {hasCustomBranchTitle && branch.branchLabel && (
+            <span className="bb-tl-leaf-item__pill bb-tl-leaf-item__pill--depth">
+              {branch.branchLabel}
+            </span>
+          )}
           {!branch.isLeaf && (
             <span className="bb-tl-leaf-item__pill bb-tl-leaf-item__pill--fork">
               Fork Node

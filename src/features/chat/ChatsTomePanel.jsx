@@ -28,6 +28,10 @@ export function ChatsTomePanel({
   onImportChats,
   onExportAllChats,
   onDeleteAllChats,
+  onRemoveDuplicateBranches,
+  onCleanDeadEndBranches,
+  onRenameBranch,
+  onRenameTimeline,
   busyBulkAction = false,
 }) {
   return (
@@ -54,6 +58,10 @@ export function ChatsTomePanel({
       onImportChats={onImportChats}
       onExportAllChats={onExportAllChats}
       onDeleteAllChats={onDeleteAllChats}
+      onRemoveDuplicateBranches={onRemoveDuplicateBranches}
+      onCleanDeadEndBranches={onCleanDeadEndBranches}
+      onRenameBranch={onRenameBranch}
+      onRenameTimeline={onRenameTimeline}
       busyBulkAction={busyBulkAction}
     />
   );

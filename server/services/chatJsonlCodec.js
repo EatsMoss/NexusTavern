@@ -28,7 +28,7 @@ const parsedChatCache = new Map();
  * Lightweight summary cache for `listCharacterChats` keyed by normalized file path.
  * Value: { schemaVer, mtimeMs, size, summary }
  */
-const CHAT_SUMMARY_CACHE_SCHEMA_VER = 4;
+const CHAT_SUMMARY_CACHE_SCHEMA_VER = 5;
 const chatSummaryCache = new Map();
 
 function normalizeChatCacheKey(filePath) {
@@ -787,6 +787,8 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
       let personaName = '';
       let parentChat = null;
       let forkMesId = null;
+      let customTitle = '';
+      let customTimelineTitle = '';
       let lastMessage = null;
 
       const normalizeParentChatFile = (rawParent) => {
@@ -807,6 +809,12 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         parentChat = normalizeParentChatFile(rawMainChat);
         if (Number.isFinite(cached.header?.chat_metadata?.bbFork?.mesId)) {
           forkMesId = Number(cached.header.chat_metadata.bbFork.mesId);
+        }
+        if (typeof cached.header?.chat_metadata?.chat_title === 'string') {
+          customTitle = cached.header.chat_metadata.chat_title.trim();
+        }
+        if (typeof cached.header?.chat_metadata?.timeline_title === 'string') {
+          customTimelineTitle = cached.header.chat_metadata.timeline_title.trim();
         }
         const lastMsg = cached.messages[cached.messages.length - 1];
         if (lastMsg) {
@@ -848,6 +856,12 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
             parentChat = normalizeParentChatFile(rawMainChat);
             if (Number.isFinite(headerObj?.chat_metadata?.bbFork?.mesId)) {
               forkMesId = Number(headerObj.chat_metadata.bbFork.mesId);
+            }
+            if (typeof headerObj?.chat_metadata?.chat_title === 'string') {
+              customTitle = headerObj.chat_metadata.chat_title.trim();
+            }
+            if (typeof headerObj?.chat_metadata?.timeline_title === 'string') {
+              customTimelineTitle = headerObj.chat_metadata.timeline_title.trim();
             }
             const metaPersona = headerObj?.chat_metadata?.persona;
             if (metaPersona) {
@@ -931,6 +945,8 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         chatFolder,
         parentChat,
         forkMesId,
+        customTitle,
+        customTimelineTitle,
         fileSize: st.size,
         lastModifiedMs: st.mtimeMs,
         lastModifiedIso: new Date(st.mtimeMs).toISOString(),

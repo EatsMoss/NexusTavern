@@ -74,6 +74,43 @@
   align-items: center;
 }
 
+.bb-top-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bb-top-rename-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: transparent;
+  color: var(--bb-ink-muted, #9a8d7e);
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition: opacity 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.bb-top-title-group:hover .bb-top-rename-btn,
+.bb-top-rename-btn:focus-visible {
+  opacity: 1;
+}
+
+.bb-top-rename-btn:hover {
+  opacity: 1;
+  color: var(--bb-ink-hover, #efeae2);
+  background: var(--bb-page-card-bg, rgba(255, 255, 255, 0.08));
+}
+
 .bb-top-back-btn {
   appearance: none;
   display: inline-flex;

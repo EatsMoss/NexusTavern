@@ -143,6 +143,80 @@ export async function deleteAllCharacterChats(avatarOrFolder) {
 }
 
 /**
+ * Inspects (`dryRun: true`) or removes (`dryRun: false`) 100%-identical duplicate
+ * `.jsonl` branches for a character (`POST /api/chats/:avatar/deduplicate`).
+ */
+export async function deduplicateCharacterChats(
+  avatarOrFolder,
+  { dryRun = false, rootFile = null, activeChatFile = '' } = {},
+) {
+  const res = await apiFetchJson(
+    `/api/chats/${encodeURIComponent(avatarOrFolder)}/deduplicate`,
+    {
+      method: 'POST',
+      body: { dryRun: Boolean(dryRun), rootFile, activeChatFile },
+    },
+  );
+  if (res && Array.isArray(res.chats)) {
+    return {
+      ...res,
+      chats: res.chats.map((c) => ({
+        ...c,
+        personaAvatarUrl: c.personaAvatarUrl
+          ? getAuthorizedAssetUrl(c.personaAvatarUrl)
+          : null,
+        lastMessage: normalizeChatMessageUrls(c.lastMessage),
+      })),
+    };
+  }
+  return res;
+}
+
+/**
+ * Inspects (`dryRun: true`) or cleans (`dryRun: false`) abandoned dead-end leaf branches
+ * (`POST /api/chats/:avatar/dead-ends`).
+ */
+export async function cleanDeadEndCharacterChats(
+  avatarOrFolder,
+  {
+    dryRun = true,
+    rootFile = null,
+    activeChatFile = '',
+    maxNewMessages = 2,
+    minAgeDays = 7,
+    filesToDelete = null,
+  } = {},
+) {
+  const res = await apiFetchJson(
+    `/api/chats/${encodeURIComponent(avatarOrFolder)}/dead-ends`,
+    {
+      method: 'POST',
+      body: {
+        dryRun: Boolean(dryRun),
+        rootFile,
+        activeChatFile,
+        maxNewMessages,
+        minAgeDays,
+        filesToDelete,
+      },
+    },
+  );
+  if (res && Array.isArray(res.chats)) {
+    return {
+      ...res,
+      chats: res.chats.map((c) => ({
+        ...c,
+        personaAvatarUrl: c.personaAvatarUrl
+          ? getAuthorizedAssetUrl(c.personaAvatarUrl)
+          : null,
+        lastMessage: normalizeChatMessageUrls(c.lastMessage),
+      })),
+    };
+  }
+  return res;
+}
+
+/**
  * Exports all `.jsonl` chat files for a character packed as a `.zip` archive
  * (`POST /api/chats/:avatar/export-zip`) and triggers browser download.
  */

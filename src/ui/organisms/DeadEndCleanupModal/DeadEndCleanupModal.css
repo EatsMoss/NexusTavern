@@ -1,0 +1,151 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — DEAD-END CLEANUP MODAL ORGANISM (M3 SOLID SHEET)
+   ========================================================================== */
+
+.bb-deadend-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.bb-deadend-modal__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 9px 11px;
+  border-radius: var(--bb-control-radius, 8px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
+}
+
+.bb-deadend-modal__filter-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.bb-deadend-modal__filter-label {
+  font-size: var(--bb-caption-size);
+  font-weight: 600;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+}
+
+.bb-deadend-modal__summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bb-deadend-modal__toggle-all {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: var(--bb-caption-size);
+  font-weight: 600;
+  color: var(--md-sys-color-primary, var(--bb-accent-color));
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.bb-deadend-modal__toggle-all:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary, #6575b3) 12%, transparent);
+}
+
+.bb-deadend-modal__empty {
+  padding: 20px 14px;
+  border-radius: var(--bb-control-radius, 8px);
+  border: 1px dashed var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  text-align: center;
+  font-size: var(--bb-caption-size);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+}
+
+.bb-deadend-modal__scroll {
+  max-height: 290px;
+}
+
+.bb-deadend-modal__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+
+.bb-deadend-modal__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: var(--bb-control-radius, 8px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.bb-deadend-modal__row.is-checked {
+  border-color: color-mix(in srgb, var(--md-sys-color-primary, #6575b3) 45%, transparent);
+}
+
+.bb-deadend-modal__row:hover {
+  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline));
+}
+
+.bb-deadend-modal__row-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bb-deadend-modal__row-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.bb-deadend-modal__row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--bb-label-size);
+  font-weight: 600;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-deadend-modal__pill {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--bb-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.bb-deadend-modal__pill--new {
+  background: color-mix(in srgb, var(--md-sys-color-error, #e57373) 16%, transparent);
+  color: var(--md-sys-color-error, #ef9a9a);
+}
+
+.bb-deadend-modal__meta {
+  flex-shrink: 0;
+  font-family: var(--bb-font-mono);
+  font-size: var(--bb-caption-size);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+}
+
+.bb-deadend-modal__snippet {
+  font-size: var(--bb-caption-size);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

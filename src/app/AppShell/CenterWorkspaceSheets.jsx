@@ -376,6 +376,11 @@ export function CenterWorkspaceSheets({
       onSelectChatFile={chat.handleSelectChatFromList}
       onBranchChatFile={chat.handleBranchChatFromList}
       onDeleteChatFiles={chat.handleDeleteChatsFromList}
+      onRemoveDuplicateBranches={chat.handleInspectDuplicateChats}
+      onCleanDeadEndBranches={chat.handleInspectDeadEndChats}
+      onRenameBranch={chat.handleOpenRenameChatBranch}
+      onRenameTimeline={chat.handleOpenRenameTimeline}
+      busyBulkAction={chat.chatBulkBusy}
       onCloseChatList={chat.handleBackToChat}
       onCloseTimelines={chat.handleBackToChat}
       activeChatFile={
