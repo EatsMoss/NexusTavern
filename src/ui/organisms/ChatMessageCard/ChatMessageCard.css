@@ -655,7 +655,14 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
   margin-top: 4px;
+}
+
+.bb-chat-msg-card__editor .bb-md-editor__surface {
+  min-height: 116px;
+  max-height: 280px;
 }
 
 .bb-chat-msg-card__editor-actions {

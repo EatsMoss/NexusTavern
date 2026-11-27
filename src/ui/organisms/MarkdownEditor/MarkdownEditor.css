@@ -21,6 +21,11 @@
   height: 100%;
 }
 
+.bb-md-editor-wrap--fill > .bb-md-editor-shell > .bb-md-editor-stage {
+  display: flex;
+  flex-direction: column;
+}
+
 .bb-md-editor-wrap--fill > .bb-md-editor-shell > .bb-md-editor-stage,
 .bb-md-editor-wrap--fill > .bb-md-editor-shell > .bb-md-editor-stage > .bb-md-rich-editor,
 .bb-md-editor-wrap--fill > .bb-md-editor-shell > .bb-md-editor-stage > .bb-md-textarea {
@@ -57,7 +62,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-height: 210px;
+  min-height: 0;
   border: 1px solid var(--bb-field-border-idle, var(--bb-page-border));
   border-radius: var(--bb-control-radius, 8px);
   background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
@@ -78,72 +83,33 @@
 .bb-md-toolbar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px;
-  padding: 5px 6px;
+  padding: 4px 6px;
   background: var(--bb-sheet-header-bg, var(--bb-page-card-bg));
-  border-bottom: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--bb-page-border));
   user-select: none;
 }
 
 .bb-md-toolbar-track {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 2px;
+  flex-wrap: nowrap;
+  gap: 2px;
   flex: 1 1 auto;
   min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
-/* Single-row horizontally scrollable formatting strip in narrow containers & smartphones */
-@container (max-width: 560px) {
-  .bb-md-toolbar {
-    flex-wrap: nowrap;
-    gap: 4px;
-    padding: 4px 6px;
-  }
-
-  .bb-md-toolbar-track {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .bb-md-toolbar-track::-webkit-scrollbar {
-    display: none;
-  }
-
-  .bb-md-toolbar-group {
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-  }
+.bb-md-toolbar-track::-webkit-scrollbar {
+  display: none;
 }
 
 @media (max-width: 767px) {
-  .bb-md-toolbar {
-    flex-wrap: nowrap;
-  }
-
-  .bb-md-toolbar-track {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-
-  .bb-md-toolbar-track::-webkit-scrollbar {
-    display: none;
-  }
-
-  .bb-md-toolbar-group {
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-  }
-
   .bb-md-textarea,
   .bb-md-rich-editor {
     font-size: max(16px, calc(14px * var(--bb-font-scale, 1)));
@@ -161,7 +127,8 @@
 .bb-md-toolbar-group {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
   gap: 1px;
 }
 
@@ -322,15 +289,15 @@
 
 .bb-md-editor-stage {
   position: relative;
-  display: flex;
-  flex: 1 1 auto;
+  display: block;
+  flex: 0 0 auto;
   width: 100%;
-  min-height: 175px;
+  min-height: 0;
   min-width: 0;
 }
 
 .bb-md-textarea {
-  flex: 1 1 auto;
+  display: block;
   width: 100%;
   min-height: 175px;
   max-height: 360px;
@@ -346,6 +313,7 @@
   line-height: 1.55;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   resize: vertical;
   box-sizing: border-box;
 }
@@ -353,7 +321,7 @@
 .bb-md-live-preview,
 .bb-md-rich-editor {
   position: relative;
-  flex: 1 1 auto;
+  display: block;
   width: 100%;
   min-height: 175px;
   max-height: 360px;
@@ -372,6 +340,7 @@
   overflow-wrap: break-word;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   box-sizing: border-box;
 }
 
@@ -566,6 +535,52 @@
 
 .bb-md-livemd-toggle.is-active .bb-md-livemd-dot {
   opacity: 1;
+}
+
+/* Compact button sizing in medium/narrow containers so all tools fit in 1 row */
+@container (max-width: 680px) {
+  .bb-md-toolbar {
+    gap: 3px;
+    padding: 4px 5px;
+  }
+
+  .bb-md-toolbar-track {
+    gap: 1px;
+  }
+
+  .bb-md-toolbar-group {
+    gap: 0;
+  }
+
+  .bb-md-tool-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+  }
+
+  .bb-md-tool-btn.bb-md-tool-heading-trigger {
+    width: auto;
+    padding: 0 4px 0 5px;
+  }
+
+  .bb-md-tool-btn.bb-md-tool-pill {
+    width: auto;
+    padding: 0 4px;
+    font-size: calc(10px * var(--bb-font-scale, 1));
+  }
+
+  .bb-md-toolbar-sep {
+    margin: 0 1px;
+  }
+
+  .bb-md-toolbar-right {
+    padding-left: 2px;
+  }
+
+  .bb-md-livemd-toggle {
+    height: 24px;
+    padding: 0 7px;
+  }
 }
 
 .bb-md-syn-marker {
