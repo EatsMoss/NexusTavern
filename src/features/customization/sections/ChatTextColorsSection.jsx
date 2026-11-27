@@ -2,8 +2,10 @@ import React from 'react';
 import { CHAT_TEXT_CARDS } from '@core/customization/customizationDefaults.js';
 import { hexToRgba } from '@core/customization/paletteEngine.js';
 import {
+  Badge,
   Button,
   SettingsGroup,
+  SettingsExpander,
   TextColorCard,
 } from '@ui/index.js';
 
@@ -81,12 +83,19 @@ function renderLivePreviewSample(card, resolved) {
   );
 }
 
-export function ChatTextColorsSection({ customization }) {
+export function ChatTextColorsSection({
+  customization,
+  forceOpen = false,
+  bare = false,
+}) {
   const { config, derivedPalette, effectiveChatText, updateConfig } = customization;
   const autoPal = derivedPalette.chatTextPalette;
   const swatches = config.portraitPalette?.swatches || undefined;
 
-  const hasManualCard = CHAT_TEXT_CARDS.some((c) => config.chatTextAuto?.[c.key] === false);
+  const manualCount = CHAT_TEXT_CARDS.filter(
+    (c) => config.chatTextAuto?.[c.key] === false,
+  ).length;
+  const hasManualCard = manualCount > 0;
 
   const resetAllToAuto = () => {
     const nextAuto = {};
@@ -96,10 +105,19 @@ export function ChatTextColorsSection({ customization }) {
     updateConfig({ chatTextAuto: nextAuto, activePresetId: 'custom' });
   };
 
-  return (
-    <SettingsGroup
+  const expander = (
+    <SettingsExpander
       title="RP Prose & Dialogue Color Slots"
-      icon="font"
+      description="Customize 8 live-preview narrative, quote, action, code & spoiler colors"
+      defaultOpen={hasManualCard}
+      forceOpen={forceOpen}
+      badge={
+        hasManualCard ? (
+          <Badge variant="tonal" size="sm" mono>
+            {manualCount} custom
+          </Badge>
+        ) : null
+      }
       actions={
         hasManualCard ? (
           <Button variant="b2" size="sm" icon="sparkles" onClick={resetAllToAuto}>
@@ -212,7 +230,10 @@ export function ChatTextColorsSection({ customization }) {
           );
         })}
       </div>
-    </SettingsGroup>
+    </SettingsExpander>
   );
+
+  if (bare) return expander;
+  return <SettingsGroup title="Advanced Color Overrides">{expander}</SettingsGroup>;
 }
 

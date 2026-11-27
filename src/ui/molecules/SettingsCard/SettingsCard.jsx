@@ -6,22 +6,41 @@ import './SettingsCard.css';
 export { SettingsExpander, SettingsSubRow } from './SettingsExpander.jsx';
 
 /**
- * M3 + Windows 11 Settings Section Group.
+ * M3 Tonal Settings Section Group.
+ * - `surface="container"` (default): renders children inside a unified rounded M3 tonal container
+ *   with crisp 1px dividers between rows.
+ * - `surface="plain"`: renders children directly below the section header (for multi-card grids).
+ * - `padded`: adds comfortable inner padding when placing non-row content inside the container.
  */
 export function SettingsGroup({
   title,
+  description = '',
   icon = '',
   actions = null,
+  surface = 'container', // 'container' | 'plain'
+  padded = false,
   children,
   className = '',
 }) {
   return (
-    <section className={`bb-settings-group ${className}`.trim()}>
-      {(title || actions) && (
+    <section
+      className={[
+        'bb-settings-group',
+        surface === 'plain' ? 'bb-settings-group--plain' : 'bb-settings-group--container',
+        padded ? 'bb-settings-group--padded' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {(title || description || actions) && (
         <header className="bb-settings-group__head">
-          <div className="bb-settings-group__label-wrap">
-            {icon && <Icon name={icon} size={14} className="bb-settings-group__icon" />}
-            {title && <span className="bb-settings-group__label">{title}</span>}
+          <div className="bb-settings-group__title-block">
+            <div className="bb-settings-group__label-wrap">
+              {icon && <Icon name={icon} size={14} className="bb-settings-group__icon" />}
+              {title && <span className="bb-settings-group__label">{title}</span>}
+            </div>
+            {description && <span className="bb-settings-group__desc">{description}</span>}
           </div>
           {actions && <div className="bb-settings-group__actions">{actions}</div>}
         </header>

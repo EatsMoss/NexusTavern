@@ -1,0 +1,46 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SETTINGS_SCREEN_ORDER,
+  SETTINGS_SCREEN_META,
+  SETTINGS_SEARCH_INDEX,
+  getSettingsKeysForScreen,
+  matchSettingsQuery,
+} from '../src/features/customization/settingsNavigationMeta.js';
+
+describe('settingsNavigationMeta — 5-screen M3 hub & granular search index', () => {
+  it('exposes exactly 5 top-level screens without nested secondary tabs', () => {
+    assert.equal(SETTINGS_SCREEN_ORDER.length, 5);
+    for (const screenId of SETTINGS_SCREEN_ORDER) {
+      const meta = SETTINGS_SCREEN_META[screenId];
+      assert.ok(meta, `Missing screen meta for ${screenId}`);
+      assert.equal(meta.tabs, undefined, `Screen ${screenId} must not use nested sub-tabs`);
+      assert.ok(getSettingsKeysForScreen(screenId).size > 0);
+    }
+  });
+
+  it('places RP Text Colors inside Themes & Color Palette and avoids duplicate keys', () => {
+    const seen = new Set();
+    for (const item of SETTINGS_SEARCH_INDEX) {
+      assert.equal(seen.has(item.key), false, `Duplicate search key: ${item.key}`);
+      seen.add(item.key);
+      assert.ok(SETTINGS_SCREEN_META[item.screenId], `Unknown screenId: ${item.screenId}`);
+    }
+    const themeKeys = getSettingsKeysForScreen('themes-palette');
+    assert.equal(themeKeys.has('theme-rp-text-colors'), true);
+
+    const motionMatches = matchSettingsQuery('reduced motion');
+    assert.deepEqual(Array.from(motionMatches.keys), ['sys-reduced-motion']);
+  });
+
+  it('filters individual settings precisely without pulling unrelated section neighbors', () => {
+    const chime = matchSettingsQuery('chime');
+    assert.equal(chime.count, 1);
+    assert.equal(chime.keys.has('chat-chime'), true);
+    assert.equal(chime.keys.has('ai-reasoning'), false);
+
+    const empty = matchSettingsQuery('   ');
+    assert.equal(empty.count, 0);
+    assert.equal(empty.keys, null);
+  });
+});

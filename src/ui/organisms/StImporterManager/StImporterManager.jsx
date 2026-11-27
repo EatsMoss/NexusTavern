@@ -1,11 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
-import { Button, SegmentedGroup } from '../../atoms/Button/Button.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { Button } from '../../atoms/Button/Button.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
+import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
+import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import './StImporterManager.css';
 
 const EMPTY_ARRAY = Object.freeze([]);
@@ -223,61 +226,53 @@ export function StImporterManager({
       {onBack ? (
         <PanelScreenHeader
           title="SillyTavern Importer"
+          subtitle="Import cards, chats, personas, backgrounds & regex"
           icon="fileImport"
           backLabel={backLabel}
           onBack={onBack}
           badge={
-            <span
-              className={`bb-sti-sheet__badge ${
-                isRunning || totalDiscoveredItems !== null
-                  ? 'bb-sti-sheet__badge--active'
-                  : ''
-              }`.trim()}
+            <Badge
+              variant={isRunning || totalDiscoveredItems !== null ? 'tonal' : 'neutral'}
+              size="sm"
+              mono
             >
               {headerBadgeText}
-            </span>
+            </Badge>
           }
           actions={<KebabMenu items={menuItems} size="sm" title="SillyTavern Importer options" />}
         />
       ) : (
-      <div className="bb-sti-sheet__header" onClick={handleHeaderClick}>
-        <div className="bb-sti-sheet__title-group">
-          <Icon name="fileImport" size={17} className="bb-sti-sheet__title-icon" />
-          <span>SillyTavern Importer</span>
-          <span
-            className={`bb-sti-sheet__badge ${
-              isRunning || totalDiscoveredItems !== null
-                ? 'bb-sti-sheet__badge--active'
-                : ''
-            }`.trim()}
-            title={
-              totalDiscoveredItems !== null
-                ? `${formatNum(totalDiscoveredItems)} items discovered in SillyTavern`
-                : `${selectedCount} categories selected`
-            }
-          >
-            {headerBadgeText}
-          </span>
-        </div>
-
-        <div
-          className="bb-sti-sheet__header-actions"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <KebabMenu items={menuItems} size="sm" title="SillyTavern Importer options" />
-          {collapsible && (
-            <button
-              type="button"
-              className={`bb-sti-sheet__chevron ${showBody ? 'is-open' : ''}`.trim()}
-              onClick={handleHeaderClick}
-              title={showBody ? 'Collapse SillyTavern Importer' : 'Expand SillyTavern Importer'}
-              aria-expanded={showBody}
+        <div className="bb-sti-sheet__header" onClick={handleHeaderClick}>
+          <div className="bb-sti-sheet__title-group">
+            <Icon name="fileImport" size={17} className="bb-sti-sheet__title-icon" />
+            <span>SillyTavern Importer</span>
+            <Badge
+              variant={isRunning || totalDiscoveredItems !== null ? 'tonal' : 'neutral'}
+              size="sm"
+              mono
             >
-              <Icon name="chevronDown" size={17} />
-            </button>
-          )}
+              {headerBadgeText}
+            </Badge>
+          </div>
+
+          <div
+            className="bb-sti-sheet__header-actions"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <KebabMenu items={menuItems} size="sm" title="SillyTavern Importer options" />
+            {collapsible && (
+              <button
+                type="button"
+                className={`bb-sti-sheet__chevron ${showBody ? 'is-open' : ''}`.trim()}
+                onClick={handleHeaderClick}
+                title={showBody ? 'Collapse SillyTavern Importer' : 'Expand SillyTavern Importer'}
+                aria-expanded={showBody}
+              >
+                <Icon name="chevronDown" size={17} />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
       )}
 
       {showBody && (
@@ -292,114 +287,116 @@ export function StImporterManager({
             </div>
           ) : (
             <>
-              <form className="bb-sti-path-group" onSubmit={handleScanSubmit}>
-                <div className="bb-sti-section-label">
-                  <span>SillyTavern Root Directory</span>
-                  {scanSummary?.activeProfile && profiles.length <= 1 && (
-                    <span>Profile: {scanSummary.activeProfile}</span>
-                  )}
-                </div>
+              <SettingsGroup
+                title="SillyTavern Root Directory"
+                padded
+                actions={
+                  scanSummary?.activeProfile && profiles.length <= 1 ? (
+                    <Badge variant="neutral" size="sm" mono>
+                      {scanSummary.activeProfile}
+                    </Badge>
+                  ) : null
+                }
+              >
+                <form className="bb-sti-path-group" onSubmit={handleScanSubmit}>
+                  <div className="bb-sti-path-row">
+                    <div className="bb-sti-path-input-wrap">
+                      <Icon name="folder" size={15} className="bb-sti-path-icon" />
+                      <input
+                        type="text"
+                        className="bb-sti-path-input"
+                        placeholder="C:\SillyTavern"
+                        value={rootPath}
+                        disabled={isRunning}
+                        onChange={(e) => onChangeRootPath?.(e.target.value)}
+                        aria-label="SillyTavern Root Directory"
+                      />
+                      {rootPath && !busy && (
+                        <button
+                          type="button"
+                          className="bb-sti-path-clear"
+                          title="Clear path"
+                          onClick={() => onChangeRootPath?.('')}
+                        >
+                          <Icon name="close" size={13} />
+                        </button>
+                      )}
+                    </div>
 
-                <div className="bb-sti-path-row">
-                  <div className="bb-sti-path-input-wrap">
-                    <Icon name="folder" size={15} className="bb-sti-path-icon" />
-                    <input
-                      type="text"
-                      className="bb-sti-path-input"
-                      placeholder="C:\SillyTavern"
-                      value={rootPath}
-                      disabled={isRunning}
-                      onChange={(e) => onChangeRootPath?.(e.target.value)}
-                      aria-label="SillyTavern Root Directory"
-                    />
-                    {rootPath && !busy && (
-                      <button
-                        type="button"
-                        className="bb-sti-path-clear"
-                        title="Clear path"
-                        onClick={() => onChangeRootPath?.('')}
+                    {canBrowseNative && (
+                      <Button
+                        variant={browsing ? 'b4' : 'b2'}
+                        size="sm"
+                        icon={browsing ? <ProgressIndicator size="xs" /> : 'folder'}
+                        disabled={busy}
+                        title={
+                          browsing
+                            ? 'Cancel folder picker (or check your taskbar if dialog opened in background)'
+                            : 'Browse folder on this PC'
+                        }
+                        onClick={() => onBrowseDirectory?.()}
                       >
-                        <Icon name="close" size={13} />
-                      </button>
+                        {browsing ? 'Cancel' : 'Browse'}
+                      </Button>
                     )}
-                  </div>
 
-                  {canBrowseNative && (
                     <Button
-                      variant={browsing ? 'b4' : 'b1'}
-                      emphasis="outlined"
+                      type="submit"
+                      variant="b1"
+                      emphasis="tonal"
                       size="sm"
-                      pill
-                      icon={browsing ? <ProgressIndicator size="xs" /> : 'folder'}
-                      disabled={busy}
-                      title={
-                        browsing
-                          ? 'Cancel folder picker (or check your taskbar if dialog opened in background)'
-                          : 'Browse folder on this PC'
-                      }
-                      onClick={() => onBrowseDirectory?.()}
+                      icon={scanning ? <ProgressIndicator size="xs" /> : 'search'}
+                      disabled={busy || !String(rootPath || '').trim()}
+                      title="Scan SillyTavern directory"
                     >
-                      {browsing ? 'Cancel' : 'Browse'}
+                      Scan
                     </Button>
-                  )}
+                  </div>
+                </form>
 
+                {profiles.length > 1 && (
+                  <Dropdown
+                    label="SillyTavern User Profile"
+                    options={profileOptions}
+                    value={selectedProfile}
+                    disabled={busy}
+                    onChange={(val) => onSelectProfile?.(val)}
+                  />
+                )}
+
+                {scanError && (
+                  <div className="bb-sti-alert" role="alert">
+                    <Icon name="errorCircle" size={16} />
+                    <span>{scanError}</span>
+                  </div>
+                )}
+
+                {scanSummary && !scanError && (
+                  <div className="bb-sti-scan-status">
+                    <span className="bb-sti-scan-status__main" title={scanSummary.profilePath}>
+                      <span className="bb-sti-scan-status__dot" />
+                      <span>{scanSummary.resolvedRoot}</span>
+                    </span>
+                    <Badge variant="neutral" size="sm" mono>
+                      {formatNum(totalDiscoveredItems)} items
+                    </Badge>
+                  </div>
+                )}
+              </SettingsGroup>
+
+              <SettingsGroup
+                title={`Categories (${selectedCount}/${ST_IMPORT_CATEGORIES.length})`}
+                actions={
                   <Button
-                    type="submit"
-                    variant="b1"
-                    emphasis="tonal"
+                    variant="b2"
                     size="sm"
-                    pill
-                    icon={scanning ? <ProgressIndicator size="xs" /> : 'search'}
-                    disabled={busy || !String(rootPath || '').trim()}
-                    title="Scan SillyTavern directory"
+                    disabled={isRunning}
+                    onClick={() => onSetAllCategories?.(!allSelected)}
                   >
-                    Scan
+                    {allSelected ? 'Deselect All' : 'Select All'}
                   </Button>
-                </div>
-              </form>
-
-              {profiles.length > 1 && (
-                <Dropdown
-                  label="SillyTavern User Profile"
-                  options={profileOptions}
-                  value={selectedProfile}
-                  disabled={busy}
-                  onChange={(val) => onSelectProfile?.(val)}
-                />
-              )}
-
-              {scanError && (
-                <div className="bb-sti-alert" role="alert">
-                  <Icon name="errorCircle" size={16} />
-                  <span>{scanError}</span>
-                </div>
-              )}
-
-              {scanSummary && !scanError && (
-                <div className="bb-sti-scan-status">
-                  <span className="bb-sti-scan-status__main" title={scanSummary.profilePath}>
-                    <span className="bb-sti-scan-status__dot" />
-                    <span>{scanSummary.resolvedRoot}</span>
-                  </span>
-                  <span>{formatNum(totalDiscoveredItems)} items</span>
-                </div>
-              )}
-
-              <div className="bb-sti-section-label">
-                <span>
-                  Categories ({selectedCount} / {ST_IMPORT_CATEGORIES.length})
-                </span>
-                <button
-                  type="button"
-                  className="bb-sti-link-btn"
-                  disabled={isRunning}
-                  onClick={() => onSetAllCategories?.(!allSelected)}
-                >
-                  {allSelected ? 'Deselect all' : 'Select all'}
-                </button>
-              </div>
-
-              <div className="bb-sti-well" role="group" aria-label="Import categories">
+                }
+              >
                 {ST_IMPORT_CATEGORIES.map((cat) => {
                   const checked = Boolean(categories?.[cat.id]);
                   const catCount = counts ? Number(counts?.[cat.id]?.total ?? 0) : null;
@@ -452,26 +449,30 @@ export function StImporterManager({
                     </div>
                   );
                 })}
-              </div>
+              </SettingsGroup>
 
-              <div className="bb-sti-policy-row">
-                <div className="bb-sti-policy-label">
-                  <span className="bb-sti-policy-title">Duplicate Handling</span>
-                  <span className="bb-sti-policy-hint">
-                    {conflictMode === 'overwrite'
+              <SettingsGroup title="Conflict Policy">
+                <SettingsCard
+                  title="Duplicate Handling"
+                  description={
+                    conflictMode === 'overwrite'
                       ? 'Replaces matching files, tags & rules'
-                      : 'Safely keeps existing NexusTavern items'}
-                  </span>
-                </div>
-                <SegmentedGroup
-                  options={CONFLICT_MODE_OPTIONS.map((opt) => ({
-                    ...opt,
-                    disabled: isRunning,
-                  }))}
-                  value={conflictMode}
-                  onChange={(mode) => onChangeConflictMode?.(mode)}
+                      : 'Safely keeps existing NexusTavern items'
+                  }
+                  wrapNarrow
+                  control={
+                    <ToggleGroup
+                      size="sm"
+                      options={CONFLICT_MODE_OPTIONS.map((opt) => ({
+                        ...opt,
+                        disabled: isRunning,
+                      }))}
+                      value={conflictMode}
+                      onChange={(mode) => onChangeConflictMode?.(mode)}
+                    />
+                  }
                 />
-              </div>
+              </SettingsGroup>
 
               {isRunning ? (
                 <div className="bb-sti-progress-card">

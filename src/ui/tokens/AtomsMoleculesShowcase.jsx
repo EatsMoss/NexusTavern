@@ -2146,23 +2146,31 @@ export function AtomsMoleculesShowcase() {
             />
           </div>
 
-          <SettingsGroup title="Windows 11 + M3 Settings Cards & Expanders" icon="settings">
+          <SettingsGroup title="M3 Tonal Settings Groups, Row Sliders & Expanders">
+            <Slider
+              variant="row"
+              label="Global Font Scale"
+              description="Single-label M3 row slider without nested box clutter"
+              value={100}
+              min={75}
+              max={135}
+              defaultValue={100}
+              unit="%"
+              onChange={() => {}}
+            />
             <SettingsCard
-              icon="gauge"
               title="Low-GPU Compositing Mode"
               description="Disables frosted backdrop blur and heavy shaders for smoother battery life"
               checked={tileChecked}
               onToggle={setTileChecked}
             />
             <SettingsExpander
-              icon="bolt"
               title="Ephemeral Prompt Caching"
               description="Anthropic & OpenRouter token saver with rolling history breakpoints"
               checked={promptCacheEnabled}
               onToggle={setPromptCacheEnabled}
             >
               <SettingsSubRow
-                icon="sparkles"
                 title="Cache System & Character Prefix"
                 description="Pin static scenario instructions in upstream KV cache"
                 checked={streamingEnabled}
@@ -2171,8 +2179,8 @@ export function AtomsMoleculesShowcase() {
             </SettingsExpander>
           </SettingsGroup>
 
-          <SettingsGroup title="M3 CornerResizeHandle (Floating Minimap & Card Grip)" icon="expand">
-            <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 4px 4px' }}>
+          <SettingsGroup title="M3 CornerResizeHandle (Floating Minimap & Card Grip)" padded>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '4px 0' }}>
               <div
                 style={{
                   position: 'relative',

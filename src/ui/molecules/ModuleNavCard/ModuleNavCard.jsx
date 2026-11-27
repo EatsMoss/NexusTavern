@@ -86,7 +86,6 @@ export function ModuleNavCard({
         {hasToggle && (
           <span className="bb-module-nav-card__switch">
             <Switch
-              size="sm"
               bare
               checked={toggleChecked}
               disabled={disabled}

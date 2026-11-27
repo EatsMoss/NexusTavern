@@ -11,6 +11,47 @@
   border-radius: var(--bb-control-radius, 8px);
   background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   border: none;
+  box-sizing: border-box;
+}
+
+.bb-m3-slider.is-disabled {
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+/* Flat M3 slider — zero nested box inside SettingsExpander / SettingsCard */
+.bb-m3-slider--flat {
+  padding: 2px 0;
+  border-radius: 0;
+  background-color: transparent;
+  gap: 6px;
+}
+
+/* Row M3 slider — direct first-class item inside SettingsGroup (1 label, 0 nested boxes) */
+.bb-m3-slider--row {
+  padding: 11px 14px 12px;
+  border-radius: 0;
+  background-color: transparent;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  gap: 8px;
+}
+
+.bb-m3-slider--row:last-child {
+  border-bottom-color: transparent;
+}
+
+.bb-m3-slider--row .bb-m3-slider__label {
+  font-size: calc(13.5px * var(--bb-font-scale, 1));
+  line-height: 1.28;
+}
+
+.bb-m3-slider--flat .bb-m3-slider__num,
+.bb-m3-slider--row .bb-m3-slider__num {
+  width: 76px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
 }
 
 .bb-m3-slider--inline {

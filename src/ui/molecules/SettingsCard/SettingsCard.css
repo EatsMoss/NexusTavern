@@ -1,21 +1,15 @@
 /* ==========================================================================
-   NEXUSTAVERN UI-KIT — FLAT M3 SETTINGS GROUPS, ROWS & EXPANDERS (HR DIVIDERS)
-   Aligned 1:1 with collapsible FolderCard sections in the Prompts tome
+   NEXUSTAVERN UI-KIT — CANONICAL M3 TONAL SETTINGS GROUPS, ROWS & EXPANDERS
    ========================================================================== */
 
 .bb-settings-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   width: 100%;
-  padding: 6px 2px 10px;
-  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  padding: 0;
+  border: none;
   box-sizing: border-box;
-}
-
-.bb-settings-group:last-child {
-  border-bottom-color: transparent;
-  padding-bottom: 4px;
 }
 
 .bb-settings-group__head {
@@ -23,7 +17,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 2px 4px;
+  padding: 2px 4px 0;
+  min-width: 0;
+}
+
+.bb-settings-group__title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -36,19 +37,26 @@
 
 .bb-settings-group__icon {
   color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  opacity: 0.9;
+  opacity: 0.92;
+  flex-shrink: 0;
 }
 
 .bb-settings-group__label {
   font-family: var(--bb-font-heading);
-  font-size: var(--bb-caption-size, 11.5px);
+  font-size: calc(12px * var(--bb-font-scale, 1));
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  letter-spacing: 0.03em;
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.bb-settings-group__desc {
+  font-family: var(--bb-font-body);
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  line-height: 1.35;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
 }
 
 .bb-settings-group__actions {
@@ -63,6 +71,22 @@
   flex-direction: column;
   gap: 0;
   width: 100%;
+  box-sizing: border-box;
+}
+
+.bb-settings-group--container > .bb-settings-group__stack {
+  border-radius: 12px;
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+}
+
+.bb-settings-group--padded > .bb-settings-group__stack {
+  padding: 12px 14px;
+  gap: 10px;
+}
+
+.bb-settings-group--plain > .bb-settings-group__stack {
+  gap: 8px;
 }
 
 .bb-settings-card,
@@ -77,7 +101,17 @@
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   box-sizing: border-box;
   overflow: visible;
-  transition: border-color 130ms ease;
+  transition: background-color 130ms ease, border-color 130ms ease;
+}
+
+.bb-settings-group--container > .bb-settings-group__stack > :first-child {
+  border-top-left-radius: 11px;
+  border-top-right-radius: 11px;
+}
+
+.bb-settings-group--container > .bb-settings-group__stack > :last-child {
+  border-bottom-left-radius: 11px;
+  border-bottom-right-radius: 11px;
 }
 
 .bb-settings-card:last-child,
@@ -85,15 +119,21 @@
   border-bottom-color: transparent;
 }
 
-.bb-m3-folder .bb-settings-card,
-.bb-m3-folder .bb-settings-expander {
-  background: transparent;
-}
-
 .bb-settings-card--interactive,
 .bb-settings-expander__header {
   cursor: pointer;
   user-select: none;
+  transition: background-color 130ms ease;
+}
+
+.bb-settings-expander:first-child > .bb-settings-expander__header {
+  border-top-left-radius: 11px;
+  border-top-right-radius: 11px;
+}
+
+.bb-settings-expander:last-child:not(.is-open) > .bb-settings-expander__header {
+  border-bottom-left-radius: 11px;
+  border-bottom-right-radius: 11px;
 }
 
 .bb-settings-card--interactive:hover:not(.is-disabled),
@@ -101,7 +141,12 @@
 .bb-settings-expander > .bb-settings-expander__header:hover:not(.is-disabled),
 .bb-settings-expander > .bb-settings-expander__header:focus-visible:not(.is-disabled) {
   outline: none;
-  background: transparent;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+}
+
+.bb-settings-card--interactive:active:not(.is-disabled),
+.bb-settings-expander > .bb-settings-expander__header:active:not(.is-disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
 }
 
 .bb-settings-card--interactive:hover:not(.is-disabled) .bb-settings-card__title,
@@ -122,9 +167,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 11px;
-  min-height: 50px;
-  padding: 10px 2px;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 14px;
   box-sizing: border-box;
 }
 
@@ -209,13 +254,13 @@
 .bb-settings-card__body {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 0 2px 12px;
+  gap: 10px;
+  padding: 2px 14px 12px;
   box-sizing: border-box;
 }
 
 .bb-settings-card--body-only > .bb-settings-card__body {
-  padding-top: 10px;
+  padding-top: 12px;
 }
 
 .bb-settings-expander__chevron {
@@ -233,26 +278,53 @@
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: transparent;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-surface-container-lowest) 48%,
+    transparent
+  );
   box-sizing: border-box;
+}
+
+.bb-settings-expander:last-child > .bb-settings-expander__body {
+  border-bottom-left-radius: 11px;
+  border-bottom-right-radius: 11px;
 }
 
 .bb-settings-expander__content {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 10px 2px 12px 14px;
+  padding: 12px 14px;
   box-sizing: border-box;
 }
 
 .bb-settings-subrow {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 9px 2px 9px 18px;
+  padding: 10px 14px 10px 22px;
   border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: transparent;
   box-sizing: border-box;
+  transition: background-color 130ms ease;
+}
+
+.bb-settings-subrow::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 999px;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 34%,
+    var(--bb-page-border-subtle, transparent)
+  );
+  pointer-events: none;
 }
 
 .bb-settings-subrow:last-child {
@@ -264,8 +336,10 @@
   user-select: none;
 }
 
-.bb-settings-subrow--interactive:hover:not(.is-disabled) {
-  background: transparent;
+.bb-settings-subrow--interactive:hover:not(.is-disabled),
+.bb-settings-subrow--interactive:focus-visible:not(.is-disabled) {
+  outline: none;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
 }
 
 .bb-settings-subrow--interactive:hover:not(.is-disabled) .bb-settings-card__title {
@@ -277,7 +351,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 32px;
+  min-height: 30px;
 }
 
 .bb-settings-subrow__lead {
@@ -296,7 +370,7 @@
 .bb-settings-subrow__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 @container (max-width: 390px) {
@@ -308,6 +382,5 @@
     max-width: 100%;
     width: 100%;
     justify-content: flex-start;
-    padding-left: 43px;
   }
 }

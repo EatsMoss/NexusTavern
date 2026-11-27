@@ -1,36 +1,74 @@
 /* ==========================================================================
-   NEXUSTAVERN UI-KIT — MODULE NAV CARD MOLECULE (FLAT M3 + HR DIVIDER)
+   NEXUSTAVERN UI-KIT — MODULE NAV CARD MOLECULE (M3 TONAL CARD & GROUP ROW)
    ========================================================================== */
 
 .bb-module-nav-card {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: var(--bb-list-row-2line-height, 58px);
-  padding: 12px 4px;
-  border-radius: 0;
-  border: none;
-  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: transparent;
+  min-height: var(--bb-list-row-2line-height, 60px);
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   cursor: pointer;
   user-select: none;
   box-sizing: border-box;
-  transition: color 130ms ease, border-color 130ms ease;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
 }
 
-.bb-module-nav-card:last-child {
-  border-bottom-color: transparent;
-}
-
-.bb-m3-folder .bb-module-nav-card {
+/* Seamless M3 row mode when placed inside a SettingsGroup container */
+.bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card {
+  border-radius: 0;
+  border: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: transparent;
+}
+
+.bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card:first-child {
+  border-top-left-radius: 11px;
+  border-top-right-radius: 11px;
+}
+
+.bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card:last-child {
+  border-bottom-color: transparent;
+  border-bottom-left-radius: 11px;
+  border-bottom-right-radius: 11px;
 }
 
 .bb-module-nav-card:hover:not(.is-disabled),
 .bb-module-nav-card:focus-visible:not(.is-disabled) {
   outline: none;
-  background: transparent;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 6%,
+    var(--bb-list-card-bg, var(--md-sys-color-surface-container-low))
+  );
+  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline));
+}
+
+.bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card:hover:not(.is-disabled),
+.bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card:focus-visible:not(.is-disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  border-color: var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+}
+
+.bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card:last-child:hover:not(.is-disabled),
+.bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card:last-child:focus-visible:not(.is-disabled) {
+  border-bottom-color: transparent;
+}
+
+.bb-module-nav-card:active:not(.is-disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 10%,
+    var(--bb-list-card-bg, var(--md-sys-color-surface-container-low))
+  );
+}
+
+.bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card:active:not(.is-disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
 }
 
 .bb-module-nav-card:hover:not(.is-disabled) .bb-module-nav-card__title,
@@ -49,15 +87,15 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--bb-control-radius, 8px);
+  border-radius: 10px;
   background: color-mix(
     in srgb,
-    var(--md-sys-color-primary-container) 48%,
+    var(--md-sys-color-primary-container) 54%,
     var(--bb-sheet-bg, transparent)
   );
   color: var(--bb-ink-accent, var(--md-sys-color-on-primary-container));
   flex-shrink: 0;
-  transition: opacity 130ms ease;
+  transition: background-color 130ms ease, color 130ms ease, opacity 130ms ease;
 }
 
 .bb-module-nav-card.is-inactive .bb-module-nav-card__icon {
@@ -81,9 +119,10 @@
 }
 
 .bb-module-nav-card__title {
-  font-family: var(--bb-font-heading);
+  font-family: var(--bb-font-body);
   font-size: calc(14px * var(--bb-font-scale, 1));
-  font-weight: 700;
+  font-weight: 650;
+  line-height: 1.25;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
   white-space: nowrap;
   overflow: hidden;
@@ -93,15 +132,15 @@
 .bb-module-nav-card__badge {
   display: inline-flex;
   align-items: center;
-  height: 19px;
+  height: 20px;
   padding: 0 7px;
   border-radius: 999px;
   font-family: var(--bb-font-mono);
   font-size: calc(10.5px * var(--bb-font-scale, 1));
-  font-weight: 700;
+  font-weight: 600;
   background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
   border: 1px solid transparent;
-  color: var(--bb-ink-muted);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -109,24 +148,17 @@
 .bb-module-nav-card__badge--active {
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
-  border-color: transparent;
 }
 
 .bb-module-nav-card__badge--saved {
-  border-color: transparent;
-  background: rgba(129, 178, 154, 0.18);
-  color: #a8d5ba;
-}
-
-[data-theme='light'] .bb-module-nav-card__badge--saved {
-  border-color: transparent;
-  background: rgba(45, 118, 86, 0.14);
-  color: #216648;
+  background: var(--bb-cache-chip-bg);
+  color: var(--bb-cache-chip-ink);
 }
 
 .bb-module-nav-card__subtitle {
   font-family: var(--bb-font-body);
-  font-size: var(--bb-caption-size, 11.5px);
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  line-height: 1.35;
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   white-space: nowrap;
   overflow: hidden;
@@ -136,7 +168,7 @@
 .bb-module-nav-card__trailing {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-shrink: 0;
 }
 

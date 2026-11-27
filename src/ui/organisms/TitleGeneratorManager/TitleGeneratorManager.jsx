@@ -1,10 +1,12 @@
 import React, { useMemo, useRef } from 'react';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { Button } from '../../atoms/Button/Button.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Textarea } from '../../atoms/Input/Input.jsx';
 import { Slider } from '../../molecules/Slider/Slider.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
+import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { ConnectionModelPicker } from '../../molecules/ConnectionModelPicker/ConnectionModelPicker.jsx';
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
 import {
@@ -143,20 +145,25 @@ export function TitleGeneratorManager({
 
       <PanelScreenHeader
         title="Title Generator"
+        subtitle={
+          resolved.enabled
+            ? resolved.useCustomModel
+              ? `Routing to ${resolvedCustomModel?.name || resolvedCustomModel?.id || 'custom model'}`
+              : 'AI Generate & Regenerate active in rename dialogs'
+            : 'Paused — AI buttons hidden in rename dialogs'
+        }
         icon="autoFix"
         backLabel={backLabel}
         onBack={onBack}
         badge={
-          <span
-            className={`bb-tg-sheet__pill ${resolved.enabled ? 'is-active' : ''}`.trim()}
-          >
-            {resolved.useCustomModel ? 'Custom Model' : 'Primary Model'}
-          </span>
+          <Badge variant={resolved.enabled ? 'tonal' : 'neutral'} size="sm">
+            {resolved.useCustomModel ? 'Custom' : 'Primary'}
+          </Badge>
         }
         actions={
           <>
             <Switch
-              size="sm"
+              bare
               checked={resolved.enabled}
               onChange={(val) => onToggleEnabled?.(val)}
               title={
@@ -169,50 +176,18 @@ export function TitleGeneratorManager({
       />
 
       <div className="bb-tg-sheet__body">
-        <div className="bb-tg-status-bar">
-          <span
-            className={`bb-tg-status-dot ${resolved.enabled ? 'is-active' : ''}`.trim()}
-            aria-hidden="true"
-          />
-          <span>
-            {resolved.enabled
-              ? resolved.useCustomModel
-                ? `Active — generates titles via ${
-                    resolvedCustomModel?.name || resolvedCustomModel?.id || 'selected model'
-                  }.`
-                : 'Active — shows AI Generate & Regenerate buttons when renaming chats & timelines.'
-              : 'Paused — AI title generation buttons are hidden in rename dialogs.'}
-          </span>
-        </div>
-
-        <div className="bb-tg-card">
-          <div className="bb-tg-card__head">
-            <div className="bb-tg-card__meta">
-              <div className="bb-tg-card__title-row">
-                <Icon name="sparkles" size={14} className="bb-tg-card__title-icon" />
-                <span className="bb-tg-card__title">Use Separate Model</span>
-              </div>
-              <span className="bb-tg-card__sub">
-                {resolved.useCustomModel
-                  ? 'Routing title generation to the dedicated connection & model below'
-                  : 'Using your primary active chat model by default'}
-              </span>
-            </div>
-
-            <Switch
-              size="sm"
-              checked={resolved.useCustomModel}
-              onChange={(val) => onToggleCustomModel?.(val)}
-              title={
-                resolved.useCustomModel
-                  ? 'Using separate model for title generation'
-                  : 'Switch on to select a separate model for title generation'
-              }
-            />
-          </div>
-
-          {resolved.useCustomModel && (
-            <div className="bb-tg-model-picker">
+        <SettingsGroup title="Model & History Window">
+          <SettingsCard
+            title="Use Separate Model"
+            description={
+              resolved.useCustomModel
+                ? 'Routing title generation to the dedicated connection & model below'
+                : 'Using your primary active chat model by default'
+            }
+            checked={resolved.useCustomModel}
+            onToggle={(val) => onToggleCustomModel?.(val)}
+          >
+            {resolved.useCustomModel && (
               <ConnectionModelPicker
                 fullWidth
                 showConnectionName
@@ -239,13 +214,13 @@ export function TitleGeneratorManager({
                 onDeleteCustomFamily={onDeleteCustomFamily}
                 onOpenAddConnection={onOpenAddConnection}
               />
-            </div>
-          )}
-        </div>
+            )}
+          </SettingsCard>
 
-        <div className="bb-tg-card">
           <Slider
+            variant="row"
             label="Recent Messages Context"
+            description="Latest messages sent when naming a branch or timeline"
             value={resolved.contextMessages}
             min={MIN_TITLE_GEN_CONTEXT_MESSAGES}
             max={MAX_TITLE_GEN_CONTEXT_MESSAGES}
@@ -255,47 +230,43 @@ export function TitleGeneratorManager({
             unit="msgs"
             onChange={(val) => onPatchConfig?.({ contextMessages: val })}
           />
-        </div>
+        </SettingsGroup>
 
-        <div className="bb-tg-card">
-          <div className="bb-tg-card__head">
-            <div className="bb-tg-card__meta">
-              <div className="bb-tg-card__title-row">
-                <span className="bb-tg-card__title">Title Generation Prompt</span>
-                <span className="bb-tg-tok-chip">~{promptTokens} tok</span>
-              </div>
-              <span className="bb-tg-card__sub">
-                Instructions used when generating or regenerating branch &amp; timeline titles
-              </span>
-            </div>
-
-            {isCustomPrompt && (
-              <button
-                type="button"
-                className="bb-tg-reset-btn"
-                onClick={() =>
-                  onPatchConfig?.(
-                    { prompt: DEFAULT_TITLE_GEN_PROMPT },
-                    { immediate: true },
-                  )
-                }
-                title="Restore default title generation prompt"
-              >
-                <Icon name="refresh" size={11} />
-                <span>Reset</span>
-              </button>
-            )}
-          </div>
-
+        <SettingsGroup
+          title="Title Generation Prompt"
+          padded
+          actions={
+            <>
+              <Badge variant="neutral" size="sm" mono>
+                ~{promptTokens} tok
+              </Badge>
+              {isCustomPrompt && (
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon="refresh"
+                  title="Restore default title generation prompt"
+                  onClick={() =>
+                    onPatchConfig?.(
+                      { prompt: DEFAULT_TITLE_GEN_PROMPT },
+                      { immediate: true },
+                    )
+                  }
+                >
+                  Reset
+                </Button>
+              )}
+            </>
+          }
+        >
           <Textarea
             rows={8}
-            label="Prompt Instructions"
             hint="Supports {{char}}, {{user}}, and {{kind}} (chat branch / story timeline) macros."
             value={resolved.prompt}
             onChange={(e) => onPatchConfig?.({ prompt: e.target.value })}
             placeholder="Enter instructions for generating concise chat & timeline titles..."
           />
-        </div>
+        </SettingsGroup>
       </div>
     </section>
   );

@@ -119,77 +119,73 @@ export function TypographyAndCssSection({
   const showCustomCss = subView === 'all' || subView === 'custom-css';
   const customFontCount =
     (config.googleFonts?.length || 0) + (config.importedFonts?.length || 0);
+  const showFontScale = showTypography && show('stage-font-scale');
+  const showFontFamilies = showTypography && show('stage-font-families');
 
   return (
     <>
-      {showTypography && show('appearance-typography') && (
-        <>
-          <SettingsGroup title="Scale & Font Families" icon="font">
-            <SettingsCard
-              icon="sliders"
-              title="UI & Chat Font Scale"
+      {(showFontScale || showFontFamilies) && (
+        <SettingsGroup title="Typography & Fonts">
+          {showFontScale && (
+            <Slider
+              variant="row"
+              label="Global Font Scale"
               description="Scales all 6 typography steps proportionally across the app"
-            >
-              <Slider
-                label="Global Font Scale"
-                value={config.fontScale}
-                min={75}
-                max={135}
-                defaultValue={100}
-                unit="%"
-                onChange={(fontScale) => updateConfig({ fontScale })}
-              />
-            </SettingsCard>
+              value={config.fontScale}
+              min={75}
+              max={135}
+              defaultValue={100}
+              unit="%"
+              onChange={(fontScale) => updateConfig({ fontScale })}
+            />
+          )}
 
-            <SettingsCard
-              icon="font"
-              title="Font Roles"
-              description="Assign curated, Google, or local fonts to headings, narrative prose, and code"
-            >
-              <Dropdown
-                label="Heading Font"
-                searchable={false}
-                allowStars={false}
-                options={headingOptions}
-                value={config.fontHeading}
-                onChange={(fontHeading) => updateConfig({ fontHeading })}
-              />
-              <Dropdown
-                label="Body & Narrative Font"
-                searchable={false}
-                allowStars={false}
-                options={bodyOptions}
-                value={config.fontBody}
-                onChange={(fontBody) => updateConfig({ fontBody })}
-              />
-              <Dropdown
-                label="Monospace & Code Font"
-                searchable={false}
-                allowStars={false}
-                options={monoOptions}
-                value={config.fontMono}
-                onChange={(fontMono) => updateConfig({ fontMono })}
-              />
-            </SettingsCard>
-          </SettingsGroup>
+          {showFontFamilies && (
+            <>
+              <SettingsCard
+                title="Font Families"
+                description="Assign curated, Google, or local fonts to headings, narrative prose, and code"
+              >
+                <Dropdown
+                  label="Heading Font"
+                  searchable={false}
+                  allowStars={false}
+                  options={headingOptions}
+                  value={config.fontHeading}
+                  onChange={(fontHeading) => updateConfig({ fontHeading })}
+                />
+                <Dropdown
+                  label="Body & Narrative Font"
+                  searchable={false}
+                  allowStars={false}
+                  options={bodyOptions}
+                  value={config.fontBody}
+                  onChange={(fontBody) => updateConfig({ fontBody })}
+                />
+                <Dropdown
+                  label="Monospace & Code Font"
+                  searchable={false}
+                  allowStars={false}
+                  options={monoOptions}
+                  value={config.fontMono}
+                  onChange={(fontMono) => updateConfig({ fontMono })}
+                />
+              </SettingsCard>
 
-          <SettingsGroup title="Custom Fonts & Accessibility" icon="upload">
-            <SettingsExpander
-              icon="globe"
-              title="Google Fonts & Local Font Files"
-              description="Attach Google Fonts CSS2 stylesheets or upload .woff2 / .ttf / .otf files"
-              defaultOpen={customFontCount > 0}
-              forceOpen={forceOpen}
-              badge={
-                customFontCount > 0 ? (
-                  <Badge variant="tonal" size="sm" mono>
-                    {customFontCount} added
-                  </Badge>
-                ) : null
-              }
-            >
+              <SettingsExpander
+                title="Google Fonts & Local Font Files"
+                description="Attach Google Fonts CSS2 stylesheets or upload .woff2 / .ttf / .otf files"
+                defaultOpen={customFontCount > 0}
+                forceOpen={forceOpen}
+                badge={
+                  customFontCount > 0 ? (
+                    <Badge variant="tonal" size="sm" mono>
+                      {customFontCount} added
+                    </Badge>
+                  ) : null
+                }
+              >
               <SettingsSubRow
-                icon="globe"
                 title="Add Google Font URL"
                 description="Paste a https://fonts.googleapis.com/css2?family=... link"
               >
@@ -237,7 +233,6 @@ export function TypographyAndCssSection({
               </SettingsSubRow>
 
               <SettingsSubRow
-                icon="upload"
                 title="Local Font Files (.woff2 / .ttf / .otf)"
                 description="Stored in .nexustavern/fonts/ for offline use"
                 control={
@@ -280,26 +275,21 @@ export function TypographyAndCssSection({
                 )}
               </SettingsSubRow>
             </SettingsExpander>
-
-            <SettingsCard
-              icon="eye"
-              title="Reduced Motion"
-              description="Disable non-essential UI transitions and floating avatar motion"
-              checked={Boolean(config.reducedMotion)}
-              onToggle={(reducedMotion) => updateConfig({ reducedMotion })}
-            />
-          </SettingsGroup>
-        </>
+            </>
+          )}
+        </SettingsGroup>
       )}
 
-      {showCustomCss && show('appearance-custom-css') && (
-        <SettingsGroup title="User Stylesheet" icon="fileCode">
-          <SettingsCard
-            icon="fileCode"
-            title="Enable Custom CSS"
-            description="Toggle off anytime to troubleshoot layout without losing your code"
+      {showCustomCss && show('stage-custom-css') && (
+        <SettingsGroup title="Advanced Stylesheet">
+          <SettingsExpander
+            title="Custom CSS"
+            description="Toggle off anytime to troubleshoot layout without losing your stylesheet"
             checked={Boolean(config.customCssEnabled)}
             onToggle={(customCssEnabled) => updateConfig({ customCssEnabled })}
+            defaultOpen={Boolean(config.customCssEnabled)}
+            forceOpen={forceOpen}
+            paddedContent
           >
             <Textarea
               monospace
@@ -308,7 +298,7 @@ export function TypographyAndCssSection({
               value={config.customCss}
               onChange={(e) => updateConfig({ customCss: e.target.value })}
             />
-          </SettingsCard>
+          </SettingsExpander>
         </SettingsGroup>
       )}
     </>

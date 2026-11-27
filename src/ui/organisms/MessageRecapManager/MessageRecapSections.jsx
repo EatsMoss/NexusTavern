@@ -1,10 +1,16 @@
 import React from 'react';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
-import { Switch } from '../../atoms/Switch/Switch.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { Button } from '../../atoms/Button/Button.jsx';
 import { Textarea } from '../../atoms/Input/Input.jsx';
-import { SegmentedGroup } from '../../atoms/Button/Button.jsx';
+import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
 import { Slider } from '../../molecules/Slider/Slider.jsx';
 import { RegexPatternInput } from '../../molecules/RegexPatternInput/RegexPatternInput.jsx';
+import {
+  SettingsGroup,
+  SettingsCard,
+  SettingsExpander,
+  SettingsSubRow,
+} from '../../molecules/SettingsCard/SettingsCard.jsx';
 import {
   DEFAULT_OPENING_PROMPT,
   DEFAULT_CLOSING_PROMPT,
@@ -31,44 +37,18 @@ export function RecapCompressionCard({ resolved, onPatchConfig }) {
   const isRegexCustom = resolved.stripFindRegex !== DEFAULT_STRIP_FIND_REGEX;
 
   return (
-    <div className={`bb-mr-card ${!resolved.stripEnabled ? 'is-muted' : ''}`}>
-      <div className="bb-mr-card__top">
-        <div className="bb-mr-card__title-wrap">
-          <div className="bb-mr-card__title-row">
-            <span className="bb-mr-card__title">Strip Full Story Blocks</span>
-          </div>
-          <span className="bb-mr-card__sub">
-            Prompt-only AI output compression — chat messages stay untouched on screen
-          </span>
-        </div>
-        <div className="bb-mr-card__top-right">
-          {isRegexCustom && (
-            <button
-              type="button"
-              className="bb-mr-reset-link"
-              onClick={() =>
-                onPatchConfig?.(
-                  { stripFindRegex: DEFAULT_STRIP_FIND_REGEX },
-                  { immediate: true },
-                )
-              }
-              title="Restore default <story> strip regex"
-            >
-              <Icon name="refresh" size={11} />
-              <span>Reset Regex</span>
-            </button>
-          )}
-          <Switch
-            bare
-            checked={resolved.stripEnabled}
-            onChange={(val) => onPatchConfig?.({ stripEnabled: val }, { immediate: true })}
-            aria-label="Toggle depth-based story block stripping"
-          />
-        </div>
-      </div>
+    <SettingsGroup title="History Compression">
+      <SettingsCard
+        title="Strip Full Story Blocks"
+        description="Prompt-only AI output compression — chat messages stay untouched on screen"
+        checked={resolved.stripEnabled}
+        onToggle={(val) => onPatchConfig?.({ stripEnabled: val }, { immediate: true })}
+      />
 
       <Slider
-        label="Keep Full Messages (Recent Depth)"
+        variant="row"
+        label="Keep Full Messages"
+        description="Recent turns kept verbatim before stripping older <story> blocks"
         value={resolved.keepFullDepth}
         min={0}
         max={30}
@@ -76,17 +56,41 @@ export function RecapCompressionCard({ resolved, onPatchConfig }) {
         step={1}
         defaultValue={DEFAULT_KEEP_FULL_DEPTH}
         unit="msgs"
+        disabled={!resolved.stripEnabled}
         onChange={(val) => onPatchConfig?.({ keepFullDepth: val })}
       />
 
-      <RegexPatternInput
-        label="Full-Text Block Regex (AI Output)"
-        allowExpertToggle
-        value={resolved.stripFindRegex}
-        onChange={(val) => onPatchConfig?.({ stripFindRegex: val })}
-        placeholder="(`{3})?\\s*<story>[\\s\\S]*?<\\/story>\\s?(`{3})?\\s*"
-      />
-    </div>
+      <SettingsCard
+        title="Full-Text Block Pattern"
+        description="Regex matching verbose AI <story> blocks to strip beyond recent depth"
+        disabled={!resolved.stripEnabled}
+        control={
+          isRegexCustom ? (
+            <Button
+              variant="b2"
+              size="sm"
+              icon="refresh"
+              title="Restore default <story> strip regex"
+              onClick={() =>
+                onPatchConfig?.(
+                  { stripFindRegex: DEFAULT_STRIP_FIND_REGEX },
+                  { immediate: true },
+                )
+              }
+            >
+              Reset
+            </Button>
+          ) : null
+        }
+      >
+        <RegexPatternInput
+          allowExpertToggle
+          value={resolved.stripFindRegex}
+          onChange={(val) => onPatchConfig?.({ stripFindRegex: val })}
+          placeholder="(`{3})?\\s*<story>[\\s\\S]*?<\\/story>\\s?(`{3})?\\s*"
+        />
+      </SettingsCard>
+    </SettingsGroup>
   );
 }
 
@@ -106,61 +110,53 @@ export function RecapPromptCard({
   const isCustom = promptText !== defaultPrompt;
 
   return (
-    <div className={`bb-mr-card ${!enabled ? 'is-muted' : ''}`}>
-      <div className="bb-mr-card__top">
-        <div className="bb-mr-card__title-wrap">
-          <div className="bb-mr-card__title-row">
-            <span className="bb-mr-card__title">
-              {isOpening ? 'Opening Rules Prompt' : 'Closing Reminder Prompt'}
-            </span>
-            <span className="bb-mr-tok-chip">~{tokens} tok</span>
-          </div>
-          <span className="bb-mr-card__sub">
-            {isOpening
-              ? 'Instructs the model to write <story> + English <recap>'
-              : 'Final low-token nudge appended at the end of context'}
-          </span>
-        </div>
-        <div className="bb-mr-card__top-right">
-          {isCustom && (
-            <button
-              type="button"
-              className="bb-mr-reset-link"
-              onClick={() =>
-                onPatchConfig?.(
-                  isOpening
-                    ? { openingPrompt: DEFAULT_OPENING_PROMPT }
-                    : { closingPrompt: DEFAULT_CLOSING_PROMPT },
-                  { immediate: true },
-                )
-              }
-              title="Restore default prompt text"
-            >
-              <Icon name="refresh" size={11} />
-              <span>Reset</span>
-            </button>
-          )}
-          <Switch
-            bare
-            checked={enabled}
-            onChange={(val) =>
+    <SettingsExpander
+      title={isOpening ? 'Opening Rules Prompt' : 'Closing Reminder Nudge'}
+      description={
+        isOpening
+          ? 'Instructs the model to write <story> + English <recap>'
+          : 'Final low-token nudge appended at the end of context'
+      }
+      checked={enabled}
+      onToggle={(val) =>
+        onPatchConfig?.(
+          isOpening ? { openingEnabled: val } : { closingEnabled: val },
+          { immediate: true },
+        )
+      }
+      defaultOpen={isOpening}
+      badge={
+        <Badge variant="neutral" size="sm" mono>
+          ~{tokens} tok
+        </Badge>
+      }
+      actions={
+        isCustom ? (
+          <Button
+            variant="b2"
+            size="sm"
+            icon="refresh"
+            title="Restore default prompt text"
+            onClick={() =>
               onPatchConfig?.(
-                isOpening ? { openingEnabled: val } : { closingEnabled: val },
+                isOpening
+                  ? { openingPrompt: DEFAULT_OPENING_PROMPT }
+                  : { closingPrompt: DEFAULT_CLOSING_PROMPT },
                 { immediate: true },
               )
             }
-            aria-label={
-              isOpening ? 'Toggle Opening Rules prompt' : 'Toggle Closing Reminder prompt'
-            }
-          />
-        </div>
-      </div>
-
-      <div className="bb-mr-grid-2">
-        <div className="bb-mr-field-group">
-          <span className="bb-mr-field-label">Role</span>
-          <SegmentedGroup
-            fullWidth
+          >
+            Reset
+          </Button>
+        ) : null
+      }
+    >
+      <SettingsSubRow
+        title="Message Role"
+        disabled={!enabled}
+        control={
+          <ToggleGroup
+            size="sm"
             options={ROLE_OPTIONS}
             value={role}
             onChange={(val) =>
@@ -170,11 +166,15 @@ export function RecapPromptCard({
               )
             }
           />
-        </div>
-        <div className="bb-mr-field-group">
-          <span className="bb-mr-field-label">Placement</span>
-          <SegmentedGroup
-            fullWidth
+        }
+      />
+
+      <SettingsSubRow
+        title="Injection Placement"
+        disabled={!enabled}
+        control={
+          <ToggleGroup
+            size="sm"
             options={isOpening ? OPENING_POS_OPTIONS : CLOSING_POS_OPTIONS}
             value={position}
             onChange={(val) =>
@@ -184,40 +184,44 @@ export function RecapPromptCard({
               )
             }
           />
-        </div>
-      </div>
-
-      {position === 'depth' && (
-        <Slider
-          label={isOpening ? 'Opening Injection @Depth' : 'Closing Injection @Depth'}
-          value={depth}
-          min={0}
-          max={30}
-          inputMax={200}
-          step={1}
-          defaultValue={isOpening ? 4 : 0}
-          unit="msgs"
-          onChange={(val) =>
-            onPatchConfig?.(isOpening ? { openingDepth: val } : { closingDepth: val })
-          }
-        />
-      )}
-
-      <Textarea
-        rows={isOpening ? 11 : 6}
-        label={isOpening ? 'Prompt Content' : 'Reminder Content'}
-        hint="Supports {{user}} and {{char}} macros."
-        value={promptText}
-        onChange={(e) =>
-          onPatchConfig?.(
-            isOpening
-              ? { openingPrompt: e.target.value }
-              : { closingPrompt: e.target.value },
-          )
         }
-        placeholder={isOpening ? 'Enter opening recap rules...' : 'Enter closing reminder...'}
-      />
-    </div>
+      >
+        {position === 'depth' && (
+          <Slider
+            variant="flat"
+            label={isOpening ? 'Opening Injection @Depth' : 'Closing Injection @Depth'}
+            value={depth}
+            min={0}
+            max={30}
+            inputMax={200}
+            step={1}
+            defaultValue={isOpening ? 4 : 0}
+            unit="msgs"
+            disabled={!enabled}
+            onChange={(val) =>
+              onPatchConfig?.(isOpening ? { openingDepth: val } : { closingDepth: val })
+            }
+          />
+        )}
+      </SettingsSubRow>
+
+      <SettingsSubRow disabled={!enabled}>
+        <Textarea
+          rows={isOpening ? 9 : 5}
+          label={isOpening ? 'Prompt Content' : 'Reminder Content'}
+          hint="Supports {{user}} and {{char}} macros."
+          value={promptText}
+          onChange={(e) =>
+            onPatchConfig?.(
+              isOpening
+                ? { openingPrompt: e.target.value }
+                : { closingPrompt: e.target.value },
+            )
+          }
+          placeholder={isOpening ? 'Enter opening recap rules...' : 'Enter closing reminder...'}
+        />
+      </SettingsSubRow>
+    </SettingsExpander>
   );
 }
 

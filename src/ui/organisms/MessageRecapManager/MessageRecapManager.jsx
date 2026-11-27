@@ -1,19 +1,13 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
-import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
+import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
 import { normalizeRecapConfig } from '@core/recap/recapEngine.js';
 import { RecapCompressionCard, RecapPromptCard } from './MessageRecapSections.jsx';
 import './MessageRecapManager.css';
-
-const RECAP_SUB_TABS = [
-  { id: 'compression', label: 'Compression' },
-  { id: 'opening', label: 'Opening Rules' },
-  { id: 'closing', label: 'Closing Nudge' },
-];
 
 export function MessageRecapManager({
   config = null,
@@ -29,7 +23,6 @@ export function MessageRecapManager({
   className = '',
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  const [activeTab, setActiveTab] = useState('compression');
   const fileInputRef = useRef(null);
 
   const resolved = useMemo(() => normalizeRecapConfig(config), [config]);
@@ -124,6 +117,13 @@ export function MessageRecapManager({
       {onBack ? (
         <PanelScreenHeader
           title="Message Recap"
+          subtitle={
+            resolved.enabled
+              ? resolved.stripEnabled
+                ? `Keeps last ${resolved.keepFullDepth} full turns · compresses older <story>`
+                : 'Recap prompts active (history stripping off)'
+              : 'Paused — prompts & depth compression inactive'
+          }
           icon="scissors"
           backLabel={backLabel}
           onBack={onBack}
@@ -137,14 +137,14 @@ export function MessageRecapManager({
               </span>
             ) : (
               <span className="bb-mr-sheet__pill">
-                {resolved.stripEnabled ? `Depth ≥ ${resolved.keepFullDepth}` : 'Prompts only'}
+                {resolved.stripEnabled ? `Depth ≥ ${resolved.keepFullDepth}` : 'Prompts'}
               </span>
             )
           }
           actions={
             <>
               <Switch
-                size="sm"
+                bare
                 checked={resolved.enabled}
                 onChange={(val) => onPatchConfig?.({ enabled: val }, { immediate: true })}
                 title={resolved.enabled ? 'Message Recap enabled' : 'Message Recap paused'}
@@ -194,7 +194,7 @@ export function MessageRecapManager({
           onKeyDown={(e) => e.stopPropagation()}
         >
           <Switch
-            size="sm"
+            bare
             checked={resolved.enabled}
             onChange={(val) => onPatchConfig?.({ enabled: val }, { immediate: true })}
             title={resolved.enabled ? 'Message Recap enabled' : 'Message Recap paused'}
@@ -217,48 +217,22 @@ export function MessageRecapManager({
 
       {isOpen && (
         <div className="bb-mr-sheet__body">
-          <div className="bb-mr-status-bar">
-            <span
-              className={`bb-mr-status-dot ${resolved.enabled ? 'is-active' : ''}`}
-              aria-hidden="true"
-            />
-            <span>
-              {resolved.enabled
-                ? resolved.stripEnabled
-                  ? `Active — keeps last ${resolved.keepFullDepth} full turns and strips older AI <story> blocks to English recaps.`
-                  : 'Active — injects recap prompts without stripping older AI message blocks.'
-                : 'Paused — recap prompts and depth-based context compression are inactive.'}
-            </span>
-          </div>
+          <RecapCompressionCard resolved={resolved} onPatchConfig={onPatchConfig} />
 
-          <BookmarkRibbons
-            variant="secondary"
-            tabs={RECAP_SUB_TABS}
-            activeId={activeTab}
-            onChange={setActiveTab}
-          />
-
-          {activeTab === 'compression' && (
-            <RecapCompressionCard resolved={resolved} onPatchConfig={onPatchConfig} />
-          )}
-
-          {activeTab === 'opening' && (
+          <SettingsGroup title="Recap Prompt Injection">
             <RecapPromptCard
               variant="opening"
               resolved={resolved}
               tokens={openingTokens}
               onPatchConfig={onPatchConfig}
             />
-          )}
-
-          {activeTab === 'closing' && (
             <RecapPromptCard
               variant="closing"
               resolved={resolved}
               tokens={closingTokens}
               onPatchConfig={onPatchConfig}
             />
-          )}
+          </SettingsGroup>
         </div>
       )}
     </section>

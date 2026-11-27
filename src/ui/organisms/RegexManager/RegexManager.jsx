@@ -1,13 +1,15 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
-import { Input } from '../../atoms/Input/Input.jsx';
+import { Input, SearchInput } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
+import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { SortableStack } from '../../molecules/SortableStack/SortableStack.jsx';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
 import { Modal } from '../Modal/Modal.jsx';
@@ -530,7 +532,7 @@ export function RegexManager({
           onClick={(e) => e.stopPropagation()}
         >
           <Switch
-            size="sm"
+            bare
             checked={!script.disabled}
             onChange={(val) => handleToggleSingleScript(script.id, val)}
           />
@@ -649,18 +651,24 @@ export function RegexManager({
       {onBack ? (
         <PanelScreenHeader
           title="Regex Studio"
+          subtitle="Global, scenario & preset regex pipeline"
           icon="regex"
           backLabel={backLabel}
           onBack={onBack}
           badge={
-            <span className="bb-rx-sheet__count" title="Active rules across Global, Scenario & Preset">
+            <Badge
+              variant={masterEnabled ? 'tonal' : 'neutral'}
+              size="sm"
+              mono
+              title="Active rules across Global, Scenario & Preset"
+            >
               {activeTotalStackCount}
-            </span>
+            </Badge>
           }
           actions={
             <>
               <Switch
-                size="sm"
+                bare
                 checked={masterEnabled}
                 onChange={(val) => onToggleMaster?.(val)}
                 title={masterEnabled ? 'Regex enabled' : 'Regex paused'}
@@ -672,51 +680,56 @@ export function RegexManager({
           }
         />
       ) : (
-      <div
-        className="bb-rx-sheet__header"
-        onClick={() => {
-          if (collapsible) setIsOpen((prev) => !prev);
-        }}
-      >
-        <div className="bb-rx-sheet__title-group">
-          <Icon name="regex" size={17} className="bb-rx-sheet__title-icon" />
-          <span>Regex</span>
-          <span className="bb-rx-sheet__count" title="Active rules across Global, Scenario & Preset">
-            {activeTotalStackCount}
-          </span>
-        </div>
-
         <div
-          className="bb-rx-sheet__header-actions"
-          onClick={(e) => e.stopPropagation()}
+          className="bb-rx-sheet__header"
+          onClick={() => {
+            if (collapsible) setIsOpen((prev) => !prev);
+          }}
         >
-          <Switch
-            size="sm"
-            checked={masterEnabled}
-            onChange={(val) => onToggleMaster?.(val)}
-            title={masterEnabled ? 'Regex enabled' : 'Regex paused'}
-          />
-          {headerMenuItems.length > 0 && (
-            <KebabMenu items={headerMenuItems} size="sm" title="More options" />
-          )}
-          {collapsible && (
-            <button
-              type="button"
-              className={`bb-rx-sheet__chevron ${showBody ? 'is-open' : ''}`.trim()}
-              aria-label={showBody ? 'Collapse Regex' : 'Expand Regex'}
-              title={showBody ? 'Collapse' : 'Expand'}
-              onClick={() => setIsOpen((prev) => !prev)}
+          <div className="bb-rx-sheet__title-group">
+            <Icon name="regex" size={17} className="bb-rx-sheet__title-icon" />
+            <span>Regex</span>
+            <Badge
+              variant={masterEnabled ? 'tonal' : 'neutral'}
+              size="sm"
+              mono
+              title="Active rules across Global, Scenario & Preset"
             >
-              <Icon name="chevronDown" size={17} />
-            </button>
-          )}
+              {activeTotalStackCount}
+            </Badge>
+          </div>
+
+          <div
+            className="bb-rx-sheet__header-actions"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Switch
+              bare
+              checked={masterEnabled}
+              onChange={(val) => onToggleMaster?.(val)}
+              title={masterEnabled ? 'Regex enabled' : 'Regex paused'}
+            />
+            {headerMenuItems.length > 0 && (
+              <KebabMenu items={headerMenuItems} size="sm" title="More options" />
+            )}
+            {collapsible && (
+              <button
+                type="button"
+                className={`bb-rx-sheet__chevron ${showBody ? 'is-open' : ''}`.trim()}
+                aria-label={showBody ? 'Collapse Regex' : 'Expand Regex'}
+                title={showBody ? 'Collapse' : 'Expand'}
+                onClick={() => setIsOpen((prev) => !prev)}
+              >
+                <Icon name="chevronDown" size={17} />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
       )}
 
       {showBody && (
       <>
-      <div className="bb-rx-sheet__controls">
+      <SettingsGroup title="Rule Scope & Actions" padded>
         <div className="bb-rx-top-actions">
           <Button
             variant="b1"
@@ -732,7 +745,7 @@ export function RegexManager({
               })
             }
           >
-            New
+            New Rule
           </Button>
           <Button
             variant="b1"
@@ -761,26 +774,12 @@ export function RegexManager({
 
         {!scopeLockedReason && (currentScripts.length > 0 || Boolean(searchQuery) || multiSelect) && (
           <div className="bb-rx-search-row">
-            <div className="bb-rx-search-wrap">
-              <Icon name="search" size={16} className="bb-rx-search-icon" />
-              <input
-                type="text"
-                className="bb-rx-search-input"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search rules..."
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="bb-rx-search-clear"
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery('')}
-                >
-                  <Icon name="close" size={14} />
-                </button>
-              )}
-            </div>
+            <SearchInput
+              className="bb-rx-search-field"
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search rules or patterns..."
+            />
             {(currentScripts.length > 0 || multiSelect) && (
               <IconToggleButton
                 variant="ghost"
@@ -798,7 +797,7 @@ export function RegexManager({
             )}
           </div>
         )}
-      </div>
+      </SettingsGroup>
 
       <input
         ref={fileInputRef}
@@ -845,7 +844,7 @@ export function RegexManager({
                   >
                     {folder.items.length > 0 && (
                       <Switch
-                        size="sm"
+                        bare
                         checked={allEnabledInFolder}
                         onChange={(val) => {
                           const fIds = new Set(folder.items.map((x) => x.id));

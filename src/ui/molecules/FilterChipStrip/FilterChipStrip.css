@@ -52,6 +52,12 @@
   min-width: max-content;
 }
 
+.bb-filter-chip-strip--wrap .bb-filter-chip-strip__track {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  gap: 6px;
+}
+
 .bb-filter-chip-strip__pill:hover:not(:disabled):not(.is-active) {
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
   border-color: transparent;

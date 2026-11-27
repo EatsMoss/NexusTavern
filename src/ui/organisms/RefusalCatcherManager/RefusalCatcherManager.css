@@ -1,14 +1,13 @@
 /* ==========================================================================
-   NEXUSTAVERN — REFUSAL CATCHER PLUGIN CARD (PURE M3 SOLID SHEET)
-   Aligned 1:1 with RegexManager, PersonaPicker & ConnectionModelPicker.
+   NEXUSTAVERN — REFUSAL CATCHER PLUGIN (CANONICAL M3 TONAL DESIGN)
    ========================================================================== */
 
 .bb-rc-sheet {
   display: flex;
   flex-direction: column;
-  border-radius: var(--bb-control-radius, 8px);
-  border: none;
-  background: var(--bb-list-surface-bg, var(--bb-sheet-bg, #1e1e25));
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-surface-bg, var(--bb-sheet-bg));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   overflow: hidden;
 }
@@ -18,60 +17,14 @@
   border-radius: 0;
   background: transparent;
   overflow: visible;
-  gap: 10px;
+  gap: 12px;
   flex: 1 1 auto;
   min-height: 0;
 }
 
-.bb-rc-sheet.is-subscreen > .bb-rc-sheet__body {
-  padding-left: 0;
-  padding-right: 0;
-  flex: 1 1 auto;
-}
-
-.bb-rc-sheet.is-subscreen .bb-rc-well {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-}
-
-.bb-rc-sheet.is-subscreen .bb-rc-scroll {
-  max-height: none;
-  flex: 1 1 auto;
-}
-
-.bb-rc-sheet.is-subscreen .bb-rc-scroll .bb-overlay-scroll-area__viewport {
-  overflow: visible;
-}
-
-.bb-rc-sheet.is-subscreen .bb-rc-status-bar,
-.bb-rc-sheet.is-subscreen .bb-rc-fallback-box {
-  padding: 8px 2px 12px;
-  border-radius: 0;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-}
-
-.bb-rc-sheet.is-subscreen .bb-rc-item {
-  border-radius: 0;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  padding: 6px 4px;
-}
-
-.bb-rc-sheet.is-subscreen .bb-rc-item:last-child {
-  border-bottom-color: transparent;
-}
-
-.bb-rc-sheet.is-subscreen .bb-rc-item:hover {
-  background: transparent;
-  border-bottom-color: var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-}
-
 .bb-rc-sheet.is-disabled .bb-rc-sheet__body {
   opacity: 0.64;
+  transition: opacity 130ms ease;
 }
 
 .bb-rc-sheet__header {
@@ -79,9 +32,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 12px 11px 15px;
-  border-bottom: none;
-  background: var(--bb-sheet-header-bg, #18181e);
+  padding: 12px 14px;
+  background: var(--bb-sheet-header-bg);
   transition: background-color 120ms ease;
 }
 
@@ -91,11 +43,7 @@
 }
 
 .bb-rc-sheet--collapsible .bb-rc-sheet__header:hover {
-  background: var(--bb-sheet-item-hover, #24242d);
-}
-
-.bb-rc-sheet.is-collapsed .bb-rc-sheet__header {
-  border-bottom-color: transparent;
+  background: var(--bb-sheet-item-hover);
 }
 
 .bb-rc-sheet__title-group {
@@ -111,21 +59,6 @@
 
 .bb-rc-sheet__title-icon {
   color: var(--bb-ink-accent, var(--md-sys-color-primary));
-}
-
-.bb-rc-sheet__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 999px;
-  font-family: var(--bb-font-body);
-  font-size: 11.5px;
-  font-weight: 700;
-  background: var(--bb-btn-flat-bg, #2f2f37);
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
 }
 
 .bb-rc-sheet__header-actions {
@@ -148,13 +81,12 @@
   background: transparent;
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
   cursor: pointer;
-  transition: transform 160ms var(--md-sys-motion-easing-standard, ease),
-    background-color 120ms ease, color 120ms ease;
+  transition: transform 160ms ease, background-color 120ms ease, color 120ms ease;
 }
 
 .bb-rc-sheet__chevron:hover {
-  background: var(--bb-btn-flat-bg, #2f2f37);
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+  background: var(--bb-btn-flat-bg);
+  color: var(--bb-ink-heading);
 }
 
 .bb-rc-sheet__chevron.is-open {
@@ -164,207 +96,50 @@
 .bb-rc-sheet__body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px 12px;
-  transition: opacity 140ms ease;
+  gap: 14px;
+  padding: 12px 14px 14px;
 }
 
-.bb-rc-status-bar {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 10px;
-  border-radius: var(--bb-control-radius, 8px);
-  background: var(--bb-sheet-header-bg, #18181e);
-  border: none;
-  font-family: var(--bb-font-body);
-  font-size: var(--bb-caption-size, 11.5px);
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
-  line-height: 1.35;
+.bb-rc-sheet.is-subscreen > .bb-rc-sheet__body {
+  padding: 0 0 14px;
+  flex: 1 1 auto;
 }
 
-.bb-rc-status-bar__icon {
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  flex-shrink: 0;
-}
-
-/* Fallback Model on Refusal M3 Sub-Card */
-.bb-rc-fallback-box {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 9px 11px;
-  border-radius: var(--bb-control-radius, 8px);
-  background: var(--bb-sheet-header-bg, #18181e);
-  border: 1px solid transparent;
-  transition: border-color 130ms ease;
-}
-
-.bb-rc-fallback-box.is-active {
-  border-color: color-mix(
-    in srgb,
-    var(--bb-accent-border, var(--md-sys-color-primary)) 48%,
-    var(--bb-page-border, var(--md-sys-color-outline-variant))
-  );
-}
-
-.bb-rc-fallback-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.bb-rc-fallback-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.bb-rc-fallback-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--bb-font-heading);
-  font-size: calc(13px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-}
-
-.bb-rc-fallback-title-icon {
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  flex-shrink: 0;
-}
-
-.bb-rc-fallback-sub {
-  font-family: var(--bb-font-body);
-  font-size: var(--bb-caption-size, 11px);
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
-  line-height: 1.3;
-}
-
-.bb-rc-fallback-picker {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-}
-
-/* Add Banned Phrase Row (M3 Pill Input + Tonal Pill Button) */
 .bb-rc-add-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.bb-rc-pill-input-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
+.bb-rc-add-row > :first-child {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.bb-rc-pill-input-icon {
-  position: absolute;
-  left: 13px;
-  color: var(--bb-ink-muted);
-  pointer-events: none;
-}
-
-.bb-rc-pill-input {
-  width: 100%;
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 9999px;
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-  background: var(--bb-sheet-well-bg, #131318);
-  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
-  font-family: var(--bb-font-body);
-  font-size: calc(13.5px * var(--bb-font-scale, 1));
-  box-sizing: border-box;
-  transition: border-color 130ms ease;
-}
-
-.bb-rc-pill-input--with-icon {
-  padding-left: 36px;
-  padding-right: 34px;
-}
-
-.bb-rc-pill-input::placeholder {
-  color: var(--bb-ink-muted);
-  opacity: 0.78;
-}
-
-.bb-rc-pill-input:focus {
-  outline: none;
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
-}
-
-.bb-rc-pill-clear {
-  position: absolute;
-  right: 7px;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  border: none;
-  background: transparent;
-  color: var(--bb-ink-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.bb-rc-pill-clear:hover {
-  background: var(--bb-btn-flat-bg, #2f2f37);
-  color: var(--bb-ink-heading);
-}
-
-.bb-rc-add-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--bb-accent-border, var(--md-sys-color-primary));
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container, var(--bb-ink-heading));
-  font-family: var(--bb-font-body);
-  font-size: 12.5px;
-  font-weight: 650;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: filter 120ms ease, opacity 120ms ease;
-}
-
-.bb-rc-add-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
-.bb-rc-add-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-/* Existing Banned Words List (Unified 1:1 with PromptManager: lighter sheet + dark cards) */
+/* Unified M3 Tonal Phrase Container */
 .bb-rc-well {
-  border: none;
-  background: transparent;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  overflow: hidden;
 }
 
 .bb-rc-scroll {
   max-height: 272px;
 }
 
+.bb-rc-sheet.is-subscreen .bb-rc-scroll {
+  max-height: none;
+}
+
+.bb-rc-sheet.is-subscreen .bb-rc-scroll .bb-overlay-scroll-area__viewport {
+  overflow: visible;
+}
+
 .bb-rc-list {
   display: flex;
   flex-direction: column;
-  padding: 2px 0;
-  gap: var(--bb-list-card-gap, 6px);
+  gap: 0;
 }
 
 .bb-rc-item {
@@ -372,18 +147,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: var(--bb-list-row-height, 42px);
-  padding: 4px 8px 4px 11px;
-  border-radius: var(--bb-list-card-radius, 6px);
-  background: var(--bb-list-card-bg, var(--bb-sheet-well-bg, #131318));
-  border: 1px solid var(--bb-list-card-border, var(--md-sys-color-outline-variant));
-  transition: background-color 120ms ease, border-color 120ms ease;
+  min-height: 44px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+
+.bb-rc-item:last-child {
+  border-bottom-color: transparent;
 }
 
 .bb-rc-item:hover {
-  background: var(--bb-list-card-hover-bg, var(--bb-sheet-item-hover, #282832));
-  border-color: var(--bb-list-card-hover-border, var(--md-sys-color-outline));
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
 }
+
+/* Removed legacy fallback-box & custom pill input rules (now using SettingsCard & Input/SearchInput) */
 
 .bb-rc-item__phrase {
   min-width: 0;
@@ -428,41 +207,24 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 20px 14px;
-  border: 1px dashed var(--bb-list-card-border, var(--md-sys-color-outline-variant));
-  border-radius: var(--bb-list-card-radius, 6px);
-  background: var(--bb-list-card-bg, var(--bb-sheet-well-bg, #131318));
+  padding: 24px 14px;
   text-align: center;
   font-family: var(--bb-font-body);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--bb-font-scale, 1));
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
 }
 
 .bb-rc-plugins-stack {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  padding: 6px 6px 14px;
-}
-
-.bb-rc-plugins-stack .bb-module-nav-card {
-  padding: 14px 6px;
+  gap: 14px;
+  padding: 4px 2px 18px;
 }
 
 @media (max-width: 767px) {
-  .bb-rc-pill-input {
-    height: 44px;
-    font-size: 16px;
-  }
-
-  .bb-rc-add-btn {
-    height: 44px;
-    padding: 0 16px;
-  }
-
   .bb-rc-item {
-    min-height: 44px;
-    padding: 6px 8px 6px 12px;
+    min-height: 46px;
+    padding: 6px 8px 6px 14px;
   }
 
   .bb-rc-item__remove {

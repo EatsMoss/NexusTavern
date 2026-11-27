@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Badge,
   ToggleGroup,
   Slider,
   SettingsExpander,
@@ -26,19 +25,8 @@ export function AmbientStageLightsExpander({
   const autoB = effectiveAmbientColors?.autoColorB || config.ambientLightsColorB;
   const isAuto = Boolean(config.ambientLightsColorAuto);
 
-  const badgeLabel = lowGpu
-    ? 'Low-GPU'
-    : !config.ambientLightsEnabled
-      ? 'Off'
-      : config.ambientLightsStyle === 'bokeh'
-        ? 'Soft Bokeh'
-        : config.ambientLightsStyle === 'fireflies'
-          ? 'Fireflies'
-          : 'Velvet Aura';
-
   return (
     <SettingsExpander
-      icon="sparkles"
       title="Ambient Stage Lights"
       description={
         lowGpu
@@ -49,18 +37,11 @@ export function AmbientStageLightsExpander({
       onToggle={(ambientLightsEnabled) => updateConfig({ ambientLightsEnabled })}
       defaultOpen={Boolean(config.ambientLightsEnabled)}
       forceOpen={forceOpen}
-      badge={
-        <Badge variant="neutral" size="sm" mono>
-          {badgeLabel}
-        </Badge>
-      }
     >
       <SettingsSubRow
-        icon="sliders"
         title="Light Mood"
         description="Velvet peripheral aura, out-of-focus bokeh orbs, or drifting nocturnal fireflies"
-      >
-        <div>
+        control={
           <ToggleGroup
             size="sm"
             value={config.ambientLightsStyle}
@@ -69,13 +50,14 @@ export function AmbientStageLightsExpander({
             }
             options={AMBIENT_STYLE_OPTIONS}
           />
-        </div>
-      </SettingsSubRow>
+        }
+      />
 
       {config.ambientLightsEnabled && (
         <>
-          <SettingsSubRow icon="gauge" title="Glow, Motion & Diffusion">
+          <SettingsSubRow>
             <Slider
+              variant="flat"
               label="Glow Intensity"
               hint="Subtle chamber illumination without washing out prose"
               value={config.ambientLightsIntensity}
@@ -87,6 +69,7 @@ export function AmbientStageLightsExpander({
               onChange={(ambientLightsIntensity) => updateConfig({ ambientLightsIntensity })}
             />
             <Slider
+              variant="flat"
               label="Flow Speed"
               hint={
                 config.reducedMotion
@@ -102,6 +85,7 @@ export function AmbientStageLightsExpander({
               onChange={(ambientLightsSpeed) => updateConfig({ ambientLightsSpeed })}
             />
             <Slider
+              variant="flat"
               label="Light Diffusion Scale"
               value={config.ambientLightsScale}
               min={50}
@@ -114,14 +98,8 @@ export function AmbientStageLightsExpander({
           </SettingsSubRow>
 
           <SettingsSubRow
-            icon="palette"
-            title="Iridescent Color Harmony"
+            title="Auto Material You Color Harmony"
             description="Follow active Material You & Auto Portrait theme or pick dual custom tints"
-            badge={
-              <Badge variant={isAuto ? 'tonal' : 'neutral'} size="sm" mono>
-                {isAuto ? 'Auto M3' : 'Custom'}
-              </Badge>
-            }
             checked={isAuto}
             onToggle={(nextAuto) =>
               updateConfig(
@@ -135,38 +113,42 @@ export function AmbientStageLightsExpander({
               )
             }
           >
-            <ColorField
-              label="Primary Glow Tint"
-              description="Main chamber light hue"
-              value={config.ambientLightsColorA}
-              autoValue={autoA}
-              isAuto={isAuto}
-              showAutoSwitch={false}
-              swatches={portraitSwatches}
-              onChange={(nextHex) =>
-                updateConfig({
-                  ambientLightsColorAuto: false,
-                  ambientLightsColorA: nextHex,
-                  ambientLightsColorB: isAuto ? autoB : config.ambientLightsColorB,
-                })
-              }
-            />
-            <ColorField
-              label="Secondary Shimmer Tint"
-              description="Companion iridescent cross-fade hue"
-              value={config.ambientLightsColorB}
-              autoValue={autoB}
-              isAuto={isAuto}
-              showAutoSwitch={false}
-              swatches={portraitSwatches}
-              onChange={(nextHex) =>
-                updateConfig({
-                  ambientLightsColorAuto: false,
-                  ambientLightsColorB: nextHex,
-                  ambientLightsColorA: isAuto ? autoA : config.ambientLightsColorA,
-                })
-              }
-            />
+            {!isAuto && (
+              <>
+                <ColorField
+                  label="Primary Glow Tint"
+                  description="Main chamber light hue"
+                  value={config.ambientLightsColorA}
+                  autoValue={autoA}
+                  isAuto={false}
+                  showAutoSwitch={false}
+                  swatches={portraitSwatches}
+                  onChange={(nextHex) =>
+                    updateConfig({
+                      ambientLightsColorAuto: false,
+                      ambientLightsColorA: nextHex,
+                      ambientLightsColorB: config.ambientLightsColorB,
+                    })
+                  }
+                />
+                <ColorField
+                  label="Secondary Shimmer Tint"
+                  description="Companion iridescent cross-fade hue"
+                  value={config.ambientLightsColorB}
+                  autoValue={autoB}
+                  isAuto={false}
+                  showAutoSwitch={false}
+                  swatches={portraitSwatches}
+                  onChange={(nextHex) =>
+                    updateConfig({
+                      ambientLightsColorAuto: false,
+                      ambientLightsColorB: nextHex,
+                      ambientLightsColorA: config.ambientLightsColorA,
+                    })
+                  }
+                />
+              </>
+            )}
           </SettingsSubRow>
         </>
       )}

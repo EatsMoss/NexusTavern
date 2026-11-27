@@ -91,7 +91,8 @@ export function Slider({
   step = 1,
   defaultValue,
   unit = '',
-  variant = 'card', // 'card' | 'inline'
+  variant = 'card', // 'card' | 'flat' | 'row' | 'inline'
+  description,
   icon,
   showValue = true,
   ariaLabel,
@@ -262,13 +263,29 @@ export function Slider({
 
   const formattedDefault =
     defaultValue !== undefined ? formatSliderNumber(defaultValue, precision) : '';
+  const subText = description || hint;
+  const variantClass =
+    variant === 'flat'
+      ? 'bb-m3-slider--flat'
+      : variant === 'row'
+        ? 'bb-m3-slider--row'
+        : '';
 
   return (
-    <div className={`bb-m3-slider ${className}`.trim()}>
+    <div
+      className={[
+        'bb-m3-slider',
+        variantClass,
+        disabled ? 'is-disabled' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <div className="bb-m3-slider__head">
         <div className="bb-m3-slider__title-wrap">
           {label && <span className="bb-m3-slider__label">{label}</span>}
-          {hint && <span className="bb-m3-slider__hint">{hint}</span>}
+          {subText && <span className="bb-m3-slider__hint">{subText}</span>}
         </div>
         <div className="bb-m3-slider__controls">
           <input

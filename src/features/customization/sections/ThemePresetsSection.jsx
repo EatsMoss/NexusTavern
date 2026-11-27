@@ -5,7 +5,6 @@ import {
   Button,
   Input,
   SettingsGroup,
-  SettingsCard,
   ThemePresetCard,
   Modal,
 } from '@ui/index.js';
@@ -67,56 +66,49 @@ export function ThemePresetsSection({ customization, onNotify }) {
 
   return (
     <>
-      <SettingsGroup title="Preset Actions" icon="save">
-        <SettingsCard
-          icon="book"
-          title="Save or Import Theme"
-          description="Save current colors as a reusable preset or import a .json theme"
-          wrapNarrow
-          control={
-            <div className="bb-cust-toolbar">
-              <Button
-                variant="b1"
-                size="sm"
-                emphasis="filled"
-                icon="plus"
-                onClick={() => {
-                  setDraftName('');
-                  setModalMode({ type: 'create', preset: null });
-                }}
-              >
-                Save Preset
-              </Button>
-              <Button
-                variant="b2"
-                size="sm"
-                icon="fileImport"
-                onClick={() => importInputRef.current?.click()}
-              >
-                Import
-              </Button>
-              <Button
-                variant="b2"
-                size="sm"
-                icon="refresh"
-                title="Reset appearance to default Indigo Slate"
-                onClick={() => setConfirmResetOpen(true)}
-              >
-                Reset
-              </Button>
-              <input
-                ref={importInputRef}
-                type="file"
-                accept=".json,application/json"
-                hidden
-                onChange={handleImportFile}
-              />
-            </div>
-          }
-        />
-      </SettingsGroup>
-
-      <SettingsGroup title="Theme Library" icon="palette">
+      <SettingsGroup
+        title="Theme Library"
+        surface="plain"
+        actions={
+          <div className="bb-cust-toolbar">
+            <Button
+              variant="b1"
+              size="sm"
+              emphasis="tonal"
+              icon="plus"
+              onClick={() => {
+                setDraftName('');
+                setModalMode({ type: 'create', preset: null });
+              }}
+            >
+              Save Preset
+            </Button>
+            <Button
+              variant="b2"
+              size="sm"
+              icon="fileImport"
+              title="Import theme preset (.json)"
+              onClick={() => importInputRef.current?.click()}
+            >
+              Import
+            </Button>
+            <Button
+              variant="b2"
+              size="sm"
+              icon="refresh"
+              title="Reset appearance to default Indigo Slate"
+              onClick={() => setConfirmResetOpen(true)}
+            />
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={handleImportFile}
+            />
+          </div>
+        }
+      >
         <div className="bb-cust-presets-grid">
           {allPresets.map((preset) => {
             const isBuiltin = Boolean(preset.builtin);

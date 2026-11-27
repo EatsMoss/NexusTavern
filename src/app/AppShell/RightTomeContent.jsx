@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState, useMemo } from 'react';
-import { FolderCard, ModuleNavCard, ProgressIndicator } from '@ui/index.js';
+import { FolderCard, SettingsGroup, ModuleNavCard, ProgressIndicator } from '@ui/index.js';
 import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterSheet.jsx';
 
 const LazyAdvancedDefinitionsPanel = lazy(() =>
@@ -344,106 +344,110 @@ export function RightTomeContent({
             />
           ) : (
             <div className="bb-rc-plugins-stack">
-              <ModuleNavCard
-                icon="regex"
-                title="Regex Studio"
-                badge={
-                  regexWorkspace?.masterEnabled
-                    ? `${activeRegexCount} active`
-                    : 'Paused'
-                }
-                badgeTone={regexWorkspace?.masterEnabled ? 'active' : 'neutral'}
-                subtitle="Global, scenario & preset regex rules with live debugger"
-                toggleChecked={Boolean(regexWorkspace?.masterEnabled)}
-                onToggleChange={regexWorkspace?.handleToggleMaster}
-                onClick={() => setActiveExtensionId('regex')}
-              />
+              <SettingsGroup title="AI & Prompt Pipeline">
+                <ModuleNavCard
+                  icon="regex"
+                  title="Regex Studio"
+                  badge={
+                    regexWorkspace?.masterEnabled
+                      ? `${activeRegexCount} active`
+                      : 'Paused'
+                  }
+                  badgeTone={regexWorkspace?.masterEnabled ? 'active' : 'neutral'}
+                  subtitle="Global, scenario & preset regex rules with live debugger"
+                  toggleChecked={Boolean(regexWorkspace?.masterEnabled)}
+                  onToggleChange={regexWorkspace?.handleToggleMaster}
+                  onClick={() => setActiveExtensionId('regex')}
+                />
 
-              <ModuleNavCard
-                icon="scissors"
-                title="Message Recap"
-                badge={
-                  recapEnabled && savedNum > 0
-                    ? `-${savedNum >= 1000 ? `${(savedNum / 1000).toFixed(1)}k` : savedNum} tok`
-                    : recapEnabled
-                      ? 'On'
+                <ModuleNavCard
+                  icon="scissors"
+                  title="Message Recap"
+                  badge={
+                    recapEnabled && savedNum > 0
+                      ? `-${savedNum >= 1000 ? `${(savedNum / 1000).toFixed(1)}k` : savedNum} tok`
+                      : recapEnabled
+                        ? 'On'
+                        : 'Off'
+                  }
+                  badgeTone={
+                    recapEnabled && savedNum > 0
+                      ? 'saved'
+                      : recapEnabled
+                        ? 'active'
+                        : 'neutral'
+                  }
+                  subtitle={
+                    recapEnabled
+                      ? messageRecap?.config?.stripEnabled
+                        ? `Compressing older history at Depth ≥ ${messageRecap.config.keepFullDepth ?? 4}`
+                        : 'Recap prompts active (history stripping off)'
+                      : 'Automatic context compression for long roleplay chats'
+                  }
+                  toggleChecked={recapEnabled}
+                  onToggleChange={(val) =>
+                    messageRecap?.handlePatchConfig?.({ enabled: val }, { immediate: true })
+                  }
+                  onClick={() => setActiveExtensionId('recap')}
+                />
+
+                <ModuleNavCard
+                  icon="shieldAlert"
+                  title="Refusal Catcher"
+                  badge={
+                    refusalCatcher?.enabled
+                      ? `${refusalCatcher.bannedPhrases?.length || 0} phrases`
                       : 'Off'
-                }
-                badgeTone={
-                  recapEnabled && savedNum > 0
-                    ? 'saved'
-                    : recapEnabled
-                      ? 'active'
-                      : 'neutral'
-                }
-                subtitle={
-                  recapEnabled
-                    ? messageRecap?.config?.stripEnabled
-                      ? `Compressing older history at Depth ≥ ${messageRecap.config.keepFullDepth ?? 4}`
-                      : 'Recap prompts active (history stripping off)'
-                    : 'Automatic context compression for long roleplay chats'
-                }
-                toggleChecked={recapEnabled}
-                onToggleChange={(val) =>
-                  messageRecap?.handlePatchConfig?.({ enabled: val }, { immediate: true })
-                }
-                onClick={() => setActiveExtensionId('recap')}
-              />
+                  }
+                  badgeTone={refusalCatcher?.enabled ? 'active' : 'neutral'}
+                  subtitle={
+                    refusalCatcher?.enabled && refusalCatcher?.fallbackEnabled
+                      ? 'Intercepts refusals & auto-routes to fallback model'
+                      : 'Detects canned AI refusals and retries or redirects'
+                  }
+                  toggleChecked={Boolean(refusalCatcher?.enabled)}
+                  onToggleChange={refusalCatcher?.handleToggleEnabled}
+                  onClick={() => setActiveExtensionId('refusal')}
+                />
 
-              <ModuleNavCard
-                icon="shieldAlert"
-                title="Refusal Catcher"
-                badge={
-                  refusalCatcher?.enabled
-                    ? `${refusalCatcher.bannedPhrases?.length || 0} phrases`
-                    : 'Off'
-                }
-                badgeTone={refusalCatcher?.enabled ? 'active' : 'neutral'}
-                subtitle={
-                  refusalCatcher?.enabled && refusalCatcher?.fallbackEnabled
-                    ? 'Intercepts refusals & auto-routes to fallback model'
-                    : 'Detects canned AI refusals and retries or redirects'
-                }
-                toggleChecked={Boolean(refusalCatcher?.enabled)}
-                onToggleChange={refusalCatcher?.handleToggleEnabled}
-                onClick={() => setActiveExtensionId('refusal')}
-              />
+                <ModuleNavCard
+                  icon="autoFix"
+                  title="Title Generator"
+                  badge={
+                    titleGenerator?.enabled
+                      ? titleGenerator?.useCustomModel
+                        ? 'Custom'
+                        : 'Primary'
+                      : 'Off'
+                  }
+                  badgeTone={titleGenerator?.enabled ? 'active' : 'neutral'}
+                  subtitle={
+                    titleGenerator?.enabled
+                      ? titleGenerator?.useCustomModel
+                        ? 'AI chat & timeline naming via dedicated model'
+                        : 'AI chat & timeline naming via active chat model'
+                      : 'AI Generate & Regenerate buttons hidden in rename dialogs'
+                  }
+                  toggleChecked={Boolean(titleGenerator?.enabled)}
+                  onToggleChange={titleGenerator?.handleToggleEnabled}
+                  onClick={() => setActiveExtensionId('title-gen')}
+                />
+              </SettingsGroup>
 
-              <ModuleNavCard
-                icon="autoFix"
-                title="Title Generator"
-                badge={
-                  titleGenerator?.enabled
-                    ? titleGenerator?.useCustomModel
-                      ? 'Custom'
-                      : 'Primary'
-                    : 'Off'
-                }
-                badgeTone={titleGenerator?.enabled ? 'active' : 'neutral'}
-                subtitle={
-                  titleGenerator?.enabled
-                    ? titleGenerator?.useCustomModel
-                      ? 'AI chat & timeline naming via dedicated model'
-                      : 'AI chat & timeline naming via active chat model'
-                    : 'AI Generate & Regenerate buttons hidden in rename dialogs'
-                }
-                toggleChecked={Boolean(titleGenerator?.enabled)}
-                onToggleChange={titleGenerator?.handleToggleEnabled}
-                onClick={() => setActiveExtensionId('title-gen')}
-              />
-
-              <ModuleNavCard
-                icon="fileImport"
-                title="SillyTavern Importer"
-                badge={
-                  stImporter?.job?.running
-                    ? `${Math.round(stImporter.job.percent || 0)}%`
-                    : null
-                }
-                badgeTone="active"
-                subtitle="One-click import of cards, chats, personas, backgrounds & regex"
-                onClick={() => setActiveExtensionId('st-importer')}
-              />
+              <SettingsGroup title="Data & Migration">
+                <ModuleNavCard
+                  icon="fileImport"
+                  title="SillyTavern Importer"
+                  badge={
+                    stImporter?.job?.running
+                      ? `${Math.round(stImporter.job.percent || 0)}%`
+                      : null
+                  }
+                  badgeTone="active"
+                  subtitle="One-click import of cards, chats, personas, backgrounds & regex"
+                  onClick={() => setActiveExtensionId('st-importer')}
+                />
+              </SettingsGroup>
             </div>
           )}
         </Suspense>

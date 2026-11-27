@@ -91,7 +91,6 @@ export function SettingsExpander({
             <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
               <Switch
                 bare
-                size="sm"
                 checked={checked}
                 disabled={disabled}
                 title={typeof title === 'string' ? `Toggle ${title}` : undefined}
@@ -189,7 +188,6 @@ export function SettingsSubRow({
               {hasToggle && (
                 <Switch
                   bare
-                  size="sm"
                   checked={checked}
                   disabled={disabled}
                   title={typeof title === 'string' ? title : undefined}

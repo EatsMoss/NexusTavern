@@ -4,7 +4,6 @@ import {
   buildJrpgPatternDataUri,
 } from '@core/customization/jrpgPatterns.js';
 import {
-  Badge,
   ToggleGroup,
   Slider,
   SettingsGroup,
@@ -28,18 +27,25 @@ export function LayoutAndSurfacesSection({
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showChatShader = subView === 'all' || subView === 'chat-shader';
   const showTomesBackdrop = subView === 'all' || subView === 'tomes-backdrop';
+  const showAnyColumn =
+    showChatShader &&
+    (show('stage-column-width') || show('stage-message-glass') || show('stage-edge-fade'));
+  const showAnyAtmosphere =
+    (showTomesBackdrop &&
+      (show('stage-ambient-lights') ||
+        show('stage-jrpg-pattern') ||
+        show('stage-screen-dim'))) ||
+    (showChatShader && show('stage-reply-shader'));
 
   return (
     <>
-      {showChatShader && show('appearance-column') && (
-        <SettingsGroup title="Chat Reading Column & Message Cards" icon="comments">
-          <SettingsCard
-            icon="expand"
-            title="Chat Reading Column Width"
-            description="Maximum width of messages, composer & top bar"
-          >
+      {showAnyColumn && (
+        <SettingsGroup title="Reading Column & Message Glass">
+          {show('stage-column-width') && (
             <Slider
-              label="Column Width"
+              variant="row"
+              label="Chat Reading Column Width"
+              description="Maximum width of messages, composer & top bar"
               value={config.chatColumnMaxWidth}
               min={620}
               max={1280}
@@ -47,184 +53,177 @@ export function LayoutAndSurfacesSection({
               unit="px"
               onChange={(chatColumnMaxWidth) => updateConfig({ chatColumnMaxWidth })}
             />
-          </SettingsCard>
+          )}
 
-          <SettingsCard
-            icon="layers"
-            title="Message Card Glass & Opacity"
-            description={
-              lowGpu
-                ? 'Backdrop blur is paused while Low-GPU Mode is active'
-                : 'Adjust surface translucency and frosted backdrop blur'
-            }
-          >
-            <Slider
-              label="Message Card Opacity"
-              hint="Lower to reveal stage patterns or scenario backgrounds"
-              value={config.mesBgOpacity}
-              min={0}
-              max={100}
-              defaultValue={84}
-              unit="%"
-              onChange={(mesBgOpacity) => updateConfig({ mesBgOpacity })}
-            />
-            <Slider
-              label="Message Backdrop Blur"
-              value={config.mesBackdropBlur}
-              min={0}
-              max={32}
-              defaultValue={0}
-              unit="px"
-              disabled={lowGpu}
-              onChange={(mesBackdropBlur) => updateConfig({ mesBackdropBlur })}
-            />
-          </SettingsCard>
+          {show('stage-message-glass') && (
+            <>
+              <Slider
+                variant="row"
+                label="Message Card Opacity"
+                description="Lower to reveal stage patterns, lights, or scenario backgrounds"
+                value={config.mesBgOpacity}
+                min={0}
+                max={100}
+                defaultValue={84}
+                unit="%"
+                onChange={(mesBgOpacity) => updateConfig({ mesBgOpacity })}
+              />
+              <Slider
+                variant="row"
+                label="Message Backdrop Blur"
+                description={
+                  lowGpu
+                    ? 'Paused while Low-GPU Mode is active'
+                    : 'Frosted glass blur behind translucent message cards'
+                }
+                value={config.mesBackdropBlur}
+                min={0}
+                max={32}
+                defaultValue={0}
+                unit="px"
+                disabled={lowGpu}
+                onChange={(mesBackdropBlur) => updateConfig({ mesBackdropBlur })}
+              />
+            </>
+          )}
 
-          <SettingsCard
-            icon="eye"
-            title="Chat Edge Soft Fade"
-            description="Subtle top and bottom scroll mask on the message stream"
-            checked={Boolean(config.chatEdgeFade)}
-            onToggle={(chatEdgeFade) => updateConfig({ chatEdgeFade })}
-          />
+          {show('stage-edge-fade') && (
+            <SettingsCard
+              title="Chat Edge Soft Fade"
+              description="Subtle top and bottom scroll mask on the message stream"
+              checked={Boolean(config.chatEdgeFade)}
+              onToggle={(chatEdgeFade) => updateConfig({ chatEdgeFade })}
+            />
+          )}
         </SettingsGroup>
       )}
 
-      {showChatShader && show('appearance-shader') && (
-        <SettingsGroup title="Latest Reply Shader" icon="sparkles">
-          <SettingsExpander
-            icon="sparkles"
-            title="Pearlescent WebGL Shader"
-            description="Iridescent ambient glow behind the latest AI reply"
-            checked={config.shaderStyle !== 'off'}
-            onToggle={(on) => updateConfig({ shaderStyle: on ? 'nacre' : 'off' })}
-            defaultOpen={config.shaderStyle !== 'off'}
-            forceOpen={forceOpen}
-            badge={
-              <Badge variant="neutral" size="sm" mono>
-                {config.shaderStyle === 'off'
-                  ? 'Off'
-                  : config.shaderStyle === 'caustics'
-                    ? 'Chaotic Flow'
-                    : 'Pearl Nacre'}
-              </Badge>
+      {showTomesBackdrop && show('stage-tomes-glass') && (
+        <SettingsGroup title="Side Tomes & Panels">
+          <Slider
+            variant="row"
+            label="Side Tome Opacity"
+            description="Active surface opacity for left and right workspace panels"
+            value={config.tomeSurfaceOpacity}
+            min={45}
+            max={100}
+            defaultValue={92}
+            unit="%"
+            onChange={(tomeSurfaceOpacity) => updateConfig({ tomeSurfaceOpacity })}
+          />
+          <Slider
+            variant="row"
+            label="Side Tome Backdrop Blur"
+            description={
+              lowGpu
+                ? 'Paused while Low-GPU Mode is active'
+                : 'Frosted glass backdrop behind open side panels'
             }
+            value={config.tomeBackdropBlur}
+            min={0}
+            max={32}
+            defaultValue={0}
+            unit="px"
+            disabled={lowGpu}
+            onChange={(tomeBackdropBlur) => updateConfig({ tomeBackdropBlur })}
+          />
+          <SettingsExpander
+            title="Tome Idle Translucency"
+            description="Softly dim side tomes while your cursor rests in the chat"
+            checked={Boolean(config.idleFade)}
+            onToggle={(idleFade) => updateConfig({ idleFade })}
+            defaultOpen={Boolean(config.idleFade)}
+            forceOpen={forceOpen}
           >
-            <SettingsSubRow
-              icon="sliders"
-              title="Shader Pattern"
-              description="Choose organic pearl nacre or flowing caustic waves"
-              control={
-                <ToggleGroup
-                  size="sm"
-                  value={config.shaderStyle === 'off' ? 'nacre' : config.shaderStyle}
-                  onChange={(shaderStyle) => updateConfig({ shaderStyle })}
-                  options={[
-                    { value: 'nacre', label: 'Pearl Nacre' },
-                    { value: 'caustics', label: 'Chaotic Flow' },
-                  ]}
-                />
-              }
-            />
-            {config.shaderStyle !== 'off' && (
-              <SettingsSubRow icon="gauge" title="Intensity & Iridescent Tint">
-                <Slider
-                  label="Shader Intensity"
-                  value={config.shaderIntensity}
-                  min={15}
-                  max={100}
-                  defaultValue={38}
-                  unit="%"
-                  onChange={(shaderIntensity) => updateConfig({ shaderIntensity })}
-                />
-                <ColorField
-                  label="Shader Iridescent Tint"
-                  description="Follows active M3 accent automatically or uses custom tint"
-                  value={config.shaderTintColor}
-                  autoValue={derivedPalette.slots.accentHex}
-                  isAuto={config.shaderTintAuto}
-                  onToggleAuto={(shaderTintAuto) => updateConfig({ shaderTintAuto })}
-                  onChange={(shaderTintColor) =>
-                    updateConfig({ shaderTintAuto: false, shaderTintColor })
-                  }
-                />
-              </SettingsSubRow>
-            )}
+            <SettingsSubRow>
+              <Slider
+                variant="flat"
+                label="Idle Tome Opacity"
+                value={config.tomeIdleOpacity}
+                min={20}
+                max={100}
+                defaultValue={55}
+                unit="%"
+                onChange={(tomeIdleOpacity) => updateConfig({ tomeIdleOpacity })}
+              />
+            </SettingsSubRow>
           </SettingsExpander>
         </SettingsGroup>
       )}
 
-      {showTomesBackdrop && (show('appearance-tomes-backdrop') || show('appearance-ambient-lights')) && (
-        <>
-          {show('appearance-tomes-backdrop') && (
-            <SettingsGroup title="Side Tomes & Glass" icon="bookOpen">
-              <SettingsExpander
-                icon="eye"
-                title="Tome Idle Translucency"
-                description="Softly dim side tomes while your cursor rests in the chat"
-                checked={Boolean(config.idleFade)}
-                onToggle={(idleFade) => updateConfig({ idleFade })}
-                defaultOpen={Boolean(config.idleFade)}
-                forceOpen={forceOpen}
-              >
-                <SettingsSubRow icon="sliders" title="Idle Opacity Level">
-                  <Slider
-                    label="Idle Tome Opacity"
-                    value={config.tomeIdleOpacity}
-                    min={20}
-                    max={100}
-                    defaultValue={55}
-                    unit="%"
-                    onChange={(tomeIdleOpacity) => updateConfig({ tomeIdleOpacity })}
-                  />
-                </SettingsSubRow>
-              </SettingsExpander>
-
-              <SettingsCard
-                icon="layers"
-                title="Side Tome Surface & Blur"
-                description="Active panel opacity and frosted glass backdrop"
-              >
-                <Slider
-                  label="Tome Surface Opacity"
-                  value={config.tomeSurfaceOpacity}
-                  min={45}
-                  max={100}
-                  defaultValue={92}
-                  unit="%"
-                  onChange={(tomeSurfaceOpacity) => updateConfig({ tomeSurfaceOpacity })}
-                />
-                <Slider
-                  label="Tome Backdrop Blur"
-                  value={config.tomeBackdropBlur}
-                  min={0}
-                  max={32}
-                  defaultValue={0}
-                  unit="px"
-                  disabled={lowGpu}
-                  onChange={(tomeBackdropBlur) => updateConfig({ tomeBackdropBlur })}
-                />
-              </SettingsCard>
-            </SettingsGroup>
+      {showAnyAtmosphere && (
+        <SettingsGroup title="Stage Atmosphere & Shaders">
+          {showTomesBackdrop && show('stage-ambient-lights') && (
+            <AmbientStageLightsExpander
+              config={config}
+              effectiveAmbientColors={effectiveAmbientColors}
+              portraitSwatches={portraitSwatches}
+              lowGpu={lowGpu}
+              forceOpen={forceOpen}
+              updateConfig={updateConfig}
+            />
           )}
 
-          <SettingsGroup title="Stage Backdrop & Atmosphere" icon="image">
-            {show('appearance-ambient-lights') && (
-              <AmbientStageLightsExpander
-                config={config}
-                effectiveAmbientColors={effectiveAmbientColors}
-                portraitSwatches={portraitSwatches}
-                lowGpu={lowGpu}
-                forceOpen={forceOpen}
-                updateConfig={updateConfig}
+          {showChatShader && show('stage-reply-shader') && (
+            <SettingsExpander
+              title="Latest Reply Pearlescent Shader"
+              description={
+                lowGpu
+                  ? 'Paused while Low-GPU Mode is active'
+                  : 'Iridescent WebGL glow behind the latest AI reply'
+              }
+              checked={config.shaderStyle !== 'off'}
+              onToggle={(on) => updateConfig({ shaderStyle: on ? 'nacre' : 'off' })}
+              defaultOpen={config.shaderStyle !== 'off'}
+              forceOpen={forceOpen}
+            >
+              <SettingsSubRow
+                title="Shader Pattern"
+                description="Choose organic pearl nacre or flowing caustic waves"
+                control={
+                  <ToggleGroup
+                    size="sm"
+                    value={config.shaderStyle === 'off' ? 'nacre' : config.shaderStyle}
+                    onChange={(shaderStyle) => updateConfig({ shaderStyle })}
+                    options={[
+                      { value: 'nacre', label: 'Pearl Nacre' },
+                      { value: 'caustics', label: 'Chaotic Flow' },
+                    ]}
+                  />
+                }
               />
-            )}
+              {config.shaderStyle !== 'off' && (
+                <SettingsSubRow>
+                  <Slider
+                    variant="flat"
+                    label="Shader Intensity"
+                    value={config.shaderIntensity}
+                    min={15}
+                    max={100}
+                    defaultValue={38}
+                    unit="%"
+                    disabled={lowGpu}
+                    onChange={(shaderIntensity) => updateConfig({ shaderIntensity })}
+                  />
+                  <ColorField
+                    label="Shader Iridescent Tint"
+                    description="Follows active M3 accent automatically or uses custom tint"
+                    value={config.shaderTintColor}
+                    autoValue={derivedPalette.slots.accentHex}
+                    isAuto={config.shaderTintAuto}
+                    onToggleAuto={(shaderTintAuto) => updateConfig({ shaderTintAuto })}
+                    onChange={(shaderTintColor) =>
+                      updateConfig({ shaderTintAuto: false, shaderTintColor })
+                    }
+                  />
+                </SettingsSubRow>
+              )}
+            </SettingsExpander>
+          )}
 
-            {show('appearance-tomes-backdrop') && (
-              <>
-                <SettingsExpander
-                  icon="sparkles"
-                  title="JRPG Geometric Stage Pattern"
+          {showTomesBackdrop && show('stage-jrpg-pattern') && (
+            <SettingsExpander
+              title="JRPG Geometric Stage Pattern"
               description="Subtle vector lattice rendered across the background stage"
               checked={config.backdropMode === 'jrpg-pattern'}
               onToggle={(on) => updateConfig({ backdropMode: on ? 'jrpg-pattern' : 'solid' })}
@@ -261,6 +260,7 @@ export function LayoutAndSurfacesSection({
                 })}
               </div>
               <Slider
+                variant="flat"
                 label="Pattern Opacity"
                 value={config.bgPatternOpacity}
                 min={0}
@@ -270,6 +270,7 @@ export function LayoutAndSurfacesSection({
                 onChange={(bgPatternOpacity) => updateConfig({ bgPatternOpacity })}
               />
               <Slider
+                variant="flat"
                 label="Pattern Scale"
                 value={config.bgPatternScale}
                 min={50}
@@ -279,26 +280,22 @@ export function LayoutAndSurfacesSection({
                 onChange={(bgPatternScale) => updateConfig({ bgPatternScale })}
               />
             </SettingsExpander>
+          )}
 
-            <SettingsCard
-              icon="moon"
-              title="Global Screen Dimming"
+          {showTomesBackdrop && show('stage-screen-dim') && (
+            <Slider
+              variant="row"
+              label="Global Screen Dimming"
               description="Soft dark veil across the stage background"
-            >
-              <Slider
-                label="Dimming Veil"
-                value={config.screenDimOpacity}
-                min={0}
-                max={85}
-                defaultValue={0}
-                unit="%"
-                onChange={(screenDimOpacity) => updateConfig({ screenDimOpacity })}
-              />
-            </SettingsCard>
-              </>
-            )}
-          </SettingsGroup>
-        </>
+              value={config.screenDimOpacity}
+              min={0}
+              max={85}
+              defaultValue={0}
+              unit="%"
+              onChange={(screenDimOpacity) => updateConfig({ screenDimOpacity })}
+            />
+          )}
+        </SettingsGroup>
       )}
     </>
   );

@@ -28,14 +28,14 @@
 .bb-settings-tome__scroll {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 2px 2px 18px 0;
+  gap: 14px;
+  padding: 4px 2px 22px 0;
 }
 
 .bb-settings-hub {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 14px;
 }
 
 .bb-settings-tome__search-banner {
@@ -114,7 +114,7 @@
 }
 
 .bb-cust-textcards-grid .bb-text-color-card {
-  padding: 10px 2px 12px;
+  padding: 11px 14px 12px;
   border-radius: 0;
   border: none;
   border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));

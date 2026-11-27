@@ -63,6 +63,10 @@
   --md-sys-color-success-container: #1f502d;
   --md-sys-color-on-success-container: #abeeb9;
 
+  /* Muted sage cache chip (aligned 1:1 with Prompt Manager cache readout) */
+  --bb-cache-chip-bg: rgba(129, 178, 154, 0.16);
+  --bb-cache-chip-ink: #a8d5ba;
+
   --md-sys-color-warning: #f5bf6b;
   --md-sys-color-on-warning: #412900;
   --md-sys-color-warning-container: #5d3d00;
@@ -176,6 +180,9 @@
   --md-sys-color-on-success: #ffffff;
   --md-sys-color-success-container: #adf2bb;
   --md-sys-color-on-success-container: #002109;
+
+  --bb-cache-chip-bg: rgba(45, 118, 86, 0.14);
+  --bb-cache-chip-ink: #216648;
 
   --md-sys-color-warning: #7c5800;
   --md-sys-color-on-warning: #ffffff;

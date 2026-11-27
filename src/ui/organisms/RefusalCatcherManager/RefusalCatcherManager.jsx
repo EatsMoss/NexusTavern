@@ -1,10 +1,13 @@
 import React, { useState, useMemo } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Input, SearchInput } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
+import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { ConnectionModelPicker } from '../../molecules/ConnectionModelPicker/ConnectionModelPicker.jsx';
 import {
   DEFAULT_BANNED_PHRASES,
@@ -144,21 +147,19 @@ export function RefusalCatcherManager({
       {onBack ? (
         <PanelScreenHeader
           title="Refusal Catcher"
+          subtitle={`${delaySecondsLabel}s stream hold · Skips " ' * RP starts`}
           icon="shieldAlert"
           backLabel={backLabel}
           onBack={onBack}
           badge={
-            <span
-              className="bb-rc-sheet__count"
-              title={`${safePhrases.length} banned refusal phrases`}
-            >
+            <Badge variant={enabled ? 'tonal' : 'neutral'} size="sm" mono>
               {safePhrases.length}
-            </span>
+            </Badge>
           }
           actions={
             <>
               <Switch
-                size="sm"
+                bare
                 checked={enabled}
                 onChange={(val) => onToggleEnabled?.(val)}
                 title={enabled ? 'Refusal Catcher enabled' : 'Refusal Catcher paused'}
@@ -168,86 +169,51 @@ export function RefusalCatcherManager({
           }
         />
       ) : (
-      <div className="bb-rc-sheet__header" onClick={handleHeaderToggle}>
-        <div className="bb-rc-sheet__title-group">
-          <Icon name="shieldAlert" size={17} className="bb-rc-sheet__title-icon" />
-          <span>Refusal Catcher</span>
-          <span
-            className="bb-rc-sheet__count"
-            title={`${safePhrases.length} banned refusal phrases`}
-          >
-            {safePhrases.length}
-          </span>
-        </div>
+        <div className="bb-rc-sheet__header" onClick={handleHeaderToggle}>
+          <div className="bb-rc-sheet__title-group">
+            <Icon name="shieldAlert" size={17} className="bb-rc-sheet__title-icon" />
+            <span>Refusal Catcher</span>
+            <Badge variant={enabled ? 'tonal' : 'neutral'} size="sm" mono>
+              {safePhrases.length}
+            </Badge>
+          </div>
 
-        <div
-          className="bb-rc-sheet__header-actions"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Switch
-            size="sm"
-            checked={enabled}
-            onChange={(val) => onToggleEnabled?.(val)}
-            title={enabled ? 'Refusal Catcher enabled' : 'Refusal Catcher paused'}
-          />
-          <KebabMenu items={menuItems} size="sm" title="Refusal Catcher options" />
-          {collapsible && (
-            <button
-              type="button"
-              className={`bb-rc-sheet__chevron ${showBody ? 'is-open' : ''}`.trim()}
-              aria-label={showBody ? 'Collapse Refusal Catcher' : 'Expand Refusal Catcher'}
-              title={showBody ? 'Collapse' : 'Expand'}
-              onClick={handleHeaderToggle}
-            >
-              <Icon name="chevronDown" size={17} />
-            </button>
-          )}
+          <div
+            className="bb-rc-sheet__header-actions"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Switch
+              bare
+              checked={enabled}
+              onChange={(val) => onToggleEnabled?.(val)}
+              title={enabled ? 'Refusal Catcher enabled' : 'Refusal Catcher paused'}
+            />
+            <KebabMenu items={menuItems} size="sm" title="Refusal Catcher options" />
+            {collapsible && (
+              <button
+                type="button"
+                className={`bb-rc-sheet__chevron ${showBody ? 'is-open' : ''}`.trim()}
+                aria-label={showBody ? 'Collapse Refusal Catcher' : 'Expand Refusal Catcher'}
+                title={showBody ? 'Collapse' : 'Expand'}
+                onClick={handleHeaderToggle}
+              >
+                <Icon name="chevronDown" size={17} />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
       )}
 
       {showBody && (
         <div className="bb-rc-sheet__body">
-          <div className="bb-rc-status-bar">
-            <Icon name="history" size={14} className="bb-rc-status-bar__icon" />
-            <span>
-              {delaySecondsLabel}s stream hold · Skips &ldquo; &lsquo; * RP starts
-            </span>
-          </div>
-
-          <div
-            className={`bb-rc-fallback-box ${
-              fallbackEnabled ? 'is-active' : ''
-            }`.trim()}
-          >
-            <div className="bb-rc-fallback-head">
-              <div className="bb-rc-fallback-meta">
-                <span className="bb-rc-fallback-title">
-                  <Icon
-                    name="refresh"
-                    size={14}
-                    className="bb-rc-fallback-title-icon"
-                  />
-                  <span>Auto-Switch Model</span>
-                </span>
-                <span className="bb-rc-fallback-sub">
-                  Retry once with backup model on refusal
-                </span>
-              </div>
-              <Switch
-                size="sm"
-                checked={fallbackEnabled}
-                onChange={(val) => onToggleFallbackEnabled?.(val)}
-                title={
-                  fallbackEnabled
-                    ? 'Auto-retry with backup model enabled'
-                    : 'Enable auto-retry with backup model'
-                }
-              />
-            </div>
-
-            {fallbackEnabled && (
-              <div className="bb-rc-fallback-picker">
+          <SettingsGroup title="Fallback Routing">
+            <SettingsCard
+              title="Auto-Switch Backup Model"
+              description="Retry once with a backup connection & model when a refusal is caught"
+              checked={fallbackEnabled}
+              onToggle={(val) => onToggleFallbackEnabled?.(val)}
+            >
+              {fallbackEnabled && (
                 <ConnectionModelPicker
                   fullWidth
                   showConnectionName
@@ -274,59 +240,41 @@ export function RefusalCatcherManager({
                   onDeleteCustomFamily={onDeleteCustomFamily}
                   onOpenAddConnection={onOpenAddConnection}
                 />
-              </div>
-            )}
-          </div>
+              )}
+            </SettingsCard>
+          </SettingsGroup>
 
-          <form className="bb-rc-add-row" onSubmit={handleSubmitAdd}>
-            <div className="bb-rc-pill-input-wrap">
-              <input
-                type="text"
-                className="bb-rc-pill-input"
+          <SettingsGroup title="Banned Refusal Phrases" surface="plain">
+            <form className="bb-rc-add-row" onSubmit={handleSubmitAdd}>
+              <Input
                 value={draftPhrase}
                 onChange={(e) => setDraftPhrase(e.target.value)}
                 placeholder="Add banned word or phrase..."
                 aria-label="Add banned word or phrase"
               />
-            </div>
-            <button
-              type="submit"
-              className="bb-rc-add-btn"
-              disabled={!trimmedDraft || isDuplicateDraft}
-              title={
-                isDuplicateDraft
-                  ? 'Phrase is already in the banned list'
-                  : 'Add banned phrase'
-              }
-            >
-              <Icon name="plus" size={15} />
-              <span>Add</span>
-            </button>
-          </form>
+              <Button
+                type="submit"
+                variant="b1"
+                emphasis="tonal"
+                icon="plus"
+                disabled={!trimmedDraft || isDuplicateDraft}
+                title={
+                  isDuplicateDraft
+                    ? 'Phrase is already in the banned list'
+                    : 'Add banned phrase'
+                }
+              >
+                Add
+              </Button>
+            </form>
 
-          {(safePhrases.length >= 6 || Boolean(filterQuery)) && (
-            <div className="bb-rc-pill-input-wrap">
-              <Icon name="search" size={15} className="bb-rc-pill-input-icon" />
-              <input
-                type="text"
-                className="bb-rc-pill-input bb-rc-pill-input--with-icon"
+            {(safePhrases.length >= 6 || Boolean(filterQuery)) && (
+              <SearchInput
                 value={filterQuery}
-                onChange={(e) => setFilterQuery(e.target.value)}
-                placeholder="Search banned list..."
-                aria-label="Search banned list"
+                onChange={setFilterQuery}
+                placeholder="Search banned phrases..."
               />
-              {filterQuery && (
-                <button
-                  type="button"
-                  className="bb-rc-pill-clear"
-                  aria-label="Clear search"
-                  onClick={() => setFilterQuery('')}
-                >
-                  <Icon name="close" size={13} />
-                </button>
-              )}
-            </div>
-          )}
+            )}
 
           <div className="bb-rc-well">
             {filteredPhrases.length === 0 ? (
@@ -381,6 +329,7 @@ export function RefusalCatcherManager({
               </OverlayScrollArea>
             )}
           </div>
+          </SettingsGroup>
         </div>
       )}
     </section>

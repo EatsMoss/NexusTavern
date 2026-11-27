@@ -70,13 +70,8 @@
 }
 
 .bb-pm-cache-chip.is-hit {
-  background: rgba(129, 178, 154, 0.16);
-  color: #a8d5ba;
-}
-
-[data-theme='light'] .bb-pm-cache-chip.is-hit {
-  background: rgba(45, 118, 86, 0.14);
-  color: #216648;
+  background: var(--bb-cache-chip-bg, rgba(129, 178, 154, 0.16));
+  color: var(--bb-cache-chip-ink, #a8d5ba);
 }
 
 .bb-pm-cache-chip.is-write {

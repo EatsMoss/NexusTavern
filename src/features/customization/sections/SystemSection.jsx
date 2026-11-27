@@ -2,12 +2,20 @@ import React, { useState, useRef } from 'react';
 import {
   Badge,
   Button,
+  ToggleGroup,
   SettingsGroup,
   SettingsCard,
   SettingsExpander,
   Modal,
   ProgressIndicator,
 } from '@ui/index.js';
+
+const TAIL_WINDOW_OPTIONS = [
+  { value: '15', label: '15' },
+  { value: '20', label: '20' },
+  { value: '30', label: '30' },
+  { value: '50', label: '50' },
+];
 
 function downloadJsonFile(fileName, dataObj) {
   const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: 'application/json' });
@@ -70,15 +78,26 @@ export function SystemSection({
     customPresets,
     updateConfig,
     handleImportBackup,
+    resetAppearanceToDefault,
     resetAllSettingsToDefault,
   } = customization;
 
   const sys = config.system;
+  const ai = config.chatAndAi || {};
   const patchSys = (patch) => updateConfig({ system: patch });
+  const patchAi = (patch) => updateConfig({ chatAndAi: patch });
   const show = (key) => !visibleKeys || visibleKeys.has(key);
+  const showAnyNetwork = show('sys-network') || show('sys-auto-browser');
+  const showAnyPerformance =
+    show('sys-low-gpu') ||
+    show('sys-reduced-motion') ||
+    show('sys-history-window') ||
+    show('sys-autoload-chat') ||
+    show('sys-external-media');
+  const showAnyBackupReset = show('sys-backup') || show('sys-onboarding-reset');
 
   const [importingBackup, setImportingBackup] = useState(false);
-  const [confirmResetAllOpen, setConfirmResetAllOpen] = useState(false);
+  const [confirmResetMode, setConfirmResetMode] = useState(null); // null | 'appearance' | 'all'
   const backupInputRef = useRef(null);
 
   const tunnelActive = Boolean(serverStatus?.tunnel?.active);
@@ -126,43 +145,48 @@ export function SystemSection({
 
   return (
     <>
-      {show('system-network') && (
-        <>
-          <SettingsGroup title="Remote Pairing & Encrypted Tunnel" icon="wifi">
-            {onOpenQrModal && (
-              <SettingsCard
-                icon="qr"
-                title="QR Pairing & Remote Access Hub"
-                description="Scan a QR code to pair smartphones over local Wi-Fi or encrypted SSH tunnel"
-                control={
-                  <Button variant="b1" size="sm" emphasis="tonal" icon="qr" onClick={onOpenQrModal}>
-                    QR &amp; Pairing
-                  </Button>
-                }
-              />
-            )}
+      {showAnyNetwork && (
+        <SettingsGroup title="Network, Remote Access & Startup">
+          {show('sys-network') && (
+            <>
+              {onOpenQrModal && (
+                <SettingsCard
+                  title="QR Pairing & Remote Access Hub"
+                  description="Scan a QR code to pair smartphones over local Wi-Fi or encrypted SSH tunnel"
+                  control={
+                    <Button
+                      variant="b1"
+                      size="sm"
+                      emphasis="tonal"
+                      icon="qr"
+                      onClick={onOpenQrModal}
+                    >
+                      QR &amp; Pairing
+                    </Button>
+                  }
+                />
+              )}
 
-            <SettingsExpander
-              icon="lock"
-              title="Mobile E2EE Internet Tunnel"
-              description="AES-256-GCM zero-trust remote access via Cloudflare HTTP/2 or SSH fallback"
-              defaultOpen
-              forceOpen={forceOpen}
-              paddedContent
-              badge={
-                <Badge
-                  variant={tunnelActive ? 'tonal' : 'neutral'}
-                  size="sm"
-                  icon={tunnelActive ? 'chatLock' : 'globe'}
-                >
-                  {tunnelActive
-                    ? `Active · ${
-                        serverStatus?.tunnel?.provider === 'cloudflare'
-                          ? 'Cloudflare'
-                          : serverStatus?.tunnel?.provider === 'lhr'
-                            ? 'localhost.run'
-                            : 'Serveo'
-                      }`
+              <SettingsExpander
+                title="Mobile E2EE Internet Tunnel"
+            description="AES-256-GCM zero-trust remote access via Cloudflare HTTP/2 or SSH fallback"
+            defaultOpen={tunnelActive}
+            forceOpen={forceOpen}
+            paddedContent
+            badge={
+              <Badge
+                variant={tunnelActive ? 'tonal' : 'neutral'}
+                size="sm"
+                icon={tunnelActive ? 'chatLock' : 'globe'}
+              >
+                {tunnelActive
+                  ? `Active · ${
+                      serverStatus?.tunnel?.provider === 'cloudflare'
+                        ? 'Cloudflare'
+                        : serverStatus?.tunnel?.provider === 'lhr'
+                          ? 'localhost.run'
+                          : 'Serveo'
+                    }`
                     : 'Local Only'}
                 </Badge>
               }
@@ -247,10 +271,9 @@ export function SystemSection({
             </SettingsExpander>
 
             <SettingsExpander
-              icon="wifi"
               title="Host PC LAN Addresses"
               description="Private IPv4 endpoints for devices connected to the same router"
-              defaultOpen={lanList.length > 0}
+              defaultOpen={false}
               forceOpen={forceOpen}
               paddedContent
               badge={
@@ -289,146 +312,202 @@ export function SystemSection({
                 </span>
               )}
             </SettingsExpander>
-          </SettingsGroup>
+            </>
+          )}
 
-          <SettingsGroup title="Standalone Startup" icon="globe">
+          {show('sys-auto-browser') && (
             <SettingsCard
-              icon="globe"
               title="Auto-Open Browser on Startup"
-              description="Automatically launch your default browser when starting NexusTavern in standalone mode"
+              description="Launch default browser automatically when starting NexusTavern"
               checked={Boolean(sys.autoOpenBrowser)}
               onToggle={(autoOpenBrowser) => patchSys({ autoOpenBrowser })}
             />
-          </SettingsGroup>
-        </>
-      )}
-
-      {show('system-performance') && (
-        <SettingsGroup title="GPU & Motion Efficiency" icon="gauge">
-          <SettingsCard
-            icon="cpu"
-            title="Low-GPU Mode"
-            description="Disables the pearlescent shader, frosted backdrop-blur filters, and heavy compositing for higher FPS and lower battery drain"
-            checked={Boolean(sys.lowGpu)}
-            onToggle={(lowGpu) => patchSys({ lowGpu })}
-          />
-          <SettingsCard
-            icon="eye"
-            title="Reduced Motion"
-            description="Disable non-essential UI animations and floating avatar motion"
-            checked={Boolean(config.reducedMotion)}
-            onToggle={(reducedMotion) => updateConfig({ reducedMotion })}
-          />
+          )}
         </SettingsGroup>
       )}
 
-      {show('system-backup') && (
-        <>
-          <SettingsGroup title="Workspace Configuration Archive" icon="database">
+      {showAnyPerformance && (
+        <SettingsGroup title="Performance, History Load & Privacy">
+          {show('sys-low-gpu') && (
             <SettingsCard
-              icon="save"
-              title="Export or Restore Settings JSON"
-              description="Bundles customization.json and custom theme presets (cards, chats, and API keys stay untouched)"
+              title="Low-GPU Mode"
+              description="Disables shaders, frosted backdrop-blur filters, and heavy compositing for higher FPS and battery life"
+              checked={Boolean(sys.lowGpu)}
+              onToggle={(lowGpu) => patchSys({ lowGpu })}
+            />
+          )}
+          {show('sys-reduced-motion') && (
+            <SettingsCard
+              title="Reduced Motion"
+              description="Disable non-essential UI animations and floating avatar motion"
+              checked={Boolean(config.reducedMotion)}
+              onToggle={(reducedMotion) => updateConfig({ reducedMotion })}
+            />
+          )}
+          {show('sys-history-window') && (
+            <SettingsCard
+              title="Initial Messages Window"
+              description="Latest messages fetched upfront; AI compiler always reads full .jsonl on disk"
               wrapNarrow
               control={
-                <div className="bb-cust-toolbar">
-                  <Button
-                    variant="b1"
-                    size="sm"
-                    emphasis="filled"
-                    icon="fileExport"
-                    onClick={handleExportWorkspaceBackup}
-                  >
-                    Export Backup
-                  </Button>
-                  <Button
-                    variant="b2"
-                    size="sm"
-                    icon="fileImport"
-                    disabled={importingBackup}
-                    onClick={() => backupInputRef.current?.click()}
-                  >
-                    {importingBackup ? 'Importing...' : 'Import Backup'}
-                  </Button>
-                  <input
-                    ref={backupInputRef}
-                    type="file"
-                    accept=".json,application/json"
-                    hidden
-                    onChange={handleImportWorkspaceFile}
-                  />
-                </div>
-              }
-            />
-
-            {serverStatus?.storage && (
-              <SettingsCard
-                icon="folder"
-                title="SillyTavern-Compatible Data Directories"
-                description="Verified local user-data folders on disk"
-                badge={
-                  <Badge variant="tonal" size="sm" mono>
-                    {serverStatus.storage.readyDirectories}/{serverStatus.storage.totalDirectories} ready
-                  </Badge>
-                }
-              />
-            )}
-          </SettingsGroup>
-
-          <SettingsGroup title="Onboarding & Factory Defaults" icon="refresh">
-            {onOpenWelcomeGuide && (
-              <SettingsCard
-                icon="bookOpen"
-                title="Welcome & Migration Guide"
-                description="Reopen the interactive onboarding & SillyTavern import assistant"
-                control={
-                  <Button variant="b2" size="sm" icon="bookOpen" onClick={onOpenWelcomeGuide}>
-                    Open Guide
-                  </Button>
-                }
-              />
-            )}
-
-            <SettingsCard
-              icon="refresh"
-              title="Reset All Workspace Settings"
-              description="Restore Appearance, Chat & AI, and System options to factory baseline"
-              control={
-                <Button
-                  variant="b2"
+                <ToggleGroup
                   size="sm"
-                  icon="refresh"
-                  onClick={() => setConfirmResetAllOpen(true)}
-                >
-                  Reset All
-                </Button>
+                  value={String(ai.tailLoadCount || 20)}
+                  onChange={(val) => patchAi({ tailLoadCount: Number(val) })}
+                  options={TAIL_WINDOW_OPTIONS}
+                />
               }
             />
-          </SettingsGroup>
-        </>
+          )}
+          {show('sys-autoload-chat') && (
+            <SettingsCard
+              title="Auto-Load Last Chat on Startup"
+              description="Automatically reopen your most recent scenario and branch"
+              checked={Boolean(ai.autoLoadLastChat)}
+              onToggle={(autoLoadLastChat) => patchAi({ autoLoadLastChat })}
+            />
+          )}
+          {show('sys-external-media') && (
+            <SettingsCard
+              title="Block External Remote Media"
+              description="Prevent cards from loading external https:// images or CSS URLs"
+              checked={Boolean(ai.forbidExternalMedia)}
+              onToggle={(forbidExternalMedia) => patchAi({ forbidExternalMedia })}
+            />
+          )}
+        </SettingsGroup>
+      )}
+
+      {showAnyBackupReset && (
+        <SettingsGroup title="Backup, Onboarding & Reset">
+          {show('sys-backup') && (
+            <>
+              <SettingsCard
+                title="Export or Restore Settings JSON"
+                description="Bundles customization.json and custom theme presets (cards, chats, and API keys stay untouched)"
+                wrapNarrow
+                control={
+                  <div className="bb-cust-toolbar">
+                    <Button
+                      variant="b1"
+                      size="sm"
+                      emphasis="tonal"
+                      icon="fileExport"
+                      onClick={handleExportWorkspaceBackup}
+                    >
+                      Export Backup
+                    </Button>
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="fileImport"
+                      disabled={importingBackup}
+                      onClick={() => backupInputRef.current?.click()}
+                    >
+                      {importingBackup ? 'Importing...' : 'Import Backup'}
+                    </Button>
+                    <input
+                      ref={backupInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      hidden
+                      onChange={handleImportWorkspaceFile}
+                    />
+                  </div>
+                }
+              />
+
+              {serverStatus?.storage && (
+                <SettingsCard
+                  title="SillyTavern-Compatible Data Directories"
+                  description="Verified local user-data folders on disk"
+                  badge={
+                    <Badge variant="tonal" size="sm" mono>
+                      {serverStatus.storage.readyDirectories}/{serverStatus.storage.totalDirectories} ready
+                    </Badge>
+                  }
+                />
+              )}
+            </>
+          )}
+
+          {show('sys-onboarding-reset') && (
+            <>
+              {onOpenWelcomeGuide && (
+                <SettingsCard
+                  title="Welcome & Migration Guide"
+                  description="Reopen the interactive onboarding & SillyTavern import assistant"
+                  control={
+                    <Button variant="b2" size="sm" icon="bookOpen" onClick={onOpenWelcomeGuide}>
+                      Open Guide
+                    </Button>
+                  }
+                />
+              )}
+
+              <SettingsCard
+                title="Reset Workspace Defaults"
+                description="Restore visual theme appearance only or reset all workspace settings"
+                wrapNarrow
+                control={
+                  <div className="bb-cust-toolbar">
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="palette"
+                      onClick={() => setConfirmResetMode('appearance')}
+                    >
+                      Appearance Only
+                    </Button>
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="refresh"
+                      onClick={() => setConfirmResetMode('all')}
+                    >
+                      Reset All
+                    </Button>
+                  </div>
+                }
+              />
+            </>
+          )}
+        </SettingsGroup>
       )}
 
       <Modal
-        open={confirmResetAllOpen}
-        onClose={() => setConfirmResetAllOpen(false)}
-        title="Reset All Workspace Settings?"
-        subtitle="Restores Appearance, Chat & AI, and System options to factory defaults."
+        open={Boolean(confirmResetMode)}
+        onClose={() => setConfirmResetMode(null)}
+        title={
+          confirmResetMode === 'appearance'
+            ? 'Reset Appearance to Default?'
+            : 'Reset All Workspace Settings?'
+        }
+        subtitle={
+          confirmResetMode === 'appearance'
+            ? 'Restores Indigo Slate palette, typography & surface defaults.'
+            : 'Restores Appearance, Chat & AI, and System options to factory defaults.'
+        }
         icon="refresh"
         width={430}
         footer={
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <Button variant="b2" onClick={() => setConfirmResetAllOpen(false)}>
+            <Button variant="b2" onClick={() => setConfirmResetMode(null)}>
               Cancel
             </Button>
             <Button
               variant="b4"
               icon="refresh"
               onClick={() => {
-                resetAllSettingsToDefault();
-                setConfirmResetAllOpen(false);
+                if (confirmResetMode === 'appearance') {
+                  resetAppearanceToDefault();
+                } else {
+                  resetAllSettingsToDefault();
+                }
+                setConfirmResetMode(null);
               }}
             >
-              Reset All Settings
+              {confirmResetMode === 'appearance' ? 'Reset Appearance' : 'Reset All Settings'}
             </Button>
           </div>
         }

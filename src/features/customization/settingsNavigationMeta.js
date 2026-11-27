@@ -1,158 +1,310 @@
+export const SETTINGS_SCREEN_ORDER = [
+  'themes-palette',
+  'stage-layout-fonts',
+  'chat-experience',
+  'ai-context-reasoning',
+  'system-network-backup',
+];
+
 export const SETTINGS_SCREEN_META = {
   'themes-palette': {
+    id: 'themes-palette',
     title: 'Themes & Color Palette',
-    subtitle: 'Presets, Dark/Light mode, Auto Portrait & seed colors',
+    subtitle: 'Presets, Dark/Light mode, Auto Portrait, M3 seeds & RP text colors',
     icon: 'palette',
-    tabs: [
-      { id: 'presets', label: 'Presets' },
-      { id: 'palette', label: 'Color Scheme' },
-    ],
   },
-  'surfaces-shader': {
-    title: 'Surfaces, Backdrop & Shader',
-    subtitle: 'Chat width, glass blur, ambient stage lights, JRPG patterns & WebGL glow',
+  'stage-layout-fonts': {
+    id: 'stage-layout-fonts',
+    title: 'Stage, Layout & Fonts',
+    subtitle: 'Chat width, glass translucency, stage effects, fonts & Custom CSS',
     icon: 'layers',
-    tabs: [
-      { id: 'chat-shader', label: 'Chat & Shader' },
-      { id: 'tomes-backdrop', label: 'Tomes & Stage' },
-    ],
   },
-  'typography-prose': {
-    title: 'Typography & RP Prose Colors',
-    subtitle: 'Font scale, Google/local fonts & 8 RP dialogue slots',
-    icon: 'font',
-    tabs: [
-      { id: 'typography', label: 'Fonts & Scale' },
-      { id: 'prose-colors', label: 'RP Text Colors' },
-    ],
+  'chat-experience': {
+    id: 'chat-experience',
+    title: 'Chat Experience',
+    subtitle: 'Input shortcuts, live streaming, chime, message badges & text hygiene',
+    icon: 'comments',
   },
-  'custom-css': {
-    title: 'Custom CSS',
-    subtitle: 'Live user stylesheet with instant safe-mode switch',
-    icon: 'fileCode',
-  },
-  'composer-streaming': {
-    title: 'Composer, Window & Streaming',
-    subtitle: 'Shortcuts, tail-first history load & token pacing',
-    icon: 'keyboard',
-    visibleKey: 'chatai-input',
-  },
-  'message-badges': {
-    title: 'Message Cards & Badges',
-    subtitle: 'Timers, timestamps, model icons, portraits & media safety',
-    icon: 'eye',
-    visibleKey: 'chatai-badges',
-  },
-  'hygiene-reasoning': {
-    title: 'Text Hygiene, Reasoning & Sound',
-    subtitle: 'ST formatting cleanup, Chain-of-Thought & completion chime',
+  'ai-context-reasoning': {
+    id: 'ai-context-reasoning',
+    title: 'AI Context & Reasoning',
+    subtitle: 'Chain-of-Thought (<think>), prompt caching & character card context',
     icon: 'brain',
-    visibleKey: 'chatai-formatting',
   },
-  'context-caching': {
-    title: 'Card Context & Prompt Caching',
-    subtitle: 'Example dialogues, card prompts & Anthropic/Claude cache',
-    icon: 'bolt',
-    visibleKey: 'chatai-caching',
-  },
-  'network-remote': {
-    title: 'Network, LAN & Remote Tunnel',
-    subtitle: 'Local Wi-Fi QR pairing, E2EE SSH tunnel & browser startup',
-    icon: 'wifi',
-    visibleKey: 'system-network',
-  },
-  'performance-gpu': {
-    title: 'Performance & Hardware',
-    subtitle: 'Low-GPU compositing & reduced motion controls',
-    icon: 'gauge',
-    visibleKey: 'system-performance',
-  },
-  'backup-reset': {
-    title: 'Backup, Onboarding & Reset',
-    subtitle: 'Export/import settings JSON, Welcome Guide & factory reset',
-    icon: 'database',
-    visibleKey: 'system-backup',
+  'system-network-backup': {
+    id: 'system-network-backup',
+    title: 'System, Network & Backup',
+    subtitle: 'Wi-Fi QR & E2EE tunnel, GPU & history performance, JSON backup & reset',
+    icon: 'settings',
   },
 };
 
 export const SETTINGS_SEARCH_INDEX = [
+  // 1. Themes & Color Palette
   {
-    key: 'appearance-presets',
-    keywords:
-      'theme presets indigo slate bronze tome astral azure crimson eclipse abyssal void ivory grimoire rose quartz save import export reset appearance',
+    key: 'theme-mode',
+    screenId: 'themes-palette',
+    keywords: 'appearance theme mode dark light nocturnal daylight slate parchment',
   },
   {
-    key: 'appearance-scheme',
-    keywords:
-      'color scheme dark mode light mode two-color monochrome primary accent seed auto portrait palette surface slots override',
+    key: 'theme-harmony',
+    screenId: 'themes-palette',
+    keywords: 'color harmony scheme two-color monochrome dual single tonal',
   },
   {
-    key: 'appearance-chat-text',
-    keywords:
-      'rp chat text colors normal prose spoken quotes apostrophes single quotes italic actions bold emphasis inline code block details spoilers',
+    key: 'theme-auto-portrait',
+    screenId: 'themes-palette',
+    keywords: 'auto portrait palette extract character avatar clusters sample colors',
   },
   {
-    key: 'appearance-column',
+    key: 'theme-presets',
+    screenId: 'themes-palette',
     keywords:
-      'chat reading column width message card opacity translucency backdrop blur edge soft fade',
+      'theme presets library indigo slate bronze tome astral azure crimson eclipse abyssal void ivory grimoire rose quartz save import export reset appearance',
   },
   {
-    key: 'appearance-shader',
-    keywords:
-      'last message pearlescent shader pearl nacre chaotic flow intensity iridescent tint',
+    key: 'theme-seeds',
+    screenId: 'themes-palette',
+    keywords: 'seed colors primary surface secondary accent material you hex picker',
   },
   {
-    key: 'appearance-ambient-lights',
-    keywords:
-      'ambient stage lights background glow iridescent shimmer velvet aura soft bokeh orbs fireflies sparks bioluminescent intensity flow speed diffusion scale color harmony',
+    key: 'theme-surface-slots',
+    screenId: 'themes-palette',
+    keywords: 'fine-tune derived surface slots override palette strip manual ink border',
   },
   {
-    key: 'appearance-tomes-backdrop',
+    key: 'theme-rp-text-colors',
+    screenId: 'themes-palette',
     keywords:
-      'side tomes idle translucency surface opacity blur stage backdrop jrpg geometric pattern diamond lattice astral stars global screen dimming',
+      'rp prose dialogue chat text colors normal spoken quotes apostrophes single quotes italic actions bold emphasis inline code block details spoilers',
+  },
+
+  // 2. Stage, Layout & Fonts
+  {
+    key: 'stage-column-width',
+    screenId: 'stage-layout-fonts',
+    keywords: 'chat reading column max width messages composer top bar pixels',
   },
   {
-    key: 'appearance-typography',
-    keywords:
-      'scale typography font size heading body monospace google fonts upload local woff2 ttf otf reduced motion animations',
+    key: 'stage-message-glass',
+    screenId: 'stage-layout-fonts',
+    keywords: 'message card glass opacity translucency frosted backdrop blur',
   },
   {
-    key: 'appearance-custom-css',
-    keywords: 'custom css stylesheet user style override enable',
+    key: 'stage-edge-fade',
+    screenId: 'stage-layout-fonts',
+    keywords: 'chat edge soft fade top bottom scroll mask stream',
   },
   {
-    key: 'chatai-input',
+    key: 'stage-reply-shader',
+    screenId: 'stage-layout-fonts',
     keywords:
-      'composer enter key to send empty continue restore unsaved draft confirm message deletion double click edit initial messages window tail-first auto-load last chat startup auto-scroll streaming smooth word-paced',
+      'latest reply pearlescent webgl shader pearl nacre caustics chaotic flow intensity iridescent tint glow',
   },
   {
-    key: 'chatai-badges',
-    keywords:
-      'message card badges visibility generation timer speed timestamps provider model icons sequential ids token count hide chat portraits avatars mobile swipe gestures block forbid external media',
+    key: 'stage-tomes-glass',
+    screenId: 'stage-layout-fonts',
+    keywords: 'side tomes panels surface opacity backdrop blur idle translucency fade',
   },
   {
-    key: 'chatai-formatting',
+    key: 'stage-ambient-lights',
+    screenId: 'stage-layout-fonts',
     keywords:
-      'text hygiene formatting trim spaces collapse consecutive newlines auto-fix markdown incomplete sentences chain of thought reasoning think auto-parse auto-expand include in prompts completion sound chime',
+      'ambient stage lights background glow velvet aura soft bokeh orbs fireflies sparks bioluminescent intensity flow speed diffusion scale',
   },
   {
-    key: 'chatai-caching',
+    key: 'stage-jrpg-pattern',
+    screenId: 'stage-layout-fonts',
     keywords:
-      'card context example dialogues behavior gradual push-out prefer character system prompt post-history instructions llm prompt caching claude anthropic openrouter ephemeral token saver ttl depth proxies',
+      'jrpg geometric stage backdrop pattern vector lattice diamond astral stars opacity scale',
   },
   {
-    key: 'system-network',
-    keywords:
-      'lan network wi-fi address ssh tunnel remote mobile qr pairing e2ee encryption auto-open browser startup server status',
+    key: 'stage-screen-dim',
+    screenId: 'stage-layout-fonts',
+    keywords: 'global screen dimming dark veil background opacity',
   },
   {
-    key: 'system-performance',
-    keywords:
-      'low gpu mode performance hardware battery frame rate disable shader blur compositing',
+    key: 'stage-font-scale',
+    screenId: 'stage-layout-fonts',
+    keywords: 'global ui chat font scale size zoom typography percentage',
   },
   {
-    key: 'system-backup',
+    key: 'stage-font-families',
+    screenId: 'stage-layout-fonts',
     keywords:
-      'workspace backup restore export import settings json custom themes welcome guide onboarding reset all defaults storage',
+      'font families heading display prose body monospace code google fonts stylesheet upload local woff2 ttf otf',
+  },
+  {
+    key: 'stage-custom-css',
+    screenId: 'stage-layout-fonts',
+    keywords: 'custom css user stylesheet override code safe-mode',
+  },
+  // 3. Chat Experience
+  {
+    key: 'chat-enter-send',
+    screenId: 'chat-experience',
+    keywords: 'composer enter key behavior shift ctrl send shortcut new line button',
+  },
+  {
+    key: 'chat-empty-continue',
+    screenId: 'chat-experience',
+    keywords: 'send empty input continue last ai reply composer',
+  },
+  {
+    key: 'chat-restore-draft',
+    screenId: 'chat-experience',
+    keywords: 'restore unsaved composer draft keep typed message reload',
+  },
+  {
+    key: 'chat-confirm-delete',
+    screenId: 'chat-experience',
+    keywords: 'confirm message deletion ask before deleting timeline',
+  },
+  {
+    key: 'chat-double-click-edit',
+    screenId: 'chat-experience',
+    keywords: 'double-click double click message edit delta editor prose',
+  },
+  {
+    key: 'chat-auto-scroll',
+    screenId: 'chat-experience',
+    keywords: 'auto-scroll auto scroll during streaming follow live tokens bottom',
+  },
+  {
+    key: 'chat-smooth-stream',
+    screenId: 'chat-experience',
+    keywords: 'smooth word-paced streaming silky word boundary bypass thinking',
+  },
+  {
+    key: 'chat-chime',
+    screenId: 'chat-experience',
+    keywords: 'completion chime sound audio notification preview background tab unfocused',
+  },
+  {
+    key: 'chat-badges',
+    screenId: 'chat-experience',
+    keywords:
+      'message card telemetry badges visibility generation timer speed timestamps clock provider model icons sequential ids hashtag token count',
+  },
+  {
+    key: 'chat-hide-portraits',
+    screenId: 'chat-experience',
+    keywords: 'hide chat portraits avatars novel mode pure prose',
+  },
+  {
+    key: 'chat-mobile-swipes',
+    screenId: 'chat-experience',
+    keywords: 'mobile horizontal swipe gestures touchscreen switch replies',
+  },
+  {
+    key: 'chat-text-hygiene',
+    screenId: 'chat-experience',
+    keywords:
+      'automatic text hygiene st formatting trim trailing spaces collapse consecutive newlines auto-fix unclosed markdown quotes incomplete sentences',
+  },
+
+  // 4. AI Context & Reasoning
+  {
+    key: 'ai-reasoning',
+    screenId: 'ai-context-reasoning',
+    keywords:
+      'chain-of-thought chain of thought reasoning think tags collapsible pill auto-parse auto-expand include previous prompts max blocks',
+  },
+  {
+    key: 'ai-prompt-caching',
+    screenId: 'ai-context-reasoning',
+    keywords:
+      'ephemeral llm prompt caching token saver anthropic claude openrouter breakpoint system prefix history depth ttl 5m 1h custom proxies',
+  },
+  {
+    key: 'ai-card-context',
+    screenId: 'ai-context-reasoning',
+    keywords:
+      'character card context overrides example dialogues behavior gradual push-out keep strip prefer card system prompt post-history jailbreak',
+  },
+
+  // 5. System, Network & Backup
+  {
+    key: 'sys-network',
+    screenId: 'system-network-backup',
+    keywords:
+      'network lan wi-fi ipv4 address remote mobile qr pairing e2ee ssh tunnel encryption rotate key',
+  },
+  {
+    key: 'sys-auto-browser',
+    screenId: 'system-network-backup',
+    keywords: 'auto-open browser startup standalone launch localhost',
+  },
+  {
+    key: 'sys-low-gpu',
+    screenId: 'system-network-backup',
+    keywords:
+      'low-gpu low gpu mode performance hardware battery fps disable shader backdrop blur compositing',
+  },
+  {
+    key: 'sys-reduced-motion',
+    screenId: 'system-network-backup',
+    keywords: 'reduced motion accessibility disable animations transitions floating avatar',
+  },
+  {
+    key: 'sys-history-window',
+    screenId: 'system-network-backup',
+    keywords: 'initial messages window tail-first history load count 15 20 30 50 startup',
+  },
+  {
+    key: 'sys-autoload-chat',
+    screenId: 'system-network-backup',
+    keywords: 'auto-load last chat startup reopen recent scenario branch',
+  },
+  {
+    key: 'sys-external-media',
+    screenId: 'system-network-backup',
+    keywords: 'block forbid external remote media privacy security https images urls',
+  },
+  {
+    key: 'sys-backup',
+    screenId: 'system-network-backup',
+    keywords:
+      'workspace configuration archive export import restore settings json backup data directories storage',
+  },
+  {
+    key: 'sys-onboarding-reset',
+    screenId: 'system-network-backup',
+    keywords: 'welcome migration guide onboarding reset all workspace settings factory defaults',
   },
 ];
+
+export function getSettingsKeysForScreen(screenId) {
+  const keys = new Set();
+  for (const item of SETTINGS_SEARCH_INDEX) {
+    if (item.screenId === screenId) {
+      keys.add(item.key);
+    }
+  }
+  return keys;
+}
+
+export function matchSettingsQuery(rawQuery) {
+  const trimmed = String(rawQuery || '')
+    .trim()
+    .toLowerCase();
+  if (!trimmed) {
+    return { keys: null, screenIds: null, count: 0 };
+  }
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  const keys = new Set();
+  const screenIds = new Set();
+
+  for (const item of SETTINGS_SEARCH_INDEX) {
+    if (tokens.every((tok) => item.keywords.includes(tok))) {
+      keys.add(item.key);
+      screenIds.add(item.screenId);
+    }
+  }
+
+  return {
+    keys,
+    screenIds,
+    count: keys.size,
+  };
+}

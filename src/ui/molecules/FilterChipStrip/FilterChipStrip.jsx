@@ -14,6 +14,7 @@ export function FilterChipStrip({
   value,
   onChange,
   fullWidth = true,
+  wrap = false,
   role = 'tablist',
   ariaLabel,
   trailing = null,
@@ -26,6 +27,7 @@ export function FilterChipStrip({
       className={[
         'bb-filter-chip-strip',
         fullWidth ? 'bb-filter-chip-strip--full' : '',
+        wrap ? 'bb-filter-chip-strip--wrap' : '',
         className,
       ]
         .filter(Boolean)
