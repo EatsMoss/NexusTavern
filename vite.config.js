@@ -78,6 +78,7 @@ export default defineConfig({
             norm.includes('/src/features/characters/PinnedSection') ||
             norm.includes('/src/features/characters/FolderPopover') ||
             norm.includes('/src/features/characters/MultiSelectPopoverContent') ||
+            norm.includes('/src/features/characters/cardKebabActions') ||
             norm.includes('/src/features/characters/useScenarioWorkspace')
           ) {
             return 'feature-characters';

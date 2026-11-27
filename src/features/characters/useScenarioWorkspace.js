@@ -46,6 +46,7 @@ import { useCharacterGallery } from './useCharacterGallery.js';
 import { usePinnedLayout, isCardInPinnedEntries } from './usePinnedLayout.js';
 import { filterCards, filterPinnedEntries, sortCards } from './tagFilters.js';
 import { MultiSelectPopoverContent } from './MultiSelectPopoverContent.jsx';
+import { buildCardExportKebabItems } from './cardKebabActions.js';
 
 export { isDemoCardId };
 
@@ -1689,6 +1690,7 @@ export function useScenarioWorkspace({
           hidden: Boolean(card.isGroup),
           onClick: () => handleDuplicateCard(card.id),
         },
+        ...buildCardExportKebabItems(card, handleExportCard),
         { id: 'div-danger', divider: true },
         {
           id: 'delete',
@@ -1713,6 +1715,7 @@ export function useScenarioWorkspace({
       handleOpenCardSheetFromGallery,
       handleToggleMultiSelectCard,
       handleDuplicateCard,
+      handleExportCard,
     ],
   );
 
