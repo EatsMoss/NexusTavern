@@ -1,7 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { buildPresetPreviewSwatches } from '@core/customization/paletteEngine.js';
 import { normalizeThemePreset } from '@core/customization/customizationDefaults.js';
+import { downloadCustomizationJsonFile } from '@core/customization/customizationApi.js';
 import {
+  Icon,
   Button,
   Input,
   SettingsGroup,
@@ -9,22 +11,12 @@ import {
   Modal,
 } from '@ui/index.js';
 
-function downloadJsonFile(fileName, dataObj) {
-  const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
 export function ThemePresetsSection({ customization, onNotify }) {
   const {
     config,
     allPresets,
+    matchedScenarioPreset,
+    onClearScenarioTheme,
     applyPreset,
     handleSavePreset,
     handleDeletePreset,
@@ -40,7 +32,7 @@ export function ThemePresetsSection({ customization, onNotify }) {
     const clean = draftName.trim();
     if (!clean) return;
     if (modalMode?.type === 'rename' && modalMode.preset) {
-      await handleSavePreset(clean, modalMode.preset.id);
+      await handleSavePreset(clean, modalMode.preset.id, modalMode.preset);
     } else {
       await handleSavePreset(clean, null);
     }
@@ -55,7 +47,7 @@ export function ThemePresetsSection({ customization, onNotify }) {
       const parsed = JSON.parse(await file.text());
       const norm = normalizeThemePreset({ ...parsed, id: undefined, builtin: false });
       if (!norm) throw new Error('Invalid theme preset JSON file.');
-      const saved = await handleSavePreset(norm.name, null);
+      const saved = await handleSavePreset(norm.name, null, norm);
       if (saved) {
         applyPreset({ ...norm, id: saved.id, name: saved.name, builtin: false });
       }
@@ -109,6 +101,31 @@ export function ThemePresetsSection({ customization, onNotify }) {
           </div>
         }
       >
+        {matchedScenarioPreset && (
+          <div className="bb-cust-scenario-override">
+            <div className="bb-cust-scenario-override__copy">
+              <Icon name="link" size={14} />
+              <span>
+                Active card is overriding theme with{' '}
+                <strong>{matchedScenarioPreset.name}</strong>
+              </span>
+            </div>
+            {typeof onClearScenarioTheme === 'function' && (
+              <Button
+                variant="b2"
+                size="sm"
+                icon="unlink"
+                onClick={() => {
+                  onClearScenarioTheme();
+                  onNotify?.('Unlinked scenario theme override', 'info');
+                }}
+              >
+                Unlink
+              </Button>
+            )}
+          </div>
+        )}
+
         <div className="bb-cust-presets-grid">
           {allPresets.map((preset) => {
             const isBuiltin = Boolean(preset.builtin);
@@ -133,7 +150,7 @@ export function ThemePresetsSection({ customization, onNotify }) {
                 label: 'Export JSON',
                 icon: 'fileExport',
                 onClick: () =>
-                  downloadJsonFile(
+                  downloadCustomizationJsonFile(
                     `${preset.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-theme.json`,
                     preset,
                   ),
@@ -174,7 +191,7 @@ export function ThemePresetsSection({ customization, onNotify }) {
         icon="palette"
         width={420}
         footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <>
             <Button variant="b2" onClick={() => setModalMode(null)}>
               Cancel
             </Button>
@@ -186,7 +203,7 @@ export function ThemePresetsSection({ customization, onNotify }) {
             >
               Save
             </Button>
-          </div>
+          </>
         }
       >
         <Input
@@ -209,7 +226,7 @@ export function ThemePresetsSection({ customization, onNotify }) {
         icon="refresh"
         width={420}
         footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <>
             <Button variant="b2" onClick={() => setConfirmResetOpen(false)}>
               Cancel
             </Button>
@@ -223,10 +240,10 @@ export function ThemePresetsSection({ customization, onNotify }) {
             >
               Reset Appearance
             </Button>
-          </div>
+          </>
         }
       >
-        <div className="bb-unsaved-modal__message">
+        <div className="bb-modal-message">
           All active palette overrides, font scales, surface sliders, and custom CSS will return to
           the clean NexusTavern baseline.
         </div>

@@ -58,7 +58,7 @@
 
 .bb-cs-portrait.is-drag-over {
   border: 2px dashed var(--md-sys-color-primary);
-  box-shadow: 0 0 0 3px rgba(101, 117, 179, 0.25);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 25%, transparent);
 }
 
 .bb-cs-portrait__img {
@@ -89,8 +89,8 @@
   justify-content: center;
   gap: 5px;
   padding: 5px 4px;
-  background: rgba(16, 16, 22, 0.82);
-  color: #ececf4;
+  background: var(--bb-portrait-overlay-bg);
+  color: var(--bb-portrait-overlay-ink);
   font-size: 11px;
   font-weight: 600;
   opacity: 0;
@@ -326,7 +326,7 @@
 
 .bb-cs-gallery__thumb.is-active {
   border: 2px solid var(--md-sys-color-primary);
-  box-shadow: 0 0 0 2px rgba(101, 117, 179, 0.2);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent);
 }
 
 .bb-cs-gallery__thumb-fallback {
@@ -386,8 +386,8 @@
   padding: 0;
   border: none;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: rgba(18, 18, 24, 0.85);
-  color: #ffdad6;
+  background: var(--bb-portrait-overlay-bg);
+  color: var(--md-sys-color-on-error-container);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -414,8 +414,9 @@
 
 .bb-cs-gallery__del-btn:disabled,
 .bb-cs-gallery__del-btn.is-disabled {
-  background: rgba(18, 18, 24, 0.56);
-  color: rgba(236, 236, 244, 0.42);
+  background: var(--bb-portrait-overlay-bg);
+  color: var(--bb-ink-muted);
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -536,7 +537,7 @@
   justify-content: center;
   padding: 16px;
   border-radius: var(--bb-control-radius, 8px);
-  background: rgba(17, 17, 21, 0.42);
+  background: var(--bb-drawer-scrim-bg);
 }
 
 .bb-cs-spoiler-veil__card {

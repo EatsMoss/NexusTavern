@@ -131,8 +131,8 @@
   height: 22px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   border: 1px solid var(--bb-page-border-strong);
-  background: rgba(0, 0, 0, 0.72);
-  color: #fff;
+  background: var(--bb-portrait-overlay-bg);
+  color: var(--bb-portrait-overlay-ink-bright);
   display: inline-flex;
   align-items: center;
   justify-content: center;

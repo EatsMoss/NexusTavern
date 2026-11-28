@@ -224,7 +224,7 @@
   align-items: center;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--bb-accent-surface-top, rgba(125, 113, 98, 0.22));
+  background: var(--bb-accent-surface-top, var(--md-sys-color-primary-container));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
   font-family: var(--bb-font-mono);
   font-size: calc(10.5px * var(--bb-font-scale, 1));

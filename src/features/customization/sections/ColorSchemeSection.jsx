@@ -132,7 +132,7 @@ export function ColorSchemeSection({
                         key={hex}
                         type="button"
                         className="bb-cust-portrait-dot"
-                        style={{ backgroundColor: hex, cursor: 'pointer' }}
+                        style={{ backgroundColor: hex }}
                         title={`Apply ${hex} as accent seed`}
                         onClick={() => updateConfig({ accentColor: hex, activePresetId: 'custom' })}
                       />
@@ -209,7 +209,6 @@ export function ColorSchemeSection({
             <ChatTextColorsSection
               customization={customization}
               forceOpen={forceOpen}
-              bare
             />
           )}
         </SettingsGroup>

@@ -423,6 +423,8 @@ export function AppShell({
 
   const customization = useCustomizationWorkspace({
     scenarioThemePresetId: scenario.activeCardFull?.scenarioMeta?.themePresetId || null,
+    onClearScenarioTheme: () =>
+      scenario.handleUpdateActiveScenarioMeta?.({ themePresetId: null }),
     activePortraitUrl:
       chat.activeScenarioAvatarUrl || scenario.activeCharacter?.avatarUrl || null,
     onNotify: (message, tone = 'info') => pushToast({ message, tone }),
@@ -714,6 +716,7 @@ export function AppShell({
     personasWs,
     presets,
     chat,
+    customization,
     activeSheetTab,
     setActiveSheetTab,
     sheetExpanded,

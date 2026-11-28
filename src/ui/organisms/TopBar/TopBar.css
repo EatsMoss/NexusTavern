@@ -93,7 +93,7 @@
   border: none;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   background: transparent;
-  color: var(--bb-ink-muted, #9a8d7e);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   cursor: pointer;
   flex-shrink: 0;
   opacity: 0.45;
@@ -107,8 +107,8 @@
 
 .bb-top-rename-btn:hover {
   opacity: 1;
-  color: var(--bb-ink-hover, #efeae2);
-  background: var(--bb-page-card-bg, rgba(255, 255, 255, 0.08));
+  color: var(--bb-ink-hover, var(--md-sys-color-on-surface));
+  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
 }
 
 .bb-top-back-btn {
@@ -126,7 +126,7 @@
   border: none;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   cursor: pointer;
-  color: var(--bb-ink-muted, #9a8d7e);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   font-family: var(--bb-font-body, inherit);
   font-size: var(--bb-label-size, 12.5px);
   font-weight: 500;
@@ -161,14 +161,14 @@
 
 .bb-top-back-btn:hover,
 .bb-top-back-btn.is-open {
-  color: var(--bb-ink-hover, #efeae2);
-  background: var(--bb-page-card-bg, rgba(255, 255, 255, 0.06));
+  color: var(--bb-ink-hover, var(--md-sys-color-on-surface));
+  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
 }
 
 .bb-top-back-btn:focus-visible {
   outline: 2px solid var(--md-sys-color-primary, #6575b3);
   outline-offset: 1px;
-  color: var(--bb-ink-hover, #efeae2);
+  color: var(--bb-ink-hover, var(--md-sys-color-on-surface));
 }
 
 .bb-top-back-btn:hover .bb-top-back-avatars {
@@ -198,7 +198,7 @@
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   box-shadow: var(--md-sys-elevation-1);
   cursor: pointer;
-  color: var(--bb-ink-muted, #9a8d7e);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   transition: color 0.14s ease, transform 0.14s ease;
 }
 
@@ -208,7 +208,7 @@
 }
 
 .bb-topbar__book-toggle:hover {
-  color: var(--bb-ink-main, #d8d2c9);
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
 }
 
 .bb-topbar__book-toggle:hover .bb-topbar__book-icon {
@@ -216,7 +216,7 @@
 }
 
 .bb-topbar__book-toggle.is-open {
-  color: var(--bb-ink-hover, #EFEAE2);
+  color: var(--bb-ink-hover, var(--md-sys-color-on-surface));
 }
 
 .bb-topbar__qr-btn.is-tunnel-active.bb-m3-btn:not(.bb-m3-btn--filled) {

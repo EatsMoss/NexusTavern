@@ -132,8 +132,8 @@ export function CenterWorkspaceSheets({
               padding: '8px 14px',
               marginBottom: 12,
               borderRadius: 10,
-              background: 'var(--bb-m3-surface-container-high, rgba(28, 25, 21, 0.85))',
-              border: '1px solid var(--bb-m3-outline-variant, rgba(125, 113, 98, 0.28))',
+              background: 'var(--md-sys-color-surface-container-high)',
+              border: '1px solid var(--md-sys-color-outline-variant)',
             }}
           >
             <span className="bb-caption-text">

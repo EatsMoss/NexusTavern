@@ -1,5 +1,5 @@
 import { resolveCharacterBoundPreset } from '@core/presets/presetsApi.js';
-import { M3_PRESET_SEEDS } from '@ui/tokens/themeTokens.js';
+import { BUILTIN_THEME_PRESETS } from '@core/customization/customizationDefaults.js';
 
 /**
  * Builds the shared prop bundle passed to `CharacterSheet` in both Right Tome
@@ -13,6 +13,7 @@ export function buildCharacterSheetSharedProps({
   personasWs,
   presets,
   chat,
+  customization = null,
   activeSheetTab,
   setActiveSheetTab,
   sheetExpanded,
@@ -135,7 +136,7 @@ export function buildCharacterSheetSharedProps({
       allTags: scenario.tags,
       personas: personasWs.personas,
       worlds: scenario.worlds,
-      themePresets: M3_PRESET_SEEDS,
+      themePresets: customization?.allPresets || BUILTIN_THEME_PRESETS,
       activeChatFile: chat.activeChatFile,
       activeChatWorld: chat.activeChatWorld,
       busyAction: scenario.busyLinksAction,

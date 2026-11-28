@@ -5,10 +5,10 @@
  */
 
 import {
-  BUILTIN_THEME_PRESETS,
   CURATED_FONT_OPTIONS,
   DEFAULT_CUSTOMIZATION_CONFIG,
   normalizeCustomizationConfig,
+  resolveEffectiveThemeConfig,
 } from './customizationDefaults.js';
 import {
   buildDerivedTavernPalette,
@@ -146,24 +146,10 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   if (typeof document === 'undefined') return null;
   const cfg = normalizeCustomizationConfig(rawConfig || DEFAULT_CUSTOMIZATION_CONFIG);
   const { scenarioThemePresetId = null, customPresets = [] } = options;
-
-  let activeThemeCfg = cfg;
-  if (scenarioThemePresetId) {
-    const allPresets = [...BUILTIN_THEME_PRESETS, ...(customPresets || [])];
-    const matched = allPresets.find((p) => p.id === scenarioThemePresetId);
-    if (matched) {
-      activeThemeCfg = {
-        ...cfg,
-        themeMode: matched.themeMode,
-        colorScheme: matched.colorScheme,
-        primaryColor: matched.primaryColor,
-        accentColor: matched.accentColor,
-        paletteOverrides: matched.paletteOverrides || null,
-        chatText: matched.chatText || cfg.chatText,
-        chatTextAuto: matched.chatTextAuto || cfg.chatTextAuto,
-      };
-    }
-  }
+  const { activeThemeCfg } = resolveEffectiveThemeConfig(cfg, {
+    scenarioThemePresetId,
+    customPresets,
+  });
 
   const root = document.documentElement;
   const lowGpu = Boolean(cfg.system?.lowGpu);

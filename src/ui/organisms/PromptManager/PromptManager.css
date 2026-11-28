@@ -579,27 +579,21 @@
 }
 
 .bb-pm-badge.is-marker {
-  background: rgba(201, 151, 91, 0.14);
+  background: var(--md-sys-color-primary-container);
   border-color: transparent;
-  color: var(--bb-ink-heading);
+  color: var(--md-sys-color-on-primary-container);
 }
 
-.bb-pm-badge.is-depth {
-  background: rgba(129, 178, 154, 0.14);
-  border-color: transparent;
-  color: #a8d5ba;
-}
-
+.bb-pm-badge.is-depth,
 .bb-pm-badge.is-saved {
   border-color: transparent;
-  background: rgba(129, 178, 154, 0.16);
-  color: #a8d5ba;
+  background: var(--bb-cache-chip-bg);
+  color: var(--bb-cache-chip-ink);
 }
 
-[data-theme='light'] .bb-pm-badge.is-saved {
-  border-color: transparent;
-  background: rgba(45, 118, 86, 0.14);
-  color: #216648;
+.bb-pm-badge.is-forbidden {
+  color: var(--bb-danger-ink, var(--md-sys-color-error));
+  border-color: var(--bb-danger-border, var(--md-sys-color-error));
 }
 
 /* Strict 4-column table grid shared across header, folders, nested folders, and prompts:
@@ -647,12 +641,8 @@
 }
 
 .bb-pm-tokens.is-compressed {
-  color: #a8d5ba;
+  color: var(--bb-cache-chip-ink);
   font-weight: 700;
-}
-
-[data-theme='light'] .bb-pm-tokens.is-compressed {
-  color: #216648;
 }
 
 .bb-pm-tokens-raw {
@@ -816,8 +806,8 @@
 }
 
 .bb-pm-group.is-forbidden-target {
-  border-color: #e57373 !important;
-  box-shadow: 0 0 0 1px rgba(229, 115, 115, 0.45);
+  border-color: var(--md-sys-color-error) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--md-sys-color-error) 45%, transparent);
 }
 
 .bb-pm-group.is-disabled {
@@ -981,7 +971,7 @@
   font-family: var(--bb-font-mono);
   font-size: calc(11.5px * var(--bb-font-scale, 1));
   font-weight: 700;
-  color: var(--bb-ink-accent, #d4af63);
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
   flex-shrink: 0;
 }
 

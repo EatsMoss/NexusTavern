@@ -552,8 +552,8 @@ export function decoratorStyles() {
 .bb-decorator-inline-code {
   padding: 1px 5px;
   border-radius: 4px;
-  border: 1px solid var(--bb-page-border-mid, rgba(125, 113, 98, 0.45));
-  background: var(--bb-chat-code-bg, var(--bb-page-input-bg, rgba(12, 11, 9, 0.75)));
+  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  background: var(--bb-chat-code-bg, var(--bb-page-input-bg, var(--md-sys-color-surface-container-lowest)));
   color: var(--bb-chat-code-text, inherit);
   font-family: var(--bb-font-mono, monospace);
   font-size: 0.9em;
@@ -570,7 +570,7 @@ export function decoratorStyles() {
   border: none;
   height: 1px;
   margin: 4px 0;
-  background: linear-gradient(90deg, transparent 0%, var(--bb-page-border-strong, rgba(125, 113, 98, 0.6)) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, var(--bb-page-border-strong, var(--md-sys-color-outline)) 50%, transparent 100%);
 }
 `.trim();
 }

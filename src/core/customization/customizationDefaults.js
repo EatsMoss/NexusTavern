@@ -348,12 +348,11 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   tomeIdleOpacity: 55, // 20..100 %
   tomeSurfaceOpacity: 92, // 45..100 %
   tomeBackdropBlur: 0, // 0..32 px
-  backdropMode: 'solid', // 'solid' | 'jrpg-pattern' | 'scenario-image'
+  backdropMode: 'solid', // 'solid' | 'jrpg-pattern'
   bgPatternId: 'astral-stars',
   bgPatternOpacity: 36, // 0..100 %
   bgPatternScale: 150, // 50..300 %
   screenDimOpacity: 0, // 0..85 %
-  stageBackdropBlur: 0, // 0..32 px
 
   // Ambient Stage Lights (Atmospheric Background Glow)
   ambientLightsEnabled: true,
@@ -684,14 +683,13 @@ export function normalizeCustomizationConfig(raw = {}) {
     tomeIdleOpacity: clampNum(Math.round(toFinite(src.tomeIdleOpacity, def.tomeIdleOpacity)), 20, 100),
     tomeSurfaceOpacity: clampNum(Math.round(toFinite(src.tomeSurfaceOpacity, def.tomeSurfaceOpacity)), 45, 100),
     tomeBackdropBlur: clampNum(Math.round(toFinite(src.tomeBackdropBlur, def.tomeBackdropBlur)), 0, 32),
-    backdropMode: ['solid', 'jrpg-pattern', 'scenario-image'].includes(src.backdropMode)
+    backdropMode: ['solid', 'jrpg-pattern'].includes(src.backdropMode)
       ? src.backdropMode
       : def.backdropMode,
     bgPatternId: String(src.bgPatternId || def.bgPatternId),
     bgPatternOpacity: clampNum(Math.round(toFinite(src.bgPatternOpacity, def.bgPatternOpacity)), 0, 100),
     bgPatternScale: clampNum(Math.round(toFinite(src.bgPatternScale, def.bgPatternScale)), 50, 300),
     screenDimOpacity: clampNum(Math.round(toFinite(src.screenDimOpacity, def.screenDimOpacity)), 0, 85),
-    stageBackdropBlur: clampNum(Math.round(toFinite(src.stageBackdropBlur, def.stageBackdropBlur)), 0, 32),
 
     ambientLightsEnabled:
       typeof src.ambientLightsEnabled === 'boolean'
@@ -747,5 +745,38 @@ export function normalizeCustomizationConfig(raw = {}) {
     },
   };
 }
+
+/**
+ * Resolves the effective theme configuration when a scenario card has an explicit
+ * bound `scenarioThemePresetId`. Shared by both DOM application and workspace hooks.
+ */
+export function resolveEffectiveThemeConfig(
+  rawConfig,
+  { scenarioThemePresetId = null, customPresets = [] } = {},
+) {
+  const cfg = normalizeCustomizationConfig(rawConfig || DEFAULT_CUSTOMIZATION_CONFIG);
+  if (!scenarioThemePresetId) {
+    return { activeThemeCfg: cfg, matchedScenarioPreset: null };
+  }
+  const allPresets = [...BUILTIN_THEME_PRESETS, ...(customPresets || [])];
+  const matched = allPresets.find((p) => p.id === scenarioThemePresetId) || null;
+  if (!matched) {
+    return { activeThemeCfg: cfg, matchedScenarioPreset: null };
+  }
+  return {
+    matchedScenarioPreset: matched,
+    activeThemeCfg: {
+      ...cfg,
+      themeMode: matched.themeMode,
+      colorScheme: matched.colorScheme,
+      primaryColor: matched.primaryColor,
+      accentColor: matched.accentColor,
+      paletteOverrides: matched.paletteOverrides || null,
+      chatText: matched.chatText || cfg.chatText,
+      chatTextAuto: matched.chatTextAuto || cfg.chatTextAuto,
+    },
+  };
+}
+
 
 

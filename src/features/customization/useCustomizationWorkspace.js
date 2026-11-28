@@ -4,6 +4,7 @@ import {
   DEFAULT_CUSTOMIZATION_CONFIG,
   normalizeCustomizationConfig,
   normalizeThemePreset,
+  resolveEffectiveThemeConfig,
 } from '@core/customization/customizationDefaults.js';
 import {
   buildDerivedTavernPalette,
@@ -28,6 +29,7 @@ import {
 
 export function useCustomizationWorkspace({
   scenarioThemePresetId = null,
+  onClearScenarioTheme = null,
   activePortraitUrl = null,
   onNotify,
 } = {}) {
@@ -113,14 +115,26 @@ export function useCustomizationWorkspace({
     [customPresets],
   );
 
-  const derivedPalette = useMemo(() => buildDerivedTavernPalette(config), [config]);
+  const { activeThemeCfg, matchedScenarioPreset } = useMemo(
+    () =>
+      resolveEffectiveThemeConfig(config, {
+        scenarioThemePresetId,
+        customPresets,
+      }),
+    [config, scenarioThemePresetId, customPresets],
+  );
+
+  const derivedPalette = useMemo(
+    () => buildDerivedTavernPalette(activeThemeCfg),
+    [activeThemeCfg],
+  );
   const effectiveChatText = useMemo(
-    () => resolveEffectiveChatTextColors(config, derivedPalette),
-    [config, derivedPalette],
+    () => resolveEffectiveChatTextColors(activeThemeCfg, derivedPalette),
+    [activeThemeCfg, derivedPalette],
   );
   const effectiveAmbientColors = useMemo(
-    () => resolveEffectiveAmbientLightColors(config, derivedPalette),
-    [config, derivedPalette],
+    () => resolveEffectiveAmbientLightColors(activeThemeCfg, derivedPalette),
+    [activeThemeCfg, derivedPalette],
   );
 
   const applyPreset = useCallback(
@@ -169,20 +183,22 @@ export function useCustomizationWorkspace({
   }, [activePortraitUrl, updateConfig, onNotify]);
 
   const handleSavePreset = useCallback(
-    async (name, existingId = null) => {
+    async (name, existingId = null, explicitSource = null) => {
       const cur = latestConfigRef.current;
+      const src = explicitSource && typeof explicitSource === 'object' ? explicitSource : cur;
       const candidate = normalizeThemePreset({
-        id: existingId || undefined,
-        name,
+        id: existingId || src.id || undefined,
+        name: name || src.name,
         builtin: false,
-        themeMode: cur.themeMode,
-        colorScheme: cur.colorScheme,
-        primaryColor: cur.primaryColor,
-        accentColor: cur.accentColor,
-        paletteOverrides: cur.paletteOverrides,
-        bgPatternId: cur.bgPatternId,
-        chatText: cur.chatText,
-        chatTextAuto: cur.chatTextAuto,
+        themeMode: src.themeMode ?? cur.themeMode,
+        colorScheme: src.colorScheme ?? cur.colorScheme,
+        primaryColor: src.primaryColor ?? cur.primaryColor,
+        accentColor: src.accentColor ?? cur.accentColor,
+        paletteOverrides:
+          src.paletteOverrides !== undefined ? src.paletteOverrides : cur.paletteOverrides,
+        bgPatternId: src.bgPatternId ?? cur.bgPatternId,
+        chatText: src.chatText ?? cur.chatText,
+        chatTextAuto: src.chatTextAuto ?? cur.chatTextAuto,
       });
       if (!candidate) return null;
       const res = await saveUserThemePreset(candidate);
@@ -190,7 +206,9 @@ export function useCustomizationWorkspace({
         const list = res.customPresets || [];
         setCustomPresets(list);
         writeCachedCustomPresets(list);
-        updateConfig({ activePresetId: res.preset.id });
+        if (!existingId || cur.activePresetId === existingId) {
+          updateConfig({ activePresetId: res.preset.id });
+        }
         onNotify?.(`Saved theme preset "${res.preset.name}"`, 'success');
         return res.preset;
       }
@@ -233,9 +251,44 @@ export function useCustomizationWorkspace({
   const handleRemoveFont = useCallback(
     async (fontId) => {
       await deleteCustomFontFile(fontId);
-      updateConfig((prev) => ({
-        importedFonts: (prev.importedFonts || []).filter((f) => f.id !== fontId),
-      }));
+      updateConfig((prev) => {
+        const target = (prev.importedFonts || []).find((f) => f.id === fontId);
+        const removedFamily = target?.family;
+        const def = DEFAULT_CUSTOMIZATION_CONFIG;
+        return {
+          importedFonts: (prev.importedFonts || []).filter((f) => f.id !== fontId),
+          fontHeading:
+            removedFamily && prev.fontHeading === removedFamily
+              ? def.fontHeading
+              : prev.fontHeading,
+          fontBody:
+            removedFamily && prev.fontBody === removedFamily ? def.fontBody : prev.fontBody,
+          fontMono:
+            removedFamily && prev.fontMono === removedFamily ? def.fontMono : prev.fontMono,
+        };
+      });
+    },
+    [updateConfig],
+  );
+
+  const handleRemoveGoogleFont = useCallback(
+    (fontId) => {
+      updateConfig((prev) => {
+        const target = (prev.googleFonts || []).find((f) => f.id === fontId);
+        const removedFamily = target?.family;
+        const def = DEFAULT_CUSTOMIZATION_CONFIG;
+        return {
+          googleFonts: (prev.googleFonts || []).filter((f) => f.id !== fontId),
+          fontHeading:
+            removedFamily && prev.fontHeading === removedFamily
+              ? def.fontHeading
+              : prev.fontHeading,
+          fontBody:
+            removedFamily && prev.fontBody === removedFamily ? def.fontBody : prev.fontBody,
+          fontMono:
+            removedFamily && prev.fontMono === removedFamily ? def.fontMono : prev.fontMono,
+        };
+      });
     },
     [updateConfig],
   );
@@ -307,6 +360,8 @@ export function useCustomizationWorkspace({
     hydrated,
     allPresets,
     customPresets,
+    matchedScenarioPreset,
+    onClearScenarioTheme,
     derivedPalette,
     effectiveChatText,
     effectiveAmbientColors,
@@ -317,6 +372,7 @@ export function useCustomizationWorkspace({
     handleDeletePreset,
     handleUploadFont,
     handleRemoveFont,
+    handleRemoveGoogleFont,
     resetAppearanceToDefault,
     resetAllSettingsToDefault,
     handleImportBackup,

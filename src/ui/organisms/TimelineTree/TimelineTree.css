@@ -32,12 +32,12 @@
   background-image:
     linear-gradient(
       to right,
-      color-mix(in srgb, var(--bb-ink-muted, #7d7162) 6.4%, transparent) 1px,
+      color-mix(in srgb, var(--bb-ink-muted, var(--md-sys-color-on-surface-muted)) 6.4%, transparent) 1px,
       transparent 1px
     ),
     linear-gradient(
       to bottom,
-      color-mix(in srgb, var(--bb-ink-muted, #7d7162) 6.4%, transparent) 1px,
+      color-mix(in srgb, var(--bb-ink-muted, var(--md-sys-color-on-surface-muted)) 6.4%, transparent) 1px,
       transparent 1px
     );
   background-size: 28px 28px;
@@ -73,7 +73,7 @@
 
 .bb-tl-tree__edge {
   fill: none;
-  stroke: var(--bb-tl-family-color, var(--bb-accent-color, #9a8d7e));
+  stroke: var(--bb-tl-family-color, var(--bb-accent-color, var(--md-sys-color-primary)));
   stroke-width: 2.2px;
   stroke-opacity: 0.46;
   stroke-linecap: round;
@@ -91,7 +91,7 @@
 
 .bb-tl-tree__edge-glow {
   fill: none;
-  stroke: var(--bb-tl-family-color, var(--bb-accent-color, #9a8d7e));
+  stroke: var(--bb-tl-family-color, var(--bb-accent-color, var(--md-sys-color-primary)));
   stroke-width: 7px;
   stroke-opacity: 0.2;
   stroke-linecap: round;

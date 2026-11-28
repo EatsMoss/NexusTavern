@@ -369,23 +369,6 @@
   --bb-bottom-sheet-radius: var(--md-sys-shape-corner-xl, 28px);
   --bb-bottom-sheet-max-height: min(88dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 16px));
   --bb-touch-target-min: 44px;
-
-  /* Aliases for Step 1.2 compatibility */
-  --bb-bg-deep: var(--md-sys-color-background);
-  --bb-bg-surface: var(--md-sys-color-surface-container-low);
-  --bb-bg-card: var(--md-sys-color-surface-container);
-  --bb-border: var(--md-sys-color-outline-variant);
-  --bb-border-accent: var(--md-sys-color-outline);
-  --bb-text-primary: var(--md-sys-color-on-surface);
-  --bb-text-secondary: var(--md-sys-color-on-surface-variant);
-  --bb-text-muted: var(--md-sys-color-on-surface-muted);
-  --bb-accent: var(--md-sys-color-primary);
-  --bb-success: var(--md-sys-color-success);
-  --bb-danger: var(--md-sys-color-error);
-  --bb-radius-sm: var(--md-sys-shape-corner-sm);
-  --bb-radius-md: var(--md-sys-shape-corner-md);
-  --bb-font-serif: var(--bb-font-heading);
-  --bb-font-sans: var(--bb-font-body);
 }
 
 [data-gpu-mode='low'] {

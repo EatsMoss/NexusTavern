@@ -4,13 +4,13 @@ import {
   parseGoogleFontUrl,
 } from '@core/customization/customizationDefaults.js';
 import {
-  Icon,
   Badge,
   Button,
   Input,
   Textarea,
   Slider,
   Dropdown,
+  TagChip,
   SettingsGroup,
   SettingsCard,
   SettingsExpander,
@@ -39,10 +39,15 @@ export function TypographyAndCssSection({
   customization,
   forceOpen = false,
   visibleKeys = null,
-  subView = 'all', // 'all' | 'typography' | 'custom-css'
   onNotify,
 }) {
-  const { config, updateConfig, handleUploadFont, handleRemoveFont } = customization;
+  const {
+    config,
+    updateConfig,
+    handleUploadFont,
+    handleRemoveFont,
+    handleRemoveGoogleFont,
+  } = customization;
   const [googleUrlDraft, setGoogleUrlDraft] = useState('');
   const [uploadingFont, setUploadingFont] = useState(false);
   const fontFileInputRef = useRef(null);
@@ -115,12 +120,10 @@ export function TypographyAndCssSection({
     }
   };
 
-  const showTypography = subView === 'all' || subView === 'typography';
-  const showCustomCss = subView === 'all' || subView === 'custom-css';
   const customFontCount =
     (config.googleFonts?.length || 0) + (config.importedFonts?.length || 0);
-  const showFontScale = showTypography && show('stage-font-scale');
-  const showFontFamilies = showTypography && show('stage-font-families');
+  const showFontScale = show('stage-font-scale');
+  const showFontFamilies = show('stage-font-families');
 
   return (
     <>
@@ -212,21 +215,14 @@ export function TypographyAndCssSection({
                 {(config.googleFonts || []).length > 0 && (
                   <div className="bb-cust-font-tags">
                     {config.googleFonts.map((gf) => (
-                      <span key={gf.id} className="bb-cust-font-tag">
-                        <span>{gf.family}</span>
-                        <button
-                          type="button"
-                          className="bb-cust-font-tag__del"
-                          title={`Remove ${gf.family}`}
-                          onClick={() =>
-                            updateConfig({
-                              googleFonts: config.googleFonts.filter((x) => x.id !== gf.id),
-                            })
-                          }
-                        >
-                          <Icon name="close" size={12} />
-                        </button>
-                      </span>
+                      <TagChip
+                        key={gf.id}
+                        label={gf.family}
+                        state="and"
+                        title={`Assign ${gf.family} to Body font`}
+                        onCycle={() => updateConfig({ fontBody: gf.family })}
+                        onRemove={() => handleRemoveGoogleFont(gf.id)}
+                      />
                     ))}
                   </div>
                 )}
@@ -259,17 +255,14 @@ export function TypographyAndCssSection({
                 {(config.importedFonts || []).length > 0 && (
                   <div className="bb-cust-font-tags">
                     {config.importedFonts.map((imp) => (
-                      <span key={imp.id} className="bb-cust-font-tag">
-                        <span>{imp.family}</span>
-                        <button
-                          type="button"
-                          className="bb-cust-font-tag__del"
-                          title={`Delete ${imp.family}`}
-                          onClick={() => handleRemoveFont(imp.id)}
-                        >
-                          <Icon name="close" size={12} />
-                        </button>
-                      </span>
+                      <TagChip
+                        key={imp.id}
+                        label={imp.family}
+                        state="and"
+                        title={`Assign ${imp.family} to Body font`}
+                        onCycle={() => updateConfig({ fontBody: imp.family })}
+                        onRemove={() => handleRemoveFont(imp.id)}
+                      />
                     ))}
                   </div>
                 )}
@@ -280,7 +273,7 @@ export function TypographyAndCssSection({
         </SettingsGroup>
       )}
 
-      {showCustomCss && show('stage-custom-css') && (
+      {show('stage-custom-css') && (
         <SettingsGroup title="Advanced Stylesheet">
           <SettingsExpander
             title="Custom CSS"

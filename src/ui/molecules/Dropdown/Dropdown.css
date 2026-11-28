@@ -129,7 +129,7 @@
 }
 
 .bb-custom-select-trigger-star {
-  color: #d4af63;
+  color: var(--md-sys-color-warning);
   flex-shrink: 0;
 }
 
@@ -251,7 +251,7 @@
 }
 
 .bb-starred-dropdown-group-header.is-starred svg {
-  color: #d4af63;
+  color: var(--md-sys-color-warning);
 }
 
 .bb-starred-dropdown-item {
@@ -309,7 +309,7 @@
 }
 
 .bb-starred-dropdown-star-btn.is-starred {
-  color: #d4af63;
+  color: var(--md-sys-color-warning);
   opacity: 1;
 }
 
@@ -501,7 +501,7 @@
 }
 
 .bb-dropdown-folder-icon {
-  color: var(--bb-ink-accent, #d4af63);
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
 }
 
 .bb-dropdown-folder-title {
@@ -581,7 +581,7 @@
 
 
 .bb-starred-dropdown-item.is-bulk-checked {
-  background: rgba(201, 151, 91, 0.12);
+  background: var(--bb-sheet-item-selected);
   border-color: var(--bb-page-border-mid);
 }
 
@@ -623,7 +623,7 @@
 }
 
 .bb-dropdown-item-folder-btn.has-folder {
-  color: var(--bb-ink-accent, #d4af63);
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
 }
 
 .bb-dropdown-item-folder-btn:hover {

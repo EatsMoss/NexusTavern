@@ -4,7 +4,6 @@ import { hexToRgba } from '@core/customization/paletteEngine.js';
 import {
   Badge,
   Button,
-  SettingsGroup,
   SettingsExpander,
   TextColorCard,
 } from '@ui/index.js';
@@ -15,33 +14,37 @@ function renderLivePreviewSample(card, resolved) {
   }
   if (card.key === 'quote') {
     return (
-      <span style={{ color: resolved.quote, fontWeight: 450, textDecoration: 'none' }}>
+      <span className="bb-cust-sample-quote" style={{ color: resolved.quote }}>
         {card.sample}
       </span>
     );
   }
   if (card.key === 'apostrophe') {
     return (
-      <span style={{ color: resolved.apostrophe, textDecoration: 'none' }}>
+      <span className="bb-cust-sample-apostrophe" style={{ color: resolved.apostrophe }}>
         {card.sample}
       </span>
     );
   }
   if (card.key === 'italic') {
-    return <em style={{ color: resolved.italic, fontStyle: 'italic' }}>{card.sample}</em>;
+    return (
+      <em className="bb-cust-sample-italic" style={{ color: resolved.italic }}>
+        {card.sample}
+      </em>
+    );
   }
   if (card.key === 'bold') {
-    return <strong style={{ color: resolved.bold, fontWeight: 650 }}>{card.sample}</strong>;
+    return (
+      <strong className="bb-cust-sample-bold" style={{ color: resolved.bold }}>
+        {card.sample}
+      </strong>
+    );
   }
   if (card.key === 'code') {
     return (
       <code
+        className="bb-cust-sample-code"
         style={{
-          padding: '2px 6px',
-          borderRadius: 4,
-          border: '1px solid var(--bb-page-border-mid)',
-          fontFamily: 'var(--bb-font-mono)',
-          fontSize: '0.92em',
           color: resolved.code.text,
           backgroundColor: hexToRgba(resolved.code.bg, resolved.code.bgAlpha),
         }}
@@ -53,13 +56,8 @@ function renderLivePreviewSample(card, resolved) {
   if (card.key === 'codeBlock') {
     return (
       <pre
+        className="bb-cust-sample-codeblock"
         style={{
-          margin: 0,
-          padding: '7px 10px',
-          borderRadius: 5,
-          border: '1px solid var(--bb-page-border-mid)',
-          fontFamily: 'var(--bb-font-mono)',
-          fontSize: '0.88em',
           color: resolved.codeBlock.text,
           backgroundColor: hexToRgba(resolved.codeBlock.bg, resolved.codeBlock.bgAlpha),
         }}
@@ -70,10 +68,8 @@ function renderLivePreviewSample(card, resolved) {
   }
   return (
     <div
+      className="bb-cust-sample-details"
       style={{
-        padding: '6px 10px',
-        borderRadius: 5,
-        border: '1px solid var(--bb-page-border-mid)',
         color: resolved.details.text,
         backgroundColor: hexToRgba(resolved.details.bg, resolved.details.bgAlpha),
       }}
@@ -86,7 +82,6 @@ function renderLivePreviewSample(card, resolved) {
 export function ChatTextColorsSection({
   customization,
   forceOpen = false,
-  bare = false,
 }) {
   const { config, derivedPalette, effectiveChatText, updateConfig } = customization;
   const autoPal = derivedPalette.chatTextPalette;
@@ -105,7 +100,7 @@ export function ChatTextColorsSection({
     updateConfig({ chatTextAuto: nextAuto, activePresetId: 'custom' });
   };
 
-  const expander = (
+  return (
     <SettingsExpander
       title="RP Prose & Dialogue Color Slots"
       description="Customize 8 live-preview narrative, quote, action, code & spoiler colors"
@@ -232,8 +227,6 @@ export function ChatTextColorsSection({
       </div>
     </SettingsExpander>
   );
-
-  if (bare) return expander;
-  return <SettingsGroup title="Advanced Color Overrides">{expander}</SettingsGroup>;
 }
+
 

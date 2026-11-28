@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { hexToRgb } from '@ui/tokens/themeTokens.js';
 import './PearlescentShader.css';
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  if (clean.length !== 6) return { r: 101, g: 117, b: 179 };
+  const num = parseInt(clean, 16);
+  if (Number.isNaN(num)) return { r: 101, g: 117, b: 179 };
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+}
 
 const VERTEX_SHADER_SRC = `
 attribute vec2 a_position;

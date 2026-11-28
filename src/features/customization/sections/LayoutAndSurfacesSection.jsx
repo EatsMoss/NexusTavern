@@ -19,23 +19,18 @@ export function LayoutAndSurfacesSection({
   customization,
   forceOpen = false,
   visibleKeys = null,
-  subView = 'all', // 'all' | 'chat-shader' | 'tomes-backdrop'
 }) {
   const { config, derivedPalette, effectiveAmbientColors, updateConfig } = customization;
   const lowGpu = Boolean(config.system?.lowGpu);
   const portraitSwatches = config.portraitPalette?.swatches || undefined;
   const show = (key) => !visibleKeys || visibleKeys.has(key);
-  const showChatShader = subView === 'all' || subView === 'chat-shader';
-  const showTomesBackdrop = subView === 'all' || subView === 'tomes-backdrop';
   const showAnyColumn =
-    showChatShader &&
-    (show('stage-column-width') || show('stage-message-glass') || show('stage-edge-fade'));
+    show('stage-column-width') || show('stage-message-glass') || show('stage-edge-fade');
   const showAnyAtmosphere =
-    (showTomesBackdrop &&
-      (show('stage-ambient-lights') ||
-        show('stage-jrpg-pattern') ||
-        show('stage-screen-dim'))) ||
-    (showChatShader && show('stage-reply-shader'));
+    show('stage-ambient-lights') ||
+    show('stage-jrpg-pattern') ||
+    show('stage-screen-dim') ||
+    show('stage-reply-shader');
 
   return (
     <>
@@ -98,7 +93,7 @@ export function LayoutAndSurfacesSection({
         </SettingsGroup>
       )}
 
-      {showTomesBackdrop && show('stage-tomes-glass') && (
+      {show('stage-tomes-glass') && (
         <SettingsGroup title="Side Tomes & Panels">
           <Slider
             variant="row"
@@ -153,7 +148,7 @@ export function LayoutAndSurfacesSection({
 
       {showAnyAtmosphere && (
         <SettingsGroup title="Stage Atmosphere & Shaders">
-          {showTomesBackdrop && show('stage-ambient-lights') && (
+          {show('stage-ambient-lights') && (
             <AmbientStageLightsExpander
               config={config}
               effectiveAmbientColors={effectiveAmbientColors}
@@ -164,7 +159,7 @@ export function LayoutAndSurfacesSection({
             />
           )}
 
-          {showChatShader && show('stage-reply-shader') && (
+          {show('stage-reply-shader') && (
             <SettingsExpander
               title="Latest Reply Pearlescent Shader"
               description={
@@ -221,7 +216,7 @@ export function LayoutAndSurfacesSection({
             </SettingsExpander>
           )}
 
-          {showTomesBackdrop && show('stage-jrpg-pattern') && (
+          {show('stage-jrpg-pattern') && (
             <SettingsExpander
               title="JRPG Geometric Stage Pattern"
               description="Subtle vector lattice rendered across the background stage"
@@ -282,7 +277,7 @@ export function LayoutAndSurfacesSection({
             </SettingsExpander>
           )}
 
-          {showTomesBackdrop && show('stage-screen-dim') && (
+          {show('stage-screen-dim') && (
             <Slider
               variant="row"
               label="Global Screen Dimming"

@@ -406,7 +406,7 @@ export function ChatAndAiSection({
                   placement="top"
                   ariaLabel="When does Prompt Caching work?"
                   content={
-                    <div className="bb-m3-tooltip-detail" style={{ maxWidth: 340 }}>
+                    <div className="bb-m3-tooltip-detail">
                       <div className="bb-m3-tooltip-detail__head">
                         <Icon name="bolt" size={13} />
                         <span>When Prompt Caching Works</span>

@@ -131,11 +131,11 @@
   z-index: 2;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(12, 11, 9, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--bb-portrait-overlay-bg);
+  border: 1px solid var(--bb-portrait-overlay-border);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  color: #efeae2;
+  color: var(--bb-portrait-overlay-ink);
   font-family: var(--bb-font-mono);
   font-size: var(--bb-label-size);
   font-weight: 600;

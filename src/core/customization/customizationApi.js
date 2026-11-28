@@ -88,3 +88,17 @@ export async function importCustomizationBackup({ config, customPresets = [] }) 
     body: { config, customPresets },
   });
 }
+
+export function downloadCustomizationJsonFile(fileName, dataObj) {
+  if (typeof document === 'undefined' || typeof Blob === 'undefined') return;
+  const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+

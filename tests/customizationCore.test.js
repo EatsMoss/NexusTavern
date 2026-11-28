@@ -5,6 +5,7 @@ import {
   DEFAULT_CUSTOMIZATION_CONFIG,
   normalizeCustomizationConfig,
   parseGoogleFontUrl,
+  resolveEffectiveThemeConfig,
 } from '@core/customization/customizationDefaults.js';
 import {
   buildDerivedTavernPalette,
@@ -216,4 +217,22 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     assert.equal(domOut.vars['--bb-ambient-color-a'], '#C97A4B');
     assert.equal(domOut.vars['--bb-ambient-color-b'], '#5A3B6E');
   });
+
+  await t.test('resolves effective scenario theme preset overrides and rejects dead backdrop modes', () => {
+    const cfg = normalizeCustomizationConfig({
+      backdropMode: 'scenario-image',
+      stageBackdropBlur: 18,
+    });
+    assert.equal(cfg.backdropMode, 'solid');
+    assert.equal('stageBackdropBlur' in cfg, false);
+
+    const { activeThemeCfg, matchedScenarioPreset } = resolveEffectiveThemeConfig(cfg, {
+      scenarioThemePresetId: 'crimson-eclipse',
+      customPresets: [],
+    });
+    assert.equal(matchedScenarioPreset?.id, 'crimson-eclipse');
+    assert.equal(activeThemeCfg.primaryColor, matchedScenarioPreset.primaryColor);
+    assert.equal(activeThemeCfg.accentColor, matchedScenarioPreset.accentColor);
+  });
 });
+

@@ -176,7 +176,12 @@ export function LinksBindingsTab({
       ...themePresets.map((t) => ({
         value: t.id,
         label: t.name,
-        meta: t.primaryHex || '',
+        meta:
+          t.themeMode === 'light'
+            ? 'Light'
+            : t.themeMode === 'dark'
+              ? 'Dark'
+              : t.primaryColor || t.primaryHex || '',
       })),
     ],
     [themePresets],

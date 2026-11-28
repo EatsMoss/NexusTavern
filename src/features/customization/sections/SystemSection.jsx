@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { downloadCustomizationJsonFile } from '@core/customization/customizationApi.js';
 import {
   Badge,
   Button,
@@ -16,18 +17,6 @@ const TAIL_WINDOW_OPTIONS = [
   { value: '30', label: '30' },
   { value: '50', label: '50' },
 ];
-
-function downloadJsonFile(fileName, dataObj) {
-  const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
 
 async function copyTextToClipboard(text) {
   if (navigator?.clipboard?.writeText) {
@@ -123,7 +112,7 @@ export function SystemSection({
       config,
       customPresets: Array.isArray(customPresets) ? customPresets : [],
     };
-    downloadJsonFile(`nexustavern-settings-backup-${stamp}.json`, payload);
+    downloadCustomizationJsonFile(`nexustavern-settings-backup-${stamp}.json`, payload);
     onNotify?.('Exported workspace settings & custom themes JSON', 'success');
   };
 
@@ -491,7 +480,7 @@ export function SystemSection({
         icon="refresh"
         width={430}
         footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <>
             <Button variant="b2" onClick={() => setConfirmResetMode(null)}>
               Cancel
             </Button>
@@ -509,10 +498,10 @@ export function SystemSection({
             >
               {confirmResetMode === 'appearance' ? 'Reset Appearance' : 'Reset All Settings'}
             </Button>
-          </div>
+          </>
         }
       >
-        <div className="bb-unsaved-modal__message">
+        <div className="bb-modal-message">
           Your saved custom theme presets, uploaded fonts, characters, chats, and API connections
           will not be deleted.
         </div>

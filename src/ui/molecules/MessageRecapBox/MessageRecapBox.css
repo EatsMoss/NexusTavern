@@ -260,7 +260,7 @@
 .bb-recap-box__body {
   max-height: 220px;
   padding: 8px 12px 10px;
-  border-top: 1px solid var(--bb-page-border-soft, rgba(125, 113, 98, 0.25));
+  border-top: 1px solid var(--bb-page-border-soft, var(--md-sys-color-outline-variant));
   font-family: var(--bb-font-body);
   font-size: calc(12.5px * var(--bb-font-scale, 1));
   line-height: 1.48;
@@ -274,7 +274,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 8px 10px 10px;
-  border-top: 1px solid var(--bb-page-border-soft, rgba(125, 113, 98, 0.25));
+  border-top: 1px solid var(--bb-page-border-soft, var(--md-sys-color-outline-variant));
 }
 
 .bb-recap-box__editor-actions {

@@ -551,9 +551,9 @@
 .bb-decorator-body details {
   margin: 18px 0;
   padding: 10px 12px;
-  border: 1px solid var(--bb-page-border-mid, rgba(125, 113, 98, 0.45));
+  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   border-radius: 6px;
-  background: var(--bb-chat-details-bg, var(--bb-page-input-bg, rgba(12, 11, 9, 0.55)));
+  background: var(--bb-chat-details-bg, var(--bb-page-input-bg, var(--md-sys-color-surface-container-lowest)));
   color: var(--bb-chat-details-text, inherit);
 }
 
@@ -569,7 +569,7 @@
   cursor: pointer;
   font-weight: 600;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--bb-page-border-soft, rgba(125, 113, 98, 0.3));
+  border-bottom: 1px solid var(--bb-page-border-soft, var(--md-sys-color-outline-variant));
 }
 
 .bb-decorator-body details > summary::-webkit-details-marker {
@@ -599,13 +599,13 @@
 
 .bb-decorator-body th,
 .bb-decorator-body td {
-  border: 1px solid var(--bb-page-border-soft, rgba(125, 113, 98, 0.35));
+  border: 1px solid var(--bb-page-border-soft, var(--md-sys-color-outline-variant));
   padding: 4px 8px;
   text-align: left;
 }
 
 .bb-decorator-body th {
-  background: var(--bb-page-panel-bg, rgba(28, 25, 21, 0.8));
+  background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-low));
   font-weight: 650;
 }
 
@@ -654,8 +654,8 @@
   font-family: inherit;
   font-size: 0.94em;
   color: var(--bb-ink-main, inherit);
-  background: var(--bb-page-input-bg, rgba(12, 11, 9, 0.75));
-  border: 1px solid var(--bb-page-border-mid, rgba(125, 113, 98, 0.5));
+  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-lowest));
+  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   border-radius: 4px;
   padding: 3px 7px;
 }

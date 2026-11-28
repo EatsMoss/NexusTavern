@@ -1134,7 +1134,7 @@ export function PromptManager({
                 {node.bb_icon ? (
                   <span className="bb-pm-emoji">{node.bb_icon}</span>
                 ) : (
-                  <Icon name="folder" size={15} style={{ color: 'var(--bb-ink-accent, #d4af63)' }} />
+                  <Icon name="folder" size={15} style={{ color: 'var(--bb-ink-accent, var(--md-sys-color-primary))' }} />
                 )}
               </span>
               <span
@@ -1545,7 +1545,7 @@ export function PromptManager({
                 )}
               </div>
               {dragState.hover?.forbidden && (
-                <span className="bb-pm-badge" style={{ color: '#ff8a80', borderColor: '#e57373' }}>
+                <span className="bb-pm-badge is-forbidden">
                   Cannot Nest
                 </span>
               )}
