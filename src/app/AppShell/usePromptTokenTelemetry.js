@@ -226,6 +226,7 @@ export function usePromptTokenTelemetry({
       chatHistoryRawTokens: chatHistoryTokenBreakdown.rawTokens,
       chatHistorySavedTokens: chatHistoryTokenBreakdown.savedTokens,
       pluginExtraPromptTokens: recapPluginPromptTokens,
+      recapConfig: recapConfig || null,
       promptCacheInfo,
     }),
     [
@@ -239,6 +240,7 @@ export function usePromptTokenTelemetry({
       activePersonaObj?.description,
       chatHistoryTokenBreakdown,
       recapPluginPromptTokens,
+      recapConfig,
       promptCacheInfo,
     ],
   );

@@ -1,4 +1,9 @@
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
+import {
+  normalizeRecapConfig,
+  DEFAULT_OPENING_PROMPT,
+  DEFAULT_CLOSING_PROMPT,
+} from '@core/recap/recapEngine.js';
 
 export { estimateTextTokens };
 
@@ -41,6 +46,8 @@ export function resolvePromptItemId(promptObj, index = 0) {
   return raw || `pm_recovered_${index + 1}`;
 }
 export const ASSISTANT_PREFILL_PROMPT_ID = '__nexus_assistant_prefill__';
+export const MESSAGE_RECAP_OPENING_PROMPT_ID = '__nexus_ext_message_recap_opening__';
+export const MESSAGE_RECAP_CLOSING_PROMPT_ID = '__nexus_ext_message_recap_closing__';
 
 const TRIM_LEADING_WS_AND_BRAILLE_RE = /^[\s\u2800\u200B\uFEFF]+/u;
 const LEADING_PROMPT_EMOJI_RE =
@@ -456,6 +463,11 @@ export function computeTotalEnabledTreeTokens(treeNodes = [], tokenContext = nul
   }
   if (tokenContext && Number(tokenContext.pluginExtraPromptTokens) > 0) {
     sum += Number(tokenContext.pluginExtraPromptTokens) || 0;
+  } else if (tokenContext?.recapConfig) {
+    const extEntries = buildExtensionInjectedPrompts(tokenContext);
+    for (const item of extEntries) {
+      sum += item.tokens || 0;
+    }
   }
   return sum;
 }
@@ -664,6 +676,148 @@ export function buildAssistantPrefillPrompt(oaiData = {}, tokenContext = null) {
 }
 
 /**
+ * Resolves active read-only extension prompt injections (e.g. Message Recap Opening Rules
+ * and Closing Reminder) to display at their real injection positions inside PromptManager.
+ */
+export function buildExtensionInjectedPrompts(tokenContext = null) {
+  const rawRecap = tokenContext?.recapConfig;
+  if (!rawRecap) return [];
+
+  const recap = normalizeRecapConfig(rawRecap);
+  if (!recap.enabled) return [];
+
+  const entries = [];
+
+  if (recap.openingEnabled && String(recap.openingPrompt || '').trim()) {
+    const isDepth = recap.openingPosition === 'depth';
+    const role = recap.openingRole || 'system';
+    const depth = isDepth ? recap.openingDepth : null;
+    const promptObj = {
+      identifier: MESSAGE_RECAP_OPENING_PROMPT_ID,
+      name: 'Recap: Opening Rules',
+      role,
+      content: recap.openingPrompt,
+      defaultContent: DEFAULT_OPENING_PROMPT,
+      enabled: true,
+      marker: false,
+      system_prompt: false,
+      isExtensionInject: true,
+      extensionId: 'recap',
+      extensionVariant: 'opening',
+      extensionName: 'Message Recap',
+      extensionIcon: 'scissors',
+      injection_position: isDepth ? 1 : 0,
+      injection_depth: isDepth ? depth : 0,
+      injection_order: 100,
+    };
+    entries.push({
+      id: MESSAGE_RECAP_OPENING_PROMPT_ID,
+      extensionId: 'recap',
+      extensionName: 'Message Recap',
+      extensionIcon: 'scissors',
+      slotAnchor: 'before_chat_history',
+      placementMode: isDepth ? 'depth' : 'before_history',
+      placementSummary: isDepth
+        ? `In-chat History at @Depth ${depth}`
+        : 'Start of Chat (before Chat History)',
+      purposeText:
+        'Instructs the model to format every reply into <story> and concise English <recap> blocks so older <story> blocks can be compressed.',
+      configPath: 'Click row to edit here, or manage in Plugins → Message Recap',
+      prompt: promptObj,
+      tokens: estimateTextTokens(recap.openingPrompt, tokenContext),
+    });
+  }
+
+  if (recap.closingEnabled && String(recap.closingPrompt || '').trim()) {
+    const isDepth = recap.closingPosition === 'depth';
+    const role = recap.closingRole || 'system';
+    const depth = isDepth ? recap.closingDepth : null;
+    const promptObj = {
+      identifier: MESSAGE_RECAP_CLOSING_PROMPT_ID,
+      name: 'Recap: Closing Reminder',
+      role,
+      content: recap.closingPrompt,
+      defaultContent: DEFAULT_CLOSING_PROMPT,
+      enabled: true,
+      marker: false,
+      system_prompt: false,
+      isExtensionInject: true,
+      extensionId: 'recap',
+      extensionVariant: 'closing',
+      extensionName: 'Message Recap',
+      extensionIcon: 'scissors',
+      injection_position: isDepth ? 1 : 0,
+      injection_depth: isDepth ? depth : 0,
+      injection_order: 100,
+    };
+    entries.push({
+      id: MESSAGE_RECAP_CLOSING_PROMPT_ID,
+      extensionId: 'recap',
+      extensionName: 'Message Recap',
+      extensionIcon: 'scissors',
+      slotAnchor: isDepth ? 'after_chat_history' : 'after_all',
+      placementMode: isDepth ? 'depth' : 'after_all',
+      placementSummary: isDepth
+        ? `In-chat History at @Depth ${depth}`
+        : 'Last Prompt (end of prompt order)',
+      purposeText:
+        'Final low-token reminder enforcing the dual <story> + past-tense English <recap> response structure.',
+      configPath: 'Click row to edit here, or manage in Plugins → Message Recap',
+      prompt: promptObj,
+      tokens: estimateTextTokens(recap.closingPrompt, tokenContext),
+    });
+  }
+
+  return entries;
+}
+
+/**
+ * Converts an edited extension prompt draft from `PromptEditorSheet` into a
+ * live extension config patch (e.g. for `messageRecap.handlePatchConfig`).
+ * Returns `null` for standard preset prompts.
+ */
+export function buildExtensionPromptConfigPatch(updatedPrompt = null) {
+  if (!updatedPrompt || typeof updatedPrompt !== 'object') return null;
+
+  const id = updatedPrompt.identifier;
+  if (id === MESSAGE_RECAP_OPENING_PROMPT_ID) {
+    const isDepth = Number(updatedPrompt.injection_position) === 1;
+    const rawDepth = Number(updatedPrompt.injection_depth);
+    const clampedDepth = Number.isFinite(rawDepth)
+      ? Math.max(0, Math.min(200, Math.round(rawDepth)))
+      : 4;
+    return {
+      extensionId: 'recap',
+      patch: {
+        openingRole: updatedPrompt.role === 'user' ? 'user' : 'system',
+        openingPosition: isDepth ? 'depth' : 'before_history',
+        ...(isDepth ? { openingDepth: clampedDepth } : {}),
+        openingPrompt: String(updatedPrompt.content ?? ''),
+      },
+    };
+  }
+
+  if (id === MESSAGE_RECAP_CLOSING_PROMPT_ID) {
+    const isDepth = Number(updatedPrompt.injection_position) === 1;
+    const rawDepth = Number(updatedPrompt.injection_depth);
+    const clampedDepth = Number.isFinite(rawDepth)
+      ? Math.max(0, Math.min(200, Math.round(rawDepth)))
+      : 0;
+    return {
+      extensionId: 'recap',
+      patch: {
+        closingRole: updatedPrompt.role === 'user' ? 'user' : 'system',
+        closingPosition: isDepth ? 'depth' : 'after_all',
+        ...(isDepth ? { closingDepth: clampedDepth } : {}),
+        closingPrompt: String(updatedPrompt.content ?? ''),
+      },
+    };
+  }
+
+  return null;
+}
+
+/**
  * Resolves a lightweight selection descriptor (`{ mode: 'prompt' | 'group', id }`)
  * against the live `orderedPrompts` array, returning `{ mode, id, target, isInherited }`
  * or `null` if the prompt/group no longer exists in the active order.
@@ -682,6 +836,18 @@ export function resolvePromptEditorTarget(
       target: buildAssistantPrefillPrompt(oaiData || {}, tokenContext).prompt,
       isInherited: false,
     };
+  }
+  if (selection.mode === 'prompt') {
+    const extEntries = buildExtensionInjectedPrompts(tokenContext);
+    const matchedExt = extEntries.find((entry) => entry.id === selection.id);
+    if (matchedExt) {
+      return {
+        mode: 'prompt',
+        id: matchedExt.id,
+        target: matchedExt.prompt,
+        isInherited: false,
+      };
+    }
   }
   const tree = buildPromptTree(orderedPrompts, tokenContext);
 

@@ -214,8 +214,8 @@
   justify-content: space-between;
   gap: 8px;
   min-height: var(--bb-list-row-height, 42px);
-  /* 1px border + 18px right padding = 19px table column alignment */
-  padding: 4px 18px 4px 7px;
+  /* 1px border + 13px left = 14px grip column; 1px border + 18px right = 19px right column */
+  padding: 4px 18px 4px 13px;
   border-radius: var(--bb-list-card-radius, 6px);
   border: 1px solid var(--bb-list-card-border, var(--bb-page-border));
   background: var(--bb-sheet-bg, var(--bb-page-card-bg));
@@ -362,6 +362,73 @@
   color: var(--bb-ink-accent, var(--md-sys-color-primary));
   opacity: 0.9;
   flex-shrink: 0;
+}
+
+/* --- Extension Inject Rows (e.g. Message Recap) --- */
+.bb-pm-extension-slot {
+  position: relative;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+}
+
+.bb-pm-extension-slot.is-dragging-source {
+  opacity: 0.22;
+}
+
+.bb-pm-row.is-extension-inject {
+  cursor: pointer;
+  border-style: dashed;
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 34%,
+    var(--bb-page-border-subtle, var(--md-sys-color-outline-variant))
+  );
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 12%,
+    var(--bb-sheet-well-bg, var(--bb-page-input-bg))
+  );
+}
+
+.bb-pm-row.is-extension-inject:active {
+  cursor: pointer;
+}
+
+.bb-pm-row.is-extension-inject:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 54%,
+    var(--bb-page-border-subtle, var(--md-sys-color-outline-variant))
+  );
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 18%,
+    var(--bb-sheet-well-bg, var(--bb-page-input-bg))
+  );
+}
+
+.bb-pm-row.is-extension-inject.is-editing {
+  border-style: solid;
+  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 28%,
+    var(--bb-sheet-well-bg, var(--bb-page-input-bg))
+  );
+}
+
+.bb-pm-extension-icon {
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+  flex-shrink: 0;
+}
+
+.bb-pm-ext-help-btn.bb-m3-help-tooltip-btn {
+  width: 20px;
+  height: 20px;
+  margin-left: -1px;
+}
+
+.bb-pm-ext-tooltip.bb-m3-tooltip-detail .bb-m3-tooltip-detail__row {
+  grid-template-columns: 60px minmax(0, 1fr);
 }
 
 .bb-pm-name {
@@ -631,8 +698,8 @@
   justify-content: space-between;
   gap: 8px;
   min-height: var(--bb-list-row-height, 42px);
-  /* 1px group border + 18px right padding = 19px table column alignment */
-  padding: 5px 18px 5px 7px;
+  /* 1px group border + 13px left = 14px grip column; 1px group border + 18px right = 19px right column */
+  padding: 5px 18px 5px 13px;
   border: none;
   border-bottom: 1px solid
     color-mix(
@@ -652,7 +719,8 @@
 }
 
 .bb-pm-group.is-level-2 > .bb-pm-group-header {
-  /* 1px L1 border + 5px L1 pad + 1px L2 border + 12px = 19px */
+  /* 1px L1 border + 5px L1 pad + 1px L2 border + 7px left = 14px grip column; + 12px right = 19px */
+  padding-left: 7px;
   padding-right: 12px;
   border-bottom: 1px solid
     color-mix(
@@ -779,26 +847,28 @@
   flex-direction: column;
   gap: 6px;
   margin: 0;
-  padding: 6px 5px 6px 8px;
+  padding: 6px 5px;
 }
 
-/* 1px L1 border + 5px L1 pad + 1px row border + 12px = 19px */
+/* 1px L1 border + 5px L1 pad + 1px row border + 7px left = 14px grip column; + 12px right = 19px */
 .bb-pm-group-body .bb-pm-row {
+  padding-left: 7px;
   padding-right: 12px;
 }
 
-/* 1px L1 border + 5px L1 pad + 1px L2 border + 5px L2 pad + 1px row border + 6px = 19px */
+/* 1px L1 border + 5px L1 pad + 1px L2 border + 5px L2 pad + 1px row border + 1px left = 14px grip column; + 6px right = 19px */
 .bb-pm-group.is-level-2 > .bb-pm-group-body .bb-pm-row {
+  padding-left: 1px;
   padding-right: 6px;
 }
 
 .bb-pm-group-body > .bb-pm-drop-indicator {
-  left: 8px;
+  left: 5px;
   right: 5px;
 }
 
 .bb-pm-group.is-level-2 > .bb-pm-group-body {
-  padding: 6px 5px 6px 7px;
+  padding: 6px 5px;
 }
 
 .bb-pm-group.is-level-2 > .bb-pm-group-body > .bb-pm-drop-indicator {
@@ -986,6 +1056,10 @@
 
 .bb-pm-sheet__delivery-grid--depth {
   grid-template-columns: minmax(110px, 1fr) minmax(145px, 1.3fr) 88px 88px;
+}
+
+.bb-pm-sheet__delivery-grid--ext-depth {
+  grid-template-columns: minmax(110px, 1fr) minmax(145px, 1.3fr) 88px;
 }
 
 .bb-pm-sheet__rules-bar {

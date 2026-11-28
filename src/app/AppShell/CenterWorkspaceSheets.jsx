@@ -51,6 +51,7 @@ export function CenterWorkspaceSheets({
   chat,
   sheetDismiss,
   resolvedEditingPrompt,
+  onSaveEditedPromptInDoc: customSaveEditedPromptInDoc,
   onSaveEditedGroupInDoc,
   sheetExpanded,
   characterSheetSharedProps,
@@ -101,8 +102,10 @@ export function CenterWorkspaceSheets({
   } = personasWs;
   const {
     promptEditorSheetRef,
-    handleSaveEditedPromptInDoc: onSaveEditedPromptInDoc,
+    handleSaveEditedPromptInDoc: defaultSaveEditedPromptInDoc,
   } = presets;
+  const onSaveEditedPromptInDoc =
+    customSaveEditedPromptInDoc || defaultSaveEditedPromptInDoc;
   const {
     effectiveHasUserMessages,
     effectiveUserMessageCount,

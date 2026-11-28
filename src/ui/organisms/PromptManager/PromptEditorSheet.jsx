@@ -294,11 +294,17 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
   const isAssistantPrefill =
     mode === 'prompt' &&
     Boolean(draft.isAssistantPrefill || draft.identifier === ASSISTANT_PREFILL_PROMPT_ID);
+  const isExtensionInject = mode === 'prompt' && Boolean(draft.isExtensionInject);
   const canResetName =
     mode === 'prompt' &&
     !isAssistantPrefill &&
+    !isExtensionInject &&
     Boolean(draft.defaultName) &&
     draft.name !== draft.defaultName;
+  const canResetExtensionContent =
+    isExtensionInject &&
+    typeof draft.defaultContent === 'string' &&
+    draft.content !== draft.defaultContent;
 
   const handleTitleChange = (rawTitle) => {
     setDraft((prev) => {
@@ -368,6 +374,13 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
             >
               <Icon name="editNote" size={20} />
             </span>
+          ) : isExtensionInject ? (
+            <span
+              className="bb-pm-sheet__emoji-btn bb-pm-sheet__emoji-btn--static"
+              title={`${draft.extensionName || 'Extension'} Prompt`}
+            >
+              <Icon name={draft.extensionIcon || 'scissors'} size={20} />
+            </span>
           ) : (
             <>
               <button
@@ -408,10 +421,25 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
         </div>
 
         <div className="bb-pm-sheet__head-main">
-          {isAssistantPrefill ? (
+          {isAssistantPrefill || isExtensionInject ? (
             <div className="bb-pm-sheet__static-title-row">
-              <span className="bb-pm-sheet__static-title">Assistant Prefill</span>
+              <span className="bb-pm-sheet__static-title">
+                {isAssistantPrefill ? 'Assistant Prefill' : draft.name}
+              </span>
               <div className="bb-pm-sheet__head-actions">
+                {canResetExtensionContent && (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="refresh"
+                    title="Restore default extension prompt text"
+                    onClick={() =>
+                      setDraft((prev) => ({ ...prev, content: prev.defaultContent }))
+                    }
+                  >
+                    Reset
+                  </Button>
+                )}
                 {isMobile && isDirty && (
                   <Button
                     variant="b1"
@@ -535,6 +563,26 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                   Pinned at End
                 </Badge>
               </>
+            ) : isExtensionInject ? (
+              <>
+                <span className="bb-pm-sheet__telemetry-item" title="Estimated extension prompt tokens">
+                  Tokens <strong>~{tokenCount.toLocaleString()}</strong>
+                </span>
+                <span className="bb-pm-sheet__telemetry-dot">·</span>
+                <Badge variant="tonal" size="xs">
+                  {draft.extensionName || 'Extension'}
+                </Badge>
+                <Badge variant="tonal" size="xs">
+                  {roleLabel}
+                </Badge>
+                <Badge variant="neutral" size="xs">
+                  {isDepthInjection
+                    ? `@D${draft.injection_depth ?? 0}`
+                    : draft.extensionVariant === 'closing'
+                      ? 'Last Prompt'
+                      : 'Start of Chat'}
+                </Badge>
+              </>
             ) : (
               <>
                 <span className="bb-pm-sheet__telemetry-item" title="Estimated prompt tokens">
@@ -578,7 +626,9 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
           <div
             className={`bb-pm-sheet__delivery-grid ${
               isDepthInjection
-                ? 'bb-pm-sheet__delivery-grid--depth'
+                ? isExtensionInject
+                  ? 'bb-pm-sheet__delivery-grid--ext-depth'
+                  : 'bb-pm-sheet__delivery-grid--depth'
                 : 'bb-pm-sheet__delivery-grid--compact'
             }`}
           >
@@ -592,11 +642,18 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               onChange={(val) =>
                 !isInherited && setDraft((prev) => ({ ...prev, role: val }))
               }
-              options={[
-                { value: 'system', label: 'System' },
-                { value: 'user', label: 'User' },
-                { value: 'assistant', label: 'Assistant' },
-              ]}
+              options={
+                isExtensionInject
+                  ? [
+                      { value: 'system', label: 'System' },
+                      { value: 'user', label: 'User' },
+                    ]
+                  : [
+                      { value: 'system', label: 'System' },
+                      { value: 'user', label: 'User' },
+                      { value: 'assistant', label: 'Assistant' },
+                    ]
+              }
             />
 
             <Dropdown
@@ -610,10 +667,23 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                 !isInherited &&
                 setDraft((prev) => ({ ...prev, injection_position: Number(val) }))
               }
-              options={[
-                { value: '0', label: 'Relative (In Order)' },
-                { value: '1', label: 'In-Chat @ Depth' },
-              ]}
+              options={
+                isExtensionInject
+                  ? [
+                      {
+                        value: '0',
+                        label:
+                          draft.extensionVariant === 'closing'
+                            ? 'Last Prompt (End of Context)'
+                            : 'Start of Chat (Before History)',
+                      },
+                      { value: '1', label: 'In-Chat @ Depth' },
+                    ]
+                  : [
+                      { value: '0', label: 'Relative (In Order)' },
+                      { value: '1', label: 'In-Chat @ Depth' },
+                    ]
+              }
             />
 
             {isDepthInjection && (
@@ -624,7 +694,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                   type="number"
                   disabled={isInherited}
                   title="0 = right after the latest chat message"
-                  value={String(draft.injection_depth ?? 4)}
+                  value={String(draft.injection_depth ?? (isExtensionInject ? 0 : 4))}
                   onChange={(e) =>
                     setDraft((prev) => ({
                       ...prev,
@@ -632,25 +702,27 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                     }))
                   }
                 />
-                <Input
-                  size="sm"
-                  label="Order"
-                  type="number"
-                  disabled={isInherited}
-                  title="Higher order is injected later at the same depth"
-                  value={String(draft.injection_order ?? 100)}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      injection_order: Number(e.target.value) || 100,
-                    }))
-                  }
-                />
+                {!isExtensionInject && (
+                  <Input
+                    size="sm"
+                    label="Order"
+                    type="number"
+                    disabled={isInherited}
+                    title="Higher order is injected later at the same depth"
+                    value={String(draft.injection_order ?? 100)}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        injection_order: Number(e.target.value) || 100,
+                      }))
+                    }
+                  />
+                )}
               </>
             )}
           </div>
 
-          {mode === 'prompt' && (
+          {mode === 'prompt' && !isExtensionInject && (
             <div className="bb-pm-sheet__rules-bar">
               <div className="bb-pm-sheet__triggers">
                 <span

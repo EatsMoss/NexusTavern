@@ -136,7 +136,11 @@ export { TitleGeneratorManager } from './organisms/TitleGeneratorManager/TitleGe
 export { ChatRenameModal } from './organisms/ChatRenameModal/ChatRenameModal.jsx';
 export {
   ASSISTANT_PREFILL_PROMPT_ID,
+  MESSAGE_RECAP_OPENING_PROMPT_ID,
+  MESSAGE_RECAP_CLOSING_PROMPT_ID,
   buildAssistantPrefillPrompt,
+  buildExtensionInjectedPrompts,
+  buildExtensionPromptConfigPatch,
   resolvePromptEditorTarget,
   resolvePromptCacheStatus,
   applyEditedPromptToOrdered,

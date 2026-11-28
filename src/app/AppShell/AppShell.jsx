@@ -7,6 +7,7 @@ import { useSessionBoot } from '@core/session/useSessionBoot.js';
 import {
   TopBar,
   resolvePromptEditorTarget,
+  buildExtensionPromptConfigPatch,
   ToastStack,
   useToastQueue,
   WorkspaceLayout,
@@ -649,6 +650,18 @@ export function AppShell({
     presets.setEditingPromptSelection,
   ]);
 
+  const handleSavePromptWithContext = useCallback(
+    (updatedPrompt) => {
+      const extPatch = buildExtensionPromptConfigPatch(updatedPrompt);
+      if (extPatch && extPatch.extensionId === 'recap') {
+        messageRecap.handlePatchConfig(extPatch.patch, { immediate: true });
+        return;
+      }
+      presets.handleSaveEditedPromptInDoc(updatedPrompt);
+    },
+    [messageRecap, presets],
+  );
+
   const handleSaveGroupWithContext = useCallback(
     (updatedGroup) => presets.handleSaveEditedGroupInDoc(updatedGroup, promptTokenContext),
     [presets.handleSaveEditedGroupInDoc, promptTokenContext],
@@ -760,6 +773,7 @@ export function AppShell({
     chat,
     sheetDismiss,
     resolvedEditingPrompt,
+    onSaveEditedPromptInDoc: handleSavePromptWithContext,
     onSaveEditedGroupInDoc: handleSaveGroupWithContext,
     sheetExpanded,
     characterSheetSharedProps,

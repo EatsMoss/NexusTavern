@@ -4,7 +4,7 @@ import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
-import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
+import { Tooltip, HelpTooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
 import { PopoverSheet } from '../../molecules/PopoverSheet/PopoverSheet.jsx';
@@ -13,6 +13,7 @@ import {
   UNDELETABLE_SYSTEM_PROMPT_IDS,
   ASSISTANT_PREFILL_PROMPT_ID,
   buildAssistantPrefillPrompt,
+  buildExtensionInjectedPrompts,
   normalizePromptNameAndEmoji,
   sanitizeXmlTagName,
   buildPromptTree,
@@ -223,6 +224,43 @@ export function PromptManager({
   const prefillEntry = useMemo(
     () => (onPatchOaiField ? buildAssistantPrefillPrompt(oaiData || {}, tokenContext) : null),
     [oaiData, tokenContext, onPatchOaiField],
+  );
+
+  const extensionInjectEntries = useMemo(
+    () => buildExtensionInjectedPrompts(tokenContext),
+    [tokenContext],
+  );
+
+  const hasChatHistoryInTree = useMemo(
+    () =>
+      promptTree.some(
+        (node) => node.type === 'prompt' && node.prompt?.identifier === 'chatHistory',
+      ),
+    [promptTree],
+  );
+
+  const beforeChatHistoryInjects = useMemo(
+    () =>
+      hasChatHistoryInTree
+        ? extensionInjectEntries.filter((e) => e.slotAnchor === 'before_chat_history')
+        : [],
+    [extensionInjectEntries, hasChatHistoryInTree],
+  );
+
+  const afterChatHistoryInjects = useMemo(
+    () =>
+      hasChatHistoryInTree
+        ? extensionInjectEntries.filter((e) => e.slotAnchor === 'after_chat_history')
+        : [],
+    [extensionInjectEntries, hasChatHistoryInTree],
+  );
+
+  const tailExtensionInjects = useMemo(
+    () =>
+      hasChatHistoryInTree
+        ? extensionInjectEntries.filter((e) => e.slotAnchor === 'after_all')
+        : extensionInjectEntries,
+    [extensionInjectEntries, hasChatHistoryInTree],
   );
 
   const totalEnabledTokens = useMemo(() => {
@@ -880,6 +918,101 @@ export function PromptManager({
     );
   };
 
+  const renderExtensionInjectRow = (entry, extraStyle = undefined, isSourceDragging = false) => {
+    if (!entry || !entry.prompt) return null;
+    const isFilterActive = Boolean(searchQuery.trim()) || filterMode !== 'all';
+    if (isFilterActive && !matchesFilter(entry.prompt)) return null;
+
+    const p = entry.prompt;
+    const isEditing =
+      activeEditorSelection?.mode === 'prompt' && activeEditorSelection?.id === p.identifier;
+    const roleLabel =
+      String(p.role || 'system').toLowerCase() === 'user' ? 'User' : 'System';
+
+    return (
+      <div
+        key={entry.id}
+        style={extraStyle}
+        className={`bb-pm-extension-slot ${isSourceDragging ? 'is-dragging-source' : ''}`.trim()}
+      >
+        <div
+          className={`bb-pm-row is-extension-inject ${isEditing ? 'is-editing' : ''}`.trim()}
+          onClick={() => handleOpenEditPrompt(p)}
+          title={`Click to edit ${p.name} (${entry.extensionName})`}
+        >
+          <span
+            className="bb-pm-grip is-locked"
+            aria-hidden="true"
+            title={`Injected automatically by ${entry.extensionName}`}
+          >
+            <Icon name="lock" size={13} />
+          </span>
+
+          <div className="bb-pm-main-col">
+            <span
+              className="bb-pm-emoji-slot"
+              aria-hidden="true"
+              title={`${entry.extensionName} Extension`}
+            >
+              <Icon
+                name={entry.extensionIcon || 'puzzle'}
+                size={15}
+                className="bb-pm-extension-icon"
+              />
+            </span>
+            <span className="bb-pm-name">{p.name}</span>
+            <HelpTooltip
+              placement="top"
+              size={14}
+              ariaLabel={`About ${p.name}`}
+              className="bb-pm-ext-help-btn"
+              content={
+                <div className="bb-m3-tooltip-detail bb-pm-ext-tooltip">
+                  <div className="bb-m3-tooltip-detail__head">
+                    <Icon name={entry.extensionIcon || 'puzzle'} size={13} />
+                    <span>{entry.extensionName} • Extension Inject</span>
+                  </div>
+                  <div className="bb-m3-tooltip-detail__row">
+                    <span className="bb-m3-tooltip-detail__label">Position</span>
+                    <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">
+                      {entry.placementSummary} ({roleLabel})
+                    </span>
+                  </div>
+                  <div className="bb-m3-tooltip-detail__row">
+                    <span className="bb-m3-tooltip-detail__label">Purpose</span>
+                    <span className="bb-m3-tooltip-detail__value">{entry.purposeText}</span>
+                  </div>
+                  <div className="bb-m3-tooltip-detail__row">
+                    <span className="bb-m3-tooltip-detail__label">Manage</span>
+                    <span className="bb-m3-tooltip-detail__value">{entry.configPath}</span>
+                  </div>
+                </div>
+              }
+            />
+            {renderRoleIndicator(false, p.role)}
+            {Number(p.injection_position) === 1 && (
+              <span className="bb-pm-badge is-depth" title="In-chat injection depth">
+                @D{p.injection_depth ?? 0}
+              </span>
+            )}
+          </div>
+
+          <div className="bb-pm-cols" data-pm-nodrag="1" onClick={(e) => e.stopPropagation()}>
+            <span className="bb-pm-col-empty" aria-hidden="true" />
+            <span className="bb-pm-col-empty" aria-hidden="true" />
+            <span
+              className="bb-pm-tokens"
+              title={`${entry.tokens || 0} estimated tokens injected by ${entry.extensionName}`}
+            >
+              {formatCompactTokens(entry.tokens)}
+            </span>
+            <span className="bb-pm-col-empty" aria-hidden="true" />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderPromptRow = (node, scopeId, idx) => {
     const p = node.prompt;
     const isChatHistory = p.identifier === 'chatHistory';
@@ -902,7 +1035,32 @@ export function PromptManager({
           )
         : undefined;
 
-    return (
+    const isFilterActive = Boolean(searchQuery.trim()) || filterMode !== 'all';
+    const selfVisible = !isFilterActive || matchesFilter(p);
+
+    if (!isChatHistory && !selfVisible) return null;
+
+    const beforeInjectNodes = isChatHistory
+      ? beforeChatHistoryInjects
+          .map((entry) => renderExtensionInjectRow(entry, displacement, isSource))
+          .filter(Boolean)
+      : [];
+    const afterInjectNodes = isChatHistory
+      ? afterChatHistoryInjects
+          .map((entry) => renderExtensionInjectRow(entry, displacement, isSource))
+          .filter(Boolean)
+      : [];
+
+    if (
+      isChatHistory &&
+      !selfVisible &&
+      beforeInjectNodes.length === 0 &&
+      afterInjectNodes.length === 0
+    ) {
+      return null;
+    }
+
+    const rowSlotNode = selfVisible ? (
       <div
         key={p.identifier}
         data-pm-slot={idx}
@@ -1028,6 +1186,18 @@ export function PromptManager({
           </div>
         </div>
       </div>
+    ) : null;
+
+    if (!isChatHistory || (beforeInjectNodes.length === 0 && afterInjectNodes.length === 0)) {
+      return rowSlotNode;
+    }
+
+    return (
+      <React.Fragment key={p.identifier}>
+        {beforeInjectNodes}
+        {rowSlotNode}
+        {afterInjectNodes}
+      </React.Fragment>
     );
   };
   const renderGroupNode = (node, scopeId, idx) => {
@@ -1329,11 +1499,17 @@ export function PromptManager({
           if (node.type === 'group') {
             return renderGroupNode(node, 'root', idx);
           }
-          if (isFilterActive && !matchesFilter(node.prompt)) {
+          if (
+            isFilterActive &&
+            node.prompt?.identifier !== 'chatHistory' &&
+            !matchesFilter(node.prompt)
+          ) {
             return null;
           }
           return renderPromptRow(node, 'root', idx);
         })}
+
+        {tailExtensionInjects.map((entry) => renderExtensionInjectRow(entry))}
 
         {prefillEntry && (!isFilterActive || matchesFilter(prefillEntry.prompt)) && (
           <div className="bb-pm-pinned-tail">
@@ -1369,6 +1545,39 @@ export function PromptManager({
                   />
                 </span>
                 <span className="bb-pm-name">{prefillEntry.prompt.name}</span>
+                <HelpTooltip
+                  placement="top"
+                  size={14}
+                  ariaLabel="About Assistant Prefill"
+                  className="bb-pm-ext-help-btn"
+                  content={
+                    <div className="bb-m3-tooltip-detail bb-pm-ext-tooltip">
+                      <div className="bb-m3-tooltip-detail__head">
+                        <Icon name="editNote" size={13} />
+                        <span>Assistant Prefill • Final Prompt</span>
+                      </div>
+                      <div className="bb-m3-tooltip-detail__row">
+                        <span className="bb-m3-tooltip-detail__label">Position</span>
+                        <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">
+                          Pinned at End (Assistant)
+                        </span>
+                      </div>
+                      <div className="bb-m3-tooltip-detail__row">
+                        <span className="bb-m3-tooltip-detail__label">Purpose</span>
+                        <span className="bb-m3-tooltip-detail__value">
+                          Pre-fills the opening words of the AI&apos;s reply to steer tone, format, or
+                          language and bypass introductory filler.
+                        </span>
+                      </div>
+                      <div className="bb-m3-tooltip-detail__row">
+                        <span className="bb-m3-tooltip-detail__label">Manage</span>
+                        <span className="bb-m3-tooltip-detail__value">
+                          Click row to edit prefill text, or toggle switch to enable/disable.
+                        </span>
+                      </div>
+                    </div>
+                  }
+                />
                 {renderRoleIndicator(false, 'assistant')}
               </div>
 
