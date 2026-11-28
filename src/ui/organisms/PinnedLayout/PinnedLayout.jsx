@@ -1,8 +1,13 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { Badge } from '@ui/atoms/Badge/Badge.jsx';
+import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
-import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
 import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
+import { CharacterCardTile } from '@ui/molecules/CharacterCardTile/CharacterCardTile.jsx';
+import { FolderTile } from '@ui/molecules/FolderTile/FolderTile.jsx';
+import { ToggleGroup } from '@ui/molecules/ToggleGroup/ToggleGroup.jsx';
+import { EmptyState } from '@ui/molecules/EmptyState/EmptyState.jsx';
 import './PinnedLayout.css';
 
 export function PinnedLayout({
@@ -19,7 +24,6 @@ export function PinnedLayout({
   const [aspect, setAspect] = useState('2 / 3');
   const [query, setQuery] = useState('');
   const [openFolderId, setOpenFolderId] = useState(null);
-  const [openKebabId, setOpenKebabId] = useState(null);
   const [pinnedHeight, setPinnedHeight] = useState(195);
   const [dragItemId, setDragItemId] = useState(null);
   const [dropZoneActive, setDropZoneActive] = useState(false);
@@ -31,7 +35,8 @@ export function PinnedLayout({
     if (!openFolderId || typeof document === 'undefined') return undefined;
     const onDocPointerDown = (e) => {
       if (folderPopoverRef.current && folderPopoverRef.current.contains(e.target)) return;
-      if (e.target?.closest?.('[data-bb-demo-folder-id]')) return;
+      if (e.target?.closest?.('[data-bb-folder-trigger-key]')) return;
+      if (e.target?.closest?.('.bb-kebab-menu__popover')) return;
       setOpenFolderId(null);
     };
     document.addEventListener('pointerdown', onDocPointerDown, true);
@@ -69,99 +74,54 @@ export function PinnedLayout({
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
   };
-  const renderTile = (item) => {
-    const isSelected = item.id === selectedId;
-    const isKebabOpen = openKebabId === item.id;
-    return (
-      <div
-        key={item.id}
-        draggable
-        onDragStart={() => setDragItemId(item.id)}
-        onDragEnd={() => {
-          setDragItemId(null);
-          setDropZoneActive(false);
-        }}
-        onClick={() => onSelect?.(item.id)}
-        onDoubleClick={() => {
+
+  const buildKebabItems = useCallback(
+    (item) => [
+      {
+        id: 'open',
+        label: 'Selected Scenario',
+        icon: 'bookOpen',
+        hidden: !onOpenSelected,
+        onClick: () => {
           onSelect?.(item.id);
           onOpenSelected?.(item.id);
-        }}
-        className={`bb-pinned-tile ${isSelected ? 'is-selected' : ''}`}
-      >
-        <div className="bb-pinned-tile-card">
-          <div className="bb-pinned-avatar">
-            <SafeImage
-              src={item.thumbnailUrl || item.avatarUrl}
-              alt={item.name}
-              loading="lazy"
-              className="bb-pinned-avatar-img"
-              fallback={<span>{item.initials || item.name.slice(0, 2).toUpperCase()}</span>}
-            />
-            {item.badgeText && (
-              <span className="bb-pinned-meta-badge">{item.badgeText}</span>
-            )}
-          </div>
-          <div className="bb-pinned-name">{item.name}</div>
-        </div>
+        },
+      },
+      {
+        id: 'pin',
+        label: item.pinned ? 'Unpin Card' : 'Pin to Top',
+        icon: 'pin',
+        onClick: () => onTogglePin?.(item.id),
+      },
+      ...folders.map((f) => ({
+        id: `folder-${f.id}`,
+        label: item.folderId === f.id ? `Remove from ${f.name}` : `Move to ${f.name}`,
+        icon: 'folder',
+        onClick: () => onMoveToFolder?.(item.id, item.folderId === f.id ? null : f.id),
+      })),
+    ],
+    [folders, onMoveToFolder, onOpenSelected, onSelect, onTogglePin],
+  );
 
-        <button
-          type="button"
-          title="Card actions"
-          className={`bb-kebab-btn ${isKebabOpen ? 'is-open' : ''}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpenKebabId(isKebabOpen ? null : item.id);
-          }}
-        >
-          <Icon name="moreVert" size={14} />
-        </button>
-
-        {isKebabOpen && (
-          <div className="bb-kebab-popover" onClick={(e) => e.stopPropagation()}>
-            {onOpenSelected && (
-              <button
-                type="button"
-                className="bb-kebab-item"
-                onClick={() => {
-                  onSelect?.(item.id);
-                  onOpenSelected(item.id);
-                  setOpenKebabId(null);
-                }}
-              >
-                <Icon name="bookOpen" size={12} style={{ marginRight: 5 }} />
-                Selected Scenario
-              </button>
-            )}
-            <button
-              type="button"
-              className="bb-kebab-item"
-              onClick={() => {
-                onTogglePin?.(item.id);
-                setOpenKebabId(null);
-              }}
-            >
-              <Icon name="pin" size={12} style={{ marginRight: 5 }} />
-              {item.pinned ? 'Unpin Card' : 'Pin to Top'}
-            </button>
-            {folders.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                className="bb-kebab-item"
-                onClick={() => {
-                  onMoveToFolder?.(item.id, item.folderId === f.id ? null : f.id);
-                  setOpenKebabId(null);
-                }}
-              >
-                <Icon name="folder" size={12} style={{ marginRight: 5 }} />
-                {item.folderId === f.id ? `Remove from ${f.name}` : `Move to ${f.name}`}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
+  const renderTile = (item, showPinBadge = true) => (
+    <CharacterCardTile
+      key={item.id}
+      item={item}
+      selected={item.id === selectedId}
+      showPinBadge={showPinBadge}
+      draggable
+      isDragging={dragItemId === item.id}
+      onDragStart={() => setDragItemId(item.id)}
+      onDragEnd={() => {
+        setDragItemId(null);
+        setDropZoneActive(false);
+      }}
+      onSelect={onSelect}
+      onOpen={onOpenSelected}
+      onTogglePin={onTogglePin}
+      kebabItemsFor={buildKebabItems}
+    />
+  );
 
   return (
     <div
@@ -169,38 +129,35 @@ export function PinnedLayout({
       style={{ '--bb-char-cols': cols, '--bb-char-aspect': aspect }}
     >
       <div className="bb-char-section-header">
-        <span className="bb-char-section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Icon name="pin" size={14} style={{ color: 'var(--bb-ink-accent)' }} />
-          Pinned ({pinnedItems.length + folders.length})
+        <span className="bb-char-section-title">
+          <Icon name="pin" size={14} className="bb-pinned-layout__title-icon" />
+          <span>Pinned</span>
+          <Badge variant="neutral" size="sm" mono>
+            {pinnedItems.length + folders.length}
+          </Badge>
         </span>
         <div className="bb-card-size-toolbar">
-          <div className="bb-all-sort-filter" title="Grid columns">
-            {[4, 5, 6].map((c) => (
-              <button
-                key={c}
-                type="button"
-                className={`bb-sort-filter-btn ${cols === c ? 'active' : ''}`}
-                onClick={() => setCols(c)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-          <div className="bb-all-sort-filter" title="Portrait aspect ratio">
-            {[
-              { id: '1 / 1', label: '1:1' },
-              { id: '2 / 3', label: '2:3' },
-            ].map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                className={`bb-sort-filter-btn ${aspect === r.id ? 'active' : ''}`}
-                onClick={() => setAspect(r.id)}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+          <ToggleGroup
+            size="sm"
+            value={String(cols)}
+            onChange={(val) => setCols(Number(val))}
+            title="Grid columns"
+            options={[
+              { value: '4', label: '4' },
+              { value: '5', label: '5' },
+              { value: '6', label: '6' },
+            ]}
+          />
+          <ToggleGroup
+            size="sm"
+            value={aspect}
+            onChange={setAspect}
+            title="Portrait aspect ratio"
+            options={[
+              { value: '1 / 1', label: '1:1' },
+              { value: '2 / 3', label: '2:3' },
+            ]}
+          />
         </div>
       </div>
 
@@ -226,73 +183,60 @@ export function PinnedLayout({
             return (
               <div
                 key={folder.id}
-                data-bb-demo-folder-id={folder.id}
-                className={`bb-pinned-tile ${isOpen ? 'is-selected' : ''}`}
-                onClick={() => setOpenFolderId(isOpen ? null : folder.id)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.stopPropagation();
                   if (dragItemId) onMoveToFolder?.(dragItemId, folder.id);
                 }}
               >
-                <div className="bb-pinned-tile-card">
-                  <div className="bb-pinned-avatar">
-                    <div className="bb-folder-mini-grid">
-                      {[0, 1, 2, 3].map((slot) => {
-                        const m = members[slot];
-                        return (
-                          <div key={slot} className="bb-folder-mini-cell">
-                            {m ? (
-                              <SafeImage
-                                src={m.thumbnailUrl || m.avatarUrl}
-                                alt={m.name}
-                                loading="lazy"
-                                className="bb-pinned-avatar-img"
-                                fallback={<span>{m.initials || m.name[0]}</span>}
-                              />
-                            ) : (
-                              ''
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <div className="bb-pinned-name" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                    <Icon name="folder" size={12} style={{ color: 'var(--bb-ink-accent)' }} />
-                    <span>{folder.name}</span>
-                  </div>
-                </div>
+                <FolderTile
+                  name={folder.name}
+                  icon="folder"
+                  items={members.slice(0, 4)}
+                  count={members.length}
+                  open={isOpen}
+                  triggerKey={`demo:${folder.id}`}
+                  onClick={() => setOpenFolderId(isOpen ? null : folder.id)}
+                />
               </div>
             );
           })}
 
-          {pinnedItems.map(renderTile)}
+          {pinnedItems.map((item) => renderTile(item, false))}
 
           {pinnedItems.length === 0 && folders.length === 0 && (
-            <div className="bb-pinned-empty">
-              Drag any card here to pin it for instant access
-            </div>
+            <EmptyState
+              compact
+              icon="pin"
+              title="No pinned items"
+              description="Drag any card here to pin it for instant access."
+            />
           )}
         </div>
       </OverlayScrollArea>
 
       {activeFolder && (
         <div ref={folderPopoverRef} className="bb-opened-folder-box">
-          <div className="bb-char-section-header" style={{ paddingBottom: 4 }}>
-            <span className="bb-char-section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Icon name="folder" size={14} style={{ color: 'var(--bb-ink-accent)' }} />
-              {activeFolder.name} ({folderMembers.length})
+          <div className="bb-char-section-header">
+            <span className="bb-char-section-title">
+              <Icon name="folder" size={14} className="bb-pinned-layout__title-icon" />
+              <span>{activeFolder.name}</span>
+              <Badge variant="neutral" size="sm" mono>
+                {folderMembers.length}
+              </Badge>
             </span>
-            <button
-              type="button"
-              className="bb-sort-filter-btn"
+            <Button
+              variant="b2"
+              size="sm"
+              icon="close"
+              title="Close folder"
+              aria-label="Close folder"
               onClick={() => setOpenFolderId(null)}
-            >
-              <Icon name="close" size={12} />
-            </button>
+            />
           </div>
-          <div className="bb-pinned-grid">{folderMembers.map(renderTile)}</div>
+          <div className="bb-pinned-grid">
+            {folderMembers.map((member) => renderTile(member, false))}
+          </div>
         </div>
       )}
 
@@ -305,9 +249,12 @@ export function PinnedLayout({
       </div>
 
       <div className="bb-char-section-header">
-        <span className="bb-char-section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Icon name="users" size={14} style={{ color: 'var(--bb-ink-accent)' }} />
-          All Cards ({filteredItems.length})
+        <span className="bb-char-section-title">
+          <Icon name="users" size={14} className="bb-pinned-layout__title-icon" />
+          <span>All Cards</span>
+          <Badge variant="neutral" size="sm" mono>
+            {filteredItems.length}
+          </Badge>
         </span>
       </div>
       <SearchInput
@@ -315,8 +262,8 @@ export function PinnedLayout({
         onChange={setQuery}
         placeholder="Filter cards by name or tag (e.g. fantasy, sci-fi)..."
       />
-      <div className="bb-pinned-grid" style={{ marginTop: 4 }}>
-        {filteredItems.map(renderTile)}
+      <div className="bb-pinned-grid bb-pinned-layout__all-grid">
+        {filteredItems.map((item) => renderTile(item, true))}
       </div>
     </div>
   );

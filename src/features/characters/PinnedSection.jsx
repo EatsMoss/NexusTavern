@@ -204,11 +204,7 @@ export function PinnedSection({
       {showHeader && (
         <div className="bb-char-section-header" ref={resolvedHeaderRef}>
           <span className="bb-char-section-title">
-            <Icon
-              name="pin"
-              size={13}
-              style={{ color: 'var(--md-sys-color-primary)', alignSelf: 'center' }}
-            />
+            <Icon name="pin" size={13} className="bb-char-section-title__icon" />
             <span>Pinned</span>
             <span className="bb-char-section-count">
               (

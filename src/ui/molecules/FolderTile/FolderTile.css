@@ -149,16 +149,16 @@
   height: 18px;
   padding: 0 5.5px;
   border-radius: 999px;
-  background-color: rgba(14, 14, 19, 0.74);
+  background-color: var(--bb-portrait-overlay-bg);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px var(--bb-portrait-overlay-border);
   font-family: var(--bb-font-mono);
   font-variant-numeric: tabular-nums;
   font-size: calc(10.5px * var(--bb-font-scale, 1));
   font-weight: 700;
   line-height: 1;
-  color: #f4f4fa;
+  color: var(--bb-portrait-overlay-ink);
   pointer-events: none;
 }
 
@@ -169,12 +169,7 @@
   bottom: 0;
   height: 46%;
   z-index: 2;
-  background: linear-gradient(
-    to top,
-    rgba(10, 10, 14, 0.88) 0%,
-    rgba(10, 10, 14, 0.56) 52%,
-    rgba(10, 10, 14, 0) 100%
-  );
+  background: var(--bb-portrait-scrim-gradient);
   pointer-events: none;
 }
 
@@ -192,14 +187,14 @@
   font-size: calc(11.5px * var(--bb-font-scale, 1));
   font-weight: 600;
   line-height: 1.2;
-  color: #f7f7fc;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  color: var(--bb-portrait-overlay-ink);
+  text-shadow: var(--bb-portrait-text-shadow);
   pointer-events: none;
 }
 
 .bb-folder-tile__icon {
   flex-shrink: 0;
-  color: color-mix(in srgb, var(--md-sys-color-primary) 68%, #ffffff);
+  color: color-mix(in srgb, var(--md-sys-color-primary) 68%, var(--bb-portrait-overlay-ink-bright));
 }
 
 .bb-folder-tile__label {
@@ -219,17 +214,17 @@
 }
 
 .bb-folder-tile__actions .bb-kebab-menu__trigger.bb-btn {
-  background: rgba(16, 16, 22, 0.74);
-  color: #f4f4fa;
+  background: var(--bb-portrait-overlay-bg);
+  color: var(--bb-portrait-overlay-ink);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px var(--bb-portrait-overlay-border);
 }
 
 .bb-folder-tile__actions .bb-kebab-menu__trigger.bb-btn:hover,
 .bb-folder-tile__actions .bb-kebab-menu.is-open .bb-kebab-menu__trigger.bb-btn {
-  background: rgba(28, 28, 38, 0.92);
-  color: #ffffff;
+  background: var(--bb-portrait-overlay-hover-bg);
+  color: var(--bb-portrait-overlay-ink-bright);
 }
 
 .bb-folder-tile__actions .bb-kebab-menu__trigger::after {

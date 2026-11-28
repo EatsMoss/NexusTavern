@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
@@ -216,7 +217,7 @@ export function FolderPopover({
       ) {
         return;
       }
-      if (target?.closest?.('.bb-modal-backdrop')) {
+      if (target?.closest?.('.bb-modal-overlay')) {
         return;
       }
       if (triggerKey) {
@@ -423,7 +424,7 @@ export function FolderPopover({
         <Icon
           name={activeFolder.type === 'tag-folder' ? 'tags' : 'folder'}
           size={14}
-          style={{ color: 'var(--md-sys-color-primary)', flexShrink: 0 }}
+          className="bb-folder-popover-header__icon"
         />
         {activeFolder.type === 'folder' && onRenameFolder ? (
           <InlineEditableTitle
@@ -440,9 +441,9 @@ export function FolderPopover({
             {activeFolder.name}
           </span>
         )}
-        <span className="bb-folder-popover-count">
+        <Badge variant="neutral" size="sm" mono>
           {members.length}
-        </span>
+        </Badge>
         <Button
           variant="b2"
           size="sm"

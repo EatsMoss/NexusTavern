@@ -330,6 +330,27 @@
   --bb-chat-column-width: calc(100% - var(--bb-chat-column-gutter) * 2);
   --bb-msg-avatar-sticky-top: 24px;
 
+  /* M3 Portrait Card Scrim & Glass Action Overlays (always legible over artwork in Dark & Light) */
+  --bb-portrait-overlay-bg: rgba(14, 14, 19, 0.74);
+  --bb-portrait-overlay-hover-bg: rgba(26, 26, 36, 0.92);
+  --bb-portrait-overlay-border: rgba(255, 255, 255, 0.12);
+  --bb-portrait-overlay-ink: #f4f4fa;
+  --bb-portrait-overlay-ink-bright: #ffffff;
+  --bb-portrait-card-inner-ring: rgba(255, 255, 255, 0.06);
+  --bb-portrait-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.78);
+  --bb-portrait-scrim-gradient: linear-gradient(
+    to top,
+    rgba(10, 10, 14, 0.88) 0%,
+    rgba(10, 10, 14, 0.54) 52%,
+    rgba(10, 10, 14, 0) 100%
+  );
+  --bb-portrait-scrim-selected-gradient: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--md-sys-color-primary-container) 72%, rgba(10, 10, 14, 0.94)) 0%,
+    rgba(10, 10, 14, 0.56) 56%,
+    rgba(10, 10, 14, 0) 100%
+  );
+
   /* Adaptive M3 Shell, Safe-Area, Bottom Sheet & Navigation Tokens (Step A1) */
   --bb-safe-area-top: env(safe-area-inset-top, 0px);
   --bb-safe-area-right: env(safe-area-inset-right, 0px);

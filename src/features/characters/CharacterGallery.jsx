@@ -512,11 +512,7 @@ export function CharacterGallery({
                     <SkeletonListRow key={`sk-grp-row-${idx}`} avatarVariant="portrait" />
                   ))
                 : Array.from({ length: 6 }).map((_, idx) => (
-                    <Skeleton
-                      key={`sk-grp-card-${idx}`}
-                      variant="card"
-                      style={{ aspectRatio: '2 / 3' }}
-                    />
+                    <Skeleton key={`sk-grp-card-${idx}`} variant="card" />
                   ))}
             </>
           )}
@@ -603,11 +599,7 @@ export function CharacterGallery({
           })}
           {loading && visibleTags.length === 0 &&
             Array.from({ length: 6 }).map((_, idx) => (
-              <Skeleton
-                key={`sk-tag-${idx}`}
-                variant="card"
-                style={{ aspectRatio: '2 / 3' }}
-              />
+              <Skeleton key={`sk-tag-${idx}`} variant="card" />
             ))}
           {visibleTags.length === 0 && !loading && (
             <EmptyState
@@ -711,11 +703,7 @@ export function CharacterGallery({
               {isListMode
                 ? Array.from({ length: 5 }).map((_, idx) => <SkeletonListRow key={`sk-row-${idx}`} />)
                 : Array.from({ length: 8 }).map((_, idx) => (
-                    <Skeleton
-                      key={`sk-card-${idx}`}
-                      variant="card"
-                      style={{ aspectRatio: '2 / 3' }}
-                    />
+                    <Skeleton key={`sk-card-${idx}`} variant="card" />
                   ))}
             </>
           )}

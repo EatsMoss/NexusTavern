@@ -125,6 +125,10 @@
   box-sizing: border-box;
 }
 
+.bb-char-gallery__grid > .bb-skeleton--card {
+  aspect-ratio: var(--bb-char-aspect, 2 / 3);
+}
+
 .bb-char-gallery__list {
   display: flex;
   flex-direction: column;

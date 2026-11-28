@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NEXUSTAVERN PINNED SECTION (right tome — pinned cards, folders & smooth DnD)
+   NEXUSTAVERN PINNED SECTION (Left Tome — pinned cards, folders & smooth DnD)
    ========================================================================== */
 
 .bb-pinned-section {
@@ -10,7 +10,7 @@
   min-height: 0;
   height: 100%;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--bb-control-radius, 8px);
   box-sizing: border-box;
   transition: background-color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -25,9 +25,9 @@
 }
 
 .bb-pinned-section.is-unpin-warning {
-  background-color: color-mix(in srgb, var(--md-sys-color-error, #c85a50) 10%, transparent);
+  background-color: color-mix(in srgb, var(--md-sys-color-error) 10%, transparent);
   box-shadow:
-    inset 0 0 0 1px var(--bb-danger-hover-border, #c85a50),
+    inset 0 0 0 1px var(--bb-danger-hover-border),
     var(--bb-inset-shadow);
 }
 
@@ -50,6 +50,12 @@
   font-size: var(--bb-t3-size);
   font-weight: 700;
   color: var(--bb-ink-heading);
+}
+
+.bb-char-section-title__icon {
+  color: var(--md-sys-color-primary);
+  align-self: center;
+  flex-shrink: 0;
 }
 
 .bb-char-section-count {
@@ -196,6 +202,11 @@ body.bb-char-dragging .bb-pinned-slot {
   box-sizing: border-box;
 }
 
+.bb-folder-popover-header__icon {
+  color: var(--md-sys-color-primary);
+  flex-shrink: 0;
+}
+
 .bb-folder-title-label {
   flex: 1 1 auto;
   min-width: 0;
@@ -207,23 +218,6 @@ body.bb-char-dragging .bb-pinned-slot {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.bb-folder-popover-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  color: var(--bb-ink-muted);
-  font-family: var(--bb-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--bb-caption-size);
-  font-weight: 600;
-  flex-shrink: 0;
 }
 
 .bb-folder-popover-grid-wrap {
@@ -261,15 +255,11 @@ body.bb-char-dragging .bb-pinned-slot {
   padding: 0;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   border: 1px solid var(--bb-page-border-mid);
-  background-color: color-mix(in srgb, var(--bb-sheet-bg, #18181e) 88%, transparent);
+  background-color: color-mix(in srgb, var(--bb-sheet-bg) 88%, transparent);
   color: var(--bb-ink-heading);
   opacity: 0;
   cursor: pointer;
   transition: opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-}
-
-.bb-pinned-slot:hover .bb-folder-member-remove {
-  opacity: 1;
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -305,9 +295,9 @@ body.bb-char-dragging .bb-pinned-slot {
 }
 
 .bb-folder-member-remove:hover {
-  background-color: var(--bb-danger-hover-bg, #5c2824);
-  border-color: var(--bb-danger-hover-border, #a84a42);
-  color: var(--bb-danger-ink, #fff);
+  background-color: var(--bb-danger-hover-bg);
+  border-color: var(--bb-danger-hover-border);
+  color: var(--bb-danger-ink);
 }
 
 .bb-folder-member-remove::after {

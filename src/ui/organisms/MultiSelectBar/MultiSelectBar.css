@@ -587,15 +587,4 @@
   flex-shrink: 0;
 }
 
-.bb-m3-ms-modal-option-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: none;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-}
-
 

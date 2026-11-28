@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
@@ -71,7 +72,7 @@ export function Modal({
     };
   }, [open, onClose, modalId]);
 
-  if (!rendered) return null;
+  if (!rendered || typeof document === 'undefined') return null;
 
   const existingIdx = openModalStack.indexOf(modalId);
   const stackOrder = existingIdx !== -1 ? existingIdx : openModalStack.length;
@@ -93,7 +94,7 @@ export function Modal({
     frameStyle.transform = `translate3d(0, ${Math.round(dragOffsetY)}px, 0)`;
   }
 
-  return (
+  return createPortal(
     <div
       className={`bb-modal-overlay ${isClosing ? 'is-closing' : ''} ${
         isDragging ? 'is-dragging' : ''
@@ -106,10 +107,12 @@ export function Modal({
           : null),
       }}
       onPointerDown={(e) => {
+        e.stopPropagation();
         overlayPressStartedRef.current =
           e.target === e.currentTarget && (e.button === 0 || e.button === undefined);
       }}
       onClick={(e) => {
+        e.stopPropagation();
         const shouldClose =
           e.target === e.currentTarget && overlayPressStartedRef.current === true;
         overlayPressStartedRef.current = false;
@@ -190,6 +193,7 @@ export function Modal({
 
         {footer && <footer className="bb-modal-footer">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

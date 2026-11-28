@@ -1482,7 +1482,7 @@ export function CharacterTome({
             />
           </div>
 
-          {/* Floating M3 Contextual Action Bar at the bottom of the right tome */}
+          {/* Floating M3 Contextual Action Bar at the bottom of the Left Tome */}
           <MultiSelectBar
             open={multiSelectActive}
             count={multiSelectedIds.length}

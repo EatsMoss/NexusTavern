@@ -6,7 +6,6 @@ import React, {
   useMemo,
   useCallback,
 } from 'react';
-import { createPortal } from 'react-dom';
 import {
   normalizeWheelDeltas,
   computeSmoothWheelZoom,
@@ -344,7 +343,7 @@ export function ImageCropModal({
     : 0;
   const outH = outW ? Math.round(outW / aspectRatio) : 0;
 
-  const modalNode = (
+  return (
     <Modal
       open={open}
       onClose={submitting ? undefined : onCancel}
@@ -479,9 +478,4 @@ export function ImageCropModal({
       </div>
     </Modal>
   );
-
-  if (typeof document !== 'undefined') {
-    return createPortal(modalNode, document.body);
-  }
-  return modalNode;
 }
