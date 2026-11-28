@@ -9,20 +9,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding:
-    20px
-    calc(20px + var(--bb-chat-inset-right, 0px))
-    20px
-    calc(20px + var(--bb-chat-inset-left, 0px));
+  padding: 20px;
   box-sizing: border-box;
   pointer-events: auto;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .bb-scenario-enter--inline {
   position: relative;
   min-height: 380px;
   border-radius: var(--md-sys-shape-corner-lg, 20px);
+  overflow: hidden;
 }
 
 .bb-scenario-enter.is-flying,
@@ -34,13 +31,9 @@
 .bb-scenario-enter__backdrop {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(
-      circle at 50% 44%,
-      color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-background)) 0%,
-      var(--md-sys-color-background) 68%
-    );
+  background: none;
   opacity: 1;
+  pointer-events: none;
   transition: opacity 340ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
@@ -54,8 +47,8 @@
 .bb-scenario-enter__top-track {
   position: absolute;
   top: 12px;
-  left: calc(16px + var(--bb-chat-inset-left, 0px));
-  right: calc(16px + var(--bb-chat-inset-right, 0px));
+  left: 16px;
+  right: 16px;
   z-index: 3;
   display: flex;
   justify-content: center;
@@ -131,16 +124,23 @@
 
 .bb-scenario-enter__halo {
   position: absolute;
-  inset: -54px -68px;
+  inset: -32px -38px;
   background: radial-gradient(
     closest-side,
-    color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent) 0%,
-    color-mix(in srgb, var(--md-sys-color-primary) 11%, transparent) 52%,
-    transparent 100%
+    color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent) 0%,
+    color-mix(in srgb, var(--md-sys-color-primary) 9%, transparent) 42%,
+    color-mix(in srgb, var(--md-sys-color-primary) 3%, transparent) 72%,
+    color-mix(in srgb, var(--md-sys-color-primary) 0%, transparent) 100%
   );
+  filter: blur(12px);
+  transform: translateZ(0);
   opacity: 0;
   animation: bb-scenario-halo-in 420ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) 60ms forwards;
   pointer-events: none;
+}
+
+[data-gpu-mode='low'] .bb-scenario-enter__halo {
+  filter: none;
 }
 
 .bb-scenario-enter.is-flying .bb-scenario-enter__halo {

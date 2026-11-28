@@ -22,6 +22,10 @@
 }
 
 /* --- 1. Virtualized Message Stream Container --- */
+.bb-chat-viewport.is-enter-stage-open {
+  overflow: visible;
+}
+
 .bb-chat-viewport__stage {
   position: relative;
   flex: 1 1 auto;
@@ -31,6 +35,25 @@
   flex-direction: column;
   overflow: hidden;
   contain: layout paint;
+}
+
+.bb-chat-viewport__stage.is-enter-stage-open {
+  overflow: visible;
+  contain: none;
+}
+
+.bb-chat-viewport__stage > .bb-chat-viewport__stream,
+.bb-chat-viewport__stage > .bb-scroll-indicator,
+.bb-chat-viewport__stage > .bb-chat-viewport__jump-bottom {
+  transition: opacity 340ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.bb-chat-viewport__stage.is-enter-stage-concealed > .bb-chat-viewport__stream,
+.bb-chat-viewport__stage.is-enter-stage-concealed > .bb-scroll-indicator,
+.bb-chat-viewport__stage.is-enter-stage-concealed > .bb-chat-viewport__jump-bottom {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
 }
 
 .bb-chat-viewport__stream {

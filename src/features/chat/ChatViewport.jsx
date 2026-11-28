@@ -1280,11 +1280,16 @@ export function ChatViewport({
     : personaAvatarUrl;
   const lastMsgPersonaInitials =
     String(lastMsgPersonaName || 'ME').trim().slice(0, 2).toUpperCase() || 'ME';
+  const isEnterStageConcealingStream =
+    enterStageOpen &&
+    (enterStagePhase === 'entering' || enterStagePhase === 'arming');
 
   return (
     <section
       id="sheld"
       className={`bb-chat-viewport ${timelinesOpen ? 'is-timelines-active' : ''} ${
+        enterStageOpen ? 'is-enter-stage-open' : ''
+      } ${
         isMobile && composerEmojiOpen ? 'is-emoji-tray-open' : ''
       } ${consoleOpen && !timelinesOpen ? 'is-console-open' : ''}`.trim()}
     >
@@ -1341,7 +1346,9 @@ export function ChatViewport({
       )}
 
       <div
-        className="bb-chat-viewport__stage"
+        className={`bb-chat-viewport__stage ${
+          enterStageOpen ? 'is-enter-stage-open' : ''
+        } ${isEnterStageConcealingStream ? 'is-enter-stage-concealed' : ''}`.trim()}
         style={{
           '--bb-chat-inset-left': leftTomeInset > 0 ? `${leftTomeInset}px` : '0px',
           '--bb-chat-inset-right': rightTomeInset > 0 ? `${rightTomeInset}px` : '0px',
