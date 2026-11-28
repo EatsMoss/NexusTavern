@@ -97,7 +97,7 @@ function CharacterCardTileInner({
         />
 
         {showPinBadge && item.pinned && !onTogglePin && (
-          <span className="bb-char-tile__pin" title="Pinned">
+          <span className="bb-char-tile__pin" title="Starred">
             <Icon name="starFilled" size={11} />
           </span>
         )}
@@ -106,8 +106,8 @@ function CharacterCardTileInner({
           <button
             type="button"
             tabIndex={-1}
-            aria-label={item.pinned ? `Unpin ${item.name}` : `Pin ${item.name}`}
-            title={item.pinned ? 'Pinned · click to unpin' : 'Pin card'}
+            aria-label={item.pinned ? `Unstar ${item.name}` : `Star ${item.name}`}
+            title={item.pinned ? 'Starred · click to unstar' : 'Star card'}
             className={`bb-char-tile__pin bb-char-tile__pin--btn ${item.pinned ? 'is-pinned' : ''}`.trim()}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {

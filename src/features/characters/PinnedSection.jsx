@@ -100,6 +100,7 @@ export function PinnedSection({
   isSplitMode = false,
   onResetFilters,
   showHeader = false,
+  headerActions = null,
   selectedId,
   openFolderId,
   multiSelectActive = false,
@@ -164,27 +165,27 @@ export function PinnedSection({
   const emptyMeta = useMemo(() => {
     if (isSplitMode && entityFilter === 'groups' && !entries.some((e) => e.card?.isGroup || (e.items || []).some((m) => m?.isGroup))) {
       return {
-        title: 'No pinned groups yet',
-        desc: 'Pin any group scenario via its ★ badge, ⋮ menu, or by dragging it here.',
+        title: 'No starred groups yet',
+        desc: 'Star any group scenario via its ★ badge, ⋮ menu, or by dragging it here.',
         canReset: false,
       };
     }
     if (isSplitMode && entityFilter === 'tags' && !entries.some((e) => e.type === 'tag-folder')) {
       return {
-        title: 'No pinned tag folders yet',
-        desc: 'Pin any tag folder from the Tags section below for quick access.',
+        title: 'No starred tag folders yet',
+        desc: 'Star any tag folder from the Tags section below for quick access.',
         canReset: false,
       };
     }
     if (isFilteredSubset) {
       return {
-        title: 'No matching pinned items',
-        desc: 'No pinned items match the current search and tag filters.',
+        title: 'No matching starred items',
+        desc: 'No starred items match the current search and tag filters.',
         canReset: true,
       };
     }
     return {
-      title: 'No pinned characters yet',
+      title: 'No starred characters yet',
       desc: 'Star any card, use its ⋮ menu, or drag it here. Drop one card onto another to create a folder.',
       canReset: false,
     };
@@ -204,8 +205,8 @@ export function PinnedSection({
       {showHeader && (
         <div className="bb-char-section-header" ref={resolvedHeaderRef}>
           <span className="bb-char-section-title">
-            <Icon name="pin" size={13} className="bb-char-section-title__icon" />
-            <span>Pinned</span>
+            <Icon name="star" size={13} className="bb-char-section-title__icon" />
+            <span>Starred</span>
             <span className="bb-char-section-count">
               (
               {displayedEntries.length !== entries.length
@@ -214,6 +215,9 @@ export function PinnedSection({
               )
             </span>
           </span>
+          {headerActions && (
+            <div className="bb-char-section-header__actions">{headerActions}</div>
+          )}
         </div>
       )}
 
@@ -389,7 +393,7 @@ export function PinnedSection({
         {displayedEntries.length === 0 && (
           <EmptyState
             compact={showHeader}
-            icon="pin"
+            icon="star"
             title={emptyMeta.title}
             description={emptyMeta.desc}
             actions={

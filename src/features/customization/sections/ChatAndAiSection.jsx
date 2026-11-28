@@ -99,7 +99,7 @@ export function ChatAndAiSection({
   return (
     <>
       {showAnyInput && (
-        <SettingsGroup title="Composer & Input Shortcuts">
+        <SettingsGroup title="Composer & Input Shortcuts" icon="send">
           {show('chat-enter-send') && (
             <SettingsCard
               title="Send Shortcut"
@@ -155,7 +155,7 @@ export function ChatAndAiSection({
       )}
 
       {showAnyStreaming && (
-        <SettingsGroup title="Live Streaming & Audio Feedback">
+        <SettingsGroup title="Live Streaming & Audio Feedback" icon="volumeUp">
           {show('chat-auto-scroll') && (
             <SettingsCard
               title="Auto-Scroll During Streaming"
@@ -221,7 +221,7 @@ export function ChatAndAiSection({
       )}
 
       {showAnyCardDisplay && (
-        <SettingsGroup title="Message Cards, Portraits & Touch">
+        <SettingsGroup title="Message Cards, Portraits & Touch" icon="comments">
           {show('chat-badges') && (
             <SettingsCard
               title="Message Header Badges"
@@ -280,7 +280,7 @@ export function ChatAndAiSection({
       )}
 
       {show('chat-text-hygiene') && (
-        <SettingsGroup title="Text Formatting & Hygiene">
+        <SettingsGroup title="Text Formatting & Hygiene" icon="autoFix">
           <SettingsExpander
             title="Automatic Text Hygiene (ST Formatting)"
             description="Auto-clean stray spaces, excess blank lines, and unclosed Markdown"
@@ -321,7 +321,7 @@ export function ChatAndAiSection({
       )}
 
       {show('ai-reasoning') && (
-        <SettingsGroup title="Chain-of-Thought Reasoning">
+        <SettingsGroup title="Chain-of-Thought Reasoning" icon="lightbulb">
           <SettingsExpander
             title="Chain-of-Thought (<think>)"
             description="Extract inline <think> / <reasoning> tags into a collapsible pill"
@@ -361,7 +361,7 @@ export function ChatAndAiSection({
       )}
 
       {show('ai-card-context') && (
-        <SettingsGroup title="Character Card Context Overrides">
+        <SettingsGroup title="Character Card Context Overrides" icon="bookOpen">
           <SettingsCard
             title="Example Dialogues"
             description="Gradual push-out, always keep in context, or strip completely"
@@ -393,7 +393,7 @@ export function ChatAndAiSection({
       )}
 
       {show('ai-prompt-caching') && (
-        <SettingsGroup title="LLM Prompt Caching (Token Saver)">
+        <SettingsGroup title="LLM Prompt Caching (Token Saver)" icon="bolt">
           <SettingsExpander
             title="Ephemeral Prompt Caching"
               description="Saves up to 90% input cost on Anthropic & Claude via OpenRouter"

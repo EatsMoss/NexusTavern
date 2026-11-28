@@ -33,6 +33,7 @@ export function TagPicker({
   onCreateTag,
   externalQuery = '',
   compact = false,
+  inline = false,
   hideTrigger = false,
   mobileSheet = true,
   open: controlledOpen,
@@ -80,9 +81,12 @@ export function TagPicker({
     if (!anchor || typeof window === 'undefined') return;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const wideHost = anchor.closest('.bb-char-tome__top-chrome, .bb-char-tome__search-bar');
+    const wideHost = anchor.closest(
+      '.bb-char-tome__top-chrome, .bb-char-tome__search-bar, .bb-m3-search',
+    );
+    const searchFieldHost = anchor.closest('.bb-m3-search__field');
     const hostRect = (wideHost || anchor).getBoundingClientRect();
-    const triggerRect = anchor.getBoundingClientRect();
+    const triggerRect = (searchFieldHost || anchor).getBoundingClientRect();
 
     let width = Math.max(Math.round(hostRect.width), compact ? 304 : Math.round(triggerRect.width));
     width = Math.min(width, vw - 16);
@@ -281,13 +285,19 @@ export function TagPicker({
             disabled={disabled}
             aria-haspopup="dialog"
             aria-expanded={isOpen}
+            aria-label="Filter by tags"
             title="Filter by tags (+ OR / AND / − NOT)"
-            className={`bb-tag-picker__icon-trigger ${isOpen ? 'is-open' : ''} ${
-              activeCount > 0 ? 'has-active' : ''
-            }`.trim()}
+            className={[
+              'bb-tag-picker__icon-trigger',
+              inline ? 'bb-tag-picker__icon-trigger--inline' : '',
+              isOpen ? 'is-open' : '',
+              activeCount > 0 ? 'has-active' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             onClick={() => setIsOpen((v) => !v)}
           >
-            <Icon name="tags" size={14} />
+            <Icon name="tags" size={inline ? 13 : 14} />
             {activeCount > 0 && <span className="bb-tag-picker__badge">{activeCount}</span>}
           </button>
         ) : (

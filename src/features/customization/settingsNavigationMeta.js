@@ -29,7 +29,7 @@ export const SETTINGS_SCREEN_META = {
     id: 'ai-context-reasoning',
     title: 'AI Context & Reasoning',
     subtitle: 'Chain-of-Thought (<think>), prompt caching & character card context',
-    icon: 'brain',
+    icon: 'lightbulb',
   },
   'system-network-backup': {
     id: 'system-network-backup',

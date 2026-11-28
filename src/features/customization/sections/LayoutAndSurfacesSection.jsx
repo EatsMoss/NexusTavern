@@ -35,7 +35,7 @@ export function LayoutAndSurfacesSection({
   return (
     <>
       {showAnyColumn && (
-        <SettingsGroup title="Reading Column & Message Glass">
+        <SettingsGroup title="Reading Column & Message Glass" icon="layers">
           {show('stage-column-width') && (
             <Slider
               variant="row"
@@ -94,7 +94,7 @@ export function LayoutAndSurfacesSection({
       )}
 
       {show('stage-tomes-glass') && (
-        <SettingsGroup title="Side Tomes & Panels">
+        <SettingsGroup title="Side Tomes & Panels" icon="book">
           <Slider
             variant="row"
             label="Side Tome Opacity"
@@ -147,7 +147,7 @@ export function LayoutAndSurfacesSection({
       )}
 
       {showAnyAtmosphere && (
-        <SettingsGroup title="Stage Atmosphere & Shaders">
+        <SettingsGroup title="Stage Atmosphere & Shaders" icon="sparkles">
           {show('stage-ambient-lights') && (
             <AmbientStageLightsExpander
               config={config}

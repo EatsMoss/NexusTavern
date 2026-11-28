@@ -72,7 +72,7 @@ export function ColorSchemeSection({
   return (
     <>
       {showBasePalette && (
-        <SettingsGroup title="Mode, Harmony & Seed Colors">
+        <SettingsGroup title="Mode, Harmony & Seed Colors" icon="eyedropper">
           {show('theme-mode') && (
             <SettingsCard
               title="Appearance Mode"
@@ -177,7 +177,7 @@ export function ColorSchemeSection({
       )}
 
       {showAdvancedOverrides && (
-        <SettingsGroup title="Advanced Color Overrides">
+        <SettingsGroup title="Advanced Color Overrides" icon="sliders">
           {show('theme-surface-slots') && (
             <SettingsExpander
               title="Fine-Tune 7 Derived Surface Slots"

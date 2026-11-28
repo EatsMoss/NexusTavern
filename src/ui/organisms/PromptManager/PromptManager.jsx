@@ -1090,7 +1090,7 @@ export function PromptManager({
             <span className="bb-pm-emoji-slot" aria-hidden={!isChatHistory}>
               {isChatHistory ? (
                 <Icon
-                  name="chatLock"
+                  name="chatHistory"
                   size={16}
                   className="bb-pm-chat-lock-icon"
                 />
@@ -1745,7 +1745,7 @@ export function PromptManager({
                   <>
                     <span className="bb-pm-emoji-slot" aria-hidden="true">
                       {dragState.node.prompt?.identifier === 'chatHistory' ? (
-                        <Icon name="chatLock" size={15} className="bb-pm-chat-lock-icon" />
+                        <Icon name="chatHistory" size={15} className="bb-pm-chat-lock-icon" />
                       ) : dragState.node.prompt?.bb_icon ? (
                         <span className="bb-pm-emoji">{dragState.node.prompt.bb_icon}</span>
                       ) : null}

@@ -1,6 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import {
   Button,
+  Icon,
   ToggleGroup,
   PopoverSheet,
   IconToggleButton,
@@ -16,6 +17,153 @@ import {
 import { useVirtualWindow } from '@core/hooks/useVirtualWindow.js';
 import { filterCards, sortCards, countCardsByTag } from './tagFilters.js';
 import './CharacterGallery.css';
+
+export function CharacterGalleryHeaderActions({
+  gallery,
+  isSplitMode = false,
+  canSplitView = false,
+  multiSelectActive = false,
+  onToggleMultiSelectMode,
+}) {
+  const {
+    cardSizePreset = 'big',
+    setCardSizePreset,
+    layoutMode = 'grid',
+    setLayoutMode,
+    sortMode,
+    setSortMode,
+    entityFilter,
+  } = gallery || {};
+
+  const isPinnedMode = !isSplitMode && entityFilter === 'pinned';
+  const supportsListMode = entityFilter === 'scenarios' || entityFilter === 'groups';
+  const isListMode = layoutMode === 'list' && supportsListMode;
+
+  return (
+    <div className="bb-char-gallery__header-actions">
+      {entityFilter !== 'tags' && onToggleMultiSelectMode && (
+        <IconToggleButton
+          variant="ghost"
+          size="sm"
+          icon="selectAll"
+          active={multiSelectActive}
+          label={multiSelectActive ? 'Exit multi-select' : 'Select multiple'}
+          tooltip={
+            multiSelectActive
+              ? 'Exit multi-select mode'
+              : 'Select multiple cards'
+          }
+          onToggle={() => onToggleMultiSelectMode(!multiSelectActive)}
+        />
+      )}
+
+      <PopoverSheet
+        icon="sliders"
+        size="sm"
+        ghostTrigger
+        align="right"
+        title="View & Sort"
+        width={224}
+        popoverClassName="bb-char-gallery__view-popover"
+        activeIndicator={
+          (!isPinnedMode && sortMode !== 'recent') ||
+          isListMode ||
+          cardSizePreset !== 'big' ||
+          isSplitMode
+        }
+      >
+        {supportsListMode && (
+          <div className="bb-popover-sheet__section">
+            <div className="bb-popover-sheet__label">
+              <span>Display</span>
+            </div>
+            <ToggleGroup
+              size="sm"
+              value={isListMode ? 'list' : 'grid'}
+              onChange={setLayoutMode}
+              title="Display mode"
+              className="bb-char-gallery__popover-toggle"
+              options={[
+                { value: 'grid', icon: 'gridView', label: 'Cards', title: 'Cards grid' },
+                { value: 'list', icon: 'bars', label: 'List', title: 'Compact list' },
+              ]}
+            />
+          </div>
+        )}
+
+        {!isPinnedMode && (
+          <div className="bb-popover-sheet__section">
+            <div className="bb-popover-sheet__label">
+              <span>Sort By</span>
+            </div>
+            <ToggleGroup
+              size="sm"
+              value={sortMode}
+              onChange={setSortMode}
+              title="Sort order"
+              className="bb-char-gallery__popover-toggle"
+              options={[
+                { value: 'recent', label: 'Recent', title: 'Sort by recent activity' },
+                { value: 'az', label: 'A–Z', title: 'Sort alphabetically (A–Z)' },
+              ]}
+            />
+          </div>
+        )}
+
+        <div className="bb-popover-sheet__section">
+          <div className="bb-popover-sheet__label">
+            <span>Card Size</span>
+          </div>
+          <ToggleGroup
+            size="sm"
+            value={cardSizePreset}
+            onChange={(nextPreset) => {
+              setCardSizePreset?.(nextPreset);
+              if (isListMode) {
+                setLayoutMode?.('grid');
+              }
+            }}
+            title="Card size"
+            className="bb-char-gallery__popover-toggle"
+            options={[
+              { value: 'small', label: 'Small', title: 'Small cards' },
+              { value: 'medium', label: 'Medium', title: 'Medium cards' },
+              { value: 'big', label: 'Big', title: 'Big cards (default)' },
+            ]}
+          />
+        </div>
+
+        {canSplitView && gallery?.setSplitView && (
+          <div className="bb-popover-sheet__section">
+            <div className="bb-popover-sheet__label">
+              <span>Layout</span>
+            </div>
+            <ToggleGroup
+              size="sm"
+              value={isSplitMode ? 'split' : 'unified'}
+              onChange={(nextMode) => gallery.setSplitView(nextMode === 'split')}
+              title="Starred section layout"
+              className="bb-char-gallery__popover-toggle"
+              options={[
+                {
+                  value: 'unified',
+                  label: 'Unified',
+                  title: 'Single scroll with Starred tab',
+                },
+                {
+                  value: 'split',
+                  icon: 'splitRows',
+                  label: 'Split Starred',
+                  title: 'Show Starred above All simultaneously',
+                },
+              ]}
+            />
+          </div>
+        )}
+      </PopoverSheet>
+    </div>
+  );
+}
 
 /**
  * NexusTavern — character gallery section (All / Groups / Tags / Pinned).
@@ -68,12 +216,8 @@ export function CharacterGallery({
     query,
     chipState,
     activeChipIds,
-    cardSizePreset = 'big',
-    setCardSizePreset,
     layoutMode = 'grid',
-    setLayoutMode,
     sortMode,
-    setSortMode,
     entityFilter,
     gridStyle: galleryGridStyle,
   } = gallery;
@@ -244,12 +388,19 @@ export function CharacterGallery({
         ? groups.length
         : cards.length;
   const sectionLabel = isPinnedMode
-    ? 'Pinned'
+    ? 'Starred'
     : entityFilter === 'tags'
       ? 'Tags'
       : entityFilter === 'groups'
         ? 'Groups'
         : 'All';
+  const sectionIcon = isPinnedMode
+    ? 'star'
+    : entityFilter === 'tags'
+      ? 'tags'
+      : entityFilter === 'groups'
+        ? 'users'
+        : 'gridView';
   const countReadout =
     totalShown !== baseCount ? `${totalShown} / ${baseCount}` : `${baseCount}`;
   const isFilteredSubset = totalShown !== baseCount;
@@ -268,6 +419,11 @@ export function CharacterGallery({
           <div className="bb-char-gallery__section-meta">
             {isSplitMode ? (
               <span className="bb-char-gallery__section-title">
+                <Icon
+                  name={sectionIcon}
+                  size={13}
+                  className="bb-char-gallery__section-title-icon"
+                />
                 <span>{sectionLabel}</span>
                 <span className="bb-char-gallery__section-count">({countReadout})</span>
               </span>
@@ -285,140 +441,15 @@ export function CharacterGallery({
             )}
           </div>
 
-          <div className="bb-char-gallery__header-actions">
-            {entityFilter !== 'groups' && entityFilter !== 'tags' && onTriggerImportFiles && (
-              <IconToggleButton
-                variant="ghost"
-                size="sm"
-                icon="fileImport"
-                active={false}
-                label="Import cards"
-                tooltip="Import cards (.png / .json)"
-                onToggle={() => onTriggerImportFiles()}
-              />
-            )}
-
-            {entityFilter !== 'tags' && onToggleMultiSelectMode && (
-              <IconToggleButton
-                variant="ghost"
-                size="sm"
-                icon="selectAll"
-                active={multiSelectActive}
-                label={multiSelectActive ? 'Exit multi-select' : 'Select multiple'}
-                tooltip={
-                  multiSelectActive
-                    ? 'Exit multi-select mode'
-                    : 'Select multiple cards'
-                }
-                onToggle={() => onToggleMultiSelectMode(!multiSelectActive)}
-              />
-            )}
-
-            <PopoverSheet
-              icon="sliders"
-              size="sm"
-              ghostTrigger
-              align="right"
-              title="View & Sort"
-              width={224}
-              popoverClassName="bb-char-gallery__view-popover"
-              activeIndicator={
-                (!isPinnedMode && sortMode !== 'recent') ||
-                isListMode ||
-                cardSizePreset !== 'big' ||
-                isSplitMode
-              }
-            >
-              {supportsListMode && (
-                <div className="bb-popover-sheet__section">
-                  <div className="bb-popover-sheet__label">
-                    <span>Display</span>
-                  </div>
-                  <ToggleGroup
-                    size="sm"
-                    value={isListMode ? 'list' : 'grid'}
-                    onChange={setLayoutMode}
-                    title="Display mode"
-                    className="bb-char-gallery__popover-toggle"
-                    options={[
-                      { value: 'grid', icon: 'gridView', label: 'Cards', title: 'Cards grid' },
-                      { value: 'list', icon: 'bars', label: 'List', title: 'Compact list' },
-                    ]}
-                  />
-                </div>
-              )}
-
-              {!isPinnedMode && (
-                <div className="bb-popover-sheet__section">
-                  <div className="bb-popover-sheet__label">
-                    <span>Sort By</span>
-                  </div>
-                  <ToggleGroup
-                    size="sm"
-                    value={sortMode}
-                    onChange={setSortMode}
-                    title="Sort order"
-                    className="bb-char-gallery__popover-toggle"
-                    options={[
-                      { value: 'recent', label: 'Recent', title: 'Sort by recent activity' },
-                      { value: 'az', label: 'A–Z', title: 'Sort alphabetically (A–Z)' },
-                    ]}
-                  />
-                </div>
-              )}
-
-              <div className="bb-popover-sheet__section">
-                <div className="bb-popover-sheet__label">
-                  <span>Card Size</span>
-                </div>
-                <ToggleGroup
-                  size="sm"
-                  value={cardSizePreset}
-                  onChange={(nextPreset) => {
-                    setCardSizePreset?.(nextPreset);
-                    if (isListMode) {
-                      setLayoutMode?.('grid');
-                    }
-                  }}
-                  title="Card size"
-                  className="bb-char-gallery__popover-toggle"
-                  options={[
-                    { value: 'small', label: 'Small', title: 'Small cards' },
-                    { value: 'medium', label: 'Medium', title: 'Medium cards' },
-                    { value: 'big', label: 'Big', title: 'Big cards (default)' },
-                  ]}
-                />
-              </div>
-
-              {canSplitView && gallery?.setSplitView && (
-                <div className="bb-popover-sheet__section">
-                  <div className="bb-popover-sheet__label">
-                    <span>Layout</span>
-                  </div>
-                  <ToggleGroup
-                    size="sm"
-                    value={isSplitMode ? 'split' : 'unified'}
-                    onChange={(nextMode) => gallery.setSplitView(nextMode === 'split')}
-                    title="Pinned section layout"
-                    className="bb-char-gallery__popover-toggle"
-                    options={[
-                      {
-                        value: 'unified',
-                        label: 'Unified',
-                        title: 'Single scroll with Pinned tab',
-                      },
-                      {
-                        value: 'split',
-                        icon: 'splitRows',
-                        label: 'Split Pinned',
-                        title: 'Show Pinned above All simultaneously',
-                      },
-                    ]}
-                  />
-                </div>
-              )}
-            </PopoverSheet>
-          </div>
+          {!isSplitMode && (
+            <CharacterGalleryHeaderActions
+              gallery={gallery}
+              isSplitMode={isSplitMode}
+              canSplitView={canSplitView}
+              multiSelectActive={multiSelectActive}
+              onToggleMultiSelectMode={onToggleMultiSelectMode}
+            />
+          )}
         </div>
       </div>
 

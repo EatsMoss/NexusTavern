@@ -101,6 +101,7 @@ export function SearchInput({
   onClear,
   placeholder = 'Search...',
   size = 'md', // 'sm' (28px, popovers) | 'md' (32px, panels)
+  trailing = null,
   className = '',
   inputClassName = '',
   autoFocus = false,
@@ -119,8 +120,21 @@ export function SearchInput({
     else if (inputRef) inputRef.current = node;
   };
 
+  const hasClear = Boolean(value);
+  const hasTrailing = Boolean(trailing);
+
   return (
-    <div className={`bb-m3-search bb-m3-search--${size} ${className}`.trim()}>
+    <div
+      className={[
+        'bb-m3-search',
+        `bb-m3-search--${size}`,
+        hasClear ? 'bb-m3-search--has-clear' : '',
+        hasTrailing ? 'bb-m3-search--has-trailing' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <div className="bb-m3-search__field">
         <Icon name="search" size={size === 'sm' ? 14 : 17} className="bb-m3-search__icon" />
         <input
@@ -132,19 +146,24 @@ export function SearchInput({
           className={`bb-m3-input ${inputClassName}`.trim()}
           {...rest}
         />
-        {value && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            className="bb-m3-search__clear"
-            onClick={() => {
-              onChange?.('');
-              onClear?.();
-              innerRef.current?.focus();
-            }}
-          >
-            <Icon name="close" size={14} />
-          </button>
+        {(hasClear || hasTrailing) && (
+          <div className="bb-m3-search__actions">
+            {hasClear && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                className="bb-m3-search__clear"
+                onClick={() => {
+                  onChange?.('');
+                  onClear?.();
+                  innerRef.current?.focus();
+                }}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            )}
+            {trailing}
+          </div>
         )}
       </div>
     </div>

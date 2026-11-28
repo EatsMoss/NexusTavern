@@ -40,6 +40,21 @@
   padding: 0 9px;
 }
 
+.bb-tag-picker__icon-trigger--inline {
+  height: calc(var(--bb-control-height-md) - 8px);
+  min-width: calc(var(--bb-control-height-md) - 8px);
+  background-color: transparent;
+}
+
+.bb-tag-picker__icon-trigger--inline.has-active {
+  padding: 0 7px;
+}
+
+.bb-tag-picker__icon-trigger--inline:hover:not(:disabled) {
+  background-color: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
+  color: var(--bb-ink-heading);
+}
+
 .bb-tag-picker__icon-trigger:hover:not(:disabled) {
   background-color: var(--bb-btn-flat-hover-bg, var(--bb-page-input-hover));
   border-color: transparent;

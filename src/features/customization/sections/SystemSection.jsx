@@ -135,7 +135,7 @@ export function SystemSection({
   return (
     <>
       {showAnyNetwork && (
-        <SettingsGroup title="Network, Remote Access & Startup">
+        <SettingsGroup title="Network, Remote Access & Startup" icon="wifi">
           {show('sys-network') && (
             <>
               {onOpenQrModal && (
@@ -316,7 +316,7 @@ export function SystemSection({
       )}
 
       {showAnyPerformance && (
-        <SettingsGroup title="Performance, History Load & Privacy">
+        <SettingsGroup title="Performance, History Load & Privacy" icon="gauge">
           {show('sys-low-gpu') && (
             <SettingsCard
               title="Low-GPU Mode"
@@ -368,7 +368,7 @@ export function SystemSection({
       )}
 
       {showAnyBackupReset && (
-        <SettingsGroup title="Backup, Onboarding & Reset">
+        <SettingsGroup title="Backup, Onboarding & Reset" icon="database">
           {show('sys-backup') && (
             <>
               <SettingsCard

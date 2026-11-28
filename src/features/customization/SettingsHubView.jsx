@@ -65,7 +65,7 @@ export function SettingsHubView({
 
   return (
     <div className="bb-settings-hub">
-      <SettingsGroup title="Appearance">
+      <SettingsGroup title="Appearance" icon="palette">
         <ModuleNavCard
           icon="palette"
           title="Themes & Color Palette"
@@ -84,7 +84,7 @@ export function SettingsHubView({
         />
       </SettingsGroup>
 
-      <SettingsGroup title="Chat, AI & System">
+      <SettingsGroup title="Chat, AI & System" icon="sliders">
         <ModuleNavCard
           icon="comments"
           title="Chat Experience"
@@ -94,7 +94,7 @@ export function SettingsHubView({
         />
 
         <ModuleNavCard
-          icon="brain"
+          icon="lightbulb"
           title="AI Context & Reasoning"
           badge={aiBadge}
           badgeTone={cache.enabled ? 'saved' : ai.reasoningAutoParse ? 'active' : 'neutral'}

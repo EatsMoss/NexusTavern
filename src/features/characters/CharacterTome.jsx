@@ -14,6 +14,7 @@ import {
   Button,
   Input,
   SearchInput,
+  IconToggleButton,
   TagChip,
   TagPicker,
   FilterChipStrip,
@@ -23,7 +24,7 @@ import {
 } from '@ui/index.js';
 import { PinnedSection } from './PinnedSection.jsx';
 import { FolderPopover } from './FolderPopover.jsx';
-import { CharacterGallery } from './CharacterGallery.jsx';
+import { CharacterGallery, CharacterGalleryHeaderActions } from './CharacterGallery.jsx';
 import { sortCards, countCardsByTag, filterPinnedEntries, TAG_MODES } from './tagFilters.js';
 import { usePinnedSplit } from './usePinnedSplit.js';
 import './CharacterTome.css';
@@ -1116,6 +1117,17 @@ export function CharacterTome({
       isSplitMode={isSplitMode}
       onResetFilters={handleResetSearchAndFilters}
       showHeader={isSplitMode}
+      headerActions={
+        isSplitMode ? (
+          <CharacterGalleryHeaderActions
+            gallery={gallery}
+            isSplitMode={isSplitMode}
+            canSplitView={canSplitView}
+            multiSelectActive={multiSelectActive}
+            onToggleMultiSelectMode={onToggleMultiSelectMode}
+          />
+        ) : null
+      }
       selectedId={selectedCardId}
       openFolderId={pinnedLayout?.openFolderId || null}
       multiSelectActive={multiSelectActive}
@@ -1187,27 +1199,44 @@ export function CharacterTome({
                   : gallery.entityFilter === 'groups'
                     ? 'Search groups...'
                     : isPinnedMode
-                      ? 'Search pinned...'
+                      ? 'Search starred...'
                       : 'Search characters...'
               }
+              trailing={
+                supportsTagFilter ? (
+                  <TagPicker
+                    compact
+                    inline
+                    open={tagPickerOpen}
+                    onOpenChange={setTagPickerOpen}
+                    tags={pickerTags}
+                    chipState={gallery.chipState}
+                    selectedIds={gallery.activeChipIds}
+                    onSelectMode={gallery.setTagChipMode}
+                    onToggleTag={(id) =>
+                      gallery.chipState[id] ? gallery.removeTagChip(id) : gallery.toggleTagChip(id)
+                    }
+                    onClearAll={gallery.clearTagChips}
+                    onCreateTag={onCreateTag}
+                  />
+                ) : null
+              }
             />
-            {supportsTagFilter && (
-              <TagPicker
-                compact
-                open={tagPickerOpen}
-                onOpenChange={setTagPickerOpen}
-                tags={pickerTags}
-                chipState={gallery.chipState}
-                selectedIds={gallery.activeChipIds}
-                onSelectMode={gallery.setTagChipMode}
-                onToggleTag={(id) =>
-                  gallery.chipState[id] ? gallery.removeTagChip(id) : gallery.toggleTagChip(id)
-                }
-                onClearAll={gallery.clearTagChips}
-                onCreateTag={onCreateTag}
+          </div>
+
+          {gallery.entityFilter !== 'groups' &&
+            gallery.entityFilter !== 'tags' &&
+            onDropImportFiles && (
+              <IconToggleButton
+                variant="tonal"
+                size="md"
+                icon="fileImport"
+                active={false}
+                label="Import cards"
+                tooltip="Import cards (.png / .json)"
+                onToggle={() => importFileInputRef.current?.click()}
               />
             )}
-          </div>
 
           {gallery.entityFilter === 'tags' && onCreateTag ? (
             <Button
@@ -1294,8 +1323,8 @@ export function CharacterTome({
             },
             !isSplitMode && {
               id: 'pinned',
-              label: 'Pinned',
-              icon: 'pin',
+              label: 'Starred',
+              icon: 'star',
               count: filteredPinnedEntries.length,
               highlighted: pinnedDropHovered,
               dataAttrs: { 'data-bb-pin-drop-tab': 'true' },
@@ -1384,11 +1413,11 @@ export function CharacterTome({
               role="separator"
               tabIndex={0}
               aria-orientation="horizontal"
-              aria-label="Resize Pinned section"
+              aria-label="Resize Starred section"
               aria-valuemin={Math.round(layout.minPinnedH || 0)}
               aria-valuemax={Math.round(layout.maxPinnedH || 0)}
               aria-valuenow={Math.round(layout.pinnedH || 0)}
-              title="Drag or use ↑ / ↓ keys to resize Pinned (double-click or Home to reset)"
+              title="Drag or use ↑ / ↓ keys to resize Starred (double-click or Home to reset)"
               onPointerDown={handleSplitterPointerDown}
               onDoubleClick={resetSplit}
               onKeyDown={(e) => {

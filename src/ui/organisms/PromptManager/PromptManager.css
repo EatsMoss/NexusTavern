@@ -417,7 +417,8 @@
 }
 
 .bb-pm-extension-icon {
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+  color: var(--bb-ink-muted);
+  opacity: 0.9;
   flex-shrink: 0;
 }
 

@@ -128,7 +128,7 @@ export function TypographyAndCssSection({
   return (
     <>
       {(showFontScale || showFontFamilies) && (
-        <SettingsGroup title="Typography & Fonts">
+        <SettingsGroup title="Typography & Fonts" icon="font">
           {showFontScale && (
             <Slider
               variant="row"
@@ -274,7 +274,7 @@ export function TypographyAndCssSection({
       )}
 
       {show('stage-custom-css') && (
-        <SettingsGroup title="Advanced Stylesheet">
+        <SettingsGroup title="Advanced Stylesheet" icon="code">
           <SettingsExpander
             title="Custom CSS"
             description="Toggle off anytime to troubleshoot layout without losing your stylesheet"

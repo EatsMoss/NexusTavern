@@ -1640,8 +1640,8 @@ export function useScenarioWorkspace({
         },
         {
           id: 'toggle-pin',
-          label: isPinned ? 'Unpin' : 'Pin to Pinned',
-          icon: 'pin',
+          label: isPinned ? 'Unstar' : 'Add to Starred',
+          icon: 'star',
           onClick: () => {
             if (isPinned) {
               pinnedLayout.bulkUnpinCards([card.id]);
@@ -2140,11 +2140,11 @@ export function useScenarioWorkspace({
     () => [
       {
         id: 'pin',
-        label: allSelectedArePinned ? 'Unpin' : 'Pin',
-        icon: 'pin',
+        label: allSelectedArePinned ? 'Unstar' : 'Star',
+        icon: 'star',
         title: allSelectedArePinned
-          ? 'Unpin selected scenarios from Pinned'
-          : 'Pin selected scenarios into Pinned',
+          ? 'Remove selected scenarios from Starred'
+          : 'Add selected scenarios to Starred',
         onClick: handleBulkPinToggle,
       },
       {
@@ -2226,8 +2226,8 @@ export function useScenarioWorkspace({
       return [
         {
           id: 'pin-tag-folder',
-          label: isTagPinned ? 'Unpin folder' : 'Pin to Pinned',
-          icon: 'pin',
+          label: isTagPinned ? 'Unstar folder' : 'Add to Starred',
+          icon: 'star',
           onClick: () => {
             if (isTagPinned) {
               pinnedLayout.unpinTagFolder(tid);
@@ -2294,8 +2294,8 @@ export function useScenarioWorkspace({
           },
           {
             id: 'unpin-tag-folder',
-            label: 'Unpin folder',
-            icon: 'pin',
+            label: 'Unstar folder',
+            icon: 'star',
             onClick: () => pinnedLayout.unpinTagFolder(tid),
           },
           {
