@@ -1,10 +1,15 @@
 import React, { useMemo } from 'react';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
-import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Slider } from '../../molecules/Slider/Slider.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
-import { FolderCard } from '../../molecules/FolderCard/FolderCard.jsx';
+import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
+import {
+  SettingsGroup,
+  SettingsCard,
+  SettingsExpander,
+  SettingsSubRow,
+} from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { YamlCodeField } from '../../molecules/YamlCodeField/YamlCodeField.jsx';
 import { resolveModelCapabilities } from '@core/models/modelCapabilities.js';
 import {
@@ -88,6 +93,22 @@ function getReasoningEffortHint(caps) {
   return 'Constrains reasoning depth (low / medium / high; min & max map per provider). Auto omits explicit effort.';
 }
 
+function formatCompactContextTokens(rawTokens) {
+  const num = Math.max(0, Math.round(Number(rawTokens) || 0));
+  if (num >= 1000000) {
+    const m = num / 1000000;
+    return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  if (num >= 1024 && num % 1024 === 0) {
+    return `${Math.round(num / 1024)}k`;
+  }
+  if (num >= 1000) {
+    const k = num / 1000;
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+  }
+  return String(num);
+}
+
 export function PresetSamplersCard({
   oaiData = {},
   patchOaiField,
@@ -131,25 +152,42 @@ export function PresetSamplersCard({
       ? 'flex'
       : 'standard';
 
-  const samplersSubtitle = 'Context, length & model parameters';
+  const contextTokens = Math.min(2000000, Number(oaiData.openai_max_context ?? 16384));
+  const maxReplyTokens = Math.min(256000, Number(oaiData.openai_max_tokens ?? 1000));
+  const tempValue = Math.min(caps.maxTemperature, Number(oaiData.temperature ?? 1));
+  const formattedTemp = Number.isFinite(tempValue)
+    ? tempValue.toFixed(2).replace(/\.?0+$/, '')
+    : '1';
+
+  const summaryBadgeText = caps.samplers.temperature
+    ? `${formatCompactContextTokens(contextTokens)} ctx · T ${formattedTemp}`
+    : `${formatCompactContextTokens(contextTokens)} ctx · ${formatCompactContextTokens(maxReplyTokens)} out`;
 
   return (
-    <FolderCard
-      title="Samplers"
-      subtitle={samplersSubtitle}
-      icon="sliders"
+    <SettingsExpander
+      title="Samplers & Context"
+      description="Context window, response length & model parameters"
       defaultOpen={defaultOpen}
+      badge={
+        <Badge variant="neutral" size="sm" mono>
+          {summaryBadgeText}
+        </Badge>
+      }
     >
       {oaiData._nexus_has_proxy_password && (
-        <div className="bb-samplers-security-note">
-          Zero-Trust Protected: preset contains embedded <code>proxy_password</code> (
-          <strong>{oaiData._nexus_proxy_password_masked}</strong>).
-        </div>
+        <SettingsSubRow>
+          <div className="bb-samplers-security-note">
+            Zero-Trust Protected: preset contains embedded <code>proxy_password</code> (
+            <strong>{oaiData._nexus_proxy_password_masked}</strong>).
+          </div>
+        </SettingsSubRow>
       )}
 
       <Slider
+        variant="row"
         label="Context Size (Tokens)"
-        value={Math.min(2000000, Number(oaiData.openai_max_context ?? 16384))}
+        description="Maximum prompt + completion context window"
+        value={contextTokens}
         min={512}
         max={2000000}
         inputMax={2000000}
@@ -164,8 +202,10 @@ export function PresetSamplersCard({
         }
       />
       <Slider
+        variant="row"
         label="Max Response Length (Tokens)"
-        value={Math.min(256000, Number(oaiData.openai_max_tokens ?? 1000))}
+        description="Maximum tokens generated per AI reply"
+        value={maxReplyTokens}
         min={32}
         max={256000}
         inputMax={256000}
@@ -180,30 +220,37 @@ export function PresetSamplersCard({
         }
       />
       {caps.samplers.service_tier && (
-        <Dropdown
-          label="Gemini Service Tier"
-          hint="Flex cuts input, thinking & output token costs by 50% using queued capacity (up to 1–10 min wait; works alongside implicit context caching)."
-          options={GEMINI_SERVICE_TIER_OPTIONS}
-          value={activeGeminiServiceTier}
-          searchable={false}
-          allowStars={false}
-          onChange={(val) => patchOaiField?.({ gemini_service_tier: val })}
-        />
+        <SettingsSubRow
+          title="Gemini Service Tier"
+          description="Flex cuts input, thinking & output token costs by 50% using queued capacity (1–10 min max wait)"
+        >
+          <Dropdown
+            options={GEMINI_SERVICE_TIER_OPTIONS}
+            value={activeGeminiServiceTier}
+            searchable={false}
+            allowStars={false}
+            onChange={(val) => patchOaiField?.({ gemini_service_tier: val })}
+          />
+        </SettingsSubRow>
       )}
       {!caps.samplers.temperature &&
         !caps.samplers.top_p &&
         !caps.samplers.top_k &&
         !caps.samplers.frequency_penalty && (
-          <div className="bb-samplers-managed-note">
-            <strong>{caps.familyLabel}</strong> manages sampling internally and does not accept
-            manual temperature or penalty parameters.
-          </div>
+          <SettingsSubRow>
+            <div className="bb-samplers-managed-note">
+              <strong>{caps.familyLabel}</strong> manages sampling internally and does not accept
+              manual temperature or penalty parameters.
+            </div>
+          </SettingsSubRow>
         )}
 
         {caps.samplers.temperature && (
           <Slider
+            variant="row"
             label="Temperature"
-            value={Math.min(caps.maxTemperature, Number(oaiData.temperature ?? 1))}
+            description="Randomness and creativity of token sampling"
+            value={tempValue}
             min={0}
             max={caps.maxTemperature}
             step={0.01}
@@ -213,7 +260,9 @@ export function PresetSamplersCard({
         )}
         {caps.samplers.top_p && (
           <Slider
+            variant="row"
             label="Top P"
+            description="Nucleus sampling cumulative probability threshold"
             value={Number(oaiData.top_p ?? 1)}
             min={0}
             max={1}
@@ -224,7 +273,9 @@ export function PresetSamplersCard({
         )}
         {caps.samplers.top_k && (
           <Slider
+            variant="row"
             label="Top K"
+            description="Limit sampling pool to top K most likely tokens (0 = off)"
             value={Number(oaiData.top_k ?? 0)}
             min={0}
             max={500}
@@ -235,7 +286,9 @@ export function PresetSamplersCard({
         )}
         {caps.samplers.min_p && (
           <Slider
+            variant="row"
             label="Min P"
+            description="Minimum token probability relative to most likely token"
             value={Number(oaiData.min_p ?? 0)}
             min={0}
             max={1}
@@ -246,7 +299,9 @@ export function PresetSamplersCard({
         )}
         {caps.samplers.top_a && (
           <Slider
+            variant="row"
             label="Top A"
+            description="Dynamic threshold based on squared top token probability"
             value={Number(oaiData.top_a ?? 0)}
             min={0}
             max={1}
@@ -257,7 +312,9 @@ export function PresetSamplersCard({
         )}
         {caps.samplers.frequency_penalty && (
           <Slider
+            variant="row"
             label="Frequency Penalty"
+            description="Penalize tokens proportional to how often they appear"
             value={Number(oaiData.frequency_penalty ?? 0)}
             min={-2}
             max={2}
@@ -268,7 +325,9 @@ export function PresetSamplersCard({
         )}
         {caps.samplers.presence_penalty && (
           <Slider
+            variant="row"
             label="Presence Penalty"
+            description="Penalize tokens that have appeared at least once"
             value={Number(oaiData.presence_penalty ?? 0)}
             min={-2}
             max={2}
@@ -279,7 +338,9 @@ export function PresetSamplersCard({
         )}
         {caps.samplers.repetition_penalty && (
           <Slider
+            variant="row"
             label="Repetition Penalty"
+            description="Multiplier penalty applied to repeated tokens (1 = neutral)"
             value={Number(oaiData.repetition_penalty ?? 1)}
             min={1}
             max={2}
@@ -289,45 +350,58 @@ export function PresetSamplersCard({
           />
         )}
         {caps.samplers.seed && (
-          <Input
-            label="Seed (-1 for random)"
-            type="number"
-            value={String(oaiData.seed ?? -1)}
-            onChange={(e) => patchOaiField?.({ seed: Number(e.target.value) })}
-          />
-        )}
-
-        {caps.samplers.reasoning_effort && (
-          <Dropdown
-            label="Reasoning Effort"
-            hint={getReasoningEffortHint(caps)}
-            options={REASONING_EFFORT_OPTIONS}
-            value={activeReasoningEffort}
-            searchable={false}
-            allowStars={false}
-            onChange={(val) =>
-              patchOaiField?.({
-                reasoning_effort: val,
-                ...(oaiData.openai_reasoning_effort !== undefined
-                  ? { openai_reasoning_effort: val }
-                  : {}),
-              })
+          <SettingsSubRow
+            title="Generation Seed"
+            description="Fixed integer seed for deterministic output (-1 for random)"
+            control={
+              <Input
+                type="number"
+                aria-label="Generation Seed (-1 for random)"
+                className="bb-samplers-seed-input"
+                value={String(oaiData.seed ?? -1)}
+                onChange={(e) => patchOaiField?.({ seed: Number(e.target.value) })}
+              />
             }
           />
         )}
 
-        {caps.samplers.verbosity && (
-          <Dropdown
-            label="Verbosity / Output Effort"
-            hint="Constrains response detail level (GPT-5 verbosity & Claude 4.5+ output effort; Auto omits override)."
-            options={VERBOSITY_OPTIONS}
-            value={activeVerbosity}
-            searchable={false}
-            allowStars={false}
-            onChange={(val) => patchOaiField?.({ verbosity: val })}
-          />
+        {caps.samplers.reasoning_effort && (
+          <SettingsSubRow
+            title="Reasoning Effort"
+            description={getReasoningEffortHint(caps)}
+          >
+            <Dropdown
+              options={REASONING_EFFORT_OPTIONS}
+              value={activeReasoningEffort}
+              searchable={false}
+              allowStars={false}
+              onChange={(val) =>
+                patchOaiField?.({
+                  reasoning_effort: val,
+                  ...(oaiData.openai_reasoning_effort !== undefined
+                    ? { openai_reasoning_effort: val }
+                    : {}),
+                })
+              }
+            />
+          </SettingsSubRow>
         )}
-    </FolderCard>
+
+        {caps.samplers.verbosity && (
+          <SettingsSubRow
+            title="Verbosity / Output Effort"
+            description="Constrains response detail level (GPT-5 verbosity & Claude 4.5+ output effort; Auto omits override)"
+          >
+            <Dropdown
+              options={VERBOSITY_OPTIONS}
+              value={activeVerbosity}
+              searchable={false}
+              allowStars={false}
+              onChange={(val) => patchOaiField?.({ verbosity: val })}
+            />
+          </SettingsSubRow>
+        )}
+    </SettingsExpander>
   );
 }
 
@@ -372,117 +446,135 @@ export function PresetSamplersTab({
 
   return (
     <>
-      <FolderCard
-        title="Prompt Processing & Behavior"
-        subtitle="Role post-processing, character names, continue & inline media"
-        icon="sparkles"
-        defaultOpen={false}
-      >
-        <Dropdown
-          label="Prompt Post-Processing"
-          options={PROMPT_POST_PROCESSING_OPTIONS}
-          value={String(oaiData.custom_prompt_post_processing || '')}
-          searchable={false}
-          allowStars={false}
-          onChange={(val) => patchOaiField?.({ custom_prompt_post_processing: val })}
-        />
+      <SettingsGroup title="Prompt Processing & Behavior" icon="sparkles">
+        <SettingsCard
+          title="Prompt Post-Processing"
+          description="Role merging & alternation rules sent to the model API"
+        >
+          <Dropdown
+            options={PROMPT_POST_PROCESSING_OPTIONS}
+            value={String(oaiData.custom_prompt_post_processing || '')}
+            searchable={false}
+            allowStars={false}
+            onChange={(val) => patchOaiField?.({ custom_prompt_post_processing: val })}
+          />
+        </SettingsCard>
 
-        <Dropdown
-          label="Character Names Behavior"
-          options={NAMES_BEHAVIOR_OPTIONS}
-          value={resolveNamesBehaviorValue(oaiData)}
-          searchable={false}
-          allowStars={false}
-          onChange={(val) => {
-            const num = Number(val);
-            patchOaiField?.({
-              names_behavior: num,
-              names_in_completion: num === 1 || num === 2,
-            });
-          }}
-        />
+        <SettingsCard
+          title="Character Names Behavior"
+          description="How speaker names are attached to chat messages"
+        >
+          <Dropdown
+            options={NAMES_BEHAVIOR_OPTIONS}
+            value={resolveNamesBehaviorValue(oaiData)}
+            searchable={false}
+            allowStars={false}
+            onChange={(val) => {
+              const num = Number(val);
+              patchOaiField?.({
+                names_behavior: num,
+                names_in_completion: num === 1 || num === 2,
+              });
+            }}
+          />
+        </SettingsCard>
 
-        <Dropdown
-          label="Continue Postfix"
-          hint="Separator inserted before the next chunk when continuing an assistant message."
-          options={CONTINUE_POSTFIX_OPTIONS}
-          value={activeContinuePostfix}
-          searchable={false}
-          allowStars={false}
-          onChange={(val) => patchOaiField?.({ continue_postfix: val })}
-        />
+        <SettingsCard
+          title="Continue Postfix"
+          description="Separator inserted before the next chunk when continuing an assistant message"
+        >
+          <Dropdown
+            options={CONTINUE_POSTFIX_OPTIONS}
+            value={activeContinuePostfix}
+            searchable={false}
+            allowStars={false}
+            onChange={(val) => patchOaiField?.({ continue_postfix: val })}
+          />
+        </SettingsCard>
 
-        <Switch
-          checked={Boolean(oaiData.continue_prefill ?? false)}
-          onChange={(val) => patchOaiField?.({ continue_prefill: val })}
-          label="Continue Prefill"
+        <SettingsCard
+          title="Continue Prefill"
           description="Send the last message as an assistant turn instead of appending a system continue nudge"
+          checked={Boolean(oaiData.continue_prefill ?? false)}
+          onToggle={(val) => patchOaiField?.({ continue_prefill: val })}
         />
 
         {mediaInliningEnabled && (
-          <Dropdown
-            label="Inline Image Quality"
-            options={INLINE_IMAGE_QUALITY_OPTIONS}
-            value={activeImageQuality}
-            searchable={false}
-            allowStars={false}
-            onChange={(val) => patchOaiField?.({ inline_image_quality: val })}
+          <SettingsCard
+            title="Inline Image Quality"
+            description="Resolution tier for vision image attachments"
+            wrapNarrow
+            control={
+              <ToggleGroup
+                size="sm"
+                options={INLINE_IMAGE_QUALITY_OPTIONS}
+                value={activeImageQuality}
+                onChange={(val) => patchOaiField?.({ inline_image_quality: val })}
+              />
+            }
           />
         )}
-      </FolderCard>
+      </SettingsGroup>
 
       <PresetPromptsUtilities oaiData={oaiData} patchOaiField={patchOaiField} />
 
-      <FolderCard
-        title="Additional Parameters"
-        subtitle="Custom YAML / JSON request body overrides & headers"
-        icon="fileCode"
-        defaultOpen={false}
-        actions={
-          additionalDiag.hasError ? (
-            <Badge variant="danger" size="xs" mono icon="errorCircle">
-              YAML Error
-            </Badge>
-          ) : additionalDiag.activeFields > 0 ? (
-            <Badge variant="tonal" size="xs" mono icon="check">
-              {additionalDiag.activeFields} active
-            </Badge>
-          ) : null
-        }
-      >
-        <YamlCodeField
-          id="bb-custom-include-body"
-          label="Include Body Parameters"
-          hint="Merged into request body; auto-maps standard keys & safetySettings across OpenAI, Claude & Gemini."
-          mode="object"
-          rows={4}
-          placeholder={`stop: ["."]\nsafetySettings:\n  HATE_SPEECH: OFF`}
-          value={String(oaiData.custom_include_body || '')}
-          onChange={(val) => patchOaiField?.({ custom_include_body: val })}
-        />
+      <SettingsGroup title="Additional Parameters" icon="fileCode">
+        <SettingsExpander
+          title="Request Body & Header Overrides"
+          description="Custom YAML / JSON request body parameters & HTTP headers"
+          defaultOpen={additionalDiag.hasError || additionalDiag.activeFields > 0}
+          badge={
+            additionalDiag.hasError ? (
+              <Badge variant="danger" size="sm" mono icon="errorCircle">
+                YAML Error
+              </Badge>
+            ) : additionalDiag.activeFields > 0 ? (
+              <Badge variant="tonal" size="sm" mono icon="check">
+                {additionalDiag.activeFields} active
+              </Badge>
+            ) : null
+          }
+        >
+          <SettingsSubRow>
+            <YamlCodeField
+              id="bb-custom-include-body"
+              label="Include Body Parameters"
+              hint="Merged into request body; auto-maps standard keys & safetySettings across OpenAI, Claude & Gemini."
+              mode="object"
+              rows={4}
+              placeholder={`stop: ["."]\nsafetySettings:\n  HATE_SPEECH: OFF`}
+              value={String(oaiData.custom_include_body || '')}
+              onChange={(val) => patchOaiField?.({ custom_include_body: val })}
+            />
+          </SettingsSubRow>
 
-        <YamlCodeField
-          id="bb-custom-exclude-body"
-          label="Exclude Body Parameters"
-          hint="Removed from the outgoing JSON body right before sending."
-          mode="exclude-keys"
-          rows={3}
-          placeholder={`- frequency_penalty\n- presence_penalty`}
-          value={String(oaiData.custom_exclude_body || '')}
-          onChange={(val) => patchOaiField?.({ custom_exclude_body: val })}
-        />
+          <SettingsSubRow>
+            <YamlCodeField
+              id="bb-custom-exclude-body"
+              label="Exclude Body Parameters"
+              hint="Removed from the outgoing JSON body right before sending."
+              mode="exclude-keys"
+              rows={3}
+              placeholder={`- frequency_penalty\n- presence_penalty`}
+              value={String(oaiData.custom_exclude_body || '')}
+              onChange={(val) => patchOaiField?.({ custom_exclude_body: val })}
+            />
+          </SettingsSubRow>
 
-        <YamlCodeField
-          id="bb-custom-include-headers"
-          label="Include Request Headers"
-          hint="Extra HTTP headers attached to generation requests."
-          mode="headers"
-          rows={3}
-          placeholder={`anthropic-beta: output-128k-2025-02-19\nX-Custom-Header: value`}
-          value={String(oaiData.custom_include_headers || '')}
-          onChange={(val) => patchOaiField?.({ custom_include_headers: val })}
-        />
-      </FolderCard>
+          <SettingsSubRow>
+            <YamlCodeField
+              id="bb-custom-include-headers"
+              label="Include Request Headers"
+              hint="Extra HTTP headers attached to generation requests."
+              mode="headers"
+              rows={3}
+              placeholder={`anthropic-beta: output-128k-2025-02-19\nX-Custom-Header: value`}
+              value={String(oaiData.custom_include_headers || '')}
+              onChange={(val) => patchOaiField?.({ custom_include_headers: val })}
+            />
+          </SettingsSubRow>
+        </SettingsExpander>
+      </SettingsGroup>
     </>
   );
 }

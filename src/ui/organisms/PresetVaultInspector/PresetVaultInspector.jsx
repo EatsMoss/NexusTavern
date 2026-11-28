@@ -7,6 +7,7 @@ import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { AvatarStack } from '../../molecules/AvatarStack/AvatarStack.jsx';
+import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import {
   ScenarioLinkActionButton,
   ScenarioBindingBar,
@@ -465,36 +466,36 @@ export function PresetVaultInspector({
         />
 
         {currentSelectedName && (
-          <ScenarioBindingBar
-            entityName={currentSelectedName}
-            linkedScenarios={boundScenariosByPreset.get(currentSelectedName) || []}
-            availableScenarios={enrichedAvailableScenarios}
-            activeScenario={effectiveActiveScenario}
-            activeScenarioBoundOther={(() => {
-              const activeAv =
-                effectiveActiveScenario?.avatar || effectiveActiveScenario?.id || '';
-              const cur = activeAv ? characterBindings?.[activeAv] || '' : '';
-              return cur && cur !== currentSelectedName ? cur : '';
-            })()}
-            onBindScenario={(av) =>
-              onBindCharacterPreset?.(av, currentSelectedName)
-            }
-            onUnbindScenario={(av) => onBindCharacterPreset?.(av, null)}
-            onUnbindAll={
-              onUnbindAllCharactersFromPreset
-                ? () => onUnbindAllCharactersFromPreset(currentSelectedName)
-                : undefined
-            }
-            onSelectScenario={onSelectCharacter}
-          />
-        )}
+          <SettingsGroup title="Scope & Samplers" icon="sliders">
+            <ScenarioBindingBar
+              entityName={currentSelectedName}
+              linkedScenarios={boundScenariosByPreset.get(currentSelectedName) || []}
+              availableScenarios={enrichedAvailableScenarios}
+              activeScenario={effectiveActiveScenario}
+              activeScenarioBoundOther={(() => {
+                const activeAv =
+                  effectiveActiveScenario?.avatar || effectiveActiveScenario?.id || '';
+                const cur = activeAv ? characterBindings?.[activeAv] || '' : '';
+                return cur && cur !== currentSelectedName ? cur : '';
+              })()}
+              onBindScenario={(av) =>
+                onBindCharacterPreset?.(av, currentSelectedName)
+              }
+              onUnbindScenario={(av) => onBindCharacterPreset?.(av, null)}
+              onUnbindAll={
+                onUnbindAllCharactersFromPreset
+                  ? () => onUnbindAllCharactersFromPreset(currentSelectedName)
+                  : undefined
+              }
+              onSelectScenario={onSelectCharacter}
+            />
 
-        {currentSelectedName && (
-          <PresetSamplersCard
-            oaiData={oaiData}
-            patchOaiField={patchOaiField}
-            activeModelMeta={activeModelMeta}
-          />
+            <PresetSamplersCard
+              oaiData={oaiData}
+              patchOaiField={patchOaiField}
+              activeModelMeta={activeModelMeta}
+            />
+          </SettingsGroup>
         )}
 
         {aiSubTab === 'samplers' && (

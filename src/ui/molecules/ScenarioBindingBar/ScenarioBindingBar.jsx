@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Dropdown } from '../Dropdown/Dropdown.jsx';
-import { FolderCard } from '../FolderCard/FolderCard.jsx';
+import { SettingsExpander } from '../SettingsCard/SettingsCard.jsx';
 import './ScenarioBindingBar.css';
 
 function toInitials(name, fallback = 'SC') {
@@ -170,15 +171,36 @@ export function ScenarioBindingBar({
       : 'Auto-load preset when a bound scenario opens';
 
   return (
-    <FolderCard
+    <SettingsExpander
       title="Bound Scenarios"
-      subtitle={subtitleText}
-      icon="link"
-      collapsible={collapsible}
+      description={subtitleText}
       defaultOpen={defaultOpen}
+      forceOpen={!collapsible}
+      paddedContent
       className={`bb-scenario-bind-bar ${className}`.trim()}
+      badge={
+        <Badge
+          variant={linkedScenarios.length > 0 ? 'tonal' : 'neutral'}
+          size="sm"
+          mono
+        >
+          {linkedScenarios.length}
+        </Badge>
+      }
       actions={
         <>
+          {canClearAll && (
+            <Button
+              variant="b2"
+              size="sm"
+              icon="unlink"
+              disabled={disabled}
+              title={`Unbind all scenarios from "${entityName}"`}
+              onClick={onUnbindAll}
+            >
+              Clear
+            </Button>
+          )}
           {hasRealActive && (
             <Tooltip content={quickBindTooltip}>
               <Button
@@ -199,27 +221,9 @@ export function ScenarioBindingBar({
               />
             </Tooltip>
           )}
-          <span className="bb-scenario-bind-bar__count">
-            {linkedScenarios.length}
-          </span>
         </>
       }
     >
-      {canClearAll && (
-        <div className="bb-scenario-bind-bar__actions">
-          <Button
-            variant="b2"
-            size="sm"
-            icon="unlink"
-            disabled={disabled}
-            title={`Unbind all scenarios from "${entityName}"`}
-            onClick={onUnbindAll}
-          >
-            Clear
-          </Button>
-        </div>
-      )}
-
       {linkedScenarios.length > 0 ? (
         <div className="bb-scenario-bind-bar__chips" role="list">
           {linkedScenarios.map((sc) => {
@@ -295,6 +299,6 @@ export function ScenarioBindingBar({
           className="bb-scenario-bind-bar__picker"
         />
       )}
-    </FolderCard>
+    </SettingsExpander>
   );
 }

@@ -95,10 +95,20 @@
 }
 
 .bb-samplers-managed-note {
-  padding: 4px 2px;
+  padding: 2px 0;
   color: var(--bb-ink-muted);
   font-size: var(--bb-caption-size);
   line-height: 1.4;
+}
+
+.bb-samplers-seed-input {
+  width: 112px;
+}
+
+.bb-samplers-seed-input .bb-m3-input {
+  text-align: right;
+  font-family: var(--bb-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .bb-samplers-grid-2col {
