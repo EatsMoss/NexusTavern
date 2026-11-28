@@ -35,6 +35,11 @@ const VOID_HTML_TAGS = new Set([
 ]);
 
 export const NON_GROUPABLE_PROMPT_IDS = new Set(['chatHistory']);
+
+export function resolvePromptItemId(promptObj, index = 0) {
+  const raw = typeof promptObj?.identifier === 'string' ? promptObj.identifier.trim() : '';
+  return raw || `pm_recovered_${index + 1}`;
+}
 export const ASSISTANT_PREFILL_PROMPT_ID = '__nexus_assistant_prefill__';
 
 const TRIM_LEADING_WS_AND_BRAILLE_RE = /^[\s\u2800\u200B\uFEFF]+/u;
@@ -408,11 +413,15 @@ export function buildPromptTree(orderedPrompts = [], tokenContext = null) {
       }
 
       const normPrompt = normalizePromptNameAndEmoji(p.name, p.bb_icon);
+      const safeIdentifier = resolvePromptItemId(p, i);
       const normalizedPromptObj =
-        normPrompt.name !== p.name || normPrompt.bb_icon !== (p.bb_icon || '')
+        safeIdentifier !== p.identifier ||
+        normPrompt.name !== p.name ||
+        normPrompt.bb_icon !== (p.bb_icon || '')
           ? {
               ...p,
-              name: normPrompt.name || p.defaultName || p.identifier,
+              identifier: safeIdentifier,
+              name: normPrompt.name || p.defaultName || safeIdentifier,
               bb_icon: normPrompt.bb_icon,
             }
           : p;
@@ -569,8 +578,12 @@ export function generateUuid() {
 }
 
 export function createNewPromptEntry(overrides = {}) {
+  const safeOverrides = overrides && typeof overrides === 'object' ? overrides : {};
+  const resolvedId =
+    typeof safeOverrides.identifier === 'string' && safeOverrides.identifier.trim()
+      ? safeOverrides.identifier.trim()
+      : generateUuid();
   return {
-    identifier: generateUuid(),
     name: 'New Prompt',
     defaultName: null,
     role: 'system',
@@ -584,7 +597,8 @@ export function createNewPromptEntry(overrides = {}) {
     injection_trigger: [],
     bb_icon: '',
     enabled: true,
-    ...overrides,
+    ...safeOverrides,
+    identifier: resolvedId,
   };
 }
 
@@ -706,9 +720,10 @@ export function resolvePromptEditorTarget(
 
 export function applyEditedPromptToOrdered(orderedPrompts = [], updatedPrompt = null) {
   if (!updatedPrompt || !updatedPrompt.identifier) return orderedPrompts;
-  return orderedPrompts.map((p) =>
-    p.identifier === updatedPrompt.identifier ? { ...p, ...updatedPrompt } : p,
-  );
+  return orderedPrompts.map((p, idx) => {
+    const pId = resolvePromptItemId(p, idx);
+    return pId === updatedPrompt.identifier ? { ...p, ...updatedPrompt, identifier: pId } : p;
+  });
 }
 
 export function applyEditedGroupToOrdered(

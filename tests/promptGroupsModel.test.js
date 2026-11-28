@@ -7,6 +7,8 @@ import {
   createNewXmlGroupPair,
   buildPromptTree,
   flattenPromptTree,
+  resolvePromptEditorTarget,
+  applyEditedPromptToOrdered,
 } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
 import { normalizeRecapConfig } from '../src/core/recap/recapEngine.js';
 import { estimateHistorySliceTokenBreakdown } from '../src/core/presets/tokenEstimator.js';
@@ -143,5 +145,54 @@ describe('promptGroupsModel — SillyTavern + BookboundUI XML group round-trip',
 
     assert.ok(breakdown.savedTokens >= 40, `Expected >=40 saved tokens, got ${breakdown.savedTokens}`);
     assert.ok(breakdown.activeTokens < breakdown.rawTokens);
+  });
+
+  it('assigns a valid unique identifier when duplicating a prompt with identifier: undefined and recovers missing IDs', () => {
+    const sourcePrompt = createNewPromptEntry({
+      identifier: 'main',
+      name: 'Main',
+      defaultName: 'Main Prompt',
+      content: 'Write vividly.',
+      system_prompt: true,
+    });
+
+    const cloned = createNewPromptEntry({
+      ...sourcePrompt,
+      identifier: undefined,
+      defaultName: null,
+      name: `${sourcePrompt.name} (Copy)`,
+      system_prompt: false,
+      marker: false,
+    });
+
+    assert.equal(typeof cloned.identifier, 'string');
+    assert.ok(cloned.identifier.length > 0);
+    assert.notEqual(cloned.identifier, sourcePrompt.identifier);
+    assert.equal(cloned.defaultName, null);
+
+    // Also verify recovery of an already-saved draft entry missing `identifier`
+    const legacyBrokenCopy = {
+      name: 'Main (Copy)',
+      role: 'system',
+      content: 'Legacy copy without id',
+      enabled: true,
+    };
+    const list = [sourcePrompt, legacyBrokenCopy];
+    const tree = buildPromptTree(list);
+    assert.equal(tree[1].prompt.identifier, 'pm_recovered_2');
+
+    const resolved = resolvePromptEditorTarget(list, {
+      mode: 'prompt',
+      id: tree[1].prompt.identifier,
+    });
+    assert.ok(resolved);
+    assert.equal(resolved.target.name, 'Main (Copy)');
+
+    const updatedList = applyEditedPromptToOrdered(list, {
+      ...resolved.target,
+      content: 'Edited legacy copy content',
+    });
+    assert.equal(updatedList[1].identifier, 'pm_recovered_2');
+    assert.equal(updatedList[1].content, 'Edited legacy copy content');
   });
 });

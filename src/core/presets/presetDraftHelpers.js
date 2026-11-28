@@ -21,12 +21,41 @@ export function stripRedundantOpenaiDraftData(rawData) {
   return rest;
 }
 
+export function ensurePromptListIdentifiers(prompts) {
+  if (!Array.isArray(prompts)) return [];
+  const usedIds = new Set();
+  for (const p of prompts) {
+    if (p && typeof p.identifier === 'string' && p.identifier.trim()) {
+      usedIds.add(p.identifier.trim());
+    }
+  }
+  let changed = false;
+  const next = prompts.map((p, idx) => {
+    if (!p || typeof p !== 'object') return p;
+    const rawId = typeof p.identifier === 'string' ? p.identifier.trim() : '';
+    if (rawId) return p;
+    changed = true;
+    let candidate = `pm_recovered_${idx + 1}`;
+    let suffix = 1;
+    while (usedIds.has(candidate)) {
+      suffix += 1;
+      candidate = `pm_recovered_${idx + 1}_${suffix}`;
+    }
+    usedIds.add(candidate);
+    return {
+      ...p,
+      identifier: candidate,
+    };
+  });
+  return changed ? next : prompts;
+}
+
 export function serializeOpenaiComparable(doc) {
   if (!doc) return '';
   return JSON.stringify({
     data: stripRedundantOpenaiDraftData(doc.data),
-    orderedPrompts: doc.orderedPrompts || [],
-    unlinkedPrompts: doc.unlinkedPrompts || [],
+    orderedPrompts: ensurePromptListIdentifiers(doc.orderedPrompts || []),
+    unlinkedPrompts: ensurePromptListIdentifiers(doc.unlinkedPrompts || []),
   });
 }
 
@@ -41,8 +70,12 @@ export function buildCompactOpenaiPresetDraft(doc, updatedAtMs = Date.now()) {
     category: 'openai',
     presetName: doc.name,
     data: stripRedundantOpenaiDraftData(doc.data),
-    orderedPrompts: Array.isArray(doc.orderedPrompts) ? doc.orderedPrompts : [],
-    unlinkedPrompts: Array.isArray(doc.unlinkedPrompts) ? doc.unlinkedPrompts : [],
+    orderedPrompts: Array.isArray(doc.orderedPrompts)
+      ? ensurePromptListIdentifiers(doc.orderedPrompts)
+      : [],
+    unlinkedPrompts: Array.isArray(doc.unlinkedPrompts)
+      ? ensurePromptListIdentifiers(doc.unlinkedPrompts)
+      : [],
     updatedAtMs,
   };
 }
@@ -65,10 +98,10 @@ export function applyOpenaiPresetDraftToDiskPreset(diskPreset, draft) {
       ...cleanDraftData,
     },
     orderedPrompts: Array.isArray(draft.orderedPrompts)
-      ? draft.orderedPrompts
+      ? ensurePromptListIdentifiers(draft.orderedPrompts)
       : diskPreset.orderedPrompts,
     unlinkedPrompts: Array.isArray(draft.unlinkedPrompts)
-      ? draft.unlinkedPrompts
+      ? ensurePromptListIdentifiers(draft.unlinkedPrompts)
       : diskPreset.unlinkedPrompts,
   };
 }

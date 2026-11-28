@@ -22,6 +22,7 @@ import {
   createNewPromptEntry,
   createNewXmlGroupPair,
   resolvePromptCacheStatus,
+  resolvePromptItemId,
 } from './promptGroupsModel.js';
 import {
   TOUCH_LONG_PRESS_MS,
@@ -366,9 +367,12 @@ export function PromptManager({
   };
   const handleTogglePromptEnabled = (identifier, nextEnabled) => {
     if (identifier === 'chatHistory') return;
-    const nextOrdered = orderedPrompts.map((p) =>
-      p.identifier === identifier ? { ...p, enabled: Boolean(nextEnabled) } : p,
-    );
+    const nextOrdered = orderedPrompts.map((p, idx) => {
+      const pId = resolvePromptItemId(p, idx);
+      return pId === identifier
+        ? { ...p, identifier: pId, enabled: Boolean(nextEnabled) }
+        : p;
+    });
     onChangePrompts?.({ orderedPrompts: nextOrdered, unlinkedPrompts });
   };
 
@@ -407,11 +411,14 @@ export function PromptManager({
     const cloned = createNewPromptEntry({
       ...promptObj,
       identifier: undefined,
+      defaultName: null,
       name: `${promptObj.name} (Copy)`,
       system_prompt: false,
       marker: false,
     });
-    const idx = orderedPrompts.findIndex((p) => p.identifier === promptObj.identifier);
+    const idx = orderedPrompts.findIndex(
+      (p, i) => resolvePromptItemId(p, i) === promptObj.identifier,
+    );
     const nextOrdered = [...orderedPrompts];
     if (idx !== -1) {
       nextOrdered.splice(idx + 1, 0, cloned);
@@ -429,9 +436,11 @@ export function PromptManager({
     ) {
       onChangeEditorSelection?.(null);
     }
-    const nextOrdered = orderedPrompts.filter((p) => p.identifier !== promptObj.identifier);
+    const nextOrdered = orderedPrompts.filter(
+      (p, i) => resolvePromptItemId(p, i) !== promptObj.identifier,
+    );
     const alreadyInUnlinked = unlinkedPrompts.some(
-      (u) => u.identifier === promptObj.identifier,
+      (u, i) => resolvePromptItemId(u, i) === promptObj.identifier,
     );
     const nextUnlinked = alreadyInUnlinked
       ? unlinkedPrompts
