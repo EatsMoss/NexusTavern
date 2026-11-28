@@ -7,7 +7,6 @@ import { Modal } from '../Modal/Modal.jsx';
 import { UnsavedChangesModal } from '../UnsavedChangesModal/UnsavedChangesModal.jsx';
 
 export function PresetManageModals({
-  isOpenai = true,
   currentCategory = 'openai',
   currentSelectedName = '',
   activeDoc = null,
@@ -101,7 +100,7 @@ export function PresetManageModals({
         open={saveAsModalOpen}
         onClose={handleRequestCloseSaveAs}
         title="Save Preset As"
-        subtitle={`New ${isOpenai ? 'Chat Completion' : 'TextGen'} preset`}
+        subtitle="New Chat Completion preset"
         icon="plus"
         width={420}
         footer={
@@ -199,19 +198,17 @@ export function PresetManageModals({
         }
       >
         <div className="bb-export-preset-modal">
-          {isOpenai && (
-            <SettingsGroup>
-              <SettingsCard
-                icon="plug"
-                title="Include Connection Settings"
-                description="Export API source, model names, custom proxy URLs and headers (API keys in secrets.json are never exported)"
-                checked={exportWithConnection}
-                onToggle={setExportWithConnection}
-              />
-            </SettingsGroup>
-          )}
+          <SettingsGroup>
+            <SettingsCard
+              icon="plug"
+              title="Include Connection Settings"
+              description="Export API source, model names, custom proxy URLs and headers (API keys in secrets.json are never exported)"
+              checked={exportWithConnection}
+              onToggle={setExportWithConnection}
+            />
+          </SettingsGroup>
 
-          {isOpenai && exportWithConnection && (
+          {exportWithConnection && (
             <div className="bb-export-preset-warning">
               <div className="bb-export-preset-warning-title">
                 <Icon name="warning" size={14} />

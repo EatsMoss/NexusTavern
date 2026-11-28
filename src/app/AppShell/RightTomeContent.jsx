@@ -75,7 +75,6 @@ export function RightTomeContent({
     handleSelectCard: onSelectCard,
   } = scenario;
   const {
-    mainApi,
     openaiPresets,
     activePresets,
     starredPresets,
@@ -93,10 +92,7 @@ export function RightTomeContent({
     isCurrentPresetDirty,
     activeOpenaiDoc,
     setActiveOpenaiDoc,
-    activeTextgenDoc,
-    setActiveTextgenDoc,
     handleSavePresetDoc: onSavePresetDoc,
-    presetStatusMsg,
     savingPreset,
     loadingPreset,
     editingPromptSelection,
@@ -123,7 +119,6 @@ export function RightTomeContent({
     chat.messages.length > 0
       ? String(chat.messages[chat.messages.length - 1]?.text || '')
       : '';
-  const activeCat = mainApi === 'openai' ? 'openai' : 'textgen';
 
   const activeRegexCount = useMemo(() => {
     if (!regexWorkspace?.masterEnabled) return 0;
@@ -184,23 +179,14 @@ export function RightTomeContent({
           }
         >
           <LazyPresetVaultInspector
-            mode="aiconfig"
             openaiPresets={openaiPresets}
             activePresets={activePresets}
             onSelectPreset={onSelectPreset}
-            starredPresets={
-              mainApi === 'openai'
-                ? presetCategoryMeta.openai?.starred || starredPresets
-                : presetCategoryMeta.textgen?.starred || []
-            }
+            starredPresets={presetCategoryMeta.openai?.starred || starredPresets}
             onToggleStarPreset={(val, cat = 'openai') =>
               onPresetMetaPatch(cat, { toggleStar: val })
             }
-            presetFolders={
-              mainApi === 'openai'
-                ? presetCategoryMeta.openai?.folders || []
-                : presetCategoryMeta.textgen?.folders || []
-            }
+            presetFolders={presetCategoryMeta.openai?.folders || []}
             onCreatePresetFolder={(cat, name, names) =>
               onPresetMetaPatch(cat, { createFolder: { name, names } })
             }
@@ -225,12 +211,8 @@ export function RightTomeContent({
             activeOpenaiDoc={activeOpenaiDoc}
             onChangeOpenaiDoc={setActiveOpenaiDoc}
             onSaveOpenaiDoc={() => onSavePresetDoc('openai', activeOpenaiDoc)}
-            activeTextgenDoc={activeTextgenDoc}
-            onChangeTextgenDoc={setActiveTextgenDoc}
-            onSaveTextgenDoc={() => onSavePresetDoc('textgen', activeTextgenDoc)}
             aiSubTab={aiSubTab}
             onChangeAiSubTab={setAiSubTab}
-            presetStatusMsg={presetStatusMsg}
             savingPreset={savingPreset}
             loadingPreset={loadingPreset}
             promptTokenContext={promptTokenContext}
@@ -240,12 +222,12 @@ export function RightTomeContent({
             cards={cards}
             activeCharacter={activeCharacter}
             hasActiveScenario={hasActiveScenario}
-            characterBindings={presetCategoryMeta[activeCat]?.characterBindings || {}}
+            characterBindings={presetCategoryMeta.openai?.characterBindings || {}}
             onBindCharacterPreset={(avatar, presetName) =>
-              onBindPresetToCharacter(avatar, presetName, activeCat)
+              onBindPresetToCharacter(avatar, presetName, 'openai')
             }
             onUnbindAllCharactersFromPreset={(presetName) =>
-              onUnbindAllCharactersFromPreset(presetName, activeCat)
+              onUnbindAllCharactersFromPreset(presetName, 'openai')
             }
             onSelectCharacter={onSelectCard}
           />
@@ -343,7 +325,7 @@ export function RightTomeContent({
               onNotify={onNotifyToast}
             />
           ) : (
-            <div className="bb-rc-plugins-stack">
+            <div className="bb-tome-plugins-stack">
               <SettingsGroup title="AI & Prompt Pipeline">
                 <ModuleNavCard
                   icon="regex"

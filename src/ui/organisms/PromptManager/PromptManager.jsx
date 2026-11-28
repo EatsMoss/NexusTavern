@@ -1,11 +1,13 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Button } from '../../atoms/Button/Button.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
+import { PopoverSheet } from '../../molecules/PopoverSheet/PopoverSheet.jsx';
 import {
   NON_GROUPABLE_PROMPT_IDS,
   UNDELETABLE_SYSTEM_PROMPT_IDS,
@@ -208,7 +210,6 @@ export function PromptManager({
 
   const rootListRef = useRef(null);
   const groupBodyRefs = useRef(new Map());
-  const removedWrapRef = useRef(null);
   const treeRef = useRef([]);
   const suppressNextClickRef = useRef(false);
 
@@ -306,17 +307,6 @@ export function PromptManager({
   }, [orderedPrompts]);
 
   const isBulkOff = nonHistoryEnabledCount === 0 && orderedPrompts.length > 1;
-
-  useEffect(() => {
-    if (!removedPopoverOpen) return undefined;
-    const onDocDown = (e) => {
-      if (removedWrapRef.current && !removedWrapRef.current.contains(e.target)) {
-        setRemovedPopoverOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocDown);
-    return () => document.removeEventListener('mousedown', onDocDown);
-  }, [removedPopoverOpen]);
 
   const emitUpdatedTree = useCallback(
     (nextTree, nextUnlinked = unlinkedPrompts) => {
@@ -1134,7 +1124,7 @@ export function PromptManager({
                 {node.bb_icon ? (
                   <span className="bb-pm-emoji">{node.bb_icon}</span>
                 ) : (
-                  <Icon name="folder" size={15} style={{ color: 'var(--bb-ink-accent, var(--md-sys-color-primary))' }} />
+                  <Icon name="folder" size={15} className="bb-pm-accent-icon" />
                 )}
               </span>
               <span
@@ -1253,7 +1243,7 @@ export function PromptManager({
     <div className="bb-pm-root">
       <div className="bb-pm-header">
         <div className="bb-pm-header-title-row">
-          <Icon name="bookOpen" size={17} style={{ color: 'var(--bb-ink-accent)' }} />
+          <Icon name="bookOpen" size={17} className="bb-pm-accent-icon" />
           <span>Prompts</span>
         </div>
 
@@ -1408,93 +1398,95 @@ export function PromptManager({
       </div>
 
       <div className="bb-pm-footer">
-        <div ref={removedWrapRef} className="bb-pm-removed-wrap">
-          <button
-            type="button"
-            className={`bb-pm-removed-trigger ${removedPopoverOpen ? 'is-open' : ''}`}
-            onClick={() => setRemovedPopoverOpen((v) => !v)}
+        <PopoverSheet
+          open={removedPopoverOpen}
+          onOpenChange={setRemovedPopoverOpen}
+          variant="b1"
+          size="md"
+          icon="unlink"
+          label={`Unlinked Prompts (${unlinkedPrompts.length})`}
+          title="Unlinked Prompts"
+          align="left"
+          width={320}
+          className="bb-pm-removed-popover-anchor"
+          triggerClassName="bb-pm-removed-trigger-btn"
+          popoverClassName="bb-pm-removed-popover-surface"
+        >
+          <SearchInput
+            size="sm"
+            value={removedSearch}
+            onChange={setRemovedSearch}
+            placeholder="Filter unlinked prompts..."
+            className="bb-pm-removed-search"
+          />
+          <OverlayScrollArea
+            viewportClassName="bb-pm-removed-list"
+            variant="compact"
           >
-            <span>Unlinked Prompts ({unlinkedPrompts.length})</span>
-            <Icon name="chevronDown" size={14} />
-          </button>
-
-          {removedPopoverOpen && (
-            <div className="bb-pm-removed-popover">
-              <SearchInput
-                size="sm"
-                value={removedSearch}
-                onChange={setRemovedSearch}
-                placeholder="Filter unlinked prompts..."
-                className="bb-pm-removed-search"
-              />
-              <OverlayScrollArea
-                viewportClassName="bb-pm-removed-list"
-                variant="compact"
-              >
-                {filteredUnlinked.length === 0 ? (
-                  <div className="bb-pm-group-empty" style={{ border: 'none' }}>
-                    No unlinked prompts
+            {filteredUnlinked.length === 0 ? (
+              <div className="bb-pm-group-empty bb-pm-group-empty--plain">
+                No unlinked prompts
+              </div>
+            ) : (
+              filteredUnlinked.map((u) => {
+                const canDelete = !UNDELETABLE_SYSTEM_PROMPT_IDS.has(u.identifier);
+                const normU = normalizePromptNameAndEmoji(u.name, u.bb_icon);
+                const displayUnlinkedName = normU.name || u.identifier;
+                return (
+                  <div key={u.identifier} className="bb-pm-removed-row">
+                    <span className="bb-pm-removed-name" title={displayUnlinkedName}>
+                      {normU.bb_icon ? `${normU.bb_icon} ` : ''}
+                      {displayUnlinkedName}
+                    </span>
+                    <div className="bb-pm-removed-actions">
+                      <Button
+                        variant="b1"
+                        size="sm"
+                        icon="plus"
+                        title="Restore to active prompt list"
+                        onClick={() => handleRestoreRemovedPrompt(u.identifier)}
+                      >
+                        Add
+                      </Button>
+                      {canDelete && (
+                        <Button
+                          variant="b4"
+                          size="sm"
+                          icon="trash"
+                          title="Permanently delete prompt from preset file"
+                          aria-label={`Delete ${displayUnlinkedName}`}
+                          onClick={() => handleDeleteRemovedPromptPermanently(u.identifier)}
+                        />
+                      )}
+                    </div>
                   </div>
-                ) : (
-                  filteredUnlinked.map((u) => {
-                    const canDelete = !UNDELETABLE_SYSTEM_PROMPT_IDS.has(u.identifier);
-                    const normU = normalizePromptNameAndEmoji(u.name, u.bb_icon);
-                    const displayUnlinkedName = normU.name || u.identifier;
-                    return (
-                      <div key={u.identifier} className="bb-pm-removed-row">
-                        <span className="bb-pm-removed-name" title={displayUnlinkedName}>
-                          {normU.bb_icon ? `${normU.bb_icon} ` : ''}
-                          {displayUnlinkedName}
-                        </span>
-                        <div className="bb-pm-removed-actions">
-                          <button
-                            type="button"
-                            className="bb-pm-removed-btn"
-                            title="Restore to active prompt list"
-                            onClick={() => handleRestoreRemovedPrompt(u.identifier)}
-                          >
-                            <Icon name="plus" size={11} />
-                            <span>Add</span>
-                          </button>
-                          {canDelete && (
-                            <button
-                              type="button"
-                              className="bb-pm-removed-btn is-danger"
-                              title="Permanently delete prompt from preset file"
-                              onClick={() => handleDeleteRemovedPromptPermanently(u.identifier)}
-                            >
-                              <Icon name="trash" size={11} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </OverlayScrollArea>
-            </div>
-          )}
-        </div>
+                );
+              })
+            )}
+          </OverlayScrollArea>
+        </PopoverSheet>
 
-        <button
-          type="button"
-          className="bb-pm-footer-btn"
+        <Button
+          variant="b1"
+          size="md"
+          icon="plus"
           title="Create a new prompt"
+          className="bb-pm-footer-btn"
           onClick={handleCreateNewPrompt}
         >
-          <Icon name="plus" size={15} />
-          <span>Add New</span>
-        </button>
+          Add New
+        </Button>
 
-        <button
-          type="button"
-          className="bb-pm-footer-btn"
+        <Button
+          variant="b1"
+          size="md"
+          icon="folderPlus"
           title="Create a new XML prompt group (<tag>...</tag>)"
+          className="bb-pm-footer-btn"
           onClick={handleCreateNewGroup}
         >
-          <Icon name="folderPlus" size={15} />
-          <span>Add Group</span>
-        </button>
+          Add Group
+        </Button>
       </div>
 
       {dragState?.active &&
@@ -1509,8 +1501,8 @@ export function PromptManager({
               width: `${Math.round(dragState.ghost.width)}px`,
             }}
           >
-            <div className="bb-pm-row" style={{ background: 'var(--bb-sheet-bg, var(--bb-page-card-bg))' }}>
-              <span className="bb-pm-grip" style={{ opacity: 1 }}>
+            <div className="bb-pm-row">
+              <span className="bb-pm-grip">
                 <Icon name="gripVertical" size={15} />
               </span>
               <div className="bb-pm-main-col">
@@ -1520,7 +1512,7 @@ export function PromptManager({
                       {dragState.node.bb_icon ? (
                         <span className="bb-pm-emoji">{dragState.node.bb_icon}</span>
                       ) : (
-                        <Icon name="folder" size={13} style={{ color: 'var(--bb-ink-accent)' }} />
+                        <Icon name="folder" size={13} className="bb-pm-accent-icon" />
                       )}
                     </span>
                     <span className="bb-pm-group-tag-chip">

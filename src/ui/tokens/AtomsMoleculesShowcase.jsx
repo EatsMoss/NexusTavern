@@ -1638,6 +1638,8 @@ export function AtomsMoleculesShowcase() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <Badge variant="tonal" size="xs">Active XS</Badge>
+            <Badge variant="saved" size="xs" mono>-4.6k tok</Badge>
+            <Badge variant="warning" size="xs">Slow</Badge>
             <Badge variant="danger" size="xs" mono>+2 new</Badge>
             <Badge variant="tonal" mono>0.5.1-beta</Badge>
             <Badge variant="neutral">Neutral Pill</Badge>

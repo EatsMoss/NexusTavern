@@ -1,11 +1,12 @@
-import React, { useState, useMemo, useRef } from 'react';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
+import React, { useMemo, useRef } from 'react';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
 import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
 import { normalizeRecapConfig } from '@core/recap/recapEngine.js';
+import { downloadJsonFile } from '@core/utils/downloadJson.js';
 import { RecapCompressionCard, RecapPromptCard } from './MessageRecapSections.jsx';
 import './MessageRecapManager.css';
 
@@ -18,11 +19,8 @@ export function MessageRecapManager({
   onImportConfig,
   onBack = null,
   backLabel = 'Back to Plugins',
-  collapsible = false,
-  defaultOpen = true,
   className = '',
 }) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
   const fileInputRef = useRef(null);
 
   const resolved = useMemo(() => normalizeRecapConfig(config), [config]);
@@ -36,22 +34,8 @@ export function MessageRecapManager({
     [resolved.closingPrompt, tokenContext],
   );
 
-  const handleHeaderToggle = () => {
-    if (!collapsible) return;
-    setIsOpen((prev) => !prev);
-  };
-
   const handleExportJson = () => {
-    const payload = JSON.stringify(resolved, null, 2);
-    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'nexustavern-message-recap.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadJsonFile('nexustavern-message-recap.json', resolved);
   };
 
   const handleFileImport = (e) => {
@@ -100,141 +84,82 @@ export function MessageRecapManager({
 
   return (
     <section
-      className={`bb-mr-sheet ${onBack ? 'is-subscreen' : ''} ${
-        collapsible ? 'bb-mr-sheet--collapsible' : ''
-      } ${!isOpen ? 'is-collapsed' : ''} ${
-        !resolved.enabled ? 'is-disabled' : ''
-      } ${className}`.trim()}
+      className={[
+        'bb-mr-sheet',
+        onBack ? 'is-subscreen' : '',
+        !resolved.enabled ? 'is-disabled' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <input
         ref={fileInputRef}
         type="file"
         accept=".json,application/json"
-        className="bb-mr-hidden-file"
+        hidden
         onChange={handleFileImport}
       />
 
-      {onBack ? (
-        <PanelScreenHeader
-          title="Message Recap"
-          subtitle={
-            resolved.enabled
-              ? resolved.stripEnabled
-                ? `Keeps last ${resolved.keepFullDepth} full turns · compresses older <story>`
-                : 'Recap prompts active (history stripping off)'
-              : 'Paused — prompts & depth compression inactive'
-          }
-          icon="scissors"
-          backLabel={backLabel}
-          onBack={onBack}
-          badge={
-            resolved.enabled && savedNumber > 0 ? (
-              <span
-                className="bb-mr-sheet__pill is-saved"
-                title={`Saving ~${savedNumber.toLocaleString('en-US')} tokens in the active chat`}
-              >
-                -{savedNumber >= 1000 ? `${(savedNumber / 1000).toFixed(1)}k` : savedNumber} tok
-              </span>
-            ) : (
-              <span className="bb-mr-sheet__pill">
-                {resolved.stripEnabled ? `Depth ≥ ${resolved.keepFullDepth}` : 'Prompts'}
-              </span>
-            )
-          }
-          actions={
-            <>
-              <Switch
-                bare
-                checked={resolved.enabled}
-                onChange={(val) => onPatchConfig?.({ enabled: val }, { immediate: true })}
-                title={resolved.enabled ? 'Message Recap enabled' : 'Message Recap paused'}
-              />
-              <KebabMenu items={menuItems} size="sm" title="Message Recap actions" />
-            </>
-          }
-        />
-      ) : (
-      <div
-        className="bb-mr-sheet__header"
-        onClick={handleHeaderToggle}
-        role={collapsible ? 'button' : undefined}
-        tabIndex={collapsible ? 0 : undefined}
-        aria-expanded={collapsible ? isOpen : undefined}
-        onKeyDown={
-          collapsible
-            ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleHeaderToggle();
-                }
-              }
-            : undefined
+      <PanelScreenHeader
+        title="Message Recap"
+        subtitle={
+          resolved.enabled
+            ? resolved.stripEnabled
+              ? `Keeps last ${resolved.keepFullDepth} full turns · compresses older <story>`
+              : 'Recap prompts active (history stripping off)'
+            : 'Paused — prompts & depth compression inactive'
         }
-      >
-        <div className="bb-mr-sheet__title-group">
-          <Icon name="scissors" size={16} className="bb-mr-sheet__title-icon" />
-          <span>Message Recap</span>
-          {resolved.enabled && savedNumber > 0 ? (
-            <span
-              className="bb-mr-sheet__pill is-saved"
+        icon="scissors"
+        backLabel={backLabel}
+        onBack={onBack}
+        badge={
+          resolved.enabled && savedNumber > 0 ? (
+            <Badge
+              variant="saved"
+              size="sm"
+              mono
               title={`Saving ~${savedNumber.toLocaleString('en-US')} tokens in the active chat`}
             >
               -{savedNumber >= 1000 ? `${(savedNumber / 1000).toFixed(1)}k` : savedNumber} tok
-            </span>
+            </Badge>
           ) : (
-            <span className="bb-mr-sheet__pill">
-              {resolved.stripEnabled ? `Depth ≥ ${resolved.keepFullDepth}` : 'Prompts only'}
-            </span>
-          )}
-        </div>
+            <Badge variant="neutral" size="sm" mono>
+              {resolved.stripEnabled ? `Depth ≥ ${resolved.keepFullDepth}` : 'Prompts'}
+            </Badge>
+          )
+        }
+        actions={
+          <>
+            <Switch
+              bare
+              checked={resolved.enabled}
+              onChange={(val) => onPatchConfig?.({ enabled: val }, { immediate: true })}
+              title={resolved.enabled ? 'Message Recap enabled' : 'Message Recap paused'}
+            />
+            <KebabMenu items={menuItems} size="sm" title="Message Recap actions" />
+          </>
+        }
+      />
 
-        <div
-          className="bb-mr-sheet__header-actions"
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          <Switch
-            bare
-            checked={resolved.enabled}
-            onChange={(val) => onPatchConfig?.({ enabled: val }, { immediate: true })}
-            title={resolved.enabled ? 'Message Recap enabled' : 'Message Recap paused'}
+      <div className="bb-mr-sheet__body">
+        <RecapCompressionCard resolved={resolved} onPatchConfig={onPatchConfig} />
+
+        <SettingsGroup title="Recap Prompt Injection">
+          <RecapPromptCard
+            variant="opening"
+            resolved={resolved}
+            tokens={openingTokens}
+            onPatchConfig={onPatchConfig}
           />
-          <KebabMenu items={menuItems} size="sm" title="Message Recap actions" />
-          {collapsible && (
-            <button
-              type="button"
-              className={`bb-mr-sheet__chevron ${isOpen ? 'is-open' : ''}`}
-              aria-label={isOpen ? 'Collapse Message Recap' : 'Expand Message Recap'}
-              title={isOpen ? 'Collapse' : 'Expand'}
-              onClick={handleHeaderToggle}
-            >
-              <Icon name="chevronDown" size={17} />
-            </button>
-          )}
-        </div>
+          <RecapPromptCard
+            variant="closing"
+            resolved={resolved}
+            tokens={closingTokens}
+            onPatchConfig={onPatchConfig}
+          />
+        </SettingsGroup>
       </div>
-      )}
-
-      {isOpen && (
-        <div className="bb-mr-sheet__body">
-          <RecapCompressionCard resolved={resolved} onPatchConfig={onPatchConfig} />
-
-          <SettingsGroup title="Recap Prompt Injection">
-            <RecapPromptCard
-              variant="opening"
-              resolved={resolved}
-              tokens={openingTokens}
-              onPatchConfig={onPatchConfig}
-            />
-            <RecapPromptCard
-              variant="closing"
-              resolved={resolved}
-              tokens={closingTokens}
-              onPatchConfig={onPatchConfig}
-            />
-          </SettingsGroup>
-        </div>
-      )}
     </section>
   );
 }

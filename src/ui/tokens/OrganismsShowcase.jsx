@@ -354,8 +354,6 @@ export function OrganismsShowcase() {
           </FolderCard>
 
           <MessageRecapManager
-            collapsible
-            defaultOpen
             config={demoRecapConfig}
             savedChatTokens={4580}
             tokenContext={{ charName: 'Elowen Vane', userName: 'Aki' }}
@@ -371,8 +369,6 @@ export function OrganismsShowcase() {
           />
 
           <RefusalCatcherManager
-            collapsible
-            defaultOpen
             enabled={demoRefusalEnabled}
             bannedPhrases={demoBannedPhrases}
             onToggleEnabled={setDemoRefusalEnabled}
@@ -412,8 +408,6 @@ export function OrganismsShowcase() {
           />
 
           <StImporterManager
-            collapsible
-            defaultOpen
             rootPath={demoStRootPath}
             onChangeRootPath={setDemoStRootPath}
             categories={demoStCategories}

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Slider } from '../../molecules/Slider/Slider.jsx';
@@ -89,11 +89,8 @@ function getReasoningEffortHint(caps) {
 }
 
 export function PresetSamplersCard({
-  isOpenai = true,
   oaiData = {},
   patchOaiField,
-  tgData = {},
-  patchTgField,
   activeModelMeta = null,
   defaultOpen = false,
 }) {
@@ -112,54 +109,6 @@ export function PresetSamplersCard({
       activeModelMeta?.connectionType,
     ],
   );
-
-  if (!isOpenai) {
-    return (
-      <FolderCard
-        title="Samplers"
-        subtitle="Local model parameters"
-        icon="sliders"
-        defaultOpen={defaultOpen}
-      >
-        <Slider
-          label="Temperature"
-          value={Number(tgData.temp ?? tgData.temperature ?? 0.7)}
-          min={0.05}
-          max={2}
-          step={0.01}
-          defaultValue={0.7}
-          onChange={(val) => patchTgField?.({ temp: val })}
-        />
-        <Slider
-          label="Top-P"
-          value={Number(tgData.top_p ?? 0.9)}
-          min={0}
-          max={1}
-          step={0.01}
-          defaultValue={0.9}
-          onChange={(val) => patchTgField?.({ top_p: val })}
-        />
-        <Slider
-          label="Min-P"
-          value={Number(tgData.min_p ?? 0)}
-          min={0}
-          max={1}
-          step={0.01}
-          defaultValue={0}
-          onChange={(val) => patchTgField?.({ min_p: val })}
-        />
-        <Slider
-          label="Repetition Penalty"
-          value={Number(tgData.rep_pen ?? 1.1)}
-          min={1}
-          max={2}
-          step={0.01}
-          defaultValue={1.1}
-          onChange={(val) => patchTgField?.({ rep_pen: val })}
-        />
-      </FolderCard>
-    );
-  }
 
   const rawEffort = String(
     oaiData.reasoning_effort ?? oaiData.openai_reasoning_effort ?? 'auto',
@@ -192,15 +141,7 @@ export function PresetSamplersCard({
       defaultOpen={defaultOpen}
     >
       {oaiData._nexus_has_proxy_password && (
-        <div
-          className="bb-caption-text"
-          style={{
-            padding: '6px 10px',
-            borderRadius: 6,
-            background: 'var(--bb-m3-surface-container-highest, rgba(201, 151, 91, 0.12))',
-            border: '1px solid var(--bb-m3-outline-variant, rgba(201, 151, 91, 0.3))',
-          }}
-        >
+        <div className="bb-samplers-security-note">
           Zero-Trust Protected: preset contains embedded <code>proxy_password</code> (
           <strong>{oaiData._nexus_proxy_password_masked}</strong>).
         </div>
@@ -249,15 +190,15 @@ export function PresetSamplersCard({
           onChange={(val) => patchOaiField?.({ gemini_service_tier: val })}
         />
       )}
-        {!caps.samplers.temperature &&
-          !caps.samplers.top_p &&
-          !caps.samplers.top_k &&
-          !caps.samplers.frequency_penalty && (
-            <div className="bb-caption-text" style={{ padding: '4px 2px' }}>
-              <strong>{caps.familyLabel}</strong> manages sampling internally and does not accept
-              manual temperature or penalty parameters.
-            </div>
-          )}
+      {!caps.samplers.temperature &&
+        !caps.samplers.top_p &&
+        !caps.samplers.top_k &&
+        !caps.samplers.frequency_penalty && (
+          <div className="bb-samplers-managed-note">
+            <strong>{caps.familyLabel}</strong> manages sampling internally and does not accept
+            manual temperature or penalty parameters.
+          </div>
+        )}
 
         {caps.samplers.temperature && (
           <Slider
@@ -391,7 +332,6 @@ export function PresetSamplersCard({
 }
 
 export function PresetSamplersTab({
-  isOpenai = true,
   oaiData = {},
   patchOaiField,
 }) {
@@ -410,10 +350,6 @@ export function PresetSamplersTab({
     oaiData.custom_exclude_body,
     oaiData.custom_include_headers,
   ]);
-
-  if (!isOpenai) {
-    return null;
-  }
 
   const mediaInliningEnabled = Boolean(
     oaiData.media_inlining ?? oaiData.image_inlining ?? true,
@@ -504,15 +440,13 @@ export function PresetSamplersTab({
         defaultOpen={false}
         actions={
           additionalDiag.hasError ? (
-            <span className="bb-samplers-header-pill is-invalid">
-              <Icon name="errorCircle" size={12} />
-              <span>YAML Error</span>
-            </span>
+            <Badge variant="danger" size="xs" mono icon="errorCircle">
+              YAML Error
+            </Badge>
           ) : additionalDiag.activeFields > 0 ? (
-            <span className="bb-samplers-header-pill is-active">
-              <Icon name="check" size={12} />
-              <span>{additionalDiag.activeFields} active</span>
-            </span>
+            <Badge variant="tonal" size="xs" mono icon="check">
+              {additionalDiag.activeFields} active
+            </Badge>
           ) : null
         }
       >

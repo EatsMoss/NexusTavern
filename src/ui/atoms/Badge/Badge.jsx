@@ -6,9 +6,10 @@ import './Badge.css';
  * Material You (M3) capsule badge atom for version pills, status chips and compact metadata.
  */
 export function Badge({
-  variant = 'neutral', // 'neutral' | 'tonal' | 'outlined' | 'danger'
+  variant = 'neutral', // 'neutral' | 'tonal' | 'saved' | 'warning' | 'danger' | 'outlined'
   size = 'sm', // 'xs' | 'sm' | 'md'
   mono = false,
+  muted = false,
   icon = null,
   title,
   className = '',
@@ -27,6 +28,7 @@ export function Badge({
     `bb-m3-badge--${variant}`,
     sizeClass,
     mono ? 'bb-m3-badge--mono' : '',
+    muted ? 'bb-m3-badge--muted' : '',
     className,
   ]
     .filter(Boolean)

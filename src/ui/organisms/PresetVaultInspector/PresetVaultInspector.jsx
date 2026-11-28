@@ -72,7 +72,6 @@ function formatPresetTimestamp(item) {
 }
 
 export function PresetVaultInspector({
-  mode = 'aiconfig',
   openaiPresets = [],
   activePresets = {},
   onSelectPreset,
@@ -95,9 +94,6 @@ export function PresetVaultInspector({
   activeOpenaiDoc = null,
   onChangeOpenaiDoc,
   onSaveOpenaiDoc,
-  activeTextgenDoc = null,
-  onChangeTextgenDoc,
-  onSaveTextgenDoc,
   aiSubTab: controlledAiSubTab,
   onChangeAiSubTab,
   savingPreset = false,
@@ -181,33 +177,22 @@ export function PresetVaultInspector({
     return cardsByAvatar.get(av) || activeCharacter;
   }, [hasActiveScenario, activeCharacter, cardsByAvatar]);
 
-  if (mode === 'aiconfig') {
-    const isOpenai = true;
-    const currentCategory = 'openai';
-    const currentList = openaiPresets;
-    const currentSelectedName = activePresets.openai;
-    const oaiData = activeOpenaiDoc?.data || {};
-    const orderedPrompts = activeOpenaiDoc?.orderedPrompts || [];
-    const unlinkedPrompts = activeOpenaiDoc?.unlinkedPrompts || [];
-    const tgData = activeTextgenDoc?.data || {};
+  const currentCategory = 'openai';
+  const currentList = openaiPresets;
+  const currentSelectedName = activePresets.openai;
+  const oaiData = activeOpenaiDoc?.data || {};
+  const orderedPrompts = activeOpenaiDoc?.orderedPrompts || [];
+  const unlinkedPrompts = activeOpenaiDoc?.unlinkedPrompts || [];
 
-    const patchOaiField = (patch) => {
-      if (!activeOpenaiDoc) return;
-      onChangeOpenaiDoc?.({
-        ...activeOpenaiDoc,
-        data: { ...oaiData, ...patch },
-      });
-    };
+  const patchOaiField = (patch) => {
+    if (!activeOpenaiDoc) return;
+    onChangeOpenaiDoc?.({
+      ...activeOpenaiDoc,
+      data: { ...oaiData, ...patch },
+    });
+  };
 
-    const patchTgField = (patch) => {
-      if (!activeTextgenDoc) return;
-      onChangeTextgenDoc?.({
-        ...activeTextgenDoc,
-        data: { ...tgData, ...patch },
-      });
-    };
-
-    const handleRequestSwitchPreset = (nextName) => {
+  const handleRequestSwitchPreset = (nextName) => {
       if (!nextName || nextName === currentSelectedName) return;
       if (isPresetDirty) {
         setUnsavedSwitchTarget({ category: currentCategory, name: nextName });
@@ -310,7 +295,7 @@ export function PresetVaultInspector({
           type="file"
           accept=".json,.settings"
           multiple
-          style={{ display: 'none' }}
+          className="bb-preset-file-input"
           onChange={(e) => {
             handleFilesImport(e.target.files);
             e.target.value = '';
@@ -415,7 +400,7 @@ export function PresetVaultInspector({
                           ? 'Saving preset'
                           : 'Save changes to active preset file'
                       }
-                      onClick={isOpenai ? onSaveOpenaiDoc : onSaveTextgenDoc}
+                      onClick={onSaveOpenaiDoc}
                     />
                   </Tooltip>
                   <KebabMenu size="md" items={manageMenuItems} title="More preset actions" />
@@ -506,18 +491,14 @@ export function PresetVaultInspector({
 
         {currentSelectedName && (
           <PresetSamplersCard
-            isOpenai={isOpenai}
             oaiData={oaiData}
             patchOaiField={patchOaiField}
-            tgData={tgData}
-            patchTgField={patchTgField}
             activeModelMeta={activeModelMeta}
           />
         )}
 
         {aiSubTab === 'samplers' && (
           <PresetSamplersTab
-            isOpenai={isOpenai}
             oaiData={oaiData}
             patchOaiField={patchOaiField}
           />
@@ -544,10 +525,9 @@ export function PresetVaultInspector({
           ))}
 
         <PresetManageModals
-          isOpenai={isOpenai}
           currentCategory={currentCategory}
           currentSelectedName={currentSelectedName}
-          activeDoc={isOpenai ? activeOpenaiDoc : activeTextgenDoc}
+          activeDoc={activeOpenaiDoc}
           saveAsModalOpen={saveAsModalOpen}
           setSaveAsModalOpen={setSaveAsModalOpen}
           saveAsDraftName={saveAsDraftName}
@@ -569,11 +549,8 @@ export function PresetVaultInspector({
           unsavedSwitchTarget={unsavedSwitchTarget}
           setUnsavedSwitchTarget={setUnsavedSwitchTarget}
           onSelectPreset={onSelectPreset}
-          onSaveActiveDoc={isOpenai ? onSaveOpenaiDoc : onSaveTextgenDoc}
+          onSaveActiveDoc={onSaveOpenaiDoc}
         />
       </div>
     );
-  }
-
-  return null;
 }

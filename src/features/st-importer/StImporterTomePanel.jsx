@@ -7,16 +7,12 @@ import { StImporterManager } from '@ui/organisms/StImporterManager/StImporterMan
 export function StImporterTomePanel({
   importer,
   onBack = null,
-  collapsible = false,
-  defaultOpen = true,
 }) {
   if (!importer) return null;
 
   return (
     <StImporterManager
       onBack={onBack}
-      collapsible={collapsible}
-      defaultOpen={defaultOpen}
       isLocalHost={importer.isLocalHost}
       canBrowseNative={importer.canBrowseNative}
       rootPath={importer.rootPath}
@@ -43,3 +39,4 @@ export function StImporterTomePanel({
     />
   );
 }
+

@@ -1,23 +1,15 @@
 /* ==========================================================================
-   NEXUSTAVERN — REFUSAL CATCHER PLUGIN (CANONICAL M3 TONAL DESIGN)
+   NEXUSTAVERN UI-KIT — REFUSAL CATCHER PLUGIN ORGANISM (CANONICAL M3)
    ========================================================================== */
 
 .bb-rc-sheet {
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-list-surface-bg, var(--bb-sheet-bg));
+  gap: var(--bb-space-3, 12px);
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
-  overflow: hidden;
 }
 
 .bb-rc-sheet.is-subscreen {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  overflow: visible;
-  gap: 12px;
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -27,88 +19,18 @@
   transition: opacity 130ms ease;
 }
 
-.bb-rc-sheet__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  background: var(--bb-sheet-header-bg);
-  transition: background-color 120ms ease;
-}
-
-.bb-rc-sheet--collapsible .bb-rc-sheet__header {
-  cursor: pointer;
-  user-select: none;
-}
-
-.bb-rc-sheet--collapsible .bb-rc-sheet__header:hover {
-  background: var(--bb-sheet-item-hover);
-}
-
-.bb-rc-sheet__title-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-family: var(--bb-font-heading);
-  font-size: calc(15px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-}
-
-.bb-rc-sheet__title-icon {
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-}
-
-.bb-rc-sheet__header-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.bb-rc-sheet__chevron {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 999px;
-  border: none;
-  background: transparent;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
-  cursor: pointer;
-  transition: transform 160ms ease, background-color 120ms ease, color 120ms ease;
-}
-
-.bb-rc-sheet__chevron:hover {
-  background: var(--bb-btn-flat-bg);
-  color: var(--bb-ink-heading);
-}
-
-.bb-rc-sheet__chevron.is-open {
-  transform: rotate(180deg);
-}
-
 .bb-rc-sheet__body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 12px 14px 14px;
-}
-
-.bb-rc-sheet.is-subscreen > .bb-rc-sheet__body {
-  padding: 0 0 14px;
+  padding-bottom: 14px;
   flex: 1 1 auto;
 }
 
 .bb-rc-add-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--bb-space-2, 8px);
 }
 
 .bb-rc-add-row > :first-child {
@@ -118,7 +40,7 @@
 
 /* Unified M3 Tonal Phrase Container */
 .bb-rc-well {
-  border-radius: 12px;
+  border-radius: var(--bb-char-card-radius, 11px);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   overflow: hidden;
@@ -146,9 +68,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 10px 6px 14px;
+  gap: var(--bb-space-2, 8px);
+  min-height: var(--bb-list-row-height, 42px);
+  padding: 6px 8px 6px 14px;
   border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: transparent;
   transition: background-color 120ms ease;
@@ -162,13 +84,11 @@
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
 }
 
-/* Removed legacy fallback-box & custom pill input rules (now using SettingsCard & Input/SearchInput) */
-
 .bb-rc-item__phrase {
   min-width: 0;
   flex: 1 1 auto;
   font-family: var(--bb-font-body);
-  font-size: calc(13px * var(--bb-font-scale, 1));
+  font-size: var(--bb-body-size);
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   line-height: 1.35;
   word-break: break-word;
@@ -179,56 +99,8 @@
   margin: 0 1px;
 }
 
-.bb-rc-item__remove {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 999px;
-  border: none;
-  background: transparent;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+.bb-rc-item__remove.bb-m3-btn--b2:hover:not(:disabled) {
+  background: var(--bb-danger-surface);
+  color: var(--bb-danger-ink);
 }
 
-.bb-rc-item__remove:hover {
-  background: color-mix(in srgb, var(--md-sys-color-error) 16%, transparent);
-  color: var(--md-sys-color-error);
-}
-
-.bb-rc-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 24px 14px;
-  text-align: center;
-  font-family: var(--bb-font-body);
-  font-size: calc(12.5px * var(--bb-font-scale, 1));
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-}
-
-.bb-rc-plugins-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 4px 2px 18px;
-}
-
-@media (max-width: 767px) {
-  .bb-rc-item {
-    min-height: 46px;
-    padding: 6px 8px 6px 14px;
-  }
-
-  .bb-rc-item__remove {
-    width: 36px;
-    height: 36px;
-  }
-}

@@ -5,10 +5,10 @@
 .bb-module-nav-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: var(--bb-list-row-2line-height, 60px);
+  gap: var(--bb-space-3, 12px);
+  min-height: var(--bb-list-row-2line-height, 56px);
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--bb-char-card-radius, 11px);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
@@ -27,14 +27,14 @@
 }
 
 .bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card:first-child {
-  border-top-left-radius: 11px;
-  border-top-right-radius: 11px;
+  border-top-left-radius: var(--bb-char-card-radius, 11px);
+  border-top-right-radius: var(--bb-char-card-radius, 11px);
 }
 
 .bb-settings-group--container > .bb-settings-group__stack > .bb-module-nav-card:last-child {
   border-bottom-color: transparent;
-  border-bottom-left-radius: 11px;
-  border-bottom-right-radius: 11px;
+  border-bottom-left-radius: var(--bb-char-card-radius, 11px);
+  border-bottom-right-radius: var(--bb-char-card-radius, 11px);
 }
 
 .bb-module-nav-card:hover:not(.is-disabled),
@@ -87,7 +87,7 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--bb-control-radius, 8px);
   background: color-mix(
     in srgb,
     var(--md-sys-color-primary-container) 54%,
@@ -120,7 +120,7 @@
 
 .bb-module-nav-card__title {
   font-family: var(--bb-font-body);
-  font-size: calc(14px * var(--bb-font-scale, 1));
+  font-size: var(--bb-body-size);
   font-weight: 650;
   line-height: 1.25;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
@@ -130,34 +130,12 @@
 }
 
 .bb-module-nav-card__badge {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 999px;
-  font-family: var(--bb-font-mono);
-  font-size: calc(10.5px * var(--bb-font-scale, 1));
-  font-weight: 600;
-  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
-  border: 1px solid transparent;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
-  white-space: nowrap;
   flex-shrink: 0;
-}
-
-.bb-module-nav-card__badge--active {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-}
-
-.bb-module-nav-card__badge--saved {
-  background: var(--bb-cache-chip-bg);
-  color: var(--bb-cache-chip-ink);
 }
 
 .bb-module-nav-card__subtitle {
   font-family: var(--bb-font-body);
-  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  font-size: var(--bb-label-size);
   line-height: 1.35;
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   white-space: nowrap;

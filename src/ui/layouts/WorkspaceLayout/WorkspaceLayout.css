@@ -144,6 +144,13 @@
   flex-direction: column;
   gap: 10px;
 }
+
+.bb-tome-plugins-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 2px 18px;
+}
 /* --- 3. Central Chat Area (#sheld & #chat from 01-tokens-and-chat-base.css) --- */
 .bb-chat-stage {
   position: relative;

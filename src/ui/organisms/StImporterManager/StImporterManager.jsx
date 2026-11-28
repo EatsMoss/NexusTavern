@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Input } from '../../atoms/Input/Input.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
@@ -123,11 +124,8 @@ export function StImporterManager({
   onDismissReport,
   onBack = null,
   backLabel = 'Back to Plugins',
-  collapsible = false,
-  defaultOpen = true,
   className = '',
 }) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
   const isRunning = Boolean(job?.running);
   const busy = scanning || isRunning;
 
@@ -167,11 +165,6 @@ export function StImporterManager({
     Boolean(String(rootPath || '').trim()) &&
     selectedCount > 0;
 
-  const handleHeaderClick = () => {
-    if (!collapsible) return;
-    setIsOpen((prev) => !prev);
-  };
-
   const handleScanSubmit = (e) => {
     if (e) e.preventDefault();
     if (!isLocalHost || busy || !String(rootPath || '').trim()) return;
@@ -204,7 +197,6 @@ export function StImporterManager({
       : []),
   ];
 
-  const showBody = !collapsible || isOpen;
   const headerBadgeText = isRunning
     ? `${Math.round(job?.percent || 0)}%`
     : totalDiscoveredItems !== null
@@ -216,112 +208,67 @@ export function StImporterManager({
       className={[
         'bb-sti-sheet',
         onBack ? 'is-subscreen' : '',
-        collapsible ? 'bb-sti-sheet--collapsible' : '',
-        !showBody ? 'is-collapsed' : '',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
     >
-      {onBack ? (
-        <PanelScreenHeader
-          title="SillyTavern Importer"
-          subtitle="Import cards, chats, personas, backgrounds & regex"
-          icon="fileImport"
-          backLabel={backLabel}
-          onBack={onBack}
-          badge={
-            <Badge
-              variant={isRunning || totalDiscoveredItems !== null ? 'tonal' : 'neutral'}
-              size="sm"
-              mono
-            >
-              {headerBadgeText}
-            </Badge>
-          }
-          actions={<KebabMenu items={menuItems} size="sm" title="SillyTavern Importer options" />}
-        />
-      ) : (
-        <div className="bb-sti-sheet__header" onClick={handleHeaderClick}>
-          <div className="bb-sti-sheet__title-group">
-            <Icon name="fileImport" size={17} className="bb-sti-sheet__title-icon" />
-            <span>SillyTavern Importer</span>
-            <Badge
-              variant={isRunning || totalDiscoveredItems !== null ? 'tonal' : 'neutral'}
-              size="sm"
-              mono
-            >
-              {headerBadgeText}
-            </Badge>
-          </div>
-
-          <div
-            className="bb-sti-sheet__header-actions"
-            onClick={(e) => e.stopPropagation()}
+      <PanelScreenHeader
+        title="SillyTavern Importer"
+        subtitle="Import cards, chats, personas, backgrounds & regex"
+        icon="fileImport"
+        backLabel={backLabel}
+        onBack={onBack}
+        badge={
+          <Badge
+            variant={isRunning || totalDiscoveredItems !== null ? 'tonal' : 'neutral'}
+            size="sm"
+            mono
           >
-            <KebabMenu items={menuItems} size="sm" title="SillyTavern Importer options" />
-            {collapsible && (
-              <button
-                type="button"
-                className={`bb-sti-sheet__chevron ${showBody ? 'is-open' : ''}`.trim()}
-                onClick={handleHeaderClick}
-                title={showBody ? 'Collapse SillyTavern Importer' : 'Expand SillyTavern Importer'}
-                aria-expanded={showBody}
-              >
-                <Icon name="chevronDown" size={17} />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+            {headerBadgeText}
+          </Badge>
+        }
+        actions={<KebabMenu items={menuItems} size="sm" title="SillyTavern Importer options" />}
+      />
 
-      {showBody && (
-        <div className="bb-sti-sheet__body">
-          {!isLocalHost ? (
-            <div className="bb-sti-alert bb-sti-alert--info">
-              <Icon name="info" size={16} />
-              <span>
-                Local directory import is available directly on the host PC where
-                NexusTavern Server is running.
-              </span>
-            </div>
-          ) : (
-            <>
-              <SettingsGroup
-                title="SillyTavern Root Directory"
-                padded
-                actions={
-                  scanSummary?.activeProfile && profiles.length <= 1 ? (
-                    <Badge variant="neutral" size="sm" mono>
-                      {scanSummary.activeProfile}
-                    </Badge>
-                  ) : null
-                }
-              >
-                <form className="bb-sti-path-group" onSubmit={handleScanSubmit}>
-                  <div className="bb-sti-path-row">
-                    <div className="bb-sti-path-input-wrap">
-                      <Icon name="folder" size={15} className="bb-sti-path-icon" />
-                      <input
-                        type="text"
-                        className="bb-sti-path-input"
-                        placeholder="C:\SillyTavern"
-                        value={rootPath}
-                        disabled={isRunning}
-                        onChange={(e) => onChangeRootPath?.(e.target.value)}
-                        aria-label="SillyTavern Root Directory"
-                      />
-                      {rootPath && !busy && (
-                        <button
-                          type="button"
-                          className="bb-sti-path-clear"
-                          title="Clear path"
-                          onClick={() => onChangeRootPath?.('')}
-                        >
-                          <Icon name="close" size={13} />
-                        </button>
-                      )}
-                    </div>
+      <div className="bb-sti-sheet__body">
+        {!isLocalHost ? (
+          <div className="bb-sti-alert bb-sti-alert--info">
+            <Icon name="info" size={16} />
+            <span>
+              Local directory import is available directly on the host PC where
+              NexusTavern Server is running.
+            </span>
+          </div>
+        ) : (
+          <>
+            <SettingsGroup
+              title="SillyTavern Root Directory"
+              padded
+              actions={
+                scanSummary?.activeProfile && profiles.length <= 1 ? (
+                  <Badge variant="neutral" size="sm" mono>
+                    {scanSummary.activeProfile}
+                  </Badge>
+                ) : null
+              }
+            >
+              <form className="bb-sti-path-group" onSubmit={handleScanSubmit}>
+                <div className="bb-sti-path-row">
+                  <div className="bb-sti-path-input-wrap">
+                    <Input
+                      type="text"
+                      icon="folder"
+                      pill
+                      placeholder="C:\SillyTavern"
+                      value={rootPath}
+                      disabled={isRunning}
+                      onChange={(e) => onChangeRootPath?.(e.target.value)}
+                      onClear={!busy ? () => onChangeRootPath?.('') : null}
+                      clearTitle="Clear path"
+                      aria-label="SillyTavern Root Directory"
+                    />
+                  </div>
 
                     {canBrowseNative && (
                       <Button
@@ -437,15 +384,14 @@ export function StImporterManager({
                           {subtitle}
                         </span>
                       </div>
-                      <span
-                        className={`bb-sti-cat-count ${
-                          catCount === null || catCount === 0
-                            ? 'bb-sti-cat-count--muted'
-                            : ''
-                        }`.trim()}
+                      <Badge
+                        variant="neutral"
+                        size="xs"
+                        mono
+                        muted={catCount === null || catCount === 0}
                       >
                         {catCount !== null ? formatNum(catCount) : '—'}
-                      </span>
+                      </Badge>
                     </div>
                   );
                 })}
@@ -546,16 +492,16 @@ export function StImporterManager({
                   </div>
 
                   <div className="bb-sti-report__metrics">
-                    <span className="bb-sti-metric-pill bb-sti-metric-pill--accent">
+                    <Badge variant="saved" size="sm" mono>
                       Imported: {formatNum(lastReport.totals?.imported)}
-                    </span>
-                    <span className="bb-sti-metric-pill">
+                    </Badge>
+                    <Badge variant="neutral" size="sm" mono>
                       Skipped: {formatNum(lastReport.totals?.skipped)}
-                    </span>
+                    </Badge>
                     {Number(lastReport.totals?.errors) > 0 && (
-                      <span className="bb-sti-metric-pill bb-sti-metric-pill--error">
+                      <Badge variant="danger" size="sm" mono>
                         Errors: {formatNum(lastReport.totals?.errors)}
-                      </span>
+                      </Badge>
                     )}
                   </div>
 
@@ -578,7 +524,6 @@ export function StImporterManager({
             </>
           )}
         </div>
-      )}
     </section>
   );
 }

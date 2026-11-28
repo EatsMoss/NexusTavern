@@ -1,7 +1,18 @@
 import React from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import './ModuleNavCard.css';
+
+const BADGE_TONE_TO_VARIANT = {
+  active: 'tonal',
+  tonal: 'tonal',
+  saved: 'saved',
+  warning: 'warning',
+  danger: 'danger',
+  outlined: 'outlined',
+  neutral: 'neutral',
+};
 
 /**
  * Reusable M3 Two-Line Module Navigation Card Molecule.
@@ -14,7 +25,7 @@ export function ModuleNavCard({
   title,
   subtitle = '',
   badge = null,
-  badgeTone = 'neutral', // 'neutral' | 'active' | 'saved'
+  badgeTone = 'neutral', // 'neutral' | 'active' | 'saved' | 'warning' | 'danger'
   toggleChecked,
   onToggleChange,
   toggleTitle = '',
@@ -23,6 +34,7 @@ export function ModuleNavCard({
   className = '',
 }) {
   const hasToggle = typeof toggleChecked === 'boolean' && typeof onToggleChange === 'function';
+  const resolvedBadgeVariant = BADGE_TONE_TO_VARIANT[badgeTone] || 'neutral';
 
   const handleKeyDown = (e) => {
     if (disabled) return;
@@ -58,11 +70,14 @@ export function ModuleNavCard({
         <div className="bb-module-nav-card__title-row">
           <span className="bb-module-nav-card__title">{title}</span>
           {badge && (
-            <span
-              className={`bb-module-nav-card__badge bb-module-nav-card__badge--${badgeTone}`.trim()}
+            <Badge
+              variant={resolvedBadgeVariant}
+              size="xs"
+              mono
+              className="bb-module-nav-card__badge"
             >
               {badge}
-            </span>
+            </Badge>
           )}
         </div>
         {subtitle && (

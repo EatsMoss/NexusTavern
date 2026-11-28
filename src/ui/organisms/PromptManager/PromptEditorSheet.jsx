@@ -8,12 +8,16 @@ import React, {
   useImperativeHandle,
 } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { EmojiPicker } from '../../molecules/EmojiPicker/EmojiPicker.jsx';
+import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
+import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
 import { InlineEditableTitle } from '../../molecules/InlineEditableTitle/InlineEditableTitle.jsx';
+import { UnsavedChangesBar } from '../../molecules/UnsavedChangesBar/UnsavedChangesBar.jsx';
 import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor.jsx';
 import { useViewport } from '@core/hooks/useViewport.js';
 import {
@@ -278,13 +282,11 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
 
   if (!target || !draft) {
     return (
-      <div className="bb-pm-sheet__empty">
-        <Icon name="edit" size={28} />
-        <div className="bb-pm-sheet__empty-title">No Prompt Selected</div>
-        <div className="bb-pm-sheet__empty-sub">
-          Click any prompt or XML group in Prompt Manager to inspect and edit it here.
-        </div>
-      </div>
+      <EmptyState
+        icon="edit"
+        title="No Prompt Selected"
+        description="Click any prompt or XML group in Prompt Manager to inspect and edit it here."
+      />
     );
   }
 
@@ -361,8 +363,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
         <div className="bb-pm-sheet__icon-slot">
           {isAssistantPrefill ? (
             <span
-              className="bb-pm-sheet__emoji-btn"
-              style={{ cursor: 'default' }}
+              className="bb-pm-sheet__emoji-btn bb-pm-sheet__emoji-btn--static"
               title="Pinned Assistant Prefill"
             >
               <Icon name="editNote" size={20} />
@@ -493,7 +494,9 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
           <div className="bb-pm-sheet__telemetry">
             {mode === 'group' ? (
               <>
-                <span className="bb-pm-sheet__pill">XML Group</span>
+                <Badge variant="tonal" size="xs">
+                  XML Group
+                </Badge>
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
                 <span className="bb-pm-sheet__telemetry-item">
                   Role <strong>{roleLabel}</strong>
@@ -511,9 +514,13 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               </>
             ) : isMarker ? (
               <>
-                <span className="bb-pm-sheet__pill">System Marker</span>
+                <Badge variant="tonal" size="xs">
+                  System Marker
+                </Badge>
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
-                <span className="bb-pm-sheet__mono-id">ID: {draft.identifier}</span>
+                <Badge variant="outlined" size="xs" mono>
+                  ID: {draft.identifier}
+                </Badge>
               </>
             ) : isAssistantPrefill ? (
               <>
@@ -521,10 +528,12 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                   Tokens <strong>~{tokenCount.toLocaleString()}</strong>
                 </span>
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
-                <span className="bb-pm-sheet__pill">Assistant</span>
-                <span className="bb-pm-sheet__pill bb-pm-sheet__pill--subtle">
+                <Badge variant="tonal" size="xs">
+                  Assistant
+                </Badge>
+                <Badge variant="neutral" size="xs">
                   Pinned at End
-                </span>
+                </Badge>
               </>
             ) : (
               <>
@@ -532,13 +541,21 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                   Tokens <strong>~{tokenCount.toLocaleString()}</strong>
                 </span>
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
-                <span className="bb-pm-sheet__pill">{roleLabel}</span>
-                <span className="bb-pm-sheet__pill bb-pm-sheet__pill--subtle">
+                <Badge variant="tonal" size="xs">
+                  {roleLabel}
+                </Badge>
+                <Badge variant="neutral" size="xs">
                   {isDepthInjection ? `@D${draft.injection_depth ?? 4}` : 'Relative'}
-                </span>
-                <span className="bb-pm-sheet__mono-id" title={`Identifier: ${draft.identifier}`}>
+                </Badge>
+                <Badge
+                  variant="outlined"
+                  size="xs"
+                  mono
+                  title={`Identifier: ${draft.identifier}`}
+                  className="bb-pm-sheet__id-badge"
+                >
                   {draft.identifier}
-                </span>
+                </Badge>
               </>
             )}
           </div>
@@ -642,21 +659,19 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                 >
                   Triggers:
                 </span>
-                <div className="bb-pm-filter-pills">
-                  {GENERATION_TRIGGERS.map((t) => {
-                    const active = (draft.injection_trigger || []).includes(t.id);
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        className={`bb-pm-filter-pill ${active ? 'is-active' : ''}`}
-                        onClick={() => handleToggleTrigger(t.id)}
-                      >
-                        {t.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                <FilterChipStrip
+                  role="group"
+                  ariaLabel="Generation triggers"
+                  fullWidth={false}
+                  wrap
+                  className="bb-pm-sheet__trigger-strip"
+                  onChange={handleToggleTrigger}
+                  items={GENERATION_TRIGGERS.map((t) => ({
+                    id: t.id,
+                    label: t.label,
+                    active: (draft.injection_trigger || []).includes(t.id),
+                  }))}
+                />
               </div>
 
               <Switch
@@ -733,36 +748,12 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
 
       {/* 4. M3 FLOATING APPLY / DISCARD BAR */}
       {isDirty && (
-        <div
-          className="bb-pm-sheet__dirty-bar"
-          role="region"
-          aria-label="Unsaved prompt changes"
-        >
-          <div className="bb-pm-sheet__dirty-info">
-            <span className="bb-pm-sheet__dirty-dot" aria-hidden="true" />
-            <span>Unsaved changes</span>
-            <kbd className="bb-pm-sheet__dirty-kbd">Ctrl+S</kbd>
-          </div>
-          <div className="bb-pm-sheet__dirty-actions">
-            <Button
-              variant="b2"
-              size="sm"
-              icon="undo"
-              onClick={handleDiscard}
-            >
-              Discard
-            </Button>
-            <Button
-              variant="b1"
-              size="sm"
-              emphasis="filled"
-              icon="check"
-              onClick={handleApply}
-            >
-              Apply
-            </Button>
-          </div>
-        </div>
+        <UnsavedChangesBar
+          ariaLabel="Unsaved prompt changes"
+          saveLabel="Apply"
+          onDiscard={handleDiscard}
+          onSave={handleApply}
+        />
       )}
     </div>
   );

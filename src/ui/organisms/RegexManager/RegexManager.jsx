@@ -6,6 +6,7 @@ import { Input, SearchInput } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
+import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
@@ -19,6 +20,7 @@ import {
   createDefaultRegexScript,
   analyzeRegexSafety,
 } from '@core/regex/regexEngine.js';
+import { downloadJsonFile, sanitizeDownloadFilename } from '@core/utils/downloadJson.js';
 import { RegexEditorModal } from './RegexEditorModal.jsx';
 import { UnsavedChangesModal } from '../UnsavedChangesModal/UnsavedChangesModal.jsx';
 import './RegexManager.css';
@@ -47,29 +49,6 @@ function formatRuleSummary(script) {
   return targets ? `${mode} · ${targets}` : mode;
 }
 
-function downloadJsonBlob(filename, payload) {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: 'application/json;charset=utf-8',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-function sanitizeDownloadFilename(name = 'regex_rule') {
-  return (
-    String(name || 'regex_rule')
-      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
-      .trim()
-      .slice(0, 80) || 'regex_rule'
-  );
-}
-
 /**
  * RegexManager — Reusable Pure M3 Organism for managing Global, Scenario (Card),
  * and Preset Regex pipelines with folders, Drag & Drop order, bulk actions,
@@ -96,11 +75,8 @@ export function RegexManager({
   onNotify,
   onBack = null,
   backLabel = 'Back to Plugins',
-  collapsible = false,
-  defaultOpen = true,
 }) {
   const fileInputRef = useRef(null);
-  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedFolders, setCollapsedFolders] = useState(() => new Set());
 
@@ -461,7 +437,10 @@ export function RegexManager({
         label: 'Export .json',
         icon: 'fileExport',
         onClick: () =>
-          downloadJsonBlob(`${sanitizeDownloadFilename(script.scriptName)}.json`, script),
+          downloadJsonFile(
+            `${sanitizeDownloadFilename(script.scriptName, 'regex_rule')}.json`,
+            script,
+          ),
       },
       {
         label: 'Delete',
@@ -508,18 +487,20 @@ export function RegexManager({
           <div className="bb-rx-item__top">
             <span className="bb-rx-item__name">{script.scriptName || 'Untitled Rule'}</span>
             {!safety.valid && (
-              <span className="bb-rx-badge bb-rx-badge--danger" title={safety.error}>
+              <Badge variant="danger" size="xs" title={safety.error}>
                 Invalid
-              </span>
+              </Badge>
             )}
             {safety.valid && safety.risk === 'danger' && (
-              <span className="bb-rx-badge bb-rx-badge--warning" title={safety.warningMessage}>
+              <Badge variant="warning" size="xs" title={safety.warningMessage}>
                 Slow
-              </span>
+              </Badge>
             )}
           </div>
           <div className="bb-rx-item__sub">
-            <span className="bb-rx-item__meta">{summaryText}</span>
+            <Badge variant="neutral" size="xs" className="bb-rx-item__meta">
+              {summaryText}
+            </Badge>
             {script.findRegex && (
               <span className="bb-rx-item__pattern">{script.findRegex}</span>
             )}
@@ -584,7 +565,7 @@ export function RegexManager({
       onClick: () => {
         const set = new Set(selectedIds);
         const picked = currentScripts.filter((s) => set.has(s.id));
-        downloadJsonBlob(`nexustavern_regex_${activeScope}.json`, picked);
+        downloadJsonFile(`nexustavern_regex_${activeScope}.json`, picked);
       },
     },
     {
@@ -618,21 +599,17 @@ export function RegexManager({
             label: 'Export Scope (.json)',
             icon: 'fileExport',
             onClick: () =>
-              downloadJsonBlob(`nexustavern_${activeScope}_regex.json`, currentScripts),
+              downloadJsonFile(`nexustavern_${activeScope}_regex.json`, currentScripts),
           },
         ]
       : []),
   ];
-
-  const showBody = !collapsible || isOpen;
 
   return (
     <div
       className={[
         'bb-rx-sheet',
         onBack ? 'is-subscreen' : '',
-        collapsible ? 'bb-rx-sheet--collapsible' : '',
-        !showBody ? 'is-collapsed' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -648,61 +625,24 @@ export function RegexManager({
         }
       }}
     >
-      {onBack ? (
-        <PanelScreenHeader
-          title="Regex Studio"
-          subtitle="Global, scenario & preset regex pipeline"
-          icon="regex"
-          backLabel={backLabel}
-          onBack={onBack}
-          badge={
-            <Badge
-              variant={masterEnabled ? 'tonal' : 'neutral'}
-              size="sm"
-              mono
-              title="Active rules across Global, Scenario & Preset"
-            >
-              {activeTotalStackCount}
-            </Badge>
-          }
-          actions={
-            <>
-              <Switch
-                bare
-                checked={masterEnabled}
-                onChange={(val) => onToggleMaster?.(val)}
-                title={masterEnabled ? 'Regex enabled' : 'Regex paused'}
-              />
-              {headerMenuItems.length > 0 && (
-                <KebabMenu items={headerMenuItems} size="sm" title="More options" />
-              )}
-            </>
-          }
-        />
-      ) : (
-        <div
-          className="bb-rx-sheet__header"
-          onClick={() => {
-            if (collapsible) setIsOpen((prev) => !prev);
-          }}
-        >
-          <div className="bb-rx-sheet__title-group">
-            <Icon name="regex" size={17} className="bb-rx-sheet__title-icon" />
-            <span>Regex</span>
-            <Badge
-              variant={masterEnabled ? 'tonal' : 'neutral'}
-              size="sm"
-              mono
-              title="Active rules across Global, Scenario & Preset"
-            >
-              {activeTotalStackCount}
-            </Badge>
-          </div>
-
-          <div
-            className="bb-rx-sheet__header-actions"
-            onClick={(e) => e.stopPropagation()}
+      <PanelScreenHeader
+        title="Regex Studio"
+        subtitle="Global, scenario & preset regex pipeline"
+        icon="regex"
+        backLabel={backLabel}
+        onBack={onBack}
+        badge={
+          <Badge
+            variant={masterEnabled ? 'tonal' : 'neutral'}
+            size="sm"
+            mono
+            title="Active rules across Global, Scenario & Preset"
           >
+            {activeTotalStackCount}
+          </Badge>
+        }
+        actions={
+          <>
             <Switch
               bare
               checked={masterEnabled}
@@ -712,23 +652,10 @@ export function RegexManager({
             {headerMenuItems.length > 0 && (
               <KebabMenu items={headerMenuItems} size="sm" title="More options" />
             )}
-            {collapsible && (
-              <button
-                type="button"
-                className={`bb-rx-sheet__chevron ${showBody ? 'is-open' : ''}`.trim()}
-                aria-label={showBody ? 'Collapse Regex' : 'Expand Regex'}
-                title={showBody ? 'Collapse' : 'Expand'}
-                onClick={() => setIsOpen((prev) => !prev)}
-              >
-                <Icon name="chevronDown" size={17} />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+          </>
+        }
+      />
 
-      {showBody && (
-      <>
       <SettingsGroup title="Rule Scope & Actions" padded>
         <div className="bb-rx-top-actions">
           <Button
@@ -804,7 +731,7 @@ export function RegexManager({
         type="file"
         accept=".json,application/json"
         multiple
-        style={{ display: 'none' }}
+        hidden
         onChange={(e) => {
           handleImportFiles(e.target.files);
           e.target.value = '';
@@ -812,10 +739,12 @@ export function RegexManager({
       />
 
       {scopeLockedReason ? (
-        <div className="bb-rx-empty">
-          <Icon name="addressCard" size={22} />
-          <span>{scopeLockedReason}</span>
-        </div>
+        <EmptyState
+          compact
+          icon="addressCard"
+          title="No scenario card selected"
+          description={scopeLockedReason}
+        />
       ) : (
         <div className="bb-rx-sheet__body">
 
@@ -836,7 +765,9 @@ export function RegexManager({
                     />
                     <Icon name="folder" size={15} />
                     <span>{folder.name}</span>
-                    <span className="bb-rx-folder__count">{folder.items.length}</span>
+                    <Badge variant="neutral" size="xs" mono>
+                      {folder.items.length}
+                    </Badge>
                   </div>
                   <div
                     className="bb-rx-folder__right"
@@ -913,13 +844,15 @@ export function RegexManager({
             />
           ) : (
             groupedStructure.folders.length === 0 && (
-              <div className="bb-rx-empty">
-                {isFiltered ? (
-                  <span>No rules match your search.</span>
-                ) : (
-                  <span>No regex rules in {scopeLabel} yet.</span>
-                )}
-              </div>
+              <EmptyState
+                compact
+                icon={isFiltered ? 'search' : 'regex'}
+                title={
+                  isFiltered
+                    ? 'No rules match your search'
+                    : `No regex rules in ${scopeLabel} yet`
+                }
+              />
             )
           )}
 
@@ -943,8 +876,6 @@ export function RegexManager({
             actions={batchActions}
           />
         </div>
-      )}
-      </>
       )}
 
       <Modal
@@ -1016,8 +947,8 @@ export function RegexManager({
           ))}
         </SettingsGroup>
         {scopeFolders.length === 0 && (
-          <div className="bb-rx-hint" style={{ textAlign: 'center', padding: '4px 0' }}>
-            No folders created yet. Click the Folder+ icon in the toolbar first.
+          <div className="bb-rx-hint bb-rx-hint--centered">
+            No folders created yet. Use &ldquo;New Folder&rdquo; in the top menu first.
           </div>
         )}
       </Modal>

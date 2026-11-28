@@ -1,23 +1,17 @@
 /* ==========================================================================
-   NEXUSTAVERN — MESSAGE RECAP PLUGIN (CANONICAL M3 TONAL DESIGN)
+   NEXUSTAVERN UI-KIT — MESSAGE RECAP PLUGIN ORGANISM (CANONICAL M3)
    ========================================================================== */
 
 .bb-mr-sheet {
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-list-surface-bg, var(--bb-sheet-bg));
+  gap: var(--bb-space-3, 12px);
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
-  overflow: hidden;
 }
 
 .bb-mr-sheet.is-subscreen {
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  overflow: visible;
-  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .bb-mr-sheet.is-disabled .bb-mr-sheet__body {
@@ -25,106 +19,11 @@
   transition: opacity 130ms ease;
 }
 
-.bb-mr-sheet__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  background: var(--bb-sheet-header-bg);
-  transition: background-color 120ms ease;
-}
-
-.bb-mr-sheet--collapsible .bb-mr-sheet__header {
-  cursor: pointer;
-  user-select: none;
-}
-
-.bb-mr-sheet--collapsible .bb-mr-sheet__header:hover {
-  background: var(--bb-sheet-item-hover);
-}
-
-.bb-mr-sheet__title-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-family: var(--bb-font-heading);
-  font-size: calc(15px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-}
-
-.bb-mr-sheet__title-icon {
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  flex-shrink: 0;
-}
-
-.bb-mr-sheet__pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-family: var(--bb-font-mono);
-  font-size: calc(10.5px * var(--bb-font-scale, 1));
-  font-weight: 600;
-  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
-  white-space: nowrap;
-}
-
-.bb-mr-sheet__pill.is-saved {
-  border: none;
-  background: var(--bb-cache-chip-bg);
-  color: var(--bb-cache-chip-ink);
-}
-
-.bb-mr-sheet__header-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.bb-mr-sheet__chevron {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 999px;
-  border: none;
-  background: transparent;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
-  cursor: pointer;
-  transition: transform 160ms ease, background-color 120ms ease, color 120ms ease;
-}
-
-.bb-mr-sheet__chevron:hover {
-  background: var(--bb-btn-flat-bg);
-  color: var(--bb-ink-heading);
-}
-
-.bb-mr-sheet__chevron.is-open {
-  transform: rotate(180deg);
-}
-
 .bb-mr-sheet__body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 12px 14px 14px;
+  padding-bottom: 14px;
 }
 
-.bb-mr-sheet.is-subscreen > .bb-mr-sheet__body {
-  padding: 0 0 14px;
-}
-
-.bb-mr-hidden-file {
-  display: none;
-}
 

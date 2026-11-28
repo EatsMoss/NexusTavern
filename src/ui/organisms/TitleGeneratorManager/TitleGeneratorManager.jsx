@@ -16,6 +16,7 @@ import {
   MAX_TITLE_GEN_CONTEXT_MESSAGES,
   normalizeTitleGenConfig,
 } from '@core/titleGen/titleGenEngine.js';
+import { downloadJsonFile } from '@core/utils/downloadJson.js';
 import './TitleGeneratorManager.css';
 
 export function TitleGeneratorManager({
@@ -73,16 +74,7 @@ export function TitleGeneratorManager({
   }, [resolvedCustomConn, resolved.customModelId]);
 
   const handleExportJson = () => {
-    const payload = JSON.stringify(resolved, null, 2);
-    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'nexustavern-title-generator.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadJsonFile('nexustavern-title-generator.json', resolved);
   };
 
   const handleFileImport = (e) => {
@@ -139,7 +131,7 @@ export function TitleGeneratorManager({
         ref={fileInputRef}
         type="file"
         accept=".json,application/json"
-        style={{ display: 'none' }}
+        hidden
         onChange={handleFileImport}
       />
 

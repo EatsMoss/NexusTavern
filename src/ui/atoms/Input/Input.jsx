@@ -7,6 +7,11 @@ export function Input({
   label,
   hint,
   size = 'md',
+  icon = null,
+  pill = false,
+  mono = false,
+  onClear = null,
+  clearTitle = 'Clear',
   className = '',
   id,
   inputRef,
@@ -24,15 +29,52 @@ export function Input({
     onWheel?.(e);
   };
 
+  const showClear =
+    typeof onClear === 'function' &&
+    !rest.disabled &&
+    Boolean(String(rest.value ?? ''));
+
+  const inputClasses = [
+    'bb-m3-input',
+    size === 'sm' ? 'bb-m3-input--sm' : '',
+    icon ? 'bb-m3-input--has-icon' : '',
+    showClear ? 'bb-m3-input--has-clear' : '',
+    pill ? 'bb-m3-input--pill' : '',
+    mono ? 'bb-m3-input--mono' : '',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   const content = (
     <div className="bb-m3-input-wrap">
+      {icon && (
+        <span className="bb-m3-input__icon" aria-hidden="true">
+          {typeof icon === 'string' ? (
+            <Icon name={icon} size={size === 'sm' ? 14 : 15} />
+          ) : (
+            icon
+          )}
+        </span>
+      )}
       <input
         ref={inputRef}
         id={id}
         onWheel={handleWheel}
-        className={`bb-m3-input ${size === 'sm' ? 'bb-m3-input--sm' : ''} ${className}`.trim()}
+        className={inputClasses}
         {...rest}
       />
+      {showClear && (
+        <button
+          type="button"
+          className="bb-m3-input__clear"
+          title={clearTitle}
+          aria-label={clearTitle}
+          onClick={() => onClear()}
+        >
+          <Icon name="close" size={size === 'sm' ? 12 : 13} />
+        </button>
+      )}
     </div>
   );
 
@@ -115,6 +157,7 @@ export const Textarea = forwardRef(function Textarea(
     headerRight = null,
     hint,
     monospace = false,
+    mono = false,
     status = '', // '' | 'invalid' | 'warning'
     className = '',
     wrapClassName = '',
@@ -125,6 +168,7 @@ export const Textarea = forwardRef(function Textarea(
   forwardedRef,
 ) {
   const innerRef = useRef(null);
+  const useMono = Boolean(monospace || mono);
 
   const assignRef = useCallback(
     (node) => {
@@ -141,7 +185,7 @@ export const Textarea = forwardRef(function Textarea(
   const textareaClasses = [
     'bb-m3-textarea',
     'bb-scrollbar--hidden',
-    monospace ? 'bb-m3-textarea--mono' : '',
+    useMono ? 'bb-m3-textarea--mono' : '',
     status === 'invalid' ? 'is-invalid' : '',
     status === 'warning' ? 'is-warning' : '',
     className,

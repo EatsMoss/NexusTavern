@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Textarea } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import {
@@ -100,6 +101,12 @@ export function RegexPatternInput({
         ? 'is-warning'
         : '';
 
+  const textareaStatus = !safety.valid
+    ? 'invalid'
+    : safety.risk === 'danger' || safety.risk === 'warning'
+      ? 'warning'
+      : '';
+
   const showTopRow = Boolean(label || headerRight || allowExpertToggle);
 
   return (
@@ -125,15 +132,16 @@ export function RegexPatternInput({
       )}
 
       {isExpert ? (
-        <textarea
-          ref={inputRef}
+        <Textarea
+          textareaRef={inputRef}
           rows={3}
+          monospace
+          status={textareaStatus}
           spellCheck={false}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
           disabled={disabled}
-          className="bb-rx-pattern-expert"
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
           placeholder={expertPlaceholder}

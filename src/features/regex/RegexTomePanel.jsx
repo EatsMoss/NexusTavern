@@ -13,16 +13,12 @@ export function RegexTomePanel({
   latestMessageText = '',
   onNotify,
   onBack = null,
-  collapsible = false,
-  defaultOpen = true,
 }) {
   if (!workspace) return null;
 
   return (
     <RegexManager
       onBack={onBack}
-      collapsible={collapsible}
-      defaultOpen={defaultOpen}
       masterEnabled={workspace.masterEnabled}
       onToggleMaster={workspace.handleToggleMaster}
       activeScope={workspace.activeScope}
@@ -44,4 +40,5 @@ export function RegexTomePanel({
     />
   );
 }
+
 
