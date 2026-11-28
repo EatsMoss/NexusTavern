@@ -1,10 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { cleanChatPreview } from '@core/chats/timelineForest.js';
 import { filterDeadEndCandidates } from '@core/chats/timelineOperations.js';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
+import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import './DeadEndCleanupModal.css';
 
@@ -89,11 +91,30 @@ export function DeadEndCleanupModal({
       title="Clean Dead-End Branches"
       subtitle={
         plan?.scopeTitle
-          ? `Timeline "${plan.scopeTitle}" • Abandoned leaf branches only`
-          : 'Prune old abandoned leaf branches with little or no continuation'
+          ? `Timeline "${plan.scopeTitle}"`
+          : 'Abandoned leaf branches (active chat & parent forks are protected)'
+      }
+      badge={
+        filtered.length > 0 ? (
+          <Badge variant="tonal" size="sm" mono>
+            {selectedFiles.length} / {filtered.length}
+          </Badge>
+        ) : null
+      }
+      headerActions={
+        filtered.length > 1 ? (
+          <Button
+            variant="b2"
+            size="sm"
+            disabled={busy}
+            onClick={toggleSelectAll}
+          >
+            {selectedFiles.length === filtered.length ? 'Deselect all' : 'Select all'}
+          </Button>
+        ) : null
       }
       icon="cleanBranches"
-      width={540}
+      width={520}
       footer={
         <>
           <Button variant="b1" emphasis="outlined" disabled={busy} onClick={onClose}>
@@ -118,94 +139,79 @@ export function DeadEndCleanupModal({
     >
       {plan && (
         <div className="bb-deadend-modal">
-          <div className="bb-deadend-modal__filters">
-            <div className="bb-deadend-modal__filter-col">
-              <span className="bb-deadend-modal__filter-label">Minimum Age</span>
-              <ToggleGroup
-                size="sm"
-                options={AGE_OPTIONS}
-                value={minAgeDays}
-                onChange={setMinAgeDays}
-              />
-            </div>
-
-            <div className="bb-deadend-modal__filter-col">
-              <span className="bb-deadend-modal__filter-label">New Messages Since Fork</span>
-              <ToggleGroup
-                size="sm"
-                options={NEW_MSG_OPTIONS}
-                value={maxNewMessages}
-                onChange={setMaxNewMessages}
-              />
-            </div>
-          </div>
-
-          <div className="bb-deadend-modal__summary-bar">
-            <span className="bb-caption-text">
-              {filtered.length === 0
-                ? 'No dead-end leaf branches match the selected age & message thresholds.'
-                : `${selectedFiles.length} of ${filtered.length} matching leaf ${
-                    filtered.length === 1 ? 'branch' : 'branches'
-                  } selected (active chat & parent forks are protected)`}
-            </span>
-            {filtered.length > 1 && (
-              <button
-                type="button"
-                className="bb-deadend-modal__toggle-all"
-                disabled={busy}
-                onClick={toggleSelectAll}
-              >
-                {selectedFiles.length === filtered.length ? 'Deselect all' : 'Select all'}
-              </button>
-            )}
-          </div>
+          <SettingsGroup>
+            <SettingsCard
+              title="Minimum Age"
+              control={
+                <ToggleGroup
+                  size="sm"
+                  options={AGE_OPTIONS}
+                  value={minAgeDays}
+                  onChange={setMinAgeDays}
+                />
+              }
+            />
+            <SettingsCard
+              title="New Messages Since Fork"
+              control={
+                <ToggleGroup
+                  size="sm"
+                  options={NEW_MSG_OPTIONS}
+                  value={maxNewMessages}
+                  onChange={setMaxNewMessages}
+                />
+              }
+            />
+          </SettingsGroup>
 
           {filtered.length === 0 ? (
             <div className="bb-deadend-modal__empty">
               {allCandidates.length > 0
-                ? 'Try lowering Minimum Age (e.g. "Any age") or raising the New Messages limit above.'
+                ? 'No dead-end leaf branches match the selected age & message thresholds.'
                 : 'No inactive leaf branches available to clean.'}
             </div>
           ) : (
-            <OverlayScrollArea className="bb-deadend-modal__scroll">
-              <div className="bb-deadend-modal__list">
-                {filtered.map((item) => {
-                  const checked = !uncheckedFiles.has(item.fileName);
-                  const snippet = cleanChatPreview(item.lastPreview);
-                  return (
-                    <div
-                      key={item.fileName}
-                      role="button"
-                      tabIndex={0}
-                      className={`bb-deadend-modal__row ${checked ? 'is-checked' : ''}`}
-                      onClick={() => toggleItem(item.fileName)}
-                      onKeyDown={(e) => {
-                        if (e.key === ' ' || e.key === 'Enter') {
-                          e.preventDefault();
-                          toggleItem(item.fileName);
-                        }
-                      }}
-                    >
-                      <Checkbox variant="overlay" checked={checked} interactive={false} />
-                      <div className="bb-deadend-modal__row-body">
-                        <div className="bb-deadend-modal__row-top">
-                          <span className="bb-deadend-modal__row-title" title={item.fileName}>
-                            {item.displayTitle}
-                          </span>
-                          <span className="bb-deadend-modal__pill bb-deadend-modal__pill--new">
-                            +{item.newMessagesCount} new
-                          </span>
-                          <span className="bb-deadend-modal__meta">
-                            {item.totalMessages} total · {formatRelativeAge(item.ageDays)}
-                          </span>
+            <div className="bb-deadend-modal__well">
+              <OverlayScrollArea className="bb-deadend-modal__scroll">
+                <div className="bb-deadend-modal__list">
+                  {filtered.map((item) => {
+                    const checked = !uncheckedFiles.has(item.fileName);
+                    const snippet = cleanChatPreview(item.lastPreview);
+                    return (
+                      <div
+                        key={item.fileName}
+                        role="button"
+                        tabIndex={0}
+                        className={`bb-deadend-modal__row ${checked ? 'is-checked' : ''}`}
+                        onClick={() => toggleItem(item.fileName)}
+                        onKeyDown={(e) => {
+                          if (e.key === ' ' || e.key === 'Enter') {
+                            e.preventDefault();
+                            toggleItem(item.fileName);
+                          }
+                        }}
+                      >
+                        <Checkbox variant="overlay" checked={checked} interactive={false} />
+                        <div className="bb-deadend-modal__row-body">
+                          <div className="bb-deadend-modal__row-top">
+                            <span className="bb-deadend-modal__row-title" title={item.fileName}>
+                              {item.displayTitle}
+                            </span>
+                            <span className="bb-deadend-modal__pill bb-deadend-modal__pill--new">
+                              +{item.newMessagesCount} new
+                            </span>
+                            <span className="bb-deadend-modal__meta">
+                              {item.totalMessages} total · {formatRelativeAge(item.ageDays)}
+                            </span>
+                          </div>
+                          {snippet && <div className="bb-deadend-modal__snippet">{snippet}</div>}
                         </div>
-                        {snippet && <div className="bb-deadend-modal__snippet">{snippet}</div>}
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </OverlayScrollArea>
+                    );
+                  })}
+                </div>
+              </OverlayScrollArea>
+            </div>
           )}
         </div>
       )}

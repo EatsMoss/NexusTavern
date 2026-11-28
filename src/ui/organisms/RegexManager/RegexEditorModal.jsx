@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Input, Textarea } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
@@ -7,6 +7,12 @@ import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollAr
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { RegexPatternInput } from '../../molecules/RegexPatternInput/RegexPatternInput.jsx';
 import { MessageDecorator } from '../../molecules/MessageDecorator/MessageDecorator.jsx';
+import {
+  SettingsGroup,
+  SettingsCard,
+  SettingsExpander,
+  SettingsSubRow,
+} from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import { UnsavedChangesModal } from '../UnsavedChangesModal/UnsavedChangesModal.jsx';
 import {
@@ -273,22 +279,27 @@ export function RegexEditorModal({
     <Modal
       open={open}
       onClose={handleRequestClose}
-      title={draft.scriptName ? draft.scriptName : 'Regex Rule'}
-      subtitle={scopeLabel}
+      title={draft.scriptName ? draft.scriptName : isNew ? 'New Regex Rule' : 'Regex Rule'}
       icon="regex"
+      badge={
+        <Badge variant="neutral" size="sm" mono>
+          {scopeLabel}
+        </Badge>
+      }
+      headerActions={
+        <Switch
+          bare
+          size="sm"
+          checked={!draft.disabled}
+          onChange={(checked) => setDraft((prev) => ({ ...prev, disabled: !checked }))}
+          inlineLabel="Enabled"
+        />
+      }
       width={500}
-      height={540}
       className="bb-rx-editor-modal"
       scrollWatchValue={`${testOpen}-${moreOpen}-${rawPreview}-${draft.findRegex?.length || 0}`}
       footer={
         <div className="bb-rx-modal-footer">
-          <Switch
-            bare
-            size="sm"
-            checked={!draft.disabled}
-            onChange={(checked) => setDraft((prev) => ({ ...prev, disabled: !checked }))}
-            inlineLabel="Enabled"
-          />
           <div className="bb-rx-modal-footer__actions">
             <Button variant="b1" emphasis="outlined" onClick={handleRequestClose}>
               Cancel
@@ -307,187 +318,171 @@ export function RegexEditorModal({
       }
     >
       <div className="bb-rx-editor">
-        <Input
-          label="Rule Name"
-          value={draft.scriptName || ''}
-          onChange={(e) => setDraft((prev) => ({ ...prev, scriptName: e.target.value }))}
-          placeholder="e.g. Hide status block"
-        />
+        <SettingsGroup>
+          <SettingsCard title="Rule Name">
+            <Input
+              size="sm"
+              value={draft.scriptName || ''}
+              onChange={(e) => setDraft((prev) => ({ ...prev, scriptName: e.target.value }))}
+              placeholder="e.g. Hide status block"
+            />
+          </SettingsCard>
 
-        <RegexPatternInput
-          key={draft.id || 'rx-pattern'}
-          label="Find Pattern"
-          allowExpertToggle
-          value={draft.findRegex || ''}
-          onChange={(nextVal) => setDraft((prev) => ({ ...prev, findRegex: nextVal }))}
-          placeholder="e.g. <status>([\\s\\S]*?)<\\/status>"
-        />
+          <SettingsCard title="Find Pattern">
+            <RegexPatternInput
+              key={draft.id || 'rx-pattern'}
+              allowExpertToggle
+              value={draft.findRegex || ''}
+              onChange={(nextVal) => setDraft((prev) => ({ ...prev, findRegex: nextVal }))}
+              placeholder="e.g. <status>([\\s\\S]*?)<\\/status>"
+            />
+          </SettingsCard>
 
-        <div className="bb-rx-field-group">
-          <label className="bb-rx-field-group__label">Replace With</label>
-          <Textarea
-            rows={3}
-            spellCheck={false}
-            className="bb-rx-mono-textarea"
-            value={draft.replaceString ?? ''}
-            onChange={(e) => setDraft((prev) => ({ ...prev, replaceString: e.target.value }))}
-            placeholder="Replacement text or HTML (leave empty to remove matched text)"
-          />
-        </div>
+          <SettingsCard title="Replace With">
+            <Textarea
+              rows={3}
+              mono
+              spellCheck={false}
+              value={draft.replaceString ?? ''}
+              onChange={(e) => setDraft((prev) => ({ ...prev, replaceString: e.target.value }))}
+              placeholder="Replacement text or HTML (leave empty to remove matched text)"
+            />
+          </SettingsCard>
 
-        <div className="bb-rx-select-grid">
-          <Dropdown
-            label="Apply To"
-            multiple
-            minSelected={1}
-            options={APPLY_TO_OPTIONS}
-            value={selectedPlacements}
-            onChange={handleChangeApplyTo}
-            searchable={false}
-            allowStars={false}
-            renderMultipleLabel={(opts) =>
-              opts.length === 1
-                ? opts[0].label
-                : opts.map((o) => o.shortLabel || o.label).join(' + ')
-            }
-          />
-          <Dropdown
-            label="Mode"
-            multiple
-            minSelected={1}
-            options={MODE_OPTIONS}
-            value={selectedModes}
-            onChange={handleChangeModes}
-            searchable={false}
-            allowStars={false}
-            renderMultipleLabel={(opts) =>
-              opts.length === 1
-                ? opts[0].label
-                : opts.map((o) => o.shortLabel || o.label).join(' + ')
-            }
-          />
-        </div>
+          <SettingsCard>
+            <div className="bb-rx-select-grid">
+              <Dropdown
+                label="Apply To"
+                multiple
+                minSelected={1}
+                options={APPLY_TO_OPTIONS}
+                value={selectedPlacements}
+                onChange={handleChangeApplyTo}
+                searchable={false}
+                allowStars={false}
+                renderMultipleLabel={(opts) =>
+                  opts.length === 1
+                    ? opts[0].label
+                    : opts.map((o) => o.shortLabel || o.label).join(' + ')
+                }
+              />
+              <Dropdown
+                label="Mode"
+                multiple
+                minSelected={1}
+                options={MODE_OPTIONS}
+                value={selectedModes}
+                onChange={handleChangeModes}
+                searchable={false}
+                allowStars={false}
+                renderMultipleLabel={(opts) =>
+                  opts.length === 1
+                    ? opts[0].label
+                    : opts.map((o) => o.shortLabel || o.label).join(' + ')
+                }
+              />
+            </div>
+          </SettingsCard>
 
-        {/* Collapsible Quick Test */}
-        <div className={`bb-rx-disclosure ${testOpen ? 'is-open' : ''}`}>
-          <button
-            type="button"
-            className="bb-rx-disclosure__head"
-            aria-expanded={testOpen}
-            onClick={() => setTestOpen((v) => !v)}
-          >
-            <span className="bb-rx-disclosure__title">
-              <span>Test Rule</span>
-              {Boolean(draft.findRegex?.trim()) && debugResult?.valid && (
-                <span
-                  className={`bb-rx-disclosure__pill ${
-                    debugResult.matchCount > 0 ? 'is-matched' : ''
-                  }`}
+          <SettingsExpander
+            icon="sparkles"
+            title="Test Rule"
+            open={testOpen}
+            onOpenChange={setTestOpen}
+            badge={
+              Boolean(draft.findRegex?.trim()) && debugResult?.valid ? (
+                <Badge
+                  variant={debugResult.matchCount > 0 ? 'tonal' : 'neutral'}
+                  size="sm"
+                  mono
                 >
                   {debugResult.matchCount > 0
                     ? `${debugResult.matchCount} match${debugResult.matchCount === 1 ? '' : 'es'}`
                     : 'No match'}
-                </span>
-              )}
-            </span>
-            <Icon
-              name="chevronDown"
-              size={16}
-              className={`bb-rx-disclosure__caret ${testOpen ? 'is-open' : ''}`}
-            />
-          </button>
-
-          {testOpen && (
-            <div className="bb-rx-disclosure__body">
-              <div className="bb-rx-field-group">
-                <div className="bb-rx-field-group__head">
-                  <label className="bb-rx-field-group__label">Sample Input</label>
-                  {sampleSeedText && (
-                    <button
-                      type="button"
-                      className="bb-rx-inline-btn"
-                      onClick={() => setTestInput(sampleSeedText)}
-                    >
-                      Use Last Message
-                    </button>
-                  )}
-                </div>
-                <Textarea
-                  rows={3}
-                  spellCheck={false}
-                  className="bb-rx-mono-textarea"
-                  value={testInput}
-                  onChange={(e) => setTestInput(e.target.value)}
-                  placeholder="Paste sample message text to test..."
-                />
-              </div>
-
-              <div className="bb-rx-field-group">
-                <div className="bb-rx-field-group__head">
-                  <label className="bb-rx-field-group__label">Result</label>
-                  <button
-                    type="button"
-                    className="bb-rx-inline-btn"
-                    onClick={() => setRawPreview((v) => !v)}
-                  >
-                    {rawPreview ? 'Card View' : 'Raw Text'}
-                  </button>
-                </div>
-
-                {rawPreview ? (
-                  <OverlayScrollArea
-                    viewportAs="pre"
-                    viewportClassName="bb-rx-debug-raw-out"
-                    variant="compact"
-                    watchValue={debugResult?.outputText}
-                  >
-                    {debugResult?.outputText || '(Empty output)'}
-                  </OverlayScrollArea>
-                ) : (
-                  <OverlayScrollArea
-                    viewportClassName="bb-rx-debug-card-preview"
-                    variant="compact"
-                    watchValue={debugResult?.outputText}
-                  >
-                    <MessageDecorator
-                      text={debugResult?.outputText || ''}
-                      userName={userName}
-                      charName={charName}
-                      overrideRegexScripts={[]}
-                    />
-                  </OverlayScrollArea>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Collapsible Advanced Options */}
-        <div className={`bb-rx-disclosure ${moreOpen ? 'is-open' : ''}`}>
-          <button
-            type="button"
-            className="bb-rx-disclosure__head"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((v) => !v)}
+                </Badge>
+              ) : null
+            }
           >
-            <span className="bb-rx-disclosure__title">
-              <span>More Options</span>
-              {hasAdvancedConfigured && (
-                <span className="bb-rx-disclosure__pill is-matched">Active</span>
-              )}
-            </span>
-            <Icon
-              name="chevronDown"
-              size={16}
-              className={`bb-rx-disclosure__caret ${moreOpen ? 'is-open' : ''}`}
-            />
-          </button>
+            <SettingsSubRow
+              title="Sample Input"
+              control={
+                sampleSeedText ? (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    onClick={() => setTestInput(sampleSeedText)}
+                  >
+                    Use Last Message
+                  </Button>
+                ) : null
+              }
+            >
+              <Textarea
+                rows={3}
+                mono
+                spellCheck={false}
+                value={testInput}
+                onChange={(e) => setTestInput(e.target.value)}
+                placeholder="Paste sample message text to test..."
+              />
+            </SettingsSubRow>
 
-          {moreOpen && (
-            <div className="bb-rx-disclosure__body">
+            <SettingsSubRow
+              title="Output Preview"
+              control={
+                <Button
+                  variant="b2"
+                  size="sm"
+                  onClick={() => setRawPreview((v) => !v)}
+                >
+                  {rawPreview ? 'Card View' : 'Raw Text'}
+                </Button>
+              }
+            >
+              {rawPreview ? (
+                <OverlayScrollArea
+                  viewportAs="pre"
+                  viewportClassName="bb-rx-debug-raw-out"
+                  variant="compact"
+                  watchValue={debugResult?.outputText}
+                >
+                  {debugResult?.outputText || '(Empty output)'}
+                </OverlayScrollArea>
+              ) : (
+                <OverlayScrollArea
+                  viewportClassName="bb-rx-debug-card-preview"
+                  variant="compact"
+                  watchValue={debugResult?.outputText}
+                >
+                  <MessageDecorator
+                    text={debugResult?.outputText || ''}
+                    userName={userName}
+                    charName={charName}
+                    overrideRegexScripts={[]}
+                  />
+                </OverlayScrollArea>
+              )}
+            </SettingsSubRow>
+          </SettingsExpander>
+
+          <SettingsExpander
+            icon="sliders"
+            title="More Options"
+            open={moreOpen}
+            onOpenChange={setMoreOpen}
+            badge={
+              hasAdvancedConfigured ? (
+                <Badge variant="tonal" size="sm">
+                  Active
+                </Badge>
+              ) : null
+            }
+          >
+            <SettingsSubRow>
               <div className="bb-rx-select-grid">
                 <Input
                   label="Min Depth"
+                  size="sm"
                   type="number"
                   min={0}
                   value={draft.minDepth ?? ''}
@@ -501,6 +496,7 @@ export function RegexEditorModal({
                 />
                 <Input
                   label="Max Depth"
+                  size="sm"
                   type="number"
                   min={0}
                   value={draft.maxDepth ?? ''}
@@ -513,9 +509,10 @@ export function RegexEditorModal({
                   placeholder="Unlimited"
                 />
               </div>
+            </SettingsSubRow>
 
+            <SettingsSubRow title="Macros in Pattern">
               <Dropdown
-                label="Macros in Pattern"
                 options={SUBSTITUTE_OPTIONS}
                 value={draft.substituteRegex}
                 onChange={(val) =>
@@ -524,17 +521,19 @@ export function RegexEditorModal({
                 searchable={false}
                 allowStars={false}
               />
+            </SettingsSubRow>
 
+            <SettingsSubRow title="Trim from Match">
               <Textarea
-                label="Trim from Match (one per line)"
                 rows={2}
+                mono
                 value={trimDraftText}
                 onChange={(e) => setTrimDraftText(e.target.value)}
-                placeholder="Optional substrings stripped from match before replacement"
+                placeholder="One substring per line..."
               />
-            </div>
-          )}
-        </div>
+            </SettingsSubRow>
+          </SettingsExpander>
+        </SettingsGroup>
       </div>
     </Modal>
 

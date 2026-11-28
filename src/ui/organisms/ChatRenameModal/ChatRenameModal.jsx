@@ -79,15 +79,9 @@ export function ChatRenameModal({
       open={Boolean(open && target)}
       onClose={() => !busy && onClose?.()}
       title={isTimeline ? 'Rename Timeline' : 'Rename Chat Branch'}
-      subtitle={
-        target?.defaultTitle
-          ? `Default: ${target.defaultTitle}`
-          : isTimeline
-            ? 'Set a custom display title for this timeline'
-            : 'Set a custom display title for this chat branch'
-      }
+      subtitle={target?.defaultTitle ? `Default: ${target.defaultTitle}` : undefined}
       icon="edit"
-      width={460}
+      width={440}
       footer={
         <div className="bb-chat-rename__footer">
           {target?.hasCustomTitle ? (
@@ -96,7 +90,7 @@ export function ChatRenameModal({
               size="sm"
               icon="undo"
               disabled={busy}
-              title="Clear custom title and restore original name"
+              title="Restore default name"
               onClick={() => !busy && onSave?.('')}
             >
               Reset Default
@@ -126,52 +120,39 @@ export function ChatRenameModal({
         <form className="bb-chat-rename" onSubmit={handleSubmit}>
           <div ref={inputWrapRef} className="bb-chat-rename__field">
             <Input
-              label={isTimeline ? 'Timeline Title' : 'Chat / Branch Title'}
+              label={isTimeline ? 'Timeline Title' : 'Branch Title'}
+              labelExtra={
+                aiEnabled && onGenerateTitle ? (
+                  <Button
+                    type="button"
+                    variant="b1"
+                    size="sm"
+                    emphasis="tonal"
+                    icon={
+                      generating ? (
+                        <ProgressIndicator variant="circular" size="xs" />
+                      ) : hasGeneratedOnce ? (
+                        'refresh'
+                      ) : (
+                        'autoFix'
+                      )
+                    }
+                    disabled={busy}
+                    onClick={handleGenerate}
+                  >
+                    {generating ? 'Generating...' : hasGeneratedOnce ? 'Regenerate' : 'AI Title'}
+                  </Button>
+                ) : null
+              }
               value={draft}
               maxLength={100}
               disabled={busy}
               placeholder={
                 target.defaultTitle || (isTimeline ? 'Timeline title...' : 'Branch title...')
               }
-              hint="Leave blank or click Reset Default to restore the default name."
               onChange={(e) => setDraft(e.target.value)}
             />
           </div>
-
-          {aiEnabled && onGenerateTitle && (
-            <div className="bb-chat-rename__ai-bar">
-              <div className="bb-chat-rename__ai-info">
-                <Icon name="autoFix" size={15} className="bb-chat-rename__ai-icon" />
-                <span className="bb-chat-rename__ai-text">
-                  {generating
-                    ? 'Generating title from recent dialogue...'
-                    : hasGeneratedOnce
-                      ? 'Want another variant? Click Regenerate.'
-                      : 'Generate a concise title from chat context via AI'}
-                </span>
-              </div>
-
-              <Button
-                type="button"
-                variant="b1"
-                size="sm"
-                emphasis="tonal"
-                icon={
-                  generating ? (
-                    <ProgressIndicator variant="circular" size="xs" />
-                  ) : hasGeneratedOnce ? (
-                    'refresh'
-                  ) : (
-                    'autoFix'
-                  )
-                }
-                disabled={busy}
-                onClick={handleGenerate}
-              >
-                {generating ? 'Generating...' : hasGeneratedOnce ? 'Regenerate' : 'Generate'}
-              </Button>
-            </div>
-          )}
 
           {genError && (
             <div className="bb-chat-rename__error" role="alert">

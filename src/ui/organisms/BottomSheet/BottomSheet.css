@@ -77,9 +77,9 @@
     var(--bb-bottom-sheet-max-height, min(88dvh, calc(var(--bb-visual-viewport-height, 100dvh) - 16px)))
   );
   border-radius: var(--bb-bottom-sheet-radius, 28px) var(--bb-bottom-sheet-radius, 28px) 0 0;
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
   border-bottom: none;
-  background: var(--bb-sheet-bg, #1e1e25);
+  background: var(--md-sys-color-background);
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   box-shadow: var(--md-sys-elevation-5, 0 -8px 32px rgba(0, 0, 0, 0.48));
   overflow: hidden;
@@ -120,7 +120,8 @@
   padding-right: var(--bb-safe-area-right, env(safe-area-inset-right, 0px));
   touch-action: none;
   cursor: grab;
-  background: var(--bb-sheet-header-bg, #18181e);
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
 }
 
 .bb-bottom-sheet.is-dragging .bb-bottom-sheet__drag-zone {
@@ -262,8 +263,8 @@
   padding: 10px calc(16px + var(--bb-safe-area-right, 0px))
     calc(12px + var(--bb-safe-area-bottom, env(safe-area-inset-bottom, 0px)))
     calc(16px + var(--bb-safe-area-left, 0px));
-  border-top: none;
-  background: var(--bb-sheet-header-bg, #18181e);
+  border-top: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   flex-shrink: 0;
 }
 

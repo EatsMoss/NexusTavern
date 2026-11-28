@@ -1,53 +1,23 @@
 /* ==========================================================================
-   NEXUSTAVERN UI-KIT — CHAT & TIMELINE RENAME MODAL (M3 SOLID SHEET + AI GEN)
+   NEXUSTAVERN UI-KIT — CHAT & TIMELINE RENAME MODAL (M3 TONAL DESIGN + AI GEN)
    ========================================================================== */
 
 .bb-chat-rename {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .bb-chat-rename__field {
   width: 100%;
 }
 
-.bb-chat-rename__ai-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 11px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
-}
-
-.bb-chat-rename__ai-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.bb-chat-rename__ai-icon {
-  color: var(--md-sys-color-primary, var(--bb-accent-color));
-  flex-shrink: 0;
-}
-
-.bb-chat-rename__ai-text {
-  font-size: var(--bb-caption-size);
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-  line-height: 1.35;
-}
-
 .bb-chat-rename__error {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 10px;
-  border-radius: var(--bb-control-radius, 8px);
+  padding: 8px 11px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--md-sys-color-error, #e57373) 14%, transparent);
   color: var(--md-sys-color-error, #ef9a9a);
   font-size: var(--bb-caption-size);

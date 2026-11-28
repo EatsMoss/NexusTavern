@@ -461,10 +461,10 @@
   gap: 6px;
   max-height: 164px;
   overflow-y: auto;
-  padding: 10px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: none;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
 }
 
 .bb-m3-ms-modal-member-pill {
@@ -472,10 +472,10 @@
   align-items: center;
   gap: 6px;
   height: 30px;
-  padding: 2px 6px 2px 4px;
+  padding: 2px 8px 2px 4px;
   border-radius: 999px;
-  border: none;
-  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+  border: 1px solid var(--bb-page-border-subtle, transparent);
+  background: var(--bb-btn-flat-bg, var(--bb-page-card-bg));
   color: var(--bb-ink-heading);
   font-family: var(--bb-font-body);
   font-size: calc(12px * var(--bb-font-scale, 1));
@@ -515,12 +515,13 @@
 .bb-m3-ms-modal-picker {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
   max-height: 210px;
   overflow-y: auto;
-  padding: 4px;
-  border-radius: var(--bb-control-radius, 8px);
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
 }
 
 .bb-m3-ms-modal-pick-row {
@@ -529,10 +530,11 @@
   align-items: center;
   gap: 9px;
   width: 100%;
-  min-height: 38px;
-  padding: 5px 8px;
+  min-height: 40px;
+  padding: 6px 12px;
   border: none;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  border-radius: 0;
   background: transparent;
   color: var(--bb-ink-main);
   font-family: var(--bb-font-body);
@@ -543,15 +545,19 @@
   transition: background-color 120ms ease, color 120ms ease;
 }
 
+.bb-m3-ms-modal-pick-row:last-child {
+  border-bottom-color: transparent;
+}
+
 .bb-m3-ms-modal-pick-row:hover {
-  background: var(--bb-sheet-item-hover, var(--bb-page-card-hover));
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
   color: var(--bb-ink-heading);
 }
 
 .bb-m3-ms-modal-pick-row.is-picked {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-primary-container) 36%,
+    var(--md-sys-color-primary-container) 32%,
     transparent
   );
   color: var(--bb-ink-heading);

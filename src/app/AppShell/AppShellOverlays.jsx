@@ -1,12 +1,14 @@
 import React, { lazy, Suspense } from 'react';
 import {
+  Badge,
   Icon,
   SafeImage,
   Button,
   Input,
   SearchInput,
   Checkbox,
-  Switch,
+  SettingsGroup,
+  SettingsCard,
   Modal,
   ImageCropModal,
   UnsavedChangesModal,
@@ -155,7 +157,7 @@ export function AppShellOverlays({
               ? 'Rename Folder'
               : 'Rename Scenario'
         }
-        subtitle="Enter a new display name"
+        subtitle={renameDialog?.initialName ? `Current: ${renameDialog.initialName}` : undefined}
         icon="edit"
         width={420}
         footer={
@@ -253,34 +255,33 @@ export function AppShellOverlays({
       >
         {deleteDialog && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="bb-caption-text">
+            <div className="bb-unsaved-modal__message">
               {deleteDialog.kind === 'tag' ? (
                 <>
-                  Delete tag <strong>&ldquo;{deleteDialog.name}&rdquo;</strong>? The tag will be
-                  detached from all scenarios, while the scenario cards themselves will remain
-                  intact.
+                  Delete tag <strong>&ldquo;{deleteDialog.name}&rdquo;</strong>? Scenario cards will
+                  remain intact.
                 </>
               ) : (
                 <>
-                  Delete <strong>&ldquo;{deleteDialog.name}&rdquo;</strong>?{' '}
-                  {deleteDialog.deleteChats
-                    ? 'The scenario card and all of its chat histories will be permanently removed.'
-                    : 'Only the scenario card file will be removed; existing .jsonl chat files will remain on disk.'}
+                  Permanently delete <strong>&ldquo;{deleteDialog.name}&rdquo;</strong>?
                 </>
               )}
             </div>
 
             {deleteDialog.kind !== 'tag' && (
-              <Switch
-                checked={Boolean(deleteDialog.deleteChats)}
-                onChange={(checked) =>
-                  setDeleteDialog((prev) =>
-                    prev ? { ...prev, deleteChats: Boolean(checked) } : null,
-                  )
-                }
-                label="Also delete chat files"
-                description="Remove all associated .jsonl chat histories from disk"
-              />
+              <SettingsGroup>
+                <SettingsCard
+                  icon="comments"
+                  title="Also delete chat files"
+                  description="Remove all associated .jsonl chat histories from disk"
+                  checked={Boolean(deleteDialog.deleteChats)}
+                  onToggle={(checked) =>
+                    setDeleteDialog((prev) =>
+                      prev ? { ...prev, deleteChats: Boolean(checked) } : null,
+                    )
+                  }
+                />
+              </SettingsGroup>
             )}
           </div>
         )}
@@ -302,10 +303,12 @@ export function AppShellOverlays({
           setCreateGroupDialog(null);
         }}
         title="Create Group Chat"
-        subtitle={
-          createGroupDialog
-            ? `${(createGroupDialog.members || []).length} scenario(s) selected`
-            : ''
+        badge={
+          createGroupDialog ? (
+            <Badge variant="tonal" size="sm" mono>
+              {(createGroupDialog.members || []).length} selected
+            </Badge>
+          ) : null
         }
         icon="users"
         width={460}
@@ -511,11 +514,6 @@ export function AppShellOverlays({
       >
         {bulkDeleteDialog && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="bb-caption-text">
-              Are you sure you want to permanently delete the following{' '}
-              <strong>{bulkDeleteDialog.items.length}</strong> selected item(s)?
-            </div>
-
             <OverlayScrollArea
               viewportClassName="bb-m3-ms-modal-members"
               variant="compact"
@@ -540,16 +538,19 @@ export function AppShellOverlays({
               })}
             </OverlayScrollArea>
 
-            <Switch
-              checked={Boolean(bulkDeleteDialog.deleteChats)}
-              onChange={(checked) =>
-                setBulkDeleteDialog((prev) =>
-                  prev ? { ...prev, deleteChats: Boolean(checked) } : null,
-                )
-              }
-              label="Also delete chat files"
-              description="Remove all associated .jsonl chat histories from disk"
-            />
+            <SettingsGroup>
+              <SettingsCard
+                icon="comments"
+                title="Also delete chat files"
+                description="Remove all associated .jsonl chat histories from disk"
+                checked={Boolean(bulkDeleteDialog.deleteChats)}
+                onToggle={(checked) =>
+                  setBulkDeleteDialog((prev) =>
+                    prev ? { ...prev, deleteChats: Boolean(checked) } : null,
+                  )
+                }
+              />
+            </SettingsGroup>
           </div>
         )}
       </Modal>

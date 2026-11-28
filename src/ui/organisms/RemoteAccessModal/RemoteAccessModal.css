@@ -1,48 +1,36 @@
 /* ==========================================================================
    RemoteAccessModal — M3 Mobile Pairing, LAN Wi-Fi & E2EE SSH Tunnel Modal
+   Unified with SettingsGroup & SettingsCard M3 Tonal Hierarchy
    ========================================================================== */
 
 .bb-remote-modal {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.bb-remote-modal__mode-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 14px;
 }
 
 .bb-remote-modal__mode-toggle {
-  flex: 1 1 260px;
-  display: flex;
-}
-
-.bb-remote-modal__mode-toggle .bb-toggle-group__item {
-  flex: 1 1 0%;
+  display: inline-flex;
 }
 
 .bb-remote-modal__card {
   position: relative;
   display: grid;
-  grid-template-columns: 184px minmax(0, 1fr);
+  grid-template-columns: 176px minmax(0, 1fr);
   gap: 16px;
   align-items: stretch;
   padding: 14px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  border-radius: 0;
+  border: none;
+  background: transparent;
   overflow: hidden;
   box-sizing: border-box;
 }
 
 .bb-remote-modal__qr-slot {
-  width: 184px;
-  height: 184px;
-  border-radius: var(--bb-control-radius, 8px);
+  width: 176px;
+  height: 176px;
+  border-radius: 10px;
   background: #f8f8fc;
   border: 1px solid var(--bb-page-border-mid, var(--bb-page-border));
   padding: 8px;
@@ -54,7 +42,7 @@
 }
 
 .bb-remote-modal__qr-slot.is-placeholder {
-  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+  background: var(--md-sys-color-surface-container-lowest);
   border-style: dashed;
   flex-direction: column;
   gap: 8px;
@@ -122,7 +110,7 @@
   padding: 7px 10px;
   border-radius: var(--bb-control-radius, 8px);
   border: 1px solid var(--bb-page-border-subtle, transparent);
-  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+  background: var(--md-sys-color-surface-container-lowest);
   min-width: 0;
 }
 
@@ -165,67 +153,6 @@
   color: var(--bb-danger-ink, var(--md-sys-color-error));
   font-size: var(--bb-label-size, 12px);
   line-height: 1.4;
-}
-
-.bb-remote-modal__settings {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
-}
-
-.bb-remote-modal__settings-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.bb-remote-modal__settings-title {
-  font-family: var(--bb-font-body);
-  font-size: var(--bb-label-size, 12px);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--bb-ink-muted);
-}
-
-.bb-remote-modal__key-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.bb-remote-modal__key-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1 1 220px;
-}
-
-.bb-remote-modal__key-label {
-  font-size: var(--bb-body-size, 13.5px);
-  font-weight: 600;
-  color: var(--bb-ink-heading);
-}
-
-.bb-remote-modal__meta-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding-top: 6px;
-  border-top: 1px solid var(--bb-page-border-subtle, transparent);
-  font-size: var(--bb-caption-size, 11px);
-  color: var(--bb-ink-muted);
 }
 
 @media (max-width: 580px) {

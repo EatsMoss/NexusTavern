@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
-import { Switch } from '../../atoms/Switch/Switch.jsx';
+import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import { UnsavedChangesModal } from '../UnsavedChangesModal/UnsavedChangesModal.jsx';
 
@@ -101,7 +101,7 @@ export function PresetManageModals({
         open={saveAsModalOpen}
         onClose={handleRequestCloseSaveAs}
         title="Save Preset As"
-        subtitle={`Create a new ${isOpenai ? 'Chat Completion' : 'TextGen'} preset`}
+        subtitle={`New ${isOpenai ? 'Chat Completion' : 'TextGen'} preset`}
         icon="plus"
         width={420}
         footer={
@@ -116,16 +116,22 @@ export function PresetManageModals({
               disabled={!canConfirmSaveAs}
               onClick={handleConfirmSaveAs}
             >
-              Save New Preset
+              Save Preset
             </Button>
           </>
         }
       >
         <Input
-          label="New Preset Name"
+          label="Preset Name"
           value={saveAsDraftName}
           onChange={(e) => setSaveAsDraftName(e.target.value)}
           placeholder="Enter preset name..."
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && canConfirmSaveAs) {
+              e.preventDefault();
+              handleConfirmSaveAs();
+            }
+          }}
         />
       </Modal>
 
@@ -133,7 +139,7 @@ export function PresetManageModals({
         open={renameModalOpen}
         onClose={handleRequestCloseRename}
         title="Rename Preset"
-        subtitle={`Current preset: ${currentSelectedName}`}
+        subtitle={currentSelectedName ? `Current: ${currentSelectedName}` : undefined}
         icon="edit"
         width={420}
         footer={
@@ -157,15 +163,22 @@ export function PresetManageModals({
           label="Preset Name"
           value={renameDraftName}
           onChange={(e) => setRenameDraftName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && canConfirmRename) {
+              e.preventDefault();
+              handleConfirmRename();
+            }
+          }}
         />
       </Modal>
+
       <Modal
         open={exportModalOpen}
         onClose={() => setExportModalOpen(false)}
-        title="Export Chat Completion Preset"
-        subtitle={`Preset: ${currentSelectedName}`}
+        title="Export Preset"
+        subtitle={currentSelectedName}
         icon="fileExport"
-        width={460}
+        width={440}
         footer={
           <>
             <Button variant="b1" emphasis="outlined" onClick={() => setExportModalOpen(false)}>
@@ -186,34 +199,29 @@ export function PresetManageModals({
         }
       >
         <div className="bb-export-preset-modal">
-          <div className="bb-caption-text">
-            By default, only prompts, sampler values, and behavior settings are exported for safe public sharing.
-          </div>
-
           {isOpenai && (
-            <Switch
-              checked={exportWithConnection}
-              onChange={setExportWithConnection}
-              label="Export with all connection settings"
-              description="Include API source, model names, custom proxy URLs and headers"
-            />
+            <SettingsGroup>
+              <SettingsCard
+                icon="plug"
+                title="Include Connection Settings"
+                description="Export API source, model names, custom proxy URLs and headers (API keys in secrets.json are never exported)"
+                checked={exportWithConnection}
+                onToggle={setExportWithConnection}
+              />
+            </SettingsGroup>
           )}
 
           {isOpenai && exportWithConnection && (
             <div className="bb-export-preset-warning">
               <div className="bb-export-preset-warning-title">
-                <span>⚠️ ARE YOU SURE?</span>
+                <Icon name="warning" size={14} />
+                <span>Contains Private Proxy URLs</span>
               </div>
               <div>
-                Enabling this will include your selected API source, model names, custom endpoint/proxy URLs, proxy password, and custom headers/body in the exported JSON file. Do not share this file publicly if it contains private proxy URLs or passwords.
+                Do not share this exported file publicly if it includes private proxy URLs or custom headers.
               </div>
             </div>
           )}
-
-          <div className="bb-export-preset-shield-note">
-            <Icon name="check" size={14} style={{ color: 'var(--bb-ink-accent)' }} />
-            <span>Your server-stored API keys in secrets.json are never exported.</span>
-          </div>
         </div>
       </Modal>
 
@@ -221,7 +229,7 @@ export function PresetManageModals({
         open={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
         title="Delete Preset"
-        subtitle={`Are you sure you want to delete "${currentSelectedName}"?`}
+        subtitle={currentSelectedName}
         icon="trash"
         width={420}
         footer={
@@ -237,13 +245,14 @@ export function PresetManageModals({
                 setDeleteModalOpen(false);
               }}
             >
-              Delete (Backed up)
+              Delete Preset
             </Button>
           </>
         }
       >
-        <div className="bb-caption-text">
-          A safety backup copy will be automatically saved to <code>data/default-user/backups/</code> before removal.
+        <div className="bb-unsaved-modal__message">
+          Delete preset <strong>&ldquo;{currentSelectedName}&rdquo;</strong>? A backup copy is saved
+          automatically to <code>backups/</code>.
         </div>
       </Modal>
 

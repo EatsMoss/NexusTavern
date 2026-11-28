@@ -1762,20 +1762,19 @@ export function ChatViewport({
         }
       >
         {msgDeleteConfirm?.length > 0 && (
-          <p className="bb-caption-text">
+          <div className="bb-unsaved-modal__message">
             {msgDeleteConfirm.length === 1 ? (
               <>
-                Are you sure you want to permanently remove message{' '}
-                <strong>#{msgDeleteConfirm[0] + 1}</strong> from the current chat?
+                Permanently remove message <strong>#{msgDeleteConfirm[0] + 1}</strong> from the
+                current chat?
               </>
             ) : (
               <>
-                Are you sure you want to permanently remove{' '}
-                <strong>{msgDeleteConfirm.length}</strong> selected messages from the
-                current chat?
+                Permanently remove <strong>{msgDeleteConfirm.length}</strong> selected messages from
+                the current chat?
               </>
             )}
-          </p>
+          </div>
         )}
       </Modal>
     </section>

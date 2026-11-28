@@ -4,12 +4,12 @@ import { useViewport } from '@core/hooks/useViewport.js';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
-import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { SkeletonTimelineGroup } from '../../atoms/Skeleton/Skeleton.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
+import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import { TimelineLeafRow } from './TimelineLeafRow.jsx';
@@ -861,7 +861,7 @@ export function TimelineBranchList({
         }
       >
         {deleteConfirm?.files && (
-          <p className="bb-caption-text">
+          <div className="bb-unsaved-modal__message">
             {deleteConfirm.timelineTitle ? (
               <>
                 Delete the entire timeline{' '}
@@ -870,7 +870,7 @@ export function TimelineBranchList({
               </>
             ) : deleteConfirm.files.length === 1 ? (
               <>
-                Are you sure you want to permanently delete{' '}
+                Permanently delete{' '}
                 <strong>
                   &ldquo;{deleteConfirm.files[0].replace(/\.jsonl$/i, '')}&rdquo;
                 </strong>
@@ -878,11 +878,11 @@ export function TimelineBranchList({
               </>
             ) : (
               <>
-                Are you sure you want to permanently delete{' '}
-                <strong>{deleteConfirm.files.length}</strong> selected chat files?
+                Permanently delete <strong>{deleteConfirm.files.length}</strong> selected chat
+                files?
               </>
             )}
-          </p>
+          </div>
         )}
       </Modal>
 
@@ -928,7 +928,7 @@ export function TimelineBranchList({
       >
         {deleteAllConfirm && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="bb-caption-text">
+            <div className="bb-unsaved-modal__message">
               {totalChatFilesCount === 0 ? (
                 <>
                   Permanently delete scenario <strong>&ldquo;{characterName}&rdquo;</strong>? The
@@ -951,17 +951,20 @@ export function TimelineBranchList({
             </div>
 
             {totalChatFilesCount > 0 && (
-              <Switch
-                checked={Boolean(deleteAllConfirm.deleteScenario)}
-                disabled={deletingAll}
-                onChange={(checked) =>
-                  setDeleteAllConfirm((prev) =>
-                    prev ? { ...prev, deleteScenario: Boolean(checked) } : null,
-                  )
-                }
-                label="Also delete scenario card"
-                description={`Permanently remove "${characterName}" card from Characters as well`}
-              />
+              <SettingsGroup>
+                <SettingsCard
+                  icon="addressCard"
+                  title="Also delete scenario card"
+                  description={`Permanently remove "${characterName}" card from Characters as well`}
+                  disabled={deletingAll}
+                  checked={Boolean(deleteAllConfirm.deleteScenario)}
+                  onToggle={(checked) =>
+                    setDeleteAllConfirm((prev) =>
+                      prev ? { ...prev, deleteScenario: Boolean(checked) } : null,
+                    )
+                  }
+                />
+              </SettingsGroup>
             )}
           </div>
         )}

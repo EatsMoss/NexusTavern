@@ -14,6 +14,9 @@ export function Modal({
   title,
   subtitle,
   icon = 'window',
+  tone,
+  badge = null,
+  headerActions = null,
   width,
   height,
   zIndex,
@@ -24,6 +27,8 @@ export function Modal({
   footer,
   children,
 }) {
+  const resolvedTone =
+    tone || (icon === 'trash' ? 'danger' : icon === 'warning' ? 'warning' : 'default');
   const modalId = useId();
   const overlayPressStartedRef = useRef(false);
   const frameRef = useRef(null);
@@ -133,21 +138,44 @@ export function Modal({
           <div className="bb-modal-grabber" aria-hidden="true" />
           <div className="bb-modal-header__row">
             <div className="bb-modal-title-group">
-              {icon && <Icon name={icon} size={18} className="bb-modal-icon" />}
+              {icon && (
+                <span
+                  className={`bb-modal-icon-badge ${
+                    resolvedTone !== 'default' ? `bb-modal-icon-badge--${resolvedTone}` : ''
+                  }`.trim()}
+                  aria-hidden="true"
+                >
+                  <Icon name={icon} size={17} className="bb-modal-icon" />
+                </span>
+              )}
               <div className="bb-modal-title-copy">
-                <h3 className="bb-modal-title">{title}</h3>
+                <div className="bb-modal-title-row">
+                  <h3 className="bb-modal-title">{title}</h3>
+                  {badge && <span className="bb-modal-title-badge">{badge}</span>}
+                </div>
                 {subtitle && <div className="bb-modal-subtitle">{subtitle}</div>}
               </div>
             </div>
 
-            <button
-              type="button"
-              aria-label="Close window"
-              className="bb-modal-close-btn"
-              onClick={onClose}
-            >
-              <Icon name="close" size={16} />
-            </button>
+            <div className="bb-modal-header__right">
+              {headerActions && (
+                <div
+                  className="bb-modal-header__actions"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  {headerActions}
+                </div>
+              )}
+              <button
+                type="button"
+                aria-label="Close window"
+                className="bb-modal-close-btn"
+                onClick={onClose}
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </div>
           </div>
         </header>
 

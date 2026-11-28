@@ -9,7 +9,7 @@ import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
-import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
+import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { SortableStack } from '../../molecules/SortableStack/SortableStack.jsx';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
 import { Modal } from '../Modal/Modal.jsx';
@@ -951,7 +951,7 @@ export function RegexManager({
         open={Boolean(folderModal)}
         onClose={handleRequestCloseFolderModal}
         title={folderModal?.mode === 'rename' ? 'Rename Regex Folder' : 'New Regex Folder'}
-        subtitle={`Organize rules inside ${scopeLabel}`}
+        subtitle={scopeLabel}
         icon="folder"
         width={400}
         footer={
@@ -1000,32 +1000,26 @@ export function RegexManager({
           </Button>
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <Button
-            variant="b1"
-            emphasis="outlined"
+        <SettingsGroup>
+          <SettingsCard
             icon="close"
+            title="Ungrouped (Root List)"
             onClick={() => handleAssignToFolder(null)}
-          >
-            Ungrouped (Root List)
-          </Button>
+          />
           {scopeFolders.map((f) => (
-            <Button
+            <SettingsCard
               key={f.id}
-              variant="b1"
-              emphasis="tonal"
               icon="folder"
+              title={f.name}
               onClick={() => handleAssignToFolder(f.id)}
-            >
-              {f.name}
-            </Button>
+            />
           ))}
-          {scopeFolders.length === 0 && (
-            <div className="bb-rx-hint" style={{ textAlign: 'center', padding: '8px 0' }}>
-              No folders created yet. Click the Folder+ icon in the toolbar first.
-            </div>
-          )}
-        </div>
+        </SettingsGroup>
+        {scopeFolders.length === 0 && (
+          <div className="bb-rx-hint" style={{ textAlign: 'center', padding: '4px 0' }}>
+            No folders created yet. Click the Folder+ icon in the toolbar first.
+          </div>
+        )}
       </Modal>
 
       <RegexEditorModal

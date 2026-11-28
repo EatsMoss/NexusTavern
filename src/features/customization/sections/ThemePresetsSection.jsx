@@ -226,10 +226,10 @@ export function ThemePresetsSection({ customization, onNotify }) {
           </div>
         }
       >
-        <p className="bb-caption-text">
+        <div className="bb-unsaved-modal__message">
           All active palette overrides, font scales, surface sliders, and custom CSS will return to
           the clean NexusTavern baseline.
-        </p>
+        </div>
       </Modal>
     </>
   );

@@ -69,10 +69,10 @@
   display: flex;
   align-items: stretch;
   gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: none;
-  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-low));
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   flex: 0 0 auto;
 }
 
@@ -218,9 +218,9 @@
   justify-content: center;
   gap: 8px;
   padding: 32px 20px;
-  border-radius: var(--bb-control-radius, 8px);
+  border-radius: 12px;
   border: 1.5px dashed var(--bb-page-border-mid);
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   color: var(--bb-ink-main);
   text-align: center;
   cursor: pointer;
@@ -249,13 +249,13 @@
 .bb-create-scen-sheet__file-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
   height: 100%;
   overflow-y: auto;
-  padding: 10px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: none;
-  background: var(--bb-sheet-well-bg, var(--bb-page-card-bg));
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   box-sizing: border-box;
 }
 
@@ -263,10 +263,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   font-size: calc(12px * var(--bb-font-scale, 1));
   font-weight: 700;
   color: var(--bb-ink-muted);
-  margin-bottom: 2px;
 }
 
 .bb-create-scen-sheet__clear-btn {
@@ -286,11 +287,16 @@
   align-items: center;
   gap: 10px;
   min-height: var(--bb-list-row-height, 42px);
-  padding: 5px 8px 5px 10px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  padding: 6px 10px 6px 12px;
+  border-radius: 0;
   border: none;
-  background: var(--bb-sheet-bg, var(--bb-page-input-bg));
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
   font-size: calc(13px * var(--bb-font-scale, 1));
+}
+
+.bb-create-scen-sheet__file-row:last-child {
+  border-bottom-color: transparent;
 }
 
 .bb-create-scen-sheet__file-name {

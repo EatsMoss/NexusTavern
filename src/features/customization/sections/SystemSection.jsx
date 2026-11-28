@@ -512,10 +512,10 @@ export function SystemSection({
           </div>
         }
       >
-        <p className="bb-caption-text">
+        <div className="bb-unsaved-modal__message">
           Your saved custom theme presets, uploaded fonts, characters, chats, and API connections
           will not be deleted.
-        </p>
+        </div>
       </Modal>
     </>
   );

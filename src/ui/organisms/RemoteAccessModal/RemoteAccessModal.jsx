@@ -3,6 +3,7 @@ import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
+import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import { LanAccessCard } from './LanAccessCard.jsx';
 import { TunnelAccessCard } from './TunnelAccessCard.jsx';
@@ -156,102 +157,104 @@ export function RemoteAccessModal({
     >
       {serverStatus ? (
         <div className="bb-remote-modal">
-          <div className="bb-remote-modal__mode-bar">
-            <ToggleGroup
-              size="sm"
-              value={mode}
-              onChange={setMode}
-              className="bb-remote-modal__mode-toggle"
-              options={[
-                { value: 'lan', icon: 'plug', label: 'Local Wi-Fi (LAN)' },
-                { value: 'tunnel', icon: 'globe', label: 'Internet Tunnel (E2EE)' },
-              ]}
-            />
-          </div>
+          <SettingsGroup
+            title="Connection Transport & QR Pairing"
+            actions={
+              <ToggleGroup
+                size="sm"
+                value={mode}
+                onChange={setMode}
+                className="bb-remote-modal__mode-toggle"
+                options={[
+                  { value: 'lan', icon: 'plug', label: 'Local Wi-Fi (LAN)' },
+                  { value: 'tunnel', icon: 'globe', label: 'Internet Tunnel (E2EE)' },
+                ]}
+              />
+            }
+          >
+            {mode === 'lan' ? (
+              <LanAccessCard
+                activeLan={activeLan}
+                lanList={lanList}
+                adapterOptions={adapterOptions}
+                safeAdapterIdx={safeAdapterIdx}
+                onSelectAdapterIdx={setSelectedAdapterIdx}
+                showPortSelector={showPortSelector}
+                portMode={lanPortMode}
+                onChangePortMode={setLanPortMode}
+                serverPort={serverPort}
+                clientPort={clientPort}
+                targetPort={lanTargetPort}
+                lanBaseUrl={lanBaseUrl}
+                lanPairingUrl={lanPairingUrl}
+                lanQrSvg={lanQrSvg}
+                isHostPc={isHostPc}
+                onCopy={handleCopy}
+              />
+            ) : (
+              <TunnelAccessCard
+                tunnel={tunnel}
+                tunnelActive={tunnelActive}
+                tunnelBusy={tunnelBusy}
+                tunnelQrSvg={tunnelQrSvg}
+                tunnelPublicUrl={tunnelPublicUrl}
+                tunnelPairingUrl={tunnelPairingUrl}
+                tunnelProvider={tunnelProvider}
+                onChangeTunnelProvider={setTunnelProvider}
+                showPortSelector={false}
+                portMode="server"
+                onChangePortMode={() => {}}
+                serverPort={serverPort}
+                clientPort={clientPort}
+                targetPort={serverPort}
+                isHostPc={isHostPc}
+                onToggleTunnel={onToggleTunnel}
+                onCopy={handleCopy}
+              />
+            )}
+          </SettingsGroup>
 
-          {mode === 'lan' ? (
-            <LanAccessCard
-              activeLan={activeLan}
-              lanList={lanList}
-              adapterOptions={adapterOptions}
-              safeAdapterIdx={safeAdapterIdx}
-              onSelectAdapterIdx={setSelectedAdapterIdx}
-              showPortSelector={showPortSelector}
-              portMode={lanPortMode}
-              onChangePortMode={setLanPortMode}
-              serverPort={serverPort}
-              clientPort={clientPort}
-              targetPort={lanTargetPort}
-              lanBaseUrl={lanBaseUrl}
-              lanPairingUrl={lanPairingUrl}
-              lanQrSvg={lanQrSvg}
-              isHostPc={isHostPc}
-              onCopy={handleCopy}
-            />
-          ) : (
-            <TunnelAccessCard
-              tunnel={tunnel}
-              tunnelActive={tunnelActive}
-              tunnelBusy={tunnelBusy}
-              tunnelQrSvg={tunnelQrSvg}
-              tunnelPublicUrl={tunnelPublicUrl}
-              tunnelPairingUrl={tunnelPairingUrl}
-              tunnelProvider={tunnelProvider}
-              onChangeTunnelProvider={setTunnelProvider}
-              showPortSelector={false}
-              portMode="server"
-              onChangePortMode={() => {}}
-              serverPort={serverPort}
-              clientPort={clientPort}
-              targetPort={serverPort}
-              isHostPc={isHostPc}
-              onToggleTunnel={onToggleTunnel}
-              onCopy={handleCopy}
-            />
-          )}
-
-          <div className="bb-remote-modal__settings">
-            <div className="bb-remote-modal__settings-head">
-              <span className="bb-remote-modal__settings-title">
-                Connection &amp; Security Settings
-              </span>
-              <Badge variant="neutral" mono>
+          <SettingsGroup
+            title="Connection & Security Settings"
+            actions={
+              <Badge variant="neutral" size="sm" mono>
                 Zero-Trust Vault
               </Badge>
-            </div>
-
+            }
+          >
             {isHostPc && onRotateKey && (
-              <div className="bb-remote-modal__key-row">
-                <div className="bb-remote-modal__key-meta">
-                  <span className="bb-remote-modal__key-label">Session Pairing Key</span>
-                  <span className="bb-caption-text">
-                    Rotating invalidates previously scanned QR codes across Wi-Fi and Tunnel.
-                  </span>
-                </div>
-                <Button
-                  variant="b2"
-                  size="sm"
-                  icon="key"
-                  disabled={keyRotating || tunnelBusy}
-                  onClick={onRotateKey}
-                >
-                  {keyRotating ? 'Rotating...' : 'Rotate Key'}
-                </Button>
-              </div>
+              <SettingsCard
+                icon="key"
+                title="Session Pairing Key"
+                description="Rotating invalidates previously scanned QR codes across Wi-Fi and Tunnel"
+                control={
+                  <Button
+                    variant="b1"
+                    size="sm"
+                    emphasis="tonal"
+                    icon="key"
+                    disabled={keyRotating || tunnelBusy}
+                    onClick={onRotateKey}
+                  >
+                    {keyRotating ? 'Rotating...' : 'Rotate Key'}
+                  </Button>
+                }
+              />
             )}
 
-            <div className="bb-remote-modal__meta-strip">
-              <span>
-                Host Server: <code>http://localhost:{serverPort}</code>
-              </span>
-              {serverStatus.storage && (
-                <span>
-                  Data Folders: <strong>{serverStatus.storage.readyDirectories}</strong> /{' '}
-                  {serverStatus.storage.totalDirectories} ready
-                </span>
-              )}
-            </div>
-          </div>
+            <SettingsCard
+              icon="plug"
+              title="Host Server Telemetry"
+              description={`Local server running at http://localhost:${serverPort}`}
+              badge={
+                serverStatus.storage ? (
+                  <Badge variant="neutral" size="sm" mono>
+                    {serverStatus.storage.readyDirectories}/{serverStatus.storage.totalDirectories} folders ready
+                  </Badge>
+                ) : null
+              }
+            />
+          </SettingsGroup>
         </div>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 0' }}>

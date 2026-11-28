@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
+  Badge,
   Button,
   Dropdown,
   Icon,
@@ -8,13 +9,15 @@ import {
   Modal,
   UnsavedChangesModal,
   SegmentedGroup,
+  SettingsGroup,
+  SettingsCard,
 } from '@ui/index.js';
 import './ApiHubModal.css';
 
 const CONNECTION_TYPE_TABS = [
-  { value: 'rp_proxy', label: '1. RP Proxy' },
-  { value: 'oai_proxy', label: '2. OAI-Comp' },
-  { value: 'official_api', label: '3. Official API' },
+  { value: 'rp_proxy', label: 'RP Proxy' },
+  { value: 'oai_proxy', label: 'OAI-Compatible' },
+  { value: 'official_api', label: 'Official API' },
 ];
 
 const DEFAULT_OAI_SHORTCUTS = [
@@ -188,9 +191,8 @@ export function ApiHubModal({
       open={open}
       onClose={handleRequestClose}
       title="Connect Proxy / API"
-      subtitle="Add credentials once — switch & manage directly from the chat bar"
       icon="plug"
-      width={480}
+      width={460}
       className="bb-api-modal-frame"
       footer={
         <div className="bb-api-modal__footer">
@@ -209,7 +211,7 @@ export function ApiHubModal({
             disabled={!canSubmit}
             onClick={handleConnect}
           >
-            {busy ? 'Connecting & Discovering...' : 'Connect & Load Models'}
+            {busy ? 'Connecting...' : 'Connect'}
           </Button>
         </div>
       }
@@ -227,116 +229,108 @@ export function ApiHubModal({
           />
         </div>
 
-        <div className="bb-api-modal__desc">
-          {connType === 'rp_proxy' &&
-            'Paste your RP Proxy link and key. Live endpoints (/proxy/gcp/claude, /proxy/aws/claude, /proxy/google-ai, /proxy/openrouter, etc.) and models are discovered automatically.'}
-          {connType === 'oai_proxy' &&
-            'Single OpenAI-compatible endpoint (/v1). All models on this proxy load into one dropdown.'}
-          {connType === 'official_api' &&
-            'Direct official provider API. Paste one or multiple keys for automatic quota failover.'}
-        </div>
+        <SettingsGroup>
+          {connType === 'official_api' ? (
+            <SettingsCard title="Provider">
+              <Dropdown
+                options={DEFAULT_OFFICIAL_OPTIONS}
+                value={officialId}
+                onChange={setOfficialId}
+                searchable={false}
+                allowStars={false}
+              />
+            </SettingsCard>
+          ) : (
+            <SettingsCard title={connType === 'rp_proxy' ? 'Proxy URL' : 'Endpoint URL'}>
+              {connType === 'oai_proxy' && (
+                <div className="bb-api-modal__presets">
+                  {oaiShortcuts.map((sc) => {
+                    const active = baseUrl.trim().toLowerCase() === sc.baseUrl.toLowerCase();
+                    return (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        className={`bb-api-modal__preset-chip ${active ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setBaseUrl(sc.baseUrl);
+                          if (!customName.trim()) setCustomName(sc.name);
+                        }}
+                      >
+                        {sc.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
+              <Input
+                type="url"
+                size="sm"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder={
+                  connType === 'rp_proxy'
+                    ? 'https://your-rp-proxy.org'
+                    : 'https://your-oai-proxy.com/v1'
+                }
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+              />
 
-        {connType === 'oai_proxy' && (
-          <div className="bb-api-modal__field">
-            <span className="bb-api-modal__label-hint">Quick fill endpoint:</span>
-            <div className="bb-api-modal__presets">
-              {oaiShortcuts.map((sc) => {
-                const active = baseUrl.trim().toLowerCase() === sc.baseUrl.toLowerCase();
-                return (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    className={`bb-api-modal__preset-chip ${active ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setBaseUrl(sc.baseUrl);
-                      if (!customName.trim()) setCustomName(sc.name);
-                    }}
-                  >
-                    {sc.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+              {connType === 'rp_proxy' &&
+                normalizedRpPreview &&
+                normalizedRpPreview.toLowerCase() !==
+                  baseUrl.trim().replace(/\/+$/, '').toLowerCase() && (
+                  <div className="bb-api-modal__url-preview">
+                    <Icon name="check" size={12} />
+                    <span>{normalizedRpPreview}</span>
+                  </div>
+                )}
+            </SettingsCard>
+          )}
 
-        {connType === 'official_api' ? (
-          <Dropdown
-            label="Official Provider"
-            options={DEFAULT_OFFICIAL_OPTIONS}
-            value={officialId}
-            onChange={setOfficialId}
-            searchable={false}
-            allowStars={false}
-          />
-        ) : (
-          <div className="bb-api-modal__field">
-            <Input
-              label={connType === 'rp_proxy' ? 'Proxy URL' : 'Endpoint URL'}
-              type="url"
-              inputMode="url"
+          <SettingsCard
+            title={connType === 'rp_proxy' ? 'Proxy Key(s)' : 'API Key(s)'}
+            badge={
+              parsedKeysCount > 1 ? (
+                <Badge variant="tonal" size="sm" mono>
+                  {parsedKeysCount} keys
+                </Badge>
+              ) : null
+            }
+          >
+            <Textarea
+              id="bb-api-keys-input"
+              mono
+              rows={2}
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder={
-                connType === 'rp_proxy'
-                  ? 'https://your-rp-proxy.org'
-                  : 'https://your-oai-proxy.com/v1'
-              }
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
+              placeholder="Paste key (one per line for backup keys)..."
+              value={keysText}
+              onChange={(e) => setKeysText(e.target.value)}
             />
-            {connType === 'rp_proxy' &&
-              normalizedRpPreview &&
-              normalizedRpPreview.toLowerCase() !==
-                baseUrl.trim().replace(/\/+$/, '').toLowerCase() && (
-                <div className="bb-api-modal__url-preview">
-                  <Icon name="check" size={12} />
-                  <span>Base URL normalized to: {normalizedRpPreview}</span>
-                </div>
-              )}
-          </div>
-        )}
+          </SettingsCard>
 
-        <div className="bb-api-modal__field">
-          <div className="bb-api-modal__label-row">
-            <label className="bb-api-modal__label" htmlFor="bb-api-keys-input">
-              {connType === 'rp_proxy' ? 'Proxy Key(s)' : 'API Key(s)'}
-            </label>
-            <span className="bb-api-modal__label-hint">
-              {parsedKeysCount > 1
-                ? `${parsedKeysCount} keys ready (auto-failover)`
-                : '1 per line for backup keys'}
-            </span>
-          </div>
-          <Textarea
-            id="bb-api-keys-input"
-            className="bb-api-modal__keys-box"
-            rows={2}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder={
-              connType === 'oai_proxy'
-                ? 'Paste key (or multiple keys, one per line; optional for localhost)...'
-                : 'Paste key (or multiple backup keys, one per line)...'
-            }
-            value={keysText}
-            onChange={(e) => setKeysText(e.target.value)}
-          />
-        </div>
-
-        <Input
-          label="Name (Optional)"
-          placeholder={`Auto: ${autoNameHint}`}
-          value={customName}
-          onChange={(e) => setCustomName(e.target.value)}
-        />
+          <SettingsCard title="Name (Optional)">
+            <Input
+              size="sm"
+              placeholder={`Auto: ${autoNameHint}`}
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+            />
+          </SettingsCard>
+        </SettingsGroup>
 
         {banner && (
-          <div className={`bb-api-modal__banner ${banner.type === 'error' ? 'is-error' : ''}`}>
-            {banner.text}
+          <div
+            className={`bb-api-modal__banner ${banner.type === 'error' ? 'is-error' : ''}`}
+            role="alert"
+          >
+            <Icon name={banner.type === 'error' ? 'errorCircle' : 'info'} size={15} />
+            <span>{banner.text}</span>
           </div>
         )}
       </form>

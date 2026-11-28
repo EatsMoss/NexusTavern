@@ -11,6 +11,7 @@ import {
   normalizeWheelDeltas,
   computeSmoothWheelZoom,
 } from '@core/hooks/wheelGestureMath.js';
+import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { ProgressIndicator } from '@ui/atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { Slider } from '@ui/molecules/Slider/Slider.jsx';
@@ -350,6 +351,13 @@ export function ImageCropModal({
       title={title}
       subtitle={resolvedSubtitle}
       icon="crop"
+      badge={
+        totalSteps > 1 ? (
+          <Badge variant="tonal" size="sm" mono>
+            {stepIndex + 1} / {totalSteps}
+          </Badge>
+        ) : null
+      }
       zIndex={3400}
       className="bb-crop-modal"
       bodyClassName="bb-crop-modal__body"

@@ -975,9 +975,9 @@
   width: var(--bb-chat-column-width);
   max-width: var(--bb-chat-column-max);
   padding: 14px 16px 16px;
-  border-radius: var(--md-sys-shape-corner-lg, 20px);
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-  background: var(--bb-sheet-bg, #1e1e25);
+  border-radius: var(--md-sys-shape-corner-md, 16px);
+  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  background: var(--md-sys-color-background);
   box-shadow: var(--md-sys-elevation-5, 0 16px 42px rgba(0, 0, 0, 0.52));
   box-sizing: border-box;
   overflow: hidden;

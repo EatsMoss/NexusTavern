@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { BrandLogo } from '../../atoms/BrandLogo/BrandLogo.jsx';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { ModuleNavCard } from '../../molecules/ModuleNavCard/ModuleNavCard.jsx';
+import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import { StImporterManager } from '../StImporterManager/StImporterManager.jsx';
 import './WelcomeModal.css';
@@ -92,62 +93,33 @@ export function WelcomeModal({
       {step === 'cards' ? (
         <div className="bb-welcome-modal">
           <div className="bb-welcome-modal__hero">
-            <BrandLogo size={44} badge />
+            <BrandLogo size={42} badge />
             <div className="bb-welcome-modal__hero-copy">
-              <div className="bb-welcome-modal__hero-title">Quick Setup</div>
+              <div className="bb-welcome-modal__hero-title">Quick Workspace Setup</div>
               <p className="bb-welcome-modal__hero-sub">
-                Choose how to initialize your workspace. Both tools remain accessible anytime from the composer and Extensions tome.
+                Choose how to initialize your library. Both tools remain accessible anytime from the
+                composer and Plugins tome.
               </p>
             </div>
           </div>
 
-          <div className="bb-welcome-modal__cards" role="list">
-            <button
-              type="button"
-              role="listitem"
-              className="bb-welcome-card"
+          <SettingsGroup title="Initialize Library">
+            <ModuleNavCard
+              icon="fileImport"
+              title="Full Import from SillyTavern"
+              subtitle="Import characters, tags, groups, personas, chat histories, backgrounds & global regex in one pass"
+              badge="Recommended"
+              badgeTone="active"
               onClick={handleOpenImportStep}
-            >
-              <span className="bb-welcome-card__icon-box bb-welcome-card__icon-box--primary" aria-hidden="true">
-                <Icon name="fileImport" size={22} />
-              </span>
-              <div className="bb-welcome-card__body">
-                <div className="bb-welcome-card__title-row">
-                  <span className="bb-welcome-card__title">Full Import from SillyTavern</span>
-                  <span className="bb-welcome-card__pill">Recommended</span>
-                </div>
-                <span className="bb-welcome-card__desc">
-                  Import your characters, tags &amp; groups, personas, chat histories, backgrounds, and global regex rules in one pass.
-                </span>
-              </div>
-              <span className="bb-welcome-card__arrow" aria-hidden="true">
-                <Icon name="chevronRight" size={18} />
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="listitem"
-              className="bb-welcome-card"
+            />
+            <ModuleNavCard
+              icon="user"
+              title="Create Your Persona"
+              subtitle="Starting fresh? Set up a player name, portrait, and character description for roleplay sessions"
+              badge="New Users"
               onClick={() => onCreatePersona?.()}
-            >
-              <span className="bb-welcome-card__icon-box bb-welcome-card__icon-box--secondary" aria-hidden="true">
-                <Icon name="user" size={22} />
-              </span>
-              <div className="bb-welcome-card__body">
-                <div className="bb-welcome-card__title-row">
-                  <span className="bb-welcome-card__title">Create Your Persona</span>
-                  <span className="bb-welcome-card__pill bb-welcome-card__pill--muted">For New Users</span>
-                </div>
-                <span className="bb-welcome-card__desc">
-                  Starting fresh? Set up a new player name, portrait, and character description for roleplay sessions.
-                </span>
-              </div>
-              <span className="bb-welcome-card__arrow" aria-hidden="true">
-                <Icon name="chevronRight" size={18} />
-              </span>
-            </button>
-          </div>
+            />
+          </SettingsGroup>
         </div>
       ) : (
         <div className="bb-welcome-modal__importer-wrap">

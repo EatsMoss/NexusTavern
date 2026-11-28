@@ -19,11 +19,11 @@
   justify-content: center;
   flex: 1 1 auto;
   width: 100%;
-  height: clamp(148px, calc(var(--bb-visual-viewport-height, 100dvh) - 216px), 410px);
+  height: clamp(148px, calc(var(--bb-visual-viewport-height, 100dvh) - 224px), 400px);
   min-height: 148px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: none;
-  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-lowest));
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--md-sys-color-surface-container-lowest);
   overflow: hidden;
   user-select: none;
   touch-action: none;
@@ -172,10 +172,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: none;
-  background: var(--bb-sheet-header-bg, var(--md-sys-color-surface-container-low));
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
 }
 
 .bb-crop-controls__zoom-label {

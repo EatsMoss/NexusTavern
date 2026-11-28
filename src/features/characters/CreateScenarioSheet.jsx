@@ -12,7 +12,8 @@ import {
   Button,
   SegmentedGroup,
   Input,
-  Switch,
+  SettingsGroup,
+  SettingsCard,
   MarkdownEditor,
   Icon,
   SafeImage,
@@ -495,12 +496,15 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
             />
           </div>
 
-          <Switch
-            checked={importEmbeddedTags}
-            onChange={setImportEmbeddedTags}
-            label="Import embedded card tags automatically"
-            description="Syncs tags stored inside the PNG/JSON card into your NexusTavern tag list"
-          />
+          <SettingsGroup>
+            <SettingsCard
+              icon="tag"
+              title="Import embedded card tags automatically"
+              description="Syncs tags stored inside the PNG/JSON card into your NexusTavern tag list"
+              checked={importEmbeddedTags}
+              onToggle={setImportEmbeddedTags}
+            />
+          </SettingsGroup>
 
           {importFiles.length > 0 && (
             <OverlayScrollArea

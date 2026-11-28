@@ -1,5 +1,6 @@
 import React from 'react';
 import { cleanChatPreview } from '@core/chats/timelineForest.js';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
@@ -29,15 +30,18 @@ export function DuplicateBranchesModal({
       title="Remove Duplicate Branches"
       subtitle={
         plan?.scopeTitle
-          ? `Timeline "${plan.scopeTitle}" • ${duplicateCount} identical ${
-              duplicateCount === 1 ? 'branch' : 'branches'
-            }`
-          : `${duplicateCount} identical ${
-              duplicateCount === 1 ? 'chat file' : 'chat files'
-            } found with zero message differences`
+          ? `Timeline "${plan.scopeTitle}"${reparentCount > 0 ? ` · ${reparentCount} child branches re-linked` : ''}`
+          : reparentCount > 0
+            ? `${reparentCount} child ${reparentCount === 1 ? 'branch' : 'branches'} will be safely re-linked`
+            : '100% identical branches (primary branch is kept)'
+      }
+      badge={
+        <Badge variant="tonal" size="sm" mono>
+          {duplicateCount} {duplicateCount === 1 ? 'duplicate' : 'duplicates'}
+        </Badge>
       }
       icon="deduplicate"
-      width={500}
+      width={480}
       footer={
         <>
           <Button
@@ -63,19 +67,6 @@ export function DuplicateBranchesModal({
     >
       {plan && (
         <div className="bb-dup-modal">
-          <p className="bb-caption-text bb-dup-modal__lead">
-            Each group below contains chats with <strong>100% identical messages &amp; swipes</strong>.
-            The primary branch is kept, rotating backups are saved, and any child branches are
-            re-linked automatically.
-            {reparentCount > 0 && (
-              <>
-                {' '}
-                (<strong>{reparentCount}</strong> child {reparentCount === 1 ? 'branch' : 'branches'}{' '}
-                will be safely re-linked.)
-              </>
-            )}
-          </p>
-
           <OverlayScrollArea className="bb-dup-modal__scroll">
             <div className="bb-dup-modal__groups">
               {groups.map((grp) => {

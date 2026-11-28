@@ -100,10 +100,10 @@
   display: flex;
   align-items: stretch;
   gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: none;
-  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-low));
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   flex: 0 0 auto;
 }
 
@@ -307,7 +307,11 @@
 .bb-persona-sheet__entity-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 0;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  overflow: hidden;
 }
 
 .bb-persona-sheet__entity-row {
@@ -315,15 +319,23 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 10px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border);
-  background: var(--bb-sheet-well-bg, #131318);
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+
+.bb-persona-sheet__entity-row:last-child {
+  border-bottom-color: transparent;
+}
+
+.bb-persona-sheet__entity-row:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
 }
 
 .bb-persona-sheet__entity-row.is-linked {
-  background: var(--bb-sheet-item-selected, #2d3452);
-  border-color: var(--bb-accent-border);
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 24%, transparent);
 }
 
 .bb-persona-sheet__entity-main {

@@ -1916,13 +1916,13 @@ export function TimelineTree({
         }
       >
         {nodeDeleteConfirm && (
-          <p className="bb-caption-text">
+          <div className="bb-unsaved-modal__message">
             Permanently delete branch{' '}
             <strong>
               &ldquo;{nodeDeleteConfirm.fileName.replace(/\.jsonl$/i, '')}&rdquo;
             </strong>
             ? A rotating safety backup is saved automatically.
-          </p>
+          </div>
         )}
       </Modal>
     </div>

@@ -1,67 +1,28 @@
 /* ==========================================================================
-   NEXUSTAVERN UI-KIT — DEAD-END CLEANUP MODAL ORGANISM (M3 SOLID SHEET)
+   NEXUSTAVERN UI-KIT — DEAD-END CLEANUP MODAL ORGANISM (M3 TONAL DESIGN)
    ========================================================================== */
 
 .bb-deadend-modal {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-}
-
-.bb-deadend-modal__filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  padding: 9px 11px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
-}
-
-.bb-deadend-modal__filter-col {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.bb-deadend-modal__filter-label {
-  font-size: var(--bb-caption-size);
-  font-weight: 600;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-}
-
-.bb-deadend-modal__summary-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.bb-deadend-modal__toggle-all {
-  appearance: none;
-  border: none;
-  background: transparent;
-  padding: 2px 6px;
-  border-radius: 5px;
-  font-size: var(--bb-caption-size);
-  font-weight: 600;
-  color: var(--md-sys-color-primary, var(--bb-accent-color));
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.bb-deadend-modal__toggle-all:hover {
-  background: color-mix(in srgb, var(--md-sys-color-primary, #6575b3) 12%, transparent);
+  gap: 12px;
 }
 
 .bb-deadend-modal__empty {
-  padding: 20px 14px;
-  border-radius: var(--bb-control-radius, 8px);
+  padding: 22px 14px;
+  border-radius: 12px;
   border: 1px dashed var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   text-align: center;
   font-size: var(--bb-caption-size);
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+}
+
+.bb-deadend-modal__well {
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  overflow: hidden;
 }
 
 .bb-deadend-modal__scroll {
@@ -71,28 +32,31 @@
 .bb-deadend-modal__list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-right: 4px;
+  gap: 0;
 }
 
 .bb-deadend-modal__row {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  padding: 8px 10px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
+  gap: 10px;
+  padding: 10px 14px;
+  border: none;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: transparent;
   cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: background-color 120ms ease;
 }
 
-.bb-deadend-modal__row.is-checked {
-  border-color: color-mix(in srgb, var(--md-sys-color-primary, #6575b3) 45%, transparent);
+.bb-deadend-modal__row:last-child {
+  border-bottom-color: transparent;
 }
 
 .bb-deadend-modal__row:hover {
-  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline));
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
+}
+
+.bb-deadend-modal__row:not(.is-checked) {
+  opacity: 0.62;
 }
 
 .bb-deadend-modal__row-body {
