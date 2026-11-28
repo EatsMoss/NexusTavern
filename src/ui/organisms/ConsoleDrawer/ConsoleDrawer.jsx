@@ -302,7 +302,7 @@ export function ConsoleDrawer({
         </div>
 
         <ChipScrollStrip
-          fadeBg="var(--bb-sheet-header-bg, #18181e)"
+          fadeBg="var(--bb-sheet-header-bg, var(--md-sys-color-surface-container-low))"
           trackClassName="bb-console-drawer__chips"
           ariaLabel="Filter console outputs by category"
         >

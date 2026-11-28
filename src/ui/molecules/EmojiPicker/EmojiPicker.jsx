@@ -8,6 +8,8 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Button } from '@ui/atoms/Button/Button.jsx';
+import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { Skeleton } from '@ui/atoms/Skeleton/Skeleton.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { useViewport } from '@core/hooks/useViewport.js';
@@ -556,37 +558,21 @@ export function EmojiPicker({
       style={popoverStyle}
     >
       <div className="bb-emoji-picker__header">
-        <div className="bb-emoji-picker__search-box">
-          <Icon name="search" size={15} className="bb-emoji-picker__search-icon" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search emojis..."
-            aria-label="Search emojis"
-            className="bb-emoji-picker__search-input"
-          />
-          {query && (
-            <button
-              type="button"
-              className="bb-emoji-picker__search-clear"
-              title="Clear search"
-              aria-label="Clear search"
-              onClick={() => {
-                setQuery('');
-                if (!isMobile) searchInputRef.current?.focus({ preventScroll: true });
-              }}
-            >
-              <Icon name="close" size={13} />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          size="sm"
+          className="bb-emoji-picker__search-box"
+          inputRef={searchInputRef}
+          value={query}
+          onChange={setQuery}
+          placeholder="Search emojis..."
+          aria-label="Search emojis"
+        />
 
         {allowClear && selectedEmoji && (
-          <button
-            type="button"
-            className="bb-emoji-picker__util-btn bb-emoji-picker__util-btn--danger"
+          <Button
+            variant="b4"
+            size="sm"
+            className="bb-emoji-picker__util-btn"
             title="Clear selected emoji"
             onClick={() => {
               onClear?.();
@@ -594,34 +580,36 @@ export function EmojiPicker({
             }}
           >
             Clear
-          </button>
+          </Button>
         )}
 
         {isMobileDock && onRequestKeyboard && (
-          <button
-            type="button"
-            className="bb-emoji-picker__util-btn bb-emoji-picker__util-btn--icon"
+          <Button
+            variant="b1"
+            size="sm"
+            emphasis="tonal"
+            icon={<Icon name="keyboard" size={16} />}
+            className="bb-emoji-picker__util-btn"
             title="Switch to keyboard"
             aria-label="Switch to keyboard"
             onClick={() => {
               onOpenChange?.(false);
               onRequestKeyboard();
             }}
-          >
-            <Icon name="keyboard" size={16} />
-          </button>
+          />
         )}
 
         {isMobileDock && !mobileInlineDock && (
-          <button
-            type="button"
-            className="bb-emoji-picker__util-btn bb-emoji-picker__util-btn--icon"
+          <Button
+            variant="b1"
+            size="sm"
+            emphasis="tonal"
+            icon={<Icon name="close" size={15} />}
+            className="bb-emoji-picker__util-btn"
             title="Close emoji panel"
             aria-label="Close emoji panel"
             onClick={() => onOpenChange?.(false)}
-          >
-            <Icon name="close" size={15} />
-          </button>
+          />
         )}
       </div>
 

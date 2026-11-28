@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
-import { Input } from '@ui/atoms/Input/Input.jsx';
+import { Input, SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { ChipScrollStrip } from '@ui/molecules/ChipScrollStrip/ChipScrollStrip.jsx';
 import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
@@ -531,21 +532,25 @@ export function ConnectionModelPicker({
                   <div className="bb-conn-picker__title-group">
                     <Icon name="plug" size={16} />
                     <span className="bb-conn-picker__header-title">Connections</span>
-                    <span className="bb-conn-picker__count">{connections.length}</span>
+                    <Badge size="sm" className="bb-conn-picker__count">
+                      {connections.length}
+                    </Badge>
                   </div>
 
                   <div className="bb-conn-picker__header-actions">
-                    <button
-                      type="button"
-                      className="bb-conn-picker__hdr-btn is-primary"
+                    <Button
+                      variant="b1"
+                      size="sm"
+                      emphasis="filled"
+                      icon={<Icon name="plus" size={14} />}
+                      className="bb-conn-picker__hdr-btn"
                       onClick={() => {
                         setOpenPane(null);
                         onOpenAddConnection?.();
                       }}
                     >
-                      <Icon name="plus" size={14} />
-                      <span>Add</span>
-                    </button>
+                      Add
+                    </Button>
                   </div>
                 </div>
                 {feedback && (
@@ -908,14 +913,17 @@ export function ConnectionModelPicker({
                   <div className="bb-conn-picker__title-group">
                     <Icon name="sparkles" size={16} />
                     <span className="bb-conn-picker__header-title">Models</span>
-                    <span className="bb-conn-picker__count">
+                    <Badge size="sm" className="bb-conn-picker__count">
                       {(activeConn.models || []).length}
-                    </span>
+                    </Badge>
                   </div>
 
                   <div className="bb-conn-picker__header-actions">
-                    <button
-                      type="button"
+                    <Button
+                      variant="b1"
+                      size="sm"
+                      emphasis="tonal"
+                      icon={<Icon name="refresh" size={13} />}
                       className="bb-conn-picker__hdr-btn"
                       disabled={busyConnId === activeConn.id}
                       title={`Refresh models from ${activeConn.name}`}
@@ -931,18 +939,19 @@ export function ConnectionModelPicker({
                         })
                       }
                     >
-                      <Icon name="refresh" size={13} />
-                      <span>Sync</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`bb-conn-picker__hdr-btn ${addingCustomModel ? 'is-primary' : ''}`}
+                      Sync
+                    </Button>
+                    <Button
+                      variant="b1"
+                      size="sm"
+                      emphasis={addingCustomModel ? 'filled' : 'tonal'}
+                      icon={<Icon name="plus" size={14} />}
+                      className="bb-conn-picker__hdr-btn"
                       title="Add custom model ID"
                       onClick={() => setAddingCustomModel((v) => !v)}
                     >
-                      <Icon name="plus" size={14} />
-                      <span>ID</span>
-                    </button>
+                      ID
+                    </Button>
                   </div>
                 </div>
 
@@ -991,27 +1000,13 @@ export function ConnectionModelPicker({
               </div>
 
               <div className="bb-conn-picker__controls">
-                <div className="bb-conn-picker__search-wrap">
-                  <Icon name="search" size={16} className="bb-conn-picker__search-icon" />
-                  <input
-                    ref={searchRef}
-                    type="text"
-                    value={modelQuery}
-                    onChange={(e) => setModelQuery(e.target.value)}
-                    placeholder={`Search models on ${activeConn.name}...`}
-                    className="bb-conn-picker__search-input"
-                  />
-                  {modelQuery && (
-                    <button
-                      type="button"
-                      className="bb-conn-picker__search-clear"
-                      onClick={() => setModelQuery('')}
-                      aria-label="Clear search"
-                    >
-                      <Icon name="close" size={15} />
-                    </button>
-                  )}
-                </div>
+                <SearchInput
+                  className="bb-conn-picker__search-wrap"
+                  inputRef={searchRef}
+                  value={modelQuery}
+                  onChange={setModelQuery}
+                  placeholder={`Search models on ${activeConn.name}...`}
+                />
 
                 <ChipScrollStrip
                   trackClassName="bb-conn-picker__chips"
@@ -1222,12 +1217,14 @@ export function ConnectionModelPicker({
                               </span>
                             )}
                             {ctx && (
-                              <span
+                              <Badge
+                                size="xs"
+                                mono
                                 className="bb-conn-picker__badge"
                                 title="Proxy locked / max context"
                               >
                                 {ctx}
-                              </span>
+                              </Badge>
                             )}
                             {m.isManual && (
                               <button
@@ -1312,12 +1309,14 @@ export function ConnectionModelPicker({
                           </span>
                         )}
                         {ctx && (
-                          <span
+                          <Badge
+                            size="xs"
+                            mono
                             className="bb-conn-picker__badge"
                             title="Proxy locked / max context"
                           >
                             {ctx}
-                          </span>
+                          </Badge>
                         )}
                         {m.isManual && (
                           <button

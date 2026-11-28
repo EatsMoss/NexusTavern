@@ -66,8 +66,6 @@ export function useChatWorkspace({
   activeOpenaiDoc,
   apiHubState,
   setApiHubState,
-  chatListOpen: _chatListOpen,
-  setChatListOpen,
   timelinesOpen: _timelinesOpen,
   setTimelinesOpen,
   setEditingPromptSelection,
@@ -193,8 +191,7 @@ export function useChatWorkspace({
     setTimelineChats([]);
     setMessages([]);
     setTimelinesOpen(false);
-    setChatListOpen(false);
-  }, [setTimelinesOpen, setChatListOpen]);
+  }, [setTimelinesOpen]);
 
   const reloadActiveCharacterChatList = useCallback(async () => {
     const cid = selectedCardIdRef.current;
@@ -597,7 +594,6 @@ export function useChatWorkspace({
 
   const handleBackToChat = useCallback(() => {
     runWithWorkspaceUnsavedGuard(() => {
-      setChatListOpen(false);
       setTimelinesOpen(false);
       setEditingPromptSelection(null);
       setEditingIntroTarget(null);
@@ -612,7 +608,6 @@ export function useChatWorkspace({
       scrollToChatBottom();
     });
   }, [
-    setChatListOpen,
     setTimelinesOpen,
     setEditingPromptSelection,
     setEditingIntroTarget,
@@ -691,7 +686,6 @@ export function useChatWorkspace({
 
   const handleToggleTimelines = useCallback(() => {
     runWithWorkspaceUnsavedGuard(() => {
-      setChatListOpen(false);
       setFocusedTimelineRequest(null);
       setEditingPromptSelection(null);
       setEditingIntroTarget(null);
@@ -716,7 +710,6 @@ export function useChatWorkspace({
   }, [
     selectedCardId,
     refreshTimelineChats,
-    setChatListOpen,
     setEditingPromptSelection,
     setEditingIntroTarget,
     setCreateScenarioModalOpen,
@@ -766,14 +759,12 @@ export function useChatWorkspace({
   const handleSelectChatFromList = useCallback(
     async (fileName) => {
       if (!fileName || !selectedCardId || isDemoCardId(selectedCardId)) {
-        setChatListOpen(false);
         setTimelinesOpen(false);
         if (isMobile) setLeftOpen(false);
         scrollToChatBottom();
         return;
       }
       await openChatFileWindow(selectedCardId, fileName);
-      setChatListOpen(false);
       setTimelinesOpen(false);
       if (isMobile) setLeftOpen(false);
       scrollToChatBottom();
@@ -782,7 +773,6 @@ export function useChatWorkspace({
       isMobile,
       selectedCardId,
       openChatFileWindow,
-      setChatListOpen,
       setTimelinesOpen,
       setLeftOpen,
       scrollToChatBottom,
@@ -1448,7 +1438,6 @@ export function useChatWorkspace({
             elapsedMs: created.elapsedMs || 0,
             syncStatus: `Created new chat with Intro #${chosenIdx + 1} (${created.elapsedMs || 0} ms)`,
           });
-          setChatListOpen(false);
           setTimelinesOpen(false);
           recordSessionPointer(selectedCardId, created.fileName);
           patchCardChatSummary(
@@ -1476,7 +1465,6 @@ export function useChatWorkspace({
       activeCardFull,
       mapServerMsgToUi,
       sessionPersonaHintRef,
-      setChatListOpen,
       setTimelinesOpen,
       recordSessionPointer,
       patchCardChatSummary,

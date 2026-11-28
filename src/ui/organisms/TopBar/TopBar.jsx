@@ -48,7 +48,6 @@ export function TopBar({
   canRenameChat = false,
   onRenameChat = null,
   participants = [],
-  chatListOpen = false,
   onToggleChatList,
   timelinesOpen = false,
   onToggleTimelines,
@@ -67,7 +66,6 @@ export function TopBar({
   style,
 }) {
   const isAlternateViewOpen =
-    chatListOpen ||
     timelinesOpen ||
     sheetExpanded ||
     promptEditorOpen ||
@@ -101,16 +99,17 @@ export function TopBar({
     >
       {/* Left Tome Toggle — positioned outside chat width right at the Left Tome edge */}
       <div className="bb-topbar__drawer-slot bb-topbar__drawer-slot--left">
-        <button
-          type="button"
-          className={`bb-topbar__book-toggle ${leftOpen ? 'is-open' : ''}`}
+        <Button
+          variant="b2"
+          size="md"
+          active={leftOpen}
+          className={`bb-topbar__book-toggle ${leftOpen ? 'is-open' : ''}`.trim()}
+          icon={<Icon name="addressCard" size={21} className="bb-topbar__book-icon" />}
           title="Characters, Chats, Journal & Settings Tome"
           aria-label="Toggle Left Characters & Chats Tome"
           aria-expanded={leftOpen}
           onClick={onToggleLeft}
-        >
-          <Icon name="addressCard" size={21} className="bb-topbar__book-icon" />
-        </button>
+        />
       </div>
 
       {/* Chat-Width Aligned Inner Bar: Open Chats flush left, Timelines + New Chat flush right */}
@@ -149,15 +148,15 @@ export function TopBar({
                 )}
               </button>
               {canRenameChat && onRenameChat && (
-                <button
-                  type="button"
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon={<Icon name="edit" size={13} />}
                   className="bb-top-rename-btn"
                   title="Rename current chat"
                   aria-label="Rename current chat"
                   onClick={onRenameChat}
-                >
-                  <Icon name="edit" size={13} />
-                </button>
+                />
               )}
             </div>
           )}
@@ -224,16 +223,17 @@ export function TopBar({
 
       {/* Right Tome Toggle — positioned outside chat width right at the Right Tome edge */}
       <div className="bb-topbar__drawer-slot bb-topbar__drawer-slot--right">
-        <button
-          type="button"
-          className={`bb-topbar__book-toggle ${rightOpen ? 'is-open' : ''}`}
+        <Button
+          variant="b2"
+          size="md"
+          active={rightOpen}
+          className={`bb-topbar__book-toggle ${rightOpen ? 'is-open' : ''}`.trim()}
+          icon={<Icon name="sliders" size={21} className="bb-topbar__book-icon" />}
           title="Selected Scenario, Prompts, Media & Plugins Tome"
           aria-label="Toggle Right Scenario & Prompts Tome"
           aria-expanded={rightOpen}
           onClick={onToggleRight}
-        >
-          <Icon name="sliders" size={21} className="bb-topbar__book-icon" />
-        </button>
+        />
       </div>
     </header>
   );

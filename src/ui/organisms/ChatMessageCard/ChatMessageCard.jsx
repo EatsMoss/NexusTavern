@@ -8,6 +8,7 @@ import React, {
   memo,
 } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
@@ -827,9 +828,9 @@ function ChatMessageCardInner({
               </span>
             )}
             {message.index === 0 && !isUser && totalSwipes > 1 && (
-              <span className="bb-chat-msg-card__role-pill">
+              <Badge size="xs" mono className="bb-chat-msg-card__role-pill">
                 Intro {currentSwipeIdx + 1}/{totalSwipes}
-              </span>
+              </Badge>
             )}
           </div>
 

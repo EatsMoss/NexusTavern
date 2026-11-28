@@ -187,15 +187,16 @@ export function AttachmentLightbox({
         }}
       >
         {items.length > 1 && (
-          <button
-            type="button"
+          <Button
+            variant="b1"
+            size="lg"
+            emphasis="outlined"
+            icon={<Icon name="chevronLeft" size={22} />}
             className="bb-attach-lightbox__nav bb-attach-lightbox__nav--prev"
             title="Previous attachment (←)"
             aria-label="Previous attachment"
             onClick={handlePrev}
-          >
-            <Icon name="chevronLeft" size={22} />
-          </button>
+          />
         )}
 
         {kind === 'image' && srcUrl ? (
@@ -256,15 +257,16 @@ export function AttachmentLightbox({
         )}
 
         {items.length > 1 && (
-          <button
-            type="button"
+          <Button
+            variant="b1"
+            size="lg"
+            emphasis="outlined"
+            icon={<Icon name="chevronRight" size={22} />}
             className="bb-attach-lightbox__nav bb-attach-lightbox__nav--next"
             title="Next attachment (→)"
             aria-label="Next attachment"
             onClick={handleNext}
-          >
-            <Icon name="chevronRight" size={22} />
-          </button>
+          />
         )}
       </div>
     </div>,

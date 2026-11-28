@@ -75,7 +75,6 @@ export function useScenarioWorkspace({
   setRightOpen,
   setLeftTab,
   setRightTab,
-  setChatListOpen,
   setTimelinesOpen,
   setEditingPromptSelection,
   setPersonaModalOpen,
@@ -924,7 +923,6 @@ export function useScenarioWorkspace({
         setPersonaModalOpen(false);
         setSelectedCardId(id);
         if (isCompact) {
-          setChatListOpen(false);
           setTimelinesOpen(false);
           onNavigateMobileTab?.('chat');
         }
@@ -939,7 +937,6 @@ export function useScenarioWorkspace({
     [
       isCompact,
       onNavigateMobileTab,
-      setChatListOpen,
       setTimelinesOpen,
       retireRestorePointers,
       recordSessionPointer,
@@ -962,7 +959,6 @@ export function useScenarioWorkspace({
           recordSessionPointer(id, '');
         }
         setSelectedCardId(id);
-        setChatListOpen(false);
         setTimelinesOpen(false);
         setSheetExpanded(false);
         setEditingPromptSelection(null);
@@ -987,7 +983,6 @@ export function useScenarioWorkspace({
       onNavigateMobileTab,
       retireRestorePointers,
       recordSessionPointer,
-      setChatListOpen,
       setTimelinesOpen,
       setSheetExpanded,
       setEditingPromptSelection,
@@ -1125,7 +1120,6 @@ export function useScenarioWorkspace({
   const handleOpenCreateScenarioModal = useCallback(
     (mode = 'create') => {
       runWithWorkspaceUnsavedGuard(() => {
-        setChatListOpen(false);
         setTimelinesOpen(false);
         setEditingPromptSelection(null);
         setEditingIntroTarget(null);
@@ -1142,7 +1136,6 @@ export function useScenarioWorkspace({
     },
     [
       isMobile,
-      setChatListOpen,
       setTimelinesOpen,
       setEditingPromptSelection,
       setSheetExpanded,
@@ -2398,7 +2391,6 @@ export function useScenarioWorkspace({
       runWithWorkspaceUnsavedGuard(
         () => {
           if (nextTarget) {
-            setChatListOpen(false);
             setTimelinesOpen(false);
             setEditingPromptSelection(null);
             setCreateScenarioModalOpen(false);
@@ -2421,7 +2413,6 @@ export function useScenarioWorkspace({
       editingIntroTarget,
       sheetExpanded,
       isMobile,
-      setChatListOpen,
       setTimelinesOpen,
       setEditingPromptSelection,
       setPersonaModalOpen,

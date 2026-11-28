@@ -1,10 +1,11 @@
 import React from 'react';
+import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
-import './ConsoleToggleButton.css';
+import { IconToggleButton } from '@ui/molecules/IconToggleGroup/IconToggleGroup.jsx';
 
 /**
- * Clean borderless/backgroundless M3 Console Trigger Icon Button (matches 30px chip row height).
+ * Clean borderless/backgroundless M3 Console Trigger Button (delegates to IconToggleButton / Button).
  */
 export function ConsoleToggleButton({
   open = false,
@@ -13,25 +14,35 @@ export function ConsoleToggleButton({
   title = 'Toggle SillyTavern-parity live output console',
   className = '',
 }) {
-  const iconOnly = !label;
+  if (!label) {
+    return (
+      <IconToggleButton
+        icon="terminal"
+        variant="ghost"
+        size="sm"
+        active={open}
+        tooltip={title}
+        aria-label={title || 'Toggle output console'}
+        aria-expanded={open}
+        className={`bb-console-toggle-btn ${className}`.trim()}
+        onToggle={() => onClick?.()}
+      />
+    );
+  }
+
   const btn = (
-    <button
-      type="button"
-      onClick={onClick}
+    <Button
+      variant="b2"
+      size="sm"
+      active={open}
+      icon={<Icon name="terminal" size={16} />}
       aria-label={label || title || 'Toggle output console'}
       aria-expanded={open}
-      className={[
-        'bb-console-toggle-btn',
-        iconOnly ? 'bb-console-toggle-btn--icon-only' : '',
-        open ? 'is-active' : '',
-        className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      className={`bb-console-toggle-btn ${className}`.trim()}
+      onClick={onClick}
     >
-      <Icon name="terminal" size={17} />
-      {label && <span>{label}</span>}
-    </button>
+      {label}
+    </Button>
   );
 
   if (!title) return btn;

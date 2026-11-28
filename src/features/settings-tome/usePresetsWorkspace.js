@@ -83,7 +83,6 @@ export function usePresetsWorkspace({
   ensureSessionPromise,
   queueSessionPatch,
   onHydrateApiHub,
-  setChatListOpen,
   setTimelinesOpen,
   setSheetExpanded,
   setEditingIntroTarget,
@@ -776,7 +775,6 @@ export function usePresetsWorkspace({
       runWithWorkspaceUnsavedGuard(
         () => {
           if (nextSelection) {
-            setChatListOpen(false);
             setTimelinesOpen(false);
             setSheetExpanded(false);
             setEditingIntroTarget(null);
@@ -797,7 +795,6 @@ export function usePresetsWorkspace({
     [
       editingPromptSelection,
       isMobile,
-      setChatListOpen,
       setTimelinesOpen,
       setSheetExpanded,
       setEditingIntroTarget,

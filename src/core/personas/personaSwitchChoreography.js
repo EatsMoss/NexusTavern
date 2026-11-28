@@ -25,7 +25,6 @@ export function isEntryChoreographyBlocking({
   enterStagePhase = 'idle',
   switchingScenario = false,
   loadingChat = false,
-  chatListOpen = false,
   timelinesOpen = false,
 } = {}) {
   const isHeroFlightBlocking =
@@ -38,7 +37,6 @@ export function isEntryChoreographyBlocking({
     isHeroFlightBlocking ||
       switchingScenario ||
       loadingChat ||
-      chatListOpen ||
       timelinesOpen,
   );
 }

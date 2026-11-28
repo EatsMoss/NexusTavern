@@ -182,21 +182,7 @@
   white-space: nowrap;
 }
 
-.bb-chat-viewport__tail-spinner {
-  animation: bb-chat-tail-spin 900ms linear infinite;
-}
-
-@keyframes bb-chat-tail-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .bb-chat-viewport__tail-spinner {
-    animation: none;
-  }
-
   /* Edge fades still apply — they aid readability — but without the easing. */
   .bb-chat-viewport__stream {
     transition: none;
@@ -268,7 +254,7 @@
 /* Anchored inside `.bb-chat-viewport__stage` so it stays a constant gap above
    the composer, tracks `--bb-chat-column-max`, and clamps inside the visible
    chat area between docked side tomes without ever overflowing the viewport. */
-.bb-chat-viewport__jump-bottom {
+.bb-chat-viewport__jump-bottom.bb-m3-btn {
   position: absolute;
   bottom: 12px;
   left: auto;
@@ -278,24 +264,8 @@
     calc(100% - var(--bb-chat-inset-left, 0px) - 56px)
   );
   z-index: 28;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--bb-control-height-lg);
-  min-width: var(--bb-control-height-lg);
-  max-width: var(--bb-control-height-lg);
-  height: var(--bb-control-height-lg);
-  min-height: var(--bb-control-height-lg);
-  max-height: var(--bb-control-height-lg);
-  padding: 0;
-  margin: 0;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: none;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
   box-shadow: var(--md-sys-elevation-3);
-  cursor: pointer;
-  transition: transform 140ms ease, opacity 140ms ease;
+  transition: transform 140ms ease, opacity 140ms ease, background-color 140ms ease;
 }
 
 /* Place chat stream scrollbar strictly outside the right edge of the chat column
@@ -307,7 +277,7 @@
   );
 }
 
-.bb-chat-viewport__jump-bottom:hover {
+.bb-chat-viewport__jump-bottom.bb-m3-btn:hover:not(:disabled) {
   transform: translateY(-2px);
 }
 
@@ -401,7 +371,7 @@
   width: 36px;
   height: 3px;
   border-radius: 999px;
-  background: var(--bb-page-border-strong, rgba(255, 255, 255, 0.28));
+  background: var(--bb-page-border-strong, var(--md-sys-color-outline));
   opacity: 0;
   transition: opacity 140ms ease, width 140ms ease;
 }
@@ -592,402 +562,11 @@
     gap: 9px;
   }
 
-  .bb-chat-viewport__jump-bottom {
+  .bb-chat-viewport__jump-bottom.bb-m3-btn {
     right: 14px;
     left: auto;
     bottom: 12px;
   }
-
-  .bb-chat-history {
-    width: calc(100% - 16px);
-  }
-
-  .bb-chat-history__avatar-wrap {
-    width: 46px;
-    height: 46px;
-    aspect-ratio: 1 / 1;
-  }
-
-  .bb-chat-history__char-avatar {
-    border-radius: var(--md-sys-shape-corner-xs, 6px);
-  }
-
-  .bb-chat-history__char-avatar img,
-  .bb-chat-history__persona-avatar img {
-    object-position: center 20%;
-  }
-
-  .bb-chat-history__persona-avatar {
-    border-radius: 5px;
-  }
-}
-
-/* --- 5. Date-Sorted Chat History View (Opened via TopBar Back Arrow) --- */
-.bb-chat-history {
-  width: calc(100% - 36px);
-  max-width: 784px;
-  flex: 1 1 auto;
-  min-height: 0;
-  margin: 14px 0 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow: hidden;
-}
-
-.bb-chat-history__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 13px 24px;
-  border-radius: var(--md-sys-shape-corner-xs, 7px);
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
-  box-shadow: var(--md-sys-elevation-1);
-  flex-shrink: 0;
-}
-
-.bb-chat-history__title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.bb-chat-history__icon {
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  flex-shrink: 0;
-}
-
-.bb-chat-history__title {
-  margin: 0;
-  font-family: var(--bb-font-heading);
-  font-size: var(--bb-headline-size, 18px);
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-}
-
-.bb-chat-history__stage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.bb-chat-history__list {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 12px;
-  padding-right: 4px;
-}
-
-.bb-chat-history__list::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
-}
-
-.bb-chat-history__more-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 20px;
-  border-radius: var(--md-sys-shape-corner-xs, 7px);
-  border: none;
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
-  flex-shrink: 0;
-}
-
-.bb-chat-history__empty {
-  padding: 28px 24px;
-  text-align: center;
-  border-radius: var(--md-sys-shape-corner-xs, 7px);
-  border: none;
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-  font-family: var(--bb-font-body);
-  font-size: var(--bb-label-size);
-}
-
-.bb-chat-history__item {
-  appearance: none;
-  width: 100%;
-  text-align: left;
-  padding: 12px 20px 12px 16px;
-  border-radius: var(--md-sys-shape-corner-xs, 7px);
-  border: 1px solid var(--bb-page-border-subtle, transparent);
-  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
-  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
-  cursor: pointer;
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 16px;
-  flex-shrink: 0;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 96px;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    transform 120ms ease;
-}
-
-.bb-chat-history__avatar-wrap {
-  position: relative;
-  flex: 0 0 auto;
-  width: 52px;
-  height: 78px;
-  aspect-ratio: 2 / 3;
-}
-
-.bb-chat-history__char-avatar {
-  width: 100%;
-  height: 100%;
-  border-radius: 7px;
-  overflow: hidden;
-  border: none;
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
-  box-shadow: var(--md-sys-elevation-1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.bb-chat-history__char-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 18%;
-  display: block;
-}
-
-.bb-chat-history__avatar-initials {
-  font-family: var(--bb-font-heading);
-  font-size: var(--bb-body-size);
-  font-weight: 700;
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-}
-
-.bb-chat-history__persona-avatar {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  overflow: hidden;
-  border: 2px solid var(--bb-page-card-bg, var(--md-sys-color-surface-container));
-  outline: none;
-  background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
-  box-shadow: var(--md-sys-elevation-1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2;
-}
-
-.bb-chat-history__persona-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 18%;
-  display: block;
-}
-
-.bb-chat-history__persona-initials {
-  font-family: var(--bb-font-heading);
-  font-size: var(--bb-caption-size);
-  font-weight: 700;
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-}
-
-.bb-chat-history__item-body {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.bb-chat-history__item:hover {
-  background: var(--bb-page-card-hover, var(--md-sys-color-surface-container-high));
-  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline));
-}
-
-.bb-chat-history__item.is-active {
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
-  background: color-mix(
-    in srgb,
-    var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 35%,
-    var(--bb-page-card-bg, var(--md-sys-color-surface-container))
-  );
-}
-
-.bb-chat-history__item.is-multi-selected {
-  border-color: var(--bb-accent-bright, var(--md-sys-color-primary));
-  background: color-mix(
-    in srgb,
-    var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 55%,
-    var(--bb-page-card-bg, var(--md-sys-color-surface-container))
-  );
-}
-
-.bb-chat-history__item-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-}
-
-.bb-chat-history__item-name-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.bb-chat-history__item-name {
-  font-family: var(--bb-font-heading);
-  font-size: var(--bb-body-size);
-  font-weight: 700;
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.bb-chat-history__branch-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 7px;
-  border-radius: 5px;
-  font-family: var(--bb-font-mono);
-  font-size: var(--bb-caption-size);
-  font-weight: 600;
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  border: none;
-  flex-shrink: 0;
-}
-
-.bb-chat-history__active-badge {
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-family: var(--bb-font-mono);
-  font-size: var(--bb-caption-size);
-  font-weight: 600;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-  border: none;
-  flex-shrink: 0;
-}
-
-.bb-chat-history__item-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.bb-chat-history__check {
-  pointer-events: none;
-}
-
-.bb-chat-history__actions {
-  display: inline-flex;
-  align-items: center;
-  opacity: 0.72;
-  transition: opacity 140ms ease;
-}
-
-.bb-chat-history__item:hover .bb-chat-history__actions,
-.bb-chat-history__actions:focus-within,
-.bb-chat-history__actions[data-kebab-open='true'] {
-  opacity: 1;
-}
-
-.bb-chat-history__delete-modal {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.bb-chat-history__delete-list {
-  max-height: 210px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 8px 10px;
-  border-radius: 7px;
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
-}
-
-.bb-chat-history__delete-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--bb-font-mono);
-  font-size: var(--bb-caption-size);
-  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bb-chat-history__item-date {
-  font-family: var(--bb-font-mono);
-  font-size: var(--bb-caption-size);
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-  white-space: nowrap;
-}
-
-.bb-chat-history__item-preview {
-  font-family: var(--bb-font-body);
-  font-size: var(--bb-label-size);
-  line-height: 1.45;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.bb-chat-history__item-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 2px;
-}
-
-.bb-chat-history__meta-pill {
-  padding: 1px 6px;
-  border-radius: var(--bb-control-radius, 8px);
-  border: 1px solid var(--bb-page-border-soft, var(--md-sys-color-outline-variant));
-  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
-  font-family: var(--bb-font-mono);
-  font-size: var(--bb-caption-size);
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
 }
 
 /* --- 4. Full-Width Tome-to-Tome Timelines Stage with M3 Enter / Exit Motion --- */
@@ -1001,7 +580,7 @@
   width: 100%;
   height: 100%;
   padding: 0;
-  background: var(--md-sys-color-background, #111115);
+  background: var(--md-sys-color-background);
   opacity: 0;
   transform: scale(0.985);
   transform-origin: center center;

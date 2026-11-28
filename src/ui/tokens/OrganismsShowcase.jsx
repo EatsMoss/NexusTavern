@@ -94,7 +94,6 @@ export function OrganismsShowcase() {
   const [welcomeDemoOpen, setWelcomeDemoOpen] = useState(false);
   const [unsavedDemoOpen, setUnsavedDemoOpen] = useState(false);
   const [qrDemoOpen, setQrDemoOpen] = useState(false);
-  const [demoChatListOpen, setDemoChatListOpen] = useState(false);
   const [demoSwipeId, setDemoSwipeId] = useState(1);
   const [demoSwipeCount, setDemoSwipeCount] = useState(3);
   const [demoRefusalEnabled, setDemoRefusalEnabled] = useState(true);
@@ -219,9 +218,8 @@ export function OrganismsShowcase() {
                     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="80" height="120"><rect width="80" height="120" fill="%237a5240"/><circle cx="40" cy="38" r="16" fill="%23ffe7d6"/><path d="M16 98c4-22 14-34 24-34s20 12 24 34" fill="%23ffe7d6"/></svg>',
                 },
               ]}
-              chatListOpen={demoChatListOpen}
-              onToggleChatList={() => setDemoChatListOpen((v) => !v)}
-              onBackToChat={() => setDemoChatListOpen(false)}
+              onToggleChatList={() => {}}
+              onBackToChat={() => {}}
               onToggleLeft={() => {}}
               onToggleRight={() => {}}
               qrModalOpen={qrDemoOpen}

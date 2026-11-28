@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Button } from '@ui/atoms/Button/Button.jsx';
 import {
   resolveEntryCategoryMeta,
   formatConsoleTime,
@@ -382,15 +383,15 @@ export const ConsoleEntryCard = React.memo(function ConsoleEntryCard({
               </span>
             ))}
 
-          <button
-            type="button"
-            className={`bb-console-entry__copy-btn ${copied ? 'is-copied' : ''}`}
+          <Button
+            variant="b2"
+            size="sm"
+            icon={<Icon name={copied ? 'check' : 'copy'} size={13} />}
+            className={`bb-console-entry__copy-btn ${copied ? 'is-copied' : ''}`.trim()}
             title={copied ? 'Copied!' : 'Copy structured entry'}
             aria-label="Copy console entry"
             onClick={handleCopy}
-          >
-            <Icon name={copied ? 'check' : 'copy'} size={13} />
-          </button>
+          />
         </div>
       </div>
 

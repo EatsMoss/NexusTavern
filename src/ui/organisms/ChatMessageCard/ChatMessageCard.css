@@ -271,12 +271,9 @@
   opacity: 1;
 }
 
-.bb-chat-msg-card__role-pill {
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-family: var(--bb-font-mono);
-  font-size: var(--bb-caption-size);
-  line-height: 1.2;
+.bb-chat-msg-card__role-pill.bb-m3-badge {
+  height: 18px;
+  padding: 0 6px;
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
 }
@@ -317,7 +314,7 @@
 .bb-chat-msg-card__telemetry:hover,
 .bb-chat-msg-card__telemetry:focus-visible {
   opacity: 1;
-  background: color-mix(in srgb, var(--bb-ink-main, #ffffff) 6%, transparent);
+  background: color-mix(in srgb, var(--bb-ink-main, var(--md-sys-color-on-surface)) 6%, transparent);
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }
 
@@ -345,7 +342,7 @@
 
 .bb-chat-msg-card__telemetry-dot-btn:hover,
 .bb-chat-msg-card__telemetry-dot-btn:focus-visible {
-  background: color-mix(in srgb, var(--bb-ink-main, #ffffff) 8%, transparent);
+  background: color-mix(in srgb, var(--bb-ink-main, var(--md-sys-color-on-surface)) 8%, transparent);
 }
 
 .bb-chat-msg-card__telemetry-dot {
@@ -706,7 +703,7 @@
   padding: 0;
   border-radius: 999px;
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-  background: var(--bb-sheet-header-bg, #18181e);
+  background: var(--bb-sheet-header-bg, var(--md-sys-color-surface-container-low));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   box-shadow: var(--md-sys-elevation-2);
   cursor: pointer;
@@ -721,9 +718,9 @@
 }
 
 .bb-chat-msg-card__attachment-remove:hover {
-  background: var(--bb-danger-surface, #3a2b28);
-  border-color: var(--bb-danger-hover-border, #ab7a70);
-  color: var(--bb-danger-ink, #ebd9d4);
+  background: var(--bb-danger-surface);
+  border-color: var(--bb-danger-hover-border);
+  color: var(--bb-danger-ink);
 }
 
 @media (hover: hover) and (pointer: fine) {

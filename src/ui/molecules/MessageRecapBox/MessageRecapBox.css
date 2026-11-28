@@ -145,28 +145,23 @@
   text-overflow: ellipsis;
 }
 
-.bb-recap-box__chip {
-  display: inline-flex;
-  align-items: center;
+.bb-recap-box__chip.bb-m3-badge {
   height: 19px;
   padding: 1px 7px 0;
-  border-radius: 999px;
-  font-family: var(--bb-font-mono);
   font-size: 11px;
   font-weight: 700;
-  line-height: 1;
   border: none;
-  background: color-mix(in srgb, var(--bb-sheet-bg, #1e1e25) 80%, transparent);
+  background: color-mix(in srgb, var(--bb-sheet-bg, var(--md-sys-color-surface-container)) 80%, transparent);
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
   flex-shrink: 0;
 }
 
-.bb-recap-box__chip--compressed {
+.bb-recap-box__chip--compressed.bb-m3-badge {
   background: color-mix(in srgb, var(--md-sys-color-primary-container) 62%, transparent);
   color: var(--md-sys-color-tertiary, var(--md-sys-color-on-primary-container));
 }
 
-[data-theme='light'] .bb-recap-box__chip--compressed {
+[data-theme='light'] .bb-recap-box__chip--compressed.bb-m3-badge {
   background: color-mix(in srgb, var(--md-sys-color-primary-container) 78%, transparent);
   color: var(--md-sys-color-tertiary, var(--md-sys-color-primary));
 }
@@ -201,20 +196,12 @@
   flex-shrink: 0;
 }
 
-.bb-recap-box__icon-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.bb-recap-box__icon-btn.bb-m3-btn--b2.bb-m3-btn--icon-only {
   width: 24px;
+  min-width: 24px;
   height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, transform 160ms ease;
+  min-height: 24px;
+  max-height: 24px;
 }
 
 .bb-recap-box__icon-btn svg {
@@ -222,14 +209,9 @@
   height: 14px;
 }
 
-.bb-recap-box__icon-btn:hover:not(:disabled) {
-  background: var(--bb-btn-flat-bg, rgba(255, 255, 255, 0.08));
+.bb-recap-box__icon-btn.bb-m3-btn--b2:hover:not(:disabled) {
+  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-}
-
-.bb-recap-box__icon-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .bb-recap-box__chevron-wrap {
@@ -301,7 +283,7 @@
     height: 18px;
   }
 
-  .bb-recap-box__chip {
+  .bb-recap-box__chip.bb-m3-badge {
     height: 21px;
     font-size: 11.5px;
   }
@@ -316,9 +298,12 @@
     height: 17px;
   }
 
-  .bb-recap-box__icon-btn {
+  .bb-recap-box__icon-btn.bb-m3-btn--b2.bb-m3-btn--icon-only {
     width: 34px;
+    min-width: 34px;
     height: 34px;
+    min-height: 34px;
+    max-height: 34px;
   }
 
   .bb-recap-box__icon-btn svg {

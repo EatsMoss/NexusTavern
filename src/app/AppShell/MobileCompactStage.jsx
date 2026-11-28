@@ -267,7 +267,6 @@ export function useMobileCompactChrome({
         {...centerSheetsSharedProps}
         leftTomeInset={0}
         rightTomeInset={0}
-        chatListOpen={false}
         sheetExpanded={false}
       />
     );

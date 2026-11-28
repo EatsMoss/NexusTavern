@@ -27,7 +27,6 @@ export function usePersonasWorkspace({
   chatSessionBridgeRef,
   setBusyLinksAction,
   setCardSaveStatus,
-  setChatListOpen,
   setTimelinesOpen,
   setEditingPromptSelection,
   setEditingIntroTarget,
@@ -429,7 +428,6 @@ export function usePersonasWorkspace({
         } else {
           setPersonaModalTargetAvatar(resolvedAv || '');
         }
-        setChatListOpen(false);
         setTimelinesOpen(false);
         setEditingPromptSelection(null);
         setEditingIntroTarget(null);
@@ -447,7 +445,6 @@ export function usePersonasWorkspace({
       personas,
       activePersonaAvatar,
       isMobile,
-      setChatListOpen,
       setTimelinesOpen,
       setEditingPromptSelection,
       setEditingIntroTarget,
@@ -461,7 +458,6 @@ export function usePersonasWorkspace({
 
   const handleOpenCreatePersonaModal = useCallback(() => {
     runWithWorkspaceUnsavedGuard(() => {
-      setChatListOpen(false);
       setTimelinesOpen(false);
       setEditingPromptSelection(null);
       setEditingIntroTarget(null);
@@ -477,7 +473,6 @@ export function usePersonasWorkspace({
     });
   }, [
     isMobile,
-    setChatListOpen,
     setTimelinesOpen,
     setEditingPromptSelection,
     setEditingIntroTarget,

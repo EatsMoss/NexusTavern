@@ -28,7 +28,6 @@ export function usePersonaSwitchTransition({
   enterStagePhase = 'idle',
   switchingScenario = false,
   loadingChat = false,
-  chatListOpen = false,
   timelinesOpen = false,
 }) {
   const [state, dispatch] = useReducer(
@@ -57,7 +56,6 @@ export function usePersonaSwitchTransition({
     enterStagePhase,
     switchingScenario,
     loadingChat,
-    chatListOpen,
     timelinesOpen,
   });
 

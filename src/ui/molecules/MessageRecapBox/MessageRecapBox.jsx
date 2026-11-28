@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Textarea } from '../../atoms/Input/Input.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
@@ -135,12 +136,19 @@ export function MessageRecapBox({
             {isStreaming ? 'Writing recap…' : 'Scene Recap'}
           </span>
           {recapTokens > 0 && (
-            <span className="bb-recap-box__chip">~{recapTokens} tok</span>
+            <Badge size="xs" mono className="bb-recap-box__chip">
+              ~{recapTokens} tok
+            </Badge>
           )}
           {isCompressed && !isStreaming && (
-            <span className="bb-recap-box__chip bb-recap-box__chip--compressed">
+            <Badge
+              size="xs"
+              variant="tonal"
+              mono
+              className="bb-recap-box__chip bb-recap-box__chip--compressed"
+            >
               Compressed
-            </span>
+            </Badge>
           )}
           <Tooltip content={barTooltipContent} rich placement="top" delayMs={80}>
             <span
@@ -156,14 +164,14 @@ export function MessageRecapBox({
         <div className="bb-recap-box__actions">
           {effectiveOpen && canEdit && !isEditing && (
             <Tooltip content="Quick-edit scene recap" placement="top" delayMs={80}>
-              <button
-                type="button"
+              <Button
+                variant="b2"
+                size="sm"
+                icon={<Icon name="edit" size={15} />}
                 className="bb-recap-box__icon-btn"
                 aria-label="Quick-edit scene recap"
                 onClick={handleStartEdit}
-              >
-                <Icon name="edit" size={16} />
-              </button>
+              />
             </Tooltip>
           )}
           <span

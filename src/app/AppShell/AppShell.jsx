@@ -170,7 +170,6 @@ export function AppShell({
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const chatComposerRef = useRef(null);
   const chatStreamRef = useRef(null);
-  const [chatListOpen, setChatListOpen] = useState(false);
   const [timelinesOpen, setTimelinesOpen] = useState(() => Boolean(initialUi.timelinesOpen));
   const [consoleOpen, setConsoleOpen] = useState(false);
 
@@ -289,7 +288,6 @@ export function AppShell({
     setRightOpen,
     setLeftTab,
     setRightTab,
-    setChatListOpen,
     setTimelinesOpen,
     setEditingPromptSelection: handleSetEditingPromptSelectionBridge,
     setPersonaModalOpen: handleSetPersonaModalOpenBridge,
@@ -316,7 +314,6 @@ export function AppShell({
     chatSessionBridgeRef,
     setBusyLinksAction: scenario.setBusyLinksAction,
     setCardSaveStatus: scenario.setCardSaveStatus,
-    setChatListOpen,
     setTimelinesOpen,
     setEditingPromptSelection: handleSetEditingPromptSelectionBridge,
     setEditingIntroTarget: scenario.setEditingIntroTarget,
@@ -345,7 +342,6 @@ export function AppShell({
     ensureSessionPromise: boot.ensureSessionPromise,
     queueSessionPatch: boot.queueSessionPatch,
     onHydrateApiHub: apiHub.setApiHubState,
-    setChatListOpen,
     setTimelinesOpen,
     setSheetExpanded,
     setEditingIntroTarget: scenario.setEditingIntroTarget,
@@ -386,8 +382,6 @@ export function AppShell({
     activeOpenaiDoc: presets.activeOpenaiDoc,
     apiHubState: apiHub.apiHubState,
     setApiHubState: apiHub.setApiHubState,
-    chatListOpen,
-    setChatListOpen,
     timelinesOpen,
     setTimelinesOpen,
     setEditingPromptSelection: presets.setEditingPromptSelection,
@@ -753,7 +747,6 @@ export function AppShell({
     onExitSandbox: () => setViewMode('tavern'),
     leftTomeInset,
     rightTomeInset,
-    chatListOpen,
     timelinesOpen,
     centerSheetSurfaceRef,
     createScenarioSheetRef,
@@ -804,7 +797,6 @@ export function AppShell({
         )}
         onRenameChat={() => chat.handleOpenRenameChatBranch(chat.activeChatFile)}
         participants={topBarParticipants}
-        chatListOpen={false}
         onToggleChatList={chat.handleToggleChatList}
         timelinesOpen={timelinesOpen}
         onToggleTimelines={chat.handleToggleTimelines}

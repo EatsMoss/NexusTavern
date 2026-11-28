@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { PersonaChip } from '@ui/molecules/PersonaChip/PersonaChip.jsx';
@@ -344,22 +346,26 @@ export function PersonaPicker({
             <div className="bb-persona-picker__title-group">
               <Icon name="user" size={15} />
               <span className="bb-persona-picker__title">Personas</span>
-              <span className="bb-persona-picker__count">{personas.length}</span>
+              <Badge size="sm" className="bb-persona-picker__count">
+                {personas.length}
+              </Badge>
             </div>
 
             <div className="bb-persona-picker__header-actions">
-              <button
-                type="button"
-                className="bb-persona-picker__hdr-btn is-primary"
+              <Button
+                variant="b1"
+                size="sm"
+                emphasis="filled"
+                icon={<Icon name="plus" size={14} />}
+                className="bb-persona-picker__hdr-btn"
                 title="Create new persona"
                 onClick={() => {
                   closePicker();
                   onOpenCreateModal?.();
                 }}
               >
-                <Icon name="plus" size={14} />
-                <span>New</span>
-              </button>
+                New
+              </Button>
             </div>
           </div>
         </div>
@@ -479,27 +485,13 @@ export function PersonaPicker({
         ) : (
           <>
             {(personas.length >= 3 || query.length > 0) && (
-              <div className="bb-persona-picker__search-wrap">
-                <Icon name="search" size={16} className="bb-persona-picker__search-icon" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search personas..."
-                  className="bb-persona-picker__search-input"
-                />
-                {query && (
-                  <button
-                    type="button"
-                    className="bb-persona-picker__search-clear"
-                    onClick={() => setQuery('')}
-                    aria-label="Clear search"
-                  >
-                    <Icon name="close" size={15} />
-                  </button>
-                )}
-              </div>
+              <SearchInput
+                className="bb-persona-picker__search-wrap"
+                inputRef={searchInputRef}
+                value={query}
+                onChange={setQuery}
+                placeholder="Search personas..."
+              />
             )}
 
             <OverlayScrollArea

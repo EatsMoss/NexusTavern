@@ -28,7 +28,10 @@ import {
   createStreamWheelDetachState,
   shouldDetachStreamOnWheel,
 } from '@core/hooks/wheelGestureMath.js';
-import { buildTimelineForest } from '@core/chats/timelineForest.js';
+import {
+  buildTimelineForest,
+  parseChatTitleAndBranch,
+} from '@core/chats/timelineForest.js';
 import { postClientConsoleLog } from '@core/system/consoleApi.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
 import { useConsoleStream } from './useConsoleStream.js';
@@ -49,50 +52,10 @@ const LazyConsoleDrawer = lazy(() =>
   })),
 );
 
-/**
- * Normalizes both SillyTavern branch filename conventions:
- *   - `<base> - Branch #<N>.jsonl`
- *   - `Branch #<N> - <base>.jsonl`
- * so the branch number and base title are always consistently formatted.
- */
-function parseChatTitleAndBranch(fileName = '') {
-  const stem = String(fileName || '').replace(/\.jsonl$/i, '').trim();
-  if (!stem) {
-    return { baseTitle: 'Chat', branchNumber: null, branchLabel: null };
-  }
-
-  const suffixMatch = stem.match(/^(.+?)\s*-\s*Branch\s*#(\d+)$/i);
-  if (suffixMatch) {
-    const num = suffixMatch[2];
-    return {
-      baseTitle: suffixMatch[1].trim(),
-      branchNumber: num,
-      branchLabel: `Branch #${num}`,
-    };
-  }
-
-  const prefixMatch = stem.match(/^Branch\s*#(\d+)\s*-\s*(.+)$/i);
-  if (prefixMatch) {
-    const num = prefixMatch[1];
-    return {
-      baseTitle: prefixMatch[2].trim(),
-      branchNumber: num,
-      branchLabel: `Branch #${num}`,
-    };
-  }
-
-  return {
-    baseTitle: stem,
-    branchNumber: null,
-    branchLabel: null,
-  };
-}
-
 export function ChatViewport({
   streamRef,
   composerRef,
-  isDemoCard: _isDemoCard = false,
-  chatListOpen = false,
+  isDemoCard = false,
   timelinesOpen = false,
   timelineChats = [],
   timelineForest = null,
@@ -102,10 +65,6 @@ export function ChatViewport({
   leftTomeInset = 0,
   rightTomeInset = 0,
   chatFiles = [],
-  totalChatsCount: _totalChatsCount = null,
-  hasMoreChats: _hasMoreChats = false,
-  loadingMoreChats: _loadingMoreChats = false,
-  onLoadMoreChats: _onLoadMoreChats,
   onSelectChatFile,
   onBranchChatFile,
   onDeleteChatFiles,
@@ -114,8 +73,6 @@ export function ChatViewport({
   onRenameBranch,
   onRenameTimeline,
   busyBulkAction = false,
-  onCloseChatList: _onCloseChatList,
-  onCloseTimelines: _onCloseTimelines,
   activeChatFile = '',
   chatMetaStats = {},
   loadingChat = false,
@@ -551,17 +508,17 @@ export function ChatViewport({
   const lastTailMsgIdRef = useRef(
     messages.length > 0 ? messages[messages.length - 1]?.id ?? null : null,
   );
-  const wasOverlayOpenRef = useRef(Boolean(chatListOpen || timelinesOpen));
+  const wasOverlayOpenRef = useRef(Boolean(timelinesOpen));
 
   // Auto-scroll to the very bottom when a chat is opened, returned to from
-  // the chat history / timelines view, or when the user sends a new message.
+  // the timelines view, or when the user sends a new message.
   // During assistant reply creation and streaming deltas, scroll ONLY while
   // `isPinnedToBottomRef.current` is true.
   useLayoutEffect(() => {
     if (switchingScenario) {
       return undefined;
     }
-    if (chatListOpen || timelinesOpen) {
+    if (timelinesOpen) {
       wasOverlayOpenRef.current = true;
       return undefined;
     }
@@ -723,7 +680,6 @@ export function ChatViewport({
     switchingScenario,
     isGenerating,
     activeChatFile,
-    chatListOpen,
     timelinesOpen,
     resolvedStreamRef,
     cancelPendingAutoScroll,
@@ -791,7 +747,7 @@ export function ChatViewport({
       streamEl.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('keydown', handleKeyScroll);
     };
-  }, [resolvedStreamRef, detachFromBottom, chatListOpen, timelinesOpen]);
+  }, [resolvedStreamRef, detachFromBottom, timelinesOpen]);
 
   // Follow smooth card height expansion frame-by-frame during generation
   // (including Reasoning box appearance/expansion & CSS transitions) and during
@@ -948,7 +904,7 @@ export function ChatViewport({
 
   // Keyboard swipe navigation (`ArrowLeft` / `ArrowRight`) on the last message when focus is outside inputs
   useEffect(() => {
-    if (isGenerating || chatListOpen || timelinesOpen || messages.length === 0) {
+    if (isGenerating || timelinesOpen || messages.length === 0) {
       return undefined;
     }
     const onArrowKey = (e) => {
@@ -999,7 +955,6 @@ export function ChatViewport({
     return () => window.removeEventListener('keydown', onArrowKey);
   }, [
     isGenerating,
-    chatListOpen,
     timelinesOpen,
     messages,
     activeChatFile,
@@ -1234,10 +1189,10 @@ export function ChatViewport({
   }, [parentChatInfo, onSelectChatFile]);
 
   useEffect(() => {
-    if (chatListOpen || timelinesOpen) {
+    if (timelinesOpen) {
       setComposerEmojiOpen(false);
     }
-  }, [chatListOpen, timelinesOpen]);
+  }, [timelinesOpen]);
 
   const activeTimelineNode = useMemo(() => {
     if (!activeChatFile || !resolvedTimelineForest || resolvedTimelineForest.byFile.size === 0) {
@@ -1285,7 +1240,7 @@ export function ChatViewport({
     completedScenarioEnterToken,
     onCompleteScenarioEnter,
     hasActiveScenario,
-    isDemoCard: _isDemoCard,
+    isDemoCard,
     bootSplashActive,
     switchingScenario,
     loadingChat,
@@ -1311,7 +1266,6 @@ export function ChatViewport({
     enterStagePhase,
     switchingScenario,
     loadingChat,
-    chatListOpen,
     timelinesOpen,
   });
 
@@ -1332,7 +1286,7 @@ export function ChatViewport({
       id="sheld"
       className={`bb-chat-viewport ${timelinesOpen ? 'is-timelines-active' : ''} ${
         isMobile && composerEmojiOpen ? 'is-emoji-tray-open' : ''
-      } ${consoleOpen && !chatListOpen && !timelinesOpen ? 'is-console-open' : ''}`.trim()}
+      } ${consoleOpen && !timelinesOpen ? 'is-console-open' : ''}`.trim()}
     >
       {timelinesMounted && (
         <div
@@ -1566,7 +1520,7 @@ export function ChatViewport({
                 shaderStyle={shaderStyle}
                 intensity={shaderIntensity}
                 speed={0.283}
-                paused={Boolean(timelinesOpen || chatListOpen)}
+                paused={Boolean(timelinesOpen)}
                 lowGpu={lowGpu}
               >
                 {cardElement}
@@ -1589,15 +1543,16 @@ export function ChatViewport({
         <ScrollIndicator scrollRef={resolvedStreamRef} />
 
         {showJumpBottom && !msgMultiSelectActive && (
-          <button
-            type="button"
+          <Button
+            variant="b1"
+            size="lg"
+            emphasis="filled"
+            icon={<Icon name="doubleChevronDown" size={18} />}
             className="bb-chat-viewport__jump-bottom"
             onClick={scrollToLatest}
             title="Scroll to latest message"
             aria-label="Scroll to latest message"
-          >
-            <Icon name="doubleChevronDown" size={18} />
-          </button>
+          />
         )}
 
         <MultiSelectBar
@@ -1703,7 +1658,7 @@ export function ChatViewport({
         onDeletePersona={onDeletePersona}
         onClickPersonaBadge={onClickPersonaBadge}
       />
-      {consoleOpen && !chatListOpen && !timelinesOpen && (
+      {consoleOpen && !timelinesOpen && (
         <Suspense fallback={null}>
           <LazyConsoleDrawer
             open

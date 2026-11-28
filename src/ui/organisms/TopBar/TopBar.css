@@ -1,4 +1,6 @@
-/* NEXUSTAVERN UI — TOP BAR (1:1 from 06-topbar-api-and-persona.css) */
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — TOP BAR ORGANISM (M3 WORKSPACE HEADER)
+   ========================================================================== */
 
 .bb-topbar {
   position: relative;
@@ -82,30 +84,22 @@
   max-width: 100%;
 }
 
-.bb-top-rename-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.bb-top-rename-btn.bb-m3-btn--b2.bb-m3-btn--icon-only {
   width: 26px;
+  min-width: 26px;
   height: 26px;
-  padding: 0;
-  border: none;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: transparent;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-  cursor: pointer;
-  flex-shrink: 0;
+  min-height: 26px;
+  max-height: 26px;
   opacity: 0.45;
   transition: opacity 0.14s ease, color 0.14s ease, background-color 0.14s ease;
 }
 
-.bb-top-title-group:hover .bb-top-rename-btn,
-.bb-top-rename-btn:focus-visible {
+.bb-top-title-group:hover .bb-top-rename-btn.bb-m3-btn--b2,
+.bb-top-rename-btn.bb-m3-btn--b2:focus-visible {
   opacity: 1;
 }
 
-.bb-top-rename-btn:hover {
+.bb-top-rename-btn.bb-m3-btn--b2:hover:not(:disabled) {
   opacity: 1;
   color: var(--bb-ink-hover, var(--md-sys-color-on-surface));
   background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
@@ -152,7 +146,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  text-shadow: var(--bb-portrait-text-shadow);
 }
 
 [data-theme='light'] .bb-top-back-title {
@@ -166,7 +160,7 @@
 }
 
 .bb-top-back-btn:focus-visible {
-  outline: 2px solid var(--md-sys-color-primary, #6575b3);
+  outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 1px;
   color: var(--bb-ink-hover, var(--md-sys-color-on-surface));
 }
@@ -185,29 +179,27 @@
   gap: 8px;
 }
 
-.bb-topbar__book-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.bb-topbar__book-toggle.bb-m3-btn--b2.bb-m3-btn--icon-only {
   width: 36px;
+  min-width: 36px;
   height: 36px;
-  padding: 0;
-  margin: 0;
+  min-height: 36px;
+  max-height: 36px;
   background: transparent;
-  border: none;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border-color: transparent;
   box-shadow: var(--md-sys-elevation-1);
-  cursor: pointer;
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   transition: color 0.14s ease, transform 0.14s ease;
 }
 
 .bb-topbar__book-icon {
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+  filter: drop-shadow(var(--bb-portrait-text-shadow));
   transition: color 0.14s ease, transform 0.14s ease;
 }
 
-.bb-topbar__book-toggle:hover {
+.bb-topbar__book-toggle.bb-m3-btn--b2:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
 }
 
@@ -215,15 +207,18 @@
   transform: scale(1.06);
 }
 
-.bb-topbar__book-toggle.is-open {
+.bb-topbar__book-toggle.bb-m3-btn--b2.is-open,
+.bb-topbar__book-toggle.bb-m3-btn--b2.bb-m3-btn--b2-active {
+  background: transparent;
+  border-color: transparent;
   color: var(--bb-ink-hover, var(--md-sys-color-on-surface));
 }
 
-.bb-topbar__qr-btn.is-tunnel-active.bb-m3-btn:not(.bb-m3-btn--filled) {
-  color: var(--md-sys-color-success, #8fd4a0);
+.bb-topbar__qr-btn.is-tunnel-active.bb-m3-btn:not(.bb-m3-btn--b1-filled) {
+  color: var(--md-sys-color-success);
   border-color: color-mix(
     in srgb,
-    var(--md-sys-color-success, #8fd4a0) 45%,
+    var(--md-sys-color-success) 45%,
     transparent
   );
 }

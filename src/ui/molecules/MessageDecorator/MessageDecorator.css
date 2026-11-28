@@ -353,7 +353,7 @@
 /* Direct Speech / Dialogue Quotes ("...", «...», “...”, „...“, <q>) — never underlined */
 .bb-decorator-quote,
 .bb-decorator-body q {
-  color: var(--bb-chat-quote-color, var(--bb-quote-color, var(--md-sys-color-on-primary-container, #dce2ff)));
+  color: var(--bb-chat-quote-color, var(--bb-quote-color, var(--md-sys-color-on-primary-container)));
   font-weight: 450;
   font-style: normal;
   opacity: 1;
@@ -362,14 +362,13 @@
 
 [data-theme='light'] .bb-decorator-quote,
 [data-theme='light'] .bb-decorator-body q {
-  color: var(--bb-chat-quote-color, var(--bb-quote-color, var(--md-sys-color-primary, #425393)));
+  color: var(--bb-chat-quote-color, var(--bb-quote-color, var(--md-sys-color-primary)));
   text-decoration: none;
 }
 
 /* Single-Quoted Inner Speech / Murmurs ('...', ‘...’) — distinct muted tone, zero underline */
-.bb-decorator-apostrophe,
-.bb-decorator-body .bb-apostrophe {
-  color: var(--bb-chat-apostrophe-color, var(--bb-ink-muted, #8a8a9e));
+.bb-decorator-apostrophe {
+  color: var(--bb-chat-apostrophe-color, var(--bb-ink-muted, var(--md-sys-color-on-surface-muted)));
   font-style: normal;
   text-decoration: none;
 }
@@ -638,7 +637,7 @@
 }
 
 .bb-decorator-body a {
-  color: var(--bb-ink-accent, #97c8ec);
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
   text-decoration: underline;
 }
 

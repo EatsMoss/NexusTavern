@@ -38,7 +38,6 @@ export function CenterWorkspaceSheets({
   onExitSandbox,
   leftTomeInset = 0,
   rightTomeInset = 0,
-  chatListOpen,
   timelinesOpen,
   centerSheetSurfaceRef,
   createScenarioSheetRef,
@@ -339,7 +338,6 @@ export function CenterWorkspaceSheets({
       switchingScenario={chat.isSwitchingScenario}
       onOpenCreateScenario={() => scenario.handleOpenCreateScenarioModal('create')}
       onOpenImportScenario={() => scenario.handleOpenCreateScenarioModal('import')}
-      chatListOpen={chatListOpen}
       timelinesOpen={timelinesOpen}
       timelineChats={
         chat.committedChatCardId === scenario.selectedCardId
@@ -361,18 +359,6 @@ export function CenterWorkspaceSheets({
       chatFiles={
         chat.committedChatCardId === scenario.selectedCardId ? chat.chatFiles : []
       }
-      totalChatsCount={
-        chat.committedChatCardId === scenario.selectedCardId
-          ? chat.chatListMeta.totalChats
-          : 0
-      }
-      hasMoreChats={
-        chat.committedChatCardId === scenario.selectedCardId
-          ? chat.chatListMeta.hasMore
-          : false
-      }
-      loadingMoreChats={chat.chatListMeta.loadingMore}
-      onLoadMoreChats={chat.handleLoadMoreChats}
       onSelectChatFile={chat.handleSelectChatFromList}
       onBranchChatFile={chat.handleBranchChatFromList}
       onDeleteChatFiles={chat.handleDeleteChatsFromList}
@@ -381,8 +367,6 @@ export function CenterWorkspaceSheets({
       onRenameBranch={chat.handleOpenRenameChatBranch}
       onRenameTimeline={chat.handleOpenRenameTimeline}
       busyBulkAction={chat.chatBulkBusy}
-      onCloseChatList={chat.handleBackToChat}
-      onCloseTimelines={chat.handleBackToChat}
       activeChatFile={
         chat.committedChatCardId === scenario.selectedCardId ? chat.activeChatFile : ''
       }
