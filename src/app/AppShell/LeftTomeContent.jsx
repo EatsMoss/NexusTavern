@@ -1,8 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
-import { FolderCard, ProgressIndicator } from '@ui/index.js';
+import { FolderCard, ProgressIndicator, TimelineBranchList } from '@ui/index.js';
 import { CharacterTome } from '@features/characters/CharacterTome.jsx';
-import { ChatsTomePanel } from '@features/chat/ChatsTomePanel.jsx';
 
 const LazySettingsTomePanel = lazy(() =>
   import('@features/customization/SettingsTomePanel.jsx').then((m) => ({
@@ -140,16 +139,16 @@ export function LeftTomeContent({
       )}
 
       {leftTab === 'chats' && (
-        <ChatsTomePanel
+        <TimelineBranchList
           isDemoCard={!hasActiveScenario || isDemoCardId(selectedCardId)}
-          chatFiles={
+          chats={
             committedChatCardId === selectedCardId || !loadingCardAndChats
               ? timelineChats.length > 0
                 ? timelineChats
                 : chatFiles
               : []
           }
-          timelineForest={
+          forest={
             committedChatCardId === selectedCardId || !loadingCardAndChats
               ? timelineForest
               : null

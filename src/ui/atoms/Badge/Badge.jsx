@@ -6,8 +6,8 @@ import './Badge.css';
  * Material You (M3) capsule badge atom for version pills, status chips and compact metadata.
  */
 export function Badge({
-  variant = 'neutral', // 'neutral' | 'tonal' | 'outlined'
-  size = 'sm', // 'sm' | 'md'
+  variant = 'neutral', // 'neutral' | 'tonal' | 'outlined' | 'danger'
+  size = 'sm', // 'xs' | 'sm' | 'md'
   mono = false,
   icon = null,
   title,
@@ -15,10 +15,17 @@ export function Badge({
   children,
   ...rest
 }) {
+  const sizeClass =
+    size === 'md'
+      ? 'bb-m3-badge--md'
+      : size === 'xs'
+        ? 'bb-m3-badge--xs'
+        : 'bb-m3-badge--sm';
+
   const classes = [
     'bb-m3-badge',
     `bb-m3-badge--${variant}`,
-    size === 'md' ? 'bb-m3-badge--md' : 'bb-m3-badge--sm',
+    sizeClass,
     mono ? 'bb-m3-badge--mono' : '',
     className,
   ]
@@ -29,7 +36,11 @@ export function Badge({
     <span className={classes} title={title} {...rest}>
       {icon && (
         <span className="bb-m3-badge__icon" aria-hidden="true">
-          {typeof icon === 'string' ? <Icon name={icon} size={size === 'md' ? 13 : 11} /> : icon}
+          {typeof icon === 'string' ? (
+            <Icon name={icon} size={size === 'md' ? 13 : size === 'xs' ? 10 : 11} />
+          ) : (
+            icon
+          )}
         </span>
       )}
       <span className="bb-m3-badge__label">{children}</span>

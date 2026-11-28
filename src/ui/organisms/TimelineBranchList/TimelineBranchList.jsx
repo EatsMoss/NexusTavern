@@ -9,6 +9,7 @@ import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicat
 import { SkeletonTimelineGroup } from '../../atoms/Skeleton/Skeleton.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
+import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
 import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
 import { Modal } from '../Modal/Modal.jsx';
@@ -203,6 +204,7 @@ export function TimelineBranchList({
     onFocusNodeOnTree,
     onSelectChatFile,
     onBranchChatFile,
+    onRenameBranch,
     handleToggleMultiSelectFile,
   });
   latestRowActionsRef.current = {
@@ -518,7 +520,7 @@ export function TimelineBranchList({
                 variant="b1"
                 size={isMobile ? 'md' : 'sm'}
                 emphasis={timelinesOpen ? 'filled' : 'outlined'}
-                icon={isMobile ? <Icon name="timeline" size={20} /> : 'timeline'}
+                icon="timeline"
                 onClick={onToggleTimelines}
                 title="Open interactive timeline graph in center column"
                 aria-label="Tree"
@@ -529,7 +531,7 @@ export function TimelineBranchList({
                 variant="b1"
                 size={isMobile ? 'md' : 'sm'}
                 emphasis="filled"
-                icon={isMobile ? <Icon name="chatPlus" size={20} /> : 'chatPlus'}
+                icon="chatPlus"
                 disabled={loadingChat}
                 onClick={onCreateNewChat}
                 title="Start a new chat"
@@ -586,18 +588,50 @@ export function TimelineBranchList({
           style={scrollPaddingStyle}
         >
           {loadingList && visibleGroups.length === 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '2px 0' }}>
+            <div className="bb-tl-branch-list__skeleton-stack">
               <SkeletonTimelineGroup branches={2} />
               <SkeletonTimelineGroup branches={1} />
             </div>
+          ) : isDemoCard ? (
+            <EmptyState
+              icon="addressCard"
+              title="No scenario selected"
+              description="Select a scenario card in Characters to view its timelines."
+            />
           ) : visibleGroups.length === 0 ? (
-            <div className="bb-tl-branch-list__empty">
-              {isDemoCard
-                ? 'Select a scenario card in Characters to view its timelines.'
-                : searchQuery
-                  ? 'No timelines or branches match your search.'
-                  : `No saved timelines yet for ${characterName}.`}
-            </div>
+            <EmptyState
+              icon={hasSearchQuery ? 'search' : 'comments'}
+              title={hasSearchQuery ? 'No matching branches' : 'No saved timelines yet'}
+              description={
+                hasSearchQuery
+                  ? `No timelines or branches match "${searchQuery.trim()}".`
+                  : `No saved timelines yet for ${characterName}.`
+              }
+              actions={
+                hasSearchQuery ? (
+                  <Button
+                    variant="b1"
+                    size="sm"
+                    emphasis="tonal"
+                    icon="close"
+                    onClick={() => setSearchQuery('')}
+                  >
+                    Clear Search
+                  </Button>
+                ) : onCreateNewChat ? (
+                  <Button
+                    variant="b1"
+                    size="sm"
+                    emphasis="tonal"
+                    icon="chatPlus"
+                    disabled={loadingChat}
+                    onClick={onCreateNewChat}
+                  >
+                    New Chat
+                  </Button>
+                ) : null
+              }
+            />
           ) : (
             renderedGroups.map((grp, localGroupIdx) => {
               const isCollapsed = collapsedRoots.has(grp.rootFile) && !hasSearchQuery;
@@ -861,7 +895,7 @@ export function TimelineBranchList({
         }
       >
         {deleteConfirm?.files && (
-          <div className="bb-unsaved-modal__message">
+          <div className="bb-modal-message">
             {deleteConfirm.timelineTitle ? (
               <>
                 Delete the entire timeline{' '}
@@ -927,8 +961,8 @@ export function TimelineBranchList({
         }
       >
         {deleteAllConfirm && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="bb-unsaved-modal__message">
+          <>
+            <div className="bb-modal-message">
               {totalChatFilesCount === 0 ? (
                 <>
                   Permanently delete scenario <strong>&ldquo;{characterName}&rdquo;</strong>? The
@@ -966,7 +1000,7 @@ export function TimelineBranchList({
                 />
               </SettingsGroup>
             )}
-          </div>
+          </>
         )}
       </Modal>
     </div>

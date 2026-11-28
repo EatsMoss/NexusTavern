@@ -74,9 +74,9 @@ export function DuplicateBranchesModal({
                 return (
                   <div key={grp.keeperFile} className="bb-dup-modal__group">
                     <div className="bb-dup-modal__keeper">
-                      <span className="bb-dup-modal__badge bb-dup-modal__badge--keep">
+                      <Badge size="xs" variant="tonal">
                         Keep
-                      </span>
+                      </Badge>
                       <span className="bb-dup-modal__file" title={grp.keeperFile}>
                         {grp.keeperTitle || grp.keeperFile.replace(/\.jsonl$/i, '')}
                       </span>
@@ -94,9 +94,9 @@ export function DuplicateBranchesModal({
                           <span className="bb-dup-modal__dup-name" title={dup.fileName}>
                             {dup.displayTitle || dup.fileName.replace(/\.jsonl$/i, '')}
                           </span>
-                          <span className="bb-dup-modal__badge bb-dup-modal__badge--dup">
+                          <Badge size="xs" variant="danger">
                             Duplicate
-                          </span>
+                          </Badge>
                         </div>
                       ))}
                     </div>

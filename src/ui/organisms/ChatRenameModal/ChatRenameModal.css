@@ -17,9 +17,9 @@
   align-items: center;
   gap: 7px;
   padding: 8px 11px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--md-sys-color-error, #e57373) 14%, transparent);
-  color: var(--md-sys-color-error, #ef9a9a);
+  border-radius: var(--bb-control-radius, 8px);
+  background: var(--bb-danger-surface);
+  color: var(--bb-danger-ink);
   font-size: var(--bb-caption-size);
 }
 

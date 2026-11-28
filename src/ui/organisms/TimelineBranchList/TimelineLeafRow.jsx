@@ -1,5 +1,6 @@
 import React, { memo, useMemo, useCallback } from 'react';
 import { cleanChatPreview, formatShortChatDate } from '@core/chats/timelineForest.js';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { AvatarStack } from '../../molecules/AvatarStack/AvatarStack.jsx';
@@ -193,27 +194,28 @@ function TimelineLeafRowInner({
 
         <div className="bb-tl-leaf-item__badges">
           {hasCustomBranchTitle && branch.branchLabel && (
-            <span className="bb-tl-leaf-item__pill bb-tl-leaf-item__pill--depth">
+            <Badge size="xs" variant="neutral">
               {branch.branchLabel}
-            </span>
+            </Badge>
           )}
           {!branch.isLeaf && (
-            <span className="bb-tl-leaf-item__pill bb-tl-leaf-item__pill--fork">
+            <Badge size="xs" variant="outlined">
               Fork Node
-            </span>
+            </Badge>
           )}
           {branch.depth > 1 && (
-            <span
-              className="bb-tl-leaf-item__pill bb-tl-leaf-item__pill--depth"
+            <Badge
+              size="xs"
+              variant="neutral"
               title={`Fork depth ${branch.depth} from timeline root`}
             >
               Step {branch.depth + 1}
-            </span>
+            </Badge>
           )}
           {isActive && (
-            <span className="bb-tl-leaf-item__pill bb-tl-leaf-item__pill--active">
+            <Badge size="xs" variant="tonal">
               Active
-            </span>
+            </Badge>
           )}
           {branch.messageCount != null && (
             <span className="bb-tl-leaf-item__meta">{branch.messageCount} msgs</span>

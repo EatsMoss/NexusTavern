@@ -24,10 +24,17 @@
   user-select: none;
 }
 
+.bb-m3-badge--xs {
+  height: 19px;
+  padding: 0 6px;
+  gap: 4px;
+  font-size: var(--bb-caption-size);
+}
+
 .bb-m3-badge--md {
   height: var(--bb-control-height-sm, 26px);
   padding: 0 12px;
-  font-size: calc(12px * var(--bb-font-scale, 1));
+  font-size: var(--bb-label-size);
 }
 
 .bb-m3-badge--mono {
@@ -38,8 +45,8 @@
 .bb-m3-badge--tonal {
   background: color-mix(
     in srgb,
-    var(--md-sys-color-primary, #6575b3) 18%,
-    var(--bb-sheet-well-bg, var(--bb-page-card-bg, #1b1b22))
+    var(--md-sys-color-primary) 18%,
+    var(--bb-sheet-well-bg, var(--bb-page-card-bg))
   );
   border-color: transparent;
   color: var(--md-sys-color-on-surface, var(--bb-ink-heading));
@@ -49,6 +56,16 @@
   background: transparent;
   border-color: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   color: var(--md-sys-color-on-surface-variant, var(--bb-ink-muted));
+}
+
+.bb-m3-badge--danger {
+  background: var(--bb-danger-surface);
+  border-color: transparent;
+  color: var(--bb-danger-ink);
+}
+
+.bb-m3-badge--danger .bb-m3-badge__icon {
+  color: var(--bb-danger-ink);
 }
 
 .bb-m3-badge__icon {

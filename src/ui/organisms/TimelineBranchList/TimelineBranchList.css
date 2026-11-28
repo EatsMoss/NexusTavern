@@ -35,7 +35,7 @@
 
 .bb-tl-branch-list__char-name {
   font-family: var(--bb-font-heading);
-  font-size: var(--bb-t2-size);
+  font-size: var(--bb-title-size);
   font-weight: 700;
   color: var(--bb-ink-heading);
   white-space: nowrap;
@@ -84,15 +84,11 @@
   padding-bottom: 104px;
 }
 
-.bb-tl-branch-list__empty {
-  flex-shrink: 0;
-  padding: 24px 14px;
-  text-align: center;
-  color: var(--bb-ink-muted);
-  font-size: 13px;
-  border-radius: var(--bb-control-radius, 8px);
-  background: transparent;
-  border: 1px dashed var(--bb-page-border-mid);
+.bb-tl-branch-list__skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0;
 }
 
 /* Backgroundless Timeline Family Section with Timeline-Colored Outline */
@@ -162,7 +158,7 @@
 
 .bb-tl-group-card__title {
   font-family: var(--bb-font-body);
-  font-size: calc(13.5px * var(--bb-font-scale, 1));
+  font-size: var(--bb-body-size);
   font-weight: 700;
   color: var(--bb-ink-heading);
   white-space: nowrap;
@@ -171,7 +167,7 @@
 }
 
 .bb-tl-group-card__stats {
-  font-size: 11px;
+  font-size: var(--bb-caption-size);
   color: var(--bb-ink-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -223,9 +219,19 @@
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
 }
 
+.bb-tl-leaf-item:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--bb-accent-border);
+}
+
 .bb-tl-leaf-item.is-active,
 .bb-tl-leaf-item.is-selected {
-  background: var(--bb-page-card-bg);
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container, var(--bb-accent-surface-top)) 42%,
+    var(--bb-page-card-bg)
+  );
+  box-shadow: inset 0 0 0 1px var(--bb-accent-border);
 }
 
 .bb-tl-leaf-item.is-focused-on-tree:not(.is-active):not(.is-selected) {
@@ -261,7 +267,7 @@
 
 .bb-tl-leaf-item__name {
   font-family: var(--bb-font-body);
-  font-size: calc(14px * var(--bb-font-scale, 1));
+  font-size: var(--bb-body-size);
   font-weight: 600;
   line-height: 1.25;
   color: var(--bb-ink-heading);
@@ -291,42 +297,15 @@
   gap: 5px;
 }
 
-.bb-tl-leaf-item__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.bb-tl-leaf-item__pill--depth {
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: none;
-  color: var(--bb-ink-muted);
-}
-
-.bb-tl-leaf-item__pill--fork {
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: none;
-  color: var(--bb-ink-heading);
-}
-
-.bb-tl-leaf-item__pill--active {
-  background: var(--bb-accent-surface-top);
-  border: none;
-  color: var(--bb-ink-heading);
-}
-
 .bb-tl-leaf-item__meta {
-  font-size: 11px;
+  font-size: var(--bb-caption-size);
+  font-variant-numeric: tabular-nums;
   color: var(--bb-ink-muted);
 }
 
 .bb-tl-leaf-item__preview {
   font-family: var(--bb-font-body);
-  font-size: calc(12.5px * var(--bb-font-scale, 1));
+  font-size: var(--bb-label-size);
   line-height: 1.36;
   color: var(--bb-ink-muted);
   display: -webkit-box;

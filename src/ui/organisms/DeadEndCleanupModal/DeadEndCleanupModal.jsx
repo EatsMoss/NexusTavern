@@ -5,6 +5,7 @@ import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
+import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
 import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
 import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { Modal } from '../Modal/Modal.jsx';
@@ -165,11 +166,16 @@ export function DeadEndCleanupModal({
           </SettingsGroup>
 
           {filtered.length === 0 ? (
-            <div className="bb-deadend-modal__empty">
-              {allCandidates.length > 0
-                ? 'No dead-end leaf branches match the selected age & message thresholds.'
-                : 'No inactive leaf branches available to clean.'}
-            </div>
+            <EmptyState
+              compact
+              icon="broom"
+              title="No matching dead-end branches"
+              description={
+                allCandidates.length > 0
+                  ? 'No dead-end leaf branches match the selected age & message thresholds.'
+                  : 'No inactive leaf branches available to clean.'
+              }
+            />
           ) : (
             <div className="bb-deadend-modal__well">
               <OverlayScrollArea className="bb-deadend-modal__scroll">
@@ -197,9 +203,9 @@ export function DeadEndCleanupModal({
                             <span className="bb-deadend-modal__row-title" title={item.fileName}>
                               {item.displayTitle}
                             </span>
-                            <span className="bb-deadend-modal__pill bb-deadend-modal__pill--new">
+                            <Badge size="xs" variant="danger" mono>
                               +{item.newMessagesCount} new
-                            </span>
+                            </Badge>
                             <span className="bb-deadend-modal__meta">
                               {item.totalMessages} total · {formatRelativeAge(item.ageDays)}
                             </span>

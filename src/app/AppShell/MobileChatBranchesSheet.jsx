@@ -1,12 +1,11 @@
 import React, { useCallback } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
-import { BottomSheet } from '@ui/index.js';
-import { ChatsTomePanel } from '@features/chat/ChatsTomePanel.jsx';
+import { BottomSheet, TimelineBranchList } from '@ui/index.js';
 
 /**
  * MobileChatBranchesSheet — Quick M3 Modal Bottom Sheet triggered by tapping
  * the character / branch identity pill inside `MobileTopAppBar`.
- * Reuses `ChatsTomePanel` (`TimelineBranchList`) with zero logic duplication.
+ * Reuses `TimelineBranchList` with zero logic duplication.
  */
 export function MobileChatBranchesSheet({
   open = false,
@@ -81,10 +80,10 @@ export function MobileChatBranchesSheet({
       bodyClassName="bb-mobile-branches-sheet__body"
     >
       <div className="bb-mobile-branches-sheet__stage">
-        <ChatsTomePanel
+        <TimelineBranchList
           isDemoCard={!hasActiveScenario || isDemoCardId(selectedCardId)}
-          chatFiles={chatFilesForSheet}
-          timelineForest={
+          chats={chatFilesForSheet}
+          forest={
             chat.committedChatCardId === selectedCardId || !chat.loadingCardAndChats
               ? chat.timelineForest
               : null

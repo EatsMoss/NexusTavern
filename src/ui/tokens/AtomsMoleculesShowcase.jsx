@@ -1601,9 +1601,12 @@ export function AtomsMoleculesShowcase() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <Badge variant="tonal" size="xs">Active XS</Badge>
+            <Badge variant="danger" size="xs" mono>+2 new</Badge>
             <Badge variant="tonal" mono>0.5.1-beta</Badge>
             <Badge variant="neutral">Neutral Pill</Badge>
             <Badge variant="outlined" icon="tags">Outlined</Badge>
+            <Badge variant="danger" icon="trash">Danger</Badge>
             <Badge variant="tonal" size="md" icon="sparkles">M3 Badge MD</Badge>
           </div>
 

@@ -8,18 +8,8 @@
   gap: 12px;
 }
 
-.bb-deadend-modal__empty {
-  padding: 22px 14px;
-  border-radius: 12px;
-  border: 1px dashed var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
-  text-align: center;
-  font-size: var(--bb-caption-size);
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-}
-
 .bb-deadend-modal__well {
-  border-radius: 12px;
+  border-radius: var(--bb-char-card-radius, 11px);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   overflow: hidden;
@@ -52,7 +42,7 @@
 }
 
 .bb-deadend-modal__row:hover {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
+  background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
 }
 
 .bb-deadend-modal__row:not(.is-checked) {
@@ -85,20 +75,6 @@
   text-overflow: ellipsis;
 }
 
-.bb-deadend-modal__pill {
-  flex-shrink: 0;
-  padding: 1px 6px;
-  border-radius: 999px;
-  font-family: var(--bb-font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-}
-
-.bb-deadend-modal__pill--new {
-  background: color-mix(in srgb, var(--md-sys-color-error, #e57373) 16%, transparent);
-  color: var(--md-sys-color-error, #ef9a9a);
-}
-
 .bb-deadend-modal__meta {
   flex-shrink: 0;
   font-family: var(--bb-font-mono);
@@ -113,3 +89,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+

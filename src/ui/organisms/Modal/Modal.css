@@ -209,6 +209,17 @@
   width: 100%;
 }
 
+.bb-modal-message {
+  padding: 12px 14px;
+  border-radius: var(--bb-char-card-radius, 11px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  font-family: var(--bb-font-body);
+  font-size: var(--bb-body-size);
+  line-height: 1.5;
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+}
+
 .bb-modal-body {
   display: flex;
   flex-direction: column;
