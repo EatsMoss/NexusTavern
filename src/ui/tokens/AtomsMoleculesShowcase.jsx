@@ -22,6 +22,7 @@ import {
   CharacterCardTile,
   FolderTile,
   EmptyState,
+  UnsavedChangesBar,
   CharacterCardRow,
   InlineEditableTitle,
   IntroCard,
@@ -696,7 +697,42 @@ export function AtomsMoleculesShowcase() {
                 onCycle={() => cycleChip('fantasy')}
                 onRemove={() => setChipStates((p) => ({ ...p, fantasy: 'or' }))}
               />
+              <TagChip
+                variant="pill"
+                label="dark-romance"
+                onRemove={() => {}}
+              />
+              <TagChip
+                variant="pill"
+                icon="bookAtlas"
+                label="Eldoria Lorebook"
+                onRemove={() => {}}
+              />
+              <TagChip
+                variant="embedded"
+                label="ccv3-embedded"
+              />
+              <TagChip
+                variant="suggestion"
+                label="slow-burn"
+                onClick={() => {}}
+              />
             </div>
+          </div>
+
+          <div
+            style={{
+              position: 'relative',
+              minHeight: 54,
+              maxWidth: 460,
+              borderRadius: 'var(--md-sys-shape-corner-sm)',
+              background: 'var(--md-sys-color-surface-container-low)',
+            }}
+          >
+            <UnsavedChangesBar
+              onDiscard={() => {}}
+              onSave={() => {}}
+            />
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--bb-space-2)', alignItems: 'center' }}>

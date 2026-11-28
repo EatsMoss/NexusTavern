@@ -3,7 +3,7 @@ import {
   BookmarkRibbons,
   Button,
   Dropdown,
-  Icon,
+  EmptyState,
   Input,
   MarkdownEditor,
   PanelScreenHeader,
@@ -11,6 +11,8 @@ import {
   SettingsCard,
   SettingsGroup,
   Slider,
+  TagChip,
+  UnsavedChangesBar,
 } from '@ui/index.js';
 
 const DEPTH_ROLE_OPTIONS = [
@@ -42,13 +44,11 @@ export function AdvancedDefinitionsPanel({
 
   if (!card) {
     return (
-      <div className="bb-cs-empty">
-        <Icon name="sliders" size={26} />
-        <div className="bb-cs-empty__title">No Scenario Selected</div>
-        <div className="bb-cs-empty__sub">
-          Select a scenario to inspect and edit its advanced prompt definitions.
-        </div>
-      </div>
+      <EmptyState
+        icon="sliders"
+        title="No Scenario Selected"
+        description="Select a scenario to inspect and edit its advanced prompt definitions."
+      />
     );
   }
 
@@ -426,17 +426,13 @@ export function AdvancedDefinitionsPanel({
                     {embeddedTags.length > 0 ? (
                       <div className="bb-cs-tag-cloud">
                         {embeddedTags.map((tag) => (
-                          <span key={tag} className="bb-cs-tag-pill">
-                            <span>{tag}</span>
-                            <button
-                              type="button"
-                              className="bb-cs-tag-pill__rm"
-                              aria-label={`Remove embedded tag ${tag}`}
-                              onClick={() => handleRemoveEmbeddedTag(tag)}
-                            >
-                              <Icon name="close" size={11} />
-                            </button>
-                          </span>
+                          <TagChip
+                            key={tag}
+                            variant="pill"
+                            label={tag}
+                            removeTitle={`Remove embedded tag ${tag}`}
+                            onRemove={() => handleRemoveEmbeddedTag(tag)}
+                          />
                         ))}
                       </div>
                     ) : (
@@ -484,21 +480,12 @@ export function AdvancedDefinitionsPanel({
       </div>
 
       {!embedded && (isDirty || saving) && (
-        <div className="bb-cs-dirty-bar" role="region" aria-label="Unsaved changes">
-          <div className="bb-cs-dirty-bar__info">
-            <span className="bb-cs-dirty-bar__dot" aria-hidden="true" />
-            <span>{saving ? 'Saving...' : 'Unsaved'}</span>
-            <kbd className="bb-cs-dirty-bar__kbd">Ctrl+S</kbd>
-          </div>
-          <div className="bb-cs-dirty-bar__actions">
-            <Button variant="b2" size="sm" icon="undo" disabled={saving} onClick={onDiscardChanges}>
-              Discard
-            </Button>
-            <Button variant="b1" size="sm" emphasis="filled" icon="check" disabled={saving} onClick={onSaveCard}>
-              {saving ? 'Saving...' : 'Save'}
-            </Button>
-          </div>
-        </div>
+        <UnsavedChangesBar
+          label="Unsaved"
+          saving={saving}
+          onDiscard={onDiscardChanges}
+          onSave={onSaveCard}
+        />
       )}
     </div>
   );

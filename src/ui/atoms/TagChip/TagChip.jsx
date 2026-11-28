@@ -16,21 +16,76 @@ const STATE_TITLE = {
 };
 
 /**
- * M3 tag chip for the character gallery filter row.
+ * M3 TagChip Atom.
  *
- * The filter state is signalled by a colour bar on the leading edge plus a
- * textual prefix rather than a filled background, so the chip stays readable in
- * both themes and never turns the filter row into a traffic light.
+ * Supports:
+ * - `variant="filter"` (default): gallery filter chip with leading state bar (`or` | `and` | `not`).
+ * - `variant="pill"`: tonal M3 tag/entity pill with optional leading `icon` and trailing `onRemove`.
+ * - `variant="embedded"`: dashed read-only/removable pill for embedded card metadata tags.
+ * - `variant="suggestion"`: interactive dashed `+ tag` suggestion button (`onClick`).
  */
 export function TagChip({
   label,
+  variant = 'filter', // 'filter' | 'pill' | 'embedded' | 'suggestion'
   state = 'or',
+  icon = '',
   count,
   onCycle,
+  onClick,
   onRemove,
   title,
+  removeTitle = 'Remove',
   className = '',
 }) {
+  if (variant === 'suggestion') {
+    return (
+      <button
+        type="button"
+        className={`bb-tag-chip bb-tag-chip--suggestion ${className}`.trim()}
+        title={title || `Assign "${label}"`}
+        onClick={onClick}
+      >
+        <Icon name={icon || 'plus'} size={11} />
+        <span className="bb-tag-chip__label">{label}</span>
+      </button>
+    );
+  }
+
+  if (variant === 'pill' || variant === 'embedded') {
+    const isEmbedded = variant === 'embedded';
+    return (
+      <span
+        className={[
+          'bb-tag-chip',
+          'bb-tag-chip--pill',
+          isEmbedded ? 'bb-tag-chip--embedded' : '',
+          onRemove ? 'has-remove' : '',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        title={title}
+      >
+        {icon && <Icon name={icon} size={12} className="bb-tag-chip__icon" />}
+        <span className="bb-tag-chip__label">{label}</span>
+        {onRemove && (
+          <button
+            type="button"
+            className="bb-tag-chip__pill-rm"
+            aria-label={removeTitle || `Remove ${label}`}
+            title={removeTitle || `Remove ${label}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove();
+            }}
+          >
+            <Icon name="close" size={11} />
+          </button>
+        )}
+      </span>
+    );
+  }
+
   const safeState = TAG_FILTER_STATES.includes(state) ? state : 'or';
 
   return (
@@ -39,7 +94,7 @@ export function TagChip({
         type="button"
         className="bb-tag-chip__body"
         title={title || STATE_TITLE[safeState]}
-        onClick={() => onCycle?.(safeState)}
+        onClick={() => (onCycle ? onCycle(safeState) : onClick?.())}
       >
         <span className="bb-tag-chip__bar" aria-hidden="true" />
         <span className="bb-tag-chip__prefix" aria-hidden="true">
@@ -55,8 +110,8 @@ export function TagChip({
         <button
           type="button"
           className="bb-tag-chip__remove"
-          aria-label={`Remove ${label} filter`}
-          title="Remove filter"
+          aria-label={removeTitle || `Remove ${label} filter`}
+          title={removeTitle || 'Remove filter'}
           onClick={(e) => {
             e.stopPropagation();
             onRemove();
@@ -68,3 +123,4 @@ export function TagChip({
     </span>
   );
 }
+

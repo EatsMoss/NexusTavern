@@ -1,0 +1,63 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — M3 FLOATING UNSAVED CHANGES BAR MOLECULE
+   ========================================================================== */
+
+.bb-m3-unsaved-bar {
+  position: absolute;
+  left: 4px;
+  right: 8px;
+  bottom: 6px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--md-sys-shape-corner-sm, 11px);
+  border: 1px solid var(--md-sys-color-primary);
+  background: var(--bb-sheet-bg, var(--md-sys-color-surface-container-highest));
+  box-shadow: var(--md-sys-elevation-3);
+}
+
+.bb-m3-unsaved-bar__info {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--bb-font-body);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+  min-width: 0;
+}
+
+.bb-m3-unsaved-bar__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: var(--md-sys-color-warning);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-warning) 20%, transparent);
+  flex-shrink: 0;
+}
+
+.bb-m3-unsaved-bar__kbd {
+  padding: 1px 5px;
+  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-muted);
+  font-family: var(--bb-font-mono, monospace);
+  font-size: 10.5px;
+}
+
+.bb-m3-unsaved-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  .bb-m3-unsaved-bar__kbd {
+    display: none;
+  }
+}

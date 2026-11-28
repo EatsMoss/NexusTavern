@@ -10,11 +10,13 @@ import React, {
 import {
   Badge,
   Button,
+  EmptyState,
   Icon,
   InlineEditableTitle,
   MarkdownEditor,
   OverlayScrollArea,
   SafeImage,
+  UnsavedChangesBar,
   estimateIntroTokens,
 } from '@ui/index.js';
 import { useViewport } from '@core/hooks/useViewport.js';
@@ -180,13 +182,11 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
 
   if (!target || !draft) {
     return (
-      <div className="bb-intro-sheet__empty">
-        <Icon name="bookOpen" size={28} />
-        <div className="bb-intro-sheet__empty-title">No Greeting Selected</div>
-        <div className="bb-intro-sheet__empty-sub">
-          Choose any greeting from the Intros tab in the Right Tome to edit it here.
-        </div>
-      </div>
+      <EmptyState
+        icon="bookOpen"
+        title="No Greeting Selected"
+        description="Choose any greeting from the Intros tab in the Right Tome to edit it here."
+      />
     );
   }
   const { kind, index, totalCount = 1 } = target;
@@ -458,31 +458,12 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
       </div>
 
       {isDirty && (
-        <div
-          className="bb-intro-sheet__dirty-bar"
-          role="region"
-          aria-label="Unsaved greeting changes"
-        >
-          <div className="bb-intro-sheet__dirty-info">
-            <span className="bb-intro-sheet__dirty-dot" aria-hidden="true" />
-            <span>Unsaved changes</span>
-            <kbd className="bb-intro-sheet__dirty-kbd">Ctrl+S</kbd>
-          </div>
-          <div className="bb-intro-sheet__dirty-actions">
-            <Button variant="b2" size="sm" icon="undo" onClick={handleDiscard}>
-              Discard
-            </Button>
-            <Button
-              variant="b1"
-              size="sm"
-              emphasis="filled"
-              icon="check"
-              onClick={commitDraft}
-            >
-              Apply
-            </Button>
-          </div>
-        </div>
+        <UnsavedChangesBar
+          ariaLabel="Unsaved greeting changes"
+          saveLabel="Apply"
+          onDiscard={handleDiscard}
+          onSave={commitDraft}
+        />
       )}
     </div>
   );

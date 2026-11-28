@@ -9,7 +9,7 @@
   align-items: stretch;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--md-sys-shape-corner-sm, 12px);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   color: var(--md-sys-color-on-surface);
@@ -272,8 +272,8 @@
   padding: 10px 12px;
   border-radius: var(--bb-control-radius, 8px);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-sheet-bg, #1e1e25);
-  box-shadow: var(--md-sys-elevation-5, 0 14px 36px rgba(0, 0, 0, 0.48));
+  background: var(--bb-sheet-bg, var(--md-sys-color-surface-container-high));
+  box-shadow: var(--md-sys-elevation-5);
   color: var(--md-sys-color-on-surface);
   display: flex;
   flex-direction: column;

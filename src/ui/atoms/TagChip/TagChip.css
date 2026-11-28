@@ -9,11 +9,11 @@
   align-items: stretch;
   height: var(--bb-control-height-sm);
   max-width: 100%;
-  border-radius: 999px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
   overflow: hidden;
   background-color: var(--bb-btn-flat-bg, var(--bb-sheet-well-bg));
   border: 1px solid transparent;
-  transition: border-color 0.12s ease, background-color 0.12s ease;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
 }
 
 .bb-tag-chip:hover {
@@ -121,3 +121,82 @@
   text-decoration: line-through;
   opacity: 0.85;
 }
+
+/* Tonal & Embedded Entity Pill Variants (`variant="pill"` | `variant="embedded"`) */
+.bb-tag-chip--pill {
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border-color: var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--bb-font-body);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  font-weight: 600;
+}
+
+.bb-tag-chip--pill.has-remove {
+  padding-right: 6px;
+}
+
+.bb-tag-chip--pill:hover {
+  border-color: var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
+}
+
+.bb-tag-chip--embedded,
+.bb-tag-chip--embedded:hover {
+  border-style: dashed;
+  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container));
+  color: var(--md-sys-color-on-surface-muted);
+}
+
+.bb-tag-chip__icon {
+  flex-shrink: 0;
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+.bb-tag-chip__pill-rm {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.bb-tag-chip__pill-rm:hover {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+/* Interactive Dashed Suggestion Chip (`variant="suggestion"`) */
+.bb-tag-chip--suggestion {
+  appearance: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  border: 1px dashed var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  background: transparent;
+  color: var(--md-sys-color-on-surface-muted);
+  font-family: var(--bb-font-body);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bb-tag-chip--suggestion:hover {
+  border-style: solid;
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-surface);
+  background: var(--bb-sheet-item-hover, var(--md-sys-color-surface-container));
+}
+

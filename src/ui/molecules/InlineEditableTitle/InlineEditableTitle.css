@@ -97,7 +97,7 @@
   font-family: var(--bb-font-heading, inherit);
   font-weight: 700;
   outline: none;
-  box-shadow: 0 0 0 2px rgba(101, 117, 179, 0.2);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent);
 }
 
 .bb-inline-title__trailing {
@@ -144,7 +144,7 @@
   margin: 0;
   height: 22px;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
   border: 1px solid transparent;
   background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
@@ -176,7 +176,7 @@
   height: 24px;
   max-width: 240px;
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
   font-family: var(--bb-font-body, inherit);
   font-size: 12px;
   font-weight: 600;
@@ -191,7 +191,7 @@
   width: 20px;
   height: 20px;
   padding: 0;
-  border-radius: 999px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));

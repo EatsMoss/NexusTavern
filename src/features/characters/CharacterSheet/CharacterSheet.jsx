@@ -2,12 +2,13 @@ import React, { useState, useRef, useMemo, useEffect, lazy, Suspense } from 'rea
 import {
   Badge,
   BookmarkRibbons,
-  Button,
+  EmptyState,
   Icon,
   MarkdownEditor,
   ProgressIndicator,
   ScrollIndicator,
   SkeletonCharacterSheet,
+  UnsavedChangesBar,
 } from '@ui/index.js';
 import { CharacterSheetHeader } from './CharacterSheetHeader.jsx';
 import { AvatarGalleryStrip } from './AvatarGalleryStrip.jsx';
@@ -110,13 +111,11 @@ export function CharacterSheet({
       return <SkeletonCharacterSheet isExpanded={isExpanded} />;
     }
     return (
-      <div className="bb-cs-empty">
-        <Icon name="addressCard" size={28} />
-        <div className="bb-cs-empty__title">No Scenario Selected</div>
-        <div className="bb-cs-empty__sub">
-          Pick any character or scenario card from All Scenarios to inspect and edit its sheet.
-        </div>
-      </div>
+      <EmptyState
+        icon="addressCard"
+        title="No Scenario Selected"
+        description="Pick any character or scenario card from All Scenarios to inspect and edit its sheet."
+      />
     );
   }
 
@@ -281,21 +280,11 @@ export function CharacterSheet({
       </div>
 
       {(isDirty || saving) && (
-        <div className="bb-cs-dirty-bar" role="region" aria-label="Unsaved changes">
-          <div className="bb-cs-dirty-bar__info">
-            <span className="bb-cs-dirty-bar__dot" aria-hidden="true" />
-            <span>{saving ? 'Saving...' : 'Unsaved changes'}</span>
-            <kbd className="bb-cs-dirty-bar__kbd">Ctrl+S</kbd>
-          </div>
-          <div className="bb-cs-dirty-bar__actions">
-            <Button variant="b2" size="sm" icon="undo" disabled={saving} onClick={onDiscardChanges}>
-              Discard
-            </Button>
-            <Button variant="b1" size="sm" emphasis="filled" icon="check" disabled={saving} onClick={onSaveCard}>
-              {saving ? 'Saving...' : 'Save'}
-            </Button>
-          </div>
-        </div>
+        <UnsavedChangesBar
+          saving={saving}
+          onDiscard={onDiscardChanges}
+          onSave={onSaveCard}
+        />
       )}
     </div>
   );

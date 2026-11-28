@@ -3,11 +3,11 @@ import {
   Badge,
   Button,
   Dropdown,
-  Icon,
   Input,
   SafeImage,
   SettingsCard,
   SettingsGroup,
+  TagChip,
 } from '@ui/index.js';
 
 const EMPTY_ARRAY = Object.freeze([]);
@@ -236,26 +236,21 @@ export function LinksBindingsTab({
           {assignedTagObjs.length > 0 || unimportedEmbeddedTags.length > 0 ? (
             <div className="bb-cs-tag-cloud">
               {assignedTagObjs.map((t) => (
-                <span key={t.id} className="bb-cs-tag-pill">
-                  <span>{t.name}</span>
-                  <button
-                    type="button"
-                    className="bb-cs-tag-pill__rm"
-                    title={`Detach tag "${t.name}"`}
-                    onClick={() => onRemoveTag?.(t.id)}
-                  >
-                    <Icon name="close" size={11} />
-                  </button>
-                </span>
+                <TagChip
+                  key={t.id}
+                  variant="pill"
+                  label={t.name}
+                  removeTitle={`Detach tag "${t.name}"`}
+                  onRemove={() => onRemoveTag?.(t.id)}
+                />
               ))}
               {unimportedEmbeddedTags.map((name) => (
-                <span
+                <TagChip
                   key={`emb-${name}`}
-                  className="bb-cs-tag-pill bb-cs-tag-pill--embedded"
+                  variant="embedded"
+                  label={name}
                   title="Embedded inside card metadata — click Import to promote to global tag"
-                >
-                  <span>{name}</span>
-                </span>
+                />
               ))}
             </div>
           ) : (
@@ -293,19 +288,17 @@ export function LinksBindingsTab({
           {suggestedTags.length > 0 && (
             <div className="bb-cs-tag-suggestions">
               {suggestedTags.map((t) => (
-                <button
+                <TagChip
                   key={t.id}
-                  type="button"
-                  className="bb-cs-tag-suggest-btn"
+                  variant="suggestion"
+                  icon="plus"
+                  label={t.name}
                   title={`Assign "${t.name}"`}
                   onClick={() => {
                     onAssignTag?.(t.id);
                     setTagQuery('');
                   }}
-                >
-                  <Icon name="plus" size={11} />
-                  <span>{t.name}</span>
-                </button>
+                />
               ))}
             </div>
           )}
@@ -536,18 +529,14 @@ export function LinksBindingsTab({
           {auxWorlds.length > 0 && (
             <div className="bb-cs-tag-cloud">
               {auxWorlds.map((wName) => (
-                <span key={wName} className="bb-cs-tag-pill">
-                  <Icon name="bookAtlas" size={12} />
-                  <span>{wName}</span>
-                  <button
-                    type="button"
-                    className="bb-cs-tag-pill__rm"
-                    title={`Unlink auxiliary world "${wName}"`}
-                    onClick={() => onRemoveAuxWorld?.(wName)}
-                  >
-                    <Icon name="close" size={11} />
-                  </button>
-                </span>
+                <TagChip
+                  key={wName}
+                  variant="pill"
+                  icon="bookAtlas"
+                  label={wName}
+                  removeTitle={`Unlink auxiliary world "${wName}"`}
+                  onRemove={() => onRemoveAuxWorld?.(wName)}
+                />
               ))}
             </div>
           )}

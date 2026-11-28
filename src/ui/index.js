@@ -60,6 +60,7 @@ export { TagPicker } from './molecules/TagPicker/TagPicker.jsx';
 export { CharacterCardTile } from './molecules/CharacterCardTile/CharacterCardTile.jsx';
 export { FolderTile } from './molecules/FolderTile/FolderTile.jsx';
 export { EmptyState } from './molecules/EmptyState/EmptyState.jsx';
+export { UnsavedChangesBar } from './molecules/UnsavedChangesBar/UnsavedChangesBar.jsx';
 export {
   CharacterCardRow,
   resolveCharacterRowSnippet,
