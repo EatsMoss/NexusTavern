@@ -26,7 +26,7 @@
   overflow: hidden;
   background: var(--bb-btn-flat-bg, var(--bb-page-card-bg));
   color: var(--bb-ink-heading);
-  border: 1px solid transparent;
+  border: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   font-family: var(--bb-font-body);
   font-size: calc(13px * var(--bb-font-scale, 1));
@@ -39,13 +39,13 @@
   transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
-[data-theme='light'] .bb-m3-btn {
-  box-shadow: none;
+[data-theme='light'] .bb-m3-btn:not(.bb-m3-btn--b2):not(.bb-m3-btn--b3):not(:disabled):not(.is-disabled) {
+  box-shadow: var(--md-sys-elevation-1);
 }
 
 .bb-m3-btn:hover:not(:disabled):not(.is-disabled) {
   background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
-  border-color: transparent;
+  border-color: var(--bb-page-border, var(--bb-page-border-subtle));
   color: var(--bb-ink-hover);
 }
 
@@ -139,18 +139,26 @@
 /* --- B1 Variants (NexusTavern subtle surface hierarchy) --- */
 .bb-m3-btn--b1-filled {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
-  border-color: transparent;
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 18%,
+    var(--bb-control-border-hairline, transparent)
+  );
   color: var(--bb-ink-heading);
 }
 
 .bb-m3-btn--b1-filled:hover:not(:disabled) {
   background: var(--bb-btn-soft-hover-bg, var(--bb-btn-flat-hover-bg));
-  border-color: transparent;
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 28%,
+    var(--bb-page-border, transparent)
+  );
 }
 
 .bb-m3-btn--b1-tonal {
   background: var(--bb-btn-flat-bg, var(--bb-page-card-bg));
-  border-color: transparent;
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   color: var(--bb-ink-heading);
 }
 
@@ -226,13 +234,13 @@
 
 .bb-m3-btn--b2:hover:not(:disabled) {
   background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
-  border-color: transparent;
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   color: var(--bb-ink-hover);
 }
 
 .bb-m3-btn--b2-active {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
-  border-color: transparent;
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   color: var(--bb-ink-heading);
 }
 
@@ -245,7 +253,7 @@
   gap: 3px;
   padding: 3px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: none;
+  border: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   box-shadow: none;
 }
@@ -293,7 +301,7 @@
 
 .bb-m3-btn--b3-active {
   background: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
-  border-color: transparent;
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   color: var(--bb-ink-hover);
   box-shadow: var(--md-sys-elevation-1);
 }
@@ -306,7 +314,7 @@
 .bb-m3-btn--b4 {
   background: var(--bb-danger-surface);
   color: var(--bb-danger-ink);
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in srgb, var(--bb-danger-ink) 14%, transparent);
   box-shadow: none;
 }
 
@@ -320,7 +328,7 @@
 
 .bb-m3-btn--b4:hover:not(:disabled) {
   background: var(--bb-danger-hover-bg);
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--bb-danger-ink) 24%, transparent);
   color: var(--bb-danger-ink);
 }
 

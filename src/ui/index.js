@@ -132,7 +132,6 @@ export { MultiSelectBar } from './organisms/MultiSelectBar/MultiSelectBar.jsx';
 export { TimelineBranchList } from './organisms/TimelineBranchList/TimelineBranchList.jsx';
 export { DuplicateBranchesModal } from './organisms/DuplicateBranchesModal/DuplicateBranchesModal.jsx';
 export { DeadEndCleanupModal } from './organisms/DeadEndCleanupModal/DeadEndCleanupModal.jsx';
-export { TitleGeneratorManager } from './organisms/TitleGeneratorManager/TitleGeneratorManager.jsx';
 export { ChatRenameModal } from './organisms/ChatRenameModal/ChatRenameModal.jsx';
 export {
   ASSISTANT_PREFILL_PROMPT_ID,

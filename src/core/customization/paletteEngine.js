@@ -108,38 +108,45 @@ export function buildDerivedTavernPalette({
   const rawAHsl = rgbToHsl(hexToRgb(secondaryHex));
 
   let effectivePrimaryHex = seedHex;
-  let effectiveAccentHex = isTwoColor ? secondaryHex : seedHex;
+  let effectiveAccentHex;
 
   if (isLight) {
-    if (rawPHsl.l < 75) {
-      const lightS = rawPHsl.s < 2 ? 0 : clamp(rawPHsl.s * 0.62 + 4, 6, 26);
-      const lightL = clamp(89.5 + (rawPHsl.l / 75) * 4, 88.5, 94);
+    if (rawPHsl.l < 78) {
+      const lightS = rawPHsl.s < 2 ? 0 : clamp(rawPHsl.s * 0.72 + 4, 4, 42);
+      const lightL = clamp(92 + (rawPHsl.l / 78) * 4.5, 92, 96.5);
       effectivePrimaryHex = hslToHex(rawPHsl.h, lightS, lightL);
+    } else {
+      const lightS = rawPHsl.s < 2 ? 0 : clamp(rawPHsl.s, 0, 48);
+      effectivePrimaryHex = hslToHex(rawPHsl.h, lightS, clamp(rawPHsl.l, 90, 97));
     }
     if (isTwoColor) {
-      if (rawAHsl.l > 50) {
-        const lightAccS = rawAHsl.s < 3 ? 0 : clamp(rawAHsl.s * 0.8, 16, 54);
-        const lightAccL = clamp(42 - (rawAHsl.l - 58) * 0.2, 34, 46);
-        effectiveAccentHex = hslToHex(rawAHsl.h, lightAccS, lightAccL);
-      }
+      const lightAccS = rawAHsl.s < 3 ? 0 : clamp(rawAHsl.s, 14, 92);
+      const lightAccL =
+        rawAHsl.l < 24
+          ? clamp(22 + (rawAHsl.l / 24) * 4, 22, 26)
+          : rawAHsl.l > 58
+            ? clamp(58 + ((rawAHsl.l - 58) / 42) * 6, 58, 64)
+            : rawAHsl.l;
+      effectiveAccentHex = hslToHex(rawAHsl.h, lightAccS, lightAccL);
     } else {
-      const monoS = rawPHsl.s < 2 ? 0 : clamp(rawPHsl.s * 0.85 + 8, 14, 42);
-      effectiveAccentHex = hslToHex(rawPHsl.h, monoS, 38);
+      const monoS = rawPHsl.s < 2 ? 0 : clamp(rawPHsl.s * 0.9 + 8, 14, 68);
+      effectiveAccentHex = hslToHex(rawPHsl.h, monoS, 42);
     }
   } else {
-    if (rawPHsl.l > 58) {
-      const darkS = rawPHsl.s < 2 ? 0 : clamp(rawPHsl.s * 0.72 + 4, 8, 38);
-      const darkL = clamp(38 - (rawPHsl.l - 82) * 0.25, 28, 44);
+    if (rawPHsl.l > 64) {
+      const darkS = rawPHsl.s < 2 ? 0 : clamp(rawPHsl.s * 0.85, 6, 54);
+      const darkL = clamp(42 + ((rawPHsl.l - 64) / 36) * 14, 42, 56);
       effectivePrimaryHex = hslToHex(rawPHsl.h, darkS, darkL);
     }
     if (isTwoColor) {
-      if (rawAHsl.l < 48) {
-        const darkAccS = rawAHsl.s < 3 ? 0 : clamp(rawAHsl.s * 0.9, 22, 82);
-        const darkAccL = clamp(58 + (48 - rawAHsl.l) * 0.25, 54, 68);
-        effectiveAccentHex = hslToHex(rawAHsl.h, darkAccS, darkAccL);
-      }
+      const darkAccS = rawAHsl.s < 3 ? 0 : clamp(rawAHsl.s, 18, 94);
+      const darkAccL =
+        rawAHsl.l < 42
+          ? clamp(42 + (rawAHsl.l / 42) * 10, 42, 52)
+          : clamp(rawAHsl.l, 42, 84);
+      effectiveAccentHex = hslToHex(rawAHsl.h, darkAccS, darkAccL);
     } else {
-      const monoS = rawPHsl.s < 2 ? 0 : clamp(rawPHsl.s * 0.85 + 6, 12, 46);
+      const monoS = rawPHsl.s < 2 ? 0 : clamp(rawPHsl.s * 0.9 + 6, 12, 64);
       effectiveAccentHex = hslToHex(rawPHsl.h, monoS, 64);
     }
   }
@@ -150,71 +157,92 @@ export function buildDerivedTavernPalette({
   const ov = paletteOverrides && typeof paletteOverrides === 'object' ? paletteOverrides : {};
 
   if (isLight) {
-    const sLight = (baseSat, maxSat = 32) =>
-      pHsl.s < 2 ? 0 : clamp((pHsl.s / 28) * baseSat, 2, maxSat);
-    const surfBaseL = pHsl.l < 75 ? 91.5 : clamp(pHsl.l, 78, 96);
+    const sLight = (baseSat, maxSat = 42) =>
+      pHsl.s < 2 ? 0 : clamp((pHsl.s / 24) * baseSat, 2, maxSat);
+    const surfBaseL = pHsl.l < 78 ? 94.2 : clamp(pHsl.l, 90, 96.8);
 
     const accH = isTwoColor ? aHsl.h : h;
-    const accS = isTwoColor ? clamp(aHsl.s, 0, 56) : sLight(24, 38);
-    const accBaseL = isTwoColor
-      ? aHsl.l > 52
-        ? clamp(42 - (aHsl.l - 58) * 0.2, 34, 46)
-        : clamp(aHsl.l, 28, 52)
-      : 38;
+    const accS = isTwoColor ? clamp(aHsl.s, 0, 92) : sLight(28, 64);
+    const accBaseL = isTwoColor ? clamp(aHsl.l, 22, 64) : 42;
 
-    const bgDeepHex = normalizeHexColor(ov.bgDeepHex, hslToHex(h, sLight(16, 24), clamp(surfBaseL + 4, 92, 98.5)));
-    const bgMidHex = normalizeHexColor(ov.bgMidHex, hslToHex(h, sLight(15, 22), surfBaseL));
-    const bgCardHex = normalizeHexColor(ov.bgCardHex, hslToHex(h, sLight(14, 20), clamp(surfBaseL + 2.5, 89, 97.5)));
-    const borderBaseHex = normalizeHexColor(ov.borderBaseHex, hslToHex(h, sLight(20, 30), clamp(surfBaseL - 28, 52, 68)));
+    const bgDeepHex = normalizeHexColor(
+      ov.bgDeepHex,
+      hslToHex(h, sLight(20, 34), clamp(surfBaseL, 91.5, 96.8)),
+    );
+    const bgMidHex = normalizeHexColor(
+      ov.bgMidHex,
+      hslToHex(h, sLight(16, 28), clamp(surfBaseL + 1.8, 95, 98.4)),
+    );
+    const bgCardHex = normalizeHexColor(
+      ov.bgCardHex,
+      hslToHex(h, sLight(10, 18), clamp(surfBaseL + 4.8, 98.8, 99.8)),
+    );
+    const borderBaseHex = normalizeHexColor(
+      ov.borderBaseHex,
+      hslToHex(h, sLight(20, 34), clamp(surfBaseL - 28, 52, 68)),
+    );
     const inkMainHex = normalizeHexColor(ov.inkMainHex, hslToHex(h, sLight(22, 32), 20));
     const inkHeadingHex = hslToHex(h, sLight(26, 36), 13);
-    const inkMutedHex = hslToHex(h, sLight(16, 26), 43);
+    const inkMutedHex = hslToHex(h, sLight(16, 26), 44);
 
     const accentHex = normalizeHexColor(ov.accentHex, hslToHex(accH, accS, accBaseL));
     const effAccHsl = rgbToHsl(hexToRgb(accentHex));
-    const accentBrightHex = hslToHex(effAccHsl.h, clamp(effAccHsl.s * 1.05, 0, 62), clamp(effAccHsl.l - 8, 22, 40));
-    const accentSoftHex = hslToHex(effAccHsl.h, clamp(effAccHsl.s * 0.75, 0, 48), clamp(effAccHsl.l + 14, 44, 64));
+    const accentBrightHex = hslToHex(
+      effAccHsl.h,
+      clamp(effAccHsl.s * 1.05, 0, 92),
+      clamp(effAccHsl.l - 8, 20, 48),
+    );
+    const accentSoftHex = hslToHex(
+      effAccHsl.h,
+      clamp(effAccHsl.s * 0.78, 0, 72),
+      clamp(effAccHsl.l + 14, 44, 72),
+    );
     const accentBorderHex = normalizeHexColor(
       ov.accentBorderHex,
-      isTwoColor ? hslToHex(effAccHsl.h, clamp(effAccHsl.s * 0.65, 0, 46), clamp(effAccHsl.l + 12, 44, 66)) : borderBaseHex,
+      isTwoColor
+        ? hslToHex(effAccHsl.h, clamp(effAccHsl.s * 0.72, 0, 68), clamp(effAccHsl.l + 10, 42, 70))
+        : borderBaseHex,
     );
 
     const accentSurfaceTop = hslToHex(
       effAccHsl.h,
-      isTwoColor ? clamp(effAccHsl.s * 0.36, 0, 28) : sLight(16, 24),
-      clamp(surfBaseL - 4.5, 82, 92),
+      isTwoColor ? clamp(effAccHsl.s * 0.48, 0, 52) : sLight(18, 32),
+      clamp(surfBaseL - 3.5, 86, 93.5),
     );
     const accentSurfaceBot = hslToHex(
       effAccHsl.h,
-      isTwoColor ? clamp(effAccHsl.s * 0.44, 0, 32) : sLight(18, 28),
-      clamp(surfBaseL - 10.5, 76, 86),
+      isTwoColor ? clamp(effAccHsl.s * 0.56, 0, 58) : sLight(22, 36),
+      clamp(surfBaseL - 8, 81, 90),
     );
 
-    const secondaryHex = hslToHex(h, sLight(18, 28), 40);
-    const secondaryContainerHex = hslToHex(h, sLight(16, 24), clamp(surfBaseL - 3.5, 84, 93));
+    const secondaryHex = hslToHex(h, sLight(18, 32), 40);
+    const secondaryContainerHex = hslToHex(h, sLight(16, 28), clamp(surfBaseL - 2.5, 88, 94.5));
     const tertiaryHex = hslToHex(
       effAccHsl.h,
-      clamp(effAccHsl.s * 0.96, 0, 64),
-      clamp(effAccHsl.l - 4, 26, 44),
+      clamp(effAccHsl.s * 0.96, 0, 88),
+      clamp(effAccHsl.l - 4, 24, 52),
     );
     const tertiaryContainerHex = hslToHex(
       effAccHsl.h,
-      clamp(effAccHsl.s * 0.42, 0, 32),
-      clamp(surfBaseL - 5, 82, 92),
+      clamp(effAccHsl.s * 0.48, 0, 48),
+      clamp(surfBaseL - 4, 86, 93.5),
     );
-    const onPrimaryHex = effAccHsl.l > 62 ? inkHeadingHex : '#ffffff';
+    const onPrimaryHex = effAccHsl.l > 64 ? inkHeadingHex : '#ffffff';
 
-    const pageBgRgba = hexToRgba(bgMidHex, 0.94);
-    const cardBgRgba = hexToRgba(bgCardHex, 0.94);
-    const cardHoverRgba = hslToRgba(h, sLight(16, 24), clamp(surfBaseL - 3, 84, 93), 0.96);
-    const inputBgRgba = hslToRgba(h, sLight(13, 19), clamp(surfBaseL - 2, 87, 94.5), 0.94);
-    const inputHoverRgba = hslToRgba(h, sLight(14, 21), clamp(surfBaseL - 4, 85, 93), 0.97);
-    const inputFocusRgba = hslToRgba(h, sLight(10, 16), clamp(surfBaseL + 6.5, 96, 99.8), 0.99);
-    const borderSubtleRgba = hexToRgba(borderBaseHex, 0.18);
-    const fieldBorderIdleRgba = hexToRgba(borderBaseHex, 0.24);
-    const borderSoftRgba = hexToRgba(borderBaseHex, 0.24);
-    const borderMidRgba = hexToRgba(borderBaseHex, 0.36);
-    const codeBgHex = hslToHex(h, sLight(14, 22), clamp(surfBaseL - 3.5, 83, 94));
+    const pageBgRgba = hexToRgba(bgMidHex, 0.96);
+    const cardBgRgba = hexToRgba(bgCardHex, 0.98);
+    const cardHoverRgba = hslToRgba(h, sLight(14, 24), clamp(surfBaseL + 2.2, 95.5, 98.2), 0.99);
+    const inputBgRgba = 'rgba(255, 255, 255, 0.98)';
+    const inputHoverRgba = '#FFFFFF';
+    const inputFocusRgba = '#FFFFFF';
+    const borderSubtleRgba = hexToRgba(borderBaseHex, 0.16);
+    const fieldBorderIdleRgba = hexToRgba(borderBaseHex, 0.22);
+    const borderSoftRgba = hexToRgba(borderBaseHex, 0.22);
+    const borderMidRgba = hexToRgba(borderBaseHex, 0.34);
+    const codeBgHex = hslToHex(h, sLight(14, 24), clamp(surfBaseL + 1.5, 94.5, 97.5));
+
+    const shadowRgb = hexToRgb(hslToHex(h, sLight(28, 42), 18));
+    const shKey = `${shadowRgb.r}, ${shadowRgb.g}, ${shadowRgb.b}`;
 
     const chatTextPalette = {
       text: inkMainHex,
@@ -242,6 +270,7 @@ export function buildDerivedTavernPalette({
         '--bb-page-input-bg': inputBgRgba,
         '--bb-page-input-hover': inputHoverRgba,
         '--bb-page-input-focus': inputFocusRgba,
+        '--bb-control-border-hairline': hexToRgba(borderBaseHex, 0.11),
         '--bb-page-border-subtle': borderSubtleRgba,
         '--bb-page-border-soft': borderSubtleRgba,
         '--bb-field-border-idle': fieldBorderIdleRgba,
@@ -260,8 +289,8 @@ export function buildDerivedTavernPalette({
         '--bb-accent-surface-top': accentSurfaceTop,
         '--bb-accent-surface-bot': accentSurfaceBot,
         '--bb-accent-surface-grad': `linear-gradient(180deg, ${accentSurfaceTop} 0%, ${accentSurfaceBot} 100%)`,
-        '--bb-btn-flat-bg': hslToHex(h, sLight(15, 22), clamp(surfBaseL - 4.5, 83, 92)),
-        '--bb-btn-flat-hover-bg': hslToHex(accH, clamp(accS * 0.32, 0, 26), clamp(surfBaseL - 8, 79, 89)),
+        '--bb-btn-flat-bg': '#FFFFFF',
+        '--bb-btn-flat-hover-bg': hslToHex(accH, clamp(accS * 0.36, 0, 36), clamp(surfBaseL + 0.5, 93, 96.5)),
         '--bb-btn-soft-bg': accentSurfaceTop,
         '--bb-btn-soft-hover-bg': accentSurfaceBot,
         '--bb-btn-border': borderSubtleRgba,
@@ -275,16 +304,22 @@ export function buildDerivedTavernPalette({
         '--md-sys-color-background': bgDeepHex,
         '--md-sys-color-on-background': inkHeadingHex,
         '--md-sys-color-surface': bgMidHex,
-        '--bb-sheet-bg': hslToHex(h, sLight(12, 18), clamp(surfBaseL + 4.5, 93.5, 99)),
-        '--bb-sheet-header-bg': hslToHex(h, sLight(13, 19), clamp(surfBaseL + 1, 89.5, 96)),
-        '--bb-sheet-well-bg': hslToHex(h, sLight(13, 19), clamp(surfBaseL - 2, 87, 94.5)),
-        '--bb-sheet-item-hover': hslToHex(h, sLight(15, 22), clamp(surfBaseL - 4.5, 84, 92)),
+        '--bb-sheet-bg': bgCardHex,
+        '--bb-sheet-header-bg': bgMidHex,
+        '--bb-sheet-well-bg': '#FFFFFF',
+        '--bb-list-card-bg': '#FFFFFF',
+        '--bb-sheet-item-hover': hslToHex(h, sLight(14, 24), clamp(surfBaseL + 1, 93.5, 97)),
         '--bb-sheet-item-selected': accentSurfaceTop,
-        '--md-sys-color-surface-container-lowest': inputBgRgba,
-        '--md-sys-color-surface-container-low': pageBgRgba,
-        '--md-sys-color-surface-container': cardBgRgba,
+        '--md-sys-color-surface-container-lowest': '#FFFFFF',
+        '--md-sys-color-surface-container-low': bgCardHex,
+        '--md-sys-color-surface-container': '#FFFFFF',
         '--md-sys-color-surface-container-high': cardHoverRgba,
         '--md-sys-color-surface-container-highest': accentSurfaceTop,
+        '--md-sys-elevation-1': `0 1px 2px rgba(${shKey}, 0.06), 0 1px 3px 1px rgba(${shKey}, 0.05)`,
+        '--md-sys-elevation-2': `0 1px 2px rgba(${shKey}, 0.07), 0 2px 6px 2px rgba(${shKey}, 0.06)`,
+        '--md-sys-elevation-3': `0 1px 3px rgba(${shKey}, 0.08), 0 4px 10px 3px rgba(${shKey}, 0.07)`,
+        '--md-sys-elevation-4': `0 2px 4px rgba(${shKey}, 0.09), 0 6px 14px 4px rgba(${shKey}, 0.08)`,
+        '--md-sys-elevation-5': `0 4px 8px rgba(${shKey}, 0.10), 0 8px 20px 6px rgba(${shKey}, 0.09)`,
         '--md-sys-color-on-surface': inkHeadingHex,
         '--md-sys-color-on-surface-variant': inkMainHex,
         '--md-sys-color-on-surface-muted': inkMutedHex,
@@ -315,34 +350,32 @@ export function buildDerivedTavernPalette({
   }
 
   // Dark Mode Formula — Ashen Slate base (matches exact NexusTavern Indigo Slate defaults)
-  const sRatio = pHsl.s < 1.5 ? 0 : Math.pow(clamp(pHsl.s, 1.5, 75) / 24, 0.62);
-  const sScaled = (baseSat, maxSat = 18) =>
+  const sRatio = pHsl.s < 1.5 ? 0 : Math.pow(clamp(pHsl.s, 1.5, 85) / 22, 0.72);
+  const sScaled = (baseSat, maxSat = 34) =>
     pHsl.s < 1.5 ? 0 : clamp(baseSat * sRatio, 0, maxSat);
-  const effectiveDarkPrimaryL = pHsl.l > 58 ? clamp(38 - (pHsl.l - 82) * 0.25, 28, 44) : pHsl.l;
-  const lShift = effectiveDarkPrimaryL - 43.7;
+  const effectiveDarkPrimaryL = rawPHsl.l;
+  const lShift = effectiveDarkPrimaryL - 47;
   const darkBaseL =
-    effectiveDarkPrimaryL <= 44
-      ? clamp(6 + (effectiveDarkPrimaryL / 43.7) * 0.9, 6, 7)
-      : clamp(7 + (effectiveDarkPrimaryL - 43.7) * 0.55, 7, 16);
+    effectiveDarkPrimaryL <= 47
+      ? clamp(4.2 + (effectiveDarkPrimaryL / 47) * 2.7, 4.2, 6.9)
+      : clamp(6.9 + ((effectiveDarkPrimaryL - 47) / 53) * 10.6, 6.9, 17.5);
 
   const accH = isTwoColor ? aHsl.h : h;
-  const accS = isTwoColor ? clamp(aHsl.s, 0, 84) : sScaled(18, 48);
+  const accS = isTwoColor ? clamp(aHsl.s, 0, 94) : sScaled(22, 58);
   const accBaseL = isTwoColor
-    ? aHsl.l < 48
-      ? clamp(58 + (48 - aHsl.l) * 0.25, 54, 68)
-      : clamp(aHsl.l, 48, 82)
-    : clamp(Math.max(61 + lShift * 0.45, darkBaseL + 26), 48, 84);
+    ? clamp(aHsl.l, 42, 84)
+    : clamp(Math.max(61 + lShift * 0.35, darkBaseL + 28), 48, 84);
 
   const bgDeepL = clamp(darkBaseL, 0, 56);
   const bgMidL = clamp(darkBaseL + 2, 2, 60);
   const bgCardL = clamp(darkBaseL + 4, 3.5, 63);
 
-  const bgDeepHex = normalizeHexColor(ov.bgDeepHex, hslToHex(h, sScaled(13, 16), bgDeepL));
-  const bgMidHex = normalizeHexColor(ov.bgMidHex, hslToHex(h, sScaled(13, 17), bgMidL));
-  const bgCardHex = normalizeHexColor(ov.bgCardHex, hslToHex(h, sScaled(13, 17), bgCardL));
+  const bgDeepHex = normalizeHexColor(ov.bgDeepHex, hslToHex(h, sScaled(14, 30), bgDeepL));
+  const bgMidHex = normalizeHexColor(ov.bgMidHex, hslToHex(h, sScaled(14, 32), bgMidL));
+  const bgCardHex = normalizeHexColor(ov.bgCardHex, hslToHex(h, sScaled(14, 34), bgCardL));
 
-  const borderBaseL = clamp(Math.max(44 + lShift * 0.65, darkBaseL + 18), 30, 78);
-  const borderSat = clamp(pHsl.s, 0, 40);
+  const borderBaseL = clamp(Math.max(44 + lShift * 0.45, darkBaseL + 20), 32, 76);
+  const borderSat = clamp(pHsl.s, 0, 48);
   const borderBaseHex = normalizeHexColor(ov.borderBaseHex, hslToHex(h, borderSat, borderBaseL));
   const borderSubtleRgba = hexToRgba(borderBaseHex, 0.13);
   const fieldBorderIdleRgba = hexToRgba(borderBaseHex, 0.16);
@@ -434,6 +467,7 @@ export function buildDerivedTavernPalette({
       '--bb-page-input-bg': inputBgRgba,
       '--bb-page-input-hover': inputHoverRgba,
       '--bb-page-input-focus': inputFocusRgba,
+      '--bb-control-border-hairline': hexToRgba(borderBaseHex, 0.11),
       '--bb-page-border-subtle': borderSubtleRgba,
       '--bb-page-border-soft': borderSubtleRgba,
       '--bb-field-border-idle': fieldBorderIdleRgba,
@@ -467,11 +501,17 @@ export function buildDerivedTavernPalette({
       '--md-sys-color-background': bgDeepHex,
       '--md-sys-color-on-background': inkHeadingHex,
       '--md-sys-color-surface': bgMidHex,
-      '--bb-sheet-bg': hslToHex(h, sScaled(14, 18), clamp(darkBaseL + 6.5, 11.5, 64)),
-      '--bb-sheet-header-bg': hslToHex(h, sScaled(13, 17), clamp(darkBaseL + 3.5, 8.5, 60)),
-      '--bb-sheet-well-bg': hslToHex(h, sScaled(12, 16), clamp(darkBaseL + 2, 7, 56)),
-      '--bb-sheet-item-hover': hslToHex(h, sScaled(15, 20), clamp(darkBaseL + 11.5, 16.5, 68)),
+      '--bb-sheet-bg': hslToHex(h, sScaled(14, 24), clamp(darkBaseL + 6.5, 11.5, 64)),
+      '--bb-sheet-header-bg': hslToHex(h, sScaled(13, 22), clamp(darkBaseL + 3.5, 8.5, 60)),
+      '--bb-sheet-well-bg': hslToHex(h, sScaled(12, 20), clamp(darkBaseL + 2, 7, 56)),
+      '--bb-list-card-bg': hslToHex(h, sScaled(12, 20), clamp(darkBaseL + 2, 7, 56)),
+      '--bb-sheet-item-hover': hslToHex(h, sScaled(15, 26), clamp(darkBaseL + 11.5, 16.5, 68)),
       '--bb-sheet-item-selected': accentSurfaceTop,
+      '--md-sys-elevation-1': '0 1px 2px rgba(0, 0, 0, 0.22)',
+      '--md-sys-elevation-2': '0 2px 6px rgba(0, 0, 0, 0.26)',
+      '--md-sys-elevation-3': '0 4px 10px rgba(0, 0, 0, 0.30)',
+      '--md-sys-elevation-4': '0 6px 16px rgba(0, 0, 0, 0.34)',
+      '--md-sys-elevation-5': '0 8px 22px rgba(0, 0, 0, 0.38)',
       '--md-sys-color-surface-container-lowest': inputBgRgba,
       '--md-sys-color-surface-container-low': pageBgRgba,
       '--md-sys-color-surface-container': cardBgRgba,

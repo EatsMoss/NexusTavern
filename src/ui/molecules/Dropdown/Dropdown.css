@@ -89,7 +89,12 @@
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+[data-theme='light'] .bb-custom-select-trigger {
+  box-shadow: var(--md-sys-elevation-1);
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
 }
 
 .bb-custom-select-trigger:hover:not(:disabled),

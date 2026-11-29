@@ -80,15 +80,15 @@ export function PaletteStrip({
       return;
     }
     const anchor = segmentRefs.current.get(openKey);
+    if (!anchor) return;
     const sheet = sheetRef.current;
-    if (!anchor || !sheet) return;
 
     const aRect = anchor.getBoundingClientRect();
-    const sRect = sheet.getBoundingClientRect();
+    const sRect = sheet ? sheet.getBoundingClientRect() : null;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const width = sRect.width || POPOVER_WIDTH;
-    const height = sRect.height || 340;
+    const width = sRect?.width || POPOVER_WIDTH;
+    const height = sRect?.height || 340;
 
     let left = aRect.left + aRect.width / 2 - width / 2;
     if (left + width > vw - VIEWPORT_MARGIN) left = vw - width - VIEWPORT_MARGIN;

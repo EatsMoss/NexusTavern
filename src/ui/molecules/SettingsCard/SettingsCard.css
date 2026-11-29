@@ -80,6 +80,11 @@
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
 }
 
+[data-theme='light'] .bb-settings-group--container > .bb-settings-group__stack {
+  box-shadow: var(--md-sys-elevation-1);
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
+}
+
 .bb-settings-group--padded > .bb-settings-group__stack {
   padding: 12px 14px;
   gap: 10px;

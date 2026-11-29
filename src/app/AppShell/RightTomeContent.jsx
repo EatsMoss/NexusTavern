@@ -20,11 +20,6 @@ const LazyStImporterTomePanel = lazy(() =>
 const LazyRecapTomePanel = lazy(() =>
   import('@features/recap/RecapTomePanel.jsx').then((m) => ({ default: m.RecapTomePanel })),
 );
-const LazyTitleGenTomePanel = lazy(() =>
-  import('@features/title-gen/TitleGenTomePanel.jsx').then((m) => ({
-    default: m.TitleGenTomePanel,
-  })),
-);
 const LazyRefusalCatcherManager = lazy(() =>
   import('@ui/organisms/RefusalCatcherManager/RefusalCatcherManager.jsx').then((m) => ({
     default: m.RefusalCatcherManager,
@@ -52,7 +47,6 @@ export function RightTomeContent({
   savedChatTokens,
   stImporter,
   messageRecap,
-  titleGenerator,
   refusalCatcher,
   regexWorkspace,
   onNotifyToast,
@@ -269,23 +263,6 @@ export function RightTomeContent({
               tokenContext={promptTokenContext}
               savedChatTokens={savedChatTokens}
             />
-          ) : activeExtensionId === 'title-gen' ? (
-            <LazyTitleGenTomePanel
-              onBack={() => setActiveExtensionId(null)}
-              titleGen={titleGenerator}
-              tokenContext={promptTokenContext}
-              connections={apiHubState?.connections || []}
-              customFamilies={apiHubState?.customFamilies || []}
-              onUpdateConnection={onUpdateHubProvider}
-              onFetchConnectionModels={onFetchHubModels}
-              onDeleteConnection={onDeleteCustomHubConn}
-              onRevealConnectionKey={onRevealHubKey}
-              onPingConnections={onPingHubConnections}
-              onFetchTelemetry={onFetchHubTelemetry}
-              onAddCustomFamily={onAddHubCustomFamily}
-              onDeleteCustomFamily={onDeleteHubCustomFamily}
-              onOpenAddConnection={onOpenAddConnection}
-            />
           ) : activeExtensionId === 'refusal' ? (
             <LazyRefusalCatcherManager
               onBack={() => setActiveExtensionId(null)}
@@ -390,29 +367,6 @@ export function RightTomeContent({
                   toggleChecked={Boolean(refusalCatcher?.enabled)}
                   onToggleChange={refusalCatcher?.handleToggleEnabled}
                   onClick={() => setActiveExtensionId('refusal')}
-                />
-
-                <ModuleNavCard
-                  icon="autoFix"
-                  title="Title Generator"
-                  badge={
-                    titleGenerator?.enabled
-                      ? titleGenerator?.useCustomModel
-                        ? 'Custom'
-                        : 'Primary'
-                      : 'Off'
-                  }
-                  badgeTone={titleGenerator?.enabled ? 'active' : 'neutral'}
-                  subtitle={
-                    titleGenerator?.enabled
-                      ? titleGenerator?.useCustomModel
-                        ? 'AI chat & timeline naming via dedicated model'
-                        : 'AI chat & timeline naming via active chat model'
-                      : 'AI Generate & Regenerate buttons hidden in rename dialogs'
-                  }
-                  toggleChecked={Boolean(titleGenerator?.enabled)}
-                  onToggleChange={titleGenerator?.handleToggleEnabled}
-                  onClick={() => setActiveExtensionId('title-gen')}
                 />
               </SettingsGroup>
 

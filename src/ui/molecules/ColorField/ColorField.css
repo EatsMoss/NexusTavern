@@ -75,7 +75,12 @@
   border-radius: var(--bb-control-radius, 8px);
   border: 1px solid var(--bb-field-border-idle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  transition: border-color 130ms ease, background-color 130ms ease, opacity 130ms ease;
+  transition: border-color 130ms ease, background-color 130ms ease, opacity 130ms ease, box-shadow 130ms ease;
+}
+
+[data-theme='light'] .bb-color-field__pill {
+  box-shadow: var(--md-sys-elevation-1);
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
 }
 
 .bb-color-field__pill:hover:not(.is-disabled) {

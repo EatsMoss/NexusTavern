@@ -15,6 +15,11 @@
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
+[data-theme='light'] .bb-text-color-card {
+  box-shadow: var(--md-sys-elevation-1);
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
+}
+
 .bb-text-color-card:hover:not(.is-disabled) {
   border-color: var(--bb-list-card-hover-border, var(--md-sys-color-outline));
 }

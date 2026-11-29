@@ -21,6 +21,11 @@
     box-shadow 130ms ease;
 }
 
+[data-theme='light'] .bb-theme-preset-card {
+  box-shadow: var(--md-sys-elevation-1);
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
+}
+
 .bb-theme-preset-card:hover:not(.is-disabled),
 .bb-theme-preset-card:focus-visible {
   outline: none;

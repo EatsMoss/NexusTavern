@@ -45,6 +45,7 @@
   /* 3. M3 Outline & Divider Roles */
   --md-sys-color-outline: #6d6d83;
   --md-sys-color-outline-variant: rgba(109, 109, 131, 0.18);
+  --bb-control-border-hairline: rgba(109, 109, 131, 0.11);
   --bb-page-border-subtle: rgba(109, 109, 131, 0.13);
   --bb-page-border-soft: rgba(109, 109, 131, 0.13);
   --bb-field-border-idle: rgba(109, 109, 131, 0.16);
@@ -136,12 +137,12 @@
   --md-sys-color-surface-bright: #ffffff;
 
   --md-sys-color-surface-container-lowest: #ffffff;
-  --md-sys-color-surface-container-low: #f7f7fc;
-  --md-sys-color-surface-container: #fcfcff;
-  --md-sys-color-surface-container-high: #eef0fa;
+  --md-sys-color-surface-container-low: #fcfcff;
+  --md-sys-color-surface-container: #ffffff;
+  --md-sys-color-surface-container-high: #f4f5fc;
   --md-sys-color-surface-container-highest: #e6e8f6;
   /* User message bubbles sit one step above the recessed wells, below cards */
-  --md-sys-color-surface-container-low-user: #fafaff;
+  --md-sys-color-surface-container-low-user: #ffffff;
 
   --md-sys-color-on-surface: #1b1c2a;
   --md-sys-color-on-surface-variant: #3b3d52;
@@ -195,36 +196,37 @@
   --bb-shader-pearl-c: #d4b8e8;
   --bb-shader-vignette: #f7f7fc;
 
-  --bb-btn-grad: linear-gradient(180deg, #ffffff 0%, #f3f4fb 100%);
-  --bb-btn-hover-grad: linear-gradient(180deg, #ffffff 0%, #e7eaf8 100%);
-  --bb-btn-flat-bg: #e9ecf8;
-  --bb-btn-flat-hover-bg: #dfe4f6;
-  --bb-btn-soft-bg: #e2e7f7;
-  --bb-btn-soft-hover-bg: #d7def4;
+  --bb-btn-grad: linear-gradient(180deg, #ffffff 0%, #f7f8fd 100%);
+  --bb-btn-hover-grad: linear-gradient(180deg, #ffffff 0%, #eef0fb 100%);
+  --bb-btn-flat-bg: #ffffff;
+  --bb-btn-flat-hover-bg: #f1f3fc;
+  --bb-btn-soft-bg: #e6eaf9;
+  --bb-btn-soft-hover-bg: #dce2f6;
   --bb-accent-grad: linear-gradient(180deg, #6878b8 0%, #5262a1 100%);
   --bb-tonal-grad: linear-gradient(180deg, #eef1fd 0%, #e0e5fa 100%);
-  --bb-card-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(246, 247, 253, 0.90) 100%);
-  --bb-rim-light: rgba(255, 255, 255, 0.90);
+  --bb-card-grad: linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(252, 252, 255, 0.96) 100%);
+  --bb-rim-light: rgba(255, 255, 255, 0.95);
 
   --md-sys-elevation-0: none;
-  --md-sys-elevation-1: 0 1px 3px rgba(82, 98, 161, 0.06);
-  --md-sys-elevation-2: 0 3px 8px rgba(82, 98, 161, 0.08);
-  --md-sys-elevation-3: 0 5px 14px rgba(82, 98, 161, 0.10);
-  --md-sys-elevation-4: 0 8px 20px rgba(82, 98, 161, 0.12);
-  --md-sys-elevation-5: 0 10px 26px rgba(82, 98, 161, 0.14);
+  --md-sys-elevation-1: 0 1px 2px rgba(28, 30, 52, 0.06), 0 1px 3px 1px rgba(28, 30, 52, 0.05);
+  --md-sys-elevation-2: 0 1px 2px rgba(28, 30, 52, 0.07), 0 2px 6px 2px rgba(28, 30, 52, 0.06);
+  --md-sys-elevation-3: 0 1px 3px rgba(28, 30, 52, 0.08), 0 4px 10px 3px rgba(28, 30, 52, 0.07);
+  --md-sys-elevation-4: 0 2px 4px rgba(28, 30, 52, 0.09), 0 6px 14px 4px rgba(28, 30, 52, 0.08);
+  --md-sys-elevation-5: 0 4px 8px rgba(28, 30, 52, 0.10), 0 8px 20px 6px rgba(28, 30, 52, 0.09);
 
   --bb-scrollbar-thumb: rgba(74, 76, 88, 0.28);
   --bb-scrollbar-thumb-hover: rgba(54, 56, 66, 0.48);
   --bb-scrollbar-track: transparent;
   /* Surface for controls floating above imagery (selection badges) */
-  --bb-overlay-chip-bg: rgba(255, 255, 255, 0.92);
+  --bb-overlay-chip-bg: rgba(255, 255, 255, 0.94);
 
   /* Solid M3 Menu & Bottom Sheet Tonal Surfaces (100% Opaque) */
   --bb-sheet-bg: #fcfcff;
-  --bb-sheet-header-bg: #f4f5fc;
-  --bb-sheet-well-bg: #eef0fa;
-  --bb-sheet-item-hover: #eef1fb;
-  --bb-sheet-item-selected: #e2e6fb;
+  --bb-sheet-header-bg: #f6f7fc;
+  --bb-sheet-well-bg: #ffffff;
+  --bb-list-card-bg: #ffffff;
+  --bb-sheet-item-hover: #f2f4fc;
+  --bb-sheet-item-selected: #e4e8fb;
 }
 
 /* ==========================================================================

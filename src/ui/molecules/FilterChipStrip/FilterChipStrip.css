@@ -30,7 +30,7 @@
   height: var(--bb-control-height-sm, 28px);
   padding: 0 8px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid transparent;
+  border: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
   font-family: var(--bb-font-body);
@@ -60,14 +60,18 @@
 
 .bb-filter-chip-strip__pill:hover:not(:disabled):not(.is-active) {
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
-  border-color: transparent;
+  border-color: var(--bb-page-border, var(--bb-page-border-subtle));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }
 
 .bb-filter-chip-strip__pill.is-active {
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
-  border-color: transparent;
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 22%,
+    var(--bb-control-border-hairline, transparent)
+  );
 }
 
 .bb-filter-chip-strip__pill.is-highlighted {

@@ -223,8 +223,8 @@ export function useBottomSheetDrag({
     effectiveOffset > 0 ? Math.max(0, 1 - effectiveOffset / Math.max(220, estHeight)) : 1;
 
   return {
-    rendered: inline ? Boolean(open) : rendered,
-    isClosing,
+    rendered: inline ? Boolean(open) : Boolean(open || rendered),
+    isClosing: open ? false : isClosing,
     dragOffsetY,
     closeStartY,
     isDragging,

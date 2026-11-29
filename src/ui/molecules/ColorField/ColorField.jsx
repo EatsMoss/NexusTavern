@@ -111,15 +111,15 @@ export function ColorField({
       return;
     }
     const anchor = triggerRef.current;
+    if (!anchor) return;
     const sheet = sheetRef.current;
-    if (!anchor || !sheet) return;
 
     const aRect = anchor.getBoundingClientRect();
-    const sRect = sheet.getBoundingClientRect();
+    const sRect = sheet ? sheet.getBoundingClientRect() : null;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const width = sRect.width || POPOVER_WIDTH;
-    const height = sRect.height || 370;
+    const width = sRect?.width || POPOVER_WIDTH;
+    const height = sRect?.height || 370;
 
     let left = aRect.right - width;
     if (left < VIEWPORT_MARGIN) left = aRect.left;

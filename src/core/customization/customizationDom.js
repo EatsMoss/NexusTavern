@@ -17,8 +17,13 @@ import {
   hexToRgba,
 } from './paletteEngine.js';
 import { buildJrpgPatternDataUri } from './jrpgPatterns.js';
-import { readCachedCustomization } from './customizationApi.js';
+import {
+  readCachedCustomization,
+  readCachedCustomPresets,
+} from './customizationApi.js';
 import { publishCustomizationRuntime } from './customizationRuntimeStore.js';
+
+const EARLY_THEME_VARS_CACHE_KEY = 'nexustavern_early_theme_vars_v1';
 
 function guessFontFormat(url = '') {
   const lower = String(url).toLowerCase();
@@ -254,16 +259,42 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   syncDocumentFonts(cfg);
   syncUserCustomCss(cfg);
 
+  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+  if (metaThemeColor && derived.slots?.bgDeepHex) {
+    metaThemeColor.setAttribute('content', derived.slots.bgDeepHex);
+  }
+
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const earlySnapshot = {
+        themeMode: derived.themeMode,
+        gpuMode: lowGpu ? 'low' : 'high',
+        themeColor: derived.slots?.bgDeepHex || '#111115',
+        vars: {
+          ...derived.vars,
+          '--bb-font-scale': String(scaleFloat),
+          '--bb-font-heading': `"${cfg.fontHeading}", Georgia, 'Times New Roman', serif`,
+          '--bb-font-body': `"${cfg.fontBody}", Inter, system-ui, sans-serif`,
+          '--bb-font-mono': `"${cfg.fontMono}", 'JetBrains Mono', Consolas, monospace`,
+        },
+      };
+      localStorage.setItem(EARLY_THEME_VARS_CACHE_KEY, JSON.stringify(earlySnapshot));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
   return { derived, chatColors };
 }
 
 export function bootCachedCustomizationEarly() {
   if (typeof document === 'undefined') return;
   const cached = readCachedCustomization();
+  const customPresets = readCachedCustomPresets();
   if (cached) {
-    applyCustomizationToDom(cached);
+    applyCustomizationToDom(cached, { customPresets });
   } else {
-    applyCustomizationToDom(DEFAULT_CUSTOMIZATION_CONFIG);
+    applyCustomizationToDom(DEFAULT_CUSTOMIZATION_CONFIG, { customPresets });
   }
 }
 

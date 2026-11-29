@@ -5,9 +5,8 @@ import { Button } from '../../atoms/Button/Button.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
 import { Tooltip, HelpTooltip } from '../../atoms/Tooltip/Tooltip.jsx';
-import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
-import { PopoverSheet } from '../../molecules/PopoverSheet/PopoverSheet.jsx';
+import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import {
   NON_GROUPABLE_PROMPT_IDS,
   UNDELETABLE_SYSTEM_PROMPT_IDS,
@@ -206,8 +205,6 @@ export function PromptManager({
   const [collapsedGroupIds, setCollapsedGroupIds] = useState(() => loadCollapsedSet());
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState('all');
-  const [removedPopoverOpen, setRemovedPopoverOpen] = useState(false);
-  const [removedSearch, setRemovedSearch] = useState('');
   const [dragState, setDragState] = useState(null);
 
   const rootListRef = useRef(null);
@@ -1440,15 +1437,20 @@ export function PromptManager({
       ? computeDropIndicatorBox(dragState.hover, rootMetrics, dragState.ghost?.height)
       : null;
 
-  const filteredUnlinked = useMemo(() => {
-    const q = removedSearch.trim().toLowerCase();
-    if (!q) return unlinkedPrompts;
-    return unlinkedPrompts.filter((u) =>
-      String(u.name || u.identifier || '')
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [unlinkedPrompts, removedSearch]);
+  const unlinkedDropdownOptions = useMemo(
+    () =>
+      unlinkedPrompts.map((u) => {
+        const normU = normalizePromptNameAndEmoji(u.name, u.bb_icon);
+        const displayUnlinkedName = normU.name || u.identifier;
+        return {
+          value: u.identifier,
+          label: normU.bb_icon ? `${normU.bb_icon} ${displayUnlinkedName}` : displayUnlinkedName,
+          displayName: displayUnlinkedName,
+          canDelete: !UNDELETABLE_SYSTEM_PROMPT_IDS.has(u.identifier),
+        };
+      }),
+    [unlinkedPrompts],
+  );
 
   return (
     <div className="bb-pm-root">
@@ -1648,75 +1650,39 @@ export function PromptManager({
       </div>
 
       <div className="bb-pm-footer">
-        <PopoverSheet
-          open={removedPopoverOpen}
-          onOpenChange={setRemovedPopoverOpen}
-          variant="b1"
-          size="md"
-          icon="unlink"
-          label={`Unlinked Prompts (${unlinkedPrompts.length})`}
-          title="Unlinked Prompts"
-          align="left"
-          width={320}
-          className="bb-pm-removed-popover-anchor"
-          triggerClassName="bb-pm-removed-trigger-btn"
-          popoverClassName="bb-pm-removed-popover-surface"
-        >
-          <SearchInput
-            size="sm"
-            value={removedSearch}
-            onChange={setRemovedSearch}
-            placeholder="Filter unlinked prompts..."
-            className="bb-pm-removed-search"
-          />
-          <OverlayScrollArea
-            viewportClassName="bb-pm-removed-list"
-            variant="compact"
-          >
-            {filteredUnlinked.length === 0 ? (
-              <div className="bb-pm-group-empty bb-pm-group-empty--plain">
-                No unlinked prompts
-              </div>
-            ) : (
-              filteredUnlinked.map((u) => {
-                const canDelete = !UNDELETABLE_SYSTEM_PROMPT_IDS.has(u.identifier);
-                const normU = normalizePromptNameAndEmoji(u.name, u.bb_icon);
-                const displayUnlinkedName = normU.name || u.identifier;
-                return (
-                  <div key={u.identifier} className="bb-pm-removed-row">
-                    <Tooltip content={displayUnlinkedName}>
-                      <span className="bb-pm-removed-name">
-                        {normU.bb_icon ? `${normU.bb_icon} ` : ''}
-                        {displayUnlinkedName}
-                      </span>
-                    </Tooltip>
-                    <div className="bb-pm-removed-actions">
-                      <Button
-                        variant="b1"
-                        size="sm"
-                        icon="plus"
-                        title="Restore to active prompt list"
-                        onClick={() => handleRestoreRemovedPrompt(u.identifier)}
-                      >
-                        Add
-                      </Button>
-                      {canDelete && (
-                        <Button
-                          variant="b4"
-                          size="sm"
-                          icon="trash"
-                          title="Permanently delete prompt from preset file"
-                          aria-label={`Delete ${displayUnlinkedName}`}
-                          onClick={() => handleDeleteRemovedPromptPermanently(u.identifier)}
-                        />
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </OverlayScrollArea>
-        </PopoverSheet>
+        <Dropdown
+          options={unlinkedDropdownOptions}
+          value=""
+          onChange={(identifier) => handleRestoreRemovedPrompt(identifier)}
+          allowStars={false}
+          searchable={unlinkedDropdownOptions.length > 5}
+          placeholder={`Unlinked Prompts (${unlinkedPrompts.length})`}
+          searchPlaceholder="Filter unlinked prompts..."
+          className="bb-pm-unlinked-dropdown"
+          renderOptionTail={(opt) => (
+            <div className="bb-pm-removed-actions">
+              <Button
+                variant="b1"
+                size="sm"
+                icon="plus"
+                title="Restore to active prompt list"
+                onClick={() => handleRestoreRemovedPrompt(opt.value)}
+              >
+                Add
+              </Button>
+              {opt.canDelete && (
+                <Button
+                  variant="b4"
+                  size="sm"
+                  icon="trash"
+                  title="Permanently delete prompt from preset file"
+                  aria-label={`Delete ${opt.displayName}`}
+                  onClick={() => handleDeleteRemovedPromptPermanently(opt.value)}
+                />
+              )}
+            </div>
+          )}
+        />
 
         <Button
           variant="b1"

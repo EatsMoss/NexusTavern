@@ -10,7 +10,7 @@
   width: 100%;
   box-sizing: border-box;
   background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: none;
+  border: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   border-radius: var(--bb-control-radius, 8px);
   overflow-x: auto;
   overflow-y: hidden;
@@ -21,6 +21,10 @@
 
 .bb-m3-tabs::-webkit-scrollbar {
   display: none;
+}
+
+[data-theme='light'] .bb-m3-tabs {
+  box-shadow: var(--md-sys-elevation-1);
 }
 .bb-m3-tab {
   position: relative;
@@ -35,12 +39,17 @@
   gap: 4px;
   padding: 8px 6px 10px;
   border: none;
+  border-right: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   background: transparent;
   color: var(--bb-ink-muted);
   cursor: pointer;
   user-select: none;
   overflow: hidden;
   transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.bb-m3-tab:last-child {
+  border-right: none;
 }
 
 .bb-m3-tab:hover:not(.bb-m3-tab--active) {

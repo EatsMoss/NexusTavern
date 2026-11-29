@@ -55,6 +55,12 @@
     drop-shadow(0 0 26px color-mix(in srgb, var(--md-sys-color-primary) 34%, transparent));
 }
 
+[data-theme='light'] .bb-splash-screen__logo {
+  filter:
+    drop-shadow(0 4px 12px rgba(24, 22, 34, 0.12))
+    drop-shadow(0 0 22px color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent));
+}
+
 .bb-splash-screen__titles {
   display: flex;
   flex-direction: column;
@@ -69,6 +75,10 @@
   letter-spacing: 0.03em;
   color: var(--md-sys-color-on-surface);
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
+}
+
+[data-theme='light'] .bb-splash-screen__title {
+  text-shadow: none;
 }
 
 .bb-splash-screen__subtitle {

@@ -39,7 +39,6 @@ export function AppShellOverlays({
   boot,
   scenario,
   chat,
-  titleGenerator,
   personasWs,
   apiHub,
   sheetDismiss,
@@ -631,20 +630,7 @@ export function AppShellOverlays({
       <ChatRenameModal
         open={Boolean(chat?.chatRenameDialog)}
         target={chat?.chatRenameDialog || null}
-        aiEnabled={Boolean(titleGenerator?.enabled)}
         saving={Boolean(chat?.savingChatRename)}
-        onGenerateTitle={
-          titleGenerator?.enabled
-            ? ({ kind, file, previousTitle }) =>
-                titleGenerator.generateTitle({
-                  avatar: scenario.selectedCardId,
-                  file,
-                  kind,
-                  previousTitle,
-                  isGroup: scenario.groups.some((g) => g.id === scenario.selectedCardId),
-                })
-            : null
-        }
         onSave={(nextTitle) => chat?.handleSaveChatRename?.(nextTitle)}
         onClose={() => !chat?.savingChatRename && chat?.setChatRenameDialog?.(null)}
       />

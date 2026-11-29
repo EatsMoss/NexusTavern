@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   fetchSession,
   patchSession,
@@ -126,25 +126,24 @@ export function useSessionBoot({
     }, 340);
   }, []);
 
-  // Dismiss the static #bb-early-splash from index.html as soon as the live React SplashScreen paints
+  // Dismiss the static #bb-early-splash from index.html synchronously once React SplashScreen mounts
+  useLayoutEffect(() => {
+    const early = document.getElementById('bb-early-splash');
+    if (early) {
+      early.remove();
+    }
+    const earlyStyle = document.getElementById('bb-early-splash-style');
+    if (earlyStyle) {
+      earlyStyle.remove();
+    }
+  }, []);
+
   useEffect(() => {
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => {
-        const early = document.getElementById('bb-early-splash');
-        if (early) {
-          early.classList.add('is-hidden');
-          setTimeout(() => early.remove(), 260);
-        }
-      });
-    });
     // Safety fallback so a slow or unreachable backend never locks the splash forever
     const safetyTimer = setTimeout(() => {
       finishBootSplash();
     }, 8000);
     return () => {
-      cancelAnimationFrame(raf1);
-      if (raf2) cancelAnimationFrame(raf2);
       clearTimeout(safetyTimer);
     };
   }, [finishBootSplash]);

@@ -106,7 +106,7 @@
   width: 100%;
 }
 
-/* --- Footer Bar & Unlinked Prompts PopoverSheet --- */
+/* --- Footer Bar & Unlinked Prompts Dropdown --- */
 .bb-pm-footer {
   display: flex;
   align-items: center;
@@ -114,60 +114,9 @@
   gap: 6px;
 }
 
-.bb-pm-removed-popover-anchor {
-  flex: 1 1 160px;
+.bb-pm-unlinked-dropdown {
+  flex: 1 1 180px;
   min-width: 0;
-}
-
-.bb-pm-removed-trigger-btn.bb-m3-btn {
-  width: 100%;
-  justify-content: flex-start;
-}
-
-.bb-pm-removed-popover-surface.bb-popover-sheet__surface {
-  padding: 10px;
-  gap: 8px;
-}
-
-.bb-pm-removed-search {
-  width: 100%;
-}
-
-.bb-pm-removed-list {
-  display: flex;
-  flex-direction: column;
-  max-height: 260px;
-  overflow-y: auto;
-  gap: 4px;
-}
-
-.bb-pm-removed-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: var(--bb-list-row-height, 42px);
-  padding: 5px 8px 5px 10px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: 1px solid transparent;
-  color: var(--bb-ink-main);
-  font-size: calc(13px * var(--bb-font-scale, 1));
-  transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-
-.bb-pm-removed-row:hover {
-  background: var(--bb-sheet-item-hover, var(--bb-page-card-hover));
-  border-color: transparent;
-}
-
-.bb-pm-removed-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
 }
 
 .bb-pm-removed-actions {
@@ -566,6 +515,12 @@
 
 .bb-tome__body .bb-pm-row {
   background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+}
+
+[data-theme='light'] .bb-pm-row {
+  background: var(--bb-list-card-bg, #ffffff);
+  box-shadow: var(--md-sys-elevation-1);
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
 }
 
 .bb-tome__body .bb-pm-row:hover {
@@ -1317,11 +1272,9 @@
   }
 
   [data-theme='light'] .bb-pm-row {
-    background: color-mix(
-      in srgb,
-      var(--bb-sheet-well-bg, var(--bb-page-input-bg)) 86%,
-      var(--md-sys-color-outline)
-    );
+    background: var(--bb-list-card-bg, #ffffff);
+    box-shadow: var(--md-sys-elevation-1);
+    border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   }
 
   [data-theme='light'] .bb-pm-group-header {

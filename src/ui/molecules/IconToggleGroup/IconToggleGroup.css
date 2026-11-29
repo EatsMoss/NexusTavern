@@ -26,7 +26,7 @@
   margin: 0;
   box-sizing: border-box;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid transparent;
+  border: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
   background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container));
   color: var(--md-sys-color-on-surface-muted);
   box-shadow: none;
@@ -55,13 +55,17 @@
 
 .bb-icon-toggle-btn:hover:not(:disabled):not(.is-active) {
   background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-high));
-  border-color: transparent;
+  border-color: var(--bb-page-border, var(--bb-page-border-subtle));
   color: var(--md-sys-color-on-surface);
 }
 
 .bb-icon-toggle-btn.is-active {
   background: var(--md-sys-color-primary-container);
-  border-color: transparent;
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 22%,
+    var(--bb-control-border-hairline, transparent)
+  );
   color: var(--md-sys-color-on-primary-container);
 }
 
@@ -71,7 +75,11 @@
     var(--md-sys-color-primary-container) 82%,
     var(--md-sys-color-primary)
   );
-  border-color: transparent;
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 30%,
+    var(--bb-page-border, transparent)
+  );
   color: var(--md-sys-color-on-primary-container);
 }
 
