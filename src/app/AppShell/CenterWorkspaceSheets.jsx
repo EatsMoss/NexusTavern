@@ -378,6 +378,7 @@ export function CenterWorkspaceSheets({
       }
       chatMetaStats={chat.chatMetaStats}
       loadingChat={chat.loadingChat}
+      loadingOlderMessages={chat.loadingOlderMessages}
       onLoadOlderMessages={chat.handleLoadOlderMessages}
       messages={chat.messages}
       demoSwipeIdx={chat.swipeIdx}

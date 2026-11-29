@@ -32,6 +32,12 @@ import {
   buildTimelineForest,
   parseChatTitleAndBranch,
 } from '@core/chats/timelineForest.js';
+import {
+  computeUpwardScrollVelocity,
+  computePrependRunwayPx,
+  resolveAdaptiveOlderBatchLimit,
+  computeAnchoredPrependScrollTop,
+} from '@core/chats/chatScrollPaginationMath.js';
 import { postClientConsoleLog } from '@core/system/consoleApi.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
 import {
@@ -81,6 +87,7 @@ export function ChatViewport({
   activeChatFile = '',
   chatMetaStats = {},
   loadingChat = false,
+  loadingOlderMessages = false,
   onLoadOlderMessages,
   messages = [],
   demoSwipeIdx = 0,
@@ -206,14 +213,30 @@ export function ChatViewport({
     };
   }, []);
 
-  // Zero-rerender IntersectionObserver that lifts `content-visibility: auto` paint
-  // containment on older slots currently intersecting the stream so native CSS
-  // `position: sticky` portraits glide smoothly on every message in long histories.
+  // Incremental zero-rerender IntersectionObserver that lifts `content-visibility: auto`
+  // paint containment within a generous 2200px buffer around the viewport while keeping
+  // initial mount layout at 100% real height so `contain-intrinsic-size: auto` caches
+  // exact card heights (zero 180px -> real-height jumps when scrolling upward).
+  const slotIoRef = useRef(null);
+  const observedSlotsRef = useRef(new WeakSet());
+
+  const registerSlotNode = useCallback((node) => {
+    if (!node) return;
+    if (!observedSlotsRef.current.has(node)) {
+      observedSlotsRef.current.add(node);
+      node.setAttribute('data-in-view', '');
+      slotIoRef.current?.observe(node);
+    }
+  }, []);
+
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return undefined;
     const streamEl = resolvedStreamRef.current;
     const trackEl = streamTrackRef.current;
-    if (!streamEl || !trackEl || messages.length <= 22) return undefined;
+    if (!streamEl || !trackEl) return undefined;
+
+    const observedSet = new WeakSet();
+    observedSlotsRef.current = observedSet;
 
     const io = new IntersectionObserver(
       (entries) => {
@@ -224,19 +247,24 @@ export function ChatViewport({
       },
       {
         root: streamEl,
-        rootMargin: '360px 0px',
+        rootMargin: '2200px 0px',
       },
     );
+    slotIoRef.current = io;
 
     const slots = trackEl.querySelectorAll('.bb-chat-viewport__slot');
     for (let i = 0; i < slots.length; i += 1) {
+      observedSet.add(slots[i]);
       io.observe(slots[i]);
     }
 
     return () => {
+      if (slotIoRef.current === io) {
+        slotIoRef.current = null;
+      }
       io.disconnect();
     };
-  }, [messages.length, activeChatFile, switchingScenario, resolvedStreamRef]);
+  }, [activeChatFile, switchingScenario, resolvedStreamRef]);
 
   const handleTriggerCreateBranch = useCallback(
     async (mIdx) => {
@@ -438,11 +466,26 @@ export function ChatViewport({
   // after React commits the new `messages` array.
   const messagesLengthRef = useRef(messages.length);
 
-  // Reading upward reaches the top of the loaded window: pull the next older
-  // batch before the reader actually hits the wall, so scrolling feels seamless.
-  const AT_TOP_THRESHOLD_PX = 160;
   const AT_BOTTOM_THRESHOLD_PX = 20;
   const JUMP_BOTTOM_THRESHOLD_PX = 96;
+  const edgeSyncRafRef = useRef(0);
+  const prependClearRafRef = useRef(0);
+  const cascadeCheckRafRef = useRef(0);
+  const scrollVelocityStateRef = useRef({
+    prevScrollTop: 0,
+    prevTimestampMs: 0,
+    velocityPxPerMs: 0,
+  });
+  const livePaginationFlagsRef = useRef({
+    hasMoreOlder: false,
+    loadingChat: false,
+    loadingOlderMessages: false,
+  });
+  livePaginationFlagsRef.current = {
+    hasMoreOlder: Boolean(chatMetaStats.hasMoreOlder),
+    loadingChat: Boolean(loadingChat),
+    loadingOlderMessages: Boolean(loadingOlderMessages),
+  };
 
   const syncScrollEdges = useCallback(
     (el) => {
@@ -489,6 +532,8 @@ export function ChatViewport({
       el.scrollTop = el.scrollHeight;
       lastScrollTopRef.current = el.scrollTop;
       lastScrollHeightRef.current = el.scrollHeight;
+      scrollVelocityStateRef.current.prevScrollTop = el.scrollTop;
+      scrollVelocityStateRef.current.velocityPxPerMs = 0;
       applyStreamEdgeClasses(el, el.scrollTop > 1, false);
       setShowJumpBottom((prev) => (prev ? false : prev));
       if (programmaticClearRafRef.current) {
@@ -520,46 +565,155 @@ export function ChatViewport({
     };
   }, [resolvedStreamRef, syncScrollEdges, clearPerCardEdgeMasks]);
 
+  const scheduleSyncScrollEdges = useCallback(
+    (el) => {
+      if (!el || edgeSyncRafRef.current) return;
+      edgeSyncRafRef.current = requestAnimationFrame(() => {
+        edgeSyncRafRef.current = 0;
+        const currentEl = resolvedStreamRef.current;
+        if (currentEl) {
+          syncScrollEdges(currentEl);
+        }
+      });
+    },
+    [resolvedStreamRef, syncScrollEdges],
+  );
+
   useEffect(() => {
     return () => {
       cancelPendingAutoScroll();
       if (programmaticClearRafRef.current) {
         cancelAnimationFrame(programmaticClearRafRef.current);
       }
+      if (edgeSyncRafRef.current) {
+        cancelAnimationFrame(edgeSyncRafRef.current);
+      }
+      if (prependClearRafRef.current) {
+        cancelAnimationFrame(prependClearRafRef.current);
+      }
+      if (cascadeCheckRafRef.current) {
+        cancelAnimationFrame(cascadeCheckRafRef.current);
+      }
     };
   }, [cancelPendingAutoScroll]);
 
-  const handleLoadOlderWithAnchor = useCallback(async () => {
+  const captureLivePrependAnchor = useCallback(() => {
+    const el = resolvedStreamRef.current;
+    const trackEl = streamTrackRef.current;
+    if (!el) return;
+    const firstSlotEl = trackEl
+      ? trackEl.querySelector('[data-msg-index]')
+      : el.querySelector('[data-msg-index]');
+    const anchorMsgIndex = firstSlotEl?.getAttribute('data-msg-index') ?? null;
+    prependAnchorRef.current = {
+      anchorMsgIndex,
+      anchorPrevOffsetTop: firstSlotEl ? firstSlotEl.offsetTop : null,
+      prevScrollHeight: el.scrollHeight,
+    };
+    skipAutoScrollRef.current = true;
+  }, [resolvedStreamRef]);
+
+  const maybeTriggerOlderAutoLoadRef = useRef(null);
+
+  const handleLoadOlderWithAnchor = useCallback(
+    async (upwardVelocityPxPerMs = 0) => {
+      const el = resolvedStreamRef.current;
+      if (!el || !onLoadOlderMessages) return;
+
+      const baseLimit =
+        getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20;
+      const adaptiveLimit = resolveAdaptiveOlderBatchLimit({
+        baseLimit,
+        upwardVelocityPxPerMs,
+      });
+
+      captureLivePrependAnchor();
+      const lengthBefore = messagesLengthRef.current;
+
+      try {
+        await onLoadOlderMessages({
+          limit: adaptiveLimit,
+          onBeforeCommit: captureLivePrependAnchor,
+        });
+      } finally {
+        requestAnimationFrame(() => {
+          if (messagesLengthRef.current === lengthBefore) {
+            skipAutoScrollRef.current = false;
+            prependAnchorRef.current = null;
+          } else {
+            maybeTriggerOlderAutoLoadRef.current?.();
+          }
+        });
+      }
+    },
+    [onLoadOlderMessages, resolvedStreamRef, captureLivePrependAnchor],
+  );
+
+  const maybeTriggerOlderAutoLoad = useCallback(() => {
     const el = resolvedStreamRef.current;
     if (!el) return;
-    prependAnchorRef.current = {
-      prevScrollHeight: el.scrollHeight,
-      prevScrollTop: el.scrollTop,
-    };
-    // Hold the reading position: without this the auto-scroll effect would
-    // fling the chat to the bottom as soon as the older batch lands.
-    skipAutoScrollRef.current = true;
+    const flags = livePaginationFlagsRef.current;
+    if (
+      !flags.hasMoreOlder ||
+      flags.loadingChat ||
+      flags.loadingOlderMessages ||
+      autoLoadGateRef.current ||
+      branchSlidingRef.current
+    ) {
+      return;
+    }
 
-    const lengthBefore = messagesLengthRef.current;
-    try {
-      if (onLoadOlderMessages) {
-        await onLoadOlderMessages();
-      }
-    } finally {
-      // Nothing to prepend (empty batch, failed fetch, or the host declined):
-      // the auto-scroll effect will not run, so the latch would stay armed and
-      // swallow the next genuine auto-scroll. The check has to happen AFTER
-      // React commits the new `messages` array — comparing right here would see
-      // the stale count, because `setMessages` has not been committed yet at
-      // the moment this promise settles.
-      requestAnimationFrame(() => {
-        if (messagesLengthRef.current === lengthBefore) {
-          skipAutoScrollRef.current = false;
-          prependAnchorRef.current = null;
+    const underfilledStream = el.scrollHeight <= el.clientHeight + 64;
+    if (
+      !underfilledStream &&
+      (isPinnedToBottomRef.current || smoothJumpActiveRef.current)
+    ) {
+      return;
+    }
+
+    const v = scrollVelocityStateRef.current.velocityPxPerMs;
+    const runwayPx = computePrependRunwayPx({
+      clientHeight: el.clientHeight,
+      upwardVelocityPxPerMs: v,
+    });
+
+    if (underfilledStream || el.scrollTop <= runwayPx) {
+      autoLoadGateRef.current = true;
+      handleLoadOlderWithAnchor(v).finally(() => {
+        autoLoadGateRef.current = false;
+        if (cascadeCheckRafRef.current) {
+          cancelAnimationFrame(cascadeCheckRafRef.current);
         }
+        cascadeCheckRafRef.current = requestAnimationFrame(() => {
+          cascadeCheckRafRef.current = 0;
+          maybeTriggerOlderAutoLoadRef.current?.();
+        });
       });
     }
-  }, [onLoadOlderMessages, resolvedStreamRef]);
+  }, [resolvedStreamRef, handleLoadOlderWithAnchor]);
+
+  maybeTriggerOlderAutoLoadRef.current = maybeTriggerOlderAutoLoad;
+
+  useEffect(() => {
+    if (!chatMetaStats.hasMoreOlder || loadingChat || switchingScenario || timelinesOpen) {
+      return undefined;
+    }
+    const raf = requestAnimationFrame(() => {
+      const el = resolvedStreamRef.current;
+      if (el && el.scrollHeight <= el.clientHeight + 64) {
+        maybeTriggerOlderAutoLoadRef.current?.();
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [
+    activeChatFile,
+    chatMetaStats.hasMoreOlder,
+    chatMetaStats.startIndex,
+    loadingChat,
+    switchingScenario,
+    timelinesOpen,
+    resolvedStreamRef,
+  ]);
 
   const handleScroll = useCallback(() => {
     const el = resolvedStreamRef.current;
@@ -569,6 +723,21 @@ export function ChatViewport({
     const prevHeight = lastScrollHeightRef.current;
     lastScrollTopRef.current = currentTop;
     lastScrollHeightRef.current = el.scrollHeight;
+
+    const nowMs =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const velState = scrollVelocityStateRef.current;
+    if (!programmaticScrollRef.current) {
+      velState.velocityPxPerMs = computeUpwardScrollVelocity({
+        prevScrollTop: velState.prevScrollTop,
+        currentScrollTop: currentTop,
+        prevTimestampMs: velState.prevTimestampMs,
+        currentTimestampMs: nowMs,
+        prevVelocityPxPerMs: velState.velocityPxPerMs,
+      });
+    }
+    velState.prevScrollTop = currentTop;
+    velState.prevTimestampMs = nowMs;
 
     const distanceFromBottom = Math.max(
       0,
@@ -588,50 +757,55 @@ export function ChatViewport({
       }
     }
 
-    syncScrollEdges(el);
-
-    // Auto-load older messages. The anchor captured inside
-    // `handleLoadOlderWithAnchor` restores the reading position after the batch
-    // is prepended, so the viewport does not jump.
-    if (
-      currentTop <= AT_TOP_THRESHOLD_PX &&
-      chatMetaStats.hasMoreOlder &&
-      !loadingChat &&
-      !autoLoadGateRef.current &&
-      !branchSlidingRef.current
-    ) {
-      autoLoadGateRef.current = true;
-      handleLoadOlderWithAnchor().finally(() => {
-        autoLoadGateRef.current = false;
-      });
-    }
+    scheduleSyncScrollEdges(el);
+    maybeTriggerOlderAutoLoad();
   }, [
     resolvedStreamRef,
-    chatMetaStats.hasMoreOlder,
-    loadingChat,
-    handleLoadOlderWithAnchor,
     detachFromBottom,
-    syncScrollEdges,
+    scheduleSyncScrollEdges,
+    maybeTriggerOlderAutoLoad,
   ]);
 
-  // Restore exact reading scroll position after older messages are prepended
+  // Restore exact live reading scroll position after older messages are prepended
   useLayoutEffect(() => {
     const anchor = prependAnchorRef.current;
     const el = resolvedStreamRef.current;
+    const trackEl = streamTrackRef.current;
     if (anchor && el) {
-      const heightDiff = el.scrollHeight - anchor.prevScrollHeight;
-      if (heightDiff > 0) {
+      const escapedIdx =
+        anchor.anchorMsgIndex !== null && anchor.anchorMsgIndex !== undefined
+          ? String(anchor.anchorMsgIndex)
+          : null;
+      const anchorSlotEl =
+        escapedIdx !== null
+          ? (trackEl || el).querySelector(`[data-msg-index="${escapedIdx}"]`)
+          : null;
+      const anchorNextOffsetTop = anchorSlotEl ? anchorSlotEl.offsetTop : null;
+
+      const nextScrollTop = computeAnchoredPrependScrollTop({
+        liveScrollTop: el.scrollTop,
+        anchorPrevOffsetTop: anchor.anchorPrevOffsetTop,
+        anchorNextOffsetTop,
+        prevScrollHeight: anchor.prevScrollHeight,
+        nextScrollHeight: el.scrollHeight,
+      });
+
+      if (Math.abs(nextScrollTop - el.scrollTop) > 0.5) {
         programmaticScrollRef.current = true;
-        el.scrollTop = anchor.prevScrollTop + heightDiff;
+        el.scrollTop = nextScrollTop;
         lastScrollTopRef.current = el.scrollTop;
-        requestAnimationFrame(() => {
+        lastScrollHeightRef.current = el.scrollHeight;
+        scrollVelocityStateRef.current.prevScrollTop = el.scrollTop;
+        if (prependClearRafRef.current) {
+          cancelAnimationFrame(prependClearRafRef.current);
+        }
+        prependClearRafRef.current = requestAnimationFrame(() => {
+          prependClearRafRef.current = 0;
           programmaticScrollRef.current = false;
         });
       }
       prependAnchorRef.current = null;
     }
-    // React has committed the new array, so the count a load compares against
-    // is now up to date.
     messagesLengthRef.current = messages.length;
   }, [messages.length, resolvedStreamRef]);
 
@@ -663,6 +837,7 @@ export function ChatViewport({
     const isFreshChat = lastChatFileRef.current !== activeChatFile;
     if (isFreshChat) {
       lastChatFileRef.current = activeChatFile;
+      scrollVelocityStateRef.current.velocityPxPerMs = 0;
     }
 
     const prevCount = lastRenderedCountRef.current;
@@ -1175,35 +1350,48 @@ export function ChatViewport({
     [onDeleteMessage],
   );
 
-  const handleToggleMsgMultiSelect = useCallback(
-    (mIdx, { shiftKey = false } = {}) => {
-      if (!Number.isInteger(mIdx)) return;
-      if (!msgMultiSelectActive) {
-        setMsgMultiSelectActive(true);
-      }
-      setSelectedMsgIndices((prev) => {
-        const set = new Set(prev);
-        const targetState = !set.has(mIdx);
-        if (shiftKey && lastMsgSelectClick.index !== null) {
-          const a = selectableMsgIndices.indexOf(lastMsgSelectClick.index);
-          const b = selectableMsgIndices.indexOf(mIdx);
-          if (a !== -1 && b !== -1) {
-            const [start, end] = a < b ? [a, b] : [b, a];
-            for (let i = start; i <= end; i += 1) {
-              if (lastMsgSelectClick.selected) set.add(selectableMsgIndices[i]);
-              else set.delete(selectableMsgIndices[i]);
-            }
-            return Array.from(set).sort((x, y) => x - y);
+  const multiSelectStateRef = useRef({
+    msgMultiSelectActive: false,
+    lastMsgSelectClick: { index: null, selected: true },
+    selectableMsgIndices: [],
+  });
+  multiSelectStateRef.current = {
+    msgMultiSelectActive,
+    lastMsgSelectClick,
+    selectableMsgIndices,
+  };
+
+  const handleToggleMsgMultiSelect = useCallback((mIdx, { shiftKey = false } = {}) => {
+    if (!Number.isInteger(mIdx)) return;
+    const {
+      msgMultiSelectActive: isActive,
+      lastMsgSelectClick: lastClick,
+      selectableMsgIndices: selectable,
+    } = multiSelectStateRef.current;
+    if (!isActive) {
+      setMsgMultiSelectActive(true);
+    }
+    setSelectedMsgIndices((prev) => {
+      const set = new Set(prev);
+      const targetState = !set.has(mIdx);
+      if (shiftKey && lastClick.index !== null) {
+        const a = selectable.indexOf(lastClick.index);
+        const b = selectable.indexOf(mIdx);
+        if (a !== -1 && b !== -1) {
+          const [start, end] = a < b ? [a, b] : [b, a];
+          for (let i = start; i <= end; i += 1) {
+            if (lastClick.selected) set.add(selectable[i]);
+            else set.delete(selectable[i]);
           }
+          return Array.from(set).sort((x, y) => x - y);
         }
-        if (targetState) set.add(mIdx);
-        else set.delete(mIdx);
-        setLastMsgSelectClick({ index: mIdx, selected: targetState });
-        return Array.from(set).sort((x, y) => x - y);
-      });
-    },
-    [msgMultiSelectActive, lastMsgSelectClick, selectableMsgIndices],
-  );
+      }
+      if (targetState) set.add(mIdx);
+      else set.delete(mIdx);
+      setLastMsgSelectClick({ index: mIdx, selected: targetState });
+      return Array.from(set).sort((x, y) => x - y);
+    });
+  }, []);
 
   const allLoadedMsgsSelected = useMemo(() => {
     if (selectableMsgIndices.length === 0) return false;
@@ -1487,7 +1675,7 @@ export function ChatViewport({
         }}
         aria-hidden={timelinesOpen || undefined}
       >
-        {loadingChat && !switchingScenario && messages.length > 0 && !chatMetaStats.hasMoreOlder && (
+        {loadingChat && !switchingScenario && messages.length > 0 && (
           <ProgressIndicator
             variant="linear"
             size="sm"
@@ -1513,7 +1701,7 @@ export function ChatViewport({
               <strong>{chatMetaStats.totalMessages}</strong> ({chatMetaStats.olderCount}{' '}
               older on disk)
             </span>
-            {loadingChat && (
+            {loadingOlderMessages && (
               <span className="bb-chat-viewport__tail-loading">
                 <ProgressIndicator variant="circular" size="xs" ariaLabel="Loading older messages" />
                 Loading...
@@ -1668,6 +1856,7 @@ export function ChatViewport({
           ) : (
             <div
               key={mes.id}
+              ref={registerSlotNode}
               data-msg-index={normalizedMessage.index}
               className={`bb-chat-viewport__slot ${branchAnimClass}`.trim()}
             >

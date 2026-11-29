@@ -145,6 +145,7 @@ export function useChatWorkspace({
     syncStatus: '',
   });
   const [loadingChat, setLoadingChat] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [chatBulkBusy, setChatBulkBusy] = useState(false);
   const [duplicatePlanDialog, setDuplicatePlanDialog] = useState(null);
   const [deduplicating, setDeduplicating] = useState(false);
@@ -157,6 +158,28 @@ export function useChatWorkspace({
   const loadedSessionRef = useRef({ cardId: null, chatFile: null });
   const chatWindowSeqRef = useRef(0);
   const cardLoadSeqRef = useRef(0);
+  const loadingOlderRef = useRef(false);
+  const olderPrefetchEpochRef = useRef(0);
+  const olderPrefetchRef = useRef({
+    key: '',
+    limit: 0,
+    promise: null,
+    data: null,
+  });
+  const paginationStateRef = useRef({
+    selectedCardId: '',
+    activeChatFile: '',
+    startIndex: 0,
+    hasMoreOlder: false,
+    loadingChat: false,
+  });
+  paginationStateRef.current = {
+    selectedCardId,
+    activeChatFile,
+    startIndex: chatMetaStats.startIndex,
+    hasMoreOlder: Boolean(chatMetaStats.hasMoreOlder),
+    loadingChat,
+  };
 
   const mapServerMsgToUi = useCallback(
     (m) => ({
@@ -183,7 +206,94 @@ export function useChatWorkspace({
     [],
   );
 
+  const clearOlderPrefetch = useCallback(() => {
+    olderPrefetchEpochRef.current += 1;
+    olderPrefetchRef.current = { key: '', limit: 0, promise: null, data: null };
+    if (loadingOlderRef.current) {
+      loadingOlderRef.current = false;
+      setLoadingOlderMessages(false);
+    }
+  }, []);
+
+  const primeOlderMessagesPrefetch = useCallback(
+    (cardId, chatFile, beforeIndex, customLimit = null) => {
+      if (!cardId || isDemoCardId(cardId) || !chatFile || !(beforeIndex > 0)) {
+        return null;
+      }
+      const baseLimit =
+        getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20;
+      const resolvedLimit = Math.min(
+        100,
+        Math.max(baseLimit, Number(customLimit) || baseLimit),
+      );
+      const key = `${cardId}::${chatFile}::${beforeIndex}`;
+      const existing = olderPrefetchRef.current;
+      if (
+        existing.key === key &&
+        existing.limit >= resolvedLimit &&
+        (existing.data || existing.promise)
+      ) {
+        return existing;
+      }
+
+      const epoch = olderPrefetchEpochRef.current;
+      const entry = {
+        key,
+        limit: resolvedLimit,
+        data: null,
+        promise: null,
+      };
+      entry.promise = fetchChatWindow(cardId, {
+        file: chatFile,
+        beforeIndex,
+        limit: resolvedLimit,
+      })
+        .then((win) => {
+          if (
+            olderPrefetchEpochRef.current === epoch &&
+            win?.found &&
+            Array.isArray(win.messages)
+          ) {
+            const prepared = {
+              raw: win,
+              mappedMessages: win.messages.map(mapServerMsgToUi),
+            };
+            if (olderPrefetchRef.current === entry) {
+              entry.data = prepared;
+              entry.promise = null;
+            }
+            return prepared;
+          }
+          if (olderPrefetchRef.current === entry) {
+            olderPrefetchRef.current = {
+              key: '',
+              limit: 0,
+              promise: null,
+              data: null,
+            };
+          }
+          return null;
+        })
+        .catch(() => {
+          if (olderPrefetchRef.current === entry) {
+            olderPrefetchRef.current = {
+              key: '',
+              limit: 0,
+              promise: null,
+              data: null,
+            };
+          }
+          return null;
+        });
+
+      olderPrefetchRef.current = entry;
+      return entry;
+    },
+    [mapServerMsgToUi],
+  );
+
   const resetActiveCardChatSession = useCallback(() => {
+    clearOlderPrefetch();
     loadedSessionRef.current = { cardId: null, chatFile: '' };
     setCommittedChatCardId('');
     setActiveChatFile('');
@@ -191,7 +301,7 @@ export function useChatWorkspace({
     setTimelineChats([]);
     setMessages([]);
     setTimelinesOpen(false);
-  }, [setTimelinesOpen]);
+  }, [clearOlderPrefetch, setTimelinesOpen]);
 
   const reloadActiveCharacterChatList = useCallback(async () => {
     const cid = selectedCardIdRef.current;
@@ -246,6 +356,7 @@ export function useChatWorkspace({
       }
 
       const reqSeq = ++chatWindowSeqRef.current;
+      clearOlderPrefetch();
       setLoadingChat(true);
       try {
         const tailLimit =
@@ -289,6 +400,14 @@ export function useChatWorkspace({
             elapsedMs: win.elapsedMs || 0,
             syncStatus: `Tail-First loaded (${win.elapsedMs || 0} ms)`,
           });
+          if (win.hasMoreOlder && (win.startIndex || 0) > 0) {
+            const warmEpoch = olderPrefetchEpochRef.current;
+            setTimeout(() => {
+              if (olderPrefetchEpochRef.current === warmEpoch) {
+                primeOlderMessagesPrefetch(avatarId, resolvedName, win.startIndex, tailLimit);
+              }
+            }, 0);
+          }
           const nextHint = {
             chatPersonaAvatar: win.chatPersonaAvatar || null,
             hasUserMessages: Boolean(win.hasUserMessages),
@@ -311,6 +430,8 @@ export function useChatWorkspace({
     },
     [
       selectedCardIdRef,
+      clearOlderPrefetch,
+      primeOlderMessagesPrefetch,
       mapServerMsgToUi,
       sessionPersonaHintRef,
       syncSessionPersona,
@@ -388,6 +509,7 @@ export function useChatWorkspace({
             }
           }
         } else {
+          clearOlderPrefetch();
           loadedSessionRef.current = { cardId: selectedCardId, chatFile: '' };
           setActiveChatFile('');
           setActiveChatWorld('');
@@ -459,6 +581,7 @@ export function useChatWorkspace({
     };
   }, [
     selectedCardId,
+    clearOlderPrefetch,
     commitLoadedActiveCard,
     consumeRestoredChatFile,
     openChatFileWindow,
@@ -551,21 +674,68 @@ export function useChatWorkspace({
     [selectedCardId, activeChatFile, setCardSaveStatus],
   );
 
-  const handleLoadOlderMessages = useCallback(async () => {
-    if (!selectedCardId || !activeChatFile || !chatMetaStats.hasMoreOlder || loadingChat) {
-      return;
-    }
-    setLoadingChat(true);
-    try {
-      const tailLimit =
+  const handleLoadOlderMessages = useCallback(
+    async (options = {}) => {
+      const { limit: requestedLimit = null, onBeforeCommit = null } = options || {};
+      const snap = paginationStateRef.current;
+      if (
+        !snap.selectedCardId ||
+        !snap.activeChatFile ||
+        !snap.hasMoreOlder ||
+        snap.loadingChat ||
+        loadingOlderRef.current
+      ) {
+        return false;
+      }
+
+      const cardId = snap.selectedCardId;
+      const chatFile = snap.activeChatFile;
+      const beforeIndex = snap.startIndex;
+      const baseLimit =
         getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20;
-      const olderWin = await fetchChatWindow(selectedCardId, {
-        file: activeChatFile,
-        beforeIndex: chatMetaStats.startIndex,
-        limit: tailLimit,
-      });
-      if (olderWin?.found && Array.isArray(olderWin.messages)) {
-        const olderMapped = olderWin.messages.map(mapServerMsgToUi);
+      const desiredLimit = Math.min(
+        100,
+        Math.max(baseLimit, Number(requestedLimit) || baseLimit),
+      );
+      const cacheKey = `${cardId}::${chatFile}::${beforeIndex}`;
+      const epoch = olderPrefetchEpochRef.current;
+
+      const commitPreparedBatch = (prepared) => {
+        if (!prepared?.raw || !Array.isArray(prepared.mappedMessages)) {
+          return false;
+        }
+        if (
+          olderPrefetchEpochRef.current !== epoch ||
+          paginationStateRef.current.selectedCardId !== cardId ||
+          paginationStateRef.current.activeChatFile !== chatFile ||
+          paginationStateRef.current.startIndex !== beforeIndex
+        ) {
+          return false;
+        }
+
+        const olderWin = prepared.raw;
+        const olderMapped = prepared.mappedMessages;
+        if (olderMapped.length === 0) {
+          return false;
+        }
+
+        onBeforeCommit?.();
+
+        paginationStateRef.current = {
+          ...paginationStateRef.current,
+          startIndex: olderWin.startIndex,
+          hasMoreOlder: Boolean(olderWin.hasMoreOlder),
+        };
+
+        if (olderPrefetchRef.current.key === cacheKey) {
+          olderPrefetchRef.current = {
+            key: '',
+            limit: 0,
+            promise: null,
+            data: null,
+          };
+        }
+
         setMessages((prev) => [...olderMapped, ...prev]);
         setChatMetaStats((prev) => ({
           ...prev,
@@ -577,20 +747,42 @@ export function useChatWorkspace({
             olderWin.olderHistoryRawTokens ?? olderWin.olderHistoryTokens ?? 0,
           ),
           elapsedMs: olderWin.elapsedMs || 0,
-          syncStatus: `Prepended #${olderWin.startIndex + 1}..${olderWin.endIndex} (${olderWin.elapsedMs} ms)`,
+          syncStatus: `Prepended #${olderWin.startIndex + 1}..${olderWin.endIndex} (${olderWin.elapsedMs || 0} ms)`,
         }));
+
+        if (olderWin.hasMoreOlder && olderWin.startIndex > 0) {
+          primeOlderMessagesPrefetch(
+            cardId,
+            chatFile,
+            olderWin.startIndex,
+            desiredLimit,
+          );
+        }
+        return true;
+      };
+
+      // Zero-latency path: the next older window is already warm in memory!
+      const cached = olderPrefetchRef.current;
+      if (cached.key === cacheKey && cached.data) {
+        return commitPreparedBatch(cached.data);
       }
-    } finally {
-      setLoadingChat(false);
-    }
-  }, [
-    selectedCardId,
-    activeChatFile,
-    chatMetaStats.hasMoreOlder,
-    chatMetaStats.startIndex,
-    loadingChat,
-    mapServerMsgToUi,
-  ]);
+
+      loadingOlderRef.current = true;
+      setLoadingOlderMessages(true);
+      try {
+        const entry =
+          cached.key === cacheKey && cached.promise
+            ? cached
+            : primeOlderMessagesPrefetch(cardId, chatFile, beforeIndex, desiredLimit);
+        const prepared = entry?.promise ? await entry.promise : entry?.data || null;
+        return commitPreparedBatch(prepared);
+      } finally {
+        loadingOlderRef.current = false;
+        setLoadingOlderMessages(false);
+      }
+    },
+    [primeOlderMessagesPrefetch],
+  );
 
   const handleBackToChat = useCallback(() => {
     runWithWorkspaceUnsavedGuard(() => {
@@ -1881,6 +2073,7 @@ export function useChatWorkspace({
 
         const targetCardId = selectedCardId;
         const applyBranchState = () => {
+          clearOlderPrefetch();
           loadedSessionRef.current = {
             cardId: targetCardId,
             chatFile: branched.fileName,
@@ -1927,6 +2120,21 @@ export function useChatWorkspace({
             elapsedMs: branched.elapsedMs || 0,
             syncStatus: `Created ${branched.fileName} up to msg #${mesIndex + 1} (${branched.elapsedMs || 0} ms)`,
           });
+          if (branched.hasMoreOlder && (branched.startIndex || 0) > 0) {
+            const warmEpoch = olderPrefetchEpochRef.current;
+            const tailLimit =
+              getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20;
+            setTimeout(() => {
+              if (olderPrefetchEpochRef.current === warmEpoch) {
+                primeOlderMessagesPrefetch(
+                  targetCardId,
+                  branched.fileName,
+                  branched.startIndex,
+                  tailLimit,
+                );
+              }
+            }, 0);
+          }
           patchCardChatSummary(
             targetCardId,
             deriveCardChatSummaryPatch({
@@ -1961,6 +2169,8 @@ export function useChatWorkspace({
       selectedCardId,
       activeChatFile,
       activeIntroIdx,
+      clearOlderPrefetch,
+      primeOlderMessagesPrefetch,
       mapServerMsgToUi,
       sessionPersonaHintRef,
       syncSessionPersona,
@@ -2506,6 +2716,7 @@ export function useChatWorkspace({
     chatMetaStats,
     setChatMetaStats,
     loadingChat,
+    loadingOlderMessages,
     chatBulkBusy,
     messages,
     setMessages,
