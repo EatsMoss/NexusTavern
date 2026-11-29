@@ -79,6 +79,7 @@ import {
   SettingsSubRow,
   PopoverSheet,
   ViewTransitionStage,
+  FloatingPortraitCard,
 } from '@ui/index.js';
 
 const LEFT_TOME_TABS = [
@@ -124,6 +125,7 @@ export function AtomsMoleculesShowcase() {
   const [contextTokens, setContextTokens] = useState(16384);
   const [favPinned, setFavPinned] = useState(true);
   const [demoCornerBox, setDemoCornerBox] = useState({ width: 224, height: 112 });
+  const [demoFloatingPortraitOpen, setDemoFloatingPortraitOpen] = useState(false);
   const [demoSelectedBgTile, setDemoSelectedBgTile] = useState('tavern');
   const [demoBgGradient, setDemoBgGradient] = useState(() => ({
     ...DEFAULT_BACKDROP_GRADIENT,
@@ -2371,11 +2373,50 @@ export function AtomsMoleculesShowcase() {
                 <span className="bb-caption-text" style={{ fontWeight: 600 }}>
                   Drag top-left grip (or double-click to reset)
                 </span>
-                <span className="bb-caption-text" style={{ fontFamily: 'var(--bb-font-mono)' }}>
-                  {demoCornerBox.width} × {demoCornerBox.height} px
+                  <span className="bb-caption-text" style={{ fontFamily: 'var(--bb-font-mono)' }}>
+                    {demoCornerBox.width} × {demoCornerBox.height} px
+                  </span>
+                </div>
+              </div>
+          </SettingsGroup>
+
+          <SettingsGroup
+            title="M3 FloatingPortraitCard (Draggable & Proportional Corner Resize)"
+            padded
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+              <FloatingPortraitCard
+                open
+                inline
+                defaultWidth={172}
+                alt="Demo Portrait"
+                fallbackText="NH"
+                src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='600' viewBox='0 0 400 600'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%232b3354'/><stop offset='55%' stop-color='%236575b3'/><stop offset='100%' stop-color='%231a1a24'/></linearGradient></defs><rect width='400' height='600' fill='url(%23g)'/><circle cx='200' cy='210' r='82' fill='rgba(255,255,255,0.14)'/><text x='200' y='520' fill='rgba(255,255,255,0.85)' font-family='serif' font-size='26' text-anchor='middle'>2:3 Portrait Card</text></svg>"
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span className="bb-caption-text">
+                  Test live free-floating overlay mode (drag anywhere on screen, resize bottom corners, close via ×):
                 </span>
+                <div>
+                  <Button
+                    variant="b1"
+                    size="sm"
+                    emphasis={demoFloatingPortraitOpen ? 'tonal' : 'filled'}
+                    icon={demoFloatingPortraitOpen ? 'close' : 'expand'}
+                    onClick={() => setDemoFloatingPortraitOpen((v) => !v)}
+                  >
+                    {demoFloatingPortraitOpen ? 'Close Floating Card' : 'Spawn Floating Portrait'}
+                  </Button>
+                </div>
               </div>
             </div>
+            <FloatingPortraitCard
+              open={demoFloatingPortraitOpen}
+              alt="Floating Demo Portrait"
+              fallbackText="NH"
+              onClose={() => setDemoFloatingPortraitOpen(false)}
+              src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='900' viewBox='0 0 600 900'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%232b3354'/><stop offset='55%' stop-color='%236575b3'/><stop offset='100%' stop-color='%231a1a24'/></linearGradient></defs><rect width='600' height='900' fill='url(%23g)'/><circle cx='300' cy='315' r='124' fill='rgba(255,255,255,0.16)'/><text x='300' y='780' fill='rgba(255,255,255,0.9)' font-family='serif' font-size='36' text-anchor='middle'>Nexus High</text></svg>"
+            />
           </SettingsGroup>
         </div>
       </FolderCard>

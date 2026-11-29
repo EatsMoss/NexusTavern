@@ -16,7 +16,10 @@ import {
   invalidateVerifiedThumbnailPath,
   shutdownThumbnailWorkers,
 } from '../server/services/thumbnails.js';
-import { toChatPortraitUrl } from '../src/core/cards/cardsApi.js';
+import {
+  toChatPortraitUrl,
+  toFullResPortraitUrl,
+} from '../src/core/cards/cardsApi.js';
 
 function createCheckerboardPng(width, height, hi = 240, lo = 20) {
   const ihdr = Buffer.alloc(13);
@@ -155,6 +158,21 @@ describe('thumbnails — smooth 2D Area-Averaging PNG downscaler, worker pool & 
     assert.equal(
       toChatPortraitUrl('/user-data/.nexustavern/portraits/Elowen/alt_1.png?auth=abc'),
       '/api/thumbnails/portrait/Elowen/alt_1.png?auth=abc&tv=3',
+    );
+  });
+
+  it('reverses 128px chat thumbnail URLs back to full-resolution /user-data/ portrait URLs', () => {
+    assert.equal(
+      toFullResPortraitUrl('/api/thumbnails/avatar/Elowen.png?v=123&size=chat&tv=3'),
+      '/user-data/characters/Elowen.png?v=123',
+    );
+    assert.equal(
+      toFullResPortraitUrl('/api/thumbnails/persona/User.png?size=chat&tv=3'),
+      '/user-data/User%20Avatars/User.png',
+    );
+    assert.equal(
+      toFullResPortraitUrl('/api/thumbnails/portrait/Elowen/alt_1.png?auth=abc&tv=3'),
+      '/user-data/.nexustavern/portraits/Elowen/alt_1.png?auth=abc',
     );
   });
 });

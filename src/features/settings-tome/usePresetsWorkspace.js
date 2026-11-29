@@ -5,6 +5,9 @@ import {
   readCachedPresetDraft,
   readCachedPresetDraftRecord,
   writeCachedPresetDraft,
+  readCachedPreAutoSwitchPresets,
+  writeCachedPreAutoSwitchPresets,
+  sanitizePreAutoSwitchPresets,
 } from '@core/session/sessionApi.js';
 import {
   serializeOpenaiComparable,
@@ -13,6 +16,7 @@ import {
   applyOpenaiPresetDraftToDiskPreset,
   resolveAuthoritativePresetDraft,
   evaluateScenarioPresetAutoSwitch,
+  resolveScenarioPresetSwitchAction,
 } from '@core/presets/presetDraftHelpers.js';
 import {
   fetchPresetsOverview,
@@ -126,6 +130,9 @@ export function usePresetsWorkspace({
   const [presetsBootDone, setPresetsBootDone] = useState(false);
   const bootCardBaselineRecordedRef = useRef(false);
   const lastAutoPresetCardRef = useRef('');
+  const preAutoSwitchPresetsRef = useRef(
+    readCachedPreAutoSwitchPresets() || { openai: '', textgen: '' },
+  );
   const [cleanOpenaiSnapshot, setCleanOpenaiSnapshot] = useState('');
   const [cleanTextgenSnapshot, setCleanTextgenSnapshot] = useState('');
   const [activeOpenaiDoc, setActiveOpenaiDoc] = useState(null);
@@ -163,6 +170,24 @@ export function usePresetsWorkspace({
         writeCachedPresetDraft(null, { updatedAtMs: clearTs });
         queueSessionPatch({ presetDraft: null }, { immediate });
       }
+    },
+    [queueSessionPatch],
+  );
+
+  const updatePreAutoSwitchPreset = useCallback(
+    (category, presetName) => {
+      if (category !== 'openai' && category !== 'textgen') return;
+      const cleanName = typeof presetName === 'string' ? presetName.trim() : '';
+      if ((preAutoSwitchPresetsRef.current?.[category] || '') === cleanName) {
+        return;
+      }
+      const nextMap = sanitizePreAutoSwitchPresets({
+        ...preAutoSwitchPresetsRef.current,
+        [category]: cleanName,
+      });
+      preAutoSwitchPresetsRef.current = nextMap;
+      writeCachedPreAutoSwitchPresets(nextMap);
+      queueSessionPatch({ preAutoSwitchPresets: nextMap }, { immediate: true });
     },
     [queueSessionPatch],
   );
@@ -210,6 +235,15 @@ export function usePresetsWorkspace({
       if (overview?.mainApi) setMainApi(overview.mainApi);
       if (overview?.activePresets) setActivePresets(overview.activePresets);
       if (hubRes?.ok) onHydrateApiHubRef.current?.(hubRes);
+
+      const localPreAuto = readCachedPreAutoSwitchPresets();
+      if (localPreAuto) {
+        preAutoSwitchPresetsRef.current = localPreAuto;
+      } else if (sessionRes?.preAutoSwitchPresets) {
+        const hydratedPreAuto = sanitizePreAutoSwitchPresets(sessionRes.preAutoSwitchPresets);
+        preAutoSwitchPresetsRef.current = hydratedPreAuto;
+        writeCachedPreAutoSwitchPresets(hydratedPreAuto);
+      }
 
       setOpenaiPresets(oaiRes?.presets || []);
       setTextgenPresets(tgRes?.presets || []);
@@ -322,8 +356,11 @@ export function usePresetsWorkspace({
   }, []);
 
   const handleSelectPreset = useCallback(
-    async (category, nextName) => {
+    async (category, nextName, options = {}) => {
       if (!nextName) return;
+      if (!options?.preserveAutoSwitchOrigin) {
+        updatePreAutoSwitchPreset(category, '');
+      }
       setActivePresets((prev) => ({ ...prev, [category]: nextName }));
       setLoadingPreset(true);
       try {
@@ -357,7 +394,7 @@ export function usePresetsWorkspace({
         setLoadingPreset(false);
       }
     },
-    [queueSessionPatch],
+    [queueSessionPatch, updatePreAutoSwitchPreset],
   );
 
   const handleRevertPreset = useCallback(
@@ -497,13 +534,16 @@ export function usePresetsWorkspace({
         const res = await renamePresetFile(category, oldName, newName);
         await refreshCategoryListState(category);
         if (res?.newName) {
+          if (preAutoSwitchPresetsRef.current?.[category] === oldName) {
+            updatePreAutoSwitchPreset(category, res.newName);
+          }
           setActivePresets((prev) => ({ ...prev, [category]: res.newName }));
           if (category === 'openai' && activeOpenaiDoc?.name === oldName) {
             setActiveOpenaiDoc((prev) => (prev ? { ...prev, name: res.newName } : prev));
           } else if (category === 'textgen' && activeTextgenDoc?.name === oldName) {
             setActiveTextgenDoc((prev) => (prev ? { ...prev, name: res.newName } : prev));
           } else {
-            await handleSelectPreset(category, res.newName);
+            await handleSelectPreset(category, res.newName, { preserveAutoSwitchOrigin: true });
           }
           setPresetStatusMsg(`Renamed "${oldName}" → "${res.newName}"`);
         }
@@ -511,7 +551,13 @@ export function usePresetsWorkspace({
         setPresetStatusMsg(`Rename failed: ${err.message}`);
       }
     },
-    [activeOpenaiDoc?.name, activeTextgenDoc?.name, refreshCategoryListState, handleSelectPreset],
+    [
+      activeOpenaiDoc?.name,
+      activeTextgenDoc?.name,
+      refreshCategoryListState,
+      handleSelectPreset,
+      updatePreAutoSwitchPreset,
+    ],
   );
 
   const handleDuplicatePreset = useCallback(
@@ -536,6 +582,9 @@ export function usePresetsWorkspace({
       if (!targetName) return;
       try {
         await removePresetFile(category, targetName);
+        if (preAutoSwitchPresetsRef.current?.[category] === targetName) {
+          updatePreAutoSwitchPreset(category, '');
+        }
         const listing = await refreshCategoryListState(category);
         const nextFallback = listing?.presets?.[0]?.name || '';
         if (nextFallback) await handleSelectPreset(category, nextFallback);
@@ -544,7 +593,7 @@ export function usePresetsWorkspace({
         setPresetStatusMsg(`Delete failed: ${err.message}`);
       }
     },
-    [refreshCategoryListState, handleSelectPreset],
+    [refreshCategoryListState, handleSelectPreset, updatePreAutoSwitchPreset],
   );
 
   const handleBulkDeletePresets = useCallback(
@@ -552,6 +601,9 @@ export function usePresetsWorkspace({
       if (!Array.isArray(names) || names.length === 0) return;
       try {
         const res = await bulkRemovePresetFiles(category, names);
+        if (names.includes(preAutoSwitchPresetsRef.current?.[category])) {
+          updatePreAutoSwitchPreset(category, '');
+        }
         const listing = await refreshCategoryListState(category);
         if (names.includes(activePresets[category])) {
           const nextFallback = listing?.presets?.[0]?.name || '';
@@ -564,7 +616,7 @@ export function usePresetsWorkspace({
         setPresetStatusMsg(`Bulk delete failed: ${err.message}`);
       }
     },
-    [activePresets, refreshCategoryListState, handleSelectPreset],
+    [activePresets, refreshCategoryListState, handleSelectPreset, updatePreAutoSwitchPreset],
   );
 
   const handleExportPreset = useCallback(async (category, name, includeConnection = false) => {
@@ -651,10 +703,23 @@ export function usePresetsWorkspace({
         activePresets[category] !== cleanPreset &&
         !isCurrentPresetDirty
       ) {
-        await handleSelectPreset(category, cleanPreset);
+        const originToRemember =
+          preAutoSwitchPresetsRef.current?.[category] || activePresets[category] || '';
+        updatePreAutoSwitchPreset(
+          category,
+          originToRemember === cleanPreset ? '' : originToRemember,
+        );
+        await handleSelectPreset(category, cleanPreset, { preserveAutoSwitchOrigin: true });
       }
     },
-    [selectedCardId, activePresets, isCurrentPresetDirty, handlePresetMetaPatch, handleSelectPreset],
+    [
+      selectedCardId,
+      activePresets,
+      isCurrentPresetDirty,
+      handlePresetMetaPatch,
+      handleSelectPreset,
+      updatePreAutoSwitchPreset,
+    ],
   );
 
   const handleUnbindAllCharactersFromPreset = useCallback(
@@ -668,7 +733,8 @@ export function usePresetsWorkspace({
     [handlePresetMetaPatch],
   );
 
-  // Auto-activate character-bound preset ONLY when the user switches scenarios after initial boot
+  // Auto-activate character-bound preset when entering a bound scenario, and restore
+  // the pre-auto-switch preset when exiting back to an unbound scenario
   useEffect(() => {
     const transition = evaluateScenarioPresetAutoSwitch({
       presetsBootDone,
@@ -688,12 +754,23 @@ export function usePresetsWorkspace({
 
     const activeCategory = mainApi === 'openai' ? 'openai' : 'textgen';
     const bindings = presetCategoryMeta[activeCategory]?.characterBindings || {};
-    const boundPreset = resolveCharacterBoundPreset(bindings, selectedCardId);
-    if (!boundPreset) return;
-
+    const boundPreset = selectedCardId
+      ? resolveCharacterBoundPreset(bindings, selectedCardId)
+      : '';
     const list = activeCategory === 'openai' ? openaiPresets : textgenPresets;
-    const exists = list.some((p) => p.name === boundPreset);
-    if (!exists || activePresets[activeCategory] === boundPreset) {
+    const currentPreAuto = preAutoSwitchPresetsRef.current?.[activeCategory] || '';
+
+    const action = resolveScenarioPresetSwitchAction({
+      boundPreset,
+      currentPreset: activePresets[activeCategory],
+      preAutoSwitchPreset: currentPreAuto,
+      availablePresets: list,
+    });
+
+    if (!action.targetPreset) {
+      if (action.nextPreAutoSwitchPreset !== currentPreAuto) {
+        updatePreAutoSwitchPreset(activeCategory, action.nextPreAutoSwitchPreset);
+      }
       return;
     }
 
@@ -701,12 +778,18 @@ export function usePresetsWorkspace({
       pushToast({
         variant: 'info',
         icon: 'sliders',
-        message: `Kept unsaved preset draft (bound preset "${boundPreset}" was not auto-applied)`,
+        message:
+          action.mode === 'restore-previous'
+            ? `Kept unsaved preset draft ("${action.targetPreset}" was not auto-restored)`
+            : `Kept unsaved preset draft (bound preset "${action.targetPreset}" was not auto-applied)`,
       });
       return;
     }
 
-    handleSelectPreset(activeCategory, boundPreset);
+    updatePreAutoSwitchPreset(activeCategory, action.nextPreAutoSwitchPreset);
+    handleSelectPreset(activeCategory, action.targetPreset, {
+      preserveAutoSwitchOrigin: true,
+    });
   }, [
     presetsBootDone,
     loadingCards,
@@ -718,6 +801,7 @@ export function usePresetsWorkspace({
     activePresets,
     isCurrentPresetDirty,
     handleSelectPreset,
+    updatePreAutoSwitchPreset,
     pushToast,
   ]);
 

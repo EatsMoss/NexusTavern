@@ -1,0 +1,185 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — FLOATING PORTRAIT CARD MOLECULE (M3 EDGE-TO-EDGE)
+   Draggable, aspect-locked corner-resizable floating portrait viewer.
+   ========================================================================== */
+
+.bb-floating-portrait {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2600;
+  box-sizing: border-box;
+  border-radius: var(--md-sys-shape-corner-md, 16px);
+  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  background: var(--bb-sheet-bg, var(--md-sys-color-surface-container-high));
+  box-shadow:
+    inset 0 0 0 1px var(--bb-portrait-card-inner-ring, rgba(255, 255, 255, 0.06)),
+    var(--md-sys-elevation-4);
+  user-select: none;
+  touch-action: none;
+  will-change: transform;
+  animation: bb-floating-portrait-enter var(--md-sys-motion-duration-short, 160ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+.bb-floating-portrait--inline {
+  position: relative;
+  z-index: 2;
+  transform: none !important;
+}
+
+@keyframes bb-floating-portrait-enter {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-floating-portrait {
+    animation: none;
+  }
+}
+
+.bb-floating-portrait__frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
+}
+
+.bb-floating-portrait.is-dragging .bb-floating-portrait__frame {
+  cursor: grabbing;
+}
+
+.bb-floating-portrait__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.bb-floating-portrait__fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--bb-font-heading);
+  font-size: var(--bb-display-size, 24px);
+  font-weight: 700;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  pointer-events: none;
+}
+
+/* --- Subtle M3 Close Button (`top-right`) --- */
+.bb-floating-portrait__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 7;
+  width: var(--bb-control-height-sm, 28px);
+  height: var(--bb-control-height-sm, 28px);
+  padding: 0;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1px solid var(--bb-portrait-overlay-border, rgba(255, 255, 255, 0.14));
+  background: var(--bb-portrait-overlay-bg, rgba(14, 14, 19, 0.74));
+  color: var(--bb-portrait-overlay-ink, #f4f4fa);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.94);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.bb-floating-portrait:hover .bb-floating-portrait__close,
+.bb-floating-portrait:focus-within .bb-floating-portrait__close,
+.bb-floating-portrait.is-dragging .bb-floating-portrait__close,
+.bb-floating-portrait__close:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.bb-floating-portrait__close:hover {
+  background: var(--bb-portrait-overlay-hover-bg, rgba(26, 26, 36, 0.92));
+  color: var(--bb-portrait-overlay-ink-bright, #ffffff);
+}
+
+.bb-floating-portrait__close:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+/* --- Corner Resize Grips above artwork --- */
+.bb-floating-portrait .bb-corner-resize-handle {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  color: var(--bb-portrait-overlay-ink, #f4f4fa);
+  opacity: 0;
+}
+
+.bb-floating-portrait .bb-corner-resize-handle--bottom-right {
+  bottom: 4px;
+  right: 4px;
+}
+
+.bb-floating-portrait .bb-corner-resize-handle--bottom-left {
+  bottom: 4px;
+  left: 4px;
+}
+
+.bb-floating-portrait:hover .bb-corner-resize-handle,
+.bb-floating-portrait:focus-within .bb-corner-resize-handle,
+.bb-floating-portrait .bb-corner-resize-handle.is-dragging,
+.bb-floating-portrait .bb-corner-resize-handle:focus-visible {
+  opacity: 0.92;
+  background: var(--bb-portrait-overlay-bg, rgba(14, 14, 19, 0.74));
+}
+
+.bb-floating-portrait .bb-corner-resize-handle:hover,
+.bb-floating-portrait .bb-corner-resize-handle.is-dragging {
+  opacity: 1;
+  background: var(--bb-portrait-overlay-hover-bg, rgba(26, 26, 36, 0.92));
+  color: var(--bb-portrait-overlay-ink-bright, #ffffff);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .bb-floating-portrait__close {
+    opacity: 1;
+    transform: scale(1);
+    width: 34px;
+    height: 34px;
+  }
+
+  .bb-floating-portrait .bb-corner-resize-handle {
+    opacity: 0.92;
+    width: 28px;
+    height: 28px;
+    background: var(--bb-portrait-overlay-bg, rgba(14, 14, 19, 0.74));
+  }
+}
+
+body.bb-floating-portrait-dragging {
+  user-select: none !important;
+  cursor: grabbing !important;
+}

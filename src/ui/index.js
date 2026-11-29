@@ -105,6 +105,7 @@ export {
   FloatingPaletteReadout,
 } from './molecules/FloatingPalette/FloatingPalette.jsx';
 export { TimelineMinimap } from './molecules/TimelineMinimap/TimelineMinimap.jsx';
+export { FloatingPortraitCard } from './molecules/FloatingPortraitCard/FloatingPortraitCard.jsx';
 export { RegexPatternInput } from './molecules/RegexPatternInput/RegexPatternInput.jsx';
 export { YamlCodeField } from './molecules/YamlCodeField/YamlCodeField.jsx';
 export { ColorField } from './molecules/ColorField/ColorField.jsx';

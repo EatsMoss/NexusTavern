@@ -116,6 +116,7 @@ function ChatMessageCardInner({
   multiSelected = false,
   onEnterMultiSelect,
   onToggleMultiSelect,
+  onInspectPortrait,
   recapCompressDepth = null,
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -398,6 +399,46 @@ function ChatMessageCardInner({
   const avatarFallback = isUser
     ? String(senderLabel || userName || 'ME').trim().slice(0, 2).toUpperCase() || 'ME'
     : charInitials || (charName || 'CH').slice(0, 2).toUpperCase();
+  const canInspectPortrait = Boolean(
+    avatarSrc && onInspectPortrait && !multiSelectActive,
+  );
+
+  const handleAvatarClick = (e) => {
+    if (!canInspectPortrait) return;
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    onInspectPortrait({
+      src: avatarSrc,
+      alt: senderLabel,
+      fallbackText: avatarFallback,
+      anchorRect: {
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+      },
+    });
+  };
+
+  const handleAvatarKeyDown = (e) => {
+    if (!canInspectPortrait) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = e.currentTarget.getBoundingClientRect();
+      onInspectPortrait({
+        src: avatarSrc,
+        alt: senderLabel,
+        fallbackText: avatarFallback,
+        anchorRect: {
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+        },
+      });
+    }
+  };
 
   const totalSwipes = Math.max(1, Number(message.swipeCount ?? 1));
   const currentSwipeIdx = Math.max(
@@ -774,7 +815,19 @@ function ChatMessageCardInner({
       onTouchCancel={resetTouchDrag}
     >
       <div className="bb-chat-msg-card__avatar-rail">
-        <div className="bb-chat-msg-card__avatar">
+        <div
+          className={[
+            'bb-chat-msg-card__avatar',
+            canInspectPortrait ? 'bb-chat-msg-card__avatar--interactive' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          role={canInspectPortrait ? 'button' : undefined}
+          tabIndex={canInspectPortrait ? 0 : undefined}
+          aria-label={canInspectPortrait ? `Open ${senderLabel} portrait` : undefined}
+          onClick={canInspectPortrait ? handleAvatarClick : undefined}
+          onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
+        >
           <SafeImage
             src={avatarSrc}
             alt={senderLabel}
@@ -791,7 +844,20 @@ function ChatMessageCardInner({
       <div className="bb-chat-msg-card__content">
         <header className="bb-chat-msg-card__header">
           <div className="bb-chat-msg-card__sender-wrap">
-            <span className="bb-chat-msg-card__inline-avatar" aria-hidden="true">
+            <span
+              className={[
+                'bb-chat-msg-card__inline-avatar',
+                canInspectPortrait ? 'bb-chat-msg-card__inline-avatar--interactive' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              role={canInspectPortrait ? 'button' : undefined}
+              tabIndex={canInspectPortrait ? 0 : undefined}
+              aria-label={canInspectPortrait ? `Open ${senderLabel} portrait` : undefined}
+              aria-hidden={canInspectPortrait ? undefined : 'true'}
+              onClick={canInspectPortrait ? handleAvatarClick : undefined}
+              onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
+            >
               <SafeImage
                 src={avatarSrc}
                 alt=""
@@ -1349,7 +1415,8 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.onCreateBranch === next.onCreateBranch &&
     prev.onReturnToParentChat === next.onReturnToParentChat &&
     prev.onEnterMultiSelect === next.onEnterMultiSelect &&
-    prev.onToggleMultiSelect === next.onToggleMultiSelect
+    prev.onToggleMultiSelect === next.onToggleMultiSelect &&
+    prev.onInspectPortrait === next.onInspectPortrait
   );
 }
 

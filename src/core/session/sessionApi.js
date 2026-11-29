@@ -4,6 +4,7 @@ const LAST_CHAT_STORAGE_KEY = 'nexustavern_last_chat_v1';
 const LAST_CHATS_MAP_STORAGE_KEY = 'nexustavern_last_chats_map_v1';
 const UI_STATE_STORAGE_KEY = 'nexustavern_ui_session_v1';
 const PRESET_DRAFT_STORAGE_KEY = 'nexustavern_preset_draft_v1';
+const PRE_AUTO_PRESETS_STORAGE_KEY = 'nexustavern_pre_auto_presets_v1';
 const ONBOARDING_DISMISSED_KEY = 'nexustavern_onboarding_dismissed_v1';
 
 const VALID_LEFT_TABS = new Set(['characters', 'chats', 'worldinfo', 'usersettings']);
@@ -261,6 +262,35 @@ export function pickNewestSessionSlice(localSlice, serverSlice) {
   return localSlice || serverSlice || null;
 }
 
+export function sanitizePreAutoSwitchPresets(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return {
+    openai: typeof src.openai === 'string' ? src.openai.trim() : '',
+    textgen: typeof src.textgen === 'string' ? src.textgen.trim() : '',
+  };
+}
+
+export function readCachedPreAutoSwitchPresets() {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(PRE_AUTO_PRESETS_STORAGE_KEY);
+    return raw ? sanitizePreAutoSwitchPresets(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedPreAutoSwitchPresets(map) {
+  const normalized = sanitizePreAutoSwitchPresets(map);
+  if (typeof localStorage === 'undefined') return normalized;
+  try {
+    localStorage.setItem(PRE_AUTO_PRESETS_STORAGE_KEY, JSON.stringify(normalized));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return normalized;
+}
+
 export function readCachedOnboardingDismissed() {
   if (typeof localStorage === 'undefined') return false;
   try {
@@ -306,6 +336,7 @@ export async function fetchSession() {
     uiState: sanitizeUiState(session?.uiState),
     presetDraft: session?.presetDraft || null,
     presetDraftUpdatedAtMs: Number(session?.presetDraftUpdatedAtMs) || 0,
+    preAutoSwitchPresets: sanitizePreAutoSwitchPresets(session?.preAutoSwitchPresets),
     onboardingDismissed: Boolean(session?.onboardingDismissed),
   };
 }

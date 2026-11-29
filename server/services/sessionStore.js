@@ -32,6 +32,7 @@ function createDefaultSession() {
     uiState: null,
     presetDraft: null,
     presetDraftUpdatedAtMs: 0,
+    preAutoSwitchPresets: { openai: '', textgen: '' },
     onboardingDismissed: false,
     updatedAt: new Date().toISOString(),
   };
@@ -148,6 +149,14 @@ function normalizePresetDraft(raw) {
   };
 }
 
+function normalizePreAutoSwitchPresets(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return {
+    openai: typeof src.openai === 'string' ? src.openai.trim() : '',
+    textgen: typeof src.textgen === 'string' ? src.textgen.trim() : '',
+  };
+}
+
 function normalizeSession(raw) {
   const base = createDefaultSession();
   if (!raw || typeof raw !== 'object') return base;
@@ -164,6 +173,7 @@ function normalizeSession(raw) {
       rawDraftTs,
       Number(normalizedPresetDraft?.updatedAtMs) || 0,
     ),
+    preAutoSwitchPresets: normalizePreAutoSwitchPresets(raw.preAutoSwitchPresets),
     onboardingDismissed: Boolean(raw.onboardingDismissed),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : base.updatedAt,
   };
@@ -227,6 +237,26 @@ export async function saveSession(patch = {}) {
       nextRaw.presetDraft = patch.presetDraft;
       const explicitTs = Number(patch.presetDraft?.updatedAtMs) || 0;
       nextRaw.presetDraftUpdatedAtMs = explicitTs || Date.now();
+    }
+    if ('preAutoSwitchPresets' in patch) {
+      nextRaw.preAutoSwitchPresets = {
+        ...normalizePreAutoSwitchPresets(current.preAutoSwitchPresets),
+        ...normalizePreAutoSwitchPresets(patch.preAutoSwitchPresets),
+      };
+      if (patch.preAutoSwitchPresets && typeof patch.preAutoSwitchPresets === 'object') {
+        if ('openai' in patch.preAutoSwitchPresets) {
+          nextRaw.preAutoSwitchPresets.openai =
+            typeof patch.preAutoSwitchPresets.openai === 'string'
+              ? patch.preAutoSwitchPresets.openai.trim()
+              : '';
+        }
+        if ('textgen' in patch.preAutoSwitchPresets) {
+          nextRaw.preAutoSwitchPresets.textgen =
+            typeof patch.preAutoSwitchPresets.textgen === 'string'
+              ? patch.preAutoSwitchPresets.textgen.trim()
+              : '';
+        }
+      }
     }
     if ('onboardingDismissed' in patch) {
       nextRaw.onboardingDismissed = Boolean(patch.onboardingDismissed);

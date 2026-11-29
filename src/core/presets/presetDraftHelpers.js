@@ -218,11 +218,19 @@ export function evaluateScenarioPresetAutoSwitch({
     };
   }
 
-  if (!cleanSelected || isDemoCard || cleanSelected === lastCardId) {
+  if (isDemoCard || cleanSelected === lastCardId) {
     return {
       shouldApplyBoundPreset: false,
       nextBootBaselineRecorded: true,
-      nextLastCardId: cleanSelected || lastCardId,
+      nextLastCardId: cleanSelected === '' ? '' : cleanSelected || lastCardId,
+    };
+  }
+
+  if (!cleanSelected && !lastCardId) {
+    return {
+      shouldApplyBoundPreset: false,
+      nextBootBaselineRecorded: true,
+      nextLastCardId: '',
     };
   }
 
@@ -230,5 +238,77 @@ export function evaluateScenarioPresetAutoSwitch({
     shouldApplyBoundPreset: true,
     nextBootBaselineRecorded: true,
     nextLastCardId: cleanSelected,
+  };
+}
+
+/**
+ * Resolves the target preset and next `preAutoSwitchPreset` origin when transitioning
+ * between scenarios:
+ * - Entering a scenario with a bound preset remembers `currentPreset` (unless an earlier
+ *   origin is already tracked across chained bound scenarios) and switches to `boundPreset`.
+ * - Leaving a bound scenario for an unbound scenario (or empty selection) restores
+ *   `preAutoSwitchPreset` and clears the tracked origin.
+ */
+export function resolveScenarioPresetSwitchAction({
+  boundPreset = '',
+  currentPreset = '',
+  preAutoSwitchPreset = '',
+  availablePresets = [],
+} = {}) {
+  const cleanBound = String(boundPreset || '').trim();
+  const cleanCurrent = String(currentPreset || '').trim();
+  const cleanPreAuto = String(preAutoSwitchPreset || '').trim();
+
+  const nameSet = new Set(
+    (Array.isArray(availablePresets) ? availablePresets : [])
+      .map((item) => (typeof item === 'string' ? item.trim() : String(item?.name || '').trim()))
+      .filter(Boolean),
+  );
+
+  if (cleanBound) {
+    if (!nameSet.has(cleanBound)) {
+      return {
+        targetPreset: '',
+        nextPreAutoSwitchPreset: cleanPreAuto,
+        mode: 'none',
+      };
+    }
+
+    if (cleanBound === cleanCurrent) {
+      return {
+        targetPreset: '',
+        nextPreAutoSwitchPreset: cleanPreAuto === cleanBound ? '' : cleanPreAuto,
+        mode: 'none',
+      };
+    }
+
+    const originToRemember = cleanPreAuto || cleanCurrent;
+    return {
+      targetPreset: cleanBound,
+      nextPreAutoSwitchPreset: originToRemember === cleanBound ? '' : originToRemember,
+      mode: 'apply-bound',
+    };
+  }
+
+  if (!cleanPreAuto) {
+    return {
+      targetPreset: '',
+      nextPreAutoSwitchPreset: '',
+      mode: 'none',
+    };
+  }
+
+  if (!nameSet.has(cleanPreAuto) || cleanPreAuto === cleanCurrent) {
+    return {
+      targetPreset: '',
+      nextPreAutoSwitchPreset: '',
+      mode: 'none',
+    };
+  }
+
+  return {
+    targetPreset: cleanPreAuto,
+    nextPreAutoSwitchPreset: '',
+    mode: 'restore-previous',
   };
 }

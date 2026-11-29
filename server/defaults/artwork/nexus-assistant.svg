@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200" viewBox="0 0 800 1200">
+  <defs>
+    <linearGradient id="bgSpace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0d17" />
+      <stop offset="48%" stop-color="#121628" />
+      <stop offset="100%" stop-color="#0d101d" />
+    </linearGradient>
+    <radialGradient id="milkyCore" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#47538a" stop-opacity="0.34" />
+      <stop offset="45%" stop-color="#2c355c" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#121628" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="nebulaWarm" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6b5b95" stop-opacity="0.22" />
+      <stop offset="60%" stop-color="#3c3766" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#121628" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="nebulaCool" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3f628d" stop-opacity="0.20" />
+      <stop offset="65%" stop-color="#223554" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#121628" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="centerHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#8b9be0" stop-opacity="0.24" />
+      <stop offset="55%" stop-color="#4e5b94" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#121628" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="logoFill" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#eaeeff" />
+      <stop offset="55%" stop-color="#cfd7f8" />
+      <stop offset="100%" stop-color="#aebae8" />
+    </linearGradient>
+    <filter id="softBlur" filterUnits="userSpaceOnUse" x="-500" y="-200" width="1800" height="1600">
+      <feGaussianBlur stdDeviation="46" />
+    </filter>
+    <filter id="dustBlur" filterUnits="userSpaceOnUse" x="-500" y="-200" width="1800" height="1600">
+      <feGaussianBlur stdDeviation="18" />
+    </filter>
+    <filter id="logoGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="16" flood-color="#070912" flood-opacity="0.55" />
+      <feDropShadow dx="0" dy="0" stdDeviation="12" flood-color="#8596e6" flood-opacity="0.28" />
+    </filter>
+  </defs>
+
+  <rect width="800" height="1200" fill="url(#bgSpace)" />
+
+  <g transform="rotate(-34 400 600)">
+    <ellipse cx="400" cy="600" rx="760" ry="220" fill="url(#milkyCore)" filter="url(#softBlur)" />
+    <ellipse cx="290" cy="565" rx="500" ry="130" fill="url(#nebulaWarm)" filter="url(#softBlur)" />
+    <ellipse cx="520" cy="635" rx="520" ry="135" fill="url(#nebulaCool)" filter="url(#softBlur)" />
+    <ellipse cx="400" cy="600" rx="620" ry="68" fill="#7c8ee0" fill-opacity="0.08" filter="url(#softBlur)" />
+    <path d="M-220 598 Q160 562 410 612 T1020 584" fill="none" stroke="#0b0e1b" stroke-width="58" stroke-opacity="0.34" filter="url(#softBlur)" />
+  </g>
+
+  <g fill="#cfd8ff">
+    <circle cx="92" cy="134" r="1.1" opacity="0.28" />
+    <circle cx="168" cy="88" r="1.5" opacity="0.35" />
+    <circle cx="274" cy="176" r="0.9" opacity="0.22" />
+    <circle cx="386" cy="112" r="1.3" opacity="0.30" />
+    <circle cx="518" cy="158" r="1.0" opacity="0.24" />
+    <circle cx="642" cy="96" r="1.8" opacity="0.42" />
+    <circle cx="718" cy="184" r="1.2" opacity="0.32" />
+    <circle cx="748" cy="268" r="1.5" opacity="0.36" />
+    <circle cx="668" cy="294" r="1.0" opacity="0.28" />
+    <circle cx="592" cy="242" r="1.3" opacity="0.34" />
+    <circle cx="546" cy="346" r="1.7" opacity="0.38" />
+    <circle cx="624" cy="388" r="1.0" opacity="0.25" />
+    <circle cx="708" cy="432" r="1.2" opacity="0.26" />
+    <circle cx="132" cy="312" r="1.3" opacity="0.25" />
+    <circle cx="228" cy="284" r="0.9" opacity="0.20" />
+    <circle cx="316" cy="368" r="1.1" opacity="0.26" />
+    <circle cx="84" cy="486" r="1.4" opacity="0.28" />
+    <circle cx="186" cy="542" r="1.0" opacity="0.22" />
+    <circle cx="246" cy="648" r="1.5" opacity="0.34" />
+    <circle cx="164" cy="726" r="1.7" opacity="0.38" />
+    <circle cx="96" cy="812" r="1.2" opacity="0.32" />
+    <circle cx="64" cy="918" r="1.5" opacity="0.36" />
+    <circle cx="148" cy="964" r="1.1" opacity="0.30" />
+    <circle cx="234" cy="882" r="1.3" opacity="0.32" />
+    <circle cx="312" cy="796" r="1.0" opacity="0.25" />
+    <circle cx="484" cy="792" r="1.2" opacity="0.26" />
+    <circle cx="578" cy="714" r="1.0" opacity="0.22" />
+    <circle cx="688" cy="662" r="1.4" opacity="0.28" />
+    <circle cx="734" cy="788" r="1.1" opacity="0.24" />
+    <circle cx="646" cy="896" r="1.5" opacity="0.30" />
+    <circle cx="534" cy="968" r="1.0" opacity="0.22" />
+    <circle cx="418" cy="1034" r="1.3" opacity="0.28" />
+    <circle cx="288" cy="1076" r="1.1" opacity="0.25" />
+    <circle cx="176" cy="1118" r="1.6" opacity="0.33" />
+    <circle cx="618" cy="1088" r="1.2" opacity="0.26" />
+    <circle cx="712" cy="1024" r="0.9" opacity="0.20" />
+    <circle cx="608" cy="312" r="0.9" opacity="0.38" />
+    <circle cx="562" cy="378" r="1.1" opacity="0.40" />
+    <circle cx="508" cy="422" r="0.8" opacity="0.34" />
+    <circle cx="302" cy="712" r="0.9" opacity="0.36" />
+    <circle cx="258" cy="762" r="1.2" opacity="0.40" />
+    <circle cx="204" cy="828" r="0.8" opacity="0.35" />
+    <circle cx="142" cy="868" r="1.0" opacity="0.38" />
+  </g>
+
+  <circle cx="400" cy="600" r="240" fill="url(#centerHalo)" />
+
+  <g transform="translate(240.28, 440.28) scale(0.44)" filter="url(#logoGlow)">
+    <g transform="translate(0, 726) scale(0.1, -0.1)" fill="url(#logoFill)">
+      <path d="M2510 6192 c384 -68 603 -137 905 -287 511 -253 881 -600 1099 -1029 166 -328 217 -655 150 -968 l-17 -76 -76 26 c-86 30 -75 11 -106 185 -72 402 -383 746 -837 926 -354 139 -774 109 -1158 -84 -422 -212 -800 -651 -1016 -1180 l-33 -80 -4 1020 c-4 1101 -2 1072 -58 1220 -38 102 -102 185 -169 220 -50 26 -66 81 -33 117 17 19 38 19 623 15 569 -3 612 -5 730 -25z m3590 8 c26 -26 25 -66 -2 -90 -13 -11 -47 -41 -76 -67 -63 -55 -101 -120 -135 -229 -38 -119 -47 -238 -47 -601 0 -624 -60 -996 -227 -1408 -250 -617 -698 -1051 -1220 -1182 -97 -25 -126 -28 -283 -28 -159 0 -204 5 -302 31 -15 4 -14 13 11 86 l28 82 96 17 c310 55 559 218 777 509 115 154 197 339 243 550 20 92 21 130 26 1145 7 1150 3 1082 65 1148 53 56 51 56 559 57 454 0 468 -1 487 -20z m-2717 -1474 c37 -7 70 -16 73 -19 7 -7 -46 -167 -55 -167 -30 0 -150 -25 -206 -42 -191 -58 -342 -153 -500 -312 -247 -248 -384 -537 -425 -891 -6 -55 -10 -454 -10 -1034 0 -716 -3 -954 -12 -985 -17 -56 -74 -110 -131 -124 -65 -17 -906 -17 -942 0 -14 6 -28 21 -31 34 -12 46 0 67 65 113 75 54 121 116 150 203 49 147 52 181 61 658 9 464 14 530 59 782 56 308 131 531 263 792 258 505 663 858 1112 971 181 45 362 53 529 21z m326 -276 c39 -107 97 -267 130 -355 l58 -160 214 -78 c415 -150 520 -190 516 -193 -2 -2 -165 -63 -363 -135 -197 -72 -361 -135 -364 -139 -3 -4 -63 -170 -135 -369 -71 -198 -133 -361 -136 -361 -6 0 -26 53 -179 475 -50 137 -94 253 -99 258 -7 7 -359 140 -609 229 -62 22 -110 44 -105 48 4 5 112 45 238 90 127 45 287 102 357 127 l126 45 100 277 c55 152 115 318 133 369 19 51 36 87 40 80 4 -7 39 -101 78 -208z m2158 -2825 c42 -181 89 -265 183 -325 78 -50 93 -100 43 -140 l-28 -22 -520 5 c-536 6 -594 9 -852 52 -670 112 -1314 460 -1695 914 -283 338 -429 694 -430 1051 -1 116 17 268 37 327 3 10 25 5 82 -15 l78 -28 7 -72 c48 -474 462 -908 997 -1043 538 -137 1090 47 1533 510 215 224 367 462 489 765 l44 108 6 -998 c5 -965 6 -1002 26 -1089z" />
+    </g>
+  </g>
+</svg>

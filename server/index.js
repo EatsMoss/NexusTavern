@@ -26,6 +26,7 @@ import {
   DIST_DIR,
   ensureUserDirectories,
 } from './utils/paths.js';
+import { ensureCleanLaunchDefaults } from './services/defaultWorkspaceSeeder.js';
 
 function openBrowser(url) {
   const platform = process.platform;
@@ -125,6 +126,7 @@ function isAllowedOrigin(rawOrigin, req = null) {
 }
 
 ensureUserDirectories();
+ensureCleanLaunchDefaults();
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;

@@ -7,6 +7,7 @@ import {
   applyOpenaiPresetDraftToDiskPreset,
   resolveAuthoritativePresetDraft,
   evaluateScenarioPresetAutoSwitch,
+  resolveScenarioPresetSwitchAction,
 } from '../src/core/presets/presetDraftHelpers.js';
 import { applyEditedPromptToOrdered } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
 import { resolveActivePresetFromList } from '../server/services/presetStore.js';
@@ -207,5 +208,77 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     });
     assert.equal(step.shouldApplyBoundPreset, true);
     assert.equal(step.nextLastCardId, 'Alice.png');
+
+    // 6. Active scenario is cleared (e.g. deleted) -> evaluates transition to restore previous preset
+    step = evaluateScenarioPresetAutoSwitch({
+      presetsBootDone: true,
+      loadingCards: false,
+      bootBaselineRecorded: step.nextBootBaselineRecorded,
+      lastCardId: step.nextLastCardId,
+      selectedCardId: '',
+    });
+    assert.equal(step.shouldApplyBoundPreset, true);
+    assert.equal(step.nextLastCardId, '');
+  });
+
+  await t.test('resolveScenarioPresetSwitchAction — restores previous preset on exit from bound character & across chained bindings', () => {
+    const presets = [
+      { name: 'NexusTavern - Base RP' },
+      { name: 'NexusTavern - Base Assistant' },
+      { name: 'SciFi Custom' },
+    ];
+
+    // 1. Default RP preset active on Nexus High; user enters Nexus Assistant (bound to Base Assistant)
+    const enterAssistant = resolveScenarioPresetSwitchAction({
+      boundPreset: 'NexusTavern - Base Assistant',
+      currentPreset: 'NexusTavern - Base RP',
+      preAutoSwitchPreset: '',
+      availablePresets: presets,
+    });
+    assert.deepEqual(enterAssistant, {
+      targetPreset: 'NexusTavern - Base Assistant',
+      nextPreAutoSwitchPreset: 'NexusTavern - Base RP',
+      mode: 'apply-bound',
+    });
+
+    // 2. From Nexus Assistant, user jumps directly to another bound card (SciFi Custom)
+    //    Origin must stay 'NexusTavern - Base RP' instead of being overwritten by 'NexusTavern Base Assistant'
+    const enterSecondBound = resolveScenarioPresetSwitchAction({
+      boundPreset: 'SciFi Custom',
+      currentPreset: enterAssistant.targetPreset,
+      preAutoSwitchPreset: enterAssistant.nextPreAutoSwitchPreset,
+      availablePresets: presets,
+    });
+    assert.deepEqual(enterSecondBound, {
+      targetPreset: 'SciFi Custom',
+      nextPreAutoSwitchPreset: 'NexusTavern - Base RP',
+      mode: 'apply-bound',
+    });
+
+    // 3. User exits to an unbound scenario (e.g. Nexus High) -> restores 'NexusTavern - Base RP'
+    const exitToUnbound = resolveScenarioPresetSwitchAction({
+      boundPreset: '',
+      currentPreset: enterSecondBound.targetPreset,
+      preAutoSwitchPreset: enterSecondBound.nextPreAutoSwitchPreset,
+      availablePresets: presets,
+    });
+    assert.deepEqual(exitToUnbound, {
+      targetPreset: 'NexusTavern - Base RP',
+      nextPreAutoSwitchPreset: '',
+      mode: 'restore-previous',
+    });
+
+    // 4. Switching between two unbound scenarios does nothing
+    const unboundToUnbound = resolveScenarioPresetSwitchAction({
+      boundPreset: '',
+      currentPreset: 'NexusTavern - Base RP',
+      preAutoSwitchPreset: '',
+      availablePresets: presets,
+    });
+    assert.deepEqual(unboundToUnbound, {
+      targetPreset: '',
+      nextPreAutoSwitchPreset: '',
+      mode: 'none',
+    });
   });
 });

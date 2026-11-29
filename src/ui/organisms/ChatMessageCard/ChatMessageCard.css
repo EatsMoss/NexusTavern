@@ -100,6 +100,17 @@
     transform var(--md-sys-motion-duration-medium, 250ms) var(--md-sys-motion-easing-standard, ease);
 }
 
+.bb-chat-msg-card__avatar--interactive,
+.bb-chat-msg-card__inline-avatar--interactive {
+  cursor: pointer;
+}
+
+.bb-chat-msg-card__avatar--interactive:focus-visible,
+.bb-chat-msg-card__inline-avatar--interactive:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
 /* Slow gentle floating animation on the last message's portrait,
    using strictly GPU-composited translate3d + neutral elevation shadow */
 .bb-chat-msg-card--last .bb-chat-msg-card__avatar {

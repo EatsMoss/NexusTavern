@@ -23,6 +23,8 @@ export function CornerResizeHandle({
   maxWidth = 560,
   minHeight = 78,
   maxHeight = 420,
+  aspectRatio = null,
+  onResizeStart,
   onResize,
   onResizeEnd,
   onReset,
@@ -49,6 +51,8 @@ export function CornerResizeHandle({
     maxWidth,
     minHeight,
     maxHeight,
+    aspectRatio,
+    onResizeStart,
     onResize,
     onResizeEnd,
     onReset,
@@ -94,6 +98,11 @@ export function CornerResizeHandle({
 
     setDragging(true);
     document.body.classList.add('bb-corner-resize-dragging');
+    latestRef.current.onResizeStart?.({
+      corner: latestRef.current.corner,
+      width: initialW,
+      height: initialH,
+    });
 
     const onPointerMove = (moveEvt) => {
       if (moveEvt.pointerId !== pointerId) return;
@@ -116,6 +125,7 @@ export function CornerResizeHandle({
         maxWidth: cur.maxWidth,
         minHeight: cur.minHeight,
         maxHeight: cur.maxHeight,
+        aspectRatio: cur.aspectRatio,
       });
 
       lastSize = next;
@@ -204,6 +214,7 @@ export function CornerResizeHandle({
       maxWidth: cur.maxWidth,
       minHeight: cur.minHeight,
       maxHeight: cur.maxHeight,
+      aspectRatio: cur.aspectRatio,
     });
     cur.onResize?.(next);
     cur.onResizeEnd?.(next);

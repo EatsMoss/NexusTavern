@@ -37,6 +37,8 @@ export function clampDimension(value, min, max, fallback) {
 /**
  * Computes next `{ width, height }` when dragging a specific corner handle by `(deltaX, deltaY)`
  * in client screen coordinates while the opposite corner stays anchored.
+ * When `aspectRatio` (`width / height > 0`) is provided, locks the output box to that exact ratio
+ * using diagonal vector projection so horizontal, vertical, and diagonal drags all feel natural.
  */
 export function computeCornerResizedBox({
   corner = 'top-left',
@@ -48,6 +50,7 @@ export function computeCornerResizedBox({
   maxWidth = 800,
   minHeight = 80,
   maxHeight = 600,
+  aspectRatio = null,
 }) {
   const resolvedCorner = normalizeResizeCorner(corner);
   const dx = Number(deltaX) || 0;
@@ -56,8 +59,30 @@ export function computeCornerResizedBox({
   const signX = resolvedCorner.endsWith('left') ? -1 : 1;
   const signY = resolvedCorner.startsWith('top') ? -1 : 1;
 
-  const rawWidth = (Number(startWidth) || minWidth) + dx * signX;
-  const rawHeight = (Number(startHeight) || minHeight) + dy * signY;
+  const baseW = Number(startWidth) || minWidth;
+  const baseH = Number(startHeight) || minHeight;
+  const rawWidth = baseW + dx * signX;
+  const rawHeight = baseH + dy * signY;
+
+  const lockedRatio = Number(aspectRatio);
+  if (Number.isFinite(lockedRatio) && lockedRatio > 0) {
+    const safeMinW = Math.max(1, Number(minWidth) || 1, Math.ceil((Number(minHeight) || 1) * lockedRatio));
+    const safeMaxW = Math.max(
+      safeMinW,
+      Math.min(
+        Number(maxWidth) || safeMinW,
+        Math.floor((Number(maxHeight) || 9999) * lockedRatio),
+      ),
+    );
+    const refH = baseW / lockedRatio;
+    const denom = baseW * baseW + refH * refH;
+    const scale =
+      denom > 0 ? (rawWidth * baseW + rawHeight * refH) / denom : 1;
+    const projectedW = baseW * scale;
+    const clampedW = clampDimension(projectedW, safeMinW, safeMaxW, baseW);
+    const clampedH = Math.max(1, Math.round(clampedW / lockedRatio));
+    return { width: clampedW, height: clampedH };
+  }
 
   return {
     width: clampDimension(rawWidth, minWidth, maxWidth, startWidth),

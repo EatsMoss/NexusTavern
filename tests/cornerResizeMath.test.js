@@ -68,6 +68,20 @@ test('cornerResizeMath — M3 CornerResizeHandle & TimelineMinimap geometry', as
       }),
       { width: 250, height: 140 },
     );
+
+    const locked2x3 = computeCornerResizedBox({
+      corner: 'bottom-right',
+      startWidth: 240,
+      startHeight: 360,
+      deltaX: 60,
+      deltaY: 90,
+      minWidth: 120,
+      maxWidth: 600,
+      minHeight: 180,
+      maxHeight: 900,
+      aspectRatio: 2 / 3,
+    });
+    assert.deepEqual(locked2x3, { width: 300, height: 450 });
   });
 
   await t.test('clamps minimap dimensions within viewport bounds and computes auto stage height', () => {

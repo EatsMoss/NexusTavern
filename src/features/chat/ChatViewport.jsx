@@ -20,9 +20,11 @@ import {
   ChatMessageCard,
   ScrollIndicator,
   EmojiPicker,
+  FloatingPortraitCard,
   ScenarioEnterStage,
   resolveScenarioTimelineDescriptor,
 } from '@ui/index.js';
+import { toFullResPortraitUrl } from '@core/cards/cardsApi.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import {
   createStreamWheelDetachState,
@@ -178,6 +180,25 @@ export function ChatViewport({
   const composerEmojiBtnRef = useRef(null);
 
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
+  const [floatingPortrait, setFloatingPortrait] = useState(null);
+
+  const handleInspectPortrait = useCallback(
+    ({ src, alt, fallbackText, anchorRect }) => {
+      if (!src) return;
+      const fullSrc = toFullResPortraitUrl(src) || src;
+      setFloatingPortrait({
+        src: fullSrc,
+        alt: alt || 'Portrait',
+        fallbackText: fallbackText || 'CH',
+        anchorRect: anchorRect || null,
+      });
+    },
+    [],
+  );
+
+  const handleCloseFloatingPortrait = useCallback(() => {
+    setFloatingPortrait(null);
+  }, []);
   const [uncontrolledConsoleOpen, setUncontrolledConsoleOpen] = useState(false);
   const consoleOpen =
     controlledConsoleOpen !== undefined ? controlledConsoleOpen : uncontrolledConsoleOpen;
@@ -1820,6 +1841,7 @@ export function ChatViewport({
               onToggleMultiSelect={
                 hasActions ? handleToggleMsgMultiSelect : undefined
               }
+              onInspectPortrait={handleInspectPortrait}
               recapCompressDepth={recapCompressDepth}
             />
           );
@@ -2006,6 +2028,15 @@ export function ChatViewport({
         mobileInlineDock
         onRequestKeyboard={handleFocusComposerKeyboard}
         onSelect={handleInsertComposerEmoji}
+      />
+
+      <FloatingPortraitCard
+        open={Boolean(floatingPortrait)}
+        src={floatingPortrait?.src || ''}
+        alt={floatingPortrait?.alt || 'Portrait'}
+        fallbackText={floatingPortrait?.fallbackText || 'CH'}
+        anchorRect={floatingPortrait?.anchorRect || null}
+        onClose={handleCloseFloatingPortrait}
       />
 
       <Modal

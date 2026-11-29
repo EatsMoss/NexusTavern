@@ -402,6 +402,45 @@ export function toChatPortraitUrl(inputUrl) {
 }
 
 /**
+ * Reverses `toChatPortraitUrl` / gallery thumbnail URLs back to their original
+ * full-resolution `/user-data/...` asset URLs so enlarged portrait viewers stay crisp.
+ */
+export function toFullResPortraitUrl(inputUrl) {
+  if (!inputUrl || typeof inputUrl !== 'string') return inputUrl || null;
+  if (inputUrl.startsWith('data:') || inputUrl.startsWith('blob:')) {
+    return inputUrl;
+  }
+
+  const qIdx = inputUrl.indexOf('?');
+  const pathPart = qIdx !== -1 ? inputUrl.slice(0, qIdx) : inputUrl;
+  const queryStr = qIdx !== -1 ? inputUrl.slice(qIdx + 1) : '';
+  const params = new URLSearchParams(queryStr);
+  params.delete('size');
+  params.delete('tv');
+  const suffix = params.toString() ? `?${params.toString()}` : '';
+
+  const avatarThumbPrefix = '/api/thumbnails/avatar/';
+  if (pathPart.startsWith(avatarThumbPrefix)) {
+    const file = pathPart.slice(avatarThumbPrefix.length);
+    return getAuthorizedAssetUrl(`/user-data/characters/${file}${suffix}`);
+  }
+
+  const personaThumbPrefix = '/api/thumbnails/persona/';
+  if (pathPart.startsWith(personaThumbPrefix)) {
+    const file = pathPart.slice(personaThumbPrefix.length);
+    return getAuthorizedAssetUrl(`/user-data/User%20Avatars/${file}${suffix}`);
+  }
+
+  const portraitThumbPrefix = '/api/thumbnails/portrait/';
+  if (pathPart.startsWith(portraitThumbPrefix)) {
+    const rest = pathPart.slice(portraitThumbPrefix.length);
+    return getAuthorizedAssetUrl(`/user-data/.nexustavern/portraits/${rest}${suffix}`);
+  }
+
+  return inputUrl;
+}
+
+/**
  * Fetches lightweight summaries of all character & scenario cards (`GET /api/characters`).
  */
 export async function fetchCharacterSummaries() {

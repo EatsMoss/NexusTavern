@@ -13,6 +13,7 @@ import {
   normalizePromptModelFilter,
   serializePromptModelFilterForStorage,
 } from '../../src/core/presets/promptModelFilter.js';
+import { DEFAULT_RP_PRESET_NAME } from '../defaults/defaultPresets.js';
 
 export const BACKUPS_DIR = path.join(DEFAULT_USER_DIR, 'backups');
 export const NEXUSTAVERN_META_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
@@ -1526,7 +1527,7 @@ export function getConnectionAndPresetSettings() {
     openai: resolveActivePresetFromList(
       oai.preset_settings_openai || settings.preset_settings_openai,
       openaiList,
-      'Default',
+      DEFAULT_RP_PRESET_NAME,
     ),
     textgen: resolveActivePresetFromList(
       tg.preset_settings_textgenerationwebui || settings.preset_settings_textgenerationwebui,

@@ -17,6 +17,8 @@ const WORKSPACE_OUTSIDE_EXEMPT_SELECTOR = [
   '.bb-conn-picker__overlay',
   '.bb-persona-picker__overlay',
   '.bb-attach-lightbox',
+  '.bb-floating-portrait',
+  '.bb-corner-resize-readout',
   '.bb-toast-stack',
   '.bb-tome-curtain',
   '.bb-tome--modal-drawer',
