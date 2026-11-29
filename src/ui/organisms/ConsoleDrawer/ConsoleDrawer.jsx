@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { ChipScrollStrip } from '@ui/molecules/ChipScrollStrip/ChipScrollStrip.jsx';
@@ -210,21 +211,25 @@ export function ConsoleDrawer({
         .join(' ')}
     >
       {resizable && (
-        <div
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label="Resize or close console"
-          title="Drag to resize · Drag down or double-click to close console"
-          className="bb-console-drawer__resizer"
-          onDoubleClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onClose?.();
-          }}
-          onPointerDown={handleResizePointerDown}
+        <Tooltip
+          content="Drag to resize · Drag down or double-click to close console"
+          disabled={resizing}
         >
-          <span className="bb-console-drawer__grabber" />
-        </div>
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize or close console"
+            className="bb-console-drawer__resizer"
+            onDoubleClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onClose?.();
+            }}
+            onPointerDown={handleResizePointerDown}
+          >
+            <span className="bb-console-drawer__grabber" />
+          </div>
+        </Tooltip>
       )}
 
       <header className="bb-console-drawer__header">

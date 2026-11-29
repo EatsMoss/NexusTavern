@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { Slider } from '@ui/molecules/Slider/Slider.jsx';
 import { ColorField } from '@ui/molecules/ColorField/ColorField.jsx';
 import { DEFAULT_M3_SWATCHES } from '@ui/molecules/ColorField/colorMath.js';
@@ -49,28 +50,33 @@ export function TextColorCard({
         .filter(Boolean)
         .join(' ')}
     >
-      <div className="bb-text-color-card__head" title={hint || subtitle || undefined}>
-        <div className="bb-text-color-card__meta">
-          <span className="bb-text-color-card__title">{title}</span>
-          {subtitle && <span className="bb-text-color-card__subtitle">{subtitle}</span>}
-        </div>
+      <div className="bb-text-color-card__head">
+        <Tooltip content={hint || subtitle}>
+          <div className="bb-text-color-card__meta">
+            <span className="bb-text-color-card__title">{title}</span>
+            {subtitle && <span className="bb-text-color-card__subtitle">{subtitle}</span>}
+          </div>
+        </Tooltip>
 
         {typeof onToggleAuto === 'function' && (
-          <button
-            type="button"
-            disabled={disabled}
-            aria-pressed={isAuto}
-            title={
+          <Tooltip
+            content={
               isAuto
                 ? 'Synced to active color scheme (click to customize manually)'
                 : 'Custom color active (click to re-link to automatic theme palette)'
             }
-            className={`bb-text-color-card__auto-btn ${isAuto ? 'is-auto' : ''}`}
-            onClick={() => onToggleAuto(!isAuto)}
           >
-            <Icon name={isAuto ? 'link' : 'unlink'} size={13} />
-            <span>{isAuto ? 'Auto' : 'Custom'}</span>
-          </button>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-pressed={isAuto}
+              className={`bb-text-color-card__auto-btn ${isAuto ? 'is-auto' : ''}`}
+              onClick={() => onToggleAuto(!isAuto)}
+            >
+              <Icon name={isAuto ? 'link' : 'unlink'} size={13} />
+              <span>{isAuto ? 'Auto' : 'Custom'}</span>
+            </button>
+          </Tooltip>
         )}
       </div>
 

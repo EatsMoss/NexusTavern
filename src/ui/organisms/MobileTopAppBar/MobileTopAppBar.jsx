@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './MobileTopAppBar.css';
 
 function computeInitials(name = '') {
@@ -81,17 +82,21 @@ export function MobileTopAppBar({
       {leading && <div className="bb-mobile-topbar__leading">{leading}</div>}
 
       {isInteractiveTitle ? (
-        <button
-          type="button"
-          className="bb-mobile-topbar__identity bb-mobile-topbar__identity--button"
-          title={titleButtonLabel || `${title}${subtitle ? ` — ${subtitle}` : ''}`}
-          aria-label={titleButtonLabel || `Switch chat or branch for ${title}`}
-          aria-haspopup="dialog"
-          aria-expanded={titleExpanded}
-          onClick={onTitleClick}
+        <Tooltip
+          content={titleButtonLabel || `${title}${subtitle ? ` — ${subtitle}` : ''}`}
+          disabled={titleExpanded}
         >
-          {identityInner}
-        </button>
+          <button
+            type="button"
+            className="bb-mobile-topbar__identity bb-mobile-topbar__identity--button"
+            aria-label={titleButtonLabel || `Switch chat or branch for ${title}`}
+            aria-haspopup="dialog"
+            aria-expanded={titleExpanded}
+            onClick={onTitleClick}
+          >
+            {identityInner}
+          </button>
+        </Tooltip>
       ) : (
         <div className="bb-mobile-topbar__identity">{identityInner}</div>
       )}

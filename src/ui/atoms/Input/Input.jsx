@@ -1,5 +1,6 @@
 import React, { forwardRef, useRef, useCallback } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import './Input.css';
 
@@ -12,12 +13,15 @@ export function Input({
   mono = false,
   onClear = null,
   clearTitle = 'Clear',
+  title,
+  tooltip,
   className = '',
   id,
   inputRef,
   onWheel,
   ...rest
 }) {
+  const tipContent = tooltip !== undefined ? tooltip : title;
   const handleWheel = (e) => {
     if (
       rest.type === 'number' &&
@@ -65,20 +69,27 @@ export function Input({
         {...rest}
       />
       {showClear && (
-        <button
-          type="button"
-          className="bb-m3-input__clear"
-          title={clearTitle}
-          aria-label={clearTitle}
-          onClick={() => onClear()}
-        >
-          <Icon name="close" size={size === 'sm' ? 12 : 13} />
-        </button>
+        <Tooltip content={clearTitle}>
+          <button
+            type="button"
+            className="bb-m3-input__clear"
+            aria-label={clearTitle}
+            onClick={() => onClear()}
+          >
+            <Icon name="close" size={size === 'sm' ? 12 : 13} />
+          </button>
+        </Tooltip>
       )}
     </div>
   );
 
-  if (!label && !hint) return content;
+  const wrappedContent = tipContent ? (
+    <Tooltip content={tipContent}>{content}</Tooltip>
+  ) : (
+    content
+  );
+
+  if (!label && !hint) return wrappedContent;
 
   return (
     <div className="bb-m3-field">
@@ -89,7 +100,7 @@ export function Input({
           </label>
         </div>
       )}
-      {content}
+      {wrappedContent}
       {hint && <span className="bb-m3-field__hint">{hint}</span>}
     </div>
   );

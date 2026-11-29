@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import {
   DEFAULT_M3_SWATCHES,
   normalizeHex,
@@ -203,57 +204,65 @@ export function PaletteStrip({
           const isCustom = Boolean(slot.isOverridden);
 
           return (
-            <div
+            <Tooltip
               key={slot.key}
-              ref={(node) => {
-                if (node) segmentRefs.current.set(slot.key, node);
-                else segmentRefs.current.delete(slot.key);
-              }}
-              role="button"
-              tabIndex={disabled ? -1 : 0}
-              aria-label={`${slot.label || slot.shortLabel}: ${hex}${isCustom ? ' (Custom override)' : ' (Auto)'}`}
-              aria-expanded={isOpen}
-              title={`${slot.label || slot.shortLabel} (${hex}) — ${isCustom ? 'Custom · Click to edit or right-click to reset' : 'Auto · Click to override'}`}
-              style={{ backgroundColor: hex }}
-              className={['bb-palette-strip__swatch', isOpen ? 'is-open' : '', isCustom ? 'is-custom' : ''].filter(Boolean).join(' ')}
-              onMouseEnter={() => setHoveredKey(slot.key)}
-              onMouseLeave={() => setHoveredKey((prev) => (prev === slot.key ? null : prev))}
-              onClick={() => handleOpenSlot(slot)}
-              onContextMenu={(e) => {
-                if (!isCustom || typeof onSlotReset !== 'function') return;
-                e.preventDefault();
-                if (openKey === slot.key) setOpenKey(null);
-                onSlotReset(slot.key);
-              }}
-              onKeyDown={(e) => {
-                if (disabled) return;
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleOpenSlot(slot);
-                } else if ((e.key === 'Backspace' || e.key === 'Delete') && isCustom) {
-                  e.preventDefault();
-                  onSlotReset?.(slot.key);
-                }
-              }}
+              content={`${slot.label || slot.shortLabel} (${hex}) — ${
+                isCustom
+                  ? 'Custom · Click to edit or right-click to reset'
+                  : 'Auto · Click to override'
+              }`}
             >
-              {isCustom && <span className="bb-palette-strip__dot" aria-hidden="true" />}
-              {isCustom && typeof onSlotReset === 'function' && (
-                <button
-                  type="button"
-                  className="bb-palette-strip__reset"
-                  title={`Reset ${slot.label || slot.shortLabel} to automatic`}
-                  aria-label={`Reset ${slot.label || slot.shortLabel} to automatic`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (openKey === slot.key) setOpenKey(null);
-                    onSlotReset(slot.key);
-                  }}
-                >
-                  <Icon name="close" size={11} />
-                </button>
-              )}
-              <span className="bb-palette-strip__swatch-name">{slot.shortLabel || slot.label}</span>
-            </div>
+              <div
+                ref={(node) => {
+                  if (node) segmentRefs.current.set(slot.key, node);
+                  else segmentRefs.current.delete(slot.key);
+                }}
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-label={`${slot.label || slot.shortLabel}: ${hex}${isCustom ? ' (Custom override)' : ' (Auto)'}`}
+                aria-expanded={isOpen}
+                style={{ backgroundColor: hex }}
+                className={['bb-palette-strip__swatch', isOpen ? 'is-open' : '', isCustom ? 'is-custom' : ''].filter(Boolean).join(' ')}
+                onMouseEnter={() => setHoveredKey(slot.key)}
+                onMouseLeave={() => setHoveredKey((prev) => (prev === slot.key ? null : prev))}
+                onClick={() => handleOpenSlot(slot)}
+                onContextMenu={(e) => {
+                  if (!isCustom || typeof onSlotReset !== 'function') return;
+                  e.preventDefault();
+                  if (openKey === slot.key) setOpenKey(null);
+                  onSlotReset(slot.key);
+                }}
+                onKeyDown={(e) => {
+                  if (disabled) return;
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleOpenSlot(slot);
+                  } else if ((e.key === 'Backspace' || e.key === 'Delete') && isCustom) {
+                    e.preventDefault();
+                    onSlotReset?.(slot.key);
+                  }
+                }}
+              >
+                {isCustom && <span className="bb-palette-strip__dot" aria-hidden="true" />}
+                {isCustom && typeof onSlotReset === 'function' && (
+                  <Tooltip content={`Reset ${slot.label || slot.shortLabel} to automatic`}>
+                    <button
+                      type="button"
+                      className="bb-palette-strip__reset"
+                      aria-label={`Reset ${slot.label || slot.shortLabel} to automatic`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (openKey === slot.key) setOpenKey(null);
+                        onSlotReset(slot.key);
+                      }}
+                    >
+                      <Icon name="close" size={11} />
+                    </button>
+                  </Tooltip>
+                )}
+                <span className="bb-palette-strip__swatch-name">{slot.shortLabel || slot.label}</span>
+              </div>
+            </Tooltip>
           );
         })}
       </div>

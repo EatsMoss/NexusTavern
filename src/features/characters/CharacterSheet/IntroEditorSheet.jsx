@@ -16,6 +16,7 @@ import {
   MarkdownEditor,
   OverlayScrollArea,
   SafeImage,
+  Tooltip,
   UnsavedChangesBar,
   estimateIntroTokens,
 } from '@ui/index.js';
@@ -249,20 +250,21 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
             onClick={onClose}
           />
         )}
-        <button
-          type="button"
-          className="bb-intro-sheet__portrait"
-          title="Click to choose or upload a custom 2:3 portrait for this greeting"
-          onClick={() => setGalleryOpen((v) => !v)}
-        >
-          <SafeImage
-            src={effectivePortrait}
-            alt={defaultTitle}
-            draggable={false}
-            fallback={<span className="bb-intro-modal__portrait-fallback">{fallbackInitials}</span>}
-          />
-          {hasCustomPortrait && <span className="bb-intro-modal__portrait-dot" />}
-        </button>
+        <Tooltip content="Click to choose or upload a custom 2:3 portrait for this greeting">
+          <button
+            type="button"
+            className="bb-intro-sheet__portrait"
+            onClick={() => setGalleryOpen((v) => !v)}
+          >
+            <SafeImage
+              src={effectivePortrait}
+              alt={defaultTitle}
+              draggable={false}
+              fallback={<span className="bb-intro-modal__portrait-fallback">{fallbackInitials}</span>}
+            />
+            {hasCustomPortrait && <span className="bb-intro-modal__portrait-dot" />}
+          </button>
+        </Tooltip>
 
         <div className="bb-intro-sheet__head-main">
           <InlineEditableTitle
@@ -416,26 +418,26 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
                 hasCustomPortrait &&
                 (draft.rawPortraitUrl === gRaw || draft.portraitUrl === g.url);
               return (
-                <button
-                  key={g.id || idx}
-                  type="button"
-                  className={`bb-intro-modal__gallery-item ${isPicked ? 'is-active' : ''}`}
-                  title={g.label || `Portrait #${idx + 1}`}
-                  onClick={() =>
-                    setDraft((prev) => ({
-                      ...(prev || {}),
-                      rawPortraitUrl: gRaw,
-                      portraitUrl: g.url,
-                    }))
-                  }
-                >
-                  <SafeImage
-                    src={g.url}
-                    alt={g.label || `Portrait ${idx + 1}`}
-                    draggable={false}
-                    fallback={<Icon name="image" size={14} />}
-                  />
-                </button>
+                <Tooltip key={g.id || idx} content={g.label || `Portrait #${idx + 1}`}>
+                  <button
+                    type="button"
+                    className={`bb-intro-modal__gallery-item ${isPicked ? 'is-active' : ''}`}
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...(prev || {}),
+                        rawPortraitUrl: gRaw,
+                        portraitUrl: g.url,
+                      }))
+                    }
+                  >
+                    <SafeImage
+                      src={g.url}
+                      alt={g.label || `Portrait ${idx + 1}`}
+                      draggable={false}
+                      fallback={<Icon name="image" size={14} />}
+                    />
+                  </button>
+                </Tooltip>
               );
             })
           ) : (

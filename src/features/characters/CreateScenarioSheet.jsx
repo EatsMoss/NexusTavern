@@ -17,6 +17,7 @@ import {
   MarkdownEditor,
   Icon,
   SafeImage,
+  Tooltip,
   OverlayScrollArea,
   ImageCropModal,
   useImageCropQueue,
@@ -311,59 +312,61 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
       {mode === 'create' ? (
         <>
           <div className="bb-create-scen-sheet__meta-card">
-            <div
-              className="bb-create-scen-sheet__portrait-box"
-              title="Click or drop an image to set the scenario portrait (2:3)"
-              onClick={() => portraitInputRef.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const file = e.dataTransfer?.files?.[0];
-                if (file) handlePickPortrait(file);
-              }}
-            >
-              <SafeImage
-                src={avatarPreviewUrl}
-                alt="Portrait preview"
-                className="bb-create-scen-sheet__portrait-img"
-                fallback={
-                  <div className="bb-create-scen-sheet__portrait-placeholder">
-                    <Icon name="image" size={20} />
-                    <span>Portrait</span>
-                    <small>PNG / WEBP</small>
-                  </div>
-                }
-              />
-              {avatarPreviewUrl && (
-                <button
-                  type="button"
-                  className="bb-create-scen-sheet__portrait-clear"
-                  title="Remove portrait (save as .json card)"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setAvatarPreviewUrl('');
-                    setAvatarPngBase64(null);
-                  }}
-                >
-                  <Icon name="close" size={12} />
-                </button>
-              )}
-              <input
-                ref={portraitInputRef}
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) handlePickPortrait(file);
-                  e.target.value = '';
+            <Tooltip content="Click or drop an image to set the scenario portrait (2:3)">
+              <div
+                className="bb-create-scen-sheet__portrait-box"
+                onClick={() => portraitInputRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
                 }}
-              />
-            </div>
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const file = e.dataTransfer?.files?.[0];
+                  if (file) handlePickPortrait(file);
+                }}
+              >
+                <SafeImage
+                  src={avatarPreviewUrl}
+                  alt="Portrait preview"
+                  className="bb-create-scen-sheet__portrait-img"
+                  fallback={
+                    <div className="bb-create-scen-sheet__portrait-placeholder">
+                      <Icon name="image" size={20} />
+                      <span>Portrait</span>
+                      <small>PNG / WEBP</small>
+                    </div>
+                  }
+                />
+                {avatarPreviewUrl && (
+                  <Tooltip content="Remove portrait (save as .json card)">
+                    <button
+                      type="button"
+                      className="bb-create-scen-sheet__portrait-clear"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAvatarPreviewUrl('');
+                        setAvatarPngBase64(null);
+                      }}
+                    >
+                      <Icon name="close" size={12} />
+                    </button>
+                  </Tooltip>
+                )}
+                <input
+                  ref={portraitInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handlePickPortrait(file);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </Tooltip>
 
             <div className="bb-create-scen-sheet__top-fields">
               <div className="bb-create-scen-sheet__name-row">

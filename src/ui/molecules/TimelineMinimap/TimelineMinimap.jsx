@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { familyColorFor } from '@core/chats/timelineForest.js';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { CornerResizeHandle } from '../../atoms/CornerResizeHandle/CornerResizeHandle.jsx';
 import {
   MINIMAP_DEFAULT_WIDTH,
@@ -291,14 +292,15 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
             </span>
           )}
         </span>
-        <button
-          type="button"
-          className="bb-tl-minimap__toggle"
-          title={collapsed ? 'Expand timeline overview' : 'Collapse timeline overview'}
-          onClick={() => setCollapsed((v) => !v)}
-        >
-          <Icon name={collapsed ? 'expand' : 'chevronDown'} size={13} />
-        </button>
+        <Tooltip content={collapsed ? 'Expand timeline overview' : 'Collapse timeline overview'}>
+          <button
+            type="button"
+            className="bb-tl-minimap__toggle"
+            onClick={() => setCollapsed((v) => !v)}
+          >
+            <Icon name={collapsed ? 'expand' : 'chevronDown'} size={13} />
+          </button>
+        </Tooltip>
       </div>
 
       {!collapsed && (
@@ -317,28 +319,27 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
               const bh = Math.max(6, (fam.maxY - fam.minY) * projection.scale + 6);
 
               return (
-                <g
+                <Tooltip
                   key={fam.rootFile}
-                  className={`bb-tl-minimap__family ${isHovered ? 'is-hovered' : ''} ${
-                    isActive ? 'is-active' : ''
-                  }`.trim()}
-                  style={{ '--bb-tl-family-color': fam.color }}
-                  onPointerEnter={() => setHoveredRootFile(fam.rootFile)}
-                  onPointerLeave={() =>
-                    setHoveredRootFile((prev) => (prev === fam.rootFile ? '' : prev))
-                  }
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onFocusFamily?.(fam.rootFile);
-                  }}
+                  content={`${fam.title} — ${fam.nodes.length} branch${
+                    fam.nodes.length === 1 ? '' : 'es'
+                  }, ${fam.totalMessages} msgs (Click to center timeline)`}
                 >
-                  <title>
-                    {`${fam.title} — ${fam.nodes.length} branch${
-                      fam.nodes.length === 1 ? '' : 'es'
-                    }, ${fam.totalMessages} msgs (Click to center timeline)`}
-                  </title>
-
-                  <rect
+                  <g
+                    className={`bb-tl-minimap__family ${isHovered ? 'is-hovered' : ''} ${
+                      isActive ? 'is-active' : ''
+                    }`.trim()}
+                    style={{ '--bb-tl-family-color': fam.color }}
+                    onPointerEnter={() => setHoveredRootFile(fam.rootFile)}
+                    onPointerLeave={() =>
+                      setHoveredRootFile((prev) => (prev === fam.rootFile ? '' : prev))
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onFocusFamily?.(fam.rootFile);
+                    }}
+                  >
+                    <rect
                     x={bx}
                     y={by}
                     width={bw}
@@ -431,7 +432,8 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
                       </g>
                     );
                   })}
-                </g>
+                  </g>
+                </Tooltip>
               );
             })}
 

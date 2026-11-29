@@ -21,6 +21,7 @@ import {
   CharacterCardTile,
   FolderTile,
   MultiSelectBar,
+  Tooltip,
 } from '@ui/index.js';
 import { PinnedSection } from './PinnedSection.jsx';
 import { FolderPopover } from './FolderPopover.jsx';
@@ -1408,33 +1409,34 @@ export function CharacterTome({
               {pinnedSectionNode}
             </section>
 
-            <div
-              className="bb-char-splitter"
-              role="separator"
-              tabIndex={0}
-              aria-orientation="horizontal"
-              aria-label="Resize Starred section"
-              aria-valuemin={Math.round(layout.minPinnedH || 0)}
-              aria-valuemax={Math.round(layout.maxPinnedH || 0)}
-              aria-valuenow={Math.round(layout.pinnedH || 0)}
-              title="Drag or use ↑ / ↓ keys to resize Starred (double-click or Home to reset)"
-              onPointerDown={handleSplitterPointerDown}
-              onDoubleClick={resetSplit}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowUp') {
-                  e.preventDefault();
-                  stepSplit(-24);
-                } else if (e.key === 'ArrowDown') {
-                  e.preventDefault();
-                  stepSplit(24);
-                } else if (e.key === 'Home') {
-                  e.preventDefault();
-                  resetSplit();
-                }
-              }}
-            >
-              <span className="bb-char-splitter-grip" />
-            </div>
+            <Tooltip content="Drag or use ↑ / ↓ keys to resize Starred (double-click or Home to reset)">
+              <div
+                className="bb-char-splitter"
+                role="separator"
+                tabIndex={0}
+                aria-orientation="horizontal"
+                aria-label="Resize Starred section"
+                aria-valuemin={Math.round(layout.minPinnedH || 0)}
+                aria-valuemax={Math.round(layout.maxPinnedH || 0)}
+                aria-valuenow={Math.round(layout.pinnedH || 0)}
+                onPointerDown={handleSplitterPointerDown}
+                onDoubleClick={resetSplit}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    stepSplit(-24);
+                  } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    stepSplit(24);
+                  } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    resetSplit();
+                  }
+                }}
+              >
+                <span className="bb-char-splitter-grip" />
+              </div>
+            </Tooltip>
           </>
         )}
 

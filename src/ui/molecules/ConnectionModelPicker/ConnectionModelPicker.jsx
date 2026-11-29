@@ -5,6 +5,7 @@ import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { Input, SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { ChipScrollStrip } from '@ui/molecules/ChipScrollStrip/ChipScrollStrip.jsx';
@@ -384,15 +385,16 @@ export function ConnectionModelPicker({
   if (connections.length === 0) {
     return (
       <div className={`bb-conn-picker ${className}`.trim()} ref={wrapRef}>
-        <button
-          type="button"
-          className="bb-conn-picker__empty-pill"
-          onClick={() => onOpenAddConnection?.()}
-          title="Add an RP Proxy, OpenAI-Compatible endpoint, or API key"
-        >
-          <Icon name="plus" size={14} />
-          <span>Connect Proxy / API</span>
-        </button>
+        <Tooltip content="Add an RP Proxy, OpenAI-Compatible endpoint, or API key">
+          <button
+            type="button"
+            className="bb-conn-picker__empty-pill"
+            onClick={() => onOpenAddConnection?.()}
+          >
+            <Icon name="plus" size={14} />
+            <span>Connect Proxy / API</span>
+          </button>
+        </Tooltip>
       </div>
     );
   }
@@ -482,12 +484,11 @@ export function ConnectionModelPicker({
             </span>
           )}
           {activeConn?.deadKeysCount > 0 && (
-            <span
-              className="bb-conn-picker__dead-pill"
-              title={`${activeConn.deadKeysCount} dead key(s) in keychain`}
-            >
-              {activeConn.aliveKeysCount === 0 ? 'DEAD' : `!${activeConn.deadKeysCount}`}
-            </span>
+            <Tooltip content={`${activeConn.deadKeysCount} dead key(s) in keychain`}>
+              <span className="bb-conn-picker__dead-pill">
+                {activeConn.aliveKeysCount === 0 ? 'DEAD' : `!${activeConn.deadKeysCount}`}
+              </span>
+            </Tooltip>
           )}
         </button>
 
@@ -495,17 +496,18 @@ export function ConnectionModelPicker({
           |
         </span>
 
-        <button
-          type="button"
-          className={`bb-conn-picker__seg bb-conn-picker__seg--model ${
-            openPane === 'model' ? 'is-active' : ''
-          }`}
-          title="Switch model or pin favorites"
-          aria-expanded={openPane === 'model'}
-          onClick={() => setOpenPane((prev) => (prev === 'model' ? null : 'model'))}
-        >
-          <span className="bb-conn-picker__seg-text">{displayModelLabel}</span>
-        </button>
+        <Tooltip content="Switch model or pin favorites" disabled={openPane === 'model'}>
+          <button
+            type="button"
+            className={`bb-conn-picker__seg bb-conn-picker__seg--model ${
+              openPane === 'model' ? 'is-active' : ''
+            }`}
+            aria-expanded={openPane === 'model'}
+            onClick={() => setOpenPane((prev) => (prev === 'model' ? null : 'model'))}
+          >
+            <span className="bb-conn-picker__seg-text">{displayModelLabel}</span>
+          </button>
+        </Tooltip>
       </div>
 
       {activeRenderedPane === 'provider' &&
@@ -636,31 +638,33 @@ export function ConnectionModelPicker({
 
                         <div className="bb-conn-picker__prov-actions">
                           {conn.hasKey && (
+                            <Tooltip content="Copy active API / Proxy key">
+                              <button
+                                type="button"
+                                className="bb-conn-picker__action-btn"
+                                onClick={() => handleCopyKey(conn.id, '')}
+                              >
+                                <Icon
+                                  name={copiedToken === `activekey:${conn.id}` ? 'check' : 'copy'}
+                                  size={15}
+                                />
+                              </button>
+                            </Tooltip>
+                          )}
+                          <Tooltip content="Keys & connection options">
                             <button
                               type="button"
-                              className="bb-conn-picker__action-btn"
-                              title="Copy active API / Proxy key"
-                              onClick={() => handleCopyKey(conn.id, '')}
+                              className={`bb-conn-picker__action-btn ${isKeysOpen ? 'is-active' : ''}`}
+                              onClick={() => {
+                                setExpandedKeysConnId(isKeysOpen ? null : conn.id);
+                                setConfirmDeleteConnId(null);
+                                setReplacingKeyId(null);
+                                setReplaceKeyDraft('');
+                              }}
                             >
-                              <Icon
-                                name={copiedToken === `activekey:${conn.id}` ? 'check' : 'copy'}
-                                size={15}
-                              />
+                              <Icon name="sliders" size={15} />
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            className={`bb-conn-picker__action-btn ${isKeysOpen ? 'is-active' : ''}`}
-                            title="Keys & connection options"
-                            onClick={() => {
-                              setExpandedKeysConnId(isKeysOpen ? null : conn.id);
-                              setConfirmDeleteConnId(null);
-                              setReplacingKeyId(null);
-                              setReplaceKeyDraft('');
-                            }}
-                          >
-                            <Icon name="sliders" size={15} />
-                          </button>
+                          </Tooltip>
                         </div>
                       </div>
 
@@ -668,18 +672,19 @@ export function ConnectionModelPicker({
                         <div className="bb-conn-picker__keychain">
                           <div className="bb-conn-picker__keychain-tools">
                             {conn.baseUrl && conn.type !== 'official_api' && (
-                              <button
-                                type="button"
-                                className="bb-conn-picker__tool-pill"
-                                title={conn.baseUrl}
-                                onClick={() => handleCopyUrl(conn)}
-                              >
-                                <Icon
-                                  name={copiedToken === `url:${conn.id}` ? 'check' : 'link'}
-                                  size={13}
-                                />
-                                <span>{copiedToken === `url:${conn.id}` ? 'Copied' : 'Copy URL'}</span>
-                              </button>
+                              <Tooltip content={conn.baseUrl} mono>
+                                <button
+                                  type="button"
+                                  className="bb-conn-picker__tool-pill"
+                                  onClick={() => handleCopyUrl(conn)}
+                                >
+                                  <Icon
+                                    name={copiedToken === `url:${conn.id}` ? 'check' : 'link'}
+                                    size={13}
+                                  />
+                                  <span>{copiedToken === `url:${conn.id}` ? 'Copied' : 'Copy URL'}</span>
+                                </button>
+                              </Tooltip>
                             )}
                             <button
                               type="button"
@@ -747,67 +752,73 @@ export function ConnectionModelPicker({
                             } ${isDead ? 'is-dead' : ''}`}
                           >
                             <div className="bb-conn-picker__key-top">
-                              <button
-                                type="button"
-                                className="bb-conn-picker__key-pick"
-                                title={
+                              <Tooltip
+                                content={
                                   isDead
                                     ? 'Click to retry / unmark dead key'
                                     : 'Set as preferred key'
                                 }
-                                onClick={() =>
-                                  runConnAction(conn.id, () =>
-                                    onUpdateConnection?.(conn.id, {
-                                      selectKeyId: k.id,
-                                      reviveKey: true,
-                                    }),
-                                  )
-                                }
                               >
-                                {k.isPreferred && !isDead && <Icon name="check" size={12} />}
-                                <span style={{ fontWeight: 600 }}>{k.label}</span>
-                                <span className="bb-conn-picker__key-masked">{k.masked}</span>
-                                {isDead && <span className="bb-conn-picker__dead-pill">DEAD</span>}
-                                {k.status === 'cooldown' && (
-                                  <span className="bb-conn-picker__badge">429</span>
-                                )}
-                              </button>
-
-                              <div className="bb-conn-picker__prov-actions">
                                 <button
                                   type="button"
-                                  className="bb-conn-picker__icon-btn"
-                                  title="Copy this key to clipboard"
-                                  onClick={() => handleCopyKey(conn.id, k.id)}
-                                >
-                                  <Icon
-                                    name={copiedToken === `key:${k.id}` ? 'check' : 'copy'}
-                                    size={11}
-                                  />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="bb-conn-picker__icon-btn"
-                                  title="Replace key"
-                                  onClick={() => {
-                                    setReplacingKeyId(isReplacing ? null : k.id);
-                                    setReplaceKeyDraft('');
-                                  }}
-                                >
-                                  <Icon name="edit" size={11} />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="bb-conn-picker__icon-btn is-danger"
-                                  title="Remove key"
+                                  className="bb-conn-picker__key-pick"
                                   onClick={() =>
                                     runConnAction(conn.id, () =>
-                                      onUpdateConnection?.(conn.id, { deleteKeyId: k.id }),
+                                      onUpdateConnection?.(conn.id, {
+                                        selectKeyId: k.id,
+                                        reviveKey: true,
+                                      }),
                                     )
                                   }
                                 >
-                                  <Icon name="trash" size={11} />
+                                  {k.isPreferred && !isDead && <Icon name="check" size={12} />}
+                                  <span style={{ fontWeight: 600 }}>{k.label}</span>
+                                  <span className="bb-conn-picker__key-masked">{k.masked}</span>
+                                  {isDead && <span className="bb-conn-picker__dead-pill">DEAD</span>}
+                                  {k.status === 'cooldown' && (
+                                    <span className="bb-conn-picker__badge">429</span>
+                                  )}
                                 </button>
+                              </Tooltip>
+
+                              <div className="bb-conn-picker__prov-actions">
+                                <Tooltip content="Copy this key to clipboard">
+                                  <button
+                                    type="button"
+                                    className="bb-conn-picker__icon-btn"
+                                    onClick={() => handleCopyKey(conn.id, k.id)}
+                                  >
+                                    <Icon
+                                      name={copiedToken === `key:${k.id}` ? 'check' : 'copy'}
+                                      size={11}
+                                    />
+                                  </button>
+                                </Tooltip>
+                                <Tooltip content="Replace key">
+                                  <button
+                                    type="button"
+                                    className="bb-conn-picker__icon-btn"
+                                    onClick={() => {
+                                      setReplacingKeyId(isReplacing ? null : k.id);
+                                      setReplaceKeyDraft('');
+                                    }}
+                                  >
+                                    <Icon name="edit" size={11} />
+                                  </button>
+                                </Tooltip>
+                                <Tooltip content="Remove key">
+                                  <button
+                                    type="button"
+                                    className="bb-conn-picker__icon-btn is-danger"
+                                    onClick={() =>
+                                      runConnAction(conn.id, () =>
+                                        onUpdateConnection?.(conn.id, { deleteKeyId: k.id }),
+                                      )
+                                    }
+                                  >
+                                    <Icon name="trash" size={11} />
+                                  </button>
+                                </Tooltip>
                               </div>
                             </div>
 
@@ -1040,46 +1051,48 @@ export function ConnectionModelPicker({
               {mergedCustomFamilies.map((cf) => {
                 const isAct = familyFilter === cf.id;
                 return (
-                  <button
-                    key={cf.id}
-                    type="button"
-                    className={`bb-conn-picker__chip ${isAct ? 'is-active' : ''}`}
-                    onClick={() => setFamilyFilter((f) => (f === cf.id ? 'all' : cf.id))}
-                    title={`Filter by "${cf.match}"`}
-                  >
-                    <span>{cf.label}</span>
-                    {isAct && (
-                      <span
-                        role="button"
-                        tabIndex={0}
-                        className="bb-conn-picker__chip-del"
-                        title={`Remove ${cf.label} filter`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setFamilyFilter('all');
-                          if (onDeleteCustomFamily) {
-                            onDeleteCustomFamily(cf.id);
-                          } else {
-                            setLocalFamilies((prev) => prev.filter((x) => x.id !== cf.id));
-                          }
-                        }}
-                      >
-                        <Icon name="close" size={10} />
-                      </span>
-                    )}
-                  </button>
+                  <Tooltip key={cf.id} content={`Filter by "${cf.match}"`}>
+                    <button
+                      type="button"
+                      className={`bb-conn-picker__chip ${isAct ? 'is-active' : ''}`}
+                      onClick={() => setFamilyFilter((f) => (f === cf.id ? 'all' : cf.id))}
+                    >
+                      <span>{cf.label}</span>
+                      {isAct && (
+                        <Tooltip content={`Remove ${cf.label} filter`}>
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            className="bb-conn-picker__chip-del"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setFamilyFilter('all');
+                              if (onDeleteCustomFamily) {
+                                onDeleteCustomFamily(cf.id);
+                              } else {
+                                setLocalFamilies((prev) => prev.filter((x) => x.id !== cf.id));
+                              }
+                            }}
+                          >
+                            <Icon name="close" size={10} />
+                          </span>
+                        </Tooltip>
+                      )}
+                    </button>
+                  </Tooltip>
                 );
               })}
-              <button
-                type="button"
-                className={`bb-conn-picker__chip bb-conn-picker__chip--add ${
-                  addingFamily ? 'is-active' : ''
-                }`}
-                title="Add new company / model family chip"
-                onClick={() => setAddingFamily((v) => !v)}
-              >
-                <Icon name="plus" size={11} />
-              </button>
+              <Tooltip content="Add new company / model family chip">
+                <button
+                  type="button"
+                  className={`bb-conn-picker__chip bb-conn-picker__chip--add ${
+                    addingFamily ? 'is-active' : ''
+                  }`}
+                  onClick={() => setAddingFamily((v) => !v)}
+                >
+                  <Icon name="plus" size={11} />
+                </button>
+              </Tooltip>
                 </ChipScrollStrip>
 
             {addingFamily && (
@@ -1181,40 +1194,43 @@ export function ConnectionModelPicker({
                             isDown ? 'is-down' : ''
                           }`}
                         >
-                          <button
-                            type="button"
-                            className="bb-conn-picker__model-btn"
-                            title={m.id}
-                            onClick={() => {
-                              onSelectConnection?.(activeConn.id, m.id);
-                              setOpenPane(null);
-                            }}
-                          >
-                            {m.availability === 'down' && (
-                              <span
-                                className="bb-conn-picker__dot is-dead"
-                                title="0 active keys in proxy pool"
-                              />
-                            )}
-                            {m.availability === 'up' && (
-                              <span
-                                className="bb-conn-picker__dot is-ok"
-                                title={
-                                  typeof m.poolActiveKeys === 'number'
-                                    ? `${m.poolActiveKeys} active keys in proxy pool`
-                                    : 'Active on proxy'
-                                }
-                              />
-                            )}
-                            {isSel && <Icon name="check" size={13} />}
-                            <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
-                          </button>
+                          <Tooltip content={m.id} mono>
+                            <button
+                              type="button"
+                              className="bb-conn-picker__model-btn"
+                              onClick={() => {
+                                onSelectConnection?.(activeConn.id, m.id);
+                                setOpenPane(null);
+                              }}
+                            >
+                              {m.availability === 'down' && (
+                                <Tooltip content="0 active keys in proxy pool">
+                                  <span className="bb-conn-picker__dot is-dead" />
+                                </Tooltip>
+                              )}
+                              {m.availability === 'up' && (
+                                <Tooltip
+                                  content={
+                                    typeof m.poolActiveKeys === 'number'
+                                      ? `${m.poolActiveKeys} active keys in proxy pool`
+                                      : 'Active on proxy'
+                                  }
+                                >
+                                  <span className="bb-conn-picker__dot is-ok" />
+                                </Tooltip>
+                              )}
+                              {isSel && <Icon name="check" size={13} />}
+                              <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
+                            </button>
+                          </Tooltip>
 
                           <div className="bb-conn-picker__model-meta">
                             {isDown && (
-                              <span className="bb-conn-picker__dead-pill" title="0 active keys on proxy">
-                                0 keys
-                              </span>
+                              <Tooltip content="0 active keys on proxy">
+                                <span className="bb-conn-picker__dead-pill">
+                                  0 keys
+                                </span>
+                              </Tooltip>
                             )}
                             {ctx && (
                               <Badge
@@ -1227,29 +1243,31 @@ export function ConnectionModelPicker({
                               </Badge>
                             )}
                             {m.isManual && (
+                              <Tooltip content="Remove custom model">
+                                <button
+                                  type="button"
+                                  className="bb-conn-picker__action-btn is-danger"
+                                  onClick={() =>
+                                    runConnAction(activeConn.id, () =>
+                                      onUpdateConnection?.(activeConn.id, { removeCustomModel: m.id }),
+                                    )
+                                  }
+                                >
+                                  <Icon name="trash" size={14} />
+                                </button>
+                              </Tooltip>
+                            )}
+                            <Tooltip content="Unpin from favorites">
                               <button
                                 type="button"
-                                className="bb-conn-picker__action-btn is-danger"
-                                title="Remove custom model"
+                                className="bb-conn-picker__star-btn is-starred"
                                 onClick={() =>
-                                  runConnAction(activeConn.id, () =>
-                                    onUpdateConnection?.(activeConn.id, { removeCustomModel: m.id }),
-                                  )
+                                  onUpdateConnection?.(activeConn.id, { toggleStarModel: m.id })
                                 }
                               >
-                                <Icon name="trash" size={14} />
+                                <Icon name="starFilled" size={16} />
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              className="bb-conn-picker__star-btn is-starred"
-                              title="Unpin from favorites"
-                              onClick={() =>
-                                onUpdateConnection?.(activeConn.id, { toggleStarModel: m.id })
-                              }
-                            >
-                              <Icon name="starFilled" size={16} />
-                            </button>
+                            </Tooltip>
                           </div>
                         </div>
                       );
@@ -1273,40 +1291,43 @@ export function ConnectionModelPicker({
                         isDown ? 'is-down' : ''
                       }`}
                     >
-                      <button
-                        type="button"
-                        className="bb-conn-picker__model-btn"
-                        title={m.id}
-                        onClick={() => {
-                          onSelectConnection?.(activeConn.id, m.id);
-                          setOpenPane(null);
-                        }}
-                      >
-                        {m.availability === 'down' && (
-                          <span
-                            className="bb-conn-picker__dot is-dead"
-                            title="0 active keys in proxy pool"
-                          />
-                        )}
-                        {m.availability === 'up' && (
-                          <span
-                            className="bb-conn-picker__dot is-ok"
-                            title={
-                              typeof m.poolActiveKeys === 'number'
-                                ? `${m.poolActiveKeys} active keys in proxy pool`
-                                : 'Active on proxy'
-                            }
-                          />
-                        )}
-                        {isSel && <Icon name="check" size={13} />}
-                        <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
-                      </button>
+                      <Tooltip content={m.id} mono>
+                        <button
+                          type="button"
+                          className="bb-conn-picker__model-btn"
+                          onClick={() => {
+                            onSelectConnection?.(activeConn.id, m.id);
+                            setOpenPane(null);
+                          }}
+                        >
+                          {m.availability === 'down' && (
+                            <Tooltip content="0 active keys in proxy pool">
+                              <span className="bb-conn-picker__dot is-dead" />
+                            </Tooltip>
+                          )}
+                          {m.availability === 'up' && (
+                            <Tooltip
+                              content={
+                                typeof m.poolActiveKeys === 'number'
+                                  ? `${m.poolActiveKeys} active keys in proxy pool`
+                                  : 'Active on proxy'
+                              }
+                            >
+                              <span className="bb-conn-picker__dot is-ok" />
+                            </Tooltip>
+                          )}
+                          {isSel && <Icon name="check" size={13} />}
+                          <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
+                        </button>
+                      </Tooltip>
 
                       <div className="bb-conn-picker__model-meta">
                         {isDown && (
-                          <span className="bb-conn-picker__dead-pill" title="0 active keys on proxy">
-                            0 keys
-                          </span>
+                          <Tooltip content="0 active keys on proxy">
+                            <span className="bb-conn-picker__dead-pill">
+                              0 keys
+                            </span>
+                          </Tooltip>
                         )}
                         {ctx && (
                           <Badge
@@ -1319,29 +1340,31 @@ export function ConnectionModelPicker({
                           </Badge>
                         )}
                         {m.isManual && (
+                          <Tooltip content="Remove custom model">
+                            <button
+                              type="button"
+                              className="bb-conn-picker__action-btn is-danger"
+                              onClick={() =>
+                                runConnAction(activeConn.id, () =>
+                                  onUpdateConnection?.(activeConn.id, { removeCustomModel: m.id }),
+                                )
+                              }
+                            >
+                              <Icon name="trash" size={14} />
+                            </button>
+                          </Tooltip>
+                        )}
+                        <Tooltip content="Pin to favorites">
                           <button
                             type="button"
-                            className="bb-conn-picker__action-btn is-danger"
-                            title="Remove custom model"
+                            className="bb-conn-picker__star-btn"
                             onClick={() =>
-                              runConnAction(activeConn.id, () =>
-                                onUpdateConnection?.(activeConn.id, { removeCustomModel: m.id }),
-                              )
+                              onUpdateConnection?.(activeConn.id, { toggleStarModel: m.id })
                             }
                           >
-                            <Icon name="trash" size={14} />
+                            <Icon name="starOutline" size={16} />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          className="bb-conn-picker__star-btn"
-                          title="Pin to favorites"
-                          onClick={() =>
-                            onUpdateConnection?.(activeConn.id, { toggleStarModel: m.id })
-                          }
-                        >
-                          <Icon name="starOutline" size={16} />
-                        </button>
+                        </Tooltip>
                       </div>
                     </div>
                   );
@@ -1356,17 +1379,18 @@ export function ConnectionModelPicker({
                     </div>
                     {models.map((m) => (
                       <div key={`${conn.id}:${m.id}`} className="bb-conn-picker__model-row">
-                        <button
-                          type="button"
-                          className="bb-conn-picker__model-btn"
-                          title={`${conn.name} — ${m.id}`}
-                          onClick={() => {
-                            onSelectConnection?.(conn.id, m.id);
-                            setOpenPane(null);
-                          }}
-                        >
-                          <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
-                        </button>
+                        <Tooltip content={`${conn.name} — ${m.id}`} mono>
+                          <button
+                            type="button"
+                            className="bb-conn-picker__model-btn"
+                            onClick={() => {
+                              onSelectConnection?.(conn.id, m.id);
+                              setOpenPane(null);
+                            }}
+                          >
+                            <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
+                          </button>
+                        </Tooltip>
                         <div className="bb-conn-picker__model-meta">
                           {m.starred && (
                             <Icon

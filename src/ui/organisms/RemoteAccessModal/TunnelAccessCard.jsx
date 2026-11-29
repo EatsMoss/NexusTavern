@@ -2,6 +2,7 @@ import React from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 
@@ -139,9 +140,11 @@ export function TunnelAccessCard({
 
         {tunnelActive && tunnelPublicUrl && (
           <div className="bb-remote-modal__url-box">
-            <code className="bb-remote-modal__url-text" title={tunnelPublicUrl}>
-              {tunnelPublicUrl}
-            </code>
+            <Tooltip content={tunnelPublicUrl} mono>
+              <code className="bb-remote-modal__url-text">
+                {tunnelPublicUrl}
+              </code>
+            </Tooltip>
             <div className="bb-remote-modal__url-actions">
               <Button
                 variant="b1"

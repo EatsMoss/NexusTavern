@@ -1,5 +1,5 @@
 import React, { useRef, useState, useMemo } from 'react';
-import { Badge, Button, Icon, SafeImage } from '@ui/index.js';
+import { Badge, Button, Icon, SafeImage, Tooltip } from '@ui/index.js';
 
 /**
  * AvatarGalleryStrip — Always-visible M3 scenario portrait strip.
@@ -83,24 +83,25 @@ export function AvatarGalleryStrip({
       />
 
       <div className="bb-cs-gallery__head">
-        <button
-          type="button"
-          className="bb-cs-gallery__toggle"
-          aria-expanded={!collapsed}
-          onClick={() => setCollapsed((v) => !v)}
-          title={collapsed ? 'Expand portrait gallery' : 'Collapse portrait gallery'}
-        >
-          <Icon name="images" size={14} className="bb-cs-gallery__head-icon" />
-          <span className="bb-cs-gallery__head-title">Scenario Portraits</span>
-          <Badge variant="neutral" size="sm" mono>
-            {items.length}
-          </Badge>
-          <Icon
-            name="chevronDown"
-            size={15}
-            className={`bb-cs-gallery__chevron ${!collapsed ? 'is-open' : ''}`.trim()}
-          />
-        </button>
+        <Tooltip content={collapsed ? 'Expand portrait gallery' : 'Collapse portrait gallery'}>
+          <button
+            type="button"
+            className="bb-cs-gallery__toggle"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((v) => !v)}
+          >
+            <Icon name="images" size={14} className="bb-cs-gallery__head-icon" />
+            <span className="bb-cs-gallery__head-title">Scenario Portraits</span>
+            <Badge variant="neutral" size="sm" mono>
+              {items.length}
+            </Badge>
+            <Icon
+              name="chevronDown"
+              size={15}
+              className={`bb-cs-gallery__chevron ${!collapsed ? 'is-open' : ''}`.trim()}
+            />
+          </button>
+        </Tooltip>
 
         {collapsed && (
           <Button
@@ -128,63 +129,68 @@ export function AvatarGalleryStrip({
 
             return (
               <div key={item.id} className={`bb-cs-gallery__thumb ${isActive ? 'is-active' : ''}`}>
-                <button
-                  type="button"
-                  className="bb-cs-gallery__thumb-btn"
-                  disabled={busy}
-                  title={titleText}
-                  onClick={() => {
-                    if (!isActive && !item.isVirtualMain) onSelectPortrait?.(item);
-                  }}
-                >
-                  <SafeImage
-                    src={item.url}
-                    alt={item.label || `Portrait ${idx + 1}`}
-                    draggable={false}
-                    fallback={
-                      <span className="bb-cs-gallery__thumb-fallback">{fallbackInitials}</span>
-                    }
-                  />
-                  {isActive && (
-                    <span className="bb-cs-gallery__active-badge" aria-label="Active portrait">
-                      <Icon name="check" size={10} />
-                    </span>
-                  )}
-                </button>
-
-                {!item.isVirtualMain && (
+                <Tooltip content={titleText}>
                   <button
                     type="button"
-                    className={`bb-cs-gallery__del-btn ${!canDeletePortraits ? 'is-disabled' : ''}`.trim()}
-                    disabled={busy || !canDeletePortraits}
-                    title={
+                    className="bb-cs-gallery__thumb-btn"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!isActive && !item.isVirtualMain) onSelectPortrait?.(item);
+                    }}
+                  >
+                    <SafeImage
+                      src={item.url}
+                      alt={item.label || `Portrait ${idx + 1}`}
+                      draggable={false}
+                      fallback={
+                        <span className="bb-cs-gallery__thumb-fallback">{fallbackInitials}</span>
+                      }
+                    />
+                    {isActive && (
+                      <span className="bb-cs-gallery__active-badge" aria-label="Active portrait">
+                        <Icon name="check" size={10} />
+                      </span>
+                    )}
+                  </button>
+                </Tooltip>
+
+                {!item.isVirtualMain && (
+                  <Tooltip
+                    content={
                       canDeletePortraits
                         ? 'Remove portrait from gallery'
                         : 'Cannot remove the only remaining portrait'
                     }
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!canDeletePortraits) return;
-                      onDeletePortrait?.(item);
-                    }}
                   >
-                    <Icon name="close" size={11} />
-                  </button>
+                    <button
+                      type="button"
+                      className={`bb-cs-gallery__del-btn ${!canDeletePortraits ? 'is-disabled' : ''}`.trim()}
+                      disabled={busy || !canDeletePortraits}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (!canDeletePortraits) return;
+                        onDeletePortrait?.(item);
+                      }}
+                    >
+                      <Icon name="close" size={11} />
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             );
           })}
 
-          <button
-            type="button"
-            className="bb-cs-gallery__add-tile"
-            disabled={busy}
-            title="Upload alternate portrait (or drop image files here)"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Icon name="plus" size={15} />
-            <span>Add</span>
-          </button>
+          <Tooltip content="Upload alternate portrait (or drop image files here)">
+            <button
+              type="button"
+              className="bb-cs-gallery__add-tile"
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Icon name="plus" size={15} />
+              <span>Add</span>
+            </button>
+          </Tooltip>
         </div>
       )}
     </section>

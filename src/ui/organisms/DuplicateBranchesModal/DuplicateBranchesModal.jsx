@@ -3,6 +3,7 @@ import { cleanChatPreview } from '@core/chats/timelineForest.js';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import './DuplicateBranchesModal.css';
@@ -77,9 +78,11 @@ export function DuplicateBranchesModal({
                       <Badge size="xs" variant="tonal">
                         Keep
                       </Badge>
-                      <span className="bb-dup-modal__file" title={grp.keeperFile}>
-                        {grp.keeperTitle || grp.keeperFile.replace(/\.jsonl$/i, '')}
-                      </span>
+                      <Tooltip content={grp.keeperFile} mono>
+                        <span className="bb-dup-modal__file">
+                          {grp.keeperTitle || grp.keeperFile.replace(/\.jsonl$/i, '')}
+                        </span>
+                      </Tooltip>
                       <span className="bb-dup-modal__meta">
                         {grp.messageCount} {grp.messageCount === 1 ? 'msg' : 'msgs'}
                       </span>
@@ -91,9 +94,11 @@ export function DuplicateBranchesModal({
                       {(grp.duplicates || []).map((dup) => (
                         <div key={dup.fileName} className="bb-dup-modal__dup-row">
                           <Icon name="trash" size={13} className="bb-dup-modal__dup-icon" />
-                          <span className="bb-dup-modal__dup-name" title={dup.fileName}>
-                            {dup.displayTitle || dup.fileName.replace(/\.jsonl$/i, '')}
-                          </span>
+                          <Tooltip content={dup.fileName} mono>
+                            <span className="bb-dup-modal__dup-name">
+                              {dup.displayTitle || dup.fileName.replace(/\.jsonl$/i, '')}
+                            </span>
+                          </Tooltip>
                           <Badge size="xs" variant="danger">
                             Duplicate
                           </Badge>

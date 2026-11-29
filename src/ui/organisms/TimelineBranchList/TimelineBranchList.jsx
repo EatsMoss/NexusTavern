@@ -3,6 +3,7 @@ import { buildTimelineForest } from '@core/chats/timelineForest.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
 import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
@@ -756,9 +757,11 @@ export function TimelineBranchList({
                   >
                     <span className="bb-tl-group-card__swatch" />
                     <div className="bb-tl-group-card__title-wrap">
-                      <span className="bb-tl-group-card__title" title={grp.rootFile}>
-                        {grp.title}
-                      </span>
+                      <Tooltip content={grp.rootFile} mono>
+                        <span className="bb-tl-group-card__title">
+                          {grp.title}
+                        </span>
+                      </Tooltip>
                       <span className="bb-tl-group-card__stats">{statsLabel}</span>
                     </div>
                     <Icon

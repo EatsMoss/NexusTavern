@@ -4,6 +4,7 @@ import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { InlineEditableTitle } from '../InlineEditableTitle/InlineEditableTitle.jsx';
 import { KebabMenu } from '../KebabMenu/KebabMenu.jsx';
@@ -201,76 +202,79 @@ export function IntroCard({
       />
 
       <div className="bb-intro-card__rail">
-        <button
-          type="button"
-          className="bb-intro-card__grip"
-          data-bb-drag-handle={draggable ? 'true' : undefined}
-          disabled={!draggable}
-          tabIndex={-1}
-          title={
+        <Tooltip
+          content={
             draggable
               ? 'Drag to reorder greetings (#1 becomes First Message)'
               : 'Single greeting'
           }
-          onClick={(e) => e.stopPropagation()}
         >
-          <Icon name="gripVertical" size={14} />
-        </button>
+          <button
+            type="button"
+            className="bb-intro-card__grip"
+            data-bb-drag-handle={draggable ? 'true' : undefined}
+            disabled={!draggable}
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Icon name="gripVertical" size={14} />
+          </button>
+        </Tooltip>
 
-        <button
-          ref={portraitBtnRef}
-          type="button"
-          disabled={busyPortrait}
-          className={[
-            'bb-intro-card__portrait-btn',
-            pickerOpen ? 'is-open' : '',
-            fileOver ? 'is-file-over' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          title={
+        <Tooltip
+          content={
             hasCustomPortrait
               ? 'Custom intro portrait assigned — click to change or reset'
               : 'Using default card portrait — click or drop image to assign custom intro portrait'
           }
-          onClick={(e) => {
-            e.stopPropagation();
-            if (onSelectPortraitUrl || onUploadPortraitFile) {
-              setPickerOpen((v) => !v);
-            }
-          }}
-          onDragOver={(e) => {
-            if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
-              e.preventDefault();
-              e.stopPropagation();
-              setFileOver(true);
-            }
-          }}
-          onDragLeave={(e) => {
-            if (fileOver) {
-              e.stopPropagation();
-              setFileOver(false);
-            }
-          }}
-          onDrop={handlePortraitDrop}
         >
-          <SafeImage
-            src={effectivePortrait}
-            alt={title || defaultTitle}
-            className="bb-intro-card__portrait-img"
-            draggable={false}
-            fallback={<span className="bb-intro-card__portrait-fallback">{fallbackInitials}</span>}
-          />
-          {hasCustomPortrait && (
-            <span
-              className="bb-intro-card__portrait-custom-dot"
-              title="Custom portrait assigned"
+          <button
+            ref={portraitBtnRef}
+            type="button"
+            disabled={busyPortrait}
+            className={[
+              'bb-intro-card__portrait-btn',
+              pickerOpen ? 'is-open' : '',
+              fileOver ? 'is-file-over' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onSelectPortraitUrl || onUploadPortraitFile) {
+                setPickerOpen((v) => !v);
+              }
+            }}
+            onDragOver={(e) => {
+              if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
+                e.preventDefault();
+                e.stopPropagation();
+                setFileOver(true);
+              }
+            }}
+            onDragLeave={(e) => {
+              if (fileOver) {
+                e.stopPropagation();
+                setFileOver(false);
+              }
+            }}
+            onDrop={handlePortraitDrop}
+          >
+            <SafeImage
+              src={effectivePortrait}
+              alt={title || defaultTitle}
+              className="bb-intro-card__portrait-img"
+              draggable={false}
+              fallback={<span className="bb-intro-card__portrait-fallback">{fallbackInitials}</span>}
             />
-          )}
-          <span className="bb-intro-card__portrait-hover" aria-hidden="true">
-            <Icon name="image" size={12} />
-          </span>
-        </button>
+            {hasCustomPortrait && (
+              <span className="bb-intro-card__portrait-custom-dot" />
+            )}
+            <span className="bb-intro-card__portrait-hover" aria-hidden="true">
+              <Icon name="image" size={12} />
+            </span>
+          </button>
+        </Tooltip>
       </div>
 
       <div className="bb-intro-card__content">
@@ -301,17 +305,18 @@ export function IntroCard({
           </div>
         </header>
 
-        <button
-          type="button"
-          className={`bb-intro-card__preview ${!previewText ? 'is-empty' : ''}`}
-          title="Click to open greeting editor"
-          onClick={(e) => {
-            e.stopPropagation();
-            onEdit?.();
-          }}
-        >
-          {previewText || 'Empty greeting — click Edit to write an opening scene...'}
-        </button>
+        <Tooltip content="Click to open greeting editor">
+          <button
+            type="button"
+            className={`bb-intro-card__preview ${!previewText ? 'is-empty' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit?.();
+            }}
+          >
+            {previewText || 'Empty greeting — click Edit to write an opening scene...'}
+          </button>
+        </Tooltip>
 
         <footer className="bb-intro-card__footer" onClick={(e) => e.stopPropagation()}>
           <div className="bb-intro-card__actions-left">
@@ -385,28 +390,28 @@ export function IntroCard({
                     hasCustomPortrait &&
                     (rawPortraitUrl === gRaw || portraitUrl === g.url);
                   return (
-                    <button
-                      key={g.id || gIdx}
-                      type="button"
-                      className={`bb-intro-portrait-popover__thumb ${active ? 'is-active' : ''}`}
-                      title={g.label || `Portrait #${gIdx + 1}`}
-                      onClick={() => {
-                        onSelectPortraitUrl?.(gRaw, g.url);
-                        setPickerOpen(false);
-                      }}
-                    >
-                      <SafeImage
-                        src={g.url}
-                        alt={g.label || `Portrait ${gIdx + 1}`}
-                        draggable={false}
-                        fallback={<Icon name="image" size={14} />}
-                      />
-                      {active && (
-                        <span className="bb-intro-portrait-popover__check">
-                          <Icon name="check" size={10} />
-                        </span>
-                      )}
-                    </button>
+                    <Tooltip key={g.id || gIdx} content={g.label || `Portrait #${gIdx + 1}`}>
+                      <button
+                        type="button"
+                        className={`bb-intro-portrait-popover__thumb ${active ? 'is-active' : ''}`}
+                        onClick={() => {
+                          onSelectPortraitUrl?.(gRaw, g.url);
+                          setPickerOpen(false);
+                        }}
+                      >
+                        <SafeImage
+                          src={g.url}
+                          alt={g.label || `Portrait ${gIdx + 1}`}
+                          draggable={false}
+                          fallback={<Icon name="image" size={14} />}
+                        />
+                        {active && (
+                          <span className="bb-intro-portrait-popover__check">
+                            <Icon name="check" size={10} />
+                          </span>
+                        )}
+                      </button>
+                    </Tooltip>
                   );
                 })}
               </OverlayScrollArea>

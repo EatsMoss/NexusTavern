@@ -2,6 +2,7 @@ import React, { memo, useCallback } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Checkbox } from '@ui/atoms/Checkbox/Checkbox.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
 import {
   resolveCharacterRowSnippet,
@@ -105,22 +106,28 @@ function CharacterCardRowInner({
         />
 
         {showPinBadge && item.pinned && (
-          <span className="bb-char-row__pin" title="Pinned">
-            <Icon name="starFilled" size={10} />
-          </span>
+          <Tooltip content="Starred">
+            <span className="bb-char-row__pin">
+              <Icon name="starFilled" size={10} />
+            </span>
+          </Tooltip>
         )}
       </div>
 
       <div className="bb-char-row__body">
         <div className="bb-char-row__top">
           <div className="bb-char-row__identity">
-            <span className="bb-char-row__name" title={item.name}>
-              {item.name}
-            </span>
-            {subtitle && (
-              <span className="bb-char-row__subtitle" title={subtitle}>
-                {subtitle}
+            <Tooltip content={item.name}>
+              <span className="bb-char-row__name">
+                {item.name}
               </span>
+            </Tooltip>
+            {subtitle && (
+              <Tooltip content={subtitle}>
+                <span className="bb-char-row__subtitle">
+                  {subtitle}
+                </span>
+              </Tooltip>
             )}
             {!subtitle && item.isGroup && (
               <span className="bb-char-row__subtitle">Group</span>
@@ -128,17 +135,20 @@ function CharacterCardRowInner({
           </div>
 
           <div className="bb-char-row__tail">
-            <span
-              className={`bb-char-row__chats-pill ${chatsCount === 0 ? 'is-zero' : ''}`}
-              title={
+            <Tooltip
+              content={
                 chatsCount === 0
                   ? 'No chats yet — showing greeting preview'
                   : `${chatsCount} ${chatsCount === 1 ? 'chat' : 'chats'}`
               }
             >
-              <Icon name="comments" size={11} />
-              <span>{chatsCount}</span>
-            </span>
+              <span
+                className={`bb-char-row__chats-pill ${chatsCount === 0 ? 'is-zero' : ''}`}
+              >
+                <Icon name="comments" size={11} />
+                <span>{chatsCount}</span>
+              </span>
+            </Tooltip>
 
             <div
               className="bb-char-row__action-slot"
@@ -168,19 +178,21 @@ function CharacterCardRowInner({
         </div>
 
         {chatMeta && (
-          <div className="bb-char-row__meta" title={chatMeta.title || undefined}>
-            {chatMeta.countLabel && (
-              <span className="bb-char-row__meta-item">{chatMeta.countLabel}</span>
-            )}
-            {chatMeta.countLabel && chatMeta.dateLabel && (
-              <span className="bb-char-row__meta-sep" aria-hidden="true">
-                ·
-              </span>
-            )}
-            {chatMeta.dateLabel && (
-              <span className="bb-char-row__meta-item">{chatMeta.dateLabel}</span>
-            )}
-          </div>
+          <Tooltip content={chatMeta.title}>
+            <div className="bb-char-row__meta">
+              {chatMeta.countLabel && (
+                <span className="bb-char-row__meta-item">{chatMeta.countLabel}</span>
+              )}
+              {chatMeta.countLabel && chatMeta.dateLabel && (
+                <span className="bb-char-row__meta-sep" aria-hidden="true">
+                  ·
+                </span>
+              )}
+              {chatMeta.dateLabel && (
+                <span className="bb-char-row__meta-item">{chatMeta.dateLabel}</span>
+              )}
+            </div>
+          </Tooltip>
         )}
 
         <div className="bb-char-row__snippet">

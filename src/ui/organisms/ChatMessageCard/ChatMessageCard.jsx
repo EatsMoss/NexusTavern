@@ -1050,18 +1050,19 @@ function ChatMessageCardInner({
                         const srcUrl = att.url || att.previewUrl || '';
                         const removeBtn =
                           onRemoveAttachment && !isStreaming ? (
-                            <button
-                              type="button"
-                              className="bb-chat-msg-card__attachment-remove"
-                              title={`Remove ${att.name || 'attachment'} from message`}
-                              aria-label={`Remove ${att.name || 'attachment'} from message`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onRemoveAttachment(message.index, attIdx, message);
-                              }}
-                            >
-                              <Icon name="close" size={14} />
-                            </button>
+                            <Tooltip content={`Remove ${att.name || 'attachment'} from message`}>
+                              <button
+                                type="button"
+                                className="bb-chat-msg-card__attachment-remove"
+                                aria-label={`Remove ${att.name || 'attachment'} from message`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onRemoveAttachment(message.index, attIdx, message);
+                                }}
+                              >
+                                <Icon name="close" size={14} />
+                              </button>
+                            </Tooltip>
                           ) : null;
 
                         if (kind === 'image' && srcUrl) {
@@ -1070,20 +1071,21 @@ function ChatMessageCardInner({
                               key={att.id || `${att.name}-${attIdx}`}
                               className="bb-chat-msg-card__attachment-item bb-chat-msg-card__attachment-item--image"
                             >
-                              <button
-                                type="button"
-                                className="bb-chat-msg-card__image-frame"
-                                title={`Click to view ${att.name || att.title || 'image'}`}
-                                aria-label={`View ${att.name || att.title || 'image'}`}
-                                onClick={() => setLightboxIdx(attIdx)}
-                              >
-                                <img
-                                  src={srcUrl}
-                                  alt={att.name || att.title || 'Attached image'}
-                                  loading="lazy"
-                                  className="bb-chat-msg-card__image"
-                                />
-                              </button>
+                              <Tooltip content={`Click to view ${att.name || att.title || 'image'}`}>
+                                <button
+                                  type="button"
+                                  className="bb-chat-msg-card__image-frame"
+                                  aria-label={`View ${att.name || att.title || 'image'}`}
+                                  onClick={() => setLightboxIdx(attIdx)}
+                                >
+                                  <img
+                                    src={srcUrl}
+                                    alt={att.name || att.title || 'Attached image'}
+                                    loading="lazy"
+                                    className="bb-chat-msg-card__image"
+                                  />
+                                </button>
+                              </Tooltip>
                               {removeBtn}
                             </div>
                           );
@@ -1096,29 +1098,30 @@ function ChatMessageCardInner({
                             key={att.id || `${att.name}-${attIdx}`}
                             className="bb-chat-msg-card__attachment-item bb-chat-msg-card__attachment-item--file"
                           >
-                            <button
-                              type="button"
-                              className="bb-chat-msg-card__file-card"
-                              title={`Click to open ${att.name || 'file'}`}
-                              aria-label={`Open ${att.name || 'file'}`}
-                              onClick={() => setLightboxIdx(attIdx)}
-                            >
-                              <span className="bb-chat-msg-card__file-badge" aria-hidden="true">
-                                <Icon name={resolveAttachmentIcon(kind)} size={18} />
-                                {ext && <span className="bb-chat-msg-card__file-ext">{ext}</span>}
-                              </span>
-                              <span className="bb-chat-msg-card__file-meta">
-                                <span className="bb-chat-msg-card__file-name">
-                                  {att.name || 'Attached file'}
+                            <Tooltip content={`Click to open ${att.name || 'file'}`}>
+                              <button
+                                type="button"
+                                className="bb-chat-msg-card__file-card"
+                                aria-label={`Open ${att.name || 'file'}`}
+                                onClick={() => setLightboxIdx(attIdx)}
+                              >
+                                <span className="bb-chat-msg-card__file-badge" aria-hidden="true">
+                                  <Icon name={resolveAttachmentIcon(kind)} size={18} />
+                                  {ext && <span className="bb-chat-msg-card__file-ext">{ext}</span>}
                                 </span>
-                                <span className="bb-chat-msg-card__file-sub">
-                                  {sizeStr || (ext ? `${ext.toUpperCase()} file` : 'Attachment')}
+                                <span className="bb-chat-msg-card__file-meta">
+                                  <span className="bb-chat-msg-card__file-name">
+                                    {att.name || 'Attached file'}
+                                  </span>
+                                  <span className="bb-chat-msg-card__file-sub">
+                                    {sizeStr || (ext ? `${ext.toUpperCase()} file` : 'Attachment')}
+                                  </span>
                                 </span>
-                              </span>
-                              <span className="bb-chat-msg-card__file-open" aria-hidden="true">
-                                <Icon name="expand" size={16} />
-                              </span>
-                            </button>
+                                <span className="bb-chat-msg-card__file-open" aria-hidden="true">
+                                  <Icon name="expand" size={16} />
+                                </span>
+                              </button>
+                            </Tooltip>
                             {removeBtn}
                           </div>
                         );

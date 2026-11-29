@@ -726,9 +726,6 @@ export const MessageDecorator = memo(function MessageDecorator({
                   const placeholder = document.createElement('span');
                   placeholder.className = 'bb-decorator-img-fallback';
                   placeholder.textContent = label || 'Image unavailable';
-                  placeholder.title = label
-                    ? `Failed to load image: ${label}`
-                    : 'Failed to load image';
                   target.replaceWith(placeholder);
                 }
               }}
@@ -746,9 +743,6 @@ export const MessageDecorator = memo(function MessageDecorator({
                   const placeholder = document.createElement('span');
                   placeholder.className = 'bb-decorator-img-fallback';
                   placeholder.textContent = label || 'Image unavailable';
-                  placeholder.title = label
-                    ? `Failed to load image: ${label}`
-                    : 'Failed to load image';
                   target.replaceWith(placeholder);
                 }
               }}

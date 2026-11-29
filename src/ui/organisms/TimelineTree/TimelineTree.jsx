@@ -27,6 +27,7 @@ import {
 } from '@core/hooks/wheelGestureMath.js';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { PearlescentShader } from '../../atoms/PearlescentShader/PearlescentShader.jsx';
@@ -119,96 +120,100 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
     String(resolvedPersonaName).trim().slice(0, 2).toUpperCase() || 'ME';
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      className={`bb-tl-node ${isCurrent ? 'is-current' : ''} ${
-        isSelected ? 'is-selected' : ''
-      } ${node.orphan ? 'is-orphan' : ''}`.trim()}
-      style={{
-        left: `${Math.round(node.x)}px`,
-        top: `${Math.round(node.y - NODE_H / 2)}px`,
-        '--bb-tl-family-color': famColor,
-      }}
-      title={`${node.fileName}\nClick: Preview last message • Double-click: Open chat`}
-      onClick={(e) => onClickNode(e, node)}
-      onDoubleClick={(e) => onDoubleClickNode(e, node)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') onDoubleClickNode(e, node);
-        if (e.key === ' ') {
-          e.preventDefault();
-          onClickNode(e, node);
-        }
-      }}
-    >
-      <span className="bb-tl-node__accent" />
+    <Tooltip content={`${node.fileName}\nClick: Preview last message • Double-click: Open chat`}>
+      <div
+        role="button"
+        tabIndex={0}
+        className={`bb-tl-node ${isCurrent ? 'is-current' : ''} ${
+          isSelected ? 'is-selected' : ''
+        } ${node.orphan ? 'is-orphan' : ''}`.trim()}
+        style={{
+          left: `${Math.round(node.x)}px`,
+          top: `${Math.round(node.y - NODE_H / 2)}px`,
+          '--bb-tl-family-color': famColor,
+        }}
+        onClick={(e) => onClickNode(e, node)}
+        onDoubleClick={(e) => onDoubleClickNode(e, node)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') onDoubleClickNode(e, node);
+          if (e.key === ' ') {
+            e.preventDefault();
+            onClickNode(e, node);
+          }
+        }}
+      >
+        <span className="bb-tl-node__accent" />
 
-      <AvatarStack
-        size={34}
-        overlap={0.35}
-        cutoutGapPx={1.75}
-        className="bb-tl-node__avatar-stack"
-        items={[
-          {
-            id: `char-${node.fileName}`,
-            name: characterName || 'Scenario',
-            avatarUrl: resolvedScenarioAvatar,
-            initials: characterInitials || 'CH',
-            title: `Scenario: ${characterName}`,
-          },
-          {
-            id: `persona-${node.fileName}`,
-            name: resolvedPersonaName,
-            avatarUrl: resolvedPersonaAvatar,
-            initials: resolvedPersonaInitials,
-            title: `Persona: ${resolvedPersonaName}`,
-          },
-        ]}
-      />
+        <AvatarStack
+          size={34}
+          overlap={0.35}
+          cutoutGapPx={1.75}
+          className="bb-tl-node__avatar-stack"
+          items={[
+            {
+              id: `char-${node.fileName}`,
+              name: characterName || 'Scenario',
+              avatarUrl: resolvedScenarioAvatar,
+              initials: characterInitials || 'CH',
+              title: `Scenario: ${characterName}`,
+            },
+            {
+              id: `persona-${node.fileName}`,
+              name: resolvedPersonaName,
+              avatarUrl: resolvedPersonaAvatar,
+              initials: resolvedPersonaInitials,
+              title: `Persona: ${resolvedPersonaName}`,
+            },
+          ]}
+        />
 
-      <div className="bb-tl-node__body">
-        <div className="bb-tl-node__top-row">
-          {node.branchLabel ? (
-            <span className="bb-tl-node__branch-pill">{node.branchLabel}</span>
-          ) : (
-            <span className="bb-tl-node__root-pill">Main</span>
-          )}
-          {isCurrent && <span className="bb-tl-node__active-dot">Active</span>}
-          {getNodeMenuItems && (
-            <div className="bb-tl-node__actions">
-              <KebabMenu
-                size="sm"
-                title="Branch & timeline actions"
-                getItems={() => getNodeMenuItems(node)}
-              />
-            </div>
-          )}
-        </div>
+        <div className="bb-tl-node__body">
+          <div className="bb-tl-node__top-row">
+            {node.branchLabel ? (
+              <span className="bb-tl-node__branch-pill">{node.branchLabel}</span>
+            ) : (
+              <span className="bb-tl-node__root-pill">Main</span>
+            )}
+            {isCurrent && <span className="bb-tl-node__active-dot">Active</span>}
+            {getNodeMenuItems && (
+              <div className="bb-tl-node__actions">
+                <KebabMenu
+                  size="sm"
+                  title="Branch & timeline actions"
+                  getItems={() => getNodeMenuItems(node)}
+                />
+              </div>
+            )}
+          </div>
 
-        <div className="bb-tl-node__title">
-          {node.customTitle || node.timelineTitle || node.baseTitle}
-        </div>
+          <div className="bb-tl-node__title">
+            {node.customTitle || node.timelineTitle || node.baseTitle}
+          </div>
 
-        <div className="bb-tl-node__meta">
-          <span className="bb-tl-node__meta-item" title="Messages">
-            <Icon name="comments" size={11} />
-            {msgCount}
-          </span>
-          <span className="bb-tl-node__meta-item">{formatShortDate(node)}</span>
-          {node.children.length > 0 && (
-            <span
-              className="bb-tl-node__fork-badge"
-              title={`${node.children.length} branch${
-                node.children.length === 1 ? '' : 'es'
-              }`}
-            >
-              <Icon name="codeBranch" size={11} />
-              {node.children.length}
-            </span>
-          )}
+          <div className="bb-tl-node__meta">
+            <Tooltip content="Messages">
+              <span className="bb-tl-node__meta-item">
+                <Icon name="comments" size={11} />
+                {msgCount}
+              </span>
+            </Tooltip>
+            <span className="bb-tl-node__meta-item">{formatShortDate(node)}</span>
+            {node.children.length > 0 && (
+              <Tooltip
+                content={`${node.children.length} branch${
+                  node.children.length === 1 ? '' : 'es'
+                }`}
+              >
+                <span className="bb-tl-node__fork-badge">
+                  <Icon name="codeBranch" size={11} />
+                  {node.children.length}
+                </span>
+              </Tooltip>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </Tooltip>
   );
 });
 

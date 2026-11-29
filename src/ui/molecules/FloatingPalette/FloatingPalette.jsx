@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import './FloatingPalette.css';
 
 /**
@@ -59,12 +60,11 @@ export function FloatingPaletteButton({
     .filter(Boolean)
     .join(' ');
 
-  return (
+  const btnNode = (
     <button
       type={type}
       disabled={disabled}
-      title={title}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel || (!hasLabel && typeof title === 'string' ? title : undefined)}
       aria-pressed={active || undefined}
       className={classes}
       onClick={onClick}
@@ -87,6 +87,8 @@ export function FloatingPaletteButton({
       )}
     </button>
   );
+
+  return title ? <Tooltip content={title}>{btnNode}</Tooltip> : btnNode;
 }
 
 export function FloatingPaletteDivider({ className = '' }) {
@@ -99,12 +101,10 @@ export function FloatingPaletteDivider({ className = '' }) {
 }
 
 export function FloatingPaletteReadout({ title, className = '', children }) {
-  return (
-    <span
-      title={title}
-      className={`bb-floating-palette__readout ${className}`.trim()}
-    >
+  const readoutNode = (
+    <span className={`bb-floating-palette__readout ${className}`.trim()}>
       {children}
     </span>
   );
+  return title ? <Tooltip content={title}>{readoutNode}</Tooltip> : readoutNode;
 }

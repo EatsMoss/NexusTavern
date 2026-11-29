@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './FilterChipStrip.css';
 
 /**
@@ -45,38 +46,38 @@ export function FilterChipStrip({
           const showCount = typeof item.count === 'number' && item.count > 0;
 
           return (
-            <button
-              key={itemId}
-              type="button"
-              role={isTablist ? 'tab' : undefined}
-              aria-selected={isTablist ? isActive : undefined}
-              aria-pressed={!isTablist ? isActive : undefined}
-              disabled={Boolean(item.disabled)}
-              title={item.title || item.label}
-              {...(item.dataAttrs || {})}
-              className={[
-                'bb-filter-chip-strip__pill',
-                isActive ? 'is-active' : '',
-                item.highlighted ? 'is-highlighted' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              onClick={() => {
-                if (!item.disabled) onChange?.(itemId);
-              }}
-            >
-              {item.icon && (
-                <Icon
-                  name={item.icon}
-                  size={13}
-                  className="bb-filter-chip-strip__icon"
-                />
-              )}
-              <span className="bb-filter-chip-strip__label">{item.label}</span>
-              {showCount && (
-                <span className="bb-filter-chip-strip__count">{item.count}</span>
-              )}
-            </button>
+            <Tooltip key={itemId} content={item.title}>
+              <button
+                type="button"
+                role={isTablist ? 'tab' : undefined}
+                aria-selected={isTablist ? isActive : undefined}
+                aria-pressed={!isTablist ? isActive : undefined}
+                disabled={Boolean(item.disabled)}
+                {...(item.dataAttrs || {})}
+                className={[
+                  'bb-filter-chip-strip__pill',
+                  isActive ? 'is-active' : '',
+                  item.highlighted ? 'is-highlighted' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                onClick={() => {
+                  if (!item.disabled) onChange?.(itemId);
+                }}
+              >
+                {item.icon && (
+                  <Icon
+                    name={item.icon}
+                    size={13}
+                    className="bb-filter-chip-strip__icon"
+                  />
+                )}
+                <span className="bb-filter-chip-strip__label">{item.label}</span>
+                {showCount && (
+                  <span className="bb-filter-chip-strip__count">{item.count}</span>
+                )}
+              </button>
+            </Tooltip>
           );
         })}
       </div>

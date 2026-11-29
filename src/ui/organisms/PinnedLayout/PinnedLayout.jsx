@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { CharacterCardTile } from '@ui/molecules/CharacterCardTile/CharacterCardTile.jsx';
@@ -240,13 +241,14 @@ export function PinnedLayout({
         </div>
       )}
 
-      <div
-        className="bb-char-splitter"
-        title="Drag to resize Pinned section"
-        onMouseDown={handleSplitterMouseDown}
-      >
-        <div className="bb-char-splitter-grip" />
-      </div>
+      <Tooltip content="Drag to resize Pinned section">
+        <div
+          className="bb-char-splitter"
+          onMouseDown={handleSplitterMouseDown}
+        >
+          <div className="bb-char-splitter-grip" />
+        </div>
+      </Tooltip>
 
       <div className="bb-char-section-header">
         <span className="bb-char-section-title">

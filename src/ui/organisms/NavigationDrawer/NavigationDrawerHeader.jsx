@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 
 function computeInitials(name = '') {
   const parts = String(name || '')
@@ -82,18 +83,19 @@ export function NavigationDrawerHeader({
         )}
 
         {showCloseButton && onClose && !inline && (
-          <button
-            type="button"
-            className="bb-nav-drawer__close-btn"
-            aria-label="Close navigation menu"
-            title="Close menu"
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose();
-            }}
-          >
-            <Icon name="close" size={18} />
-          </button>
+          <Tooltip content="Close menu">
+            <button
+              type="button"
+              className="bb-nav-drawer__close-btn"
+              aria-label="Close navigation menu"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+            >
+              <Icon name="close" size={18} />
+            </button>
+          </Tooltip>
         )}
       </div>
 

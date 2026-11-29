@@ -781,22 +781,25 @@ export function MarkdownEditor({
           </div>
 
           <div className="bb-md-toolbar-right">
-            <button
-              type="button"
-              className={`bb-md-livemd-toggle ${liveMd ? 'is-active' : ''}`}
-              title={
+            <Tooltip
+              content={
                 liveMd
                   ? 'LiveMD is ON (live syntax highlighting while typing) — click for plain textarea'
                   : 'LiveMD is OFF (plain textarea) — click to enable live Markdown highlighting'
               }
-              onClick={() => {
-                lastRenderedValueRef.current = null;
-                setLiveMd((v) => !v);
-              }}
             >
-              <span className="bb-md-livemd-dot" aria-hidden="true" />
-              <span>LiveMD</span>
-            </button>
+              <button
+                type="button"
+                className={`bb-md-livemd-toggle ${liveMd ? 'is-active' : ''}`}
+                onClick={() => {
+                  lastRenderedValueRef.current = null;
+                  setLiveMd((v) => !v);
+                }}
+              >
+                <span className="bb-md-livemd-dot" aria-hidden="true" />
+                <span>LiveMD</span>
+              </button>
+            </Tooltip>
           </div>
         </div>
 

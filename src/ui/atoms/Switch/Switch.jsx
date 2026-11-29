@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './Switch.css';
 
 export function Switch({
@@ -28,7 +29,6 @@ export function Switch({
       role="switch"
       aria-checked={checked}
       aria-label={title || resolvedInlineLabel || label || undefined}
-      title={title}
       disabled={disabled}
       onClick={(e) => {
         e.stopPropagation();
@@ -51,11 +51,11 @@ export function Switch({
 
   // Never wrap a standalone switch in a box/button container
   if (!hasRowCopy && !resolvedInlineLabel) {
-    return switchBtn;
+    return title ? <Tooltip content={title}>{switchBtn}</Tooltip> : switchBtn;
   }
 
   if (bare || (!description && inlineLabel)) {
-    return (
+    const inlineNode = (
       <span
         className={[
           'bb-m3-switch-inline',
@@ -64,7 +64,6 @@ export function Switch({
         ]
           .filter(Boolean)
           .join(' ')}
-        title={title}
         onClick={(e) => {
           e.stopPropagation();
           handleToggle();
@@ -74,6 +73,7 @@ export function Switch({
         {switchBtn}
       </span>
     );
+    return title ? <Tooltip content={title}>{inlineNode}</Tooltip> : inlineNode;
   }
 
   return (
@@ -85,7 +85,7 @@ export function Switch({
         {label && <span className="bb-m3-switch-title">{label}</span>}
         {description && <span className="bb-m3-switch-desc">{description}</span>}
       </div>
-      {switchBtn}
+      {title ? <Tooltip content={title}>{switchBtn}</Tooltip> : switchBtn}
     </div>
   );
 }

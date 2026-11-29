@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './PersonaChip.css';
 
 /**
@@ -47,15 +48,15 @@ export function PersonaChip({
   const showFromImage = Boolean(fromAvatarUrl) && !fromImgError;
   const prefixLabel = switchTransition?.prefixLabel || 'Switched to';
 
-  return (
+  const resolvedTooltip =
+    isSwitching && fromName
+      ? `Persona switched from ${fromName} to ${name} — click to manage`
+      : title;
+
+  const btnNode = (
     <button
       type="button"
       disabled={disabled}
-      title={
-        isSwitching && fromName
-          ? `Persona switched from ${fromName} to ${name} — click to manage`
-          : title
-      }
       aria-label={
         isSwitching && fromName
           ? `Persona switched from ${fromName} to ${name}`
@@ -178,6 +179,8 @@ export function PersonaChip({
       </span>
     </button>
   );
+
+  return resolvedTooltip ? <Tooltip content={resolvedTooltip}>{btnNode}</Tooltip> : btnNode;
 }
 
 

@@ -5,6 +5,7 @@ import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
@@ -571,18 +572,8 @@ export function PersonaPicker({
 
                       <div className="bb-persona-picker__row-tail">
                         {(isRealChar || leadLinkedItem) && (
-                          <button
-                            type="button"
-                            disabled={!isRealChar || !onToggleBindActiveCharacter}
-                            className={[
-                              'bb-persona-picker__action-btn',
-                              'bb-persona-picker__link-btn',
-                              leadLinkedItem ? 'has-linked-avatar' : '',
-                              isRowLinkedToActive ? 'is-linked-current' : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ')}
-                            title={
+                          <Tooltip
+                            content={
                               isRowLinkedToActive
                                 ? `Linked to ${activeCharacter?.name || 'current scenario'} (click to unlink)`
                                 : leadLinkedItem
@@ -593,43 +584,56 @@ export function PersonaPicker({
                                     }`
                                   : `Link ${p.name} to ${activeCharacter?.name || 'current scenario'}`
                             }
-                            aria-label={
-                              isRowLinkedToActive
-                                ? `Unlink ${p.name} from ${activeCharacter?.name || 'scenario'}`
-                                : `Link ${p.name} to ${activeCharacter?.name || 'scenario'}`
-                            }
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (isRealChar && onToggleBindActiveCharacter) {
-                                onToggleBindActiveCharacter(p.avatar, !isRowLinkedToActive);
-                              }
-                            }}
                           >
-                            {leadLinkedItem ? (
-                              <span className="bb-persona-picker__linked-badge">
-                                <SafeImage
-                                  src={leadLinkedItem.avatarUrl}
-                                  alt=""
-                                  draggable={false}
-                                  className="bb-persona-picker__linked-img"
-                                  fallback={
-                                    <span className="bb-persona-picker__linked-initials">
-                                      {String(leadLinkedItem.name || 'CH')
-                                        .slice(0, 2)
-                                        .toUpperCase()}
+                            <button
+                              type="button"
+                              disabled={!isRealChar || !onToggleBindActiveCharacter}
+                              className={[
+                                'bb-persona-picker__action-btn',
+                                'bb-persona-picker__link-btn',
+                                leadLinkedItem ? 'has-linked-avatar' : '',
+                                isRowLinkedToActive ? 'is-linked-current' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                              aria-label={
+                                isRowLinkedToActive
+                                  ? `Unlink ${p.name} from ${activeCharacter?.name || 'scenario'}`
+                                  : `Link ${p.name} to ${activeCharacter?.name || 'scenario'}`
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (isRealChar && onToggleBindActiveCharacter) {
+                                  onToggleBindActiveCharacter(p.avatar, !isRowLinkedToActive);
+                                }
+                              }}
+                            >
+                              {leadLinkedItem ? (
+                                <span className="bb-persona-picker__linked-badge">
+                                  <SafeImage
+                                    src={leadLinkedItem.avatarUrl}
+                                    alt=""
+                                    draggable={false}
+                                    className="bb-persona-picker__linked-img"
+                                    fallback={
+                                      <span className="bb-persona-picker__linked-initials">
+                                        {String(leadLinkedItem.name || 'CH')
+                                          .slice(0, 2)
+                                          .toUpperCase()}
+                                      </span>
+                                    }
+                                  />
+                                  {extraLinksCount > 0 && (
+                                    <span className="bb-persona-picker__linked-more">
+                                      +{extraLinksCount}
                                     </span>
-                                  }
-                                />
-                                {extraLinksCount > 0 && (
-                                  <span className="bb-persona-picker__linked-more">
-                                    +{extraLinksCount}
-                                  </span>
-                                )}
-                              </span>
-                            ) : (
-                              <Icon name="link" size={16} />
-                            )}
-                          </button>
+                                  )}
+                                </span>
+                              ) : (
+                                <Icon name="link" size={16} />
+                              )}
+                            </button>
+                          </Tooltip>
                         )}
 
                         <KebabMenu

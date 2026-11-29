@@ -10,6 +10,7 @@ import React, {
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
@@ -368,43 +369,42 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
         )}
         <div className="bb-pm-sheet__icon-slot">
           {isAssistantPrefill ? (
-            <span
-              className="bb-pm-sheet__emoji-btn bb-pm-sheet__emoji-btn--static"
-              title="Pinned Assistant Prefill"
-            >
-              <Icon name="editNote" size={20} />
-            </span>
+            <Tooltip content="Pinned Assistant Prefill">
+              <span className="bb-pm-sheet__emoji-btn bb-pm-sheet__emoji-btn--static">
+                <Icon name="editNote" size={20} />
+              </span>
+            </Tooltip>
           ) : isExtensionInject ? (
-            <span
-              className="bb-pm-sheet__emoji-btn bb-pm-sheet__emoji-btn--static"
-              title={`${draft.extensionName || 'Extension'} Prompt`}
-            >
-              <Icon name={draft.extensionIcon || 'scissors'} size={20} />
-            </span>
+            <Tooltip content={`${draft.extensionName || 'Extension'} Prompt`}>
+              <span className="bb-pm-sheet__emoji-btn bb-pm-sheet__emoji-btn--static">
+                <Icon name={draft.extensionIcon || 'scissors'} size={20} />
+              </span>
+            </Tooltip>
           ) : (
             <>
-              <button
-                ref={emojiTriggerRef}
-                type="button"
-                className="bb-pm-sheet__emoji-btn"
-                title="Choose emoji icon"
-                aria-label="Choose emoji icon"
-                onClick={() => {
-                  if (!emojiPickerOpen && typeof document !== 'undefined') {
-                    document.activeElement?.blur?.();
-                  }
-                  setEmojiPickerOpen((v) => !v);
-                }}
-              >
-                {draft.bb_icon ? (
-                  <span className="bb-pm-sheet__emoji-glyph">{draft.bb_icon}</span>
-                ) : (
-                  <Icon
-                    name={mode === 'group' ? 'folder' : isMarker ? 'pin' : 'smile'}
-                    size={20}
-                  />
-                )}
-              </button>
+              <Tooltip content="Choose emoji icon" disabled={emojiPickerOpen}>
+                <button
+                  ref={emojiTriggerRef}
+                  type="button"
+                  className="bb-pm-sheet__emoji-btn"
+                  aria-label="Choose emoji icon"
+                  onClick={() => {
+                    if (!emojiPickerOpen && typeof document !== 'undefined') {
+                      document.activeElement?.blur?.();
+                    }
+                    setEmojiPickerOpen((v) => !v);
+                  }}
+                >
+                  {draft.bb_icon ? (
+                    <span className="bb-pm-sheet__emoji-glyph">{draft.bb_icon}</span>
+                  ) : (
+                    <Icon
+                      name={mode === 'group' ? 'folder' : isMarker ? 'pin' : 'smile'}
+                      size={20}
+                    />
+                  )}
+                </button>
+              </Tooltip>
               <EmojiPicker
                 open={emojiPickerOpen}
                 onOpenChange={setEmojiPickerOpen}
@@ -552,9 +552,11 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               </>
             ) : isAssistantPrefill ? (
               <>
-                <span className="bb-pm-sheet__telemetry-item" title="Estimated prefill tokens">
-                  Tokens <strong>~{tokenCount.toLocaleString()}</strong>
-                </span>
+                <Tooltip content="Estimated prefill tokens">
+                  <span className="bb-pm-sheet__telemetry-item">
+                    Tokens <strong>~{tokenCount.toLocaleString()}</strong>
+                  </span>
+                </Tooltip>
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
                 <Badge variant="tonal" size="xs">
                   Assistant
@@ -565,9 +567,11 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               </>
             ) : isExtensionInject ? (
               <>
-                <span className="bb-pm-sheet__telemetry-item" title="Estimated extension prompt tokens">
-                  Tokens <strong>~{tokenCount.toLocaleString()}</strong>
-                </span>
+                <Tooltip content="Estimated extension prompt tokens">
+                  <span className="bb-pm-sheet__telemetry-item">
+                    Tokens <strong>~{tokenCount.toLocaleString()}</strong>
+                  </span>
+                </Tooltip>
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
                 <Badge variant="tonal" size="xs">
                   {draft.extensionName || 'Extension'}
@@ -585,9 +589,11 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               </>
             ) : (
               <>
-                <span className="bb-pm-sheet__telemetry-item" title="Estimated prompt tokens">
-                  Tokens <strong>~{tokenCount.toLocaleString()}</strong>
-                </span>
+                <Tooltip content="Estimated prompt tokens">
+                  <span className="bb-pm-sheet__telemetry-item">
+                    Tokens <strong>~{tokenCount.toLocaleString()}</strong>
+                  </span>
+                </Tooltip>
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
                 <Badge variant="tonal" size="xs">
                   {roleLabel}
@@ -725,12 +731,11 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
           {mode === 'prompt' && !isExtensionInject && (
             <div className="bb-pm-sheet__rules-bar">
               <div className="bb-pm-sheet__triggers">
-                <span
-                  className="bb-pm-sheet__micro-label"
-                  title="Leave all unselected to fire on every generation type"
-                >
-                  Triggers:
-                </span>
+                <Tooltip content="Leave all unselected to fire on every generation type">
+                  <span className="bb-pm-sheet__micro-label">
+                    Triggers:
+                  </span>
+                </Tooltip>
                 <FilterChipStrip
                   role="group"
                   ariaLabel="Generation triggers"

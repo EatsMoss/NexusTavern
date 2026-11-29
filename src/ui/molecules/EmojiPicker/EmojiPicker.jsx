@@ -9,6 +9,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { Skeleton } from '@ui/atoms/Skeleton/Skeleton.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
@@ -101,19 +102,19 @@ const EmojiLazyChunk = React.memo(function EmojiLazyChunk({
       {isReady || initialImmediate ? (
         <div className="bb-emoji-picker__grid">
           {items.map((item) => (
-            <button
-              key={item.emoji}
-              type="button"
-              title={`${item.name} (:${item.shortcode}:)`}
-              className={`bb-emoji-picker__cell ${
-                selectedEmoji === item.emoji ? 'is-selected' : ''
-              }`.trim()}
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => onHoverItem(item)}
-              onClick={() => onPickItem(item)}
-            >
-              {item.emoji}
-            </button>
+            <Tooltip key={item.emoji} content={`${item.name} (:${item.shortcode}:)`}>
+              <button
+                type="button"
+                className={`bb-emoji-picker__cell ${
+                  selectedEmoji === item.emoji ? 'is-selected' : ''
+                }`.trim()}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => onHoverItem(item)}
+                onClick={() => onPickItem(item)}
+              >
+                {item.emoji}
+              </button>
+            </Tooltip>
           ))}
         </div>
       ) : (
@@ -618,19 +619,19 @@ export function EmojiPicker({
           {visibleCategories.map((cat) => {
             const isActive = activeCategory === cat.id;
             return (
-              <button
-                key={cat.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                title={cat.label}
-                aria-label={cat.label}
-                className={`bb-emoji-picker__tab ${isActive ? 'is-active' : ''}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => scrollToCategory(cat.id)}
-              >
-                <Icon name={cat.icon} size={16} />
-              </button>
+              <Tooltip key={cat.id} content={cat.label}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={cat.label}
+                  className={`bb-emoji-picker__tab ${isActive ? 'is-active' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => scrollToCategory(cat.id)}
+                >
+                  <Icon name={cat.icon} size={16} />
+                </button>
+              </Tooltip>
             );
           })}
         </div>

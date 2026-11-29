@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
@@ -320,10 +321,12 @@ export function StImporterManager({
 
                 {scanSummary && !scanError && (
                   <div className="bb-sti-scan-status">
-                    <span className="bb-sti-scan-status__main" title={scanSummary.profilePath}>
-                      <span className="bb-sti-scan-status__dot" />
-                      <span>{scanSummary.resolvedRoot}</span>
-                    </span>
+                    <Tooltip content={scanSummary.profilePath} mono>
+                      <span className="bb-sti-scan-status__main">
+                        <span className="bb-sti-scan-status__dot" />
+                        <span>{scanSummary.resolvedRoot}</span>
+                      </span>
+                    </Tooltip>
                     <Badge variant="neutral" size="sm" mono>
                       {formatNum(totalDiscoveredItems)} items
                     </Badge>
@@ -380,9 +383,11 @@ export function StImporterManager({
                       </span>
                       <div className="bb-sti-cat-text">
                         <span className="bb-sti-cat-title">{cat.label}</span>
-                        <span className="bb-sti-cat-sub" title={subtitle}>
-                          {subtitle}
-                        </span>
+                        <Tooltip content={subtitle}>
+                          <span className="bb-sti-cat-sub">
+                            {subtitle}
+                          </span>
+                        </Tooltip>
                       </div>
                       <Badge
                         variant="neutral"

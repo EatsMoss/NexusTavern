@@ -2,6 +2,7 @@ import React from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 
 export function LanAccessCard({
@@ -82,9 +83,11 @@ export function LanAccessCard({
 
         {lanBaseUrl && (
           <div className="bb-remote-modal__url-box">
-            <code className="bb-remote-modal__url-text" title={lanBaseUrl}>
-              {lanBaseUrl}
-            </code>
+            <Tooltip content={lanBaseUrl} mono>
+              <code className="bb-remote-modal__url-text">
+                {lanBaseUrl}
+              </code>
+            </Tooltip>
             <div className="bb-remote-modal__url-actions">
               <Button
                 variant="b1"

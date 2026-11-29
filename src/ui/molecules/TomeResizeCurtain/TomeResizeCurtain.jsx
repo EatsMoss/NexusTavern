@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import './TomeResizeCurtain.css';
 
 function clampWidth(value, minW, maxW) {
@@ -212,18 +213,19 @@ export function TomeResizeCurtain({
 
   return (
     <>
-      <div
-        ref={curtainRef}
-        role="separator"
-        aria-orientation="vertical"
-        aria-valuenow={Math.round(width)}
-        aria-valuemin={minWidth}
-        aria-valuemax={Math.max(minWidth, maxWidth)}
-        className={`bb-tome-curtain ${curtainPositionClass} ${dragging ? 'is-active' : ''}`.trim()}
-        title={titleText}
-        onPointerDown={handlePointerDown}
-        onDoubleClick={handleDoubleClick}
-      />
+      <Tooltip content={titleText} disabled={dragging || Boolean(editor)}>
+        <div
+          ref={curtainRef}
+          role="separator"
+          aria-orientation="vertical"
+          aria-valuenow={Math.round(width)}
+          aria-valuemin={minWidth}
+          aria-valuemax={Math.max(minWidth, maxWidth)}
+          className={`bb-tome-curtain ${curtainPositionClass} ${dragging ? 'is-active' : ''}`.trim()}
+          onPointerDown={handlePointerDown}
+          onDoubleClick={handleDoubleClick}
+        />
+      </Tooltip>
 
       {tooltip &&
         typeof document !== 'undefined' &&

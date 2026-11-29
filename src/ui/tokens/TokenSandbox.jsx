@@ -8,7 +8,7 @@ import {
   M3_SPACING_STEPS,
   applyM3ThemeTokens,
 } from './themeTokens.js';
-import { SegmentedGroup, Button, SplashScreen } from '@ui/index.js';
+import { SegmentedGroup, Button, Tooltip, SplashScreen } from '@ui/index.js';
 import { PearlescentShader } from '@ui/atoms/PearlescentShader/PearlescentShader.jsx';
 import { AtomsMoleculesShowcase } from './AtomsMoleculesShowcase.jsx';
 import { OrganismsShowcase } from './OrganismsShowcase.jsx';
@@ -94,15 +94,15 @@ export function TokenSandbox() {
         <div className="bb-sandbox-control-group">
           <span className="bb-sandbox-control-label">Seed</span>
           {M3_PRESET_SEEDS.map((seed) => (
-            <button
-              key={seed.id}
-              type="button"
-              title={seed.name}
-              aria-label={seed.name}
-              className={`bb-seed-swatch ${activeSeed.id === seed.id ? 'bb-seed-swatch--active' : ''}`}
-              style={{ background: seed.primaryHex }}
-              onClick={() => setActiveSeed(seed)}
-            />
+            <Tooltip key={seed.id} content={seed.name}>
+              <button
+                type="button"
+                aria-label={seed.name}
+                className={`bb-seed-swatch ${activeSeed.id === seed.id ? 'bb-seed-swatch--active' : ''}`}
+                style={{ background: seed.primaryHex }}
+                onClick={() => setActiveSeed(seed)}
+              />
+            </Tooltip>
           ))}
         </div>
 

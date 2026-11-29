@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './Button.css';
 
 /**
@@ -17,6 +18,7 @@ export function Button({
   iconRight,
   disabled = false,
   title,
+  tooltip,
   type = 'button',
   className = '',
   onClick,
@@ -28,6 +30,12 @@ export function Button({
     children !== null &&
     children !== false &&
     children !== '';
+
+  const tipContent = tooltip !== undefined ? tooltip : title;
+  const hasTooltip =
+    tipContent !== null &&
+    tipContent !== undefined &&
+    (React.isValidElement(tipContent) || String(tipContent).trim() !== '');
 
   const classes = [
     'bb-m3-btn',
@@ -51,16 +59,29 @@ export function Button({
   if (pill) classes.push('bb-m3-btn--pill');
   if (borderless) classes.push('bb-m3-btn--borderless');
   if (fullWidth) classes.push('bb-m3-btn--full');
+  if (disabled) classes.push('is-disabled');
   if (className) classes.push(className);
 
   const iconSize = size === 'sm' ? 15 : size === 'lg' ? 21 : 17;
+  const useAriaDisabledForTooltip = Boolean(disabled && hasTooltip);
 
-  return (
+  const btnNode = (
     <button
       type={type}
-      disabled={disabled}
-      title={title}
-      onClick={onClick}
+      disabled={useAriaDisabledForTooltip ? undefined : disabled}
+      aria-disabled={disabled || rest['aria-disabled'] || undefined}
+      aria-label={
+        rest['aria-label'] ||
+        (!hasLabel && typeof tipContent === 'string' ? tipContent : undefined)
+      }
+      tabIndex={useAriaDisabledForTooltip ? -1 : rest.tabIndex}
+      onClick={(e) => {
+        if (disabled) {
+          e.preventDefault();
+          return;
+        }
+        onClick?.(e);
+      }}
       className={classes.join(' ')}
       {...rest}
     >
@@ -77,6 +98,12 @@ export function Button({
       )}
     </button>
   );
+
+  if (!hasTooltip) {
+    return btnNode;
+  }
+
+  return <Tooltip content={tipContent}>{btnNode}</Tooltip>;
 }
 
 /**

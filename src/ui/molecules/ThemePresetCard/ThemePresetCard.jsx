@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
 import './ThemePresetCard.css';
 
@@ -77,9 +78,11 @@ export function ThemePresetCard({
 
       <div className="bb-theme-preset-card__trailing">
         {active && (
-          <span className="bb-theme-preset-card__check" title="Active theme" aria-hidden="true">
-            <Icon name="check" size={14} />
-          </span>
+          <Tooltip content="Active theme">
+            <span className="bb-theme-preset-card__check" aria-hidden="true">
+              <Icon name="check" size={14} />
+            </span>
+          </Tooltip>
         )}
         {hasMenu && (
           <KebabMenu

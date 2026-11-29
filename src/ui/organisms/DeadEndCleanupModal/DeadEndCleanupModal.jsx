@@ -4,6 +4,7 @@ import { filterDeadEndCandidates } from '@core/chats/timelineOperations.js';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
 import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
@@ -200,9 +201,11 @@ export function DeadEndCleanupModal({
                         <Checkbox variant="overlay" checked={checked} interactive={false} />
                         <div className="bb-deadend-modal__row-body">
                           <div className="bb-deadend-modal__row-top">
-                            <span className="bb-deadend-modal__row-title" title={item.fileName}>
-                              {item.displayTitle}
-                            </span>
+                            <Tooltip content={item.fileName} mono>
+                              <span className="bb-deadend-modal__row-title">
+                                {item.displayTitle}
+                              </span>
+                            </Tooltip>
                             <Badge size="xs" variant="danger" mono>
                               +{item.newMessagesCount} new
                             </Badge>

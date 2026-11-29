@@ -7,6 +7,7 @@ import {
   KebabMenu,
   ProgressIndicator,
   SafeImage,
+  Tooltip,
 } from '@ui/index.js';
 
 function approxTokens(text) {
@@ -171,43 +172,44 @@ export function CharacterSheetHeader({
         }}
       />
 
-      <button
-        type="button"
-        className={`bb-cs-portrait ${dragOverPortrait ? 'is-drag-over' : ''} ${busyPortrait ? 'is-busy' : ''}`.trim()}
-        title="Click or drop image to replace main portrait (original is backed up automatically)"
-        onClick={() => portraitInputRef.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (!dragOverPortrait) setDragOverPortrait(true);
-        }}
-        onDragLeave={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setDragOverPortrait(false);
-        }}
-        onDrop={handleDropOnPortrait}
-      >
-        <SafeImage
-          src={portraitSrc}
-          alt={card?.name || 'Portrait'}
-          className="bb-cs-portrait__img"
-          draggable={false}
-          fallback={
-            <div className="bb-cs-portrait__fallback">
-              <span>{card?.initials || 'CH'}</span>
-            </div>
-          }
-        />
-        <span className="bb-cs-portrait__overlay" aria-hidden="true">
-          {busyPortrait ? (
-            <ProgressIndicator variant="circular" size="xs" tone="on-surface" />
-          ) : (
-            <Icon name="image" size={16} />
-          )}
-          <span>{busyPortrait ? 'Saving...' : 'Portrait'}</span>
-        </span>
-      </button>
+      <Tooltip content="Click or drop image to replace main portrait (original is backed up automatically)">
+        <button
+          type="button"
+          className={`bb-cs-portrait ${dragOverPortrait ? 'is-drag-over' : ''} ${busyPortrait ? 'is-busy' : ''}`.trim()}
+          onClick={() => portraitInputRef.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!dragOverPortrait) setDragOverPortrait(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setDragOverPortrait(false);
+          }}
+          onDrop={handleDropOnPortrait}
+        >
+          <SafeImage
+            src={portraitSrc}
+            alt={card?.name || 'Portrait'}
+            className="bb-cs-portrait__img"
+            draggable={false}
+            fallback={
+              <div className="bb-cs-portrait__fallback">
+                <span>{card?.initials || 'CH'}</span>
+              </div>
+            }
+          />
+          <span className="bb-cs-portrait__overlay" aria-hidden="true">
+            {busyPortrait ? (
+              <ProgressIndicator variant="circular" size="xs" tone="on-surface" />
+            ) : (
+              <Icon name="image" size={16} />
+            )}
+            <span>{busyPortrait ? 'Saving...' : 'Portrait'}</span>
+          </span>
+        </button>
+      </Tooltip>
 
       <div className="bb-cs-controls">
         <div className="bb-cs-controls__top">
@@ -254,17 +256,26 @@ export function CharacterSheetHeader({
           />
 
           <div className="bb-cs-telemetry">
-            <span className="bb-cs-telemetry__item" title="Total card tokens">
-              Total <strong>{tokenStats.total.toLocaleString()}</strong>
-            </span>
+            <Tooltip content="Total card tokens">
+              <span className="bb-cs-telemetry__item">
+                Total <strong>{tokenStats.total.toLocaleString()}</strong>
+              </span>
+            </Tooltip>
             <span className="bb-cs-telemetry__dot">·</span>
-            <span
-              className={`bb-cs-telemetry__item ${isHighPermanent ? 'is-warning' : ''}`}
-              title={isHighPermanent ? 'High permanent token count (>2,000 tok)' : 'Permanent prompt tokens'}
+            <Tooltip
+              content={
+                isHighPermanent
+                  ? 'High permanent token count (>2,000 tok)'
+                  : 'Permanent prompt tokens'
+              }
             >
-              {isHighPermanent && <Icon name="warning" size={12} />}
-              Perm <strong>{tokenStats.permanent.toLocaleString()}</strong>
-            </span>
+              <span
+                className={`bb-cs-telemetry__item ${isHighPermanent ? 'is-warning' : ''}`}
+              >
+                {isHighPermanent && <Icon name="warning" size={12} />}
+                Perm <strong>{tokenStats.permanent.toLocaleString()}</strong>
+              </span>
+            </Tooltip>
             <Badge variant="tonal" size="sm" mono>
               {specBadge}
             </Badge>

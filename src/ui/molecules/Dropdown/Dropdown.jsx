@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { Checkbox } from '@ui/atoms/Checkbox/Checkbox.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
@@ -389,29 +390,29 @@ export function Dropdown({
           />
         ) : (
           allowStars && (
-            <button
-              type="button"
-              title={isStarred ? 'Remove from favorites' : 'Pin to favorites'}
-              className={`bb-starred-dropdown-star-btn ${isStarred ? 'is-starred' : ''}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleStar?.(opt.value);
-              }}
-            >
-              <Icon name="star" size={13} />
-            </button>
+            <Tooltip content={isStarred ? 'Remove from favorites' : 'Pin to favorites'}>
+              <button
+                type="button"
+                className={`bb-starred-dropdown-star-btn ${isStarred ? 'is-starred' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleStar?.(opt.value);
+                }}
+              >
+                <Icon name="star" size={13} />
+              </button>
+            </Tooltip>
           )
         )}
 
         {opt.timestamp || opt.sublabel ? (
           <span className="bb-starred-dropdown-item-text">
             <span className="bb-starred-dropdown-item-label">{opt.label}</span>
-            <span
-              className="bb-starred-dropdown-item-sub"
-              title={opt.timestampTitle || undefined}
-            >
-              {opt.timestamp || opt.sublabel}
-            </span>
+            <Tooltip content={opt.timestampTitle}>
+              <span className="bb-starred-dropdown-item-sub">
+                {opt.timestamp || opt.sublabel}
+              </span>
+            </Tooltip>
           </span>
         ) : (
           <span className="bb-starred-dropdown-item-label">{opt.label}</span>
@@ -420,18 +421,19 @@ export function Dropdown({
 
         {enableFolders && !bulkMode && folders.length > 0 && (
           <div className="bb-dropdown-item-folder-wrap" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              title={opt.folderId ? 'Change or remove folder' : 'Move to folder'}
-              className={`bb-dropdown-item-folder-btn ${opt.folderId ? 'has-folder' : ''}`}
-              onClick={() =>
-                setItemMoveFolderFor((prev) =>
-                  prev === `${contextKey}:${opt.value}` ? null : `${contextKey}:${opt.value}`,
-                )
-              }
-            >
-              <Icon name="folder" size={12} />
-            </button>
+            <Tooltip content={opt.folderId ? 'Change or remove folder' : 'Move to folder'}>
+              <button
+                type="button"
+                className={`bb-dropdown-item-folder-btn ${opt.folderId ? 'has-folder' : ''}`}
+                onClick={() =>
+                  setItemMoveFolderFor((prev) =>
+                    prev === `${contextKey}:${opt.value}` ? null : `${contextKey}:${opt.value}`,
+                  )
+                }
+              >
+                <Icon name="folder" size={12} />
+              </button>
+            </Tooltip>
             {isFolderMenuOpen && (
               <div className="bb-dropdown-mini-folder-menu">
                 <button
@@ -554,25 +556,27 @@ export function Dropdown({
 
           {!isRenaming && (
             <div className="bb-dropdown-folder-actions" onClick={(e) => e.stopPropagation()}>
-              <button
-                type="button"
-                title="Rename folder"
-                className="bb-dropdown-folder-act-btn"
-                onClick={() => {
-                  setRenamingFolderId(folder.id);
-                  setRenameFolderDraft(folder.name);
-                }}
-              >
-                <Icon name="edit" size={11} />
-              </button>
-              <button
-                type="button"
-                title="Delete folder (presets stay in All)"
-                className="bb-dropdown-folder-act-btn is-danger"
-                onClick={() => onDeleteFolder?.(folder.id)}
-              >
-                <Icon name="trash" size={11} />
-              </button>
+              <Tooltip content="Rename folder">
+                <button
+                  type="button"
+                  className="bb-dropdown-folder-act-btn"
+                  onClick={() => {
+                    setRenamingFolderId(folder.id);
+                    setRenameFolderDraft(folder.name);
+                  }}
+                >
+                  <Icon name="edit" size={11} />
+                </button>
+              </Tooltip>
+              <Tooltip content="Delete folder (presets stay in All)">
+                <button
+                  type="button"
+                  className="bb-dropdown-folder-act-btn is-danger"
+                  onClick={() => onDeleteFolder?.(folder.id)}
+                >
+                  <Icon name="trash" size={11} />
+                </button>
+              </Tooltip>
             </div>
           )}
         </div>
@@ -713,52 +717,54 @@ export function Dropdown({
               {sortable && (
                 <div className="bb-dropdown-sort-pills">
                   {SORT_MODES.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      title={m.title}
-                      className={`bb-dropdown-tool-pill ${sortMode === m.id ? 'is-active' : ''}`}
-                      onClick={() => setSortMode(m.id)}
-                    >
-                      {m.label}
-                    </button>
+                    <Tooltip key={m.id} content={m.title}>
+                      <button
+                        type="button"
+                        className={`bb-dropdown-tool-pill ${sortMode === m.id ? 'is-active' : ''}`}
+                        onClick={() => setSortMode(m.id)}
+                      >
+                        {m.label}
+                      </button>
+                    </Tooltip>
                   ))}
                 </div>
               )}
               <div className="bb-dropdown-toolbar-actions">
                 {enableFolders && (
-                  <button
-                    type="button"
-                    title="Create preset folder"
-                    className={`bb-dropdown-tool-btn ${creatingFolder ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setCreatingFolder((v) => !v);
-                      setNewFolderName('');
-                    }}
-                  >
-                    <Icon name="folderPlus" size={13} />
-                    <span>Folder</span>
-                  </button>
+                  <Tooltip content="Create preset folder">
+                    <button
+                      type="button"
+                      className={`bb-dropdown-tool-btn ${creatingFolder ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setCreatingFolder((v) => !v);
+                        setNewFolderName('');
+                      }}
+                    >
+                      <Icon name="folderPlus" size={13} />
+                      <span>Folder</span>
+                    </button>
+                  </Tooltip>
                 )}
                 {enableBulkEdit && (
-                  <button
-                    type="button"
-                    title="Toggle Bulk Select for deleting or moving presets to folders"
-                    className={`bb-dropdown-tool-btn ${bulkMode ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setBulkMode((v) => {
-                        if (v) {
-                          setBulkSelected([]);
-                          setBulkConfirmDelete(false);
-                          setBulkMoveMenuOpen(false);
-                        }
-                        return !v;
-                      });
-                    }}
-                  >
-                    <Icon name="selectAll" size={13} />
-                    <span>Bulk</span>
-                  </button>
+                  <Tooltip content="Toggle Bulk Select for deleting or moving presets to folders">
+                    <button
+                      type="button"
+                      className={`bb-dropdown-tool-btn ${bulkMode ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setBulkMode((v) => {
+                          if (v) {
+                            setBulkSelected([]);
+                            setBulkConfirmDelete(false);
+                            setBulkMoveMenuOpen(false);
+                          }
+                          return !v;
+                        });
+                      }}
+                    >
+                      <Icon name="selectAll" size={13} />
+                      <span>Bulk</span>
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             </div>

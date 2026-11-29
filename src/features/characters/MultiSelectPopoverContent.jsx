@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Icon, Input, OverlayScrollArea } from '@ui/index.js';
+import { Button, Icon, Input, OverlayScrollArea, Tooltip } from '@ui/index.js';
 
 /**
  * Renders the M3 sub-popover body (`folder` | `tags` | `export`) inside `CharacterTome`'s
@@ -77,19 +77,19 @@ export function MultiSelectPopoverContent({
         {userFolders.length > 0 ? (
           <OverlayScrollArea viewportClassName="bb-m3-ms-pop__chips" variant="compact">
             {userFolders.map((folder) => (
-              <button
-                key={folder.id}
-                type="button"
-                className="bb-m3-ms-pop__chip"
-                title={`Move selected cards into "${folder.name}"`}
-                onClick={() => onMoveToFolder(folder.id)}
-              >
-                <Icon name="folder" size={12} />
-                <span>{folder.name}</span>
-                <span className="bb-m3-ms-pop__chip-meta">
-                  {(folder.items || []).length}
-                </span>
-              </button>
+              <Tooltip key={folder.id} content={`Move selected cards into "${folder.name}"`}>
+                <button
+                  type="button"
+                  className="bb-m3-ms-pop__chip"
+                  onClick={() => onMoveToFolder(folder.id)}
+                >
+                  <Icon name="folder" size={12} />
+                  <span>{folder.name}</span>
+                  <span className="bb-m3-ms-pop__chip-meta">
+                    {(folder.items || []).length}
+                  </span>
+                </button>
+              </Tooltip>
             ))}
           </OverlayScrollArea>
         ) : (
@@ -171,37 +171,40 @@ export function MultiSelectPopoverContent({
                         ? 'all'
                         : 'partial';
                   return (
-                    <button
+                    <Tooltip
                       key={tid}
-                      type="button"
-                      className={[
-                        'bb-m3-ms-pop__chip',
-                        state === 'all' ? 'is-all' : '',
-                        state === 'partial' ? 'is-partial' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      title={
+                      content={
                         state === 'all'
                           ? `Assigned to all ${charCount} selected — click to remove from all`
                           : state === 'partial'
                             ? `Assigned to ${assignedCount} of ${charCount} selected — click to add to all`
                             : `Click to add "${tag.name}" to all ${charCount} selected`
                       }
-                      onClick={() => onToggleTagOnSelected(tid)}
                     >
-                      {state === 'all' ? (
-                        <Icon name="check" size={12} />
-                      ) : (
-                        <Icon name="tags" size={11} />
-                      )}
-                      <span>{tag.name}</span>
-                      {state === 'partial' && (
-                        <span className="bb-m3-ms-pop__chip-meta">
-                          {assignedCount}/{charCount}
-                        </span>
-                      )}
-                    </button>
+                      <button
+                        type="button"
+                        className={[
+                          'bb-m3-ms-pop__chip',
+                          state === 'all' ? 'is-all' : '',
+                          state === 'partial' ? 'is-partial' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                        onClick={() => onToggleTagOnSelected(tid)}
+                      >
+                        {state === 'all' ? (
+                          <Icon name="check" size={12} />
+                        ) : (
+                          <Icon name="tags" size={11} />
+                        )}
+                        <span>{tag.name}</span>
+                        {state === 'partial' && (
+                          <span className="bb-m3-ms-pop__chip-meta">
+                            {assignedCount}/{charCount}
+                          </span>
+                        )}
+                      </button>
+                    </Tooltip>
                   );
                 })}
               </OverlayScrollArea>
@@ -236,26 +239,28 @@ export function MultiSelectPopoverContent({
         </div>
 
         <div className="bb-m3-ms-pop__grid-2">
-          <button
-            type="button"
-            className="bb-m3-ms-pop__tile-btn"
-            disabled={charCount === 0}
-            title="Download selected scenarios packed as a PNG .zip archive"
-            onClick={() => onBulkExport('png')}
-          >
-            <Icon name="fileExport" size={15} />
-            <span>PNG Archive (.zip)</span>
-          </button>
-          <button
-            type="button"
-            className="bb-m3-ms-pop__tile-btn"
-            disabled={charCount === 0}
-            title="Download selected scenarios packed as a JSON .zip archive"
-            onClick={() => onBulkExport('json')}
-          >
-            <Icon name="fileExport" size={15} />
-            <span>JSON Archive (.zip)</span>
-          </button>
+          <Tooltip content="Download selected scenarios packed as a PNG .zip archive">
+            <button
+              type="button"
+              className="bb-m3-ms-pop__tile-btn"
+              disabled={charCount === 0}
+              onClick={() => onBulkExport('png')}
+            >
+              <Icon name="fileExport" size={15} />
+              <span>PNG Archive (.zip)</span>
+            </button>
+          </Tooltip>
+          <Tooltip content="Download selected scenarios packed as a JSON .zip archive">
+            <button
+              type="button"
+              className="bb-m3-ms-pop__tile-btn"
+              disabled={charCount === 0}
+              onClick={() => onBulkExport('json')}
+            >
+              <Icon name="fileExport" size={15} />
+              <span>JSON Archive (.zip)</span>
+            </button>
+          </Tooltip>
         </div>
       </>
     );

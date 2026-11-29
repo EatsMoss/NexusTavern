@@ -8,6 +8,7 @@ import {
   SettingsCard,
   SettingsGroup,
   TagChip,
+  Tooltip,
 } from '@ui/index.js';
 
 const EMPTY_ARRAY = Object.freeze([]);
@@ -336,30 +337,31 @@ export function LinksBindingsTab({
             <div className="bb-cs-persona-list">
               {connectedPersonas.map((p) => (
                 <div key={p.avatar} className="bb-cs-persona-row">
-                  <button
-                    type="button"
-                    className="bb-cs-persona-row__main"
-                    title="Click to activate this persona now"
-                    onClick={() => onSelectActivePersona?.(p.avatar)}
-                  >
-                    <SafeImage
-                      src={p.thumbnailUrl || p.avatarUrl}
-                      alt={p.name}
-                      className="bb-cs-persona-row__avatar"
-                      draggable={false}
-                      fallback={
-                        <span className="bb-cs-persona-row__avatar bb-cs-persona-row__avatar--fallback">
-                          {String(p.name || 'ME').slice(0, 2).toUpperCase()}
-                        </span>
-                      }
-                    />
-                    <span className="bb-cs-persona-row__name">{p.name}</span>
-                    {p.isActive && (
-                      <Badge variant="tonal" size="sm">
-                        Active
-                      </Badge>
-                    )}
-                  </button>
+                  <Tooltip content="Click to activate this persona now">
+                    <button
+                      type="button"
+                      className="bb-cs-persona-row__main"
+                      onClick={() => onSelectActivePersona?.(p.avatar)}
+                    >
+                      <SafeImage
+                        src={p.thumbnailUrl || p.avatarUrl}
+                        alt={p.name}
+                        className="bb-cs-persona-row__avatar"
+                        draggable={false}
+                        fallback={
+                          <span className="bb-cs-persona-row__avatar bb-cs-persona-row__avatar--fallback">
+                            {String(p.name || 'ME').slice(0, 2).toUpperCase()}
+                          </span>
+                        }
+                      />
+                      <span className="bb-cs-persona-row__name">{p.name}</span>
+                      {p.isActive && (
+                        <Badge variant="tonal" size="sm">
+                          Active
+                        </Badge>
+                      )}
+                    </button>
+                  </Tooltip>
                   <Button
                     variant="b2"
                     size="sm"

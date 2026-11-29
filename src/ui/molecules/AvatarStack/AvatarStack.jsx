@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import './AvatarStack.css';
 
 function AvatarStackItem({
@@ -42,11 +43,10 @@ function AvatarStackItem({
       : {}),
   };
 
-  return (
+  const itemNode = (
     <span
       className={`bb-avatar-stack__item ${index > 0 ? 'is-under' : 'is-lead'}`}
       style={style}
-      title={item?.title || undefined}
     >
       {showImage ? (
         <img
@@ -61,6 +61,8 @@ function AvatarStackItem({
       )}
     </span>
   );
+
+  return item?.title ? <Tooltip content={item.title}>{itemNode}</Tooltip> : itemNode;
 }
 
 /**

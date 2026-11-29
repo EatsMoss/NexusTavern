@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { TimelineEnterVisual } from '@ui/atoms/TimelineEnterVisual/TimelineEnterVisual.jsx';
 import {
   DEFAULT_DURATION_BY_VARIANT,
@@ -133,12 +134,11 @@ export function Toast({
     }
   };
 
-  return (
+  const toastNode = (
     <div
       role={resolvedVariant === 'error' ? 'alert' : 'status'}
       aria-live={resolvedVariant === 'error' ? 'assertive' : 'polite'}
       tabIndex={0}
-      title={tooltipText}
       className={[
         'bb-toast',
         `bb-toast--${resolvedVariant}`,
@@ -256,6 +256,14 @@ export function Toast({
         )}
       </div>
     </div>
+  );
+
+  return tooltipText ? (
+    <Tooltip content={tooltipText} placement="bottom">
+      {toastNode}
+    </Tooltip>
+  ) : (
+    toastNode
   );
 }
 

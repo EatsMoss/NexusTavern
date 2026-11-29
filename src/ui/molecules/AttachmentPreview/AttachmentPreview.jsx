@@ -4,6 +4,7 @@ import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import {
   formatFileSize,
@@ -316,49 +317,51 @@ export function AttachmentTray({
                 isImg ? 'bb-attach-item--image' : 'bb-attach-item--file'
               }`}
             >
-              <button
-                type="button"
-                className="bb-attach-item__trigger"
-                title={`Click to preview ${item.name || 'attachment'}`}
-                aria-label={`Preview ${item.name || 'attachment'}`}
-                onClick={() => handleOpen(idx, item)}
-              >
-                {isImg ? (
-                  <img
-                    src={item.previewUrl || item.url}
-                    alt={item.name || 'Attached image'}
-                    draggable={false}
-                    className="bb-attach-item__thumb"
-                  />
-                ) : (
-                  <>
-                    <span className="bb-attach-item__icon-badge" aria-hidden="true">
-                      <Icon name={resolveAttachmentIcon(kind)} size={16} />
-                      {ext && <span className="bb-attach-item__ext">{ext}</span>}
-                    </span>
-                    <span className="bb-attach-item__meta">
-                      <span className="bb-attach-item__name">{item.name || 'Attachment'}</span>
-                      <span className="bb-attach-item__size">
-                        {sizeStr || (ext ? ext.toUpperCase() : 'FILE')}
-                      </span>
-                    </span>
-                  </>
-                )}
-              </button>
-
-              {onRemove && (
+              <Tooltip content={`Click to preview ${item.name || 'attachment'}`}>
                 <button
                   type="button"
-                  className="bb-attach-item__remove"
-                  title={`Remove ${item.name || 'file'}`}
-                  aria-label={`Remove ${item.name || 'file'}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemove(item.id, item);
-                  }}
+                  className="bb-attach-item__trigger"
+                  aria-label={`Preview ${item.name || 'attachment'}`}
+                  onClick={() => handleOpen(idx, item)}
                 >
-                  <Icon name="close" size={13} />
+                  {isImg ? (
+                    <img
+                      src={item.previewUrl || item.url}
+                      alt={item.name || 'Attached image'}
+                      draggable={false}
+                      className="bb-attach-item__thumb"
+                    />
+                  ) : (
+                    <>
+                      <span className="bb-attach-item__icon-badge" aria-hidden="true">
+                        <Icon name={resolveAttachmentIcon(kind)} size={16} />
+                        {ext && <span className="bb-attach-item__ext">{ext}</span>}
+                      </span>
+                      <span className="bb-attach-item__meta">
+                        <span className="bb-attach-item__name">{item.name || 'Attachment'}</span>
+                        <span className="bb-attach-item__size">
+                          {sizeStr || (ext ? ext.toUpperCase() : 'FILE')}
+                        </span>
+                      </span>
+                    </>
+                  )}
                 </button>
+              </Tooltip>
+
+              {onRemove && (
+                <Tooltip content={`Remove ${item.name || 'file'}`}>
+                  <button
+                    type="button"
+                    className="bb-attach-item__remove"
+                    aria-label={`Remove ${item.name || 'file'}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemove(item.id, item);
+                    }}
+                  >
+                    <Icon name="close" size={13} />
+                  </button>
+                </Tooltip>
               )}
             </div>
           );

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import './MultiSelectBar.css';
 
@@ -60,15 +61,16 @@ export function MultiSelectBar({
         <div className="bb-m3-multiselect-bar__header">
           <div className="bb-m3-multiselect-bar__status">
             {onClose && (
-              <button
-                type="button"
-                className="bb-m3-multiselect-bar__close"
-                title="Exit selection mode (Esc)"
-                aria-label="Exit selection mode"
-                onClick={onClose}
-              >
-                <Icon name="close" size={14} />
-              </button>
+              <Tooltip content="Exit selection mode (Esc)">
+                <button
+                  type="button"
+                  className="bb-m3-multiselect-bar__close"
+                  aria-label="Exit selection mode"
+                  onClick={onClose}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              </Tooltip>
             )}
             <span className={`bb-m3-multiselect-bar__badge ${count > 0 ? 'has-items' : ''}`.trim()}>
               {count}
@@ -78,29 +80,33 @@ export function MultiSelectBar({
 
           <div className="bb-m3-multiselect-bar__quick">
             {onSelectAll && totalSelectable > 0 && (
-              <button
-                type="button"
-                className={`bb-m3-multiselect-bar__pill ${allSelected && count > 0 ? 'is-active' : ''}`.trim()}
-                title={
+              <Tooltip
+                content={
                   allSelected && count > 0
                     ? 'Deselect all items in the current view'
                     : `Select all in current view (${totalSelectable})`
                 }
-                onClick={onSelectAll}
               >
-                {allSelected && count > 0 && <Icon name="check" size={12} />}
-                <span>{allSelected && count > 0 ? 'All selected' : 'Select all'}</span>
-              </button>
+                <button
+                  type="button"
+                  className={`bb-m3-multiselect-bar__pill ${allSelected && count > 0 ? 'is-active' : ''}`.trim()}
+                  onClick={onSelectAll}
+                >
+                  {allSelected && count > 0 && <Icon name="check" size={12} />}
+                  <span>{allSelected && count > 0 ? 'All selected' : 'Select all'}</span>
+                </button>
+              </Tooltip>
             )}
             {showClearBtn && (
-              <button
-                type="button"
-                className="bb-m3-multiselect-bar__pill"
-                title="Clear selection"
-                onClick={onClear}
-              >
-                Clear
-              </button>
+              <Tooltip content="Clear selection">
+                <button
+                  type="button"
+                  className="bb-m3-multiselect-bar__pill"
+                  onClick={onClear}
+                >
+                  Clear
+                </button>
+              </Tooltip>
             )}
             {useSingleRow && actions.length > 0 && (
               <>
@@ -109,24 +115,24 @@ export function MultiSelectBar({
                   const isDisabled = Boolean(act.disabled) || count === 0;
                   const isActive = activeActionId === act.id;
                   return (
-                    <button
-                      key={act.id}
-                      type="button"
-                      disabled={isDisabled}
-                      title={act.title || act.label}
-                      className={[
-                        'bb-m3-multiselect-bar__pill',
-                        'bb-m3-multiselect-bar__pill--action',
-                        act.danger ? 'is-danger' : '',
-                        isActive ? 'is-active' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      onClick={() => act.onClick?.()}
-                    >
-                      {act.icon && <Icon name={act.icon} size={14} />}
-                      <span>{act.label}</span>
-                    </button>
+                    <Tooltip key={act.id} content={act.title || act.label}>
+                      <button
+                        type="button"
+                        disabled={isDisabled}
+                        className={[
+                          'bb-m3-multiselect-bar__pill',
+                          'bb-m3-multiselect-bar__pill--action',
+                          act.danger ? 'is-danger' : '',
+                          isActive ? 'is-active' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                        onClick={() => act.onClick?.()}
+                      >
+                        {act.icon && <Icon name={act.icon} size={14} />}
+                        <span>{act.label}</span>
+                      </button>
+                    </Tooltip>
                   );
                 })}
               </>
@@ -146,27 +152,27 @@ export function MultiSelectBar({
               const isDisabled = Boolean(act.disabled) || count === 0;
               const isActive = activeActionId === act.id;
               return (
-                <button
-                  key={act.id}
-                  type="button"
-                  disabled={isDisabled}
-                  title={act.title || act.label}
-                  className={[
-                    'bb-m3-multiselect-bar__action',
-                    act.danger ? 'is-danger' : '',
-                    isActive ? 'is-active' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  onClick={() => act.onClick?.()}
-                >
-                  {act.icon && (
-                    <span className="bb-m3-multiselect-bar__action-icon">
-                      <Icon name={act.icon} size={16} />
-                    </span>
-                  )}
-                  <span className="bb-m3-multiselect-bar__action-label">{act.label}</span>
-                </button>
+                <Tooltip key={act.id} content={act.title || act.label}>
+                  <button
+                    type="button"
+                    disabled={isDisabled}
+                    className={[
+                      'bb-m3-multiselect-bar__action',
+                      act.danger ? 'is-danger' : '',
+                      isActive ? 'is-active' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={() => act.onClick?.()}
+                  >
+                    {act.icon && (
+                      <span className="bb-m3-multiselect-bar__action-icon">
+                        <Icon name={act.icon} size={16} />
+                      </span>
+                    )}
+                    <span className="bb-m3-multiselect-bar__action-label">{act.label}</span>
+                  </button>
+                </Tooltip>
               );
             })}
           </div>

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import './InlineEditableTitle.css';
 
 /**
@@ -121,30 +122,32 @@ export function InlineEditableTitle({
         />
       ) : (
         <div className="bb-inline-title__pill-wrap">
-          <button
-            type="button"
-            className={`bb-inline-title__trigger ${isEmpty ? 'is-placeholder' : ''}`}
-            title={disabled ? displayText : editTooltip}
-            disabled={disabled}
-            onClick={startEditing}
-          >
-            <span className="bb-inline-title__text">{displayText}</span>
-            {!disabled && (
-              <span className="bb-inline-title__icon" aria-hidden="true">
-                <Icon name="edit" size={size === 'lg' ? 14 : 11} />
-              </span>
-            )}
-          </button>
-          {clearable && allowEmpty && !isEmpty && !disabled && (
+          <Tooltip content={disabled ? displayText : editTooltip}>
             <button
               type="button"
-              className="bb-inline-title__clear"
-              title="Clear subtitle"
-              aria-label="Clear subtitle"
-              onClick={handleClear}
+              className={`bb-inline-title__trigger ${isEmpty ? 'is-placeholder' : ''}`}
+              disabled={disabled}
+              onClick={startEditing}
             >
-              <Icon name="close" size={11} />
+              <span className="bb-inline-title__text">{displayText}</span>
+              {!disabled && (
+                <span className="bb-inline-title__icon" aria-hidden="true">
+                  <Icon name="edit" size={size === 'lg' ? 14 : 11} />
+                </span>
+              )}
             </button>
+          </Tooltip>
+          {clearable && allowEmpty && !isEmpty && !disabled && (
+            <Tooltip content="Clear subtitle">
+              <button
+                type="button"
+                className="bb-inline-title__clear"
+                aria-label="Clear subtitle"
+                onClick={handleClear}
+              >
+                <Icon name="close" size={11} />
+              </button>
+            </Tooltip>
           )}
         </div>
       )}

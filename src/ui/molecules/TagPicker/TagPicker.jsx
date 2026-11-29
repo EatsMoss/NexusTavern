@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { Input, SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { BottomSheet } from '../../organisms/BottomSheet/BottomSheet.jsx';
@@ -205,39 +206,42 @@ export function TagPicker({
             key={tid}
             className={`bb-tag-pick-pill ${activeMode ? `is-active-${activeMode}` : ''}`.trim()}
           >
-            <button
-              type="button"
-              className={`bb-tag-pick-seg bb-tag-pick-seg--or ${
-                activeMode === 'or' ? 'is-active' : ''
-              }`.trim()}
-              title="OR: include cards with at least one OR tag (+)"
-              onClick={() => handleModeClick(tag.id, 'or')}
-            >
-              +
-            </button>
-            <button
-              type="button"
-              className={`bb-tag-pick-seg bb-tag-pick-seg--and ${
-                activeMode === 'and' ? 'is-active' : ''
-              }`.trim()}
-              title="AND: require cards to carry this tag"
-              onClick={() => handleModeClick(tag.id, 'and')}
-            >
-              <span className="bb-tag-pick-seg__name">{tag.name}</span>
-              {tag.count !== undefined && (
-                <span className="bb-tag-pick-seg__count">{tag.count}</span>
-              )}
-            </button>
-            <button
-              type="button"
-              className={`bb-tag-pick-seg bb-tag-pick-seg--not ${
-                activeMode === 'not' ? 'is-active' : ''
-              }`.trim()}
-              title="NOT: exclude cards carrying this tag (−)"
-              onClick={() => handleModeClick(tag.id, 'not')}
-            >
-              −
-            </button>
+            <Tooltip content="OR: include cards with at least one OR tag (+)">
+              <button
+                type="button"
+                className={`bb-tag-pick-seg bb-tag-pick-seg--or ${
+                  activeMode === 'or' ? 'is-active' : ''
+                }`.trim()}
+                onClick={() => handleModeClick(tag.id, 'or')}
+              >
+                +
+              </button>
+            </Tooltip>
+            <Tooltip content="AND: require cards to carry this tag">
+              <button
+                type="button"
+                className={`bb-tag-pick-seg bb-tag-pick-seg--and ${
+                  activeMode === 'and' ? 'is-active' : ''
+                }`.trim()}
+                onClick={() => handleModeClick(tag.id, 'and')}
+              >
+                <span className="bb-tag-pick-seg__name">{tag.name}</span>
+                {tag.count !== undefined && (
+                  <span className="bb-tag-pick-seg__count">{tag.count}</span>
+                )}
+              </button>
+            </Tooltip>
+            <Tooltip content="NOT: exclude cards carrying this tag (−)">
+              <button
+                type="button"
+                className={`bb-tag-pick-seg bb-tag-pick-seg--not ${
+                  activeMode === 'not' ? 'is-active' : ''
+                }`.trim()}
+                onClick={() => handleModeClick(tag.id, 'not')}
+              >
+                −
+              </button>
+            </Tooltip>
           </div>
         );
       })
@@ -280,26 +284,27 @@ export function TagPicker({
     >
       {!hideTrigger &&
         (compact ? (
-          <button
-            type="button"
-            disabled={disabled}
-            aria-haspopup="dialog"
-            aria-expanded={isOpen}
-            aria-label="Filter by tags"
-            title="Filter by tags (+ OR / AND / − NOT)"
-            className={[
-              'bb-tag-picker__icon-trigger',
-              inline ? 'bb-tag-picker__icon-trigger--inline' : '',
-              isOpen ? 'is-open' : '',
-              activeCount > 0 ? 'has-active' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            onClick={() => setIsOpen((v) => !v)}
-          >
-            <Icon name="tags" size={inline ? 13 : 14} />
-            {activeCount > 0 && <span className="bb-tag-picker__badge">{activeCount}</span>}
-          </button>
+          <Tooltip content="Filter by tags (+ OR / AND / − NOT)">
+            <button
+              type="button"
+              disabled={disabled}
+              aria-haspopup="dialog"
+              aria-expanded={isOpen}
+              aria-label="Filter by tags"
+              className={[
+                'bb-tag-picker__icon-trigger',
+                inline ? 'bb-tag-picker__icon-trigger--inline' : '',
+                isOpen ? 'is-open' : '',
+                activeCount > 0 ? 'has-active' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onClick={() => setIsOpen((v) => !v)}
+            >
+              <Icon name="tags" size={inline ? 13 : 14} />
+              {activeCount > 0 && <span className="bb-tag-picker__badge">{activeCount}</span>}
+            </button>
+          </Tooltip>
         ) : (
           <button
             type="button"

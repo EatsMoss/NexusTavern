@@ -895,9 +895,11 @@ export function PromptManager({
   const renderRoleIndicator = (isMarker, role) => {
     if (isMarker) {
       return (
-        <span className="bb-pm-role-icon is-marker" title="System Marker">
-          <Icon name="pin" size={14} />
-        </span>
+        <Tooltip content="System Marker">
+          <span className="bb-pm-role-icon is-marker">
+            <Icon name="pin" size={14} />
+          </span>
+        </Tooltip>
       );
     }
     const normRole = String(role || 'system').toLowerCase();
@@ -906,15 +908,19 @@ export function PromptManager({
     }
     if (normRole === 'assistant') {
       return (
-        <span className="bb-pm-role-icon is-assistant" title="Role: Assistant">
-          <Icon name="robot" size={15} />
-        </span>
+        <Tooltip content="Role: Assistant">
+          <span className="bb-pm-role-icon is-assistant">
+            <Icon name="robot" size={15} />
+          </span>
+        </Tooltip>
       );
     }
     return (
-      <span className="bb-pm-role-icon is-system" title="Role: System">
-        <Icon name="terminal" size={14} />
-      </span>
+      <Tooltip content="Role: System">
+        <span className="bb-pm-role-icon is-system">
+          <Icon name="terminal" size={14} />
+        </span>
+      </Tooltip>
     );
   };
 
@@ -938,29 +944,32 @@ export function PromptManager({
         <div
           className={`bb-pm-row is-extension-inject ${isEditing ? 'is-editing' : ''}`.trim()}
           onClick={() => handleOpenEditPrompt(p)}
-          title={`Click to edit ${p.name} (${entry.extensionName})`}
         >
-          <span
-            className="bb-pm-grip is-locked"
-            aria-hidden="true"
-            title={`Injected automatically by ${entry.extensionName}`}
-          >
-            <Icon name="lock" size={13} />
-          </span>
+          <Tooltip content={`Injected automatically by ${entry.extensionName}`}>
+            <span
+              className="bb-pm-grip is-locked"
+              aria-hidden="true"
+            >
+              <Icon name="lock" size={13} />
+            </span>
+          </Tooltip>
 
           <div className="bb-pm-main-col">
-            <span
-              className="bb-pm-emoji-slot"
-              aria-hidden="true"
-              title={`${entry.extensionName} Extension`}
-            >
-              <Icon
-                name={entry.extensionIcon || 'puzzle'}
-                size={15}
-                className="bb-pm-extension-icon"
-              />
-            </span>
-            <span className="bb-pm-name">{p.name}</span>
+            <Tooltip content={`${entry.extensionName} Extension`}>
+              <span
+                className="bb-pm-emoji-slot"
+                aria-hidden="true"
+              >
+                <Icon
+                  name={entry.extensionIcon || 'puzzle'}
+                  size={15}
+                  className="bb-pm-extension-icon"
+                />
+              </span>
+            </Tooltip>
+            <Tooltip content={`Click to edit ${p.name} (${entry.extensionName})`}>
+              <span className="bb-pm-name">{p.name}</span>
+            </Tooltip>
             <HelpTooltip
               placement="top"
               size={14}
@@ -991,21 +1000,22 @@ export function PromptManager({
             />
             {renderRoleIndicator(false, p.role)}
             {Number(p.injection_position) === 1 && (
-              <span className="bb-pm-badge is-depth" title="In-chat injection depth">
-                @D{p.injection_depth ?? 0}
-              </span>
+              <Tooltip content="In-chat injection depth">
+                <span className="bb-pm-badge is-depth">
+                  @D{p.injection_depth ?? 0}
+                </span>
+              </Tooltip>
             )}
           </div>
 
           <div className="bb-pm-cols" data-pm-nodrag="1" onClick={(e) => e.stopPropagation()}>
             <span className="bb-pm-col-empty" aria-hidden="true" />
             <span className="bb-pm-col-empty" aria-hidden="true" />
-            <span
-              className="bb-pm-tokens"
-              title={`${entry.tokens || 0} estimated tokens injected by ${entry.extensionName}`}
-            >
-              {formatCompactTokens(entry.tokens)}
-            </span>
+            <Tooltip content={`${entry.tokens || 0} estimated tokens injected by ${entry.extensionName}`}>
+              <span className="bb-pm-tokens">
+                {formatCompactTokens(entry.tokens)}
+              </span>
+            </Tooltip>
             <span className="bb-pm-col-empty" aria-hidden="true" />
           </div>
         </div>
@@ -1076,15 +1086,18 @@ export function PromptManager({
             if (suppressNextClickRef.current) return;
             if (!isChatHistory) handleOpenEditPrompt(p);
           }}
-          title={
-            isChatHistory
-              ? 'Chat History (Locked & always active — drag anywhere to reorder)'
-              : 'Click to edit prompt • Drag anywhere to reorder'
-          }
         >
-          <span className="bb-pm-grip" data-bb-drag-handle="true" aria-hidden="true">
-            <Icon name="gripVertical" size={15} />
-          </span>
+          <Tooltip
+            content={
+              isChatHistory
+                ? 'Chat History (Locked & always active — drag to reorder)'
+                : 'Drag to reorder'
+            }
+          >
+            <span className="bb-pm-grip" data-bb-drag-handle="true" aria-hidden="true">
+              <Icon name="gripVertical" size={15} />
+            </span>
+          </Tooltip>
 
           <div className="bb-pm-main-col">
             <span className="bb-pm-emoji-slot" aria-hidden={!isChatHistory}>
@@ -1098,20 +1111,31 @@ export function PromptManager({
                 <span className="bb-pm-emoji">{p.bb_icon}</span>
               ) : null}
             </span>
-            <span className="bb-pm-name">{p.name}</span>
+            <Tooltip
+              content={
+                isChatHistory
+                  ? 'Chat History (Locked & always active — drag anywhere to reorder)'
+                  : `${p.name} — Click to edit prompt • Drag to reorder`
+              }
+            >
+              <span className="bb-pm-name">{p.name}</span>
+            </Tooltip>
             {isChatHistory && chatHistorySavedTokens > 0 && (
-              <span
-                className="bb-pm-badge is-saved"
-                title={`Saved ~${chatHistorySavedTokens.toLocaleString('en-US')} tokens (-${chatHistorySavedPct}%) via Message Recap / Regex (${(node.tokens || 0).toLocaleString('en-US')} active vs ${chatHistoryRawTokens.toLocaleString('en-US')} raw)`}
+              <Tooltip
+                content={`Saved ~${chatHistorySavedTokens.toLocaleString('en-US')} tokens (-${chatHistorySavedPct}%) via Message Recap / Regex (${(node.tokens || 0).toLocaleString('en-US')} active vs ${chatHistoryRawTokens.toLocaleString('en-US')} raw)`}
               >
-                -{formatCompactTokens(chatHistorySavedTokens)} tok
-              </span>
+                <span className="bb-pm-badge is-saved">
+                  -{formatCompactTokens(chatHistorySavedTokens)} tok
+                </span>
+              </Tooltip>
             )}
             {!isChatHistory && renderRoleIndicator(p.marker, p.role)}
             {!p.marker && Number(p.injection_position) === 1 && (
-              <span className="bb-pm-badge is-depth" title="In-chat injection depth">
-                @D{p.injection_depth ?? 4}
-              </span>
+              <Tooltip content="In-chat injection depth">
+                <span className="bb-pm-badge is-depth">
+                  @D{p.injection_depth ?? 4}
+                </span>
+              </Tooltip>
             )}
           </div>
 
@@ -1121,54 +1145,60 @@ export function PromptManager({
             onClick={(e) => e.stopPropagation()}
           >
             {isChatHistory && chatHistorySavedTokens > 0 ? (
-              <span
-                className="bb-pm-tokens-raw"
-                title={`Raw uncompressed chat tokens without regex/recap: ${chatHistoryRawTokens.toLocaleString('en-US')}`}
+              <Tooltip
+                content={`Raw uncompressed chat tokens without regex/recap: ${chatHistoryRawTokens.toLocaleString('en-US')}`}
               >
-                {formatCompactTokens(chatHistoryRawTokens)}
-              </span>
+                <span className="bb-pm-tokens-raw">
+                  {formatCompactTokens(chatHistoryRawTokens)}
+                </span>
+              </Tooltip>
             ) : (
               <>
                 {!p.marker ? (
-                  <button
-                    type="button"
-                    title="Duplicate prompt"
-                    className="bb-pm-act-btn"
-                    onClick={() => handleDuplicatePrompt(p)}
-                  >
-                    <Icon name="copy" size={15} />
-                  </button>
+                  <Tooltip content="Duplicate prompt">
+                    <button
+                      type="button"
+                      className="bb-pm-act-btn"
+                      onClick={() => handleDuplicatePrompt(p)}
+                    >
+                      <Icon name="copy" size={15} />
+                    </button>
+                  </Tooltip>
                 ) : (
                   <span className="bb-pm-col-empty" aria-hidden="true" />
                 )}
 
                 {!isChatHistory ? (
-                  <button
-                    type="button"
-                    title="Unlink from active prompt order"
-                    className="bb-pm-act-btn is-danger"
-                    onClick={() => handleUnlinkPrompt(p)}
-                  >
-                    <Icon name="unlink" size={15} />
-                  </button>
+                  <Tooltip content="Unlink from active prompt order">
+                    <button
+                      type="button"
+                      className="bb-pm-act-btn is-danger"
+                      onClick={() => handleUnlinkPrompt(p)}
+                    >
+                      <Icon name="unlink" size={15} />
+                    </button>
+                  </Tooltip>
                 ) : (
                   <span className="bb-pm-col-empty" aria-hidden="true" />
                 )}
               </>
             )}
 
-            <span
-              className={`bb-pm-tokens ${
-                isChatHistory && chatHistorySavedTokens > 0 ? 'is-compressed' : ''
-              }`.trim()}
-              title={
+            <Tooltip
+              content={
                 isChatHistory && chatHistorySavedTokens > 0
                   ? `${(node.tokens || 0).toLocaleString('en-US')} active tokens in prompt • ${chatHistoryRawTokens.toLocaleString('en-US')} raw tokens without regex/recap (saved ${chatHistorySavedTokens.toLocaleString('en-US')} tokens / -${chatHistorySavedPct}%)`
                   : `${node.tokens || 0} estimated tokens`
               }
             >
-              {formatCompactTokens(node.tokens)}
-            </span>
+              <span
+                className={`bb-pm-tokens ${
+                  isChatHistory && chatHistorySavedTokens > 0 ? 'is-compressed' : ''
+                }`.trim()}
+              >
+                {formatCompactTokens(node.tokens)}
+              </span>
+            </Tooltip>
 
             {!isChatHistory ? (
               <span className="bb-pm-switch-cell">
@@ -1274,29 +1304,31 @@ export function PromptManager({
               if (suppressNextClickRef.current) return;
               handleOpenEditGroup(node);
             }}
-            title="Click to edit XML group • Drag to reorder"
           >
-            <span className="bb-pm-grip" data-bb-drag-handle="true" aria-hidden="true">
-              <Icon name="gripVertical" size={15} />
-            </span>
+            <Tooltip content="Drag to reorder">
+              <span className="bb-pm-grip" data-bb-drag-handle="true" aria-hidden="true">
+                <Icon name="gripVertical" size={15} />
+              </span>
+            </Tooltip>
 
-            <button
-              type="button"
-              className="bb-pm-group-collapse-btn"
-              data-pm-nodrag="1"
-              title={isCollapsed ? 'Expand group' : 'Collapse group'}
-              aria-expanded={!isCollapsed}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggleCollapseGroup(node.groupId);
-              }}
-            >
-              <Icon
-                name="chevronDown"
-                size={15}
-                className={`bb-pm-group-chevron ${isCollapsed ? 'is-collapsed' : ''}`}
-              />
-            </button>
+            <Tooltip content={isCollapsed ? 'Expand group' : 'Collapse group'}>
+              <button
+                type="button"
+                className="bb-pm-group-collapse-btn"
+                data-pm-nodrag="1"
+                aria-expanded={!isCollapsed}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleCollapseGroup(node.groupId);
+                }}
+              >
+                <Icon
+                  name="chevronDown"
+                  size={15}
+                  className={`bb-pm-group-chevron ${isCollapsed ? 'is-collapsed' : ''}`}
+                />
+              </button>
+            </Tooltip>
 
             <div className="bb-pm-main-col">
               <span className="bb-pm-emoji-slot" aria-hidden="true">
@@ -1306,27 +1338,24 @@ export function PromptManager({
                   <Icon name="folder" size={15} className="bb-pm-accent-icon" />
                 )}
               </span>
-              <span
-                className="bb-pm-group-tag-chip"
-                title={`XML Group <${groupTag}>`}
-              >
-                &lt;{groupTag}&gt;
-              </span>
-              {Boolean(String(node.preamble || '').trim()) && (
-                <span
-                  className="bb-pm-affix-icon"
-                  title={`Prefix prompt (before <${groupTag}>):\n${String(node.preamble).trim().slice(0, 180)}`}
-                >
-                  <Icon name="prefixPrompt" size={14} />
+              <Tooltip content={`XML Group <${groupTag}> — Click to edit group • Drag to reorder`}>
+                <span className="bb-pm-group-tag-chip">
+                  &lt;{groupTag}&gt;
                 </span>
+              </Tooltip>
+              {Boolean(String(node.preamble || '').trim()) && (
+                <Tooltip content={`Prefix prompt (before <${groupTag}>):\n${String(node.preamble).trim().slice(0, 180)}`}>
+                  <span className="bb-pm-affix-icon">
+                    <Icon name="prefixPrompt" size={14} />
+                  </span>
+                </Tooltip>
               )}
               {Boolean(String(node.postamble || '').trim()) && (
-                <span
-                  className="bb-pm-affix-icon"
-                  title={`Postfix prompt (after </${groupTag}>):\n${String(node.postamble).trim().slice(0, 180)}`}
-                >
-                  <Icon name="suffixPrompt" size={14} />
-                </span>
+                <Tooltip content={`Postfix prompt (after </${groupTag}>):\n${String(node.postamble).trim().slice(0, 180)}`}>
+                  <span className="bb-pm-affix-icon">
+                    <Icon name="suffixPrompt" size={14} />
+                  </span>
+                </Tooltip>
               )}
               {renderRoleIndicator(false, node.role)}
               <span className="bb-pm-badge">
@@ -1340,17 +1369,20 @@ export function PromptManager({
               onClick={(e) => e.stopPropagation()}
             >
               <span className="bb-pm-col-empty" aria-hidden="true" />
-              <button
-                type="button"
-                title="Ungroup folder (keeps child prompts in place)"
-                className="bb-pm-act-btn is-danger"
-                onClick={() => handleUngroupFolder(node)}
-              >
-                <Icon name="unlink" size={15} />
-              </button>
-              <span className="bb-pm-tokens" title={`${node.tokens || 0} active group tokens`}>
-                {formatCompactTokens(node.tokens)}
-              </span>
+              <Tooltip content="Ungroup folder (keeps child prompts in place)">
+                <button
+                  type="button"
+                  className="bb-pm-act-btn is-danger"
+                  onClick={() => handleUngroupFolder(node)}
+                >
+                  <Icon name="unlink" size={15} />
+                </button>
+              </Tooltip>
+              <Tooltip content={`${node.tokens || 0} active group tokens`}>
+                <span className="bb-pm-tokens">
+                  {formatCompactTokens(node.tokens)}
+                </span>
+              </Tooltip>
               <span className="bb-pm-switch-cell">
                 <Switch
                   bare
@@ -1441,12 +1473,11 @@ export function PromptManager({
           )}
 
           <div className="bb-pm-cols bb-pm-cols--header">
-            <span
-              className="bb-pm-tokens is-header"
-              title={`${totalEnabledTokens.toLocaleString('en-US')} total enabled tokens`}
-            >
-              {formatCompactTokens(totalEnabledTokens)}
-            </span>
+            <Tooltip content={`${totalEnabledTokens.toLocaleString('en-US')} total enabled tokens`}>
+              <span className="bb-pm-tokens is-header">
+                {formatCompactTokens(totalEnabledTokens)}
+              </span>
+            </Tooltip>
             <span className="bb-pm-switch-cell">
               <Switch
                 bare
@@ -1526,15 +1557,15 @@ export function PromptManager({
                 .filter(Boolean)
                 .join(' ')}
               onClick={() => handleOpenEditPrompt(prefillEntry.prompt)}
-              title="Click to edit Assistant Prefill (pinned at the very end of the prompt)"
             >
-              <span
-                className="bb-pm-grip is-locked"
-                aria-hidden="true"
-                title="Pinned at the very end of the prompt"
-              >
-                <Icon name="lock" size={13} />
-              </span>
+              <Tooltip content="Pinned at the very end of the prompt">
+                <span
+                  className="bb-pm-grip is-locked"
+                  aria-hidden="true"
+                >
+                  <Icon name="lock" size={13} />
+                </span>
+              </Tooltip>
 
               <div className="bb-pm-main-col">
                 <span className="bb-pm-emoji-slot" aria-hidden="true">
@@ -1544,7 +1575,9 @@ export function PromptManager({
                     className="bb-pm-chat-lock-icon"
                   />
                 </span>
-                <span className="bb-pm-name">{prefillEntry.prompt.name}</span>
+                <Tooltip content="Click to edit Assistant Prefill (pinned at the very end of the prompt)">
+                  <span className="bb-pm-name">{prefillEntry.prompt.name}</span>
+                </Tooltip>
                 <HelpTooltip
                   placement="top"
                   size={14}
@@ -1588,12 +1621,11 @@ export function PromptManager({
               >
                 <span className="bb-pm-col-empty" aria-hidden="true" />
                 <span className="bb-pm-col-empty" aria-hidden="true" />
-                <span
-                  className="bb-pm-tokens"
-                  title={`${prefillEntry.tokens || 0} estimated prefill tokens`}
-                >
-                  {formatCompactTokens(prefillEntry.tokens)}
-                </span>
+                <Tooltip content={`${prefillEntry.tokens || 0} estimated prefill tokens`}>
+                  <span className="bb-pm-tokens">
+                    {formatCompactTokens(prefillEntry.tokens)}
+                  </span>
+                </Tooltip>
                 <span className="bb-pm-switch-cell">
                   <Switch
                     bare
@@ -1652,10 +1684,12 @@ export function PromptManager({
                 const displayUnlinkedName = normU.name || u.identifier;
                 return (
                   <div key={u.identifier} className="bb-pm-removed-row">
-                    <span className="bb-pm-removed-name" title={displayUnlinkedName}>
-                      {normU.bb_icon ? `${normU.bb_icon} ` : ''}
-                      {displayUnlinkedName}
-                    </span>
+                    <Tooltip content={displayUnlinkedName}>
+                      <span className="bb-pm-removed-name">
+                        {normU.bb_icon ? `${normU.bb_icon} ` : ''}
+                        {displayUnlinkedName}
+                      </span>
+                    </Tooltip>
                     <div className="bb-pm-removed-actions">
                       <Button
                         variant="b1"

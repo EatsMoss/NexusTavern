@@ -17,6 +17,7 @@ import {
 import {
   Icon,
   Button,
+  Tooltip,
   ScrollIndicator,
   ConnectionModelPicker,
   PersonaPicker,
@@ -562,22 +563,25 @@ export const ChatComposer = memo(
                           : `Write a message to ${characterName}... (Ctrl+Enter to send, Enter for new line)`}
                 </span>
                 {!isGenerating && (
-                  <button
-                    type="button"
-                    className={`bb-chat-viewport__send-mode-btn ${
-                      !enterToSend ? 'is-newline-mode' : ''
-                    }`.trim()}
-                    title={
+                  <Tooltip
+                    content={
                       enterToSend
                         ? 'Enter to send is ON • Click to switch Enter to new line'
                         : 'Enter to send is OFF (Enter = new line, Ctrl+Enter = send) • Click to enable Enter to send'
                     }
-                    aria-label="Toggle Enter to send"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={handleToggleEnterToSend}
                   >
-                    <Icon name="shuffle" size={13} />
-                  </button>
+                    <button
+                      type="button"
+                      className={`bb-chat-viewport__send-mode-btn ${
+                        !enterToSend ? 'is-newline-mode' : ''
+                      }`.trim()}
+                      aria-label="Toggle Enter to send"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={handleToggleEnterToSend}
+                    >
+                      <Icon name="shuffle" size={13} />
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             )}
@@ -783,21 +787,22 @@ export const ChatComposer = memo(
         )}
 
         {!consoleOpen && (
-          <div
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Pull up or double-click bottom edge to open live console"
-            title="Drag up or double-click bottom edge to open console"
-            className="bb-chat-viewport__composer-edge"
-            onDoubleClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleConsole?.();
-            }}
-            onPointerDown={handleBottomEdgePointerDown}
-          >
-            <span className="bb-chat-viewport__composer-edge-bar" aria-hidden="true" />
-          </div>
+          <Tooltip content="Drag up or double-click bottom edge to open console">
+            <div
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Pull up or double-click bottom edge to open live console"
+              className="bb-chat-viewport__composer-edge"
+              onDoubleClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleConsole?.();
+              }}
+              onPointerDown={handleBottomEdgePointerDown}
+            >
+              <span className="bb-chat-viewport__composer-edge-bar" aria-hidden="true" />
+            </div>
+          </Tooltip>
         )}
       </form>
     );

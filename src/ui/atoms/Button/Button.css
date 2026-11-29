@@ -43,7 +43,7 @@
   box-shadow: none;
 }
 
-.bb-m3-btn:hover:not(:disabled) {
+.bb-m3-btn:hover:not(:disabled):not(.is-disabled) {
   background: var(--bb-btn-flat-hover-bg, var(--bb-page-card-hover));
   border-color: transparent;
   color: var(--bb-ink-hover);
@@ -54,10 +54,10 @@
   border-color: var(--bb-accent-border);
 }
 
-.bb-m3-btn:disabled {
+.bb-m3-btn:disabled,
+.bb-m3-btn.is-disabled {
   opacity: 0.38;
   cursor: not-allowed;
-  pointer-events: none;
   box-shadow: none;
 }
 
@@ -80,7 +80,7 @@
   transition: color 0.14s ease;
 }
 
-.bb-m3-btn:hover:not(:disabled) .bb-m3-btn__icon {
+.bb-m3-btn:hover:not(:disabled):not(.is-disabled) .bb-m3-btn__icon {
   color: var(--bb-ink-hover);
 }
 

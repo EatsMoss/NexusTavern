@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { AvatarStack } from '@ui/molecules/AvatarStack/AvatarStack.jsx';
 import './TopBar.css';
 
@@ -129,24 +130,25 @@ export function TopBar({
             </Button>
           ) : (
             <div className="bb-top-title-group">
-              <button
-                type="button"
-                className={`bb-top-back-btn ${displayTitle ? 'has-title' : ''}`.trim()}
-                title={backButtonTooltip}
-                aria-label={backButtonTooltip}
-                aria-expanded={false}
-                onClick={onToggleChatList}
-              >
-                <AvatarStack
-                  items={resolvedParticipants}
-                  size={24}
-                  overlap={0.35}
-                  className="bb-top-back-avatars"
-                />
-                {displayTitle && (
-                  <span className="bb-top-back-title">{displayTitle}</span>
-                )}
-              </button>
+              <Tooltip content={backButtonTooltip} placement="bottom">
+                <button
+                  type="button"
+                  className={`bb-top-back-btn ${displayTitle ? 'has-title' : ''}`.trim()}
+                  aria-label={backButtonTooltip}
+                  aria-expanded={false}
+                  onClick={onToggleChatList}
+                >
+                  <AvatarStack
+                    items={resolvedParticipants}
+                    size={24}
+                    overlap={0.35}
+                    className="bb-top-back-avatars"
+                  />
+                  {displayTitle && (
+                    <span className="bb-top-back-title">{displayTitle}</span>
+                  )}
+                </button>
+              </Tooltip>
               {canRenameChat && onRenameChat && (
                 <Button
                   variant="b2"

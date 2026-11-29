@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { BottomSheet } from '../../organisms/BottomSheet/BottomSheet.jsx';
 import './KebabMenu.css';
 
@@ -139,39 +140,39 @@ export function KebabMenu({
           className="bb-kebab-menu__divider"
         />
       ) : (
-        <button
-          key={item.id || item.label || idx}
-          type="button"
-          role="menuitem"
-          disabled={item.disabled}
-          title={item.title || item.label}
-          className={[
-            'bb-kebab-menu__item',
-            inSheet ? 'bb-kebab-menu__item--sheet' : '',
-            item.active ? 'bb-kebab-menu__item--active' : '',
-            item.danger ? 'bb-kebab-menu__item--danger' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setOpen(false);
-            item.onClick?.();
-          }}
-        >
-          {item.icon && (
-            <span className="bb-kebab-menu__item-icon">
-              <Icon name={item.icon} size={inSheet ? 18 : 16} />
-            </span>
-          )}
-          <span className="bb-kebab-menu__item-label">{item.label}</span>
-          {item.active && (
-            <span className="bb-kebab-menu__item-check">
-              <Icon name="check" size={inSheet ? 16 : 14} />
-            </span>
-          )}
-        </button>
+        <Tooltip key={item.id || item.label || idx} content={item.title}>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={item.disabled}
+            className={[
+              'bb-kebab-menu__item',
+              inSheet ? 'bb-kebab-menu__item--sheet' : '',
+              item.active ? 'bb-kebab-menu__item--active' : '',
+              item.danger ? 'bb-kebab-menu__item--danger' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(false);
+              item.onClick?.();
+            }}
+          >
+            {item.icon && (
+              <span className="bb-kebab-menu__item-icon">
+                <Icon name={item.icon} size={inSheet ? 18 : 16} />
+              </span>
+            )}
+            <span className="bb-kebab-menu__item-label">{item.label}</span>
+            {item.active && (
+              <span className="bb-kebab-menu__item-check">
+                <Icon name="check" size={inSheet ? 16 : 14} />
+              </span>
+            )}
+          </button>
+        </Tooltip>
       ),
     );
 

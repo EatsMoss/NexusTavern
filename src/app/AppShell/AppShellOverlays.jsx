@@ -4,6 +4,7 @@ import {
   Icon,
   SafeImage,
   Button,
+  Tooltip,
   Input,
   SearchInput,
   Checkbox,
@@ -396,24 +397,25 @@ export function AppShellOverlays({
                           }
                         />
                         <span className="bb-m3-ms-modal-member-name">{member.name}</span>
-                        <button
-                          type="button"
-                          className="bb-m3-ms-modal-member-remove"
-                          title={`Remove ${member.name}`}
-                          aria-label={`Remove ${member.name}`}
-                          onClick={() =>
-                            setCreateGroupDialog((prev) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    members: (prev.members || []).filter((m) => m.id !== member.id),
-                                  }
-                                : null,
-                            )
-                          }
-                        >
-                          <Icon name="close" size={11} />
-                        </button>
+                        <Tooltip content={`Remove ${member.name}`}>
+                          <button
+                            type="button"
+                            className="bb-m3-ms-modal-member-remove"
+                            aria-label={`Remove ${member.name}`}
+                            onClick={() =>
+                              setCreateGroupDialog((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      members: (prev.members || []).filter((m) => m.id !== member.id),
+                                    }
+                                  : null,
+                              )
+                            }
+                          >
+                            <Icon name="close" size={11} />
+                          </button>
+                        </Tooltip>
                       </span>
                     );
                   })}

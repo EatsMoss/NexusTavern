@@ -79,21 +79,21 @@ export function ScenarioLinkActionButton({
   const isInteractive = hasRealActive && Boolean(onToggleActiveScenario) && !disabled;
 
   return (
-    <button
-      type="button"
-      disabled={!isInteractive}
-      title={tooltip}
-      aria-label={tooltip}
-      className={`bb-scenario-link-btn ${
-        leadItem ? 'has-linked-avatar' : 'is-empty-link'
-      } ${isLinkedToActive ? 'is-linked-current' : ''} ${className}`.trim()}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (isInteractive) {
-          onToggleActiveScenario(!isLinkedToActive);
-        }
-      }}
-    >
+    <Tooltip content={tooltip}>
+      <button
+        type="button"
+        disabled={!isInteractive}
+        aria-label={tooltip}
+        className={`bb-scenario-link-btn ${
+          leadItem ? 'has-linked-avatar' : 'is-empty-link'
+        } ${isLinkedToActive ? 'is-linked-current' : ''} ${className}`.trim()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (isInteractive) {
+            onToggleActiveScenario(!isLinkedToActive);
+          }
+        }}
+      >
       {leadItem ? (
         <span className="bb-scenario-link-btn__badge">
           <SafeImage
@@ -112,7 +112,8 @@ export function ScenarioLinkActionButton({
       ) : (
         <Icon name="link" size={15} />
       )}
-    </button>
+      </button>
+    </Tooltip>
   );
 }
 
@@ -238,43 +239,47 @@ export function ScenarioBindingBar({
                 role="listitem"
                 className={`bb-scenario-bind-chip ${isCurrent ? 'is-current' : ''}`}
               >
-                <button
-                  type="button"
-                  className="bb-scenario-bind-chip__main"
-                  title={
+                <Tooltip
+                  content={
                     isCurrent
                       ? `${name} (currently open scenario)`
                       : `Switch to scenario "${name}"`
                   }
-                  onClick={() => {
-                    if (!isCurrent) onSelectScenario?.(av);
-                  }}
                 >
-                  <span className="bb-scenario-bind-chip__avatar">
-                    <SafeImage
-                      src={thumb}
-                      alt=""
-                      draggable={false}
-                      className="bb-scenario-bind-chip__img"
-                      fallback={
-                        <span className="bb-scenario-bind-chip__initials">
-                          {sc.initials || toInitials(name)}
-                        </span>
-                      }
-                    />
-                  </span>
-                  <span className="bb-scenario-bind-chip__name">{name}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  className="bb-scenario-bind-chip__rm"
-                  title={`Unbind "${name}" from "${entityName}"`}
-                  aria-label={`Unbind ${name}`}
-                  onClick={() => onUnbindScenario?.(av)}
-                >
-                  <Icon name="close" size={11} />
-                </button>
+                  <button
+                    type="button"
+                    className="bb-scenario-bind-chip__main"
+                    onClick={() => {
+                      if (!isCurrent) onSelectScenario?.(av);
+                    }}
+                  >
+                    <span className="bb-scenario-bind-chip__avatar">
+                      <SafeImage
+                        src={thumb}
+                        alt=""
+                        draggable={false}
+                        className="bb-scenario-bind-chip__img"
+                        fallback={
+                          <span className="bb-scenario-bind-chip__initials">
+                            {sc.initials || toInitials(name)}
+                          </span>
+                        }
+                      />
+                    </span>
+                    <span className="bb-scenario-bind-chip__name">{name}</span>
+                  </button>
+                </Tooltip>
+                <Tooltip content={`Unbind "${name}" from "${entityName}"`}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    className="bb-scenario-bind-chip__rm"
+                    aria-label={`Unbind ${name}`}
+                    onClick={() => onUnbindScenario?.(av)}
+                  >
+                    <Icon name="close" size={11} />
+                  </button>
+                </Tooltip>
               </div>
             );
           })}

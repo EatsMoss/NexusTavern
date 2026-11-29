@@ -2,6 +2,7 @@ import React, { memo, useCallback } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Checkbox } from '@ui/atoms/Checkbox/Checkbox.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
 import './CharacterCardTile.css';
 
@@ -97,28 +98,31 @@ function CharacterCardTileInner({
         />
 
         {showPinBadge && item.pinned && !onTogglePin && (
-          <span className="bb-char-tile__pin" title="Starred">
-            <Icon name="starFilled" size={11} />
-          </span>
+          <Tooltip content="Starred">
+            <span className="bb-char-tile__pin">
+              <Icon name="starFilled" size={11} />
+            </span>
+          </Tooltip>
         )}
 
         {showPinBadge && onTogglePin && !multiSelectActive && (
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={item.pinned ? `Unstar ${item.name}` : `Star ${item.name}`}
-            title={item.pinned ? 'Starred · click to unstar' : 'Star card'}
-            className={`bb-char-tile__pin bb-char-tile__pin--btn ${item.pinned ? 'is-pinned' : ''}`.trim()}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onTogglePin(item.id);
-            }}
-            onDoubleClick={(e) => e.stopPropagation()}
-          >
-            <Icon name={item.pinned ? 'starFilled' : 'starOutline'} size={11} />
-          </button>
+          <Tooltip content={item.pinned ? 'Starred · click to unstar' : 'Star card'}>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={item.pinned ? `Unstar ${item.name}` : `Star ${item.name}`}
+              className={`bb-char-tile__pin bb-char-tile__pin--btn ${item.pinned ? 'is-pinned' : ''}`.trim()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTogglePin(item.id);
+              }}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              <Icon name={item.pinned ? 'starFilled' : 'starOutline'} size={11} />
+            </button>
+          </Tooltip>
         )}
 
         {multiSelectActive && (
@@ -134,9 +138,11 @@ function CharacterCardTileInner({
 
         {/* The name overlays the bottom of the portrait so the tile keeps its
             strict 1:1 / 2:3 ratio instead of being stretched by a footer. */}
-        <span className="bb-char-tile__name" title={item.name}>
-          {item.name}
-        </span>
+        <Tooltip content={item.name}>
+          <span className="bb-char-tile__name">
+            {item.name}
+          </span>
+        </Tooltip>
       </div>
 
       {hasKebab && (

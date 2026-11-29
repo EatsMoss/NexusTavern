@@ -11,6 +11,7 @@ import { useViewport } from '@core/hooks/useViewport.js';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { CharacterCardTile } from '@ui/molecules/CharacterCardTile/CharacterCardTile.jsx';
 import { InlineEditableTitle } from '@ui/molecules/InlineEditableTitle/InlineEditableTitle.jsx';
@@ -339,21 +340,24 @@ export function FolderPopover({
                   kebabItemsFor={kebabItemsFor}
                 />
                 {onRemoveCardFromFolder && (
-                  <button
-                    type="button"
-                    className="bb-folder-member-remove"
-                    title={
+                  <Tooltip
+                    content={
                       activeFolder.type === 'tag-folder'
                         ? `Remove tag "${activeFolder.name}"`
                         : 'Move out of folder'
                     }
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRemoveCardFromFolder(activeFolder.id, member.id, false);
-                    }}
                   >
-                    <Icon name="close" size={11} />
-                  </button>
+                    <button
+                      type="button"
+                      className="bb-folder-member-remove"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemoveCardFromFolder(activeFolder.id, member.id, false);
+                      }}
+                    >
+                      <Icon name="close" size={11} />
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             );
@@ -437,9 +441,11 @@ export function FolderPopover({
             className="bb-folder-popover-inline-title"
           />
         ) : (
-          <span className="bb-folder-title-label" title={activeFolder.name}>
-            {activeFolder.name}
-          </span>
+          <Tooltip content={activeFolder.name}>
+            <span className="bb-folder-title-label">
+              {activeFolder.name}
+            </span>
+          </Tooltip>
         )}
         <Badge variant="neutral" size="sm" mono>
           {members.length}

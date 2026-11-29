@@ -4,6 +4,7 @@ import { buildDerivedTavernPalette } from '@core/customization/paletteEngine.js'
 import {
   Badge,
   Button,
+  Tooltip,
   ToggleGroup,
   SettingsGroup,
   SettingsCard,
@@ -128,14 +129,14 @@ export function ColorSchemeSection({
                   <span className="bb-caption-text">Portrait Clusters (click to apply):</span>
                   <div className="bb-cust-portrait-swatches">
                     {portraitSwatches.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        className="bb-cust-portrait-dot"
-                        style={{ backgroundColor: hex }}
-                        title={`Apply ${hex} as accent seed`}
-                        onClick={() => updateConfig({ accentColor: hex, activePresetId: 'custom' })}
-                      />
+                      <Tooltip key={hex} content={`Apply ${hex} as accent seed`} mono>
+                        <button
+                          type="button"
+                          className="bb-cust-portrait-dot"
+                          style={{ backgroundColor: hex }}
+                          onClick={() => updateConfig({ accentColor: hex, activePresetId: 'custom' })}
+                        />
+                      </Tooltip>
                     ))}
                   </div>
                 </div>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './TagChip.css';
 
 /**
@@ -39,21 +40,22 @@ export function TagChip({
 }) {
   if (variant === 'suggestion') {
     return (
-      <button
-        type="button"
-        className={`bb-tag-chip bb-tag-chip--suggestion ${className}`.trim()}
-        title={title || `Assign "${label}"`}
-        onClick={onClick}
-      >
-        <Icon name={icon || 'plus'} size={11} />
-        <span className="bb-tag-chip__label">{label}</span>
-      </button>
+      <Tooltip content={title || `Assign "${label}"`}>
+        <button
+          type="button"
+          className={`bb-tag-chip bb-tag-chip--suggestion ${className}`.trim()}
+          onClick={onClick}
+        >
+          <Icon name={icon || 'plus'} size={11} />
+          <span className="bb-tag-chip__label">{label}</span>
+        </button>
+      </Tooltip>
     );
   }
 
   if (variant === 'pill' || variant === 'embedded') {
     const isEmbedded = variant === 'embedded';
-    return (
+    const pillNode = (
       <span
         className={[
           'bb-tag-chip',
@@ -64,61 +66,64 @@ export function TagChip({
         ]
           .filter(Boolean)
           .join(' ')}
-        title={title}
       >
         {icon && <Icon name={icon} size={12} className="bb-tag-chip__icon" />}
         <span className="bb-tag-chip__label">{label}</span>
         {onRemove && (
-          <button
-            type="button"
-            className="bb-tag-chip__pill-rm"
-            aria-label={removeTitle || `Remove ${label}`}
-            title={removeTitle || `Remove ${label}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove();
-            }}
-          >
-            <Icon name="close" size={11} />
-          </button>
+          <Tooltip content={removeTitle || `Remove ${label}`}>
+            <button
+              type="button"
+              className="bb-tag-chip__pill-rm"
+              aria-label={removeTitle || `Remove ${label}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemove();
+              }}
+            >
+              <Icon name="close" size={11} />
+            </button>
+          </Tooltip>
         )}
       </span>
     );
+    return title ? <Tooltip content={title}>{pillNode}</Tooltip> : pillNode;
   }
 
   const safeState = TAG_FILTER_STATES.includes(state) ? state : 'or';
 
   return (
     <span className={`bb-tag-chip bb-tag-chip--${safeState} ${className}`.trim()}>
-      <button
-        type="button"
-        className="bb-tag-chip__body"
-        title={title || STATE_TITLE[safeState]}
-        onClick={() => (onCycle ? onCycle(safeState) : onClick?.())}
-      >
-        <span className="bb-tag-chip__bar" aria-hidden="true" />
-        <span className="bb-tag-chip__prefix" aria-hidden="true">
-          {STATE_PREFIX[safeState]}
-        </span>
-        <span className="bb-tag-chip__label">{label}</span>
-        {count !== undefined && count !== null && (
-          <span className="bb-tag-chip__count">{count}</span>
-        )}
-      </button>
-
-      {onRemove && (
+      <Tooltip content={title || STATE_TITLE[safeState]}>
         <button
           type="button"
-          className="bb-tag-chip__remove"
-          aria-label={removeTitle || `Remove ${label} filter`}
-          title={removeTitle || 'Remove filter'}
-          onClick={(e) => {
-            e.stopPropagation();
-            onRemove();
-          }}
+          className="bb-tag-chip__body"
+          onClick={() => (onCycle ? onCycle(safeState) : onClick?.())}
         >
-          <Icon name="close" size={12} />
+          <span className="bb-tag-chip__bar" aria-hidden="true" />
+          <span className="bb-tag-chip__prefix" aria-hidden="true">
+            {STATE_PREFIX[safeState]}
+          </span>
+          <span className="bb-tag-chip__label">{label}</span>
+          {count !== undefined && count !== null && (
+            <span className="bb-tag-chip__count">{count}</span>
+          )}
         </button>
+      </Tooltip>
+
+      {onRemove && (
+        <Tooltip content={removeTitle || 'Remove filter'}>
+          <button
+            type="button"
+            className="bb-tag-chip__remove"
+            aria-label={removeTitle || `Remove ${label} filter`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove();
+            }}
+          >
+            <Icon name="close" size={12} />
+          </button>
+        </Tooltip>
       )}
     </span>
   );

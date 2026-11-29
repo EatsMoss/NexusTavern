@@ -14,6 +14,7 @@ import {
   MarkdownEditor,
   Icon,
   SafeImage,
+  Tooltip,
   OverlayScrollArea,
   ImageCropModal,
   useImageCropQueue,
@@ -567,39 +568,40 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
       </header>
 
       <div className="bb-persona-sheet__meta-card">
-        <button
-          type="button"
-          className="bb-persona-sheet__portrait-box"
-          title="Upload portrait (click or drop an image)"
-          onClick={() => fileInputRef.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-          onDrop={async (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const f = e.dataTransfer?.files?.[0];
-            if (f) await handleAvatarFileChosen(f);
-          }}
-        >
-          <SafeImage
-            src={avatarPreviewUrl}
-            alt="Persona portrait"
-            className="bb-persona-sheet__portrait-img"
-            draggable={false}
-            fallback={
-              <span className="bb-persona-sheet__portrait-placeholder">
-                <Icon name="image" size={20} />
-                <span>Portrait</span>
-                <small>2:3 PNG</small>
-              </span>
-            }
-          />
-          <span className="bb-persona-sheet__portrait-cam" aria-hidden="true">
-            <Icon name="edit" size={12} />
-          </span>
-        </button>
+        <Tooltip content="Upload portrait (click or drop an image)">
+          <button
+            type="button"
+            className="bb-persona-sheet__portrait-box"
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onDrop={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const f = e.dataTransfer?.files?.[0];
+              if (f) await handleAvatarFileChosen(f);
+            }}
+          >
+            <SafeImage
+              src={avatarPreviewUrl}
+              alt="Persona portrait"
+              className="bb-persona-sheet__portrait-img"
+              draggable={false}
+              fallback={
+                <span className="bb-persona-sheet__portrait-placeholder">
+                  <Icon name="image" size={20} />
+                  <span>Portrait</span>
+                  <small>2:3 PNG</small>
+                </span>
+              }
+            />
+            <span className="bb-persona-sheet__portrait-cam" aria-hidden="true">
+              <Icon name="edit" size={12} />
+            </span>
+          </button>
+        </Tooltip>
 
         <div className="bb-persona-sheet__top-fields">
           <Input
@@ -750,15 +752,16 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
                           </span>
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        className="bb-persona-sheet__pill-btn is-danger"
-                        title={`Unlink ${ent.name}`}
-                        onClick={() => toggleDraftEntityLink(ent)}
-                      >
-                        <Icon name="unlink" size={13} />
-                        <span>Unbind</span>
-                      </button>
+                      <Tooltip content={`Unlink ${ent.name}`}>
+                        <button
+                          type="button"
+                          className="bb-persona-sheet__pill-btn is-danger"
+                          onClick={() => toggleDraftEntityLink(ent)}
+                        >
+                          <Icon name="unlink" size={13} />
+                          <span>Unbind</span>
+                        </button>
+                      </Tooltip>
                     </div>
                   ))}
                 </div>
@@ -795,15 +798,16 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
                             </span>
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          className="bb-persona-sheet__pill-btn"
-                          title={`Link ${ent.name}`}
-                          onClick={() => toggleDraftEntityLink(ent)}
-                        >
-                          <Icon name="plus" size={13} />
-                          <span>Link</span>
-                        </button>
+                        <Tooltip content={`Link ${ent.name}`}>
+                          <button
+                            type="button"
+                            className="bb-persona-sheet__pill-btn"
+                            onClick={() => toggleDraftEntityLink(ent)}
+                          >
+                            <Icon name="plus" size={13} />
+                            <span>Link</span>
+                          </button>
+                        </Tooltip>
                       </div>
                     ))}
                   </div>
@@ -866,35 +870,38 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    className="bb-persona-sheet__circle-btn"
-                    title="Duplicate persona"
-                    disabled={busy}
-                    onClick={handleDuplicate}
-                  >
-                    <Icon name="copy" size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    className="bb-persona-sheet__circle-btn is-danger"
-                    title={canDelete ? 'Delete persona' : 'Cannot delete the only persona'}
-                    disabled={!canDelete || busy}
-                    onClick={() => setConfirmDelete(true)}
-                  >
-                    <Icon name="trash" size={15} />
-                  </button>
-                  {!isSelectedActiveInChat && (
+                  <Tooltip content="Duplicate persona">
                     <button
                       type="button"
-                      className="bb-persona-sheet__pill-btn"
+                      className="bb-persona-sheet__circle-btn"
                       disabled={busy}
-                      title="Switch current chat to this persona"
-                      onClick={handleUseSelectedInChat}
+                      onClick={handleDuplicate}
                     >
-                      <Icon name="check" size={14} />
-                      <span>Use in Chat</span>
+                      <Icon name="copy" size={15} />
                     </button>
+                  </Tooltip>
+                  <Tooltip content={canDelete ? 'Delete persona' : 'Cannot delete the only persona'}>
+                    <button
+                      type="button"
+                      className="bb-persona-sheet__circle-btn is-danger"
+                      disabled={!canDelete || busy}
+                      onClick={() => setConfirmDelete(true)}
+                    >
+                      <Icon name="trash" size={15} />
+                    </button>
+                  </Tooltip>
+                  {!isSelectedActiveInChat && (
+                    <Tooltip content="Switch current chat to this persona">
+                      <button
+                        type="button"
+                        className="bb-persona-sheet__pill-btn"
+                        disabled={busy}
+                        onClick={handleUseSelectedInChat}
+                      >
+                        <Icon name="check" size={14} />
+                        <span>Use in Chat</span>
+                      </button>
+                    </Tooltip>
                   )}
                 </>
               )}

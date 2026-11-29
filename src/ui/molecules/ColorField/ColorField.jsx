@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Switch } from '@ui/atoms/Switch/Switch.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import {
   DEFAULT_M3_SWATCHES,
   normalizeHex,
@@ -210,28 +211,35 @@ export function ColorField({
           .filter(Boolean)
           .join(' ')}
       >
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => {
-            if (disabled) return;
-            setOpen((prev) => {
-              const next = !prev;
-              if (next) setInitialHexOnOpen(effectiveHex);
-              return next;
-            });
-          }}
-          aria-label={`Pick color for ${label || 'field'} (${effectiveHex})`}
-          aria-expanded={open}
-          title={isAuto ? `${effectiveHex} (Auto — click to customize)` : `Pick color (${effectiveHex})`}
-          className="bb-color-field__swatch-btn"
+        <Tooltip
+          content={
+            isAuto
+              ? `${effectiveHex} (Auto — click to customize)`
+              : `Pick color (${effectiveHex})`
+          }
         >
-          <span className="bb-color-field__swatch-checker" aria-hidden="true" />
-          <span
-            className="bb-color-field__swatch-fill"
-            style={{ backgroundColor: swatchCssColor }}
-          />
-        </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              if (disabled) return;
+              setOpen((prev) => {
+                const next = !prev;
+                if (next) setInitialHexOnOpen(effectiveHex);
+                return next;
+              });
+            }}
+            aria-label={`Pick color for ${label || 'field'} (${effectiveHex})`}
+            aria-expanded={open}
+            className="bb-color-field__swatch-btn"
+          >
+            <span className="bb-color-field__swatch-checker" aria-hidden="true" />
+            <span
+              className="bb-color-field__swatch-fill"
+              style={{ backgroundColor: swatchCssColor }}
+            />
+          </button>
+        </Tooltip>
 
         <input
           type="text"

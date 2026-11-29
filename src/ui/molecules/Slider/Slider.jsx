@@ -1,6 +1,7 @@
 import React, { useState, useRef, useLayoutEffect, useEffect } from 'react';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './Slider.css';
 
 function getStepPrecision(step) {
@@ -225,10 +226,9 @@ export function Slider({
   };
 
   if (variant === 'inline') {
-    return (
+    const inlineNode = (
       <div
         className={`bb-m3-slider bb-m3-slider--inline ${disabled ? 'is-disabled' : ''} ${className}`.trim()}
-        title={title}
         onDoubleClick={
           !disabled && defaultValue !== undefined ? () => onChange?.(defaultValue) : undefined
         }
@@ -259,6 +259,7 @@ export function Slider({
         )}
       </div>
     );
+    return title ? <Tooltip content={title}>{inlineNode}</Tooltip> : inlineNode;
   }
 
   const formattedDefault =

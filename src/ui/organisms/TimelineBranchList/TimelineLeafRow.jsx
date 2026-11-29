@@ -3,6 +3,7 @@ import { cleanChatPreview, formatShortChatDate } from '@core/chats/timelineFores
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { AvatarStack } from '../../molecules/AvatarStack/AvatarStack.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 
@@ -148,26 +149,28 @@ function TimelineLeafRowInner({
   );
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      className={[
-        'bb-tl-leaf-item',
-        isActive ? 'is-active' : '',
-        isFocusedOnTree ? 'is-focused-on-tree' : '',
-        isSelected ? 'is-selected' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      title={
+    <Tooltip
+      content={
         timelinesOpen
           ? `${branch.fileName}\nClick: Focus on tree • Double-click: Open chat`
           : branch.fileName
       }
-      onClick={handleClick}
-      onDoubleClick={handleDoubleClick}
-      onKeyDown={handleKeyDown}
     >
+      <div
+        role="button"
+        tabIndex={0}
+        className={[
+          'bb-tl-leaf-item',
+          isActive ? 'is-active' : '',
+          isFocusedOnTree ? 'is-focused-on-tree' : '',
+          isSelected ? 'is-selected' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
+        onKeyDown={handleKeyDown}
+      >
       <AvatarStack
         size={32}
         overlap={0.35}
@@ -225,7 +228,8 @@ function TimelineLeafRowInner({
 
         {preview && <div className="bb-tl-leaf-item__preview">{preview}</div>}
       </div>
-    </div>
+      </div>
+    </Tooltip>
   );
 }
 

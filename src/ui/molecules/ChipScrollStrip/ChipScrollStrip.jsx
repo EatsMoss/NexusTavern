@@ -4,6 +4,7 @@ import {
   resolveHorizontalStripWheelDelta,
 } from '@core/hooks/wheelGestureMath.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './ChipScrollStrip.css';
 
 /**
@@ -107,18 +108,19 @@ export function ChipScrollStrip({
     <div className={`bb-chip-scroll-strip ${className}`.trim()} style={rootStyle}>
       {canScrollLeft && (
         <div className="bb-chip-scroll-strip__edge bb-chip-scroll-strip__edge--left">
-          <button
-            type="button"
-            className="bb-chip-scroll-strip__arrow"
-            aria-label="Scroll chips left"
-            title="Scroll left"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleStep(-1);
-            }}
-          >
-            <Icon name="chevronLeft" size={16} />
-          </button>
+          <Tooltip content="Scroll left">
+            <button
+              type="button"
+              className="bb-chip-scroll-strip__arrow"
+              aria-label="Scroll chips left"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleStep(-1);
+              }}
+            >
+              <Icon name="chevronLeft" size={16} />
+            </button>
+          </Tooltip>
         </div>
       )}
 
@@ -134,18 +136,19 @@ export function ChipScrollStrip({
 
       {canScrollRight && (
         <div className="bb-chip-scroll-strip__edge bb-chip-scroll-strip__edge--right">
-          <button
-            type="button"
-            className="bb-chip-scroll-strip__arrow"
-            aria-label="Scroll chips right"
-            title="Scroll right"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleStep(1);
-            }}
-          >
-            <Icon name="chevronRight" size={16} />
-          </button>
+          <Tooltip content="Scroll right">
+            <button
+              type="button"
+              className="bb-chip-scroll-strip__arrow"
+              aria-label="Scroll chips right"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleStep(1);
+              }}
+            >
+              <Icon name="chevronRight" size={16} />
+            </button>
+          </Tooltip>
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@ import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
 import {
   normalizeHex,
@@ -202,72 +203,78 @@ export function ColorPickerPopover({
           <div className="bb-color-picker__header-row">
             <div className="bb-color-picker__header-title">
             <span className="bb-color-picker__compare" aria-hidden="true">
-              <span
-                className="bb-color-picker__compare-half"
-                style={{ backgroundColor: initialHexOnOpen }}
-                title={`Previous: ${initialHexOnOpen}`}
-              />
-              <span
-                className="bb-color-picker__compare-half"
-                style={{ backgroundColor: swatchCssColor }}
-                title={`Current: ${effectiveHex}`}
-              />
+              <Tooltip content={`Previous: ${initialHexOnOpen}`}>
+                <span
+                  className="bb-color-picker__compare-half"
+                  style={{ backgroundColor: initialHexOnOpen }}
+                />
+              </Tooltip>
+              <Tooltip content={`Current: ${effectiveHex}`}>
+                <span
+                  className="bb-color-picker__compare-half"
+                  style={{ backgroundColor: swatchCssColor }}
+                />
+              </Tooltip>
             </span>
             <span className="bb-color-picker__title-text">{label || 'Select Color'}</span>
           </div>
 
           <div className="bb-color-picker__header-actions">
             {supportsEyeDropper ? (
+              <Tooltip content="Sample color from screen">
+                <button
+                  type="button"
+                  className="bb-color-picker__icon-btn"
+                  disabled={disabled}
+                  aria-label="Sample color from screen"
+                  onClick={handleEyeDropper}
+                >
+                  <Icon name="eyedropper" size={16} />
+                </button>
+              </Tooltip>
+            ) : (
+              <Tooltip content="Open system color picker & eyedropper">
+                <label
+                  className={`bb-color-picker__icon-btn bb-color-picker__native-trigger ${
+                    disabled ? 'is-disabled' : ''
+                  }`.trim()}
+                >
+                  <Icon name="eyedropper" size={16} />
+                  <input
+                    type="color"
+                    value={effectiveHex}
+                    disabled={disabled}
+                    aria-label="Open system color picker and eyedropper"
+                    className="bb-color-picker__native-input"
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        onEmitColor(e.target.value);
+                      }
+                    }}
+                  />
+                </label>
+              </Tooltip>
+            )}
+            <Tooltip content={copied ? 'Copied!' : 'Copy HEX'}>
               <button
                 type="button"
                 className="bb-color-picker__icon-btn"
-                disabled={disabled}
-                title="Sample color from screen"
-                aria-label="Sample color from screen"
-                onClick={handleEyeDropper}
+                aria-label="Copy HEX code"
+                onClick={handleCopyHex}
               >
-                <Icon name="eyedropper" size={16} />
+                <Icon name={copied ? 'check' : 'copy'} size={15} />
               </button>
-            ) : (
-              <label
-                className={`bb-color-picker__icon-btn bb-color-picker__native-trigger ${
-                  disabled ? 'is-disabled' : ''
-                }`.trim()}
-                title="Open system color picker & eyedropper"
+            </Tooltip>
+            <Tooltip content="Close color picker">
+              <button
+                type="button"
+                className="bb-color-picker__icon-btn"
+                aria-label="Close color picker"
+                onClick={onClose}
               >
-                <Icon name="eyedropper" size={16} />
-                <input
-                  type="color"
-                  value={effectiveHex}
-                  disabled={disabled}
-                  aria-label="Open system color picker and eyedropper"
-                  className="bb-color-picker__native-input"
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      onEmitColor(e.target.value);
-                    }
-                  }}
-                />
-              </label>
-            )}
-            <button
-              type="button"
-              className="bb-color-picker__icon-btn"
-              title={copied ? 'Copied!' : 'Copy HEX'}
-              aria-label="Copy HEX code"
-              onClick={handleCopyHex}
-            >
-              <Icon name={copied ? 'check' : 'copy'} size={15} />
-            </button>
-            <button
-              type="button"
-              className="bb-color-picker__icon-btn"
-              title="Close color picker"
-              aria-label="Close color picker"
-              onClick={onClose}
-            >
-              <Icon name="close" size={16} />
-            </button>
+                <Icon name="close" size={16} />
+              </button>
+            </Tooltip>
           </div>
           </div>
         </header>
@@ -413,15 +420,15 @@ export function ColorPickerPopover({
                 const norm = normalizeHex(sw);
                 const isSelected = norm === effectiveHex;
                 return (
-                  <button
-                    key={norm}
-                    type="button"
-                    title={norm}
-                    aria-label={`Select swatch ${norm}`}
-                    className={`bb-color-picker__swatch-dot ${isSelected ? 'is-selected' : ''}`}
-                    style={{ backgroundColor: norm }}
-                    onClick={() => onEmitColor(norm)}
-                  />
+                  <Tooltip key={norm} content={norm} mono>
+                    <button
+                      type="button"
+                      aria-label={`Select swatch ${norm}`}
+                      className={`bb-color-picker__swatch-dot ${isSelected ? 'is-selected' : ''}`}
+                      style={{ backgroundColor: norm }}
+                      onClick={() => onEmitColor(norm)}
+                    />
+                  </Tooltip>
                 );
               })}
             </div>

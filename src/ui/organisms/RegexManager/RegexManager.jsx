@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Input, SearchInput } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
@@ -469,9 +470,11 @@ export function RegexManager({
             />
           </div>
         ) : (
-          <span className="bb-rx-item__grip" data-bb-drag-handle="true" title="Drag to reorder">
-            <Icon name="gripVertical" size={14} />
-          </span>
+          <Tooltip content="Drag to reorder">
+            <span className="bb-rx-item__grip" data-bb-drag-handle="true">
+              <Icon name="gripVertical" size={14} />
+            </span>
+          </Tooltip>
         )}
 
         <div

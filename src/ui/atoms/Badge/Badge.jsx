@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '../Icon/Icon.jsx';
+import { Tooltip } from '../Tooltip/Tooltip.jsx';
 import './Badge.css';
 
 /**
@@ -12,6 +13,7 @@ export function Badge({
   muted = false,
   icon = null,
   title,
+  tooltip,
   className = '',
   children,
   ...rest
@@ -34,8 +36,10 @@ export function Badge({
     .filter(Boolean)
     .join(' ');
 
-  return (
-    <span className={classes} title={title} {...rest}>
+  const tipContent = tooltip !== undefined ? tooltip : title;
+
+  const badgeNode = (
+    <span className={classes} {...rest}>
       {icon && (
         <span className="bb-m3-badge__icon" aria-hidden="true">
           {typeof icon === 'string' ? (
@@ -48,4 +52,10 @@ export function Badge({
       <span className="bb-m3-badge__label">{children}</span>
     </span>
   );
+
+  if (!tipContent) {
+    return badgeNode;
+  }
+
+  return <Tooltip content={tipContent}>{badgeNode}</Tooltip>;
 }

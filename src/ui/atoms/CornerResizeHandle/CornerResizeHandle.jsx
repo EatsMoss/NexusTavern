@@ -1,5 +1,6 @@
 import React, { useState, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import {
   computeCornerResizedBox,
   normalizeResizeCorner,
@@ -218,53 +219,54 @@ export function CornerResizeHandle({
 
   return (
     <>
-      <div
-        ref={handleRef}
-        role="slider"
-        tabIndex={0}
-        aria-label={ariaLabel}
-        aria-valuenow={Math.round(width)}
-        aria-valuemin={Math.round(minWidth)}
-        aria-valuemax={Math.round(Math.max(minWidth, maxWidth))}
-        title={title}
-        className={[
-          'bb-corner-resize-handle',
-          `bb-corner-resize-handle--${resolvedCorner}`,
-          dragging ? 'is-dragging' : '',
-          className,
-        ]
-          .filter(Boolean)
-          .join(' ')}
-        onPointerDown={handlePointerDown}
-        onClick={(e) => e.stopPropagation()}
-        onDoubleClick={handleDoubleClick}
-        onKeyDown={handleKeyDown}
-      >
-        <svg
-          viewBox="0 0 12 12"
-          width="11"
-          height="11"
-          aria-hidden="true"
-          className="bb-corner-resize-handle__grip"
+      <Tooltip content={title} disabled={dragging}>
+        <div
+          ref={handleRef}
+          role="slider"
+          tabIndex={0}
+          aria-label={ariaLabel}
+          aria-valuenow={Math.round(width)}
+          aria-valuemin={Math.round(minWidth)}
+          aria-valuemax={Math.round(Math.max(minWidth, maxWidth))}
+          className={[
+            'bb-corner-resize-handle',
+            `bb-corner-resize-handle--${resolvedCorner}`,
+            dragging ? 'is-dragging' : '',
+            className,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          onPointerDown={handlePointerDown}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={handleDoubleClick}
+          onKeyDown={handleKeyDown}
         >
-          <path
-            d="M2.5 8.5V3.5C2.5 2.95 2.95 2.5 3.5 2.5H8.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.65"
-            strokeLinecap="round"
-          />
-          <path
-            d="M5.75 8.5V5.75H8.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity="0.72"
-          />
-        </svg>
-      </div>
+          <svg
+            viewBox="0 0 12 12"
+            width="11"
+            height="11"
+            aria-hidden="true"
+            className="bb-corner-resize-handle__grip"
+          >
+            <path
+              d="M2.5 8.5V3.5C2.5 2.95 2.95 2.5 3.5 2.5H8.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              strokeLinecap="round"
+            />
+            <path
+              d="M5.75 8.5V5.75H8.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.35"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity="0.72"
+            />
+          </svg>
+        </div>
+      </Tooltip>
 
       {readout &&
         showReadout &&

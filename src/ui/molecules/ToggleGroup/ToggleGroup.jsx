@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './ToggleGroup.css';
 
 /**
@@ -21,26 +22,27 @@ export function ToggleGroup({
   return (
     <div
       role="radiogroup"
-      title={title}
+      aria-label={title}
       className={`bb-toggle-group bb-toggle-group--${size} ${className}`.trim()}
     >
       {options.map((opt) => {
         const isActive = opt.value === value;
+        const itemTooltip = opt.title || opt.label || title;
         return (
-          <button
-            key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={isActive}
-            aria-label={opt.title || opt.label}
-            title={opt.title || opt.label}
-            disabled={opt.disabled}
-            className={`bb-toggle-group__item ${isActive ? 'is-active' : ''}`}
-            onClick={() => onChange?.(opt.value)}
-          >
-            {opt.icon && <Icon name={opt.icon} size={iconSize} />}
-            {opt.label && <span className="bb-toggle-group__label">{opt.label}</span>}
-          </button>
+          <Tooltip key={opt.value} content={itemTooltip}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={isActive}
+              aria-label={opt.title || opt.label}
+              disabled={opt.disabled}
+              className={`bb-toggle-group__item ${isActive ? 'is-active' : ''}`}
+              onClick={() => onChange?.(opt.value)}
+            >
+              {opt.icon && <Icon name={opt.icon} size={iconSize} />}
+              {opt.label && <span className="bb-toggle-group__label">{opt.label}</span>}
+            </button>
+          </Tooltip>
         );
       })}
     </div>

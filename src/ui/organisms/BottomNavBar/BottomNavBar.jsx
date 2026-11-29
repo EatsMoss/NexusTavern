@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { useViewport } from '@core/hooks/useViewport.js';
 import './BottomNavBar.css';
 
@@ -58,41 +59,41 @@ export function BottomNavBar({
         const dotTone = item.dotTone || 'primary';
 
         return (
-          <button
-            key={item.id}
-            type="button"
-            disabled={isDisabled}
-            aria-current={isActive ? 'page' : undefined}
-            title={item.title || item.label}
-            className={[
-              'bb-bottom-nav__item',
-              isActive ? 'is-active' : '',
-              isDisabled ? 'is-disabled' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            onClick={() => {
-              if (!isDisabled) {
-                onChange?.(item.id);
-              }
-            }}
-          >
-            <span className="bb-bottom-nav__pill">
-              <Icon name={item.icon || 'sparkles'} size={20} className="bb-bottom-nav__icon" />
-              {badgeText && (
-                <span className="bb-bottom-nav__badge" aria-label={`${badgeText} notifications`}>
-                  {badgeText}
-                </span>
-              )}
-              {showDot && (
-                <span
-                  className={`bb-bottom-nav__dot bb-bottom-nav__dot--${dotTone}`}
-                  aria-hidden="true"
-                />
-              )}
-            </span>
-            <span className="bb-bottom-nav__label">{item.label}</span>
-          </button>
+          <Tooltip key={item.id} content={item.title || item.label}>
+            <button
+              type="button"
+              disabled={isDisabled}
+              aria-current={isActive ? 'page' : undefined}
+              className={[
+                'bb-bottom-nav__item',
+                isActive ? 'is-active' : '',
+                isDisabled ? 'is-disabled' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onClick={() => {
+                if (!isDisabled) {
+                  onChange?.(item.id);
+                }
+              }}
+            >
+              <span className="bb-bottom-nav__pill">
+                <Icon name={item.icon || 'sparkles'} size={20} className="bb-bottom-nav__icon" />
+                {badgeText && (
+                  <span className="bb-bottom-nav__badge" aria-label={`${badgeText} notifications`}>
+                    {badgeText}
+                  </span>
+                )}
+                {showDot && (
+                  <span
+                    className={`bb-bottom-nav__dot bb-bottom-nav__dot--${dotTone}`}
+                    aria-hidden="true"
+                  />
+                )}
+              </span>
+              <span className="bb-bottom-nav__label">{item.label}</span>
+            </button>
+          </Tooltip>
         );
       })}
     </nav>

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { useBottomSheetDrag } from './useBottomSheetDrag.js';
 import './BottomSheet.css';
@@ -136,18 +137,19 @@ export function BottomSheet({
               <div className="bb-bottom-sheet__header-actions">
                 {headerActions}
                 {showCloseButton && onClose && (
-                  <button
-                    type="button"
-                    aria-label="Close sheet"
-                    title="Close"
-                    className="bb-bottom-sheet__close-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onClose();
-                    }}
-                  >
-                    <Icon name="close" size={16} />
-                  </button>
+                  <Tooltip content="Close">
+                    <button
+                      type="button"
+                      aria-label="Close sheet"
+                      className="bb-bottom-sheet__close-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onClose();
+                      }}
+                    >
+                      <Icon name="close" size={16} />
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             </header>
