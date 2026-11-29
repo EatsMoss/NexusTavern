@@ -23,6 +23,8 @@ export { Checkbox } from './atoms/Checkbox/Checkbox.jsx';
 export { ScrollIndicator } from './atoms/ScrollIndicator/ScrollIndicator.jsx';
 export { CornerResizeHandle } from './atoms/CornerResizeHandle/CornerResizeHandle.jsx';
 export { OverlayScrollArea } from './atoms/OverlayScrollArea/OverlayScrollArea.jsx';
+export { ViewTransitionStage } from './atoms/ViewTransitionStage/ViewTransitionStage.jsx';
+export { resolveViewTransitionVariant } from './atoms/ViewTransitionStage/viewTransitionMath.js';
 export { PearlescentShader } from './atoms/PearlescentShader/PearlescentShader.jsx';
 export { AmbientStageLights } from './atoms/AmbientStageLights/AmbientStageLights.jsx';
 export { TagChip, TAG_FILTER_STATES } from './atoms/TagChip/TagChip.jsx';

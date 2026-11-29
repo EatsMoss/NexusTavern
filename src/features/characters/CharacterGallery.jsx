@@ -13,6 +13,7 @@ import {
   ScrollIndicator,
   Skeleton,
   SkeletonListRow,
+  ViewTransitionStage,
 } from '@ui/index.js';
 import { useVirtualWindow } from '@core/hooks/useVirtualWindow.js';
 import { filterCards, sortCards, countCardsByTag } from './tagFilters.js';
@@ -453,7 +454,12 @@ export function CharacterGallery({
         </div>
       </div>
 
-      <div className="bb-char-gallery__stage">
+      <ViewTransitionStage
+        viewKey={isSplitMode ? 'split' : entityFilter}
+        mode="tab"
+        fill
+        className="bb-char-gallery__stage"
+      >
         {loading && visibleCards.length > 0 && (
           <ProgressIndicator
             variant="linear"
@@ -787,7 +793,7 @@ export function CharacterGallery({
             <ScrollIndicator scrollRef={resolvedScrollRef} variant="panel" />
           </>
         )}
-      </div>
+      </ViewTransitionStage>
     </div>
   );
 }

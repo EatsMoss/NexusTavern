@@ -10,6 +10,12 @@
   gap: 10px;
 }
 
+.bb-preset-subtab-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .bb-preset-dropzone {
   position: relative;
   display: flex;

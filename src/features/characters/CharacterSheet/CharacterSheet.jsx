@@ -9,6 +9,7 @@ import {
   ScrollIndicator,
   SkeletonCharacterSheet,
   UnsavedChangesBar,
+  ViewTransitionStage,
 } from '@ui/index.js';
 import { CharacterSheetHeader } from './CharacterSheetHeader.jsx';
 import { AvatarGalleryStrip } from './AvatarGalleryStrip.jsx';
@@ -203,6 +204,11 @@ export function CharacterSheet({
           className={`bb-cs-body bb-scrollbar--hidden ${isFillTab ? 'is-fill-mode' : ''}`}
           ref={bodyScrollRef}
         >
+          <ViewTransitionStage
+            viewKey={resolvedSheetTab}
+            mode="tab"
+            fill={isFillTab}
+          >
           {resolvedSheetTab === 'description' && (
             <DescriptionTab
               description={card.description || ''}
@@ -273,6 +279,7 @@ export function CharacterSheet({
           {resolvedSheetTab === 'links' && (
             <LinksBindingsTab card={card} {...linksProps} />
           )}
+          </ViewTransitionStage>
         </div>
         {!isFillTab && (
           <ScrollIndicator scrollRef={bodyScrollRef} className="bb-scroll-indicator--panel" />

@@ -71,6 +71,7 @@ import {
   SettingsExpander,
   SettingsSubRow,
   PopoverSheet,
+  ViewTransitionStage,
 } from '@ui/index.js';
 
 const LEFT_TOME_TABS = [
@@ -96,6 +97,7 @@ export function AtomsMoleculesShowcase() {
   const [leftTab, setLeftTab] = useState('chats');
   const [rightTab, setRightTab] = useState('selected');
   const [panelSubTab, setPanelSubTab] = useState('prompts');
+  const [demoDrillScreen, setDemoDrillScreen] = useState(null);
   const [viewMode, setViewMode] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [charName, setCharName] = useState('Elowen Vane');
@@ -2113,11 +2115,54 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
-        title="Contextual Sub-Screen Navigation & Solid Popover (Step A0)"
-        subtitle="PanelScreenHeader, ModuleNavCard & PopoverSheet"
+        title="Contextual Sub-Screen Navigation, ViewTransitionStage & Solid Popover (Step A0)"
+        subtitle="PanelScreenHeader, ModuleNavCard, ViewTransitionStage (M3 Shared Axis & Tab Fade) & PopoverSheet"
         icon="puzzle"
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <ViewTransitionStage
+            viewKey={demoDrillScreen || 'hub'}
+            depth={demoDrillScreen ? 1 : 0}
+          >
+            {demoDrillScreen ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <PanelScreenHeader
+                  title={demoDrillScreen === 'recap' ? 'Message Recap' : 'Refusal Catcher'}
+                  icon={demoDrillScreen === 'recap' ? 'scissors' : 'shieldAlert'}
+                  subtitle="← Plugins · Focused tool sub-screen (M3 Shared Axis X)"
+                  backLabel="Back to Plugins"
+                  onBack={() => setDemoDrillScreen(null)}
+                />
+                <div className="bb-caption-text">
+                  Active sub-screen content animates in from the right (+12px) on drill-down and returns from the left (-12px) when navigating back.
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <ModuleNavCard
+                  icon="scissors"
+                  title="Message Recap"
+                  badge="-1.4k tok"
+                  badgeTone="saved"
+                  subtitle="Compressing older history at Depth ≥ 4 (Click to drill down)"
+                  toggleChecked={streamingEnabled}
+                  onToggleChange={setStreamingEnabled}
+                  onClick={() => setDemoDrillScreen('recap')}
+                />
+                <ModuleNavCard
+                  icon="shieldAlert"
+                  title="Refusal Catcher"
+                  badge={promptCacheEnabled ? '14 phrases' : 'Off'}
+                  badgeTone={promptCacheEnabled ? 'active' : 'neutral'}
+                  subtitle="Detects canned AI refusals and retries or redirects (Click to drill down)"
+                  toggleChecked={promptCacheEnabled}
+                  onToggleChange={setPromptCacheEnabled}
+                  onClick={() => setDemoDrillScreen('refusal')}
+                />
+              </div>
+            )}
+          </ViewTransitionStage>
+
           <PanelScreenHeader
             title="Regex Studio"
             icon="regex"
@@ -2159,33 +2204,6 @@ export function AtomsMoleculesShowcase() {
               </PopoverSheet>
             }
           />
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <ModuleNavCard
-              icon="scissors"
-              title="Message Recap"
-              badge="-1.4k tok"
-              badgeTone="saved"
-              subtitle="Compressing older history at Depth ≥ 4"
-              toggleChecked={streamingEnabled}
-              onToggleChange={setStreamingEnabled}
-              onClick={() =>
-                pushSandboxToast({ message: 'Opened Message Recap sub-screen', tone: 'info' })
-              }
-            />
-            <ModuleNavCard
-              icon="shieldAlert"
-              title="Refusal Catcher"
-              badge={promptCacheEnabled ? '14 phrases' : 'Off'}
-              badgeTone={promptCacheEnabled ? 'active' : 'neutral'}
-              subtitle="Detects canned AI refusals and retries or redirects"
-              toggleChecked={promptCacheEnabled}
-              onToggleChange={setPromptCacheEnabled}
-              onClick={() =>
-                pushSandboxToast({ message: 'Opened Refusal Catcher sub-screen', tone: 'info' })
-              }
-            />
-          </div>
 
           <SettingsGroup title="M3 Tonal Settings Groups, Row Sliders & Expanders">
             <Slider

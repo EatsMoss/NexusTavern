@@ -1,0 +1,123 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — VIEW TRANSITION STAGE ATOM (M3 SHARED AXIS & FADE)
+   Zero resting transform (`fill-mode: none`) so nested fixed/popover elements
+   never lose their viewport coordinate system after the animation finishes.
+   ========================================================================== */
+
+.bb-view-transition-stage {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.bb-view-transition-stage--fill {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 100%;
+}
+
+/* 1. Peer Tab Switch — M3 Fade-Through + Subtle Vertical Lift (4px, 150ms) */
+@keyframes bb-vt-tab-a {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--bb-view-transition-tab-offset-y, 4px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bb-vt-tab-b {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--bb-view-transition-tab-offset-y, 4px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 2. Drill-Down Forward — M3 Shared Axis X from Right (+12px -> 0, 180ms) */
+@keyframes bb-vt-drill-forward-a {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--bb-view-transition-drill-offset-x, 12px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bb-vt-drill-forward-b {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--bb-view-transition-drill-offset-x, 12px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* 3. Drill-Down Back — M3 Shared Axis X from Left (-12px -> 0, 180ms) */
+@keyframes bb-vt-drill-back-a {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--bb-view-transition-drill-offset-x, 12px) * -1), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bb-vt-drill-back-b {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--bb-view-transition-drill-offset-x, 12px) * -1), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bb-view-transition-stage--tab.is-phase-a {
+  animation: bb-vt-tab-a var(--bb-view-transition-tab-duration, 150ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.bb-view-transition-stage--tab.is-phase-b {
+  animation: bb-vt-tab-b var(--bb-view-transition-tab-duration, 150ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.bb-view-transition-stage--drill-forward.is-phase-a {
+  animation: bb-vt-drill-forward-a var(--bb-view-transition-drill-duration, 180ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.bb-view-transition-stage--drill-forward.is-phase-b {
+  animation: bb-vt-drill-forward-b var(--bb-view-transition-drill-duration, 180ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.bb-view-transition-stage--drill-back.is-phase-a {
+  animation: bb-vt-drill-back-a var(--bb-view-transition-drill-duration, 180ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.bb-view-transition-stage--drill-back.is-phase-b {
+  animation: bb-vt-drill-back-b var(--bb-view-transition-drill-duration, 180ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+}
+
+[data-gpu-mode='low'] .bb-view-transition-stage,
+[data-reduced-motion='true'] .bb-view-transition-stage {
+  animation: none !important;
+}

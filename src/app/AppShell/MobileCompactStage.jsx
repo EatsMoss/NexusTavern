@@ -4,6 +4,7 @@ import {
   OverlayScrollArea,
   PersonaPicker,
   ConnectionModelPicker,
+  ViewTransitionStage,
 } from '@ui/index.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
@@ -374,9 +375,20 @@ export function useMobileCompactChrome({
     );
   }
 
+  const mobileStageKey = hasActiveFullScreenEditor
+    ? 'fullscreen-editor'
+    : mobileTab;
+  const mobileStageDepth = hasActiveFullScreenEditor ? 1 : 0;
+
   const mobileStageNode = (
     <>
-      {activeScreenNode}
+      <ViewTransitionStage
+        viewKey={mobileStageKey}
+        depth={mobileStageDepth}
+        fill
+      >
+        {activeScreenNode}
+      </ViewTransitionStage>
       <MobileChatBranchesSheet
         open={chatBranchesOpen}
         onClose={closeChatBranchesSheet}

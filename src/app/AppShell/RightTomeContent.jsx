@@ -1,5 +1,11 @@
 import React, { lazy, Suspense, useState, useMemo } from 'react';
-import { FolderCard, SettingsGroup, ModuleNavCard, ProgressIndicator } from '@ui/index.js';
+import {
+  FolderCard,
+  SettingsGroup,
+  ModuleNavCard,
+  ProgressIndicator,
+  ViewTransitionStage,
+} from '@ui/index.js';
 import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterSheet.jsx';
 
 const LazyAdvancedDefinitionsPanel = lazy(() =>
@@ -134,32 +140,46 @@ export function RightTomeContent({
   const savedNum = Math.max(0, Math.round(Number(savedChatTokens) || 0));
 
   return (
-    <>
-      {rightTab === 'selected' &&
-        (sheetExpanded ? (
-          <Suspense
-            fallback={
-              <ProgressIndicator
-                variant="linear"
-                size="sm"
-                overlay="top"
-                ariaLabel="Loading advanced definitions"
+    <ViewTransitionStage
+      viewKey={rightTab}
+      mode="tab"
+      fill={
+        rightTab === 'selected' ||
+        (rightTab === 'extensions' && activeExtensionId === 'regex')
+      }
+    >
+      {rightTab === 'selected' && (
+        <ViewTransitionStage
+          viewKey={sheetExpanded ? 'advanced' : 'sheet'}
+          depth={sheetExpanded ? 1 : 0}
+          fill
+        >
+          {sheetExpanded ? (
+            <Suspense
+              fallback={
+                <ProgressIndicator
+                  variant="linear"
+                  size="sm"
+                  overlay="top"
+                  ariaLabel="Loading advanced definitions"
+                />
+              }
+            >
+              <LazyAdvancedDefinitionsPanel
+                card={matchedActiveCardFull}
+                isDirty={isActiveCardDirty}
+                saving={cardSaving}
+                onChangeCardField={characterSheetSharedProps.onChangeCardField}
+                onSaveCard={onSaveCardToPng}
+                onDiscardChanges={onDiscardCardChanges}
+                onCollapseExpand={characterSheetSharedProps.onToggleExpand}
               />
-            }
-          >
-            <LazyAdvancedDefinitionsPanel
-              card={matchedActiveCardFull}
-              isDirty={isActiveCardDirty}
-              saving={cardSaving}
-              onChangeCardField={characterSheetSharedProps.onChangeCardField}
-              onSaveCard={onSaveCardToPng}
-              onDiscardChanges={onDiscardCardChanges}
-              onCollapseExpand={characterSheetSharedProps.onToggleExpand}
-            />
-          </Suspense>
-        ) : (
-          <CharacterSheet {...characterSheetSharedProps} isExpanded={false} />
-        ))}
+            </Suspense>
+          ) : (
+            <CharacterSheet {...characterSheetSharedProps} isExpanded={false} />
+          )}
+        </ViewTransitionStage>
+      )}
 
       {rightTab === 'aiconfig' && (
         <Suspense
@@ -251,6 +271,11 @@ export function RightTomeContent({
             />
           }
         >
+          <ViewTransitionStage
+            viewKey={activeExtensionId || 'hub'}
+            depth={activeExtensionId ? 1 : 0}
+            fill={Boolean(activeExtensionId === 'regex')}
+          >
           {activeExtensionId === 'st-importer' ? (
             <LazyStImporterTomePanel
               onBack={() => setActiveExtensionId(null)}
@@ -386,8 +411,9 @@ export function RightTomeContent({
               </SettingsGroup>
             </div>
           )}
+          </ViewTransitionStage>
         </Suspense>
       )}
-    </>
+    </ViewTransitionStage>
   );
 }

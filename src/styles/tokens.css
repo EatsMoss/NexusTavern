@@ -282,6 +282,12 @@
   --md-sys-motion-duration-medium: 250ms;
   --md-sys-motion-duration-long: 400ms;
 
+  /* M3 Shared Axis & Fade-Through View Transition Tokens */
+  --bb-view-transition-tab-duration: var(--md-sys-motion-duration-short, 150ms);
+  --bb-view-transition-drill-duration: 180ms;
+  --bb-view-transition-tab-offset-y: 4px;
+  --bb-view-transition-drill-offset-x: 12px;
+
   --bb-font-heading: 'PT Serif', Georgia, 'Times New Roman', serif;
   --bb-font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --bb-font-mono: 'LXGW WenKai Mono TC', 'JetBrains Mono', 'Consolas', monospace;

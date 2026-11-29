@@ -2,6 +2,17 @@
    NEXUSTAVERN UI-KIT — PANEL SCREEN HEADER MOLECULE (M3 SUB-VIEW TOP BAR)
    ========================================================================== */
 
+@keyframes bb-panel-header-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--bb-view-transition-drill-offset-x, 12px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .bb-panel-screen-header {
   display: flex;
   align-items: center;
@@ -12,6 +23,13 @@
   border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   flex-shrink: 0;
   box-sizing: border-box;
+  animation: bb-panel-header-enter var(--bb-view-transition-drill-duration, 180ms)
+    var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1));
+}
+
+[data-gpu-mode='low'] .bb-panel-screen-header,
+[data-reduced-motion='true'] .bb-panel-screen-header {
+  animation: none !important;
 }
 
 .bb-panel-screen-header__left {

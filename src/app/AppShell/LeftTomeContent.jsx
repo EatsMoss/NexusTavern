@@ -1,6 +1,11 @@
 import React, { lazy, Suspense } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
-import { FolderCard, ProgressIndicator, TimelineBranchList } from '@ui/index.js';
+import {
+  FolderCard,
+  ProgressIndicator,
+  TimelineBranchList,
+  ViewTransitionStage,
+} from '@ui/index.js';
 import { CharacterTome } from '@features/characters/CharacterTome.jsx';
 
 const LazySettingsTomePanel = lazy(() =>
@@ -96,7 +101,11 @@ export function LeftTomeContent({
     chatBulkBusy,
   } = chat;
   return (
-    <>
+    <ViewTransitionStage
+      viewKey={leftTab}
+      mode="tab"
+      fill={leftTab !== 'worldinfo'}
+    >
       {leftTab === 'characters' && (
         <CharacterTome
           pinnedLayout={pinnedLayout}
@@ -214,6 +223,6 @@ export function LeftTomeContent({
           />
         </Suspense>
       )}
-    </>
+    </ViewTransitionStage>
   );
 }

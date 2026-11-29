@@ -32,6 +32,12 @@
   padding: 4px 2px 22px 0;
 }
 
+.bb-settings-tome__stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .bb-settings-hub {
   display: flex;
   flex-direction: column;

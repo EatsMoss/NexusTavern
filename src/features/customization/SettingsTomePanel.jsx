@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Icon,
   Button,
   SearchInput,
   PanelScreenHeader,
   OverlayScrollArea,
+  ViewTransitionStage,
 } from '@ui/index.js';
 import {
   SETTINGS_SCREEN_META,
@@ -32,9 +33,16 @@ export function SettingsTomePanel({
 }) {
   const [activeScreenId, setActiveScreenId] = useState(null);
   const [query, setQuery] = useState('');
+  const scrollRef = useRef(null);
 
   const trimmedQuery = query.trim().toLowerCase();
   const isSearching = trimmedQuery.length > 0;
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+  }, [activeScreenId, isSearching]);
 
   const searchResult = useMemo(() => matchSettingsQuery(trimmedQuery), [trimmedQuery]);
   const matchedKeys = searchResult.keys;
@@ -79,10 +87,16 @@ export function SettingsTomePanel({
       </div>
 
       <OverlayScrollArea
+        scrollRef={scrollRef}
         className="bb-settings-tome__scroll-wrap"
         viewportClassName="bb-settings-tome__scroll"
         watchValue={`${activeScreenId || 'hub'}:${trimmedQuery}`}
       >
+        <ViewTransitionStage
+          viewKey={isSearching ? 'search' : activeScreenId || 'hub'}
+          depth={isSearching ? 0 : activeScreenId ? 1 : 0}
+          className="bb-settings-tome__stage"
+        >
         {isSearching ? (
           <>
             {searchResult.count === 0 && (
@@ -200,6 +214,7 @@ export function SettingsTomePanel({
             )}
           </>
         )}
+        </ViewTransitionStage>
       </OverlayScrollArea>
     </div>
   );

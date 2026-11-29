@@ -3,6 +3,7 @@ import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
+import { ViewTransitionStage } from '../../atoms/ViewTransitionStage/ViewTransitionStage.jsx';
 import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
@@ -498,6 +499,11 @@ export function PresetVaultInspector({
           </SettingsGroup>
         )}
 
+        <ViewTransitionStage
+          viewKey={aiSubTab}
+          mode="tab"
+          className="bb-preset-subtab-stage"
+        >
         {aiSubTab === 'samplers' && (
           <PresetSamplersTab
             oaiData={oaiData}
@@ -524,6 +530,7 @@ export function PresetVaultInspector({
               }}
             />
           ))}
+        </ViewTransitionStage>
 
         <PresetManageModals
           currentCategory={currentCategory}

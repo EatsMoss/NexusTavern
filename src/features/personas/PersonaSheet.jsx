@@ -18,6 +18,7 @@ import {
   SafeImage,
   Tooltip,
   OverlayScrollArea,
+  ViewTransitionStage,
   ImageCropModal,
   useImageCropQueue,
 } from '@ui/index.js';
@@ -718,7 +719,12 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
         onChange={setActiveTab}
         className="bb-cs-tabs"
       />
-      <div className="bb-persona-sheet__stage">
+      <ViewTransitionStage
+        viewKey={`${mode}:${activeTab}`}
+        depth={mode === 'create' ? 1 : 0}
+        fill
+        className="bb-persona-sheet__stage"
+      >
         {activeTab === 'details' ? (
           <MarkdownEditor
             label="Persona Description"
@@ -906,7 +912,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
             </OverlayScrollArea>
           </div>
         )}
-      </div>
+      </ViewTransitionStage>
       {feedback && (
         <div className={`bb-persona-sheet__banner ${feedback.type === 'error' ? 'is-error' : ''}`}>
           {feedback.text}
