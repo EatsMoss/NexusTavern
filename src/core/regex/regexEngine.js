@@ -3,7 +3,7 @@
  *
  * 100% compatible with SillyTavern's `RegexScriptData` format across:
  *   - Global scripts (`settings.json -> extension_settings.regex`)
- *   - Scenario / Character scripts (`card.extensions.regex_scripts`)
+ *   - Character scripts (`card.extensions.regex_scripts`)
  *   - Preset scripts (`preset.extensions.regex_scripts`)
  *
  * Enhancements over legacy SillyTavern:

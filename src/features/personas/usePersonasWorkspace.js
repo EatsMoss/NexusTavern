@@ -16,7 +16,7 @@ import {
 
 /**
  * Domain workspace controller for user personas (`settings.json -> personas`,
- * `User Avatars/`), scenario/character persona bindings, active chat persona
+ * `User Avatars/`), character persona bindings, active chat persona
  * resolution & replacement, and the central `PersonaSheet` create/edit lifecycle
  * with `UnsavedChangesModal` guard integration.
  */
@@ -30,7 +30,7 @@ export function usePersonasWorkspace({
   setTimelinesOpen,
   setEditingPromptSelection,
   setEditingIntroTarget,
-  setCreateScenarioModalOpen,
+  setCreateCharacterModalOpen,
   setSheetExpanded,
   setLeftOpen,
   setRightOpen,
@@ -118,7 +118,7 @@ export function usePersonasWorkspace({
         chosen = list.find((p) => p.avatar === hint.chatPersonaAvatar) || null;
       }
 
-      // 2. Empty/new chat with zero user messages -> check scenario-connected persona, else keep active
+      // 2. Empty/new chat with zero user messages -> check character-connected persona, else keep active
       if (!chosen && !hint.hasUserMessages && hint.cardAvatar && !hint.keepCurrentOnNewChat) {
         const stem = String(hint.cardAvatar).replace(/\.(png|json)$/i, '');
         chosen =
@@ -271,7 +271,7 @@ export function usePersonasWorkspace({
       }
       personasRef.current = latestList;
       setPersonas(latestList);
-      setCardSaveStatus('Unbound all personas from scenario');
+      setCardSaveStatus('Unbound all personas from character');
       setTimeout(() => setCardSaveStatus(''), 2000);
     } catch (err) {
       setCardSaveStatus(`Unbind error: ${err.message}`);
@@ -431,7 +431,7 @@ export function usePersonasWorkspace({
         setTimelinesOpen(false);
         setEditingPromptSelection(null);
         setEditingIntroTarget(null);
-        setCreateScenarioModalOpen(false);
+        setCreateCharacterModalOpen(false);
         setSheetExpanded(false);
         if (isMobile) {
           setLeftOpen(false);
@@ -448,7 +448,7 @@ export function usePersonasWorkspace({
       setTimelinesOpen,
       setEditingPromptSelection,
       setEditingIntroTarget,
-      setCreateScenarioModalOpen,
+      setCreateCharacterModalOpen,
       setSheetExpanded,
       setLeftOpen,
       setRightOpen,
@@ -461,7 +461,7 @@ export function usePersonasWorkspace({
       setTimelinesOpen(false);
       setEditingPromptSelection(null);
       setEditingIntroTarget(null);
-      setCreateScenarioModalOpen(false);
+      setCreateCharacterModalOpen(false);
       setSheetExpanded(false);
       if (isMobile) {
         setLeftOpen(false);
@@ -476,7 +476,7 @@ export function usePersonasWorkspace({
     setTimelinesOpen,
     setEditingPromptSelection,
     setEditingIntroTarget,
-    setCreateScenarioModalOpen,
+    setCreateCharacterModalOpen,
     setSheetExpanded,
     setLeftOpen,
     setRightOpen,

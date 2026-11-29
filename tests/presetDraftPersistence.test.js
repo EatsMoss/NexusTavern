@@ -6,8 +6,8 @@ import {
   buildCompactOpenaiPresetDraft,
   applyOpenaiPresetDraftToDiskPreset,
   resolveAuthoritativePresetDraft,
-  evaluateScenarioPresetAutoSwitch,
-  resolveScenarioPresetSwitchAction,
+  evaluateCharacterPresetAutoSwitch,
+  resolveCharacterPresetSwitchAction,
 } from '../src/core/presets/presetDraftHelpers.js';
 import { applyEditedPromptToOrdered } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
 import { resolveActivePresetFromList } from '../server/services/presetStore.js';
@@ -153,9 +153,9 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     assert.equal(resolveActivePresetFromList('DeletedOldPreset', oaiList, 'Default'), 'Argon v2 ');
   });
 
-  await t.test('evaluateScenarioPresetAutoSwitch — keeps last preset on page reload and switches on manual card change', () => {
+  await t.test('evaluateCharacterPresetAutoSwitch — keeps last preset on page reload and switches on manual card change', () => {
     // 1. Presets finished booting while cards are still loading -> wait without applying bound preset
-    let step = evaluateScenarioPresetAutoSwitch({
+    let step = evaluateCharacterPresetAutoSwitch({
       presetsBootDone: true,
       loadingCards: true,
       bootBaselineRecorded: false,
@@ -166,7 +166,7 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     assert.equal(step.nextBootBaselineRecorded, false);
 
     // 2. Boot card "Alice.png" finishes restoring -> records baseline WITHOUT overriding last active preset
-    step = evaluateScenarioPresetAutoSwitch({
+    step = evaluateCharacterPresetAutoSwitch({
       presetsBootDone: true,
       loadingCards: false,
       bootBaselineRecorded: step.nextBootBaselineRecorded,
@@ -178,7 +178,7 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     assert.equal(step.nextLastCardId, 'Alice.png');
 
     // 3. Re-render on the same card -> no auto-switch
-    step = evaluateScenarioPresetAutoSwitch({
+    step = evaluateCharacterPresetAutoSwitch({
       presetsBootDone: true,
       loadingCards: false,
       bootBaselineRecorded: step.nextBootBaselineRecorded,
@@ -187,8 +187,8 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     });
     assert.equal(step.shouldApplyBoundPreset, false);
 
-    // 4. User manually selects another scenario "Bob.png" -> applies Bob's bound preset
-    step = evaluateScenarioPresetAutoSwitch({
+    // 4. User manually selects another character "Bob.png" -> applies Bob's bound preset
+    step = evaluateCharacterPresetAutoSwitch({
       presetsBootDone: true,
       loadingCards: false,
       bootBaselineRecorded: step.nextBootBaselineRecorded,
@@ -199,7 +199,7 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     assert.equal(step.nextLastCardId, 'Bob.png');
 
     // 5. User switches back to "Alice.png" -> applies Alice's bound preset
-    step = evaluateScenarioPresetAutoSwitch({
+    step = evaluateCharacterPresetAutoSwitch({
       presetsBootDone: true,
       loadingCards: false,
       bootBaselineRecorded: step.nextBootBaselineRecorded,
@@ -209,8 +209,8 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     assert.equal(step.shouldApplyBoundPreset, true);
     assert.equal(step.nextLastCardId, 'Alice.png');
 
-    // 6. Active scenario is cleared (e.g. deleted) -> evaluates transition to restore previous preset
-    step = evaluateScenarioPresetAutoSwitch({
+    // 6. Active character is cleared (e.g. deleted) -> evaluates transition to restore previous preset
+    step = evaluateCharacterPresetAutoSwitch({
       presetsBootDone: true,
       loadingCards: false,
       bootBaselineRecorded: step.nextBootBaselineRecorded,
@@ -221,7 +221,7 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     assert.equal(step.nextLastCardId, '');
   });
 
-  await t.test('resolveScenarioPresetSwitchAction — restores previous preset on exit from bound character & across chained bindings', () => {
+  await t.test('resolveCharacterPresetSwitchAction — restores previous preset on exit from bound character & across chained bindings', () => {
     const presets = [
       { name: 'NexusTavern - Base RP' },
       { name: 'NexusTavern - Base Assistant' },
@@ -229,7 +229,7 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     ];
 
     // 1. Default RP preset active on Nexus High; user enters Nexus Assistant (bound to Base Assistant)
-    const enterAssistant = resolveScenarioPresetSwitchAction({
+    const enterAssistant = resolveCharacterPresetSwitchAction({
       boundPreset: 'NexusTavern - Base Assistant',
       currentPreset: 'NexusTavern - Base RP',
       preAutoSwitchPreset: '',
@@ -243,7 +243,7 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
 
     // 2. From Nexus Assistant, user jumps directly to another bound card (SciFi Custom)
     //    Origin must stay 'NexusTavern - Base RP' instead of being overwritten by 'NexusTavern Base Assistant'
-    const enterSecondBound = resolveScenarioPresetSwitchAction({
+    const enterSecondBound = resolveCharacterPresetSwitchAction({
       boundPreset: 'SciFi Custom',
       currentPreset: enterAssistant.targetPreset,
       preAutoSwitchPreset: enterAssistant.nextPreAutoSwitchPreset,
@@ -255,8 +255,8 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
       mode: 'apply-bound',
     });
 
-    // 3. User exits to an unbound scenario (e.g. Nexus High) -> restores 'NexusTavern - Base RP'
-    const exitToUnbound = resolveScenarioPresetSwitchAction({
+    // 3. User exits to an unbound character (e.g. Nexus High) -> restores 'NexusTavern - Base RP'
+    const exitToUnbound = resolveCharacterPresetSwitchAction({
       boundPreset: '',
       currentPreset: enterSecondBound.targetPreset,
       preAutoSwitchPreset: enterSecondBound.nextPreAutoSwitchPreset,
@@ -268,8 +268,8 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
       mode: 'restore-previous',
     });
 
-    // 4. Switching between two unbound scenarios does nothing
-    const unboundToUnbound = resolveScenarioPresetSwitchAction({
+    // 4. Switching between two unbound characters does nothing
+    const unboundToUnbound = resolveCharacterPresetSwitchAction({
       boundPreset: '',
       currentPreset: 'NexusTavern - Base RP',
       preAutoSwitchPreset: '',

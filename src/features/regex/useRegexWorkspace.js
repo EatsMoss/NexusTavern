@@ -12,7 +12,7 @@ import { setRegexDisplayState } from '@core/regex/regexDisplayStore.js';
 export function useRegexWorkspace({
   enabled = true,
   activeCardAvatar = '',
-  hasActiveScenario = false,
+  hasActiveCharacter = false,
   activePresetName = '',
   liveCardScripts = null,
   livePresetScripts = null,
@@ -49,12 +49,12 @@ export function useRegexWorkspace({
         masterEnabled: nextMaster,
         globalScripts: nextGlobal,
         presetScripts: nextPreset,
-        cardScripts: hasActiveScenario ? nextCard : [],
+        cardScripts: hasActiveCharacter ? nextCard : [],
       });
     } catch {
       // background sync fallback
     }
-  }, [activeCardAvatar, activePresetName, hasActiveScenario]);
+  }, [activeCardAvatar, activePresetName, hasActiveCharacter]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -71,7 +71,7 @@ export function useRegexWorkspace({
   }, [livePresetScripts]);
 
   useEffect(() => {
-    if (!hasActiveScenario) {
+    if (!hasActiveCharacter) {
       setRegexDisplayState({ cardScripts: [] });
       return;
     }
@@ -81,7 +81,7 @@ export function useRegexWorkspace({
       .map((s) => normalizeRegexScript(s));
     setCardScripts(normalized);
     setRegexDisplayState({ cardScripts: normalized });
-  }, [hasActiveScenario, liveCardScripts]);
+  }, [hasActiveCharacter, liveCardScripts]);
 
   const currentScopeKey =
     activeScope === 'card'
@@ -115,7 +115,7 @@ export function useRegexWorkspace({
         setRegexDisplayState({ globalScripts: nextScripts });
       } else if (scope === 'card') {
         setCardScripts(nextScripts);
-        setRegexDisplayState({ cardScripts: hasActiveScenario ? nextScripts : [] });
+        setRegexDisplayState({ cardScripts: hasActiveCharacter ? nextScripts : [] });
       } else if (scope === 'preset') {
         setPresetScripts(nextScripts);
         setRegexDisplayState({ presetScripts: nextScripts });
@@ -143,7 +143,7 @@ export function useRegexWorkspace({
     [
       activeCardAvatar,
       activePresetName,
-      hasActiveScenario,
+      hasActiveCharacter,
       onRefreshActiveCard,
       onRefreshActivePresetScripts,
       onNotify,

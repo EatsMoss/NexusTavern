@@ -9,9 +9,9 @@ const EMPTY_ARRAY = Object.freeze([]);
 const LazyTokenSandbox = lazy(() =>
   import('@ui/tokens/TokenSandbox.jsx').then((m) => ({ default: m.TokenSandbox })),
 );
-const LazyCreateScenarioSheet = lazy(() =>
-  import('@features/characters/CreateScenarioSheet.jsx').then((m) => ({
-    default: m.CreateScenarioSheet,
+const LazyCreateCharacterSheet = lazy(() =>
+  import('@features/characters/CreateCharacterSheet.jsx').then((m) => ({
+    default: m.CreateCharacterSheet,
   })),
 );
 const LazyPersonaSheet = lazy(() =>
@@ -29,7 +29,7 @@ const LazyIntroEditorSheet = lazy(() =>
 );
 
 /**
- * Renders an active central workspace sheet (`sandbox` | `createScenario` |
+ * Renders an active central workspace sheet (`sandbox` | `createCharacter` |
  * `persona` | `prompt` | `intro` | `expandedCharacter`) when open, or `null`
  * when the default `ChatViewport` should be displayed.
  */
@@ -40,11 +40,11 @@ export function CenterWorkspaceSheets({
   rightTomeInset = 0,
   timelinesOpen,
   centerSheetSurfaceRef,
-  createScenarioSheetRef,
+  createCharacterSheetRef,
   introEditorSheetRef,
   chatStreamRef,
   chatComposerRef,
-  scenario,
+  characterWs,
   personasWs,
   apiHub,
   presets,
@@ -66,13 +66,13 @@ export function CenterWorkspaceSheets({
   bootSplashActive = false,
 }) {
   const {
-    createScenarioModalOpen,
-    createScenarioModalMode,
+    createCharacterModalOpen,
+    createCharacterModalMode,
     tags,
-    creatingScenario,
-    createScenarioStatus,
-    handleCreateScenario: onCreateScenario,
-    handleImportScenarioFiles: onImportScenarioFiles,
+    creatingCharacter,
+    createCharacterStatus,
+    handleCreateCharacter: onCreateCharacter,
+    handleImportCharacterFiles: onImportCharacterFiles,
     cards,
     groups,
     activeCharacter,
@@ -83,8 +83,8 @@ export function CenterWorkspaceSheets({
     setActiveIntroIdx,
     setEditingIntroTarget,
     handleUploadIntroPortrait: onUploadIntroPortrait,
-    hasActiveScenario,
-  } = scenario;
+    hasActiveCharacter,
+  } = characterWs;
   const {
     personaModalOpen,
     personaSheetRef,
@@ -113,7 +113,7 @@ export function CenterWorkspaceSheets({
   } = chat;
   const {
     requestCloseActiveWorkspaceSheet,
-    handleCreateScenarioDirtyChange: onCreateScenarioDirtyChange,
+    handleCreateCharacterDirtyChange: onCreateCharacterDirtyChange,
     handlePersonaDirtyChange: onPersonaDirtyChange,
     handlePromptDirtyChange: onPromptDirtyChange,
     handleIntroDirtyChange: onIntroDirtyChange,
@@ -170,9 +170,9 @@ export function CenterWorkspaceSheets({
     );
   }
 
-  if (createScenarioModalOpen) {
+  if (createCharacterModalOpen) {
     return (
-      <section className="bb-center-column__sheet" aria-label="Create scenario workspace">
+      <section className="bb-center-column__sheet" aria-label="Create character workspace">
         <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
           <Suspense
             fallback={
@@ -180,20 +180,20 @@ export function CenterWorkspaceSheets({
                 variant="linear"
                 size="sm"
                 overlay="top"
-                ariaLabel="Loading scenario editor"
+                ariaLabel="Loading character editor"
               />
             }
           >
-            <LazyCreateScenarioSheet
-              ref={createScenarioSheetRef}
-              initialMode={createScenarioModalMode}
+            <LazyCreateCharacterSheet
+              ref={createCharacterSheetRef}
+              initialMode={createCharacterModalMode}
               availableTags={tags}
-              submitting={creatingScenario}
-              statusMsg={createScenarioStatus}
+              submitting={creatingCharacter}
+              statusMsg={createCharacterStatus}
               onClose={requestCloseActiveWorkspaceSheet}
-              onCreateScenario={onCreateScenario}
-              onImportScenarioFiles={onImportScenarioFiles}
-              onDirtyChange={onCreateScenarioDirtyChange}
+              onCreateCharacter={onCreateCharacter}
+              onImportCharacterFiles={onImportCharacterFiles}
+              onDirtyChange={onCreateCharacterDirtyChange}
             />
           </Suspense>
         </div>
@@ -292,7 +292,7 @@ export function CenterWorkspaceSheets({
             <LazyIntroEditorSheet
               ref={introEditorSheetRef}
               target={resolvedEditingIntro}
-              scenarioName={matchedActiveCardFull.name || ''}
+              characterName={matchedActiveCardFull.name || ''}
               defaultPortraitUrl={
                 matchedActiveCardFull.thumbnailUrl || matchedActiveCardFull.avatarUrl || null
               }
@@ -300,7 +300,7 @@ export function CenterWorkspaceSheets({
                 matchedActiveCardFull.initials ||
                 String(matchedActiveCardFull.name || 'CH').slice(0, 2).toUpperCase()
               }
-              portraitGallery={matchedActiveCardFull.scenarioMeta?.avatarGallery || []}
+              portraitGallery={matchedActiveCardFull.characterMeta?.avatarGallery || []}
               busyPortrait={busyPortrait}
               onClose={requestCloseActiveWorkspaceSheet}
               onSave={onSaveEditedIntro}
@@ -324,9 +324,9 @@ export function CenterWorkspaceSheets({
     );
   }
 
-  if (sheetExpanded && (matchedActiveCardFull || hasActiveScenario)) {
+  if (sheetExpanded && (matchedActiveCardFull || hasActiveCharacter)) {
     return (
-      <section className="bb-center-column__sheet" aria-label="Scenario sheet workspace">
+      <section className="bb-center-column__sheet" aria-label="Character sheet workspace">
         <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
           <CharacterSheet {...characterSheetSharedProps} isExpanded />
         </div>
@@ -338,22 +338,22 @@ export function CenterWorkspaceSheets({
     <ChatViewport
       streamRef={chatStreamRef}
       composerRef={chatComposerRef}
-      isDemoCard={!scenario.hasActiveScenario || isDemoCardId(scenario.selectedCardId)}
-      hasActiveScenario={scenario.hasActiveScenario}
-      loadingCards={scenario.loadingCards}
-      switchingScenario={chat.isSwitchingScenario}
-      onOpenCreateScenario={() => scenario.handleOpenCreateScenarioModal('create')}
-      onOpenImportScenario={() => scenario.handleOpenCreateScenarioModal('import')}
+      isDemoCard={!characterWs.hasActiveCharacter || isDemoCardId(characterWs.selectedCardId)}
+      hasActiveCharacter={characterWs.hasActiveCharacter}
+      loadingCards={characterWs.loadingCards}
+      switchingCharacter={chat.isSwitchingCharacter}
+      onOpenCreateCharacter={() => characterWs.handleOpenCreateCharacterModal('create')}
+      onOpenImportCharacter={() => characterWs.handleOpenCreateCharacterModal('import')}
       timelinesOpen={timelinesOpen}
       timelineChats={
-        chat.committedChatCardId === scenario.selectedCardId
+        chat.committedChatCardId === characterWs.selectedCardId
           ? chat.timelineChats.length > 0
             ? chat.timelineChats
             : chat.chatFiles
           : []
       }
       timelineForest={
-        chat.committedChatCardId === scenario.selectedCardId
+        chat.committedChatCardId === characterWs.selectedCardId
           ? chat.timelineForest
           : null
       }
@@ -363,7 +363,7 @@ export function CenterWorkspaceSheets({
       leftTomeInset={leftTomeInset}
       rightTomeInset={rightTomeInset}
       chatFiles={
-        chat.committedChatCardId === scenario.selectedCardId ? chat.chatFiles : []
+        chat.committedChatCardId === characterWs.selectedCardId ? chat.chatFiles : []
       }
       onSelectChatFile={chat.handleSelectChatFromList}
       onBranchChatFile={chat.handleBranchChatFromList}
@@ -374,7 +374,7 @@ export function CenterWorkspaceSheets({
       onRenameTimeline={chat.handleOpenRenameTimeline}
       busyBulkAction={chat.chatBulkBusy}
       activeChatFile={
-        chat.committedChatCardId === scenario.selectedCardId ? chat.activeChatFile : ''
+        chat.committedChatCardId === characterWs.selectedCardId ? chat.activeChatFile : ''
       }
       chatMetaStats={chat.chatMetaStats}
       loadingChat={chat.loadingChat}
@@ -389,9 +389,9 @@ export function CenterWorkspaceSheets({
       personaTransitionEvent={personasWs.personaTransitionEvent}
       personaBootSettledRef={personasWs.personaBootSettledRef}
       handledPersonaTransitionSeqRef={personasWs.handledPersonaTransitionSeqRef}
-      cards={scenario.cards}
-      groups={scenario.groups}
-      activeCharacter={scenario.activeCharacter}
+      cards={characterWs.cards}
+      groups={characterWs.groups}
+      activeCharacter={characterWs.activeCharacter}
       hasUserMessages={chat.effectiveHasUserMessages}
       userMessageCount={chat.effectiveUserMessageCount}
       onSelectPersona={personasWs.handleSelectPersona}
@@ -423,14 +423,14 @@ export function CenterWorkspaceSheets({
       onDeleteHubCustomFamily={apiHub.handleDeleteHubCustomFamily}
       onClickModelBadge={apiHub.handleClickModelBadge}
       characterName={chat.chatDisplayCharacter.name}
-      characterAvatarUrl={chat.chatScenarioAvatarUrl}
-      heroCharacterAvatarUrl={chat.heroScenarioAvatarUrl}
+      characterAvatarUrl={chat.chatCharacterAvatarUrl}
+      heroCharacterAvatarUrl={chat.heroCharacterAvatarUrl}
       characterInitials={chat.chatDisplayCharacter.initials || 'CH'}
-      activeIntroIdx={scenario.activeIntroIdx || 0}
+      activeIntroIdx={characterWs.activeIntroIdx || 0}
       bootSplashActive={bootSplashActive}
-      scenarioEnterToken={chat.scenarioEnterToken}
-      completedScenarioEnterToken={chat.completedScenarioEnterToken}
-      onCompleteScenarioEnter={chat.completeScenarioEnter}
+      characterEnterToken={chat.characterEnterToken}
+      completedCharacterEnterToken={chat.completedCharacterEnterToken}
+      onCompleteCharacterEnter={chat.completeCharacterEnter}
       shaderStyle={shaderStyle}
       shaderIntensity={shaderIntensity}
       lowGpu={lowGpu}

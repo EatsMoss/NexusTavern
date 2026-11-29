@@ -34,8 +34,8 @@ import {
   ConnectionModelPicker,
   PersonaChip,
   AvatarStack,
-  ScenarioLinkActionButton,
-  ScenarioBindingBar,
+  CharacterLinkActionButton,
+  CharacterBindingBar,
   Tooltip,
   HelpTooltip,
   ModelIcon,
@@ -143,7 +143,7 @@ export function AtomsMoleculesShowcase() {
   const [galleryCols, setGalleryCols] = useState('4');
   const [demoCardSize, setDemoCardSize] = useState(120);
   const [galleryAspect, setGalleryAspect] = useState('portrait');
-  const [entityFilter, setEntityFilter] = useState('scenarios');
+  const [entityFilter, setEntityFilter] = useState('characters');
   const [gallerySort, setGallerySort] = useState('recent');
   const [multiSelectActive, setMultiSelectActive] = useState(true);
   const [tileChecked, setTileChecked] = useState(true);
@@ -198,7 +198,7 @@ export function AtomsMoleculesShowcase() {
     },
   ];
   const [sandboxAttachments, setSandboxAttachments] = useState(INITIAL_DEMO_ATTACHMENTS);
-  const demoBindScenarios = [
+  const demoBindCharacters = [
     {
       avatar: 'elowen.png',
       name: 'Elowen Vane',
@@ -607,9 +607,9 @@ export function AtomsMoleculesShowcase() {
               <InlineEditableTitle
                 value={charName}
                 onChange={setCharName}
-                placeholder="Untitled Scenario"
+                placeholder="Untitled Character"
                 size="lg"
-                editTooltip="Click to rename scenario"
+                editTooltip="Click to rename character"
               />
             </div>
             <SearchInput
@@ -778,7 +778,7 @@ export function AtomsMoleculesShowcase() {
               onChange={setEntityFilter}
               title="Entity type"
               options={[
-                { value: 'scenarios', icon: 'addressCard', title: 'Scenarios' },
+                { value: 'characters', icon: 'addressCard', title: 'Characters' },
                 { value: 'groups', icon: 'users', title: 'Groups' },
                 { value: 'tags', icon: 'tags', title: 'Tags' },
               ]}
@@ -944,7 +944,7 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
-        title="Scenario Intro Cards (IntroCard + SortableStack)"
+        title="Character Intro Cards (IntroCard + SortableStack)"
         subtitle="Smooth pointer-driven M3 greeting cards with slot displacement, floating ghost, 2:3 portrait picker & inline title"
         icon="bookOpen"
         defaultOpen
@@ -1254,8 +1254,8 @@ export function AtomsMoleculesShowcase() {
             name={personaDemoStep.idx === 0 ? 'Alden Thorne' : 'Seraphina Vale'}
             avatarUrl={
               personaDemoStep.idx === 0
-                ? demoBindScenarios[2].avatarUrl
-                : demoBindScenarios[1].avatarUrl
+                ? demoBindCharacters[2].avatarUrl
+                : demoBindCharacters[1].avatarUrl
             }
             switchTransition={
               personaDemoStep.active
@@ -1266,8 +1266,8 @@ export function AtomsMoleculesShowcase() {
                     fromName: personaDemoStep.idx === 0 ? 'Seraphina Vale' : 'Alden Thorne',
                     fromAvatarUrl:
                       personaDemoStep.idx === 0
-                        ? demoBindScenarios[1].avatarUrl
-                        : demoBindScenarios[2].avatarUrl,
+                        ? demoBindCharacters[1].avatarUrl
+                        : demoBindCharacters[2].avatarUrl,
                   }
                 : null
             }
@@ -1288,7 +1288,7 @@ export function AtomsMoleculesShowcase() {
 
       <FolderCard
         title="AvatarStack (35% Left-Front Overlapping Participant Circles)"
-        subtitle="First avatar (Scenario) in front; subsequent avatars (Persona / Group) sit 35% deeper to the right with transparent crescent cutout"
+        subtitle="First avatar (Character) in front; subsequent avatars (Persona / Group) sit 35% deeper to the right with transparent crescent cutout"
         icon="users"
         defaultOpen
       >
@@ -1391,21 +1391,21 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
-        title="ScenarioBindingBar & ScenarioLinkActionButton (Preset ↔ Scenario Bindings)"
-        subtitle="M3 circular row-tail link button (with +N badge) and tonal bound-scenarios chip strip"
+        title="CharacterBindingBar & CharacterLinkActionButton (Preset ↔ Character Bindings)"
+        subtitle="M3 circular row-tail link button (with +N badge) and tonal bound-characters chip strip"
         icon="link"
         defaultOpen
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span className="bb-caption-text">Row-tail badges:</span>
-            <ScenarioLinkActionButton
+            <CharacterLinkActionButton
               targetLabel="Prose Engine v3"
-              linkedScenarios={demoBindScenarios.filter((s) =>
+              linkedCharacters={demoBindCharacters.filter((s) =>
                 demoBoundAvatars.includes(s.avatar),
               )}
-              activeScenario={demoBindScenarios[0]}
-              onToggleActiveScenario={(next) =>
+              activeCharacter={demoBindCharacters[0]}
+              onToggleActiveCharacter={(next) =>
                 setDemoBoundAvatars((prev) =>
                   next
                     ? Array.from(new Set([...prev, 'elowen.png']))
@@ -1413,38 +1413,38 @@ export function AtomsMoleculesShowcase() {
                 )
               }
             />
-            <ScenarioLinkActionButton
+            <CharacterLinkActionButton
               targetLabel="Unbound Preset"
-              linkedScenarios={[]}
-              activeScenario={demoBindScenarios[0]}
-              onToggleActiveScenario={() =>
+              linkedCharacters={[]}
+              activeCharacter={demoBindCharacters[0]}
+              onToggleActiveCharacter={() =>
                 pushSandboxToast({
                   variant: 'info',
-                  message: 'Toggled scenario link from row action button',
+                  message: 'Toggled character link from row action button',
                 })
               }
             />
           </div>
 
-          <ScenarioBindingBar
+          <CharacterBindingBar
             defaultOpen
             entityName="NexusTavern Prose v3"
-            linkedScenarios={demoBindScenarios.filter((s) =>
+            linkedCharacters={demoBindCharacters.filter((s) =>
               demoBoundAvatars.includes(s.avatar),
             )}
-            availableScenarios={demoBindScenarios}
-            activeScenario={demoBindScenarios[0]}
-            onBindScenario={(av) =>
+            availableCharacters={demoBindCharacters}
+            activeCharacter={demoBindCharacters[0]}
+            onBindCharacter={(av) =>
               setDemoBoundAvatars((prev) => Array.from(new Set([...prev, av])))
             }
-            onUnbindScenario={(av) =>
+            onUnbindCharacter={(av) =>
               setDemoBoundAvatars((prev) => prev.filter((x) => x !== av))
             }
             onUnbindAll={() => setDemoBoundAvatars([])}
-            onSelectScenario={(av) =>
+            onSelectCharacter={(av) =>
               pushSandboxToast({
                 variant: 'info',
-                message: `Selected bound scenario: ${av}`,
+                message: `Selected bound character: ${av}`,
               })
             }
           />
@@ -1534,7 +1534,7 @@ export function AtomsMoleculesShowcase() {
               onClick={() =>
                 pushSandboxToast({
                   variant: 'success',
-                  message: 'Saved scenario card "Elowen Vane"',
+                  message: 'Saved character card "Elowen Vane"',
                 })
               }
             >
@@ -1561,7 +1561,7 @@ export function AtomsMoleculesShowcase() {
 
       <FolderCard
         title="Brand Logo, M3 Progress Indicators, Tonal Skeletons & Atmospheric Splash"
-        subtitle="Reusable loading & boot primitives across splash screen, chat stream, scenario sheets, and lists"
+        subtitle="Reusable loading & boot primitives across splash screen, chat stream, character sheets, and lists"
         icon="refresh"
         defaultOpen
       >
@@ -1742,7 +1742,7 @@ export function AtomsMoleculesShowcase() {
           <SplashScreen
             inline
             progress={demoProgress}
-            stepLabel="Stage 2 / 3 · Loading scenarios & personas"
+            stepLabel="Stage 2 / 3 · Loading characters & personas"
           />
         </div>
       </FolderCard>
@@ -2321,7 +2321,7 @@ export function AtomsMoleculesShowcase() {
             >
               <SettingsSubRow
                 title="Cache System & Character Prefix"
-                description="Pin static scenario instructions in upstream KV cache"
+                description="Pin static character instructions in upstream KV cache"
                 checked={streamingEnabled}
                 onToggle={setStreamingEnabled}
               />

@@ -8,7 +8,7 @@ import './BackgroundTileCard.css';
 /**
  * M3 Background Gallery Tile Card Molecule (`src/ui/molecules/BackgroundTileCard`).
  * Displays a 16:9 framed preview (including animated GIFs), GIF & custom-framing badges,
- * bound-scenarios counter/indicator, active M3 selection check, quick Frame button, and KebabMenu.
+ * bound-characters counter/indicator, active M3 selection check, quick Frame button, and KebabMenu.
  */
 export function BackgroundTileCard({
   title,

@@ -44,7 +44,7 @@ export const USER_SUBDIRECTORIES = [
  * Private NexusTavern metadata namespace, kept deliberately outside
  * `USER_SUBDIRECTORIES` so the SillyTavern folder layout stays untouched.
  * Holds per-card data that has no native SillyTavern home (per-intro portraits,
- * scenario theme bindings) as `characters/<avatar>.json`.
+ * character theme bindings) as `characters/<avatar>.json`.
  */
 export const NEXUSTAVERN_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
 export const NEXUSTAVERN_CHARACTERS_DIR = path.join(NEXUSTAVERN_DIR, 'characters');

@@ -14,7 +14,7 @@ import {
 } from '@ui/index.js';
 import { useChatWorkspace } from '@features/chat/useChatWorkspace.js';
 import { useConsoleStream } from '@features/chat/useConsoleStream.js';
-import { useScenarioWorkspace } from '@features/characters/useScenarioWorkspace.js';
+import { useCharacterWorkspace } from '@features/characters/useCharacterWorkspace.js';
 import { usePersonasWorkspace } from '@features/personas/usePersonasWorkspace.js';
 import { useApiHubWorkspace } from '@features/api-hub/useApiHubWorkspace.js';
 import { usePresetsWorkspace } from '@features/settings-tome/usePresetsWorkspace.js';
@@ -155,7 +155,7 @@ export function AppShell({
   const [sheetExpanded, setSheetExpanded] = useState(() => Boolean(initialUi.sheetExpanded));
 
   // Central workspace sheet refs & cross-domain bridges
-  const createScenarioSheetRef = useRef(null);
+  const createCharacterSheetRef = useRef(null);
   const introEditorSheetRef = useRef(null);
   const centerSheetSurfaceRef = useRef(null);
   const workspaceGuardBridgeRef = useRef({
@@ -278,7 +278,7 @@ export function AppShell({
 
   const isCompactLayout = layoutMode === 'compact';
 
-  const scenario = useScenarioWorkspace({
+  const characterWs = useCharacterWorkspace({
     isMobile: isOverlayDrawer,
     isCompact: isCompactLayout,
     onNavigateMobileTab: handleNavigateMobileTabBridge,
@@ -305,19 +305,19 @@ export function AppShell({
     pushToast,
   });
 
-  loadCardsAndPersonasRef.current = scenario.loadCardsAndPersonas;
+  loadCardsAndPersonasRef.current = characterWs.loadCardsAndPersonas;
 
   const personasWs = usePersonasWorkspace({
     isMobile: isOverlayDrawer,
-    selectedCardId: scenario.selectedCardId,
-    activeCardFull: scenario.activeCardFull,
+    selectedCardId: characterWs.selectedCardId,
+    activeCardFull: characterWs.activeCardFull,
     chatSessionBridgeRef,
-    setBusyLinksAction: scenario.setBusyLinksAction,
-    setCardSaveStatus: scenario.setCardSaveStatus,
+    setBusyLinksAction: characterWs.setBusyLinksAction,
+    setCardSaveStatus: characterWs.setCardSaveStatus,
     setTimelinesOpen,
     setEditingPromptSelection: handleSetEditingPromptSelectionBridge,
-    setEditingIntroTarget: scenario.setEditingIntroTarget,
-    setCreateScenarioModalOpen: scenario.setCreateScenarioModalOpen,
+    setEditingIntroTarget: characterWs.setEditingIntroTarget,
+    setCreateCharacterModalOpen: characterWs.setCreateCharacterModalOpen,
     setSheetExpanded,
     setLeftOpen,
     setRightOpen,
@@ -338,15 +338,15 @@ export function AppShell({
 
   const presets = usePresetsWorkspace({
     isMobile: isOverlayDrawer,
-    selectedCardId: scenario.selectedCardId,
-    loadingCards: scenario.loadingCards,
+    selectedCardId: characterWs.selectedCardId,
+    loadingCards: characterWs.loadingCards,
     ensureSessionPromise: boot.ensureSessionPromise,
     queueSessionPatch: boot.queueSessionPatch,
     onHydrateApiHub: apiHub.setApiHubState,
     setTimelinesOpen,
     setSheetExpanded,
-    setEditingIntroTarget: scenario.setEditingIntroTarget,
-    setCreateScenarioModalOpen: scenario.setCreateScenarioModalOpen,
+    setEditingIntroTarget: characterWs.setEditingIntroTarget,
+    setCreateCharacterModalOpen: characterWs.setCreateCharacterModalOpen,
     setPersonaModalOpen: personasWs.setPersonaModalOpen,
     setRightOpen,
     runWithWorkspaceUnsavedGuard,
@@ -362,20 +362,20 @@ export function AppShell({
 
   const chat = useChatWorkspace({
     isMobile: isOverlayDrawer,
-    cards: scenario.cards,
-    groups: scenario.groups,
-    selectedCardId: scenario.selectedCardId,
-    selectedCardIdRef: scenario.selectedCardIdRef,
-    hasActiveScenario: scenario.hasActiveScenario,
-    activeCharacter: scenario.activeCharacter,
-    activeCardFull: scenario.activeCardFull,
-    matchedActiveCardFull: scenario.matchedActiveCardFull,
-    activeIntroIdx: scenario.activeIntroIdx,
-    setActiveIntroIdx: scenario.setActiveIntroIdx,
-    commitLoadedActiveCard: scenario.commitLoadedActiveCard,
-    patchCardChatSummary: scenario.patchCardChatSummary,
-    handleDeleteCard: scenario.handleDeleteCard,
-    setCardSaveStatus: scenario.setCardSaveStatus,
+    cards: characterWs.cards,
+    groups: characterWs.groups,
+    selectedCardId: characterWs.selectedCardId,
+    selectedCardIdRef: characterWs.selectedCardIdRef,
+    hasActiveCharacter: characterWs.hasActiveCharacter,
+    activeCharacter: characterWs.activeCharacter,
+    activeCardFull: characterWs.activeCardFull,
+    matchedActiveCardFull: characterWs.matchedActiveCardFull,
+    activeIntroIdx: characterWs.activeIntroIdx,
+    setActiveIntroIdx: characterWs.setActiveIntroIdx,
+    commitLoadedActiveCard: characterWs.commitLoadedActiveCard,
+    patchCardChatSummary: characterWs.patchCardChatSummary,
+    handleDeleteCard: characterWs.handleDeleteCard,
+    setCardSaveStatus: characterWs.setCardSaveStatus,
     personaName: personasWs.personaName,
     activePersonaAvatar: personasWs.activePersonaAvatar,
     sessionPersonaHintRef: personasWs.sessionPersonaHintRef,
@@ -386,8 +386,8 @@ export function AppShell({
     timelinesOpen,
     setTimelinesOpen,
     setEditingPromptSelection: presets.setEditingPromptSelection,
-    setEditingIntroTarget: scenario.setEditingIntroTarget,
-    setCreateScenarioModalOpen: scenario.setCreateScenarioModalOpen,
+    setEditingIntroTarget: characterWs.setEditingIntroTarget,
+    setCreateCharacterModalOpen: characterWs.setCreateCharacterModalOpen,
     setPersonaModalOpen: personasWs.setPersonaModalOpen,
     setSheetExpanded,
     setLeftOpen,
@@ -416,22 +416,22 @@ export function AppShell({
     resetSession: chat.resetActiveCardChatSession,
   };
 
-  const activeScenarioAvatar = !isDemoCardId(scenario.selectedCardId)
-    ? scenario.activeCharacter?.avatar || scenario.selectedCardId || ''
+  const activeCharacterAvatar = !isDemoCardId(characterWs.selectedCardId)
+    ? characterWs.activeCharacter?.avatar || characterWs.selectedCardId || ''
     : '';
 
   const customization = useCustomizationWorkspace({
-    scenarioThemePresetId: scenario.activeCardFull?.scenarioMeta?.themePresetId || null,
-    onClearScenarioTheme: () =>
-      scenario.handleUpdateActiveScenarioMeta?.({ themePresetId: null }),
+    characterThemePresetId: characterWs.activeCardFull?.characterMeta?.themePresetId || null,
+    onClearCharacterTheme: () =>
+      characterWs.handleUpdateActiveCharacterMeta?.({ themePresetId: null }),
     activePortraitUrl:
-      chat.activeScenarioAvatarUrl || scenario.activeCharacter?.avatarUrl || null,
-    activeScenarioAvatar,
-    activeScenario: scenario.hasActiveScenario && !isDemoCardId(scenario.selectedCardId)
-      ? scenario.activeCharacter
+      chat.activeCharacterAvatarUrl || characterWs.activeCharacter?.avatarUrl || null,
+    activeCharacterAvatar,
+    activeCharacter: characterWs.hasActiveCharacter && !isDemoCardId(characterWs.selectedCardId)
+      ? characterWs.activeCharacter
       : null,
-    availableScenarios: scenario.cards,
-    onSelectScenario: scenario.stableHandleSelectCard,
+    availableCharacters: characterWs.cards,
+    onSelectCharacter: characterWs.stableHandleSelectCard,
     onNotify: (message, tone = 'info') => pushToast({ message, tone }),
   });
 
@@ -478,18 +478,18 @@ export function AppShell({
 
   const regexWorkspace = useRegexWorkspace({
     enabled: backgroundReady,
-    activeCardAvatar: scenario.hasActiveScenario
-      ? scenario.activeCharacter.avatar || scenario.activeCharacter.id
+    activeCardAvatar: characterWs.hasActiveCharacter
+      ? characterWs.activeCharacter.avatar || characterWs.activeCharacter.id
       : '',
-    hasActiveScenario: scenario.hasActiveScenario,
+    hasActiveCharacter: characterWs.hasActiveCharacter,
     activePresetName: presets.activePresets?.openai || 'Default',
-    liveCardScripts: scenario.hasActiveScenario
-      ? scenario.activeCardFull?.extensions?.regex_scripts ?? null
+    liveCardScripts: characterWs.hasActiveCharacter
+      ? characterWs.activeCardFull?.extensions?.regex_scripts ?? null
       : null,
     livePresetScripts: presets.activeOpenaiDoc?.data?.extensions?.regex_scripts ?? null,
     onRefreshActiveCard: (updatedCard) => {
-      if (updatedCard && updatedCard.avatar === scenario.selectedCardId) {
-        scenario.commitLoadedActiveCard(updatedCard);
+      if (updatedCard && updatedCard.avatar === characterWs.selectedCardId) {
+        characterWs.commitLoadedActiveCard(updatedCard);
       }
     },
     onRefreshActivePresetScripts: presets.handleRefreshActivePresetScripts,
@@ -515,7 +515,7 @@ export function AppShell({
     onImportCompleted: async () => {
       boot.markOnboardingDismissed({ closeModal: false });
       await Promise.all([
-        scenario.loadCardsAndPersonas(),
+        characterWs.loadCardsAndPersonas(),
         regexWorkspace.syncWorkspace(),
         chat.reloadActiveCharacterChatList(),
         Promise.resolve(onRefreshStatus?.()),
@@ -526,24 +526,24 @@ export function AppShell({
 
   // Surface completed card and gallery events/errors as TopBar notifications
   useEffect(() => {
-    const text = String(scenario.cardSaveStatus || '').trim();
+    const text = String(characterWs.cardSaveStatus || '').trim();
     if (!text || text.endsWith('...')) return;
     const isErr = /^(error|upload error|switch failed|remove failed|unbind error|lore error)/i.test(text);
     pushToast({
       variant: isErr ? 'error' : 'success',
       message: text,
     });
-  }, [scenario.cardSaveStatus, pushToast]);
+  }, [characterWs.cardSaveStatus, pushToast]);
 
   useEffect(() => {
-    const text = String(scenario.galleryStatus || '').trim();
+    const text = String(characterWs.galleryStatus || '').trim();
     if (!text || text.endsWith('...')) return;
     const isErr = /failed|error/i.test(text);
     pushToast({
       variant: isErr ? 'error' : 'success',
       message: text,
     });
-  }, [scenario.galleryStatus, pushToast]);
+  }, [characterWs.galleryStatus, pushToast]);
 
   const handleToggleTunnelWithToast = useCallback(
     async (rotate = false, targetPort, provider = 'serveo') => {
@@ -583,14 +583,14 @@ export function AppShell({
   }, [onRotatePairingKey, pushToast]);
 
   const { chatHistoryTokenBreakdown, promptTokenContext } = usePromptTokenTelemetry({
-    hasActiveScenario: scenario.hasActiveScenario,
+    hasActiveCharacter: characterWs.hasActiveCharacter,
     committedChatCardId: chat.committedChatCardId,
-    selectedCardId: scenario.selectedCardId,
+    selectedCardId: characterWs.selectedCardId,
     activeChatFile: chat.activeChatFile,
     chatMetaStats: chat.chatMetaStats,
     messages: chat.messages,
-    activeCardFull: scenario.activeCardFull,
-    activeCharacter: scenario.activeCharacter,
+    activeCardFull: characterWs.activeCardFull,
+    activeCharacter: characterWs.activeCharacter,
     personaName: personasWs.personaName,
     activePersonaObj: personasWs.activePersonaObj,
     regexWorkspace,
@@ -600,13 +600,13 @@ export function AppShell({
   });
 
   const topBarParticipants = [
-    ...(scenario.hasActiveScenario
+    ...(characterWs.hasActiveCharacter
       ? [
           {
-            id: `scenario-${scenario.selectedCardId || 'active'}`,
-            name: scenario.activeCharacter.name || 'Scenario',
-            avatarUrl: chat.activeScenarioAvatarUrl,
-            initials: scenario.activeCharacter.initials || 'CH',
+            id: `character-${characterWs.selectedCardId || 'active'}`,
+            name: characterWs.activeCharacter.name || 'Character',
+            avatarUrl: chat.activeCharacterAvatarUrl,
+            initials: characterWs.activeCharacter.initials || 'CH',
           },
         ]
       : []),
@@ -670,26 +670,26 @@ export function AppShell({
 
   const sheetDismiss = useWorkspaceSheetDismiss({
     viewMode,
-    createScenarioModalOpen: scenario.createScenarioModalOpen,
-    setCreateScenarioModalOpen: scenario.setCreateScenarioModalOpen,
+    createCharacterModalOpen: characterWs.createCharacterModalOpen,
+    setCreateCharacterModalOpen: characterWs.setCreateCharacterModalOpen,
     personaModalOpen: personasWs.personaModalOpen,
     setPersonaModalOpen: personasWs.setPersonaModalOpen,
     resolvedEditingPrompt,
     setEditingPromptSelection: presets.setEditingPromptSelection,
-    resolvedEditingIntro: scenario.resolvedEditingIntro,
-    setEditingIntroTarget: scenario.setEditingIntroTarget,
+    resolvedEditingIntro: characterWs.resolvedEditingIntro,
+    setEditingIntroTarget: characterWs.setEditingIntroTarget,
     sheetExpanded,
     setSheetExpanded,
     setRightTab,
-    matchedActiveCardFull: scenario.matchedActiveCardFull,
-    hasActiveScenario: scenario.hasActiveScenario,
-    isActiveCardDirty: scenario.isActiveCardDirty,
-    activeCardFull: scenario.activeCardFull,
-    activeCharacterName: scenario.activeCharacter?.name,
-    cardSaving: scenario.cardSaving,
-    handleSaveCardToPng: scenario.handleSaveCardToPng,
-    handleDiscardCardChanges: scenario.handleDiscardCardChanges,
-    createScenarioSheetRef,
+    matchedActiveCardFull: characterWs.matchedActiveCardFull,
+    hasActiveCharacter: characterWs.hasActiveCharacter,
+    isActiveCardDirty: characterWs.isActiveCardDirty,
+    activeCardFull: characterWs.activeCardFull,
+    activeCharacterName: characterWs.activeCharacter?.name,
+    cardSaving: characterWs.cardSaving,
+    handleSaveCardToPng: characterWs.handleSaveCardToPng,
+    handleDiscardCardChanges: characterWs.handleDiscardCardChanges,
+    createCharacterSheetRef,
     personaSheetRef: personasWs.personaSheetRef,
     promptEditorSheetRef: presets.promptEditorSheetRef,
     introEditorSheetRef,
@@ -720,7 +720,7 @@ export function AppShell({
     isOverlayDrawer,
     isCompact: isCompactLayout,
     onNavigateMobileTab: mobileNav.navigateMobileTab,
-    scenario,
+    characterWs,
     personasWs,
     presets,
     chat,
@@ -738,7 +738,7 @@ export function AppShell({
   });
 
   const leftTomeSharedProps = {
-    scenario,
+    characterWs,
     personasWs,
     chat,
     charSplitRatio,
@@ -763,11 +763,11 @@ export function AppShell({
     rightTomeInset,
     timelinesOpen,
     centerSheetSurfaceRef,
-    createScenarioSheetRef,
+    createCharacterSheetRef,
     introEditorSheetRef,
     chatStreamRef,
     chatComposerRef,
-    scenario,
+    characterWs,
     personasWs,
     apiHub,
     presets,
@@ -799,15 +799,15 @@ export function AppShell({
         leftTomeInset={leftTomeInset}
         rightTomeInset={rightTomeInset}
         chatTitle={
-          (chat.committedChatCardId === scenario.selectedCardId
+          (chat.committedChatCardId === characterWs.selectedCardId
             ? chat.activeChatDisplayTitle || chat.activeChatFile
             : '') ||
-          (scenario.hasActiveScenario ? scenario.activeCharacter.name : 'NexusTavern')
+          (characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : 'NexusTavern')
         }
         canRenameChat={Boolean(
-          scenario.hasActiveScenario &&
-            !isDemoCardId(scenario.selectedCardId) &&
-            chat.committedChatCardId === scenario.selectedCardId &&
+          characterWs.hasActiveCharacter &&
+            !isDemoCardId(characterWs.selectedCardId) &&
+            chat.committedChatCardId === characterWs.selectedCardId &&
             chat.activeChatFile,
         )}
         onRenameChat={() => chat.handleOpenRenameChatBranch(chat.activeChatFile)}
@@ -818,8 +818,8 @@ export function AppShell({
         sheetExpanded={sheetExpanded}
         promptEditorOpen={Boolean(resolvedEditingPrompt)}
         workspaceSheetOpen={Boolean(
-          scenario.resolvedEditingIntro ||
-            scenario.createScenarioModalOpen ||
+          characterWs.resolvedEditingIntro ||
+            characterWs.createCharacterModalOpen ||
             personasWs.personaModalOpen,
         )}
         onBackToChat={chat.handleBackToChat}
@@ -827,7 +827,7 @@ export function AppShell({
         tunnelActive={Boolean(serverStatus?.tunnel?.active)}
         onClickQrButton={() => setQrModalOpen(true)}
         showQrButton={true}
-        isDemoCard={!scenario.hasActiveScenario || isDemoCardId(scenario.selectedCardId)}
+        isDemoCard={!characterWs.hasActiveCharacter || isDemoCardId(characterWs.selectedCardId)}
         loadingChat={chat.loadingChat}
         onCreateNewChat={chat.handleCreateNewChat}
       />
@@ -838,7 +838,7 @@ export function AppShell({
 
   const rightTomeSharedProps = {
     sheetExpanded,
-    scenario,
+    characterWs,
     personasWs,
     apiHub,
     presets,
@@ -865,7 +865,7 @@ export function AppShell({
       leftTomeSharedProps,
       rightTomeSharedProps,
       centerSheetsSharedProps,
-      scenario,
+      characterWs,
       personasWs,
       apiHub,
       presets,
@@ -889,7 +889,7 @@ export function AppShell({
       <AppShellOverlays
         viewMode={viewMode}
         boot={boot}
-        scenario={scenario}
+        characterWs={characterWs}
         chat={chat}
         personasWs={personasWs}
         apiHub={apiHub}

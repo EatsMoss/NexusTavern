@@ -239,14 +239,14 @@ export function resolveStageBackdropDomVars(
   cfg,
   derivedPalette,
   {
-    activeScenarioAvatar = '',
+    activeCharacterAvatar = '',
     availableFileSet = null,
     lowGpu = false,
     authorizeUrl = getAuthorizedAssetUrl,
   } = {},
 ) {
   const effectiveBackdrop = resolveEffectiveBackdropState(cfg, {
-    activeScenarioAvatar,
+    activeCharacterAvatar,
     availableFileSet,
   });
   const solidAutoHex = derivedPalette.slots.bgDeepHex;
@@ -315,13 +315,13 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   if (typeof document === 'undefined') return null;
   const cfg = normalizeCustomizationConfig(rawConfig || DEFAULT_CUSTOMIZATION_CONFIG);
   const {
-    scenarioThemePresetId = null,
-    activeScenarioAvatar = '',
+    characterThemePresetId = null,
+    activeCharacterAvatar = '',
     availableBackgroundFiles = null,
     customPresets = [],
   } = options;
   const { activeThemeCfg } = resolveEffectiveThemeConfig(cfg, {
-    scenarioThemePresetId,
+    characterThemePresetId,
     customPresets,
   });
 
@@ -376,7 +376,7 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
 
   // 4. Stage Backdrop, Ambient Stage Lights & Dimming
   const backdropDom = resolveStageBackdropDomVars(cfg, derived, {
-    activeScenarioAvatar,
+    activeCharacterAvatar,
     availableFileSet: availableBackgroundFiles,
     lowGpu,
   });

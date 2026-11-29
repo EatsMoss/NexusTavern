@@ -52,9 +52,9 @@ function hasDraggedFiles(e) {
 export const ChatComposer = memo(
   forwardRef(function ChatComposer(
     {
-      hasActiveScenario = true,
+      hasActiveCharacter = true,
       isGenerating = false,
-      switchingScenario = false,
+      switchingCharacter = false,
       loadingChat = false,
       characterName = 'Character',
       isMobile = false,
@@ -318,7 +318,7 @@ export const ChatComposer = memo(
     };
 
     const handleTextareaPaste = (e) => {
-      if (!hasActiveScenario) return;
+      if (!hasActiveCharacter) return;
       const items = e.clipboardData?.items;
       const files = [];
       if (items && items.length > 0) {
@@ -342,14 +342,14 @@ export const ChatComposer = memo(
     };
 
     const handleComposerDragEnter = (e) => {
-      if (!hasActiveScenario || !hasDraggedFiles(e)) return;
+      if (!hasActiveCharacter || !hasDraggedFiles(e)) return;
       e.preventDefault();
       composerDragCounterRef.current += 1;
       setComposerDragOver(true);
     };
 
     const handleComposerDragOver = (e) => {
-      if (!hasActiveScenario || !hasDraggedFiles(e)) return;
+      if (!hasActiveCharacter || !hasDraggedFiles(e)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
       if (!composerDragOver) setComposerDragOver(true);
@@ -366,7 +366,7 @@ export const ChatComposer = memo(
     const handleComposerDrop = (e) => {
       composerDragCounterRef.current = 0;
       setComposerDragOver(false);
-      if (!hasActiveScenario) return;
+      if (!hasActiveCharacter) return;
       const dropped = e.dataTransfer?.files;
       if (dropped && dropped.length > 0) {
         e.preventDefault();
@@ -383,7 +383,7 @@ export const ChatComposer = memo(
     }, [globalEnterMode]);
 
     const dispatchSubmit = useCallback(async () => {
-      if (!hasActiveScenario || isGenerating || switchingScenario || loadingChat) return;
+      if (!hasActiveCharacter || isGenerating || switchingCharacter || loadingChat) return;
       if (!onSendMessage) return;
 
       const clean = draftMsgRef.current.trim();
@@ -416,7 +416,7 @@ export const ChatComposer = memo(
           setPendingAttachments((prev) => [...attachmentsSnapshot, ...prev]);
         }
       }
-    }, [hasActiveScenario, isGenerating, switchingScenario, loadingChat, onSendMessage]);
+    }, [hasActiveCharacter, isGenerating, switchingCharacter, loadingChat, onSendMessage]);
 
     const handleTextareaKeyDown = (e) => {
       if (e.key === 'Escape' && isGenerating && onStopGeneration) {
@@ -514,7 +514,7 @@ export const ChatComposer = memo(
             size="lg"
             borderless
             active={pendingAttachments.length > 0}
-            disabled={!hasActiveScenario}
+            disabled={!hasActiveCharacter}
             icon="paperclip"
             title="Attach files or images (or paste / drag & drop)"
             aria-label="Attach files or images"
@@ -526,7 +526,7 @@ export const ChatComposer = memo(
               ref={textareaRef}
               rows={1}
               value={draftMsg}
-              disabled={!hasActiveScenario}
+              disabled={!hasActiveCharacter}
               onChange={handleTextareaChange}
               onPaste={handleTextareaPaste}
               onSelect={captureComposerSelection}
@@ -550,8 +550,8 @@ export const ChatComposer = memo(
             {!draftMsg && (
               <div className="bb-chat-viewport__placeholder" aria-hidden="true">
                 <span className="bb-chat-viewport__placeholder-text">
-                  {!hasActiveScenario
-                    ? 'Select or create a scenario card to begin...'
+                  {!hasActiveCharacter
+                    ? 'Select or create a character card to begin...'
                     : isGenerating
                       ? isCompact
                         ? `${characterName} is responding...`
@@ -560,7 +560,7 @@ export const ChatComposer = memo(
                         ? `Message ${characterName}...`
                         : `Write a message to ${characterName}...`}
                 </span>
-                {!isGenerating && hasActiveScenario && !isCompact && (
+                {!isGenerating && hasActiveCharacter && !isCompact && (
                   <Tooltip
                     content={
                       enterToSend
@@ -619,7 +619,7 @@ export const ChatComposer = memo(
               size="lg"
               borderless
               active={emojiOpen}
-              disabled={!hasActiveScenario}
+              disabled={!hasActiveCharacter}
               icon={isMobile && emojiOpen ? 'keyboard' : 'smile'}
               title={
                 isMobile && emojiOpen ? 'Switch back to keyboard' : 'Insert emoji'
@@ -657,7 +657,7 @@ export const ChatComposer = memo(
                 variant="b2"
                 size="lg"
                 borderless
-                disabled={!hasActiveScenario}
+                disabled={!hasActiveCharacter}
                 icon="send"
                 title={
                   draftMsg.trim() || pendingAttachments.length > 0

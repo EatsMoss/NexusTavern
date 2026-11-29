@@ -80,7 +80,7 @@ regexRouter.put('/scripts', async (req, res) => {
         category: 'change',
         level: 'info',
         scope: 'Regex Studio',
-        title: `Updated Scenario Regex scripts (${result.scripts.length} total)`,
+        title: `Updated Character Regex scripts (${result.scripts.length} total)`,
         summary: targetId,
       });
       return res.json({

@@ -4,10 +4,10 @@ import { formatMobileChatSubtitle } from '@core/hooks/mobileShellMath.js';
 import { Button, Icon, KebabMenu, MobileTopAppBar } from '@ui/index.js';
 
 const SCREEN_HEADER_META = {
-  scenarios: {
+  characters: {
     icon: 'addressCard',
-    title: 'Scenarios',
-    subtitle: 'Character & scenario library',
+    title: 'Characters',
+    subtitle: 'Character & group library',
   },
   chats: {
     icon: 'timeline',
@@ -16,7 +16,7 @@ const SCREEN_HEADER_META = {
   },
   card: {
     icon: 'bookOpen',
-    title: 'Scenario Card',
+    title: 'Character Card',
     subtitle: 'Definitions, greetings & links',
   },
   prompts: {
@@ -32,7 +32,7 @@ const SCREEN_HEADER_META = {
   media: {
     icon: 'images',
     title: 'Media & Backgrounds',
-    subtitle: 'Scenario backgrounds & gallery',
+    subtitle: 'Character backgrounds & gallery',
   },
   plugins: {
     icon: 'puzzle',
@@ -59,28 +59,28 @@ export function MobileCompactTopBar({
   onOpenChatBranches,
   onOpenPersonaPicker,
   onNavigateMobileTab,
-  scenario,
+  characterWs,
   personasWs,
   chat,
   consoleOpen = false,
   onToggleConsole,
   onOpenQrModal,
 }) {
-  const isDemo = !scenario.hasActiveScenario || isDemoCardId(scenario.selectedCardId);
+  const isDemo = !characterWs.hasActiveCharacter || isDemoCardId(characterWs.selectedCardId);
   const activeChatFile =
-    chat.committedChatCardId === scenario.selectedCardId ? chat.activeChatFile : '';
+    chat.committedChatCardId === characterWs.selectedCardId ? chat.activeChatFile : '';
   const activeChatCustomTitle =
-    chat.committedChatCardId === scenario.selectedCardId
+    chat.committedChatCardId === characterWs.selectedCardId
       ? chat.activeChatDisplayTitle || ''
       : '';
 
   const defaultChatSubtitle = formatMobileChatSubtitle({
     activeChatFile,
-    hasActiveScenario: scenario.hasActiveScenario,
-    isSwitchingScenario: chat.isSwitchingScenario,
+    hasActiveCharacter: characterWs.hasActiveCharacter,
+    isSwitchingCharacter: chat.isSwitchingCharacter,
   });
   const chatSubtitle =
-    activeChatFile && activeChatCustomTitle && !chat.isSwitchingScenario
+    activeChatFile && activeChatCustomTitle && !chat.isSwitchingCharacter
       ? activeChatCustomTitle
       : defaultChatSubtitle;
 
@@ -102,9 +102,9 @@ export function MobileCompactTopBar({
       },
       {
         id: 'open-card',
-        label: 'Scenario Sheet (Card)',
+        label: 'Character Sheet (Card)',
         icon: 'bookOpen',
-        disabled: !scenario.hasActiveScenario,
+        disabled: !characterWs.hasActiveCharacter,
         onClick: () => onNavigateMobileTab('card'),
       },
       {
@@ -143,7 +143,7 @@ export function MobileCompactTopBar({
       chat,
       onOpenChatBranches,
       onOpenPersonaPicker,
-      scenario.hasActiveScenario,
+      characterWs.hasActiveCharacter,
       onNavigateMobileTab,
       personasWs,
       consoleOpen,
@@ -188,22 +188,22 @@ export function MobileCompactTopBar({
             menuButton
           )
         }
-        avatarUrl={scenario.hasActiveScenario ? chat.activeScenarioAvatarUrl : ''}
+        avatarUrl={characterWs.hasActiveCharacter ? chat.activeCharacterAvatarUrl : ''}
         avatarInitials={
-          scenario.hasActiveScenario ? scenario.activeCharacter.initials || 'CH' : 'NT'
+          characterWs.hasActiveCharacter ? characterWs.activeCharacter.initials || 'CH' : 'NT'
         }
-        title={scenario.hasActiveScenario ? scenario.activeCharacter.name : 'NexusTavern'}
+        title={characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : 'NexusTavern'}
         subtitle={timelinesOpen ? 'Timeline Graph · Tap a branch node' : chatSubtitle}
         titleExpanded={chatBranchesOpen}
         titleButtonLabel={
-          scenario.hasActiveScenario && !isDemo
-            ? `Switch chat or branch for ${scenario.activeCharacter.name}`
+          characterWs.hasActiveCharacter && !isDemo
+            ? `Switch chat or branch for ${characterWs.activeCharacter.name}`
             : ''
         }
         onTitleClick={
-          scenario.hasActiveScenario && !isDemo
+          characterWs.hasActiveCharacter && !isDemo
             ? onOpenChatBranches
-            : () => onNavigateMobileTab('scenarios')
+            : () => onNavigateMobileTab('characters')
         }
         actions={
           <>
@@ -244,12 +244,12 @@ export function MobileCompactTopBar({
     );
   }
 
-  const meta = SCREEN_HEADER_META[mobileTab] || SCREEN_HEADER_META.scenarios;
+  const meta = SCREEN_HEADER_META[mobileTab] || SCREEN_HEADER_META.characters;
   const resolvedSubtitle =
-    mobileTab === 'card' && scenario.hasActiveScenario
-      ? scenario.activeCharacter.name
-      : mobileTab === 'chats' && scenario.hasActiveScenario
-        ? scenario.activeCharacter.name
+    mobileTab === 'card' && characterWs.hasActiveCharacter
+      ? characterWs.activeCharacter.name
+      : mobileTab === 'chats' && characterWs.hasActiveCharacter
+        ? characterWs.activeCharacter.name
         : meta.subtitle;
 
   return (

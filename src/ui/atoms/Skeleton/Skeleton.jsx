@@ -197,7 +197,7 @@ export function SkeletonCharacterSheet({ isExpanded = false, className = '' }) {
         .filter(Boolean)
         .join(' ')}
       aria-busy="true"
-      aria-label="Loading scenario sheet"
+      aria-label="Loading character sheet"
     >
       <div className="bb-skeleton-sheet__top">
         <div className="bb-skeleton-sheet__header">

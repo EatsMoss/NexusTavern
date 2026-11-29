@@ -40,7 +40,7 @@ function TimelineLeafRowInner({
     [branch.cleanedPreview, branch.lastPreview],
   );
 
-  const cardScenarioAvatar = branch.characterAvatarUrl || characterAvatarUrl;
+  const cardCharacterAvatar = branch.characterAvatarUrl || characterAvatarUrl;
   const cardPersonaAvatar = branch.personaAvatarMissing
     ? null
     : branch.personaAvatarUrl || personaAvatarUrl;
@@ -51,8 +51,8 @@ function TimelineLeafRowInner({
     () => [
       {
         id: `char-${branch.fileName}`,
-        name: characterName || 'Scenario',
-        avatarUrl: cardScenarioAvatar,
+        name: characterName || 'Character',
+        avatarUrl: cardCharacterAvatar,
         initials: characterInitials || 'CH',
       },
       {
@@ -65,7 +65,7 @@ function TimelineLeafRowInner({
     [
       branch.fileName,
       characterName,
-      cardScenarioAvatar,
+      cardCharacterAvatar,
       characterInitials,
       cardPersonaName,
       cardPersonaAvatar,

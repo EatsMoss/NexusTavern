@@ -186,13 +186,13 @@ export function resolveAuthoritativePresetDraft({
 }
 
 /**
- * Pure state-transition evaluator for scenario-bound preset auto-switching.
+ * Pure state-transition evaluator for character-bound preset auto-switching.
  * Guarantees that initial page load / reload preserves the user's last selected
  * preset from `settings.json` (recording the boot card as the baseline without
- * overriding `activePresets`), while explicitly switching to another scenario
+ * overriding `activePresets`), while explicitly switching to another character
  * card afterwards activates that card's bound preset.
  */
-export function evaluateScenarioPresetAutoSwitch({
+export function evaluateCharacterPresetAutoSwitch({
   presetsBootDone = false,
   loadingCards = false,
   bootBaselineRecorded = false,
@@ -243,13 +243,13 @@ export function evaluateScenarioPresetAutoSwitch({
 
 /**
  * Resolves the target preset and next `preAutoSwitchPreset` origin when transitioning
- * between scenarios:
- * - Entering a scenario with a bound preset remembers `currentPreset` (unless an earlier
- *   origin is already tracked across chained bound scenarios) and switches to `boundPreset`.
- * - Leaving a bound scenario for an unbound scenario (or empty selection) restores
+ * between characters:
+ * - Entering a character with a bound preset remembers `currentPreset` (unless an earlier
+ *   origin is already tracked across chained bound characters) and switches to `boundPreset`.
+ * - Leaving a bound character for an unbound character (or empty selection) restores
  *   `preAutoSwitchPreset` and clears the tracked origin.
  */
-export function resolveScenarioPresetSwitchAction({
+export function resolveCharacterPresetSwitchAction({
   boundPreset = '',
   currentPreset = '',
   preAutoSwitchPreset = '',

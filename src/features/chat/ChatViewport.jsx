@@ -21,8 +21,8 @@ import {
   ScrollIndicator,
   EmojiPicker,
   FloatingPortraitCard,
-  ScenarioEnterStage,
-  resolveScenarioTimelineDescriptor,
+  CharacterEnterStage,
+  resolveCharacterTimelineDescriptor,
 } from '@ui/index.js';
 import { toFullResPortraitUrl } from '@core/cards/cardsApi.js';
 import { useViewport } from '@core/hooks/useViewport.js';
@@ -48,7 +48,7 @@ import {
   computeCardEdgeMaskCss,
 } from '@core/customization/chatEdgeFadeMath.js';
 import { useConsoleStream } from './useConsoleStream.js';
-import { useScenarioEnterTransition } from './useScenarioEnterTransition.js';
+import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
 import './ChatViewport.css';
@@ -135,9 +135,9 @@ export function ChatViewport({
   characterInitials = 'CH',
   activeIntroIdx = 0,
   bootSplashActive = false,
-  scenarioEnterToken = 0,
-  completedScenarioEnterToken = 0,
-  onCompleteScenarioEnter,
+  characterEnterToken = 0,
+  completedCharacterEnterToken = 0,
+  onCompleteCharacterEnter,
   shaderStyle = 'silk',
   shaderIntensity = 0.78,
   lowGpu = false,
@@ -165,11 +165,11 @@ export function ChatViewport({
   presetTogglesDisabled = false,
   onPatchOpenaiData,
   recapCompressDepth = null,
-  hasActiveScenario = true,
+  hasActiveCharacter = true,
   loadingCards = false,
-  switchingScenario = false,
-  onOpenCreateScenario,
-  onOpenImportScenario,
+  switchingCharacter = false,
+  onOpenCreateCharacter,
+  onOpenImportCharacter,
 }) {
   const { isMobile } = useViewport();
   const internalStreamRef = useRef(null);
@@ -285,7 +285,7 @@ export function ChatViewport({
       }
       io.disconnect();
     };
-  }, [activeChatFile, switchingScenario, resolvedStreamRef]);
+  }, [activeChatFile, switchingCharacter, resolvedStreamRef]);
 
   const handleTriggerCreateBranch = useCallback(
     async (mIdx) => {
@@ -716,7 +716,7 @@ export function ChatViewport({
   maybeTriggerOlderAutoLoadRef.current = maybeTriggerOlderAutoLoad;
 
   useEffect(() => {
-    if (!chatMetaStats.hasMoreOlder || loadingChat || switchingScenario || timelinesOpen) {
+    if (!chatMetaStats.hasMoreOlder || loadingChat || switchingCharacter || timelinesOpen) {
       return undefined;
     }
     const raf = requestAnimationFrame(() => {
@@ -731,7 +731,7 @@ export function ChatViewport({
     chatMetaStats.hasMoreOlder,
     chatMetaStats.startIndex,
     loadingChat,
-    switchingScenario,
+    switchingCharacter,
     timelinesOpen,
     resolvedStreamRef,
   ]);
@@ -842,7 +842,7 @@ export function ChatViewport({
   // During assistant reply creation and streaming deltas, scroll ONLY while
   // `isPinnedToBottomRef.current` is true.
   useLayoutEffect(() => {
-    if (switchingScenario) {
+    if (switchingCharacter) {
       return undefined;
     }
     if (timelinesOpen) {
@@ -1005,7 +1005,7 @@ export function ChatViewport({
     return () => cancelPendingAutoScroll();
   }, [
     messages,
-    switchingScenario,
+    switchingCharacter,
     isGenerating,
     activeChatFile,
     timelinesOpen,
@@ -1201,8 +1201,8 @@ export function ChatViewport({
   }, [isMobile, resolvedStreamRef, setConsoleOpen]);
 
   useEffect(() => {
-    if (!hasActiveScenario || !activeChatFile || switchingScenario) return;
-    const key = `${characterName || 'Scenario'}::${activeChatFile}`;
+    if (!hasActiveCharacter || !activeChatFile || switchingCharacter) return;
+    const key = `${characterName || 'Character'}::${activeChatFile}`;
     if (!prevLoggedChatKeyRef.current) {
       prevLoggedChatKeyRef.current = key;
       return;
@@ -1214,9 +1214,9 @@ export function ChatViewport({
       level: 'info',
       scope: 'Workspace',
       title: `Opened chat "${activeChatFile}"`,
-      summary: `Scenario: ${characterName || 'Character'}`,
+      summary: `Character: ${characterName || 'Character'}`,
     }).catch(() => {});
-  }, [hasActiveScenario, activeChatFile, characterName, switchingScenario]);
+  }, [hasActiveCharacter, activeChatFile, characterName, switchingCharacter]);
 
   useEffect(() => {
     if (!isGenerating || !onStopGeneration) return undefined;
@@ -1548,22 +1548,22 @@ export function ChatViewport({
     return null;
   }, [activeChatFile, resolvedTimelineForest]);
 
-  const scenarioTimelineDescriptor = useMemo(
+  const characterTimelineDescriptor = useMemo(
     () =>
-      resolveScenarioTimelineDescriptor({
+      resolveCharacterTimelineDescriptor({
         activeChatFile,
         chats: allTimelineChats,
         isBranchChild: Boolean(activeTimelineNode?.parentFile),
         branchDepth: Number(activeTimelineNode?.depth) || 0,
         activeIntroIdx,
-        loading: Boolean(switchingScenario || loadingChat),
+        loading: Boolean(switchingCharacter || loadingChat),
       }),
     [
       activeChatFile,
       allTimelineChats,
       activeTimelineNode,
       activeIntroIdx,
-      switchingScenario,
+      switchingCharacter,
       loadingChat,
     ],
   );
@@ -1576,14 +1576,14 @@ export function ChatViewport({
     enterStageFlight,
     hideTargetPortrait,
     handleFlightTransitionEnd,
-  } = useScenarioEnterTransition({
-    scenarioEnterToken,
-    completedScenarioEnterToken,
-    onCompleteScenarioEnter,
-    hasActiveScenario,
+  } = useCharacterEnterTransition({
+    characterEnterToken,
+    completedCharacterEnterToken,
+    onCompleteCharacterEnter,
+    hasActiveCharacter,
     isDemoCard,
     bootSplashActive,
-    switchingScenario,
+    switchingCharacter,
     loadingChat,
     timelinesOpen,
     messagesCount: messages.length,
@@ -1605,7 +1605,7 @@ export function ChatViewport({
     bootSplashActive,
     enterStageOpen,
     enterStagePhase,
-    switchingScenario,
+    switchingCharacter,
     loadingChat,
     timelinesOpen,
   });
@@ -1696,7 +1696,7 @@ export function ChatViewport({
         }}
         aria-hidden={timelinesOpen || undefined}
       >
-        {loadingChat && !switchingScenario && messages.length > 0 && (
+        {loadingChat && !switchingCharacter && messages.length > 0 && (
           <ProgressIndicator
             variant="linear"
             size="sm"
@@ -1713,7 +1713,7 @@ export function ChatViewport({
           onScroll={handleScroll}
         >
         <div ref={streamTrackRef} className="bb-chat-viewport__track">
-        {chatMetaStats.hasMoreOlder && !switchingScenario && (
+        {chatMetaStats.hasMoreOlder && !switchingCharacter && (
           <div className="bb-chat-viewport__tail-banner">
             <span className="bb-caption-text">
               Tail-First Window: showing messages{' '}
@@ -1731,7 +1731,7 @@ export function ChatViewport({
           </div>
         )}
 
-        {(switchingScenario || (loadingChat && messages.length === 0)) ? (
+        {(switchingCharacter || (loadingChat && messages.length === 0)) ? (
           enterStageOpen ? null : (
             <div className="bb-chat-viewport__loading-stage" role="status" aria-live="polite">
               <ProgressIndicator
@@ -1743,33 +1743,33 @@ export function ChatViewport({
               <SkeletonMessage isUser={true} lines={2} />
             </div>
           )
-        ) : messages.length === 0 && !loadingChat && !hasActiveScenario ? (
+        ) : messages.length === 0 && !loadingChat && !hasActiveCharacter ? (
           <div className="bb-chat-viewport__empty-stage">
             <BrandLogo size={42} badge />
-            <div className="bb-chat-viewport__empty-title">No Scenario Open</div>
+            <div className="bb-chat-viewport__empty-title">No Character Open</div>
             <p className="bb-chat-viewport__empty-sub">
-              Create a new scenario card or import a SillyTavern PNG / JSON card to start roleplaying.
+              Create a new character card or import a SillyTavern PNG / JSON card to start roleplaying.
             </p>
-            {(onOpenCreateScenario || onOpenImportScenario) && (
+            {(onOpenCreateCharacter || onOpenImportCharacter) && (
               <div className="bb-chat-viewport__empty-actions">
-                {onOpenCreateScenario && (
+                {onOpenCreateCharacter && (
                   <Button
                     variant="b1"
                     size="sm"
                     emphasis="filled"
                     icon="plus"
-                    onClick={onOpenCreateScenario}
+                    onClick={onOpenCreateCharacter}
                   >
-                    Create Scenario
+                    Create Character
                   </Button>
                 )}
-                {onOpenImportScenario && (
+                {onOpenImportCharacter && (
                   <Button
                     variant="b1"
                     size="sm"
                     emphasis="outlined"
                     icon="fileImport"
-                    onClick={onOpenImportScenario}
+                    onClick={onOpenImportCharacter}
                   >
                     Import Card
                   </Button>
@@ -1927,7 +1927,7 @@ export function ChatViewport({
           ]}
         />
 
-        <ScenarioEnterStage
+        <CharacterEnterStage
           ref={heroPortraitRef}
           open={enterStageOpen}
           phase={enterStagePhase}
@@ -1941,10 +1941,10 @@ export function ChatViewport({
           personaInitials={lastMsgPersonaInitials}
           timelineChats={allTimelineChats}
           activeChatFile={activeChatFile}
-          timelineLoading={Boolean(switchingScenario)}
-          timelineVariant={scenarioTimelineDescriptor.variant}
-          chatLabel={scenarioTimelineDescriptor.chatLabel}
-          branchLabel={scenarioTimelineDescriptor.branchLabel}
+          timelineLoading={Boolean(switchingCharacter)}
+          timelineVariant={characterTimelineDescriptor.variant}
+          chatLabel={characterTimelineDescriptor.chatLabel}
+          branchLabel={characterTimelineDescriptor.branchLabel}
           flight={enterStageFlight}
           onFlightTransitionEnd={handleFlightTransitionEnd}
         />
@@ -1952,9 +1952,9 @@ export function ChatViewport({
 
       <ChatComposer
         ref={resolvedComposerRef}
-        hasActiveScenario={hasActiveScenario}
+        hasActiveCharacter={hasActiveCharacter}
         isGenerating={isGenerating}
-        switchingScenario={switchingScenario}
+        switchingCharacter={switchingCharacter}
         loadingChat={loadingChat}
         characterName={characterName}
         isMobile={isMobile}

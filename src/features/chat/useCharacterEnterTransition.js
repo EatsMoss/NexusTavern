@@ -25,14 +25,14 @@ function shouldSkipPortraitFlight() {
   return false;
 }
 
-export function useScenarioEnterTransition({
-  scenarioEnterToken = 0,
-  completedScenarioEnterToken = 0,
-  onCompleteScenarioEnter,
-  hasActiveScenario = false,
+export function useCharacterEnterTransition({
+  characterEnterToken = 0,
+  completedCharacterEnterToken = 0,
+  onCompleteCharacterEnter,
+  hasActiveCharacter = false,
   isDemoCard = false,
   bootSplashActive = false,
-  switchingScenario = false,
+  switchingCharacter = false,
   loadingChat = false,
   timelinesOpen = false,
   messagesCount = 0,
@@ -41,12 +41,12 @@ export function useScenarioEnterTransition({
   const heroPortraitRef = useRef(null);
   const [transition, setTransition] = useState(() => {
     const shouldStart =
-      scenarioEnterToken > 0 &&
-      scenarioEnterToken !== completedScenarioEnterToken &&
-      hasActiveScenario &&
+      characterEnterToken > 0 &&
+      characterEnterToken !== completedCharacterEnterToken &&
+      hasActiveCharacter &&
       !isDemoCard;
     return {
-      token: shouldStart ? scenarioEnterToken : 0,
+      token: shouldStart ? characterEnterToken : 0,
       phase: shouldStart ? 'entering' : 'idle',
       isBootRun: Boolean(shouldStart && bootSplashActive),
       flight: null,
@@ -55,15 +55,15 @@ export function useScenarioEnterTransition({
   });
 
   const pendingNewToken =
-    hasActiveScenario &&
+    hasActiveCharacter &&
     !isDemoCard &&
-    scenarioEnterToken > 0 &&
-    scenarioEnterToken !== completedScenarioEnterToken &&
-    transition.token !== scenarioEnterToken;
+    characterEnterToken > 0 &&
+    characterEnterToken !== completedCharacterEnterToken &&
+    transition.token !== characterEnterToken;
 
   if (pendingNewToken) {
     setTransition({
-      token: scenarioEnterToken,
+      token: characterEnterToken,
       phase: 'entering',
       isBootRun: Boolean(bootSplashActive),
       flight: null,
@@ -71,7 +71,7 @@ export function useScenarioEnterTransition({
     });
   }
 
-  if ((!hasActiveScenario || isDemoCard) && transition.phase !== 'idle') {
+  if ((!hasActiveCharacter || isDemoCard) && transition.phase !== 'idle') {
     setTransition({
       token: transition.token,
       phase: 'idle',
@@ -93,10 +93,10 @@ export function useScenarioEnterTransition({
         };
       });
       if (tokenToFinish > 0) {
-        onCompleteScenarioEnter?.(tokenToFinish);
+        onCompleteCharacterEnter?.(tokenToFinish);
       }
     },
-    [onCompleteScenarioEnter],
+    [onCompleteCharacterEnter],
   );
 
   const enterTopHold = useCallback(
@@ -111,10 +111,10 @@ export function useScenarioEnterTransition({
         };
       });
       if (tokenToHold > 0) {
-        onCompleteScenarioEnter?.(tokenToHold);
+        onCompleteCharacterEnter?.(tokenToHold);
       }
     },
-    [onCompleteScenarioEnter],
+    [onCompleteCharacterEnter],
   );
   const activeTokenRef = useRef(transition.token);
   useEffect(() => {
@@ -125,7 +125,7 @@ export function useScenarioEnterTransition({
     if (transition.phase !== 'entering' || transition.holdDone) {
       return undefined;
     }
-    if (bootSplashActive || switchingScenario) {
+    if (bootSplashActive || switchingCharacter) {
       return undefined;
     }
 
@@ -145,14 +145,14 @@ export function useScenarioEnterTransition({
     transition.isBootRun,
     transition.token,
     bootSplashActive,
-    switchingScenario,
+    switchingCharacter,
   ]);
 
   useEffect(() => {
     if (transition.phase !== 'entering' || !transition.holdDone) {
       return undefined;
     }
-    if (bootSplashActive || switchingScenario || loadingChat) {
+    if (bootSplashActive || switchingCharacter || loadingChat) {
       return undefined;
     }
 
@@ -245,7 +245,7 @@ export function useScenarioEnterTransition({
     transition.holdDone,
     transition.token,
     bootSplashActive,
-    switchingScenario,
+    switchingCharacter,
     loadingChat,
     timelinesOpen,
     messagesCount,

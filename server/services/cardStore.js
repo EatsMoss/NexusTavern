@@ -17,14 +17,14 @@ import {
 } from './pngCardCodec.js';
 import { ensureThumbnailFile, invalidateThumbnailCache } from './thumbnails.js';
 import {
-  readScenarioMeta,
-  saveScenarioMeta,
-  addScenarioGalleryPortrait,
+  readCharacterMeta,
+  saveCharacterMeta,
+  addCharacterGalleryPortrait,
   ensureOriginalPortraitInGallery,
-  readScenarioGalleryPortraitBuffer,
-  duplicateScenarioMeta,
-  deleteScenarioMeta,
-} from './scenarioMetaStore.js';
+  readCharacterGalleryPortraitBuffer,
+  duplicateCharacterMeta,
+  deleteCharacterMeta,
+} from './characterMetaStore.js';
 import { readSession } from './sessionStore.js';
 
 export const CHARACTERS_DIR = path.join(DEFAULT_USER_DIR, 'characters');
@@ -1307,7 +1307,7 @@ function resolveMappedTagIds(card, settings) {
   return Array.isArray(mapped) ? mapped.map(String) : [];
 }
 
-async function readScenarioSubtitleIfPresentAsync(avatarFilename, metaFilesLowerSet) {
+async function readCharacterSubtitleIfPresentAsync(avatarFilename, metaFilesLowerSet) {
   const safeBase = path.basename(String(avatarFilename || ''));
   if (!safeBase) return '';
   const metaName = `${safeBase}.json`;
@@ -1327,7 +1327,7 @@ async function readScenarioSubtitleIfPresentAsync(avatarFilename, metaFilesLower
 }
 
 /**
- * Returns a lightweight summary list of all character/scenario cards in `data/default-user/characters`
+ * Returns a lightweight summary list of all character cards in `data/default-user/characters`
  * using the persistent `.nexustavern/index-cache.json` and bounded async `fs.promises` I/O.
  */
 export async function listCharacterCards() {
@@ -1410,7 +1410,7 @@ export async function listCharacterCards() {
             knownCardFilesLowerSet,
             chatDirsMap,
           }),
-          readScenarioSubtitleIfPresentAsync(core.avatar, metaFilesSet),
+          readCharacterSubtitleIfPresentAsync(core.avatar, metaFilesSet),
         ]);
 
         const mergedTags = resolveMergedTags(core, settings, prebuiltTagById);
@@ -1492,7 +1492,7 @@ export function getFullCharacterCard(avatarFilename) {
     '';
   const chatStats = getCharacterChatStats(card, { rememberedChatFile });
   const mergedTags = resolveMergedTags(card, settings);
-  const scenarioMeta = readScenarioMeta(safeName);
+  const characterMeta = readCharacterMeta(safeName);
   const charLore = Array.isArray(settings?.world_info?.charLore)
     ? settings.world_info.charLore
     : [];
@@ -1519,7 +1519,7 @@ export function getFullCharacterCard(avatarFilename) {
     auxWorlds,
     loreEntriesCount,
     chatStats,
-    scenarioMeta,
+    characterMeta,
     thumbnailUrl: hasPngPortrait
       ? `/api/thumbnails/avatar/${encodeURIComponent(card.avatar)}`
       : null,
@@ -1546,7 +1546,7 @@ export async function saveCharacterCard(avatarFilename, updates = {}) {
     }
 
     const {
-      scenarioMeta: scenarioMetaPatch,
+      characterMeta: characterMetaPatch,
       embeddedTags: embeddedTagsPatch,
       ...cardUpdates
     } = updates || {};
@@ -1586,8 +1586,8 @@ export async function saveCharacterCard(avatarFilename, updates = {}) {
       await writeFileAtomic(fullPath, JSON.stringify(payload, null, 2), 'utf8');
     }
 
-    if (scenarioMetaPatch && typeof scenarioMetaPatch === 'object') {
-      await saveScenarioMeta(safeName, scenarioMetaPatch);
+    if (characterMetaPatch && typeof characterMetaPatch === 'object') {
+      await saveCharacterMeta(safeName, characterMetaPatch);
     }
 
     invalidateCardCacheEntry(safeName);
@@ -1612,14 +1612,14 @@ function buildUniqueAvatarFilename(baseName, extension = '.png') {
 }
 
 /**
- * Creates a new character/scenario card.
+ * Creates a new character card.
  * A PNG avatar buffer (base64) is written into the card metadata when supplied;
  * otherwise the card is stored as a native SillyTavern `.json` card.
  */
 export async function createCharacterCard({
   avatarBase64,
   fields = {},
-  scenarioMeta = null,
+  characterMeta = null,
   asJson = false,
 } = {}) {
   const normalized = normalizeCardData(fields, fields.name || 'character');
@@ -1645,8 +1645,8 @@ export async function createCharacterCard({
   if (Array.isArray(normalized.tags) && normalized.tags.length > 0) {
     await syncTagNamesToAvatar(avatar, normalized.tags);
   }
-  if (scenarioMeta && typeof scenarioMeta === 'object') {
-    await saveScenarioMeta(avatar, scenarioMeta);
+  if (characterMeta && typeof characterMeta === 'object') {
+    await saveCharacterMeta(avatar, characterMeta);
   }
 
   return getFullCharacterCard(avatar);
@@ -1836,13 +1836,13 @@ export async function replaceCharacterCardAvatar(
     }
 
     if (addToGallery) {
-      const added = await addScenarioGalleryPortrait(safeName, {
+      const added = await addCharacterGalleryPortrait(safeName, {
         imageBase64: cleanBase64,
         fileName: `${label || 'portrait'}.png`,
         label: label || 'Portrait',
       });
       if (added?.entry?.id) {
-        await saveScenarioMeta(safeName, { activePortraitId: added.entry.id });
+        await saveCharacterMeta(safeName, { activePortraitId: added.entry.id });
       }
     }
 
@@ -1852,7 +1852,7 @@ export async function replaceCharacterCardAvatar(
 }
 
 /**
- * Switches the card's main PNG portrait to an existing item in `scenarioMeta.avatarGallery` in 1 click.
+ * Switches the card's main PNG portrait to an existing item in `characterMeta.avatarGallery` in 1 click.
  */
 export async function applyGalleryPortraitAsMainAvatar(avatarFilename, portraitId) {
   const safeName = path.basename(String(avatarFilename || ''));
@@ -1867,7 +1867,7 @@ export async function applyGalleryPortraitAsMainAvatar(avatarFilename, portraitI
       throw new Error(`Failed to read existing card metadata: ${safeName}`);
     }
 
-    const stored = readScenarioGalleryPortraitBuffer(safeName, portraitId);
+    const stored = readCharacterGalleryPortraitBuffer(safeName, portraitId);
     if (!stored || !stored.buffer) {
       throw new Error('Gallery portrait file not found on disk');
     }
@@ -1883,7 +1883,7 @@ export async function applyGalleryPortraitAsMainAvatar(avatarFilename, portraitI
       await ensureThumbnailFile('avatar', safeName, { chat: true });
     }
 
-    await saveScenarioMeta(safeName, { activePortraitId: stored.entry.id });
+    await saveCharacterMeta(safeName, { activePortraitId: stored.entry.id });
     invalidateCardCacheEntry(safeName);
     return getFullCharacterCard(safeName);
   });
@@ -2034,7 +2034,7 @@ export async function duplicateCharacterCard(avatarFilename) {
     }
   });
 
-  await duplicateScenarioMeta(safeName, avatar);
+  await duplicateCharacterMeta(safeName, avatar);
 
   invalidateCardCacheEntry(avatar);
   return getFullCharacterCard(avatar);
@@ -2066,7 +2066,7 @@ export async function deleteCharacterCards(
 
       fs.rmSync(fullPath, { force: true });
       invalidateThumbnailCache('avatar', safeName);
-      deleteScenarioMeta(safeName);
+      deleteCharacterMeta(safeName);
 
       if (deleteChats && resolvedChatFolder) {
         const chatsPath = path.join(CHATS_DIR, path.basename(resolvedChatFolder));
@@ -2159,7 +2159,7 @@ export function exportCharacterCardsZip(avatarFilenames = [], format = 'png') {
   }
 
   const dateStamp = new Date().toISOString().slice(0, 10);
-  const zipFileName = `scenarios-${fmt}-${dateStamp}.zip`;
+  const zipFileName = `characters-${fmt}-${dateStamp}.zip`;
   const zipBuffer = buildZipBuffer(zipEntries);
 
   return {

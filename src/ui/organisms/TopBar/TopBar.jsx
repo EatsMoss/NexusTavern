@@ -76,7 +76,7 @@ export function TopBar({
     Array.isArray(participants) && participants.length > 0
       ? participants
       : [
-          { id: 'scenario-fallback', name: fullTitle || 'Scenario', initials: 'SC' },
+          { id: 'character-fallback', name: fullTitle || 'Character', initials: 'CH' },
           { id: 'persona-fallback', name: 'Persona', initials: 'ME' },
         ];
   const backButtonTooltip = fullTitle
@@ -231,8 +231,8 @@ export function TopBar({
           active={rightOpen}
           className={`bb-topbar__book-toggle ${rightOpen ? 'is-open' : ''}`.trim()}
           icon={<Icon name="sliders" size={21} className="bb-topbar__book-icon" />}
-          title="Selected Scenario, Prompts, Media & Plugins Tome"
-          aria-label="Toggle Right Scenario & Prompts Tome"
+          title="Selected Character, Prompts, Media & Plugins Tome"
+          aria-label="Toggle Right Character & Prompts Tome"
           aria-expanded={rightOpen}
           onClick={onToggleRight}
         />

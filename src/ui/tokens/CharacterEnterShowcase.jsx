@@ -6,8 +6,8 @@ import {
   PearlescentShader,
   ChatMessageCard,
   PersonaChip,
-  ScenarioEnterStage,
-  resolveScenarioTimelineDescriptor,
+  CharacterEnterStage,
+  resolveCharacterTimelineDescriptor,
   computePortraitFlightTransform,
 } from '@ui/index.js';
 
@@ -36,7 +36,7 @@ const PERSONA_SWITCH_MODES = [
   { value: 'unchanged', label: 'Same Persona' },
 ];
 
-export function ScenarioEnterShowcase() {
+export function CharacterEnterShowcase() {
   const [timelineMode, setTimelineMode] = useState('branch');
   const [lastSpeaker, setLastSpeaker] = useState('character');
   const [personaSwitchMode, setPersonaSwitchMode] = useState('changed');
@@ -177,7 +177,7 @@ export function ScenarioEnterShowcase() {
     [clearTimers, measureAndFly, personaSwitchMode],
   );
 
-  const descriptor = resolveScenarioTimelineDescriptor({
+  const descriptor = resolveCharacterTimelineDescriptor({
     activeChatFile:
       timelineMode === 'branch'
         ? 'Moonlit Archive - Branch #3.jsonl'
@@ -223,7 +223,7 @@ export function ScenarioEnterShowcase() {
 
   return (
     <FolderCard
-      title="ScenarioEnterStage — Character Selection & Timeline Entry Choreography"
+      title="CharacterEnterStage — Character Selection & Timeline Entry Choreography"
       subtitle="Top soft-surface timeline map + centered 2:3 hero portrait, character name, chat number & branch number"
       icon="sparkles"
       defaultOpen
@@ -321,7 +321,7 @@ export function ScenarioEnterShowcase() {
               </PearlescentShader>
             </div>
 
-            <ScenarioEnterStage
+            <CharacterEnterStage
               ref={heroPortraitRef}
               open={stageState !== 'idle'}
               phase={stageState === 'idle' ? 'entering' : stageState}

@@ -417,7 +417,7 @@ export function IntroCard({
               </OverlayScrollArea>
             ) : (
               <div className="bb-intro-portrait-popover__empty">
-                No alternate scenario portraits uploaded yet.
+                No alternate character portraits uploaded yet.
               </div>
             )}
 

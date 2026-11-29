@@ -96,7 +96,7 @@ export function computeDropSlotBox(dragHover, slotMetrics) {
 export function PinnedSection({
   entries = [],
   filteredEntries = null,
-  entityFilter = 'scenarios',
+  entityFilter = 'characters',
   isSplitMode = false,
   onResetFilters,
   showHeader = false,
@@ -166,7 +166,7 @@ export function PinnedSection({
     if (isSplitMode && entityFilter === 'groups' && !entries.some((e) => e.card?.isGroup || (e.items || []).some((m) => m?.isGroup))) {
       return {
         title: 'No starred groups yet',
-        desc: 'Star any group scenario via its ★ badge, ⋮ menu, or by dragging it here.',
+        desc: 'Star any group chat via its ★ badge, ⋮ menu, or by dragging it here.',
         canReset: false,
       };
     }

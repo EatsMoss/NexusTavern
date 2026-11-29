@@ -132,7 +132,7 @@ function serializePromptDraftSnapshot(mode, draft) {
 
 /**
  * PromptEditorSheet — Full-height M3 Sheet organism for editing a prompt block
- * or an XML prompt group in the central workspace column (matching Selected Scenario Expand).
+ * or an XML prompt group in the central workspace column (matching Selected Character Expand).
  */
 export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
   {
@@ -846,7 +846,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
             <div className="bb-pm-sheet__marker-title">Dynamic System Marker</div>
             <div className="bb-pm-sheet__marker-desc">
               This block is a positional placeholder (<code>{draft.identifier}</code>) whose
-              content is dynamically populated from your active scenario, persona, world info,
+              content is dynamically populated from your active character, persona, world info,
               or chat history at generation time. You can customize its display title and icon
               above, or drag it in Prompt Manager to control where it appears in the context.
             </div>

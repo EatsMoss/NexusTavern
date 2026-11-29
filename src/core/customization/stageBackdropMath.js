@@ -246,7 +246,7 @@ export function listBoundCharactersForBackground(bindingsMap, backgroundFileName
 
 export function resolveEffectiveBackdropState(
   config = {},
-  { activeScenarioAvatar = '', availableFileSet = null } = {},
+  { activeCharacterAvatar = '', availableFileSet = null } = {},
 ) {
   const configuredMode = BACKDROP_MODES.includes(config.backdropMode)
     ? config.backdropMode
@@ -259,19 +259,19 @@ export function resolveEffectiveBackdropState(
       imageFile: '',
       imageUrl: '',
       isGif: false,
-      isScenarioBound: false,
-      boundScenarioAvatar: '',
+      isCharacterBound: false,
+      boundCharacterAvatar: '',
       framing: { ...DEFAULT_BACKDROP_FRAMING },
     };
   }
 
-  const safeScenario = sanitizeBackgroundFileName(activeScenarioAvatar);
+  const safeCharacter = sanitizeBackgroundFileName(activeCharacterAvatar);
   const bindings =
     config.bgCharacterBindings && typeof config.bgCharacterBindings === 'object'
       ? config.bgCharacterBindings
       : {};
 
-  const candidateBoundFile = safeScenario ? sanitizeBackgroundFileName(bindings[safeScenario]) : '';
+  const candidateBoundFile = safeCharacter ? sanitizeBackgroundFileName(bindings[safeCharacter]) : '';
   const boundExists =
     Boolean(candidateBoundFile) &&
     (!availableFileSet || availableFileSet.size === 0 || availableFileSet.has(candidateBoundFile));
@@ -284,8 +284,8 @@ export function resolveEffectiveBackdropState(
       imageFile: candidateBoundFile,
       imageUrl: buildBackgroundPublicUrl(candidateBoundFile),
       isGif: isGifFileName(candidateBoundFile),
-      isScenarioBound: true,
-      boundScenarioAvatar: safeScenario,
+      isCharacterBound: true,
+      boundCharacterAvatar: safeCharacter,
       framing,
     };
   }
@@ -303,8 +303,8 @@ export function resolveEffectiveBackdropState(
     imageFile: activeFile,
     imageUrl: activeFile ? buildBackgroundPublicUrl(activeFile) : '',
     isGif: isGifFileName(activeFile),
-    isScenarioBound: false,
-    boundScenarioAvatar: '',
+    isCharacterBound: false,
+    boundCharacterAvatar: '',
     framing,
   };
 }

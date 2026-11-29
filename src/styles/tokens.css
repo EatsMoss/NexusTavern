@@ -332,7 +332,7 @@
 
   /* Chat reading column — the single source of truth for the message stream,
      composer and top bar width. Any surface that must align with the chat
-     (e.g. the expanded scenario sheet) reads these instead of hard-coding px. */
+     (e.g. the expanded character sheet) reads these instead of hard-coding px. */
   --bb-chat-column-gutter: 18px;
   --bb-chat-column-max: 784px;
   --bb-chat-column-width: calc(100% - var(--bb-chat-column-gutter) * 2);

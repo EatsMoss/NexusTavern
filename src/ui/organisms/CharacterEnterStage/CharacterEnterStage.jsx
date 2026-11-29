@@ -2,19 +2,19 @@ import React, { forwardRef } from 'react';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
 import { TimelineEnterVisual } from '../../atoms/TimelineEnterVisual/TimelineEnterVisual.jsx';
 import {
-  resolveScenarioTimelineDescriptor,
+  resolveCharacterTimelineDescriptor,
   computePortraitFlightTransform,
-} from './scenarioEnterMath.js';
-import './ScenarioEnterStage.css';
+} from './characterEnterMath.js';
+import './CharacterEnterStage.css';
 
-export { resolveScenarioTimelineDescriptor, computePortraitFlightTransform };
+export { resolveCharacterTimelineDescriptor, computePortraitFlightTransform };
 
 const RESTING_MOVER_STYLE = {
   transform: 'translate3d(0px, 0px, 0px) scale(1)',
   borderRadius: '12px',
 };
 
-export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
+export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
   {
     open = false,
     phase = 'entering', // 'entering' | 'arming' | 'flying' | 'reveal-underneath' | 'settling' | 'fading' | 'lingering' | 'lingering-out'
@@ -67,8 +67,8 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
   return (
     <div
       className={[
-        'bb-scenario-enter',
-        inline ? 'bb-scenario-enter--inline' : '',
+        'bb-char-enter',
+        inline ? 'bb-char-enter--inline' : '',
         isFlying ? 'is-flying' : '',
         isSettling ? 'is-settling' : '',
         isFading ? 'is-fading' : '',
@@ -82,10 +82,10 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
       aria-live="polite"
       aria-label={`Opening ${characterName}`}
     >
-      <div className="bb-scenario-enter__backdrop" aria-hidden="true" />
+      <div className="bb-char-enter__backdrop" aria-hidden="true" />
 
-      <div key={`top-${replayKey}`} className="bb-scenario-enter__top-track" aria-hidden="true">
-        <div className="bb-scenario-enter__top-pill">
+      <div key={`top-${replayKey}`} className="bb-char-enter__top-track" aria-hidden="true">
+        <div className="bb-char-enter__top-pill">
           <TimelineEnterVisual
             frameless
             chats={timelineChats}
@@ -98,14 +98,14 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
       </div>
 
       {!isLingering && (
-        <div key={`center-${replayKey}`} className="bb-scenario-enter__center">
-          <div className="bb-scenario-enter__portrait-slot">
-            <div className="bb-scenario-enter__halo" aria-hidden="true" />
+        <div key={`center-${replayKey}`} className="bb-char-enter__center">
+          <div className="bb-char-enter__portrait-slot">
+            <div className="bb-char-enter__halo" aria-hidden="true" />
 
             <div
               ref={portraitRef}
               className={[
-                'bb-scenario-enter__mover',
+                'bb-char-enter__mover',
                 isArming || isFlying ? 'is-armed' : '',
                 isFlying ? 'is-flying' : '',
                 isSettling ? 'is-settling' : '',
@@ -120,15 +120,15 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
                 onFlightTransitionEnd?.();
               }}
             >
-              <div className="bb-scenario-enter__portrait">
-                <div className="bb-scenario-enter__layer bb-scenario-enter__layer--character">
+              <div className="bb-char-enter__portrait">
+                <div className="bb-char-enter__layer bb-char-enter__layer--character">
                   <SafeImage
                     src={characterAvatarUrl}
                     alt={characterName}
                     loading="eager"
-                    className="bb-scenario-enter__img"
+                    className="bb-char-enter__img"
                     fallback={
-                      <span className="bb-scenario-enter__initials">
+                      <span className="bb-char-enter__initials">
                         {characterInitials || 'CH'}
                       </span>
                     }
@@ -137,16 +137,16 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
 
                 {crossfadeToPersona && (
                   <div
-                    className="bb-scenario-enter__layer bb-scenario-enter__layer--persona"
+                    className="bb-char-enter__layer bb-char-enter__layer--persona"
                     aria-hidden="true"
                   >
                     <SafeImage
                       src={personaAvatarUrl}
                       alt={personaName}
                       loading="eager"
-                      className="bb-scenario-enter__img"
+                      className="bb-char-enter__img"
                       fallback={
-                        <span className="bb-scenario-enter__initials">
+                        <span className="bb-char-enter__initials">
                           {personaInitials || 'US'}
                         </span>
                       }
@@ -157,21 +157,21 @@ export const ScenarioEnterStage = forwardRef(function ScenarioEnterStage(
             </div>
           </div>
 
-          <div className="bb-scenario-enter__meta">
-            <div className="bb-scenario-enter__name">{characterName}</div>
+          <div className="bb-char-enter__meta">
+            <div className="bb-char-enter__name">{characterName}</div>
 
             {(chatLabel || branchLabel) && (
-              <div className="bb-scenario-enter__numbers">
+              <div className="bb-char-enter__numbers">
                 {chatLabel && (
-                  <span className="bb-scenario-enter__number-item">{chatLabel}</span>
+                  <span className="bb-char-enter__number-item">{chatLabel}</span>
                 )}
                 {chatLabel && branchLabel && (
-                  <span className="bb-scenario-enter__number-sep" aria-hidden="true">
+                  <span className="bb-char-enter__number-sep" aria-hidden="true">
                     ·
                   </span>
                 )}
                 {branchLabel && (
-                  <span className="bb-scenario-enter__number-item bb-scenario-enter__number-item--accent">
+                  <span className="bb-char-enter__number-item bb-char-enter__number-item--accent">
                     {branchLabel}
                   </span>
                 )}

@@ -80,7 +80,7 @@ export function PinnedLayout({
     (item) => [
       {
         id: 'open',
-        label: 'Selected Scenario',
+        label: 'Selected Character',
         icon: 'bookOpen',
         hidden: !onOpenSelected,
         onClick: () => {

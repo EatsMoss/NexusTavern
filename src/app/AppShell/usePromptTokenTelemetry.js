@@ -8,11 +8,11 @@ import {
 
 /**
  * Computes live prompt token telemetry (`chatHistoryTokenBreakdown` +
- * `promptTokenContext`) across the active scenario card, persona, visible/older
+ * `promptTokenContext`) across the active character card, persona, visible/older
  * chat window, active prompt-scoped regex scripts, and Message Recap plugin.
  */
 export function usePromptTokenTelemetry({
-  hasActiveScenario,
+  hasActiveCharacter,
   committedChatCardId,
   selectedCardId,
   activeChatFile = '',
@@ -32,14 +32,14 @@ export function usePromptTokenTelemetry({
     return [
       ...(regexWorkspace.globalScripts || []),
       ...(regexWorkspace.presetScripts || []),
-      ...(hasActiveScenario ? regexWorkspace.cardScripts || [] : []),
+      ...(hasActiveCharacter ? regexWorkspace.cardScripts || [] : []),
     ];
   }, [
     regexWorkspace.masterEnabled,
     regexWorkspace.globalScripts,
     regexWorkspace.presetScripts,
     regexWorkspace.cardScripts,
-    hasActiveScenario,
+    hasActiveCharacter,
   ]);
 
   const compressionSignature = useMemo(() => {
@@ -70,7 +70,7 @@ export function usePromptTokenTelemetry({
 
     if (
       !sigChanged ||
-      !hasActiveScenario ||
+      !hasActiveCharacter ||
       !selectedCardId ||
       isDemoCardId(selectedCardId) ||
       committedChatCardId !== selectedCardId ||
@@ -107,7 +107,7 @@ export function usePromptTokenTelemetry({
     };
   }, [
     compressionSignature,
-    hasActiveScenario,
+    hasActiveCharacter,
     selectedCardId,
     committedChatCardId,
     activeChatFile,
@@ -120,7 +120,7 @@ export function usePromptTokenTelemetry({
     const resolvedCharName = activeCardFull?.name || activeCharacter?.name || 'Character';
     const resolvedUserName = personaName || 'User';
     const nameCtx = { charName: resolvedCharName, userName: resolvedUserName };
-    if (hasActiveScenario && committedChatCardId === selectedCardId) {
+    if (hasActiveCharacter && committedChatCardId === selectedCardId) {
       const matchedOverride =
         olderOverride && olderOverride.scopeKey === windowScopeKey ? olderOverride : null;
       const olderActive = chatMetaStats.hasMoreOlder
@@ -149,7 +149,7 @@ export function usePromptTokenTelemetry({
         savedTokens: Math.max(0, rawTokens - activeTokens),
       };
     }
-    if (hasActiveScenario && activeCardFull?.first_mes) {
+    if (hasActiveCharacter && activeCardFull?.first_mes) {
       return estimateHistorySliceTokenBreakdown(
         [{ isUser: false, text: activeCardFull.first_mes }],
         nameCtx,
@@ -161,7 +161,7 @@ export function usePromptTokenTelemetry({
     }
     return { activeTokens: 0, rawTokens: 0, savedTokens: 0 };
   }, [
-    hasActiveScenario,
+    hasActiveCharacter,
     committedChatCardId,
     selectedCardId,
     chatMetaStats.hasMoreOlder,
@@ -188,7 +188,7 @@ export function usePromptTokenTelemetry({
   );
 
   const latestReplyCacheMeta = useMemo(() => {
-    if (!hasActiveScenario || committedChatCardId !== selectedCardId || !Array.isArray(messages)) {
+    if (!hasActiveCharacter || committedChatCardId !== selectedCardId || !Array.isArray(messages)) {
       return null;
     }
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -202,7 +202,7 @@ export function usePromptTokenTelemetry({
       }
     }
     return null;
-  }, [hasActiveScenario, committedChatCardId, selectedCardId, messages]);
+  }, [hasActiveCharacter, committedChatCardId, selectedCardId, messages]);
 
   const promptCacheInfo = useMemo(
     () => ({

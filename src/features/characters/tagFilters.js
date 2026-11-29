@@ -72,7 +72,7 @@ export function matchesTagChips(entityTagIds = [], chipState = {}) {
 export function matchesTextQuery(card, query = '', tagNameById = null) {
   if (!query || !String(query).trim()) return true;
   if (matchesSearch(card?.name || '', query)) return true;
-  if (matchesSearch(card?.subtitle || card?.scenarioMeta?.subtitle || '', query)) return true;
+  if (matchesSearch(card?.subtitle || card?.characterMeta?.subtitle || '', query)) return true;
   if ((card?.tags || []).some((tag) => matchesSearch(tag, query))) return true;
   if (tagNameById && Array.isArray(card?.tagIds)) {
     const matchedById = card.tagIds.some((tid) => {
@@ -110,7 +110,7 @@ export function filterCards(cards = [], { query = '', chipState = {}, tagNameByI
 /**
  * Filters Pinned entries (`item`, `folder`, `tag-folder`) using the exact same
  * free-text search (`matchesTextQuery`), OR/AND/NOT tag chips (`chipState`), and
- * top category filter (`scenarios` / `groups` / `tags` when `isSplitMode` is active).
+ * top category filter (`characters` / `groups` / `tags` when `isSplitMode` is active).
  *
  * Returns the original `entries` reference in O(1) when no filter is active.
  */
@@ -119,7 +119,7 @@ export function filterPinnedEntries(
   {
     query = '',
     chipState = {},
-    entityFilter = 'scenarios',
+    entityFilter = 'characters',
     isSplitMode = false,
     tagNameById = null,
   } = {},

@@ -37,7 +37,7 @@ export function CharacterGalleryHeaderActions({
   } = gallery || {};
 
   const isPinnedMode = !isSplitMode && entityFilter === 'pinned';
-  const supportsListMode = entityFilter === 'scenarios' || entityFilter === 'groups';
+  const supportsListMode = entityFilter === 'characters' || entityFilter === 'groups';
   const isListMode = layoutMode === 'list' && supportsListMode;
 
   return (
@@ -224,7 +224,7 @@ export function CharacterGallery({
   } = gallery;
 
   const isPinnedMode = !isSplitMode && entityFilter === 'pinned';
-  const supportsListMode = entityFilter === 'scenarios' || entityFilter === 'groups';
+  const supportsListMode = entityFilter === 'characters' || entityFilter === 'groups';
   const isListMode = layoutMode === 'list' && supportsListMode;
 
   const gridStyle = externalGridStyle || galleryGridStyle;
@@ -359,7 +359,7 @@ export function CharacterGallery({
   });
 
   const slicedCards = useMemo(
-    () => (entityFilter === 'scenarios' ? visibleCards.slice(windowStart, windowEnd) : []),
+    () => (entityFilter === 'characters' ? visibleCards.slice(windowStart, windowEnd) : []),
     [entityFilter, visibleCards, windowStart, windowEnd],
   );
 
@@ -465,7 +465,7 @@ export function CharacterGallery({
             variant="linear"
             size="sm"
             overlay="top"
-            ariaLabel="Updating scenario gallery"
+            ariaLabel="Updating character gallery"
           />
         )}
         {isPinnedMode ? (
@@ -556,11 +556,11 @@ export function CharacterGallery({
           {visibleGroups.length === 0 && !loading && (
             <EmptyState
               icon="users"
-              title={groups.length === 0 ? 'No group scenarios yet' : 'No matching groups'}
+              title={groups.length === 0 ? 'No group chats yet' : 'No matching groups'}
               description={
                 groups.length === 0
-                  ? 'Combine multiple characters into a shared group scenario.'
-                  : 'No group scenarios match the current search and tag filters.'
+                  ? 'Combine multiple characters into a shared group chat.'
+                  : 'No groups match the current search and tag filters.'
               }
               actions={
                 groups.length === 0 ? (

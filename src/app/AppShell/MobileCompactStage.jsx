@@ -22,7 +22,7 @@ export function useMobileCompactChrome({
   leftTomeSharedProps,
   rightTomeSharedProps,
   centerSheetsSharedProps,
-  scenario,
+  characterWs,
   personasWs,
   apiHub,
   presets,
@@ -82,7 +82,7 @@ export function useMobileCompactChrome({
       onOpenChatBranches={openChatBranchesSheet}
       onOpenPersonaPicker={handleOpenPersonaPicker}
       onNavigateMobileTab={navigateMobileTab}
-      scenario={scenario}
+      characterWs={characterWs}
       personasWs={personasWs}
       chat={chat}
       consoleOpen={consoleOpen}
@@ -93,9 +93,9 @@ export function useMobileCompactChrome({
 
   const personaName = personasWs.activePersonaObj?.name || personasWs.personaName || 'User';
   const personasCount = Array.isArray(personasWs.personas) ? personasWs.personas.length : 0;
-  const cardsCount = Array.isArray(scenario.cards) ? scenario.cards.length : 0;
+  const cardsCount = Array.isArray(characterWs.cards) ? characterWs.cards.length : 0;
   const chatsCount =
-    chat.committedChatCardId === scenario.selectedCardId || !chat.loadingCardAndChats
+    chat.committedChatCardId === characterWs.selectedCardId || !chat.loadingCardAndChats
       ? (chat.timelineChats?.length || chat.chatFiles?.length || 0)
       : 0;
   const tunnelActive = Boolean(serverStatus?.tunnel?.active);
@@ -130,14 +130,14 @@ export function useMobileCompactChrome({
           {
             id: 'chat',
             label: 'Active Chat',
-            subtitle: scenario.hasActiveScenario ? scenario.activeCharacter.name : '',
+            subtitle: characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : '',
             icon: 'comments',
             dot: Boolean(chat.isGenerating),
             dotTone: 'live',
           },
           {
-            id: 'scenarios',
-            label: 'Scenarios',
+            id: 'characters',
+            label: 'Characters',
             icon: 'addressCard',
             badge: cardsCount > 0 ? cardsCount : null,
           },
@@ -149,9 +149,9 @@ export function useMobileCompactChrome({
           },
           {
             id: 'card',
-            label: 'Scenario Card',
+            label: 'Character Card',
             icon: 'bookOpen',
-            dot: Boolean(scenario.isActiveCardDirty),
+            dot: Boolean(characterWs.isActiveCardDirty),
             dotTone: 'warning',
           },
           {
@@ -231,9 +231,9 @@ export function useMobileCompactChrome({
       },
     ],
     [
-      scenario.hasActiveScenario,
-      scenario.activeCharacter?.name,
-      scenario.isActiveCardDirty,
+      characterWs.hasActiveCharacter,
+      characterWs.activeCharacter?.name,
+      characterWs.isActiveCardDirty,
       chat.isGenerating,
       cardsCount,
       chatsCount,
@@ -304,7 +304,7 @@ export function useMobileCompactChrome({
         sheetExpanded={false}
       />
     );
-  } else if (mobileTab === 'scenarios') {
+  } else if (mobileTab === 'characters') {
     activeScreenNode = (
       <div className="bb-mobile-pane">
         <LeftTomeContent {...leftTomeSharedProps} leftTab="characters" />
@@ -392,7 +392,7 @@ export function useMobileCompactChrome({
       <MobileChatBranchesSheet
         open={chatBranchesOpen}
         onClose={closeChatBranchesSheet}
-        scenario={scenario}
+        characterWs={characterWs}
         personasWs={personasWs}
         chat={chat}
         timelinesOpen={timelinesOpen}
@@ -405,9 +405,9 @@ export function useMobileCompactChrome({
         activePersonaAvatar={personasWs.activePersonaAvatar}
         personaName={personaName}
         personaAvatarUrl={personasWs.activePersonaAvatarUrl}
-        cards={scenario.cards}
-        groups={scenario.groups}
-        activeCharacter={scenario.activeCharacter}
+        cards={characterWs.cards}
+        groups={characterWs.groups}
+        activeCharacter={characterWs.activeCharacter}
         hasUserMessages={chat.effectiveHasUserMessages}
         userMessageCount={chat.effectiveUserMessageCount}
         disabled={chat.isGenerating}

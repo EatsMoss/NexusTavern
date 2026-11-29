@@ -689,7 +689,7 @@ export async function createNewCharacterChat(avatarOrFolder, options = {}) {
   const rawIdx = Math.max(0, Number(greetingIndex) || 0);
   const resolvedPortraitUrl =
     (typeof introPortraitUrl === 'string' && introPortraitUrl.trim()) ||
-    card?.scenarioMeta?.introsMeta?.[rawIdx]?.portraitUrl ||
+    card?.characterMeta?.introsMeta?.[rawIdx]?.portraitUrl ||
     null;
 
   const header = {
@@ -702,7 +702,7 @@ export async function createNewCharacterChat(avatarOrFolder, options = {}) {
       tainted: false,
       timedWorldInfo: { sticky: {}, cooldown: {} },
       integrity: crypto.randomUUID(),
-      ...(resolvedPortraitUrl ? { scenario_portrait_url: resolvedPortraitUrl } : {}),
+      ...(resolvedPortraitUrl ? { character_portrait_url: resolvedPortraitUrl } : {}),
     },
     user_name: userName,
     character_name: characterName,

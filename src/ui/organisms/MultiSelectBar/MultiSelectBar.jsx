@@ -7,7 +7,7 @@ import './MultiSelectBar.css';
 /**
  * NexusTavern M3 Contextual Multi-Select Floating Action Bar (`MultiSelectBar`).
  *
- * Reusable across Scenarios, Personas, and Backgrounds galleries.
+ * Reusable across Characters, Personas, and Backgrounds galleries.
  * Floats at the bottom of a tome/container with Material You elevation-3 surface
  * styling, a status & quick-selection header row, an optional floating popover
  * slot right above the bar, and an icon+label action dock row.

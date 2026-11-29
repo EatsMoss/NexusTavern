@@ -9,7 +9,7 @@ import './WelcomeModal.css';
 
 /**
  * WelcomeModal — Pure M3 Solid Sheet quick-start dialog shown on a clean
- * NexusTavern launch (0 scenarios & 0 personas).
+ * NexusTavern launch (0 characters & 0 personas).
  */
 export function WelcomeModal({
   open = false,

@@ -351,7 +351,7 @@ export function SystemSection({
           {show('sys-autoload-chat') && (
             <SettingsCard
               title="Auto-Load Last Chat on Startup"
-              description="Automatically reopen your most recent scenario and branch"
+              description="Automatically reopen your most recent character and branch"
               checked={Boolean(ai.autoLoadLastChat)}
               onToggle={(autoLoadLastChat) => patchAi({ autoLoadLastChat })}
             />

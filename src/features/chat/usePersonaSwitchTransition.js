@@ -11,7 +11,7 @@ const INLINE_COLLAPSE_MS = 320;
 
 /**
  * Coordinates the inline composer `PersonaChip` switch choreography with
- * `ScenarioEnterStage` and chat window loading so the M3 tonal capsule expansion
+ * `CharacterEnterStage` and chat window loading so the M3 tonal capsule expansion
  * fires right after the character / chat entry animation finishes, holds cleanly,
  * and smoothly collapses back into the resting chip.
  */
@@ -26,7 +26,7 @@ export function usePersonaSwitchTransition({
   bootSplashActive = false,
   enterStageOpen = false,
   enterStagePhase = 'idle',
-  switchingScenario = false,
+  switchingCharacter = false,
   loadingChat = false,
   timelinesOpen = false,
 }) {
@@ -43,7 +43,7 @@ export function usePersonaSwitchTransition({
     !bootSettledRef.current &&
     !loadingCards &&
     !bootSplashActive &&
-    !switchingScenario &&
+    !switchingCharacter &&
     !loadingChat &&
     Boolean(activePersonaAvatar)
   ) {
@@ -54,7 +54,7 @@ export function usePersonaSwitchTransition({
   const entryGateOpen = !isEntryChoreographyBlocking({
     enterStageOpen,
     enterStagePhase,
-    switchingScenario,
+    switchingCharacter,
     loadingChat,
     timelinesOpen,
   });

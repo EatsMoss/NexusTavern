@@ -235,7 +235,7 @@ export function inspectDeadEndCandidates(
     if (activeChatFile && node.fileName === activeChatFile) continue;
     if (scopeLower && String(node.rootFile || '').toLowerCase() !== scopeLower) continue;
 
-    // Never classify the sole root chat of a single-chat scenario if it is the only chat?
+    // Never classify the sole root chat of a single-chat character if it is the only chat?
     // Even standalone abandoned 0-reply chats can be cleaned if old & untouched, EXCEPT activeChatFile (already excluded above).
     const totalMessages = Math.max(0, Number(node.messageCount ?? 0));
     let newMessagesCount;

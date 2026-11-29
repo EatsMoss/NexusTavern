@@ -49,7 +49,7 @@ test('promptCompilationRules & personaDescription compilation', async (t) => {
       },
       {
         identifier: 'charDescription',
-        name: 'Scenario Card',
+        name: 'Character Card',
         role: 'system',
         marker: true,
         enabled: true,

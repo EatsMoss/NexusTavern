@@ -672,7 +672,7 @@
   }
 }
 
-/* --- 5. Empty Workspace / No Scenario Open State (M3 Solid Card) --- */
+/* --- 5. Empty Workspace / No Character Open State (M3 Solid Card) --- */
 .bb-chat-viewport__empty-stage {
   margin: auto;
   width: min(440px, 100%);
@@ -734,7 +734,7 @@
 }
 
 /* Keep the static last-message portrait hidden and pinned at its resting origin
-   while `ScenarioEnterStage` measures & flies the hero portrait into the slot,
+   while `CharacterEnterStage` measures & flies the hero portrait into the slot,
    preventing double-rendering or mid-cycle `bb-avatar-float` offset jumps. */
 .bb-chat-viewport__slot--last.is-portrait-flight-target-hidden .bb-chat-msg-card__avatar,
 .bb-chat-viewport__slot--last.is-portrait-flight-target-hidden .bb-chat-msg-card__inline-avatar {

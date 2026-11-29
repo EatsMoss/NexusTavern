@@ -8,7 +8,7 @@ import {
   NEXUS_HIGH_FIRST_INTRO_TITLE,
   buildNexusAssistantCardPngBuffer,
   buildNexusHighCardPngBuffer,
-  buildNexusHighScenarioMeta,
+  buildNexusHighCharacterMeta,
 } from '../server/defaults/defaultCards.js';
 import { isPngBuffer, readCardFromPngBuffer } from '../server/services/pngCardCodec.js';
 
@@ -44,7 +44,7 @@ test('defaultCards — Nexus Assistant & Nexus High PNG Spec v2/v3 cards', async
     assert.ok(parsed.first_mes.toLowerCase().includes('entrance ceremony'));
     assert.ok(parsed.first_mes.toLowerCase().includes('tomato juice'));
 
-    const meta = buildNexusHighScenarioMeta();
+    const meta = buildNexusHighCharacterMeta();
     assert.equal(meta.avatar, DEFAULT_RP_CARD_AVATAR);
     assert.equal(meta.introsMeta[0]?.title, NEXUS_HIGH_FIRST_INTRO_TITLE);
 

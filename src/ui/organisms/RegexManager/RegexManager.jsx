@@ -51,7 +51,7 @@ function formatRuleSummary(script) {
 }
 
 /**
- * RegexManager — Reusable Pure M3 Organism for managing Global, Scenario (Card),
+ * RegexManager — Reusable Pure M3 Organism for managing Global, Character (Card),
  * and Preset Regex pipelines with folders, Drag & Drop order, bulk actions,
  * SillyTavern JSON import/export, and integrated Live Debugger modal.
  */
@@ -63,8 +63,8 @@ export function RegexManager({
   globalScripts = [],
   cardScripts = [],
   presetScripts = [],
-  hasActiveScenario = false,
-  scenarioName = '',
+  hasActiveCharacter = false,
+  characterName = '',
   presetName = '',
   userName = 'User',
   sampleSeedText = '',
@@ -122,18 +122,18 @@ export function RegexManager({
     if (!masterEnabled) return 0;
     const g = globalScripts.filter((s) => !s.disabled).length;
     const p = presetScripts.filter((s) => !s.disabled).length;
-    const c = hasActiveScenario ? cardScripts.filter((s) => !s.disabled).length : 0;
+    const c = hasActiveCharacter ? cardScripts.filter((s) => !s.disabled).length : 0;
     return g + p + c;
-  }, [masterEnabled, globalScripts, presetScripts, cardScripts, hasActiveScenario]);
+  }, [masterEnabled, globalScripts, presetScripts, cardScripts, hasActiveCharacter]);
 
   const scopeLockedReason =
-    activeScope === 'card' && !hasActiveScenario
-      ? 'Select a scenario card first to manage scenario-specific rules.'
+    activeScope === 'card' && !hasActiveCharacter
+      ? 'Select a character card first to manage character-specific rules.'
       : '';
 
   const scopeLabel =
     activeScope === 'card'
-      ? `Scenario · ${scenarioName || 'None'}`
+      ? `Character · ${characterName || 'None'}`
       : activeScope === 'preset'
         ? `Preset · ${presetName || 'Default'}`
         : 'Global Rules';
@@ -147,7 +147,7 @@ export function RegexManager({
       },
       {
         value: 'card',
-        label: scenarioName ? `Scenario · ${scenarioName}` : 'Scenario Rules',
+        label: characterName ? `Character · ${characterName}` : 'Character Rules',
         meta: `${cardScripts.length}`,
       },
       {
@@ -156,7 +156,7 @@ export function RegexManager({
         meta: `${presetScripts.length}`,
       },
     ],
-    [globalScripts.length, cardScripts.length, presetScripts.length, scenarioName, presetName],
+    [globalScripts.length, cardScripts.length, presetScripts.length, characterName, presetName],
   );
 
   const qLower = searchQuery.trim().toLowerCase();
@@ -385,7 +385,7 @@ export function RegexManager({
     const otherScopes = [
       activeScope !== 'global' && { scope: 'global', label: 'Global' },
       activeScope !== 'card' &&
-        hasActiveScenario && { scope: 'card', label: scenarioName ? `Scenario (${scenarioName})` : 'Scenario' },
+        hasActiveCharacter && { scope: 'card', label: characterName ? `Character (${characterName})` : 'Character' },
       activeScope !== 'preset' && {
         scope: 'preset',
         label: `Preset (${presetName || 'Default'})`,
@@ -630,7 +630,7 @@ export function RegexManager({
     >
       <PanelScreenHeader
         title="Regex Studio"
-        subtitle="Global, scenario & preset regex pipeline"
+        subtitle="Global, character & preset regex pipeline"
         icon="regex"
         backLabel={backLabel}
         onBack={onBack}
@@ -639,7 +639,7 @@ export function RegexManager({
             variant={masterEnabled ? 'tonal' : 'neutral'}
             size="sm"
             mono
-            title="Active rules across Global, Scenario & Preset"
+            title="Active rules across Global, Character & Preset"
           >
             {activeTotalStackCount}
           </Badge>
@@ -745,7 +745,7 @@ export function RegexManager({
         <EmptyState
           compact
           icon="addressCard"
-          title="No scenario card selected"
+          title="No character card selected"
           description={scopeLockedReason}
         />
       ) : (
@@ -961,7 +961,7 @@ export function RegexManager({
         script={editorTarget?.script || null}
         isNew={Boolean(editorTarget?.isNew)}
         scopeLabel={scopeLabel}
-        charName={scenarioName || 'Character'}
+        charName={characterName || 'Character'}
         userName={userName}
         sampleSeedText={sampleSeedText}
         onClose={() => setEditorTarget(null)}

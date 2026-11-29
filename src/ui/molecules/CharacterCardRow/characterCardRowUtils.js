@@ -35,7 +35,7 @@ export function resolveCharacterRowSnippet(item, { userName = 'User' } = {}) {
   if (item.isGroup) {
     const membersCount = Number(item.memberCount ?? item.members?.length ?? 0);
     return {
-      text: membersCount > 0 ? `Group scenario • ${membersCount} members` : 'Group scenario',
+      text: membersCount > 0 ? `Group chat • ${membersCount} members` : 'Group chat',
       isIntro: false,
     };
   }

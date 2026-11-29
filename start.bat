@@ -93,10 +93,36 @@ if "%NEED_BUILD%"=="1" (
 :: 5. Automatically free port 8088 if left open from a previous session
 set "APP_PORT=%NEXUSTAVERN_SERVER_PORT%"
 if not defined APP_PORT set "APP_PORT=8088"
-for /f "tokens=5" %%a in ('netstat -aon ^| findstr /C:":%APP_PORT% " ^| findstr "LISTENING"') do (
-  if not "%%a"=="0" taskkill /F /PID %%a >nul 2>&1
+set "PORT_WAS_BUSY=0"
+for /f "tokens=5" %%a in ('netstat -aon ^| findstr /R /C:":%APP_PORT% .*LISTENING"') do (
+  if not "%%a"=="0" (
+    set "PORT_WAS_BUSY=1"
+    taskkill /F /PID %%a >nul 2>&1
+  )
+)
+
+if "%PORT_WAS_BUSY%"=="1" (
+  timeout /t 1 /nobreak >nul 2>&1
+  set "BLOCKING_PID="
+  for /f "tokens=5" %%a in ('netstat -aon ^| findstr /R /C:":%APP_PORT% .*LISTENING"') do (
+    if not "%%a"=="0" set "BLOCKING_PID=%%a"
+  )
+  if defined BLOCKING_PID (
+    echo [ERROR] Port %APP_PORT% is already in use ^(PID %BLOCKING_PID%^) and could not be freed/restarted.
+    echo Close the application occupying port %APP_PORT% ^(or run as Administrator^),
+    echo or set NEXUSTAVERN_SERVER_PORT to another port before launching.
+    echo.
+    pause
+    exit /b 1
+  )
 )
 
 :: 6. Start NexusTavern standalone server & open browser
 call npm.cmd start
+if errorlevel 1 (
+  echo.
+  echo [ERROR] NexusTavern server exited with an error. See details above.
+  pause
+  exit /b 1
+)
 pause

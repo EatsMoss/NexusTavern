@@ -70,7 +70,7 @@ export function TimelineBranchList({
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [lastClick, setLastClick] = useState({ fileName: null, selected: true });
   const [deleteConfirm, setDeleteConfirm] = useState(null); // { files: string[], timelineTitle?: string } | null
-  const [deleteAllConfirm, setDeleteAllConfirm] = useState(null); // { deleteScenario: boolean } | null
+  const [deleteAllConfirm, setDeleteAllConfirm] = useState(null); // { deleteCharacter: boolean } | null
   const [deleting, setDeleting] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
   const measuredGroupHeightsRef = useRef(new Map());
@@ -495,7 +495,7 @@ export function TimelineBranchList({
     if (!deleteAllConfirm || !onDeleteAllChats || deletingAll) return;
     setDeletingAll(true);
     try {
-      await onDeleteAllChats({ deleteScenario: Boolean(deleteAllConfirm.deleteScenario) });
+      await onDeleteAllChats({ deleteCharacter: Boolean(deleteAllConfirm.deleteCharacter) });
       setMultiSelectActive(false);
       setSelectedFiles([]);
       setDeleteAllConfirm(null);
@@ -555,13 +555,13 @@ export function TimelineBranchList({
         label:
           totalChatFilesCount > 0
             ? `Delete All Chats (${totalChatFilesCount})`
-            : 'Delete Scenario',
+            : 'Delete Character',
         icon: 'trash',
         danger: true,
         disabled: Boolean(busyBulkAction || loadingChat),
         hidden: !onDeleteAllChats,
         onClick: () =>
-          setDeleteAllConfirm({ deleteScenario: totalChatFilesCount === 0 }),
+          setDeleteAllConfirm({ deleteCharacter: totalChatFilesCount === 0 }),
       },
     ],
     [
@@ -688,8 +688,8 @@ export function TimelineBranchList({
           ) : isDemoCard ? (
             <EmptyState
               icon="addressCard"
-              title="No scenario selected"
-              description="Select a scenario card in Characters to view its timelines."
+              title="No character selected"
+              description="Select a character card in Characters to view its timelines."
             />
           ) : visibleGroups.length === 0 ? (
             <EmptyState
@@ -884,9 +884,9 @@ export function TimelineBranchList({
         onClose={() => !deletingAll && setDeleteAllConfirm(null)}
         title={
           totalChatFilesCount === 0
-            ? 'Delete Scenario'
-            : deleteAllConfirm?.deleteScenario
-              ? 'Delete Scenario & All Chats'
+            ? 'Delete Character'
+            : deleteAllConfirm?.deleteCharacter
+              ? 'Delete Character & All Chats'
               : 'Delete All Chats'
         }
         subtitle="This action cannot be undone"
@@ -911,9 +911,9 @@ export function TimelineBranchList({
               {deletingAll
                 ? 'Deleting...'
                 : totalChatFilesCount === 0
-                  ? 'Delete Scenario'
-                  : deleteAllConfirm?.deleteScenario
-                    ? 'Delete Scenario & Chats'
+                  ? 'Delete Character'
+                  : deleteAllConfirm?.deleteCharacter
+                    ? 'Delete Character & Chats'
                     : `Delete All (${totalChatFilesCount})`}
             </Button>
           </>
@@ -924,12 +924,12 @@ export function TimelineBranchList({
             <div className="bb-modal-message">
               {totalChatFilesCount === 0 ? (
                 <>
-                  Permanently delete scenario <strong>&ldquo;{characterName}&rdquo;</strong>? The
-                  scenario card will be removed from Characters.
+                  Permanently delete character <strong>&ldquo;{characterName}&rdquo;</strong>? The
+                  character card will be removed from Characters.
                 </>
-              ) : deleteAllConfirm.deleteScenario ? (
+              ) : deleteAllConfirm.deleteCharacter ? (
                 <>
-                  Delete scenario <strong>&ldquo;{characterName}&rdquo;</strong> together with all{' '}
+                  Delete character <strong>&ldquo;{characterName}&rdquo;</strong> together with all{' '}
                   <strong>{totalChatFilesCount}</strong> of its{' '}
                   <code>.jsonl</code> chat file{totalChatFilesCount === 1 ? '' : 's'}?
                 </>
@@ -937,7 +937,7 @@ export function TimelineBranchList({
                 <>
                   Delete all <strong>{totalChatFilesCount}</strong>{' '}
                   <code>.jsonl</code> chat file{totalChatFilesCount === 1 ? '' : 's'} for{' '}
-                  <strong>&ldquo;{characterName}&rdquo;</strong>? The scenario card itself will
+                  <strong>&ldquo;{characterName}&rdquo;</strong>? The character card itself will
                   remain intact.
                 </>
               )}
@@ -947,13 +947,13 @@ export function TimelineBranchList({
               <SettingsGroup>
                 <SettingsCard
                   icon="addressCard"
-                  title="Also delete scenario card"
+                  title="Also delete character card"
                   description={`Permanently remove "${characterName}" card from Characters as well`}
                   disabled={deletingAll}
-                  checked={Boolean(deleteAllConfirm.deleteScenario)}
+                  checked={Boolean(deleteAllConfirm.deleteCharacter)}
                   onToggle={(checked) =>
                     setDeleteAllConfirm((prev) =>
-                      prev ? { ...prev, deleteScenario: Boolean(checked) } : null,
+                      prev ? { ...prev, deleteCharacter: Boolean(checked) } : null,
                     )
                   }
                 />

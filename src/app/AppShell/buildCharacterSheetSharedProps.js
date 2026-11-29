@@ -9,7 +9,7 @@ export function buildCharacterSheetSharedProps({
   isOverlayDrawer = false,
   isCompact = false,
   onNavigateMobileTab = null,
-  scenario,
+  characterWs,
   personasWs,
   presets,
   chat,
@@ -25,29 +25,29 @@ export function buildCharacterSheetSharedProps({
   runWithWorkspaceUnsavedGuard,
   scrollToChatBottom,
 }) {
-  const { activeCardFull, selectedCardId } = scenario;
+  const { activeCardFull, selectedCardId } = characterWs;
 
   return {
-    card: scenario.matchedActiveCardFull,
+    card: characterWs.matchedActiveCardFull,
     compactMode: isCompact,
-    loading: Boolean(scenario.hasActiveScenario && !scenario.matchedActiveCardFull),
-    cleanSnapshot: scenario.cleanCardSnapshot,
-    activeIntroIdx: scenario.activeIntroIdx,
-    onChangeIntroIdx: scenario.setActiveIntroIdx,
-    editingIntroTarget: scenario.editingIntroTarget,
-    onOpenIntroEditor: scenario.handleOpenIntroEditor,
+    loading: Boolean(characterWs.hasActiveCharacter && !characterWs.matchedActiveCardFull),
+    cleanSnapshot: characterWs.cleanCardSnapshot,
+    activeIntroIdx: characterWs.activeIntroIdx,
+    onChangeIntroIdx: characterWs.setActiveIntroIdx,
+    editingIntroTarget: characterWs.editingIntroTarget,
+    onOpenIntroEditor: characterWs.handleOpenIntroEditor,
     activeTab: activeSheetTab,
     onChangeTab: setActiveSheetTab,
-    saving: scenario.cardSaving,
-    busyPortrait: scenario.busyPortrait,
-    statusMsg: scenario.cardSaveStatus,
+    saving: characterWs.cardSaving,
+    busyPortrait: characterWs.busyPortrait,
+    statusMsg: characterWs.cardSaveStatus,
     onChangeCardField: (patch) =>
-      scenario.setActiveCardFull((prev) => (prev ? { ...prev, ...patch } : prev)),
-    onPersistCardPatch: scenario.handlePersistCardPatch,
-    onSaveCard: scenario.handleSaveCardToPng,
-    onDiscardChanges: scenario.handleDiscardCardChanges,
-    onToggleSpoilerBlur: scenario.handleToggleSpoilerBlur,
-    onTogglePin: scenario.handleToggleActiveCardPin,
+      characterWs.setActiveCardFull((prev) => (prev ? { ...prev, ...patch } : prev)),
+    onPersistCardPatch: characterWs.handlePersistCardPatch,
+    onSaveCard: characterWs.handleSaveCardToPng,
+    onDiscardChanges: characterWs.handleDiscardCardChanges,
+    onToggleSpoilerBlur: characterWs.handleToggleSpoilerBlur,
+    onTogglePin: characterWs.handleToggleActiveCardPin,
     onOpenAdvanced: () => {
       if (isCompact) {
         setActiveSheetTab((prev) => (prev === 'advanced' ? 'description' : 'advanced'));
@@ -61,8 +61,8 @@ export function buildCharacterSheetSharedProps({
         () => {
           setTimelinesOpen(false);
           presets.setEditingPromptSelection(null);
-          scenario.setEditingIntroTarget(null);
-          scenario.setCreateScenarioModalOpen(false);
+          characterWs.setEditingIntroTarget(null);
+          characterWs.setCreateCharacterModalOpen(false);
           personasWs.setPersonaModalOpen(false);
           setSheetExpanded(true);
           setRightOpen(true);
@@ -93,8 +93,8 @@ export function buildCharacterSheetSharedProps({
             () => {
               setTimelinesOpen(false);
               presets.setEditingPromptSelection(null);
-              scenario.setEditingIntroTarget(null);
-              scenario.setCreateScenarioModalOpen(false);
+              characterWs.setEditingIntroTarget(null);
+              characterWs.setCreateCharacterModalOpen(false);
               personasWs.setPersonaModalOpen(false);
               if (!isOverlayDrawer) {
                 setRightOpen(true);
@@ -111,21 +111,21 @@ export function buildCharacterSheetSharedProps({
         onNavigateMobileTab?.('chat');
       }
     },
-    onPickMainPortraitFile: scenario.handlePickMainPortraitFile,
-    onUploadGalleryPortraits: scenario.handleUploadGalleryPortraits,
-    onSelectGalleryPortrait: scenario.handleSelectGalleryPortrait,
-    onDeleteGalleryPortrait: scenario.handleDeleteGalleryPortrait,
-    onUploadIntroPortrait: scenario.handleUploadIntroPortrait,
-    onPickReplaceCardFile: scenario.handlePickReplaceCardFile,
+    onPickMainPortraitFile: characterWs.handlePickMainPortraitFile,
+    onUploadGalleryPortraits: characterWs.handleUploadGalleryPortraits,
+    onSelectGalleryPortrait: characterWs.handleSelectGalleryPortrait,
+    onDeleteGalleryPortrait: characterWs.handleDeleteGalleryPortrait,
+    onUploadIntroPortrait: characterWs.handleUploadIntroPortrait,
+    onPickReplaceCardFile: characterWs.handlePickReplaceCardFile,
     onExportCard: (fmt) =>
-      scenario.handleExportCard(activeCardFull?.avatar || selectedCardId, fmt),
+      characterWs.handleExportCard(activeCardFull?.avatar || selectedCardId, fmt),
     onDuplicateCard: () =>
-      scenario.handleDuplicateCard(activeCardFull?.avatar || selectedCardId),
-    onConvertToPersona: scenario.handleConvertActiveCardToPersona,
-    onRefreshChatPortraits: scenario.handleRefreshChatPortraits,
+      characterWs.handleDuplicateCard(activeCardFull?.avatar || selectedCardId),
+    onConvertToPersona: characterWs.handleConvertActiveCardToPersona,
+    onRefreshChatPortraits: characterWs.handleRefreshChatPortraits,
     onDeleteCard: () => {
       if (!activeCardFull) return;
-      scenario.setDeleteDialog({
+      characterWs.setDeleteDialog({
         kind: 'card',
         id: activeCardFull.avatar || activeCardFull.id,
         name: activeCardFull.name || activeCardFull.avatar,
@@ -133,17 +133,17 @@ export function buildCharacterSheetSharedProps({
       });
     },
     linksProps: {
-      allTags: scenario.tags,
+      allTags: characterWs.tags,
       personas: personasWs.personas,
-      worlds: scenario.worlds,
+      worlds: characterWs.worlds,
       themePresets: customization?.allPresets || BUILTIN_THEME_PRESETS,
       activeChatFile: chat.activeChatFile,
       activeChatWorld: chat.activeChatWorld,
-      busyAction: scenario.busyLinksAction,
-      onAssignTag: scenario.handleAssignTagOnActiveCard,
-      onRemoveTag: scenario.handleRemoveTagOnActiveCard,
-      onCreateAndAssignTag: scenario.handleCreateAndAssignTagOnActiveCard,
-      onImportEmbeddedTags: scenario.handleImportEmbeddedTagsOnActiveCard,
+      busyAction: characterWs.busyLinksAction,
+      onAssignTag: characterWs.handleAssignTagOnActiveCard,
+      onRemoveTag: characterWs.handleRemoveTagOnActiveCard,
+      onCreateAndAssignTag: characterWs.handleCreateAndAssignTagOnActiveCard,
+      onImportEmbeddedTags: characterWs.handleImportEmbeddedTagsOnActiveCard,
       onBindPersona: personasWs.handleBindPersonaToActiveCard,
       onUnbindPersona: personasWs.handleUnbindPersonaFromActiveCard,
       onUnbindAllPersonas: personasWs.handleUnbindAllPersonasFromActiveCard,
@@ -179,22 +179,22 @@ export function buildCharacterSheetSharedProps({
         setRightOpen(true);
         setRightTab('aiconfig');
       },
-      onChangePrimaryWorld: scenario.handleChangePrimaryWorld,
+      onChangePrimaryWorld: characterWs.handleChangePrimaryWorld,
       onAddAuxWorld: (wName) => {
         const cur = Array.isArray(activeCardFull?.auxWorlds)
           ? activeCardFull.auxWorlds
           : [];
-        if (!cur.includes(wName)) scenario.handleUpdateAuxWorlds([...cur, wName]);
+        if (!cur.includes(wName)) characterWs.handleUpdateAuxWorlds([...cur, wName]);
       },
       onRemoveAuxWorld: (wName) => {
         const cur = Array.isArray(activeCardFull?.auxWorlds)
           ? activeCardFull.auxWorlds
           : [];
-        scenario.handleUpdateAuxWorlds(cur.filter((x) => x !== wName));
+        characterWs.handleUpdateAuxWorlds(cur.filter((x) => x !== wName));
       },
-      onImportEmbeddedLore: scenario.handleImportEmbeddedLoreOnActiveCard,
+      onImportEmbeddedLore: characterWs.handleImportEmbeddedLoreOnActiveCard,
       onChangeChatWorld: chat.handleChangeActiveChatWorld,
-      onUpdateScenarioMeta: scenario.handleUpdateActiveScenarioMeta,
+      onUpdateCharacterMeta: characterWs.handleUpdateActiveCharacterMeta,
     },
   };
 }

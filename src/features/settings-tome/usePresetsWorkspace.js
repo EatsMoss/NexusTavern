@@ -15,8 +15,8 @@ import {
   buildCompactOpenaiPresetDraft,
   applyOpenaiPresetDraftToDiskPreset,
   resolveAuthoritativePresetDraft,
-  evaluateScenarioPresetAutoSwitch,
-  resolveScenarioPresetSwitchAction,
+  evaluateCharacterPresetAutoSwitch,
+  resolveCharacterPresetSwitchAction,
 } from '@core/presets/presetDraftHelpers.js';
 import {
   fetchPresetsOverview,
@@ -106,7 +106,7 @@ export function usePresetsWorkspace({
   setTimelinesOpen,
   setSheetExpanded,
   setEditingIntroTarget,
-  setCreateScenarioModalOpen,
+  setCreateCharacterModalOpen,
   setPersonaModalOpen,
   setRightOpen,
   runWithWorkspaceUnsavedGuard,
@@ -733,10 +733,10 @@ export function usePresetsWorkspace({
     [handlePresetMetaPatch],
   );
 
-  // Auto-activate character-bound preset when entering a bound scenario, and restore
-  // the pre-auto-switch preset when exiting back to an unbound scenario
+  // Auto-activate character-bound preset when entering a bound character, and restore
+  // the pre-auto-switch preset when exiting back to an unbound character
   useEffect(() => {
-    const transition = evaluateScenarioPresetAutoSwitch({
+    const transition = evaluateCharacterPresetAutoSwitch({
       presetsBootDone,
       loadingCards,
       bootBaselineRecorded: bootCardBaselineRecordedRef.current,
@@ -760,7 +760,7 @@ export function usePresetsWorkspace({
     const list = activeCategory === 'openai' ? openaiPresets : textgenPresets;
     const currentPreAuto = preAutoSwitchPresetsRef.current?.[activeCategory] || '';
 
-    const action = resolveScenarioPresetSwitchAction({
+    const action = resolveCharacterPresetSwitchAction({
       boundPreset,
       currentPreset: activePresets[activeCategory],
       preAutoSwitchPreset: currentPreAuto,
@@ -905,7 +905,7 @@ export function usePresetsWorkspace({
             setTimelinesOpen(false);
             setSheetExpanded(false);
             setEditingIntroTarget(null);
-            setCreateScenarioModalOpen(false);
+            setCreateCharacterModalOpen(false);
             setPersonaModalOpen(false);
             if (isMobile) {
               setRightOpen(false);
@@ -925,7 +925,7 @@ export function usePresetsWorkspace({
       setTimelinesOpen,
       setSheetExpanded,
       setEditingIntroTarget,
-      setCreateScenarioModalOpen,
+      setCreateCharacterModalOpen,
       setPersonaModalOpen,
       setRightOpen,
       scrollToChatBottom,

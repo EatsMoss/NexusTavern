@@ -27,7 +27,7 @@ const SECTIONS = [
 const TYPE_STEPS = [
   { token: '--bb-display-size', name: 'Display', sample: 'NexusTavern', family: 'var(--bb-font-heading)' },
   { token: '--bb-headline-size', name: 'Headline', sample: 'Character Archive', family: 'var(--bb-font-heading)' },
-  { token: '--bb-title-size', name: 'Title', sample: 'Selected Scenario', family: 'var(--bb-font-heading)' },
+  { token: '--bb-title-size', name: 'Title', sample: 'Selected Character', family: 'var(--bb-font-heading)' },
   { token: '--bb-body-size', name: 'Body', sample: 'The lantern glass hummed softly against the rain-slicked parapet.', family: 'var(--bb-font-body)' },
   { token: '--bb-label-size', name: 'Label', sample: 'Context 16,384 • Temperature 1.05', family: 'var(--bb-font-body)' },
   { token: '--bb-caption-size', name: 'Caption', sample: 'Synced with Character Card v2/v3 metadata', family: 'var(--bb-font-body)' },

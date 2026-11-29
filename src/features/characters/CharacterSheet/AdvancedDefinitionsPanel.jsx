@@ -46,8 +46,8 @@ export function AdvancedDefinitionsPanel({
     return (
       <EmptyState
         icon="sliders"
-        title="No Scenario Selected"
-        description="Select a scenario to inspect and edit its advanced prompt definitions."
+        title="No Character Selected"
+        description="Select a character to inspect and edit its advanced prompt definitions."
       />
     );
   }
@@ -166,7 +166,7 @@ export function AdvancedDefinitionsPanel({
             title="Advanced Definitions"
             icon="sliders"
             subtitle="Persona, example dialogues, prompt overrides & attribution"
-            backLabel="Back to Scenario Sheet"
+            backLabel="Back to Character Sheet"
             onBack={onCollapseExpand}
           />
         )}

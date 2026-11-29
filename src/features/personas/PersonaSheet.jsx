@@ -180,7 +180,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     pendingAvatarBase64,
   ]);
 
-  const allScenarioEntities = useMemo(() => {
+  const allCharacterEntities = useMemo(() => {
     const list = [];
     for (const c of cards || []) {
       const av = c?.avatar || c?.id || '';
@@ -219,7 +219,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
   const linkedEntities = useMemo(() => {
     const out = [];
     for (const conn of connsDraft) {
-      const found = allScenarioEntities.find(
+      const found = allCharacterEntities.find(
         (e) =>
           e.type === conn.type &&
           (e.id === conn.id || (e.type === 'character' && e.stem === conn.id)),
@@ -235,13 +235,13 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
       );
     }
     return out;
-  }, [connsDraft, allScenarioEntities]);
+  }, [connsDraft, allCharacterEntities]);
 
   const activeCharEntity = useMemo(() => {
     const av = activeCharacter?.avatar || activeCharacter?.id || '';
     if (!av || /^(?:c\d+|c_\d+)$/.test(String(av))) return null;
     return (
-      allScenarioEntities.find((e) => e.type === 'character' && e.id === av) || {
+      allCharacterEntities.find((e) => e.type === 'character' && e.id === av) || {
         type: 'character',
         id: av,
         stem: av.replace(/\.(png|json)$/i, ''),
@@ -249,16 +249,16 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
         avatarUrl: activeCharacter?.thumbnailUrl || activeCharacter?.avatarUrl || null,
       }
     );
-  }, [activeCharacter, allScenarioEntities]);
+  }, [activeCharacter, allCharacterEntities]);
 
   const availableUnlinkedEntities = useMemo(() => {
     const q = entityQuery.trim().toLowerCase();
-    const unlinked = allScenarioEntities.filter((e) => !isEntityInDraft(e));
+    const unlinked = allCharacterEntities.filter((e) => !isEntityInDraft(e));
     if (!q) return unlinked.slice(0, 12);
     return unlinked
       .filter((e) => e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q))
       .slice(0, 24);
-  }, [allScenarioEntities, isEntityInDraft, entityQuery]);
+  }, [allCharacterEntities, isEntityInDraft, entityQuery]);
 
   const toggleDraftEntityLink = (ent) => {
     if (!ent) return;
@@ -559,8 +559,8 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
             {!isMobile && (
               <div className="bb-persona-sheet__subtitle">
                 {mode === 'create'
-                  ? 'Create a user persona with portrait, description & scenario bindings'
-                  : 'Edit persona portrait, prompt description & scenario bindings'}
+                  ? 'Create a user persona with portrait, description & character bindings'
+                  : 'Edit persona portrait, prompt description & character bindings'}
               </div>
             )}
           </div>
@@ -761,8 +761,8 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
                     <span className="bb-persona-sheet__entity-name">{activeCharEntity.name}</span>
                     <span className="bb-persona-sheet__entity-sub">
                       {isEntityInDraft(activeCharEntity)
-                        ? 'Linked — auto-selected in this scenario'
-                        : 'Currently open scenario'}
+                        ? 'Linked — auto-selected for this character'
+                        : 'Currently open character'}
                     </span>
                   </span>
                 </div>
@@ -805,7 +805,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
               variant="compact"
             >
               <div className="bb-persona-sheet__sec-head">
-                <span>{`Linked Scenarios (${linkedEntities.length})`}</span>
+                <span>{`Linked Characters & Groups (${linkedEntities.length})`}</span>
                 {linkedEntities.length > 1 && (
                   <button
                     type="button"
@@ -819,7 +819,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
 
               {linkedEntities.length === 0 ? (
                 <div className="bb-persona-sheet__empty">
-                  No linked scenarios. This persona will use the global active state.
+                  No linked characters or groups. This persona will use the global active state.
                 </div>
               ) : (
                 <div className="bb-persona-sheet__entity-list">

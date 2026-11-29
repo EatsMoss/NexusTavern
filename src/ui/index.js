@@ -102,9 +102,9 @@ export {
 } from './molecules/AttachmentPreview/attachmentModel.js';
 export { AvatarStack } from './molecules/AvatarStack/AvatarStack.jsx';
 export {
-  ScenarioLinkActionButton,
-  ScenarioBindingBar,
-} from './molecules/ScenarioBindingBar/ScenarioBindingBar.jsx';
+  CharacterLinkActionButton,
+  CharacterBindingBar,
+} from './molecules/CharacterBindingBar/CharacterBindingBar.jsx';
 export {
   FloatingPalette,
   FloatingPaletteButton,
@@ -162,10 +162,10 @@ export {
 } from './organisms/PromptManager/promptGroupsModel.js';
 export { SplashScreen, APP_VERSION } from './organisms/SplashScreen/SplashScreen.jsx';
 export {
-  ScenarioEnterStage,
-  resolveScenarioTimelineDescriptor,
+  CharacterEnterStage,
+  resolveCharacterTimelineDescriptor,
   computePortraitFlightTransform,
-} from './organisms/ScenarioEnterStage/ScenarioEnterStage.jsx';
+} from './organisms/CharacterEnterStage/CharacterEnterStage.jsx';
 export { ConsoleToggleButton } from './organisms/ConsoleDrawer/ConsoleToggleButton.jsx';
 export { BottomSheet } from './organisms/BottomSheet/BottomSheet.jsx';
 export { NavigationDrawer } from './organisms/NavigationDrawer/NavigationDrawer.jsx';

@@ -41,7 +41,7 @@ const LazyRegexTomePanel = lazy(() =>
 export function RightTomeContent({
   rightTab,
   sheetExpanded,
-  scenario,
+  characterWs,
   personasWs,
   apiHub,
   presets,
@@ -71,9 +71,9 @@ export function RightTomeContent({
     handleDiscardCardChanges: onDiscardCardChanges,
     cards,
     activeCharacter,
-    hasActiveScenario,
+    hasActiveCharacter,
     handleSelectCard: onSelectCard,
-  } = scenario;
+  } = characterWs;
   const {
     openaiPresets,
     activePresets,
@@ -124,7 +124,7 @@ export function RightTomeContent({
     if (!regexWorkspace?.masterEnabled) return 0;
     const g = (regexWorkspace.globalScripts || []).filter((s) => !s.disabled).length;
     const p = (regexWorkspace.presetScripts || []).filter((s) => !s.disabled).length;
-    const c = hasActiveScenario
+    const c = hasActiveCharacter
       ? (regexWorkspace.cardScripts || []).filter((s) => !s.disabled).length
       : 0;
     return g + p + c;
@@ -133,7 +133,7 @@ export function RightTomeContent({
     regexWorkspace?.globalScripts,
     regexWorkspace?.presetScripts,
     regexWorkspace?.cardScripts,
-    hasActiveScenario,
+    hasActiveCharacter,
   ]);
 
   const recapEnabled = Boolean(messageRecap?.config?.enabled);
@@ -235,7 +235,7 @@ export function RightTomeContent({
             onChangeEditingPromptSelection={onChangeEditingPromptSelection}
             cards={cards}
             activeCharacter={activeCharacter}
-            hasActiveScenario={hasActiveScenario}
+            hasActiveCharacter={hasActiveCharacter}
             characterBindings={presetCategoryMeta.openai?.characterBindings || {}}
             onBindCharacterPreset={(avatar, presetName) =>
               onBindPresetToCharacter(avatar, presetName, 'openai')
@@ -251,7 +251,7 @@ export function RightTomeContent({
       {rightTab === 'media' && (
         <FolderCard
           title="Media & Backgrounds"
-          subtitle="Scenario backgrounds & gallery"
+          subtitle="Character backgrounds & gallery"
           icon="images"
         >
           <div className="bb-caption-text">
@@ -319,7 +319,7 @@ export function RightTomeContent({
             <LazyRegexTomePanel
               onBack={() => setActiveExtensionId(null)}
               workspace={regexWorkspace}
-              hasActiveScenario={hasActiveScenario}
+              hasActiveCharacter={hasActiveCharacter}
               activeCharacterName={activeCharacter?.name || ''}
               activePresetName={activePresets?.openai || 'Default'}
               personaName={personaName}
@@ -338,7 +338,7 @@ export function RightTomeContent({
                       : 'Paused'
                   }
                   badgeTone={regexWorkspace?.masterEnabled ? 'active' : 'neutral'}
-                  subtitle="Global, scenario & preset regex rules with live debugger"
+                  subtitle="Global, character & preset regex rules with live debugger"
                   toggleChecked={Boolean(regexWorkspace?.masterEnabled)}
                   onToggleChange={regexWorkspace?.handleToggleMaster}
                   onClick={() => setActiveExtensionId('regex')}

@@ -177,7 +177,7 @@ export async function setGlobalRegexMasterEnabled(masterEnabled) {
 
 export async function saveCardRegexScripts(cardAvatar, scripts = []) {
   if (!cardAvatar) {
-    throw new Error('Active scenario card is required to save card-scoped regex scripts');
+    throw new Error('Active character card is required to save card-scoped regex scripts');
   }
   const current = getFullCharacterCard(cardAvatar);
   if (!current) {

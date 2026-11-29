@@ -84,7 +84,7 @@ test('ensureCleanLaunchDefaults — clean first-run workspace seeding', async (t
         DEFAULT_ASSISTANT_PRESET_NAME,
       );
 
-      // Verify Nexus High scenario metadata seeds the custom intro title ("First day")
+      // Verify Nexus High character metadata seeds the custom intro title ("First day")
       const highMeta = JSON.parse(
         fs.readFileSync(
           path.join(tmpDir, '.nexustavern', 'characters', `${DEFAULT_RP_CARD_AVATAR}.json`),

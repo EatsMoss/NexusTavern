@@ -37,7 +37,7 @@ const LazyApiHubModal = lazy(() =>
 export function AppShellOverlays({
   viewMode,
   boot,
-  scenario,
+  characterWs,
   chat,
   personasWs,
   apiHub,
@@ -89,7 +89,7 @@ export function AppShellOverlays({
     bulkDeleteDialog,
     setBulkDeleteDialog,
     handleConfirmBulkDelete: onConfirmBulkDelete,
-  } = scenario;
+  } = characterWs;
   const {
     workspaceUnsavedGuard,
     handleCancelWorkspaceGuard: onCancelWorkspaceGuard,
@@ -156,7 +156,7 @@ export function AppShellOverlays({
             ? 'Rename Tag'
             : renameDialog?.kind === 'folder'
               ? 'Rename Folder'
-              : 'Rename Scenario'
+              : 'Rename Character'
         }
         subtitle={renameDialog?.initialName ? `Current: ${renameDialog.initialName}` : undefined}
         icon="edit"
@@ -223,7 +223,7 @@ export function AppShellOverlays({
             ? 'Delete Tag'
             : deleteDialog?.isGroup
               ? 'Delete Group'
-              : 'Delete Scenario'
+              : 'Delete Character'
         }
         subtitle="This action cannot be undone"
         icon="trash"
@@ -259,7 +259,7 @@ export function AppShellOverlays({
             <div className="bb-unsaved-modal__message">
               {deleteDialog.kind === 'tag' ? (
                 <>
-                  Delete tag <strong>&ldquo;{deleteDialog.name}&rdquo;</strong>? Scenario cards will
+                  Delete tag <strong>&ldquo;{deleteDialog.name}&rdquo;</strong>? Character cards will
                   remain intact.
                 </>
               ) : (
@@ -432,7 +432,7 @@ export function AppShellOverlays({
               />
 
               <OverlayScrollArea viewportClassName="bb-m3-ms-modal-picker" variant="compact">
-                {(scenario.cards || [])
+                {(characterWs.cards || [])
                   .filter((c) => {
                     const q = String(createGroupDialog.query || '').trim().toLowerCase();
                     return !q || String(c.name || '').toLowerCase().includes(q);
@@ -564,7 +564,7 @@ export function AppShellOverlays({
             ? 'Rename Tag'
             : renameDialog?.kind === 'folder'
               ? 'Rename Folder'
-              : 'Rename Scenario'
+              : 'Rename Character'
         }
         itemName={
           String(renameDialog?.name || '').trim() ||
@@ -610,7 +610,7 @@ export function AppShellOverlays({
         onSave={onSaveWorkspaceGuard}
       />
 
-      <ImageCropModal {...(scenario.portraitCropModalProps || {})} />
+      <ImageCropModal {...(characterWs.portraitCropModalProps || {})} />
 
       <DuplicateBranchesModal
         open={Boolean(chat?.duplicatePlanDialog)}

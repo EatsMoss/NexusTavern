@@ -13,7 +13,7 @@ import {
   DEFAULT_RP_CARD_AVATAR,
   buildNexusAssistantCardPngBuffer,
   buildNexusHighCardPngBuffer,
-  buildNexusHighScenarioMeta,
+  buildNexusHighCharacterMeta,
 } from '../defaults/defaultCards.js';
 
 const SEED_MARKER_FILENAME = 'clean-seed.json';
@@ -168,7 +168,7 @@ export function ensureCleanLaunchDefaults({ userDir = DEFAULT_USER_DIR } = {}) {
   fs.mkdirSync(nexusCharactersDir, { recursive: true });
   fs.writeFileSync(
     path.join(nexusCharactersDir, `${DEFAULT_RP_CARD_AVATAR}.json`),
-    JSON.stringify(buildNexusHighScenarioMeta(), null, 2),
+    JSON.stringify(buildNexusHighCharacterMeta(), null, 2),
     'utf8',
   );
 

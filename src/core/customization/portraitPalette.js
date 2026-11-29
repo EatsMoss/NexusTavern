@@ -1,6 +1,6 @@
 /**
  * Perceptual k-means Portrait Palette Extractor.
- * Samples colors from a character/scenario portrait image and derives a
+ * Samples colors from a character portrait image and derives a
  * harmonious Primary + Accent seed pair plus quick palette swatches.
  */
 
@@ -147,7 +147,7 @@ export async function extractPaletteFromImageUrl(
     throw new Error(
       isBg
         ? 'Select or upload a background image first.'
-        : 'Select a scenario or character with a portrait first.',
+        : 'Select a character with a portrait first.',
     );
   }
   const samples = await loadImageSamples(url, isBg ? 'background' : 'portrait');

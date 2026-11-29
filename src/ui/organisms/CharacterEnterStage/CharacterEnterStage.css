@@ -1,8 +1,8 @@
 /* ==========================================================================
-   NEXUSTAVERN UI-KIT — SCENARIO ENTER STAGE ORGANISM (M3 HERO & FLIP FLIGHT)
+   NEXUSTAVERN UI-KIT — CHARACTER ENTER STAGE ORGANISM (M3 HERO & FLIP FLIGHT)
    ========================================================================== */
 
-.bb-scenario-enter {
+.bb-char-enter {
   position: absolute;
   inset: 0;
   z-index: 22;
@@ -15,20 +15,20 @@
   overflow: visible;
 }
 
-.bb-scenario-enter--inline {
+.bb-char-enter--inline {
   position: relative;
   min-height: 380px;
   border-radius: var(--md-sys-shape-corner-lg, 20px);
   overflow: hidden;
 }
 
-.bb-scenario-enter.is-flying,
-.bb-scenario-enter.is-fading,
-.bb-scenario-enter.is-lingering {
+.bb-char-enter.is-flying,
+.bb-char-enter.is-fading,
+.bb-char-enter.is-lingering {
   pointer-events: none;
 }
 
-.bb-scenario-enter__backdrop {
+.bb-char-enter__backdrop {
   position: absolute;
   inset: 0;
   background: none;
@@ -37,14 +37,14 @@
   transition: opacity 340ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
-.bb-scenario-enter.is-flying .bb-scenario-enter__backdrop,
-.bb-scenario-enter.is-fading .bb-scenario-enter__backdrop,
-.bb-scenario-enter.is-lingering .bb-scenario-enter__backdrop {
+.bb-char-enter.is-flying .bb-char-enter__backdrop,
+.bb-char-enter.is-fading .bb-char-enter__backdrop,
+.bb-char-enter.is-lingering .bb-char-enter__backdrop {
   opacity: 0;
 }
 
 /* --- Top Branch Map Banner (persists with soft M3 surface for 3s after flight) --- */
-.bb-scenario-enter__top-track {
+.bb-char-enter__top-track {
   position: absolute;
   top: 12px;
   left: 16px;
@@ -53,14 +53,14 @@
   display: flex;
   justify-content: center;
   pointer-events: none;
-  animation: bb-scenario-top-in 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+  animation: bb-char-top-in 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
-.bb-scenario-enter.is-top-exiting .bb-scenario-enter__top-track {
-  animation: bb-scenario-top-out 440ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) forwards;
+.bb-char-enter.is-top-exiting .bb-char-enter__top-track {
+  animation: bb-char-top-out 440ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) forwards;
 }
 
-.bb-scenario-enter__top-pill {
+.bb-char-enter__top-pill {
   width: min(460px, var(--bb-chat-column-width, 100%), 100%);
   padding: 4px 10px;
   border-radius: var(--md-sys-shape-corner-lg, 18px);
@@ -79,7 +79,7 @@
   overflow: hidden;
 }
 
-[data-gpu-mode='low'] .bb-scenario-enter__top-pill {
+[data-gpu-mode='low'] .bb-char-enter__top-pill {
   background:
     radial-gradient(
       ellipse at 50% 50%,
@@ -91,7 +91,7 @@
   -webkit-backdrop-filter: none;
 }
 
-.bb-scenario-enter__center {
+.bb-char-enter__center {
   position: relative;
   z-index: 2;
   display: flex;
@@ -104,7 +104,7 @@
   text-align: center;
 }
 
-.bb-scenario-enter.is-fading .bb-scenario-enter__center {
+.bb-char-enter.is-fading .bb-char-enter__center {
   opacity: 0;
   transform: scale(0.97);
   transition:
@@ -112,7 +112,7 @@
     transform 220ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
-.bb-scenario-enter__portrait-slot {
+.bb-char-enter__portrait-slot {
   position: relative;
   width: 132px;
   height: 198px;
@@ -122,7 +122,7 @@
   flex-shrink: 0;
 }
 
-.bb-scenario-enter__halo {
+.bb-char-enter__halo {
   position: absolute;
   inset: -32px -38px;
   background: radial-gradient(
@@ -135,21 +135,21 @@
   filter: blur(12px);
   transform: translateZ(0);
   opacity: 0;
-  animation: bb-scenario-halo-in 420ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) 60ms forwards;
+  animation: bb-char-halo-in 420ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) 60ms forwards;
   pointer-events: none;
 }
 
-[data-gpu-mode='low'] .bb-scenario-enter__halo {
+[data-gpu-mode='low'] .bb-char-enter__halo {
   filter: none;
 }
 
-.bb-scenario-enter.is-flying .bb-scenario-enter__halo {
+.bb-char-enter.is-flying .bb-char-enter__halo {
   opacity: 0 !important;
   animation: none;
   transition: opacity 180ms ease;
 }
 
-.bb-scenario-enter__mover {
+.bb-char-enter__mover {
   position: relative;
   width: 132px;
   height: 198px;
@@ -162,7 +162,7 @@
     var(--md-sys-elevation-3);
 }
 
-.bb-scenario-enter__mover.is-armed {
+.bb-char-enter__mover.is-armed {
   transition:
     transform 520ms var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
     border-radius 520ms var(--md-sys-motion-easing-emphasized, cubic-bezier(0.2, 0, 0, 1)),
@@ -171,29 +171,29 @@
     opacity 140ms ease-out;
 }
 
-.bb-scenario-enter__mover.is-flying {
+.bb-char-enter__mover.is-flying {
   box-shadow: var(--md-sys-elevation-2);
 }
 
 /* Overlap handoff: dissolve flying clone only AFTER the real message portrait beneath is visible */
-.bb-scenario-enter__mover.is-settling {
+.bb-char-enter__mover.is-settling {
   opacity: 0;
 }
 
-.bb-scenario-enter__portrait {
+.bb-char-enter__portrait {
   position: relative;
   width: 100%;
   height: 100%;
   background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
   overflow: hidden;
-  animation: bb-scenario-portrait-in 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) both;
+  animation: bb-char-portrait-in 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) both;
 }
 
-.bb-scenario-enter__mover.is-armed .bb-scenario-enter__portrait {
+.bb-char-enter__mover.is-armed .bb-char-enter__portrait {
   animation: none;
 }
 
-.bb-scenario-enter__layer {
+.bb-char-enter__layer {
   position: absolute;
   inset: 0;
   display: flex;
@@ -202,16 +202,16 @@
   background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
 }
 
-.bb-scenario-enter__layer--persona {
+.bb-char-enter__layer--persona {
   opacity: 0;
   transition: opacity 280ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) 140ms;
 }
 
-.bb-scenario-enter__mover.is-flying.has-persona-crossfade .bb-scenario-enter__layer--persona {
+.bb-char-enter__mover.is-flying.has-persona-crossfade .bb-char-enter__layer--persona {
   opacity: 1;
 }
 
-.bb-scenario-enter__img {
+.bb-char-enter__img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -220,7 +220,7 @@
   user-select: none;
 }
 
-.bb-scenario-enter__initials {
+.bb-char-enter__initials {
   font-family: var(--bb-font-heading);
   font-size: var(--bb-display-size);
   font-weight: 700;
@@ -228,17 +228,17 @@
   user-select: none;
 }
 
-.bb-scenario-enter__meta {
+.bb-char-enter__meta {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
   width: 100%;
   max-width: 100%;
-  animation: bb-scenario-meta-in 340ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) 70ms both;
+  animation: bb-char-meta-in 340ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) 70ms both;
 }
 
-.bb-scenario-enter.is-flying .bb-scenario-enter__meta {
+.bb-char-enter.is-flying .bb-char-enter__meta {
   animation: none;
   opacity: 0;
   transform: translate3d(0, 8px, 0) scale(0.98);
@@ -247,7 +247,7 @@
     transform 220ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
-.bb-scenario-enter__name {
+.bb-char-enter__name {
   font-family: var(--bb-font-heading);
   font-size: calc(23px * var(--bb-font-scale, 1));
   font-weight: 700;
@@ -260,7 +260,7 @@
   white-space: nowrap;
 }
 
-.bb-scenario-enter__numbers {
+.bb-char-enter__numbers {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -271,7 +271,7 @@
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
 }
 
-.bb-scenario-enter__number-item {
+.bb-char-enter__number-item {
   font-family: var(--bb-font-body);
   font-size: calc(13px * var(--bb-font-scale, 1));
   font-weight: 600;
@@ -281,96 +281,96 @@
   white-space: nowrap;
 }
 
-.bb-scenario-enter__number-item--accent {
+.bb-char-enter__number-item--accent {
   color: var(--md-sys-color-primary);
 }
 
-.bb-scenario-enter__number-sep {
+.bb-char-enter__number-sep {
   color: var(--md-sys-color-on-surface-muted);
   font-size: calc(13px * var(--bb-font-scale, 1));
   line-height: 1;
 }
 
-@keyframes bb-scenario-top-in {
+@keyframes bb-char-top-in {
   0% { opacity: 0; transform: translate3d(0, -8px, 0) scale(0.985); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
-@keyframes bb-scenario-top-out {
+@keyframes bb-char-top-out {
   0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   100% { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.985); }
 }
 
-@keyframes bb-scenario-fade-out-only {
+@keyframes bb-char-fade-out-only {
   0% { opacity: 1; }
   100% { opacity: 0; }
 }
 
-@keyframes bb-scenario-portrait-in {
+@keyframes bb-char-portrait-in {
   0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.92); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
-@keyframes bb-scenario-meta-in {
+@keyframes bb-char-meta-in {
   0% { opacity: 0; transform: translate3d(0, 8px, 0); }
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-@keyframes bb-scenario-halo-in {
+@keyframes bb-char-halo-in {
   0% { opacity: 0; transform: scale(0.84); }
   100% { opacity: 1; transform: scale(1); }
 }
 
 @media (max-width: 767px) {
-  .bb-scenario-enter__top-track {
+  .bb-char-enter__top-track {
     top: 8px;
     left: 10px;
     right: 10px;
   }
 
-  .bb-scenario-enter__top-pill {
+  .bb-char-enter__top-pill {
     width: min(360px, 100%);
     padding: 3px 8px;
     border-radius: 15px;
   }
 
-  .bb-scenario-enter__center {
+  .bb-char-enter__center {
     margin-top: 24px;
   }
 
-  .bb-scenario-enter__portrait-slot,
-  .bb-scenario-enter__mover {
+  .bb-char-enter__portrait-slot,
+  .bb-char-enter__mover {
     width: 112px;
     height: 168px;
   }
 
-  .bb-scenario-enter__name {
+  .bb-char-enter__name {
     font-size: calc(19px * var(--bb-font-scale, 1));
     max-width: 280px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bb-scenario-enter__top-track,
-  .bb-scenario-enter__portrait,
-  .bb-scenario-enter__meta,
-  .bb-scenario-enter__halo {
+  .bb-char-enter__top-track,
+  .bb-char-enter__portrait,
+  .bb-char-enter__meta,
+  .bb-char-enter__halo {
     animation: none;
   }
 
-  .bb-scenario-enter.is-top-exiting .bb-scenario-enter__top-track {
-    animation: bb-scenario-fade-out-only 320ms ease forwards;
+  .bb-char-enter.is-top-exiting .bb-char-enter__top-track {
+    animation: bb-char-fade-out-only 320ms ease forwards;
   }
 }
 
-[data-reduced-motion='true'] .bb-scenario-enter__top-track,
-[data-reduced-motion='true'] .bb-scenario-enter__portrait,
-[data-reduced-motion='true'] .bb-scenario-enter__meta,
-[data-reduced-motion='true'] .bb-scenario-enter__halo {
+[data-reduced-motion='true'] .bb-char-enter__top-track,
+[data-reduced-motion='true'] .bb-char-enter__portrait,
+[data-reduced-motion='true'] .bb-char-enter__meta,
+[data-reduced-motion='true'] .bb-char-enter__halo {
   animation: none;
 }
 
-[data-reduced-motion='true'] .bb-scenario-enter.is-top-exiting .bb-scenario-enter__top-track {
-  animation: bb-scenario-fade-out-only 320ms ease forwards;
+[data-reduced-motion='true'] .bb-char-enter.is-top-exiting .bb-char-enter__top-track {
+  animation: bb-char-fade-out-only 320ms ease forwards;
 }
 

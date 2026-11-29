@@ -38,7 +38,7 @@ export function SettingsHubView({
   const backdropLabel =
     customization.effectiveBackdropState?.mode === 'image' &&
     customization.effectiveBackdropState?.imageFile
-      ? customization.effectiveBackdropState.isScenarioBound
+      ? customization.effectiveBackdropState.isCharacterBound
         ? 'Bound Bg'
         : 'Image Bg'
       : config.backdropMode === 'jrpg-pattern'

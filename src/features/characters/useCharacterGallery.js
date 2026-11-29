@@ -19,7 +19,7 @@ const STORAGE_KEYS = {
 
 const VALID_LAYOUT_MODES = ['grid', 'list'];
 const VALID_SORTS = ['recent', 'az'];
-const VALID_ENTITIES = ['scenarios', 'pinned', 'groups', 'tags'];
+const VALID_ENTITIES = ['characters', 'pinned', 'groups', 'tags'];
 
 export const CARD_SIZE_MIN = 56;
 export const CARD_SIZE_MAX = 150;
@@ -75,16 +75,28 @@ export function useCharacterGallery() {
     () => readStored(STORAGE_KEYS.splitView, ['1', '0'], '0') === '1',
   );
   const [entityFilter, setEntityFilter] = useState(() => {
-    const stored = readStored(STORAGE_KEYS.entity, VALID_ENTITIES, 'scenarios');
+    let rawEntity = 'characters';
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const storedRaw = localStorage.getItem(STORAGE_KEYS.entity);
+        if (storedRaw === 'scenarios') {
+          rawEntity = 'characters';
+        } else if (VALID_ENTITIES.includes(storedRaw)) {
+          rawEntity = storedRaw;
+        }
+      } catch {
+        rawEntity = 'characters';
+      }
+    }
     const isSplit = readStored(STORAGE_KEYS.splitView, ['1', '0'], '0') === '1';
-    return isSplit && stored === 'pinned' ? 'scenarios' : stored;
+    return isSplit && rawEntity === 'pinned' ? 'characters' : rawEntity;
   });
 
   const setSplitView = useCallback((nextVal) => {
     setSplitViewState((prev) => {
       const resolved = typeof nextVal === 'function' ? Boolean(nextVal(prev)) : Boolean(nextVal);
       if (resolved) {
-        setEntityFilter((cur) => (cur === 'pinned' ? 'scenarios' : cur));
+        setEntityFilter((cur) => (cur === 'pinned' ? 'characters' : cur));
       }
       return resolved;
     });

@@ -366,7 +366,7 @@ export function toChatPortraitUrl(inputUrl) {
     return `${pathPart}?${params.toString()}`;
   }
 
-  // 3. Custom scenario/intro portrait `/user-data/.nexustavern/portraits/:slug/:file`
+  // 3. Custom character/intro portrait `/user-data/.nexustavern/portraits/:slug/:file`
   const portraitPrefix = '/user-data/.nexustavern/portraits/';
   if (pathPart.startsWith(portraitPrefix)) {
     const rest = pathPart.slice(portraitPrefix.length);
@@ -441,7 +441,7 @@ export function toFullResPortraitUrl(inputUrl) {
 }
 
 /**
- * Fetches lightweight summaries of all character & scenario cards (`GET /api/characters`).
+ * Fetches lightweight summaries of all character cards (`GET /api/characters`).
  */
 export async function fetchCharacterSummaries() {
   const res = await apiFetchJson('/api/characters');
@@ -484,14 +484,14 @@ function mapIntroMetaUrls(list) {
   }));
 }
 
-function normalizeScenarioMetaUrls(scenarioMeta) {
-  if (!scenarioMeta || typeof scenarioMeta !== 'object') return null;
+function normalizeCharacterMetaUrls(characterMeta) {
+  if (!characterMeta || typeof characterMeta !== 'object') return null;
   return {
-    ...scenarioMeta,
-    introsMeta: mapIntroMetaUrls(scenarioMeta.introsMeta),
-    groupIntrosMeta: mapIntroMetaUrls(scenarioMeta.groupIntrosMeta),
-    avatarGallery: Array.isArray(scenarioMeta.avatarGallery)
-      ? scenarioMeta.avatarGallery.map((g) => ({
+    ...characterMeta,
+    introsMeta: mapIntroMetaUrls(characterMeta.introsMeta),
+    groupIntrosMeta: mapIntroMetaUrls(characterMeta.groupIntrosMeta),
+    avatarGallery: Array.isArray(characterMeta.avatarGallery)
+      ? characterMeta.avatarGallery.map((g) => ({
           ...g,
           rawUrl: g.url,
           url: getAuthorizedAssetUrl(g.url),
@@ -502,7 +502,7 @@ function normalizeScenarioMetaUrls(scenarioMeta) {
 
 function normalizeFullCard(card) {
   if (!card) return null;
-  const scenarioMeta = normalizeScenarioMetaUrls(card.scenarioMeta);
+  const characterMeta = normalizeCharacterMetaUrls(card.characterMeta);
   const chatStats = card.chatStats || null;
   const mergedTimingSource = {
     latestChatMtime: chatStats?.latestChatMtime ?? card.latestChatMtime,
@@ -513,7 +513,7 @@ function normalizeFullCard(card) {
   return {
     ...card,
     id: card.avatar,
-    subtitle: String(scenarioMeta?.subtitle || card.subtitle || ''),
+    subtitle: String(characterMeta?.subtitle || card.subtitle || ''),
     latestChatMessageCount:
       rawMsgCount !== undefined && rawMsgCount !== null && Number.isFinite(Number(rawMsgCount))
         ? Math.max(0, Math.floor(Number(rawMsgCount)))
@@ -535,7 +535,7 @@ function normalizeFullCard(card) {
       getAuthorizedAssetUrl(card.avatarUrl),
       card.lastModified,
     ),
-    scenarioMeta,
+    characterMeta,
   };
 }
 
@@ -559,17 +559,17 @@ export async function updateCharacterCard(avatarFilename, updates) {
 }
 
 /**
- * Creates a new character/scenario card (`POST /api/characters`).
+ * Creates a new character card (`POST /api/characters`).
  */
 export async function createCharacterCard({
   fields = {},
   avatarBase64 = null,
-  scenarioMeta = null,
+  characterMeta = null,
   asJson = false,
 } = {}) {
   const res = await apiFetchJson('/api/characters', {
     method: 'POST',
-    body: { fields, avatarBase64, scenarioMeta, asJson },
+    body: { fields, avatarBase64, characterMeta, asJson },
   });
   return {
     card: normalizeFullCard(res?.card),
@@ -867,7 +867,7 @@ export async function downloadCharacterCardsZip(avatars = [], format = 'png') {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
-  link.download = res.fileName || `scenarios-${format}.zip`;
+  link.download = res.fileName || `characters-${format}.zip`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -945,7 +945,7 @@ export async function importEmbeddedCardTags(avatarFilename) {
 /**
  * Updates `.nexustavern/characters/<avatar>.json` metadata (`PUT /api/characters/:avatar/meta`).
  */
-export async function updateCharacterScenarioMeta(avatarFilename, patch = {}) {
+export async function updateCharacterMeta(avatarFilename, patch = {}) {
   const res = await apiFetchJson(
     `/api/characters/${encodeURIComponent(avatarFilename)}/meta`,
     {
@@ -953,13 +953,13 @@ export async function updateCharacterScenarioMeta(avatarFilename, patch = {}) {
       body: patch,
     },
   );
-  return normalizeScenarioMetaUrls(res?.scenarioMeta);
+  return normalizeCharacterMetaUrls(res?.characterMeta);
 }
 
 /**
- * Uploads a portrait into the scenario's gallery (`POST /api/characters/:avatar/portraits`).
+ * Uploads a portrait into the character's gallery (`POST /api/characters/:avatar/portraits`).
  */
-export async function uploadScenarioGalleryPortrait(
+export async function uploadCharacterGalleryPortrait(
   avatarFilename,
   { imageBase64, fileName, label } = {},
 ) {
@@ -978,20 +978,20 @@ export async function uploadScenarioGalleryPortrait(
           url: getAuthorizedAssetUrl(res.entry.url),
         }
       : null,
-    scenarioMeta: normalizeScenarioMetaUrls(res?.scenarioMeta),
+    characterMeta: normalizeCharacterMetaUrls(res?.characterMeta),
   };
 }
 
 /**
- * Removes a portrait from the scenario's gallery (`DELETE /api/characters/:avatar/portraits/:portraitId`).
+ * Removes a portrait from the character's gallery (`DELETE /api/characters/:avatar/portraits/:portraitId`).
  */
-export async function removeScenarioGalleryPortrait(avatarFilename, portraitId) {
+export async function removeCharacterGalleryPortrait(avatarFilename, portraitId) {
   const res = await apiFetchJson(
     `/api/characters/${encodeURIComponent(avatarFilename)}/portraits/${encodeURIComponent(portraitId)}`,
     { method: 'DELETE' },
   );
   return {
-    scenarioMeta: normalizeScenarioMetaUrls(res?.scenarioMeta),
+    characterMeta: normalizeCharacterMetaUrls(res?.characterMeta),
     card: res?.card ? normalizeFullCard(res.card) : null,
   };
 }
@@ -999,7 +999,7 @@ export async function removeScenarioGalleryPortrait(avatarFilename, portraitId) 
 /**
  * Switches the card's main PNG portrait to an item from `avatarGallery` (`POST /api/characters/:avatar/portraits/:portraitId/apply`).
  */
-export async function applyScenarioGalleryPortrait(avatarFilename, portraitId) {
+export async function applyCharacterGalleryPortrait(avatarFilename, portraitId) {
   const res = await apiFetchJson(
     `/api/characters/${encodeURIComponent(avatarFilename)}/portraits/${encodeURIComponent(portraitId)}/apply`,
     { method: 'POST' },

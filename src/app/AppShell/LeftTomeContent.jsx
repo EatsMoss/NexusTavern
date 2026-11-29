@@ -19,7 +19,7 @@ const LazySettingsTomePanel = lazy(() =>
  */
 export function LeftTomeContent({
   leftTab,
-  scenario,
+  characterWs,
   personasWs,
   chat,
   charSplitRatio,
@@ -60,19 +60,19 @@ export function LeftTomeContent({
     stableHandleGalleryOpenCard: onOpenCard,
     stableHandleGalleryTogglePin: onTogglePinCard,
     handleCreateTag: onCreateTag,
-    handleOpenCreateScenarioModal: onOpenCreateScenarioModal,
+    handleOpenCreateCharacterModal: onOpenCreateCharacterModal,
     handleOpenCreateGroupModal: onOpenCreateGroupModal,
     stableHandleDropImportGalleryFiles: onDropImportGalleryFiles,
     stableKebabItemsForCard: kebabItemsForCard,
     kebabItemsForPinnedFolder,
     kebabItemsForTagFolder,
     loadingCards,
-    creatingScenario,
-    hasActiveScenario,
+    creatingCharacter,
+    hasActiveCharacter,
     activeCharacter,
-  } = scenario;
+  } = characterWs;
   const totalSelectableCount = visibleSelectableIds.length;
-  const loadingCardsOrCreating = loadingCards || creatingScenario;
+  const loadingCardsOrCreating = loadingCards || creatingCharacter;
   const { personaName, activePersonaObj, activePersonaAvatarUrl } = personasWs;
   const resolvedPersonaName = activePersonaObj?.name || personaName;
   const {
@@ -83,7 +83,7 @@ export function LeftTomeContent({
     chatFiles,
     activeChatFile,
     focusedTimelineNodeFile,
-    activeScenarioAvatarUrl,
+    activeCharacterAvatarUrl,
     loadingChat,
     handleToggleTimelines: onToggleTimelines,
     handleFocusNodeOnTree: onFocusNodeOnTree,
@@ -133,7 +133,7 @@ export function LeftTomeContent({
           onOpen={onOpenCard}
           onTogglePin={onTogglePinCard}
           onCreateTag={onCreateTag}
-          onOpenCreateModal={onOpenCreateScenarioModal}
+          onOpenCreateModal={onOpenCreateCharacterModal}
           onOpenCreateGroup={onOpenCreateGroupModal}
           onDropImportFiles={onDropImportGalleryFiles}
           kebabItemsFor={kebabItemsForCard}
@@ -148,7 +148,7 @@ export function LeftTomeContent({
 
       {leftTab === 'chats' && (
         <TimelineBranchList
-          isDemoCard={!hasActiveScenario || isDemoCardId(selectedCardId)}
+          isDemoCard={!hasActiveCharacter || isDemoCardId(selectedCardId)}
           chats={
             committedChatCardId === selectedCardId || !loadingCardAndChats
               ? timelineChats.length > 0
@@ -164,7 +164,7 @@ export function LeftTomeContent({
           activeChatFile={committedChatCardId === selectedCardId ? activeChatFile : ''}
           focusedTreeFile={focusedTimelineNodeFile}
           characterName={activeCharacter.name}
-          characterAvatarUrl={activeScenarioAvatarUrl}
+          characterAvatarUrl={activeCharacterAvatarUrl}
           characterInitials={activeCharacter.initials || 'CH'}
           personaName={resolvedPersonaName}
           personaAvatarUrl={activePersonaAvatarUrl}

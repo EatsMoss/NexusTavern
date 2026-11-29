@@ -35,7 +35,7 @@ function serializeIntroSnapshot(draft) {
 export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
   {
     target = null,
-    scenarioName = '',
+    characterName = '',
     defaultPortraitUrl = null,
     fallbackInitials = 'CH',
     portraitGallery = [],
@@ -147,9 +147,9 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
       canSave: Boolean(target && draft),
       cannotSaveReason: '',
       itemName: label,
-      subtitle: scenarioName ? `Greeting Editor · ${scenarioName}` : 'Greeting Editor',
+      subtitle: characterName ? `Greeting Editor · ${characterName}` : 'Greeting Editor',
     });
-  }, [isDirty, target, draft, scenarioName, onDirtyChange]);
+  }, [isDirty, target, draft, characterName, onDirtyChange]);
 
   useImperativeHandle(
     ref,
@@ -353,10 +353,10 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
               <Badge variant="tonal" size="sm" mono>
                 {badgeLabel}
               </Badge>
-              {scenarioName && (
+              {characterName && (
                 <>
                   <span className="bb-intro-sheet__telemetry-dot">·</span>
-                  <span className="bb-intro-sheet__telemetry-item">{scenarioName}</span>
+                  <span className="bb-intro-sheet__telemetry-item">{characterName}</span>
                 </>
               )}
               <Badge variant="neutral" size="sm" mono>
@@ -388,7 +388,7 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
                   variant="b2"
                   size="sm"
                   icon="undo"
-                  title="Reset to scenario default portrait"
+                  title="Reset to character default portrait"
                   onClick={() =>
                     setDraft((prev) => ({
                       ...(prev || {}),
@@ -442,7 +442,7 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
             })
           ) : (
             <span className="bb-caption-text">
-              No alternate portraits in this scenario gallery yet — click Upload to add one.
+              No alternate portraits in this character gallery yet — click Upload to add one.
             </span>
           )}
         </OverlayScrollArea>

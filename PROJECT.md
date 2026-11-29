@@ -146,13 +146,12 @@ nexus-tavern/
 │   │   └── utils/                 # Конвертеры цветов, форматирование, хелперы
 │   └── features/                  # Независимые функциональные модули NexusTavern
 │       ├── api-hub/               # Поповер подключений, прокси, выбор модели и ключей
-│       ├── backgrounds/           # Галерея фонов, привязка к сценариям/персонажам, мульти-выбор
-│       ├── characters/            # Галерея персонажей, лист персонажа, папки тегов, мульти-редактор
+│       ├── backgrounds/           # Галерея фонов, привязка к персонажам, мульти-выбор
+│       ├── characters/            # Галерея персонажей, лист персонажа, создание/импорт карточек, папки тегов, мульти-редактор
 │       ├── chat/                  # Окно чата, декораторы текста, HUD (курсор/ножницы/рука), стриминг
 │       ├── customization/         # Живая настройка палитры, текстур, пресетов тем и мобильного вида
 │       ├── personas/              # Управление персонами, привязки, лист персоны
-│       ├── regex/                 # Вкладка Extensions (Regex Studio: Global / Scenario / Preset)
-│       ├── scenarios/             # Создание и управление карточками сценариев
+│       ├── regex/                 # Вкладка Extensions (Regex Studio: Global / Character / Preset)
 │       ├── settings-tome/         # Левый том: пресеты, сэмплеры, поведение, Prompt Manager
 │       ├── world-tome/            # Правый том и переключение закладок
 │       └── worlds/                # Редактор и привязка World Info (Лорбуков)
@@ -203,13 +202,13 @@ nexus-tavern/
   - [x] Интерактивный горизонтальный граф таймлайнов (`TimelineTree` + `TimelineMinimap`): плавный анимированный слой поверх ленты чата без её размонтирования, viewport culling узлов и рёбер для больших деревьев, интерактивная цветовая миникарта `TimelineMinimap` (относительная длина веток, рамка камеры, клик для фокуса на семейство или точку канваса), живое превью последнего сообщения выбранного узла на `PearlescentShader`, нижний док инструментов канваса (`Zoom`, `Fit All (0)`, `Grid`, `Focus Current (F)`, `Focus Latest (L)`, `Focus Longest/Farthest (M)`), степпер `Prev / Next` (`[` / `]`) и полная навигация стрелками клавиатуры (`←` `→` `↑` `↓`, `Enter`, `Esc`).
   - [ ] *Отложено на потом (по решению пользователя)*: Интерактивные инструменты **Chat HUD (`Cursor` / `Scissors` / `Hand`)**.
 
-- [ ] **Шаг 4.2**: Сценарии и Лист Персонажа (`src/features/characters/`, `server/services/cardStore.js`, `server/services/scenarioMetaStore.js`):
+- [ ] **Шаг 4.2**: Персонажи и Лист Персонажа (`src/features/characters/`, `server/services/cardStore.js`, `server/services/characterMetaStore.js`):
   - [x] **Подшаг 4.2.1–4.2.4 (Вкладка `Characters` в Левом томе)**:
     - Верхняя секция `PinnedSection` с персистентным ресайз-сплиттером и гарантией минимум 1 ряда (`usePinnedSplit.js`), Drag & Drop перестановка и слияние карточек в 2×2 папки (`usePinnedLayout.js`), прикрепление папок тегов.
-    - Нижняя галерея `CharacterGallery` (`Scenarios / Groups / Tags`), переключение режимов отображения `Grid / List` (`CharacterCardTile` и `CharacterCardRow` с подзаголовком сценария и живым сниппетом последнего чата), живой поиск + `TagPicker` (логика `AND / OR / NOT`, скрытие тегов), сортировка (`Recent / A-Z`), слайдер размера карточек и переключение пропорций (`1:1 / 2:3`).
+    - Нижняя галерея `CharacterGallery` (`Characters / Groups / Tags`), переключение режимов отображения `Grid / List` (`CharacterCardTile` и `CharacterCardRow` с подзаголовком сценария и живым сниппетом последнего чата), живой поиск + `TagPicker` (логика `AND / OR / NOT`, скрытие тегов), сортировка (`Recent / A-Z`), слайдер размера карточек и переключение пропорций (`1:1 / 2:3`).
     - Кебаб-меню плиток и папок, режим **Multi-Select** (`MultiSelectBar` + `Shift+Click`): массовый пин/анпин, перемещение в папку, создание группового чата, массовое управление тегами, экспорт выбранных карточек в `.zip` (`PNG` или `JSON`), массовое удаление.
-  - [x] **Подшаг 4.2.5 (Метаданные сценария, портреты, Создание и Импорт карточек)**:
-    - Серверное хранилище `server/services/scenarioMetaStore.js` (`data/default-user/.nexustavern/characters/<avatar>.json` и `portraits/<slug>/`) с авто-копированием/удалением при дублировании и удалении карточки.
+  - [x] **Подшаг 4.2.5 (Метаданные персонажа, портреты, Создание и Импорт карточек)**:
+    - Серверное хранилище `server/services/characterMetaStore.js` (`data/default-user/.nexustavern/characters/<avatar>.json` и `portraits/<slug>/`) с авто-копированием/удалением при дублировании и удалении карточки.
     - API смены главного портрета PNG (`POST /api/characters/:avatar/avatar`), замены карточки (`Replace / Update`), импорта вшитых тегов (`Import Tags`), обновления групп (`PATCH /api/characters/groups/:groupId`).
     - Отдельные кнопки **`+ New`** (модалка `CreateScenarioModal` создания карточки с нуля) и **`Import`** (прямое открытие системного проводника для мгновенного импорта `.png` / `.json` карточек + поддержка Drag & Drop файлов прямо в сетку галереи).
   - [x] **Подшаг 4.2.6 (Лист Персонажа `Selected Scenario`: Шапка, Галерея портретов, Вкладки `I. Description` и `III. Links & Bindings`)**:

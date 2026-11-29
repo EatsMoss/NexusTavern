@@ -211,14 +211,14 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
     assert.equal(
       formatMobileChatSubtitle({
         activeChatFile: '2026-11-17@14h20m - Branch #3.jsonl',
-        hasActiveScenario: true,
+        hasActiveCharacter: true,
       }),
       'Branch #3 · 2026-11-17@14h20m',
     );
     assert.equal(
       formatMobileChatSubtitle({
         activeChatFile: 'Branch #2 - Lantern Parapet.jsonl',
-        hasActiveScenario: true,
+        hasActiveCharacter: true,
       }),
       'Branch #2 · Lantern Parapet',
     );
@@ -238,7 +238,7 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
 
   it('resolves compact Back navigation priority step-by-step with slide-out NavigationDrawer', () => {
     assert.equal(
-      resolveMobileBackAction({ mobileDrawerOpen: true, chatBranchesOpen: true, mobileTab: 'scenarios' }),
+      resolveMobileBackAction({ mobileDrawerOpen: true, chatBranchesOpen: true, mobileTab: 'characters' }),
       'close-drawer',
     );
     assert.equal(
@@ -261,7 +261,7 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
       resolveMobileBackAction({ mobileTab: 'plugins', activePluginId: 'regex' }),
       'exit-plugin-subscreen',
     );
-    assert.equal(resolveMobileBackAction({ mobileTab: 'scenarios' }), 'return-to-chat');
+    assert.equal(resolveMobileBackAction({ mobileTab: 'characters' }), 'return-to-chat');
     assert.equal(resolveMobileBackAction({ mobileTab: 'settings' }), 'return-to-chat');
     assert.equal(resolveMobileBackAction({ mobileTab: 'chat' }), null);
   });

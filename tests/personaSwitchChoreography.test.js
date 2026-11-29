@@ -26,7 +26,7 @@ const PERSONA_KAEL = {
 };
 
 describe('personaSwitchChoreography — M3 composer persona switch after character/chat entry', () => {
-  it('blocks choreography during ScenarioEnterStage flight phases and unblocks on lingering/idle', () => {
+  it('blocks choreography during CharacterEnterStage flight phases and unblocks on lingering/idle', () => {
     assert.equal(
       isEntryChoreographyBlocking({ enterStageOpen: true, enterStagePhase: 'entering' }),
       true,
@@ -82,7 +82,7 @@ describe('personaSwitchChoreography — M3 composer persona switch after charact
     assert.equal(state.active, null);
   });
 
-  it('holds previous persona in composer during ScenarioEnterStage and fires callout + chip morph on completion', () => {
+  it('holds previous persona in composer during CharacterEnterStage and fires callout + chip morph on completion', () => {
     let state = createInitialPersonaSwitchState();
     state = reducePersonaSwitchChoreography(state, {
       type: 'SYNC',
@@ -207,7 +207,7 @@ describe('personaSwitchChoreography — M3 composer persona switch after charact
     assert.equal(state.baseline?.id, 'alden.png');
   });
 
-  it('preserves persona switch transition when ChatViewport mounts fresh from mobile Scenarios tab', () => {
+  it('preserves persona switch transition when ChatViewport mounts fresh from mobile Characters tab', () => {
     let state = createInitialPersonaSwitchState();
 
     // Freshly mounted ChatViewport after boot already settled in AppShell: receives explicit fromPersona

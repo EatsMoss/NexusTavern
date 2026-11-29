@@ -81,15 +81,15 @@ test('stageBackdrop — framing, character bindings, DOM vars & GIF background s
 
     // When backdropMode is 'solid' (or 'jrpg-pattern'), character bindings & image effects do NOT override or apply
     const solidWithBinding = resolveEffectiveBackdropState(cfg, {
-      activeScenarioAvatar: 'Aura.png',
+      activeCharacterAvatar: 'Aura.png',
     });
     assert.equal(solidWithBinding.mode, 'solid');
     assert.equal(solidWithBinding.imageFile, '');
-    assert.equal(solidWithBinding.isScenarioBound, false);
+    assert.equal(solidWithBinding.isCharacterBound, false);
 
     const palette = buildDerivedTavernPalette(DEFAULT_CUSTOMIZATION_CONFIG);
     const solidDomVars = resolveStageBackdropDomVars(cfg, palette, {
-      activeScenarioAvatar: 'Aura.png',
+      activeCharacterAvatar: 'Aura.png',
       lowGpu: false,
       authorizeUrl: (u) => u,
     });
@@ -103,15 +103,15 @@ test('stageBackdrop — framing, character bindings, DOM vars & GIF background s
 
     // Switching backdropMode to 'image' activates character-bound wallpaper & image effects
     const imgCfg = { ...cfg, backdropMode: 'image' };
-    const boundState = resolveEffectiveBackdropState(imgCfg, { activeScenarioAvatar: 'Aura.png' });
+    const boundState = resolveEffectiveBackdropState(imgCfg, { activeCharacterAvatar: 'Aura.png' });
     assert.equal(boundState.mode, 'image');
     assert.equal(boundState.imageFile, 'rainy_alley.gif');
     assert.equal(boundState.isGif, true);
-    assert.equal(boundState.isScenarioBound, true);
+    assert.equal(boundState.isCharacterBound, true);
     assert.equal(boundState.framing.zoom, 1.6);
 
     const domVars = resolveStageBackdropDomVars(imgCfg, palette, {
-      activeScenarioAvatar: 'Aura.png',
+      activeCharacterAvatar: 'Aura.png',
       lowGpu: false,
       authorizeUrl: (u) => u,
     });

@@ -111,7 +111,7 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
 }) {
   const famColor = familyColorFor(node.familyIndex);
   const msgCount = typeof node.messageCount === 'number' ? node.messageCount : 0;
-  const resolvedScenarioAvatar = node.scenarioAvatarUrl || characterAvatarUrl || null;
+  const resolvedCharacterAvatar = node.characterAvatarUrl || characterAvatarUrl || null;
   const resolvedPersonaName = node.personaName || defaultPersonaName || 'User';
   const resolvedPersonaAvatar = node.personaAvatarMissing
     ? null
@@ -152,10 +152,10 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
           items={[
             {
               id: `char-${node.fileName}`,
-              name: characterName || 'Scenario',
-              avatarUrl: resolvedScenarioAvatar,
+              name: characterName || 'Character',
+              avatarUrl: resolvedCharacterAvatar,
               initials: characterInitials || 'CH',
-              title: `Scenario: ${characterName}`,
+              title: `Character: ${characterName}`,
             },
             {
               id: `persona-${node.fileName}`,

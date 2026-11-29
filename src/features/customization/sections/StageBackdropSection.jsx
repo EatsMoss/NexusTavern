@@ -32,7 +32,7 @@ import {
   GradientStopsEditor,
   PatternTileCard,
   BackgroundTileCard,
-  ScenarioBindingBar,
+  CharacterBindingBar,
   BackdropFramingModal,
   Modal,
   OverlayScrollArea,
@@ -58,10 +58,10 @@ export function StageBackdropSection({
     backgrounds = [],
     uploadingBackgrounds = false,
     effectiveBackdropState,
-    activeScenarioAvatar = '',
-    activeScenario = null,
-    availableScenarios = [],
-    onSelectScenario,
+    activeCharacterAvatar = '',
+    activeCharacter = null,
+    availableCharacters = [],
+    onSelectCharacter,
     derivedPalette,
     updateConfig,
     handleExtractFromBackground,
@@ -69,8 +69,8 @@ export function StageBackdropSection({
     handleRenameBackground,
     handleDeleteBackground,
     handleSetBackgroundFraming,
-    handleBindBackgroundToScenario,
-    handleUnbindAllScenariosFromBackground,
+    handleBindBackgroundToCharacter,
+    handleUnbindAllCharactersFromBackground,
   } = customization;
 
   const show = (key) => !visibleKeys || visibleKeys.has(key);
@@ -86,14 +86,14 @@ export function StageBackdropSection({
 
   const bindingsMap = config.bgCharacterBindings || EMPTY_BINDINGS;
 
-  const scenariosByAvatar = useMemo(() => {
+  const charactersByAvatar = useMemo(() => {
     const map = new Map();
-    for (const sc of availableScenarios) {
-      const av = sc?.avatar || sc?.id;
-      if (av) map.set(av, sc);
+    for (const ch of availableCharacters) {
+      const av = ch?.avatar || ch?.id;
+      if (av) map.set(av, ch);
     }
     return map;
-  }, [availableScenarios]);
+  }, [availableCharacters]);
 
   const boundAvatarsByBg = useMemo(() => {
     const map = new Map();
@@ -138,19 +138,19 @@ export function StageBackdropSection({
     [backgrounds, selectedGalleryFile],
   );
 
-  const linkedScenariosForSelected = useMemo(() => {
+  const linkedCharactersForSelected = useMemo(() => {
     if (!selectedGalleryFile) return [];
     const avatars = boundAvatarsByBg.get(selectedGalleryFile) || [];
     return avatars.map(
       (av) =>
-        scenariosByAvatar.get(av) || {
+        charactersByAvatar.get(av) || {
           avatar: av,
           name: av.replace(/\.(png|json)$/i, ''),
         },
     );
-  }, [selectedGalleryFile, boundAvatarsByBg, scenariosByAvatar]);
+  }, [selectedGalleryFile, boundAvatarsByBg, charactersByAvatar]);
 
-  const activeBoundBgFile = activeScenarioAvatar ? bindingsMap[activeScenarioAvatar] || '' : '';
+  const activeBoundBgFile = activeCharacterAvatar ? bindingsMap[activeCharacterAvatar] || '' : '';
   const activeBoundBgTitle = useMemo(() => {
     if (!activeBoundBgFile) return '';
     return (
@@ -212,11 +212,11 @@ export function StageBackdropSection({
       <SettingsGroup title="Stage Backdrop & Wallpaper" icon="image">
         {show('stage-jrpg-pattern') && isImageMode && activeBoundBgFile && (
           <SettingsCard>
-            <div className="bb-cust-scenario-override">
-              <div className="bb-cust-scenario-override__copy">
+            <div className="bb-cust-character-override">
+              <div className="bb-cust-character-override__copy">
                 <Icon name="link" size={14} />
                 <span>
-                  Bound to <strong>{activeScenario?.name || activeScenarioAvatar}</strong>:{' '}
+                  Bound to <strong>{activeCharacter?.name || activeCharacterAvatar}</strong>:{' '}
                   <strong>{activeBoundBgTitle}</strong>
                 </span>
               </div>
@@ -233,7 +233,7 @@ export function StageBackdropSection({
                   variant="b2"
                   size="sm"
                   icon="unlink"
-                  onClick={() => handleBindBackgroundToScenario?.(activeScenarioAvatar, null)}
+                  onClick={() => handleBindBackgroundToCharacter?.(activeCharacterAvatar, null)}
                 >
                   Unbind
                 </Button>
@@ -417,7 +417,7 @@ export function StageBackdropSection({
                     const hasCustomFraming = !isDefaultBackdropFraming(framing);
                     const boundList = boundAvatarsByBg.get(bg.fileName) || [];
                     const isBoundToCurrent = Boolean(
-                      activeScenarioAvatar && bindingsMap[activeScenarioAvatar] === bg.fileName,
+                      activeCharacterAvatar && bindingsMap[activeCharacterAvatar] === bg.fileName,
                     );
                     const menuItems = [
                       {
@@ -426,15 +426,15 @@ export function StageBackdropSection({
                         icon: 'crop',
                         onClick: () => setFramingTargetFile(bg.fileName),
                       },
-                      activeScenarioAvatar && {
+                      activeCharacterAvatar && {
                         id: 'bind-current',
                         label: isBoundToCurrent
-                          ? `Unbind from ${activeScenario?.name || 'current character'}`
-                          : `Bind to ${activeScenario?.name || 'current character'}`,
+                          ? `Unbind from ${activeCharacter?.name || 'current character'}`
+                          : `Bind to ${activeCharacter?.name || 'current character'}`,
                         icon: isBoundToCurrent ? 'unlink' : 'link',
                         onClick: () =>
-                          handleBindBackgroundToScenario?.(
-                            activeScenarioAvatar,
+                          handleBindBackgroundToCharacter?.(
+                            activeCharacterAvatar,
                             isBoundToCurrent ? null : bg.fileName,
                           ),
                       },
@@ -482,24 +482,24 @@ export function StageBackdropSection({
         )}
 
         {show('stage-jrpg-pattern') && config.backdropMode === 'image' && selectedGalleryItem && (
-          <ScenarioBindingBar
+          <CharacterBindingBar
             entityName={selectedGalleryItem.title}
-            linkedScenarios={linkedScenariosForSelected}
-            availableScenarios={availableScenarios}
-            activeScenario={activeScenario}
-            activeScenarioBoundOther={
+            linkedCharacters={linkedCharactersForSelected}
+            availableCharacters={availableCharacters}
+            activeCharacter={activeCharacter}
+            activeCharacterBoundOther={
               activeBoundBgFile && activeBoundBgFile !== selectedGalleryItem.fileName
                 ? activeBoundBgTitle
                 : ''
             }
-            onBindScenario={(av) =>
-              handleBindBackgroundToScenario?.(av, selectedGalleryItem.fileName)
+            onBindCharacter={(av) =>
+              handleBindBackgroundToCharacter?.(av, selectedGalleryItem.fileName)
             }
-            onUnbindScenario={(av) => handleBindBackgroundToScenario?.(av, null)}
+            onUnbindCharacter={(av) => handleBindBackgroundToCharacter?.(av, null)}
             onUnbindAll={() =>
-              handleUnbindAllScenariosFromBackground?.(selectedGalleryItem.fileName)
+              handleUnbindAllCharactersFromBackground?.(selectedGalleryItem.fileName)
             }
-            onSelectScenario={onSelectScenario}
+            onSelectCharacter={onSelectCharacter}
           />
         )}
 

@@ -49,7 +49,7 @@ export function useChatWorkspace({
   groups,
   selectedCardId,
   selectedCardIdRef,
-  hasActiveScenario,
+  hasActiveCharacter,
   activeCharacter,
   activeCardFull,
   matchedActiveCardFull,
@@ -70,7 +70,7 @@ export function useChatWorkspace({
   setTimelinesOpen,
   setEditingPromptSelection,
   setEditingIntroTarget,
-  setCreateScenarioModalOpen,
+  setCreateCharacterModalOpen,
   setPersonaModalOpen,
   setSheetExpanded,
   setLeftOpen,
@@ -89,28 +89,28 @@ export function useChatWorkspace({
 }) {
   const [committedChatCardId, setCommittedChatCardId] = useState('');
   const [loadingCardAndChats, setLoadingCardAndChats] = useState(false);
-  const [scenarioEnterState, setScenarioEnterState] = useState({
+  const [characterEnterState, setCharacterEnterState] = useState({
     cardId: '',
     token: 0,
     completedToken: 0,
   });
 
-  const effectiveScenarioCardId =
-    hasActiveScenario && selectedCardId && !isDemoCardId(selectedCardId)
+  const effectiveCharacterCardId =
+    hasActiveCharacter && selectedCardId && !isDemoCardId(selectedCardId)
       ? selectedCardId
       : '';
 
-  if (effectiveScenarioCardId !== scenarioEnterState.cardId) {
-    setScenarioEnterState((prev) => ({
-      cardId: effectiveScenarioCardId,
-      token: effectiveScenarioCardId ? prev.token + 1 : prev.token,
+  if (effectiveCharacterCardId !== characterEnterState.cardId) {
+    setCharacterEnterState((prev) => ({
+      cardId: effectiveCharacterCardId,
+      token: effectiveCharacterCardId ? prev.token + 1 : prev.token,
       completedToken: prev.completedToken,
     }));
   }
 
-  const completeScenarioEnter = useCallback((finishedToken) => {
+  const completeCharacterEnter = useCallback((finishedToken) => {
     if (!finishedToken) return;
-    setScenarioEnterState((prev) =>
+    setCharacterEnterState((prev) =>
       prev.completedToken >= finishedToken
         ? prev
         : { ...prev, completedToken: finishedToken },
@@ -377,10 +377,12 @@ export function useChatWorkspace({
           };
           setActiveChatFile(resolvedName);
           setActiveChatWorld(String(win.chatMetadata?.world_info || ''));
+          const storedPortraitUrl =
+            win.chatMetadata?.character_portrait_url ||
+            win.chatMetadata?.scenario_portrait_url ||
+            null;
           setActiveChatPortraitUrl(
-            win.chatMetadata?.scenario_portrait_url
-              ? getAuthorizedAssetUrl(win.chatMetadata.scenario_portrait_url)
-              : null,
+            storedPortraitUrl ? getAuthorizedAssetUrl(storedPortraitUrl) : null,
           );
           setCommittedChatCardId(avatarId);
           setMessages(win.messages.map(mapServerMsgToUi));
@@ -593,7 +595,7 @@ export function useChatWorkspace({
     pushToast,
   ]);
 
-  // Keep the center preview greeting synced live when a 0-chat scenario has its
+  // Keep the center preview greeting synced live when a 0-chat character has its
   // `first_mes` / `alternate_greetings` edited or saved.
   useEffect(() => {
     if (
@@ -789,7 +791,7 @@ export function useChatWorkspace({
       setTimelinesOpen(false);
       setEditingPromptSelection(null);
       setEditingIntroTarget(null);
-      setCreateScenarioModalOpen(false);
+      setCreateCharacterModalOpen(false);
       setPersonaModalOpen(false);
       setSheetExpanded((wasExpanded) => {
         if (wasExpanded) {
@@ -803,7 +805,7 @@ export function useChatWorkspace({
     setTimelinesOpen,
     setEditingPromptSelection,
     setEditingIntroTarget,
-    setCreateScenarioModalOpen,
+    setCreateCharacterModalOpen,
     setPersonaModalOpen,
     setSheetExpanded,
     setRightTab,
@@ -840,7 +842,7 @@ export function useChatWorkspace({
         if (openTree) {
           setEditingPromptSelection(null);
           setEditingIntroTarget(null);
-          setCreateScenarioModalOpen(false);
+          setCreateCharacterModalOpen(false);
           setPersonaModalOpen(false);
           setSheetExpanded((wasExpanded) => {
             if (wasExpanded) setRightTab('selected');
@@ -867,7 +869,7 @@ export function useChatWorkspace({
       refreshTimelineChats,
       setEditingPromptSelection,
       setEditingIntroTarget,
-      setCreateScenarioModalOpen,
+      setCreateCharacterModalOpen,
       setPersonaModalOpen,
       setSheetExpanded,
       setRightTab,
@@ -881,7 +883,7 @@ export function useChatWorkspace({
       setFocusedTimelineRequest(null);
       setEditingPromptSelection(null);
       setEditingIntroTarget(null);
-      setCreateScenarioModalOpen(false);
+      setCreateCharacterModalOpen(false);
       setPersonaModalOpen(false);
       setSheetExpanded((wasExpanded) => {
         if (wasExpanded) {
@@ -904,7 +906,7 @@ export function useChatWorkspace({
     refreshTimelineChats,
     setEditingPromptSelection,
     setEditingIntroTarget,
-    setCreateScenarioModalOpen,
+    setCreateCharacterModalOpen,
     setPersonaModalOpen,
     setSheetExpanded,
     setRightTab,
@@ -1000,10 +1002,12 @@ export function useChatWorkspace({
           };
           setActiveChatFile(branched.fileName);
           setActiveChatWorld(String(branched.chatMetadata?.world_info || ''));
+          const branchedPortraitUrl =
+            branched.chatMetadata?.character_portrait_url ||
+            branched.chatMetadata?.scenario_portrait_url ||
+            null;
           setActiveChatPortraitUrl(
-            branched.chatMetadata?.scenario_portrait_url
-              ? getAuthorizedAssetUrl(branched.chatMetadata.scenario_portrait_url)
-              : null,
+            branchedPortraitUrl ? getAuthorizedAssetUrl(branchedPortraitUrl) : null,
           );
           setCommittedChatCardId(targetCardId);
           const branchedUiMessages = (branched.messages || []).map(mapServerMsgToUi);
@@ -1247,9 +1251,9 @@ export function useChatWorkspace({
   );
 
   const handleDeleteAllCharacterChats = useCallback(
-    async ({ deleteScenario = false } = {}) => {
+    async ({ deleteCharacter = false } = {}) => {
       if (!selectedCardId || isDemoCardId(selectedCardId) || chatBulkBusy) return;
-      if (deleteScenario) {
+      if (deleteCharacter) {
         const isGroup = groups.some((g) => g.id === selectedCardId);
         await handleDeleteCard(selectedCardId, { deleteChats: true, isGroup });
         return;
@@ -1571,7 +1575,7 @@ export function useChatWorkspace({
       const chosenText = hasExplicitIntro
         ? introOverride.text
         : allCardGreetings[chosenIdx] ?? null;
-      const chosenMeta = activeCardFull?.scenarioMeta?.introsMeta?.[chosenIdx] || null;
+      const chosenMeta = activeCardFull?.characterMeta?.introsMeta?.[chosenIdx] || null;
       const chosenRawPortrait = hasExplicitIntro
         ? introOverride.rawPortraitUrl || chosenMeta?.rawPortraitUrl || null
         : chosenMeta?.rawPortraitUrl || null;
@@ -1601,9 +1605,13 @@ export function useChatWorkspace({
             chatFile: created.fileName,
           };
           setActiveChatFile(created.fileName);
+          const createdPortraitUrl =
+            created.chatMetadata?.character_portrait_url ||
+            created.chatMetadata?.scenario_portrait_url ||
+            null;
           setActiveChatPortraitUrl(
-            created.chatMetadata?.scenario_portrait_url
-              ? getAuthorizedAssetUrl(created.chatMetadata.scenario_portrait_url)
+            createdPortraitUrl
+              ? getAuthorizedAssetUrl(createdPortraitUrl)
               : chosenRawPortrait
                 ? getAuthorizedAssetUrl(chosenRawPortrait)
                 : null,
@@ -1666,12 +1674,12 @@ export function useChatWorkspace({
 
   // Committed character strictly matches the currently loaded `messages` array,
   // preventing the portrait or sender name from updating ahead of message history.
-  const isSwitchingScenario = Boolean(
-    hasActiveScenario && (loadingCardAndChats || committedChatCardId !== selectedCardId),
+  const isSwitchingCharacter = Boolean(
+    hasActiveCharacter && (loadingCardAndChats || committedChatCardId !== selectedCardId),
   );
   const committedCharacterObj =
     (committedChatCardId && cards.find((c) => c.id === committedChatCardId)) || null;
-  const chatDisplayCharacter = isSwitchingScenario
+  const chatDisplayCharacter = isSwitchingCharacter
     ? activeCharacter
     : committedCharacterObj || activeCharacter;
 
@@ -1850,12 +1858,12 @@ export function useChatWorkspace({
         );
         if (mes.index === 0) {
           const introPortrait =
-            activeCardFull?.scenarioMeta?.introsMeta?.[updatedUi.swipeId]?.portraitUrl || null;
+            activeCardFull?.characterMeta?.introsMeta?.[updatedUi.swipeId]?.portraitUrl || null;
           setActiveChatPortraitUrl(
             introPortrait ? getAuthorizedAssetUrl(introPortrait) : null,
           );
           updateChatMetadata(selectedCardId, activeChatFile, {
-            scenario_portrait_url: introPortrait || null,
+            character_portrait_url: introPortrait || null,
           }).catch(() => {});
         }
         setChatMetaStats((prev) => ({
@@ -2080,10 +2088,12 @@ export function useChatWorkspace({
           };
           setActiveChatFile(branched.fileName);
           setActiveChatWorld(String(branched.chatMetadata?.world_info || ''));
+          const branchedMsgPortraitUrl =
+            branched.chatMetadata?.character_portrait_url ||
+            branched.chatMetadata?.scenario_portrait_url ||
+            null;
           setActiveChatPortraitUrl(
-            branched.chatMetadata?.scenario_portrait_url
-              ? getAuthorizedAssetUrl(branched.chatMetadata.scenario_portrait_url)
-              : null,
+            branchedMsgPortraitUrl ? getAuthorizedAssetUrl(branchedMsgPortraitUrl) : null,
           );
           setCommittedChatCardId(targetCardId);
           const branchedUiMessages = (branched.messages || []).map(mapServerMsgToUi);
@@ -2182,7 +2192,7 @@ export function useChatWorkspace({
 
   const handleGenerateSwipe = useCallback(
     async (mes) => {
-      if (isGenerating || isSwitchingScenario || loadingChat || !mes) return;
+      if (isGenerating || isSwitchingCharacter || loadingChat || !mes) return;
       const isRealCard = Boolean(selectedCardId && !isDemoCardId(selectedCardId));
 
       if (mes.isUser) {
@@ -2205,7 +2215,7 @@ export function useChatWorkspace({
     },
     [
       isGenerating,
-      isSwitchingScenario,
+      isSwitchingCharacter,
       loadingChat,
       selectedCardId,
       activeChatFile,
@@ -2215,7 +2225,7 @@ export function useChatWorkspace({
 
   const handleContinueMessage = useCallback(
     async (mes) => {
-      if (isGenerating || isSwitchingScenario || loadingChat || !mes || mes.isUser) return;
+      if (isGenerating || isSwitchingCharacter || loadingChat || !mes || mes.isUser) return;
       const isRealCard = Boolean(selectedCardId && !isDemoCardId(selectedCardId));
 
       let targetFile = activeChatFile;
@@ -2246,7 +2256,7 @@ export function useChatWorkspace({
     },
     [
       isGenerating,
-      isSwitchingScenario,
+      isSwitchingCharacter,
       loadingChat,
       selectedCardId,
       activeChatFile,
@@ -2290,7 +2300,7 @@ export function useChatWorkspace({
 
   const handleSend = async (payloadOrEvent) => {
     if (payloadOrEvent?.preventDefault) payloadOrEvent.preventDefault();
-    if (isGenerating || isSwitchingScenario || loadingChat) {
+    if (isGenerating || isSwitchingCharacter || loadingChat) {
       return { ok: false, restoreDraft: true };
     }
 
@@ -2525,34 +2535,34 @@ export function useChatWorkspace({
   const matchedCommittedCardFull =
     activeCardFull && activeCardFull.avatar === committedChatCardId ? activeCardFull : null;
 
-  const rawActiveScenarioAvatarUrl =
+  const rawActiveCharacterAvatarUrl =
     (committedChatCardId === selectedCardId ? activeChatPortraitUrl : null) ||
     (messages.length === 1 &&
       messages[0]?.index === 0 &&
-      matchedActiveCardFull?.scenarioMeta?.introsMeta?.[messages[0]?.swipeId || 0]?.portraitUrl) ||
+      matchedActiveCardFull?.characterMeta?.introsMeta?.[messages[0]?.swipeId || 0]?.portraitUrl) ||
     activeCharacter.thumbnailUrl ||
     activeCharacter.avatarUrl ||
     null;
-  const activeScenarioAvatarUrl = toChatPortraitUrl(rawActiveScenarioAvatarUrl);
+  const activeCharacterAvatarUrl = toChatPortraitUrl(rawActiveCharacterAvatarUrl);
 
-  const rawChatScenarioAvatarUrl = isSwitchingScenario
+  const rawChatCharacterAvatarUrl = isSwitchingCharacter
     ? activeCharacter.thumbnailUrl || activeCharacter.avatarUrl || null
     : activeChatPortraitUrl ||
       (messages.length === 1 &&
         messages[0]?.index === 0 &&
-        matchedCommittedCardFull?.scenarioMeta?.introsMeta?.[messages[0]?.swipeId || 0]
+        matchedCommittedCardFull?.characterMeta?.introsMeta?.[messages[0]?.swipeId || 0]
           ?.portraitUrl) ||
       chatDisplayCharacter.thumbnailUrl ||
       chatDisplayCharacter.avatarUrl ||
       null;
-  const chatScenarioAvatarUrl = toChatPortraitUrl(rawChatScenarioAvatarUrl);
+  const chatCharacterAvatarUrl = toChatPortraitUrl(rawChatCharacterAvatarUrl);
 
-  const heroScenarioAvatarUrl = isSwitchingScenario
+  const heroCharacterAvatarUrl = isSwitchingCharacter
     ? activeCharacter.avatarUrl || activeCharacter.thumbnailUrl || null
     : activeChatPortraitUrl ||
       (messages.length === 1 &&
         messages[0]?.index === 0 &&
-        matchedCommittedCardFull?.scenarioMeta?.introsMeta?.[messages[0]?.swipeId || 0]
+        matchedCommittedCardFull?.characterMeta?.introsMeta?.[messages[0]?.swipeId || 0]
           ?.portraitUrl) ||
       chatDisplayCharacter.avatarUrl ||
       chatDisplayCharacter.thumbnailUrl ||
@@ -2721,14 +2731,14 @@ export function useChatWorkspace({
     messages,
     setMessages,
     isGenerating,
-    isSwitchingScenario,
+    isSwitchingCharacter,
     chatDisplayCharacter,
-    activeScenarioAvatarUrl,
-    chatScenarioAvatarUrl,
-    heroScenarioAvatarUrl,
-    scenarioEnterToken: scenarioEnterState.token,
-    completedScenarioEnterToken: scenarioEnterState.completedToken,
-    completeScenarioEnter,
+    activeCharacterAvatarUrl,
+    chatCharacterAvatarUrl,
+    heroCharacterAvatarUrl,
+    characterEnterToken: characterEnterState.token,
+    completedCharacterEnterToken: characterEnterState.completedToken,
+    completeCharacterEnter,
     effectiveUserMessageCount,
     effectiveHasUserMessages,
     mapServerMsgToUi,

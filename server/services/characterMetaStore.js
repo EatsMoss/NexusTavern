@@ -7,7 +7,7 @@ import {
 } from '../utils/paths.js';
 
 /**
- * Manages NexusTavern-specific per-scenario metadata outside SillyTavern's native structures:
+ * Manages NexusTavern-specific per-character metadata outside SillyTavern's native structures:
  *   `data/default-user/.nexustavern/characters/<avatar>.json`
  *   `data/default-user/.nexustavern/portraits/<char_slug>/*`
  */
@@ -23,10 +23,10 @@ function toPortraitSlug(avatarFilename) {
     .basename(String(avatarFilename || '').trim())
     .replace(/\.(png|json)$/i, '')
     .replace(/[^a-zA-Z0-9_-]/g, '_');
-  return safeBase || 'scenario';
+  return safeBase || 'character';
 }
 
-export function createDefaultScenarioMeta(avatarFilename) {
+export function createDefaultCharacterMeta(avatarFilename) {
   return {
     version: 1,
     avatar: path.basename(String(avatarFilename || '')),
@@ -54,8 +54,8 @@ function normalizeIntrosMetaList(list) {
   }));
 }
 
-export function normalizeScenarioMeta(raw, avatarFilename) {
-  const base = createDefaultScenarioMeta(avatarFilename);
+export function normalizeCharacterMeta(raw, avatarFilename) {
+  const base = createDefaultCharacterMeta(avatarFilename);
   if (!raw || typeof raw !== 'object') return base;
 
   const introsMeta = normalizeIntrosMetaList(raw.introsMeta);
@@ -108,32 +108,32 @@ export function normalizeScenarioMeta(raw, avatarFilename) {
   };
 }
 
-export function readScenarioMeta(avatarFilename) {
+export function readCharacterMeta(avatarFilename) {
   const metaFile = toMetaFilename(avatarFilename);
-  if (!metaFile) return createDefaultScenarioMeta(avatarFilename);
+  if (!metaFile) return createDefaultCharacterMeta(avatarFilename);
 
   const fullPath = path.join(NEXUSTAVERN_CHARACTERS_DIR, metaFile);
   if (!fs.existsSync(fullPath)) {
-    return createDefaultScenarioMeta(avatarFilename);
+    return createDefaultCharacterMeta(avatarFilename);
   }
 
   try {
     const raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
-    return normalizeScenarioMeta(raw, avatarFilename);
+    return normalizeCharacterMeta(raw, avatarFilename);
   } catch {
-    return createDefaultScenarioMeta(avatarFilename);
+    return createDefaultCharacterMeta(avatarFilename);
   }
 }
 
-export async function saveScenarioMeta(avatarFilename, patch = {}) {
+export async function saveCharacterMeta(avatarFilename, patch = {}) {
   const metaFile = toMetaFilename(avatarFilename);
   if (!metaFile) {
-    throw new Error('Invalid character avatar filename for scenario metadata');
+    throw new Error('Invalid character avatar filename for character metadata');
   }
 
   fs.mkdirSync(NEXUSTAVERN_CHARACTERS_DIR, { recursive: true });
-  const current = readScenarioMeta(avatarFilename);
-  const merged = normalizeScenarioMeta(
+  const current = readCharacterMeta(avatarFilename);
+  const merged = normalizeCharacterMeta(
     {
       ...current,
       ...patch,
@@ -149,15 +149,15 @@ export async function saveScenarioMeta(avatarFilename, patch = {}) {
 
 
 /**
- * Uploads an image into the scenario's portrait gallery (`data/default-user/.nexustavern/portraits/<slug>/`)
+ * Uploads an image into the character's portrait gallery (`data/default-user/.nexustavern/portraits/<slug>/`)
  * and appends it to `avatarGallery` inside `.nexustavern/characters/<avatar>.json`.
  */
-export async function addScenarioGalleryPortrait(
+export async function addCharacterGalleryPortrait(
   avatarFilename,
   { imageBase64, fileName = 'portrait.png', label = '' } = {},
 ) {
   if (!imageBase64) {
-    throw new Error('imageBase64 is required to add a scenario portrait');
+    throw new Error('imageBase64 is required to add a character portrait');
   }
 
   const slug = toPortraitSlug(avatarFilename);
@@ -180,7 +180,7 @@ export async function addScenarioGalleryPortrait(
   await writeFileAtomic(fullPath, buf);
 
   const publicUrl = `/user-data/.nexustavern/portraits/${encodeURIComponent(slug)}/${encodeURIComponent(uniqueFile)}`;
-  const meta = readScenarioMeta(avatarFilename);
+  const meta = readCharacterMeta(avatarFilename);
   const entry = {
     id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     fileName: uniqueFile,
@@ -190,21 +190,21 @@ export async function addScenarioGalleryPortrait(
   };
 
   const nextGallery = [...meta.avatarGallery, entry];
-  const updated = await saveScenarioMeta(avatarFilename, {
+  const updated = await saveCharacterMeta(avatarFilename, {
     avatarGallery: nextGallery,
   });
 
-  return { entry, scenarioMeta: updated };
+  return { entry, characterMeta: updated };
 }
 
 /**
- * Removes a portrait from the scenario's portrait gallery and deletes its file on disk.
+ * Removes a portrait from the character's portrait gallery and deletes its file on disk.
  * Refuses to delete if it is the only remaining portrait in the gallery.
  */
-export async function removeScenarioGalleryPortrait(avatarFilename, portraitId) {
-  const meta = readScenarioMeta(avatarFilename);
+export async function removeCharacterGalleryPortrait(avatarFilename, portraitId) {
+  const meta = readCharacterMeta(avatarFilename);
   const target = meta.avatarGallery.find((item) => item.id === portraitId);
-  if (!target) return { scenarioMeta: meta, switchedActiveToId: null };
+  if (!target) return { characterMeta: meta, switchedActiveToId: null };
 
   if (meta.avatarGallery.length <= 1) {
     throw new Error('Cannot remove the only remaining portrait.');
@@ -234,7 +234,7 @@ export async function removeScenarioGalleryPortrait(avatarFilename, portraitId) 
     (!meta.activePortraitId && meta.avatarGallery[0]?.id === portraitId);
   const nextActiveId = wasActive ? nextGallery[0]?.id || null : meta.activePortraitId;
 
-  const updatedMeta = await saveScenarioMeta(avatarFilename, {
+  const updatedMeta = await saveCharacterMeta(avatarFilename, {
     avatarGallery: nextGallery,
     introsMeta: nextIntrosMeta,
     groupIntrosMeta: nextGroupIntrosMeta,
@@ -242,7 +242,7 @@ export async function removeScenarioGalleryPortrait(avatarFilename, portraitId) 
   });
 
   return {
-    scenarioMeta: updatedMeta,
+    characterMeta: updatedMeta,
     switchedActiveToId: wasActive ? nextActiveId : null,
   };
 }
@@ -252,7 +252,7 @@ export async function removeScenarioGalleryPortrait(avatarFilename, portraitId) 
  * replacing the main portrait or adding alternate portraits, so the original art is never lost.
  */
 export async function ensureOriginalPortraitInGallery(avatarFilename, originalPngBuffer) {
-  const meta = readScenarioMeta(avatarFilename);
+  const meta = readCharacterMeta(avatarFilename);
   if (meta.avatarGallery.length > 0 || !originalPngBuffer) {
     return meta;
   }
@@ -275,7 +275,7 @@ export async function ensureOriginalPortraitInGallery(avatarFilename, originalPn
     addedAt: Date.now(),
   };
 
-  return saveScenarioMeta(avatarFilename, {
+  return saveCharacterMeta(avatarFilename, {
     avatarGallery: [entry],
     activePortraitId: entry.id,
   });
@@ -284,8 +284,8 @@ export async function ensureOriginalPortraitInGallery(avatarFilename, originalPn
 /**
  * Reads the binary buffer of a stored gallery portrait by `portraitId`.
  */
-export function readScenarioGalleryPortraitBuffer(avatarFilename, portraitId) {
-  const meta = readScenarioMeta(avatarFilename);
+export function readCharacterGalleryPortraitBuffer(avatarFilename, portraitId) {
+  const meta = readCharacterMeta(avatarFilename);
   const target = meta.avatarGallery.find((item) => item.id === portraitId);
   if (!target || !target.fileName) return null;
 
@@ -305,13 +305,13 @@ export function readScenarioGalleryPortraitBuffer(avatarFilename, portraitId) {
 /**
  * Copies `.nexustavern/characters/<src>.json` and its portraits folder when a card is duplicated.
  */
-export async function duplicateScenarioMeta(srcAvatar, destAvatar) {
+export async function duplicateCharacterMeta(srcAvatar, destAvatar) {
   const srcMetaFile = toMetaFilename(srcAvatar);
   if (!srcMetaFile) return null;
   const srcMetaPath = path.join(NEXUSTAVERN_CHARACTERS_DIR, srcMetaFile);
   if (!fs.existsSync(srcMetaPath)) return null;
 
-  const meta = readScenarioMeta(srcAvatar);
+  const meta = readCharacterMeta(srcAvatar);
   const srcSlug = toPortraitSlug(srcAvatar);
   const destSlug = toPortraitSlug(destAvatar);
   const srcPortraitDir = path.join(NEXUSTAVERN_PORTRAITS_DIR, srcSlug);
@@ -337,7 +337,7 @@ export async function duplicateScenarioMeta(srcAvatar, destAvatar) {
     );
   };
 
-  return saveScenarioMeta(destAvatar, {
+  return saveCharacterMeta(destAvatar, {
     ...meta,
     avatar: path.basename(destAvatar),
     introsMeta: meta.introsMeta.map((im) => ({
@@ -358,7 +358,7 @@ export async function duplicateScenarioMeta(srcAvatar, destAvatar) {
 /**
  * Deletes `.nexustavern/characters/<avatar>.json` and its portraits directory when a card is deleted.
  */
-export function deleteScenarioMeta(avatarFilename) {
+export function deleteCharacterMeta(avatarFilename) {
   const metaFile = toMetaFilename(avatarFilename);
   if (metaFile) {
     const fullPath = path.join(NEXUSTAVERN_CHARACTERS_DIR, metaFile);

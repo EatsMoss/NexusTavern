@@ -127,7 +127,7 @@ export function MultiSelectPopoverContent({
 
         {charCount === 0 ? (
           <div className="bb-m3-ms-pop__empty">
-            Select at least one scenario card to manage tags.
+            Select at least one character card to manage tags.
           </div>
         ) : (
           <>
@@ -239,7 +239,7 @@ export function MultiSelectPopoverContent({
         </div>
 
         <div className="bb-m3-ms-pop__grid-2">
-          <Tooltip content="Download selected scenarios packed as a PNG .zip archive">
+          <Tooltip content="Download selected characters packed as a PNG .zip archive">
             <button
               type="button"
               className="bb-m3-ms-pop__tile-btn"
@@ -250,7 +250,7 @@ export function MultiSelectPopoverContent({
               <span>PNG Archive (.zip)</span>
             </button>
           </Tooltip>
-          <Tooltip content="Download selected scenarios packed as a JSON .zip archive">
+          <Tooltip content="Download selected characters packed as a JSON .zip archive">
             <button
               type="button"
               className="bb-m3-ms-pop__tile-btn"

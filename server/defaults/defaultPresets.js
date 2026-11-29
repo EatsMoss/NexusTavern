@@ -314,7 +314,7 @@ export function buildBaseRpPresetData() {
       enabled: true,
       content: '</{{user}}>',
     }),
-    makeMarker('charDescription', 'Scenario Card', 'user', '🗺️'),
+    makeMarker('charDescription', 'Character Card', 'user', '🗺️'),
     makeMarker('worldInfoAfter', 'World Info (after)', 'user'),
     makePrompt({
       identifier: 'nt_rp_grp_scenario_close',

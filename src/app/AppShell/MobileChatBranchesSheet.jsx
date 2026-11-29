@@ -10,12 +10,12 @@ import { BottomSheet, TimelineBranchList } from '@ui/index.js';
 export function MobileChatBranchesSheet({
   open = false,
   onClose,
-  scenario,
+  characterWs,
   personasWs,
   chat,
   timelinesOpen = false,
 }) {
-  const { selectedCardId, hasActiveScenario, activeCharacter } = scenario;
+  const { selectedCardId, hasActiveCharacter, activeCharacter } = characterWs;
   const resolvedPersonaName = personasWs.activePersonaObj?.name || personasWs.personaName;
 
   const chatFilesForSheet =
@@ -68,11 +68,11 @@ export function MobileChatBranchesSheet({
       onClose={onClose}
       title="Chats & Branches"
       subtitle={
-        hasActiveScenario
+        hasActiveCharacter
           ? `${activeCharacter.name} · ${chatFilesForSheet.length} ${
               chatFilesForSheet.length === 1 ? 'chat' : 'chats'
             }`
-          : 'Select a scenario first'
+          : 'Select a character first'
       }
       icon="comments"
       bodyScrollable={false}
@@ -81,7 +81,7 @@ export function MobileChatBranchesSheet({
     >
       <div className="bb-mobile-branches-sheet__stage">
         <TimelineBranchList
-          isDemoCard={!hasActiveScenario || isDemoCardId(selectedCardId)}
+          isDemoCard={!hasActiveCharacter || isDemoCardId(selectedCardId)}
           chats={chatFilesForSheet}
           forest={
             chat.committedChatCardId === selectedCardId || !chat.loadingCardAndChats
@@ -93,7 +93,7 @@ export function MobileChatBranchesSheet({
           }
           focusedTreeFile={chat.focusedTimelineNodeFile}
           characterName={activeCharacter.name}
-          characterAvatarUrl={chat.activeScenarioAvatarUrl}
+          characterAvatarUrl={chat.activeCharacterAvatarUrl}
           characterInitials={activeCharacter.initials || 'CH'}
           personaName={resolvedPersonaName}
           personaAvatarUrl={personasWs.activePersonaAvatarUrl}

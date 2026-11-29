@@ -86,8 +86,8 @@
   gap: 7px;
 }
 
-/* Scenario Theme Override Banner */
-.bb-cust-scenario-override {
+/* Character Theme Override Banner */
+.bb-cust-character-override {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -104,14 +104,14 @@
   font-size: calc(12px * var(--bb-font-scale, 1));
 }
 
-.bb-cust-scenario-override__copy {
+.bb-cust-character-override__copy {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.bb-cust-scenario-override__copy > svg {
+.bb-cust-character-override__copy > svg {
   color: var(--bb-ink-accent, var(--md-sys-color-primary));
   flex-shrink: 0;
 }

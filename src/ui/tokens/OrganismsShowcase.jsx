@@ -22,7 +22,7 @@ import { MessageRecapManager } from '../organisms/MessageRecapManager/MessageRec
 import { StImporterManager } from '../organisms/StImporterManager/StImporterManager.jsx';
 import { ConsoleDrawer } from '../organisms/ConsoleDrawer/ConsoleDrawer.jsx';
 import { AdaptiveShellShowcase } from './AdaptiveShellShowcase.jsx';
-import { ScenarioEnterShowcase } from './ScenarioEnterShowcase.jsx';
+import { CharacterEnterShowcase } from './CharacterEnterShowcase.jsx';
 import { DEFAULT_BANNED_PHRASES } from '@core/refusal/refusalEngine.js';
 import { normalizeRecapConfig } from '@core/recap/recapEngine.js';
 
@@ -203,7 +203,7 @@ export function OrganismsShowcase() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <FolderCard
             title="TopBar (Participant AvatarStack 35% + 36-char Chat Title)"
-            subtitle="Scenario (front) + Persona (35% deeper right) + 36-char chat title; opens Chat History"
+            subtitle="Character (front) + Persona (35% deeper right) + 36-char chat title; opens Chat History"
             icon="sliders"
           >
             <TopBar
@@ -581,7 +581,7 @@ export function OrganismsShowcase() {
       </div>
 
       <div style={{ marginTop: 18 }}>
-        <ScenarioEnterShowcase />
+        <CharacterEnterShowcase />
       </div>
 
       <div style={{ marginTop: 18 }}>
@@ -591,7 +591,7 @@ export function OrganismsShowcase() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Character & Scenario Sheet — Elowen Vane"
+        title="Character Sheet — Elowen Vane"
         subtitle="NexusTavern Popup Window (.bb-expand-frame style)"
         icon="book"
         width={680}
@@ -699,7 +699,7 @@ export function OrganismsShowcase() {
 
       <UnsavedChangesModal
         open={unsavedDemoOpen}
-        subtitle='Scenario: "Elowen Vane"'
+        subtitle='Character: "Elowen Vane"'
         itemName="Elowen Vane"
         onCancel={() => setUnsavedDemoOpen(false)}
         onDiscard={() => setUnsavedDemoOpen(false)}

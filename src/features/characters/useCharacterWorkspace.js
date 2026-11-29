@@ -22,10 +22,10 @@ import {
   downloadCharacterCardsZip,
   replaceCharacterCardAvatar,
   replaceCharacterCardFromFile,
-  updateCharacterScenarioMeta,
-  uploadScenarioGalleryPortrait,
-  removeScenarioGalleryPortrait,
-  applyScenarioGalleryPortrait,
+  updateCharacterMeta,
+  uploadCharacterGalleryPortrait,
+  removeCharacterGalleryPortrait,
+  applyCharacterGalleryPortrait,
   convertCardToPersona,
   importEmbeddedCardTags,
   fetchAvailableWorlds,
@@ -53,7 +53,7 @@ export { isDemoCardId };
 export const EMPTY_CHARACTER_FALLBACK = {
   id: '',
   avatar: '',
-  name: 'No Scenario Selected',
+  name: 'No Character Selected',
   subtitle: '',
   initials: 'NT',
   thumbnailUrl: null,
@@ -61,11 +61,11 @@ export const EMPTY_CHARACTER_FALLBACK = {
 };
 
 /**
- * Domain workspace controller for Scenario/Character cards, gallery filtering,
+ * Domain workspace controller for Character cards, gallery filtering,
  * pinned folders, tags, groups, multi-select actions, portraits, lore bindings,
  * and `CharacterSheet` draft/save lifecycle with `UnsavedChangesModal` support.
  */
-export function useScenarioWorkspace({
+export function useCharacterWorkspace({
   isMobile,
   isCompact = false,
   onNavigateMobileTab = null,
@@ -136,10 +136,10 @@ export function useScenarioWorkspace({
   const [createGroupUnsavedOpen, setCreateGroupUnsavedOpen] = useState(false);
   const [bulkDeleteDialog, setBulkDeleteDialog] = useState(null);
 
-  const [createScenarioModalOpen, setCreateScenarioModalOpen] = useState(false);
-  const [createScenarioModalMode, setCreateScenarioModalMode] = useState('create');
-  const [creatingScenario, setCreatingScenario] = useState(false);
-  const [createScenarioStatus, setCreateScenarioStatus] = useState('');
+  const [createCharacterModalOpen, setCreateCharacterModalOpen] = useState(false);
+  const [createCharacterModalMode, setCreateCharacterModalMode] = useState('create');
+  const [creatingCharacter, setCreatingCharacter] = useState(false);
+  const [createCharacterStatus, setCreateCharacterStatus] = useState('');
 
   const commitLoadedActiveCard = useCallback((cardObj, { resetIntroState = false } = {}) => {
     setActiveCardFull(cardObj || null);
@@ -331,7 +331,7 @@ export function useScenarioWorkspace({
               ...prev,
               ...patch,
               chatStats: updated.chatStats || prev.chatStats,
-              scenarioMeta: updated.scenarioMeta || prev.scenarioMeta,
+              characterMeta: updated.characterMeta || prev.characterMeta,
             };
           });
           await loadCardsAndPersonas();
@@ -359,18 +359,18 @@ export function useScenarioWorkspace({
         prev
           ? {
               ...prev,
-              scenarioMeta: { ...(prev.scenarioMeta || {}), spoilerBlur: Boolean(nextBlur) },
+              characterMeta: { ...(prev.characterMeta || {}), spoilerBlur: Boolean(nextBlur) },
             }
           : prev,
       );
       try {
-        const meta = await updateCharacterScenarioMeta(activeCardFull.avatar, {
+        const meta = await updateCharacterMeta(activeCardFull.avatar, {
           spoilerBlur: Boolean(nextBlur),
         });
         if (meta) {
-          setActiveCardFull((prev) => (prev ? { ...prev, scenarioMeta: meta } : prev));
+          setActiveCardFull((prev) => (prev ? { ...prev, characterMeta: meta } : prev));
           if (cleanCardObjRef.current?.avatar === activeCardFull.avatar) {
-            cleanCardObjRef.current = { ...cleanCardObjRef.current, scenarioMeta: meta };
+            cleanCardObjRef.current = { ...cleanCardObjRef.current, characterMeta: meta };
           }
         }
       } catch {
@@ -381,15 +381,15 @@ export function useScenarioWorkspace({
   );
 
   const {
-    requestCropFile: requestScenarioCropFile,
-    requestCropFiles: requestScenarioCropFiles,
+    requestCropFile: requestCharacterCropFile,
+    requestCropFiles: requestCharacterCropFiles,
     cropModalProps: portraitCropModalProps,
   } = useImageCropQueue({ defaultTitle: 'Crop Portrait' });
 
   const handlePickMainPortraitFile = useCallback(
     async (file) => {
       if (!activeCardFull?.avatar || !file || busyPortrait) return;
-      const cropped = await requestScenarioCropFile(file, {
+      const cropped = await requestCharacterCropFile(file, {
         title: 'Crop Character Portrait',
       });
       if (!cropped?.dataUrl) return;
@@ -412,7 +412,7 @@ export function useScenarioWorkspace({
     [
       activeCardFull?.avatar,
       busyPortrait,
-      requestScenarioCropFile,
+      requestCharacterCropFile,
       commitLoadedActiveCard,
       loadCardsAndPersonas,
     ],
@@ -421,7 +421,7 @@ export function useScenarioWorkspace({
   const handleUploadGalleryPortraits = useCallback(
     async (files) => {
       if (!activeCardFull?.avatar || !files?.length || busyPortrait) return;
-      const croppedItems = await requestScenarioCropFiles(files, {
+      const croppedItems = await requestCharacterCropFiles(files, {
         title: files.length > 1 ? 'Crop Alternate Portraits' : 'Crop Alternate Portrait',
       });
       if (!croppedItems.length) return;
@@ -431,17 +431,17 @@ export function useScenarioWorkspace({
         for (const item of croppedItems) {
           const srcName = item.file?.name || 'Portrait.png';
           const label = srcName.replace(/\.[^.]+$/, '') || 'Portrait';
-          const res = await uploadScenarioGalleryPortrait(activeCardFull.avatar, {
+          const res = await uploadCharacterGalleryPortrait(activeCardFull.avatar, {
             imageBase64: item.dataUrl,
             fileName: `${label}.png`,
             label,
           });
-          if (res?.scenarioMeta) latestMeta = res.scenarioMeta;
+          if (res?.characterMeta) latestMeta = res.characterMeta;
         }
         if (latestMeta) {
-          setActiveCardFull((prev) => (prev ? { ...prev, scenarioMeta: latestMeta } : prev));
+          setActiveCardFull((prev) => (prev ? { ...prev, characterMeta: latestMeta } : prev));
           if (cleanCardObjRef.current?.avatar === activeCardFull.avatar) {
-            cleanCardObjRef.current = { ...cleanCardObjRef.current, scenarioMeta: latestMeta };
+            cleanCardObjRef.current = { ...cleanCardObjRef.current, characterMeta: latestMeta };
           }
           setCardSaveStatus(`Added ${croppedItems.length} portrait(s) to gallery`);
           setTimeout(() => setCardSaveStatus(''), 2500);
@@ -452,7 +452,7 @@ export function useScenarioWorkspace({
         setBusyPortrait(false);
       }
     },
-    [activeCardFull?.avatar, busyPortrait, requestScenarioCropFiles],
+    [activeCardFull?.avatar, busyPortrait, requestCharacterCropFiles],
   );
 
   const handleSelectGalleryPortrait = useCallback(
@@ -460,7 +460,7 @@ export function useScenarioWorkspace({
       if (!activeCardFull?.avatar || !item?.id || busyPortrait) return;
       setBusyPortrait(true);
       try {
-        const updated = await applyScenarioGalleryPortrait(activeCardFull.avatar, item.id);
+        const updated = await applyCharacterGalleryPortrait(activeCardFull.avatar, item.id);
         if (updated) {
           commitLoadedActiveCard(updated);
           await loadCardsAndPersonas();
@@ -479,7 +479,7 @@ export function useScenarioWorkspace({
   const handleDeleteGalleryPortrait = useCallback(
     async (item) => {
       if (!activeCardFull?.avatar || !item?.id || busyPortrait) return;
-      const galleryLen = activeCardFull?.scenarioMeta?.avatarGallery?.length || 0;
+      const galleryLen = activeCardFull?.characterMeta?.avatarGallery?.length || 0;
       if (galleryLen <= 1) {
         setCardSaveStatus('Cannot remove the only remaining portrait');
         setTimeout(() => setCardSaveStatus(''), 2400);
@@ -487,18 +487,18 @@ export function useScenarioWorkspace({
       }
       setBusyPortrait(true);
       try {
-        const res = await removeScenarioGalleryPortrait(activeCardFull.avatar, item.id);
+        const res = await removeCharacterGalleryPortrait(activeCardFull.avatar, item.id);
         if (res?.card) {
           commitLoadedActiveCard(res.card);
           await loadCardsAndPersonas();
-        } else if (res?.scenarioMeta) {
+        } else if (res?.characterMeta) {
           setActiveCardFull((prev) =>
-            prev ? { ...prev, scenarioMeta: res.scenarioMeta } : prev,
+            prev ? { ...prev, characterMeta: res.characterMeta } : prev,
           );
           if (cleanCardObjRef.current?.avatar === activeCardFull.avatar) {
             cleanCardObjRef.current = {
               ...cleanCardObjRef.current,
-              scenarioMeta: res.scenarioMeta,
+              characterMeta: res.characterMeta,
             };
           }
         }
@@ -510,7 +510,7 @@ export function useScenarioWorkspace({
     },
     [
       activeCardFull?.avatar,
-      activeCardFull?.scenarioMeta?.avatarGallery?.length,
+      activeCardFull?.characterMeta?.avatarGallery?.length,
       busyPortrait,
       commitLoadedActiveCard,
       loadCardsAndPersonas,
@@ -577,7 +577,7 @@ export function useScenarioWorkspace({
     }
   }, [activeCardFull?.avatar, commitLoadedActiveCard, loadCardsAndPersonas]);
 
-  const handleUpdateActiveScenarioMeta = useCallback(
+  const handleUpdateActiveCharacterMeta = useCallback(
     async (patch) => {
       if (!activeCardFull?.avatar || !patch) return;
       const targetAvatar = activeCardFull.avatar;
@@ -593,7 +593,7 @@ export function useScenarioWorkspace({
       }
       setActiveCardFull((prev) => {
         if (!prev) return prev;
-        const nextMeta = { ...(prev.scenarioMeta || {}), ...patch };
+        const nextMeta = { ...(prev.characterMeta || {}), ...patch };
         const nextTopSubtitle =
           patch.subtitle !== undefined
             ? String(patch.subtitle || '').trim().slice(0, 120)
@@ -612,17 +612,17 @@ export function useScenarioWorkspace({
             portraitUrl: im?.portraitUrl ? getAuthorizedAssetUrl(im.portraitUrl) : null,
           }));
         }
-        return { ...prev, subtitle: nextTopSubtitle, scenarioMeta: nextMeta };
+        return { ...prev, subtitle: nextTopSubtitle, characterMeta: nextMeta };
       });
       try {
-        const meta = await updateCharacterScenarioMeta(targetAvatar, patch);
+        const meta = await updateCharacterMeta(targetAvatar, patch);
         if (meta) {
           setActiveCardFull((prev) =>
             prev
               ? {
                   ...prev,
                   subtitle: String(meta.subtitle || ''),
-                  scenarioMeta: meta,
+                  characterMeta: meta,
                 }
               : prev,
           );
@@ -630,7 +630,7 @@ export function useScenarioWorkspace({
             cleanCardObjRef.current = {
               ...cleanCardObjRef.current,
               subtitle: String(meta.subtitle || ''),
-              scenarioMeta: meta,
+              characterMeta: meta,
             };
           }
           if (patch.subtitle !== undefined) {
@@ -653,20 +653,20 @@ export function useScenarioWorkspace({
   const handleUploadIntroPortrait = useCallback(
     async (kind, introIdx, file, { applyImmediately = true } = {}) => {
       if (!activeCardFull?.avatar || !file || busyPortrait) return null;
-      const cropped = await requestScenarioCropFile(file, {
+      const cropped = await requestCharacterCropFile(file, {
         title: `Crop Intro #${introIdx + 1} Portrait`,
       });
       if (!cropped?.dataUrl) return null;
       setBusyPortrait(true);
       try {
         const label = file.name.replace(/\.[^.]+$/, '') || `Intro #${introIdx + 1}`;
-        const res = await uploadScenarioGalleryPortrait(activeCardFull.avatar, {
+        const res = await uploadCharacterGalleryPortrait(activeCardFull.avatar, {
           imageBase64: cropped.dataUrl,
           fileName: `${label}.png`,
           label,
         });
         const entry = res?.entry || null;
-        let finalMeta = res?.scenarioMeta || null;
+        let finalMeta = res?.characterMeta || null;
 
         if (applyImmediately && entry?.rawUrl && finalMeta) {
           const metaKey = kind === 'group' ? 'groupIntrosMeta' : 'introsMeta';
@@ -682,16 +682,16 @@ export function useScenarioWorkspace({
                 ? entry.rawUrl
                 : curList[i]?.rawPortraitUrl || curList[i]?.portraitUrl || null,
           }));
-          const updatedMeta = await updateCharacterScenarioMeta(activeCardFull.avatar, {
+          const updatedMeta = await updateCharacterMeta(activeCardFull.avatar, {
             [metaKey]: nextPayload,
           });
           if (updatedMeta) finalMeta = updatedMeta;
         }
 
         if (finalMeta) {
-          setActiveCardFull((prev) => (prev ? { ...prev, scenarioMeta: finalMeta } : prev));
+          setActiveCardFull((prev) => (prev ? { ...prev, characterMeta: finalMeta } : prev));
           if (cleanCardObjRef.current?.avatar === activeCardFull.avatar) {
-            cleanCardObjRef.current = { ...cleanCardObjRef.current, scenarioMeta: finalMeta };
+            cleanCardObjRef.current = { ...cleanCardObjRef.current, characterMeta: finalMeta };
           }
           setCardSaveStatus(`Assigned portrait to Intro #${introIdx + 1}`);
           setTimeout(() => setCardSaveStatus(''), 2200);
@@ -709,7 +709,7 @@ export function useScenarioWorkspace({
       activeCardFull?.alternate_greetings,
       activeCardFull?.group_only_greetings,
       busyPortrait,
-      requestScenarioCropFile,
+      requestCharacterCropFile,
     ],
   );
 
@@ -906,7 +906,7 @@ export function useScenarioWorkspace({
         (isCardDirty
           ? 'expandedCharacter'
           : activeKind === 'intro' ||
-              activeKind === 'createScenario' ||
+              activeKind === 'createCharacter' ||
               activeKind === 'persona'
             ? activeKind
             : null);
@@ -919,7 +919,7 @@ export function useScenarioWorkspace({
             recordSessionPointer(id, '');
           }
         }
-        setCreateScenarioModalOpen(false);
+        setCreateCharacterModalOpen(false);
         setPersonaModalOpen(false);
         setSelectedCardId(id);
         if (isCompact) {
@@ -963,7 +963,7 @@ export function useScenarioWorkspace({
         setSheetExpanded(false);
         setEditingPromptSelection(null);
         setEditingIntroTarget(null);
-        setCreateScenarioModalOpen(false);
+        setCreateCharacterModalOpen(false);
         setPersonaModalOpen(false);
         if (isCompact) {
           onNavigateMobileTab?.('chat');
@@ -1117,7 +1117,7 @@ export function useScenarioWorkspace({
     [loadCardsAndPersonas],
   );
 
-  const handleOpenCreateScenarioModal = useCallback(
+  const handleOpenCreateCharacterModal = useCallback(
     (mode = 'create') => {
       runWithWorkspaceUnsavedGuard(() => {
         setTimelinesOpen(false);
@@ -1129,9 +1129,9 @@ export function useScenarioWorkspace({
           setLeftOpen(false);
           setRightOpen(false);
         }
-        setCreateScenarioModalMode(mode);
-        setCreateScenarioStatus('');
-        setCreateScenarioModalOpen(true);
+        setCreateCharacterModalMode(mode);
+        setCreateCharacterStatus('');
+        setCreateCharacterModalOpen(true);
       });
     },
     [
@@ -1146,10 +1146,10 @@ export function useScenarioWorkspace({
     ],
   );
 
-  const handleCreateScenario = useCallback(
+  const handleCreateCharacter = useCallback(
     async (payload) => {
-      setCreatingScenario(true);
-      setCreateScenarioStatus('Creating scenario card...');
+      setCreatingCharacter(true);
+      setCreateCharacterStatus('Creating character card...');
       try {
         const res = await createCharacterCard(payload);
         await loadCardsAndPersonas();
@@ -1163,16 +1163,16 @@ export function useScenarioWorkspace({
           }
           pushToast({
             variant: 'success',
-            message: `Created scenario "${res.card.name || res.card.avatar}"`,
+            message: `Created character "${res.card.name || res.card.avatar}"`,
           });
         }
-        setCreateScenarioStatus('');
-        setCreateScenarioModalOpen(false);
+        setCreateCharacterStatus('');
+        setCreateCharacterModalOpen(false);
       } catch (err) {
-        setCreateScenarioStatus(`Error: ${err.message}`);
+        setCreateCharacterStatus(`Error: ${err.message}`);
         pushToast({ variant: 'error', message: `Create failed: ${err.message}` });
       } finally {
-        setCreatingScenario(false);
+        setCreatingCharacter(false);
       }
     },
     [
@@ -1186,15 +1186,15 @@ export function useScenarioWorkspace({
     ],
   );
 
-  const handleImportScenarioFiles = useCallback(
+  const handleImportCharacterFiles = useCallback(
     async (fileList, { importEmbeddedTags = true } = {}) => {
       const files = Array.from(fileList || []).filter((f) =>
         /\.(png|json)$/i.test(f.name),
       );
       if (files.length === 0) return;
 
-      setCreatingScenario(true);
-      setCreateScenarioStatus(`Importing ${files.length} card file(s)...`);
+      setCreatingCharacter(true);
+      setCreateCharacterStatus(`Importing ${files.length} card file(s)...`);
       try {
         const items = [];
         for (const file of files) {
@@ -1207,17 +1207,17 @@ export function useScenarioWorkspace({
           setSelectedCardId(res.imported[0].avatar);
           commitLoadedActiveCard(res.imported[0]);
         }
-        setCreateScenarioStatus(`Imported ${res?.count || items.length} card(s)`);
+        setCreateCharacterStatus(`Imported ${res?.count || items.length} card(s)`);
         pushToast({
           variant: 'success',
-          message: `Imported ${res?.count || items.length} scenario card(s)`,
+          message: `Imported ${res?.count || items.length} character card(s)`,
         });
-        setCreateScenarioModalOpen(false);
+        setCreateCharacterModalOpen(false);
       } catch (err) {
-        setCreateScenarioStatus(`Import failed: ${err.message}`);
+        setCreateCharacterStatus(`Import failed: ${err.message}`);
         pushToast({ variant: 'error', message: `Import failed: ${err.message}` });
       } finally {
-        setCreatingScenario(false);
+        setCreatingCharacter(false);
       }
     },
     [commitLoadedActiveCard, loadCardsAndPersonas, pushToast],
@@ -1581,7 +1581,7 @@ export function useScenarioWorkspace({
         (isCardDirty
           ? 'expandedCharacter'
           : activeKind === 'intro' ||
-              activeKind === 'createScenario' ||
+              activeKind === 'createCharacter' ||
               activeKind === 'persona'
             ? activeKind
             : null);
@@ -1594,7 +1594,7 @@ export function useScenarioWorkspace({
             recordSessionPointer(id, '');
           }
         }
-        setCreateScenarioModalOpen(false);
+        setCreateCharacterModalOpen(false);
         setPersonaModalOpen(false);
         setSelectedCardId(id);
         if (isCompact) {
@@ -1633,7 +1633,7 @@ export function useScenarioWorkspace({
       return [
         {
           id: 'open-sheet',
-          label: 'Scenario Sheet',
+          label: 'Character Sheet',
           icon: 'bookOpen',
           hidden: Boolean(card.isGroup),
           onClick: () => handleOpenCardSheetFromGallery(card.id),
@@ -1719,7 +1719,7 @@ export function useScenarioWorkspace({
     togglePin: handleGalleryTogglePin,
     toggleMultiSelect: handleToggleMultiSelectCard,
     kebabForCard: kebabItemsForCard,
-    importFiles: handleImportScenarioFiles,
+    importFiles: handleImportCharacterFiles,
   };
 
   const stableHandleSelectCard = useCallback(
@@ -1784,8 +1784,8 @@ export function useScenarioWorkspace({
             variant: 'info',
             icon: 'trash',
             message: deleteChats
-              ? 'Deleted scenario and its chats'
-              : 'Deleted scenario card (chats kept on disk)',
+              ? 'Deleted character and its chats'
+              : 'Deleted character card (chats kept on disk)',
           });
         } catch (err) {
           pushToast({
@@ -2143,15 +2143,15 @@ export function useScenarioWorkspace({
         label: allSelectedArePinned ? 'Unstar' : 'Star',
         icon: 'star',
         title: allSelectedArePinned
-          ? 'Remove selected scenarios from Starred'
-          : 'Add selected scenarios to Starred',
+          ? 'Remove selected characters from Starred'
+          : 'Add selected characters to Starred',
         onClick: handleBulkPinToggle,
       },
       {
         id: 'folder',
         label: 'Folder',
         icon: 'folderPlus',
-        title: 'Move selected scenarios into a new or existing folder',
+        title: 'Move selected characters into a new or existing folder',
         onClick: () =>
           setMultiSelectSubpopover((prev) => (prev === 'folder' ? null : 'folder')),
       },
@@ -2160,7 +2160,7 @@ export function useScenarioWorkspace({
         label: 'Group',
         icon: 'users',
         disabled: selectedCharacterCards.length === 0,
-        title: 'Create a group chat from selected scenarios',
+        title: 'Create a group chat from selected characters',
         onClick: handleOpenCreateGroupModal,
       },
       {
@@ -2168,7 +2168,7 @@ export function useScenarioWorkspace({
         label: 'Tags',
         icon: 'tags',
         disabled: selectedCharacterCards.length === 0,
-        title: 'Manage tags on selected scenarios',
+        title: 'Manage tags on selected characters',
         onClick: () =>
           setMultiSelectSubpopover((prev) => (prev === 'tags' ? null : 'tags')),
       },
@@ -2177,7 +2177,7 @@ export function useScenarioWorkspace({
         label: 'Export',
         icon: 'fileExport',
         disabled: selectedCharacterCards.length === 0,
-        title: 'Export selected scenarios as a ZIP archive (PNG or JSON)',
+        title: 'Export selected characters as a ZIP archive (PNG or JSON)',
         onClick: () =>
           setMultiSelectSubpopover((prev) => (prev === 'export' ? null : 'export')),
       },
@@ -2186,7 +2186,7 @@ export function useScenarioWorkspace({
         label: 'Delete',
         icon: 'trash',
         danger: true,
-        title: 'Delete selected scenarios',
+        title: 'Delete selected characters',
         onClick: handleOpenBulkDeleteModal,
       },
     ],
@@ -2348,7 +2348,7 @@ export function useScenarioWorkspace({
 
   const selectedCharacterObj =
     (selectedCardId && cards.find((c) => c.id === selectedCardId)) || cards[0] || null;
-  const hasActiveScenario = Boolean(selectedCharacterObj && selectedCardId);
+  const hasActiveCharacter = Boolean(selectedCharacterObj && selectedCardId);
   const activeCharacter = selectedCharacterObj || EMPTY_CHARACTER_FALLBACK;
   const matchedActiveCardFull =
     activeCardFull && activeCardFull.avatar === selectedCardId ? activeCardFull : null;
@@ -2393,7 +2393,7 @@ export function useScenarioWorkspace({
           if (nextTarget) {
             setTimelinesOpen(false);
             setEditingPromptSelection(null);
-            setCreateScenarioModalOpen(false);
+            setCreateCharacterModalOpen(false);
             setPersonaModalOpen(false);
             if (isMobile) {
               setRightOpen(false);
@@ -2431,7 +2431,7 @@ export function useScenarioWorkspace({
           ? activeCardFull.group_only_greetings.map((g) => String(g ?? ''))
           : [];
         const curMeta = padIntroMetaArray(
-          activeCardFull.scenarioMeta?.groupIntrosMeta,
+          activeCardFull.characterMeta?.groupIntrosMeta,
           curGroup.length,
         );
         const nextTexts = curGroup.map((t, i) => (i === index ? text : t));
@@ -2439,7 +2439,7 @@ export function useScenarioWorkspace({
           i === index ? { title, rawPortraitUrl, portraitUrl } : m,
         );
         handlePersistCardPatch({ group_only_greetings: nextTexts });
-        handleUpdateActiveScenarioMeta({
+        handleUpdateActiveCharacterMeta({
           groupIntrosMeta: toServerIntroMetaPayload(nextMeta.slice(0, nextTexts.length)),
         });
         return;
@@ -2452,7 +2452,7 @@ export function useScenarioWorkspace({
           : []),
       ];
       const curMeta = padIntroMetaArray(
-        activeCardFull.scenarioMeta?.introsMeta,
+        activeCardFull.characterMeta?.introsMeta,
         curStd.length,
       );
       const nextTexts = curStd.map((t, i) => (i === index ? text : t));
@@ -2465,11 +2465,11 @@ export function useScenarioWorkspace({
         first_mes: nextFirst,
         alternate_greetings: nextAlts,
       });
-      handleUpdateActiveScenarioMeta({
+      handleUpdateActiveCharacterMeta({
         introsMeta: toServerIntroMetaPayload(nextMeta.slice(0, safeTexts.length)),
       });
     },
-    [activeCardFull, handlePersistCardPatch, handleUpdateActiveScenarioMeta],
+    [activeCardFull, handlePersistCardPatch, handleUpdateActiveCharacterMeta],
   );
 
   return {
@@ -2524,13 +2524,13 @@ export function useScenarioWorkspace({
     bulkDeleteDialog,
     setBulkDeleteDialog,
     handleConfirmBulkDelete,
-    createScenarioModalOpen,
-    setCreateScenarioModalOpen,
-    createScenarioModalMode,
-    creatingScenario,
-    createScenarioStatus,
+    createCharacterModalOpen,
+    setCreateCharacterModalOpen,
+    createCharacterModalMode,
+    creatingCharacter,
+    createCharacterStatus,
     selectedCharacterObj,
-    hasActiveScenario,
+    hasActiveCharacter,
     activeCharacter,
     matchedActiveCardFull,
     isActiveCardDirty,
@@ -2551,7 +2551,7 @@ export function useScenarioWorkspace({
     handlePickReplaceCardFile,
     handleConvertActiveCardToPersona,
     handleRefreshChatPortraits,
-    handleUpdateActiveScenarioMeta,
+    handleUpdateActiveCharacterMeta,
     handleAssignTagOnActiveCard,
     handleRemoveTagOnActiveCard,
     handleCreateAndAssignTagOnActiveCard,
@@ -2559,10 +2559,10 @@ export function useScenarioWorkspace({
     handleChangePrimaryWorld,
     handleUpdateAuxWorlds,
     handleImportEmbeddedLoreOnActiveCard,
-    handleOpenCreateScenarioModal,
+    handleOpenCreateCharacterModal,
     handleOpenCreateGroupModal,
-    handleCreateScenario,
-    handleImportScenarioFiles,
+    handleCreateCharacter,
+    handleImportCharacterFiles,
     handleSelectCard,
     handleRenameCard,
     handleDeleteTag,

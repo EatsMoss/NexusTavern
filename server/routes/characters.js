@@ -17,11 +17,11 @@ import {
   exportCharacterCardsZip,
 } from '../services/cardStore.js';
 import {
-  readScenarioMeta,
-  saveScenarioMeta,
-  addScenarioGalleryPortrait,
-  removeScenarioGalleryPortrait,
-} from '../services/scenarioMetaStore.js';
+  readCharacterMeta,
+  saveCharacterMeta,
+  addCharacterGalleryPortrait,
+  removeCharacterGalleryPortrait,
+} from '../services/characterMetaStore.js';
 import {
   listTags,
   createTag,
@@ -44,7 +44,7 @@ import {
 } from '../services/worldBindingsStore.js';
 import {
   ensureThumbnailFile,
-  ensureScenarioPortraitThumbnailFile,
+  ensureCharacterPortraitThumbnailFile,
 } from '../services/thumbnails.js';
 import { invalidateChatStoreCaches } from '../services/chatStore.js';
 import { readSession, saveSession } from '../services/sessionStore.js';
@@ -62,7 +62,7 @@ export const charactersRouter = Router();
 
 /**
  * GET /api/characters
- * Returns lightweight summaries of all character/scenario cards + chat counts + thumbnail URLs.
+ * Returns lightweight summaries of all character cards + chat counts + thumbnail URLs.
  */
 charactersRouter.get('/', async (_req, res) => {
   try {
@@ -82,7 +82,7 @@ charactersRouter.get('/', async (_req, res) => {
 
 /**
  * POST /api/characters
- * Creates a new character/scenario card (`{ fields, avatarBase64, scenarioMeta, asJson }`).
+ * Creates a new character card (`{ fields, avatarBase64, characterMeta, asJson }`).
  */
 charactersRouter.post('/', async (req, res) => {
   try {
@@ -91,8 +91,8 @@ charactersRouter.post('/', async (req, res) => {
     recordConsoleLog({
       category: 'change',
       level: 'success',
-      scope: 'Scenario',
-      title: `Created scenario card "${card?.name || card?.avatar}"`,
+      scope: 'Character',
+      title: `Created character card "${card?.name || card?.avatar}"`,
       summary: card?.avatar || '',
     });
     res.json({ ok: true, card, ...tagData });
@@ -114,8 +114,8 @@ charactersRouter.post('/import', async (req, res) => {
     recordConsoleLog({
       category: 'change',
       level: 'success',
-      scope: 'Scenario',
-      title: `Imported ${imported.length} scenario card(s)`,
+      scope: 'Character',
+      title: `Imported ${imported.length} character card(s)`,
       summary: imported.map((c) => c.name || c.avatar).slice(0, 6).join(', '),
     });
     res.json({
@@ -354,8 +354,8 @@ charactersRouter.put('/:avatar', async (req, res) => {
     recordConsoleLog({
       category: 'change',
       level: 'success',
-      scope: 'Scenario',
-      title: `Saved scenario card "${updatedCard?.name || req.params.avatar}"`,
+      scope: 'Character',
+      title: `Saved character card "${updatedCard?.name || req.params.avatar}"`,
       summary: `File: ${req.params.avatar}`,
     });
     res.json({ ok: true, card: updatedCard });
@@ -461,12 +461,12 @@ charactersRouter.post('/:avatar/replace', async (req, res) => {
 
 /**
  * GET /api/characters/:avatar/meta
- * Returns `.nexustavern/characters/<avatar>.json` metadata for this scenario.
+ * Returns `.nexustavern/characters/<avatar>.json` metadata for this character.
  */
 charactersRouter.get('/:avatar/meta', (req, res) => {
   try {
-    const scenarioMeta = readScenarioMeta(req.params.avatar);
-    res.json({ ok: true, scenarioMeta });
+    const characterMeta = readCharacterMeta(req.params.avatar);
+    res.json({ ok: true, characterMeta });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
@@ -474,12 +474,12 @@ charactersRouter.get('/:avatar/meta', (req, res) => {
 
 /**
  * PUT /api/characters/:avatar/meta
- * Updates `.nexustavern/characters/<avatar>.json` metadata for this scenario.
+ * Updates `.nexustavern/characters/<avatar>.json` metadata for this character.
  */
 charactersRouter.put('/:avatar/meta', async (req, res) => {
   try {
-    const scenarioMeta = await saveScenarioMeta(req.params.avatar, req.body || {});
-    res.json({ ok: true, scenarioMeta });
+    const characterMeta = await saveCharacterMeta(req.params.avatar, req.body || {});
+    res.json({ ok: true, characterMeta });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
@@ -487,13 +487,13 @@ charactersRouter.put('/:avatar/meta', async (req, res) => {
 
 /**
  * POST /api/characters/:avatar/portraits
- * Uploads a portrait into the scenario's gallery (`{ imageBase64, fileName, label }`).
+ * Uploads a portrait into the character's gallery (`{ imageBase64, fileName, label }`).
  * Automatically backs up the card's original PNG portrait into the gallery on first upload.
  */
 charactersRouter.post('/:avatar/portraits', async (req, res) => {
   try {
     await backupOriginalCardPortraitIfNeeded(req.params.avatar);
-    const result = await addScenarioGalleryPortrait(
+    const result = await addCharacterGalleryPortrait(
       req.params.avatar,
       req.body || {},
     );
@@ -580,11 +580,11 @@ charactersRouter.post('/:avatar/import-embedded-lore', async (req, res) => {
 
 /**
  * DELETE /api/characters/:avatar/portraits/:portraitId
- * Removes a portrait from the scenario's gallery (blocked when only 1 portrait remains).
+ * Removes a portrait from the character's gallery (blocked when only 1 portrait remains).
  */
 charactersRouter.delete('/:avatar/portraits/:portraitId', async (req, res) => {
   try {
-    const result = await removeScenarioGalleryPortrait(
+    const result = await removeCharacterGalleryPortrait(
       req.params.avatar,
       req.params.portraitId,
     );
@@ -597,7 +597,7 @@ charactersRouter.delete('/:avatar/portraits/:portraitId', async (req, res) => {
     }
     res.json({
       ok: true,
-      scenarioMeta: card?.scenarioMeta || result?.scenarioMeta || result,
+      characterMeta: card?.characterMeta || result?.characterMeta || result,
       card,
     });
   } catch (err) {
@@ -646,13 +646,13 @@ charactersRouter.delete('/:avatar', async (req, res) => {
  * Thumbnail router mounted at /api/thumbnails
  * Supports:
  *   - GET /api/thumbnails/:type/:filename (`?size=chat` -> 128px smooth chat portrait)
- *   - GET /api/thumbnails/portrait/:slug/:filename (custom scenario/intro portraits)
+ *   - GET /api/thumbnails/portrait/:slug/:filename (custom character/intro portraits)
  */
 export const thumbnailsRouter = Router();
 
 thumbnailsRouter.get('/portrait/:slug/:filename', async (req, res) => {
   try {
-    const thumbPath = await ensureScenarioPortraitThumbnailFile(
+    const thumbPath = await ensureCharacterPortraitThumbnailFile(
       req.params.slug,
       req.params.filename,
     );

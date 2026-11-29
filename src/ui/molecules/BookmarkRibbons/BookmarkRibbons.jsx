@@ -8,7 +8,7 @@ import './BookmarkRibbons.css';
  *
  * `variant`:
  *  - `'primary'` (default): Tome top navigation tabs (icon + title).
- *  - `'secondary'`: Sheet / panel sub-tabs (compact label-focused tabs, matching Selected Scenario).
+ *  - `'secondary'`: Sheet / panel sub-tabs (compact label-focused tabs, matching Selected Character).
  *
  * Tabs may carry `disabled` and `disabledReason`; a disabled tab stays visible
  * but cannot be activated, and `title` explains why it is unavailable.

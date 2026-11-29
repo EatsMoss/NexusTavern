@@ -107,7 +107,7 @@ chatsRouter.post('/:avatar/new', async (req, res) => {
       level: 'info',
       scope: 'Chat',
       title: `Created new chat "${windowData.fileName}"`,
-      summary: `Scenario: ${req.params.avatar} • Intro #${Number(greetingIndex) + 1}`,
+      summary: `Character: ${req.params.avatar} • Intro #${Number(greetingIndex) + 1}`,
       badges: [{ label: `${elapsedMs}ms`, tone: 'neutral' }],
     });
     res.json({ ok: true, elapsedMs, ...windowData });
@@ -355,7 +355,7 @@ chatsRouter.patch('/:avatar/messages/:index', async (req, res) => {
       level: 'info',
       scope: 'Chat',
       title: `Edited message #${Number(req.params.index) + 1} in "${file}"`,
-      summary: `Scenario: ${req.params.avatar}`,
+      summary: `Character: ${req.params.avatar}`,
     });
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {

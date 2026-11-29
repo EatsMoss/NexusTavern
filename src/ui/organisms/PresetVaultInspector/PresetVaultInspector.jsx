@@ -10,9 +10,9 @@ import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { AvatarStack } from '../../molecules/AvatarStack/AvatarStack.jsx';
 import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import {
-  ScenarioLinkActionButton,
-  ScenarioBindingBar,
-} from '../../molecules/ScenarioBindingBar/ScenarioBindingBar.jsx';
+  CharacterLinkActionButton,
+  CharacterBindingBar,
+} from '../../molecules/CharacterBindingBar/CharacterBindingBar.jsx';
 import { PromptManager } from '../PromptManager/PromptManager.jsx';
 import {
   PresetSamplersCard,
@@ -107,7 +107,7 @@ export function PresetVaultInspector({
   onChangeEditingPromptSelection,
   cards = [],
   activeCharacter = null,
-  hasActiveScenario = false,
+  hasActiveCharacter = false,
   characterBindings = {},
   onBindCharacterPreset,
   onUnbindAllCharactersFromPreset,
@@ -144,7 +144,7 @@ export function PresetVaultInspector({
     return map;
   }, [cards]);
 
-  const boundScenariosByPreset = useMemo(() => {
+  const boundCharactersByPreset = useMemo(() => {
     const byPreset = new Map();
     if (!characterBindings || typeof characterBindings !== 'object') return byPreset;
     for (const [avatar, presetName] of Object.entries(characterBindings)) {
@@ -158,7 +158,7 @@ export function PresetVaultInspector({
     return byPreset;
   }, [characterBindings, cardsByAvatar]);
 
-  const enrichedAvailableScenarios = useMemo(
+  const enrichedAvailableCharacters = useMemo(
     () =>
       cards
         .filter((c) => c && (c.avatar || c.id) && !String(c.id || '').startsWith('c_'))
@@ -172,12 +172,12 @@ export function PresetVaultInspector({
     [cards, characterBindings],
   );
 
-  const effectiveActiveScenario = useMemo(() => {
-    if (!hasActiveScenario || !activeCharacter) return null;
+  const effectiveActiveCharacter = useMemo(() => {
+    if (!hasActiveCharacter || !activeCharacter) return null;
     const av = activeCharacter.avatar || activeCharacter.id || '';
     if (!av || av.startsWith('c_')) return null;
     return cardsByAvatar.get(av) || activeCharacter;
-  }, [hasActiveScenario, activeCharacter, cardsByAvatar]);
+  }, [hasActiveCharacter, activeCharacter, cardsByAvatar]);
 
   const currentCategory = 'openai';
   const currentList = openaiPresets;
@@ -410,41 +410,41 @@ export function PresetVaultInspector({
               }
               renderTriggerTail={() => {
                 const selectedBound =
-                  boundScenariosByPreset.get(currentSelectedName) || [];
+                  boundCharactersByPreset.get(currentSelectedName) || [];
                 if (selectedBound.length === 0) return null;
                 return (
                   <AvatarStack
                     size={20}
                     maxVisible={3}
                     overlap={0.35}
-                    items={selectedBound.map((sc) => ({
-                      id: sc.avatar || sc.id,
-                      name: sc.name || sc.avatar,
-                      initials: sc.initials,
-                      avatarUrl: sc.thumbnailUrl || sc.avatarUrl || null,
-                      title: `Bound to ${sc.name || sc.avatar}`,
+                    items={selectedBound.map((ch) => ({
+                      id: ch.avatar || ch.id,
+                      name: ch.name || ch.avatar,
+                      initials: ch.initials,
+                      avatarUrl: ch.thumbnailUrl || ch.avatarUrl || null,
+                      title: `Bound to ${ch.name || ch.avatar}`,
                     }))}
                   />
                 );
               }}
               renderOptionTail={(opt) => {
-                const rowBound = boundScenariosByPreset.get(opt.value) || [];
+                const rowBound = boundCharactersByPreset.get(opt.value) || [];
                 const activeAv =
-                  effectiveActiveScenario?.avatar || effectiveActiveScenario?.id || '';
+                  effectiveActiveCharacter?.avatar || effectiveActiveCharacter?.id || '';
                 const activeCurrentPreset = activeAv
                   ? characterBindings?.[activeAv] || ''
                   : '';
                 return (
-                  <ScenarioLinkActionButton
+                  <CharacterLinkActionButton
                     targetLabel={opt.label}
-                    linkedScenarios={rowBound}
-                    activeScenario={effectiveActiveScenario}
-                    activeScenarioBoundOther={
+                    linkedCharacters={rowBound}
+                    activeCharacter={effectiveActiveCharacter}
+                    activeCharacterBoundOther={
                       activeCurrentPreset && activeCurrentPreset !== opt.value
                         ? activeCurrentPreset
                         : ''
                     }
-                    onToggleActiveScenario={
+                    onToggleActiveCharacter={
                       activeAv && onBindCharacterPreset
                         ? (nextBound) =>
                             onBindCharacterPreset(
@@ -468,27 +468,27 @@ export function PresetVaultInspector({
 
         {currentSelectedName && (
           <SettingsGroup title="Scope & Samplers" icon="sliders">
-            <ScenarioBindingBar
+            <CharacterBindingBar
               entityName={currentSelectedName}
-              linkedScenarios={boundScenariosByPreset.get(currentSelectedName) || []}
-              availableScenarios={enrichedAvailableScenarios}
-              activeScenario={effectiveActiveScenario}
-              activeScenarioBoundOther={(() => {
+              linkedCharacters={boundCharactersByPreset.get(currentSelectedName) || []}
+              availableCharacters={enrichedAvailableCharacters}
+              activeCharacter={effectiveActiveCharacter}
+              activeCharacterBoundOther={(() => {
                 const activeAv =
-                  effectiveActiveScenario?.avatar || effectiveActiveScenario?.id || '';
+                  effectiveActiveCharacter?.avatar || effectiveActiveCharacter?.id || '';
                 const cur = activeAv ? characterBindings?.[activeAv] || '' : '';
                 return cur && cur !== currentSelectedName ? cur : '';
               })()}
-              onBindScenario={(av) =>
+              onBindCharacter={(av) =>
                 onBindCharacterPreset?.(av, currentSelectedName)
               }
-              onUnbindScenario={(av) => onBindCharacterPreset?.(av, null)}
+              onUnbindCharacter={(av) => onBindCharacterPreset?.(av, null)}
               onUnbindAll={
                 onUnbindAllCharactersFromPreset
                   ? () => onUnbindAllCharactersFromPreset(currentSelectedName)
                   : undefined
               }
-              onSelectScenario={onSelectCharacter}
+              onSelectCharacter={onSelectCharacter}
             />
 
             <PresetSamplersCard

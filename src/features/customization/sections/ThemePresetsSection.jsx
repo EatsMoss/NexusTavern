@@ -15,8 +15,8 @@ export function ThemePresetsSection({ customization, onNotify }) {
   const {
     config,
     allPresets,
-    matchedScenarioPreset,
-    onClearScenarioTheme,
+    matchedCharacterPreset,
+    onClearCharacterTheme,
     applyPreset,
     handleSavePreset,
     handleDeletePreset,
@@ -102,23 +102,23 @@ export function ThemePresetsSection({ customization, onNotify }) {
           </div>
         }
       >
-        {matchedScenarioPreset && (
-          <div className="bb-cust-scenario-override">
-            <div className="bb-cust-scenario-override__copy">
+        {matchedCharacterPreset && (
+          <div className="bb-cust-character-override">
+            <div className="bb-cust-character-override__copy">
               <Icon name="link" size={14} />
               <span>
                 Active card is overriding theme with{' '}
-                <strong>{matchedScenarioPreset.name}</strong>
+                <strong>{matchedCharacterPreset.name}</strong>
               </span>
             </div>
-            {typeof onClearScenarioTheme === 'function' && (
+            {typeof onClearCharacterTheme === 'function' && (
               <Button
                 variant="b2"
                 size="sm"
                 icon="unlink"
                 onClick={() => {
-                  onClearScenarioTheme();
-                  onNotify?.('Unlinked scenario theme override', 'info');
+                  onClearCharacterTheme();
+                  onNotify?.('Unlinked character theme override', 'info');
                 }}
               >
                 Unlink

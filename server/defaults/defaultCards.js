@@ -97,7 +97,7 @@ Attention all students. The Entrance Ceremony will begin in the Main Auditorium 
 You have half an hour to kill. From where you stand, paths branch off toward the courtyard gardens, the main building with the hall lockers and library, and the cafeteria.`;
 
 /**
- * Builds the Spec v2/v3 metadata payload for `Nexus High` (SFW campus scenario).
+ * Builds the Spec v2/v3 metadata payload for `Nexus High` (SFW campus character card).
  */
 export function buildNexusHighCardFields() {
   return {
@@ -108,7 +108,7 @@ export function buildNexusHighCardFields() {
     first_mes: NEXUS_HIGH_FIRST_MES,
     mes_example: '',
     creator_notes:
-      'Default interdimensional campus roleplay scenario featuring Earth & Lalasel exchange students.',
+      'Default interdimensional campus roleplay card featuring Earth & Lalasel exchange students.',
     system_prompt: '',
     post_history_instructions: '',
     alternate_greetings: [],
@@ -142,10 +142,10 @@ export function buildNexusHighCardPngBuffer() {
 }
 
 /**
- * Builds the default `.nexustavern/characters/Nexus High.png.json` scenario metadata
+ * Builds the default `.nexustavern/characters/Nexus High.png.json` character metadata
  * preserving the custom intro title ("First day") for clean launches.
  */
-export function buildNexusHighScenarioMeta() {
+export function buildNexusHighCharacterMeta() {
   return {
     version: 1,
     avatar: DEFAULT_RP_CARD_AVATAR,

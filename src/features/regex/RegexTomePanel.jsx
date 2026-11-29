@@ -6,7 +6,7 @@ import { RegexManager } from '@ui/organisms/RegexManager/RegexManager.jsx';
  */
 export function RegexTomePanel({
   workspace,
-  hasActiveScenario = false,
+  hasActiveCharacter = false,
   activeCharacterName = '',
   activePresetName = '',
   personaName = 'User',
@@ -26,8 +26,8 @@ export function RegexTomePanel({
       globalScripts={workspace.globalScripts}
       cardScripts={workspace.cardScripts}
       presetScripts={workspace.presetScripts}
-      hasActiveScenario={hasActiveScenario}
-      scenarioName={activeCharacterName}
+      hasActiveCharacter={hasActiveCharacter}
+      characterName={activeCharacterName}
       presetName={activePresetName}
       userName={personaName}
       sampleSeedText={latestMessageText}

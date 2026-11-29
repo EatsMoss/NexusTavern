@@ -40,16 +40,16 @@ import {
   importCustomizationBackup,
 } from '@core/customization/customizationApi.js';
 
-const EMPTY_SCENARIOS = Object.freeze([]);
+const EMPTY_CHARACTERS = Object.freeze([]);
 
 export function useCustomizationWorkspace({
-  scenarioThemePresetId = null,
-  onClearScenarioTheme = null,
+  characterThemePresetId = null,
+  onClearCharacterTheme = null,
   activePortraitUrl = null,
-  activeScenarioAvatar = '',
-  activeScenario = null,
-  availableScenarios = EMPTY_SCENARIOS,
-  onSelectScenario = null,
+  activeCharacterAvatar = '',
+  activeCharacter = null,
+  availableCharacters = EMPTY_CHARACTERS,
+  onSelectCharacter = null,
   onNotify,
 } = {}) {
   const [config, setConfig] = useState(
@@ -95,15 +95,15 @@ export function useCustomizationWorkspace({
 
   useEffect(() => {
     applyCustomizationToDom(config, {
-      scenarioThemePresetId,
-      activeScenarioAvatar,
+      characterThemePresetId,
+      activeCharacterAvatar,
       availableBackgroundFiles: hydrated ? availableBackgroundFileSet : null,
       customPresets,
     });
   }, [
     config,
-    scenarioThemePresetId,
-    activeScenarioAvatar,
+    characterThemePresetId,
+    activeCharacterAvatar,
     availableBackgroundFileSet,
     hydrated,
     customPresets,
@@ -153,13 +153,13 @@ export function useCustomizationWorkspace({
     [customPresets],
   );
 
-  const { activeThemeCfg, matchedScenarioPreset } = useMemo(
+  const { activeThemeCfg, matchedCharacterPreset } = useMemo(
     () =>
       resolveEffectiveThemeConfig(config, {
-        scenarioThemePresetId,
+        characterThemePresetId,
         customPresets,
       }),
-    [config, scenarioThemePresetId, customPresets],
+    [config, characterThemePresetId, customPresets],
   );
 
   const derivedPalette = useMemo(
@@ -177,10 +177,10 @@ export function useCustomizationWorkspace({
   const effectiveBackdropState = useMemo(
     () =>
       resolveEffectiveBackdropState(config, {
-        activeScenarioAvatar,
+        activeCharacterAvatar,
         availableFileSet: hydrated ? availableBackgroundFileSet : null,
       }),
-    [config, activeScenarioAvatar, hydrated, availableBackgroundFileSet],
+    [config, activeCharacterAvatar, hydrated, availableBackgroundFileSet],
   );
 
   const applyPreset = useCallback(
@@ -224,15 +224,15 @@ export function useCustomizationWorkspace({
         },
       });
       onNotify?.(
-        matchedScenarioPreset
-          ? 'Palette derived from portrait (clear Scenario Theme Override to preview on this card)'
+        matchedCharacterPreset
+          ? 'Palette derived from portrait (clear Character Theme Override to preview on this card)'
           : 'Palette automatically derived from character portrait',
         'success',
       );
     } catch (err) {
       onNotify?.(err.message || 'Could not sample portrait colors', 'error');
     }
-  }, [activePortraitUrl, matchedScenarioPreset, updateConfig, onNotify]);
+  }, [activePortraitUrl, matchedCharacterPreset, updateConfig, onNotify]);
 
   const handleExtractFromBackground = useCallback(async () => {
     try {
@@ -260,8 +260,8 @@ export function useCustomizationWorkspace({
       });
       const variantNum = (patch.portraitPalette?.variant || 0) + 1;
       onNotify?.(
-        matchedScenarioPreset
-          ? 'Theme matched to background (clear Scenario Theme Override to preview on this card)'
+        matchedCharacterPreset
+          ? 'Theme matched to background (clear Character Theme Override to preview on this card)'
           : variantNum > 1
             ? `Theme colors matched to background (variant ${variantNum})`
             : 'Theme colors automatically matched to background image',
@@ -270,7 +270,7 @@ export function useCustomizationWorkspace({
     } catch (err) {
       onNotify?.(err.message || 'Could not sample background image colors', 'error');
     }
-  }, [effectiveBackdropState, matchedScenarioPreset, updateConfig, onNotify]);
+  }, [effectiveBackdropState, matchedCharacterPreset, updateConfig, onNotify]);
 
   const handleSavePreset = useCallback(
     async (name, existingId = null, explicitSource = null) => {
@@ -571,9 +571,9 @@ export function useCustomizationWorkspace({
     [updateConfig],
   );
 
-  const handleBindBackgroundToScenario = useCallback(
-    (scenarioAvatar, backgroundFileName) => {
-      const safeAv = sanitizeBackgroundFileName(scenarioAvatar);
+  const handleBindBackgroundToCharacter = useCallback(
+    (characterAvatar, backgroundFileName) => {
+      const safeAv = sanitizeBackgroundFileName(characterAvatar);
       if (!safeAv) return;
       const safeBg = sanitizeBackgroundFileName(backgroundFileName || '');
       updateConfig((prev) => {
@@ -589,7 +589,7 @@ export function useCustomizationWorkspace({
     [updateConfig],
   );
 
-  const handleUnbindAllScenariosFromBackground = useCallback(
+  const handleUnbindAllCharactersFromBackground = useCallback(
     (backgroundFileName) => {
       const safeBg = sanitizeBackgroundFileName(backgroundFileName);
       if (!safeBg) return;
@@ -613,12 +613,12 @@ export function useCustomizationWorkspace({
     uploadingBackgrounds,
     effectiveBackdropState,
     activePortraitUrl,
-    activeScenarioAvatar,
-    activeScenario,
-    availableScenarios,
-    onSelectScenario,
-    matchedScenarioPreset,
-    onClearScenarioTheme,
+    activeCharacterAvatar,
+    activeCharacter,
+    availableCharacters,
+    onSelectCharacter,
+    matchedCharacterPreset,
+    onClearCharacterTheme,
     derivedPalette,
     effectiveChatText,
     effectiveAmbientColors,
@@ -635,8 +635,8 @@ export function useCustomizationWorkspace({
     handleRenameBackground,
     handleDeleteBackground,
     handleSetBackgroundFraming,
-    handleBindBackgroundToScenario,
-    handleUnbindAllScenariosFromBackground,
+    handleBindBackgroundToCharacter,
+    handleUnbindAllCharactersFromBackground,
     resetAppearanceToDefault,
     resetAllSettingsToDefault,
     handleImportBackup,

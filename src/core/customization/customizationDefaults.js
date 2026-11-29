@@ -794,24 +794,24 @@ export function normalizeCustomizationConfig(raw = {}) {
 }
 
 /**
- * Resolves the effective theme configuration when a scenario card has an explicit
- * bound `scenarioThemePresetId`. Shared by both DOM application and workspace hooks.
+ * Resolves the effective theme configuration when a character card has an explicit
+ * bound `characterThemePresetId`. Shared by both DOM application and workspace hooks.
  */
 export function resolveEffectiveThemeConfig(
   rawConfig,
-  { scenarioThemePresetId = null, customPresets = [] } = {},
+  { characterThemePresetId = null, customPresets = [] } = {},
 ) {
   const cfg = normalizeCustomizationConfig(rawConfig || DEFAULT_CUSTOMIZATION_CONFIG);
-  if (!scenarioThemePresetId) {
-    return { activeThemeCfg: cfg, matchedScenarioPreset: null };
+  if (!characterThemePresetId) {
+    return { activeThemeCfg: cfg, matchedCharacterPreset: null };
   }
   const allPresets = [...BUILTIN_THEME_PRESETS, ...(customPresets || [])];
-  const matched = allPresets.find((p) => p.id === scenarioThemePresetId) || null;
+  const matched = allPresets.find((p) => p.id === characterThemePresetId) || null;
   if (!matched) {
-    return { activeThemeCfg: cfg, matchedScenarioPreset: null };
+    return { activeThemeCfg: cfg, matchedCharacterPreset: null };
   }
   return {
-    matchedScenarioPreset: matched,
+    matchedCharacterPreset: matched,
     activeThemeCfg: {
       ...cfg,
       themeMode: matched.themeMode,

@@ -118,7 +118,7 @@ export const SETTINGS_SEARCH_INDEX = [
     key: 'stage-jrpg-pattern',
     screenId: 'stage-layout-fonts',
     keywords:
-      'stage backdrop mode background wallpaper upload gallery solid color fill jrpg geometric pattern vector lattice bind character scenario',
+      'stage backdrop mode background wallpaper upload gallery solid color fill jrpg geometric pattern vector lattice bind character',
   },
   {
     key: 'stage-bg-framing',
@@ -290,7 +290,7 @@ export const SETTINGS_SEARCH_INDEX = [
   {
     key: 'sys-autoload-chat',
     screenId: 'system-network-backup',
-    keywords: 'auto-load last chat startup reopen recent scenario branch',
+    keywords: 'auto-load last chat startup reopen recent character branch',
   },
   {
     key: 'sys-external-media',

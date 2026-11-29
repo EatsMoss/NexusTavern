@@ -408,7 +408,7 @@ export function PersonaPicker({
               <strong>Delete this persona?</strong>
               <span>
                 Permanently removes <strong>{pendingDeleteTarget.name}</strong> along with its
-                portrait, description, and scenario bindings.
+                portrait, description, and character bindings.
               </span>
             </div>
 
@@ -536,7 +536,7 @@ export function PersonaPicker({
                   );
                   const leadLinkedItem = isRowLinkedToActive
                     ? {
-                        name: activeCharacter?.name || 'Scenario',
+                        name: activeCharacter?.name || 'Character',
                         avatarUrl: activeCharImg,
                       }
                     : linkedStack[0] || null;
@@ -590,14 +590,14 @@ export function PersonaPicker({
                           <Tooltip
                             content={
                               isRowLinkedToActive
-                                ? `Linked to ${activeCharacter?.name || 'current scenario'} (click to unlink)`
+                                ? `Linked to ${activeCharacter?.name || 'current character'} (click to unlink)`
                                 : leadLinkedItem
                                   ? `Linked to ${linkedStack.map((i) => i.name).join(', ')}${
                                       isRealChar
-                                        ? ` — click to also link ${activeCharacter?.name || 'current scenario'}`
+                                        ? ` — click to also link ${activeCharacter?.name || 'current character'}`
                                         : ''
                                     }`
-                                  : `Link ${p.name} to ${activeCharacter?.name || 'current scenario'}`
+                                  : `Link ${p.name} to ${activeCharacter?.name || 'current character'}`
                             }
                           >
                             <button
@@ -613,8 +613,8 @@ export function PersonaPicker({
                                 .join(' ')}
                               aria-label={
                                 isRowLinkedToActive
-                                  ? `Unlink ${p.name} from ${activeCharacter?.name || 'scenario'}`
-                                  : `Link ${p.name} to ${activeCharacter?.name || 'scenario'}`
+                                  ? `Unlink ${p.name} from ${activeCharacter?.name || 'character'}`
+                                  : `Link ${p.name} to ${activeCharacter?.name || 'character'}`
                               }
                               onClick={(e) => {
                                 e.stopPropagation();

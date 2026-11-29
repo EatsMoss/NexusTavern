@@ -1,6 +1,6 @@
 export const MOBILE_NAV_TAB_IDS = Object.freeze([
   'chat',
-  'scenarios',
+  'characters',
   'chats',
   'card',
   'prompts',
@@ -18,13 +18,13 @@ export const MOBILE_NAV_TAB_IDS = Object.freeze([
  */
 export function formatMobileChatSubtitle({
   activeChatFile = '',
-  hasActiveScenario = false,
-  isSwitchingScenario = false,
+  hasActiveCharacter = false,
+  isSwitchingCharacter = false,
 } = {}) {
-  if (!hasActiveScenario) {
-    return 'Open menu to pick a scenario';
+  if (!hasActiveCharacter) {
+    return 'Open menu to pick a character';
   }
-  if (isSwitchingScenario) {
+  if (isSwitchingCharacter) {
     return 'Loading chat...';
   }
   const stem = String(activeChatFile || '')

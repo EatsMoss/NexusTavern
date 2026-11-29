@@ -1,12 +1,12 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  resolveScenarioTimelineDescriptor,
+  resolveCharacterTimelineDescriptor,
   computePortraitFlightTransform,
-} from '../src/ui/organisms/ScenarioEnterStage/scenarioEnterMath.js';
+} from '../src/ui/organisms/CharacterEnterStage/characterEnterMath.js';
 import { buildTimelineEnterMapModel } from '../src/ui/atoms/TimelineEnterVisual/timelineEnterMapMath.js';
 
-describe('scenarioEnterMath — timeline descriptors & distortion-free FLIP geometry', () => {
+describe('characterEnterMath — timeline descriptors & distortion-free FLIP geometry', () => {
   test('resolves clean Chat #N and Branch #M / Intro #K labels without status eyebrows or counts', () => {
     const sampleChats = [
       { fileName: 'Elowen - 2026-11-18@12h00m00s.jsonl', messageCount: 12 },
@@ -18,7 +18,7 @@ describe('scenarioEnterMath — timeline descriptors & distortion-free FLIP geom
       },
     ];
 
-    const main = resolveScenarioTimelineDescriptor({
+    const main = resolveCharacterTimelineDescriptor({
       activeChatFile: 'Elowen - 2026-11-20@18h10m00s.jsonl',
       chats: sampleChats,
     });
@@ -31,7 +31,7 @@ describe('scenarioEnterMath — timeline descriptors & distortion-free FLIP geom
     assert.equal('eyebrow' in main, false);
     assert.equal('subtitle' in main, false);
 
-    const suffixBranch = resolveScenarioTimelineDescriptor({
+    const suffixBranch = resolveCharacterTimelineDescriptor({
       activeChatFile: 'Elowen - 2026-11-20@18h10m00s - Branch #3.jsonl',
       chats: sampleChats,
       isBranchChild: true,
@@ -42,14 +42,14 @@ describe('scenarioEnterMath — timeline descriptors & distortion-free FLIP geom
     assert.equal(suffixBranch.chatLabel, 'Chat #2');
     assert.equal(suffixBranch.branchLabel, 'Branch #3');
 
-    const prefixBranch = resolveScenarioTimelineDescriptor({
+    const prefixBranch = resolveCharacterTimelineDescriptor({
       activeChatFile: 'Branch #7 - Moonlit Archive.jsonl',
     });
     assert.equal(prefixBranch.variant, 'branch');
     assert.equal(prefixBranch.chatLabel, 'Chat #1');
     assert.equal(prefixBranch.branchLabel, 'Branch #7');
 
-    const intro = resolveScenarioTimelineDescriptor({
+    const intro = resolveCharacterTimelineDescriptor({
       activeChatFile: '',
       chats: sampleChats,
       activeIntroIdx: 1,

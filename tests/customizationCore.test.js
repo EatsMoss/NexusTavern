@@ -277,7 +277,7 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     assert.equal(domEnabled.vars['--bb-ambient-intensity'], '1');
   });
 
-  await t.test('resolves effective scenario theme preset overrides and rejects dead backdrop modes', () => {
+  await t.test('resolves effective character theme preset overrides and rejects dead backdrop modes', () => {
     const cfg = normalizeCustomizationConfig({
       backdropMode: 'scenario-image',
       stageBackdropBlur: 18,
@@ -285,13 +285,13 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     assert.equal(cfg.backdropMode, 'solid');
     assert.equal('stageBackdropBlur' in cfg, false);
 
-    const { activeThemeCfg, matchedScenarioPreset } = resolveEffectiveThemeConfig(cfg, {
-      scenarioThemePresetId: 'crimson-eclipse',
+    const { activeThemeCfg, matchedCharacterPreset } = resolveEffectiveThemeConfig(cfg, {
+      characterThemePresetId: 'crimson-eclipse',
       customPresets: [],
     });
-    assert.equal(matchedScenarioPreset?.id, 'crimson-eclipse');
-    assert.equal(activeThemeCfg.primaryColor, matchedScenarioPreset.primaryColor);
-    assert.equal(activeThemeCfg.accentColor, matchedScenarioPreset.accentColor);
+    assert.equal(matchedCharacterPreset?.id, 'crimson-eclipse');
+    assert.equal(activeThemeCfg.primaryColor, matchedCharacterPreset.primaryColor);
+    assert.equal(activeThemeCfg.accentColor, matchedCharacterPreset.accentColor);
   });
 });
 

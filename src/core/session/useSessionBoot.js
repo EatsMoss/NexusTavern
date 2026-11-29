@@ -328,7 +328,7 @@ export function useSessionBoot({
           prev.progress >= 100
             ? prev
             : {
-                statusText: 'Loading scenarios, personas & presets...',
+                statusText: 'Loading characters, personas & presets...',
                 stepLabel: 'Stage 2 / 3 · Reading SillyTavern library',
                 progress: 66,
               },

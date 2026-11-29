@@ -52,7 +52,7 @@ export function isWorkspaceSheetExemptClickTarget(target, sheetSurfaceEl, active
   if (sheetSurfaceEl && sheetSurfaceEl.contains(target)) return true;
   if (target.closest(WORKSPACE_OUTSIDE_EXEMPT_SELECTOR)) return true;
 
-  // Companion panel in Right Tome belongs to Expanded Selected Scenario
+  // Companion panel in Right Tome belongs to Expanded Selected Character
   if (activeKind === 'expandedCharacter' && target.closest('.bb-adv-panel')) {
     return true;
   }
@@ -71,7 +71,7 @@ export function isWorkspaceSheetExemptClickTarget(target, sheetSurfaceEl, active
     return true;
   }
 
-  // Selecting another scenario card in CharacterTome runs its own guarded switcher
+  // Selecting another character card in CharacterTome runs its own guarded switcher
   if (target.closest('.bb-char-tile, .bb-char-row')) {
     return true;
   }
@@ -85,14 +85,14 @@ export function hasOpenTopLayerOverlay() {
 }
 
 /**
- * Coordinates the central workspace sheet stack (`createScenario` | `persona` |
+ * Coordinates the central workspace sheet stack (`createCharacter` | `persona` |
  * `prompt` | `intro` | `expandedCharacter`), dirty state descriptors, outside-click
  * & `Escape` dismissal, and `UnsavedChangesModal` guard execution.
  */
 export function useWorkspaceSheetDismiss({
   viewMode,
-  createScenarioModalOpen,
-  setCreateScenarioModalOpen,
+  createCharacterModalOpen,
+  setCreateCharacterModalOpen,
   personaModalOpen,
   setPersonaModalOpen,
   resolvedEditingPrompt,
@@ -103,14 +103,14 @@ export function useWorkspaceSheetDismiss({
   setSheetExpanded,
   setRightTab,
   matchedActiveCardFull,
-  hasActiveScenario,
+  hasActiveCharacter,
   isActiveCardDirty,
   activeCardFull,
   activeCharacterName,
   cardSaving,
   handleSaveCardToPng,
   handleDiscardCardChanges,
-  createScenarioSheetRef,
+  createCharacterSheetRef,
   personaSheetRef,
   promptEditorSheetRef,
   introEditorSheetRef,
@@ -119,7 +119,7 @@ export function useWorkspaceSheetDismiss({
   scrollToChatBottom,
 }) {
   const [sheetDirtyMeta, setSheetDirtyMeta] = useState({
-    createScenario: {
+    createCharacter: {
       isDirty: false,
       canSave: false,
       cannotSaveReason: '',
@@ -159,10 +159,10 @@ export function useWorkspaceSheetDismiss({
   const [workspaceUnsavedGuard, setWorkspaceUnsavedGuard] = useState(null);
   const workspaceGuardActionRef = useRef(null);
 
-  const handleCreateScenarioDirtyChange = useCallback((meta) => {
+  const handleCreateCharacterDirtyChange = useCallback((meta) => {
     setSheetDirtyMeta((prev) => ({
       ...prev,
-      createScenario: { ...prev.createScenario, ...meta },
+      createCharacter: { ...prev.createCharacter, ...meta },
     }));
   }, []);
 
@@ -189,38 +189,38 @@ export function useWorkspaceSheetDismiss({
 
   const activeWorkspaceSheetKind = useMemo(() => {
     if (viewMode === 'sandbox') return null;
-    if (createScenarioModalOpen) return 'createScenario';
+    if (createCharacterModalOpen) return 'createCharacter';
     if (personaModalOpen) return 'persona';
     if (resolvedEditingPrompt) return 'prompt';
     if (resolvedEditingIntro && matchedActiveCardFull) return 'intro';
-    if (sheetExpanded && (matchedActiveCardFull || hasActiveScenario)) return 'expandedCharacter';
+    if (sheetExpanded && (matchedActiveCardFull || hasActiveCharacter)) return 'expandedCharacter';
     return null;
   }, [
     viewMode,
-    createScenarioModalOpen,
+    createCharacterModalOpen,
     personaModalOpen,
     resolvedEditingPrompt,
     resolvedEditingIntro,
     matchedActiveCardFull,
     sheetExpanded,
-    hasActiveScenario,
+    hasActiveCharacter,
   ]);
 
   const getWorkspaceDirtyDescriptor = useCallback(
     (targetKind = activeWorkspaceSheetKind) => {
       if (!targetKind) return null;
-      if (targetKind === 'createScenario') {
-        const m = sheetDirtyMeta.createScenario;
+      if (targetKind === 'createCharacter') {
+        const m = sheetDirtyMeta.createCharacter;
         if (!m.isDirty) return null;
         return {
-          kind: 'createScenario',
-          subtitle: m.subtitle || 'Create New Scenario',
-          itemName: m.itemName || 'New Scenario',
+          kind: 'createCharacter',
+          subtitle: m.subtitle || 'Create New Character',
+          itemName: m.itemName || 'New Character',
           saveLabel: m.saveLabel || 'Create & Close',
           canSave: Boolean(m.canSave),
           cannotSaveReason: m.cannotSaveReason || '',
-          save: async () => (await createScenarioSheetRef.current?.save?.()) !== false,
-          discard: () => createScenarioSheetRef.current?.discard?.(),
+          save: async () => (await createCharacterSheetRef.current?.save?.()) !== false,
+          discard: () => createCharacterSheetRef.current?.discard?.(),
         };
       }
       if (targetKind === 'persona') {
@@ -272,12 +272,12 @@ export function useWorkspaceSheetDismiss({
         );
         return {
           kind: 'expandedCharacter',
-          subtitle: 'Selected Scenario Workspace',
-          itemName: String(activeCardFull?.name || activeCharacterName || 'Scenario').trim(),
+          subtitle: 'Selected Character Workspace',
+          itemName: String(activeCardFull?.name || activeCharacterName || 'Character').trim(),
           saveLabel: 'Save & Close',
           canSave: canSaveCard,
           cannotSaveReason: !String(activeCardFull?.name || '').trim()
-            ? 'Scenario name cannot be empty.'
+            ? 'Character name cannot be empty.'
             : '',
           save: async () => (await handleSaveCardToPng()) !== false,
           discard: () => handleDiscardCardChanges(),
@@ -294,7 +294,7 @@ export function useWorkspaceSheetDismiss({
       cardSaving,
       handleSaveCardToPng,
       handleDiscardCardChanges,
-      createScenarioSheetRef,
+      createCharacterSheetRef,
       personaSheetRef,
       promptEditorSheetRef,
       introEditorSheetRef,
@@ -333,8 +333,8 @@ export function useWorkspaceSheetDismiss({
   };
 
   const performCloseActiveWorkspaceSheet = useCallback(() => {
-    if (createScenarioModalOpen) {
-      setCreateScenarioModalOpen(false);
+    if (createCharacterModalOpen) {
+      setCreateCharacterModalOpen(false);
       scrollToChatBottom();
       return;
     }
@@ -361,8 +361,8 @@ export function useWorkspaceSheetDismiss({
       scrollToChatBottom();
     }
   }, [
-    createScenarioModalOpen,
-    setCreateScenarioModalOpen,
+    createCharacterModalOpen,
+    setCreateCharacterModalOpen,
     personaModalOpen,
     setPersonaModalOpen,
     resolvedEditingPrompt,
@@ -472,7 +472,7 @@ export function useWorkspaceSheetDismiss({
   return {
     activeWorkspaceSheetKind,
     workspaceUnsavedGuard,
-    handleCreateScenarioDirtyChange,
+    handleCreateCharacterDirtyChange,
     handlePersonaDirtyChange,
     handlePromptDirtyChange,
     handleIntroDirtyChange,

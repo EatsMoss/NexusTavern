@@ -114,8 +114,8 @@ export function CharacterSheet({
     return (
       <EmptyState
         icon="addressCard"
-        title="No Scenario Selected"
-        description="Pick any character or scenario card from All Scenarios to inspect and edit its sheet."
+        title="No Character Selected"
+        description="Pick any character card from Characters to inspect and edit its sheet."
       />
     );
   }
@@ -156,7 +156,7 @@ export function CharacterSheet({
           busyPortrait={busyPortrait}
           onChangeName={(nextName) => onChangeCardField?.({ name: nextName })}
           onChangeSubtitle={(nextSub) =>
-            linksProps?.onUpdateScenarioMeta?.({ subtitle: nextSub })
+            linksProps?.onUpdateCharacterMeta?.({ subtitle: nextSub })
           }
           onTogglePin={onTogglePin}
           onOpenAdvanced={onOpenAdvanced}
@@ -172,8 +172,8 @@ export function CharacterSheet({
         />
 
         <AvatarGalleryStrip
-          gallery={card.scenarioMeta?.avatarGallery || []}
-          activePortraitId={card.scenarioMeta?.activePortraitId || null}
+          gallery={card.characterMeta?.avatarGallery || []}
+          activePortraitId={card.characterMeta?.activePortraitId || null}
           defaultPortraitUrl={card.avatarUrl || card.thumbnailUrl || null}
           fallbackInitials={card.initials || 'CH'}
           cardName={card.name || 'Character'}
@@ -212,7 +212,7 @@ export function CharacterSheet({
           {resolvedSheetTab === 'description' && (
             <DescriptionTab
               description={card.description || ''}
-              spoilerBlur={Boolean(card.scenarioMeta?.spoilerBlur)}
+              spoilerBlur={Boolean(card.characterMeta?.spoilerBlur)}
               onChangeDescription={(val) => onChangeCardField?.({ description: val })}
               onToggleSpoilerBlur={onToggleSpoilerBlur}
             />
@@ -230,7 +230,7 @@ export function CharacterSheet({
                 fillHeight
                 value={card.creator_notes || ''}
                 onChange={(val) => onChangeCardField?.({ creator_notes: val })}
-                placeholder="Author commentary, recommended presets, lorebook triggers, or scenario usage notes (never sent to the AI prompt)..."
+                placeholder="Author commentary, recommended presets, lorebook triggers, or character usage notes (never sent to the AI prompt)..."
               />
             </div>
           )}
@@ -270,7 +270,7 @@ export function CharacterSheet({
               onChangeIntroIdx={onChangeIntroIdx}
               onChangeCardField={onChangeCardField}
               onPersistCardPatch={onPersistCardPatch}
-              onUpdateScenarioMeta={linksProps?.onUpdateScenarioMeta}
+              onUpdateCharacterMeta={linksProps?.onUpdateCharacterMeta}
               onUploadIntroPortrait={onUploadIntroPortrait}
               onStartChatWithIntro={(introPayload) => onStartNewChat?.(introPayload)}
             />

@@ -46,8 +46,8 @@ export function resolveIntroEditorTargetData(card, selection) {
   if (list.length === 0) return null;
 
   const metaList = isGroup
-    ? padIntroMetaArray(card.scenarioMeta?.groupIntrosMeta, groupTexts.length)
-    : padIntroMetaArray(card.scenarioMeta?.introsMeta, standardTexts.length);
+    ? padIntroMetaArray(card.characterMeta?.groupIntrosMeta, groupTexts.length)
+    : padIntroMetaArray(card.characterMeta?.introsMeta, standardTexts.length);
 
   const safeIdx = Math.max(0, Math.min(Number(selection.index ?? 0) || 0, list.length - 1));
   return {
@@ -78,7 +78,7 @@ export function IntrosTab({
   onChangeIntroIdx,
   onChangeCardField,
   onPersistCardPatch,
-  onUpdateScenarioMeta,
+  onUpdateCharacterMeta,
   onUploadIntroPortrait,
   onStartChatWithIntro,
 }) {
@@ -99,13 +99,13 @@ export function IntrosTab({
   }, [card?.group_only_greetings]);
 
   const standardMeta = useMemo(
-    () => padIntroMetaArray(card?.scenarioMeta?.introsMeta, standardTexts.length),
-    [card?.scenarioMeta?.introsMeta, standardTexts.length],
+    () => padIntroMetaArray(card?.characterMeta?.introsMeta, standardTexts.length),
+    [card?.characterMeta?.introsMeta, standardTexts.length],
   );
 
   const groupMeta = useMemo(
-    () => padIntroMetaArray(card?.scenarioMeta?.groupIntrosMeta, groupTexts.length),
-    [card?.scenarioMeta?.groupIntrosMeta, groupTexts.length],
+    () => padIntroMetaArray(card?.characterMeta?.groupIntrosMeta, groupTexts.length),
+    [card?.characterMeta?.groupIntrosMeta, groupTexts.length],
   );
 
   const totalTokens = useMemo(
@@ -116,7 +116,7 @@ export function IntrosTab({
 
   const defaultPortraitUrl = card?.thumbnailUrl || card?.avatarUrl || null;
   const fallbackInitials = card?.initials || String(card?.name || 'CH').slice(0, 2).toUpperCase();
-  const portraitGallery = card?.scenarioMeta?.avatarGallery || [];
+  const portraitGallery = card?.characterMeta?.avatarGallery || [];
 
   const applyStandardList = (nextTexts, nextMetaUi, { persist = true } = {}) => {
     const safeTexts = nextTexts.length > 0 ? nextTexts : [''];
@@ -131,7 +131,7 @@ export function IntrosTab({
       onChangeCardField?.(patch);
     }
     if (nextMetaUi) {
-      onUpdateScenarioMeta?.({
+      onUpdateCharacterMeta?.({
         introsMeta: toServerIntroMetaPayload(nextMetaUi.slice(0, safeTexts.length)),
       });
     }
@@ -147,7 +147,7 @@ export function IntrosTab({
       onChangeCardField?.(patch);
     }
     if (nextMetaUi) {
-      onUpdateScenarioMeta?.({
+      onUpdateCharacterMeta?.({
         groupIntrosMeta: toServerIntroMetaPayload(nextMetaUi.slice(0, nextTexts.length)),
       });
     }
@@ -171,11 +171,11 @@ export function IntrosTab({
   const handleRenameIntro = (kind, idx, nextTitle) => {
     if (kind === 'group') {
       const nextMeta = groupMeta.map((m, i) => (i === idx ? { ...m, title: nextTitle } : m));
-      onUpdateScenarioMeta?.({ groupIntrosMeta: toServerIntroMetaPayload(nextMeta) });
+      onUpdateCharacterMeta?.({ groupIntrosMeta: toServerIntroMetaPayload(nextMeta) });
       return;
     }
     const nextMeta = standardMeta.map((m, i) => (i === idx ? { ...m, title: nextTitle } : m));
-    onUpdateScenarioMeta?.({ introsMeta: toServerIntroMetaPayload(nextMeta) });
+    onUpdateCharacterMeta?.({ introsMeta: toServerIntroMetaPayload(nextMeta) });
   };
 
   const handleSelectPortraitUrl = (kind, idx, rawUrl, displayUrl) => {
@@ -183,13 +183,13 @@ export function IntrosTab({
       const nextMeta = groupMeta.map((m, i) =>
         i === idx ? { ...m, rawPortraitUrl: rawUrl, portraitUrl: displayUrl } : m,
       );
-      onUpdateScenarioMeta?.({ groupIntrosMeta: toServerIntroMetaPayload(nextMeta) });
+      onUpdateCharacterMeta?.({ groupIntrosMeta: toServerIntroMetaPayload(nextMeta) });
       return;
     }
     const nextMeta = standardMeta.map((m, i) =>
       i === idx ? { ...m, rawPortraitUrl: rawUrl, portraitUrl: displayUrl } : m,
     );
-    onUpdateScenarioMeta?.({ introsMeta: toServerIntroMetaPayload(nextMeta) });
+    onUpdateCharacterMeta?.({ introsMeta: toServerIntroMetaPayload(nextMeta) });
   };
 
   const handleDuplicateIntro = (kind, idx) => {
@@ -304,7 +304,7 @@ export function IntrosTab({
   return (
     <div className="bb-cs-intros">
       <SettingsGroup
-        title={`Scenario Greetings (${standardTexts.length})`}
+        title={`Character Greetings (${standardTexts.length})`}
         description={`~${avgTokens.toLocaleString()} avg tok · #1 is default opening message`}
         surface="plain"
         actions={
@@ -323,7 +323,7 @@ export function IntrosTab({
               size="sm"
               emphasis="tonal"
               icon="plus"
-              title="Add a new greeting to this scenario"
+              title="Add a new greeting to this character"
               onClick={() => handleAddIntro('standard')}
             >
               New Intro

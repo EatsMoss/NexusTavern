@@ -72,7 +72,7 @@ presetsRouter.patch('/settings', async (req, res) => {
         category: 'change',
         level: 'info',
         scope: 'Presets',
-        title: 'Updated preset & scenario binding settings',
+        title: 'Updated preset & character binding settings',
       });
     }
     res.json({

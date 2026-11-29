@@ -2,7 +2,7 @@ import React, { useRef, useState, useMemo } from 'react';
 import { Badge, Button, Icon, SafeImage, Tooltip } from '@ui/index.js';
 
 /**
- * AvatarGalleryStrip — Always-visible M3 scenario portrait strip.
+ * AvatarGalleryStrip — Always-visible M3 character portrait strip.
  * Shows the current main portrait even when no alternate portraits have been
  * uploaded yet, alongside a 1-click "+ Add" tile and drag-and-drop upload.
  */
@@ -91,7 +91,7 @@ export function AvatarGalleryStrip({
             onClick={() => setCollapsed((v) => !v)}
           >
             <Icon name="images" size={14} className="bb-cs-gallery__head-icon" />
-            <span className="bb-cs-gallery__head-title">Scenario Portraits</span>
+            <span className="bb-cs-gallery__head-title">Character Portraits</span>
             <Badge variant="neutral" size="sm" mono>
               {items.length}
             </Badge>
@@ -122,7 +122,7 @@ export function AvatarGalleryStrip({
           {items.map((item, idx) => {
             const isActive = item.id === effectiveActiveId;
             const titleText = item.isVirtualMain
-              ? 'Current main scenario portrait — upload more portraits to switch in 1 click'
+              ? 'Current main character portrait — upload more portraits to switch in 1 click'
               : item.isOriginal
                 ? 'Original card portrait — click to restore as main portrait'
                 : `${item.label || `Portrait #${idx + 1}`} — click to set as main portrait`;

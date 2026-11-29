@@ -80,7 +80,7 @@ export function CharacterSheetHeader({
   const chatsCount = card?.chatStats?.chatsCount ?? card?.chatsCount ?? 0;
   const portraitSrc = card?.avatarUrl || card?.thumbnailUrl || null;
 
-  const scenarioMenuItems = useMemo(
+  const characterMenuItems = useMemo(
     () => [
       {
         id: 'export-png',
@@ -104,7 +104,7 @@ export function CharacterSheetHeader({
       },
       {
         id: 'duplicate',
-        label: 'Duplicate Scenario',
+        label: 'Duplicate Character',
         icon: 'copy',
         onClick: () => onDuplicateCard?.(),
       },
@@ -123,7 +123,7 @@ export function CharacterSheetHeader({
       { divider: true },
       {
         id: 'delete',
-        label: 'Delete Scenario...',
+        label: 'Delete Character...',
         icon: 'trash',
         danger: true,
         onClick: () => onDeleteCard?.(),
@@ -216,9 +216,9 @@ export function CharacterSheetHeader({
           <InlineEditableTitle
             value={card?.name || ''}
             onChange={onChangeName}
-            placeholder="Unnamed Scenario"
+            placeholder="Unnamed Character"
             size="lg"
-            editTooltip="Click to rename scenario"
+            editTooltip="Click to rename character"
             trailing={
               <>
                 {onToggleExpand ? (
@@ -226,7 +226,7 @@ export function CharacterSheetHeader({
                     variant="b2"
                     size="sm"
                     icon={isExpanded ? 'close' : 'expand'}
-                    title={isExpanded ? 'Close scenario sheet and return to chat' : 'Expand sheet into full chat width'}
+                    title={isExpanded ? 'Close character sheet and return to chat' : 'Expand sheet into full chat width'}
                     onClick={onToggleExpand}
                   />
                 ) : null}
@@ -234,15 +234,15 @@ export function CharacterSheetHeader({
                   icon="moreVert"
                   size="sm"
                   align="right"
-                  title="Scenario actions & export"
-                  items={scenarioMenuItems}
+                  title="Character actions & export"
+                  items={characterMenuItems}
                 />
               </>
             }
           />
 
           <InlineEditableTitle
-            value={card?.scenarioMeta?.subtitle ?? card?.subtitle ?? ''}
+            value={card?.characterMeta?.subtitle ?? card?.subtitle ?? ''}
             onChange={onChangeSubtitle}
             placeholder="+ Add subtitle..."
             size="sm"
@@ -250,7 +250,7 @@ export function CharacterSheetHeader({
             maxLength={80}
             allowEmpty
             clearable
-            editTooltip="Click to set scenario subtitle / tag (UI only, not sent to prompt)"
+            editTooltip="Click to set character subtitle / tag (UI only, not sent to prompt)"
             className="bb-cs-subtitle"
           />
 
@@ -291,7 +291,7 @@ export function CharacterSheetHeader({
               size="sm"
               emphasis="tonal"
               icon="chatPlus"
-              title="Start a new chat with this scenario"
+              title="Start a new chat with this character"
               onClick={() => onStartNewChat?.()}
             >
               New Chat
@@ -302,7 +302,7 @@ export function CharacterSheetHeader({
               icon={isPinned ? 'starFilled' : 'star'}
               active={isPinned}
               className={isPinned ? 'bb-cs-pin-btn--active' : ''}
-              title={isPinned ? 'Pinned in Favorites (click to unpin)' : 'Pin scenario to Favorites'}
+              title={isPinned ? 'Pinned in Favorites (click to unpin)' : 'Pin character to Favorites'}
               onClick={onTogglePin}
             />
           </div>
@@ -315,7 +315,7 @@ export function CharacterSheetHeader({
               active={isExpanded || isAdvancedActive}
               title={
                 isAdvancedActive
-                  ? 'Return to Scenario Description'
+                  ? 'Return to Character Description'
                   : isExpanded
                     ? 'Focus Advanced Definitions in Right Tome'
                     : 'Open Advanced Definitions'

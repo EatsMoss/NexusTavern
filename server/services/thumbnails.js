@@ -478,10 +478,10 @@ export async function ensureThumbnailFile(type, filename, { chat = false } = {})
 }
 
 /**
- * Ensures a smooth chat-sized thumbnail for a custom scenario/intro portrait
+ * Ensures a smooth chat-sized thumbnail for a custom character/intro portrait
  * stored under `.nexustavern/portraits/<slug>/<filename>`.
  */
-export async function ensureScenarioPortraitThumbnailFile(slug, filename) {
+export async function ensureCharacterPortraitThumbnailFile(slug, filename) {
   const safeSlug = path.basename(String(slug || '')).replace(/[^a-zA-Z0-9_-]/g, '_');
   const safeFile = path.basename(String(filename || ''));
   if (!safeSlug || !safeFile) return null;

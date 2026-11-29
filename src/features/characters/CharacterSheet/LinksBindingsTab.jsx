@@ -56,15 +56,15 @@ export function LinksBindingsTab({
   onRemoveAuxWorld,
   onImportEmbeddedLore,
   onChangeChatWorld,
-  onUpdateScenarioMeta,
+  onUpdateCharacterMeta,
 }) {
   const [tagQuery, setTagQuery] = useState('');
-  const [sourceUrlDraft, setSourceUrlDraft] = useState(card?.scenarioMeta?.sourceUrl || '');
+  const [sourceUrlDraft, setSourceUrlDraft] = useState(card?.characterMeta?.sourceUrl || '');
 
   useEffect(() => {
-    setSourceUrlDraft(card?.scenarioMeta?.sourceUrl || '');
+    setSourceUrlDraft(card?.characterMeta?.sourceUrl || '');
     setTagQuery('');
-  }, [card?.avatar, card?.scenarioMeta?.sourceUrl]);
+  }, [card?.avatar, card?.characterMeta?.sourceUrl]);
 
   const avatar = card?.avatar || '';
   const assignedTagIds = useMemo(
@@ -206,8 +206,8 @@ export function LinksBindingsTab({
 
   const commitSourceUrl = () => {
     const clean = String(sourceUrlDraft || '').trim();
-    if (clean !== String(card?.scenarioMeta?.sourceUrl || '')) {
-      onUpdateScenarioMeta?.({ sourceUrl: clean });
+    if (clean !== String(card?.characterMeta?.sourceUrl || '')) {
+      onUpdateCharacterMeta?.({ sourceUrl: clean });
     }
   };
 
@@ -216,7 +216,7 @@ export function LinksBindingsTab({
   return (
     <div className="bb-cs-links-tab">
       <SettingsGroup
-        title="Scenario Tags"
+        title="Character Tags"
         actions={
           unimportedEmbeddedTags.length > 0 ? (
             <Button
@@ -255,7 +255,7 @@ export function LinksBindingsTab({
               ))}
             </div>
           ) : (
-            <div className="bb-caption-text">No tags assigned to this scenario yet.</div>
+            <div className="bb-caption-text">No tags assigned to this character yet.</div>
           )}
 
           <div className="bb-cs-inline-row">
@@ -310,7 +310,7 @@ export function LinksBindingsTab({
         <SettingsCard
           icon="user"
           title="Connected Personas"
-          description="Auto-switch persona when opening this scenario"
+          description="Auto-switch persona when opening this character"
           badge={
             connectedPersonas.length > 0 ? (
               <Badge variant="tonal" size="sm" mono>
@@ -325,7 +325,7 @@ export function LinksBindingsTab({
                 size="sm"
                 icon="unlink"
                 disabled={busyAction}
-                title="Unbind all personas from this scenario"
+                title="Unbind all personas from this character"
                 onClick={onUnbindAllPersonas}
               >
                 Unbind All
@@ -366,14 +366,14 @@ export function LinksBindingsTab({
                     variant="b2"
                     size="sm"
                     icon="unlink"
-                    title={`Unbind ${p.name} from this scenario`}
+                    title={`Unbind ${p.name} from this character`}
                     onClick={() => onUnbindPersona?.(p.avatar)}
                   />
                 </div>
               ))}
             </div>
           ) : (
-            <div className="bb-caption-text">No personas are locked to this scenario.</div>
+            <div className="bb-caption-text">No personas are locked to this character.</div>
           )}
 
           {unboundPersonaOptions.length > 0 && (
@@ -384,7 +384,7 @@ export function LinksBindingsTab({
                 if (personaAvatar) onBindPersona?.(personaAvatar);
               }}
               allowStars={false}
-              placeholder="+ Bind Persona to Scenario..."
+              placeholder="+ Bind Persona to Character..."
               searchPlaceholder="Search personas..."
             />
           )}
@@ -393,7 +393,7 @@ export function LinksBindingsTab({
         <SettingsCard
           icon="sliders"
           title="Bound Completion Preset"
-          description="Auto-switch prompt preset when opening this scenario"
+          description="Auto-switch prompt preset when opening this character"
           badge={
             boundPresetName ? (
               <Badge
@@ -439,7 +439,7 @@ export function LinksBindingsTab({
                     size="sm"
                     icon="unlink"
                     disabled={busyAction}
-                    title={`Unbind "${boundPresetName}" from this scenario`}
+                    title={`Unbind "${boundPresetName}" from this character`}
                     onClick={() => onUnbindPreset?.()}
                   />
                 )}
@@ -584,13 +584,13 @@ export function LinksBindingsTab({
       <SettingsGroup title="Theme, Source & Media">
         <SettingsCard
           icon="palette"
-          title="Scenario Theme Preset"
-          description="Per-scenario palette applied automatically when this card is active"
+          title="Character Theme Preset"
+          description="Per-character palette applied automatically when this card is active"
         >
           <Dropdown
             options={themeOptions}
-            value={card?.scenarioMeta?.themePresetId || ''}
-            onChange={(val) => onUpdateScenarioMeta?.({ themePresetId: val || null })}
+            value={card?.characterMeta?.themePresetId || ''}
+            onChange={(val) => onUpdateCharacterMeta?.({ themePresetId: val || null })}
             allowStars={false}
             searchable={false}
             placeholder="— Follow Global Theme —"
@@ -637,10 +637,10 @@ export function LinksBindingsTab({
         <SettingsCard
           icon="image"
           title="Allow External Media"
-          description="Permit external images/audio embedded inside messages of this scenario"
-          checked={card?.scenarioMeta?.externalMediaAllowed !== false}
+          description="Permit external images/audio embedded inside messages of this character"
+          checked={card?.characterMeta?.externalMediaAllowed !== false}
           onToggle={(checked) =>
-            onUpdateScenarioMeta?.({ externalMediaAllowed: Boolean(checked) })
+            onUpdateCharacterMeta?.({ externalMediaAllowed: Boolean(checked) })
           }
         />
       </SettingsGroup>

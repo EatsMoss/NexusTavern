@@ -2,7 +2,7 @@
  * Pure, deterministic state machine for composer persona-switch choreography.
  *
  * Keeps the composer's `PersonaChip` anchored on the previous persona while the
- * character/chat entry transition (`ScenarioEnterStage` portrait flight or chat
+ * character/chat entry transition (`CharacterEnterStage` portrait flight or chat
  * load) is still blocking the stage, and fires the synchronized M3 callout +
  * slot-morph animation the exact moment the entry animation completes.
  */
@@ -23,7 +23,7 @@ export function normalizePersonaSnapshot(persona) {
 export function isEntryChoreographyBlocking({
   enterStageOpen = false,
   enterStagePhase = 'idle',
-  switchingScenario = false,
+  switchingCharacter = false,
   loadingChat = false,
   timelinesOpen = false,
 } = {}) {
@@ -35,7 +35,7 @@ export function isEntryChoreographyBlocking({
 
   return Boolean(
     isHeroFlightBlocking ||
-      switchingScenario ||
+      switchingCharacter ||
       loadingChat ||
       timelinesOpen,
   );

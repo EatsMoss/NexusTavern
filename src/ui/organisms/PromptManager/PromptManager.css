@@ -101,7 +101,7 @@
   grid-template-columns: 64px minmax(0, 1fr);
 }
 
-/* Standalone search row — identical to the scenario gallery search field */
+/* Standalone search row — identical to the character gallery search field */
 .bb-pm-search {
   width: 100%;
 }

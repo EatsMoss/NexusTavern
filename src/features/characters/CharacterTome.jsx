@@ -1096,7 +1096,7 @@ export function CharacterTome({
     dragState?.active && dragState.hover?.scope === 'pin-tab',
   );
   const supportsTagFilter =
-    gallery.entityFilter === 'scenarios' ||
+    gallery.entityFilter === 'characters' ||
     gallery.entityFilter === 'pinned' ||
     gallery.entityFilter === 'groups';
 
@@ -1269,8 +1269,8 @@ export function CharacterTome({
               size="md"
               icon="users"
               className="bb-char-tome__primary-cta"
-              title="Create a new group scenario"
-              aria-label="Create a new group scenario"
+              title="Create a new group chat"
+              aria-label="Create a new group chat"
               onClick={onOpenCreateGroup}
             >
               New Group
@@ -1317,7 +1317,7 @@ export function CharacterTome({
           }}
           items={[
             {
-              id: 'scenarios',
+              id: 'characters',
               label: 'All',
               icon: 'gridView',
               count: Array.isArray(visibleCards) ? visibleCards.length : cards?.length || 0,

@@ -134,7 +134,7 @@ export function WorkspaceLayout({
       {rightOpen && (
         <aside
           id="right-nav-panel"
-          aria-label="Right scenario and prompts tome"
+          aria-label="Right character and prompts tome"
           className={[
             'bb-tome',
             'bb-tome--right',

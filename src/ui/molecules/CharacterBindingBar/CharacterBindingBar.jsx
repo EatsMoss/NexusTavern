@@ -6,57 +6,57 @@ import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Dropdown } from '../Dropdown/Dropdown.jsx';
 import { SettingsExpander } from '../SettingsCard/SettingsCard.jsx';
-import './ScenarioBindingBar.css';
+import './CharacterBindingBar.css';
 
-function toInitials(name, fallback = 'SC') {
+function toInitials(name, fallback = 'CH') {
   const clean = String(name || '').trim();
   if (!clean) return fallback;
   return clean.slice(0, 2).toUpperCase();
 }
 
 /**
- * ScenarioLinkActionButton — M3 circular row-tail binding button (modeled after `PersonaPicker`).
+ * CharacterLinkActionButton — M3 circular row-tail binding button (modeled after `PersonaPicker`).
  */
-export function ScenarioLinkActionButton({
+export function CharacterLinkActionButton({
   targetLabel = 'preset',
-  linkedScenarios = [],
-  activeScenario = null,
-  activeScenarioBoundOther = '',
-  onToggleActiveScenario,
+  linkedCharacters = [],
+  activeCharacter = null,
+  activeCharacterBoundOther = '',
+  onToggleActiveCharacter,
   disabled = false,
   className = '',
 }) {
-  const activeAvatar = activeScenario?.avatar || activeScenario?.id || '';
+  const activeAvatar = activeCharacter?.avatar || activeCharacter?.id || '';
   const hasRealActive = Boolean(activeAvatar);
   const isLinkedToActive = Boolean(
     hasRealActive &&
-      linkedScenarios.some((s) => (s.avatar || s.id) === activeAvatar),
+      linkedCharacters.some((c) => (c.avatar || c.id) === activeAvatar),
   );
 
   const leadItem = useMemo(() => {
-    if (isLinkedToActive && activeScenario) {
+    if (isLinkedToActive && activeCharacter) {
       return {
-        name: activeScenario.name || 'Scenario',
-        avatarUrl: activeScenario.thumbnailUrl || activeScenario.avatarUrl || null,
-        initials: activeScenario.initials || toInitials(activeScenario.name),
+        name: activeCharacter.name || 'Character',
+        avatarUrl: activeCharacter.thumbnailUrl || activeCharacter.avatarUrl || null,
+        initials: activeCharacter.initials || toInitials(activeCharacter.name),
       };
     }
-    const first = linkedScenarios[0];
+    const first = linkedCharacters[0];
     if (!first) return null;
     return {
-      name: first.name || first.avatar || 'Scenario',
+      name: first.name || first.avatar || 'Character',
       avatarUrl: first.thumbnailUrl || first.avatarUrl || null,
       initials: first.initials || toInitials(first.name || first.avatar),
     };
-  }, [isLinkedToActive, activeScenario, linkedScenarios]);
+  }, [isLinkedToActive, activeCharacter, linkedCharacters]);
 
-  const extraCount = Math.max(0, linkedScenarios.length - 1);
+  const extraCount = Math.max(0, linkedCharacters.length - 1);
 
   if (!hasRealActive && !leadItem) {
     return null;
   }
 
-  const activeName = activeScenario?.name || 'current scenario';
+  const activeName = activeCharacter?.name || 'current character';
   let tooltip;
   if (!hasRealActive && leadItem) {
     tooltip = `Bound to ${leadItem.name}${extraCount > 0 ? ` (+${extraCount} more)` : ''}`;
@@ -68,15 +68,15 @@ export function ScenarioLinkActionButton({
     tooltip = `Bound to ${leadItem.name}${
       extraCount > 0 ? ` (+${extraCount} more)` : ''
     } — click to also bind ${activeName}${
-      activeScenarioBoundOther ? ` (replaces "${activeScenarioBoundOther}")` : ''
+      activeCharacterBoundOther ? ` (replaces "${activeCharacterBoundOther}")` : ''
     }`;
   } else {
     tooltip = `Bind "${targetLabel}" to ${activeName}${
-      activeScenarioBoundOther ? ` (replaces "${activeScenarioBoundOther}")` : ''
+      activeCharacterBoundOther ? ` (replaces "${activeCharacterBoundOther}")` : ''
     }`;
   }
 
-  const isInteractive = hasRealActive && Boolean(onToggleActiveScenario) && !disabled;
+  const isInteractive = hasRealActive && Boolean(onToggleActiveCharacter) && !disabled;
 
   return (
     <Tooltip content={tooltip}>
@@ -84,29 +84,29 @@ export function ScenarioLinkActionButton({
         type="button"
         disabled={!isInteractive}
         aria-label={tooltip}
-        className={`bb-scenario-link-btn ${
+        className={`bb-char-link-btn ${
           leadItem ? 'has-linked-avatar' : 'is-empty-link'
         } ${isLinkedToActive ? 'is-linked-current' : ''} ${className}`.trim()}
         onClick={(e) => {
           e.stopPropagation();
           if (isInteractive) {
-            onToggleActiveScenario(!isLinkedToActive);
+            onToggleActiveCharacter(!isLinkedToActive);
           }
         }}
       >
       {leadItem ? (
-        <span className="bb-scenario-link-btn__badge">
+        <span className="bb-char-link-btn__badge">
           <SafeImage
             src={leadItem.avatarUrl}
             alt=""
             draggable={false}
-            className="bb-scenario-link-btn__img"
+            className="bb-char-link-btn__img"
             fallback={
-              <span className="bb-scenario-link-btn__initials">{leadItem.initials}</span>
+              <span className="bb-char-link-btn__initials">{leadItem.initials}</span>
             }
           />
           {extraCount > 0 && (
-            <span className="bb-scenario-link-btn__more">+{extraCount}</span>
+            <span className="bb-char-link-btn__more">+{extraCount}</span>
           )}
         </span>
       ) : (
@@ -118,34 +118,34 @@ export function ScenarioLinkActionButton({
 }
 
 /**
- * ScenarioBindingBar — M3 tonal binding strip displaying scenarios bound to an entity (e.g. Preset),
- * with 1-click active scenario bind/unbind, bound scenario avatar chips, and scenario picker.
+ * CharacterBindingBar — M3 tonal binding strip displaying characters bound to an entity (e.g. Preset),
+ * with 1-click active character bind/unbind, bound character avatar chips, and character picker.
  */
-export function ScenarioBindingBar({
+export function CharacterBindingBar({
   entityName = '',
-  linkedScenarios = [],
-  availableScenarios = [],
-  activeScenario = null,
-  activeScenarioBoundOther = '',
-  onBindScenario,
-  onUnbindScenario,
+  linkedCharacters = [],
+  availableCharacters = [],
+  activeCharacter = null,
+  activeCharacterBoundOther = '',
+  onBindCharacter,
+  onUnbindCharacter,
   onUnbindAll,
-  onSelectScenario,
+  onSelectCharacter,
   collapsible = true,
   defaultOpen = false,
   disabled = false,
   className = '',
 }) {
-  const activeAvatar = activeScenario?.avatar || activeScenario?.id || '';
+  const activeAvatar = activeCharacter?.avatar || activeCharacter?.id || '';
   const hasRealActive = Boolean(activeAvatar);
   const isActiveLinkedHere = Boolean(
     hasRealActive &&
-      linkedScenarios.some((s) => (s.avatar || s.id) === activeAvatar),
+      linkedCharacters.some((c) => (c.avatar || c.id) === activeAvatar),
   );
 
   const pickerOptions = useMemo(() => {
-    const linkedSet = new Set(linkedScenarios.map((s) => s.avatar || s.id));
-    return availableScenarios
+    const linkedSet = new Set(linkedCharacters.map((c) => c.avatar || c.id));
+    return availableCharacters
       .filter((c) => {
         const av = c.avatar || c.id;
         return av && !linkedSet.has(av);
@@ -155,37 +155,37 @@ export function ScenarioBindingBar({
         label: c.name || c.avatar || c.id,
         meta: c.boundPresetName ? `→ ${c.boundPresetName}` : '',
       }));
-  }, [availableScenarios, linkedScenarios]);
+  }, [availableCharacters, linkedCharacters]);
 
-  const activeName = activeScenario?.name || 'Current Scenario';
-  const canClearAll = linkedScenarios.length > 1 && Boolean(onUnbindAll);
+  const activeName = activeCharacter?.name || 'Current Character';
+  const canClearAll = linkedCharacters.length > 1 && Boolean(onUnbindAll);
 
   const quickBindTooltip = isActiveLinkedHere
     ? `Bound to ${activeName} — click to unbind`
     : `Bind "${entityName}" to ${activeName}${
-        activeScenarioBoundOther ? ` (replaces "${activeScenarioBoundOther}")` : ''
+        activeCharacterBoundOther ? ` (replaces "${activeCharacterBoundOther}")` : ''
       }`;
 
   const subtitleText =
-    linkedScenarios.length > 0
-      ? `${linkedScenarios.length} bound ${linkedScenarios.length === 1 ? 'scenario' : 'scenarios'}`
-      : 'Auto-load preset when a bound scenario opens';
+    linkedCharacters.length > 0
+      ? `${linkedCharacters.length} bound ${linkedCharacters.length === 1 ? 'character' : 'characters'}`
+      : 'Auto-load preset when a bound character opens';
 
   return (
     <SettingsExpander
-      title="Bound Scenarios"
+      title="Bound Characters"
       description={subtitleText}
       defaultOpen={defaultOpen}
       forceOpen={!collapsible}
       paddedContent
-      className={`bb-scenario-bind-bar ${className}`.trim()}
+      className={`bb-char-bind-bar ${className}`.trim()}
       badge={
         <Badge
-          variant={linkedScenarios.length > 0 ? 'tonal' : 'neutral'}
+          variant={linkedCharacters.length > 0 ? 'tonal' : 'neutral'}
           size="sm"
           mono
         >
-          {linkedScenarios.length}
+          {linkedCharacters.length}
         </Badge>
       }
       actions={
@@ -196,7 +196,7 @@ export function ScenarioBindingBar({
               size="sm"
               icon="unlink"
               disabled={disabled}
-              title={`Unbind all scenarios from "${entityName}"`}
+              title={`Unbind all characters from "${entityName}"`}
               onClick={onUnbindAll}
             >
               Clear
@@ -214,9 +214,9 @@ export function ScenarioBindingBar({
                 aria-label={quickBindTooltip}
                 onClick={() => {
                   if (isActiveLinkedHere) {
-                    onUnbindScenario?.(activeAvatar);
+                    onUnbindCharacter?.(activeAvatar);
                   } else {
-                    onBindScenario?.(activeAvatar);
+                    onBindCharacter?.(activeAvatar);
                   }
                 }}
               />
@@ -225,57 +225,57 @@ export function ScenarioBindingBar({
         </>
       }
     >
-      {linkedScenarios.length > 0 ? (
-        <div className="bb-scenario-bind-bar__chips" role="list">
-          {linkedScenarios.map((sc) => {
-            const av = sc.avatar || sc.id;
-            const name = sc.name || av;
-            const thumb = sc.thumbnailUrl || sc.avatarUrl || null;
+      {linkedCharacters.length > 0 ? (
+        <div className="bb-char-bind-bar__chips" role="list">
+          {linkedCharacters.map((ch) => {
+            const av = ch.avatar || ch.id;
+            const name = ch.name || av;
+            const thumb = ch.thumbnailUrl || ch.avatarUrl || null;
             const isCurrent = Boolean(activeAvatar && av === activeAvatar);
 
             return (
               <div
                 key={av}
                 role="listitem"
-                className={`bb-scenario-bind-chip ${isCurrent ? 'is-current' : ''}`}
+                className={`bb-char-bind-chip ${isCurrent ? 'is-current' : ''}`}
               >
                 <Tooltip
                   content={
                     isCurrent
-                      ? `${name} (currently open scenario)`
-                      : `Switch to scenario "${name}"`
+                      ? `${name} (currently open character)`
+                      : `Switch to character "${name}"`
                   }
                 >
                   <button
                     type="button"
-                    className="bb-scenario-bind-chip__main"
+                    className="bb-char-bind-chip__main"
                     onClick={() => {
-                      if (!isCurrent) onSelectScenario?.(av);
+                      if (!isCurrent) onSelectCharacter?.(av);
                     }}
                   >
-                    <span className="bb-scenario-bind-chip__avatar">
+                    <span className="bb-char-bind-chip__avatar">
                       <SafeImage
                         src={thumb}
                         alt=""
                         draggable={false}
-                        className="bb-scenario-bind-chip__img"
+                        className="bb-char-bind-chip__img"
                         fallback={
-                          <span className="bb-scenario-bind-chip__initials">
-                            {sc.initials || toInitials(name)}
+                          <span className="bb-char-bind-chip__initials">
+                            {ch.initials || toInitials(name)}
                           </span>
                         }
                       />
                     </span>
-                    <span className="bb-scenario-bind-chip__name">{name}</span>
+                    <span className="bb-char-bind-chip__name">{name}</span>
                   </button>
                 </Tooltip>
                 <Tooltip content={`Unbind "${name}" from "${entityName}"`}>
                   <button
                     type="button"
                     disabled={disabled}
-                    className="bb-scenario-bind-chip__rm"
+                    className="bb-char-bind-chip__rm"
                     aria-label={`Unbind ${name}`}
-                    onClick={() => onUnbindScenario?.(av)}
+                    onClick={() => onUnbindCharacter?.(av)}
                   >
                     <Icon name="close" size={11} />
                   </button>
@@ -285,8 +285,8 @@ export function ScenarioBindingBar({
           })}
         </div>
       ) : (
-        <div className="bb-scenario-bind-bar__empty">
-          Not bound to any scenario yet — auto-loads when a bound scenario is opened.
+        <div className="bb-char-bind-bar__empty">
+          Not bound to any character yet — auto-loads when a bound character is opened.
         </div>
       )}
 
@@ -295,13 +295,13 @@ export function ScenarioBindingBar({
           options={pickerOptions}
           value=""
           onChange={(selectedAvatar) => {
-            if (selectedAvatar) onBindScenario?.(selectedAvatar);
+            if (selectedAvatar) onBindCharacter?.(selectedAvatar);
           }}
           allowStars={false}
           disabled={disabled}
-          placeholder="+ Bind another scenario..."
-          searchPlaceholder="Search scenarios..."
-          className="bb-scenario-bind-bar__picker"
+          placeholder="+ Bind another character..."
+          searchPlaceholder="Search characters..."
+          className="bb-char-bind-bar__picker"
         />
       )}
     </SettingsExpander>

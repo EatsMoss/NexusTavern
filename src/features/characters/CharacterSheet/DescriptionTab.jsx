@@ -22,7 +22,7 @@ export function DescriptionTab({
       onClick={() => onToggleSpoilerBlur?.(!spoilerBlur)}
       title={
         spoilerBlur
-          ? 'Spoiler Shield is ON for this scenario — click to disable'
+          ? 'Spoiler Shield is ON for this character — click to disable'
           : 'Enable Spoiler Shield to blur description for blind roleplay'
       }
     >

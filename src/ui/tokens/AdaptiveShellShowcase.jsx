@@ -21,9 +21,9 @@ const DEMO_DRAWER_SECTIONS = [
     label: 'Workspace',
     items: [
       { id: 'chat', label: 'Active Chat', icon: 'comments', dot: true, dotTone: 'live' },
-      { id: 'scenarios', label: 'Scenarios', icon: 'addressCard', badge: 24 },
+      { id: 'characters', label: 'Characters', icon: 'addressCard', badge: 24 },
       { id: 'chats', label: 'Chats & Branches', icon: 'timeline', badge: 5 },
-      { id: 'card', label: 'Scenario Card', icon: 'bookOpen', dot: true, dotTone: 'warning' },
+      { id: 'card', label: 'Character Card', icon: 'bookOpen', dot: true, dotTone: 'warning' },
       { id: 'prompts', label: 'Prompts & Presets', icon: 'sliders' },
     ],
   },
@@ -126,14 +126,14 @@ export function AdaptiveShellShowcase() {
           />
 
           <KebabMenu
-            title="Scenario Actions"
+            title="Character Actions"
             items={[
               { id: 'new', label: 'Start New Chat', icon: 'chatPlus', onClick: () => {} },
               { id: 'split', label: 'Split Pinned / All', icon: 'starFilled', active: splitPinned, onClick: () => setSplitPinned((v) => !v) },
               { divider: true },
               { id: 'export', label: 'Export PNG', icon: 'fileExport', onClick: () => {} },
               { divider: true },
-              { id: 'delete', label: 'Delete Scenario', icon: 'trash', danger: true, onClick: () => {} },
+              { id: 'delete', label: 'Delete Character', icon: 'trash', danger: true, onClick: () => {} },
             ]}
           />
         </div>

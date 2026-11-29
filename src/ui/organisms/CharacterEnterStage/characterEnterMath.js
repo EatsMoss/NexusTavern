@@ -1,7 +1,7 @@
 import { buildTimelineForest } from '@core/chats/timelineForest.js';
 
 /**
- * Pure geometry & timeline descriptor utilities for `ScenarioEnterStage`.
+ * Pure geometry & timeline descriptor utilities for `CharacterEnterStage`.
  * Computes distortion-free GPU FLIP transforms (`translate3d` + uniform `scale` +
  * focal-aligned `clip-path`) from the centered 2:3 hero portrait to either a
  * desktop 2:3 message portrait (`80×120px`) or a compact mobile square avatar (`36×36px`).
@@ -122,7 +122,7 @@ function resolveNumbersFromChats(chats, cleanFile) {
  * Resolves concise, scannable chat & branch numbers displayed while entering a character's chat.
  * Contains strictly the chat number and branch/intro number — no status eyebrows or message/chat totals.
  */
-export function resolveScenarioTimelineDescriptor({
+export function resolveCharacterTimelineDescriptor({
   activeChatFile = '',
   chats = null,
   chatNumber: explicitChatNumber = null,

@@ -16,6 +16,12 @@ import { stImportRouter } from './routes/stImport.js';
 import { customizationRouter } from './routes/customization.js';
 import { readCustomizationConfig } from './services/customizationStore.js';
 import { getLanAddresses } from './utils/network.js';
+import {
+  ensurePortAvailableOrRestart,
+  findListeningPidsOnPort,
+  resolveProcessNameByPid,
+  formatPortStartupError,
+} from './utils/portGuard.js';
 import { securityGuard } from './utils/auth.js';
 import { httpCompressionMiddleware } from './utils/httpCompression.js';
 import { getTunnelStatus } from './services/tunnel.js';
@@ -282,36 +288,69 @@ app.get('/{*splat}', (req, res, next) => {
   return res.sendFile(distIndex);
 });
 
-app.listen(PORT, HOST, () => {
-  const lanList = getLanAddresses();
-  console.log(`\n==================================================`);
-  console.log(`  NexusTavern Server Core running on port ${PORT}`);
-  console.log(`  Local PC:   http://localhost:${PORT}`);
-  for (const net of lanList) {
-    console.log(`  LAN (${net.interface}): http://${net.address}:${PORT}`);
+async function startServer() {
+  const autoTerminateExisting = process.env.NEXUSTAVERN_AUTO_RECLAIM_PORT !== '0';
+  const portCheck = await ensurePortAvailableOrRestart(PORT, HOST, {
+    autoTerminateExisting,
+  });
+  if (!portCheck.ok) {
+    console.error(portCheck.message);
+    process.exit(1);
+    return;
   }
-  console.log(`  User Data:  ${DEFAULT_USER_DIR}`);
-  console.log(`==================================================\n`);
 
-  recordConsoleLog({
-    category: 'system',
-    level: 'success',
-    scope: 'Server',
-    title: `NexusTavern Server Core ready on port ${PORT}`,
-    summary: `User data directory: ${DEFAULT_USER_DIR}`,
-    badges: [
-      { label: `Port ${PORT}`, tone: 'ok' },
-      ...(lanList.length > 0
-        ? [{ label: `LAN ${lanList[0].address}`, tone: 'neutral' }]
-        : []),
-    ],
-    silentTerminal: true,
+  const httpServer = app.listen(PORT, HOST, () => {
+    const lanList = getLanAddresses();
+    console.log(`\n==================================================`);
+    console.log(`  NexusTavern Server Core running on port ${PORT}`);
+    console.log(`  Local PC:   http://localhost:${PORT}`);
+    for (const net of lanList) {
+      console.log(`  LAN (${net.interface}): http://${net.address}:${PORT}`);
+    }
+    console.log(`  User Data:  ${DEFAULT_USER_DIR}`);
+    console.log(`==================================================\n`);
+
+    recordConsoleLog({
+      category: 'system',
+      level: 'success',
+      scope: 'Server',
+      title: `NexusTavern Server Core ready on port ${PORT}`,
+      summary: `User data directory: ${DEFAULT_USER_DIR}`,
+      badges: [
+        { label: `Port ${PORT}`, tone: 'ok' },
+        ...(lanList.length > 0
+          ? [{ label: `LAN ${lanList[0].address}`, tone: 'neutral' }]
+          : []),
+      ],
+      silentTerminal: true,
+    });
+
+    if (process.argv.includes('--open')) {
+      const custCfg = readCustomizationConfig();
+      if (custCfg?.system?.autoOpenBrowser !== false) {
+        openBrowser(`http://localhost:${PORT}`);
+      }
+    }
   });
 
-  if (process.argv.includes('--open')) {
-    const custCfg = readCustomizationConfig();
-    if (custCfg?.system?.autoOpenBrowser !== false) {
-      openBrowser(`http://localhost:${PORT}`);
-    }
-  }
-});
+  httpServer.on('error', (err) => {
+    const pids = findListeningPidsOnPort(PORT);
+    const blockingProcesses = pids.map((pid) => ({
+      pid,
+      name: resolveProcessNameByPid(pid),
+    }));
+    console.error(
+      formatPortStartupError({
+        port: PORT,
+        host: HOST,
+        code: err?.code || 'SERVER_LISTEN_ERROR',
+        blockingProcesses,
+        restartAttempted: true,
+        detailMessage: err?.message || String(err),
+      }),
+    );
+    process.exit(1);
+  });
+}
+
+startServer();

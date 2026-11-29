@@ -42,7 +42,7 @@ function CharacterCardRowInner({
   const initials =
     item.initials || String(item.name || 'CH').trim().slice(0, 2).toUpperCase() || 'CH';
   const avatarSrc = item.thumbnailUrl || item.avatarUrl || null;
-  const subtitle = String(item.subtitle || item.scenarioMeta?.subtitle || '').trim();
+  const subtitle = String(item.subtitle || item.characterMeta?.subtitle || '').trim();
   const chatsCount = Math.max(0, Number(item.chatsCount ?? item.chatStats?.chatsCount ?? 0));
   const chatMeta = resolveCharacterRowChatMeta(item);
   const { text: snippetText, isIntro } = resolveCharacterRowSnippet(item, { userName });
@@ -221,8 +221,8 @@ function areRowItemsEqual(a, b) {
     a.avatarUrl === b.avatarUrl &&
     Boolean(a.pinned) === Boolean(b.pinned) &&
     Boolean(a.isGroup) === Boolean(b.isGroup) &&
-    (a.subtitle || a.scenarioMeta?.subtitle || '') ===
-      (b.subtitle || b.scenarioMeta?.subtitle || '') &&
+    (a.subtitle || a.characterMeta?.subtitle || '') ===
+      (b.subtitle || b.characterMeta?.subtitle || '') &&
     (a.chatsCount ?? a.chatStats?.chatsCount ?? 0) ===
       (b.chatsCount ?? b.chatStats?.chatsCount ?? 0) &&
     (a.latestChatMessageCount ?? a.chatStats?.latestChatMessageCount ?? null) ===

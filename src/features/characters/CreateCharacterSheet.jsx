@@ -27,7 +27,7 @@ import {
   readFileAsBase64,
 } from '@core/utils/imageCodec.js';
 import { useViewport } from '@core/hooks/useViewport.js';
-import './CreateScenarioSheet.css';
+import './CreateCharacterSheet.css';
 
 export { convertImageFileToPngBase64, readFileAsBase64 };
 
@@ -37,15 +37,15 @@ const CREATE_EDITOR_TABS = [
   { id: 'notes', label: "III. Creator's Notes" },
 ];
 
-export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
+export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
   {
     initialMode = 'create',
     availableTags = [],
     submitting = false,
     statusMsg = '',
     onClose,
-    onCreateScenario,
-    onImportScenarioFiles,
+    onCreateCharacter,
+    onImportCharacterFiles,
     onDirtyChange,
   },
   ref,
@@ -79,13 +79,13 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
   }, [name, description, firstMes]);
 
   const { requestCropFile: requestCreateCrop, cropModalProps: createCropModalProps } =
-    useImageCropQueue({ defaultTitle: 'Crop Scenario Portrait' });
+    useImageCropQueue({ defaultTitle: 'Crop Character Portrait' });
 
   const handlePickPortrait = async (file) => {
     if (!file || !file.type.startsWith('image/')) return;
     try {
       const cropped = await requestCreateCrop(file, {
-        title: 'Crop Scenario Portrait',
+        title: 'Crop Character Portrait',
       });
       if (cropped?.dataUrl) {
         setAvatarPreviewUrl(cropped.dataUrl);
@@ -129,7 +129,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
     if (submitting) return false;
     if (mode === 'import') {
       if (importFiles.length === 0) return false;
-      await onImportScenarioFiles?.(importFiles, { importEmbeddedTags });
+      await onImportCharacterFiles?.(importFiles, { importEmbeddedTags });
       setImportFiles([]);
       return true;
     }
@@ -141,7 +141,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
       .map((s) => s.trim())
       .filter(Boolean);
 
-    await onCreateScenario?.({
+    await onCreateCharacter?.({
       avatarBase64: avatarPngBase64,
       asJson: !avatarPngBase64,
       fields: {
@@ -166,8 +166,8 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
     description,
     firstMes,
     specVersion,
-    onCreateScenario,
-    onImportScenarioFiles,
+    onCreateCharacter,
+    onImportCharacterFiles,
   ]);
 
   useEffect(() => {
@@ -216,17 +216,17 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
     const label =
       mode === 'import'
         ? `${importFiles.length} queued card file${importFiles.length === 1 ? '' : 's'}`
-        : name.trim() || 'New Scenario';
+        : name.trim() || 'New Character';
     onDirtyChange?.({
       isDirty,
       canSave: canSubmit,
       cannotSaveReason:
         !canSubmit && mode === 'create'
-          ? 'Enter a Scenario Name before creating the card, or discard changes.'
+          ? 'Enter a Character Name before creating the card, or discard changes.'
           : '',
       saveLabel: mode === 'import' ? 'Import & Close' : 'Create & Close',
       itemName: label,
-      subtitle: mode === 'import' ? 'Import Scenario Cards' : 'Create New Scenario',
+      subtitle: mode === 'import' ? 'Import Character Cards' : 'Create New Character',
       busy: submitting,
     });
   }, [isDirty, canSubmit, mode, importFiles.length, name, submitting, onDirtyChange]);
@@ -243,9 +243,9 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
   );
 
   return (
-    <div className="bb-create-scen-sheet">
-      <header className="bb-create-scen-sheet__header">
-        <div className="bb-create-scen-sheet__title-group">
+    <div className="bb-create-char-sheet">
+      <header className="bb-create-char-sheet__header">
+        <div className="bb-create-char-sheet__title-group">
           {isMobile && onClose ? (
             <Button
               variant="b2"
@@ -256,25 +256,25 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
               onClick={onClose}
             />
           ) : (
-            <span className="bb-create-scen-sheet__icon-badge" aria-hidden="true">
+            <span className="bb-create-char-sheet__icon-badge" aria-hidden="true">
               <Icon name={mode === 'import' ? 'fileImport' : 'userPlus'} size={16} />
             </span>
           )}
-          <div className="bb-create-scen-sheet__titles">
-            <div className="bb-create-scen-sheet__title">
-              {mode === 'import' ? 'Import Cards' : 'New Scenario'}
+          <div className="bb-create-char-sheet__titles">
+            <div className="bb-create-char-sheet__title">
+              {mode === 'import' ? 'Import Cards' : 'New Character'}
             </div>
             {!isMobile && (
-              <div className="bb-create-scen-sheet__subtitle">
+              <div className="bb-create-char-sheet__subtitle">
                 {mode === 'import'
                   ? 'Import SillyTavern Character Card Spec V2 / V3 (.png & .json)'
-                  : 'SillyTavern-compatible V2 / CCv3 scenario card'}
+                  : 'SillyTavern-compatible V2 / CCv3 character card'}
               </div>
             )}
           </div>
         </div>
 
-        <div className="bb-create-scen-sheet__header-right">
+        <div className="bb-create-char-sheet__header-right">
           <SegmentedGroup
             size="sm"
             value={mode}
@@ -301,7 +301,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
                 variant="b2"
                 size="sm"
                 icon="close"
-                title="Close scenario creator"
+                title="Close character creator"
                 onClick={onClose}
               />
             )
@@ -311,10 +311,10 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
 
       {mode === 'create' ? (
         <>
-          <div className="bb-create-scen-sheet__meta-card">
-            <Tooltip content="Click or drop an image to set the scenario portrait (2:3)">
+          <div className="bb-create-char-sheet__meta-card">
+            <Tooltip content="Click or drop an image to set the character portrait (2:3)">
               <div
-                className="bb-create-scen-sheet__portrait-box"
+                className="bb-create-char-sheet__portrait-box"
                 onClick={() => portraitInputRef.current?.click()}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -330,9 +330,9 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
                 <SafeImage
                   src={avatarPreviewUrl}
                   alt="Portrait preview"
-                  className="bb-create-scen-sheet__portrait-img"
+                  className="bb-create-char-sheet__portrait-img"
                   fallback={
-                    <div className="bb-create-scen-sheet__portrait-placeholder">
+                    <div className="bb-create-char-sheet__portrait-placeholder">
                       <Icon name="image" size={20} />
                       <span>Portrait</span>
                       <small>PNG / WEBP</small>
@@ -343,7 +343,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
                   <Tooltip content="Remove portrait (save as .json card)">
                     <button
                       type="button"
-                      className="bb-create-scen-sheet__portrait-clear"
+                      className="bb-create-char-sheet__portrait-clear"
                       onClick={(e) => {
                         e.stopPropagation();
                         setAvatarPreviewUrl('');
@@ -368,18 +368,18 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
               </div>
             </Tooltip>
 
-            <div className="bb-create-scen-sheet__top-fields">
-              <div className="bb-create-scen-sheet__name-row">
-                <div className="bb-create-scen-sheet__name-field">
+            <div className="bb-create-char-sheet__top-fields">
+              <div className="bb-create-char-sheet__name-row">
+                <div className="bb-create-char-sheet__name-field">
                   <Input
                     size="sm"
-                    label="Character / Scenario Name *"
-                    placeholder="e.g. Seraphina, Cyberpunk Heist..."
+                    label="Character Name *"
+                    placeholder="e.g. Seraphina, Elowen Vane..."
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
                 </div>
-                <div className="bb-create-scen-sheet__spec-toggle">
+                <div className="bb-create-char-sheet__spec-toggle">
                   <span className="bb-caption-text">Card Spec</span>
                   <SegmentedGroup
                     size="sm"
@@ -402,12 +402,12 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
               />
 
               {availableTags.length > 0 && (
-                <div className="bb-create-scen-sheet__tag-suggestions">
+                <div className="bb-create-char-sheet__tag-suggestions">
                   {availableTags.slice(0, 10).map((t) => (
                     <button
                       key={t.id}
                       type="button"
-                      className="bb-create-scen-sheet__tag-pill"
+                      className="bb-create-char-sheet__tag-pill"
                       onClick={() => handleAddTagChipToInput(t.name)}
                     >
                       + {t.name}
@@ -425,7 +425,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
             className="bb-cs-tabs"
           />
 
-          <div className="bb-create-scen-sheet__editor-stage">
+          <div className="bb-create-char-sheet__editor-stage">
             {editorTab === 'description' && (
               <MarkdownEditor
                 label="Character Description & Lore"
@@ -461,9 +461,9 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
           </div>
         </>
       ) : (
-        <div className="bb-create-scen-sheet__import-stage">
+        <div className="bb-create-char-sheet__import-stage">
           <div
-            className={`bb-create-scen-sheet__dropzone ${isDraggingOver ? 'is-dragging' : ''}`}
+            className={`bb-create-char-sheet__dropzone ${isDraggingOver ? 'is-dragging' : ''}`}
             onClick={() => importInputRef.current?.click()}
             onDragOver={(e) => {
               e.preventDefault();
@@ -479,7 +479,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
             }}
           >
             <Icon name="fileImport" size={28} />
-            <div className="bb-create-scen-sheet__dropzone-title">
+            <div className="bb-create-char-sheet__dropzone-title">
               Drop SillyTavern Card files here or click to browse
             </div>
             <div className="bb-caption-text">
@@ -511,33 +511,33 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
 
           {importFiles.length > 0 && (
             <OverlayScrollArea
-              className="bb-create-scen-sheet__file-list-wrap"
-              viewportClassName="bb-create-scen-sheet__file-list"
+              className="bb-create-char-sheet__file-list-wrap"
+              viewportClassName="bb-create-char-sheet__file-list"
               variant="compact"
             >
-              <div className="bb-create-scen-sheet__file-list-header">
+              <div className="bb-create-char-sheet__file-list-header">
                 <span>Queued files ({importFiles.length})</span>
                 <button
                   type="button"
-                  className="bb-create-scen-sheet__clear-btn"
+                  className="bb-create-char-sheet__clear-btn"
                   onClick={() => setImportFiles([])}
                 >
                   Clear all
                 </button>
               </div>
               {importFiles.map((file, idx) => (
-                <div key={`${file.name}-${idx}`} className="bb-create-scen-sheet__file-row">
+                <div key={`${file.name}-${idx}`} className="bb-create-char-sheet__file-row">
                   <Icon
                     name={file.name.toLowerCase().endsWith('.png') ? 'image' : 'book'}
                     size={14}
                   />
-                  <span className="bb-create-scen-sheet__file-name">{file.name}</span>
-                  <span className="bb-create-scen-sheet__file-size">
+                  <span className="bb-create-char-sheet__file-name">{file.name}</span>
+                  <span className="bb-create-char-sheet__file-size">
                     {Math.max(1, Math.round(file.size / 1024))} KB
                   </span>
                   <button
                     type="button"
-                    className="bb-create-scen-sheet__file-remove"
+                    className="bb-create-char-sheet__file-remove"
                     onClick={() =>
                       setImportFiles((prev) => prev.filter((_, i) => i !== idx))
                     }
@@ -551,8 +551,8 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
         </div>
       )}
 
-      <footer className="bb-create-scen-sheet__footer">
-        <div className="bb-create-scen-sheet__footer-meta">
+      <footer className="bb-create-char-sheet__footer">
+        <div className="bb-create-char-sheet__footer-meta">
           {statusMsg ? (
             <span className="bb-caption-text">{statusMsg}</span>
           ) : mode === 'create' ? (
@@ -570,7 +570,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
         </div>
 
         {!isMobile && (
-          <div className="bb-create-scen-sheet__footer-actions">
+          <div className="bb-create-char-sheet__footer-actions">
             <Button variant="b1" size="sm" emphasis="outlined" onClick={onClose}>
               Cancel
             </Button>
@@ -588,7 +588,7 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
                   : 'Creating...'
                 : mode === 'import'
                   ? `Import ${importFiles.length || ''} Card${importFiles.length === 1 ? '' : 's'}`
-                  : 'Create Scenario Card'}
+                  : 'Create Character Card'}
             </Button>
           </div>
         )}
