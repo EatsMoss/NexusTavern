@@ -35,6 +35,7 @@ import {
   ScenarioBindingBar,
   BackdropFramingModal,
   Modal,
+  OverlayScrollArea,
 } from '@ui/index.js';
 
 const ACCEPT_BG_FILES = '.png,.jpg,.jpeg,.webp,.gif,.avif,image/png,image/jpeg,image/webp,image/gif,image/avif';
@@ -182,9 +183,11 @@ export function StageBackdropSection({
   const showAnyBackdropRow =
     show('stage-jrpg-pattern') ||
     show('stage-bg-framing') ||
+    show('stage-bg-auto-palette') ||
     show('stage-bg-gif') ||
     show('stage-bg-blur') ||
     show('stage-bg-overlay') ||
+    show('stage-bg-gradient') ||
     show('stage-screen-dim');
 
   if (!showAnyBackdropRow) {
@@ -192,18 +195,22 @@ export function StageBackdropSection({
   }
 
   const lowGpu = Boolean(config.system?.lowGpu);
-  const effectiveImageFile = effectiveBackdropState?.imageFile || selectedGalleryFile || '';
+  const isImageMode = config.backdropMode === 'image';
+  const effectiveImageFile = isImageMode
+    ? effectiveBackdropState?.imageFile || selectedGalleryFile || ''
+    : '';
+  const hasActiveImage = isImageMode && Boolean(effectiveBackdropState?.imageFile);
   const effectiveImageFraming = getBackdropFramingForFile(config.bgFramingMap, effectiveImageFile);
   const hasEffectiveCustomFraming = !isDefaultBackdropFraming(effectiveImageFraming);
-  const showImageControls =
-    config.backdropMode === 'image' ||
-    effectiveBackdropState?.mode === 'image' ||
-    Boolean(visibleKeys);
+  const showImageControls = hasActiveImage;
+  const showGifControl =
+    hasActiveImage && (Boolean(effectiveBackdropState?.isGif) || gifCount > 0);
+  const showScreenDimControl = config.backdropMode === 'jrpg-pattern' || hasActiveImage;
 
   return (
     <>
       <SettingsGroup title="Stage Backdrop & Wallpaper" icon="image">
-        {show('stage-jrpg-pattern') && activeBoundBgFile && (
+        {show('stage-jrpg-pattern') && isImageMode && activeBoundBgFile && (
           <SettingsCard>
             <div className="bb-cust-scenario-override">
               <div className="bb-cust-scenario-override__copy">
@@ -397,7 +404,14 @@ export function StageBackdropSection({
                   </span>
                 </div>
               ) : (
-                <div className="bb-cust-bg-grid" role="radiogroup" aria-label="Background gallery">
+                <OverlayScrollArea
+                  className="bb-cust-bg-grid-scroll"
+                  viewportClassName="bb-cust-bg-grid"
+                  variant="compact"
+                  watchValue={filteredBackgrounds.length}
+                  role="radiogroup"
+                  aria-label="Background gallery"
+                >
                   {filteredBackgrounds.map((bg) => {
                     const framing = getBackdropFramingForFile(config.bgFramingMap, bg.fileName);
                     const hasCustomFraming = !isDefaultBackdropFraming(framing);
@@ -460,7 +474,7 @@ export function StageBackdropSection({
                       />
                     );
                   })}
-                </div>
+                </OverlayScrollArea>
               )}
             </div>
           )}
@@ -571,7 +585,7 @@ export function StageBackdropSection({
               )}
           </SettingsCard>
         )}
-        {showImageControls && show('stage-bg-gif') && (
+        {showGifControl && show('stage-bg-gif') && (
           <SettingsCard
             title="Animate GIF Backgrounds"
             description="Play animated GIF wallpapers smoothly or hold on the first still frame"
@@ -580,21 +594,16 @@ export function StageBackdropSection({
           />
         )}
 
-        {showImageControls && show('stage-bg-blur') && (
+        {showImageControls && !lowGpu && show('stage-bg-blur') && (
           <Slider
             variant="row"
             label="Backdrop Blur"
-            description={
-              lowGpu
-                ? 'Paused while Low-GPU Mode is active'
-                : 'Soften background artwork behind chat cards & side tomes'
-            }
+            description="Soften background artwork behind chat cards & side tomes"
             value={config.bgBlur}
             min={0}
             max={40}
             defaultValue={0}
             unit="px"
-            disabled={lowGpu}
             onChange={(bgBlur) => updateConfig({ bgBlur })}
           />
         )}
@@ -704,7 +713,7 @@ export function StageBackdropSection({
           </SettingsExpander>
         )}
 
-        {show('stage-screen-dim') && (
+        {showScreenDimControl && show('stage-screen-dim') && (
           <Slider
             variant="row"
             label="Stage Dimming"

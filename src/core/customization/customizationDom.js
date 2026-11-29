@@ -142,7 +142,7 @@ export function resolveMessageSurfaceDomVars(cfg, derivedPalette, { lowGpu = fal
     mesBackdrop,
     attrs: {
       'data-mes-blur': mesBackdrop.blurPx > 0 ? 'true' : 'false',
-      'data-hide-edge-fade': cfg?.chatEdgeFade ? 'false' : 'true',
+      'data-hide-edge-fade': !lowGpu && cfg?.chatEdgeFade ? 'false' : 'true',
     },
     vars: {
       '--bb-mes-bg-opacity': String(mesAlpha),
@@ -191,7 +191,7 @@ export function resolveTomeSurfaceDomVars(cfg, derivedPalette, { lowGpu = false 
       'data-tome-blur': tomeBackdrop.blurPx > 0 ? 'true' : 'false',
     },
     vars: {
-      '--bb-tome-idle-opacity': String(idleAlpha),
+      '--bb-tome-idle-opacity': String(cfg?.idleFade ? idleAlpha : 1),
       '--bb-tome-surface-bg': hexToRgba(deepHex, surfaceAlpha),
       '--bb-tome-backdrop-blur': `${tomeBackdrop.blurPx}px`,
       '--bb-tome-backdrop-filter': tomeBackdrop.cssFilter,
@@ -208,14 +208,15 @@ export function resolveTomeSurfaceDomVars(cfg, derivedPalette, { lowGpu = false 
   };
 }
 
-export function resolveAmbientLightsDomVars(cfg, derivedPalette) {
+export function resolveAmbientLightsDomVars(cfg, derivedPalette, { lowGpu = false } = {}) {
   const colors = resolveEffectiveAmbientLightColors(cfg, derivedPalette);
-  const enabled = cfg.ambientLightsEnabled !== false;
+  const enabled = !lowGpu && cfg.ambientLightsEnabled !== false;
   const style = ['aura', 'bokeh', 'fireflies'].includes(cfg.ambientLightsStyle)
     ? cfg.ambientLightsStyle
     : 'aura';
-  const intensity = Number((cfg.ambientLightsIntensity / 100).toFixed(3));
-  const speed = Number((cfg.ambientLightsSpeed / 100).toFixed(3));
+  const intensity = enabled ? Number((cfg.ambientLightsIntensity / 100).toFixed(3)) : 0;
+  const speed =
+    enabled && !cfg.reducedMotion ? Number((cfg.ambientLightsSpeed / 100).toFixed(3)) : 0;
   const scale = Number((cfg.ambientLightsScale / 100).toFixed(3));
 
   return {
@@ -270,6 +271,12 @@ export function resolveStageBackdropDomVars(
   const gradientActive = hasActiveImage && normGrad.enabled && normGrad.opacity > 0;
   const gradientCss = gradientActive ? buildBackdropGradientCss(normGrad) : 'none';
   const gradientAlpha = gradientActive ? Number((normGrad.opacity / 100).toFixed(3)) : 0;
+  const canDimScreen =
+    effectiveBackdrop.mode === 'jrpg-pattern' ||
+    (effectiveBackdrop.mode === 'image' && hasActiveImage);
+  const effectiveScreenDim = canDimScreen
+    ? Number((cfg.screenDimOpacity / 100).toFixed(2))
+    : 0;
 
   return {
     effectiveBackdrop,
@@ -282,8 +289,9 @@ export function resolveStageBackdropDomVars(
       'data-backdrop-mode': effectiveBackdrop.mode,
       'data-bg-src': rawAuthorizedUrl,
       'data-bg-fit': effectiveBackdrop.framing.fit,
-      'data-bg-is-gif': effectiveBackdrop.isGif ? 'true' : 'false',
-      'data-bg-gif-animated': cfg.bgGifAnimated !== false ? 'true' : 'false',
+      'data-bg-is-gif': hasActiveImage && effectiveBackdrop.isGif ? 'true' : 'false',
+      'data-bg-gif-animated':
+        hasActiveImage && effectiveBackdrop.isGif && cfg.bgGifAnimated !== false ? 'true' : 'false',
     },
     vars: {
       '--bb-stage-solid-bg': stageBaseBg,
@@ -298,7 +306,7 @@ export function resolveStageBackdropDomVars(
       '--bb-bg-gradient-image': gradientCss,
       '--bb-bg-gradient-opacity': String(gradientAlpha),
       '--bb-bg-gradient-blend': normGrad.blendMode || 'normal',
-      '--bb-screen-dim-opacity': String(Number((cfg.screenDimOpacity / 100).toFixed(2))),
+      '--bb-screen-dim-opacity': String(effectiveScreenDim),
     },
   };
 }
@@ -375,7 +383,7 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   Object.entries(backdropDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
   Object.entries(backdropDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
-  const ambientDom = resolveAmbientLightsDomVars(cfg, derived);
+  const ambientDom = resolveAmbientLightsDomVars(cfg, derived, { lowGpu });
   Object.entries(ambientDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
   if (backdropDom.vars['--bb-stage-solid-bg']) {
     root.style.setProperty('--bb-ambient-base', backdropDom.vars['--bb-stage-solid-bg']);

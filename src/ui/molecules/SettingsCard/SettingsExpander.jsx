@@ -19,16 +19,23 @@ export function SettingsExpander({
   className = '',
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  const effectiveOpen = forceOpen || isOpen;
   const hasToggle = typeof checked === 'boolean' && typeof onToggle === 'function';
+  const canExpand = !disabled && (!hasToggle || checked);
+  const effectiveOpen = canExpand && (forceOpen || isOpen);
 
   const handleToggleOpen = () => {
-    if (disabled || forceOpen) return;
+    if (disabled) return;
+    if (hasToggle && !checked) {
+      onToggle(true);
+      setIsOpen(true);
+      return;
+    }
+    if (forceOpen) return;
     setIsOpen((prev) => !prev);
   };
 
   const handleHeaderKeyDown = (e) => {
-    if (disabled || forceOpen) return;
+    if (disabled) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       handleToggleOpen();
@@ -96,12 +103,12 @@ export function SettingsExpander({
                 title={typeof title === 'string' ? `Toggle ${title}` : undefined}
                 onChange={(nextVal) => {
                   onToggle(nextVal);
-                  if (nextVal && !effectiveOpen) setIsOpen(true);
+                  setIsOpen(Boolean(nextVal));
                 }}
               />
             </span>
           )}
-          {!forceOpen && (
+          {canExpand && !forceOpen && (
             <Icon name="chevronDown" size={18} className="bb-settings-expander__chevron" />
           )}
         </div>

@@ -68,22 +68,20 @@ export function AmbientStageLightsExpander({
               disabled={lowGpu}
               onChange={(ambientLightsIntensity) => updateConfig({ ambientLightsIntensity })}
             />
-            <Slider
-              variant="flat"
-              label="Flow Speed"
-              hint={
-                config.reducedMotion
-                  ? 'Motion paused while Reduced Motion is active'
-                  : 'Set to 0% for a still atmospheric light wash'
-              }
-              value={config.ambientLightsSpeed}
-              min={0}
-              max={100}
-              defaultValue={45}
-              unit="%"
-              disabled={lowGpu || Boolean(config.reducedMotion)}
-              onChange={(ambientLightsSpeed) => updateConfig({ ambientLightsSpeed })}
-            />
+            {!config.reducedMotion && (
+              <Slider
+                variant="flat"
+                label="Flow Speed"
+                hint="Set to 0% for a still atmospheric light wash"
+                value={config.ambientLightsSpeed}
+                min={0}
+                max={100}
+                defaultValue={45}
+                unit="%"
+                disabled={lowGpu}
+                onChange={(ambientLightsSpeed) => updateConfig({ ambientLightsSpeed })}
+              />
+            )}
             <Slider
               variant="flat"
               label="Light Diffusion Scale"

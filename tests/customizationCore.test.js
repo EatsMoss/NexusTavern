@@ -263,11 +263,18 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     const domOut = resolveAmbientLightsDomVars(clampedCfg, monoPalette);
     assert.equal(domOut.vars['--bb-ambient-enabled'], '0');
     assert.equal(domOut.vars['--bb-ambient-style'], 'fireflies');
-    assert.equal(domOut.vars['--bb-ambient-intensity'], '1');
+    assert.equal(domOut.vars['--bb-ambient-intensity'], '0');
     assert.equal(domOut.vars['--bb-ambient-speed'], '0');
     assert.equal(domOut.vars['--bb-ambient-scale'], '1.8');
     assert.equal(domOut.vars['--bb-ambient-color-a'], '#C97A4B');
     assert.equal(domOut.vars['--bb-ambient-color-b'], '#5A3B6E');
+
+    const domEnabled = resolveAmbientLightsDomVars(
+      { ...clampedCfg, ambientLightsEnabled: true },
+      monoPalette,
+    );
+    assert.equal(domEnabled.vars['--bb-ambient-enabled'], '1');
+    assert.equal(domEnabled.vars['--bb-ambient-intensity'], '1');
   });
 
   await t.test('resolves effective scenario theme preset overrides and rejects dead backdrop modes', () => {

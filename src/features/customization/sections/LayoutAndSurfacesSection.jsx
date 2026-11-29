@@ -21,9 +21,11 @@ export function LayoutAndSurfacesSection({
   const portraitSwatches = config.portraitPalette?.swatches || undefined;
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showAnyColumn =
-    show('stage-column-width') || show('stage-message-glass') || show('stage-edge-fade');
+    show('stage-column-width') ||
+    show('stage-message-glass') ||
+    (!lowGpu && show('stage-edge-fade'));
   const showAnyAtmosphere =
-    show('stage-ambient-lights') || show('stage-reply-shader');
+    !lowGpu && (show('stage-ambient-lights') || show('stage-reply-shader'));
 
   return (
     <>
@@ -56,35 +58,26 @@ export function LayoutAndSurfacesSection({
                 unit="%"
                 onChange={(mesBgOpacity) => updateConfig({ mesBgOpacity })}
               />
-              <Slider
-                variant="row"
-                label="Message Backdrop Blur"
-                description={
-                  lowGpu
-                    ? 'Paused while Low-GPU Mode is active'
-                    : config.mesBgOpacity >= 100
-                      ? 'Lower Message Card Opacity below 100% to reveal frosted blur'
-                      : 'Frosted glass blur behind translucent message cards & latest reply'
-                }
-                value={config.mesBackdropBlur}
-                min={0}
-                max={32}
-                defaultValue={0}
-                unit="px"
-                disabled={lowGpu}
-                onChange={(mesBackdropBlur) => updateConfig({ mesBackdropBlur })}
-              />
+              {!lowGpu && config.mesBgOpacity < 100 && (
+                <Slider
+                  variant="row"
+                  label="Message Backdrop Blur"
+                  description="Frosted glass blur behind translucent message cards & latest reply"
+                  value={config.mesBackdropBlur}
+                  min={0}
+                  max={32}
+                  defaultValue={0}
+                  unit="px"
+                  onChange={(mesBackdropBlur) => updateConfig({ mesBackdropBlur })}
+                />
+              )}
             </>
           )}
 
-          {show('stage-edge-fade') && (
+          {!lowGpu && show('stage-edge-fade') && (
             <SettingsCard
               title="Chat Edge Soft Fade"
-              description={
-                lowGpu
-                  ? 'Paused while Low-GPU Mode is active'
-                  : 'Subtle top and bottom scroll mask on the message stream'
-              }
+              description="Subtle top and bottom scroll mask on the message stream"
               checked={Boolean(config.chatEdgeFade)}
               onToggle={(chatEdgeFade) => updateConfig({ chatEdgeFade })}
             />
@@ -116,22 +109,19 @@ export function LayoutAndSurfacesSection({
             unit="%"
             onChange={(tomeCardOpacity) => updateConfig({ tomeCardOpacity })}
           />
-          <Slider
-            variant="row"
-            label="Side Tome Backdrop Blur"
-            description={
-              lowGpu
-                ? 'Paused while Low-GPU Mode is active'
-                : 'Frosted glass backdrop behind open side panels'
-            }
-            value={config.tomeBackdropBlur}
-            min={0}
-            max={32}
-            defaultValue={0}
-            unit="px"
-            disabled={lowGpu}
-            onChange={(tomeBackdropBlur) => updateConfig({ tomeBackdropBlur })}
-          />
+          {!lowGpu && config.tomeSurfaceOpacity < 100 && (
+            <Slider
+              variant="row"
+              label="Side Tome Backdrop Blur"
+              description="Frosted glass backdrop behind open side panels"
+              value={config.tomeBackdropBlur}
+              min={0}
+              max={32}
+              defaultValue={0}
+              unit="px"
+              onChange={(tomeBackdropBlur) => updateConfig({ tomeBackdropBlur })}
+            />
+          )}
           <SettingsExpander
             title="Tome Idle Translucency"
             description="Softly dim side tomes while your cursor rests in the chat"

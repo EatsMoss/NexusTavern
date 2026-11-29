@@ -513,8 +513,9 @@ export function compileChatPrompt({
   nonSystemMessages.forEach((m, idx) => {
     if (!m.is_user) assistantIndices.push(idx);
   });
+  const cotActive = aiCfg.reasoningAutoParse !== false;
   const allowedReasoningIdxSet = new Set(
-    aiCfg.reasoningIncludeInPrompts && aiCfg.reasoningMaxAdditions > 0
+    cotActive && aiCfg.reasoningIncludeInPrompts && aiCfg.reasoningMaxAdditions > 0
       ? assistantIndices.slice(-aiCfg.reasoningMaxAdditions)
       : [],
   );
@@ -523,7 +524,7 @@ export function compileChatPrompt({
     .map((m, idx) => {
       const isUser = Boolean(m.is_user);
       const rawText = extractJsonlMessageText(m);
-      let cleanText = isUser ? rawText : stripReasoningFromHistoryText(rawText);
+      let cleanText = !isUser && cotActive ? stripReasoningFromHistoryText(rawText) : rawText;
       cleanText = applyTextFormattingRules(cleanText, {
         trimSpaces: aiCfg.trimSpaces,
         collapseNewlines: aiCfg.collapseNewlines,

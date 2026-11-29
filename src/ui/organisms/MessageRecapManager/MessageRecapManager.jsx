@@ -142,24 +142,26 @@ export function MessageRecapManager({
         }
       />
 
-      <div className="bb-mr-sheet__body">
-        <RecapCompressionCard resolved={resolved} onPatchConfig={onPatchConfig} />
+      {resolved.enabled && (
+        <div className="bb-mr-sheet__body">
+          <RecapCompressionCard resolved={resolved} onPatchConfig={onPatchConfig} />
 
-        <SettingsGroup title="Recap Prompt Injection">
-          <RecapPromptCard
-            variant="opening"
-            resolved={resolved}
-            tokens={openingTokens}
-            onPatchConfig={onPatchConfig}
-          />
-          <RecapPromptCard
-            variant="closing"
-            resolved={resolved}
-            tokens={closingTokens}
-            onPatchConfig={onPatchConfig}
-          />
-        </SettingsGroup>
-      </div>
+          <SettingsGroup title="Recap Prompt Injection">
+            <RecapPromptCard
+              variant="opening"
+              resolved={resolved}
+              tokens={openingTokens}
+              onPatchConfig={onPatchConfig}
+            />
+            <RecapPromptCard
+              variant="closing"
+              resolved={resolved}
+              tokens={closingTokens}
+              onPatchConfig={onPatchConfig}
+            />
+          </SettingsGroup>
+        </div>
+      )}
     </section>
   );
 }

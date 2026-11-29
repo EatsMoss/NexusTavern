@@ -23,12 +23,18 @@ export function ColorSchemeSection({
   const {
     config,
     effectiveBackdropState,
+    activePortraitUrl,
     updateConfig,
     handleExtractFromPortrait,
     handleExtractFromBackground,
   } = customization;
-  const hasAnyBackdropImage = Boolean(effectiveBackdropState?.imageFile || config.bgImageFile);
+  const hasActivePortrait = Boolean(activePortraitUrl);
+  const hasAnyBackdropImage =
+    config.backdropMode === 'image' && Boolean(effectiveBackdropState?.imageFile);
   const sampledSourceKind = config.portraitPalette?.sourceKind || 'portrait';
+  const showSampledSwatches =
+    portraitSwatches?.length > 0 &&
+    (sampledSourceKind === 'background' ? hasAnyBackdropImage : hasActivePortrait);
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showBasePalette =
     show('theme-mode') ||
@@ -122,39 +128,38 @@ export function ColorSchemeSection({
             />
           )}
 
-          {show('theme-auto-portrait') && (
+          {show('theme-auto-portrait') && (hasActivePortrait || hasAnyBackdropImage) && (
             <SettingsCard
               title="Auto Palette from Artwork"
               description="Derive harmonious M3 & RP colors from the active portrait or stage wallpaper (click again to cycle variants)"
               wrapNarrow
               control={
                 <div className="bb-cust-toolbar">
-                  <Button
-                    variant="b2"
-                    size="sm"
-                    icon="sparkles"
-                    onClick={handleExtractFromPortrait}
-                  >
-                    Auto Portrait
-                  </Button>
-                  <Button
-                    variant="b2"
-                    size="sm"
-                    icon="image"
-                    disabled={!hasAnyBackdropImage}
-                    title={
-                      hasAnyBackdropImage
-                        ? 'Match theme colors to the active background image'
-                        : 'Select or upload a background image first'
-                    }
-                    onClick={handleExtractFromBackground}
-                  >
-                    Auto Backdrop
-                  </Button>
+                  {hasActivePortrait && (
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="sparkles"
+                      onClick={handleExtractFromPortrait}
+                    >
+                      Auto Portrait
+                    </Button>
+                  )}
+                  {hasAnyBackdropImage && (
+                    <Button
+                      variant="b2"
+                      size="sm"
+                      icon="image"
+                      title="Match theme colors to the active background image"
+                      onClick={handleExtractFromBackground}
+                    >
+                      Auto Backdrop
+                    </Button>
+                  )}
                 </div>
               }
             >
-              {portraitSwatches?.length > 0 && (
+              {showSampledSwatches && (
                 <div className="bb-cust-portrait-bar">
                   <span className="bb-caption-text">
                     {sampledSourceKind === 'background'

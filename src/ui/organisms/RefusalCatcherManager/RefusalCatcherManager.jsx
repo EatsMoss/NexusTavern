@@ -154,7 +154,8 @@ export function RefusalCatcherManager({
         }
       />
 
-      <div className="bb-rc-sheet__body">
+      {enabled && (
+        <div className="bb-rc-sheet__body">
           <SettingsGroup title="Fallback Routing">
             <SettingsCard
               title="Auto-Switch Backup Model"
@@ -282,6 +283,7 @@ export function RefusalCatcherManager({
             )}
           </SettingsGroup>
         </div>
+      )}
     </section>
   );
 }

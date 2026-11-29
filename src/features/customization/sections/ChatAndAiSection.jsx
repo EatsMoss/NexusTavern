@@ -166,22 +166,30 @@ export function ChatAndAiSection({
           )}
 
           {show('chat-smooth-stream') && (
-            <SettingsExpander
-              title="Smooth Word-Paced Streaming"
-              description="Silky word-boundary reveal during live generation"
-              checked={Boolean(ai.smoothStreaming)}
-              onToggle={(smoothStreaming) => patchAi({ smoothStreaming })}
-              defaultOpen={Boolean(ai.smoothStreaming)}
-              forceOpen={forceOpen}
-            >
-              <SettingsSubRow
-                title="Bypass Smoothing in Thinking Blocks"
-                description="Render Chain-of-Thought deltas immediately without pacing"
-                disabled={!ai.smoothStreaming}
-                checked={Boolean(ai.bypassSmoothingInThinking)}
-                onToggle={(bypassSmoothingInThinking) => patchAi({ bypassSmoothingInThinking })}
+            ai.reasoningAutoParse !== false ? (
+              <SettingsExpander
+                title="Smooth Word-Paced Streaming"
+                description="Silky word-boundary reveal during live generation"
+                checked={Boolean(ai.smoothStreaming)}
+                onToggle={(smoothStreaming) => patchAi({ smoothStreaming })}
+                defaultOpen={Boolean(ai.smoothStreaming)}
+                forceOpen={forceOpen}
+              >
+                <SettingsSubRow
+                  title="Bypass Smoothing in Thinking Blocks"
+                  description="Render Chain-of-Thought deltas immediately without pacing"
+                  checked={Boolean(ai.bypassSmoothingInThinking)}
+                  onToggle={(bypassSmoothingInThinking) => patchAi({ bypassSmoothingInThinking })}
+                />
+              </SettingsExpander>
+            ) : (
+              <SettingsCard
+                title="Smooth Word-Paced Streaming"
+                description="Silky word-boundary reveal during live generation"
+                checked={Boolean(ai.smoothStreaming)}
+                onToggle={(smoothStreaming) => patchAi({ smoothStreaming })}
               />
-            </SettingsExpander>
+            )
           )}
 
           {show('chat-chime') && (
@@ -193,25 +201,26 @@ export function ChatAndAiSection({
               defaultOpen={Boolean(ai.playCompletionSound)}
               forceOpen={forceOpen}
               actions={
-                <Button
-                  variant="b2"
-                  size="sm"
-                  icon="volumeUp"
-                  onClick={() =>
-                    maybePlayCompletionChime({
-                      playCompletionSound: true,
-                      soundOnlyWhenUnfocused: false,
-                    })
-                  }
-                >
-                  Preview
-                </Button>
+                ai.playCompletionSound ? (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="volumeUp"
+                    onClick={() =>
+                      maybePlayCompletionChime({
+                        playCompletionSound: true,
+                        soundOnlyWhenUnfocused: false,
+                      })
+                    }
+                  >
+                    Preview
+                  </Button>
+                ) : null
               }
             >
               <SettingsSubRow
                 title="Background Tab Only"
                 description="Play chime only when the browser window is unfocused"
-                disabled={!ai.playCompletionSound}
                 checked={Boolean(ai.soundOnlyWhenUnfocused)}
                 onToggle={(soundOnlyWhenUnfocused) => patchAi({ soundOnlyWhenUnfocused })}
               />

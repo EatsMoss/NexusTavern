@@ -612,6 +612,7 @@ export function useCustomizationWorkspace({
     backgrounds,
     uploadingBackgrounds,
     effectiveBackdropState,
+    activePortraitUrl,
     activeScenarioAvatar,
     activeScenario,
     availableScenarios,

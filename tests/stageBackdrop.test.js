@@ -79,19 +79,38 @@ test('stageBackdrop — framing, character bindings, DOM vars & GIF background s
       'Aura.png',
     ]);
 
-    const globalState = resolveEffectiveBackdropState(cfg, { activeScenarioAvatar: 'Unbound.png' });
-    assert.equal(globalState.mode, 'solid');
-    assert.equal(globalState.isScenarioBound, false);
+    // When backdropMode is 'solid' (or 'jrpg-pattern'), character bindings & image effects do NOT override or apply
+    const solidWithBinding = resolveEffectiveBackdropState(cfg, {
+      activeScenarioAvatar: 'Aura.png',
+    });
+    assert.equal(solidWithBinding.mode, 'solid');
+    assert.equal(solidWithBinding.imageFile, '');
+    assert.equal(solidWithBinding.isScenarioBound, false);
 
-    const boundState = resolveEffectiveBackdropState(cfg, { activeScenarioAvatar: 'Aura.png' });
+    const palette = buildDerivedTavernPalette(DEFAULT_CUSTOMIZATION_CONFIG);
+    const solidDomVars = resolveStageBackdropDomVars(cfg, palette, {
+      activeScenarioAvatar: 'Aura.png',
+      lowGpu: false,
+      authorizeUrl: (u) => u,
+    });
+    assert.equal(solidDomVars.attrs['data-backdrop-mode'], 'solid');
+    assert.equal(solidDomVars.attrs['data-bg-src'], '');
+    assert.equal(solidDomVars.attrs['data-bg-is-gif'], 'false');
+    assert.equal(solidDomVars.vars['--bb-bg-blur-filter'], 'none');
+    assert.equal(solidDomVars.vars['--bb-bg-overlay-opacity'], '0');
+    assert.equal(solidDomVars.vars['--bb-bg-gradient-opacity'], '0');
+    assert.equal(solidDomVars.vars['--bb-screen-dim-opacity'], '0');
+
+    // Switching backdropMode to 'image' activates character-bound wallpaper & image effects
+    const imgCfg = { ...cfg, backdropMode: 'image' };
+    const boundState = resolveEffectiveBackdropState(imgCfg, { activeScenarioAvatar: 'Aura.png' });
     assert.equal(boundState.mode, 'image');
     assert.equal(boundState.imageFile, 'rainy_alley.gif');
     assert.equal(boundState.isGif, true);
     assert.equal(boundState.isScenarioBound, true);
     assert.equal(boundState.framing.zoom, 1.6);
 
-    const palette = buildDerivedTavernPalette(DEFAULT_CUSTOMIZATION_CONFIG);
-    const domVars = resolveStageBackdropDomVars(cfg, palette, {
+    const domVars = resolveStageBackdropDomVars(imgCfg, palette, {
       activeScenarioAvatar: 'Aura.png',
       lowGpu: false,
       authorizeUrl: (u) => u,

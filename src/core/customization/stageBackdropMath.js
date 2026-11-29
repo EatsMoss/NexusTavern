@@ -248,6 +248,23 @@ export function resolveEffectiveBackdropState(
   config = {},
   { activeScenarioAvatar = '', availableFileSet = null } = {},
 ) {
+  const configuredMode = BACKDROP_MODES.includes(config.backdropMode)
+    ? config.backdropMode
+    : 'solid';
+
+  if (configuredMode !== 'image') {
+    return {
+      mode: configuredMode,
+      configuredMode,
+      imageFile: '',
+      imageUrl: '',
+      isGif: false,
+      isScenarioBound: false,
+      boundScenarioAvatar: '',
+      framing: { ...DEFAULT_BACKDROP_FRAMING },
+    };
+  }
+
   const safeScenario = sanitizeBackgroundFileName(activeScenarioAvatar);
   const bindings =
     config.bgCharacterBindings && typeof config.bgCharacterBindings === 'object'
@@ -263,7 +280,7 @@ export function resolveEffectiveBackdropState(
     const framing = getBackdropFramingForFile(config.bgFramingMap, candidateBoundFile);
     return {
       mode: 'image',
-      configuredMode: BACKDROP_MODES.includes(config.backdropMode) ? config.backdropMode : 'solid',
+      configuredMode,
       imageFile: candidateBoundFile,
       imageUrl: buildBackgroundPublicUrl(candidateBoundFile),
       isGif: isGifFileName(candidateBoundFile),
@@ -273,18 +290,15 @@ export function resolveEffectiveBackdropState(
     };
   }
 
-  const configuredMode = BACKDROP_MODES.includes(config.backdropMode)
-    ? config.backdropMode
-    : 'solid';
   const rawGlobalFile = sanitizeBackgroundFileName(config.bgImageFile);
   const globalExists =
     Boolean(rawGlobalFile) &&
     (!availableFileSet || availableFileSet.size === 0 || availableFileSet.has(rawGlobalFile));
-  const activeFile = configuredMode === 'image' && globalExists ? rawGlobalFile : '';
+  const activeFile = globalExists ? rawGlobalFile : '';
   const framing = getBackdropFramingForFile(config.bgFramingMap, activeFile);
 
   return {
-    mode: configuredMode,
+    mode: 'image',
     configuredMode,
     imageFile: activeFile,
     imageUrl: activeFile ? buildBackgroundPublicUrl(activeFile) : '',

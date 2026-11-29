@@ -45,51 +45,53 @@ export function RecapCompressionCard({ resolved, onPatchConfig }) {
         onToggle={(val) => onPatchConfig?.({ stripEnabled: val }, { immediate: true })}
       />
 
-      <Slider
-        variant="row"
-        label="Keep Full Messages"
-        description="Recent turns kept verbatim before stripping older <story> blocks"
-        value={resolved.keepFullDepth}
-        min={0}
-        max={30}
-        inputMax={200}
-        step={1}
-        defaultValue={DEFAULT_KEEP_FULL_DEPTH}
-        unit="msgs"
-        disabled={!resolved.stripEnabled}
-        onChange={(val) => onPatchConfig?.({ keepFullDepth: val })}
-      />
+      {resolved.stripEnabled && (
+        <>
+          <Slider
+            variant="row"
+            label="Keep Full Messages"
+            description="Recent turns kept verbatim before stripping older <story> blocks"
+            value={resolved.keepFullDepth}
+            min={0}
+            max={30}
+            inputMax={200}
+            step={1}
+            defaultValue={DEFAULT_KEEP_FULL_DEPTH}
+            unit="msgs"
+            onChange={(val) => onPatchConfig?.({ keepFullDepth: val })}
+          />
 
-      <SettingsCard
-        title="Full-Text Block Pattern"
-        description="Regex matching verbose AI <story> blocks to strip beyond recent depth"
-        disabled={!resolved.stripEnabled}
-        control={
-          isRegexCustom ? (
-            <Button
-              variant="b2"
-              size="sm"
-              icon="refresh"
-              title="Restore default <story> strip regex"
-              onClick={() =>
-                onPatchConfig?.(
-                  { stripFindRegex: DEFAULT_STRIP_FIND_REGEX },
-                  { immediate: true },
-                )
-              }
-            >
-              Reset
-            </Button>
-          ) : null
-        }
-      >
-        <RegexPatternInput
-          allowExpertToggle
-          value={resolved.stripFindRegex}
-          onChange={(val) => onPatchConfig?.({ stripFindRegex: val })}
-          placeholder="(`{3})?\\s*<story>[\\s\\S]*?<\\/story>\\s?(`{3})?\\s*"
-        />
-      </SettingsCard>
+          <SettingsCard
+            title="Full-Text Block Pattern"
+            description="Regex matching verbose AI <story> blocks to strip beyond recent depth"
+            control={
+              isRegexCustom ? (
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon="refresh"
+                  title="Restore default <story> strip regex"
+                  onClick={() =>
+                    onPatchConfig?.(
+                      { stripFindRegex: DEFAULT_STRIP_FIND_REGEX },
+                      { immediate: true },
+                    )
+                  }
+                >
+                  Reset
+                </Button>
+              ) : null
+            }
+          >
+            <RegexPatternInput
+              allowExpertToggle
+              value={resolved.stripFindRegex}
+              onChange={(val) => onPatchConfig?.({ stripFindRegex: val })}
+              placeholder="(`{3})?\\s*<story>[\\s\\S]*?<\\/story>\\s?(`{3})?\\s*"
+            />
+          </SettingsCard>
+        </>
+      )}
     </SettingsGroup>
   );
 }

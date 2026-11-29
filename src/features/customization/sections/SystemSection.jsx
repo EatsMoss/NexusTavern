@@ -76,7 +76,7 @@ export function SystemSection({
   const patchSys = (patch) => updateConfig({ system: patch });
   const patchAi = (patch) => updateConfig({ chatAndAi: patch });
   const show = (key) => !visibleKeys || visibleKeys.has(key);
-  const showAnyNetwork = show('sys-network') || show('sys-auto-browser');
+  const showAnyNetwork = show('sys-network') || (isHostPc && show('sys-auto-browser'));
   const showAnyPerformance =
     show('sys-low-gpu') ||
     show('sys-reduced-motion') ||
@@ -304,7 +304,7 @@ export function SystemSection({
             </>
           )}
 
-          {show('sys-auto-browser') && (
+          {isHostPc && show('sys-auto-browser') && (
             <SettingsCard
               title="Auto-Open Browser on Startup"
               description="Launch default browser automatically when starting NexusTavern"
