@@ -24,6 +24,7 @@
   min-height: var(--bb-control-height-md);
   padding: 0;
   margin: 0;
+  line-height: 0;
   box-sizing: border-box;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   border: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
@@ -80,6 +81,36 @@
     var(--md-sys-color-primary) 30%,
     var(--bb-page-border, transparent)
   );
+  color: var(--md-sys-color-on-primary-container);
+}
+
+/* M3 Standard Icon Toggle Button: no fill/border when unselected, Filled Tonal circle when active */
+.bb-icon-toggle-btn--standard {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+}
+
+.bb-icon-toggle-btn--standard:hover:not(:disabled):not(.is-active) {
+  background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-high));
+  border-color: transparent;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-icon-toggle-btn--standard.is-active {
+  background: var(--md-sys-color-primary-container);
+  border-color: transparent;
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.bb-icon-toggle-btn--standard.is-active:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 82%,
+    var(--md-sys-color-primary)
+  );
+  border-color: transparent;
   color: var(--md-sys-color-on-primary-container);
 }
 

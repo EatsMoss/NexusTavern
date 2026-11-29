@@ -225,9 +225,8 @@ export function CharacterSheetHeader({
                   <Button
                     variant="b2"
                     size="sm"
-                    icon={isExpanded ? 'collapse' : 'expand'}
-                    active={isExpanded}
-                    title={isExpanded ? 'Collapse sheet back to chat' : 'Expand sheet into full chat width'}
+                    icon={isExpanded ? 'close' : 'expand'}
+                    title={isExpanded ? 'Close scenario sheet and return to chat' : 'Expand sheet into full chat width'}
                     onClick={onToggleExpand}
                   />
                 ) : null}

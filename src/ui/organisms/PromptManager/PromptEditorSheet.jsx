@@ -465,8 +465,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                   <Button
                     variant="b2"
                     size="sm"
-                    icon="collapse"
-                    active
+                    icon="close"
                     title="Close prompt editor and return to chat"
                     onClick={onClose}
                   />
@@ -517,8 +516,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                     <Button
                       variant="b2"
                       size="sm"
-                      icon="collapse"
-                      active
+                      icon="close"
                       title="Close prompt editor and return to chat"
                       onClick={onClose}
                     />

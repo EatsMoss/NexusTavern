@@ -1301,12 +1301,22 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
-        title="IconToggleGroup (M3 Ghost & Tonal Multi-Toggle Icons)"
-        subtitle="Reusable M3 multi-toggle buttons with portal Tooltips (variant='ghost' matches ConsoleToggleButton in ChatComposer)"
+        title="IconToggleGroup (M3 Standard, Ghost & Tonal Multi-Toggle Icons)"
+        subtitle="Reusable M3 multi-toggle buttons with portal Tooltips (variant='standard' has no fill/border at rest; variant='ghost' matches ConsoleToggleButton)"
         icon="sliders"
         defaultOpen
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingTop: 8 }}>
+          <IconToggleButton
+            variant="standard"
+            size="sm"
+            icon={demoPresetQuickFlags.streaming ? 'lock' : 'lockOpen'}
+            active={demoPresetQuickFlags.streaming}
+            label="Lock prompt order"
+            onToggle={(next) =>
+              setDemoPresetQuickFlags((p) => ({ ...p, streaming: next }))
+            }
+          />
           <IconToggleGroup
             variant="ghost"
             ariaLabel="Preset quick toggles demo"

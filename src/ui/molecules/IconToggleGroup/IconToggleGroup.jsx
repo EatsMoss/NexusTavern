@@ -16,13 +16,13 @@ function readStoredExpanded(storageKey, defaultExpanded) {
 }
 
 /**
- * IconToggleButton — M3 Tonal / Outlined circular toggle icon button with
- * built-in portal Tooltip and `aria-pressed` semantics.
+ * IconToggleButton — M3 Standard / Tonal / Ghost circular toggle icon button
+ * with built-in portal Tooltip and `aria-pressed` semantics.
  */
 export function IconToggleButton({
   icon,
   active = false,
-  variant = 'tonal', // 'ghost' (composer/console style) | 'tonal' (M3 container circle)
+  variant = 'tonal', // 'standard' (borderless unselected -> tonal selected) | 'ghost' | 'tonal'
   size = 'sm', // 'sm' | 'md' | 'lg'
   disabled = false,
   label = '',
@@ -53,7 +53,9 @@ export function IconToggleButton({
         'bb-icon-toggle-btn',
         variant === 'ghost'
           ? `bb-icon-toggle-btn--ghost bb-icon-toggle-btn--${size}`
-          : `bb-icon-toggle-btn--${size}`,
+          : variant === 'standard'
+            ? `bb-icon-toggle-btn--standard bb-icon-toggle-btn--${size}`
+            : `bb-icon-toggle-btn--${size}`,
         active ? 'is-active' : '',
         className,
       ]

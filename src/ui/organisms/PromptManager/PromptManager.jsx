@@ -7,6 +7,7 @@ import { SearchInput } from '../../atoms/Input/Input.jsx';
 import { ModelIcon } from '../../atoms/ModelIcon/ModelIcon.jsx';
 import { Tooltip, HelpTooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
+import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import {
   NON_GROUPABLE_PROMPT_IDS,
@@ -54,6 +55,25 @@ function findScrollParent(el) {
 }
 const COLLAPSED_GROUPS_KEY = 'nexustavern_pm_collapsed_groups_v1';
 const BULK_SNAPSHOT_KEY = 'nexustavern_pm_bulk_snapshot_v1';
+const ORDER_LOCKED_KEY = 'nexustavern_pm_order_locked_v1';
+
+function loadOrderLocked() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(ORDER_LOCKED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveOrderLocked(locked) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(ORDER_LOCKED_KEY, locked ? '1' : '0');
+  } catch {
+    // ignore
+  }
+}
 
 function loadCollapsedSet() {
   try {
@@ -202,11 +222,33 @@ export function PromptManager({
   tokenContext = null,
   activeEditorSelection = null,
   onChangeEditorSelection,
+  orderLocked: controlledOrderLocked,
+  onChangeOrderLocked,
 }) {
   const [collapsedGroupIds, setCollapsedGroupIds] = useState(() => loadCollapsedSet());
+  const [uncontrolledOrderLocked, setUncontrolledOrderLocked] = useState(() =>
+    loadOrderLocked(),
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState('all');
   const [dragState, setDragState] = useState(null);
+
+  const isOrderLocked =
+    controlledOrderLocked !== undefined
+      ? Boolean(controlledOrderLocked)
+      : uncontrolledOrderLocked;
+
+  const handleToggleOrderLocked = useCallback(
+    (nextVal) => {
+      const resolved = Boolean(nextVal);
+      if (controlledOrderLocked === undefined) {
+        setUncontrolledOrderLocked(resolved);
+        saveOrderLocked(resolved);
+      }
+      onChangeOrderLocked?.(resolved);
+    },
+    [controlledOrderLocked, onChangeOrderLocked],
+  );
 
   const rootListRef = useRef(null);
   const groupBodyRefs = useRef(new Map());
@@ -631,6 +673,7 @@ export function PromptManager({
   );
 
   const handleStartPointerDrag = (e, { scopeId, index, node }) => {
+    if (isOrderLocked) return;
     if (e.button !== undefined && e.button !== 0) return;
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     const onHandle = Boolean(e.target.closest('.bb-pm-grip, [data-bb-drag-handle]'));
@@ -1115,13 +1158,22 @@ export function PromptManager({
         >
           <Tooltip
             content={
-              isChatHistory
-                ? 'Chat History (Locked & always active — drag to reorder)'
-                : 'Drag to reorder'
+              isOrderLocked
+                ? 'Prompt order locked — unlock in header to reorder'
+                : isChatHistory
+                  ? 'Chat History (Locked & always active — drag to reorder)'
+                  : 'Drag to reorder'
             }
           >
-            <span className="bb-pm-grip" data-bb-drag-handle="true" aria-hidden="true">
-              <Icon name="gripVertical" size={15} />
+            <span
+              className={`bb-pm-grip ${isOrderLocked ? 'is-locked' : ''}`.trim()}
+              data-bb-drag-handle={isOrderLocked ? undefined : 'true'}
+              aria-hidden="true"
+            >
+              <Icon
+                name={isOrderLocked ? 'lock' : 'gripVertical'}
+                size={isOrderLocked ? 13 : 15}
+              />
             </span>
           </Tooltip>
 
@@ -1140,8 +1192,12 @@ export function PromptManager({
             <Tooltip
               content={
                 isChatHistory
-                  ? 'Chat History (Locked & always active — drag anywhere to reorder)'
-                  : `${p.name} — Click to edit prompt • Drag to reorder`
+                  ? isOrderLocked
+                    ? 'Chat History (Locked & always active • Prompt order is locked)'
+                    : 'Chat History (Locked & always active — drag anywhere to reorder)'
+                  : isOrderLocked
+                    ? `${p.name} — Click to edit prompt`
+                    : `${p.name} — Click to edit prompt • Drag to reorder`
               }
             >
               <span className="bb-pm-name">{p.name}</span>
@@ -1334,9 +1390,22 @@ export function PromptManager({
               handleOpenEditGroup(node);
             }}
           >
-            <Tooltip content="Drag to reorder">
-              <span className="bb-pm-grip" data-bb-drag-handle="true" aria-hidden="true">
-                <Icon name="gripVertical" size={15} />
+            <Tooltip
+              content={
+                isOrderLocked
+                  ? 'Prompt order locked — unlock in header to reorder'
+                  : 'Drag to reorder'
+              }
+            >
+              <span
+                className={`bb-pm-grip ${isOrderLocked ? 'is-locked' : ''}`.trim()}
+                data-bb-drag-handle={isOrderLocked ? undefined : 'true'}
+                aria-hidden="true"
+              >
+                <Icon
+                  name={isOrderLocked ? 'lock' : 'gripVertical'}
+                  size={isOrderLocked ? 13 : 15}
+                />
               </span>
             </Tooltip>
 
@@ -1367,7 +1436,13 @@ export function PromptManager({
                   <Icon name="folder" size={15} className="bb-pm-accent-icon" />
                 )}
               </span>
-              <Tooltip content={`XML Group <${groupTag}> — Click to edit group • Drag to reorder`}>
+              <Tooltip
+                content={
+                  isOrderLocked
+                    ? `XML Group <${groupTag}> — Click to edit group`
+                    : `XML Group <${groupTag}> — Click to edit group • Drag to reorder`
+                }
+              >
                 <span className="bb-pm-group-tag-chip">
                   &lt;{groupTag}&gt;
                 </span>
@@ -1486,7 +1561,7 @@ export function PromptManager({
   );
 
   return (
-    <div className="bb-pm-root">
+    <div className={`bb-pm-root ${isOrderLocked ? 'is-order-locked' : ''}`.trim()}>
       <div className="bb-pm-header">
         <div className="bb-pm-header-title-row">
           <Icon name="bookOpen" size={17} className="bb-pm-accent-icon" />
@@ -1508,6 +1583,21 @@ export function PromptManager({
           )}
 
           <div className="bb-pm-cols bb-pm-cols--header">
+            <IconToggleButton
+              size="sm"
+              variant="standard"
+              className="bb-pm-lock-btn"
+              icon={isOrderLocked ? 'lock' : 'lockOpen'}
+              active={isOrderLocked}
+              label="Lock prompt order"
+              tooltip={
+                isOrderLocked
+                  ? 'Prompt order locked (editing still enabled) — click to unlock reordering'
+                  : 'Lock prompt order to prevent accidental drag & drop'
+              }
+              onToggle={handleToggleOrderLocked}
+            />
+
             <Tooltip content={`${totalEnabledTokens.toLocaleString('en-US')} total enabled tokens`}>
               <span className="bb-pm-tokens is-header">
                 {formatCompactTokens(totalEnabledTokens)}

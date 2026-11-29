@@ -207,12 +207,25 @@
 
 .bb-pm-grip.is-locked {
   cursor: default;
+  touch-action: pan-y;
   opacity: 0.45;
 }
 
-.bb-pm-row:hover .bb-pm-grip.is-locked {
+.bb-pm-row:hover .bb-pm-grip.is-locked,
+.bb-pm-group-header:hover .bb-pm-grip.is-locked {
   opacity: 0.72;
   color: var(--bb-ink-muted);
+}
+
+.bb-pm-root.is-order-locked .bb-pm-row:active,
+.bb-pm-root.is-order-locked .bb-pm-group-header:active {
+  cursor: pointer;
+}
+
+.bb-pm-root.is-order-locked .bb-pm-row.is-chat-history,
+.bb-pm-root.is-order-locked .bb-pm-row.is-chat-history:active,
+.bb-pm-root.is-order-locked .bb-pm-row.is-chat-history .bb-pm-main-col {
+  cursor: default;
 }
 
 .bb-pm-sheet__static-title-row {
@@ -486,8 +499,17 @@
   flex-shrink: 0;
 }
 
-.bb-pm-cols--header {
-  grid-template-columns: 44px 36px;
+.bb-pm-cols.bb-pm-cols--header {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bb-pm-lock-btn.bb-icon-toggle-btn--sm {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
 }
 
 .bb-pm-col-empty {
@@ -516,6 +538,9 @@
 }
 
 .bb-pm-tokens.is-header {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
   font-weight: 700;
   color: var(--bb-ink-heading);
 }
@@ -1384,12 +1409,23 @@
     column-gap: 4px;
   }
 
-  .bb-pm-cols--header {
-    grid-template-columns: 42px 36px;
+  .bb-pm-cols.bb-pm-cols--header {
+    gap: 4px;
+  }
+
+  .bb-pm-lock-btn.bb-icon-toggle-btn--sm {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
   }
 
   .bb-pm-tokens {
     width: 42px;
+  }
+
+  .bb-pm-tokens.is-header {
+    width: auto;
   }
 
   .bb-pm-act-btn {
