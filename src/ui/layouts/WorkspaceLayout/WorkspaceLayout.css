@@ -12,8 +12,12 @@
   width: 100%;
   height: 100dvh;
   overflow: hidden;
-  background-color: var(--md-sys-color-background);
+  background-color: var(--bb-stage-solid-bg, var(--md-sys-color-background));
   color: var(--bb-ink-main);
+}
+
+.bb-app-shell__backdrop {
+  z-index: 0;
 }
 
 .bb-app-shell__ambient {

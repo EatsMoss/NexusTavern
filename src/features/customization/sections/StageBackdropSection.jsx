@@ -1,0 +1,723 @@
+import React, { useState, useMemo, useRef } from 'react';
+import { getAuthorizedAssetUrl } from '@core/api/apiClient.js';
+import {
+  JRPG_BACKDROP_PATTERNS,
+  buildJrpgPatternDataUri,
+} from '@core/customization/jrpgPatterns.js';
+import {
+  BACKDROP_BLEND_MODE_OPTIONS,
+  DEFAULT_BACKDROP_FRAMING,
+  buildBackgroundPublicUrl,
+  getBackdropFramingForFile,
+  isDefaultBackdropFraming,
+  isGifFileName,
+} from '@core/customization/stageBackdropMath.js';
+import {
+  Icon,
+  Button,
+  Input,
+  SearchInput,
+  ToggleGroup,
+  FilterChipStrip,
+  Dropdown,
+  Slider,
+  SettingsGroup,
+  SettingsCard,
+  SettingsExpander,
+  SettingsSubRow,
+  ColorField,
+  PatternTileCard,
+  BackgroundTileCard,
+  ScenarioBindingBar,
+  BackdropFramingModal,
+  Modal,
+} from '@ui/index.js';
+
+const ACCEPT_BG_FILES = '.png,.jpg,.jpeg,.webp,.gif,.avif,image/png,image/jpeg,image/webp,image/gif,image/avif';
+const EMPTY_BINDINGS = Object.freeze({});
+
+function formatBytesShort(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+  return `${n} B`;
+}
+
+export function StageBackdropSection({
+  customization,
+  forceOpen = false,
+  visibleKeys = null,
+}) {
+  const {
+    config,
+    backgrounds = [],
+    uploadingBackgrounds = false,
+    effectiveBackdropState,
+    activeScenarioAvatar = '',
+    activeScenario = null,
+    availableScenarios = [],
+    onSelectScenario,
+    derivedPalette,
+    updateConfig,
+    handleUploadBackgrounds,
+    handleRenameBackground,
+    handleDeleteBackground,
+    handleSetBackgroundFraming,
+    handleBindBackgroundToScenario,
+    handleUnbindAllScenariosFromBackground,
+  } = customization;
+
+  const show = (key) => !visibleKeys || visibleKeys.has(key);
+  const portraitSwatches = config.portraitPalette?.swatches || undefined;
+
+  const [galleryQuery, setGalleryQuery] = useState('');
+  const [galleryFilter, setGalleryFilter] = useState('all'); // 'all' | 'gif' | 'bound'
+  const [dragOver, setDragOver] = useState(false);
+  const [framingTargetFile, setFramingTargetFile] = useState('');
+  const [renameModal, setRenameModal] = useState(null); // { fileName, draft }
+  const [deleteTarget, setDeleteTarget] = useState(null); // bg item
+  const uploadInputRef = useRef(null);
+
+  const bindingsMap = config.bgCharacterBindings || EMPTY_BINDINGS;
+
+  const scenariosByAvatar = useMemo(() => {
+    const map = new Map();
+    for (const sc of availableScenarios) {
+      const av = sc?.avatar || sc?.id;
+      if (av) map.set(av, sc);
+    }
+    return map;
+  }, [availableScenarios]);
+
+  const boundAvatarsByBg = useMemo(() => {
+    const map = new Map();
+    for (const [av, bgFile] of Object.entries(bindingsMap)) {
+      if (!bgFile) continue;
+      if (!map.has(bgFile)) map.set(bgFile, []);
+      map.get(bgFile).push(av);
+    }
+    return map;
+  }, [bindingsMap]);
+
+  const gifCount = useMemo(
+    () => backgrounds.filter((b) => b.isGif).length,
+    [backgrounds],
+  );
+  const boundBgCount = useMemo(
+    () => backgrounds.filter((b) => (boundAvatarsByBg.get(b.fileName)?.length || 0) > 0).length,
+    [backgrounds, boundAvatarsByBg],
+  );
+
+  const filteredBackgrounds = useMemo(() => {
+    const q = galleryQuery.trim().toLowerCase();
+    return backgrounds.filter((bg) => {
+      if (galleryFilter === 'gif' && !bg.isGif) return false;
+      if (galleryFilter === 'bound' && !(boundAvatarsByBg.get(bg.fileName)?.length > 0)) {
+        return false;
+      }
+      if (q && !bg.title.toLowerCase().includes(q) && !bg.fileName.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [backgrounds, galleryFilter, galleryQuery, boundAvatarsByBg]);
+
+  const selectedGalleryFile =
+    config.backdropMode === 'image' && config.bgImageFile
+      ? config.bgImageFile
+      : effectiveBackdropState?.imageFile || '';
+
+  const selectedGalleryItem = useMemo(
+    () => backgrounds.find((b) => b.fileName === selectedGalleryFile) || null,
+    [backgrounds, selectedGalleryFile],
+  );
+
+  const linkedScenariosForSelected = useMemo(() => {
+    if (!selectedGalleryFile) return [];
+    const avatars = boundAvatarsByBg.get(selectedGalleryFile) || [];
+    return avatars.map(
+      (av) =>
+        scenariosByAvatar.get(av) || {
+          avatar: av,
+          name: av.replace(/\.(png|json)$/i, ''),
+        },
+    );
+  }, [selectedGalleryFile, boundAvatarsByBg, scenariosByAvatar]);
+
+  const activeBoundBgFile = activeScenarioAvatar ? bindingsMap[activeScenarioAvatar] || '' : '';
+  const activeBoundBgTitle = useMemo(() => {
+    if (!activeBoundBgFile) return '';
+    return (
+      backgrounds.find((b) => b.fileName === activeBoundBgFile)?.title || activeBoundBgFile
+    );
+  }, [activeBoundBgFile, backgrounds]);
+
+  const handleDropFiles = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOver(false);
+    const files = e.dataTransfer?.files;
+    if (files && files.length > 0) {
+      handleUploadBackgrounds?.(files);
+    }
+  };
+
+  const handleConfirmRename = async () => {
+    if (!renameModal?.fileName || !renameModal.draft.trim()) return;
+    await handleRenameBackground?.(renameModal.fileName, renameModal.draft.trim());
+    setRenameModal(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget?.fileName) return;
+    await handleDeleteBackground?.(deleteTarget.fileName);
+    setDeleteTarget(null);
+  };
+
+  const showAnyBackdropRow =
+    show('stage-jrpg-pattern') ||
+    show('stage-bg-framing') ||
+    show('stage-bg-gif') ||
+    show('stage-bg-blur') ||
+    show('stage-bg-overlay') ||
+    show('stage-screen-dim');
+
+  if (!showAnyBackdropRow) {
+    return null;
+  }
+
+  const lowGpu = Boolean(config.system?.lowGpu);
+  const effectiveImageFile = effectiveBackdropState?.imageFile || selectedGalleryFile || '';
+  const effectiveImageFraming = getBackdropFramingForFile(config.bgFramingMap, effectiveImageFile);
+  const hasEffectiveCustomFraming = !isDefaultBackdropFraming(effectiveImageFraming);
+  const showImageControls =
+    config.backdropMode === 'image' ||
+    effectiveBackdropState?.mode === 'image' ||
+    Boolean(visibleKeys);
+
+  return (
+    <>
+      <SettingsGroup title="Stage Backdrop & Wallpaper" icon="image">
+        {show('stage-jrpg-pattern') && activeBoundBgFile && (
+          <SettingsCard>
+            <div className="bb-cust-scenario-override">
+              <div className="bb-cust-scenario-override__copy">
+                <Icon name="link" size={14} />
+                <span>
+                  Bound to <strong>{activeScenario?.name || activeScenarioAvatar}</strong>:{' '}
+                  <strong>{activeBoundBgTitle}</strong>
+                </span>
+              </div>
+              <div className="bb-cust-toolbar">
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon="crop"
+                  onClick={() => setFramingTargetFile(activeBoundBgFile)}
+                >
+                  Frame
+                </Button>
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon="unlink"
+                  onClick={() => handleBindBackgroundToScenario?.(activeScenarioAvatar, null)}
+                >
+                  Unbind
+                </Button>
+              </div>
+            </div>
+          </SettingsCard>
+        )}
+
+        {show('stage-jrpg-pattern') && (
+          <SettingsCard
+            icon="layers"
+            title="Stage Backdrop Mode"
+            description="Choose solid surface fill, geometric pattern, or background gallery"
+          wrapNarrow
+          control={
+            <ToggleGroup
+              size="sm"
+              value={config.backdropMode}
+              onChange={(backdropMode) => updateConfig({ backdropMode })}
+              options={[
+                { value: 'solid', label: 'Color Fill' },
+                { value: 'jrpg-pattern', label: 'Pattern' },
+                { value: 'image', label: 'Image' },
+              ]}
+            />
+          }
+        >
+          {config.backdropMode === 'solid' && (
+            <ColorField
+              label="Stage Fill Color"
+              description="Follows active M3 Deep Background or uses custom fill"
+              value={config.bgSolidColor}
+              autoValue={derivedPalette.slots.bgDeepHex}
+              isAuto={config.bgSolidColorAuto}
+              swatches={portraitSwatches}
+              onToggleAuto={(bgSolidColorAuto) => updateConfig({ bgSolidColorAuto })}
+              onChange={(bgSolidColor) =>
+                updateConfig({ bgSolidColorAuto: false, bgSolidColor })
+              }
+            />
+          )}
+
+          {config.backdropMode === 'jrpg-pattern' && (
+            <>
+              <div
+                className="bb-cust-patterns-grid"
+                role="radiogroup"
+                aria-label="JRPG backdrop patterns"
+              >
+                {JRPG_BACKDROP_PATTERNS.map((pat) => {
+                  const preview = buildJrpgPatternDataUri(
+                    pat.id,
+                    derivedPalette.slots.inkMainHex,
+                    derivedPalette.slots.accentHex,
+                  );
+                  const thumbW = Math.round(preview.baseWidth * 0.62);
+                  const thumbH = Math.round(preview.baseHeight * 0.62);
+                  return (
+                    <PatternTileCard
+                      key={pat.id}
+                      name={pat.name}
+                      patternDataUri={preview.dataUri}
+                      patternSize={`${thumbW}px ${thumbH}px`}
+                      surfaceBg={derivedPalette.slots.bgDeepHex}
+                      active={config.bgPatternId === pat.id}
+                      onSelect={() =>
+                        updateConfig({ backdropMode: 'jrpg-pattern', bgPatternId: pat.id })
+                      }
+                    />
+                  );
+                })}
+              </div>
+              <Slider
+                variant="flat"
+                label="Pattern Opacity"
+                value={config.bgPatternOpacity}
+                min={0}
+                max={100}
+                defaultValue={36}
+                unit="%"
+                onChange={(bgPatternOpacity) => updateConfig({ bgPatternOpacity })}
+              />
+              <Slider
+                variant="flat"
+                label="Pattern Scale"
+                value={config.bgPatternScale}
+                min={50}
+                max={300}
+                defaultValue={150}
+                unit="%"
+                onChange={(bgPatternScale) => updateConfig({ bgPatternScale })}
+              />
+            </>
+          )}
+
+          {config.backdropMode === 'image' && (
+            <div
+              className={`bb-cust-bg-gallery-wrap ${dragOver ? 'is-drag-over' : ''}`.trim()}
+              onDragEnter={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (!dragOver) setDragOver(true);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false);
+              }}
+              onDrop={handleDropFiles}
+            >
+              {dragOver && (
+                <div className="bb-cust-bg-drop-overlay" aria-hidden="true">
+                  <Icon name="upload" size={22} />
+                  <span>Drop images or animated GIFs to upload</span>
+                </div>
+              )}
+
+              <div className="bb-cust-bg-topbar">
+                <SearchInput
+                  value={galleryQuery}
+                  onChange={setGalleryQuery}
+                  placeholder="Search backgrounds..."
+                />
+                <Button
+                  variant="b1"
+                  size="sm"
+                  emphasis="tonal"
+                  icon="upload"
+                  disabled={uploadingBackgrounds}
+                  title="Upload PNG, JPG, WebP, AVIF, or animated GIF"
+                  onClick={() => uploadInputRef.current?.click()}
+                >
+                  {uploadingBackgrounds ? 'Uploading…' : 'Upload'}
+                </Button>
+                <input
+                  ref={uploadInputRef}
+                  type="file"
+                  accept={ACCEPT_BG_FILES}
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    if (files && files.length > 0) handleUploadBackgrounds?.(files);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+
+              <FilterChipStrip
+                ariaLabel="Filter backgrounds"
+                value={galleryFilter}
+                onChange={setGalleryFilter}
+                items={[
+                  { id: 'all', label: 'All', count: backgrounds.length },
+                  { id: 'gif', label: 'GIF', count: gifCount },
+                  { id: 'bound', label: 'Linked', icon: 'link', count: boundBgCount },
+                ]}
+              />
+
+              {filteredBackgrounds.length === 0 ? (
+                <div className="bb-cust-bg-empty">
+                  <Icon name="image" size={20} />
+                  <span>
+                    {backgrounds.length === 0
+                      ? 'No backgrounds yet — click Upload or drag images & GIFs here.'
+                      : 'No backgrounds match the current filter.'}
+                  </span>
+                </div>
+              ) : (
+                <div className="bb-cust-bg-grid" role="radiogroup" aria-label="Background gallery">
+                  {filteredBackgrounds.map((bg) => {
+                    const framing = getBackdropFramingForFile(config.bgFramingMap, bg.fileName);
+                    const hasCustomFraming = !isDefaultBackdropFraming(framing);
+                    const boundList = boundAvatarsByBg.get(bg.fileName) || [];
+                    const isBoundToCurrent = Boolean(
+                      activeScenarioAvatar && bindingsMap[activeScenarioAvatar] === bg.fileName,
+                    );
+                    const menuItems = [
+                      {
+                        id: 'frame',
+                        label: hasCustomFraming ? 'Re-frame Background' : 'Frame Background',
+                        icon: 'crop',
+                        onClick: () => setFramingTargetFile(bg.fileName),
+                      },
+                      activeScenarioAvatar && {
+                        id: 'bind-current',
+                        label: isBoundToCurrent
+                          ? `Unbind from ${activeScenario?.name || 'current character'}`
+                          : `Bind to ${activeScenario?.name || 'current character'}`,
+                        icon: isBoundToCurrent ? 'unlink' : 'link',
+                        onClick: () =>
+                          handleBindBackgroundToScenario?.(
+                            activeScenarioAvatar,
+                            isBoundToCurrent ? null : bg.fileName,
+                          ),
+                      },
+                      {
+                        id: 'rename',
+                        label: 'Rename',
+                        icon: 'edit',
+                        onClick: () => setRenameModal({ fileName: bg.fileName, draft: bg.title }),
+                      },
+                      {
+                        id: 'delete',
+                        label: 'Delete Background',
+                        icon: 'trash',
+                        danger: true,
+                        onClick: () => setDeleteTarget(bg),
+                      },
+                    ].filter(Boolean);
+
+                    return (
+                      <BackgroundTileCard
+                        key={bg.fileName}
+                        title={bg.title}
+                        subtitle={`${bg.ext.toUpperCase()} · ${formatBytesShort(bg.size)}`}
+                        imageUrl={getAuthorizedAssetUrl(bg.url)}
+                        isGif={bg.isGif}
+                        gifAnimated={config.bgGifAnimated !== false}
+                        framing={framing}
+                        hasCustomFraming={hasCustomFraming}
+                        linkedCount={boundList.length}
+                        isBoundToActive={isBoundToCurrent}
+                        active={selectedGalleryFile === bg.fileName}
+                        onSelect={() =>
+                          updateConfig({ backdropMode: 'image', bgImageFile: bg.fileName })
+                        }
+                        onOpenFraming={() => setFramingTargetFile(bg.fileName)}
+                        menuItems={menuItems}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+          </SettingsCard>
+        )}
+
+        {show('stage-jrpg-pattern') && config.backdropMode === 'image' && selectedGalleryItem && (
+          <ScenarioBindingBar
+            entityName={selectedGalleryItem.title}
+            linkedScenarios={linkedScenariosForSelected}
+            availableScenarios={availableScenarios}
+            activeScenario={activeScenario}
+            activeScenarioBoundOther={
+              activeBoundBgFile && activeBoundBgFile !== selectedGalleryItem.fileName
+                ? activeBoundBgTitle
+                : ''
+            }
+            onBindScenario={(av) =>
+              handleBindBackgroundToScenario?.(av, selectedGalleryItem.fileName)
+            }
+            onUnbindScenario={(av) => handleBindBackgroundToScenario?.(av, null)}
+            onUnbindAll={() =>
+              handleUnbindAllScenariosFromBackground?.(selectedGalleryItem.fileName)
+            }
+            onSelectScenario={onSelectScenario}
+          />
+        )}
+
+        {showImageControls && show('stage-bg-framing') && (
+          <SettingsCard
+            icon="crop"
+            title="Background Framing"
+            description={
+              effectiveImageFile
+                ? hasEffectiveCustomFraming
+                  ? `Zoom ${effectiveImageFraming.zoom.toFixed(2)}× · Repositioned non-destructively`
+                  : 'Centered 1.00× fit · Original image & GIF preserved'
+                : 'Select a background image above to adjust framing'
+            }
+            control={
+              <div className="bb-cust-toolbar">
+                {effectiveImageFile && hasEffectiveCustomFraming && (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="refresh"
+                    title="Reset framing to centered 1× fit"
+                    onClick={() =>
+                      handleSetBackgroundFraming?.(effectiveImageFile, DEFAULT_BACKDROP_FRAMING)
+                    }
+                  >
+                    Reset
+                  </Button>
+                )}
+                <Button
+                  variant="b1"
+                  size="sm"
+                  emphasis="tonal"
+                  icon="crop"
+                  disabled={!effectiveImageFile}
+                  onClick={() => setFramingTargetFile(effectiveImageFile)}
+                >
+                  {hasEffectiveCustomFraming ? 'Re-frame' : 'Frame'}
+                </Button>
+              </div>
+            }
+          />
+        )}
+        {showImageControls && show('stage-bg-gif') && (
+          <SettingsCard
+            title="Animate GIF Backgrounds"
+            description="Play animated GIF wallpapers smoothly or hold on the first still frame"
+            checked={config.bgGifAnimated !== false}
+            onToggle={(bgGifAnimated) => updateConfig({ bgGifAnimated })}
+          />
+        )}
+
+        {showImageControls && show('stage-bg-blur') && (
+          <Slider
+            variant="row"
+            label="Backdrop Blur"
+            description={
+              lowGpu
+                ? 'Paused while Low-GPU Mode is active'
+                : 'Soften background artwork behind chat cards & side tomes'
+            }
+            value={config.bgBlur}
+            min={0}
+            max={40}
+            defaultValue={0}
+            unit="px"
+            disabled={lowGpu}
+            onChange={(bgBlur) => updateConfig({ bgBlur })}
+          />
+        )}
+
+        {showImageControls && show('stage-bg-overlay') && (
+          <SettingsExpander
+            title="Color Overlay"
+            description={
+              config.bgOverlayOpacity > 0
+                ? `${config.bgOverlayOpacity}% · ${
+                    BACKDROP_BLEND_MODE_OPTIONS.find((o) => o.value === config.bgOverlayBlendMode)
+                      ?.label || 'Normal'
+                  }`
+                : 'Tint or color-grade the background with M3 palette harmony & blend modes'
+            }
+            checked={config.bgOverlayOpacity > 0}
+            onToggle={(on) =>
+              updateConfig({
+                bgOverlayOpacity: on ? Math.max(28, config.bgOverlayOpacity || 28) : 0,
+              })
+            }
+            defaultOpen={config.bgOverlayOpacity > 0}
+            forceOpen={forceOpen}
+          >
+            <SettingsSubRow>
+              <ColorField
+                label="Overlay Color"
+                description="Follows active M3 Accent automatically or uses custom tint"
+                value={config.bgOverlayColor}
+                autoValue={derivedPalette.slots.accentHex}
+                isAuto={config.bgOverlayColorAuto}
+                swatches={portraitSwatches}
+                onToggleAuto={(bgOverlayColorAuto) => updateConfig({ bgOverlayColorAuto })}
+                onChange={(bgOverlayColor) =>
+                  updateConfig({ bgOverlayColorAuto: false, bgOverlayColor })
+                }
+              />
+              <Slider
+                variant="flat"
+                label="Overlay Strength"
+                value={config.bgOverlayOpacity}
+                min={0}
+                max={100}
+                defaultValue={0}
+                unit="%"
+                onChange={(bgOverlayOpacity) => updateConfig({ bgOverlayOpacity })}
+              />
+            </SettingsSubRow>
+            <SettingsSubRow
+              title="Blend Mode"
+              description="Optical compositing mode over the background image"
+              control={
+                <Dropdown
+                  options={BACKDROP_BLEND_MODE_OPTIONS}
+                  value={config.bgOverlayBlendMode || 'normal'}
+                  onChange={(bgOverlayBlendMode) => updateConfig({ bgOverlayBlendMode })}
+                  allowStars={false}
+                  searchable={false}
+                />
+              }
+            />
+          </SettingsExpander>
+        )}
+
+        {show('stage-screen-dim') && (
+          <Slider
+            variant="row"
+            label="Stage Dimming"
+            description="Final dark veil across the stage to keep chat prose crisp"
+            value={config.screenDimOpacity}
+            min={0}
+            max={90}
+            defaultValue={0}
+            unit="%"
+            onChange={(screenDimOpacity) => updateConfig({ screenDimOpacity })}
+          />
+        )}
+      </SettingsGroup>
+
+      <BackdropFramingModal
+        open={Boolean(framingTargetFile)}
+        imageTitle={
+          backgrounds.find((b) => b.fileName === framingTargetFile)?.title || framingTargetFile
+        }
+        isGif={isGifFileName(framingTargetFile)}
+        gifAnimated={config.bgGifAnimated !== false}
+        imageSrc={
+          framingTargetFile ? getAuthorizedAssetUrl(buildBackgroundPublicUrl(framingTargetFile)) : ''
+        }
+        initialFraming={getBackdropFramingForFile(config.bgFramingMap, framingTargetFile)}
+        previewEffects={{
+          blurPx: config.bgBlur,
+          overlayColor: config.bgOverlayColorAuto
+            ? derivedPalette.slots.accentHex
+            : config.bgOverlayColor,
+          overlayOpacity: config.bgOverlayOpacity,
+          overlayBlendMode: config.bgOverlayBlendMode,
+          dimOpacity: config.screenDimOpacity,
+        }}
+        onCancel={() => setFramingTargetFile('')}
+        onApply={(nextFraming) => {
+          handleSetBackgroundFraming?.(framingTargetFile, nextFraming);
+          setFramingTargetFile('');
+        }}
+      />
+
+      <Modal
+        open={Boolean(renameModal)}
+        onClose={() => setRenameModal(null)}
+        title="Rename Background"
+        subtitle="Updates filename in backgrounds/ and keeps all character bindings intact"
+        icon="edit"
+        width={420}
+        footer={
+          <>
+            <Button variant="b2" onClick={() => setRenameModal(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="b1"
+              emphasis="filled"
+              disabled={!renameModal?.draft?.trim()}
+              onClick={handleConfirmRename}
+            >
+              Rename
+            </Button>
+          </>
+        }
+      >
+        <Input
+          label="Background Name"
+          value={renameModal?.draft || ''}
+          autoFocus
+          onChange={(e) =>
+            setRenameModal((prev) => (prev ? { ...prev, draft: e.target.value } : null))
+          }
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleConfirmRename();
+          }}
+        />
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Delete Background?"
+        subtitle={deleteTarget?.fileName || ''}
+        icon="trash"
+        width={420}
+        footer={
+          <>
+            <Button variant="b2" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button variant="b4" icon="trash" onClick={handleConfirmDelete}>
+              Delete
+            </Button>
+          </>
+        }
+      >
+        <div className="bb-modal-message">
+          Permanently remove <strong>{deleteTarget?.title}</strong> from{' '}
+          <code>data/default-user/backgrounds/</code>? Any characters bound to it will smoothly
+          revert to your global stage backdrop.
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+
+
+

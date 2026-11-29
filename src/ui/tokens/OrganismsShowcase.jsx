@@ -8,6 +8,7 @@ import {
   PinnedLayout,
   Modal,
   ImageCropModal,
+  BackdropFramingModal,
   UnsavedChangesModal,
   RemoteAccessModal,
   TopBar,
@@ -91,6 +92,8 @@ export function OrganismsShowcase() {
   const [selectedCardId, setSelectedCardId] = useState('c1');
   const [modalOpen, setModalOpen] = useState(false);
   const [cropDemoOpen, setCropDemoOpen] = useState(false);
+  const [framingDemoOpen, setFramingDemoOpen] = useState(false);
+  const [demoFraming, setDemoFraming] = useState({ fit: 'cover', zoom: 1.25, posX: 45, posY: 35 });
   const [welcomeDemoOpen, setWelcomeDemoOpen] = useState(false);
   const [unsavedDemoOpen, setUnsavedDemoOpen] = useState(false);
   const [qrDemoOpen, setQrDemoOpen] = useState(false);
@@ -182,6 +185,9 @@ export function OrganismsShowcase() {
           </Button>
           <Button variant="b1" emphasis="tonal" icon="crop" onClick={() => setCropDemoOpen(true)}>
             Preview M3 ImageCropModal
+          </Button>
+          <Button variant="b1" emphasis="tonal" icon="image" onClick={() => setFramingDemoOpen(true)}>
+            Preview BackdropFramingModal
           </Button>
           <Button variant="b1" emphasis="tonal" icon="sparkles" onClick={() => setWelcomeDemoOpen(true)}>
             Preview First-Run Welcome Modal
@@ -629,6 +635,26 @@ export function OrganismsShowcase() {
         title="Crop Portrait (2:3 M3 Preview)"
         onCancel={() => setCropDemoOpen(false)}
         onConfirm={() => setCropDemoOpen(false)}
+      />
+
+      <BackdropFramingModal
+        open={framingDemoOpen}
+        imageTitle="Astral Observatory (GIF)"
+        isGif
+        imageSrc="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'><defs><linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%2316182c'/><stop offset='100%' stop-color='%234f5f9e'/></linearGradient></defs><rect width='1280' height='720' fill='url(%23bg)'/><circle cx='920' cy='220' r='110' fill='%23f5bf6b' opacity='0.85'/><path d='M0 560 L360 390 L690 520 L1020 340 L1280 470 L1280 720 L0 720 Z' fill='%23111118' opacity='0.82'/></svg>"
+        initialFraming={demoFraming}
+        previewEffects={{
+          blurPx: 4,
+          overlayColor: '#6575B3',
+          overlayOpacity: 22,
+          overlayBlendMode: 'soft-light',
+          dimOpacity: 15,
+        }}
+        onCancel={() => setFramingDemoOpen(false)}
+        onApply={(next) => {
+          setDemoFraming(next);
+          setFramingDemoOpen(false);
+        }}
       />
 
       <WelcomeModal

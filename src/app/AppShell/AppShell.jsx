@@ -416,12 +416,22 @@ export function AppShell({
     resetSession: chat.resetActiveCardChatSession,
   };
 
+  const activeScenarioAvatar = !isDemoCardId(scenario.selectedCardId)
+    ? scenario.activeCharacter?.avatar || scenario.selectedCardId || ''
+    : '';
+
   const customization = useCustomizationWorkspace({
     scenarioThemePresetId: scenario.activeCardFull?.scenarioMeta?.themePresetId || null,
     onClearScenarioTheme: () =>
       scenario.handleUpdateActiveScenarioMeta?.({ themePresetId: null }),
     activePortraitUrl:
       chat.activeScenarioAvatarUrl || scenario.activeCharacter?.avatarUrl || null,
+    activeScenarioAvatar,
+    activeScenario: scenario.hasActiveScenario && !isDemoCardId(scenario.selectedCardId)
+      ? scenario.activeCharacter
+      : null,
+    availableScenarios: scenario.cards,
+    onSelectScenario: scenario.stableHandleSelectCard,
     onNotify: (message, tone = 'info') => pushToast({ message, tone }),
   });
 

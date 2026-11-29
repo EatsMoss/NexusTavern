@@ -49,6 +49,7 @@ import {
   SkeletonTimelineGroup,
   SplashScreen,
   AmbientStageLights,
+  StageBackdrop,
   RegexPatternInput,
   YamlCodeField,
   EmojiPicker,
@@ -63,6 +64,7 @@ import {
   PaletteStrip,
   TextColorCard,
   PatternTileCard,
+  BackgroundTileCard,
   ThemePresetCard,
   PanelScreenHeader,
   ModuleNavCard,
@@ -117,6 +119,7 @@ export function AtomsMoleculesShowcase() {
   const [contextTokens, setContextTokens] = useState(16384);
   const [favPinned, setFavPinned] = useState(true);
   const [demoCornerBox, setDemoCornerBox] = useState({ width: 224, height: 112 });
+  const [demoSelectedBgTile, setDemoSelectedBgTile] = useState('tavern');
   const scrollDemoRef = useRef(null);
 
   // Step 4.2.2 — character gallery kit demo state
@@ -2246,6 +2249,66 @@ export function AtomsMoleculesShowcase() {
                 onToggle={setStreamingEnabled}
               />
             </SettingsExpander>
+          </SettingsGroup>
+
+          <SettingsGroup title="M3 StageBackdrop & BackgroundTileCard (16:9 Gallery Tiles)" padded>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
+                gap: 8,
+              }}
+            >
+              <BackgroundTileCard
+                title="Tavern Lanterns"
+                subtitle="JPG · 1920×1080"
+                imageUrl="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='360'><defs><linearGradient id='t' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%23231c2e'/><stop offset='100%' stop-color='%236b4d38'/></linearGradient></defs><rect width='640' height='360' fill='url(%23t)'/><circle cx='490' cy='110' r='54' fill='%23f5bf6b' opacity='0.82'/></svg>"
+                hasCustomFraming
+                linkedCount={2}
+                isBoundToActive
+                active={demoSelectedBgTile === 'tavern'}
+                onSelect={() => setDemoSelectedBgTile('tavern')}
+                onOpenFraming={() =>
+                  pushSandboxToast({ variant: 'info', message: 'Opened non-destructive framing modal' })
+                }
+                menuItems={[
+                  { id: 'rename', label: 'Rename', icon: 'edit', onClick: () => {} },
+                  { id: 'delete', label: 'Delete', icon: 'trash', danger: true, onClick: () => {} },
+                ]}
+              />
+              <BackgroundTileCard
+                title="Rainy Neon Alley"
+                subtitle="Animated Loop"
+                imageUrl="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='360'><defs><linearGradient id='n' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%23121a30'/><stop offset='100%' stop-color='%234b65b3'/></linearGradient></defs><rect width='640' height='360' fill='url(%23n)'/><circle cx='180' cy='210' r='68' fill='%238294c4' opacity='0.55'/></svg>"
+                isGif
+                gifAnimated
+                active={demoSelectedBgTile === 'rain'}
+                onSelect={() => setDemoSelectedBgTile('rain')}
+                onOpenFraming={() =>
+                  pushSandboxToast({ variant: 'info', message: 'Opened GIF non-destructive framing' })
+                }
+              />
+            </div>
+            <div
+              style={{
+                position: 'relative',
+                height: 74,
+                marginTop: 10,
+                borderRadius: 'var(--bb-control-radius, 8px)',
+                overflow: 'hidden',
+                border: '1px solid var(--bb-page-border-subtle)',
+              }}
+            >
+              <StageBackdrop
+                mode="image"
+                src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='360'><defs><linearGradient id='s' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%23202642'/><stop offset='100%' stop-color='%237a526e'/></linearGradient></defs><rect width='640' height='360' fill='url(%23s)'/><circle cx='320' cy='180' r='80' fill='%23dce2ff' opacity='0.45'/></svg>"
+                blurPx={6}
+                overlayColor="#6575B3"
+                overlayOpacity={24}
+                overlayBlendMode="soft-light"
+                dimOpacity={18}
+              />
+            </div>
           </SettingsGroup>
 
           <SettingsGroup title="M3 CornerResizeHandle (Floating Minimap & Card Grip)" padded>

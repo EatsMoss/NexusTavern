@@ -4,12 +4,14 @@
  * Also provides `bootCachedCustomizationEarly()` for zero-flash startup in `main.jsx`.
  */
 
+import { getAuthorizedAssetUrl } from '@core/api/apiClient.js';
 import {
   CURATED_FONT_OPTIONS,
   DEFAULT_CUSTOMIZATION_CONFIG,
   normalizeCustomizationConfig,
   resolveEffectiveThemeConfig,
 } from './customizationDefaults.js';
+import { resolveEffectiveBackdropState } from './stageBackdropMath.js';
 import {
   buildDerivedTavernPalette,
   resolveEffectiveAmbientLightColors,
@@ -147,10 +149,76 @@ export function resolveAmbientLightsDomVars(cfg, derivedPalette) {
   };
 }
 
+export function resolveStageBackdropDomVars(
+  cfg,
+  derivedPalette,
+  {
+    activeScenarioAvatar = '',
+    availableFileSet = null,
+    lowGpu = false,
+    authorizeUrl = getAuthorizedAssetUrl,
+  } = {},
+) {
+  const effectiveBackdrop = resolveEffectiveBackdropState(cfg, {
+    activeScenarioAvatar,
+    availableFileSet,
+  });
+  const solidAutoHex = derivedPalette.slots.bgDeepHex;
+  const solidBgHex = cfg.bgSolidColorAuto ? solidAutoHex : cfg.bgSolidColor;
+  const stageBaseBg =
+    effectiveBackdrop.mode === 'solid' ? solidBgHex : derivedPalette.slots.bgDeepHex;
+
+  const overlayAutoHex = derivedPalette.slots.accentHex;
+  const overlayHex = cfg.bgOverlayColorAuto ? overlayAutoHex : cfg.bgOverlayColor;
+
+  const rawAuthorizedUrl =
+    effectiveBackdrop.mode === 'image' && effectiveBackdrop.imageUrl
+      ? authorizeUrl(effectiveBackdrop.imageUrl)
+      : '';
+  const hasActiveImage = Boolean(rawAuthorizedUrl);
+  const effectiveBlurPx =
+    !lowGpu && hasActiveImage && cfg.bgBlur > 0 ? Math.round(cfg.bgBlur) : 0;
+  const overlayAlpha = hasActiveImage
+    ? Number((cfg.bgOverlayOpacity / 100).toFixed(3))
+    : 0;
+
+  return {
+    effectiveBackdrop,
+    solidAutoHex,
+    solidBgHex,
+    overlayAutoHex,
+    overlayHex,
+    attrs: {
+      'data-backdrop-mode': effectiveBackdrop.mode,
+      'data-bg-src': rawAuthorizedUrl,
+      'data-bg-fit': effectiveBackdrop.framing.fit,
+      'data-bg-is-gif': effectiveBackdrop.isGif ? 'true' : 'false',
+      'data-bg-gif-animated': cfg.bgGifAnimated !== false ? 'true' : 'false',
+    },
+    vars: {
+      '--bb-stage-solid-bg': stageBaseBg,
+      '--bb-bg-pos-x': `${effectiveBackdrop.framing.posX}%`,
+      '--bb-bg-pos-y': `${effectiveBackdrop.framing.posY}%`,
+      '--bb-bg-zoom': String(effectiveBackdrop.framing.zoom),
+      '--bb-bg-blur': `${effectiveBlurPx}px`,
+      '--bb-bg-blur-filter': effectiveBlurPx > 0 ? `blur(${effectiveBlurPx}px)` : 'none',
+      '--bb-bg-overlay-color': overlayHex,
+      '--bb-bg-overlay-opacity': String(overlayAlpha),
+      '--bb-bg-overlay-blend': cfg.bgOverlayBlendMode || 'normal',
+      '--bb-screen-dim-opacity': String(Number((cfg.screenDimOpacity / 100).toFixed(2))),
+    },
+  };
+}
+
 export function applyCustomizationToDom(rawConfig, options = {}) {
   if (typeof document === 'undefined') return null;
   const cfg = normalizeCustomizationConfig(rawConfig || DEFAULT_CUSTOMIZATION_CONFIG);
-  const { scenarioThemePresetId = null, customPresets = [] } = options;
+  const {
+    scenarioThemePresetId = null,
+    activeScenarioAvatar = '',
+    availableBackgroundFiles = null,
+    customPresets = [],
+  } = options;
   const { activeThemeCfg } = resolveEffectiveThemeConfig(cfg, {
     scenarioThemePresetId,
     customPresets,
@@ -224,7 +292,15 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   const ambientDom = resolveAmbientLightsDomVars(cfg, derived);
   Object.entries(ambientDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
-  if (cfg.backdropMode === 'jrpg-pattern') {
+  const backdropDom = resolveStageBackdropDomVars(cfg, derived, {
+    activeScenarioAvatar,
+    availableFileSet: availableBackgroundFiles,
+    lowGpu,
+  });
+  Object.entries(backdropDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
+  Object.entries(backdropDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+
+  if (backdropDom.effectiveBackdrop.mode === 'jrpg-pattern') {
     const { dataUri, baseWidth, baseHeight } = buildJrpgPatternDataUri(
       cfg.bgPatternId,
       derived.slots.borderBaseHex,
@@ -239,7 +315,6 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
     root.style.setProperty('--bb-stage-pattern-image', 'none');
     root.style.setProperty('--bb-stage-pattern-opacity', '0');
   }
-  root.style.setProperty('--bb-screen-dim-opacity', String(Number((cfg.screenDimOpacity / 100).toFixed(2))));
 
   // 5. RP Chat Typography Tokens (8 slots, zero underline)
   root.style.setProperty('--bb-chat-text-color', chatColors.text);
@@ -260,8 +335,9 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   syncUserCustomCss(cfg);
 
   const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-  if (metaThemeColor && derived.slots?.bgDeepHex) {
-    metaThemeColor.setAttribute('content', derived.slots.bgDeepHex);
+  const themeBarHex = backdropDom.vars['--bb-stage-solid-bg'] || derived.slots?.bgDeepHex;
+  if (metaThemeColor && themeBarHex) {
+    metaThemeColor.setAttribute('content', themeBarHex);
   }
 
   if (typeof localStorage !== 'undefined') {
@@ -269,9 +345,10 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
       const earlySnapshot = {
         themeMode: derived.themeMode,
         gpuMode: lowGpu ? 'low' : 'high',
-        themeColor: derived.slots?.bgDeepHex || '#111115',
+        themeColor: themeBarHex || '#111115',
         vars: {
           ...derived.vars,
+          '--bb-stage-solid-bg': stageValOrFallback(backdropDom.vars['--bb-stage-solid-bg'], derived.slots?.bgDeepHex),
           '--bb-font-scale': String(scaleFloat),
           '--bb-font-heading': `"${cfg.fontHeading}", Georgia, 'Times New Roman', serif`,
           '--bb-font-body': `"${cfg.fontBody}", Inter, system-ui, sans-serif`,
@@ -284,7 +361,11 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
     }
   }
 
-  return { derived, chatColors };
+  return { derived, chatColors, backdropDom };
+}
+
+function stageValOrFallback(val, fallback) {
+  return val || fallback || '#111115';
 }
 
 export function bootCachedCustomizationEarly() {

@@ -3,6 +3,14 @@
  * Curated Fonts, and Normalization Rules for NexusTavern.
  */
 
+import {
+  BACKDROP_BLEND_MODES,
+  BACKDROP_MODES,
+  normalizeBackdropFramingMap,
+  normalizeCharacterBackgroundBindings,
+  sanitizeBackgroundFileName,
+} from './stageBackdropMath.js';
+
 export const DEFAULT_THEME_PRESET_ID = 'indigo-slate';
 
 export const PALETTE_OVERRIDE_SLOTS = [
@@ -348,11 +356,22 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   tomeIdleOpacity: 55, // 20..100 %
   tomeSurfaceOpacity: 92, // 45..100 %
   tomeBackdropBlur: 0, // 0..32 px
-  backdropMode: 'solid', // 'solid' | 'jrpg-pattern'
+  backdropMode: 'solid', // 'solid' | 'jrpg-pattern' | 'image'
+  bgSolidColorAuto: true,
+  bgSolidColor: '#111115',
   bgPatternId: 'astral-stars',
   bgPatternOpacity: 36, // 0..100 %
   bgPatternScale: 150, // 50..300 %
-  screenDimOpacity: 0, // 0..85 %
+  bgImageFile: '',
+  bgFramingMap: {}, // { [fileName]: { fit, zoom, posX, posY } }
+  bgCharacterBindings: {}, // { [characterAvatar]: fileName }
+  bgGifAnimated: true,
+  bgBlur: 0, // 0..40 px
+  bgOverlayColorAuto: true,
+  bgOverlayColor: '#111115',
+  bgOverlayOpacity: 0, // 0..100 %
+  bgOverlayBlendMode: 'normal',
+  screenDimOpacity: 0, // 0..90 %
 
   // Ambient Stage Lights (Atmospheric Background Glow)
   ambientLightsEnabled: true,
@@ -683,13 +702,34 @@ export function normalizeCustomizationConfig(raw = {}) {
     tomeIdleOpacity: clampNum(Math.round(toFinite(src.tomeIdleOpacity, def.tomeIdleOpacity)), 20, 100),
     tomeSurfaceOpacity: clampNum(Math.round(toFinite(src.tomeSurfaceOpacity, def.tomeSurfaceOpacity)), 45, 100),
     tomeBackdropBlur: clampNum(Math.round(toFinite(src.tomeBackdropBlur, def.tomeBackdropBlur)), 0, 32),
-    backdropMode: ['solid', 'jrpg-pattern'].includes(src.backdropMode)
+    backdropMode: BACKDROP_MODES.includes(src.backdropMode)
       ? src.backdropMode
       : def.backdropMode,
+    bgSolidColorAuto:
+      typeof src.bgSolidColorAuto === 'boolean' ? src.bgSolidColorAuto : def.bgSolidColorAuto,
+    bgSolidColor: cleanHex(src.bgSolidColor, def.bgSolidColor),
     bgPatternId: String(src.bgPatternId || def.bgPatternId),
     bgPatternOpacity: clampNum(Math.round(toFinite(src.bgPatternOpacity, def.bgPatternOpacity)), 0, 100),
     bgPatternScale: clampNum(Math.round(toFinite(src.bgPatternScale, def.bgPatternScale)), 50, 300),
-    screenDimOpacity: clampNum(Math.round(toFinite(src.screenDimOpacity, def.screenDimOpacity)), 0, 85),
+    bgImageFile: sanitizeBackgroundFileName(src.bgImageFile),
+    bgFramingMap: normalizeBackdropFramingMap(src.bgFramingMap),
+    bgCharacterBindings: normalizeCharacterBackgroundBindings(src.bgCharacterBindings),
+    bgGifAnimated: typeof src.bgGifAnimated === 'boolean' ? src.bgGifAnimated : def.bgGifAnimated,
+    bgBlur: clampNum(Math.round(toFinite(src.bgBlur, def.bgBlur)), 0, 40),
+    bgOverlayColorAuto:
+      typeof src.bgOverlayColorAuto === 'boolean'
+        ? src.bgOverlayColorAuto
+        : def.bgOverlayColorAuto,
+    bgOverlayColor: cleanHex(src.bgOverlayColor, def.bgOverlayColor),
+    bgOverlayOpacity: clampNum(
+      Math.round(toFinite(src.bgOverlayOpacity, def.bgOverlayOpacity)),
+      0,
+      100,
+    ),
+    bgOverlayBlendMode: BACKDROP_BLEND_MODES.includes(src.bgOverlayBlendMode)
+      ? src.bgOverlayBlendMode
+      : def.bgOverlayBlendMode,
+    screenDimOpacity: clampNum(Math.round(toFinite(src.screenDimOpacity, def.screenDimOpacity)), 0, 90),
 
     ambientLightsEnabled:
       typeof src.ambientLightsEnabled === 'boolean'

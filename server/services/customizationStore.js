@@ -13,6 +13,7 @@ import {
   normalizeCustomizationConfig,
   normalizeThemePreset,
 } from '../../src/core/customization/customizationDefaults.js';
+import { sanitizeBackgroundFileName } from '../../src/core/customization/stageBackdropMath.js';
 
 let writeChain = Promise.resolve();
 
@@ -245,5 +246,158 @@ export async function importCustomizationWorkspaceBackup({ config: rawConfig, cu
     customPresets,
     importedPresetCount: importedPresets.length,
   };
+}
+
+export async function renameBackgroundReferencesInCustomization(oldFileName, newFileName) {
+  return withLock(async () => {
+    const safeOld = sanitizeBackgroundFileName(oldFileName);
+    const safeNew = sanitizeBackgroundFileName(newFileName);
+    const current = readCustomizationConfig();
+    if (!safeOld || !safeNew || safeOld === safeNew) return current;
+
+    let dirty = false;
+    const next = { ...current };
+
+    if (next.bgImageFile === safeOld) {
+      next.bgImageFile = safeNew;
+      dirty = true;
+    }
+
+    if (next.bgFramingMap && Object.prototype.hasOwnProperty.call(next.bgFramingMap, safeOld)) {
+      const nextFraming = { ...next.bgFramingMap };
+      nextFraming[safeNew] = nextFraming[safeOld];
+      delete nextFraming[safeOld];
+      next.bgFramingMap = nextFraming;
+      dirty = true;
+    }
+
+    if (next.bgCharacterBindings && typeof next.bgCharacterBindings === 'object') {
+      const nextBindings = { ...next.bgCharacterBindings };
+      let bindingsDirty = false;
+      for (const [avatar, targetBg] of Object.entries(nextBindings)) {
+        if (targetBg === safeOld) {
+          nextBindings[avatar] = safeNew;
+          bindingsDirty = true;
+        }
+      }
+      if (bindingsDirty) {
+        next.bgCharacterBindings = nextBindings;
+        dirty = true;
+      }
+    }
+
+    if (!dirty) return current;
+    const normalized = normalizeCustomizationConfig(next);
+    await writeFileAtomic(
+      NEXUSTAVERN_CUSTOMIZATION_FILE,
+      JSON.stringify(normalized, null, 2),
+      'utf8',
+    );
+    return normalized;
+  });
+}
+
+export async function removeBackgroundReferencesInCustomization(fileName) {
+  return withLock(async () => {
+    const safeTarget = sanitizeBackgroundFileName(fileName);
+    const current = readCustomizationConfig();
+    if (!safeTarget) return current;
+
+    let dirty = false;
+    const next = { ...current };
+
+    if (next.bgImageFile === safeTarget) {
+      next.bgImageFile = '';
+      dirty = true;
+    }
+
+    if (next.bgFramingMap && Object.prototype.hasOwnProperty.call(next.bgFramingMap, safeTarget)) {
+      const nextFraming = { ...next.bgFramingMap };
+      delete nextFraming[safeTarget];
+      next.bgFramingMap = nextFraming;
+      dirty = true;
+    }
+
+    if (next.bgCharacterBindings && typeof next.bgCharacterBindings === 'object') {
+      const nextBindings = { ...next.bgCharacterBindings };
+      let bindingsDirty = false;
+      for (const [avatar, targetBg] of Object.entries(nextBindings)) {
+        if (targetBg === safeTarget) {
+          delete nextBindings[avatar];
+          bindingsDirty = true;
+        }
+      }
+      if (bindingsDirty) {
+        next.bgCharacterBindings = nextBindings;
+        dirty = true;
+      }
+    }
+
+    if (!dirty) return current;
+    const normalized = normalizeCustomizationConfig(next);
+    await writeFileAtomic(
+      NEXUSTAVERN_CUSTOMIZATION_FILE,
+      JSON.stringify(normalized, null, 2),
+      'utf8',
+    );
+    return normalized;
+  });
+}
+
+export async function duplicateCharacterBackgroundBindings(srcAvatar, destAvatar) {
+  return withLock(async () => {
+    const safeSrc = sanitizeBackgroundFileName(path.basename(String(srcAvatar || '')));
+    const safeDest = sanitizeBackgroundFileName(path.basename(String(destAvatar || '')));
+    if (!safeSrc || !safeDest || safeSrc === safeDest) return;
+    const current = readCustomizationConfig();
+    const bound = current.bgCharacterBindings?.[safeSrc];
+    if (!bound) return;
+
+    const normalized = normalizeCustomizationConfig({
+      ...current,
+      bgCharacterBindings: {
+        ...current.bgCharacterBindings,
+        [safeDest]: bound,
+      },
+    });
+    await writeFileAtomic(
+      NEXUSTAVERN_CUSTOMIZATION_FILE,
+      JSON.stringify(normalized, null, 2),
+      'utf8',
+    );
+  });
+}
+
+export async function removeCharacterBackgroundBindings(avatarFilenames = []) {
+  return withLock(async () => {
+    if (!Array.isArray(avatarFilenames) || avatarFilenames.length === 0) return;
+    const targets = new Set(
+      avatarFilenames
+        .map((raw) => sanitizeBackgroundFileName(path.basename(String(raw || ''))))
+        .filter(Boolean),
+    );
+    if (targets.size === 0) return;
+
+    const current = readCustomizationConfig();
+    const nextBindings = { ...(current.bgCharacterBindings || {}) };
+    let dirty = false;
+    for (const av of targets) {
+      if (Object.prototype.hasOwnProperty.call(nextBindings, av)) {
+        delete nextBindings[av];
+        dirty = true;
+      }
+    }
+    if (!dirty) return;
+
+    const normalized = normalizeCustomizationConfig({
+      ...current,
+      bgCharacterBindings: nextBindings,
+    });
+    await writeFileAtomic(
+      NEXUSTAVERN_CUSTOMIZATION_FILE,
+      JSON.stringify(normalized, null, 2),
+      'utf8',
+    );
+  });
 }
 

@@ -42,5 +42,12 @@ describe('settingsNavigationMeta — 5-screen M3 hub & granular search index', (
     const empty = matchSettingsQuery('   ');
     assert.equal(empty.count, 0);
     assert.equal(empty.keys, null);
+
+    const overlay = matchSettingsQuery('overlay blend');
+    assert.equal(overlay.keys.has('stage-bg-overlay'), true);
+    assert.equal(overlay.screenIds.has('stage-layout-fonts'), true);
+
+    const gif = matchSettingsQuery('animated gif');
+    assert.equal(gif.keys.has('stage-bg-gif'), true);
   });
 });

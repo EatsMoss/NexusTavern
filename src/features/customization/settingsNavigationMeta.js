@@ -116,12 +116,34 @@ export const SETTINGS_SEARCH_INDEX = [
     key: 'stage-jrpg-pattern',
     screenId: 'stage-layout-fonts',
     keywords:
-      'jrpg geometric stage backdrop pattern vector lattice diamond astral stars opacity scale',
+      'stage backdrop mode background wallpaper upload gallery solid color fill jrpg geometric pattern vector lattice bind character scenario',
+  },
+  {
+    key: 'stage-bg-framing',
+    screenId: 'stage-layout-fonts',
+    keywords:
+      'background framing crop re-frame zoom pan reposition wallpaper fit non-destructive',
+  },
+  {
+    key: 'stage-bg-gif',
+    screenId: 'stage-layout-fonts',
+    keywords: 'animated gif backgrounds playback loop pause freeze still frame wallpaper',
+  },
+  {
+    key: 'stage-bg-blur',
+    screenId: 'stage-layout-fonts',
+    keywords: 'background blur strength degree soften stage image wallpaper pixels',
+  },
+  {
+    key: 'stage-bg-overlay',
+    screenId: 'stage-layout-fonts',
+    keywords:
+      'background color overlay tint strength opacity blend mode multiply soft-light overlay hard-light screen luminosity',
   },
   {
     key: 'stage-screen-dim',
     screenId: 'stage-layout-fonts',
-    keywords: 'global screen dimming dark veil background opacity',
+    keywords: 'stage dimming degree global screen dark veil background contrast opacity',
   },
   {
     key: 'stage-font-scale',

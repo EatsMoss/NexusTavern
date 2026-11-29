@@ -1,0 +1,155 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — NON-DESTRUCTIVE BACKDROP FRAMING MODAL (M3 SOLID SHEET)
+   ========================================================================== */
+
+.bb-bg-framing-modal.bb-modal-frame {
+  width: min(560px, 94vw);
+}
+
+.bb-bg-framing-modal__body.bb-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.bb-bg-framing-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: clamp(150px, calc(var(--bb-visual-viewport-height, 100dvh) - 250px), 330px);
+  margin: 0 auto;
+  border-radius: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--md-sys-color-primary) 68%, var(--bb-page-border-mid));
+  background: var(--md-sys-color-surface-container-lowest);
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  box-shadow: var(--md-sys-elevation-2);
+}
+
+.bb-bg-framing-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.bb-bg-framing-stage__backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+.bb-bg-framing-stage__grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.24;
+  transition: opacity 140ms ease;
+  background-image:
+    linear-gradient(
+      to right,
+      transparent calc(33.333% - 0.5px),
+      rgba(255, 255, 255, 0.55) calc(33.333% - 0.5px),
+      rgba(255, 255, 255, 0.55) calc(33.333% + 0.5px),
+      transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px),
+      rgba(255, 255, 255, 0.55) calc(66.666% - 0.5px),
+      rgba(255, 255, 255, 0.55) calc(66.666% + 0.5px),
+      transparent calc(66.666% + 0.5px)
+    ),
+    linear-gradient(
+      to bottom,
+      transparent calc(33.333% - 0.5px),
+      rgba(255, 255, 255, 0.55) calc(33.333% - 0.5px),
+      rgba(255, 255, 255, 0.55) calc(33.333% + 0.5px),
+      transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px),
+      rgba(255, 255, 255, 0.55) calc(66.666% - 0.5px),
+      rgba(255, 255, 255, 0.55) calc(66.666% + 0.5px),
+      transparent calc(66.666% + 0.5px)
+    );
+}
+
+.bb-bg-framing-stage.is-dragging .bb-bg-framing-stage__grid,
+.bb-bg-framing-stage:hover .bb-bg-framing-stage__grid {
+  opacity: 0.62;
+}
+
+.bb-bg-framing-stage__hint {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(14, 14, 18, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ececf4;
+  font-family: var(--bb-font-body);
+  font-size: calc(11px * var(--bb-font-scale, 1));
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.bb-bg-framing-stage.is-dragging .bb-bg-framing-stage__hint {
+  opacity: 0;
+}
+
+.bb-bg-framing-zoom-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+}
+
+.bb-bg-framing-zoom-bar__label {
+  font-family: var(--bb-font-body);
+  font-size: var(--bb-label-size, 12px);
+  font-weight: 600;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  white-space: nowrap;
+}
+
+.bb-bg-framing-zoom-bar__slider {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bb-bg-framing-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bb-bg-framing-footer__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--bb-font-mono);
+  font-size: var(--bb-caption-size, 11px);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  font-variant-numeric: tabular-nums;
+}
+
+.bb-bg-framing-footer__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+[data-short-viewport='true'] .bb-bg-framing-stage__hint {
+  display: none;
+}
+

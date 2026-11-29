@@ -1,9 +1,5 @@
 import React from 'react';
 import {
-  JRPG_BACKDROP_PATTERNS,
-  buildJrpgPatternDataUri,
-} from '@core/customization/jrpgPatterns.js';
-import {
   ToggleGroup,
   Slider,
   SettingsGroup,
@@ -11,9 +7,9 @@ import {
   SettingsExpander,
   SettingsSubRow,
   ColorField,
-  PatternTileCard,
 } from '@ui/index.js';
 import { AmbientStageLightsExpander } from './AmbientStageLightsExpander.jsx';
+import { StageBackdropSection } from './StageBackdropSection.jsx';
 
 export function LayoutAndSurfacesSection({
   customization,
@@ -27,10 +23,7 @@ export function LayoutAndSurfacesSection({
   const showAnyColumn =
     show('stage-column-width') || show('stage-message-glass') || show('stage-edge-fade');
   const showAnyAtmosphere =
-    show('stage-ambient-lights') ||
-    show('stage-jrpg-pattern') ||
-    show('stage-screen-dim') ||
-    show('stage-reply-shader');
+    show('stage-ambient-lights') || show('stage-reply-shader');
 
   return (
     <>
@@ -146,6 +139,12 @@ export function LayoutAndSurfacesSection({
         </SettingsGroup>
       )}
 
+      <StageBackdropSection
+        customization={customization}
+        forceOpen={forceOpen}
+        visibleKeys={visibleKeys}
+      />
+
       {showAnyAtmosphere && (
         <SettingsGroup title="Stage Atmosphere & Shaders" icon="sparkles">
           {show('stage-ambient-lights') && (
@@ -214,81 +213,6 @@ export function LayoutAndSurfacesSection({
                 </SettingsSubRow>
               )}
             </SettingsExpander>
-          )}
-
-          {show('stage-jrpg-pattern') && (
-            <SettingsExpander
-              title="JRPG Geometric Stage Pattern"
-              description="Subtle vector lattice rendered across the background stage"
-              checked={config.backdropMode === 'jrpg-pattern'}
-              onToggle={(on) => updateConfig({ backdropMode: on ? 'jrpg-pattern' : 'solid' })}
-              defaultOpen={config.backdropMode === 'jrpg-pattern'}
-              forceOpen={forceOpen}
-              paddedContent
-            >
-              <div
-                className="bb-cust-patterns-grid"
-                role="radiogroup"
-                aria-label="JRPG backdrop patterns"
-              >
-                {JRPG_BACKDROP_PATTERNS.map((pat) => {
-                  const preview = buildJrpgPatternDataUri(
-                    pat.id,
-                    derivedPalette.slots.inkMainHex,
-                    derivedPalette.slots.accentHex,
-                  );
-                  const thumbW = Math.round(preview.baseWidth * 0.62);
-                  const thumbH = Math.round(preview.baseHeight * 0.62);
-                  return (
-                    <PatternTileCard
-                      key={pat.id}
-                      name={pat.name}
-                      patternDataUri={preview.dataUri}
-                      patternSize={`${thumbW}px ${thumbH}px`}
-                      surfaceBg={derivedPalette.slots.bgDeepHex}
-                      active={config.bgPatternId === pat.id}
-                      onSelect={() =>
-                        updateConfig({ backdropMode: 'jrpg-pattern', bgPatternId: pat.id })
-                      }
-                    />
-                  );
-                })}
-              </div>
-              <Slider
-                variant="flat"
-                label="Pattern Opacity"
-                value={config.bgPatternOpacity}
-                min={0}
-                max={100}
-                defaultValue={36}
-                unit="%"
-                onChange={(bgPatternOpacity) => updateConfig({ bgPatternOpacity })}
-              />
-              <Slider
-                variant="flat"
-                label="Pattern Scale"
-                value={config.bgPatternScale}
-                min={50}
-                max={300}
-                defaultValue={150}
-                unit="%"
-                onChange={(bgPatternScale) => updateConfig({ bgPatternScale })}
-              />
-            </SettingsExpander>
-          )}
-
-          {show('stage-screen-dim') && (
-            <Slider
-              variant="row"
-              label="Global Screen Dimming"
-              description="Soft dark veil across the stage background"
-              value={config.screenDimOpacity}
-              min={0}
-              max={85}
-              defaultValue={0}
-              unit="%"
-              onChange={(screenDimOpacity) => updateConfig({ screenDimOpacity })}
-            />
           )}
         </SettingsGroup>
       )}

@@ -52,6 +52,10 @@ import {
   duplicateCharacterPresetBindings,
   removeCharacterPresetBindings,
 } from '../services/presetStore.js';
+import {
+  duplicateCharacterBackgroundBindings,
+  removeCharacterBackgroundBindings,
+} from '../services/customizationStore.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
 
 export const charactersRouter = Router();
@@ -278,6 +282,7 @@ charactersRouter.post('/bulk/delete', async (req, res) => {
     }
     if (cardResult.deleted.length > 0) {
       await removeCharacterPresetBindings(cardResult.deleted).catch(() => {});
+      await removeCharacterBackgroundBindings(cardResult.deleted).catch(() => {});
       const clearMap = {};
       for (const av of cardResult.deleted) clearMap[av] = null;
       const curSession = readSession();
@@ -387,6 +392,7 @@ charactersRouter.post('/:avatar/duplicate', async (req, res) => {
     const card = await duplicateCharacterCard(req.params.avatar);
     if (card?.avatar) {
       await duplicateCharacterPresetBindings(req.params.avatar, card.avatar).catch(() => {});
+      await duplicateCharacterBackgroundBindings(req.params.avatar, card.avatar).catch(() => {});
     }
     res.json({ ok: true, card });
   } catch (err) {
@@ -619,6 +625,7 @@ charactersRouter.delete('/:avatar', async (req, res) => {
       invalidateChatStoreCaches();
     }
     await removeCharacterPresetBindings(result.deleted).catch(() => {});
+    await removeCharacterBackgroundBindings(result.deleted).catch(() => {});
     const clearMap = {};
     for (const av of result.deleted) clearMap[av] = null;
     const curSession = readSession();

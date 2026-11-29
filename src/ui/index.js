@@ -27,6 +27,7 @@ export { ViewTransitionStage } from './atoms/ViewTransitionStage/ViewTransitionS
 export { resolveViewTransitionVariant } from './atoms/ViewTransitionStage/viewTransitionMath.js';
 export { PearlescentShader } from './atoms/PearlescentShader/PearlescentShader.jsx';
 export { AmbientStageLights } from './atoms/AmbientStageLights/AmbientStageLights.jsx';
+export { StageBackdrop } from './atoms/StageBackdrop/StageBackdrop.jsx';
 export { TagChip, TAG_FILTER_STATES } from './atoms/TagChip/TagChip.jsx';
 export { Tooltip, HelpTooltip } from './atoms/Tooltip/Tooltip.jsx';
 export {
@@ -110,6 +111,7 @@ export { ColorField } from './molecules/ColorField/ColorField.jsx';
 export { PaletteStrip } from './molecules/PaletteStrip/PaletteStrip.jsx';
 export { TextColorCard } from './molecules/TextColorCard/TextColorCard.jsx';
 export { PatternTileCard } from './molecules/PatternTileCard/PatternTileCard.jsx';
+export { BackgroundTileCard } from './molecules/BackgroundTileCard/BackgroundTileCard.jsx';
 export { ThemePresetCard } from './molecules/ThemePresetCard/ThemePresetCard.jsx';
 export {
   Toast,
@@ -123,6 +125,7 @@ export { PinnedLayout } from './organisms/PinnedLayout/PinnedLayout.jsx';
 export { Modal } from './organisms/Modal/Modal.jsx';
 export { ImageCropModal } from './organisms/ImageCropModal/ImageCropModal.jsx';
 export { useImageCropQueue } from './organisms/ImageCropModal/useImageCropQueue.js';
+export { BackdropFramingModal } from './organisms/BackdropFramingModal/BackdropFramingModal.jsx';
 export { UnsavedChangesModal } from './organisms/UnsavedChangesModal/UnsavedChangesModal.jsx';
 export { RemoteAccessModal } from './organisms/RemoteAccessModal/RemoteAccessModal.jsx';
 export {

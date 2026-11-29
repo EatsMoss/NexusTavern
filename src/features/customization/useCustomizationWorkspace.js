@@ -7,6 +7,12 @@ import {
   resolveEffectiveThemeConfig,
 } from '@core/customization/customizationDefaults.js';
 import {
+  isDefaultBackdropFraming,
+  normalizeBackdropFraming,
+  resolveEffectiveBackdropState,
+  sanitizeBackgroundFileName,
+} from '@core/customization/stageBackdropMath.js';
+import {
   buildDerivedTavernPalette,
   resolveEffectiveAmbientLightColors,
   resolveEffectiveChatTextColors,
@@ -18,25 +24,38 @@ import {
   writeCachedCustomization,
   readCachedCustomPresets,
   writeCachedCustomPresets,
+  readCachedBackgrounds,
+  writeCachedBackgrounds,
   fetchCustomizationBundle,
   saveCustomizationConfig,
   saveUserThemePreset,
   deleteUserThemePreset,
   uploadCustomFontFile,
   deleteCustomFontFile,
+  uploadBackgroundFiles,
+  renameBackgroundFileApi,
+  deleteBackgroundFileApi,
   importCustomizationBackup,
 } from '@core/customization/customizationApi.js';
+
+const EMPTY_SCENARIOS = Object.freeze([]);
 
 export function useCustomizationWorkspace({
   scenarioThemePresetId = null,
   onClearScenarioTheme = null,
   activePortraitUrl = null,
+  activeScenarioAvatar = '',
+  activeScenario = null,
+  availableScenarios = EMPTY_SCENARIOS,
+  onSelectScenario = null,
   onNotify,
 } = {}) {
   const [config, setConfig] = useState(
     () => readCachedCustomization() || DEFAULT_CUSTOMIZATION_CONFIG,
   );
   const [customPresets, setCustomPresets] = useState(() => readCachedCustomPresets());
+  const [backgrounds, setBackgrounds] = useState(() => readCachedBackgrounds());
+  const [uploadingBackgrounds, setUploadingBackgrounds] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   const saveTimerRef = useRef(null);
@@ -50,10 +69,13 @@ export function useCustomizationWorkspace({
         if (cancelled || !res?.ok) return;
         const normalized = normalizeCustomizationConfig(res.config);
         const presets = Array.isArray(res.customPresets) ? res.customPresets : [];
+        const bgList = Array.isArray(res.backgrounds) ? res.backgrounds : [];
         setConfig(normalized);
         setCustomPresets(presets);
+        setBackgrounds(bgList);
         writeCachedCustomization(normalized);
         writeCachedCustomPresets(presets);
+        writeCachedBackgrounds(bgList);
         setHydrated(true);
       })
       .catch(() => {
@@ -64,12 +86,26 @@ export function useCustomizationWorkspace({
     };
   }, []);
 
+  const availableBackgroundFileSet = useMemo(
+    () => new Set(backgrounds.map((item) => item.fileName)),
+    [backgrounds],
+  );
+
   useEffect(() => {
     applyCustomizationToDom(config, {
       scenarioThemePresetId,
+      activeScenarioAvatar,
+      availableBackgroundFiles: hydrated ? availableBackgroundFileSet : null,
       customPresets,
     });
-  }, [config, scenarioThemePresetId, customPresets]);
+  }, [
+    config,
+    scenarioThemePresetId,
+    activeScenarioAvatar,
+    availableBackgroundFileSet,
+    hydrated,
+    customPresets,
+  ]);
 
   const schedulePersist = useCallback((nextCfg) => {
     writeCachedCustomization(nextCfg);
@@ -135,6 +171,14 @@ export function useCustomizationWorkspace({
   const effectiveAmbientColors = useMemo(
     () => resolveEffectiveAmbientLightColors(activeThemeCfg, derivedPalette),
     [activeThemeCfg, derivedPalette],
+  );
+  const effectiveBackdropState = useMemo(
+    () =>
+      resolveEffectiveBackdropState(config, {
+        activeScenarioAvatar,
+        availableFileSet: hydrated ? availableBackgroundFileSet : null,
+      }),
+    [config, activeScenarioAvatar, hydrated, availableBackgroundFileSet],
   );
 
   const applyPreset = useCallback(
@@ -355,11 +399,177 @@ export function useCustomizationWorkspace({
     [onNotify],
   );
 
+  const handleUploadBackgrounds = useCallback(
+    async (fileList) => {
+      const files = Array.from(fileList || []).filter(Boolean);
+      if (files.length === 0) return [];
+      setUploadingBackgrounds(true);
+      try {
+        const payloads = await Promise.all(
+          files.slice(0, 24).map(
+            (file) =>
+              new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () =>
+                  resolve({ fileName: file.name, dataUrl: String(reader.result || '') });
+                reader.onerror = () => reject(new Error(`Failed to read "${file.name}".`));
+                reader.readAsDataURL(file);
+              }),
+          ),
+        );
+        const res = await uploadBackgroundFiles(payloads);
+        if (!res?.ok) throw new Error(res?.error || 'Background upload failed.');
+        const nextList = Array.isArray(res.backgrounds) ? res.backgrounds : [];
+        const uploaded = Array.isArray(res.uploaded) ? res.uploaded : [];
+        setBackgrounds(nextList);
+        writeCachedBackgrounds(nextList);
+
+        if (uploaded.length > 0) {
+          updateConfig({ backdropMode: 'image', bgImageFile: uploaded[0].fileName });
+          onNotify?.(
+            uploaded.length === 1
+              ? `Background "${uploaded[0].title}" uploaded`
+              : `Uploaded ${uploaded.length} backgrounds`,
+            'success',
+          );
+        }
+        return uploaded;
+      } catch (err) {
+        onNotify?.(err.message || 'Failed to upload background image', 'error');
+        return [];
+      } finally {
+        setUploadingBackgrounds(false);
+      }
+    },
+    [updateConfig, onNotify],
+  );
+
+  const handleRenameBackground = useCallback(
+    async (fileName, newName) => {
+      try {
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+          await saveCustomizationConfig(latestConfigRef.current).catch(() => {});
+        }
+        const res = await renameBackgroundFileApi(fileName, newName);
+        if (!res?.ok) throw new Error(res?.error || 'Failed to rename background.');
+        if (Array.isArray(res.backgrounds)) {
+          setBackgrounds(res.backgrounds);
+          writeCachedBackgrounds(res.backgrounds);
+        }
+        if (res.config) {
+          const norm = normalizeCustomizationConfig(res.config);
+          setConfig(norm);
+          writeCachedCustomization(norm);
+        }
+        onNotify?.(`Renamed to "${res.newFileName}"`, 'success');
+        return res.newFileName;
+      } catch (err) {
+        onNotify?.(err.message || 'Failed to rename background', 'error');
+        return null;
+      }
+    },
+    [onNotify],
+  );
+
+  const handleDeleteBackground = useCallback(
+    async (fileName) => {
+      try {
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+          await saveCustomizationConfig(latestConfigRef.current).catch(() => {});
+        }
+        const res = await deleteBackgroundFileApi(fileName);
+        if (!res?.ok) throw new Error(res?.error || 'Failed to delete background.');
+        if (Array.isArray(res.backgrounds)) {
+          setBackgrounds(res.backgrounds);
+          writeCachedBackgrounds(res.backgrounds);
+        }
+        if (res.config) {
+          const norm = normalizeCustomizationConfig(res.config);
+          setConfig(norm);
+          writeCachedCustomization(norm);
+        }
+        onNotify?.('Background deleted', 'info');
+        return true;
+      } catch (err) {
+        onNotify?.(err.message || 'Failed to delete background', 'error');
+        return false;
+      }
+    },
+    [onNotify],
+  );
+
+  const handleSetBackgroundFraming = useCallback(
+    (fileName, framingPatchOrNext) => {
+      const safeFile = sanitizeBackgroundFileName(fileName);
+      if (!safeFile) return;
+      updateConfig((prev) => {
+        const prevMap = { ...(prev.bgFramingMap || {}) };
+        const currentFraming = normalizeBackdropFraming(prevMap[safeFile]);
+        const nextRaw =
+          typeof framingPatchOrNext === 'function'
+            ? framingPatchOrNext(currentFraming)
+            : { ...currentFraming, ...(framingPatchOrNext || {}) };
+        const normalized = normalizeBackdropFraming(nextRaw);
+        if (isDefaultBackdropFraming(normalized)) {
+          delete prevMap[safeFile];
+        } else {
+          prevMap[safeFile] = normalized;
+        }
+        return { bgFramingMap: prevMap };
+      });
+    },
+    [updateConfig],
+  );
+
+  const handleBindBackgroundToScenario = useCallback(
+    (scenarioAvatar, backgroundFileName) => {
+      const safeAv = sanitizeBackgroundFileName(scenarioAvatar);
+      if (!safeAv) return;
+      const safeBg = sanitizeBackgroundFileName(backgroundFileName || '');
+      updateConfig((prev) => {
+        const nextBindings = { ...(prev.bgCharacterBindings || {}) };
+        if (!safeBg) {
+          delete nextBindings[safeAv];
+        } else {
+          nextBindings[safeAv] = safeBg;
+        }
+        return { bgCharacterBindings: nextBindings };
+      });
+    },
+    [updateConfig],
+  );
+
+  const handleUnbindAllScenariosFromBackground = useCallback(
+    (backgroundFileName) => {
+      const safeBg = sanitizeBackgroundFileName(backgroundFileName);
+      if (!safeBg) return;
+      updateConfig((prev) => {
+        const nextBindings = { ...(prev.bgCharacterBindings || {}) };
+        for (const [av, bound] of Object.entries(nextBindings)) {
+          if (bound === safeBg) delete nextBindings[av];
+        }
+        return { bgCharacterBindings: nextBindings };
+      });
+    },
+    [updateConfig],
+  );
+
   return {
     config,
     hydrated,
     allPresets,
     customPresets,
+    backgrounds,
+    uploadingBackgrounds,
+    effectiveBackdropState,
+    activeScenarioAvatar,
+    activeScenario,
+    availableScenarios,
+    onSelectScenario,
     matchedScenarioPreset,
     onClearScenarioTheme,
     derivedPalette,
@@ -373,6 +583,12 @@ export function useCustomizationWorkspace({
     handleUploadFont,
     handleRemoveFont,
     handleRemoveGoogleFont,
+    handleUploadBackgrounds,
+    handleRenameBackground,
+    handleDeleteBackground,
+    handleSetBackgroundFraming,
+    handleBindBackgroundToScenario,
+    handleUnbindAllScenariosFromBackground,
     resetAppearanceToDefault,
     resetAllSettingsToDefault,
     handleImportBackup,

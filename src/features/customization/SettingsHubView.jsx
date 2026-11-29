@@ -30,6 +30,16 @@ export function SettingsHubView({
           ? 'Fireflies'
           : 'Aura';
 
+  const backdropLabel =
+    customization.effectiveBackdropState?.mode === 'image' &&
+    customization.effectiveBackdropState?.imageFile
+      ? customization.effectiveBackdropState.isScenarioBound
+        ? 'Bound Bg'
+        : 'Image Bg'
+      : config.backdropMode === 'jrpg-pattern'
+        ? 'Pattern'
+        : ambientLabel;
+
   const visibleBadgeCount = [
     ai.showMessageTimer,
     ai.showMessageTimestamps,
@@ -78,8 +88,8 @@ export function SettingsHubView({
         <ModuleNavCard
           icon="layers"
           title="Stage, Layout & Fonts"
-          badge={`${config.fontScale}% · ${ambientLabel}`}
-          subtitle="Chat width, glass blur, stage effects, fonts & Custom CSS"
+          badge={`${config.fontScale}% · ${backdropLabel}`}
+          subtitle="Backgrounds & gallery, chat width, glass blur, stage effects & fonts"
           onClick={() => onSelectScreen('stage-layout-fonts')}
         />
       </SettingsGroup>

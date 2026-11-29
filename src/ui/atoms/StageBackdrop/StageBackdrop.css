@@ -1,0 +1,54 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — M3 STAGE BACKDROP ATOM
+   ========================================================================== */
+
+.bb-stage-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  contain: strict;
+  z-index: 0;
+  background-color: var(--bb-stage-solid-bg, var(--md-sys-color-background));
+}
+
+.bb-stage-backdrop__media {
+  position: absolute;
+  /* Bleed slightly past viewport edges when blurred so blur() never leaks transparent borders */
+  inset: calc(-2.2 * var(--bb-bg-blur, 0px));
+  filter: var(--bb-bg-blur-filter, none);
+  transform: translateZ(0);
+  overflow: hidden;
+}
+
+[data-gpu-mode='low'] .bb-stage-backdrop__media {
+  inset: 0;
+  filter: none;
+}
+
+.bb-stage-backdrop__img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: var(--bb-bg-pos-x, 50%) var(--bb-bg-pos-y, 50%);
+  transform-origin: var(--bb-bg-pos-x, 50%) var(--bb-bg-pos-y, 50%);
+  transform: scale(var(--bb-bg-zoom, 1));
+}
+
+.bb-stage-backdrop__overlay {
+  position: absolute;
+  inset: 0;
+  background-color: var(--bb-bg-overlay-color, transparent);
+  opacity: var(--bb-bg-overlay-opacity, 0);
+  mix-blend-mode: var(--bb-bg-overlay-blend, normal);
+}
+
+.bb-stage-backdrop__dim {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+}
