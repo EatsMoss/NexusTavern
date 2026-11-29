@@ -15,6 +15,7 @@ export const GROUP_CHATS_DIR = path.join(DEFAULT_USER_DIR, 'group chats');
 function readGroupFile(fileName) {
   const fullPath = path.join(GROUPS_DIR, fileName);
   try {
+    const stat = fs.statSync(fullPath);
     const raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
     const members = Array.isArray(raw.members) ? raw.members.map(String) : [];
     const disabledMembers = Array.isArray(raw.disabled_members)
@@ -27,6 +28,53 @@ function readGroupFile(fileName) {
       leadMember.toLowerCase().endsWith('.png') &&
       fs.existsSync(path.join(DEFAULT_USER_DIR, 'characters', leadMember));
 
+    const dateAdded =
+      Number(raw.date_added || 0) ||
+      Number(stat.birthtimeMs || stat.mtimeMs || 0);
+
+    const chatIds = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(raw.chats) ? raw.chats : []),
+          raw.chat_id,
+        ]
+          .map((x) => String(x || '').trim())
+          .filter(Boolean),
+      ),
+    );
+
+    let chatsCount = 0;
+    let latestChatMtimeMs = 0;
+    let latestMessageAtMs = 0;
+    let latestChatMessageCount = 0;
+
+    if (chatIds.length > 0 && fs.existsSync(GROUP_CHATS_DIR)) {
+      for (const cid of chatIds) {
+        const chatPath = path.join(GROUP_CHATS_DIR, `${path.basename(cid)}.jsonl`);
+        try {
+          const chatStat = fs.statSync(chatPath);
+          if (!chatStat.isFile()) continue;
+          chatsCount += 1;
+          if (chatStat.mtimeMs > latestChatMtimeMs) {
+            latestChatMtimeMs = chatStat.mtimeMs;
+          }
+          if (chatStat.size > 2) {
+            const lines = fs
+              .readFileSync(chatPath, 'utf8')
+              .split(/\r?\n/)
+              .filter((ln) => ln.trim().length > 0);
+            const msgCount = Math.max(0, lines.length - 1);
+            if (msgCount > 0 && chatStat.mtimeMs >= latestMessageAtMs) {
+              latestMessageAtMs = chatStat.mtimeMs;
+              latestChatMessageCount = msgCount;
+            }
+          }
+        } catch {
+          // ignore missing/unreadable group chat file
+        }
+      }
+    }
+
     return {
       id: path.basename(fileName, '.json'),
       fileName,
@@ -36,6 +84,12 @@ function readGroupFile(fileName) {
       memberCount: members.filter((m) => !disabledMembers.includes(m)).length,
       fav: Boolean(raw.fav),
       chatId: String(raw.chat_id || ''),
+      chatsCount,
+      dateAdded,
+      latestChatMtime: latestChatMtimeMs > 0 ? new Date(latestChatMtimeMs).toISOString() : null,
+      latestChatLastMessageAt:
+        latestMessageAtMs > 0 ? new Date(latestMessageAtMs).toISOString() : null,
+      latestChatMessageCount,
       activationStrategy: Number(raw.activation_strategy ?? 0),
       allowSelfResponses: Boolean(raw.allow_self_responses),
       generationMode: Number(raw.generation_mode ?? 0),

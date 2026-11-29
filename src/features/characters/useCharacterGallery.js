@@ -18,7 +18,7 @@ const STORAGE_KEYS = {
 };
 
 const VALID_LAYOUT_MODES = ['grid', 'list'];
-const VALID_SORTS = ['recent', 'az'];
+export const CHARACTER_SORT_MODES = ['messages', 'added', 'az', 'za'];
 const VALID_ENTITIES = ['characters', 'pinned', 'groups', 'tags'];
 
 export const CARD_SIZE_MIN = 56;
@@ -68,9 +68,25 @@ export function useCharacterGallery() {
   const [layoutMode, setLayoutModeState] = useState(() =>
     readStored(STORAGE_KEYS.layoutMode, VALID_LAYOUT_MODES, 'grid'),
   );
-  const [sortMode, setSortMode] = useState(() =>
-    readStored(STORAGE_KEYS.sort, VALID_SORTS, 'recent'),
-  );
+  const [sortMode, setSortModeState] = useState(() => {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.sort);
+        if (raw === 'recent') return 'messages';
+        if (CHARACTER_SORT_MODES.includes(raw)) return raw;
+      } catch {
+        // ignore
+      }
+    }
+    return 'messages';
+  });
+
+  const setSortMode = useCallback((nextSort) => {
+    const normalized = nextSort === 'recent' ? 'messages' : nextSort;
+    if (CHARACTER_SORT_MODES.includes(normalized)) {
+      setSortModeState(normalized);
+    }
+  }, []);
   const [splitView, setSplitViewState] = useState(
     () => readStored(STORAGE_KEYS.splitView, ['1', '0'], '0') === '1',
   );

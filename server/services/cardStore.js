@@ -442,12 +442,16 @@ async function countJsonlMessagesAsync(filePath, fileSize = 0) {
   }
 }
 
+const CHAT_STATS_SCHEMA_VER = 2;
+
 function resolveChosenChatLastMessageIso({
   chosenFile = '',
   chosenEntryMtimeMs = 0,
   lastSendDate = '',
   fallbackMtimeMs = 0,
+  hasMessages = true,
 } = {}) {
+  if (!hasMessages) return null;
   const embeddedMs = parseEmbeddedChatStampMs(chosenFile);
   const parsedSendMs = parseChatSendDateMs(lastSendDate);
   let resolvedMs;
@@ -471,6 +475,7 @@ function hasCompleteCachedChatStats(cachedStats) {
   const st = cachedStats?.stats;
   return Boolean(
     st &&
+      st.statsSchemaVer === CHAT_STATS_SCHEMA_VER &&
       typeof st.latestChatMessageCount === 'number' &&
       st.latestChatLastMessageAt !== undefined,
   );
@@ -675,6 +680,7 @@ function normalizeJsonlChatName(raw) {
 
 function createEmptyChatFolderStats(chatFolder) {
   return {
+    statsSchemaVer: CHAT_STATS_SCHEMA_VER,
     chatFolder,
     chatsCount: 0,
     latestChatFile: null,
@@ -865,16 +871,48 @@ export function getCharacterChatStats(card, options = {}) {
     const latestChatMessageCount = chosenEntry
       ? countJsonlMessagesSync(path.join(dirPath, chosenEntry.name), chosenEntry.size)
       : 0;
-    const latestChatLastMessageAt = chosenFile
+    const hasRealMessages = Boolean(
+      latestChatMessageCount > 0 || latestSnippet.hasMessages || latestSnippet.preview,
+    );
+
+    // Find the freshest timestamp across chats that actually contain messages so
+    // an empty 0-message `.jsonl` header never inflates Latest Messages sorting.
+    let newestActiveMessageAt = null;
+    if (entryMeta.length > 0) {
+      const sortedByRecency = sortChatEntryMetaCandidates(entryMeta);
+      for (const cand of sortedByRecency) {
+        if (cand.size <= 2) continue;
+        const candSnippet = readEntrySnippet(cand);
+        if (candSnippet.hasMessages || candSnippet.preview) {
+          newestActiveMessageAt = resolveChosenChatLastMessageIso({
+            chosenFile: cand.name,
+            chosenEntryMtimeMs: cand.mtimeMs || 0,
+            lastSendDate: candSnippet.lastSendDate,
+            fallbackMtimeMs: cand.mtimeMs || 0,
+            hasMessages: true,
+          });
+          break;
+        }
+      }
+    }
+
+    const chosenLastMessageAt = chosenFile
       ? resolveChosenChatLastMessageIso({
           chosenFile,
           chosenEntryMtimeMs: chosenEntry?.mtimeMs || 0,
           lastSendDate: latestSnippet.lastSendDate,
-          fallbackMtimeMs: latestMtime,
+          fallbackMtimeMs: chosenEntry?.mtimeMs || latestMtime,
+          hasMessages: hasRealMessages,
         })
       : null;
 
+    const chosenMs = chosenLastMessageAt ? Date.parse(chosenLastMessageAt) : 0;
+    const newestActiveMs = newestActiveMessageAt ? Date.parse(newestActiveMessageAt) : 0;
+    const latestChatLastMessageAt =
+      newestActiveMs > chosenMs ? newestActiveMessageAt : chosenLastMessageAt;
+
     const stats = {
+      statsSchemaVer: CHAT_STATS_SCHEMA_VER,
       chatFolder: folderName,
       chatsCount: entries.length,
       latestChatFile: chosenFile,
@@ -1098,16 +1136,46 @@ async function getCharacterChatStatsAsync(
     const latestChatMessageCount = chosenEntry
       ? await countJsonlMessagesAsync(path.join(dirPath, chosenEntry.name), chosenEntry.size)
       : 0;
-    const latestChatLastMessageAt = chosenFile
+    const hasRealMessages = Boolean(
+      latestChatMessageCount > 0 || latestSnippet.hasMessages || latestSnippet.preview,
+    );
+
+    let newestActiveMessageAt = null;
+    if (entryMeta.length > 0) {
+      const sortedByRecency = sortChatEntryMetaCandidates(entryMeta);
+      for (const cand of sortedByRecency) {
+        if (cand.size <= 2) continue;
+        const candSnippet = await readEntrySnippetAsync(cand);
+        if (candSnippet.hasMessages || candSnippet.preview) {
+          newestActiveMessageAt = resolveChosenChatLastMessageIso({
+            chosenFile: cand.name,
+            chosenEntryMtimeMs: cand.mtimeMs || 0,
+            lastSendDate: candSnippet.lastSendDate,
+            fallbackMtimeMs: cand.mtimeMs || 0,
+            hasMessages: true,
+          });
+          break;
+        }
+      }
+    }
+
+    const chosenLastMessageAt = chosenFile
       ? resolveChosenChatLastMessageIso({
           chosenFile,
           chosenEntryMtimeMs: chosenEntry?.mtimeMs || 0,
           lastSendDate: latestSnippet.lastSendDate,
-          fallbackMtimeMs: latestMtime,
+          fallbackMtimeMs: chosenEntry?.mtimeMs || latestMtime,
+          hasMessages: hasRealMessages,
         })
       : null;
 
+    const chosenMs = chosenLastMessageAt ? Date.parse(chosenLastMessageAt) : 0;
+    const newestActiveMs = newestActiveMessageAt ? Date.parse(newestActiveMessageAt) : 0;
+    const latestChatLastMessageAt =
+      newestActiveMs > chosenMs ? newestActiveMessageAt : chosenLastMessageAt;
+
     const stats = {
+      statsSchemaVer: CHAT_STATS_SCHEMA_VER,
       chatFolder: folderName,
       chatsCount: entries.length,
       latestChatFile: chosenFile,

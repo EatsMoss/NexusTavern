@@ -144,7 +144,7 @@ export function AtomsMoleculesShowcase() {
   const [demoCardSize, setDemoCardSize] = useState(120);
   const [galleryAspect, setGalleryAspect] = useState('portrait');
   const [entityFilter, setEntityFilter] = useState('characters');
-  const [gallerySort, setGallerySort] = useState('recent');
+  const [gallerySort, setGallerySort] = useState('messages');
   const [multiSelectActive, setMultiSelectActive] = useState(true);
   const [tileChecked, setTileChecked] = useState(true);
   const [demoRegexPattern, setDemoRegexPattern] = useState('/<status>([\\s\\S]*?)<\\/status>/gi');
@@ -785,12 +785,16 @@ export function AtomsMoleculesShowcase() {
             />
             <ToggleGroup
               size="sm"
+              columns={2}
+              style={{ maxWidth: 264 }}
               value={gallerySort}
               onChange={setGallerySort}
               title="Sort order"
               options={[
-                { value: 'recent', label: 'Recent', title: 'Sort by recent activity' },
-                { value: 'az', label: 'A-Z', title: 'Sort alphabetically (A–Z)' },
+                { value: 'messages', label: 'Latest Messages', title: 'Sort by latest messages' },
+                { value: 'added', label: 'Recently Added', title: 'Sort by date added' },
+                { value: 'az', label: 'A–Z', title: 'Sort alphabetically (A–Z)' },
+                { value: 'za', label: 'Z–A', title: 'Sort alphabetically (Z–A)' },
               ]}
             />
           </div>
@@ -2262,7 +2266,7 @@ export function AtomsMoleculesShowcase() {
               pushSandboxToast({ message: 'Returned to Plugins hub', tone: 'info' })
             }
             actions={
-              <PopoverSheet icon="sliders" title="View & Sort" width={256}>
+              <PopoverSheet icon="sliders" title="View & Sort" width={264}>
                 <div className="bb-popover-sheet__section">
                   <div className="bb-popover-sheet__label">
                     <span>Layout</span>
@@ -2283,11 +2287,14 @@ export function AtomsMoleculesShowcase() {
                   </div>
                   <ToggleGroup
                     size="sm"
+                    columns={2}
                     value={gallerySort}
                     onChange={setGallerySort}
                     options={[
-                      { value: 'recent', label: 'Recent' },
+                      { value: 'messages', label: 'Latest Messages' },
+                      { value: 'added', label: 'Recently Added' },
                       { value: 'az', label: 'A–Z' },
+                      { value: 'za', label: 'Z–A' },
                     ]}
                   />
                 </div>

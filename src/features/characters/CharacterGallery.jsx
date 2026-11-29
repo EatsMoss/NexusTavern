@@ -16,8 +16,44 @@ import {
   ViewTransitionStage,
 } from '@ui/index.js';
 import { useVirtualWindow } from '@core/hooks/useVirtualWindow.js';
-import { filterCards, sortCards, countCardsByTag } from './tagFilters.js';
+import {
+  filterCards,
+  sortCards,
+  countCardsByTag,
+  normalizeCharacterSortMode,
+} from './tagFilters.js';
 import './CharacterGallery.css';
+
+const CHARACTER_SORT_OPTIONS = [
+  {
+    value: 'messages',
+    label: 'Latest Messages',
+    title: 'Sort by latest messages (0-message cards last)',
+  },
+  {
+    value: 'added',
+    label: 'Recently Added',
+    title: 'Sort by date added (newest first)',
+  },
+  {
+    value: 'az',
+    label: 'A–Z',
+    title: 'Sort alphabetically (A–Z)',
+  },
+  {
+    value: 'za',
+    label: 'Z–A',
+    title: 'Sort alphabetically (Z–A)',
+  },
+];
+
+function resolveSortSubtitleLabel(sortMode) {
+  const mode = normalizeCharacterSortMode(sortMode);
+  if (mode === 'added') return 'Recently added';
+  if (mode === 'az') return 'Alphabetical (A–Z)';
+  if (mode === 'za') return 'Alphabetical (Z–A)';
+  return 'Latest messages';
+}
 
 export function CharacterGalleryHeaderActions({
   gallery,
@@ -39,6 +75,7 @@ export function CharacterGalleryHeaderActions({
   const isPinnedMode = !isSplitMode && entityFilter === 'pinned';
   const supportsListMode = entityFilter === 'characters' || entityFilter === 'groups';
   const isListMode = layoutMode === 'list' && supportsListMode;
+  const resolvedSortMode = normalizeCharacterSortMode(sortMode);
 
   return (
     <div className="bb-char-gallery__header-actions">
@@ -64,10 +101,10 @@ export function CharacterGalleryHeaderActions({
         ghostTrigger
         align="right"
         title="View & Sort"
-        width={224}
+        width={264}
         popoverClassName="bb-char-gallery__view-popover"
         activeIndicator={
-          (!isPinnedMode && sortMode !== 'recent') ||
+          (!isPinnedMode && resolvedSortMode !== 'messages') ||
           isListMode ||
           cardSizePreset !== 'big' ||
           isSplitMode
@@ -99,14 +136,12 @@ export function CharacterGalleryHeaderActions({
             </div>
             <ToggleGroup
               size="sm"
-              value={sortMode}
+              columns={2}
+              value={resolvedSortMode}
               onChange={setSortMode}
               title="Sort order"
               className="bb-char-gallery__popover-toggle"
-              options={[
-                { value: 'recent', label: 'Recent', title: 'Sort by recent activity' },
-                { value: 'az', label: 'A–Z', title: 'Sort alphabetically (A–Z)' },
-              ]}
+              options={CHARACTER_SORT_OPTIONS}
             />
           </div>
         )}
@@ -297,8 +332,17 @@ export function CharacterGallery({
     const list = !q
       ? [...tags]
       : tags.filter((tag) => String(tag.name || '').toLowerCase().includes(q));
-    if (sortMode === 'az') {
+    const resolvedSort = normalizeCharacterSortMode(sortMode);
+    if (resolvedSort === 'az') {
       list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    } else if (resolvedSort === 'za') {
+      list.sort((a, b) => String(b.name || '').localeCompare(String(a.name || '')));
+    } else if (resolvedSort === 'added') {
+      list.sort((a, b) => {
+        const diff = Number(b.createDate || 0) - Number(a.createDate || 0);
+        if (diff !== 0) return diff;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
     }
     return list;
   }, [tags, query, sortMode]);
@@ -327,9 +371,13 @@ export function CharacterGallery({
         name: group.name,
         subtitle: group.subtitle || '',
         chatsCount: group.chatsCount ?? 0,
+        latestChatMessageCount: group.latestChatMessageCount ?? null,
+        latestChatLastMessageAt: group.latestChatLastMessageAt ?? group.latestChatMtime ?? null,
+        latestChatMtime: group.latestChatMtime ?? null,
         latestChatPreview: group.latestChatPreview || '',
         memberCount: group.memberCount ?? group.members?.length ?? 0,
-        thumbnailUrl: group.avatarUrl,
+        thumbnailUrl: group.thumbnailUrl || group.avatarUrl,
+        avatarUrl: group.avatarUrl,
         pinned: group.pinned,
         isGroup: true,
       })),
@@ -409,9 +457,7 @@ export function CharacterGallery({
     ? `Showing ${totalShown} of ${baseCount}`
     : isPinnedMode
       ? 'Custom order · drag to arrange'
-      : sortMode === 'az'
-        ? 'Alphabetical (A–Z)'
-        : 'Sorted by recent';
+      : resolveSortSubtitleLabel(sortMode);
 
   return (
     <div className="bb-char-gallery">

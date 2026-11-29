@@ -14,21 +14,71 @@ function appendCacheVersion(url, lastModified) {
 const CHAT_PREVIEW_REASONING_RE =
   /<(?:think|thinking|reasoning|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thought)>/gi;
 
+function parseOptionalTimestampMs(raw) {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    return raw;
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    const parsed = Date.parse(raw.trim());
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return 0;
+}
+
+/**
+ * Resolves the precomputed numeric timestamp for `Latest Messages` sorting.
+ * Returns `> 0` strictly when the entity has at least one real message; cards/groups
+ * with `0` messages (or empty header-only `.jsonl` files) resolve to `0` so they
+ * always sink to the bottom instead of floating above active chats.
+ */
+export function computeLastMessageTimestampMs(entity) {
+  if (!entity) return 0;
+
+  const explicitMsgCount =
+    entity.latestChatMessageCount !== undefined && entity.latestChatMessageCount !== null
+      ? Number(entity.latestChatMessageCount)
+      : null;
+
+  if (explicitMsgCount !== null && Number.isFinite(explicitMsgCount)) {
+    if (explicitMsgCount <= 0) return 0;
+    return (
+      parseOptionalTimestampMs(entity.latestChatLastMessageAt) ||
+      parseOptionalTimestampMs(entity.latestChatMtime) ||
+      0
+    );
+  }
+
+  const explicitChatsCount =
+    entity.chatsCount !== undefined && entity.chatsCount !== null
+      ? Number(entity.chatsCount)
+      : null;
+  if (explicitChatsCount !== null && Number.isFinite(explicitChatsCount) && explicitChatsCount <= 0) {
+    return 0;
+  }
+
+  if (entity.latestChatLastMessageAt !== undefined) {
+    return parseOptionalTimestampMs(entity.latestChatLastMessageAt);
+  }
+
+  return parseOptionalTimestampMs(entity.latestChatMtime);
+}
+
+/**
+ * Resolves the numeric timestamp for `Recently Added` sorting.
+ */
+export function computeAddedTimestampMs(entity) {
+  if (!entity) return 0;
+  const added = parseOptionalTimestampMs(entity.dateAdded);
+  if (added > 0) return added;
+  return parseOptionalTimestampMs(entity.lastModified);
+}
+
 /**
  * Precomputes the numeric sort timestamp once at card/group normalization so
  * `sortCards` never invokes `Date.parse()` thousands of times inside `Array.sort`.
  */
 export function computeCardSortTimestampMs(entity) {
-  if (!entity) return 0;
-  const rawLatest = entity.latestChatMtime;
-  if (typeof rawLatest === 'number' && Number.isFinite(rawLatest) && rawLatest > 0) {
-    return rawLatest;
-  }
-  if (typeof rawLatest === 'string' && rawLatest) {
-    const parsed = Date.parse(rawLatest);
-    if (Number.isFinite(parsed) && parsed > 0) return parsed;
-  }
-  return Number(entity.dateAdded || 0) || 0;
+  return computeLastMessageTimestampMs(entity);
 }
 
 /**
@@ -214,6 +264,11 @@ export function deriveCardChatSummaryPatch({
     : 0;
   const safeFbMs = Number.isFinite(rawFbMs) && rawFbMs > 0 ? rawFbMs : 0;
 
+  const hasMessagesInPatch =
+    (latestChatMessageCount !== undefined && latestChatMessageCount > 0) ||
+    hasActiveWindow ||
+    Boolean(chosenSnippet?.preview);
+
   let lastMsgMs = 0;
   if (hasActiveWindow) {
     const tailMsg = activeMessages[activeMessages.length - 1];
@@ -228,7 +283,7 @@ export function deriveCardChatSummaryPatch({
       lastMsgMs = entryMtimeMs;
     }
   }
-  if (!lastMsgMs && picked) {
+  if (!lastMsgMs && hasMessagesInPatch && picked) {
     const sendMs = parseClientChatStampMs(
       picked.lastSendDate ?? picked.lastMessage?.send_date ?? '',
     );
@@ -244,8 +299,36 @@ export function deriveCardChatSummaryPatch({
     }
   }
 
+  // If the currently picked chat is a brand-new 0-message branch, fall back to the
+  // newest sibling chat that actually contains messages rather than reporting null or mtime.
+  if (!lastMsgMs) {
+    const siblingWithMessages = safeChats.find(
+      (c) => c && (Number(c.messageCount ?? 0) > 0 || Boolean(c.lastPreview || c.lastMessage)),
+    );
+    if (siblingWithMessages) {
+      const sendMs = parseClientChatStampMs(
+        siblingWithMessages.lastSendDate ?? siblingWithMessages.lastMessage?.send_date ?? '',
+      );
+      const mtimeMs = resolveChatEntryMtimeMs(siblingWithMessages);
+      if (sendMs > 0) {
+        lastMsgMs =
+          mtimeMs >= sendMs && mtimeMs - sendMs <= 120_000 ? Math.max(sendMs, mtimeMs) : sendMs;
+      } else {
+        lastMsgMs =
+          (Number(siblingWithMessages.sortTimestampMs) > 0 &&
+            Number(siblingWithMessages.sortTimestampMs)) ||
+          mtimeMs ||
+          parseClientChatStampMs(siblingWithMessages.fileName || '');
+      }
+    }
+  }
+
   const latestChatLastMessageAt =
-    lastMsgMs > 0 ? new Date(lastMsgMs).toISOString() : latestChatMtime;
+    lastMsgMs > 0
+      ? new Date(lastMsgMs).toISOString()
+      : hasMessagesInPatch
+        ? latestChatMtime
+        : null;
 
   return {
     chatsCount: resolvedCount,
@@ -254,7 +337,7 @@ export function deriveCardChatSummaryPatch({
     latestChatIsUser: Boolean(chosenSnippet?.isUser),
     ...(latestChatMessageCount !== undefined ? { latestChatMessageCount } : {}),
     ...(latestChatMtime !== null ? { latestChatMtime } : {}),
-    ...(latestChatLastMessageAt !== null ? { latestChatLastMessageAt } : {}),
+    latestChatLastMessageAt,
   };
 }
 
@@ -298,12 +381,20 @@ export function applyCardChatSummaryPatch(cards, cardId, patch) {
   const nextLastMessageAt =
     patch.latestChatLastMessageAt !== undefined
       ? patch.latestChatLastMessageAt
-      : (current.latestChatLastMessageAt ?? nextMtime ?? null);
+      : (current.latestChatLastMessageAt ??
+        (nextMessageCount !== null && nextMessageCount <= 0 ? null : nextMtime ?? null));
 
-  const nextSortTimestampMs = computeCardSortTimestampMs({
+  const nextLastMessageTimestampMs = computeLastMessageTimestampMs({
+    chatsCount: nextChatsCount,
+    latestChatMessageCount: nextMessageCount,
+    latestChatLastMessageAt: nextLastMessageAt,
     latestChatMtime: nextMtime,
-    dateAdded: current.dateAdded,
   });
+  const nextAddedTimestampMs =
+    typeof current.addedTimestampMs === 'number' && Number.isFinite(current.addedTimestampMs)
+      ? current.addedTimestampMs
+      : computeAddedTimestampMs(current);
+  const nextSortTimestampMs = nextLastMessageTimestampMs;
 
   if (
     current.chatsCount === nextChatsCount &&
@@ -313,6 +404,8 @@ export function applyCardChatSummaryPatch(cards, cardId, patch) {
     (current.latestChatMtime ?? null) === nextMtime &&
     (current.latestChatMessageCount ?? null) === nextMessageCount &&
     (current.latestChatLastMessageAt ?? null) === nextLastMessageAt &&
+    current.lastMessageTimestampMs === nextLastMessageTimestampMs &&
+    current.addedTimestampMs === nextAddedTimestampMs &&
     current.sortTimestampMs === nextSortTimestampMs
   ) {
     return cards;
@@ -327,6 +420,8 @@ export function applyCardChatSummaryPatch(cards, cardId, patch) {
     latestChatMtime: nextMtime,
     latestChatMessageCount: nextMessageCount,
     latestChatLastMessageAt: nextLastMessageAt,
+    lastMessageTimestampMs: nextLastMessageTimestampMs,
+    addedTimestampMs: nextAddedTimestampMs,
     sortTimestampMs: nextSortTimestampMs,
   };
 
@@ -445,29 +540,47 @@ export function toFullResPortraitUrl(inputUrl) {
  */
 export async function fetchCharacterSummaries() {
   const res = await apiFetchJson('/api/characters');
-  const characters = (res?.characters || []).map((c) => ({
-    ...c,
-    id: c.avatar,
-    subtitle: String(c.subtitle || ''),
-    latestChatPreview: String(c.latestChatPreview || ''),
-    latestChatSender: String(c.latestChatSender || ''),
-    latestChatIsUser: Boolean(c.latestChatIsUser),
-    latestChatMessageCount: Number.isFinite(Number(c.latestChatMessageCount))
+  const characters = (res?.characters || []).map((c) => {
+    const normalizedMsgCount = Number.isFinite(Number(c.latestChatMessageCount))
       ? Math.max(0, Math.floor(Number(c.latestChatMessageCount)))
-      : null,
-    latestChatLastMessageAt: c.latestChatLastMessageAt || c.latestChatMtime || null,
-    initials: String(c.name || 'CH').slice(0, 2).toUpperCase(),
-    pinned: Boolean(c.fav),
-    sortTimestampMs: computeCardSortTimestampMs(c),
-    thumbnailUrl: appendCacheVersion(
-      getAuthorizedAssetUrl(c.thumbnailUrl),
-      c.lastModified,
-    ),
-    avatarUrl: appendCacheVersion(
-      getAuthorizedAssetUrl(c.avatarUrl),
-      c.lastModified,
-    ),
-  }));
+      : null;
+    const normalizedLastMsgAt =
+      c.latestChatLastMessageAt !== undefined
+        ? c.latestChatLastMessageAt
+        : normalizedMsgCount !== null && normalizedMsgCount <= 0
+          ? null
+          : c.latestChatMtime || null;
+    const lastMessageTimestampMs = computeLastMessageTimestampMs({
+      ...c,
+      latestChatMessageCount: normalizedMsgCount,
+      latestChatLastMessageAt: normalizedLastMsgAt,
+    });
+    const addedTimestampMs = computeAddedTimestampMs(c);
+
+    return {
+      ...c,
+      id: c.avatar,
+      subtitle: String(c.subtitle || ''),
+      latestChatPreview: String(c.latestChatPreview || ''),
+      latestChatSender: String(c.latestChatSender || ''),
+      latestChatIsUser: Boolean(c.latestChatIsUser),
+      latestChatMessageCount: normalizedMsgCount,
+      latestChatLastMessageAt: normalizedLastMsgAt,
+      initials: String(c.name || 'CH').slice(0, 2).toUpperCase(),
+      pinned: Boolean(c.fav),
+      lastMessageTimestampMs,
+      addedTimestampMs,
+      sortTimestampMs: lastMessageTimestampMs,
+      thumbnailUrl: appendCacheVersion(
+        getAuthorizedAssetUrl(c.thumbnailUrl),
+        c.lastModified,
+      ),
+      avatarUrl: appendCacheVersion(
+        getAuthorizedAssetUrl(c.avatarUrl),
+        c.lastModified,
+      ),
+    };
+  });
   return {
     count: res?.count || characters.length,
     elapsedMs: res?.elapsedMs || 0,
@@ -757,11 +870,15 @@ export async function bulkSetCardTags(avatars = [], tagId, mode = 'add') {
 
 function normalizeGroupItem(g) {
   if (!g) return null;
+  const lastMessageTimestampMs = computeLastMessageTimestampMs(g);
+  const addedTimestampMs = computeAddedTimestampMs(g);
   return {
     ...g,
     id: g.id,
     pinned: Boolean(g.fav),
-    sortTimestampMs: computeCardSortTimestampMs(g),
+    lastMessageTimestampMs,
+    addedTimestampMs,
+    sortTimestampMs: lastMessageTimestampMs,
     avatarUrl: getAuthorizedAssetUrl(g.avatarUrl),
   };
 }

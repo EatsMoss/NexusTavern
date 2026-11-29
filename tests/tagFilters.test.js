@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeCardSortTimestampMs,
+  computeLastMessageTimestampMs,
+  computeAddedTimestampMs,
   deriveCardChatSummaryPatch,
   applyCardChatSummaryPatch,
 } from '../src/core/cards/cardsApi.js';
@@ -13,10 +15,10 @@ import {
 import { resolveCharacterRowChatMeta } from '../src/ui/molecules/CharacterCardRow/characterCardRowUtils.js';
 
 describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast filtering on 800+ cards', () => {
-  it('sorts 800+ pre-normalized cards with zero Date.parse calls inside Array.sort', () => {
+  it('sorts 800+ pre-normalized cards across messages, added, az, and za with zero Date.parse calls inside Array.sort', () => {
     const rawCards = Array.from({ length: 850 }, (_, idx) => {
-      const hasChat = idx % 3 === 0;
-      const iso = hasChat
+      const hasMessages = idx % 3 === 0 && idx > 0;
+      const iso = hasMessages
         ? new Date(1700000000000 + idx * 60_000).toISOString()
         : null;
       const base = {
@@ -24,11 +26,20 @@ describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast fil
         avatar: `Card_${idx}.png`,
         name: `Character ${String(idx).padStart(4, '0')}`,
         pinned: idx % 10 === 0,
-        latestChatMtime: iso,
-        dateAdded: 1690000000000 + idx * 1000,
+        chatsCount: hasMessages ? 2 : idx % 5 === 0 ? 1 : 0,
+        latestChatMessageCount: hasMessages ? 12 : 0,
+        latestChatMtime: hasMessages
+          ? iso
+          : idx % 5 === 0
+            ? new Date(1900000000000).toISOString() // fresh mtime on an empty 0-message chat
+            : null,
+        latestChatLastMessageAt: iso,
+        dateAdded: 1800000000000 + idx * 1000, // newer than chat timestamps for 0-message cards
       };
       return {
         ...base,
+        lastMessageTimestampMs: computeLastMessageTimestampMs(base),
+        addedTimestampMs: computeAddedTimestampMs(base),
         sortTimestampMs: computeCardSortTimestampMs(base),
       };
     });
@@ -41,16 +52,36 @@ describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast fil
     };
 
     try {
-      const recentSorted = sortCards(rawCards, 'recent');
+      const messagesSorted = sortCards(rawCards, 'messages');
       assert.equal(parseCallsDuringSort, 0);
-      assert.equal(recentSorted.length, 850);
+      assert.equal(messagesSorted.length, 850);
       // Highest index divisible by 3 <= 849 is 849
-      assert.equal(recentSorted[0].id, 'Card_849.png');
+      assert.equal(messagesSorted[0].id, 'Card_849.png');
+      assert.ok(messagesSorted[0].latestChatMessageCount > 0);
+      // Every card with >0 messages strictly precedes every 0-message card
+      const firstZeroIdx = messagesSorted.findIndex((c) => c.latestChatMessageCount === 0);
+      assert.ok(firstZeroIdx > 0);
+      for (let i = 0; i < firstZeroIdx; i += 1) {
+        assert.ok(messagesSorted[i].latestChatMessageCount > 0);
+      }
+      for (let i = firstZeroIdx; i < messagesSorted.length; i += 1) {
+        assert.equal(messagesSorted[i].latestChatMessageCount, 0);
+      }
+
+      const addedSorted = sortCards(rawCards, 'added');
+      assert.equal(parseCallsDuringSort, 0);
+      assert.equal(addedSorted[0].id, 'Card_849.png');
+      assert.equal(addedSorted[addedSorted.length - 1].id, 'Card_0.png');
 
       const azSorted = sortCards(rawCards, 'az');
       assert.equal(parseCallsDuringSort, 0);
-      assert.equal(azSorted[0].pinned, true);
       assert.equal(azSorted[0].name, 'Character 0000');
+      assert.equal(azSorted[azSorted.length - 1].name, 'Character 0849');
+
+      const zaSorted = sortCards(rawCards, 'za');
+      assert.equal(parseCallsDuringSort, 0);
+      assert.equal(zaSorted[0].name, 'Character 0849');
+      assert.equal(zaSorted[zaSorted.length - 1].name, 'Character 0000');
     } finally {
       Date.parse = originalDateParse;
     }
@@ -156,7 +187,8 @@ describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast fil
     const noopResult = applyCardChatSummaryPatch(updatedCards, 'Card_42.png', patch);
     assert.equal(noopResult, updatedCards);
 
-    // Deleting all chats resets count, preview, mtime, message count, and falls back to `dateAdded`
+    // Deleting all chats resets count, preview, mtime, message count, and sinks message sort timestamp to 0
+    // while keeping addedTimestampMs intact for `Recently Added` sorting
     const emptyPatch = deriveCardChatSummaryPatch({ chatsCount: 0, chats: [] });
     const clearedCards = applyCardChatSummaryPatch(updatedCards, 'Card_42.png', emptyPatch);
     assert.equal(clearedCards[42].chatsCount, 0);
@@ -164,7 +196,9 @@ describe('tagFilters & sortTimestampMs — O(N log N) numeric sorting & fast fil
     assert.equal(clearedCards[42].latestChatLastMessageAt, null);
     assert.equal(clearedCards[42].latestChatPreview, '');
     assert.equal(clearedCards[42].latestChatMtime, null);
-    assert.equal(clearedCards[42].sortTimestampMs, baseCards[42].dateAdded);
+    assert.equal(clearedCards[42].sortTimestampMs, 0);
+    assert.equal(clearedCards[42].lastMessageTimestampMs, 0);
+    assert.equal(clearedCards[42].addedTimestampMs, baseCards[42].dateAdded);
   });
 
   it('formats single-line latest chat metadata in CharacterCardRow and hides it when chatsCount is 0', () => {

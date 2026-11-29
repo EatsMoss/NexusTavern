@@ -49,30 +49,29 @@ export function SplashScreen({
         className="bb-splash-screen__center"
         onClick={onBackdropClick ? (e) => e.stopPropagation() : undefined}
       >
-        <BrandLogo
-          size={145}
-          shimmerFill
-          progress={effectiveProgress}
-          initialProgress={inline ? null : 6}
-          lowGpu={lowGpu}
-          title={title}
-          className="bb-splash-screen__logo"
-        />
+        <div className="bb-splash-screen__brand">
+          <BrandLogo
+            size={145}
+            shimmerFill
+            progress={effectiveProgress}
+            initialProgress={inline ? null : 6}
+            lowGpu={lowGpu}
+            title={title}
+            className="bb-splash-screen__logo"
+          />
 
-        <div className="bb-splash-screen__titles">
-          <div className="bb-splash-screen__title">{title}</div>
-          {statusText && <p className="bb-splash-screen__subtitle">{statusText}</p>}
+          <div className="bb-splash-screen__titles">
+            <div className="bb-splash-screen__title">{title}</div>
+            {statusText && <p className="bb-splash-screen__subtitle">{statusText}</p>}
+          </div>
         </div>
 
-        {(stepLabel || versionBadge) && (
-          <div className="bb-splash-screen__meta-box">
-            {stepLabel && <div className="bb-splash-screen__step-meta">{stepLabel}</div>}
-            {versionBadge && (
-              <Badge variant="tonal" size="sm" mono className="bb-splash-screen__version">
-                {versionBadge}
-              </Badge>
-            )}
-          </div>
+        {stepLabel && <div className="bb-splash-screen__step-meta">{stepLabel}</div>}
+
+        {versionBadge && (
+          <Badge variant="tonal" size="sm" mono className="bb-splash-screen__version">
+            {versionBadge}
+          </Badge>
         )}
 
         {actions && <div className="bb-splash-screen__actions">{actions}</div>}

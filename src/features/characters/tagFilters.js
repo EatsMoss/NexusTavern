@@ -268,35 +268,124 @@ export function countCardsByTag(cards = []) {
   return counts;
 }
 
-function resolveEntitySortTimestampMs(entity) {
+function resolveLastMessageSortMs(entity) {
   if (!entity) return 0;
-  if (typeof entity.sortTimestampMs === 'number' && Number.isFinite(entity.sortTimestampMs)) {
+
+  const explicitMsgCount =
+    entity.latestChatMessageCount !== undefined && entity.latestChatMessageCount !== null
+      ? Number(entity.latestChatMessageCount)
+      : null;
+
+  if (explicitMsgCount !== null && Number.isFinite(explicitMsgCount) && explicitMsgCount <= 0) {
+    return 0;
+  }
+
+  const explicitChatsCount =
+    entity.chatsCount !== undefined && entity.chatsCount !== null
+      ? Number(entity.chatsCount)
+      : null;
+  if (explicitChatsCount !== null && Number.isFinite(explicitChatsCount) && explicitChatsCount <= 0) {
+    return 0;
+  }
+
+  if (
+    typeof entity.lastMessageTimestampMs === 'number' &&
+    Number.isFinite(entity.lastMessageTimestampMs)
+  ) {
+    return entity.lastMessageTimestampMs;
+  }
+
+  if (
+    typeof entity.sortTimestampMs === 'number' &&
+    Number.isFinite(entity.sortTimestampMs) &&
+    entity.sortTimestampMs > 0
+  ) {
     return entity.sortTimestampMs;
   }
+
+  if (entity.latestChatLastMessageAt !== undefined) {
+    if (!entity.latestChatLastMessageAt) return 0;
+    const parsedLast = Date.parse(entity.latestChatLastMessageAt);
+    return Number.isFinite(parsedLast) && parsedLast > 0 ? parsedLast : 0;
+  }
+
   if (entity.latestChatMtime) {
-    const parsed = Date.parse(entity.latestChatMtime);
+    const parsedMtime = Date.parse(entity.latestChatMtime);
+    if (Number.isFinite(parsedMtime) && parsedMtime > 0) return parsedMtime;
+  }
+
+  return 0;
+}
+
+function resolveAddedSortMs(entity) {
+  if (!entity) return 0;
+  if (
+    typeof entity.addedTimestampMs === 'number' &&
+    Number.isFinite(entity.addedTimestampMs)
+  ) {
+    return entity.addedTimestampMs;
+  }
+  const added = Number(entity.dateAdded || 0);
+  if (Number.isFinite(added) && added > 0) return added;
+  if (entity.lastModified) {
+    const parsed = Date.parse(entity.lastModified);
     if (Number.isFinite(parsed) && parsed > 0) return parsed;
   }
-  return Number(entity.dateAdded || 0) || 0;
+  return 0;
+}
+
+export function normalizeCharacterSortMode(sortMode) {
+  if (sortMode === 'az' || sortMode === 'za' || sortMode === 'added' || sortMode === 'messages') {
+    return sortMode;
+  }
+  return 'messages';
 }
 
 /**
- * Sorts cards for the gallery. In `recent` mode, cards are ordered strictly by
- * latest activity (precomputed `sortTimestampMs`, freshest chat timestamp, or file creation date)
- * without elevating starred/pinned cards; in `az` mode, pinned cards remain grouped first, then A–Z.
+ * Sorts cards/groups for the Character Gallery across 4 explicit modes:
+ * - `messages` (default, also legacy `'recent'`): strictly by latest real message timestamp;
+ *   cards with `0` messages always sink to the bottom (sorted there by date added, then A–Z).
+ * - `added`: newest added cards first (`dateAdded` descending, then A–Z).
+ * - `az`: strict alphabetical ascending (`A–Z`).
+ * - `za`: strict alphabetical descending (`Z–A`).
  */
-export function sortCards(cards = [], sortMode = 'recent') {
+export function sortCards(cards = [], sortMode = 'messages') {
+  const mode = normalizeCharacterSortMode(sortMode);
   const sorted = [...cards];
 
   sorted.sort((a, b) => {
-    if (sortMode === 'az') {
-      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+    if (mode === 'az') {
       return String(a.name || '').localeCompare(String(b.name || ''));
     }
 
-    const aTime = resolveEntitySortTimestampMs(a);
-    const bTime = resolveEntitySortTimestampMs(b);
-    if (aTime !== bTime) return bTime - aTime;
+    if (mode === 'za') {
+      return String(b.name || '').localeCompare(String(a.name || ''));
+    }
+
+    if (mode === 'added') {
+      const aAdded = resolveAddedSortMs(a);
+      const bAdded = resolveAddedSortMs(b);
+      if (aAdded !== bAdded) return bAdded - aAdded;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    }
+
+    const aMsgTime = resolveLastMessageSortMs(a);
+    const bMsgTime = resolveLastMessageSortMs(b);
+    const aHasMessages = aMsgTime > 0;
+    const bHasMessages = bMsgTime > 0;
+
+    if (aHasMessages !== bHasMessages) {
+      return aHasMessages ? -1 : 1;
+    }
+
+    if (aHasMessages && aMsgTime !== bMsgTime) {
+      return bMsgTime - aMsgTime;
+    }
+
+    const aAdded = resolveAddedSortMs(a);
+    const bAdded = resolveAddedSortMs(b);
+    if (aAdded !== bAdded) return bAdded - aAdded;
+
     return String(a.name || '').localeCompare(String(b.name || ''));
   });
 

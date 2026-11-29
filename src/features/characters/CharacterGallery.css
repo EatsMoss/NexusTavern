@@ -95,12 +95,12 @@
   gap: 11px;
 }
 
-.bb-char-gallery__popover-toggle {
+.bb-char-gallery__popover-toggle:not(.bb-toggle-group--grid) {
   display: flex;
   width: 100%;
 }
 
-.bb-char-gallery__popover-toggle .bb-toggle-group__item {
+.bb-char-gallery__popover-toggle:not(.bb-toggle-group--grid) .bb-toggle-group__item {
   flex: 1 1 0%;
   padding: 0 6px;
 }

@@ -57,8 +57,9 @@
     <style id="bb-early-splash-style">
       html,body{margin:0;padding:0;height:100%;overflow:hidden;background-color:var(--md-sys-color-background,#111115);color:var(--md-sys-color-on-surface,#ececf4);}
       #bb-early-splash{position:fixed;inset:0;z-index:1300;display:flex;align-items:center;justify-content:center;padding:30px;box-sizing:border-box;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 16%,var(--md-sys-color-background,#111115)) 0%,var(--md-sys-color-background,#111115) 66%);color:var(--md-sys-color-on-surface,#ececf4);font-family:var(--bb-font-body,'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);}
-      .bb-early-splash__center{width:min(475px,100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:22.5px;}
-      .bb-early-splash__logo{width:145px;height:145px;display:block;margin-bottom:2.5px;overflow:visible;--bb-logo-track-fill:color-mix(in srgb,var(--md-sys-color-on-surface,#ececf4) 9%,var(--md-sys-color-surface-container-highest,#2e2e38));--bb-logo-track-stroke:color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 32%,var(--md-sys-color-outline-variant,rgba(109,109,131,.18)));--bb-logo-fill-deep:var(--md-sys-color-primary,#6575b3);--bb-logo-fill-mid:var(--md-sys-color-tertiary,#8294c4);--bb-logo-fill-bright:var(--md-sys-color-on-primary-container,#dce2ff);filter:drop-shadow(0 8px 22px rgba(0,0,0,.46)) drop-shadow(0 0 30px color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 42%,transparent));}
+      .bb-early-splash__center{width:min(475px,100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:20px;}
+      .bb-early-splash__brand{display:flex;flex-direction:column;align-items:center;gap:24px;}
+      .bb-early-splash__logo{width:145px;height:145px;display:block;overflow:visible;--bb-logo-track-fill:color-mix(in srgb,var(--md-sys-color-on-surface,#ececf4) 9%,var(--md-sys-color-surface-container-highest,#2e2e38));--bb-logo-track-stroke:color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 32%,var(--md-sys-color-outline-variant,rgba(109,109,131,.18)));--bb-logo-fill-deep:var(--md-sys-color-primary,#6575b3);--bb-logo-fill-mid:var(--md-sys-color-tertiary,#8294c4);--bb-logo-fill-bright:var(--md-sys-color-on-primary-container,#dce2ff);filter:drop-shadow(0 8px 22px rgba(0,0,0,.46)) drop-shadow(0 0 30px color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 42%,transparent));}
       [data-theme='light'] .bb-early-splash__logo{--bb-logo-track-fill:color-mix(in srgb,var(--md-sys-color-primary,#5262a1) 12%,var(--md-sys-color-surface-container-highest,#e6e8f6));--bb-logo-track-stroke:color-mix(in srgb,var(--md-sys-color-primary,#5262a1) 36%,var(--md-sys-color-outline-variant,rgba(124,128,162,.22)));--bb-logo-fill-deep:var(--md-sys-color-primary,#5262a1);--bb-logo-fill-mid:var(--md-sys-color-tertiary,#4c669e);--bb-logo-fill-bright:var(--bb-shader-pearl-a,#95a4e0);filter:drop-shadow(0 6px 18px rgba(24,26,48,.14)) drop-shadow(0 0 26px color-mix(in srgb,var(--md-sys-color-primary,#5262a1) 32%,transparent));}
       .bb-early-splash__track-glyph{fill:var(--bb-logo-track-fill);stroke:var(--bb-logo-track-stroke);stroke-width:75;stroke-linejoin:round;}
       .bb-early-splash__wave{transform-box:fill-box;animation:bb-early-wave-drift 2.4s linear infinite;}
@@ -67,9 +68,8 @@
       [data-gpu-mode='low'] .bb-early-splash__spark{display:none;}
       .bb-early-splash__title{font-family:var(--bb-font-heading,'PT Serif',Georgia,'Times New Roman',serif);font-size:calc(var(--bb-display-size,24px) * 1.25);font-weight:700;line-height:1.2;letter-spacing:.03em;color:var(--md-sys-color-on-surface,#ececf4);margin:0;text-shadow:0 2px 12px rgba(0,0,0,.32);}
       [data-theme='light'] .bb-early-splash__title{text-shadow:none;}
-      .bb-early-splash__meta-box{display:flex;flex-direction:column;align-items:center;gap:10px;}
-      .bb-early-splash__meta{font-family:var(--bb-font-mono,'JetBrains Mono','Consolas',monospace);font-size:calc(var(--bb-caption-size,11px) * 1.25);line-height:1.35;letter-spacing:.04em;color:var(--md-sys-color-on-surface-muted,#8a8a9e);}
-      .bb-early-splash__version{display:inline-flex;align-items:center;justify-content:center;height:28px;margin-top:2.5px;padding:0 13px;border-radius:9999px;border:1px solid transparent;background:var(--md-sys-color-primary-container,#2b3354);color:var(--md-sys-color-on-primary-container,#dce2ff);font-family:var(--bb-font-mono,'JetBrains Mono','Consolas',monospace);font-variant-numeric:tabular-nums;font-size:calc(var(--bb-caption-size,11px) * 1.25);font-weight:600;letter-spacing:.02em;line-height:1;box-sizing:border-box;}
+      .bb-early-splash__meta{margin:0;font-family:var(--bb-font-mono,'JetBrains Mono','Consolas',monospace);font-size:calc(var(--bb-caption-size,11px) * 1.25);line-height:1.35;letter-spacing:.04em;color:var(--md-sys-color-on-surface-muted,#8a8a9e);}
+      .bb-early-splash__version{display:inline-flex;align-items:center;justify-content:center;height:28px;margin:0;padding:0 13px;border-radius:9999px;border:1px solid transparent;background:var(--md-sys-color-primary-container,#2b3354);color:var(--md-sys-color-on-primary-container,#dce2ff);font-family:var(--bb-font-mono,'JetBrains Mono','Consolas',monospace);font-variant-numeric:tabular-nums;font-size:calc(var(--bb-caption-size,11px) * 1.25);font-weight:600;letter-spacing:.02em;line-height:1;box-sizing:border-box;}
       @keyframes bb-early-wave-drift{0%{transform:translate3d(0,0,0);}100%{transform:translate3d(-25%,0,0);}}
       @keyframes bb-early-spark-twinkle{0%,100%{transform:translate3d(0,12%,0) scale(.3);opacity:.2;}50%{transform:translate3d(0,-28%,0) scale(1.05);opacity:1;}}
     </style>
@@ -78,7 +78,8 @@
     <div id="root"></div>
     <div id="bb-early-splash" role="status" aria-live="polite" aria-label="Loading NexusTavern">
       <div class="bb-early-splash__center">
-        <svg class="bb-early-splash__logo" viewBox="0 0 726 726" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <div class="bb-early-splash__brand">
+          <svg class="bb-early-splash__logo" viewBox="0 0 726 726" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <defs>
             <mask id="bb-early-logo-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="726" height="726">
               <rect x="0" y="0" width="726" height="726" fill="#000000" />
@@ -105,14 +106,11 @@
               </g>
             </g>
           </g>
-        </svg>
-        <div>
+          </svg>
           <div class="bb-early-splash__title">NexusTavern</div>
         </div>
-        <div class="bb-early-splash__meta-box">
-          <div class="bb-early-splash__meta">Stage 1 / 3 &middot; Connecting to server</div>
-          <span class="bb-early-splash__version">0.6.0-beta</span>
-        </div>
+        <div class="bb-early-splash__meta">Stage 1 / 3 &middot; Connecting to server</div>
+        <span class="bb-early-splash__version">0.6.0-beta</span>
       </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>
