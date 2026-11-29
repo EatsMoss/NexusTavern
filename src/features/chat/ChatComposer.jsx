@@ -558,16 +558,14 @@ export const ChatComposer = memo(
                         : `${characterName} is responding... (Press Esc or Stop to halt)`
                       : isCompact
                         ? `Message ${characterName}...`
-                        : enterToSend
-                          ? `Write a message to ${characterName}... (Enter to send, Shift+Enter for new line)`
-                          : `Write a message to ${characterName}... (Ctrl+Enter to send, Enter for new line)`}
+                        : `Write a message to ${characterName}...`}
                 </span>
-                {!isGenerating && (
+                {!isGenerating && hasActiveScenario && !isCompact && (
                   <Tooltip
                     content={
                       enterToSend
-                        ? 'Enter to send is ON • Click to switch Enter to new line'
-                        : 'Enter to send is OFF (Enter = new line, Ctrl+Enter = send) • Click to enable Enter to send'
+                        ? 'Send: Enter • New line: Shift + Enter (click to switch)'
+                        : 'Send: Ctrl + Enter • New line: Enter (click to switch)'
                     }
                   >
                     <button
@@ -579,7 +577,10 @@ export const ChatComposer = memo(
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={handleToggleEnterToSend}
                     >
-                      <Icon name="shuffle" size={13} />
+                      {!enterToSend && (
+                        <span className="bb-chat-viewport__send-mode-kbd">Ctrl +</span>
+                      )}
+                      <Icon name="cornerDownLeft" size={13} />
                     </button>
                   </Tooltip>
                 )}

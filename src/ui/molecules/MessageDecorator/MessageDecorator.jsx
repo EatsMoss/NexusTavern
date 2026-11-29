@@ -309,6 +309,15 @@ function findLastVisibleTextNode(root) {
  * Only the active trailing branch animates newly mounted words, preventing
  * earlier prose paragraphs from re-flashing when a trailing `<details>` block opens.
  */
+const STRUCTURAL_TABLE_TAGS = new Set([
+  'table',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'colgroup',
+]);
+
 function renderStreamingSanitizedHtml(sanitizedHtml = '', appendTailDots = false) {
   if (typeof document === 'undefined' || !sanitizedHtml) return null;
   const root = document.createElement('div');
@@ -331,6 +340,10 @@ function renderStreamingSanitizedHtml(sanitizedHtml = '', appendTailDots = false
     if (node.nodeType === 3) {
       const raw = node.data || '';
       if (!raw) return null;
+      const parentTag = node.parentElement?.tagName?.toLowerCase() || '';
+      if (!raw.trim() && STRUCTURAL_TABLE_TAGS.has(parentTag)) {
+        return null;
+      }
       const isTargetDotsNode = Boolean(targetDotsTextNode && node === targetDotsTextNode);
       if (isRootChild && /\n{2,}/.test(raw)) {
         const paras = raw

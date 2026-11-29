@@ -484,17 +484,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
+  gap: 2px;
+  min-width: 20px;
   height: 20px;
-  padding: 0;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  padding: 0 5px;
+  border-radius: var(--md-sys-shape-corner-xs, 6px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  font-family: var(--bb-font-mono, monospace);
+  font-size: calc(10.5px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
-  opacity: 0.72;
+  opacity: 0.78;
   transition: opacity 0.12s ease, color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.bb-chat-viewport__send-mode-kbd {
+  white-space: nowrap;
+  letter-spacing: -0.01em;
 }
 
 .bb-chat-viewport__send-mode-btn:hover {
@@ -502,11 +512,6 @@
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
   background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
   border-color: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-}
-
-.bb-chat-viewport__send-mode-btn.is-newline-mode {
-  opacity: 1;
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
 }
 
 @media (max-width: 767px) {

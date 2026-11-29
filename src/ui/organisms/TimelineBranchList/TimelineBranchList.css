@@ -24,6 +24,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 2px 4px 0;
+  min-width: 0;
 }
 
 .bb-tl-branch-list__title-info {
@@ -35,9 +37,20 @@
 
 .bb-tl-branch-list__char-name {
   font-family: var(--bb-font-heading);
-  font-size: var(--bb-title-size);
+  font-size: calc(12px * var(--bb-font-scale, 1));
   font-weight: 700;
-  color: var(--bb-ink-heading);
+  letter-spacing: 0.03em;
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-tl-branch-list__subtitle {
+  font-family: var(--bb-font-body);
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  line-height: 1.35;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

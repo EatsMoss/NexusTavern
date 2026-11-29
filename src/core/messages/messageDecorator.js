@@ -295,6 +295,39 @@ export function decorateInlineText(text = '', { allowTrailingOpenQuote = false }
   return renderInlineTreeToHtml(nodes);
 }
 
+function parseMdTableRowCells(rowLine = '') {
+  let trimmed = String(rowLine || '').trim();
+  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith('|')) trimmed = trimmed.slice(0, -1);
+  return trimmed.split('|').map((c) => c.trim());
+}
+
+function renderMdTableIfValid(paragraphText = '') {
+  const lines = String(paragraphText || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return null;
+  if (!lines[0].includes('|') || !lines[1].includes('|')) return null;
+
+  const sepCells = parseMdTableRowCells(lines[1]);
+  if (sepCells.length === 0 || !sepCells.every((cell) => /^:?-{2,}:?$/.test(cell))) {
+    return null;
+  }
+
+  const headers = parseMdTableRowCells(lines[0]);
+  if (headers.length === 0) return null;
+  const rows = lines.slice(2).map((line) => parseMdTableRowCells(line));
+  const thHtml = headers.map((h) => `<th>${decorateInlineText(h)}</th>`).join('');
+  const tbodyHtml =
+    rows.length > 0
+      ? `<tbody>${rows
+          .map((r) => `<tr>${r.map((c) => `<td>${decorateInlineText(c)}</td>`).join('')}</tr>`)
+          .join('')}</tbody>`
+      : '';
+  return `<table><thead><tr>${thHtml}</tr></thead>${tbodyHtml}</table>`;
+}
+
 /**
  * Splits a plain prose segment into paragraph chunks on blank lines (`\n\n+`),
  * converting single line breaks inside a paragraph into `<br />` and paragraph
@@ -307,6 +340,8 @@ function formatProseSegmentLines(segment = '') {
   const parts = normalized.split(/\n{2,}/);
   return parts
     .map((part, idx) => {
+      const mdTableHtml = renderMdTableIfValid(part);
+      if (mdTableHtml) return mdTableHtml;
       const nextPart = idx + 1 < parts.length ? parts[idx + 1] : '';
       const continuesSpeech =
         Boolean(nextPart) &&
@@ -566,11 +601,13 @@ export function decoratorStyles() {
   background: color-mix(in srgb, var(--md-sys-color-primary) 7%, transparent);
   font-style: italic;
 }
-.bb-decorator-hr {
+.bb-decorator-hr,
+.bb-decorator-body hr {
   border: none;
   height: 1px;
-  margin: 4px 0;
-  background: linear-gradient(90deg, transparent 0%, var(--bb-page-border-strong, var(--md-sys-color-outline)) 50%, transparent 100%);
+  width: 100%;
+  margin: 6px 0;
+  background: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
 }
 `.trim();
 }

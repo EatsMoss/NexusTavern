@@ -510,7 +510,7 @@ export function TimelineBranchList({
         <div className="bb-tl-branch-list__title-row">
           <div className="bb-tl-branch-list__title-info">
             <span className="bb-tl-branch-list__char-name">{characterName}</span>
-            <span className="bb-caption-text">
+            <span className="bb-tl-branch-list__subtitle">
               {totalTimelines} {totalTimelines === 1 ? 'timeline' : 'timelines'} ·{' '}
               {totalEndpoints} {totalEndpoints === 1 ? 'active branch' : 'active branches'}
             </span>

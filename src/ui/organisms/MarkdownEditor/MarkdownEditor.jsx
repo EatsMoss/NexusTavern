@@ -101,7 +101,7 @@ function scrollRichCaretIntoView(richEl, caretOffset, fullText = '') {
 
 function ToolBtn({ tip, isMobile, children, ...btnProps }) {
   return (
-    <Tooltip content={tip} disabled={isMobile || Boolean(btnProps.disabled)} delayMs={180}>
+    <Tooltip content={tip} disabled={isMobile || Boolean(btnProps.disabled)}>
       <button type="button" aria-label={typeof tip === 'string' ? tip : undefined} {...btnProps}>
         {children}
       </button>
@@ -626,7 +626,6 @@ export function MarkdownEditor({
               <Tooltip
                 content="Headings (H1 / H2 / H3)"
                 disabled={isMobile || headingOpen}
-                delayMs={180}
               >
                 <button
                   ref={headingBtnRef}
@@ -745,7 +744,7 @@ export function MarkdownEditor({
               >
                 <Icon name="image" size={14} />
               </ToolBtn>
-              <Tooltip content="Insert Emoji" disabled={isMobile || emojiOpen} delayMs={180}>
+              <Tooltip content="Insert Emoji" disabled={isMobile || emojiOpen}>
                 <button
                   ref={emojiBtnRef}
                   type="button"

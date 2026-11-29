@@ -23,7 +23,7 @@ export function Tooltip({
   mono = false,
   rich = false,
   offset = 7,
-  delayMs = 80,
+  delayMs = 800,
   disabled = false,
   toggleOnTap = false,
   className = '',

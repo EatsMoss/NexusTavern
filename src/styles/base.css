@@ -76,6 +76,13 @@ body,
   display: none;
 }
 
+.bb-caption-text {
+  font-family: var(--bb-font-body);
+  font-size: var(--bb-caption-size);
+  line-height: 1.4;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+}
+
 @keyframes bb-bs-scrim-in {
   from {
     opacity: 0;

@@ -485,6 +485,9 @@ const ICON_PATHS = {
   cleanBranches: (
     <path d="M16 4h-2V2h-4v2H8c-.55 0-1 .45-1 1v3h10V5c0-.55-.45-1-1-1zm3 6H5l-1.8 9.8C3.07 20.47 3.59 21 4.27 21h15.46c.68 0 1.2-.53 1.07-1.2L19 10zm-8.5 8H9l.5-5h1.5l-.5 5zm4.5 0h-1.5l-.5-5h1.5l.5 5z" />
   ),
+  cornerDownLeft: (
+    <path d="M19 7v4H5.83l3.58-3.59L8 6l-6 6 6 6 1.41-1.41L5.83 13H21V7h-2z" />
+  ),
 };
 
 export function Icon({ name, size = 18, className = '', style }) {

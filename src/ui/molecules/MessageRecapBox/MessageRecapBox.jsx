@@ -163,7 +163,7 @@ export function MessageRecapBox({
 
         <div className="bb-recap-box__actions">
           {effectiveOpen && canEdit && !isEditing && (
-            <Tooltip content="Quick-edit scene recap" placement="top" delayMs={80}>
+            <Tooltip content="Quick-edit scene recap" placement="top">
               <Button
                 variant="b2"
                 size="sm"
