@@ -1,16 +1,15 @@
 import React from 'react';
 import { BrandLogo } from '../../atoms/BrandLogo/BrandLogo.jsx';
-import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import './SplashScreen.css';
 
-export const APP_VERSION = '0.5.1-beta';
+export const APP_VERSION = '0.6.0-beta';
 
 /**
  * Lightweight frameless M3 Splash Screen for NexusTavern.
- * Zero WebGL shaders and zero external assets: uses ambient theme colors,
- * soft shadows, inline vector mark, boot stage copy, accent M3 progress bar,
- * and version badge underneath the steps.
+ * Uses ambient M3 theme colors, a 2x (`116px`) inline vector emblem that fills
+ * bottom-to-top with celestial shimmer light (replacing any linear progress bar),
+ * boot stage copy, and the tonal version badge underneath.
  */
 export function SplashScreen({
   open = true,
@@ -20,7 +19,7 @@ export function SplashScreen({
   statusText = '',
   stepLabel = '',
   versionBadge = APP_VERSION,
-  progress = null, // number 0..100 or null for indeterminate
+  progress = null, // number 0..100 or null for indeterminate celestial wave
   lowGpu = false,
   actions = null,
   onBackdropClick,
@@ -29,6 +28,7 @@ export function SplashScreen({
   if (!open && !exiting) return null;
 
   const isDeterminate = typeof progress === 'number' && Number.isFinite(progress);
+  const effectiveProgress = exiting ? 100 : isDeterminate ? progress : null;
 
   return (
     <div
@@ -42,7 +42,7 @@ export function SplashScreen({
         .join(' ')}
       role="status"
       aria-live="polite"
-      aria-label={title}
+      aria-label={stepLabel ? `${title} — ${stepLabel}` : title}
       onClick={onBackdropClick}
     >
       <div
@@ -50,8 +50,11 @@ export function SplashScreen({
         onClick={onBackdropClick ? (e) => e.stopPropagation() : undefined}
       >
         <BrandLogo
-          size={58}
-          pulse={!lowGpu}
+          size={145}
+          shimmerFill
+          progress={effectiveProgress}
+          initialProgress={inline ? null : 6}
+          lowGpu={lowGpu}
           title={title}
           className="bb-splash-screen__logo"
         />
@@ -61,21 +64,16 @@ export function SplashScreen({
           {statusText && <p className="bb-splash-screen__subtitle">{statusText}</p>}
         </div>
 
-        <div className="bb-splash-screen__progress-box">
-          <ProgressIndicator
-            variant="linear"
-            size="md"
-            tone="primary"
-            value={isDeterminate ? progress : null}
-            ariaLabel={stepLabel || 'Loading NexusTavern'}
-          />
-          {stepLabel && <div className="bb-splash-screen__step-meta">{stepLabel}</div>}
-          {versionBadge && (
-            <Badge variant="tonal" size="sm" mono className="bb-splash-screen__version">
-              {versionBadge}
-            </Badge>
-          )}
-        </div>
+        {(stepLabel || versionBadge) && (
+          <div className="bb-splash-screen__meta-box">
+            {stepLabel && <div className="bb-splash-screen__step-meta">{stepLabel}</div>}
+            {versionBadge && (
+              <Badge variant="tonal" size="sm" mono className="bb-splash-screen__version">
+                {versionBadge}
+              </Badge>
+            )}
+          </div>
+        )}
 
         {actions && <div className="bb-splash-screen__actions">{actions}</div>}
       </div>

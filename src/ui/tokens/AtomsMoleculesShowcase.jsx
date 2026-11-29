@@ -1590,6 +1590,60 @@ export function AtomsMoleculesShowcase() {
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'center',
+              justifyContent: 'space-around',
+              gap: 24,
+              padding: '20px 18px',
+              borderRadius: 'var(--md-sys-shape-corner-lg, 20px)',
+              background:
+                'radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--md-sys-color-primary) 15%, var(--md-sys-color-background)) 0%, var(--md-sys-color-background) 68%)',
+              border: '1px solid var(--md-sys-color-outline-variant)',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <BrandLogo size={145} shimmerFill progress={demoProgress} />
+              <span
+                style={{
+                  fontFamily: 'var(--bb-font-mono)',
+                  fontSize: 'var(--bb-caption-size, 11px)',
+                  color: 'var(--md-sys-color-on-surface-muted)',
+                }}
+              >
+                {`Determinate Vessel (${demoProgress}%) · 145px`}
+              </span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {[0, 35, 68, 100].map((pct) => (
+                  <Button
+                    key={pct}
+                    variant="b4"
+                    size="xs"
+                    emphasis={demoProgress === pct ? 'tonal' : 'outlined'}
+                    onClick={() => setDemoProgress(pct)}
+                  >
+                    {`${pct}%`}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <BrandLogo size={145} shimmerFill />
+              <span
+                style={{
+                  fontFamily: 'var(--bb-font-mono)',
+                  fontSize: 'var(--bb-caption-size, 11px)',
+                  color: 'var(--md-sys-color-on-surface-muted)',
+                }}
+              >
+                Indeterminate Celestial Wave · 145px
+              </span>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
               gap: 18,
               padding: '10px 14px',
               borderRadius: 'var(--bb-control-radius, 8px)',
@@ -1678,7 +1732,7 @@ export function AtomsMoleculesShowcase() {
             <Badge variant="saved" size="xs" mono>-4.6k tok</Badge>
             <Badge variant="warning" size="xs">Slow</Badge>
             <Badge variant="danger" size="xs" mono>+2 new</Badge>
-            <Badge variant="tonal" mono>0.5.1-beta</Badge>
+            <Badge variant="tonal" mono>0.6.0-beta</Badge>
             <Badge variant="neutral">Neutral Pill</Badge>
             <Badge variant="outlined" icon="tags">Outlined</Badge>
             <Badge variant="danger" icon="trash">Danger</Badge>
@@ -1687,6 +1741,7 @@ export function AtomsMoleculesShowcase() {
 
           <SplashScreen
             inline
+            progress={demoProgress}
             stepLabel="Stage 2 / 3 · Loading scenarios & personas"
           />
         </div>

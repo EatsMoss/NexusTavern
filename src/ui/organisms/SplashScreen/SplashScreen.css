@@ -1,6 +1,6 @@
 /* ==========================================================================
-   NEXUSTAVERN UI — LIGHTWEIGHT PURE M3 SPLASH SCREEN (ZERO WEBGL / ZERO ASSETS)
-   Frameless ambient backdrop, soft shadows, vector mark & accent M3 progress
+   NEXUSTAVERN UI — LIGHTWEIGHT PURE M3 CELESTIAL SPLASH SCREEN
+   Frameless ambient backdrop, 145px (+25%) shimmer-filling vessel logo & M3 metadata
    ========================================================================== */
 
 .bb-splash-screen {
@@ -10,17 +10,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 30px;
   background:
     radial-gradient(
-      circle at 50% 42%,
-      color-mix(in srgb, var(--md-sys-color-primary) 14%, var(--md-sys-color-background)) 0%,
-      var(--md-sys-color-background) 62%
+      circle at 50% 40%,
+      color-mix(in srgb, var(--md-sys-color-primary) 16%, var(--md-sys-color-background)) 0%,
+      var(--md-sys-color-background) 66%
     );
   color: var(--md-sys-color-on-surface);
   transition:
-    opacity 280ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
-    visibility 280ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+    opacity 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
+    visibility 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .bb-splash-screen--exiting {
@@ -33,48 +33,40 @@
   position: relative;
   inset: auto;
   z-index: 2;
-  min-height: 280px;
+  min-height: 400px;
   border-radius: var(--md-sys-shape-corner-lg, 20px);
   border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .bb-splash-screen__center {
-  width: min(380px, 100%);
+  width: min(475px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 16px;
+  gap: 22.5px;
 }
 
 .bb-splash-screen__logo {
-  color: var(--md-sys-color-on-surface);
-  filter:
-    drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45))
-    drop-shadow(0 0 26px color-mix(in srgb, var(--md-sys-color-primary) 34%, transparent));
-}
-
-[data-theme='light'] .bb-splash-screen__logo {
-  filter:
-    drop-shadow(0 4px 12px rgba(24, 22, 34, 0.12))
-    drop-shadow(0 0 22px color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent));
+  margin-bottom: 2.5px;
 }
 
 .bb-splash-screen__titles {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
 .bb-splash-screen__title {
   font-family: var(--bb-font-heading);
-  font-size: var(--bb-display-size, 24px);
+  font-size: calc(var(--bb-display-size, 24px) * 1.25);
   font-weight: 700;
+  line-height: 1.2;
   letter-spacing: 0.03em;
   color: var(--md-sys-color-on-surface);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.32);
 }
 
 [data-theme='light'] .bb-splash-screen__title {
@@ -83,37 +75,38 @@
 
 .bb-splash-screen__subtitle {
   font-family: var(--bb-font-body);
-  font-size: var(--bb-label-size, 12px);
+  font-size: calc(var(--bb-label-size, 12px) * 1.25);
   color: var(--md-sys-color-on-surface-variant);
-  max-width: 330px;
+  max-width: 412px;
   line-height: 1.45;
-  min-height: 18px;
+  min-height: 22px;
 }
 
-.bb-splash-screen__progress-box {
-  width: 100%;
-  max-width: 248px;
+.bb-splash-screen__meta-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  margin-top: 2px;
+  gap: 10px;
 }
 
 .bb-splash-screen__step-meta {
   font-family: var(--bb-font-mono);
-  font-size: var(--bb-caption-size, 11px);
+  font-size: calc(var(--bb-caption-size, 11px) * 1.25);
+  line-height: 1.35;
   letter-spacing: 0.04em;
   color: var(--md-sys-color-on-surface-muted);
 }
 
-.bb-splash-screen__version {
-  margin-top: 2px;
+.bb-splash-screen__version.bb-m3-badge {
+  height: 28px;
+  padding: 0 13px;
+  font-size: calc(var(--bb-caption-size, 11px) * 1.25);
+  margin-top: 2.5px;
 }
 
 .bb-splash-screen__actions {
-  margin-top: 6px;
+  margin-top: 8px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }

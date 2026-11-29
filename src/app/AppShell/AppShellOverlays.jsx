@@ -62,6 +62,7 @@ export function AppShellOverlays({
     markOnboardingDismissed,
   } = boot;
   const bootStageStepLabel = bootStage.stepLabel;
+  const bootStageProgress = bootStage.progress;
   const onOpenCreatePersonaModal = personasWs.handleOpenCreatePersonaModal;
   const {
     apiModalOpen,
@@ -639,6 +640,7 @@ export function AppShellOverlays({
         open={bootSplashOpen}
         exiting={bootSplashExiting}
         stepLabel={bootStageStepLabel}
+        progress={bootStageProgress}
         lowGpu={lowGpu}
       />
     </>

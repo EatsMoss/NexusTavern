@@ -39,8 +39,35 @@ export function useSessionBoot({
   const [bootStage, setBootStage] = useState({
     statusText: 'Restoring encrypted session & workspace...',
     stepLabel: 'Stage 1 / 3 · Connecting to server',
+    progress: 34,
   });
   const bootCompletedRef = useRef(false);
+  const bootMountedAtRef = useRef(
+    typeof performance !== 'undefined' ? performance.now() : Date.now(),
+  );
+  const bootTimersRef = useRef([]);
+
+  const scheduleBootVisualStep = useCallback((minElapsedMs, fn) => {
+    const isReducedOrLowGpu =
+      typeof document !== 'undefined' &&
+      (document.documentElement.getAttribute('data-gpu-mode') === 'low' ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+    if (isReducedOrLowGpu) {
+      fn();
+      return;
+    }
+
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const elapsed = now - bootMountedAtRef.current;
+    const waitMs = Math.max(0, Math.round(minElapsedMs - elapsed));
+    if (waitMs === 0) {
+      fn();
+      return;
+    }
+    const timer = setTimeout(fn, waitMs);
+    bootTimersRef.current.push(timer);
+  }, []);
 
   // First-run onboarding modal state
   const [welcomeModalOpen, setWelcomeModalOpen] = useState(false);
@@ -116,15 +143,34 @@ export function useSessionBoot({
     };
   }, [flushPendingSessionPatch]);
 
+  useEffect(
+    () => () => {
+      for (const t of bootTimersRef.current) {
+        clearTimeout(t);
+      }
+      bootTimersRef.current = [];
+    },
+    [],
+  );
+
   const finishBootSplash = useCallback(() => {
     if (bootCompletedRef.current) return;
     bootCompletedRef.current = true;
-    setBootSplashExiting(true);
-    setTimeout(() => {
-      setBootSplashOpen(false);
-      setBootSplashExiting(false);
-    }, 340);
-  }, []);
+
+    // Ensure the vessel visibly fills through Stage 1 -> 2 -> 3 -> 100% even on
+    // sub-50ms localhost SSD boots, while adding 0ms overhead on slower loads.
+    scheduleBootVisualStep(960, () => {
+      setBootStage((prev) => ({ ...prev, progress: 100 }));
+      scheduleBootVisualStep(1420, () => {
+        setBootSplashExiting(true);
+        const exitTimer = setTimeout(() => {
+          setBootSplashOpen(false);
+          setBootSplashExiting(false);
+        }, 340);
+        bootTimersRef.current.push(exitTimer);
+      });
+    });
+  }, [scheduleBootVisualStep]);
 
   // Dismiss the static #bb-early-splash from index.html synchronously once React SplashScreen mounts
   useLayoutEffect(() => {
@@ -277,9 +323,16 @@ export function useSessionBoot({
       }
 
       uiBootHydratedRef.current = true;
-      setBootStage({
-        statusText: 'Loading scenarios, personas & presets...',
-        stepLabel: 'Stage 2 / 3 · Reading SillyTavern library',
+      scheduleBootVisualStep(340, () => {
+        setBootStage((prev) =>
+          prev.progress >= 100
+            ? prev
+            : {
+                statusText: 'Loading scenarios, personas & presets...',
+                stepLabel: 'Stage 2 / 3 · Reading SillyTavern library',
+                progress: 66,
+              },
+        );
       });
 
       const loader = loadCardsAndPersonasRef?.current;
@@ -296,9 +349,16 @@ export function useSessionBoot({
             setWelcomeModalOpen(true);
           }
         } else {
-          setBootStage({
-            statusText: 'Opening active timeline...',
-            stepLabel: 'Stage 3 / 3 · Restoring last conversation',
+          scheduleBootVisualStep(660, () => {
+            setBootStage((prev) =>
+              prev.progress >= 100
+                ? prev
+                : {
+                    statusText: 'Opening active timeline...',
+                    stepLabel: 'Stage 3 / 3 · Restoring last conversation',
+                    progress: 88,
+                  },
+            );
           });
         }
         return bootCardsInfo;
@@ -308,7 +368,13 @@ export function useSessionBoot({
     return () => {
       cancelled = true;
     };
-  }, [ensureSessionPromise, loadCardsAndPersonasRef, queueSessionPatch, finishBootSplash]);
+  }, [
+    ensureSessionPromise,
+    loadCardsAndPersonasRef,
+    queueSessionPatch,
+    finishBootSplash,
+    scheduleBootVisualStep,
+  ]);
 
   /**
    * Consumes the one-time boot card pointer outside state updaters so React StrictMode

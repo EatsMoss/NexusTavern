@@ -4,6 +4,13 @@ export {
   BrandLogo,
   BRAND_LOGO_PATH_D,
 } from './atoms/BrandLogo/BrandLogo.jsx';
+export {
+  BRAND_LOGO_VIEWBOX_SIZE,
+  BRAND_LOGO_GLYPH_TOP_Y,
+  BRAND_LOGO_GLYPH_BOTTOM_Y,
+  normalizeLogoFillProgress,
+  computeVesselFillGeometry,
+} from './atoms/BrandLogo/brandLogoFillMath.js';
 export { BranchSplitVisual } from './atoms/BranchSplitVisual/BranchSplitVisual.jsx';
 export { TimelineEnterVisual } from './atoms/TimelineEnterVisual/TimelineEnterVisual.jsx';
 export { ProgressIndicator } from './atoms/ProgressIndicator/ProgressIndicator.jsx';

@@ -1,4 +1,12 @@
-import React from 'react';
+import React, { useId, useState, useEffect, useRef } from 'react';
+import {
+  BRAND_LOGO_VIEWBOX_SIZE,
+  BRAND_LOGO_GLYPH_TOP_Y,
+  BRAND_LOGO_GLYPH_BOTTOM_Y,
+  normalizeLogoFillProgress,
+  computeVesselFillGeometry,
+  stepSmoothLogoProgress,
+} from './brandLogoFillMath.js';
 import './BrandLogo.css';
 
 export const BRAND_LOGO_PATH_D =
@@ -29,21 +37,254 @@ export const BRAND_LOGO_PATH_D =
   '-908 997 -1043 538 -137 1090 47 1533 510 215 224 367 462 489 765 l44 108 6 ' +
   '-998 c5 -965 6 -1002 26 -1089z';
 
+const SPARK_STAR_PATH_D =
+  'M0 -22 C2.5 -6 6 -2.5 22 0 C6 2.5 2.5 6 0 22 C-2.5 6 -6 2.5 -22 0 C-6 -2.5 -2.5 -6 0 -22 Z';
+
+const VESSEL_SPARKS = [
+  { x: 236, yOffset: -8, scale: 0.72, cls: 'bb-brand-logo__spark--1' },
+  { x: 363, yOffset: -18, scale: 1.05, cls: 'bb-brand-logo__spark--2' },
+  { x: 492, yOffset: -6, scale: 0.68, cls: 'bb-brand-logo__spark--3' },
+  { x: 308, yOffset: 24, scale: 0.54, cls: 'bb-brand-logo__spark--4' },
+  { x: 432, yOffset: 30, scale: 0.58, cls: 'bb-brand-logo__spark--5' },
+];
+
+function renderShimmerDefs({ glyphMaskId, waveMaskId, waveCrestD, startBaseY, vessel, fillGradId, crestGradId, sheenGradId }) {
+  return (
+    <defs>
+      <mask id={glyphMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="726" height="726">
+        <rect x="0" y="0" width="726" height="726" fill="#000000" />
+        <path
+          d={BRAND_LOGO_PATH_D}
+          transform="translate(0,726) scale(0.1,-0.1)"
+          fill="#ffffff"
+        />
+      </mask>
+
+      <mask id={waveMaskId} maskUnits="userSpaceOnUse" x="0" y="0" width="726" height="726">
+        <rect x="0" y="0" width="726" height="726" fill="#000000" />
+        <g transform={`translate(0, ${vessel.translateY})`}>
+          <path
+            className="bb-brand-logo__vessel-wave"
+            d={`${waveCrestD} L 1080 ${startBaseY + 760} L -360 ${startBaseY + 760} Z`}
+            fill="#ffffff"
+          />
+        </g>
+      </mask>
+
+      <linearGradient
+        id={fillGradId}
+        gradientUnits="userSpaceOnUse"
+        x1="0"
+        y1={String(BRAND_LOGO_GLYPH_BOTTOM_Y)}
+        x2="0"
+        y2={String(BRAND_LOGO_GLYPH_TOP_Y)}
+      >
+        <stop offset="0%" stopColor="var(--bb-logo-fill-deep)" />
+        <stop offset="52%" stopColor="var(--bb-logo-fill-mid)" />
+        <stop offset="88%" stopColor="var(--bb-logo-fill-bright)" />
+        <stop offset="100%" stopColor="#ffffff" />
+      </linearGradient>
+
+      <linearGradient id={crestGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
+        <stop offset="38%" stopColor="var(--bb-logo-fill-bright)" stopOpacity="0.62" />
+        <stop offset="100%" stopColor="var(--bb-logo-fill-mid)" stopOpacity="0" />
+      </linearGradient>
+
+      <linearGradient id={sheenGradId} x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+        <stop offset="40%" stopColor="#ffffff" stopOpacity="0.08" />
+        <stop offset="50%" stopColor="#ffffff" stopOpacity="0.52" />
+        <stop offset="60%" stopColor="#ffffff" stopOpacity="0.08" />
+        <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+      </linearGradient>
+    </defs>
+  );
+}
+
+function renderShimmerVessel({ uid, vessel, lowGpu }) {
+  const startBaseY = BRAND_LOGO_GLYPH_BOTTOM_Y + 8;
+  const glyphMaskId = `bb-logo-glyph-mask-${uid}`;
+  const waveMaskId = `bb-logo-wave-mask-${uid}`;
+  const fillGradId = `bb-logo-vessel-grad-${uid}`;
+  const crestGradId = `bb-logo-crest-grad-${uid}`;
+  const sheenGradId = `bb-logo-sheen-grad-${uid}`;
+  // Exactly 4 wave periods of 360 units (-360 .. 1080 = 1440 total width)
+  const waveCrestD = `M -360 ${startBaseY} Q -270 ${startBaseY - 18}, -180 ${startBaseY} T 0 ${startBaseY} T 180 ${startBaseY} T 360 ${startBaseY} T 540 ${startBaseY} T 720 ${startBaseY} T 900 ${startBaseY} T 1080 ${startBaseY}`;
+
+  return (
+    <>
+      {renderShimmerDefs({
+        glyphMaskId,
+        waveMaskId,
+        waveCrestD,
+        startBaseY,
+        vessel,
+        fillGradId,
+        crestGradId,
+        sheenGradId,
+      })}
+
+      <path
+        d={BRAND_LOGO_PATH_D}
+        transform="translate(0,726) scale(0.1,-0.1)"
+        className="bb-brand-logo__vessel-track"
+      />
+
+      <g mask={`url(#${glyphMaskId})`}>
+        <g mask={`url(#${waveMaskId})`}>
+          <rect x="0" y="0" width="726" height="726" fill={`url(#${fillGradId})`} />
+
+          {!lowGpu && (
+            <rect
+              className="bb-brand-logo__vessel-sheen"
+              x="-240"
+              y="60"
+              width="1206"
+              height="620"
+              fill={`url(#${sheenGradId})`}
+            />
+          )}
+
+          <g transform={`translate(0, ${vessel.translateY})`} opacity={vessel.meniscusOpacity}>
+            <rect
+              x="60"
+              y={startBaseY - 22}
+              width="606"
+              height="96"
+              fill={`url(#${crestGradId})`}
+            />
+          </g>
+        </g>
+
+        <g transform={`translate(0, ${vessel.translateY})`} opacity={vessel.meniscusOpacity}>
+          <path className="bb-brand-logo__vessel-crest-line" d={waveCrestD} fill="none" />
+          {!lowGpu &&
+            VESSEL_SPARKS.map((sp, idx) => (
+              <g
+                key={idx}
+                transform={`translate(${sp.x}, ${startBaseY + sp.yOffset}) scale(${sp.scale})`}
+              >
+                <path d={SPARK_STAR_PATH_D} className={`bb-brand-logo__spark ${sp.cls}`} />
+              </g>
+            ))}
+        </g>
+
+        {!lowGpu && (
+          <rect
+            className="bb-brand-logo__vessel-gleam"
+            x="-240"
+            y="60"
+            width="1206"
+            height="620"
+            fill={`url(#${sheenGradId})`}
+          />
+        )}
+      </g>
+    </>
+  );
+}
+
+function useAnimatedVesselPercent({ shimmerFill, progress, initialProgress, lowGpu }) {
+  const norm = normalizeLogoFillProgress(progress);
+  const [displayPct, setDisplayPct] = useState(() => {
+    if (!shimmerFill) return 0;
+    if (typeof initialProgress === 'number' && Number.isFinite(initialProgress)) {
+      return Math.min(100, Math.max(0, initialProgress));
+    }
+    return norm.mode === 'determinate' ? norm.percent : 18;
+  });
+
+  const pctRef = useRef(displayPct);
+  pctRef.current = displayPct;
+
+  useEffect(() => {
+    if (!shimmerFill) return undefined;
+
+    if (norm.mode === 'indeterminate') {
+      if (lowGpu) {
+        setDisplayPct(62);
+        return undefined;
+      }
+      let rafId = 0;
+      const startMs = performance.now();
+      const CYCLE_MS = 2700;
+      const tick = (now) => {
+        const phase = ((now - startMs) % CYCLE_MS) / CYCLE_MS;
+        let nextPct;
+        if (phase < 0.72) {
+          const t = phase / 0.72;
+          const eased = 1 - (1 - t) * (1 - t) * (1 - t);
+          nextPct = eased * 100;
+        } else if (phase < 0.88) {
+          nextPct = 100;
+        } else {
+          const t = (phase - 0.88) / 0.12;
+          nextPct = (1 - t) * 100;
+        }
+        setDisplayPct(nextPct);
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    const target = norm.percent;
+    if (lowGpu || Math.abs(pctRef.current - target) <= 0.15) {
+      if (pctRef.current !== target) {
+        setDisplayPct(target);
+      }
+      return undefined;
+    }
+
+    let rafId = 0;
+    let lastMs = performance.now();
+    const tick = (now) => {
+      const dt = now - lastMs;
+      lastMs = now;
+      const next = stepSmoothLogoProgress(pctRef.current, target, dt);
+      pctRef.current = next;
+      setDisplayPct(next);
+      if (Math.abs(next - target) > 0.15) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [shimmerFill, norm.mode, norm.percent, lowGpu]);
+
+  return displayPct;
+}
+
 /**
  * NexusTavern vector mark (`src/assets/logo.svg`) rendered inline so it paints
  * on frame 0 without network wait and adapts cleanly to M3 theme tokens.
+ * Supports `shimmerFill` celestial bottom-to-top vessel loading mode.
  */
 export function BrandLogo({
   size = 48,
   badge = false,
   tone = 'on-surface', // 'on-surface' | 'primary'
   pulse = false,
+  shimmerFill = false,
+  progress = null, // number 0..100 or null for indeterminate wave
+  initialProgress = null, // optional starting % for smooth boot climb
+  lowGpu = false,
   className = '',
   style,
   title = 'NexusTavern',
 }) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const outerSize = badge ? Math.round(size * 1.42) : size;
   const padding = badge ? Math.round((outerSize - size) / 2) : 0;
+
+  const animatedPct = useAnimatedVesselPercent({
+    shimmerFill,
+    progress,
+    initialProgress,
+    lowGpu,
+  });
+  const vessel = shimmerFill ? computeVesselFillGeometry(animatedPct) : null;
 
   return (
     <span
@@ -51,7 +292,10 @@ export function BrandLogo({
         'bb-brand-logo',
         badge ? 'bb-brand-logo--badge' : '',
         tone === 'primary' ? 'bb-brand-logo--primary' : '',
-        pulse ? 'bb-brand-logo--pulse' : '',
+        pulse && !shimmerFill ? 'bb-brand-logo--pulse' : '',
+        shimmerFill ? 'bb-brand-logo--shimmer-fill' : '',
+        shimmerFill && vessel?.isComplete ? 'bb-brand-logo--complete' : '',
+        lowGpu ? 'bb-brand-logo--low-gpu' : '',
         className,
       ]
         .filter(Boolean)
@@ -66,14 +310,18 @@ export function BrandLogo({
       aria-label={title}
     >
       <svg
-        viewBox="0 0 726 726"
+        viewBox={`0 0 ${BRAND_LOGO_VIEWBOX_SIZE} ${BRAND_LOGO_VIEWBOX_SIZE}`}
         preserveAspectRatio="xMidYMid meet"
         className="bb-brand-logo__svg"
         aria-hidden="true"
       >
-        <g transform="translate(0,726) scale(0.1,-0.1)" fill="currentColor" stroke="none">
-          <path d={BRAND_LOGO_PATH_D} />
-        </g>
+        {shimmerFill ? (
+          renderShimmerVessel({ uid, vessel, lowGpu })
+        ) : (
+          <g transform="translate(0,726) scale(0.1,-0.1)" fill="currentColor" stroke="none">
+            <path d={BRAND_LOGO_PATH_D} />
+          </g>
+        )}
       </svg>
     </span>
   );

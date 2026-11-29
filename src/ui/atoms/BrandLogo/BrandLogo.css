@@ -12,6 +12,7 @@
   width: 100%;
   height: 100%;
   display: block;
+  overflow: visible;
 }
 
 .bb-brand-logo--badge {
@@ -42,12 +43,212 @@
   }
 }
 
-[data-gpu-mode='low'] .bb-brand-logo--pulse .bb-brand-logo__svg {
+/* ==========================================================================
+   CELESTIAL SHIMMER VESSEL FILL (M3 + GENSHIN ELEMENTAL CHARGE AESTHETIC)
+   ========================================================================== */
+
+.bb-brand-logo--shimmer-fill {
+  --bb-logo-track-fill: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 9%,
+    var(--md-sys-color-surface-container-highest)
+  );
+  --bb-logo-track-stroke: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 32%,
+    var(--md-sys-color-outline-variant)
+  );
+  --bb-logo-fill-deep: var(--md-sys-color-primary, #6575b3);
+  --bb-logo-fill-mid: var(--md-sys-color-tertiary, #8294c4);
+  --bb-logo-fill-bright: var(--md-sys-color-on-primary-container, #dce2ff);
+  filter:
+    drop-shadow(0 8px 22px rgba(0, 0, 0, 0.46))
+    drop-shadow(0 0 30px color-mix(in srgb, var(--md-sys-color-primary) 42%, transparent));
+  transition: filter 360ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+[data-theme='light'] .bb-brand-logo--shimmer-fill {
+  --bb-logo-track-fill: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 12%,
+    var(--md-sys-color-surface-container-highest)
+  );
+  --bb-logo-track-stroke: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 36%,
+    var(--md-sys-color-outline-variant)
+  );
+  --bb-logo-fill-deep: var(--md-sys-color-primary, #5262a1);
+  --bb-logo-fill-mid: var(--md-sys-color-tertiary, #4c669e);
+  --bb-logo-fill-bright: var(--bb-shader-pearl-a, #95a4e0);
+  filter:
+    drop-shadow(0 6px 18px rgba(24, 26, 48, 0.14))
+    drop-shadow(0 0 26px color-mix(in srgb, var(--md-sys-color-primary) 32%, transparent));
+}
+
+.bb-brand-logo--shimmer-fill.bb-brand-logo--complete {
+  filter:
+    drop-shadow(0 8px 24px rgba(0, 0, 0, 0.42))
+    drop-shadow(0 0 42px color-mix(in srgb, var(--md-sys-color-primary) 64%, transparent))
+    drop-shadow(0 0 16px color-mix(in srgb, var(--md-sys-color-on-surface) 34%, transparent));
+}
+
+[data-theme='light'] .bb-brand-logo--shimmer-fill.bb-brand-logo--complete {
+  filter:
+    drop-shadow(0 6px 18px rgba(24, 26, 48, 0.16))
+    drop-shadow(0 0 34px color-mix(in srgb, var(--md-sys-color-primary) 48%, transparent));
+}
+
+.bb-brand-logo__vessel-track {
+  fill: var(--bb-logo-track-fill);
+  stroke: var(--bb-logo-track-stroke);
+  stroke-width: 75;
+  stroke-linejoin: round;
+}
+
+.bb-brand-logo__vessel-wave,
+.bb-brand-logo__vessel-crest-line {
+  transform-box: fill-box;
+  animation: bb-brand-logo-wave-drift 2.4s linear infinite;
+}
+
+.bb-brand-logo__vessel-crest-line {
+  stroke: #ffffff;
+  stroke-width: 8.5;
+  stroke-linecap: round;
+  opacity: 0.94;
+}
+
+.bb-brand-logo__vessel-sheen {
+  transform-box: fill-box;
+  mix-blend-mode: screen;
+  animation: bb-brand-logo-sheen-sweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.bb-brand-logo__vessel-gleam {
+  transform-box: fill-box;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bb-brand-logo--complete .bb-brand-logo__vessel-gleam {
+  animation: bb-brand-logo-complete-gleam 2.6s cubic-bezier(0.32, 0, 0.24, 1) infinite;
+}
+
+.bb-brand-logo__spark {
+  fill: #ffffff;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.bb-brand-logo__spark--1 {
+  animation: bb-brand-logo-spark-twinkle 1.75s ease-in-out infinite;
+}
+.bb-brand-logo__spark--2 {
+  animation: bb-brand-logo-spark-twinkle 2.05s ease-in-out 0.3s infinite;
+}
+.bb-brand-logo__spark--3 {
+  animation: bb-brand-logo-spark-twinkle 1.85s ease-in-out 0.65s infinite;
+}
+.bb-brand-logo__spark--4 {
+  animation: bb-brand-logo-spark-float 2.2s ease-in-out 0.2s infinite;
+}
+.bb-brand-logo__spark--5 {
+  animation: bb-brand-logo-spark-float 2.4s ease-in-out 0.8s infinite;
+}
+
+@keyframes bb-brand-logo-wave-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-25%, 0, 0);
+  }
+}
+
+@keyframes bb-brand-logo-sheen-sweep {
+  0% {
+    transform: translate3d(-35%, 14%, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.92;
+  }
+  75% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(35%, -14%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes bb-brand-logo-complete-gleam {
+  0%,
+  16% {
+    transform: translate3d(-38%, 12%, 0);
+    opacity: 0;
+  }
+  48% {
+    opacity: 0.78;
+  }
+  84%,
+  100% {
+    transform: translate3d(38%, -12%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes bb-brand-logo-spark-twinkle {
+  0%,
+  100% {
+    transform: translate3d(0, 12%, 0) scale(0.28);
+    opacity: 0.18;
+  }
+  50% {
+    transform: translate3d(0, -28%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes bb-brand-logo-spark-float {
+  0%,
+  100% {
+    transform: translate3d(0, 20%, 0) scale(0.34);
+    opacity: 0.14;
+  }
+  55% {
+    transform: translate3d(0, -42%, 0) scale(0.98);
+    opacity: 0.9;
+  }
+}
+
+.bb-brand-logo--low-gpu .bb-brand-logo__vessel-wave,
+.bb-brand-logo--low-gpu .bb-brand-logo__vessel-crest-line,
+.bb-brand-logo--low-gpu .bb-brand-logo__vessel-sheen,
+.bb-brand-logo--low-gpu .bb-brand-logo__vessel-gleam,
+.bb-brand-logo--low-gpu .bb-brand-logo__spark,
+[data-gpu-mode='low'] .bb-brand-logo--pulse .bb-brand-logo__svg,
+[data-gpu-mode='low'] .bb-brand-logo__vessel-wave,
+[data-gpu-mode='low'] .bb-brand-logo__vessel-crest-line,
+[data-gpu-mode='low'] .bb-brand-logo__vessel-sheen,
+[data-gpu-mode='low'] .bb-brand-logo__vessel-gleam,
+[data-gpu-mode='low'] .bb-brand-logo__spark {
   animation: none;
 }
 
+.bb-brand-logo--low-gpu .bb-brand-logo__spark,
+[data-gpu-mode='low'] .bb-brand-logo__spark {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .bb-brand-logo--pulse .bb-brand-logo__svg {
+  .bb-brand-logo--pulse .bb-brand-logo__svg,
+  .bb-brand-logo__vessel-wave,
+  .bb-brand-logo__vessel-crest-line,
+  .bb-brand-logo__vessel-sheen,
+  .bb-brand-logo__vessel-gleam,
+  .bb-brand-logo__spark {
     animation: none;
   }
 }

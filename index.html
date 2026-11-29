@@ -56,22 +56,22 @@
     </script>
     <style id="bb-early-splash-style">
       html,body{margin:0;padding:0;height:100%;overflow:hidden;background-color:var(--md-sys-color-background,#111115);color:var(--md-sys-color-on-surface,#ececf4);}
-      #bb-early-splash{position:fixed;inset:0;z-index:1300;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 14%,var(--md-sys-color-background,#111115)) 0%,var(--md-sys-color-background,#111115) 62%);color:var(--md-sys-color-on-surface,#ececf4);font-family:var(--bb-font-body,'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);}
-      .bb-early-splash__center{width:min(380px,100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;}
-      .bb-early-splash__logo{width:58px;height:58px;display:block;color:var(--md-sys-color-on-surface,#ececf4);filter:drop-shadow(0 6px 18px rgba(0,0,0,.45)) drop-shadow(0 0 26px color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 34%,transparent));animation:bb-early-logo-breathe 2.8s cubic-bezier(0.2,0,0,1) infinite;}
-      [data-theme='light'] .bb-early-splash__logo{filter:drop-shadow(0 4px 12px rgba(24,22,34,.12)) drop-shadow(0 0 22px color-mix(in srgb,var(--md-sys-color-primary,#4e5d94) 24%,transparent));}
-      [data-gpu-mode='low'] .bb-early-splash__logo{animation:none;}
-      .bb-early-splash__title{font-family:var(--bb-font-heading,'PT Serif',Georgia,'Times New Roman',serif);font-size:24px;font-weight:700;letter-spacing:.03em;color:var(--md-sys-color-on-surface,#ececf4);margin:0;text-shadow:0 2px 10px rgba(0,0,0,.32);}
+      #bb-early-splash{position:fixed;inset:0;z-index:1300;display:flex;align-items:center;justify-content:center;padding:30px;box-sizing:border-box;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 16%,var(--md-sys-color-background,#111115)) 0%,var(--md-sys-color-background,#111115) 66%);color:var(--md-sys-color-on-surface,#ececf4);font-family:var(--bb-font-body,'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif);}
+      .bb-early-splash__center{width:min(475px,100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:22.5px;}
+      .bb-early-splash__logo{width:145px;height:145px;display:block;margin-bottom:2.5px;overflow:visible;--bb-logo-track-fill:color-mix(in srgb,var(--md-sys-color-on-surface,#ececf4) 9%,var(--md-sys-color-surface-container-highest,#2e2e38));--bb-logo-track-stroke:color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 32%,var(--md-sys-color-outline-variant,rgba(109,109,131,.18)));--bb-logo-fill-deep:var(--md-sys-color-primary,#6575b3);--bb-logo-fill-mid:var(--md-sys-color-tertiary,#8294c4);--bb-logo-fill-bright:var(--md-sys-color-on-primary-container,#dce2ff);filter:drop-shadow(0 8px 22px rgba(0,0,0,.46)) drop-shadow(0 0 30px color-mix(in srgb,var(--md-sys-color-primary,#6575b3) 42%,transparent));}
+      [data-theme='light'] .bb-early-splash__logo{--bb-logo-track-fill:color-mix(in srgb,var(--md-sys-color-primary,#5262a1) 12%,var(--md-sys-color-surface-container-highest,#e6e8f6));--bb-logo-track-stroke:color-mix(in srgb,var(--md-sys-color-primary,#5262a1) 36%,var(--md-sys-color-outline-variant,rgba(124,128,162,.22)));--bb-logo-fill-deep:var(--md-sys-color-primary,#5262a1);--bb-logo-fill-mid:var(--md-sys-color-tertiary,#4c669e);--bb-logo-fill-bright:var(--bb-shader-pearl-a,#95a4e0);filter:drop-shadow(0 6px 18px rgba(24,26,48,.14)) drop-shadow(0 0 26px color-mix(in srgb,var(--md-sys-color-primary,#5262a1) 32%,transparent));}
+      .bb-early-splash__track-glyph{fill:var(--bb-logo-track-fill);stroke:var(--bb-logo-track-stroke);stroke-width:75;stroke-linejoin:round;}
+      .bb-early-splash__wave{transform-box:fill-box;animation:bb-early-wave-drift 2.4s linear infinite;}
+      .bb-early-splash__spark{fill:#ffffff;transform-box:fill-box;transform-origin:center;animation:bb-early-spark-twinkle 1.8s ease-in-out infinite;}
+      [data-gpu-mode='low'] .bb-early-splash__wave,[data-gpu-mode='low'] .bb-early-splash__spark{animation:none;}
+      [data-gpu-mode='low'] .bb-early-splash__spark{display:none;}
+      .bb-early-splash__title{font-family:var(--bb-font-heading,'PT Serif',Georgia,'Times New Roman',serif);font-size:calc(var(--bb-display-size,24px) * 1.25);font-weight:700;line-height:1.2;letter-spacing:.03em;color:var(--md-sys-color-on-surface,#ececf4);margin:0;text-shadow:0 2px 12px rgba(0,0,0,.32);}
       [data-theme='light'] .bb-early-splash__title{text-shadow:none;}
-      .bb-early-splash__progress{width:100%;max-width:248px;display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:2px;}
-      .bb-early-splash__track{position:relative;width:100%;height:4px;border-radius:9999px;background-color:color-mix(in srgb,var(--bb-accent-color,var(--md-sys-color-primary,#6575b3)) 18%,var(--bb-page-border,var(--md-sys-color-surface-container-highest,#2e2e38)));overflow:hidden;}
-      .bb-early-splash__bar{position:absolute;top:0;bottom:0;left:0;border-radius:inherit;background:linear-gradient(90deg,var(--bb-accent-color,var(--md-sys-color-primary,#6575b3)) 0%,var(--md-sys-color-tertiary,var(--bb-accent-bright,var(--md-sys-color-primary,#8294c4))) 100%);animation:bb-early-indeterminate-1 1.85s cubic-bezier(0.65,0.815,0.735,0.395) infinite;}
-      .bb-early-splash__bar--secondary{animation:bb-early-indeterminate-2 1.85s cubic-bezier(0.165,0.84,0.44,1) 0.85s infinite;}
-      .bb-early-splash__meta{font-family:var(--bb-font-mono,'JetBrains Mono','Consolas',monospace);font-size:11px;letter-spacing:.04em;color:var(--md-sys-color-on-surface-muted,#8a8a9e);}
-      .bb-early-splash__version{display:inline-flex;align-items:center;justify-content:center;height:22px;margin-top:2px;padding:0 10px;border-radius:9999px;border:1px solid transparent;background:var(--md-sys-color-primary-container,#2b3354);color:var(--md-sys-color-on-primary-container,#dce2ff);font-family:var(--bb-font-mono,'JetBrains Mono','Consolas',monospace);font-variant-numeric:tabular-nums;font-size:11px;font-weight:600;letter-spacing:.02em;line-height:1;box-sizing:border-box;}
-      @keyframes bb-early-logo-breathe{0%,100%{transform:scale(1);opacity:.94;}50%{transform:scale(1.035);opacity:1;}}
-      @keyframes bb-early-indeterminate-1{0%{left:-35%;right:100%;}60%,100%{left:100%;right:-90%;}}
-      @keyframes bb-early-indeterminate-2{0%{left:-200%;right:100%;}60%,100%{left:107%;right:-8%;}}
+      .bb-early-splash__meta-box{display:flex;flex-direction:column;align-items:center;gap:10px;}
+      .bb-early-splash__meta{font-family:var(--bb-font-mono,'JetBrains Mono','Consolas',monospace);font-size:calc(var(--bb-caption-size,11px) * 1.25);line-height:1.35;letter-spacing:.04em;color:var(--md-sys-color-on-surface-muted,#8a8a9e);}
+      .bb-early-splash__version{display:inline-flex;align-items:center;justify-content:center;height:28px;margin-top:2.5px;padding:0 13px;border-radius:9999px;border:1px solid transparent;background:var(--md-sys-color-primary-container,#2b3354);color:var(--md-sys-color-on-primary-container,#dce2ff);font-family:var(--bb-font-mono,'JetBrains Mono','Consolas',monospace);font-variant-numeric:tabular-nums;font-size:calc(var(--bb-caption-size,11px) * 1.25);font-weight:600;letter-spacing:.02em;line-height:1;box-sizing:border-box;}
+      @keyframes bb-early-wave-drift{0%{transform:translate3d(0,0,0);}100%{transform:translate3d(-25%,0,0);}}
+      @keyframes bb-early-spark-twinkle{0%,100%{transform:translate3d(0,12%,0) scale(.3);opacity:.2;}50%{transform:translate3d(0,-28%,0) scale(1.05);opacity:1;}}
     </style>
   </head>
   <body>
@@ -79,20 +79,39 @@
     <div id="bb-early-splash" role="status" aria-live="polite" aria-label="Loading NexusTavern">
       <div class="bb-early-splash__center">
         <svg class="bb-early-splash__logo" viewBox="0 0 726 726" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <g transform="translate(0,726) scale(0.1,-0.1)" fill="currentColor" stroke="none">
-            <path d="M2510 6192 c384 -68 603 -137 905 -287 511 -253 881 -600 1099 -1029 166 -328 217 -655 150 -968 l-17 -76 -76 26 c-86 30 -75 11 -106 185 -72 402 -383 746 -837 926 -354 139 -774 109 -1158 -84 -422 -212 -800 -651 -1016 -1180 l-33 -80 -4 1020 c-4 1101 -2 1072 -58 1220 -38 102 -102 185 -169 220 -50 26 -66 81 -33 117 17 19 38 19 623 15 569 -3 612 -5 730 -25z m3590 8 c26 -26 25 -66 -2 -90 -13 -11 -47 -41 -76 -67 -63 -55 -101 -120 -135 -229 -38 -119 -47 -238 -47 -601 0 -624 -60 -996 -227 -1408 -250 -617 -698 -1051 -1220 -1182 -97 -25 -126 -28 -283 -28 -159 0 -204 5 -302 31 -15 4 -14 13 11 86 l28 82 96 17 c310 55 559 218 777 509 115 154 197 339 243 550 20 92 21 130 26 1145 7 1150 3 1082 65 1148 53 56 51 56 559 57 454 0 468 -1 487 -20z m-2717 -1474 c37 -7 70 -16 73 -19 7 -7 -46 -167 -55 -167 -30 0 -150 -25 -206 -42 -191 -58 -342 -153 -500 -312 -247 -248 -384 -537 -425 -891 -6 -55 -10 -454 -10 -1034 0 -716 -3 -954 -12 -985 -17 -56 -74 -110 -131 -124 -65 -17 -906 -17 -942 0 -14 6 -28 21 -31 34 -12 46 0 67 65 113 75 54 121 116 150 203 49 147 52 181 61 658 9 464 14 530 59 782 56 308 131 531 263 792 258 505 663 858 1112 971 181 45 362 53 529 21z m326 -276 c39 -107 97 -267 130 -355 l58 -160 214 -78 c415 -150 520 -190 516 -193 -2 -2 -165 -63 -363 -135 -197 -72 -361 -135 -364 -139 -3 -4 -63 -170 -135 -369 -71 -198 -133 -361 -136 -361 -6 0 -26 53 -179 475 -50 137 -94 253 -99 258 -7 7 -359 140 -609 229 -62 22 -110 44 -105 48 4 5 112 45 238 90 127 45 287 102 357 127 l126 45 100 277 c55 152 115 318 133 369 19 51 36 87 40 80 4 -7 39 -101 78 -208z m2158 -2825 c42 -181 89 -265 183 -325 78 -50 93 -100 43 -140 l-28 -22 -520 5 c-536 6 -594 9 -852 52 -670 112 -1314 460 -1695 914 -283 338 -429 694 -430 1051 -1 116 17 268 37 327 3 10 25 5 82 -15 l78 -28 7 -72 c48 -474 462 -908 997 -1043 538 -137 1090 47 1533 510 215 224 367 462 489 765 l44 108 6 -998 c5 -965 6 -1002 26 -1089z" />
+          <defs>
+            <mask id="bb-early-logo-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="726" height="726">
+              <rect x="0" y="0" width="726" height="726" fill="#000000" />
+              <g fill="#ffffff" stroke="none">
+                <path id="bb-early-logo-path" transform="translate(0,726) scale(0.1,-0.1)" d="M2510 6192 c384 -68 603 -137 905 -287 511 -253 881 -600 1099 -1029 166 -328 217 -655 150 -968 l-17 -76 -76 26 c-86 30 -75 11 -106 185 -72 402 -383 746 -837 926 -354 139 -774 109 -1158 -84 -422 -212 -800 -651 -1016 -1180 l-33 -80 -4 1020 c-4 1101 -2 1072 -58 1220 -38 102 -102 185 -169 220 -50 26 -66 81 -33 117 17 19 38 19 623 15 569 -3 612 -5 730 -25z m3590 8 c26 -26 25 -66 -2 -90 -13 -11 -47 -41 -76 -67 -63 -55 -101 -120 -135 -229 -38 -119 -47 -238 -47 -601 0 -624 -60 -996 -227 -1408 -250 -617 -698 -1051 -1220 -1182 -97 -25 -126 -28 -283 -28 -159 0 -204 5 -302 31 -15 4 -14 13 11 86 l28 82 96 17 c310 55 559 218 777 509 115 154 197 339 243 550 20 92 21 130 26 1145 7 1150 3 1082 65 1148 53 56 51 56 559 57 454 0 468 -1 487 -20z m-2717 -1474 c37 -7 70 -16 73 -19 7 -7 -46 -167 -55 -167 -30 0 -150 -25 -206 -42 -191 -58 -342 -153 -500 -312 -247 -248 -384 -537 -425 -891 -6 -55 -10 -454 -10 -1034 0 -716 -3 -954 -12 -985 -17 -56 -74 -110 -131 -124 -65 -17 -906 -17 -942 0 -14 6 -28 21 -31 34 -12 46 0 67 65 113 75 54 121 116 150 203 49 147 52 181 61 658 9 464 14 530 59 782 56 308 131 531 263 792 258 505 663 858 1112 971 181 45 362 53 529 21z m326 -276 c39 -107 97 -267 130 -355 l58 -160 214 -78 c415 -150 520 -190 516 -193 -2 -2 -165 -63 -363 -135 -197 -72 -361 -135 -364 -139 -3 -4 -63 -170 -135 -369 -71 -198 -133 -361 -136 -361 -6 0 -26 53 -179 475 -50 137 -94 253 -99 258 -7 7 -359 140 -609 229 -62 22 -110 44 -105 48 4 5 112 45 238 90 127 45 287 102 357 127 l126 45 100 277 c55 152 115 318 133 369 19 51 36 87 40 80 4 -7 39 -101 78 -208z m2158 -2825 c42 -181 89 -265 183 -325 78 -50 93 -100 43 -140 l-28 -22 -520 5 c-536 6 -594 9 -852 52 -670 112 -1314 460 -1695 914 -283 338 -429 694 -430 1051 -1 116 17 268 37 327 3 10 25 5 82 -15 l78 -28 7 -72 c48 -474 462 -908 997 -1043 538 -137 1090 47 1533 510 215 224 367 462 489 765 l44 108 6 -998 c5 -965 6 -1002 26 -1089z" />
+              </g>
+            </mask>
+            <linearGradient id="bb-early-vessel-grad" gradientUnits="userSpaceOnUse" x1="0" y1="614" x2="0" y2="102">
+              <stop offset="0%" stop-color="var(--bb-logo-fill-deep)" />
+              <stop offset="52%" stop-color="var(--bb-logo-fill-mid)" />
+              <stop offset="88%" stop-color="var(--bb-logo-fill-bright)" />
+              <stop offset="100%" stop-color="#ffffff" />
+            </linearGradient>
+          </defs>
+          <g class="bb-early-splash__track-glyph">
+            <use href="#bb-early-logo-path" />
+          </g>
+          <g mask="url(#bb-early-logo-mask)">
+            <g transform="translate(0, -34)">
+              <path class="bb-early-splash__wave" d="M -360 622 Q -270 604, -180 622 T 0 622 T 180 622 T 360 622 T 540 622 T 720 622 T 900 622 T 1080 622 L 1080 1382 L -360 1382 Z" fill="url(#bb-early-vessel-grad)" />
+              <path class="bb-early-splash__wave" d="M -360 622 Q -270 604, -180 622 T 0 622 T 180 622 T 360 622 T 540 622 T 720 622 T 900 622 T 1080 622" fill="none" stroke="#ffffff" stroke-width="8.5" stroke-linecap="round" opacity="0.94" />
+              <g transform="translate(363, 604)">
+                <path class="bb-early-splash__spark" d="M0 -22 C2.5 -6 6 -2.5 22 0 C6 2.5 2.5 6 0 22 C-2.5 6 -6 2.5 -22 0 C-6 -2.5 -2.5 -6 0 -22 Z" />
+              </g>
+            </g>
           </g>
         </svg>
         <div>
           <div class="bb-early-splash__title">NexusTavern</div>
         </div>
-        <div class="bb-early-splash__progress">
-          <div class="bb-early-splash__track" aria-hidden="true">
-            <div class="bb-early-splash__bar"></div>
-            <div class="bb-early-splash__bar bb-early-splash__bar--secondary"></div>
-          </div>
+        <div class="bb-early-splash__meta-box">
           <div class="bb-early-splash__meta">Stage 1 / 3 &middot; Connecting to server</div>
-          <span class="bb-early-splash__version">0.5.1-beta</span>
+          <span class="bb-early-splash__version">0.6.0-beta</span>
         </div>
       </div>
     </div>
