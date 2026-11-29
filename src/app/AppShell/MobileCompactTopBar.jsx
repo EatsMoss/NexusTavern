@@ -57,6 +57,7 @@ export function MobileCompactTopBar({
   chatBranchesOpen = false,
   onOpenMobileDrawer,
   onOpenChatBranches,
+  onOpenPersonaPicker,
   onNavigateMobileTab,
   scenario,
   personasWs,
@@ -117,7 +118,10 @@ export function MobileCompactTopBar({
         id: 'personas',
         label: 'User Personas...',
         icon: 'user',
-        onClick: () => personasWs.handleOpenManagePersonaModal?.(),
+        onClick: () =>
+          onOpenPersonaPicker
+            ? onOpenPersonaPicker()
+            : personasWs.handleOpenManagePersonaModal?.(),
       },
       {
         id: 'console',
@@ -138,6 +142,7 @@ export function MobileCompactTopBar({
       activeChatFile,
       chat,
       onOpenChatBranches,
+      onOpenPersonaPicker,
       scenario.hasActiveScenario,
       onNavigateMobileTab,
       personasWs,

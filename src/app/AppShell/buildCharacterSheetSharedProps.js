@@ -6,7 +6,7 @@ import { BUILTIN_THEME_PRESETS } from '@core/customization/customizationDefaults
  * (`isExpanded={false}`) and Central Stage (`isExpanded`) modes.
  */
 export function buildCharacterSheetSharedProps({
-  isMobile,
+  isOverlayDrawer = false,
   isCompact = false,
   onNavigateMobileTab = null,
   scenario,
@@ -96,7 +96,7 @@ export function buildCharacterSheetSharedProps({
               scenario.setEditingIntroTarget(null);
               scenario.setCreateScenarioModalOpen(false);
               personasWs.setPersonaModalOpen(false);
-              if (!isMobile) {
+              if (!isOverlayDrawer) {
                 setRightOpen(true);
               }
               setRightTab('selected');

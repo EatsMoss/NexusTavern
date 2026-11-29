@@ -716,7 +716,7 @@ export function AppShell({
   mobileNavBridgeRef.current.navigateTab = mobileNav.navigateMobileTab;
 
   const characterSheetSharedProps = buildCharacterSheetSharedProps({
-    isMobile: isOverlayDrawer,
+    isOverlayDrawer,
     isCompact: isCompactLayout,
     onNavigateMobileTab: mobileNav.navigateMobileTab,
     scenario,

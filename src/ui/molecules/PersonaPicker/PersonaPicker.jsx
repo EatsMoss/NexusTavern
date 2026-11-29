@@ -81,6 +81,9 @@ export function PersonaPicker({
   userMessageCount = 0,
   disabled = false,
   switchTransition = null,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
   onSelectPersona,
   onConfirmReplacePersonaInChat,
   onToggleBindActiveCharacter,
@@ -90,7 +93,19 @@ export function PersonaPicker({
   onDeletePersona,
 }) {
   const { isMobile } = useViewport();
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? Boolean(controlledOpen) : uncontrolledOpen;
+  const setOpen = useCallback(
+    (nextVal) => {
+      const resolved = typeof nextVal === 'function' ? nextVal(open) : Boolean(nextVal);
+      if (!isControlled) {
+        setUncontrolledOpen(resolved);
+      }
+      onOpenChange?.(resolved);
+    },
+    [isControlled, open, onOpenChange],
+  );
   const [query, setQuery] = useState('');
   const [pendingTarget, setPendingTarget] = useState(null);
   const [pendingDeleteTarget, setPendingDeleteTarget] = useState(null);
@@ -106,7 +121,7 @@ export function PersonaPicker({
     setOpen(false);
     setPendingTarget(null);
     setPendingDeleteTarget(null);
-  }, []);
+  }, [setOpen]);
 
   const {
     rendered,
@@ -693,6 +708,12 @@ export function PersonaPicker({
       </div>
     </div>
   );
+
+  if (hideTrigger) {
+    return rendered && typeof document !== 'undefined'
+      ? createPortal(renderPopoverContent(), document.body)
+      : null;
+  }
 
   return (
     <div ref={wrapRef} className={`bb-persona-picker ${open ? 'is-open' : ''}`}>

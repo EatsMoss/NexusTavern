@@ -29,7 +29,6 @@ export function SettingsTomePanel({
   onRefreshStatus,
   onOpenQrModal,
   onOpenWelcomeGuide,
-  onBackToWorkspace = null,
 }) {
   const [activeScreenId, setActiveScreenId] = useState(null);
   const [query, setQuery] = useState('');
@@ -50,7 +49,7 @@ export function SettingsTomePanel({
   return (
     <div className="bb-settings-tome">
       <div className="bb-settings-tome__top">
-        {!isSearching && activeMeta ? (
+        {!isSearching && activeMeta && (
           <PanelScreenHeader
             title={activeMeta.title}
             subtitle={activeMeta.subtitle}
@@ -58,17 +57,6 @@ export function SettingsTomePanel({
             backLabel="Back to Settings"
             onBack={() => setActiveScreenId(null)}
           />
-        ) : (
-          !isSearching &&
-          onBackToWorkspace && (
-            <PanelScreenHeader
-              title="Settings & Themes"
-              subtitle="Appearance, Chat & AI, Network & Backup"
-              icon="settings"
-              backLabel="Back to Workspace"
-              onBack={onBackToWorkspace}
-            />
-          )
         )}
 
         <SearchInput

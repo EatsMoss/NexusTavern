@@ -154,7 +154,6 @@ export {
 } from './organisms/ScenarioEnterStage/ScenarioEnterStage.jsx';
 export { ConsoleToggleButton } from './organisms/ConsoleDrawer/ConsoleToggleButton.jsx';
 export { BottomSheet } from './organisms/BottomSheet/BottomSheet.jsx';
-export { BottomNavBar } from './organisms/BottomNavBar/BottomNavBar.jsx';
 export { NavigationDrawer } from './organisms/NavigationDrawer/NavigationDrawer.jsx';
 export { MobileTopAppBar } from './organisms/MobileTopAppBar/MobileTopAppBar.jsx';
 export { WorkspaceLayout } from './layouts/WorkspaceLayout/WorkspaceLayout.jsx';

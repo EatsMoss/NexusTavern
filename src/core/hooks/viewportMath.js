@@ -24,7 +24,7 @@ export function computeDualTomeMinWidth(chatColumnMaxWidth = DEFAULT_CHAT_COLUMN
 
 /**
  * Resolves the canonical M3 Window Size Class:
- * - `'compact'` (`<= 767px`): Native smartphone shell with BottomNavBar / NavigationRail
+ * - `'compact'` (`<= 767px`): Native smartphone shell with MobileTopAppBar + slide-out NavigationDrawer
  * - `'medium'` (`768px` up to `dualTomeMinWidth - 1`): Centered chat stage + M3 Modal Overlay Drawers with Scrim
  * - `'expanded-dual'` (`>= dualTomeMinWidth`): Full 3-column desktop workspace with both Side Tomes docked
  */

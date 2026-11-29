@@ -102,6 +102,9 @@ export function ConnectionModelPicker({
   placement = 'top',
   fullWidth = false,
   showConnectionName = false,
+  openPane: controlledOpenPane,
+  onOpenPaneChange,
+  hideTrigger = false,
   onSelectConnection,
   onUpdateConnection,
   onFetchConnectionModels,
@@ -116,7 +119,19 @@ export function ConnectionModelPicker({
 }) {
   const { isMobile } = useViewport();
   // 'provider' | 'model' | null
-  const [openPane, setOpenPane] = useState(null);
+  const [uncontrolledOpenPane, setUncontrolledOpenPane] = useState(null);
+  const isControlled = controlledOpenPane !== undefined;
+  const openPane = isControlled ? controlledOpenPane : uncontrolledOpenPane;
+  const setOpenPane = useCallback(
+    (nextVal) => {
+      const resolved = typeof nextVal === 'function' ? nextVal(openPane) : nextVal;
+      if (!isControlled) {
+        setUncontrolledOpenPane(resolved);
+      }
+      onOpenPaneChange?.(resolved);
+    },
+    [isControlled, openPane, onOpenPaneChange],
+  );
   const lastPaneRef = useRef('provider');
   if (openPane) {
     lastPaneRef.current = openPane;
@@ -182,7 +197,7 @@ export function ConnectionModelPicker({
   const wrapRef = useRef(null);
   const sheetRef = useRef(null);
   const searchRef = useRef(null);
-  const closePane = useCallback(() => setOpenPane(null), []);
+  const closePane = useCallback(() => setOpenPane(null), [setOpenPane]);
   const {
     rendered: paneRendered,
     isClosing: paneClosing,
@@ -383,6 +398,7 @@ export function ConnectionModelPicker({
   };
 
   if (connections.length === 0) {
+    if (hideTrigger) return null;
     return (
       <div className={`bb-conn-picker ${className}`.trim()} ref={wrapRef}>
         <Tooltip content="Add an RP Proxy, OpenAI-Compatible endpoint, or API key">
@@ -458,57 +474,60 @@ export function ConnectionModelPicker({
     <div
       className={`bb-conn-picker ${fullWidth ? 'bb-conn-picker--full' : ''} ${className}`.trim()}
       ref={wrapRef}
+      style={hideTrigger ? { display: 'none' } : undefined}
     >
-      <div className={`bb-conn-picker__capsule ${openPane ? 'is-open' : ''}`}>
-        <button
-          type="button"
-          className={[
-            'bb-conn-picker__seg',
-            'bb-conn-picker__seg--provider',
-            canRevealProviderName ? 'can-reveal-name' : '',
-            openPane === 'provider' ? 'is-active' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          aria-label="Switch provider or manage keys"
-          aria-expanded={openPane === 'provider'}
-          onClick={() => setOpenPane((prev) => (prev === 'provider' ? null : 'provider'))}
-        >
-          {showStatusDot && <span className={`bb-conn-picker__dot ${dotClass}`} />}
-          <span className="bb-conn-picker__seg-text bb-conn-picker__seg-text--masked">
-            {maskedProviderLabel}
-          </span>
-          {canRevealProviderName && (
-            <span className="bb-conn-picker__seg-text bb-conn-picker__seg-text--real">
-              {realProviderLabel}
-            </span>
-          )}
-          {activeConn?.deadKeysCount > 0 && (
-            <Tooltip content={`${activeConn.deadKeysCount} dead key(s) in keychain`}>
-              <span className="bb-conn-picker__dead-pill">
-                {activeConn.aliveKeysCount === 0 ? 'DEAD' : `!${activeConn.deadKeysCount}`}
-              </span>
-            </Tooltip>
-          )}
-        </button>
-
-        <span className="bb-conn-picker__sep" aria-hidden="true">
-          |
-        </span>
-
-        <Tooltip content="Switch model or pin favorites" disabled={openPane === 'model'}>
+      {!hideTrigger && (
+        <div className={`bb-conn-picker__capsule ${openPane ? 'is-open' : ''}`}>
           <button
             type="button"
-            className={`bb-conn-picker__seg bb-conn-picker__seg--model ${
-              openPane === 'model' ? 'is-active' : ''
-            }`}
-            aria-expanded={openPane === 'model'}
-            onClick={() => setOpenPane((prev) => (prev === 'model' ? null : 'model'))}
+            className={[
+              'bb-conn-picker__seg',
+              'bb-conn-picker__seg--provider',
+              canRevealProviderName ? 'can-reveal-name' : '',
+              openPane === 'provider' ? 'is-active' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-label="Switch provider or manage keys"
+            aria-expanded={openPane === 'provider'}
+            onClick={() => setOpenPane((prev) => (prev === 'provider' ? null : 'provider'))}
           >
-            <span className="bb-conn-picker__seg-text">{displayModelLabel}</span>
+            {showStatusDot && <span className={`bb-conn-picker__dot ${dotClass}`} />}
+            <span className="bb-conn-picker__seg-text bb-conn-picker__seg-text--masked">
+              {maskedProviderLabel}
+            </span>
+            {canRevealProviderName && (
+              <span className="bb-conn-picker__seg-text bb-conn-picker__seg-text--real">
+                {realProviderLabel}
+              </span>
+            )}
+            {activeConn?.deadKeysCount > 0 && (
+              <Tooltip content={`${activeConn.deadKeysCount} dead key(s) in keychain`}>
+                <span className="bb-conn-picker__dead-pill">
+                  {activeConn.aliveKeysCount === 0 ? 'DEAD' : `!${activeConn.deadKeysCount}`}
+                </span>
+              </Tooltip>
+            )}
           </button>
-        </Tooltip>
-      </div>
+
+          <span className="bb-conn-picker__sep" aria-hidden="true">
+            |
+          </span>
+
+          <Tooltip content="Switch model or pin favorites" disabled={openPane === 'model'}>
+            <button
+              type="button"
+              className={`bb-conn-picker__seg bb-conn-picker__seg--model ${
+                openPane === 'model' ? 'is-active' : ''
+              }`}
+              aria-expanded={openPane === 'model'}
+              onClick={() => setOpenPane((prev) => (prev === 'model' ? null : 'model'))}
+            >
+              <span className="bb-conn-picker__seg-text">{displayModelLabel}</span>
+            </button>
+          </Tooltip>
+        </div>
+      )}
 
       {activeRenderedPane === 'provider' &&
         typeof document !== 'undefined' &&
@@ -540,6 +559,19 @@ export function ConnectionModelPicker({
                   </div>
 
                   <div className="bb-conn-picker__header-actions">
+                    {(isMobile || hideTrigger) && activeConn && (
+                      <Button
+                        variant="b1"
+                        size="sm"
+                        emphasis="tonal"
+                        icon={<Icon name="sparkles" size={13} />}
+                        className="bb-conn-picker__hdr-btn"
+                        title="Switch to models list"
+                        onClick={() => setOpenPane('model')}
+                      >
+                        Models
+                      </Button>
+                    )}
                     <Button
                       variant="b1"
                       size="sm"
@@ -930,6 +962,19 @@ export function ConnectionModelPicker({
                   </div>
 
                   <div className="bb-conn-picker__header-actions">
+                    {(isMobile || hideTrigger) && (
+                      <Button
+                        variant="b1"
+                        size="sm"
+                        emphasis="tonal"
+                        icon={<Icon name="plug" size={13} />}
+                        className="bb-conn-picker__hdr-btn"
+                        title="Switch provider or manage keys"
+                        onClick={() => setOpenPane('provider')}
+                      >
+                        Provider
+                      </Button>
+                    )}
                     <Button
                       variant="b1"
                       size="sm"

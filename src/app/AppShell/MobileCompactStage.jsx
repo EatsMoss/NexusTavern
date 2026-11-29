@@ -1,11 +1,18 @@
-import React, { useMemo, useCallback } from 'react';
-import { NavigationDrawer, OverlayScrollArea } from '@ui/index.js';
+import React, { useState, useMemo, useCallback } from 'react';
+import {
+  NavigationDrawer,
+  OverlayScrollArea,
+  PersonaPicker,
+  ConnectionModelPicker,
+} from '@ui/index.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
 import { CenterWorkspaceSheets } from './CenterWorkspaceSheets.jsx';
 import { MobileCompactTopBar } from './MobileCompactTopBar.jsx';
 import { MobileChatBranchesSheet } from './MobileChatBranchesSheet.jsx';
 import './MobileCompactStage.css';
+
+const EMPTY_ARRAY = Object.freeze([]);
 
 export function useMobileCompactChrome({
   mobileNav,
@@ -26,6 +33,9 @@ export function useMobileCompactChrome({
   onOpenConsoleInChat,
   onOpenQrModal,
 }) {
+  const [mobilePersonaPickerOpen, setMobilePersonaPickerOpen] = useState(false);
+  const [mobileModelPickerPane, setMobileModelPickerPane] = useState(null);
+
   const {
     mobileTab,
     navigateMobileTab,
@@ -41,6 +51,21 @@ export function useMobileCompactChrome({
     allowDrawerEdgeSwipe,
   } = mobileNav;
 
+  const handleOpenPersonaPicker = useCallback(() => {
+    closeMobileDrawer();
+    setMobilePersonaPickerOpen(true);
+  }, [closeMobileDrawer]);
+
+  const handleOpenModelPicker = useCallback(() => {
+    closeMobileDrawer();
+    const conns = apiHub.apiHubState?.connections || EMPTY_ARRAY;
+    if (conns.length === 0) {
+      apiHub.setApiModalOpen(true);
+      return;
+    }
+    setMobileModelPickerPane('model');
+  }, [closeMobileDrawer, apiHub]);
+
   const hasTopBar = Boolean(
     !hasActiveFullScreenEditor && !(mobileTab === 'plugins' && activePluginId),
   );
@@ -54,6 +79,7 @@ export function useMobileCompactChrome({
       chatBranchesOpen={chatBranchesOpen}
       onOpenMobileDrawer={openMobileDrawer}
       onOpenChatBranches={openChatBranchesSheet}
+      onOpenPersonaPicker={handleOpenPersonaPicker}
       onNavigateMobileTab={navigateMobileTab}
       scenario={scenario}
       personasWs={personasWs}
@@ -79,12 +105,19 @@ export function useMobileCompactChrome({
       subtitle: 'Active Persona · Tap to switch',
       avatarUrl: personasWs.activePersonaAvatarUrl || '',
       badge: personasCount > 1 ? `${personasCount}` : '',
-      onClick: () => personasWs.handleOpenManagePersonaModal?.(),
+      onClick: handleOpenPersonaPicker,
       secondaryLabel: apiHub.selectedModelLabel || 'Connect API Provider',
       secondaryDotTone: apiHub.selectedModelLabel ? 'ok' : '',
-      onSecondaryClick: () => apiHub.setApiModalOpen(true),
+      onSecondaryClick: handleOpenModelPicker,
     }),
-    [personaName, personasWs, personasCount, apiHub],
+    [
+      personaName,
+      personasWs.activePersonaAvatarUrl,
+      personasCount,
+      handleOpenPersonaPicker,
+      apiHub.selectedModelLabel,
+      handleOpenModelPicker,
+    ],
   );
 
   const drawerSections = useMemo(
@@ -351,6 +384,52 @@ export function useMobileCompactChrome({
         personasWs={personasWs}
         chat={chat}
         timelinesOpen={timelinesOpen}
+      />
+      <PersonaPicker
+        hideTrigger
+        open={mobilePersonaPickerOpen}
+        onOpenChange={setMobilePersonaPickerOpen}
+        personas={personasWs.personas}
+        activePersonaAvatar={personasWs.activePersonaAvatar}
+        personaName={personaName}
+        personaAvatarUrl={personasWs.activePersonaAvatarUrl}
+        cards={scenario.cards}
+        groups={scenario.groups}
+        activeCharacter={scenario.activeCharacter}
+        hasUserMessages={chat.effectiveHasUserMessages}
+        userMessageCount={chat.effectiveUserMessageCount}
+        disabled={chat.isGenerating}
+        onSelectPersona={personasWs.handleSelectPersona}
+        onConfirmReplacePersonaInChat={personasWs.handleConfirmReplacePersonaInChat}
+        onToggleBindActiveCharacter={personasWs.handleToggleBindPersonaToActiveCard}
+        onOpenManageModal={personasWs.handleOpenManagePersonaModal}
+        onOpenCreateModal={personasWs.handleOpenCreatePersonaModal}
+        onDuplicatePersona={personasWs.handleDuplicatePersona}
+        onDeletePersona={personasWs.handleDeletePersona}
+      />
+      <ConnectionModelPicker
+        hideTrigger
+        openPane={mobileModelPickerPane}
+        onOpenPaneChange={setMobileModelPickerPane}
+        connections={apiHub.apiHubState?.connections || EMPTY_ARRAY}
+        customFamilies={apiHub.apiHubState?.customFamilies || EMPTY_ARRAY}
+        activeConnectionId={
+          apiHub.apiHubState?.activeConnectionId ||
+          apiHub.apiHubState?.activeProviderId ||
+          ''
+        }
+        activeModelId={apiHub.apiHubState?.activeModelId || ''}
+        activeModelName={apiHub.apiHubState?.activeModelName || ''}
+        onSelectConnection={apiHub.handleSelectHubModel}
+        onUpdateConnection={apiHub.handleUpdateHubProvider}
+        onFetchConnectionModels={apiHub.handleFetchHubModels}
+        onDeleteConnection={apiHub.handleDeleteCustomHubConn}
+        onRevealConnectionKey={apiHub.handleRevealHubKey}
+        onPingConnections={apiHub.handlePingHubConnections}
+        onFetchTelemetry={apiHub.handleFetchHubTelemetry}
+        onAddCustomFamily={apiHub.handleAddHubCustomFamily}
+        onDeleteCustomFamily={apiHub.handleDeleteHubCustomFamily}
+        onOpenAddConnection={apiHub.handleClickModelBadge}
       />
     </>
   );

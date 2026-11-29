@@ -8,8 +8,10 @@ import React, {
   useImperativeHandle,
 } from 'react';
 import {
+  Badge,
   BookmarkRibbons,
   Button,
+  Dropdown,
   Input,
   MarkdownEditor,
   Icon,
@@ -475,6 +477,28 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     mode === 'manage' && Boolean(selectedAvatar && selectedAvatar === activePersonaAvatar);
   const canDelete = mode === 'manage' && personas.length > 1;
 
+  const personaDropdownOptions = useMemo(
+    () =>
+      personas.map((p) => {
+        const sub = String(p.title || '').trim();
+        return {
+          value: p.avatar,
+          label: sub ? `${p.name || p.avatar} — ${sub}` : p.name || p.avatar,
+        };
+      }),
+    [personas],
+  );
+
+  const handleSelectPersonaToManage = useCallback(
+    (nextAvatar) => {
+      const target = personas.find((p) => p.avatar === nextAvatar);
+      if (target) {
+        loadPersonaIntoDraft(target);
+      }
+    },
+    [personas, loadPersonaIntoDraft],
+  );
+
   const personaTabs = useMemo(
     () => [
       { id: 'details', label: 'I. Description' },
@@ -566,6 +590,72 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
           )}
         </div>
       </header>
+
+      {personas.length > 0 && (
+        <div className="bb-persona-sheet__switcher-bar">
+          <div className="bb-persona-sheet__switcher-select">
+            <Dropdown
+              options={personaDropdownOptions}
+              value={mode === 'manage' ? selectedAvatar : ''}
+              onChange={handleSelectPersonaToManage}
+              allowStars={false}
+              searchable={personas.length > 5}
+              placeholder="Switch persona..."
+              searchPlaceholder="Search personas..."
+              renderOptionTail={(opt) =>
+                opt.value === activePersonaAvatar ? (
+                  <Badge size="xs" variant="tonal">
+                    Active
+                  </Badge>
+                ) : null
+              }
+            />
+          </div>
+
+          <div className="bb-persona-sheet__switcher-actions">
+            {mode === 'manage' && !isSelectedActiveInChat && selectedPersonaObj && (
+              <Button
+                variant="b1"
+                size="sm"
+                emphasis="tonal"
+                icon="check"
+                disabled={busy}
+                onClick={handleUseSelectedInChat}
+              >
+                {confirmUseInChat
+                  ? `Replace ${userMessageCount} msg${userMessageCount === 1 ? '' : 's'}`
+                  : 'Use in Chat'}
+              </Button>
+            )}
+            {mode === 'create' ? (
+              <Button
+                variant="b2"
+                size="sm"
+                icon="arrowLeft"
+                disabled={busy}
+                onClick={() => {
+                  const fallback =
+                    personas.find((p) => p.avatar === activePersonaAvatar) || personas[0];
+                  if (fallback) loadPersonaIntoDraft(fallback);
+                }}
+              >
+                Existing
+              </Button>
+            ) : (
+              <Button
+                variant="b2"
+                size="sm"
+                icon="plus"
+                disabled={busy}
+                title="Create a new persona"
+                onClick={resetForCreate}
+              >
+                New
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="bb-persona-sheet__meta-card">
         <Tooltip content="Upload portrait (click or drop an image)">
@@ -913,25 +1003,27 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
           )}
         </div>
 
-        <div className="bb-persona-sheet__footer-right">
-          <Button variant="b1" size="sm" emphasis="outlined" disabled={busy} onClick={onClose}>
-            {mode === 'create' ? 'Cancel' : 'Close'}
-          </Button>
-          <Button
-            variant="b1"
-            emphasis="filled"
-            size="sm"
-            icon={mode === 'create' ? 'plus' : 'check'}
-            disabled={busy || !nameDraft.trim() || (mode === 'manage' && !isDirty)}
-            onClick={handleSubmitSave}
-          >
-            {busy
-              ? 'Saving...'
-              : mode === 'create'
-                ? 'Create Persona'
-                : 'Save Changes'}
-          </Button>
-        </div>
+        {!isMobile && (
+          <div className="bb-persona-sheet__footer-right">
+            <Button variant="b1" size="sm" emphasis="outlined" disabled={busy} onClick={onClose}>
+              {mode === 'create' ? 'Cancel' : 'Close'}
+            </Button>
+            <Button
+              variant="b1"
+              emphasis="filled"
+              size="sm"
+              icon={mode === 'create' ? 'plus' : 'check'}
+              disabled={busy || !nameDraft.trim() || (mode === 'manage' && !isDirty)}
+              onClick={handleSubmitSave}
+            >
+              {busy
+                ? 'Saving...'
+                : mode === 'create'
+                  ? 'Create Persona'
+                  : 'Save Changes'}
+            </Button>
+          </div>
+        )}
       </footer>
       <ImageCropModal {...personaCropModalProps} />
     </div>

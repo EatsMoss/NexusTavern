@@ -95,6 +95,27 @@
   flex-shrink: 0;
 }
 
+/* 1b. Persona Switcher & Quick Action Bar */
+.bb-persona-sheet__switcher-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.bb-persona-sheet__switcher-select {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.bb-persona-sheet__switcher-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 /* 2. Hero Card: 2:3 Portrait + Display Name + Subtitle */
 .bb-persona-sheet__meta-card {
   display: flex;

@@ -11,7 +11,6 @@ import {
   Slider,
   Switch,
   BottomSheet,
-  BottomNavBar,
   NavigationDrawer,
   MobileTopAppBar,
 } from '@ui/index.js';
@@ -39,14 +38,6 @@ const DEMO_DRAWER_SECTIONS = [
   },
 ];
 
-const DEMO_NAV_ITEMS = [
-  { id: 'chat', label: 'Chat', icon: 'comments', dot: true, dotTone: 'live' },
-  { id: 'scenarios', label: 'Scenarios', icon: 'addressCard', badge: 12 },
-  { id: 'card', label: 'Card', icon: 'bookOpen', dot: true, dotTone: 'warning' },
-  { id: 'prompts', label: 'Prompts', icon: 'sliders' },
-  { id: 'workspace', label: 'Workspace', icon: 'puzzle' },
-];
-
 const DEMO_BRANCHES = [
   { id: 'b1', name: 'Root Chat — Lantern Parapet', meta: '42 messages · 2m ago' },
   { id: 'b2', name: 'Branch #2 — The Archive Cipher', meta: '19 messages · Yesterday' },
@@ -56,7 +47,6 @@ const DEMO_BRANCHES = [
 export function AdaptiveShellShowcase() {
   const vp = useViewport();
   const [navTab, setNavTab] = useState('chat');
-  const [navOrientation, setNavOrientation] = useState('auto');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activeBranchId, setActiveBranchId] = useState('b1');
@@ -69,8 +59,8 @@ export function AdaptiveShellShowcase() {
 
   return (
     <FolderCard
-      title="Step A1 — Adaptive Viewport, M3 BottomSheet, BottomNavBar & MobileTopAppBar"
-      subtitle="Live Window Size Classes, visualViewport keyboard sensor, drag-to-dismiss BottomSheet, portrait Bar / landscape Rail & adaptive KebabMenu/PopoverSheet"
+      title="Step A1 — Adaptive Viewport, M3 NavigationDrawer, BottomSheet & MobileTopAppBar"
+      subtitle="Live Window Size Classes, visualViewport keyboard sensor, slide-out NavigationDrawer, drag-to-dismiss BottomSheet & adaptive KebabMenu/PopoverSheet"
       icon="window"
       defaultOpen
     >
@@ -146,40 +136,20 @@ export function AdaptiveShellShowcase() {
               { id: 'delete', label: 'Delete Scenario', icon: 'trash', danger: true, onClick: () => {} },
             ]}
           />
-
-          <ToggleGroup
-            size="sm"
-            value={navOrientation}
-            onChange={setNavOrientation}
-            options={[
-              { value: 'auto', label: 'Auto' },
-              { value: 'horizontal', label: 'Bar' },
-              { value: 'rail', label: 'Rail' },
-            ]}
-          />
         </div>
 
         <div
           style={{
             display: 'flex',
-            flexDirection: navOrientation === 'rail' ? 'row' : 'column',
+            flexDirection: 'column',
             width: '100%',
-            maxWidth: navOrientation === 'rail' ? 540 : 412,
-            minHeight: navOrientation === 'rail' ? 280 : undefined,
+            maxWidth: 412,
             borderRadius: 'var(--md-sys-shape-corner-md, 16px)',
             border: '1px solid var(--bb-page-border-mid)',
             background: 'var(--md-sys-color-background)',
             overflow: 'hidden',
           }}
         >
-          {navOrientation === 'rail' && (
-            <BottomNavBar
-              items={DEMO_NAV_ITEMS}
-              activeId={navTab}
-              onChange={setNavTab}
-              orientation="rail"
-            />
-          )}
           <div style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minWidth: 0 }}>
             <MobileTopAppBar
               leading={
@@ -205,17 +175,10 @@ export function AdaptiveShellShowcase() {
               }
             />
             <div style={{ padding: '14px 16px', flex: '1 1 auto', fontSize: 12, color: 'var(--bb-ink-muted)' }}>
-              Active tab: <strong style={{ color: 'var(--bb-ink-heading)' }}>{navTab}</strong> — tap header to open
-              branch BottomSheet, or resize window (&le; 767px) to test KebabMenu &amp; PopoverSheet sheet mode.
+              Active tab: <strong style={{ color: 'var(--bb-ink-heading)' }}>{navTab}</strong> — tap{' '}
+              <code>☰</code> to open M3 NavigationDrawer, tap header to open branch BottomSheet, or
+              resize window (&le; 767px) to test KebabMenu &amp; PopoverSheet sheet mode.
             </div>
-            {navOrientation !== 'rail' && (
-              <BottomNavBar
-                items={DEMO_NAV_ITEMS}
-                activeId={navTab}
-                onChange={setNavTab}
-                orientation={navOrientation}
-              />
-            )}
           </div>
         </div>
       </div>

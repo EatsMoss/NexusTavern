@@ -569,27 +569,29 @@ export const CreateScenarioSheet = forwardRef(function CreateScenarioSheet(
           )}
         </div>
 
-        <div className="bb-create-scen-sheet__footer-actions">
-          <Button variant="b1" size="sm" emphasis="outlined" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="b1"
-            size="sm"
-            emphasis="filled"
-            icon={mode === 'import' ? 'fileImport' : 'check'}
-            disabled={!canSubmit}
-            onClick={handleSubmit}
-          >
-            {submitting
-              ? mode === 'import'
-                ? 'Importing...'
-                : 'Creating...'
-              : mode === 'import'
-                ? `Import ${importFiles.length || ''} Card${importFiles.length === 1 ? '' : 's'}`
-                : 'Create Scenario Card'}
-          </Button>
-        </div>
+        {!isMobile && (
+          <div className="bb-create-scen-sheet__footer-actions">
+            <Button variant="b1" size="sm" emphasis="outlined" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              variant="b1"
+              size="sm"
+              emphasis="filled"
+              icon={mode === 'import' ? 'fileImport' : 'check'}
+              disabled={!canSubmit}
+              onClick={handleSubmit}
+            >
+              {submitting
+                ? mode === 'import'
+                  ? 'Importing...'
+                  : 'Creating...'
+                : mode === 'import'
+                  ? `Import ${importFiles.length || ''} Card${importFiles.length === 1 ? '' : 's'}`
+                  : 'Create Scenario Card'}
+            </Button>
+          </div>
+        )}
       </footer>
       <ImageCropModal {...createCropModalProps} />
     </div>

@@ -361,8 +361,6 @@
   --bb-keyboard-inset: 0px;
 
   --bb-mobile-topbar-height: 52px;
-  --bb-bottom-nav-height: 64px;
-  --bb-nav-rail-width: 64px;
   --bb-nav-drawer-width: min(312px, 84vw);
   --bb-nav-drawer-radius: var(--md-sys-shape-corner-lg, 20px);
   --bb-drawer-scrim-bg: rgba(8, 8, 12, 0.56);

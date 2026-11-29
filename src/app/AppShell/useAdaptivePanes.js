@@ -48,12 +48,6 @@ export function useAdaptivePanes({
     [viewportWidth, chatColumnMaxWidth],
   );
 
-  useEffect(() => {
-    if (typeof document !== 'undefined' && document.documentElement) {
-      document.documentElement.setAttribute('data-layout-mode', layoutMode);
-    }
-  }, [layoutMode]);
-
   const desktopPanesRef = useRef({
     leftOpen: Boolean(initialLeftOpen),
     rightOpen: Boolean(initialRightOpen),
