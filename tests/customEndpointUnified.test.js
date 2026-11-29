@@ -4,10 +4,14 @@ import {
   inferCustomEndpointSpecFromUrl,
   resolveConnectionEndpointMode,
   isCustomEndpointType,
+  buildRouteDescriptorFromSuffix,
+  formatRpRouteDisplayLabel,
+  normalizeCustomRpRouteInput,
 } from '../server/services/apiHubProviders.js';
 import {
   normalizeStoredConnection,
   buildConnectionModelsList,
+  getConnectionRoutes,
   resolveGenerationTargetFromConnection,
 } from '../server/services/apiHubStore.js';
 import { detectAndFetchCustomEndpointModels } from '../server/services/modelFetcher.js';
@@ -329,5 +333,127 @@ test('customEndpointUnified — auto-detection, legacy migration & preset compat
     assert.ok(cacheBadge);
     assert.equal(cacheBadge.state, 'hit');
     assert.ok(cacheBadge.modeSummary.startsWith('Ephemeral'));
+  });
+
+  await t.test('auto-discovers non-khanon proxy routes (gcp/gemini, gcp/claude, azure/openai) & supports custom route definitions', async () => {
+    const gcpGeminiDesc = buildRouteDescriptorFromSuffix('/proxy/gcp/gemini');
+    assert.equal(gcpGeminiDesc.id, 'gcp/gemini');
+    assert.equal(gcpGeminiDesc.label, 'GCP Gemini');
+    assert.equal(gcpGeminiDesc.family, 'gemini');
+    assert.equal(gcpGeminiDesc.protocol, 'gemini');
+    assert.equal(gcpGeminiDesc.modelsPath, '/v1beta/models');
+
+    const customRoute = normalizeCustomRpRouteInput({
+      path: 'https://vip.jewproxy.tech/proxy/gcp/gemini/v1beta/models',
+      label: 'GCP Gemini',
+    });
+    assert.equal(customRoute.id, 'gcp/gemini');
+    assert.equal(customRoute.suffix, '/proxy/gcp/gemini');
+    assert.equal(customRoute.label, 'GCP Gemini');
+    assert.equal(customRoute.protocol, 'gemini');
+    assert.equal(formatRpRouteDisplayLabel('azure/openai'), 'Azure OpenAI');
+    assert.equal(formatRpRouteDisplayLabel('gcp/claude'), 'GCP Claude');
+
+    const mockNonKhanonFetch = makeMockFetch({
+      'https://vip.example.tech/': {
+        status: 200,
+        body: [
+          '<main id="providers">',
+          '<div class="p"><div class="head"><span class="n">gcp gemini</span><button data-copy="https://vip.example.tech/proxy/gcp/gemini"></button></div>',
+          '<div class="m"><span class="tag" data-model-id="gemini-2.5-pro" data-tip="2 active keys — 1,048,576-token context — thinking"></span></div></div>',
+          '<div class="p dead"><div class="head"><span class="n">gcp claude</span><button data-copy="https://vip.example.tech/proxy/gcp/claude"></button></div>',
+          '<div class="m"><span class="tag dead" data-model-id="claude-opus-4-5" data-tip="0 active keys — 200,000-token context — reasoning"></span></div></div>',
+          '<div class="p"><div class="head"><span class="n">google ai</span><button data-copy="https://vip.example.tech/proxy/google-ai"></button></div></div>',
+          '<div class="p"><div class="head"><span class="n">azure openai</span><button data-copy="https://vip.example.tech/proxy/azure/openai"></button></div></div>',
+          '</main>',
+        ].join(''),
+      },
+      'https://vip.example.tech/status': { status: 403, body: 'Cloudflare challenge' },
+      'https://vip.example.tech/proxy/google-ai/v1beta/models': {
+        status: 200,
+        body: {
+          models: [
+            {
+              name: 'models/gemini-2.5-pro',
+              displayName: 'Gemini 2.5 Pro',
+              supportedGenerationMethods: ['generateContent'],
+            },
+          ],
+        },
+      },
+      'https://vip.example.tech/proxy/gcp/gemini/v1beta/models': {
+        status: 200,
+        body: {
+          models: [
+            {
+              name: 'models/gemini-2.5-pro',
+              displayName: 'Gemini 2.5 Pro',
+              supportedGenerationMethods: ['generateContent'],
+            },
+          ],
+        },
+      },
+      'https://vip.example.tech/proxy/gcp/claude/v1/models': {
+        status: 200,
+        body: { object: 'list', data: [] },
+      },
+      'https://vip.example.tech/proxy/azure/openai/v1/models': {
+        status: 200,
+        body: { data: [{ id: 'gpt-4.1', context_length: 1047576 }] },
+      },
+    });
+
+    const detected = await detectAndFetchCustomEndpointModels({
+      connection: {
+        id: 'conn_vip_test',
+        type: 'custom_endpoint',
+        baseUrl: 'https://vip.example.tech',
+        customRoutes: [{ id: 'my-lab/gemini', label: 'Lab Gemini', suffix: '/proxy/my-lab/gemini' }],
+      },
+      apiKey: 'vip-key',
+      fetchFn: mockNonKhanonFetch,
+    });
+
+    assert.equal(detected.endpointMode, 'rp_proxy');
+    assert.ok(detected.discoveredRoutes.includes('google-ai'));
+    assert.ok(detected.discoveredRoutes.includes('gcp/gemini'));
+    assert.ok(detected.discoveredRoutes.includes('gcp/claude'));
+    assert.ok(detected.discoveredRoutes.includes('azure/openai'));
+    assert.ok(detected.discoveredRoutes.includes('my-lab/gemini'));
+
+    const gcpGeminiModel = detected.models.find((m) => m.routeId === 'gcp/gemini');
+    const googleAiModel = detected.models.find((m) => m.routeId === 'google-ai');
+    const gcpClaudeModel = detected.models.find((m) => m.routeId === 'gcp/claude');
+    assert.ok(gcpGeminiModel);
+    assert.ok(googleAiModel);
+    assert.ok(gcpClaudeModel);
+    assert.notEqual(gcpGeminiModel.id, googleAiModel.id);
+    assert.equal(gcpClaudeModel.id, 'claude-opus-4-5');
+
+    const storedConn = normalizeStoredConnection({
+      id: 'conn_vip_test',
+      type: 'custom_endpoint',
+      endpointMode: 'rp_proxy',
+      name: 'vip.example.tech',
+      baseUrl: 'https://vip.example.tech',
+      discoveredRoutes: detected.discoveredRoutes,
+      customRoutes: [{ id: 'my-lab/gemini', label: 'Lab Gemini', suffix: '/proxy/my-lab/gemini' }],
+      catalogModels: detected.models,
+    });
+    const routes = getConnectionRoutes(storedConn);
+    assert.ok(routes.some((r) => r.id === 'my-lab/gemini' && r.isCustom === true));
+
+    const builtList = buildConnectionModelsList(storedConn);
+    const targetGcpGemini = resolveGenerationTargetFromConnection(
+      storedConn,
+      builtList,
+      gcpGeminiModel.id,
+    );
+    assert.equal(targetGcpGemini.routeId, 'gcp/gemini');
+    assert.equal(targetGcpGemini.protocol, 'gemini');
+    assert.equal(
+      targetGcpGemini.endpointUrl,
+      'https://vip.example.tech/proxy/gcp/gemini/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse',
+    );
   });
 });

@@ -1,26 +1,118 @@
 export const TL_GROUP_GAP = 8;
 export const TL_GROUP_PAD_Y = 3;
-export const TL_GROUP_HEAD_HEIGHT = 40;
+export const TL_GROUP_HEAD_HEIGHT = 44;
 export const TL_BRANCHES_PAD_Y = 2;
-export const TL_LEAF_ROW_HEIGHT = 82;
+export const TL_LEAF_ROW_HEIGHT = 84;
+export const TL_LEAF_ROW_COMPACT_HEIGHT = 54;
 export const TL_LEAF_ROW_GAP = 2;
 export const TL_LEAF_STRIDE = TL_LEAF_ROW_HEIGHT + TL_LEAF_ROW_GAP;
 export const TL_BRANCH_WINDOW_THRESHOLD = 12;
-export const TL_OVERSCAN_PX = 520;
+export const TL_OVERSCAN_PX = 560;
+
+export function estimateTimelineLeafRowHeight(row) {
+  if (!row || typeof row !== 'object') return TL_LEAF_ROW_HEIGHT;
+  const rawPreview =
+    typeof row.cleanedPreview === 'string' ? row.cleanedPreview : row.lastPreview;
+  return rawPreview && String(rawPreview).trim().length > 0
+    ? TL_LEAF_ROW_HEIGHT
+    : TL_LEAF_ROW_COMPACT_HEIGHT;
+}
 
 /**
- * Computes exact virtualized group & nested leaf-branch slices for TimelineBranchList
- * so characters with 500–3,000+ `.jsonl` chats mount only ~15–25 branch rows at a time.
+ * Precomputes cumulative Y offsets for all timeline groups (and cumulative
+ * per-branch offsets inside large multi-branch groups) once per list mutation
+ * so per-frame scroll slicing runs in `O(log G)` binary search time.
  */
-export function computeTimelineVirtualSlice({
+export function buildTimelineVirtualLayouts({
   groups = [],
   collapsedRoots = null,
   hasSearchQuery = false,
-  scrollTop = 0,
-  viewportHeight = 640,
-  overscanPx = TL_OVERSCAN_PX,
-}) {
+  measuredGroupHeights = null,
+} = {}) {
   const totalGroups = Array.isArray(groups) ? groups.length : 0;
+  if (totalGroups === 0) {
+    return { totalGroups: 0, totalHeight: 0, layouts: [] };
+  }
+
+  const layouts = new Array(totalGroups);
+  const outerPad = TL_GROUP_PAD_Y * 2 + 2; // top/bottom pad + 1px top/bottom border
+  const collapsedHeight = TL_GROUP_HEAD_HEIGHT + outerPad;
+  let cursorY = 0;
+
+  for (let i = 0; i < totalGroups; i += 1) {
+    const grp = groups[i];
+    const rows = grp?.visibleRows || [];
+    const rowsCount = rows.length;
+    const isCollapsed =
+      Boolean(collapsedRoots && collapsedRoots.has(grp.rootFile)) && !hasSearchQuery;
+
+    let height;
+    let rowTops = null;
+    let rowHeights = null;
+    let branchesContentHeight = 0;
+
+    if (isCollapsed) {
+      const measuredCollapsed = measuredGroupHeights?.get?.(`collapsed:${grp.rootFile}`);
+      height = measuredCollapsed > 0 ? measuredCollapsed : collapsedHeight;
+    } else if (rowsCount > TL_BRANCH_WINDOW_THRESHOLD) {
+      rowTops = new Float64Array(rowsCount);
+      rowHeights = new Float64Array(rowsCount);
+      let rowCursor = 0;
+      for (let r = 0; r < rowsCount; r += 1) {
+        const rh = estimateTimelineLeafRowHeight(rows[r]);
+        rowTops[r] = rowCursor;
+        rowHeights[r] = rh;
+        rowCursor += rh + (r < rowsCount - 1 ? TL_LEAF_ROW_GAP : 0);
+      }
+      branchesContentHeight = rowCursor;
+      height =
+        TL_GROUP_HEAD_HEIGHT + outerPad + TL_BRANCHES_PAD_Y * 2 + branchesContentHeight;
+    } else {
+      const measuredExpanded = measuredGroupHeights?.get?.(grp.rootFile);
+      if (measuredExpanded > 0) {
+        height = measuredExpanded;
+      } else {
+        let sumRows = 0;
+        for (let r = 0; r < rowsCount; r += 1) {
+          sumRows +=
+            estimateTimelineLeafRowHeight(rows[r]) + (r < rowsCount - 1 ? TL_LEAF_ROW_GAP : 0);
+        }
+        branchesContentHeight = sumRows;
+        height = TL_GROUP_HEAD_HEIGHT + outerPad + TL_BRANCHES_PAD_Y * 2 + sumRows;
+      }
+    }
+
+    const top = cursorY;
+    const bottom = top + height;
+    layouts[i] = {
+      top,
+      bottom,
+      height,
+      isCollapsed,
+      rowsCount,
+      rowTops,
+      rowHeights,
+      branchesContentHeight,
+    };
+    cursorY = bottom + (i < totalGroups - 1 ? TL_GROUP_GAP : 0);
+  }
+
+  return {
+    totalGroups,
+    totalHeight: layouts[totalGroups - 1].bottom,
+    layouts,
+  };
+}
+
+/**
+ * Slices a prebuilt timeline layout table in `O(log G + log B)` time using binary search.
+ */
+export function sliceTimelineVirtualWindow(
+  layoutTable,
+  { scrollTop = 0, viewportHeight = 640, overscanPx = TL_OVERSCAN_PX } = {},
+) {
+  const layouts = layoutTable?.layouts;
+  const totalGroups = layouts?.length || 0;
   if (totalGroups === 0) {
     return {
       startGroupIndex: 0,
@@ -32,71 +124,54 @@ export function computeTimelineVirtualSlice({
     };
   }
 
-  const layouts = new Array(totalGroups);
-  let cursorY = 0;
-
-  for (let i = 0; i < totalGroups; i += 1) {
-    const grp = groups[i];
-    const isCollapsed =
-      Boolean(collapsedRoots && collapsedRoots.has(grp.rootFile)) && !hasSearchQuery;
-    const rowsCount = grp.visibleRows?.length || 0;
-    const outerPad = TL_GROUP_PAD_Y * 2 + 2; // top/bottom pad + 1px top/bottom border
-    const height = isCollapsed
-      ? TL_GROUP_HEAD_HEIGHT + outerPad
-      : TL_GROUP_HEAD_HEIGHT +
-        outerPad +
-        TL_BRANCHES_PAD_Y * 2 +
-        (rowsCount > 0
-          ? rowsCount * TL_LEAF_ROW_HEIGHT + Math.max(0, rowsCount - 1) * TL_LEAF_ROW_GAP
-          : 0);
-
-    const top = cursorY;
-    const bottom = top + height;
-    layouts[i] = { top, bottom, height, isCollapsed, rowsCount };
-    cursorY = bottom + (i < totalGroups - 1 ? TL_GROUP_GAP : 0);
-  }
-
-  const totalHeight = layouts[totalGroups - 1].bottom;
+  const totalHeight = layoutTable.totalHeight;
   const safeScrollTop = Math.max(0, Number(scrollTop) || 0);
   const safeViewportH = viewportHeight > 0 ? viewportHeight : 640;
   const winTop = Math.max(0, safeScrollTop - overscanPx);
   const winBottom = safeScrollTop + safeViewportH + overscanPx;
 
-  let startGroupIndex = 0;
-  while (
-    startGroupIndex < totalGroups - 1 &&
-    layouts[startGroupIndex].bottom < winTop
-  ) {
-    startGroupIndex += 1;
+  let lo = 0;
+  let hi = totalGroups - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (layouts[mid].bottom < winTop) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
   }
+  const startGroupIndex = lo;
 
-  let endGroupIndex = startGroupIndex;
-  while (
-    endGroupIndex < totalGroups - 1 &&
-    layouts[endGroupIndex + 1].top <= winBottom
-  ) {
-    endGroupIndex += 1;
+  lo = startGroupIndex;
+  hi = totalGroups - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if (layouts[mid].top <= winBottom) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
   }
+  const endGroupIndex = lo;
 
   const topSpacerPx = layouts[startGroupIndex].top;
   const bottomSpacerPx = Math.max(0, totalHeight - layouts[endGroupIndex].bottom);
 
-  const branchRanges = [];
-  const sigParts = [`${startGroupIndex}:${endGroupIndex}`];
+  const visibleCount = endGroupIndex - startGroupIndex + 1;
+  const branchRanges = new Array(visibleCount);
+  let signature = `${startGroupIndex}:${endGroupIndex}`;
 
-  for (let i = startGroupIndex; i <= endGroupIndex; i += 1) {
+  for (let idx = 0; idx < visibleCount; idx += 1) {
+    const i = startGroupIndex + idx;
     const layout = layouts[i];
-    if (
-      layout.isCollapsed ||
-      layout.rowsCount <= TL_BRANCH_WINDOW_THRESHOLD
-    ) {
-      branchRanges.push({
+    if (layout.isCollapsed || layout.rowsCount <= TL_BRANCH_WINDOW_THRESHOLD) {
+      branchRanges[idx] = {
         startIndex: 0,
         endIndex: layout.rowsCount,
         topPadPx: TL_BRANCHES_PAD_Y,
         bottomPadPx: TL_BRANCHES_PAD_Y,
-      });
-      sigParts.push(`${i}:all:${layout.rowsCount}:${layout.isCollapsed ? 1 : 0}`);
+      };
+      signature += `|${i}:a:${layout.rowsCount}:${layout.isCollapsed ? 1 : 0}`;
       continue;
     }
 
@@ -104,28 +179,44 @@ export function computeTimelineVirtualSlice({
       layout.top + TL_GROUP_PAD_Y + 1 + TL_GROUP_HEAD_HEIGHT + TL_BRANCHES_PAD_Y;
     const relTop = Math.max(0, winTop - branchesOriginY);
     const relBottom = Math.max(0, winBottom - branchesOriginY);
+    const { rowTops, rowHeights, rowsCount, branchesContentHeight } = layout;
 
-    const startIndex = Math.min(
-      layout.rowsCount - 1,
-      Math.max(0, Math.floor(relTop / TL_LEAF_STRIDE)),
-    );
-    const endRowInclusive = Math.min(
-      layout.rowsCount - 1,
-      Math.max(startIndex, Math.floor(relBottom / TL_LEAF_STRIDE)),
-    );
+    let rLo = 0;
+    let rHi = rowsCount - 1;
+    while (rLo < rHi) {
+      const mid = (rLo + rHi) >>> 1;
+      if (rowTops[mid] + rowHeights[mid] < relTop) {
+        rLo = mid + 1;
+      } else {
+        rHi = mid;
+      }
+    }
+    const startIndex = rLo;
+
+    rLo = startIndex;
+    rHi = rowsCount - 1;
+    while (rLo < rHi) {
+      const mid = (rLo + rHi + 1) >>> 1;
+      if (rowTops[mid] <= relBottom) {
+        rLo = mid;
+      } else {
+        rHi = mid - 1;
+      }
+    }
+    const endRowInclusive = rLo;
     const endIndex = endRowInclusive + 1;
 
-    const topPadPx = TL_BRANCHES_PAD_Y + startIndex * TL_LEAF_STRIDE;
-    const remainingRows = Math.max(0, layout.rowsCount - 1 - endRowInclusive);
-    const bottomPadPx = TL_BRANCHES_PAD_Y + remainingRows * TL_LEAF_STRIDE;
+    const topPadPx = TL_BRANCHES_PAD_Y + rowTops[startIndex];
+    const usedBottom = rowTops[endRowInclusive] + rowHeights[endRowInclusive];
+    const bottomPadPx = TL_BRANCHES_PAD_Y + Math.max(0, branchesContentHeight - usedBottom);
 
-    branchRanges.push({
+    branchRanges[idx] = {
       startIndex,
       endIndex,
       topPadPx,
       bottomPadPx,
-    });
-    sigParts.push(`${i}:${startIndex}-${endIndex}`);
+    };
+    signature += `|${i}:${startIndex}-${endIndex}`;
   }
 
   return {
@@ -134,6 +225,32 @@ export function computeTimelineVirtualSlice({
     topSpacerPx,
     bottomSpacerPx,
     branchRanges,
-    signature: sigParts.join('|'),
+    signature,
   };
+}
+
+/**
+ * Computes exact virtualized group & nested leaf-branch slices for TimelineBranchList
+ * so characters with 500–3,000+ `.jsonl` chats mount only ~15–25 branch rows at a time.
+ */
+export function computeTimelineVirtualSlice({
+  groups = [],
+  collapsedRoots = null,
+  hasSearchQuery = false,
+  measuredGroupHeights = null,
+  scrollTop = 0,
+  viewportHeight = 640,
+  overscanPx = TL_OVERSCAN_PX,
+} = {}) {
+  const layoutTable = buildTimelineVirtualLayouts({
+    groups,
+    collapsedRoots,
+    hasSearchQuery,
+    measuredGroupHeights,
+  });
+  return sliceTimelineVirtualWindow(layoutTable, {
+    scrollTop,
+    viewportHeight,
+    overscanPx,
+  });
 }

@@ -23,6 +23,8 @@ import {
   resolveConnectionEndpointMode,
   deriveConnectionNameFromUrl,
   buildRouteDescriptorFromSuffix,
+  formatRpRouteDisplayLabel,
+  normalizeCustomRpRouteInput,
   inferReasoningFlag,
   inferModelFamily,
   inferRpRouteIdForModel,
@@ -369,12 +371,12 @@ export function getConnectionRoutes(conn) {
   }
   const customMap = new Map();
   for (const cr of Array.isArray(conn.customRoutes) ? conn.customRoutes : []) {
-    if (cr && cr.id) customMap.set(cr.id, cr);
+    if (cr && cr.id) customMap.set(String(cr.id).toLowerCase(), cr);
   }
 
   const routes = DEFAULT_RP_PROXY_ROUTES.map((base) => {
     const over = customMap.get(base.id);
-    if (!over) return { ...base, enabled: true };
+    if (!over) return { ...base, isCustom: false, enabled: true };
     customMap.delete(base.id);
     return {
       ...base,
@@ -382,22 +384,48 @@ export function getConnectionRoutes(conn) {
       suffix: String(over.suffix ?? base.suffix).trim(),
       modelsPath: String(over.modelsPath || base.modelsPath),
       protocol: String(over.protocol || base.protocol),
+      isCustom: true,
       enabled: over.enabled !== false,
     };
   });
 
+  const knownIds = new Set(routes.map((r) => r.id));
+
   for (const extra of customMap.values()) {
     if (extra.enabled === false) continue;
+    const extraId = String(extra.id).toLowerCase();
+    const inferred = buildRouteDescriptorFromSuffix(extra.suffix || `/proxy/${extraId}`);
+    knownIds.add(extraId);
     routes.push({
-      id: String(extra.id),
-      label: String(extra.label || extra.id),
-      family: String(extra.family || 'other'),
-      suffix: String(extra.suffix || '').trim(),
-      modelsPath: String(extra.modelsPath || '/v1/models'),
-      protocol: String(extra.protocol || 'openai'),
-      stSource: 'custom',
-      stModelField: 'custom_model',
+      id: extraId,
+      label: String(extra.label || inferred?.label || formatRpRouteDisplayLabel(extraId)),
+      family: String(extra.family || inferred?.family || 'other'),
+      suffix: String(extra.suffix || inferred?.suffix || `/proxy/${extraId}`).trim(),
+      modelsPath: String(extra.modelsPath || inferred?.modelsPath || '/v1/models'),
+      protocol: String(extra.protocol || inferred?.protocol || 'openai'),
+      stSource: String(inferred?.stSource || 'custom'),
+      stModelField: String(inferred?.stModelField || 'custom_model'),
       fallbackModels: [],
+      isCustom: true,
+      enabled: true,
+    });
+  }
+
+  const extraDiscovered = [
+    ...(Array.isArray(conn.discoveredRoutes) ? conn.discoveredRoutes : []),
+    ...(Array.isArray(conn.catalogModels)
+      ? conn.catalogModels.map((m) => m?.routeId).filter(Boolean)
+      : []),
+  ];
+  for (const rawDiscId of extraDiscovered) {
+    const discId = String(rawDiscId || '').trim().toLowerCase();
+    if (!discId || knownIds.has(discId)) continue;
+    const desc = buildRouteDescriptorFromSuffix(`/proxy/${discId}`);
+    if (!desc) continue;
+    knownIds.add(discId);
+    routes.push({
+      ...desc,
+      isCustom: false,
       enabled: true,
     });
   }
@@ -423,11 +451,22 @@ export function buildConnectionModelsList(conn) {
 
   const endpointMode = resolveConnectionEndpointMode(conn);
   const isRpMode = conn.type !== 'official_api' && endpointMode === 'rp_proxy';
+  const routesById = isRpMode
+    ? new Map(getConnectionRoutes(conn).map((r) => [r.id, r]))
+    : null;
 
   // Manual models added by user (always override / append)
   for (const rawCustom of Array.isArray(conn.customModels) ? conn.customModels : []) {
-    const defaultRoute = isRpMode ? inferRpRouteIdForModel(rawCustom?.id || rawCustom) : '';
-    const norm = normalizeModelEntry(rawCustom, { isManual: true, routeId: defaultRoute });
+    const explicitRoute =
+      typeof rawCustom === 'object' && rawCustom?.routeId ? String(rawCustom.routeId).trim() : '';
+    const defaultRoute =
+      explicitRoute || (isRpMode ? inferRpRouteIdForModel(rawCustom?.id || rawCustom) : '');
+    const routeObj = defaultRoute && routesById ? routesById.get(defaultRoute) : null;
+    const norm = normalizeModelEntry(rawCustom, {
+      isManual: true,
+      routeId: defaultRoute,
+      protocol: routeObj?.protocol || 'openai',
+    });
     if (norm) {
       map.set(norm.id, { ...norm, isManual: true, starred: starSet.has(norm.id) });
     }
@@ -769,6 +808,7 @@ export function getApiHubState() {
       officialProviderId: conn.officialProviderId || '',
       activeRouteId: conn.activeRouteId || '',
       discoveredRoutes: Array.isArray(conn.discoveredRoutes) ? conn.discoveredRoutes : [],
+      customRoutes: Array.isArray(conn.customRoutes) ? conn.customRoutes : [],
       routes: isRpMode ? getConnectionRoutes(conn) : [],
       keys: keysSanitized,
       activeKeyId: activeKeyObj?.id || '',
@@ -1031,6 +1071,54 @@ export async function updateHubConnection(connectionId, patch = {}) {
     conn.customRoutes = patch.customRoutes;
   }
 
+  if (patch.addCustomRoute && typeof patch.addCustomRoute === 'object' && conn.type !== 'official_api') {
+    const normalizedRoute = normalizeCustomRpRouteInput({
+      path: patch.addCustomRoute.path || patch.addCustomRoute.suffix || patch.addCustomRoute.id || '',
+      label: patch.addCustomRoute.label || patch.addCustomRoute.name || '',
+    });
+    if (!normalizedRoute) {
+      throw new Error('Valid endpoint path is required (e.g. "gcp/gemini" or "/proxy/gcp/gemini")');
+    }
+    conn.endpointMode = 'rp_proxy';
+    if (!Array.isArray(conn.customRoutes)) conn.customRoutes = [];
+    const existingIdx = conn.customRoutes.findIndex(
+      (r) => String(r?.id || '').toLowerCase() === normalizedRoute.id,
+    );
+    const routeRecord = {
+      id: normalizedRoute.id,
+      label: normalizedRoute.label,
+      suffix: normalizedRoute.suffix,
+      family: normalizedRoute.family,
+      protocol: normalizedRoute.protocol,
+      modelsPath: normalizedRoute.modelsPath,
+      enabled: true,
+    };
+    if (existingIdx !== -1) {
+      conn.customRoutes[existingIdx] = routeRecord;
+    } else {
+      conn.customRoutes.push(routeRecord);
+    }
+    if (!Array.isArray(conn.discoveredRoutes)) conn.discoveredRoutes = [];
+    if (!conn.discoveredRoutes.includes(normalizedRoute.id)) {
+      conn.discoveredRoutes.push(normalizedRoute.id);
+    }
+    conn.activeRouteId = normalizedRoute.id;
+  }
+
+  if (typeof patch.removeCustomRoute === 'string' && patch.removeCustomRoute.trim() && conn.type !== 'official_api') {
+    const remRouteId = patch.removeCustomRoute
+      .trim()
+      .replace(/^\/?(?:proxy\/)?/i, '')
+      .replace(/^\/+|\/+$/g, '')
+      .toLowerCase();
+    conn.customRoutes = (conn.customRoutes || []).filter(
+      (r) => String(r?.id || '').toLowerCase() !== remRouteId,
+    );
+    if (conn.activeRouteId === remRouteId) {
+      conn.activeRouteId = 'anthropic';
+    }
+  }
+
   const incomingBatch = [
     ...splitRawKeysBatch(patch.addKeys),
     ...(typeof patch.apiKey === 'string' && patch.apiKey.trim() && !patch.replaceKey
@@ -1130,12 +1218,34 @@ export async function updateHubConnection(connectionId, patch = {}) {
       if (!Array.isArray(conn.customModels)) conn.customModels = [];
       const isRpMode =
         conn.type !== 'official_api' && resolveConnectionEndpointMode(conn) === 'rp_proxy';
+      const cleanExplicitRoute =
+        typeof patch.customModelRouteId === 'string'
+          ? patch.customModelRouteId
+              .trim()
+              .replace(/^\/?(?:proxy\/)?/i, '')
+              .replace(/^\/+|\/+$/g, '')
+              .toLowerCase()
+          : '';
       const routeId =
-        patch.customModelRouteId || (isRpMode ? inferRpRouteIdForModel(parsed.id) : '');
+        cleanExplicitRoute || (isRpMode ? inferRpRouteIdForModel(parsed.id) : '');
+      const hasCollisionOnOtherRoute =
+        isRpMode &&
+        Boolean(routeId) &&
+        [...(conn.catalogModels || []), ...(conn.customModels || [])].some((m) => {
+          const mObj = typeof m === 'string' ? { id: m, routeId: '' } : m;
+          const mUp = mObj?.upstreamModelId || mObj?.id || '';
+          return mUp === parsed.id && mObj?.routeId && mObj.routeId !== routeId;
+        });
+      const entryId = hasCollisionOnOtherRoute ? `${routeId}::${parsed.id}` : parsed.id;
       const existingIdx = conn.customModels.findIndex(
-        (m) => (typeof m === 'string' ? m : m?.id) === parsed.id,
+        (m) => (typeof m === 'string' ? m : m?.id) === entryId,
       );
-      const entryObj = { id: parsed.id, name: parsed.name, routeId };
+      const entryObj = {
+        id: entryId,
+        upstreamModelId: parsed.id,
+        name: parsed.name,
+        routeId,
+      };
       if (existingIdx !== -1) {
         conn.customModels[existingIdx] = entryObj;
       } else {
@@ -1143,8 +1253,8 @@ export async function updateHubConnection(connectionId, patch = {}) {
       }
       if (patch.selectAddedModel !== false) {
         store.activeConnectionId = conn.id;
-        store.activeModelId = parsed.id;
-        conn.lastUsedModelId = parsed.id;
+        store.activeModelId = entryId;
+        conn.lastUsedModelId = entryId;
         if (isRpMode && routeId) conn.activeRouteId = routeId;
       }
     }

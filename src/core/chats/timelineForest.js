@@ -102,11 +102,27 @@ export function resolveChatTimestampMs(chat) {
   return 0;
 }
 
+const SHORT_CHAT_DATE_FORMATTER =
+  typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function'
+    ? new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : null;
+
 export function formatShortChatDate(chat) {
+  if (typeof chat?.shortDateLabel === 'string' && chat.shortDateLabel) {
+    return chat.shortDateLabel;
+  }
   const ts = resolveChatTimestampMs(chat);
   if (!ts) return chat?.lastSendDate || 'Saved';
   try {
     const d = new Date(ts);
+    if (SHORT_CHAT_DATE_FORMATTER) {
+      return SHORT_CHAT_DATE_FORMATTER.format(d);
+    }
     return d.toLocaleString('en-US', {
       month: 'short',
       day: '2-digit',
@@ -202,6 +218,12 @@ export function buildTimelineForest(chats = []) {
     const customTitle = typeof c.customTitle === 'string' ? c.customTitle.trim() : '';
     const customTimelineTitle =
       typeof c.customTimelineTitle === 'string' ? c.customTimelineTitle.trim() : '';
+    const timestampMs = resolveChatTimestampMs(c);
+    const cleanedPreview = cleanChatPreview(c.lastPreview);
+    const shortDateLabel = formatShortChatDate({
+      sortTimestampMs: timestampMs,
+      lastSendDate: c.lastSendDate,
+    });
     const rec = {
       ...c,
       customTitle,
@@ -210,7 +232,9 @@ export function buildTimelineForest(chats = []) {
       timelineTitle: customTimelineTitle || parsed.baseTitle,
       branchNumber: parsed.branchNumber,
       branchLabel: parsed.branchLabel,
-      timestampMs: resolveChatTimestampMs(c),
+      timestampMs,
+      cleanedPreview,
+      shortDateLabel,
       children: [],
       parentFile: null,
       orphan: false,

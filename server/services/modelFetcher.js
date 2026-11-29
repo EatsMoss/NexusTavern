@@ -7,6 +7,7 @@ import {
   hasExplicitRpProxySuffix,
   resolveConnectionEndpointMode,
   buildRouteDescriptorFromSuffix,
+  formatRpRouteDisplayLabel,
   inferReasoningFlag,
   inferModelFamily,
   classifyKeyFailure,
@@ -240,6 +241,72 @@ function buildBaseRpCandidateRoutes(connection) {
   return DEFAULT_RP_PROXY_ROUTES.map((r) => ({ ...r, enabled: true }));
 }
 
+function parseStatusHtmlDashboardModels(rawHtml = '') {
+  const modelsByRoute = new Map();
+  const routeLabels = new Map();
+  if (!rawHtml || typeof rawHtml !== 'string' || !rawHtml.includes('/proxy/')) {
+    return { modelsByRoute, routeLabels };
+  }
+
+  const blockRegex = /<div\s+class="p(?:\s+[^"]*)?"[^>]*>([\s\S]*?)(?=<div\s+class="p(?:\s+[^"]*)?"[^>]*>|<\/main>|$)/gi;
+  let blockMatch;
+  while ((blockMatch = blockRegex.exec(rawHtml)) !== null) {
+    const block = blockMatch[1];
+    const epMatch = block.match(/\/proxy\/([a-z0-9_-]+(?:\/[a-z0-9_-]+)*)/i);
+    if (!epMatch) continue;
+
+    const routeDesc = buildRouteDescriptorFromSuffix(`/proxy/${epMatch[1]}`);
+    if (!routeDesc) continue;
+
+    const titleMatch = block.match(/<span\s+class="n">([^<]+)<\/span>/i);
+    if (titleMatch && titleMatch[1]?.trim()) {
+      routeLabels.set(routeDesc.id, formatRpRouteDisplayLabel(routeDesc.id));
+    }
+
+    const tagRegex = /<span\s+class="tag([^"]*)"[^>]*data-model-id="([^"]+)"([^>]*)>/gi;
+    let tagMatch;
+    while ((tagMatch = tagRegex.exec(block)) !== null) {
+      const cls = tagMatch[1] || '';
+      const rawModelId = String(tagMatch[2] || '').trim();
+      const restAttrs = tagMatch[3] || '';
+      if (!rawModelId) continue;
+
+      const tipMatch = restAttrs.match(/data-tip="([^"]*)"/i);
+      const tip = tipMatch ? tipMatch[1] : '';
+      const keysMatch = tip.match(/(\d+)\s+active\s+keys/i);
+      const poolActiveKeys = keysMatch ? Number(keysMatch[1]) : cls.includes('dead') ? 0 : null;
+      const ctxMatch = tip.match(/([\d,]+)-token\s+context/i);
+      const maxContextLength = ctxMatch
+        ? Number(ctxMatch[1].replace(/,/g, '')) || null
+        : null;
+      const hasThinking = /\bthinking\b|\breasoning\b/i.test(tip);
+
+      if (!modelsByRoute.has(routeDesc.id)) {
+        modelsByRoute.set(routeDesc.id, []);
+      }
+      modelsByRoute.get(routeDesc.id).push({
+        id: rawModelId,
+        name: rawModelId,
+        lockedContextLength: null,
+        maxContextLength,
+        contextLength: null,
+        reasoning: hasThinking || inferReasoningFlag(rawModelId),
+        family: routeDesc.family || inferModelFamily(rawModelId, routeDesc.id),
+        routeId: routeDesc.id,
+        protocol: routeDesc.protocol || 'openai',
+        ...(typeof poolActiveKeys === 'number'
+          ? {
+              poolActiveKeys,
+              availability: poolActiveKeys > 0 ? 'up' : 'down',
+            }
+          : {}),
+      });
+    }
+  }
+
+  return { modelsByRoute, routeLabels };
+}
+
 async function scrapeRpProxyStatusRoutes(base, apiKey, fetchFn = fetch) {
   const scrapeUrls = [`${base}/`, `${base}/status`];
   const scrapedTexts = await Promise.all(
@@ -263,14 +330,22 @@ async function scrapeRpProxyStatusRoutes(base, apiKey, fetchFn = fetch) {
   const combinedScraped = scrapedTexts.filter(Boolean).join('\n');
   const scrapedRouteDescriptors = [];
   const seenIds = new Set();
+  const dashboardModelsByRoute = new Map();
 
   for (const body of scrapedTexts) {
     if (!body) continue;
+    const dashboard = parseStatusHtmlDashboardModels(body);
+    for (const [rId, mList] of dashboard.modelsByRoute.entries()) {
+      if (!dashboardModelsByRoute.has(rId) && mList.length > 0) {
+        dashboardModelsByRoute.set(rId, mList);
+      }
+    }
+
     const matches = body.match(endpointRegex) || [];
     for (const rawMatch of matches) {
       const cleaned = rawMatch
         .replace(/\/(?:v1|v1beta)(?:\/.*)?$/i, '')
-        .replace(/\/(?:models|messages|chat|completions)(?:\/.*)?$/i, '')
+        .replace(/\/(?:models|messages|chat|completions|generations|images)(?:\/.*)?$/i, '')
         .replace(/\.(?:js|css|png|svg|ico|json|html)$/i, '');
       if (!cleaned || cleaned.toLowerCase() === '/proxy') continue;
       const desc = buildRouteDescriptorFromSuffix(cleaned);
@@ -284,6 +359,7 @@ async function scrapeRpProxyStatusRoutes(base, apiKey, fetchFn = fetch) {
   return {
     combinedScraped,
     scrapedRouteDescriptors,
+    dashboardModelsByRoute,
     hasProxyMarkers: scrapedRouteDescriptors.length > 0,
   };
 }
@@ -311,10 +387,11 @@ async function probeRpProxyEndpoints({
   const routes = Array.from(discoveredMap.values());
   const settled = await Promise.all(
     routes.map(async (route) => {
-      const fullUrl = `${base}${route.suffix}${route.modelsPath || '/v1/models'}`;
+      const primaryModelsPath = route.modelsPath || '/v1/models';
+      const primaryUrl = `${base}${route.suffix}${primaryModelsPath}`;
       try {
         const list = await fetchModelsForProtocolUrl({
-          endpointUrl: fullUrl,
+          endpointUrl: primaryUrl,
           protocol: route.protocol || 'openai',
           apiKey,
           routeId: route.id,
@@ -325,27 +402,78 @@ async function probeRpProxyEndpoints({
         });
         return { ok: true, route, models: list };
       } catch (err) {
+        if (
+          route.protocol === 'gemini' &&
+          primaryModelsPath === '/v1beta/models' &&
+          (err?.httpStatus === 404 || err?.httpStatus === 405 || Boolean(err?.invalidCatalogPayload))
+        ) {
+          try {
+            const fallbackList = await fetchModelsForProtocolUrl({
+              endpointUrl: `${base}${route.suffix}/v1/models`,
+              protocol: 'openai',
+              apiKey,
+              routeId: route.id,
+              timeoutMs: RP_ROUTE_TIMEOUT_MS,
+              requireCatalogShape: true,
+              fetchFn,
+            });
+            return {
+              ok: true,
+              route: { ...route, protocol: 'openai', modelsPath: '/v1/models' },
+              models: fallbackList,
+            };
+          } catch {
+            // keep original error below
+          }
+        }
         return { ok: false, route, err };
       }
     }),
   );
 
   const mergedMap = new Map();
-  const liveRouteIds = [];
+  const liveRouteSet = new Set();
   let hardKeyError = null;
   let gatewayErr = null;
 
+  for (const desc of scraped.scrapedRouteDescriptors) {
+    if (desc?.id) liveRouteSet.add(desc.id);
+  }
+  for (const cr of Array.isArray(connection?.customRoutes) ? connection.customRoutes : []) {
+    if (cr?.id && cr.enabled !== false) liveRouteSet.add(String(cr.id).toLowerCase());
+  }
+
   for (const res of settled) {
     if (res.ok && res.models.length > 0) {
-      liveRouteIds.push(res.route.id);
+      liveRouteSet.add(res.route.id);
     }
   }
 
-  const multipleLiveRoutes = liveRouteIds.length > 1;
+  const dashboardModelsByRoute = scraped.dashboardModelsByRoute || new Map();
 
   for (const res of settled) {
+    const dashList = dashboardModelsByRoute.get(res.route.id) || [];
+    const dashById = new Map(dashList.map((dm) => [dm.id, dm]));
+
     if (res.ok) {
-      for (const m of res.models) {
+      const effectiveModels =
+        res.models.length > 0
+          ? res.models.map((m) => {
+              const dashMeta = dashById.get(m.id);
+              if (!dashMeta) return m;
+              return {
+                ...m,
+                maxContextLength: m.maxContextLength || dashMeta.maxContextLength || null,
+                reasoning: Boolean(m.reasoning || dashMeta.reasoning),
+              };
+            })
+          : dashList;
+
+      if (effectiveModels.length > 0) {
+        liveRouteSet.add(res.route.id);
+      }
+
+      for (const m of effectiveModels) {
         const collision = mergedMap.has(m.id) && mergedMap.get(m.id).routeId !== res.route.id;
         const entryId = collision ? `${res.route.id}::${m.id}` : m.id;
         if (!mergedMap.has(entryId)) {
@@ -353,15 +481,28 @@ async function probeRpProxyEndpoints({
             ...m,
             id: entryId,
             upstreamModelId: m.id,
-            name:
-              collision || (multipleLiveRoutes && res.route.id.includes('/'))
-                ? `${m.name || m.id}`
-                : m.name || m.id,
+            name: m.name || m.id,
             routeId: res.route.id,
           });
         }
       }
     } else {
+      if (dashList.length > 0) {
+        liveRouteSet.add(res.route.id);
+        for (const m of dashList) {
+          const collision = mergedMap.has(m.id) && mergedMap.get(m.id).routeId !== res.route.id;
+          const entryId = collision ? `${res.route.id}::${m.id}` : m.id;
+          if (!mergedMap.has(entryId)) {
+            mergedMap.set(entryId, {
+              ...m,
+              id: entryId,
+              upstreamModelId: m.id,
+              name: m.name || m.id,
+              routeId: res.route.id,
+            });
+          }
+        }
+      }
       const verdict = classifyKeyFailure({
         status: res.err?.httpStatus || 0,
         message: res.err?.message || '',
@@ -371,6 +512,8 @@ async function probeRpProxyEndpoints({
       else if (verdict.kind === 'proxy_down') gatewayErr = res.err;
     }
   }
+
+  const liveRouteIds = Array.from(liveRouteSet);
 
   const confirmedRpProxy = liveRouteIds.length > 0 || scraped.hasProxyMarkers;
 

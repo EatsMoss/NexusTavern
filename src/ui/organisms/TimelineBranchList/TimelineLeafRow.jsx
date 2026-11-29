@@ -28,8 +28,17 @@ function TimelineLeafRowInner({
   onStartSelectBranch,
   onRequestDeleteBranch,
 }) {
-  const dateLabel = useMemo(() => formatShortChatDate(branch), [branch]);
-  const preview = useMemo(() => cleanChatPreview(branch.lastPreview), [branch.lastPreview]);
+  const dateLabel = useMemo(
+    () => branch.shortDateLabel || formatShortChatDate(branch),
+    [branch],
+  );
+  const preview = useMemo(
+    () =>
+      typeof branch.cleanedPreview === 'string'
+        ? branch.cleanedPreview
+        : cleanChatPreview(branch.lastPreview),
+    [branch.cleanedPreview, branch.lastPreview],
+  );
 
   const cardScenarioAvatar = branch.characterAvatarUrl || characterAvatarUrl;
   const cardPersonaAvatar = branch.personaAvatarMissing
@@ -45,14 +54,12 @@ function TimelineLeafRowInner({
         name: characterName || 'Scenario',
         avatarUrl: cardScenarioAvatar,
         initials: characterInitials || 'CH',
-        title: `Scenario: ${characterName}`,
       },
       {
         id: `persona-${branch.fileName}`,
         name: cardPersonaName,
         avatarUrl: cardPersonaAvatar,
         initials: cardPersonaInitials,
-        title: `Persona: ${cardPersonaName}`,
       },
     ],
     [

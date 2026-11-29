@@ -38,7 +38,11 @@ export function KebabMenu({
   const rootRef = useRef(null);
   const menuRef = useRef(null);
 
+  const prevOpenRef = useRef(false);
   useLayoutEffect(() => {
+    if (!open && !prevOpenRef.current) return undefined;
+    prevOpenRef.current = open;
+
     const parentEl = rootRef.current?.parentElement;
     if (open && parentEl) {
       parentEl.setAttribute('data-kebab-open', 'true');
@@ -46,6 +50,7 @@ export function KebabMenu({
       parentEl.removeAttribute('data-kebab-open');
     }
     onOpenChange?.(open);
+    if (!open) return undefined;
     return () => {
       parentEl?.removeAttribute('data-kebab-open');
     };

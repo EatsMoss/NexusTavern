@@ -1,7 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeVirtualRowWindow } from '../src/core/hooks/useVirtualWindow.js';
-import { computeTimelineVirtualSlice } from '../src/ui/organisms/TimelineBranchList/timelineBranchWindow.js';
+import {
+  buildTimelineVirtualLayouts,
+  computeTimelineVirtualSlice,
+  sliceTimelineVirtualWindow,
+  TL_GROUP_GAP,
+} from '../src/ui/organisms/TimelineBranchList/timelineBranchWindow.js';
 
 describe('computeVirtualRowWindow — exact row windowing for 800+ card libraries', () => {
   it('bounds mounted DOM items to ~40-60 cards across top, middle, and bottom of 800 cards', () => {
@@ -80,10 +85,11 @@ describe('computeVirtualRowWindow — exact row windowing for 800+ card librarie
       viewportHeight: 560,
     });
     const renderedGroups = sliceMany.endGroupIndex - sliceMany.startGroupIndex + 1;
-    assert.ok(renderedGroups > 0 && renderedGroups <= 12, `renderedGroups=${renderedGroups}`);
+    assert.ok(renderedGroups > 0 && renderedGroups <= 16, `renderedGroups=${renderedGroups}`);
 
     const giantBranches = Array.from({ length: 3000 }, (_, i) => ({
       fileName: `b-${i}.jsonl`,
+      cleanedPreview: i % 3 === 0 ? '' : 'Preview line of text',
     }));
     const sliceGiant = computeTimelineVirtualSlice({
       groups: [{ rootFile: 'root.jsonl', visibleRows: giantBranches }],
@@ -95,8 +101,49 @@ describe('computeVirtualRowWindow — exact row windowing for 800+ card librarie
     const branchRange = sliceGiant.branchRanges[0];
     const renderedBranches = branchRange.endIndex - branchRange.startIndex;
     assert.ok(
-      renderedBranches > 0 && renderedBranches <= 22,
+      renderedBranches > 0 && renderedBranches <= 28,
       `renderedBranches=${renderedBranches}`,
     );
+  });
+
+  it('maintains exact invariant total scroll height across 250 mixed timelines (1,000+ chats)', () => {
+    const groups = Array.from({ length: 250 }, (_, g) => {
+      const count = g === 12 ? 84 : g % 5 === 0 ? 4 : 1;
+      const visibleRows = Array.from({ length: count }, (__, b) => ({
+        fileName: `tl-${g}-${b}.jsonl`,
+        cleanedPreview: (g + b) % 3 === 0 ? '' : 'Two-line assistant reply preview text',
+      }));
+      return { rootFile: `tl-${g}-0.jsonl`, visibleRows };
+    });
+
+    const measuredGroupHeights = new Map([
+      ['tl-0-0.jsonl', 112],
+      ['tl-1-0.jsonl', 142],
+      ['collapsed:tl-2-0.jsonl', 50],
+    ]);
+    const collapsedRoots = new Set(['tl-2-0.jsonl']);
+
+    const table = buildTimelineVirtualLayouts({
+      groups,
+      collapsedRoots,
+      hasSearchQuery: false,
+      measuredGroupHeights,
+    });
+
+    for (const scrollTop of [0, 900, 7400, 18500, 32000, 999999]) {
+      const slice = sliceTimelineVirtualWindow(table, {
+        scrollTop,
+        viewportHeight: 620,
+      });
+      let mountedBlockH = 0;
+      for (let i = slice.startGroupIndex; i <= slice.endGroupIndex; i += 1) {
+        mountedBlockH += table.layouts[i].height;
+        if (i < slice.endGroupIndex) mountedBlockH += TL_GROUP_GAP;
+      }
+      assert.equal(
+        slice.topSpacerPx + mountedBlockH + slice.bottomSpacerPx,
+        table.totalHeight,
+      );
+    }
   });
 });

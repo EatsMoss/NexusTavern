@@ -87,14 +87,20 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   padding-bottom: 8px;
+  overflow-anchor: none;
 }
 
 .bb-tl-branch-list.is-multi-select-active .bb-tl-branch-list__scroll {
   padding-bottom: 104px;
+}
+
+.bb-tl-branch-list__content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  overflow-anchor: none;
 }
 
 .bb-tl-branch-list__skeleton-stack {
@@ -117,11 +123,6 @@
     color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 42%, transparent);
   box-sizing: border-box;
   contain: layout style;
-}
-
-.bb-tl-group-card.is-collapsed {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 48px;
 }
 
 .bb-tl-group-card__head {
@@ -221,8 +222,6 @@
   background: transparent;
   border: none;
   contain: layout paint style;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 82px;
   cursor: pointer;
   user-select: none;
   transition: background-color 0.14s ease;

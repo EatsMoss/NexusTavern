@@ -9,7 +9,7 @@
 export const DEFAULT_RP_PROXY_ROUTES = [
   {
     id: 'anthropic',
-    label: 'Claude (Anthropic)',
+    label: 'Anthropic',
     family: 'claude',
     suffix: '/proxy/anthropic',
     modelsPath: '/v1/models',
@@ -25,7 +25,7 @@ export const DEFAULT_RP_PROXY_ROUTES = [
   },
   {
     id: 'gcp/claude',
-    label: 'Claude (GCP Vertex)',
+    label: 'GCP Claude',
     family: 'claude',
     suffix: '/proxy/gcp/claude',
     modelsPath: '/v1/models',
@@ -36,7 +36,7 @@ export const DEFAULT_RP_PROXY_ROUTES = [
   },
   {
     id: 'aws/claude',
-    label: 'Claude (AWS Bedrock)',
+    label: 'AWS Claude',
     family: 'claude',
     suffix: '/proxy/aws/claude',
     modelsPath: '/v1/models',
@@ -58,7 +58,7 @@ export const DEFAULT_RP_PROXY_ROUTES = [
   },
   {
     id: 'google-ai',
-    label: 'Gemini (Google AI)',
+    label: 'Google AI',
     family: 'gemini',
     suffix: '/proxy/google-ai',
     modelsPath: '/v1beta/models',
@@ -70,6 +70,17 @@ export const DEFAULT_RP_PROXY_ROUTES = [
       { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', contextLength: 1048576, reasoning: true },
       { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash', contextLength: 1048576, reasoning: false },
     ],
+  },
+  {
+    id: 'gcp/gemini',
+    label: 'GCP Gemini',
+    family: 'gemini',
+    suffix: '/proxy/gcp/gemini',
+    modelsPath: '/v1beta/models',
+    protocol: 'gemini',
+    stSource: 'makersuite',
+    stModelField: 'google_model',
+    fallbackModels: [],
   },
   {
     id: 'vertex-ai',
@@ -94,8 +105,34 @@ export const DEFAULT_RP_PROXY_ROUTES = [
     fallbackModels: [],
   },
   {
+    id: 'openai',
+    label: 'OpenAI',
+    family: 'gpt',
+    suffix: '/proxy/openai',
+    modelsPath: '/v1/models',
+    protocol: 'openai',
+    stSource: 'openai',
+    stModelField: 'openai_model',
+    fallbackModels: [
+      { id: 'gpt-4.1', name: 'GPT-4.1', contextLength: 1047576, reasoning: false },
+      { id: 'gpt-4o', name: 'GPT-4o', contextLength: 128000, reasoning: false },
+      { id: 'o3-mini', name: 'o3-mini', contextLength: 200000, reasoning: true },
+    ],
+  },
+  {
+    id: 'azure/openai',
+    label: 'Azure OpenAI',
+    family: 'gpt',
+    suffix: '/proxy/azure/openai',
+    modelsPath: '/v1/models',
+    protocol: 'openai',
+    stSource: 'openai',
+    stModelField: 'openai_model',
+    fallbackModels: [],
+  },
+  {
     id: 'openrouter',
-    label: 'OpenRouter (Proxy)',
+    label: 'OpenRouter',
     family: 'other',
     suffix: '/proxy/openrouter',
     modelsPath: '/v1/models',
@@ -116,21 +153,6 @@ export const DEFAULT_RP_PROXY_ROUTES = [
     fallbackModels: [
       { id: 'deepseek-reasoner', name: 'DeepSeek R1', contextLength: 65536, reasoning: true },
       { id: 'deepseek-chat', name: 'DeepSeek V3', contextLength: 65536, reasoning: false },
-    ],
-  },
-  {
-    id: 'openai',
-    label: 'OpenAI (GPT)',
-    family: 'gpt',
-    suffix: '/proxy/openai',
-    modelsPath: '/v1/models',
-    protocol: 'openai',
-    stSource: 'openai',
-    stModelField: 'openai_model',
-    fallbackModels: [
-      { id: 'gpt-4.1', name: 'GPT-4.1', contextLength: 1047576, reasoning: false },
-      { id: 'gpt-4o', name: 'GPT-4o', contextLength: 128000, reasoning: false },
-      { id: 'o3-mini', name: 'o3-mini', contextLength: 200000, reasoning: true },
     ],
   },
   {
@@ -161,6 +183,28 @@ export const DEFAULT_RP_PROXY_ROUTES = [
     ],
   },
   {
+    id: 'mistral-ai',
+    label: 'Mistral AI',
+    family: 'mistral',
+    suffix: '/proxy/mistral-ai',
+    modelsPath: '/v1/models',
+    protocol: 'openai',
+    stSource: 'mistralai',
+    stModelField: 'mistralai_model',
+    fallbackModels: [],
+  },
+  {
+    id: 'glm',
+    label: 'GLM (Z.AI)',
+    family: 'other',
+    suffix: '/proxy/glm',
+    modelsPath: '/v1/models',
+    protocol: 'openai',
+    stSource: 'zai',
+    stModelField: 'zai_model',
+    fallbackModels: [],
+  },
+  {
     id: 'zai',
     label: 'Z.AI (GLM)',
     family: 'other',
@@ -180,6 +224,50 @@ export const DEFAULT_RP_PROXY_ROUTES = [
     protocol: 'openai',
     stSource: 'moonshot',
     stModelField: 'moonshot_model',
+    fallbackModels: [],
+  },
+  {
+    id: 'qwen',
+    label: 'Qwen',
+    family: 'qwen',
+    suffix: '/proxy/qwen',
+    modelsPath: '/v1/models',
+    protocol: 'openai',
+    stSource: 'custom',
+    stModelField: 'custom_model',
+    fallbackModels: [],
+  },
+  {
+    id: 'groq',
+    label: 'Groq',
+    family: 'other',
+    suffix: '/proxy/groq',
+    modelsPath: '/v1/models',
+    protocol: 'openai',
+    stSource: 'groq',
+    stModelField: 'groq_model',
+    fallbackModels: [],
+  },
+  {
+    id: 'nvidia',
+    label: 'NVIDIA',
+    family: 'other',
+    suffix: '/proxy/nvidia',
+    modelsPath: '/v1/models',
+    protocol: 'openai',
+    stSource: 'custom',
+    stModelField: 'custom_model',
+    fallbackModels: [],
+  },
+  {
+    id: 'cohere',
+    label: 'Cohere',
+    family: 'other',
+    suffix: '/proxy/cohere',
+    modelsPath: '/v1/models',
+    protocol: 'openai',
+    stSource: 'custom',
+    stModelField: 'custom_model',
     fallbackModels: [],
   },
 ];
@@ -383,9 +471,85 @@ export function normalizeRpProxyBaseUrl(rawUrl = '', customRoutes = []) {
   return clean;
 }
 
+const ROUTE_ACRONYMS = new Map([
+  ['gcp', 'GCP'],
+  ['aws', 'AWS'],
+  ['ai', 'AI'],
+  ['oai', 'OAI'],
+  ['openai', 'OpenAI'],
+  ['openrouter', 'OpenRouter'],
+  ['deepseek', 'DeepSeek'],
+  ['xai', 'xAI'],
+  ['glm', 'GLM'],
+  ['zai', 'Z.AI'],
+  ['nvidia', 'NVIDIA'],
+  ['groq', 'Groq'],
+  ['qwen', 'Qwen'],
+]);
+
+export function formatRpRouteDisplayLabel(routeId = '') {
+  const clean = String(routeId || '')
+    .trim()
+    .replace(/^\/?(?:proxy\/)?/i, '')
+    .replace(/^\/+|\/+$/g, '')
+    .toLowerCase();
+  if (!clean) return 'Endpoint';
+  const known = RP_ROUTE_BY_ID.get(clean);
+  if (known?.label) return known.label;
+
+  return clean
+    .split(/[/_-]+/)
+    .filter(Boolean)
+    .map((part) => ROUTE_ACRONYMS.get(part) || part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+/**
+ * Normalizes any user-entered endpoint path or full URL (e.g. `"gcp/gemini"`,
+ * `"/proxy/gcp/gemini"`, `"https://vip.jewproxy.tech/proxy/gcp/gemini/v1beta/models"`)
+ * into a canonical RP proxy route `{ id, suffix, label, family, protocol, modelsPath, ... }`.
+ */
+export function normalizeCustomRpRouteInput({ path = '', label = '' } = {}) {
+  let raw = String(path || '').trim();
+  if (!raw) return null;
+
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      raw = new URL(raw).pathname || '';
+    } catch {
+      // fall through with raw string
+    }
+  }
+
+  raw = raw
+    .replace(/[?#].*$/, '')
+    .replace(/\/(?:v1|v1beta)\/(?:chat\/completions|completions|messages|models)(?:\/.*)?$/i, '')
+    .replace(/\/(?:chat\/completions|completions|messages|models)(?:\/.*)?$/i, '')
+    .replace(/\/(?:v1|v1beta)$/i, '')
+    .replace(/^\/+|\/+$/g, '');
+
+  if (!raw || raw.toLowerCase() === 'proxy') return null;
+
+  const routeId = raw.replace(/^proxy\//i, '').replace(/^\/+|\/+$/g, '').toLowerCase();
+  if (!routeId) return null;
+
+  const baseDesc = buildRouteDescriptorFromSuffix(`/proxy/${routeId}`);
+  if (!baseDesc) return null;
+
+  const cleanLabel = String(label || '').trim() || formatRpRouteDisplayLabel(routeId);
+  return {
+    ...baseDesc,
+    id: routeId,
+    label: cleanLabel,
+    suffix: `/proxy/${routeId}`,
+    isCustom: true,
+    enabled: true,
+  };
+}
+
 /**
  * Builds a complete route descriptor for any dynamically discovered `/proxy/...` suffix
- * scraped from an `oai-reverse-proxy` status/info page (e.g. `/proxy/gcp/claude`, `/proxy/aws/claude`, `/proxy/openrouter`).
+ * scraped from an `oai-reverse-proxy` status/info page (e.g. `/proxy/gcp/gemini`, `/proxy/gcp/claude`, `/proxy/azure/openai`).
  */
 export function buildRouteDescriptorFromSuffix(rawSuffix = '') {
   const cleanSuffix = `/${String(rawSuffix || '')
@@ -398,14 +562,34 @@ export function buildRouteDescriptorFromSuffix(rawSuffix = '') {
   if (known) return { ...known };
 
   const lower = id.toLowerCase();
-  const isAnthropic = lower.includes('anthropic') || lower.includes('claude') || lower === 'aws';
-  const isGemini = lower === 'google-ai' || lower.endsWith('/google-ai');
+  const isAnthropic =
+    lower.includes('anthropic') || lower.includes('claude') || lower === 'aws';
+  const isGemini =
+    lower === 'google-ai' ||
+    lower.endsWith('/google-ai') ||
+    lower.includes('gemini') ||
+    lower === 'google' ||
+    lower.endsWith('/google');
+  const isGpt = lower.includes('openai') || lower.includes('gpt');
+  const isDeepseek = lower.includes('deepseek');
+  const isMistral = lower.includes('mistral');
+  const isGrok = lower === 'xai' || lower.includes('grok');
+  const isQwen = lower.includes('qwen');
+
+  let family = 'other';
+  if (isAnthropic) family = 'claude';
+  else if (isGemini || lower.includes('vertex')) family = 'gemini';
+  else if (isGpt) family = 'gpt';
+  else if (isDeepseek) family = 'deepseek';
+  else if (isMistral) family = 'mistral';
+  else if (isGrok) family = 'grok';
+  else if (isQwen) family = 'qwen';
 
   return {
     id,
-    label: id,
-    family: isAnthropic ? 'claude' : isGemini || lower.includes('vertex') ? 'gemini' : 'other',
-    suffix: cleanSuffix,
+    label: formatRpRouteDisplayLabel(id),
+    family,
+    suffix: cleanSuffix.toLowerCase().startsWith('/proxy/') ? cleanSuffix : `/proxy/${id}`,
     modelsPath: isGemini ? '/v1beta/models' : '/v1/models',
     protocol: isAnthropic ? 'anthropic' : isGemini ? 'gemini' : 'openai',
     stSource: isAnthropic ? 'claude' : isGemini ? 'makersuite' : 'custom',
@@ -562,8 +746,14 @@ export function inferReasoningFlag(modelId = '') {
 export function inferModelFamily(modelId = '', routeId = '') {
   const s = String(modelId || '').toLowerCase();
   const r = String(routeId || '').toLowerCase();
-  if (s.includes('claude') || r === 'anthropic') return 'claude';
-  if (s.includes('gemini') || s.includes('gemma') || r === 'google-ai' || r === 'vertex-ai') {
+  if (s.includes('claude') || r === 'anthropic' || r.includes('claude')) return 'claude';
+  if (
+    s.includes('gemini') ||
+    s.includes('gemma') ||
+    r === 'google-ai' ||
+    r.includes('gemini') ||
+    r.includes('vertex')
+  ) {
     return 'gemini';
   }
   if (s.includes('deepseek') || r === 'deepseek') return 'deepseek';
@@ -573,16 +763,22 @@ export function inferModelFamily(modelId = '', routeId = '') {
     /^o[134](?:[-/]|$)/.test(s) ||
     s.includes('/o1') ||
     s.includes('/o3') ||
-    r === 'openai'
+    r === 'openai' ||
+    r.includes('/openai')
   ) {
     return 'gpt';
   }
   if (s.includes('grok') || r === 'xai') return 'grok';
-  if (s.includes('mistral') || s.includes('pixtral') || s.includes('codestral') || r === 'mistral') {
+  if (
+    s.includes('mistral') ||
+    s.includes('pixtral') ||
+    s.includes('codestral') ||
+    r.includes('mistral')
+  ) {
     return 'mistral';
   }
   if (s.includes('llama')) return 'llama';
-  if (s.includes('qwen') || s.includes('qwq')) return 'qwen';
+  if (s.includes('qwen') || s.includes('qwq') || r.includes('qwen')) return 'qwen';
   return 'other';
 }
 

@@ -53,6 +53,7 @@ function AvatarStackItem({
           src={item.avatarUrl}
           alt={label}
           className="bb-avatar-stack__img"
+          decoding="async"
           draggable={false}
           onError={() => setImgError(true)}
         />

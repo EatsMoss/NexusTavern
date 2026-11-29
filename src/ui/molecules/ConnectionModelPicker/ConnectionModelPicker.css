@@ -724,6 +724,26 @@
   gap: 5px;
 }
 
+.bb-conn-picker__route-form {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.bb-conn-picker__route-fields {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+@media (max-width: 440px) {
+  .bb-conn-picker__route-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .bb-conn-picker__sec-label {
   display: flex;
   align-items: center;
@@ -819,6 +839,13 @@
 .bb-conn-picker__badge.bb-m3-badge {
   background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-lowest));
   color: var(--bb-ink-muted);
+}
+
+.bb-conn-picker__route-badge.bb-m3-badge {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bb-conn-picker__star-btn {

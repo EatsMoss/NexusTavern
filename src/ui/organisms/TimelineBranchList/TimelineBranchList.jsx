@@ -1,9 +1,7 @@
 import React, { useState, useRef, useLayoutEffect, useEffect, useCallback, useMemo } from 'react';
 import { buildTimelineForest } from '@core/chats/timelineForest.js';
 import { useViewport } from '@core/hooks/useViewport.js';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
-import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
 import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
@@ -14,8 +12,11 @@ import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
 import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
 import { Modal } from '../Modal/Modal.jsx';
-import { TimelineLeafRow } from './TimelineLeafRow.jsx';
-import { computeTimelineVirtualSlice } from './timelineBranchWindow.js';
+import { TimelineGroupCard } from './TimelineGroupCard.jsx';
+import {
+  buildTimelineVirtualLayouts,
+  sliceTimelineVirtualWindow,
+} from './timelineBranchWindow.js';
 import './TimelineBranchList.css';
 
 function nodeMatchesQuery(node, q) {
@@ -72,6 +73,10 @@ export function TimelineBranchList({
   const [deleteAllConfirm, setDeleteAllConfirm] = useState(null); // { deleteScenario: boolean } | null
   const [deleting, setDeleting] = useState(false);
   const [deletingAll, setDeletingAll] = useState(false);
+  const measuredGroupHeightsRef = useRef(new Map());
+  const [measuredGroupHeights, setMeasuredGroupHeights] = useState(() => new Map());
+  const measureDeltaRef = useRef(0);
+  const measureRafRef = useRef(0);
 
   useLayoutEffect(() => {
     setMultiSelectActive(false);
@@ -80,8 +85,39 @@ export function TimelineBranchList({
     setDeleteAllConfirm(null);
     setSearchQuery('');
     setCollapsedRoots(new Set());
+    measuredGroupHeightsRef.current = new Map();
+    setMeasuredGroupHeights(new Map());
+    measureDeltaRef.current = 0;
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [characterName]);
+
+  useEffect(
+    () => () => {
+      if (measureRafRef.current) {
+        window.cancelAnimationFrame(measureRafRef.current);
+        measureRafRef.current = 0;
+      }
+    },
+    [],
+  );
+
+  const handleMeasureGroupHeight = useCallback((rootFile, isCollapsed, px) => {
+    if (!rootFile || !(px > 0)) return;
+    const key = isCollapsed ? `collapsed:${rootFile}` : rootFile;
+    const prev = measuredGroupHeightsRef.current.get(key);
+    const diff = prev === undefined ? Math.abs(px - 100) : Math.abs(prev - px);
+    if (prev !== undefined && diff < 1.5) return;
+
+    measuredGroupHeightsRef.current.set(key, px);
+    measureDeltaRef.current += diff;
+    if (measureDeltaRef.current >= 6 && !measureRafRef.current && typeof window !== 'undefined') {
+      measureRafRef.current = window.requestAnimationFrame(() => {
+        measureRafRef.current = 0;
+        measureDeltaRef.current = 0;
+        setMeasuredGroupHeights(new Map(measuredGroupHeightsRef.current));
+      });
+    }
+  }, []);
 
   const forest = useMemo(
     () => externalForest || buildTimelineForest(chats),
@@ -198,23 +234,31 @@ export function TimelineBranchList({
     setSelectedFiles(allVisibleSelected ? [] : [...allVisibleRowFiles]);
   }, [allVisibleSelected, allVisibleRowFiles]);
 
-  // Stable refs so branch row callbacks never recreate across renders.
+  // Stable refs so branch row & group card callbacks never recreate across renders.
   const latestRowActionsRef = useRef({
     multiSelectActive,
     timelinesOpen,
+    activeChatFile,
     onFocusNodeOnTree,
     onSelectChatFile,
     onBranchChatFile,
     onRenameBranch,
+    onRenameTimeline,
+    onRemoveDuplicateBranches,
+    onCleanDeadEndBranches,
     handleToggleMultiSelectFile,
   });
   latestRowActionsRef.current = {
     multiSelectActive,
     timelinesOpen,
+    activeChatFile,
     onFocusNodeOnTree,
     onSelectChatFile,
     onBranchChatFile,
     onRenameBranch,
+    onRenameTimeline,
+    onRemoveDuplicateBranches,
+    onCleanDeadEndBranches,
     handleToggleMultiSelectFile,
   };
 
@@ -261,13 +305,78 @@ export function TimelineBranchList({
     setDeleteConfirm({ files: [fileName] });
   }, []);
 
-  // rAF-coalesced scroll window state (updates React only when visible slice signature changes).
+  const handleGroupRenameTimelineStable = useCallback((rootFile) => {
+    latestRowActionsRef.current.onRenameTimeline?.(rootFile);
+  }, []);
+
+  const handleGroupFocusOnTreeStable = useCallback((grp) => {
+    const cur = latestRowActionsRef.current;
+    const targetFile =
+      (grp.containsActiveChat && cur.activeChatFile) ||
+      grp.leafNodes[0]?.fileName ||
+      grp.rootFile;
+    cur.onFocusNodeOnTree?.(targetFile, { openTree: true });
+  }, []);
+
+  const handleGroupSelectLeavesStable = useCallback((grp) => {
+    const leafNames = grp.visibleRows.map((r) => r.fileName);
+    setMultiSelectActive(true);
+    setSelectedFiles((prev) => Array.from(new Set([...prev, ...leafNames])));
+  }, []);
+
+  const handleGroupRemoveDuplicatesStable = useCallback((grp) => {
+    latestRowActionsRef.current.onRemoveDuplicateBranches?.({
+      rootFile: grp.rootFile,
+      scopeTitle: grp.title,
+    });
+  }, []);
+
+  const handleGroupCleanDeadEndsStable = useCallback((grp) => {
+    latestRowActionsRef.current.onCleanDeadEndBranches?.({
+      rootFile: grp.rootFile,
+      scopeTitle: grp.title,
+    });
+  }, []);
+
+  const handleGroupRequestDeleteStable = useCallback((grp) => {
+    setDeleteConfirm({
+      files: grp.allNodes.map((n) => n.fileName),
+      timelineTitle: grp.title,
+    });
+  }, []);
+
+  // Precomputed group layout table + O(log G) rAF-coalesced scroll window state.
   const [scrollWindowState, setScrollWindowState] = useState({
     scrollTop: 0,
     viewportHeight: 640,
   });
   const scrollRafRef = useRef(0);
   const hasSearchQuery = Boolean(searchQuery.trim());
+
+  const layoutTable = useMemo(
+    () =>
+      buildTimelineVirtualLayouts({
+        groups: visibleGroups,
+        collapsedRoots,
+        hasSearchQuery,
+        measuredGroupHeights,
+      }),
+    [visibleGroups, collapsedRoots, hasSearchQuery, measuredGroupHeights],
+  );
+
+  const virtualSlice = useMemo(
+    () =>
+      sliceTimelineVirtualWindow(layoutTable, {
+        scrollTop: scrollWindowState.scrollTop,
+        viewportHeight: scrollWindowState.viewportHeight,
+      }),
+    [layoutTable, scrollWindowState.scrollTop, scrollWindowState.viewportHeight],
+  );
+
+  const layoutTableRef = useRef(layoutTable);
+  layoutTableRef.current = layoutTable;
+  const lastSliceSigRef = useRef(virtualSlice.signature);
+  lastSliceSigRef.current = virtualSlice.signature;
 
   const syncScrollWindow = useCallback(() => {
     scrollRafRef.current = 0;
@@ -276,22 +385,16 @@ export function TimelineBranchList({
     const nextScrollTop = el.scrollTop || 0;
     const nextViewportH = el.clientHeight > 0 ? el.clientHeight : 640;
 
+    const nextSlice = sliceTimelineVirtualWindow(layoutTableRef.current, {
+      scrollTop: nextScrollTop,
+      viewportHeight: nextViewportH,
+    });
+    if (nextSlice.signature === lastSliceSigRef.current) {
+      return;
+    }
+    lastSliceSigRef.current = nextSlice.signature;
     setScrollWindowState((prev) => {
-      const prevSlice = computeTimelineVirtualSlice({
-        groups: visibleGroups,
-        collapsedRoots,
-        hasSearchQuery,
-        scrollTop: prev.scrollTop,
-        viewportHeight: prev.viewportHeight,
-      });
-      const nextSlice = computeTimelineVirtualSlice({
-        groups: visibleGroups,
-        collapsedRoots,
-        hasSearchQuery,
-        scrollTop: nextScrollTop,
-        viewportHeight: nextViewportH,
-      });
-      if (prevSlice.signature === nextSlice.signature) {
+      if (prev.scrollTop === nextScrollTop && prev.viewportHeight === nextViewportH) {
         return prev;
       }
       return {
@@ -299,7 +402,7 @@ export function TimelineBranchList({
         viewportHeight: nextViewportH,
       };
     });
-  }, [visibleGroups, collapsedRoots, hasSearchQuery]);
+  }, []);
 
   const scheduleScrollSync = useCallback(() => {
     if (!scrollRafRef.current) {
@@ -309,7 +412,7 @@ export function TimelineBranchList({
 
   useEffect(() => {
     scheduleScrollSync();
-  }, [visibleGroups, collapsedRoots, hasSearchQuery, scheduleScrollSync]);
+  }, [layoutTable, scheduleScrollSync]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -334,22 +437,14 @@ export function TimelineBranchList({
     };
   }, [syncScrollWindow, scheduleScrollSync]);
 
-  const virtualSlice = useMemo(
+  const activeGroupRootFile = useMemo(
+    () => (activeChatFile && forest.byFile.get(activeChatFile)?.rootFile) || '',
+    [forest.byFile, activeChatFile],
+  );
+  const focusedGroupRootFile = useMemo(
     () =>
-      computeTimelineVirtualSlice({
-        groups: visibleGroups,
-        collapsedRoots,
-        hasSearchQuery,
-        scrollTop: scrollWindowState.scrollTop,
-        viewportHeight: scrollWindowState.viewportHeight,
-      }),
-    [
-      visibleGroups,
-      collapsedRoots,
-      hasSearchQuery,
-      scrollWindowState.scrollTop,
-      scrollWindowState.viewportHeight,
-    ],
+      (timelinesOpen && focusedTreeFile && forest.byFile.get(focusedTreeFile)?.rootFile) || '',
+    [timelinesOpen, forest.byFile, focusedTreeFile],
   );
 
   const renderedGroups = useMemo(
@@ -360,16 +455,14 @@ export function TimelineBranchList({
     [visibleGroups, virtualSlice.startGroupIndex, virtualSlice.endGroupIndex],
   );
 
-  const scrollPaddingStyle = useMemo(() => {
+  const contentSpacerStyle = useMemo(() => {
     if (visibleGroups.length === 0) return undefined;
-    const baseBottom = multiSelectActive ? 104 : 8;
     return {
       paddingTop: `${Math.round(virtualSlice.topSpacerPx)}px`,
-      paddingBottom: `${Math.round(baseBottom + virtualSlice.bottomSpacerPx)}px`,
+      paddingBottom: `${Math.round(virtualSlice.bottomSpacerPx)}px`,
     };
   }, [
     visibleGroups.length,
-    multiSelectActive,
     virtualSlice.topSpacerPx,
     virtualSlice.bottomSpacerPx,
   ]);
@@ -586,7 +679,6 @@ export function TimelineBranchList({
         <div
           ref={scrollRef}
           className="bb-tl-branch-list__scroll bb-scrollbar--hidden"
-          style={scrollPaddingStyle}
         >
           {loadingList && visibleGroups.length === 0 ? (
             <div className="bb-tl-branch-list__skeleton-stack">
@@ -634,209 +726,73 @@ export function TimelineBranchList({
               }
             />
           ) : (
-            renderedGroups.map((grp, localGroupIdx) => {
+            <div className="bb-tl-branch-list__content" style={contentSpacerStyle}>
+              {renderedGroups.map((grp, localGroupIdx) => {
               const isCollapsed = collapsedRoots.has(grp.rootFile) && !hasSearchQuery;
-              const hiddenIntermediateCount = Math.max(
-                0,
-                grp.totalChats - grp.totalLeafBranches,
-              );
-              const statsLabel =
-                grp.totalChats <= 1
-                  ? 'Single thread'
-                  : `${grp.totalLeafBranches} ${
-                      grp.totalLeafBranches === 1 ? 'endpoint' : 'endpoints'
-                    }${
-                      hiddenIntermediateCount > 0
-                        ? ` · ${hiddenIntermediateCount} ${
-                            hiddenIntermediateCount === 1 ? 'fork' : 'forks'
-                          } in tree`
-                        : ''
-                    }`;
-
               const branchRange = virtualSlice.branchRanges[localGroupIdx] || {
                 startIndex: 0,
                 endIndex: grp.visibleRows.length,
                 topPadPx: 2,
                 bottomPadPx: 2,
               };
-              const slicedBranches = isCollapsed
-                ? []
-                : grp.visibleRows.slice(branchRange.startIndex, branchRange.endIndex);
-
-              const getGroupKebabItems = () => [
-                {
-                  id: 'rename-timeline',
-                  label: 'Rename Timeline',
-                  icon: 'edit',
-                  hidden: !onRenameTimeline,
-                  onClick: () => onRenameTimeline?.(grp.rootFile),
-                },
-                {
-                  id: 'focus-tree',
-                  label: 'Show in Timelines',
-                  icon: 'timeline',
-                  onClick: () => {
-                    const targetFile =
-                      (grp.containsActiveChat && activeChatFile) ||
-                      grp.leafNodes[0]?.fileName ||
-                      grp.rootFile;
-                    onFocusNodeOnTree?.(targetFile, { openTree: true });
-                  },
-                },
-                {
-                  id: 'select-leaves',
-                  label: 'Select Endpoints',
-                  icon: 'selectAll',
-                  onClick: () => {
-                    const leafNames = grp.visibleRows.map((r) => r.fileName);
-                    setMultiSelectActive(true);
-                    setSelectedFiles((prev) => Array.from(new Set([...prev, ...leafNames])));
-                  },
-                },
-                {
-                  id: 'remove-group-duplicates',
-                  label: 'Remove Duplicate Branches',
-                  icon: 'deduplicate',
-                  disabled: Boolean(grp.totalChats < 2 || busyBulkAction || loadingChat),
-                  hidden: !onRemoveDuplicateBranches,
-                  onClick: () =>
-                    onRemoveDuplicateBranches?.({
-                      rootFile: grp.rootFile,
-                      scopeTitle: grp.title,
-                    }),
-                },
-                {
-                  id: 'clean-group-dead-ends',
-                  label: 'Clean Dead-End Branches',
-                  icon: 'cleanBranches',
-                  disabled: Boolean(grp.totalChats < 2 || busyBulkAction || loadingChat),
-                  hidden: !onCleanDeadEndBranches,
-                  onClick: () =>
-                    onCleanDeadEndBranches?.({
-                      rootFile: grp.rootFile,
-                      scopeTitle: grp.title,
-                    }),
-                },
-                { id: 'div-group-danger', divider: true },
-                {
-                  id: 'delete-timeline',
-                  label:
-                    grp.totalChats > 1
-                      ? `Delete Timeline (${grp.totalChats} files)`
-                      : 'Delete Timeline',
-                  icon: 'trash',
-                  danger: true,
-                  onClick: () =>
-                    setDeleteConfirm({
-                      files: grp.allNodes.map((n) => n.fileName),
-                      timelineTitle: grp.title,
-                    }),
-                },
-              ];
 
               return (
-                <section
+                <TimelineGroupCard
                   key={grp.rootFile}
-                  className={[
-                    'bb-tl-group-card',
-                    grp.containsActiveChat ? 'has-active' : '',
-                    isCollapsed ? 'is-collapsed' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  style={{ '--bb-tl-family-color': grp.familyColor }}
-                >
-                  <div
-                    className="bb-tl-group-card__head"
-                    onClick={(e) => {
-                      if (e.target.closest('.bb-tl-group-card__actions, .bb-kebab-menu')) {
-                        return;
-                      }
-                      handleToggleCollapse(grp.rootFile);
-                    }}
-                  >
-                    <span className="bb-tl-group-card__swatch" />
-                    <div className="bb-tl-group-card__title-wrap">
-                      <Tooltip content={grp.rootFile} mono>
-                        <span className="bb-tl-group-card__title">
-                          {grp.title}
-                        </span>
-                      </Tooltip>
-                      <span className="bb-tl-group-card__stats">{statsLabel}</span>
-                    </div>
-                    <Icon
-                      name="chevronDown"
-                      size={15}
-                      className="bb-tl-group-card__chevron"
-                    />
-                    <div className="bb-tl-group-card__actions">
-                      {!isMobile && onRenameTimeline && (
-                        <Button
-                          variant="b2"
-                          size="sm"
-                          icon="edit"
-                          title="Rename timeline"
-                          aria-label={`Rename timeline ${grp.title}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onRenameTimeline(grp.rootFile);
-                          }}
-                        />
-                      )}
-                      <KebabMenu
-                        size="sm"
-                        title="Timeline actions"
-                        getItems={getGroupKebabItems}
-                      />
-                    </div>
-                  </div>
-
-                  {!isCollapsed && (
-                    <div
-                      className="bb-tl-group-card__branches"
-                      style={{
-                        paddingTop: `${branchRange.topPadPx}px`,
-                        paddingBottom: `${branchRange.bottomPadPx}px`,
-                      }}
-                    >
-                      {slicedBranches.map((branch) => (
-                        <TimelineLeafRow
-                          key={branch.fileName}
-                          branch={branch}
-                          totalChatsInGroup={grp.totalChats}
-                          isActive={branch.fileName === activeChatFile}
-                          isFocusedOnTree={
-                            timelinesOpen && branch.fileName === focusedTreeFile
-                          }
-                          multiSelectActive={multiSelectActive}
-                          isSelected={
-                            multiSelectActive && selectedFilesSet.has(branch.fileName)
-                          }
-                          timelinesOpen={timelinesOpen}
-                          characterName={characterName}
-                          characterAvatarUrl={characterAvatarUrl}
-                          characterInitials={characterInitials}
-                          personaName={personaName}
-                          personaAvatarUrl={personaAvatarUrl}
-                          onPrimaryClick={handleRowPrimaryClick}
-                          onRowDoubleClick={handleRowDoubleClickStable}
-                          onRowEnterKey={handleRowEnterKeyStable}
-                          onBranchChat={handleRowBranchStable}
-                          onRenameBranch={onRenameBranch ? handleRowRenameStable : null}
-                          onStartSelectBranch={handleRowStartSelectStable}
-                          onRequestDeleteBranch={handleRowRequestDeleteStable}
-                        />
-                      ))}
-
-                    </div>
-                  )}
-                </section>
+                  group={grp}
+                  isCollapsed={isCollapsed}
+                  startIndex={branchRange.startIndex}
+                  endIndex={branchRange.endIndex}
+                  topPadPx={branchRange.topPadPx}
+                  bottomPadPx={branchRange.bottomPadPx}
+                  activeChatFileInGroup={
+                    grp.rootFile === activeGroupRootFile ? activeChatFile : ''
+                  }
+                  focusedTreeFileInGroup={
+                    grp.rootFile === focusedGroupRootFile ? focusedTreeFile : ''
+                  }
+                  multiSelectActive={multiSelectActive}
+                  selectedFilesSet={multiSelectActive ? selectedFilesSet : null}
+                  timelinesOpen={timelinesOpen}
+                  isMobile={isMobile}
+                  characterName={characterName}
+                  characterAvatarUrl={characterAvatarUrl}
+                  characterInitials={characterInitials}
+                  personaName={personaName}
+                  personaAvatarUrl={personaAvatarUrl}
+                  busyBulkAction={busyBulkAction}
+                  loadingChat={loadingChat}
+                  hasRenameTimeline={Boolean(onRenameTimeline)}
+                  hasRenameBranch={Boolean(onRenameBranch)}
+                  hasRemoveDuplicateBranches={Boolean(onRemoveDuplicateBranches)}
+                  hasCleanDeadEndBranches={Boolean(onCleanDeadEndBranches)}
+                  onToggleCollapse={handleToggleCollapse}
+                  onRenameTimeline={handleGroupRenameTimelineStable}
+                  onFocusGroupOnTree={handleGroupFocusOnTreeStable}
+                  onSelectGroupLeaves={handleGroupSelectLeavesStable}
+                  onRemoveGroupDuplicates={handleGroupRemoveDuplicatesStable}
+                  onCleanGroupDeadEnds={handleGroupCleanDeadEndsStable}
+                  onRequestDeleteTimeline={handleGroupRequestDeleteStable}
+                  onRowPrimaryClick={handleRowPrimaryClick}
+                  onRowDoubleClick={handleRowDoubleClickStable}
+                  onRowEnterKey={handleRowEnterKeyStable}
+                  onRowBranch={handleRowBranchStable}
+                  onRowRename={handleRowRenameStable}
+                  onRowStartSelect={handleRowStartSelectStable}
+                  onRowRequestDelete={handleRowRequestDeleteStable}
+                  onMeasureHeight={handleMeasureGroupHeight}
+                />
               );
-            })
+            })}
+            </div>
           )}
         </div>
 
-        <ScrollIndicator scrollRef={scrollRef} className="bb-scroll-indicator--panel" />
+        <ScrollIndicator
+          scrollRef={scrollRef}
+          watchValue={layoutTable.totalHeight}
+          className="bb-scroll-indicator--panel"
+        />
       </div>
 
       <MultiSelectBar

@@ -103,9 +103,14 @@ export function parseRpProxyStatusPage(rawBody = '') {
       routeActiveKeys.aws = count;
     } else if (k.includes('gcp') && k.includes('claude')) {
       routeActiveKeys['gcp/claude'] = count;
+    } else if (k.includes('gcp') && k.includes('gemini')) {
+      routeActiveKeys['gcp/gemini'] = count;
     } else if (k.includes('vertex') || (k.includes('gcp') && !k.includes('claude'))) {
       routeActiveKeys.vertex = count;
       routeActiveKeys['vertex-ai'] = count;
+      routeActiveKeys['gcp/gemini'] = count;
+    } else if (k.includes('azure') && k.includes('openai')) {
+      routeActiveKeys['azure/openai'] = count;
     } else if (k.includes('google') || k.includes('gemini') || k.includes('makersuite')) {
       routeActiveKeys['google-ai'] = count;
       familyActiveKeys.gemini = count;
@@ -122,11 +127,20 @@ export function parseRpProxyStatusPage(rawBody = '') {
       familyActiveKeys.grok = count;
     } else if (k.includes('mistral')) {
       routeActiveKeys.mistral = count;
+      routeActiveKeys['mistral-ai'] = count;
       familyActiveKeys.mistral = count;
     } else if (k.includes('moonshot') || k.includes('kimi')) {
       routeActiveKeys.moonshot = count;
     } else if (k.includes('zai') || k.includes('glm')) {
       routeActiveKeys.zai = count;
+      routeActiveKeys.glm = count;
+    } else if (k.includes('qwen')) {
+      routeActiveKeys.qwen = count;
+      familyActiveKeys.qwen = count;
+    } else if (k.includes('groq')) {
+      routeActiveKeys.groq = count;
+    } else if (k.includes('nvidia')) {
+      routeActiveKeys.nvidia = count;
     } else if (k.includes('openai') || k === 'gpt' || k === 'turkeys') {
       routeActiveKeys.openai = count;
       familyActiveKeys.gpt = count;

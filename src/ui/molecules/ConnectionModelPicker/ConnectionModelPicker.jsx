@@ -49,6 +49,80 @@ const FAMILY_LABELS = {
   qwen: 'Qwen',
 };
 
+const ROUTE_ACRONYM_MAP = {
+  gcp: 'GCP',
+  aws: 'AWS',
+  ai: 'AI',
+  oai: 'OAI',
+  openai: 'OpenAI',
+  openrouter: 'OpenRouter',
+  deepseek: 'DeepSeek',
+  xai: 'xAI',
+  glm: 'GLM',
+  zai: 'Z.AI',
+  nvidia: 'NVIDIA',
+  groq: 'Groq',
+  qwen: 'Qwen',
+};
+
+const KNOWN_ROUTE_LABELS = {
+  anthropic: 'Anthropic',
+  'gcp/claude': 'GCP Claude',
+  'aws/claude': 'AWS Claude',
+  aws: 'AWS Bedrock',
+  'google-ai': 'Google AI',
+  'gcp/gemini': 'GCP Gemini',
+  'vertex-ai': 'Vertex AI',
+  vertex: 'Vertex Gemini',
+  openai: 'OpenAI',
+  'azure/openai': 'Azure OpenAI',
+  openrouter: 'OpenRouter',
+  deepseek: 'DeepSeek',
+  xai: 'xAI (Grok)',
+  mistral: 'Mistral',
+  'mistral-ai': 'Mistral AI',
+  glm: 'GLM (Z.AI)',
+  zai: 'Z.AI (GLM)',
+  moonshot: 'Moonshot (Kimi)',
+  qwen: 'Qwen',
+  groq: 'Groq',
+  nvidia: 'NVIDIA',
+  cohere: 'Cohere',
+};
+
+export function normalizePickerRouteId(rawPath = '') {
+  let raw = String(rawPath || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      raw = new URL(raw).pathname || '';
+    } catch {
+      // keep raw
+    }
+  }
+  raw = raw
+    .replace(/[?#].*$/, '')
+    .replace(/\/(?:v1|v1beta)\/(?:chat\/completions|completions|messages|models)(?:\/.*)?$/i, '')
+    .replace(/\/(?:chat\/completions|completions|messages|models)(?:\/.*)?$/i, '')
+    .replace(/\/(?:v1|v1beta)$/i, '')
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/^proxy\//i, '')
+    .replace(/^\/+|\/+$/g, '')
+    .toLowerCase();
+  return raw === 'proxy' ? '' : raw;
+}
+
+export function formatPickerRouteLabel(routeId = '') {
+  const clean = normalizePickerRouteId(routeId);
+  if (!clean) return '';
+  if (KNOWN_ROUTE_LABELS[clean]) return KNOWN_ROUTE_LABELS[clean];
+  return clean
+    .split(/[/_-]+/)
+    .filter(Boolean)
+    .map((part) => ROUTE_ACRONYM_MAP[part] || part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
 function formatConnTypeLabel(type) {
   if (type === 'custom_endpoint') return 'Custom Endpoint';
   if (type === 'rp_proxy') return 'RP Proxy';
@@ -138,10 +212,13 @@ export function ConnectionModelPicker({
     lastPaneRef.current = openPane;
   }
   const [modelQuery, setModelQuery] = useState('');
-  const [familyFilter, setFamilyFilter] = useState('all'); // 'all' | 'starred' | family | custom.id
+  const [familyFilter, setFamilyFilter] = useState('all'); // 'all' | 'starred' | `route:${id}` | family | custom.id
   const [addingFamily, setAddingFamily] = useState(false);
   const [newFamilyDraft, setNewFamilyDraft] = useState('');
+  const [newRoutePathDraft, setNewRoutePathDraft] = useState('');
+  const [newRouteLabelDraft, setNewRouteLabelDraft] = useState('');
   const [localFamilies, setLocalFamilies] = useState([]);
+  const [localRoutesByConn, setLocalRoutesByConn] = useState({});
 
   // Inline provider / keychain state (no modal needed!)
   const [expandedKeysConnId, setExpandedKeysConnId] = useState(null);
@@ -284,6 +361,8 @@ export function ConnectionModelPicker({
       setCustomModelDraft('');
       setAddingFamily(false);
       setNewFamilyDraft('');
+      setNewRoutePathDraft('');
+      setNewRouteLabelDraft('');
       setFeedback(null);
       return undefined;
     }
@@ -328,6 +407,106 @@ export function ConnectionModelPicker({
   }, [openPane, updatePosition]);
 
 
+  const isRpProxyConn = useMemo(() => {
+    if (!activeConn || activeConn.type === 'official_api') return false;
+    if (activeConn.endpointMode === 'rp_proxy' || activeConn.type === 'rp_proxy') return true;
+    if (Array.isArray(activeConn.discoveredRoutes) && activeConn.discoveredRoutes.length > 0) {
+      return true;
+    }
+    if (Array.isArray(activeConn.customRoutes) && activeConn.customRoutes.length > 0) {
+      return true;
+    }
+    return (activeConn.models || []).some((m) => Boolean(m?.routeId));
+  }, [activeConn]);
+
+  const availableRoutes = useMemo(() => {
+    if (!isRpProxyConn || !activeConn) return [];
+    const routesMetaMap = new Map();
+    for (const r of activeConn.routes || []) {
+      if (r?.id) routesMetaMap.set(String(r.id).toLowerCase(), r);
+    }
+    const localExtra = localRoutesByConn[activeConn.id] || [];
+    for (const lr of localExtra) {
+      if (lr?.id) routesMetaMap.set(String(lr.id).toLowerCase(), lr);
+    }
+
+    const customIdsSet = new Set([
+      ...(activeConn.customRoutes || []).map((r) => String(r?.id || '').toLowerCase()),
+      ...localExtra.map((r) => String(r?.id || '').toLowerCase()),
+    ]);
+
+    const countsByRoute = new Map();
+    for (const m of activeConn.models || []) {
+      const rId = String(m?.routeId || '').trim().toLowerCase();
+      if (!rId) continue;
+      countsByRoute.set(rId, (countsByRoute.get(rId) || 0) + 1);
+    }
+
+    const orderedIds = [];
+    const seen = new Set();
+    const pushId = (rawId) => {
+      const id = String(rawId || '').trim().toLowerCase();
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      orderedIds.push(id);
+    };
+
+    for (const r of activeConn.routes || []) {
+      const id = String(r?.id || '').toLowerCase();
+      if (!id) continue;
+      if (
+        countsByRoute.has(id) ||
+        customIdsSet.has(id) ||
+        (activeConn.discoveredRoutes || []).includes(id)
+      ) {
+        pushId(id);
+      }
+    }
+    for (const rId of countsByRoute.keys()) pushId(rId);
+    for (const cId of customIdsSet) pushId(cId);
+
+    return orderedIds
+      .filter((id) => countsByRoute.get(id) > 0 || customIdsSet.has(id))
+      .map((id) => {
+        const meta = routesMetaMap.get(id);
+        const isCustom = Boolean(meta?.isCustom || customIdsSet.has(id));
+        const label =
+          (isCustom && meta?.label) ||
+          KNOWN_ROUTE_LABELS[id] ||
+          meta?.label ||
+          formatPickerRouteLabel(id);
+        return {
+          id,
+          chipKey: `route:${id}`,
+          label,
+          suffix: meta?.suffix || `/proxy/${id}`,
+          count: countsByRoute.get(id) || 0,
+          isCustom,
+        };
+      });
+  }, [isRpProxyConn, activeConn, localRoutesByConn]);
+
+  const routeLabelById = useMemo(() => {
+    const map = new Map();
+    for (const r of availableRoutes) {
+      map.set(r.id, r.label);
+    }
+    return map;
+  }, [availableRoutes]);
+
+  const activeSelectedRoute = useMemo(() => {
+    if (!familyFilter.startsWith('route:')) return null;
+    const targetId = familyFilter.slice('route:'.length);
+    return availableRoutes.find((r) => r.id === targetId) || {
+      id: targetId,
+      chipKey: familyFilter,
+      label: formatPickerRouteLabel(targetId),
+      suffix: `/proxy/${targetId}`,
+      count: 0,
+      isCustom: false,
+    };
+  }, [familyFilter, availableRoutes]);
+
   const mergedCustomFamilies = useMemo(
     () => (onAddCustomFamily ? customFamilies : [...customFamilies, ...localFamilies]),
     [customFamilies, localFamilies, onAddCustomFamily],
@@ -345,11 +524,19 @@ export function ConnectionModelPicker({
 
   const { starredActiveModels, regularActiveModels, otherProviderMatches } = useMemo(() => {
     const q = modelQuery.trim().toLowerCase();
-    const activeCustomFam = mergedCustomFamilies.find((cf) => cf.id === familyFilter) || null;
+    const activeRouteFilterId = familyFilter.startsWith('route:')
+      ? familyFilter.slice('route:'.length)
+      : '';
+    const activeCustomFam =
+      !activeRouteFilterId && mergedCustomFamilies.find((cf) => cf.id === familyFilter)
+        ? mergedCustomFamilies.find((cf) => cf.id === familyFilter)
+        : null;
 
     const matchesModel = (m) => {
       if (familyFilter === 'starred' && !m.starred) return false;
-      if (activeCustomFam) {
+      if (activeRouteFilterId) {
+        if (String(m.routeId || '').toLowerCase() !== activeRouteFilterId) return false;
+      } else if (activeCustomFam) {
         const needle = String(activeCustomFam.match || activeCustomFam.label || '').toLowerCase();
         const hay = `${m.id || ''} ${m.name || ''} ${m.routeId || ''}`.toLowerCase();
         if (needle && !hay.includes(needle)) return false;
@@ -357,10 +544,14 @@ export function ConnectionModelPicker({
         return false;
       }
       if (!q) return true;
+      const routeLbl = m.routeId
+        ? (routeLabelById.get(String(m.routeId).toLowerCase()) || formatPickerRouteLabel(m.routeId)).toLowerCase()
+        : '';
       return (
         String(m.name || '').toLowerCase().includes(q) ||
         String(m.id || '').toLowerCase().includes(q) ||
-        String(m.routeId || '').toLowerCase().includes(q)
+        String(m.routeId || '').toLowerCase().includes(q) ||
+        (routeLbl && routeLbl.includes(q))
       );
     };
 
@@ -384,7 +575,49 @@ export function ConnectionModelPicker({
       regularActiveModels: regular,
       otherProviderMatches: others,
     };
-  }, [activeConn, connections, modelQuery, familyFilter, mergedCustomFamilies]);
+  }, [activeConn, connections, modelQuery, familyFilter, mergedCustomFamilies, routeLabelById]);
+
+  const submitCustomRoute = async () => {
+    const cleanRouteId = normalizePickerRouteId(newRoutePathDraft);
+    if (!cleanRouteId || !activeConn || busyConnId === activeConn.id) return;
+    const resolvedLabel =
+      newRouteLabelDraft.trim() || formatPickerRouteLabel(cleanRouteId);
+
+    await runConnAction(activeConn.id, async () => {
+      if (onUpdateConnection) {
+        const res = await onUpdateConnection(activeConn.id, {
+          addCustomRoute: {
+            path: cleanRouteId,
+            label: resolvedLabel,
+          },
+        });
+        setFeedback({
+          type: 'ok',
+          text:
+            res?.fetchedCount !== undefined
+              ? `Added ${resolvedLabel} (/proxy/${cleanRouteId}) · ${res.fetchedCount} models`
+              : `Added ${resolvedLabel} (/proxy/${cleanRouteId})`,
+        });
+      } else {
+        setLocalRoutesByConn((prev) => ({
+          ...prev,
+          [activeConn.id]: [
+            ...(prev[activeConn.id] || []).filter((x) => x.id !== cleanRouteId),
+            {
+              id: cleanRouteId,
+              label: resolvedLabel,
+              suffix: `/proxy/${cleanRouteId}`,
+              isCustom: true,
+            },
+          ],
+        }));
+      }
+      setFamilyFilter(`route:${cleanRouteId}`);
+      setNewRoutePathDraft('');
+      setNewRouteLabelDraft('');
+      setAddingFamily(false);
+    });
+  };
 
   const runConnAction = async (connId, fn) => {
     setBusyConnId(connId);
@@ -1018,7 +1251,11 @@ export function ConnectionModelPicker({
                   <div className="bb-conn-picker__inline-form">
                     <div style={{ flex: 1 }}>
                       <Input
-                        placeholder="model-id or Name, model-id"
+                        placeholder={
+                          activeSelectedRoute
+                            ? `Model ID for ${activeSelectedRoute.label} (e.g. gemini-2.5-pro)`
+                            : 'model-id or Name, model-id'
+                        }
                         value={customModelDraft}
                         onChange={(e) => setCustomModelDraft(e.target.value)}
                         onKeyDown={(e) => {
@@ -1027,6 +1264,9 @@ export function ConnectionModelPicker({
                             runConnAction(activeConn.id, async () => {
                               await onUpdateConnection?.(activeConn.id, {
                                 addCustomModel: customModelDraft.trim(),
+                                ...(activeSelectedRoute
+                                  ? { customModelRouteId: activeSelectedRoute.id }
+                                  : {}),
                               });
                               setCustomModelDraft('');
                               setAddingCustomModel(false);
@@ -1045,6 +1285,9 @@ export function ConnectionModelPicker({
                         runConnAction(activeConn.id, async () => {
                           await onUpdateConnection?.(activeConn.id, {
                             addCustomModel: customModelDraft.trim(),
+                            ...(activeSelectedRoute
+                              ? { customModelRouteId: activeSelectedRoute.id }
+                              : {}),
                           });
                           setCustomModelDraft('');
                           setAddingCustomModel(false);
@@ -1086,51 +1329,109 @@ export function ConnectionModelPicker({
                 <Icon name="starFilled" size={11} className="bb-conn-picker__star-icon" />
                 <span>Pinned</span>
               </button>
-              {availableFamilies.map((fam) => (
-                <button
-                  key={fam}
-                  type="button"
-                  className={`bb-conn-picker__chip ${familyFilter === fam ? 'is-active' : ''}`}
-                  onClick={() => setFamilyFilter((f) => (f === fam ? 'all' : fam))}
-                >
-                  {FAMILY_LABELS[fam]}
-                </button>
-              ))}
-              {mergedCustomFamilies.map((cf) => {
-                const isAct = familyFilter === cf.id;
-                return (
-                  <Tooltip key={cf.id} content={`Filter by "${cf.match}"`}>
+              {isRpProxyConn ? (
+                availableRoutes.map((rt) => {
+                  const isAct = familyFilter === rt.chipKey;
+                  return (
+                    <Tooltip key={rt.chipKey} content={`${rt.suffix} (${rt.count})`} mono>
+                      <button
+                        type="button"
+                        className={`bb-conn-picker__chip ${isAct ? 'is-active' : ''}`}
+                        onClick={() =>
+                          setFamilyFilter((f) => (f === rt.chipKey ? 'all' : rt.chipKey))
+                        }
+                      >
+                        <span>{rt.label}</span>
+                        {rt.isCustom && isAct && (
+                          <Tooltip content={`Remove ${rt.label} endpoint`}>
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              className="bb-conn-picker__chip-del"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setFamilyFilter('all');
+                                if (onUpdateConnection) {
+                                  runConnAction(activeConn.id, () =>
+                                    onUpdateConnection(activeConn.id, {
+                                      removeCustomRoute: rt.id,
+                                    }),
+                                  );
+                                } else {
+                                  setLocalRoutesByConn((prev) => ({
+                                    ...prev,
+                                    [activeConn.id]: (prev[activeConn.id] || []).filter(
+                                      (x) => x.id !== rt.id,
+                                    ),
+                                  }));
+                                }
+                              }}
+                            >
+                              <Icon name="close" size={10} />
+                            </span>
+                          </Tooltip>
+                        )}
+                      </button>
+                    </Tooltip>
+                  );
+                })
+              ) : (
+                <>
+                  {availableFamilies.map((fam) => (
                     <button
+                      key={fam}
                       type="button"
-                      className={`bb-conn-picker__chip ${isAct ? 'is-active' : ''}`}
-                      onClick={() => setFamilyFilter((f) => (f === cf.id ? 'all' : cf.id))}
+                      className={`bb-conn-picker__chip ${familyFilter === fam ? 'is-active' : ''}`}
+                      onClick={() => setFamilyFilter((f) => (f === fam ? 'all' : fam))}
                     >
-                      <span>{cf.label}</span>
-                      {isAct && (
-                        <Tooltip content={`Remove ${cf.label} filter`}>
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            className="bb-conn-picker__chip-del"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setFamilyFilter('all');
-                              if (onDeleteCustomFamily) {
-                                onDeleteCustomFamily(cf.id);
-                              } else {
-                                setLocalFamilies((prev) => prev.filter((x) => x.id !== cf.id));
-                              }
-                            }}
-                          >
-                            <Icon name="close" size={10} />
-                          </span>
-                        </Tooltip>
-                      )}
+                      {FAMILY_LABELS[fam]}
                     </button>
-                  </Tooltip>
-                );
-              })}
-              <Tooltip content="Add new company / model family chip">
+                  ))}
+                  {mergedCustomFamilies.map((cf) => {
+                    const isAct = familyFilter === cf.id;
+                    return (
+                      <Tooltip key={cf.id} content={`Filter by "${cf.match}"`}>
+                        <button
+                          type="button"
+                          className={`bb-conn-picker__chip ${isAct ? 'is-active' : ''}`}
+                          onClick={() => setFamilyFilter((f) => (f === cf.id ? 'all' : cf.id))}
+                        >
+                          <span>{cf.label}</span>
+                          {isAct && (
+                            <Tooltip content={`Remove ${cf.label} filter`}>
+                              <span
+                                role="button"
+                                tabIndex={0}
+                                className="bb-conn-picker__chip-del"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setFamilyFilter('all');
+                                  if (onDeleteCustomFamily) {
+                                    onDeleteCustomFamily(cf.id);
+                                  } else {
+                                    setLocalFamilies((prev) =>
+                                      prev.filter((x) => x.id !== cf.id),
+                                    );
+                                  }
+                                }}
+                              >
+                                <Icon name="close" size={10} />
+                              </span>
+                            </Tooltip>
+                          )}
+                        </button>
+                      </Tooltip>
+                    );
+                  })}
+                </>
+              )}
+              <Tooltip
+                content={
+                  isRpProxyConn
+                    ? 'Add custom proxy endpoint (e.g. gcp/gemini)'
+                    : 'Add new company / model family chip'
+                }
+              >
                 <button
                   type="button"
                   className={`bb-conn-picker__chip bb-conn-picker__chip--add ${
@@ -1143,7 +1444,56 @@ export function ConnectionModelPicker({
               </Tooltip>
                 </ChipScrollStrip>
 
-            {addingFamily && (
+            {addingFamily &&
+              (isRpProxyConn ? (
+                <div className="bb-conn-picker__route-form">
+                  <div className="bb-conn-picker__route-fields">
+                    <Input
+                      mono
+                      size="sm"
+                      placeholder="Endpoint (e.g. gcp/gemini)"
+                      aria-label="Endpoint path"
+                      value={newRoutePathDraft}
+                      onChange={(e) => setNewRoutePathDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && normalizePickerRouteId(newRoutePathDraft)) {
+                          e.preventDefault();
+                          submitCustomRoute();
+                        }
+                      }}
+                    />
+                    <Input
+                      size="sm"
+                      placeholder={
+                        normalizePickerRouteId(newRoutePathDraft)
+                          ? `Display name (${formatPickerRouteLabel(newRoutePathDraft)})`
+                          : 'Display name (e.g. GCP Gemini)'
+                      }
+                      aria-label="Endpoint display name"
+                      value={newRouteLabelDraft}
+                      onChange={(e) => setNewRouteLabelDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && normalizePickerRouteId(newRoutePathDraft)) {
+                          e.preventDefault();
+                          submitCustomRoute();
+                        }
+                      }}
+                    />
+                  </div>
+                  <Button
+                    variant="b1"
+                    size="sm"
+                    emphasis="filled"
+                    disabled={
+                      !normalizePickerRouteId(newRoutePathDraft) ||
+                      busyConnId === activeConn.id
+                    }
+                    onClick={submitCustomRoute}
+                  >
+                    Add
+                  </Button>
+                </div>
+              ) : (
               <div className="bb-conn-picker__inline-form">
                 <div style={{ flex: 1 }}>
                   <Input
@@ -1194,7 +1544,7 @@ export function ConnectionModelPicker({
                   Add
                 </Button>
               </div>
-            )}
+              ))}
 
             {feedback && (
               <div
@@ -1221,8 +1571,10 @@ export function ConnectionModelPicker({
                 style={{ padding: '16px 10px', textAlign: 'center' }}
               >
                 {(activeConn.models || []).length === 0
-                  ? 'No models loaded yet. Refresh or add a custom model ID below.'
-                  : 'No models match your filter.'}
+                  ? 'No models loaded yet. Refresh or add a custom model ID above.'
+                  : activeSelectedRoute && activeSelectedRoute.count === 0
+                    ? `No models auto-listed on ${activeSelectedRoute.label} (${activeSelectedRoute.suffix}). Click "+ ID" above to add a model on this endpoint.`
+                    : 'No models match your filter.'}
               </div>
             ) : (
               <>
@@ -1235,6 +1587,11 @@ export function ConnectionModelPicker({
                       const isSel = m.id === activeModelId;
                       const isDown = m.availability === 'down';
                       const ctx = formatContextBadge(m.lockedContextLength, m.maxContextLength);
+                      const routeBadgeLabel =
+                        isRpProxyConn && m.routeId && !activeSelectedRoute
+                          ? routeLabelById.get(String(m.routeId).toLowerCase()) ||
+                            formatPickerRouteLabel(m.routeId)
+                          : '';
                       return (
                         <div
                           key={`star:${m.id}`}
@@ -1279,6 +1636,15 @@ export function ConnectionModelPicker({
                                   0 keys
                                 </span>
                               </Tooltip>
+                            )}
+                            {routeBadgeLabel && (
+                              <Badge
+                                size="xs"
+                                className="bb-conn-picker__badge bb-conn-picker__route-badge"
+                                title={`Endpoint: /proxy/${m.routeId}`}
+                              >
+                                {routeBadgeLabel}
+                              </Badge>
                             )}
                             {ctx && (
                               <Badge
@@ -1332,6 +1698,11 @@ export function ConnectionModelPicker({
                   const isSel = m.id === activeModelId;
                   const isDown = m.availability === 'down';
                   const ctx = formatContextBadge(m.lockedContextLength, m.maxContextLength);
+                  const routeBadgeLabel =
+                    isRpProxyConn && m.routeId && !activeSelectedRoute
+                      ? routeLabelById.get(String(m.routeId).toLowerCase()) ||
+                        formatPickerRouteLabel(m.routeId)
+                      : '';
                   return (
                     <div
                       key={m.id}
@@ -1376,6 +1747,15 @@ export function ConnectionModelPicker({
                               0 keys
                             </span>
                           </Tooltip>
+                        )}
+                        {routeBadgeLabel && (
+                          <Badge
+                            size="xs"
+                            className="bb-conn-picker__badge bb-conn-picker__route-badge"
+                            title={`Endpoint: /proxy/${m.routeId}`}
+                          >
+                            {routeBadgeLabel}
+                          </Badge>
                         )}
                         {ctx && (
                           <Badge

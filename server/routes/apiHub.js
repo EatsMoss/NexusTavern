@@ -114,7 +114,21 @@ apiHubRouter.post('/custom', handleCreateConnection);
 async function handlePatchConnection(req, res) {
   try {
     const body = req.body || {};
-    const state = await updateHubConnection(req.params.id, body);
+    let state = await updateHubConnection(req.params.id, body);
+    let fetchedCount = undefined;
+    let fetchWarning = undefined;
+
+    if (body.addCustomRoute && body.autoFetch !== false) {
+      try {
+        const fetched = await testAndFetchProviderModels(req.params.id);
+        state = fetched.hub;
+        fetchedCount = fetched.fetchedCount;
+      } catch (fetchErr) {
+        fetchWarning = fetchErr.message;
+        state = getApiHubState();
+      }
+    }
+
     const conn = (state.connections || []).find((c) => c.id === req.params.id);
     const changedKeys = Object.keys(body).filter((k) => k !== 'apiKey' && k !== 'addKeys');
     if (body.apiKey || body.addKeys) changedKeys.push('keychain');
@@ -125,7 +139,12 @@ async function handlePatchConnection(req, res) {
       title: `Updated connection "${conn?.name || req.params.id}"`,
       summary: changedKeys.length > 0 ? `Modified: ${changedKeys.join(', ')}` : '',
     });
-    res.json({ ok: true, ...state });
+    res.json({
+      ok: true,
+      ...(fetchedCount !== undefined ? { fetchedCount } : {}),
+      ...(fetchWarning ? { fetchWarning } : {}),
+      ...state,
+    });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }

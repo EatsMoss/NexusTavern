@@ -1178,6 +1178,17 @@ export function AtomsMoleculesShowcase() {
                     family: 'gemini',
                     starred: false,
                   },
+                  {
+                    id: 'gcp/gemini::gemini-2.5-pro-preview',
+                    name: 'Gemini 2.5 Pro',
+                    lockedContextLength: 200000,
+                    maxContextLength: 1048576,
+                    availability: 'up',
+                    poolActiveKeys: 8,
+                    routeId: 'gcp/gemini',
+                    family: 'gemini',
+                    starred: false,
+                  },
                 ],
               },
               {
