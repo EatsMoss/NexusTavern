@@ -339,6 +339,7 @@ export function AppShell({
   const presets = usePresetsWorkspace({
     isMobile: isOverlayDrawer,
     selectedCardId: scenario.selectedCardId,
+    loadingCards: scenario.loadingCards,
     ensureSessionPromise: boot.ensureSessionPromise,
     queueSessionPatch: boot.queueSessionPatch,
     onHydrateApiHub: apiHub.setApiHubState,

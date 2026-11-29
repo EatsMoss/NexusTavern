@@ -262,28 +262,59 @@ function sanitizeFileName(rawName, defaultExt = '.json') {
 
 function resolvePresetFilePath(category, nameOrFile) {
   const { cfg, fullPath } = getCategoryDirPath(category);
-  const raw = path.basename(String(nameOrFile || '').trim());
-  if (!raw) {
+  const rawInput = String(nameOrFile ?? '');
+  const rawPreserved = path.basename(rawInput);
+  const rawTrimmed = rawPreserved.trim();
+  if (!rawTrimmed || rawTrimmed === '.' || rawTrimmed === '..') {
     throw new Error('Missing preset name');
   }
 
-  // Exact match first
-  const exactPath = path.join(fullPath, raw);
-  if (fs.existsSync(exactPath) && fs.statSync(exactPath).isFile()) {
-    return exactPath;
-  }
+  const candidateBases =
+    rawPreserved && rawPreserved !== rawTrimmed
+      ? [rawPreserved, rawTrimmed]
+      : [rawTrimmed];
 
-  // Try matching with allowed extensions (.json first, then .settings)
-  const stripped = raw.replace(/\.(json|settings)$/i, '');
-  for (const ext of cfg.extensions) {
-    const candidate = path.join(fullPath, `${stripped}${ext}`);
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return candidate;
+  for (const candidateRaw of candidateBases) {
+    const exactPath = path.join(fullPath, candidateRaw);
+    if (fs.existsSync(exactPath) && fs.statSync(exactPath).isFile()) {
+      return exactPath;
+    }
+
+    const stripped = candidateRaw.replace(/\.(json|settings)$/i, '');
+    if (stripped) {
+      for (const ext of cfg.extensions) {
+        const candidate = path.join(fullPath, `${stripped}${ext}`);
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+          return candidate;
+        }
+      }
     }
   }
 
-  // Default to .json for new files
-  return path.join(fullPath, `${stripped}.json`);
+  // Fallback scan for presets with trailing spaces before `.json` or case differences
+  const targetNormalized = rawTrimmed
+    .replace(/\.(json|settings)$/i, '')
+    .trim()
+    .toLowerCase();
+  if (targetNormalized) {
+    try {
+      const entries = fs.readdirSync(fullPath, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const ext = path.extname(entry.name).toLowerCase();
+        if (!cfg.extensions.includes(ext)) continue;
+        const stem = entry.name.replace(/\.(json|settings)$/i, '');
+        if (stem.trim().toLowerCase() === targetNormalized) {
+          return path.join(fullPath, entry.name);
+        }
+      }
+    } catch {
+      // ignore directory read fallback errors
+    }
+  }
+
+  const defaultStripped = (rawPreserved || rawTrimmed).replace(/\.(json|settings)$/i, '').trim();
+  return path.join(fullPath, `${defaultStripped || rawTrimmed}.json`);
 }
 
 function backupPresetFileIfExists(filePath, category) {
@@ -1425,6 +1456,48 @@ export async function bulkDeletePresetsByName(category, names = []) {
 }
 
 /**
+ * Resolves the effective active preset name for a category against the real files
+ * present on disk (`list`). Returns `''` when the category folder is empty so the
+ * client never requests a non-existent `'Default'` preset (`HTTP 404`), and falls
+ * back gracefully when `savedName` points to a deleted or renamed file.
+ */
+export function resolveActivePresetFromList(savedName, list, preferredDefault = 'Default') {
+  const items = Array.isArray(list) ? list : [];
+  if (items.length === 0) {
+    return '';
+  }
+
+  const rawSaved = typeof savedName === 'string' ? savedName : '';
+  if (rawSaved.trim()) {
+    const exact = items.find((p) => p.name === rawSaved || p.fileName === rawSaved);
+    if (exact) return exact.name;
+
+    const strippedLower = rawSaved
+      .replace(/\.(json|settings)$/i, '')
+      .trim()
+      .toLowerCase();
+    if (strippedLower) {
+      const fuzzy = items.find(
+        (p) => String(p.name || '').trim().toLowerCase() === strippedLower,
+      );
+      if (fuzzy) return fuzzy.name;
+    }
+  }
+
+  if (preferredDefault) {
+    const pref = items.find((p) => p.name === preferredDefault);
+    if (pref) return pref.name;
+    const prefLower = preferredDefault.toLowerCase();
+    const prefFuzzy = items.find(
+      (p) => String(p.name || '').trim().toLowerCase() === prefLower,
+    );
+    if (prefFuzzy) return prefFuzzy.name;
+  }
+
+  return items[0]?.name || '';
+}
+
+/**
  * Reads active preset bindings and connection settings from `settings.json` with Zero-Trust sanitization.
  */
 export function getConnectionAndPresetSettings() {
@@ -1450,36 +1523,22 @@ export function getConnectionAndPresetSettings() {
   const reasoningList = reasoningListing.presets;
 
   const activePresets = {
-    openai:
-      oai.preset_settings_openai ||
-      settings.preset_settings_openai ||
-      openaiList.find((p) => p.name === 'Default')?.name ||
-      openaiList[0]?.name ||
+    openai: resolveActivePresetFromList(
+      oai.preset_settings_openai || settings.preset_settings_openai,
+      openaiList,
       'Default',
-    textgen:
-      tg.preset_settings_textgenerationwebui ||
-      settings.preset_settings_textgenerationwebui ||
-      textgenList.find((p) => p.name === 'Default')?.name ||
-      textgenList[0]?.name ||
+    ),
+    textgen: resolveActivePresetFromList(
+      tg.preset_settings_textgenerationwebui || settings.preset_settings_textgenerationwebui,
+      textgenList,
       'Default',
+    ),
     kobold: kai.preset_settings_kobold || settings.preset_settings_kobold || 'Default',
     novel: nai.preset_settings_novel || settings.preset_settings_novel || 'Default',
-    instruct:
-      pu.instruct?.preset ||
-      instructList.find((p) => p.name === 'Alpaca')?.name ||
-      instructList[0]?.name ||
-      '',
-    context:
-      pu.context?.preset ||
-      contextList.find((p) => p.name === 'Default')?.name ||
-      contextList[0]?.name ||
-      '',
-    sysprompt: pu.sysprompt?.name || syspromptList[0]?.name || '',
-    reasoning:
-      pu.reasoning?.name ||
-      reasoningList.find((p) => p.name === 'DeepSeek')?.name ||
-      reasoningList[0]?.name ||
-      '',
+    instruct: resolveActivePresetFromList(pu.instruct?.preset, instructList, 'Alpaca'),
+    context: resolveActivePresetFromList(pu.context?.preset, contextList, 'Default'),
+    sysprompt: resolveActivePresetFromList(pu.sysprompt?.name, syspromptList, ''),
+    reasoning: resolveActivePresetFromList(pu.reasoning?.name, reasoningList, 'DeepSeek'),
   };
 
   return {
@@ -1543,10 +1602,18 @@ export async function updateConnectionAndPresetSettings(patch = {}) {
     if (patch.activePresets && typeof patch.activePresets === 'object') {
       const ap = patch.activePresets;
       if (ap.openai !== undefined) {
-        settings.oai_settings.preset_settings_openai = String(ap.openai);
+        const nextOpenai = String(ap.openai);
+        settings.oai_settings.preset_settings_openai = nextOpenai;
+        if (settings.preset_settings_openai !== undefined) {
+          settings.preset_settings_openai = nextOpenai;
+        }
       }
       if (ap.textgen !== undefined) {
-        settings.textgenerationwebui_settings.preset_settings_textgenerationwebui = String(ap.textgen);
+        const nextTextgen = String(ap.textgen);
+        settings.textgenerationwebui_settings.preset_settings_textgenerationwebui = nextTextgen;
+        if (settings.preset_settings_textgenerationwebui !== undefined) {
+          settings.preset_settings_textgenerationwebui = nextTextgen;
+        }
       }
       if (ap.instruct !== undefined) {
         if (!settings.power_user.instruct) settings.power_user.instruct = {};

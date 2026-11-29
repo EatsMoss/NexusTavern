@@ -21,6 +21,7 @@ import { httpCompressionMiddleware } from './utils/httpCompression.js';
 import { getTunnelStatus } from './services/tunnel.js';
 import { recordConsoleLog } from './services/consoleLogger.js';
 import {
+  ROOT_DIR,
   DEFAULT_USER_DIR,
   DIST_DIR,
   ensureUserDirectories,
@@ -195,7 +196,15 @@ app.use(
   }),
 );
 
-// API Routes
+// API Routes — disable heuristic HTTP caching on dynamic JSON endpoints (especially in Chromium)
+app.use('/api', (req, res, next) => {
+  if (!req.path.startsWith('/thumbnails')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+  }
+  return next();
+});
+
 app.use('/api/system', systemRouter);
 app.use('/api/characters', charactersRouter);
 app.use('/api/personas', personasRouter);
@@ -225,6 +234,26 @@ const staticRootMiddleware = express.static(DIST_DIR, {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
   },
+});
+
+// Serve favicon explicitly in standalone / start.bat mode so SPA fallback never returns index.html for /favicon.ico
+app.get('/favicon.ico', (_req, res, next) => {
+  const distFavicon = path.join(DIST_DIR, 'favicon.ico');
+  const publicFavicon = path.join(ROOT_DIR, 'public', 'favicon.ico');
+  const targetFavicon = fs.existsSync(distFavicon)
+    ? distFavicon
+    : fs.existsSync(publicFavicon)
+      ? publicFavicon
+      : null;
+
+  if (!targetFavicon) {
+    return res.status(204).end();
+  }
+
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  return res.sendFile(targetFavicon, (err) => {
+    if (err && !res.headersSent) next(err);
+  });
 });
 
 app.use('/assets', (req, res, next) => {

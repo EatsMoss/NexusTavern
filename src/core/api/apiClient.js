@@ -322,6 +322,7 @@ export async function apiFetchJson(url, options = {}) {
   }
 
   const response = await fetch(url, {
+    cache: options.cache ?? 'no-store',
     ...options,
     headers,
     body,

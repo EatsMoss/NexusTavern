@@ -10,11 +10,21 @@ export async function fetchPresetsOverview() {
 
 /**
  * Updates active preset bindings (`activePresets`), `mainApi`, or `connection` settings in `settings.json`.
+ * Uses `keepalive: true` for compact payloads so switching presets immediately before a page reload
+ * is never aborted by the browser during tab unload.
  */
 export async function patchPresetAndConnectionSettings(patch) {
+  let keepalive;
+  try {
+    const approxBytes = JSON.stringify(patch || {}).length;
+    keepalive = approxBytes > 0 && approxBytes < 58_000;
+  } catch {
+    keepalive = false;
+  }
   return apiFetchJson('/api/presets/settings', {
     method: 'PATCH',
     body: patch,
+    ...(keepalive ? { keepalive: true } : {}),
   });
 }
 

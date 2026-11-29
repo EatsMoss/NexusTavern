@@ -12,6 +12,7 @@ import {
   buildCompactOpenaiPresetDraft,
   applyOpenaiPresetDraftToDiskPreset,
   resolveAuthoritativePresetDraft,
+  evaluateScenarioPresetAutoSwitch,
 } from '@core/presets/presetDraftHelpers.js';
 import {
   fetchPresetsOverview,
@@ -94,6 +95,7 @@ function computeDocWithEditedGroup(prev, updatedGroup, promptTokenContext) {
 export function usePresetsWorkspace({
   isMobile,
   selectedCardId,
+  loadingCards = false,
   ensureSessionPromise,
   queueSessionPatch,
   onHydrateApiHub,
@@ -122,6 +124,7 @@ export function usePresetsWorkspace({
     textgen: { starred: [], folders: [], presetFolders: {}, characterBindings: {} },
   });
   const [presetsBootDone, setPresetsBootDone] = useState(false);
+  const bootCardBaselineRecordedRef = useRef(false);
   const lastAutoPresetCardRef = useRef('');
   const [cleanOpenaiSnapshot, setCleanOpenaiSnapshot] = useState('');
   const [cleanTextgenSnapshot, setCleanTextgenSnapshot] = useState('');
@@ -170,7 +173,7 @@ export function usePresetsWorkspace({
       const [overview, oaiRes, tgRes, hubRes, sessionRes] = await Promise.all([
         fetchPresetsOverview(),
         fetchCategoryPresets('openai'),
-        fetchCategoryPresets('textgen'),
+        fetchCategoryPresets('textgen').catch(() => ({ presets: [], meta: null })),
         fetchApiHubState().catch(() => null),
         sessionPromise,
       ]);
@@ -222,13 +225,30 @@ export function usePresetsWorkspace({
         }
       }
 
-      const oaiName = overview?.activePresets?.openai || oaiRes?.presets?.[0]?.name;
-      const tgName = overview?.activePresets?.textgen || tgRes?.presets?.[0]?.name;
+      const oaiList = Array.isArray(oaiRes?.presets) ? oaiRes.presets : [];
+      const tgList = Array.isArray(tgRes?.presets) ? tgRes.presets : [];
 
-      const [oaiDoc, tgDoc] = await Promise.all([
-        oaiName ? fetchPresetDetails('openai', oaiName) : Promise.resolve(null),
-        tgName ? fetchPresetDetails('textgen', tgName) : Promise.resolve(null),
+      const oaiName = overview?.activePresets?.openai || oaiList[0]?.name || '';
+      const tgName =
+        tgList.length > 0
+          ? overview?.activePresets?.textgen || tgList[0]?.name || ''
+          : '';
+
+      let [oaiDoc, tgDoc] = await Promise.all([
+        oaiName ? fetchPresetDetails('openai', oaiName).catch(() => null) : Promise.resolve(null),
+        tgName ? fetchPresetDetails('textgen', tgName).catch(() => null) : Promise.resolve(null),
       ]);
+
+      if (!oaiDoc?.preset && oaiList.length > 0) {
+        const fallbackOaiName =
+          oaiList.find((p) => p.name !== oaiName)?.name || oaiList[0]?.name || '';
+        if (fallbackOaiName && fallbackOaiName !== oaiName) {
+          oaiDoc = await fetchPresetDetails('openai', fallbackOaiName).catch(() => null);
+          if (oaiDoc?.preset) {
+            setActivePresets((prev) => ({ ...prev, openai: oaiDoc.preset.name }));
+          }
+        }
+      }
 
       if (oaiDoc?.preset) {
         const diskSnap = serializeOpenaiComparable(oaiDoc.preset);
@@ -648,15 +668,23 @@ export function usePresetsWorkspace({
     [handlePresetMetaPatch],
   );
 
-  // Auto-activate character-bound preset whenever the active scenario changes
+  // Auto-activate character-bound preset ONLY when the user switches scenarios after initial boot
   useEffect(() => {
-    if (!presetsBootDone || !selectedCardId || isDemoCardId(selectedCardId)) {
+    const transition = evaluateScenarioPresetAutoSwitch({
+      presetsBootDone,
+      loadingCards,
+      bootBaselineRecorded: bootCardBaselineRecordedRef.current,
+      lastCardId: lastAutoPresetCardRef.current,
+      selectedCardId,
+      isDemoCard: Boolean(selectedCardId && isDemoCardId(selectedCardId)),
+    });
+
+    bootCardBaselineRecordedRef.current = transition.nextBootBaselineRecorded;
+    lastAutoPresetCardRef.current = transition.nextLastCardId;
+
+    if (!transition.shouldApplyBoundPreset) {
       return;
     }
-    if (lastAutoPresetCardRef.current === selectedCardId) {
-      return;
-    }
-    lastAutoPresetCardRef.current = selectedCardId;
 
     const activeCategory = mainApi === 'openai' ? 'openai' : 'textgen';
     const bindings = presetCategoryMeta[activeCategory]?.characterBindings || {};
@@ -681,6 +709,7 @@ export function usePresetsWorkspace({
     handleSelectPreset(activeCategory, boundPreset);
   }, [
     presetsBootDone,
+    loadingCards,
     selectedCardId,
     mainApi,
     presetCategoryMeta,

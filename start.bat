@@ -58,6 +58,7 @@ if not exist "node_modules\" (
 :: 4. Build production frontend if `dist` is missing or repo was updated via `git pull`
 set "NEED_BUILD=0"
 if not exist "dist\index.html" set "NEED_BUILD=1"
+if not exist "dist\favicon.ico" set "NEED_BUILD=1"
 if defined CURRENT_REV (
   if not "%CURRENT_REV%"=="%SAVED_REV%" set "NEED_BUILD=1"
 )

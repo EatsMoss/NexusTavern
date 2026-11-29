@@ -6,8 +6,10 @@ import {
   buildCompactOpenaiPresetDraft,
   applyOpenaiPresetDraftToDiskPreset,
   resolveAuthoritativePresetDraft,
+  evaluateScenarioPresetAutoSwitch,
 } from '../src/core/presets/presetDraftHelpers.js';
 import { applyEditedPromptToOrdered } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+import { resolveActivePresetFromList } from '../server/services/presetStore.js';
 
 test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert semantics', async (t) => {
   const sampleDiskPreset = {
@@ -129,5 +131,81 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     });
     assert.equal(revertedOnServer.draft, null);
     assert.equal(revertedOnServer.needsLocalSync, true);
+  });
+
+  await t.test('resolveActivePresetFromList — prevents 404 on empty folders & resolves fuzzy/deleted names', () => {
+    // Empty TextGen Settings folder on fresh install -> returns "" instead of phantom "Default"
+    assert.equal(resolveActivePresetFromList('', [], 'Default'), '');
+    assert.equal(resolveActivePresetFromList('Default', [], 'Default'), '');
+
+    const oaiList = [
+      { name: 'Argon v2 ', fileName: 'Argon v2 .json' },
+      { name: 'CustomRP', fileName: 'CustomRP.json' },
+    ];
+
+    // Preserves trailing space before .json and matches canonical p.name
+    assert.equal(resolveActivePresetFromList('Argon v2 ', oaiList, 'Default'), 'Argon v2 ');
+    assert.equal(resolveActivePresetFromList('Argon v2', oaiList, 'Default'), 'Argon v2 ');
+    assert.equal(resolveActivePresetFromList('CustomRP.json', oaiList, 'Default'), 'CustomRP');
+
+    // Deleted preset in settings.json falls back to real existing preset instead of broken name
+    assert.equal(resolveActivePresetFromList('DeletedOldPreset', oaiList, 'Default'), 'Argon v2 ');
+  });
+
+  await t.test('evaluateScenarioPresetAutoSwitch — keeps last preset on page reload and switches on manual card change', () => {
+    // 1. Presets finished booting while cards are still loading -> wait without applying bound preset
+    let step = evaluateScenarioPresetAutoSwitch({
+      presetsBootDone: true,
+      loadingCards: true,
+      bootBaselineRecorded: false,
+      lastCardId: '',
+      selectedCardId: '',
+    });
+    assert.equal(step.shouldApplyBoundPreset, false);
+    assert.equal(step.nextBootBaselineRecorded, false);
+
+    // 2. Boot card "Alice.png" finishes restoring -> records baseline WITHOUT overriding last active preset
+    step = evaluateScenarioPresetAutoSwitch({
+      presetsBootDone: true,
+      loadingCards: false,
+      bootBaselineRecorded: step.nextBootBaselineRecorded,
+      lastCardId: step.nextLastCardId,
+      selectedCardId: 'Alice.png',
+    });
+    assert.equal(step.shouldApplyBoundPreset, false);
+    assert.equal(step.nextBootBaselineRecorded, true);
+    assert.equal(step.nextLastCardId, 'Alice.png');
+
+    // 3. Re-render on the same card -> no auto-switch
+    step = evaluateScenarioPresetAutoSwitch({
+      presetsBootDone: true,
+      loadingCards: false,
+      bootBaselineRecorded: step.nextBootBaselineRecorded,
+      lastCardId: step.nextLastCardId,
+      selectedCardId: 'Alice.png',
+    });
+    assert.equal(step.shouldApplyBoundPreset, false);
+
+    // 4. User manually selects another scenario "Bob.png" -> applies Bob's bound preset
+    step = evaluateScenarioPresetAutoSwitch({
+      presetsBootDone: true,
+      loadingCards: false,
+      bootBaselineRecorded: step.nextBootBaselineRecorded,
+      lastCardId: step.nextLastCardId,
+      selectedCardId: 'Bob.png',
+    });
+    assert.equal(step.shouldApplyBoundPreset, true);
+    assert.equal(step.nextLastCardId, 'Bob.png');
+
+    // 5. User switches back to "Alice.png" -> applies Alice's bound preset
+    step = evaluateScenarioPresetAutoSwitch({
+      presetsBootDone: true,
+      loadingCards: false,
+      bootBaselineRecorded: step.nextBootBaselineRecorded,
+      lastCardId: step.nextLastCardId,
+      selectedCardId: 'Alice.png',
+    });
+    assert.equal(step.shouldApplyBoundPreset, true);
+    assert.equal(step.nextLastCardId, 'Alice.png');
   });
 });

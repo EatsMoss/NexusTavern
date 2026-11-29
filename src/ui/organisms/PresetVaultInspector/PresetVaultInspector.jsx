@@ -195,7 +195,7 @@ export function PresetVaultInspector({
   };
 
   const handleRequestSwitchPreset = (nextName) => {
-      if (!nextName || nextName === currentSelectedName) return;
+      if (!nextName || (nextName === currentSelectedName && activeOpenaiDoc)) return;
       if (isPresetDirty) {
         setUnsavedSwitchTarget({ category: currentCategory, name: nextName });
         return;

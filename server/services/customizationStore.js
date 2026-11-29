@@ -7,7 +7,7 @@ import {
   NEXUSTAVERN_FONTS_DIR,
   ensureUserDirectories,
 } from '../utils/paths.js';
-import { readUserSettings, writeUserSettings } from './cardStore.js';
+import { readUserSettings, writeUserSettings, withUserSettingsLock } from './cardStore.js';
 import {
   DEFAULT_CUSTOMIZATION_CONFIG,
   normalizeCustomizationConfig,
@@ -68,18 +68,20 @@ function hydrateSharedFieldsFromStSettings(baseCfg) {
 
 async function mirrorSharedFieldsToStSettings(cfg) {
   try {
-    const st = readUserSettings();
-    if (!st.power_user || typeof st.power_user !== 'object') {
-      st.power_user = {};
-    }
-    const ai = cfg.chatAndAi;
-    st.power_user.prefer_character_prompt = ai.preferCharacterPrompt;
-    st.power_user.prefer_character_jailbreak = ai.preferCharacterJailbreak;
-    st.power_user.example_messages_behavior = ai.exampleMessagesBehavior;
-    st.power_user.auto_fix_generated_markdown = ai.autoFixMarkdown;
-    st.power_user.trim_spaces = ai.trimSpaces;
-    st.power_user.collapse_newlines = ai.collapseNewlines;
-    await writeUserSettings(st);
+    await withUserSettingsLock(async () => {
+      const st = readUserSettings();
+      if (!st.power_user || typeof st.power_user !== 'object') {
+        st.power_user = {};
+      }
+      const ai = cfg.chatAndAi;
+      st.power_user.prefer_character_prompt = ai.preferCharacterPrompt;
+      st.power_user.prefer_character_jailbreak = ai.preferCharacterJailbreak;
+      st.power_user.example_messages_behavior = ai.exampleMessagesBehavior;
+      st.power_user.auto_fix_generated_markdown = ai.autoFixMarkdown;
+      st.power_user.trim_spaces = ai.trimSpaces;
+      st.power_user.collapse_newlines = ai.collapseNewlines;
+      await writeUserSettings(st);
+    });
   } catch {
     // Non-fatal if settings.json is temporarily locked
   }

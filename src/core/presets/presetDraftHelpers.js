@@ -184,3 +184,51 @@ export function resolveAuthoritativePresetDraft({
     needsLocalSync: false,
   };
 }
+
+/**
+ * Pure state-transition evaluator for scenario-bound preset auto-switching.
+ * Guarantees that initial page load / reload preserves the user's last selected
+ * preset from `settings.json` (recording the boot card as the baseline without
+ * overriding `activePresets`), while explicitly switching to another scenario
+ * card afterwards activates that card's bound preset.
+ */
+export function evaluateScenarioPresetAutoSwitch({
+  presetsBootDone = false,
+  loadingCards = false,
+  bootBaselineRecorded = false,
+  lastCardId = '',
+  selectedCardId = '',
+  isDemoCard = false,
+} = {}) {
+  if (!presetsBootDone || loadingCards) {
+    return {
+      shouldApplyBoundPreset: false,
+      nextBootBaselineRecorded: bootBaselineRecorded,
+      nextLastCardId: lastCardId,
+    };
+  }
+
+  const cleanSelected = String(selectedCardId || '');
+
+  if (!bootBaselineRecorded) {
+    return {
+      shouldApplyBoundPreset: false,
+      nextBootBaselineRecorded: true,
+      nextLastCardId: cleanSelected,
+    };
+  }
+
+  if (!cleanSelected || isDemoCard || cleanSelected === lastCardId) {
+    return {
+      shouldApplyBoundPreset: false,
+      nextBootBaselineRecorded: true,
+      nextLastCardId: cleanSelected || lastCardId,
+    };
+  }
+
+  return {
+    shouldApplyBoundPreset: true,
+    nextBootBaselineRecorded: true,
+    nextLastCardId: cleanSelected,
+  };
+}
