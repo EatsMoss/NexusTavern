@@ -30,6 +30,9 @@ export function StageBackdrop({
   overlayColor,
   overlayOpacity,
   overlayBlendMode,
+  gradientCss,
+  gradientOpacity,
+  gradientBlendMode,
   dimOpacity,
   className = '',
   style,
@@ -140,8 +143,27 @@ export function StageBackdrop({
       vars['--bb-bg-overlay-opacity'] = String(Number((clamped / 100).toFixed(3)));
     }
     if (overlayBlendMode !== undefined) vars['--bb-bg-overlay-blend'] = overlayBlendMode;
+    if (gradientCss !== undefined) vars['--bb-bg-gradient-image'] = gradientCss || 'none';
+    if (gradientOpacity !== undefined) {
+      const clampedGrad = Math.max(0, Math.min(100, Number(gradientOpacity) || 0));
+      vars['--bb-bg-gradient-opacity'] = String(Number((clampedGrad / 100).toFixed(3)));
+    }
+    if (gradientBlendMode !== undefined) vars['--bb-bg-gradient-blend'] = gradientBlendMode;
     return style ? { ...vars, ...style } : vars;
-  }, [solidColor, posX, posY, zoom, blurPx, overlayColor, overlayOpacity, overlayBlendMode, style]);
+  }, [
+    solidColor,
+    posX,
+    posY,
+    zoom,
+    blurPx,
+    overlayColor,
+    overlayOpacity,
+    overlayBlendMode,
+    gradientCss,
+    gradientOpacity,
+    gradientBlendMode,
+    style,
+  ]);
 
   const showImageLayer = effectiveMode === 'image' && Boolean(displaySrc);
   const localDimAlpha =
@@ -169,6 +191,7 @@ export function StageBackdrop({
             />
           </div>
           <div className="bb-stage-backdrop__overlay" />
+          <div className="bb-stage-backdrop__gradient" />
         </>
       )}
 

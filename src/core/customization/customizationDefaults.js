@@ -6,7 +6,9 @@
 import {
   BACKDROP_BLEND_MODES,
   BACKDROP_MODES,
+  DEFAULT_BACKDROP_GRADIENT,
   normalizeBackdropFramingMap,
+  normalizeBackdropGradient,
   normalizeCharacterBackgroundBindings,
   sanitizeBackgroundFileName,
 } from './stageBackdropMath.js';
@@ -355,6 +357,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   idleFade: false,
   tomeIdleOpacity: 55, // 20..100 %
   tomeSurfaceOpacity: 92, // 45..100 %
+  tomeCardOpacity: 100, // 0..100 %
   tomeBackdropBlur: 0, // 0..32 px
   backdropMode: 'solid', // 'solid' | 'jrpg-pattern' | 'image'
   bgSolidColorAuto: true,
@@ -371,6 +374,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   bgOverlayColor: '#111115',
   bgOverlayOpacity: 0, // 0..100 %
   bgOverlayBlendMode: 'normal',
+  bgGradient: normalizeBackdropGradient(DEFAULT_BACKDROP_GRADIENT),
   screenDimOpacity: 0, // 0..90 %
 
   // Ambient Stage Lights (Atmospheric Background Glow)
@@ -678,6 +682,7 @@ export function normalizeCustomizationConfig(raw = {}) {
       src.portraitPalette && typeof src.portraitPalette === 'object' && src.portraitPalette.enabled
         ? {
             enabled: true,
+            sourceKind: src.portraitPalette.sourceKind === 'background' ? 'background' : 'portrait',
             sourceUrl: String(src.portraitPalette.sourceUrl || ''),
             variant: Math.max(0, Math.round(toFinite(src.portraitPalette.variant, 0))),
             swatches: Array.isArray(src.portraitPalette.swatches)
@@ -701,6 +706,7 @@ export function normalizeCustomizationConfig(raw = {}) {
     idleFade: typeof src.idleFade === 'boolean' ? src.idleFade : def.idleFade,
     tomeIdleOpacity: clampNum(Math.round(toFinite(src.tomeIdleOpacity, def.tomeIdleOpacity)), 20, 100),
     tomeSurfaceOpacity: clampNum(Math.round(toFinite(src.tomeSurfaceOpacity, def.tomeSurfaceOpacity)), 45, 100),
+    tomeCardOpacity: clampNum(Math.round(toFinite(src.tomeCardOpacity, def.tomeCardOpacity)), 0, 100),
     tomeBackdropBlur: clampNum(Math.round(toFinite(src.tomeBackdropBlur, def.tomeBackdropBlur)), 0, 32),
     backdropMode: BACKDROP_MODES.includes(src.backdropMode)
       ? src.backdropMode
@@ -729,6 +735,7 @@ export function normalizeCustomizationConfig(raw = {}) {
     bgOverlayBlendMode: BACKDROP_BLEND_MODES.includes(src.bgOverlayBlendMode)
       ? src.bgOverlayBlendMode
       : def.bgOverlayBlendMode,
+    bgGradient: normalizeBackdropGradient(src.bgGradient),
     screenDimOpacity: clampNum(Math.round(toFinite(src.screenDimOpacity, def.screenDimOpacity)), 0, 90),
 
     ambientLightsEnabled:

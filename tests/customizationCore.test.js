@@ -12,14 +12,19 @@ import {
   resolveEffectiveAmbientLightColors,
   resolveEffectiveChatTextColors,
 } from '@core/customization/paletteEngine.js';
-import { extractColorClustersFromRgbSamples } from '@core/customization/portraitPalette.js';
+import {
+  deriveThemeSeedsFromClusters,
+  extractColorClustersFromRgbSamples,
+} from '@core/customization/portraitPalette.js';
 import {
   JRPG_BACKDROP_PATTERNS,
   buildJrpgPatternDataUri,
 } from '@core/customization/jrpgPatterns.js';
 import {
   resolveAmbientLightsDomVars,
+  resolveMessageSurfaceDomVars,
   resolveSurfaceBackdropFilter,
+  resolveTomeSurfaceDomVars,
 } from '@core/customization/customizationDom.js';
 import {
   decorateInlineText,
@@ -123,6 +128,27 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     ];
     const clusters = extractColorClustersFromRgbSamples(samples, 2);
     assert.equal(clusters.length, 2);
+
+    const darkSeeds = deriveThemeSeedsFromClusters(clusters, 'dark', 0);
+    const lightSeeds = deriveThemeSeedsFromClusters(clusters, 'light', 1);
+    assert.equal(darkSeeds.colorScheme, 'two-color');
+    assert.match(darkSeeds.primaryColor, /^#[0-9A-F]{6}$/);
+    assert.match(darkSeeds.accentColor, /^#[0-9A-F]{6}$/);
+    assert.match(lightSeeds.primaryColor, /^#[0-9A-F]{6}$/);
+    assert.ok(Array.isArray(darkSeeds.swatches) && darkSeeds.swatches.length === 2);
+
+    const normBgPalCfg = normalizeCustomizationConfig({
+      activePresetId: 'backdrop-auto',
+      portraitPalette: {
+        enabled: true,
+        sourceKind: 'background',
+        sourceUrl: '/user-data/backgrounds/forest.webp',
+        variant: 1,
+        swatches: darkSeeds.swatches,
+      },
+    });
+    assert.equal(normBgPalCfg.portraitPalette?.sourceKind, 'background');
+    assert.equal(normBgPalCfg.portraitPalette?.variant, 1);
   });
 
   await t.test('normalizes clean system block without legacy ST rudiments', () => {
@@ -169,6 +195,29 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
       resolveSurfaceBackdropFilter({ blurPx: 10, opacityPct: 85, lowGpu: false }),
       { blurPx: 10, cssFilter: 'blur(10px)' },
     );
+
+    const pal = buildDerivedTavernPalette(DEFAULT_CUSTOMIZATION_CONFIG);
+    const mesDom = resolveMessageSurfaceDomVars(
+      { mesBgOpacity: 59, mesBackdropBlur: 14, chatEdgeFade: false },
+      pal,
+      { lowGpu: false },
+    );
+    assert.equal(mesDom.vars['--bb-mes-bg-opacity'], '0.59');
+    assert.equal(mesDom.vars['--bb-mes-backdrop-filter'], 'blur(14px)');
+    assert.equal(mesDom.attrs['data-mes-blur'], 'true');
+    assert.equal(mesDom.attrs['data-hide-edge-fade'], 'true');
+
+    const normTomeCfg = normalizeCustomizationConfig({
+      tomeSurfaceOpacity: 72,
+      tomeCardOpacity: 35,
+      tomeBackdropBlur: 10,
+    });
+    assert.equal(normTomeCfg.tomeCardOpacity, 35);
+    const tomeDom = resolveTomeSurfaceDomVars(normTomeCfg, pal, { lowGpu: false });
+    assert.equal(tomeDom.vars['--bb-tome-card-opacity'], '0.35');
+    assert.match(tomeDom.vars['--bb-tome-card-bg'], /^rgba\(\d+, \d+, \d+, 0\.35\)$/);
+    assert.match(tomeDom.vars['--bb-tome-well-bg'], /^rgba\(\d+, \d+, \d+, 0\.35\)$/);
+    assert.equal(tomeDom.vars['--bb-tome-backdrop-filter'], 'blur(10px)');
   });
 
   await t.test('normalizes Ambient Stage Lights config and derives M3 Auto & Custom dual colors', () => {

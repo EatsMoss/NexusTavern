@@ -34,7 +34,10 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  contain: layout paint;
+  /* Never use `contain: paint` here — paint containment creates an isolated
+     W3C Backdrop Root that cuts message `backdrop-filter: blur()` off from
+     the outer `StageBackdrop` and `AmbientStageLights` layers. */
+  contain: layout style;
 }
 
 .bb-chat-viewport__stage.is-enter-stage-open {
@@ -80,8 +83,12 @@
   mask-repeat: no-repeat;
 }
 
-/* An edge fades only while content is scrolled under it (static GPU-cached masks). */
-.bb-chat-viewport__stream.is-scrolled-under-top:not(.is-scrolled-under-bottom) {
+/* An edge fades only while content is scrolled under it (static GPU-cached masks).
+   Paused when `data-hide-edge-fade="true"`, `Low-GPU Mode`, or `Message Backdrop Blur`
+   (`data-mes-blur="true"`) is active so group alpha masks never create an offscreen
+   Backdrop Root that blocks frosted glass blur on message cards. */
+:root:not([data-hide-edge-fade='true']):not([data-mes-blur='true']):not([data-gpu-mode='low'])
+  .bb-chat-viewport__stream.is-scrolled-under-top:not(.is-scrolled-under-bottom) {
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,
@@ -96,7 +103,8 @@
   );
 }
 
-.bb-chat-viewport__stream.is-scrolled-under-bottom:not(.is-scrolled-under-top) {
+:root:not([data-hide-edge-fade='true']):not([data-mes-blur='true']):not([data-gpu-mode='low'])
+  .bb-chat-viewport__stream.is-scrolled-under-bottom:not(.is-scrolled-under-top) {
   -webkit-mask-image: linear-gradient(
     to bottom,
     #000 0,
@@ -111,7 +119,8 @@
   );
 }
 
-.bb-chat-viewport__stream.is-scrolled-under-top.is-scrolled-under-bottom {
+:root:not([data-hide-edge-fade='true']):not([data-mes-blur='true']):not([data-gpu-mode='low'])
+  .bb-chat-viewport__stream.is-scrolled-under-top.is-scrolled-under-bottom {
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,
@@ -126,6 +135,11 @@
     #000 calc(100% - var(--bb-chat-fade-max-bottom)),
     transparent 100%
   );
+}
+
+[data-mes-blur='true'] .bb-chat-viewport__stream {
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 [data-hide-edge-fade='true'] .bb-chat-viewport__stream,

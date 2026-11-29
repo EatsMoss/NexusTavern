@@ -11,7 +11,11 @@ import {
   normalizeCustomizationConfig,
   resolveEffectiveThemeConfig,
 } from './customizationDefaults.js';
-import { resolveEffectiveBackdropState } from './stageBackdropMath.js';
+import {
+  buildBackdropGradientCss,
+  normalizeBackdropGradient,
+  resolveEffectiveBackdropState,
+} from './stageBackdropMath.js';
 import {
   buildDerivedTavernPalette,
   resolveEffectiveAmbientLightColors,
@@ -123,6 +127,87 @@ export function resolveSurfaceBackdropFilter({
   };
 }
 
+export function resolveMessageSurfaceDomVars(cfg, derivedPalette, { lowGpu = false } = {}) {
+  const clampedOpacity = Math.max(0, Math.min(100, Number(cfg?.mesBgOpacity ?? 84)));
+  const mesAlpha = Number((clampedOpacity / 100).toFixed(3));
+  const mesBackdrop = resolveSurfaceBackdropFilter({
+    blurPx: cfg?.mesBackdropBlur ?? 0,
+    opacityPct: clampedOpacity,
+    lowGpu,
+  });
+  const cardHex = derivedPalette?.slots?.bgCardHex || '#1A1A1F';
+
+  return {
+    mesAlpha,
+    mesBackdrop,
+    attrs: {
+      'data-mes-blur': mesBackdrop.blurPx > 0 ? 'true' : 'false',
+      'data-hide-edge-fade': cfg?.chatEdgeFade ? 'false' : 'true',
+    },
+    vars: {
+      '--bb-mes-bg-opacity': String(mesAlpha),
+      '--bb-mes-card-bg': hexToRgba(cardHex, mesAlpha),
+      '--bb-mes-backdrop-blur': `${mesBackdrop.blurPx}px`,
+      '--bb-mes-backdrop-filter': mesBackdrop.cssFilter,
+    },
+  };
+}
+
+export function resolveTomeSurfaceDomVars(cfg, derivedPalette, { lowGpu = false } = {}) {
+  const clampedSurfaceOpacity = Math.max(45, Math.min(100, Number(cfg?.tomeSurfaceOpacity ?? 92)));
+  const clampedCardOpacity = Math.max(0, Math.min(100, Number(cfg?.tomeCardOpacity ?? 100)));
+  const clampedIdleOpacity = Math.max(20, Math.min(100, Number(cfg?.tomeIdleOpacity ?? 55)));
+
+  const surfaceAlpha = Number((clampedSurfaceOpacity / 100).toFixed(3));
+  const cardAlpha = Number((clampedCardOpacity / 100).toFixed(3));
+  const idleAlpha = Number((clampedIdleOpacity / 100).toFixed(2));
+  const hoverAlpha =
+    cardAlpha >= 1 ? 1 : Number(Math.min(1, Math.max(0.1, cardAlpha + 0.1)).toFixed(3));
+  const selectedAlpha =
+    cardAlpha >= 1 ? 1 : Number(Math.min(1, Math.max(0.18, cardAlpha + 0.16)).toFixed(3));
+
+  const tomeBackdrop = resolveSurfaceBackdropFilter({
+    blurPx: cfg?.tomeBackdropBlur ?? 0,
+    opacityPct: clampedSurfaceOpacity,
+    lowGpu,
+  });
+
+  const dVars = derivedPalette?.vars || {};
+  const slots = derivedPalette?.slots || {};
+  const deepHex = slots.bgDeepHex || '#111115';
+  const cardHex = slots.bgCardHex || '#1A1A1F';
+  const listCardHex = dVars['--bb-list-card-bg'] || '#15151A';
+  const wellHex = dVars['--bb-sheet-well-bg'] || listCardHex;
+  const sheetHex = dVars['--bb-sheet-bg'] || cardHex;
+  const headerHex = dVars['--bb-sheet-header-bg'] || slots.bgMidHex || '#131317';
+  const hoverHex = dVars['--bb-sheet-item-hover'] || '#222228';
+  const selectedHex = dVars['--bb-sheet-item-selected'] || '#2B3354';
+
+  return {
+    surfaceAlpha,
+    cardAlpha,
+    tomeBackdrop,
+    attrs: {
+      'data-tome-blur': tomeBackdrop.blurPx > 0 ? 'true' : 'false',
+    },
+    vars: {
+      '--bb-tome-idle-opacity': String(idleAlpha),
+      '--bb-tome-surface-bg': hexToRgba(deepHex, surfaceAlpha),
+      '--bb-tome-backdrop-blur': `${tomeBackdrop.blurPx}px`,
+      '--bb-tome-backdrop-filter': tomeBackdrop.cssFilter,
+      '--bb-tome-card-opacity': String(cardAlpha),
+      '--bb-tome-card-bg': hexToRgba(listCardHex, cardAlpha),
+      '--bb-tome-well-bg': hexToRgba(wellHex, cardAlpha),
+      '--bb-tome-surface-card-bg': hexToRgba(sheetHex, cardAlpha),
+      '--bb-tome-header-card-bg': hexToRgba(headerHex, cardAlpha),
+      '--bb-tome-card-hover-bg': hexToRgba(hoverHex, hoverAlpha),
+      '--bb-tome-card-selected-bg': hexToRgba(selectedHex, selectedAlpha),
+      '--bb-tome-inner-card-bg': hexToRgba(cardHex, cardAlpha),
+      '--bb-tome-inner-input-bg': hexToRgba(deepHex, cardAlpha),
+    },
+  };
+}
+
 export function resolveAmbientLightsDomVars(cfg, derivedPalette) {
   const colors = resolveEffectiveAmbientLightColors(cfg, derivedPalette);
   const enabled = cfg.ambientLightsEnabled !== false;
@@ -181,6 +266,10 @@ export function resolveStageBackdropDomVars(
   const overlayAlpha = hasActiveImage
     ? Number((cfg.bgOverlayOpacity / 100).toFixed(3))
     : 0;
+  const normGrad = normalizeBackdropGradient(cfg.bgGradient);
+  const gradientActive = hasActiveImage && normGrad.enabled && normGrad.opacity > 0;
+  const gradientCss = gradientActive ? buildBackdropGradientCss(normGrad) : 'none';
+  const gradientAlpha = gradientActive ? Number((normGrad.opacity / 100).toFixed(3)) : 0;
 
   return {
     effectiveBackdrop,
@@ -188,6 +277,7 @@ export function resolveStageBackdropDomVars(
     solidBgHex,
     overlayAutoHex,
     overlayHex,
+    gradientCss,
     attrs: {
       'data-backdrop-mode': effectiveBackdrop.mode,
       'data-bg-src': rawAuthorizedUrl,
@@ -205,6 +295,9 @@ export function resolveStageBackdropDomVars(
       '--bb-bg-overlay-color': overlayHex,
       '--bb-bg-overlay-opacity': String(overlayAlpha),
       '--bb-bg-overlay-blend': cfg.bgOverlayBlendMode || 'normal',
+      '--bb-bg-gradient-image': gradientCss,
+      '--bb-bg-gradient-opacity': String(gradientAlpha),
+      '--bb-bg-gradient-blend': normGrad.blendMode || 'normal',
       '--bb-screen-dim-opacity': String(Number((cfg.screenDimOpacity / 100).toFixed(2))),
     },
   };
@@ -233,7 +326,6 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   root.setAttribute('data-bb-theme-mode', derived.themeMode);
   root.setAttribute('data-gpu-mode', lowGpu ? 'low' : 'high');
   root.setAttribute('data-reduced-motion', cfg.reducedMotion ? 'true' : 'false');
-  root.setAttribute('data-hide-edge-fade', cfg.chatEdgeFade ? 'false' : 'true');
 
   // Message card badge & interaction flags (zero-rerender CSS & DOM attributes)
   const ai = cfg.chatAndAi;
@@ -266,32 +358,15 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   root.style.setProperty('--bb-chat-column-max', `${cfg.chatColumnMaxWidth}px`);
 
   // 3. Message Card & Side Tome Surface Opacity / Blur
-  const mesAlpha = Number((cfg.mesBgOpacity / 100).toFixed(3));
-  const mesBackdrop = resolveSurfaceBackdropFilter({
-    blurPx: cfg.mesBackdropBlur,
-    opacityPct: cfg.mesBgOpacity,
-    lowGpu,
-  });
-  const tomeBackdrop = resolveSurfaceBackdropFilter({
-    blurPx: cfg.tomeBackdropBlur,
-    opacityPct: cfg.tomeSurfaceOpacity,
-    lowGpu,
-  });
+  const mesSurfaceDom = resolveMessageSurfaceDomVars(cfg, derived, { lowGpu });
+  const tomeSurfaceDom = resolveTomeSurfaceDomVars(cfg, derived, { lowGpu });
 
-  root.setAttribute('data-mes-blur', mesBackdrop.blurPx > 0 ? 'true' : 'false');
-  root.setAttribute('data-tome-blur', tomeBackdrop.blurPx > 0 ? 'true' : 'false');
-  root.style.setProperty('--bb-mes-card-bg', hexToRgba(derived.slots.bgCardHex, mesAlpha));
-  root.style.setProperty('--bb-mes-backdrop-blur', `${mesBackdrop.blurPx}px`);
-  root.style.setProperty('--bb-mes-backdrop-filter', mesBackdrop.cssFilter);
-  root.style.setProperty('--bb-tome-idle-opacity', String(Number((cfg.tomeIdleOpacity / 100).toFixed(2))));
-  root.style.setProperty('--bb-tome-surface-bg', hexToRgba(derived.slots.bgDeepHex, cfg.tomeSurfaceOpacity / 100));
-  root.style.setProperty('--bb-tome-backdrop-blur', `${tomeBackdrop.blurPx}px`);
-  root.style.setProperty('--bb-tome-backdrop-filter', tomeBackdrop.cssFilter);
+  Object.entries(mesSurfaceDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
+  Object.entries(mesSurfaceDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+  Object.entries(tomeSurfaceDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
+  Object.entries(tomeSurfaceDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
   // 4. Stage Backdrop, Ambient Stage Lights & Dimming
-  const ambientDom = resolveAmbientLightsDomVars(cfg, derived);
-  Object.entries(ambientDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
-
   const backdropDom = resolveStageBackdropDomVars(cfg, derived, {
     activeScenarioAvatar,
     availableFileSet: availableBackgroundFiles,
@@ -299,6 +374,12 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   });
   Object.entries(backdropDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
   Object.entries(backdropDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+
+  const ambientDom = resolveAmbientLightsDomVars(cfg, derived);
+  Object.entries(ambientDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+  if (backdropDom.vars['--bb-stage-solid-bg']) {
+    root.style.setProperty('--bb-ambient-base', backdropDom.vars['--bb-stage-solid-bg']);
+  }
 
   if (backdropDom.effectiveBackdrop.mode === 'jrpg-pattern') {
     const { dataUri, baseWidth, baseHeight } = buildJrpgPatternDataUri(
@@ -348,6 +429,8 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
         themeColor: themeBarHex || '#111115',
         vars: {
           ...derived.vars,
+          ...mesSurfaceDom.vars,
+          ...tomeSurfaceDom.vars,
           '--bb-stage-solid-bg': stageValOrFallback(backdropDom.vars['--bb-stage-solid-bg'], derived.slots?.bgDeepHex),
           '--bb-font-scale': String(scaleFloat),
           '--bb-font-heading': `"${cfg.fontHeading}", Georgia, 'Times New Roman', serif`,

@@ -54,7 +54,8 @@ export const SETTINGS_SEARCH_INDEX = [
   {
     key: 'theme-auto-portrait',
     screenId: 'themes-palette',
-    keywords: 'auto portrait palette extract character avatar clusters sample colors',
+    keywords:
+      'auto portrait backdrop background wallpaper palette extract character avatar clusters sample match theme colors',
   },
   {
     key: 'theme-presets',
@@ -104,7 +105,8 @@ export const SETTINGS_SEARCH_INDEX = [
   {
     key: 'stage-tomes-glass',
     screenId: 'stage-layout-fonts',
-    keywords: 'side tomes panels surface opacity backdrop blur idle translucency fade',
+    keywords:
+      'side tomes panels surface inner card cards rows groups opacity backdrop blur idle translucency fade',
   },
   {
     key: 'stage-ambient-lights',
@@ -125,6 +127,12 @@ export const SETTINGS_SEARCH_INDEX = [
       'background framing crop re-frame zoom pan reposition wallpaper fit non-destructive',
   },
   {
+    key: 'stage-bg-auto-palette',
+    screenId: 'stage-layout-fonts',
+    keywords:
+      'auto theme colors from background image wallpaper match palette extract sample clusters',
+  },
+  {
     key: 'stage-bg-gif',
     screenId: 'stage-layout-fonts',
     keywords: 'animated gif backgrounds playback loop pause freeze still frame wallpaper',
@@ -139,6 +147,12 @@ export const SETTINGS_SEARCH_INDEX = [
     screenId: 'stage-layout-fonts',
     keywords:
       'background color overlay tint strength opacity blend mode multiply soft-light overlay hard-light screen luminosity',
+  },
+  {
+    key: 'stage-bg-gradient',
+    screenId: 'stage-layout-fonts',
+    keywords:
+      'background gradient fill overlay fade bottom edges vignette stops position color opacity spread angle direction radial linear blend mode',
   },
   {
     key: 'stage-screen-dim',

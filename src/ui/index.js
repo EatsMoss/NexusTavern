@@ -109,6 +109,7 @@ export { RegexPatternInput } from './molecules/RegexPatternInput/RegexPatternInp
 export { YamlCodeField } from './molecules/YamlCodeField/YamlCodeField.jsx';
 export { ColorField } from './molecules/ColorField/ColorField.jsx';
 export { PaletteStrip } from './molecules/PaletteStrip/PaletteStrip.jsx';
+export { GradientStopsEditor } from './molecules/GradientStopsEditor/GradientStopsEditor.jsx';
 export { TextColorCard } from './molecules/TextColorCard/TextColorCard.jsx';
 export { PatternTileCard } from './molecules/PatternTileCard/PatternTileCard.jsx';
 export { BackgroundTileCard } from './molecules/BackgroundTileCard/BackgroundTileCard.jsx';

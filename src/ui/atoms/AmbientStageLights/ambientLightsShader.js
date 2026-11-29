@@ -23,6 +23,7 @@ uniform float u_intensity;
 uniform float u_scale;
 uniform float u_style; // 0.0 = aura, 1.0 = bokeh, 2.0 = fireflies
 uniform float u_isLight;
+uniform float u_transparentBg;
 
 // Interleaved Gradient Noise eliminates 8-bit color banding in deep dark gradients
 float ign(vec2 fragCoord) {
@@ -169,6 +170,24 @@ void main() {
   vec3 glow = accumLight * gain;
   glow = glow / (1.0 + glow * 0.85);
 
+  if (u_transparentBg > 0.5) {
+    // Premultiplied luminescent compositing over StageBackdrop wallpaper:
+    // zero opacity where there is no glow (100% crisp image), soft additive/screen sheen on orbs & fireflies.
+    if (u_isLight > 0.5) {
+      float lum = clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 0.65);
+      vec3 normTint = glow / max(lum, 0.0001);
+      float outAlpha = lum * 0.72;
+      gl_FragColor = vec4(clamp(normTint * outAlpha, 0.0, 1.0), outAlpha);
+    } else {
+      vec3 g = clamp(glow, 0.0, 0.88);
+      float peak = max(g.r, max(g.g, g.b));
+      float outAlpha = clamp(peak * 0.56, 0.0, 0.76);
+      float dither = (ign(gl_FragCoord.xy) - 0.5) * (1.5 / 255.0) * step(0.002, peak);
+      gl_FragColor = vec4(clamp(g + vec3(dither), 0.0, 1.0), outAlpha);
+    }
+    return;
+  }
+
   vec3 finalCol;
   if (u_isLight > 0.5) {
     float lum = clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 0.55);
@@ -199,7 +218,8 @@ function compileGlShader(gl, type, source) {
 
 export function initAmbientGlPipeline(canvas) {
   const gl = canvas.getContext('webgl', {
-    alpha: false,
+    alpha: true,
+    premultipliedAlpha: true,
     antialias: false,
     depth: false,
     stencil: false,
@@ -246,6 +266,7 @@ export function initAmbientGlPipeline(canvas) {
     uScale: gl.getUniformLocation(program, 'u_scale'),
     uStyle: gl.getUniformLocation(program, 'u_style'),
     uIsLight: gl.getUniformLocation(program, 'u_isLight'),
+    uTransparentBg: gl.getUniformLocation(program, 'u_transparentBg'),
   };
 
   return {
@@ -269,6 +290,7 @@ export function initAmbientGlPipeline(canvas) {
       gl.uniform1f(uniforms.uScale, state.scale);
       gl.uniform1f(uniforms.uStyle, styleToShaderIndex(state.style));
       gl.uniform1f(uniforms.uIsLight, state.isLightTheme ? 1.0 : 0.0);
+      gl.uniform1f(uniforms.uTransparentBg, state.transparentBg ? 1.0 : 0.0);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
@@ -295,8 +317,12 @@ export function drawAmbientFallback2d(ctx2d, canvas, state, t) {
   const { baseRgb, colorARgb, colorBRgb, colorCRgb } = state.palette;
 
   ctx2d.globalCompositeOperation = 'source-over';
-  ctx2d.fillStyle = unitRgbToCssRgba(baseRgb, 1);
-  ctx2d.fillRect(0, 0, w, h);
+  if (state.transparentBg) {
+    ctx2d.clearRect(0, 0, w, h);
+  } else {
+    ctx2d.fillStyle = unitRgbToCssRgba(baseRgb, 1);
+    ctx2d.fillRect(0, 0, w, h);
+  }
 
   ctx2d.globalCompositeOperation = state.isLightTheme ? 'source-over' : 'lighter';
   const maxDim = Math.max(w, h);

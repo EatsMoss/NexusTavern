@@ -74,6 +74,18 @@ describe('ambientLightsMath — M3 AmbientStageLights normalization, buffer down
     assert.equal(overridden.enabled, true);
     assert.equal(overridden.style, 'fireflies');
     assert.equal(overridden.intensity, 0.28);
+    assert.equal(overridden.transparentBg, false);
+
+    const overBackdropImg = resolveAmbientRuntimeParams({
+      domHasBackdropImage: true,
+    });
+    assert.equal(overBackdropImg.transparentBg, true);
+
+    const explicitOpaque = resolveAmbientRuntimeParams({
+      propTransparentBg: false,
+      domHasBackdropImage: true,
+    });
+    assert.equal(explicitOpaque.transparentBg, false);
   });
 
   it('infuses warm golden bioluminescence in fireflies mode while keeping M3 seed harmony', () => {

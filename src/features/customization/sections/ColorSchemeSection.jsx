@@ -20,7 +20,15 @@ export function ColorSchemeSection({
   forceOpen = false,
   visibleKeys = null,
 }) {
-  const { config, updateConfig, handleExtractFromPortrait } = customization;
+  const {
+    config,
+    effectiveBackdropState,
+    updateConfig,
+    handleExtractFromPortrait,
+    handleExtractFromBackground,
+  } = customization;
+  const hasAnyBackdropImage = Boolean(effectiveBackdropState?.imageFile || config.bgImageFile);
+  const sampledSourceKind = config.portraitPalette?.sourceKind || 'portrait';
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showBasePalette =
     show('theme-mode') ||
@@ -116,17 +124,43 @@ export function ColorSchemeSection({
 
           {show('theme-auto-portrait') && (
             <SettingsCard
-              title="Auto Portrait Palette"
-              description="Sample colors from the active character portrait (click again to cycle variants)"
+              title="Auto Palette from Artwork"
+              description="Derive harmonious M3 & RP colors from the active portrait or stage wallpaper (click again to cycle variants)"
+              wrapNarrow
               control={
-                <Button variant="b2" size="sm" icon="sparkles" onClick={handleExtractFromPortrait}>
-                  Auto Portrait
-                </Button>
+                <div className="bb-cust-toolbar">
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="sparkles"
+                    onClick={handleExtractFromPortrait}
+                  >
+                    Auto Portrait
+                  </Button>
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="image"
+                    disabled={!hasAnyBackdropImage}
+                    title={
+                      hasAnyBackdropImage
+                        ? 'Match theme colors to the active background image'
+                        : 'Select or upload a background image first'
+                    }
+                    onClick={handleExtractFromBackground}
+                  >
+                    Auto Backdrop
+                  </Button>
+                </div>
               }
             >
               {portraitSwatches?.length > 0 && (
                 <div className="bb-cust-portrait-bar">
-                  <span className="bb-caption-text">Portrait Clusters (click to apply):</span>
+                  <span className="bb-caption-text">
+                    {sampledSourceKind === 'background'
+                      ? 'Backdrop Clusters (click to apply):'
+                      : 'Portrait Clusters (click to apply):'}
+                  </span>
                   <div className="bb-cust-portrait-swatches">
                     {portraitSwatches.map((hex) => (
                       <Tooltip key={hex} content={`Apply ${hex} as accent seed`} mono>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { getAuthorizedAssetUrl } from '@core/api/apiClient.js';
 import {
   BUILTIN_THEME_PRESETS,
   DEFAULT_CUSTOMIZATION_CONFIG,
@@ -7,6 +8,7 @@ import {
   resolveEffectiveThemeConfig,
 } from '@core/customization/customizationDefaults.js';
 import {
+  buildBackgroundPublicUrl,
   isDefaultBackdropFraming,
   normalizeBackdropFraming,
   resolveEffectiveBackdropState,
@@ -205,6 +207,7 @@ export function useCustomizationWorkspace({
       const patch = await extractPaletteFromImageUrl(
         activePortraitUrl,
         latestConfigRef.current.themeMode,
+        { sourceKind: 'portrait' },
       );
       updateConfig({
         ...patch,
@@ -220,11 +223,54 @@ export function useCustomizationWorkspace({
           details: true,
         },
       });
-      onNotify?.('Palette automatically derived from character portrait', 'success');
+      onNotify?.(
+        matchedScenarioPreset
+          ? 'Palette derived from portrait (clear Scenario Theme Override to preview on this card)'
+          : 'Palette automatically derived from character portrait',
+        'success',
+      );
     } catch (err) {
       onNotify?.(err.message || 'Could not sample portrait colors', 'error');
     }
-  }, [activePortraitUrl, updateConfig, onNotify]);
+  }, [activePortraitUrl, matchedScenarioPreset, updateConfig, onNotify]);
+
+  const handleExtractFromBackground = useCallback(async () => {
+    try {
+      const cur = latestConfigRef.current;
+      const rawUrl =
+        effectiveBackdropState?.imageUrl ||
+        (cur.bgImageFile ? buildBackgroundPublicUrl(cur.bgImageFile) : '');
+      const authorizedUrl = rawUrl ? getAuthorizedAssetUrl(rawUrl) : '';
+      const patch = await extractPaletteFromImageUrl(authorizedUrl, cur.themeMode, {
+        sourceKind: 'background',
+      });
+      updateConfig({
+        ...patch,
+        activePresetId: 'backdrop-auto',
+        chatTextAuto: {
+          text: true,
+          quote: true,
+          apostrophe: true,
+          italic: true,
+          bold: true,
+          code: true,
+          codeBlock: true,
+          details: true,
+        },
+      });
+      const variantNum = (patch.portraitPalette?.variant || 0) + 1;
+      onNotify?.(
+        matchedScenarioPreset
+          ? 'Theme matched to background (clear Scenario Theme Override to preview on this card)'
+          : variantNum > 1
+            ? `Theme colors matched to background (variant ${variantNum})`
+            : 'Theme colors automatically matched to background image',
+        'success',
+      );
+    } catch (err) {
+      onNotify?.(err.message || 'Could not sample background image colors', 'error');
+    }
+  }, [effectiveBackdropState, matchedScenarioPreset, updateConfig, onNotify]);
 
   const handleSavePreset = useCallback(
     async (name, existingId = null, explicitSource = null) => {
@@ -578,6 +624,7 @@ export function useCustomizationWorkspace({
     updateConfig,
     applyPreset,
     handleExtractFromPortrait,
+    handleExtractFromBackground,
     handleSavePreset,
     handleDeletePreset,
     handleUploadFont,

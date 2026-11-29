@@ -17,10 +17,15 @@ function readRootAmbientSnapshot() {
   const cs = getComputedStyle(root);
   const getVar = (name) => cs.getPropertyValue(name).trim();
 
+  const hasBackdropImage =
+    root.getAttribute('data-backdrop-mode') === 'image' &&
+    Boolean(root.getAttribute('data-bg-src'));
+
   return {
     isLightTheme: root.getAttribute('data-theme') === 'light',
     domLowGpu: root.getAttribute('data-gpu-mode') === 'low',
     domReducedMotion: root.getAttribute('data-reduced-motion') === 'true',
+    domHasBackdropImage: hasBackdropImage,
     cssEnabled: getVar('--bb-ambient-enabled') || '1',
     cssStyle: getVar('--bb-ambient-style') || 'aura',
     cssIntensity: getVar('--bb-ambient-intensity') || '0.34',
@@ -52,11 +57,13 @@ function buildResolvedAmbientState(p, dom) {
     propIntensity: p.intensity,
     propSpeed: p.speed,
     propScale: p.scale,
+    propTransparentBg: p.transparentBg,
     cssEnabled: dom.cssEnabled,
     cssStyle: dom.cssStyle,
     cssIntensity: dom.cssIntensity,
     cssSpeed: dom.cssSpeed,
     cssScale: dom.cssScale,
+    domHasBackdropImage: dom.domHasBackdropImage,
   });
 
   const effectiveLowGpu = typeof p.lowGpu === 'boolean' ? p.lowGpu : dom.domLowGpu;
@@ -106,6 +113,7 @@ export function AmbientStageLights({
   colorB,
   colorC,
   baseColor,
+  transparentBg,
   fpsLimit = DEFAULT_AMBIENT_FPS,
   paused = false,
   lowGpu,
@@ -127,6 +135,7 @@ export function AmbientStageLights({
     colorB,
     colorC,
     baseColor,
+    transparentBg,
     fpsLimit,
     paused,
     lowGpu,
@@ -144,6 +153,7 @@ export function AmbientStageLights({
     colorB,
     colorC,
     baseColor,
+    transparentBg,
     fpsLimit,
     paused,
     lowGpu,
@@ -155,7 +165,7 @@ export function AmbientStageLights({
     if (!container || !canvas || typeof window === 'undefined') return undefined;
 
     const pipeline = initAmbientGlPipeline(canvas);
-    const ctx2d = pipeline ? null : canvas.getContext('2d', { alpha: false });
+    const ctx2d = pipeline ? null : canvas.getContext('2d', { alpha: true });
     let cachedDom = readRootAmbientSnapshot();
 
     const syncVisibilityClass = (isOff) => {
@@ -265,7 +275,15 @@ export function AmbientStageLights({
     });
     themeMo.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['style', 'class', 'data-theme', 'data-gpu-mode', 'data-reduced-motion'],
+      attributeFilter: [
+        'style',
+        'class',
+        'data-theme',
+        'data-gpu-mode',
+        'data-reduced-motion',
+        'data-backdrop-mode',
+        'data-bg-src',
+      ],
     });
 
     const ro = new ResizeObserver(() => {

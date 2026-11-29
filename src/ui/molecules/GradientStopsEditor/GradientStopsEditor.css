@@ -1,0 +1,211 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — M3 MULTI-STOP GRADIENT OVERLAY EDITOR MOLECULE
+   ========================================================================== */
+
+.bb-grad-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.bb-grad-editor__bar-head,
+.bb-grad-editor__dir-row,
+.bb-grad-editor__blend-row,
+.bb-grad-editor__stop-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bb-grad-editor__bar-label {
+  font-family: var(--bb-font-body);
+  font-size: calc(12.5px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-grad-editor__bar-actions,
+.bb-grad-editor__stop-pills,
+.bb-grad-editor__presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Interactive M3 Gradient Preview Track with Checkerboard Alpha Backing */
+.bb-grad-editor__track-wrap {
+  position: relative;
+  padding: 8px 11px;
+  user-select: none;
+  touch-action: none;
+}
+
+.bb-grad-editor__track {
+  position: relative;
+  width: 100%;
+  height: 32px;
+  border-radius: var(--bb-control-radius, 8px);
+  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  overflow: hidden;
+  cursor: crosshair;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+  background-color: #1c1c22;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.12) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.12) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.12) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
+
+[data-theme='light'] .bb-grad-editor__track {
+  background-color: #e4e4ec;
+  background-image:
+    linear-gradient(45deg, rgba(0, 0, 0, 0.09) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(0, 0, 0, 0.09) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(0, 0, 0, 0.09) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(0, 0, 0, 0.09) 75%);
+}
+
+.bb-grad-editor__track-fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bb-grad-editor__handle {
+  position: absolute;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 2px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background-color: #18181f;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.52);
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  z-index: 2;
+  transition: transform 110ms ease, border-color 110ms ease, box-shadow 110ms ease;
+}
+
+.bb-grad-editor__handle:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+.bb-grad-editor__handle.is-active {
+  z-index: 4;
+  border-color: var(--bb-accent-bright, var(--md-sys-color-primary));
+  box-shadow:
+    0 0 0 2px var(--bb-sheet-bg, #18181f),
+    0 0 0 4px var(--bb-accent-border, var(--md-sys-color-primary)),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%) scale(1.12);
+}
+
+.bb-grad-editor__handle.is-dragging {
+  cursor: grabbing;
+}
+
+.bb-grad-editor__handle:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--bb-sheet-bg, #18181f),
+    0 0 0 4px var(--bb-accent-border, var(--md-sys-color-primary));
+}
+
+.bb-grad-editor__handle-swatch {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  display: block;
+}
+
+.bb-grad-editor__stop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--bb-control-radius, 8px);
+  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  border: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
+  box-sizing: border-box;
+}
+
+.bb-grad-editor__stop-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--bb-control-height-sm, 28px);
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-page-card-bg, transparent);
+  color: var(--bb-ink-muted);
+  font-family: var(--bb-font-mono);
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.bb-grad-editor__stop-pill:hover {
+  color: var(--bb-ink-heading);
+  border-color: var(--bb-page-border-mid);
+}
+
+.bb-grad-editor__stop-pill.is-active {
+  background: var(--bb-sheet-item-selected, var(--md-sys-color-primary-container));
+  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+  color: var(--bb-ink-heading);
+}
+
+.bb-grad-editor__stop-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  flex-shrink: 0;
+}
+
+[data-theme='light'] .bb-grad-editor__stop-dot {
+  border-color: rgba(0, 0, 0, 0.22);
+}
+
+.bb-grad-editor__blend-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bb-grad-editor__blend-title {
+  font-family: var(--bb-font-body);
+  font-size: calc(13px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  color: var(--bb-ink-heading);
+}
+
+.bb-grad-editor__blend-desc {
+  font-family: var(--bb-font-body);
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  color: var(--bb-ink-muted);
+}
+
+@media (max-width: 767px) {
+  .bb-grad-editor__handle {
+    width: 28px;
+    height: 28px;
+  }
+}

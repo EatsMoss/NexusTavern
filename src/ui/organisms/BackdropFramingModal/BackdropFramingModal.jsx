@@ -216,6 +216,9 @@ export function BackdropFramingModal({
           overlayColor={activeEffects ? activeEffects.overlayColor : undefined}
           overlayOpacity={activeEffects ? activeEffects.overlayOpacity : 0}
           overlayBlendMode={activeEffects ? activeEffects.overlayBlendMode : 'normal'}
+          gradientCss={activeEffects ? activeEffects.gradientCss : 'none'}
+          gradientOpacity={activeEffects ? activeEffects.gradientOpacity : 0}
+          gradientBlendMode={activeEffects ? activeEffects.gradientBlendMode : 'normal'}
           dimOpacity={activeEffects ? activeEffects.dimOpacity : 0}
           className="bb-bg-framing-stage__backdrop"
         />

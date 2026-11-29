@@ -47,6 +47,14 @@
   mix-blend-mode: var(--bb-bg-overlay-blend, normal);
 }
 
+.bb-stage-backdrop__gradient {
+  position: absolute;
+  inset: 0;
+  background-image: var(--bb-bg-gradient-image, none);
+  opacity: var(--bb-bg-gradient-opacity, 0);
+  mix-blend-mode: var(--bb-bg-gradient-blend, normal);
+}
+
 .bb-stage-backdrop__dim {
   position: absolute;
   inset: 0;

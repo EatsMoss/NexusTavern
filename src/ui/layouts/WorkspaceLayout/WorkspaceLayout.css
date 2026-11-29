@@ -137,6 +137,25 @@
 }
 
 .bb-tome__body {
+  /* Scope inner-card opacity tokens strictly inside side-tome scroll bodies so
+     portaled M3 popovers, dropdowns, kebab menus, and modals remain 100% opaque. */
+  --bb-list-card-bg: var(--bb-tome-card-bg, var(--md-sys-color-surface-container-low));
+  --bb-sheet-well-bg: var(--bb-tome-well-bg, var(--md-sys-color-surface-container-lowest));
+  --bb-list-surface-bg: var(--bb-tome-surface-card-bg, var(--md-sys-color-surface-container));
+  --bb-sheet-bg: var(--bb-tome-surface-card-bg, var(--md-sys-color-surface-container));
+  --bb-sheet-header-bg: var(--bb-tome-header-card-bg, var(--md-sys-color-surface));
+  --bb-sheet-item-hover: var(--bb-tome-card-hover-bg, var(--md-sys-color-surface-container-high));
+  --bb-list-card-hover-bg: var(--bb-tome-card-hover-bg, var(--md-sys-color-surface-container-high));
+  --bb-sheet-item-selected: var(--bb-tome-card-selected-bg, var(--md-sys-color-primary-container));
+  --bb-list-card-selected-bg: var(--bb-tome-card-selected-bg, var(--md-sys-color-primary-container));
+  --bb-page-card-bg: var(--bb-tome-inner-card-bg, var(--md-sys-color-surface-container));
+  --bb-page-input-bg: var(--bb-tome-inner-input-bg, var(--md-sys-color-surface-container-lowest));
+  --bb-group-tonal-bg: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container, #2d3452) 22%,
+    var(--bb-tome-surface-card-bg, transparent)
+  );
+
   container-type: inline-size;
   flex: 1 1 0%;
   min-height: 0;

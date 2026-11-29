@@ -49,5 +49,12 @@ describe('settingsNavigationMeta — 5-screen M3 hub & granular search index', (
 
     const gif = matchSettingsQuery('animated gif');
     assert.equal(gif.keys.has('stage-bg-gif'), true);
+
+    const autoBg = matchSettingsQuery('auto theme wallpaper');
+    assert.equal(autoBg.keys.has('stage-bg-auto-palette'), true);
+    assert.equal(autoBg.keys.has('theme-auto-portrait'), true);
+
+    const gradSearch = matchSettingsQuery('gradient spread');
+    assert.equal(gradSearch.keys.has('stage-bg-gradient'), true);
   });
 });

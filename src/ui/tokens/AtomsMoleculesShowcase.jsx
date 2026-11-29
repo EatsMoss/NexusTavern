@@ -1,5 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
+  DEFAULT_BACKDROP_GRADIENT,
+  buildBackdropGradientCss,
+} from '@core/customization/stageBackdropMath.js';
+import {
   Badge,
   Button,
   SegmentedGroup,
@@ -62,6 +66,7 @@ import {
   MessageRecapBox,
   ColorField,
   PaletteStrip,
+  GradientStopsEditor,
   TextColorCard,
   PatternTileCard,
   BackgroundTileCard,
@@ -120,6 +125,10 @@ export function AtomsMoleculesShowcase() {
   const [favPinned, setFavPinned] = useState(true);
   const [demoCornerBox, setDemoCornerBox] = useState({ width: 224, height: 112 });
   const [demoSelectedBgTile, setDemoSelectedBgTile] = useState('tavern');
+  const [demoBgGradient, setDemoBgGradient] = useState(() => ({
+    ...DEFAULT_BACKDROP_GRADIENT,
+    enabled: true,
+  }));
   const scrollDemoRef = useRef(null);
 
   // Step 4.2.2 — character gallery kit demo state
@@ -2306,7 +2315,16 @@ export function AtomsMoleculesShowcase() {
                 overlayColor="#6575B3"
                 overlayOpacity={24}
                 overlayBlendMode="soft-light"
+                gradientCss={buildBackdropGradientCss(demoBgGradient)}
+                gradientOpacity={demoBgGradient.opacity}
+                gradientBlendMode={demoBgGradient.blendMode}
                 dimOpacity={18}
+              />
+            </div>
+            <div style={{ marginTop: 12 }}>
+              <GradientStopsEditor
+                value={demoBgGradient}
+                onChange={setDemoBgGradient}
               />
             </div>
           </SettingsGroup>

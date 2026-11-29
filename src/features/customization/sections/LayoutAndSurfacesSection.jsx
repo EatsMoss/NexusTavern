@@ -48,7 +48,7 @@ export function LayoutAndSurfacesSection({
               <Slider
                 variant="row"
                 label="Message Card Opacity"
-                description="Lower to reveal stage patterns, lights, or scenario backgrounds"
+                description="Applies to all chat messages and the latest reply surface"
                 value={config.mesBgOpacity}
                 min={0}
                 max={100}
@@ -62,7 +62,9 @@ export function LayoutAndSurfacesSection({
                 description={
                   lowGpu
                     ? 'Paused while Low-GPU Mode is active'
-                    : 'Frosted glass blur behind translucent message cards'
+                    : config.mesBgOpacity >= 100
+                      ? 'Lower Message Card Opacity below 100% to reveal frosted blur'
+                      : 'Frosted glass blur behind translucent message cards & latest reply'
                 }
                 value={config.mesBackdropBlur}
                 min={0}
@@ -78,7 +80,11 @@ export function LayoutAndSurfacesSection({
           {show('stage-edge-fade') && (
             <SettingsCard
               title="Chat Edge Soft Fade"
-              description="Subtle top and bottom scroll mask on the message stream"
+              description={
+                lowGpu
+                  ? 'Paused while Low-GPU Mode is active'
+                  : 'Subtle top and bottom scroll mask on the message stream'
+              }
               checked={Boolean(config.chatEdgeFade)}
               onToggle={(chatEdgeFade) => updateConfig({ chatEdgeFade })}
             />
@@ -98,6 +104,17 @@ export function LayoutAndSurfacesSection({
             defaultValue={92}
             unit="%"
             onChange={(tomeSurfaceOpacity) => updateConfig({ tomeSurfaceOpacity })}
+          />
+          <Slider
+            variant="row"
+            label="Tome Inner Card Opacity"
+            description="Separate fill opacity for cards, groups & rows inside side panels"
+            value={config.tomeCardOpacity}
+            min={0}
+            max={100}
+            defaultValue={100}
+            unit="%"
+            onChange={(tomeCardOpacity) => updateConfig({ tomeCardOpacity })}
           />
           <Slider
             variant="row"

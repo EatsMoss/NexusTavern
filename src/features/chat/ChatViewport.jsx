@@ -34,6 +34,11 @@ import {
 } from '@core/chats/timelineForest.js';
 import { postClientConsoleLog } from '@core/system/consoleApi.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
+import {
+  CHAT_EDGE_BOTTOM_FADE_PX,
+  CHAT_EDGE_TOP_FADE_PX,
+  computeCardEdgeMaskCss,
+} from '@core/customization/chatEdgeFadeMath.js';
 import { useConsoleStream } from './useConsoleStream.js';
 import { useScenarioEnterTransition } from './useScenarioEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
@@ -280,22 +285,133 @@ export function ChatViewport({
   );
 
   const [showJumpBottom, setShowJumpBottom] = useState(false);
-  // Direct DOM edge-fade class flags (zero React re-renders on scroll).
+  // Direct DOM edge-fade class flags & O(1) boundary-card mask tracker (zero React re-renders).
   const edgeFadeRef = useRef({ top: false, bottom: false });
-  const applyStreamEdgeClasses = useCallback((el, nextTop, nextBottom) => {
-    if (!el) return;
-    const prev = edgeFadeRef.current;
-    const topBool = Boolean(nextTop);
-    const bottomBool = Boolean(nextBottom);
-    if (prev.top !== topBool) {
-      prev.top = topBool;
-      el.classList.toggle('is-scrolled-under-top', topBool);
+  const maskedEdgeElsRef = useRef(new Set());
+
+  const clearPerCardEdgeMasks = useCallback(() => {
+    const activeSet = maskedEdgeElsRef.current;
+    if (activeSet.size === 0) return;
+    for (const node of activeSet) {
+      node.style.webkitMaskImage = '';
+      node.style.maskImage = '';
     }
-    if (prev.bottom !== bottomBool) {
-      prev.bottom = bottomBool;
-      el.classList.toggle('is-scrolled-under-bottom', bottomBool);
-    }
+    activeSet.clear();
   }, []);
+
+  const syncPerCardEdgeMasks = useCallback(
+    (streamEl, fadeTop, fadeBottom) => {
+      if (typeof document === 'undefined' || !streamEl) return;
+      const root = document.documentElement;
+      const usePerCardMasks =
+        root.getAttribute('data-mes-blur') === 'true' &&
+        root.getAttribute('data-hide-edge-fade') !== 'true' &&
+        root.getAttribute('data-gpu-mode') !== 'low' &&
+        (fadeTop || fadeBottom);
+
+      if (!usePerCardMasks) {
+        clearPerCardEdgeMasks();
+        return;
+      }
+
+      const trackEl = streamTrackRef.current;
+      if (!trackEl) {
+        clearPerCardEdgeMasks();
+        return;
+      }
+
+      const streamRect = streamEl.getBoundingClientRect();
+      const streamTop = streamRect.top;
+      const streamBottom = streamRect.bottom;
+      if (!(streamBottom - streamTop > 1)) {
+        clearPerCardEdgeMasks();
+        return;
+      }
+
+      const children = trackEl.children;
+      const len = children.length;
+      const candidateIndices = new Set();
+
+      if (fadeTop) {
+        const topZoneLimit = streamTop + CHAT_EDGE_TOP_FADE_PX;
+        for (let i = 0; i < len; i += 1) {
+          const r = children[i].getBoundingClientRect();
+          if (r.bottom <= streamTop) continue;
+          if (r.top < topZoneLimit) {
+            candidateIndices.add(i);
+          } else {
+            break;
+          }
+        }
+      }
+
+      if (fadeBottom) {
+        const bottomZoneStart = streamBottom - CHAT_EDGE_BOTTOM_FADE_PX;
+        for (let i = len - 1; i >= 0; i -= 1) {
+          const r = children[i].getBoundingClientRect();
+          if (r.top >= streamBottom) continue;
+          if (r.bottom > bottomZoneStart) {
+            candidateIndices.add(i);
+          } else {
+            break;
+          }
+        }
+      }
+
+      const nextMasked = new Set();
+      for (const idx of candidateIndices) {
+        const slotEl = children[idx];
+        const targetEl = slotEl.classList.contains('bb-chat-viewport__tail-banner')
+          ? slotEl
+          : slotEl.firstElementChild || slotEl;
+        if (!targetEl) continue;
+        const cardRect = targetEl.getBoundingClientRect();
+        const maskCss = computeCardEdgeMaskCss({
+          cardTop: cardRect.top,
+          cardBottom: cardRect.bottom,
+          streamTop,
+          streamBottom,
+          fadeTop,
+          fadeBottom,
+        });
+        if (maskCss) {
+          if (targetEl.style.maskImage !== maskCss) {
+            targetEl.style.webkitMaskImage = maskCss;
+            targetEl.style.maskImage = maskCss;
+          }
+          nextMasked.add(targetEl);
+        }
+      }
+
+      for (const prevEl of maskedEdgeElsRef.current) {
+        if (!nextMasked.has(prevEl)) {
+          prevEl.style.webkitMaskImage = '';
+          prevEl.style.maskImage = '';
+        }
+      }
+      maskedEdgeElsRef.current = nextMasked;
+    },
+    [clearPerCardEdgeMasks],
+  );
+
+  const applyStreamEdgeClasses = useCallback(
+    (el, nextTop, nextBottom) => {
+      if (!el) return;
+      const prev = edgeFadeRef.current;
+      const topBool = Boolean(nextTop);
+      const bottomBool = Boolean(nextBottom);
+      if (prev.top !== topBool) {
+        prev.top = topBool;
+        el.classList.toggle('is-scrolled-under-top', topBool);
+      }
+      if (prev.bottom !== bottomBool) {
+        prev.bottom = bottomBool;
+        el.classList.toggle('is-scrolled-under-bottom', bottomBool);
+      }
+      syncPerCardEdgeMasks(el, topBool, bottomBool);
+    },
+    [syncPerCardEdgeMasks],
+  );
   const prependAnchorRef = useRef(null);
   // Sticky-to-bottom state: true only while the viewport is resting at the very
   // bottom. Any upward user scroll immediately detaches it so streaming never
@@ -387,6 +503,22 @@ export function ChatViewport({
     },
     [applyStreamEdgeClasses],
   );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const mo = new MutationObserver(() => {
+      const el = resolvedStreamRef.current;
+      if (el) syncScrollEdges(el);
+    });
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-mes-blur', 'data-hide-edge-fade', 'data-gpu-mode'],
+    });
+    return () => {
+      mo.disconnect();
+      clearPerCardEdgeMasks();
+    };
+  }, [resolvedStreamRef, syncScrollEdges, clearPerCardEdgeMasks]);
 
   useEffect(() => {
     return () => {

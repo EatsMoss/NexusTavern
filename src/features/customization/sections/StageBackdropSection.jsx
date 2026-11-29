@@ -7,14 +7,17 @@ import {
 import {
   BACKDROP_BLEND_MODE_OPTIONS,
   DEFAULT_BACKDROP_FRAMING,
+  buildBackdropGradientCss,
   buildBackgroundPublicUrl,
   getBackdropFramingForFile,
   isDefaultBackdropFraming,
   isGifFileName,
+  normalizeBackdropGradient,
 } from '@core/customization/stageBackdropMath.js';
 import {
   Icon,
   Button,
+  Tooltip,
   Input,
   SearchInput,
   ToggleGroup,
@@ -26,6 +29,7 @@ import {
   SettingsExpander,
   SettingsSubRow,
   ColorField,
+  GradientStopsEditor,
   PatternTileCard,
   BackgroundTileCard,
   ScenarioBindingBar,
@@ -59,6 +63,7 @@ export function StageBackdropSection({
     onSelectScenario,
     derivedPalette,
     updateConfig,
+    handleExtractFromBackground,
     handleUploadBackgrounds,
     handleRenameBackground,
     handleDeleteBackground,
@@ -524,6 +529,48 @@ export function StageBackdropSection({
             }
           />
         )}
+
+        {showImageControls && show('stage-bg-auto-palette') && (
+          <SettingsCard
+            icon="sparkles"
+            title="Auto Theme from Background"
+            description="Automatically match Material You surfaces & RP text colors to the wallpaper (click again to cycle variants)"
+            wrapNarrow
+            control={
+              <Button
+                variant="b1"
+                size="sm"
+                emphasis="tonal"
+                icon="sparkles"
+                disabled={!effectiveImageFile && !config.bgImageFile}
+                onClick={handleExtractFromBackground}
+              >
+                Auto Theme
+              </Button>
+            }
+          >
+            {config.portraitPalette?.sourceKind === 'background' &&
+              portraitSwatches?.length > 0 && (
+                <div className="bb-cust-portrait-bar">
+                  <span className="bb-caption-text">Backdrop Clusters (click to apply):</span>
+                  <div className="bb-cust-portrait-swatches">
+                    {portraitSwatches.map((hex) => (
+                      <Tooltip key={hex} content={`Apply ${hex} as accent seed`} mono>
+                        <button
+                          type="button"
+                          className="bb-cust-portrait-dot"
+                          style={{ backgroundColor: hex }}
+                          onClick={() =>
+                            updateConfig({ accentColor: hex, activePresetId: 'custom' })
+                          }
+                        />
+                      </Tooltip>
+                    ))}
+                  </div>
+                </div>
+              )}
+          </SettingsCard>
+        )}
         {showImageControls && show('stage-bg-gif') && (
           <SettingsCard
             title="Animate GIF Backgrounds"
@@ -612,6 +659,51 @@ export function StageBackdropSection({
           </SettingsExpander>
         )}
 
+        {showImageControls && show('stage-bg-gradient') && (
+          <SettingsExpander
+            title="Gradient Overlay"
+            description={
+              config.bgGradient?.enabled
+                ? `${config.bgGradient.stops?.length || 2} stops · ${
+                    config.bgGradient.shape === 'radial'
+                      ? 'Radial'
+                      : `${config.bgGradient.angle}°`
+                  } · ${config.bgGradient.opacity}% · ${
+                    BACKDROP_BLEND_MODE_OPTIONS.find(
+                      (o) => o.value === config.bgGradient.blendMode,
+                    )?.label || 'Normal'
+                  }`
+                : 'Add multi-stop directional or edge vignette fade over the wallpaper'
+            }
+            checked={Boolean(config.bgGradient?.enabled)}
+            onToggle={(enabled) =>
+              updateConfig({
+                bgGradient: normalizeBackdropGradient({
+                  ...(config.bgGradient || {}),
+                  enabled,
+                }),
+              })
+            }
+            defaultOpen={Boolean(config.bgGradient?.enabled)}
+            forceOpen={forceOpen}
+            paddedContent
+          >
+            <GradientStopsEditor
+              value={config.bgGradient}
+              fallbackColor={derivedPalette.slots.bgDeepHex}
+              swatches={portraitSwatches}
+              onChange={(bgGradient) =>
+                updateConfig({
+                  bgGradient: normalizeBackdropGradient({
+                    ...bgGradient,
+                    enabled: true,
+                  }),
+                })
+              }
+            />
+          </SettingsExpander>
+        )}
+
         {show('stage-screen-dim') && (
           <Slider
             variant="row"
@@ -645,6 +737,12 @@ export function StageBackdropSection({
             : config.bgOverlayColor,
           overlayOpacity: config.bgOverlayOpacity,
           overlayBlendMode: config.bgOverlayBlendMode,
+          gradientCss:
+            config.bgGradient?.enabled && config.bgGradient?.opacity > 0
+              ? buildBackdropGradientCss(config.bgGradient)
+              : 'none',
+          gradientOpacity: config.bgGradient?.enabled ? config.bgGradient.opacity : 0,
+          gradientBlendMode: config.bgGradient?.blendMode || 'normal',
           dimOpacity: config.screenDimOpacity,
         }}
         onCancel={() => setFramingTargetFile('')}

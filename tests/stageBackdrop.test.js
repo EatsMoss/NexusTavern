@@ -6,11 +6,17 @@ import {
 } from '@core/customization/customizationDefaults.js';
 import {
   DEFAULT_BACKDROP_FRAMING,
+  applyGradientSpreadToPosition,
+  buildBackdropGradientCss,
+  distributeBackdropGradientStops,
   getBackdropFramingForFile,
   isDefaultBackdropFraming,
   listBoundCharactersForBackground,
   normalizeBackdropFraming,
+  normalizeBackdropGradient,
+  resizeBackdropGradientStops,
   resolveEffectiveBackdropState,
+  reverseBackdropGradientStops,
   sanitizeBackgroundFileName,
 } from '@core/customization/stageBackdropMath.js';
 import { buildDerivedTavernPalette } from '@core/customization/paletteEngine.js';
@@ -100,7 +106,67 @@ test('stageBackdrop — framing, character bindings, DOM vars & GIF background s
     assert.equal(domVars.vars['--bb-bg-overlay-color'], '#3A4B7C');
     assert.equal(domVars.vars['--bb-bg-overlay-opacity'], '0.42');
     assert.equal(domVars.vars['--bb-bg-overlay-blend'], 'soft-light');
+    assert.equal(domVars.vars['--bb-bg-gradient-image'], 'none');
+    assert.equal(domVars.vars['--bb-bg-gradient-opacity'], '0');
     assert.equal(domVars.vars['--bb-screen-dim-opacity'], '0.28');
+  });
+
+  await t.test('normalizes multi-stop backdrop gradient, spread, radial/linear CSS & DOM vars', () => {
+    const resized4 = resizeBackdropGradientStops(
+      [
+        { id: 's0', color: '#000000', opacity: 0, position: 20 },
+        { id: 's1', color: '#112233', opacity: 90, position: 100 },
+      ],
+      4,
+      '#111115',
+    );
+    assert.equal(resized4.length, 4);
+
+    const distributed = distributeBackdropGradientStops(resized4);
+    assert.equal(distributed[0].position, 0);
+    assert.equal(distributed[3].position, 100);
+
+    const reversed = reverseBackdropGradientStops([
+      { id: 'a', color: '#AA0000', opacity: 10, position: 20 },
+      { id: 'b', color: '#00AA00', opacity: 95, position: 100 },
+    ]);
+    assert.equal(reversed[0].position, 0);
+    assert.equal(reversed[0].color, '#00AA00');
+    assert.equal(reversed[1].position, 80);
+
+    assert.equal(applyGradientSpreadToPosition(0, 50), 25);
+    assert.equal(applyGradientSpreadToPosition(100, 50), 75);
+    assert.equal(applyGradientSpreadToPosition(0, -50), -50);
+    assert.equal(applyGradientSpreadToPosition(100, -50), 150);
+
+    const gradCfg = normalizeBackdropGradient({
+      enabled: true,
+      shape: 'radial',
+      angle: 135,
+      spread: 25,
+      opacity: 76,
+      blendMode: 'multiply',
+      stops: [
+        { id: 'center', color: '#101218', opacity: 0, position: 30 },
+        { id: 'edge', color: '#050608', opacity: 95, position: 100 },
+      ],
+    });
+    const css = buildBackdropGradientCss(gradCfg);
+    assert.match(css, /^radial-gradient\(ellipse at 50% 50%, rgba\(16, 18, 24, 0\)/);
+
+    const cfgWithGrad = normalizeCustomizationConfig({
+      backdropMode: 'image',
+      bgImageFile: 'forest.webp',
+      bgGradient: gradCfg,
+    });
+    const palette = buildDerivedTavernPalette(DEFAULT_CUSTOMIZATION_CONFIG);
+    const domVars = resolveStageBackdropDomVars(cfgWithGrad, palette, {
+      lowGpu: false,
+      authorizeUrl: (u) => u,
+    });
+    assert.equal(domVars.vars['--bb-bg-gradient-opacity'], '0.76');
+    assert.equal(domVars.vars['--bb-bg-gradient-blend'], 'multiply');
+    assert.match(domVars.vars['--bb-bg-gradient-image'], /^radial-gradient\(/);
   });
 
   await t.test('uploads, renames, lists and deletes GIF backgrounds cleanly', async () => {

@@ -16,10 +16,15 @@ export function SettingsHubView({
   const cache = ai.promptCaching || {};
   const sys = config.system || {};
 
+  const modeSuffix = config.themeMode === 'light' ? 'Light' : 'Dark';
   const activePreset = (allPresets || []).find((p) => p.id === config.activePresetId);
   const presetBadge = activePreset
     ? activePreset.name
-    : `Custom · ${config.themeMode === 'light' ? 'Light' : 'Dark'}`;
+    : config.activePresetId === 'backdrop-auto'
+      ? `Auto Backdrop · ${modeSuffix}`
+      : config.activePresetId === 'portrait-auto'
+        ? `Auto Portrait · ${modeSuffix}`
+        : `Custom · ${modeSuffix}`;
 
   const ambientLabel =
     !config.ambientLightsEnabled || sys.lowGpu

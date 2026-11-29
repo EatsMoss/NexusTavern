@@ -31,6 +31,23 @@ export const BACKDROP_BLEND_MODE_OPTIONS = Object.freeze([
   { value: 'luminosity', label: 'Luminosity' },
 ]);
 
+export const BACKDROP_GRADIENT_SHAPES = Object.freeze(['linear', 'radial']);
+
+export const DEFAULT_BACKDROP_GRADIENT_STOPS = Object.freeze([
+  Object.freeze({ id: 'stop-0', color: '#111115', opacity: 0, position: 35 }),
+  Object.freeze({ id: 'stop-1', color: '#111115', opacity: 92, position: 100 }),
+]);
+
+export const DEFAULT_BACKDROP_GRADIENT = Object.freeze({
+  enabled: false,
+  shape: 'linear',
+  angle: 180,
+  spread: 0,
+  opacity: 85,
+  blendMode: 'normal',
+  stops: DEFAULT_BACKDROP_GRADIENT_STOPS,
+});
+
 export const DEFAULT_BACKDROP_FRAMING = Object.freeze({
   fit: 'cover',
   zoom: 1,
@@ -42,6 +59,99 @@ function clampNumber(val, min, max, fallback) {
   const num = Number(val);
   if (!Number.isFinite(num)) return fallback;
   return Math.max(min, Math.min(max, num));
+}
+
+function cleanGradientHex(input, fallback = '#111115') {
+  if (typeof input !== 'string') return fallback;
+  const trimmed = input.trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{3}$/.test(trimmed)) {
+    return `#${trimmed
+      .split('')
+      .map((c) => c + c)
+      .join('')
+      .toUpperCase()}`;
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return `#${trimmed.toUpperCase()}`;
+  }
+  return fallback;
+}
+
+function hexToRgbChannels(hex) {
+  const clean = cleanGradientHex(hex, '#111115').slice(1);
+  const num = parseInt(clean, 16);
+  return {
+    r: (num >> 16) & 255,
+    g: (num >> 8) & 255,
+    b: num & 255,
+  };
+}
+
+function mixHexColors(hexA, hexB, t = 0.5) {
+  const a = hexToRgbChannels(hexA);
+  const b = hexToRgbChannels(hexB);
+  const ratio = clampNumber(t, 0, 1, 0.5);
+  const toHex = (v) =>
+    Math.round(v)
+      .toString(16)
+      .padStart(2, '0')
+      .toUpperCase();
+  return `#${toHex(a.r + (b.r - a.r) * ratio)}${toHex(a.g + (b.g - a.g) * ratio)}${toHex(
+    a.b + (b.b - a.b) * ratio,
+  )}`;
+}
+
+export function normalizeBackdropGradientStop(rawStop, index = 0, fallbackColor = '#111115') {
+  const src = rawStop && typeof rawStop === 'object' ? rawStop : {};
+  const id =
+    typeof src.id === 'string' && src.id.trim()
+      ? src.id.trim().slice(0, 40)
+      : `stop-${index}`;
+  const defaultPos = index === 0 ? 0 : 100;
+  return {
+    id,
+    color: cleanGradientHex(src.color, fallbackColor),
+    opacity: Math.round(clampNumber(src.opacity, 0, 100, index === 0 ? 0 : 90)),
+    position: Number(clampNumber(src.position, 0, 100, defaultPos).toFixed(1)),
+  };
+}
+
+export function normalizeBackdropGradient(rawGradient) {
+  const src = rawGradient && typeof rawGradient === 'object' ? rawGradient : {};
+  const def = DEFAULT_BACKDROP_GRADIENT;
+  const enabled = typeof src.enabled === 'boolean' ? src.enabled : def.enabled;
+  const shape = BACKDROP_GRADIENT_SHAPES.includes(src.shape) ? src.shape : def.shape;
+  const angle = Math.round(clampNumber(src.angle, 0, 360, def.angle));
+  const spread = Math.round(clampNumber(src.spread, -50, 50, def.spread));
+  const opacity = Math.round(clampNumber(src.opacity, 0, 100, def.opacity));
+  const blendMode = BACKDROP_BLEND_MODES.includes(src.blendMode) ? src.blendMode : def.blendMode;
+
+  const rawStops = Array.isArray(src.stops) ? src.stops.slice(0, 6) : [];
+  let stops;
+  if (rawStops.length >= 2) {
+    const usedIds = new Set();
+    stops = rawStops.map((st, idx) => {
+      const norm = normalizeBackdropGradientStop(st, idx, '#111115');
+      let uniqueId = norm.id;
+      if (usedIds.has(uniqueId)) {
+        uniqueId = `stop-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+      }
+      usedIds.add(uniqueId);
+      return { ...norm, id: uniqueId };
+    });
+  } else {
+    stops = def.stops.map((st) => ({ ...st }));
+  }
+
+  return {
+    enabled,
+    shape,
+    angle,
+    spread,
+    opacity,
+    blendMode,
+    stops,
+  };
 }
 
 export function sanitizeBackgroundFileName(raw) {
@@ -183,5 +293,117 @@ export function resolveEffectiveBackdropState(
     boundScenarioAvatar: '',
     framing,
   };
+}
+
+export function resizeBackdropGradientStops(
+  currentStops = [],
+  targetCount = 2,
+  fallbackColor = '#111115',
+) {
+  const clampedCount = Math.round(clampNumber(targetCount, 2, 6, 2));
+  const base = normalizeBackdropGradient({ stops: currentStops }).stops;
+  if (base.length === clampedCount) return base;
+
+  const sorted = [...base].sort((a, b) => a.position - b.position);
+  if (clampedCount < sorted.length) {
+    if (clampedCount === 2) {
+      return [
+        { ...sorted[0], position: sorted[0].position },
+        { ...sorted[sorted.length - 1], position: sorted[sorted.length - 1].position },
+      ];
+    }
+    const next = [];
+    for (let i = 0; i < clampedCount; i += 1) {
+      const srcIdx = Math.round((i / (clampedCount - 1)) * (sorted.length - 1));
+      next.push({ ...sorted[srcIdx] });
+    }
+    return normalizeBackdropGradient({ stops: next }).stops;
+  }
+
+  const next = sorted.map((s) => ({ ...s }));
+  while (next.length < clampedCount) {
+    next.sort((a, b) => a.position - b.position);
+    let largestGapIdx = 0;
+    let largestGap = -1;
+    for (let i = 0; i < next.length - 1; i += 1) {
+      const gap = next[i + 1].position - next[i].position;
+      if (gap > largestGap) {
+        largestGap = gap;
+        largestGapIdx = i;
+      }
+    }
+    const left = next[largestGapIdx];
+    const right = next[largestGapIdx + 1] || left;
+    const midPos =
+      largestGap > 1
+        ? Number(((left.position + right.position) * 0.5).toFixed(1))
+        : Number(clampNumber(left.position + 15, 0, 100, 50).toFixed(1));
+    const midColor = mixHexColors(left.color || fallbackColor, right.color || fallbackColor, 0.5);
+    const midOpacity = Math.round((left.opacity + right.opacity) * 0.5);
+    next.splice(largestGapIdx + 1, 0, {
+      id: `stop-${Date.now().toString(36)}-${next.length}`,
+      color: midColor,
+      opacity: midOpacity,
+      position: midPos,
+    });
+  }
+
+  return normalizeBackdropGradient({ stops: next }).stops;
+}
+
+export function distributeBackdropGradientStops(currentStops = []) {
+  const base = normalizeBackdropGradient({ stops: currentStops }).stops;
+  const sorted = [...base].sort((a, b) => a.position - b.position);
+  const denom = Math.max(1, sorted.length - 1);
+  return sorted.map((stop, idx) => ({
+    ...stop,
+    position: Number(((idx / denom) * 100).toFixed(1)),
+  }));
+}
+
+export function reverseBackdropGradientStops(currentStops = []) {
+  const base = normalizeBackdropGradient({ stops: currentStops }).stops;
+  const sorted = [...base].sort((a, b) => a.position - b.position);
+  return sorted
+    .map((stop) => ({
+      ...stop,
+      position: Number((100 - stop.position).toFixed(1)),
+    }))
+    .sort((a, b) => a.position - b.position);
+}
+
+export function applyGradientSpreadToPosition(position, spread = 0) {
+  const pos = clampNumber(position, 0, 100, 50);
+  const safeSpread = clampNumber(spread, -50, 50, 0);
+  if (Math.abs(safeSpread) < 0.01) return Number(pos.toFixed(1));
+  const factor = Math.pow(2, -safeSpread / 50);
+  return Number((50 + (pos - 50) * factor).toFixed(1));
+}
+
+function formatGradientStopListCss(stops = [], spread = 0) {
+  const sorted = [...stops].sort((a, b) => a.position - b.position);
+  return sorted
+    .map((st) => {
+      const { r, g, b } = hexToRgbChannels(st.color);
+      const alpha = Number((clampNumber(st.opacity, 0, 100, 100) / 100).toFixed(3));
+      const effectivePos = applyGradientSpreadToPosition(st.position, spread);
+      return `rgba(${r}, ${g}, ${b}, ${alpha}) ${effectivePos}%`;
+    })
+    .join(', ');
+}
+
+export function buildBackdropGradientCss(rawGradient) {
+  const grad = normalizeBackdropGradient(rawGradient);
+  const stopList = formatGradientStopListCss(grad.stops, grad.spread);
+  if (grad.shape === 'radial') {
+    return `radial-gradient(ellipse at 50% 50%, ${stopList})`;
+  }
+  return `linear-gradient(${grad.angle}deg, ${stopList})`;
+}
+
+export function buildLinearPreviewGradientCss(stops = [], spread = 0) {
+  const norm = normalizeBackdropGradient({ stops, spread });
+  const stopList = formatGradientStopListCss(norm.stops, norm.spread);
+  return `linear-gradient(90deg, ${stopList})`;
 }
 

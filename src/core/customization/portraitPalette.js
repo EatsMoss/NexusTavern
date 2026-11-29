@@ -23,7 +23,8 @@ function colorDistanceSq(a, b) {
   return dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11 + (dr - dg) * (dr - dg) * 0.12;
 }
 
-function loadImageSamples(url) {
+function loadImageSamples(url, sourceKind = 'portrait') {
+  const noun = sourceKind === 'background' ? 'background image' : 'portrait image';
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -46,7 +47,7 @@ function loadImageSamples(url) {
         reject(err);
       }
     };
-    img.onerror = () => reject(new Error('Failed to load portrait image for color sampling.'));
+    img.onerror = () => reject(new Error(`Failed to load ${noun} for color sampling.`));
     img.src = url;
   });
 }
@@ -103,23 +104,14 @@ export function extractColorClustersFromRgbSamples(samples = [], k = 7) {
     .sort((a, b) => (b.weight || 0) - (a.weight || 0));
 }
 
-export async function extractPaletteFromImageUrl(url, themeMode = 'dark') {
-  if (!url) throw new Error('Select a scenario or character with a portrait first.');
-  const samples = await loadImageSamples(url);
-  const clusters = extractColorClustersFromRgbSamples(samples, 7);
-  if (!clusters.length) throw new Error('Could not extract colors from the portrait.');
-
-  if (lastSampledUrl === url) {
-    lastVariantIdx = (lastVariantIdx + 1) % Math.max(1, Math.min(4, clusters.length));
-  } else {
-    lastSampledUrl = url;
-    lastVariantIdx = 0;
-  }
+export function deriveThemeSeedsFromClusters(clusters = [], themeMode = 'dark', variantIdx = 0) {
+  if (!Array.isArray(clusters) || clusters.length === 0) return null;
 
   const chromatic = [...clusters].sort(
     (a, b) => b.s * 0.8 + (b.weight || 0) * 45 - (a.s * 0.8 + (a.weight || 0) * 45),
   );
-  const cAccent = chromatic[lastVariantIdx % chromatic.length] || clusters[0];
+  const safeVariant = Math.max(0, Math.floor(Number(variantIdx) || 0));
+  const cAccent = chromatic[safeVariant % chromatic.length] || clusters[0];
   const cSurface =
     clusters.find((c) => c !== cAccent && hueDistance(c.h, cAccent.h) >= 18) || clusters[0];
 
@@ -141,12 +133,53 @@ export async function extractPaletteFromImageUrl(url, themeMode = 'dark') {
     colorScheme: 'two-color',
     primaryColor,
     accentColor,
+    swatches: clusters.slice(0, 6).map((c) => c.hex),
+  };
+}
+
+export async function extractPaletteFromImageUrl(
+  url,
+  themeMode = 'dark',
+  { sourceKind = 'portrait' } = {},
+) {
+  const isBg = sourceKind === 'background';
+  if (!url) {
+    throw new Error(
+      isBg
+        ? 'Select or upload a background image first.'
+        : 'Select a scenario or character with a portrait first.',
+    );
+  }
+  const samples = await loadImageSamples(url, isBg ? 'background' : 'portrait');
+  const clusters = extractColorClustersFromRgbSamples(samples, 7);
+  if (!clusters.length) {
+    throw new Error(
+      isBg
+        ? 'Could not extract colors from the background image.'
+        : 'Could not extract colors from the portrait.',
+    );
+  }
+
+  if (lastSampledUrl === url) {
+    lastVariantIdx = (lastVariantIdx + 1) % Math.max(1, Math.min(4, clusters.length));
+  } else {
+    lastSampledUrl = url;
+    lastVariantIdx = 0;
+  }
+
+  const derived = deriveThemeSeedsFromClusters(clusters, themeMode, lastVariantIdx);
+
+  return {
+    colorScheme: derived.colorScheme,
+    primaryColor: derived.primaryColor,
+    accentColor: derived.accentColor,
     paletteOverrides: null,
     portraitPalette: {
       enabled: true,
+      sourceKind: isBg ? 'background' : 'portrait',
       sourceUrl: url,
       variant: lastVariantIdx,
-      swatches: clusters.slice(0, 6).map((c) => c.hex),
+      swatches: derived.swatches,
     },
   };
 }
