@@ -1,11 +1,17 @@
+import {
+  evaluatePromptModelFilter,
+  hasActivePromptModelFilter,
+} from './promptModelFilter.js';
+
 /**
  * NexusTavern — Isomorphic Prompt Compilation & XML Group Inheritance Rules.
  *
  * Shared between server-side prompt compilation (`server/services/promptCompiler.js`)
  * and unit tests so Prompt Manager tree semantics (disabled XML groups, inherited
- * `role` / `@Depth` delivery on nested prompts & markers, and `injection_trigger`
- * filtering) match the UI 1:1.
+ * `role` / `@Depth` delivery on nested prompts & markers, `injection_trigger`, and
+ * `bb_model_filter` model/family scoping) match the UI 1:1.
  */
+
 
 const OPEN_GROUP_NAME_RE =
   /^\s*([▼▽])\s*\[(grp_[a-zA-Z0-9_-]+)\]\s*(?:(.*?)\s+)?<([a-zA-Z0-9_.:{}-]+)>\s*$/;
@@ -175,7 +181,7 @@ export function normalizePromptRole(rawRole, fallback = 'system') {
  */
 export function resolveEffectiveOrderedPrompts(
   orderedPrompts = [],
-  { generationType = 'normal' } = {},
+  { generationType = 'normal', activeModelContext = null, customFamilies = [] } = {},
 ) {
   if (!Array.isArray(orderedPrompts) || orderedPrompts.length === 0) {
     return [];
@@ -183,6 +189,17 @@ export function resolveEffectiveOrderedPrompts(
 
   const matchedCloseByOpenIdx = matchGroupBoundaryPairs(orderedPrompts);
   const effective = [];
+
+  const matchesModelFilter = (promptObj) => {
+    if (!promptObj || !hasActivePromptModelFilter(promptObj.bb_model_filter)) {
+      return true;
+    }
+    return evaluatePromptModelFilter(
+      promptObj.bb_model_filter,
+      activeModelContext,
+      customFamilies,
+    ).isMatch;
+  };
 
   function walkRange(startIdx, endIdx, currentDepth, inheritedDelivery) {
     let i = startIdx;
@@ -201,11 +218,23 @@ export function resolveEffectiveOrderedPrompts(
         currentDepth < 2
       ) {
         const closePrompt = orderedPrompts[closeIdx];
+        const groupModelFilter = hasActivePromptModelFilter(p.bb_model_filter)
+          ? p.bb_model_filter
+          : closePrompt?.bb_model_filter || null;
+        const groupMatchesModel = !hasActivePromptModelFilter(groupModelFilter)
+          ? true
+          : evaluatePromptModelFilter(
+              groupModelFilter,
+              activeModelContext,
+              customFamilies,
+            ).isMatch;
+
         const groupEnabled =
           Boolean(p.enabled) &&
           Boolean(closePrompt?.enabled) &&
           matchesPromptInjectionTrigger(p.injection_trigger, generationType) &&
-          matchesPromptInjectionTrigger(closePrompt?.injection_trigger, generationType);
+          matchesPromptInjectionTrigger(closePrompt?.injection_trigger, generationType) &&
+          groupMatchesModel;
 
         if (!groupEnabled) {
           i = closeIdx + 1;
@@ -232,7 +261,11 @@ export function resolveEffectiveOrderedPrompts(
         continue;
       }
 
-      if (!p.enabled || !matchesPromptInjectionTrigger(p.injection_trigger, generationType)) {
+      if (
+        !p.enabled ||
+        !matchesPromptInjectionTrigger(p.injection_trigger, generationType) ||
+        !matchesModelFilter(p)
+      ) {
         i += 1;
         continue;
       }

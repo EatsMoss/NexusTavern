@@ -572,6 +572,7 @@ export async function streamChatGeneration({
     continueMode: normalizedMode === 'continue',
     generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
     historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
+    targetModel: primaryTarget,
   });
 
   const refusalConfig = readRefusalCatcherConfig();
@@ -666,9 +667,21 @@ export async function streamChatGeneration({
     });
 
     try {
+      const fallbackCompiled = compileChatPrompt({
+        characterAvatar,
+        cardOverride,
+        chatFileName,
+        messagesOverride,
+        presetOverride,
+        personaAvatar,
+        continueMode: normalizedMode === 'continue',
+        generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
+        historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
+        targetModel: fallbackTarget,
+      });
       attemptResult = await executeSingleTargetAttempt({
         target: fallbackTarget,
-        compiled,
+        compiled: fallbackCompiled,
         normalizedMode,
         resolvedIdx,
         baseContinueText,

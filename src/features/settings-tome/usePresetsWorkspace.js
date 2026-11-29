@@ -44,13 +44,27 @@ function computeDocWithEditedPrompt(prev, updatedPrompt) {
       !prevContent.trim() &&
       nextContent.trim().length > 0 &&
       prev.data?.assistant_prefill_enabled === undefined;
+    const nextData = {
+      ...(prev.data || {}),
+      claude_assistant_prefill: nextContent,
+      ...(shouldAutoEnable ? { assistant_prefill_enabled: true } : {}),
+    };
+    if (updatedPrompt.bb_model_filter !== undefined) {
+      const hasFam =
+        Array.isArray(updatedPrompt.bb_model_filter?.families) &&
+        updatedPrompt.bb_model_filter.families.length > 0;
+      const hasMod =
+        Array.isArray(updatedPrompt.bb_model_filter?.models) &&
+        updatedPrompt.bb_model_filter.models.length > 0;
+      if (hasFam || hasMod) {
+        nextData.assistant_prefill_model_filter = updatedPrompt.bb_model_filter;
+      } else {
+        delete nextData.assistant_prefill_model_filter;
+      }
+    }
     return {
       ...prev,
-      data: {
-        ...(prev.data || {}),
-        claude_assistant_prefill: nextContent,
-        ...(shouldAutoEnable ? { assistant_prefill_enabled: true } : {}),
-      },
+      data: nextData,
     };
   }
   return {

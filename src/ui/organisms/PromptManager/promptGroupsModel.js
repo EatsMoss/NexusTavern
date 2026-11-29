@@ -4,6 +4,12 @@ import {
   DEFAULT_OPENING_PROMPT,
   DEFAULT_CLOSING_PROMPT,
 } from '@core/recap/recapEngine.js';
+import {
+  normalizePromptModelFilter,
+  hasActivePromptModelFilter,
+  serializePromptModelFilterForStorage,
+  resolvePromptModelFilterBadgeMeta,
+} from '@core/presets/promptModelFilter.js';
 
 export { estimateTextTokens };
 
@@ -358,6 +364,12 @@ export function buildPromptTree(orderedPrompts = [], tokenContext = null) {
     }
   }
 
+  const activeModelMeta =
+    tokenContext?.activeModelMeta || tokenContext?.promptCacheInfo?.activeModelMeta || null;
+  const customFamilies = Array.isArray(activeModelMeta?.customFamilies)
+    ? activeModelMeta.customFamilies
+    : [];
+
   function parseRange(startIdx, endIdx, currentDepth) {
     const nodes = [];
     let i = startIdx;
@@ -375,9 +387,23 @@ export function buildPromptTree(orderedPrompts = [], tokenContext = null) {
         const children = parseRange(i + 1, pair.closeIdx, currentDepth + 1);
         const hasSubgroups = children.some((c) => c.type === 'group');
         const groupEnabled = Boolean(p.enabled) && Boolean(closePrompt.enabled);
+        const rawGroupFilter = hasActivePromptModelFilter(p.bb_model_filter)
+          ? p.bb_model_filter
+          : closePrompt?.bb_model_filter || null;
+        const normalizedGroupFilter = normalizePromptModelFilter(rawGroupFilter);
+        const groupModelBadgeMeta = resolvePromptModelFilterBadgeMeta(
+          normalizedGroupFilter,
+          activeModelMeta,
+          customFamilies,
+        );
+        const isGroupModelFilteredOut = Boolean(
+          groupModelBadgeMeta && !groupModelBadgeMeta.isMatch,
+        );
+
         const activeChildSum = children.reduce((acc, ch) => {
           const isChildEnabled = ch.type === 'group' ? ch.enabled : Boolean(ch.prompt?.enabled);
-          return isChildEnabled ? acc + (ch.tokens || 0) : acc;
+          const isChildModelFiltered = Boolean(ch.isModelFilteredOut);
+          return isChildEnabled && !isChildModelFiltered ? acc + (ch.tokens || 0) : acc;
         }, 0);
         const groupTokens =
           estimatePromptTokens(p, tokenContext) +
@@ -409,6 +435,9 @@ export function buildPromptTree(orderedPrompts = [], tokenContext = null) {
           injection_depth: p.injection_depth ?? 4,
           injection_order: p.injection_order ?? 100,
           bb_icon: pair.extractedIcon || p.bb_icon || '',
+          bb_model_filter: normalizedGroupFilter,
+          modelBadgeMeta: groupModelBadgeMeta,
+          isModelFilteredOut: isGroupModelFilteredOut,
           enabled: groupEnabled,
           children,
           hasSubgroups,
@@ -421,6 +450,18 @@ export function buildPromptTree(orderedPrompts = [], tokenContext = null) {
 
       const normPrompt = normalizePromptNameAndEmoji(p.name, p.bb_icon);
       const safeIdentifier = resolvePromptItemId(p, i);
+      const normalizedPromptFilter = normalizePromptModelFilter(p.bb_model_filter);
+      const promptModelBadgeMeta =
+        safeIdentifier === 'chatHistory'
+          ? null
+          : resolvePromptModelFilterBadgeMeta(
+              normalizedPromptFilter,
+              activeModelMeta,
+              customFamilies,
+            );
+      const isPromptModelFilteredOut = Boolean(
+        promptModelBadgeMeta && !promptModelBadgeMeta.isMatch,
+      );
       const normalizedPromptObj =
         safeIdentifier !== p.identifier ||
         normPrompt.name !== p.name ||
@@ -430,13 +471,19 @@ export function buildPromptTree(orderedPrompts = [], tokenContext = null) {
               identifier: safeIdentifier,
               name: normPrompt.name || p.defaultName || safeIdentifier,
               bb_icon: normPrompt.bb_icon,
+              bb_model_filter: normalizedPromptFilter,
             }
-          : p;
+          : {
+              ...p,
+              bb_model_filter: normalizedPromptFilter,
+            };
 
       nodes.push({
         type: 'prompt',
         id: normalizedPromptObj.identifier,
         prompt: normalizedPromptObj,
+        modelBadgeMeta: promptModelBadgeMeta,
+        isModelFilteredOut: isPromptModelFilteredOut,
         tokens: estimatePromptTokens(normalizedPromptObj, tokenContext),
       });
       i += 1;
@@ -453,10 +500,13 @@ export function computeTotalEnabledTreeTokens(treeNodes = [], tokenContext = nul
   for (const node of treeNodes) {
     if (!node) continue;
     if (node.type === 'group') {
-      if (node.enabled) sum += node.tokens || 0;
+      if (node.enabled && !node.isModelFilteredOut) {
+        sum += node.tokens || 0;
+      }
     } else if (
       node.type === 'prompt' &&
-      (node.prompt?.enabled || node.prompt?.identifier === 'chatHistory')
+      (node.prompt?.enabled || node.prompt?.identifier === 'chatHistory') &&
+      !node.isModelFilteredOut
     ) {
       sum += node.tokens || 0;
     }
@@ -520,6 +570,8 @@ export function flattenPromptTree(
         ? parentGroupConfig.injection_order
         : Number(node.injection_order ?? 100);
 
+      const serializedGroupFilter = serializePromptModelFilterForStorage(node.bb_model_filter);
+
       const openPrompt = {
         ...node.openPrompt,
         name: formatOpenGroupMarkerName(persistedGroupId, cleanTag, level, node.groupName),
@@ -533,6 +585,11 @@ export function flattenPromptTree(
         marker: false,
         system_prompt: Boolean(node.openPrompt?.system_prompt ?? false),
       };
+      if (serializedGroupFilter) {
+        openPrompt.bb_model_filter = serializedGroupFilter;
+      } else {
+        delete openPrompt.bb_model_filter;
+      }
 
       const closePrompt = {
         ...node.closePrompt,
@@ -546,6 +603,11 @@ export function flattenPromptTree(
         marker: false,
         system_prompt: Boolean(node.closePrompt?.system_prompt ?? false),
       };
+      if (serializedGroupFilter) {
+        closePrompt.bb_model_filter = serializedGroupFilter;
+      } else {
+        delete closePrompt.bb_model_filter;
+      }
 
       flat.push(openPrompt);
       const childFlat = flattenPromptTree(
@@ -653,6 +715,18 @@ export function buildAssistantPrefillPrompt(oaiData = {}, tokenContext = null) {
     typeof oaiData?.assistant_prefill_enabled === 'boolean'
       ? oaiData.assistant_prefill_enabled
       : Boolean(content.trim());
+  const normalizedFilter = normalizePromptModelFilter(oaiData?.assistant_prefill_model_filter);
+  const activeModelMeta =
+    tokenContext?.activeModelMeta || tokenContext?.promptCacheInfo?.activeModelMeta || null;
+  const customFamilies = Array.isArray(activeModelMeta?.customFamilies)
+    ? activeModelMeta.customFamilies
+    : [];
+  const modelBadgeMeta = resolvePromptModelFilterBadgeMeta(
+    normalizedFilter,
+    activeModelMeta,
+    customFamilies,
+  );
+  const isModelFilteredOut = Boolean(modelBadgeMeta && !modelBadgeMeta.isMatch);
   const prompt = {
     identifier: ASSISTANT_PREFILL_PROMPT_ID,
     name: 'Assistant Prefill',
@@ -668,9 +742,12 @@ export function buildAssistantPrefillPrompt(oaiData = {}, tokenContext = null) {
     forbid_overrides: false,
     injection_trigger: [],
     bb_icon: '',
+    bb_model_filter: normalizedFilter,
   };
   return {
     prompt,
+    modelBadgeMeta,
+    isModelFilteredOut,
     tokens: estimatePromptTokens(prompt, tokenContext),
   };
 }
@@ -888,7 +965,15 @@ export function applyEditedPromptToOrdered(orderedPrompts = [], updatedPrompt = 
   if (!updatedPrompt || !updatedPrompt.identifier) return orderedPrompts;
   return orderedPrompts.map((p, idx) => {
     const pId = resolvePromptItemId(p, idx);
-    return pId === updatedPrompt.identifier ? { ...p, ...updatedPrompt, identifier: pId } : p;
+    if (pId !== updatedPrompt.identifier) return p;
+    const next = { ...p, ...updatedPrompt, identifier: pId };
+    const serializedFilter = serializePromptModelFilterForStorage(updatedPrompt.bb_model_filter);
+    if (serializedFilter) {
+      next.bb_model_filter = serializedFilter;
+    } else {
+      delete next.bb_model_filter;
+    }
+    return next;
   });
 }
 
@@ -917,6 +1002,7 @@ export function applyEditedGroupToOrdered(
           preamble: updatedGroup.preamble,
           postamble: updatedGroup.postamble,
           bb_icon: updatedGroup.bb_icon,
+          bb_model_filter: normalizePromptModelFilter(updatedGroup.bb_model_filter),
         };
       }
       return { ...n, children: updateInTree(n.children || []) };

@@ -4,6 +4,7 @@ import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
+import { ModelIcon } from '../../atoms/ModelIcon/ModelIcon.jsx';
 import { Tooltip, HelpTooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
@@ -263,7 +264,9 @@ export function PromptManager({
   const totalEnabledTokens = useMemo(() => {
     const base = computeTotalEnabledTreeTokens(promptTree, tokenContext);
     const prefillTok =
-      prefillEntry && prefillEntry.prompt.enabled ? prefillEntry.tokens || 0 : 0;
+      prefillEntry && prefillEntry.prompt.enabled && !prefillEntry.isModelFilteredOut
+        ? prefillEntry.tokens || 0
+        : 0;
     return base + prefillTok;
   }, [promptTree, tokenContext, prefillEntry]);
 
@@ -921,6 +924,30 @@ export function PromptManager({
     );
   };
 
+  const renderModelFilterBadge = (badgeMeta) => {
+    if (!badgeMeta || !badgeMeta.hasFilter) return null;
+    return (
+      <Tooltip content={badgeMeta.tooltipText}>
+        <span
+          className={`bb-pm-model-badge ${
+            badgeMeta.isMatch ? 'is-active' : 'is-standby'
+          }`.trim()}
+        >
+          <span className="bb-pm-model-badge__icons">
+            {badgeMeta.icons.map((ic) => (
+              <ModelIcon
+                key={ic.key}
+                icon={ic.api || ic.key}
+                model={ic.model}
+                size={13}
+              />
+            ))}
+          </span>
+        </span>
+      </Tooltip>
+    );
+  };
+
   const renderExtensionInjectRow = (entry, extraStyle = undefined, isSourceDragging = false) => {
     if (!entry || !entry.prompt) return null;
     const isFilterActive = Boolean(searchQuery.trim()) || filterMode !== 'all';
@@ -1076,8 +1103,10 @@ export function PromptManager({
       >
         <div
           className={`bb-pm-row ${!p.enabled ? 'is-disabled' : ''} ${
-            isChatHistory ? 'is-chat-history' : ''
-          } ${isEditing ? 'is-editing' : ''}`.trim()}
+            p.enabled && node.isModelFilteredOut ? 'is-model-standby' : ''
+          } ${isChatHistory ? 'is-chat-history' : ''} ${
+            isEditing ? 'is-editing' : ''
+          }`.trim()}
           onPointerDown={(e) => handleStartPointerDrag(e, { scopeId, index: idx, node })}
           onClick={() => {
             if (suppressNextClickRef.current) return;
@@ -1127,6 +1156,7 @@ export function PromptManager({
               </Tooltip>
             )}
             {!isChatHistory && renderRoleIndicator(p.marker, p.role)}
+            {!isChatHistory && renderModelFilterBadge(node.modelBadgeMeta)}
             {!p.marker && Number(p.injection_position) === 1 && (
               <Tooltip content="In-chat injection depth">
                 <span className="bb-pm-badge is-depth">
@@ -1287,6 +1317,8 @@ export function PromptManager({
           className={`bb-pm-group ${node.level >= 2 ? 'is-level-2' : ''} ${
             isCollapsed ? 'is-collapsed' : ''
           } ${!node.enabled ? 'is-disabled' : ''} ${
+            node.enabled && node.isModelFilteredOut ? 'is-model-standby' : ''
+          } ${
             activeEditorSelection?.mode === 'group' && activeEditorSelection?.id === node.groupId
               ? 'is-editing'
               : ''
@@ -1355,6 +1387,7 @@ export function PromptManager({
                 </Tooltip>
               )}
               {renderRoleIndicator(false, node.role)}
+              {renderModelFilterBadge(node.modelBadgeMeta)}
               <span className="bb-pm-badge">
                 {node.enabledChildrenCount}/{node.children.length}
               </span>
@@ -1551,6 +1584,9 @@ export function PromptManager({
                 'bb-pm-row',
                 'is-pinned-prefill',
                 !prefillEntry.prompt.enabled ? 'is-disabled' : '',
+                prefillEntry.prompt.enabled && prefillEntry.isModelFilteredOut
+                  ? 'is-model-standby'
+                  : '',
                 activeEditorSelection?.mode === 'prompt' &&
                 activeEditorSelection?.id === ASSISTANT_PREFILL_PROMPT_ID
                   ? 'is-editing'
@@ -1614,6 +1650,7 @@ export function PromptManager({
                   }
                 />
                 {renderRoleIndicator(false, 'assistant')}
+                {renderModelFilterBadge(prefillEntry.modelBadgeMeta)}
               </div>
 
               <div

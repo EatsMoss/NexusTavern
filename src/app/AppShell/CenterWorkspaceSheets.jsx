@@ -261,6 +261,9 @@ export function CenterWorkspaceSheets({
               mode={resolvedEditingPrompt.mode}
               target={resolvedEditingPrompt.target}
               isInherited={resolvedEditingPrompt.isInherited}
+              activeModelMeta={apiHub.activeModelMeta}
+              connections={apiHub.apiHubState?.connections || EMPTY_ARRAY}
+              customFamilies={apiHub.apiHubState?.customFamilies || EMPTY_ARRAY}
               onClose={requestCloseActiveWorkspaceSheet}
               onSavePrompt={onSaveEditedPromptInDoc}
               onSaveGroup={onSaveEditedGroupInDoc}

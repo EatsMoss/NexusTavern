@@ -1,0 +1,91 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — PROMPT MODEL SCOPE PICKER (REUSES DROPDOWN TOKENS)
+   ========================================================================== */
+
+.bb-pm-model-scope {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 168px;
+  max-width: 248px;
+}
+
+.bb-pm-model-scope > .bb-custom-select-trigger {
+  height: var(--bb-control-height-sm);
+  min-height: var(--bb-control-height-sm);
+  padding: 0 10px;
+  font-size: calc(12.5px * var(--bb-font-scale, 1));
+}
+
+.bb-pm-model-scope > .bb-custom-select-trigger.is-filtered.is-match {
+  border-color: var(--bb-accent-border);
+  background-color: var(--bb-sheet-item-selected);
+  color: var(--bb-ink-heading);
+}
+
+.bb-pm-model-scope > .bb-custom-select-trigger.is-filtered.is-standby {
+  color: var(--bb-ink-muted);
+}
+
+.bb-pm-model-scope__icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.bb-pm-model-scope__tail {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bb-pm-model-scope__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--bb-control-radius, 8px);
+  color: var(--bb-ink-muted);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.bb-pm-model-scope__clear:hover {
+  background: var(--bb-sheet-item-hover);
+  color: var(--bb-ink-heading);
+}
+
+
+.bb-pm-model-scope__popover {
+  width: 296px;
+  max-width: calc(100vw - 16px);
+  max-height: 284px;
+}
+
+.bb-pm-model-scope__list.bb-starred-dropdown-list {
+  max-height: 196px;
+  padding: 6px 8px;
+}
+
+.bb-pm-model-scope__item--mono .bb-starred-dropdown-item-label {
+  font-family: var(--bb-font-mono);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+}
+
+.bb-pm-model-scope__active-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: var(--bb-cache-chip-bg);
+  color: var(--bb-cache-chip-ink);
+  font-family: var(--bb-font-body);
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+

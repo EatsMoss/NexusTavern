@@ -76,6 +76,7 @@ export {
   ConnectionModelPicker,
   formatContextBadge,
 } from './molecules/ConnectionModelPicker/ConnectionModelPicker.jsx';
+export { PromptModelScopePicker } from './molecules/PromptModelScopePicker/PromptModelScopePicker.jsx';
 export { PersonaChip } from './molecules/PersonaChip/PersonaChip.jsx';
 export { PersonaPicker } from './molecules/PersonaPicker/PersonaPicker.jsx';
 export { EmojiPicker } from './molecules/EmojiPicker/EmojiPicker.jsx';

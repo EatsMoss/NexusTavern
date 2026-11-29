@@ -228,6 +228,7 @@ export function usePromptTokenTelemetry({
       pluginExtraPromptTokens: recapPluginPromptTokens,
       recapConfig: recapConfig || null,
       promptCacheInfo,
+      activeModelMeta: activeModelMeta || null,
     }),
     [
       activeCardFull?.name,
@@ -242,6 +243,7 @@ export function usePromptTokenTelemetry({
       recapPluginPromptTokens,
       recapConfig,
       promptCacheInfo,
+      activeModelMeta,
     ],
   );
 

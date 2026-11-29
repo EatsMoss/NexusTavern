@@ -424,6 +424,58 @@
   border-color: var(--bb-danger-border, var(--md-sys-color-error));
 }
 
+/* --- Model Family & Specific Model Scope Badge on Prompt Rows & XML Groups --- */
+.bb-pm-model-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 5px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1px solid transparent;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.bb-pm-model-badge.is-active {
+  background: var(--bb-sheet-item-selected);
+  border-color: var(--bb-accent-border);
+  color: var(--bb-ink-heading);
+}
+
+.bb-pm-model-badge.is-standby {
+  background: var(--bb-sheet-bg);
+  border-color: var(--bb-page-border-subtle);
+  color: var(--bb-ink-muted);
+}
+
+.bb-pm-model-badge__icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.bb-pm-row.is-model-standby {
+  opacity: 0.64;
+}
+
+.bb-pm-row.is-model-standby .bb-pm-name,
+.bb-pm-row.is-model-standby .bb-pm-tokens {
+  color: var(--bb-ink-muted);
+}
+
+.bb-pm-group.is-model-standby > .bb-pm-group-header {
+  opacity: 0.64;
+}
+
+.bb-pm-group.is-model-standby > .bb-pm-group-header .bb-pm-group-tag-chip,
+.bb-pm-group.is-model-standby > .bb-pm-group-header .bb-pm-tokens {
+  color: var(--bb-ink-muted);
+}
+
 /* Strict 4-column table grid shared across header, folders, nested folders, and prompts:
    [1: Copy (28px)] [2: Unlink (28px)] [3: Tokens before switch (44px)] [4: Bare Switch (36px)] */
 .bb-pm-cols {
@@ -1018,6 +1070,16 @@
   grid-template-columns: minmax(110px, 1fr) minmax(145px, 1.3fr) 88px;
 }
 
+.bb-pm-sheet__triggers-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+}
+
 .bb-pm-sheet__rules-bar {
   display: flex;
   align-items: center;
@@ -1026,6 +1088,11 @@
   gap: 8px 12px;
   padding-top: 6px;
   border-top: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+}
+
+.bb-pm-sheet__rules-bar--flush {
+  padding-top: 0;
+  border-top: none;
 }
 
 .bb-pm-sheet__triggers {
@@ -1037,7 +1104,9 @@
 }
 
 .bb-pm-sheet__trigger-strip {
-  width: auto;
+  flex: 1 1 0%;
+  min-width: 0;
+  width: 100%;
 }
 
 .bb-pm-sheet__micro-label {

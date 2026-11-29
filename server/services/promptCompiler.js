@@ -38,6 +38,10 @@ import {
   normalizePromptRole,
   resolveEffectiveOrderedPrompts,
 } from '../../src/core/presets/promptCompilationRules.js';
+import {
+  evaluatePromptModelFilter,
+  hasActivePromptModelFilter,
+} from '../../src/core/presets/promptModelFilter.js';
 
 /**
  * Resolves the active user persona for a given character & chat from `settings.json`.
@@ -350,10 +354,41 @@ export function compileChatPrompt({
   continueMode = false,
   generationType = '',
   historyEndExclusiveIndex = null,
+  targetModel = null,
 } = {}) {
   const t0 = performance.now();
   const settings = readUserSettings();
   const hubState = getApiHubState();
+  const activeConnObj =
+    (hubState.connections || []).find(
+      (c) =>
+        c.id ===
+        (targetModel?.connectionId ||
+          hubState.activeConnectionId ||
+          hubState.activeProviderId),
+    ) || null;
+  const resolvedRawModelId = targetModel?.modelId || hubState.activeModelId || '';
+  const activeModelObj =
+    (activeConnObj?.models || []).find((m) => m.id === resolvedRawModelId) || null;
+  const activeModelContext = {
+    modelId:
+      targetModel?.upstreamModelId ||
+      activeModelObj?.upstreamModelId ||
+      resolvedRawModelId ||
+      '',
+    rawModelId: resolvedRawModelId,
+    upstreamModelId:
+      targetModel?.upstreamModelId ||
+      activeModelObj?.upstreamModelId ||
+      resolvedRawModelId ||
+      '',
+    modelName:
+      targetModel?.modelName || activeModelObj?.name || hubState.activeModelName || '',
+    family: activeModelObj?.family || '',
+    routeId: targetModel?.routeId || activeModelObj?.routeId || activeConnObj?.activeRouteId || '',
+    protocol: targetModel?.protocol || activeModelObj?.protocol || 'openai',
+    customFamilies: Array.isArray(hubState.customFamilies) ? hubState.customFamilies : [],
+  };
   const presetSettings = getConnectionAndPresetSettings();
   const recapConfig = recapOverride
     ? normalizeRecapConfig(recapOverride)
@@ -650,6 +685,8 @@ export function compileChatPrompt({
   const effectiveGenerationType = generationType || (continueMode ? 'continue' : 'normal');
   const effectiveOrderedPrompts = resolveEffectiveOrderedPrompts(orderedPrompts, {
     generationType: effectiveGenerationType,
+    activeModelContext,
+    customFamilies: activeModelContext.customFamilies,
   });
 
   const preHistoryMessages = [];
@@ -1072,7 +1109,15 @@ export function compileChatPrompt({
     typeof oaiData.assistant_prefill_enabled === 'boolean'
       ? oaiData.assistant_prefill_enabled
       : Boolean(rawPrefill.trim());
-  const prefill = isPrefillEnabled ? resolveMacros(rawPrefill, macroCtx).trim() : '';
+  const prefillMatchesModel = !hasActivePromptModelFilter(oaiData.assistant_prefill_model_filter)
+    ? true
+    : evaluatePromptModelFilter(
+        oaiData.assistant_prefill_model_filter,
+        activeModelContext,
+        activeModelContext.customFamilies,
+      ).isMatch;
+  const prefill =
+    isPrefillEnabled && prefillMatchesModel ? resolveMacros(rawPrefill, macroCtx).trim() : '';
   if (prefill && !(continueMode && continuePrefill)) {
     compiledMessages.push({
       role: 'assistant',

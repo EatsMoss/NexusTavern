@@ -17,10 +17,12 @@ import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { EmojiPicker } from '../../molecules/EmojiPicker/EmojiPicker.jsx';
 import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
 import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
+import { PromptModelScopePicker } from '../../molecules/PromptModelScopePicker/PromptModelScopePicker.jsx';
 import { InlineEditableTitle } from '../../molecules/InlineEditableTitle/InlineEditableTitle.jsx';
 import { UnsavedChangesBar } from '../../molecules/UnsavedChangesBar/UnsavedChangesBar.jsx';
 import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor.jsx';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { normalizePromptModelFilter } from '@core/presets/promptModelFilter.js';
 import {
   ASSISTANT_PREFILL_PROMPT_ID,
   sanitizeXmlTagName,
@@ -59,6 +61,7 @@ function buildNormalizedDraft(mode, target) {
       preamble: target.preamble ?? '',
       postamble: target.postamble ?? '',
       bb_icon: normG.bb_icon || '',
+      bb_model_filter: normalizePromptModelFilter(target.bb_model_filter),
     };
   }
 
@@ -78,6 +81,7 @@ function buildNormalizedDraft(mode, target) {
     forbid_overrides: Boolean(target.forbid_overrides ?? false),
     injection_trigger: sortedTriggers,
     bb_icon: normP.bb_icon || '',
+    bb_model_filter: normalizePromptModelFilter(target.bb_model_filter),
   };
 }
 
@@ -101,6 +105,7 @@ function serializePromptDraftSnapshot(mode, draft) {
       preamble: String(draft.preamble ?? ''),
       postamble: String(draft.postamble ?? ''),
       bb_icon: normG.bb_icon || '',
+      bb_model_filter: normalizePromptModelFilter(draft.bb_model_filter),
     });
   }
 
@@ -121,6 +126,7 @@ function serializePromptDraftSnapshot(mode, draft) {
     forbid_overrides: Boolean(draft.forbid_overrides ?? false),
     injection_trigger: triggers,
     bb_icon: normP.bb_icon || '',
+    bb_model_filter: normalizePromptModelFilter(draft.bb_model_filter),
   });
 }
 
@@ -133,6 +139,9 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
     mode = 'prompt', // 'prompt' | 'group'
     target = null,
     isInherited = false,
+    activeModelMeta = null,
+    connections = [],
+    customFamilies = [],
     onClose,
     onSavePrompt,
     onSaveGroup,
@@ -728,40 +737,83 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
             )}
           </div>
 
-          {mode === 'prompt' && !isExtensionInject && (
-            <div className="bb-pm-sheet__rules-bar">
-              <div className="bb-pm-sheet__triggers">
-                <Tooltip content="Leave all unselected to fire on every generation type">
-                  <span className="bb-pm-sheet__micro-label">
-                    Triggers:
-                  </span>
-                </Tooltip>
-                <FilterChipStrip
-                  role="group"
-                  ariaLabel="Generation triggers"
-                  fullWidth={false}
-                  wrap
-                  className="bb-pm-sheet__trigger-strip"
-                  onChange={handleToggleTrigger}
-                  items={GENERATION_TRIGGERS.map((t) => ({
-                    id: t.id,
-                    label: t.label,
-                    active: (draft.injection_trigger || []).includes(t.id),
-                  }))}
-                />
-              </div>
-
-              <Switch
-                size="sm"
-                inlineLabel="Lock Override"
-                title="Forbid character cards from overriding this prompt block"
-                checked={Boolean(draft.forbid_overrides)}
-                onChange={(val) =>
-                  setDraft((prev) => ({ ...prev, forbid_overrides: val }))
-                }
+          {!isExtensionInject && mode === 'prompt' && (
+            <div className="bb-pm-sheet__triggers-row">
+              <Tooltip content="Leave all unselected to fire on every generation type">
+                <span className="bb-pm-sheet__micro-label">Triggers:</span>
+              </Tooltip>
+              <FilterChipStrip
+                role="group"
+                ariaLabel="Generation triggers"
+                fullWidth
+                className="bb-pm-sheet__trigger-strip"
+                onChange={handleToggleTrigger}
+                items={GENERATION_TRIGGERS.map((t) => ({
+                  id: t.id,
+                  label: t.label,
+                  active: (draft.injection_trigger || []).includes(t.id),
+                }))}
               />
             </div>
           )}
+
+          {!isExtensionInject && (
+            <div className="bb-pm-sheet__rules-bar">
+              <div className="bb-pm-sheet__triggers">
+                <Tooltip content="Restrict this prompt or group to specific model families or exact model IDs">
+                  <span className="bb-pm-sheet__micro-label">Models:</span>
+                </Tooltip>
+                <PromptModelScopePicker
+                  value={draft.bb_model_filter}
+                  onChange={(nextFilter) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      bb_model_filter: normalizePromptModelFilter(nextFilter),
+                    }))
+                  }
+                  activeModelMeta={activeModelMeta}
+                  connections={connections}
+                  customFamilies={customFamilies}
+                />
+              </div>
+
+              {mode === 'prompt' && (
+                <Switch
+                  size="sm"
+                  inlineLabel="Lock Override"
+                  title="Forbid character cards from overriding this prompt block"
+                  checked={Boolean(draft.forbid_overrides)}
+                  onChange={(val) =>
+                    setDraft((prev) => ({ ...prev, forbid_overrides: val }))
+                  }
+                />
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {(isMarker || isAssistantPrefill) && (
+        <section className="bb-pm-sheet__settings" aria-label="Prompt model scope">
+          <div className="bb-pm-sheet__rules-bar bb-pm-sheet__rules-bar--flush">
+            <div className="bb-pm-sheet__triggers">
+              <Tooltip content="Restrict this block to specific model families or exact model IDs">
+                <span className="bb-pm-sheet__micro-label">Models:</span>
+              </Tooltip>
+              <PromptModelScopePicker
+                value={draft.bb_model_filter}
+                onChange={(nextFilter) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    bb_model_filter: normalizePromptModelFilter(nextFilter),
+                  }))
+                }
+                activeModelMeta={activeModelMeta}
+                connections={connections}
+                customFamilies={customFamilies}
+              />
+            </div>
+          </div>
         </section>
       )}
 

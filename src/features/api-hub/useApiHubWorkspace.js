@@ -198,14 +198,21 @@ export function useApiHubWorkspace({ onModelError } = {}) {
         (c) => c.id === (apiHubState?.activeConnectionId || apiHubState?.activeProviderId),
       ) || null;
     if (!activeHubConnObj) return null;
+    const rawModelId = apiHubState?.activeModelId || '';
     const activeHubModelObj =
-      (activeHubConnObj.models || []).find((m) => m.id === apiHubState?.activeModelId) || null;
+      (activeHubConnObj.models || []).find((m) => m.id === rawModelId) || null;
     return {
-      modelId: activeHubModelObj?.upstreamModelId || apiHubState?.activeModelId || '',
+      modelId: activeHubModelObj?.upstreamModelId || rawModelId || '',
+      rawModelId,
+      upstreamModelId: activeHubModelObj?.upstreamModelId || rawModelId || '',
       modelName: activeHubModelObj?.name || apiHubState?.activeModelName || '',
+      family: activeHubModelObj?.family || '',
       protocol: activeHubModelObj?.protocol || 'openai',
       routeId: activeHubModelObj?.routeId || activeHubConnObj.activeRouteId || '',
       connectionType: activeHubConnObj.type || '',
+      customFamilies: Array.isArray(apiHubState?.customFamilies)
+        ? apiHubState.customFamilies
+        : [],
     };
   }, [apiHubState]);
 

@@ -9,6 +9,10 @@ import {
   sanitizeProxyProfilesForClient,
   restoreProxyProfilesBeforeWrite,
 } from './secretsStore.js';
+import {
+  normalizePromptModelFilter,
+  serializePromptModelFilterForStorage,
+} from '../../src/core/presets/promptModelFilter.js';
 
 export const BACKUPS_DIR = path.join(DEFAULT_USER_DIR, 'backups');
 export const NEXUSTAVERN_META_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
@@ -751,6 +755,7 @@ function normalizePromptDefinition(def, enabledOverride) {
       ? def.injection_trigger.map(String)
       : [],
     bb_icon: parsedTitle.bb_icon,
+    bb_model_filter: normalizePromptModelFilter(def.bb_model_filter),
     enabled:
       enabledOverride !== undefined
         ? Boolean(enabledOverride)
@@ -980,6 +985,15 @@ function serializePromptToSTFormat(item, orig = {}) {
       updatedDef.bb_icon = item.bb_icon.trim();
     } else {
       delete updatedDef.bb_icon;
+    }
+  }
+
+  if (item.bb_model_filter !== undefined) {
+    const serializedFilter = serializePromptModelFilterForStorage(item.bb_model_filter);
+    if (serializedFilter) {
+      updatedDef.bb_model_filter = serializedFilter;
+    } else {
+      delete updatedDef.bb_model_filter;
     }
   }
 
