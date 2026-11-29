@@ -392,8 +392,8 @@ export function OrganismsShowcase() {
             connections={[
               {
                 id: 'rp-club',
-                type: 'rp_proxy',
-                name: 'RP Proxy',
+                type: 'custom_endpoint',
+                name: 'Custom Endpoint',
                 isConfigured: true,
                 hasKey: true,
                 aliveKeysCount: 1,

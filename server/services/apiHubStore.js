@@ -18,6 +18,9 @@ import {
   OFFICIAL_BY_ID,
   normalizeRpProxyBaseUrl,
   normalizeOaiBaseUrl,
+  ensureEndpointProtocol,
+  inferCustomEndpointSpecFromUrl,
+  resolveConnectionEndpointMode,
   deriveConnectionNameFromUrl,
   buildRouteDescriptorFromSuffix,
   inferReasoningFlag,
@@ -145,11 +148,12 @@ function buildInitialOrMigratedV2Store(legacyV1 = null) {
     if (!byBaseUrl.has(mapKey)) {
       const conn = {
         id: makeShortId('conn'),
-        type: isMultiRoute ? 'rp_proxy' : 'oai_proxy',
+        type: 'custom_endpoint',
+        endpointMode: isMultiRoute ? 'rp_proxy' : 'direct',
         name: String(p.name || deriveConnectionNameFromUrl(baseUrl)).trim(),
         baseUrl,
         officialProviderId: '',
-        activeRouteId: 'anthropic',
+        activeRouteId: isMultiRoute ? 'anthropic' : '',
         customRoutes: [],
         keys: [],
         preferredKeyId: '',
@@ -171,8 +175,9 @@ function buildInitialOrMigratedV2Store(legacyV1 = null) {
     if (base && !byBaseUrl.has(mapKey)) {
       connections.push({
         id: makeShortId('conn'),
-        type: 'rp_proxy',
-        name: deriveConnectionNameFromUrl(base, 'RP Proxy'),
+        type: 'custom_endpoint',
+        endpointMode: 'rp_proxy',
+        name: deriveConnectionNameFromUrl(base, 'Custom Endpoint'),
         baseUrl: base,
         officialProviderId: '',
         activeRouteId: 'anthropic',
@@ -197,7 +202,8 @@ function buildInitialOrMigratedV2Store(legacyV1 = null) {
     const v1State = legacyV1?.providers?.[cp.id] || {};
     connections.push({
       id: cp.id || makeShortId('conn'),
-      type: 'oai_proxy',
+      type: 'custom_endpoint',
+      endpointMode: 'direct',
       name: String(cp.name || deriveConnectionNameFromUrl(base)).trim(),
       baseUrl: base,
       officialProviderId: '',
@@ -231,7 +237,8 @@ function buildInitialOrMigratedV2Store(legacyV1 = null) {
     const v1Or = legacyV1?.providers?.openrouter || {};
     connections.push({
       id: 'conn_openrouter',
-      type: 'oai_proxy',
+      type: 'custom_endpoint',
+      endpointMode: 'direct',
       name: 'OpenRouter',
       baseUrl: 'https://openrouter.ai/api/v1',
       officialProviderId: '',
@@ -300,6 +307,19 @@ function buildInitialOrMigratedV2Store(legacyV1 = null) {
   };
 }
 
+export function normalizeStoredConnection(rawConn) {
+  if (!rawConn || typeof rawConn !== 'object') return null;
+  if (rawConn.type === 'official_api') {
+    return { ...rawConn, type: 'official_api' };
+  }
+  const endpointMode = resolveConnectionEndpointMode(rawConn);
+  return {
+    ...rawConn,
+    type: 'custom_endpoint',
+    endpointMode,
+  };
+}
+
 export function readApiHubStore() {
   ensureMetaDir();
   if (!fs.existsSync(API_HUB_FILE_PATH)) {
@@ -331,7 +351,7 @@ export function readApiHubStore() {
       activeConnectionId: String(parsed.activeConnectionId || ''),
       activeModelId: String(parsed.activeModelId || ''),
       customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
-      connections: parsed.connections,
+      connections: parsed.connections.map(normalizeStoredConnection).filter(Boolean),
     };
   } catch {
     return buildInitialOrMigratedV2Store(null);
@@ -344,7 +364,9 @@ async function writeApiHubStore(storeObj) {
 }
 
 export function getConnectionRoutes(conn) {
-  if (!conn || conn.type !== 'rp_proxy') return [];
+  if (!conn || conn.type === 'official_api' || resolveConnectionEndpointMode(conn) !== 'rp_proxy') {
+    return [];
+  }
   const customMap = new Map();
   for (const cr of Array.isArray(conn.customRoutes) ? conn.customRoutes : []) {
     if (cr && cr.id) customMap.set(cr.id, cr);
@@ -399,9 +421,12 @@ export function buildConnectionModelsList(conn) {
     }
   }
 
+  const endpointMode = resolveConnectionEndpointMode(conn);
+  const isRpMode = conn.type !== 'official_api' && endpointMode === 'rp_proxy';
+
   // Manual models added by user (always override / append)
   for (const rawCustom of Array.isArray(conn.customModels) ? conn.customModels : []) {
-    const defaultRoute = conn.type === 'rp_proxy' ? inferRpRouteIdForModel(rawCustom?.id || rawCustom) : '';
+    const defaultRoute = isRpMode ? inferRpRouteIdForModel(rawCustom?.id || rawCustom) : '';
     const norm = normalizeModelEntry(rawCustom, { isManual: true, routeId: defaultRoute });
     if (norm) {
       map.set(norm.id, { ...norm, isManual: true, starred: starSet.has(norm.id) });
@@ -420,7 +445,7 @@ export function buildConnectionModelsList(conn) {
   }
 
   // If RP Proxy has not fetched models yet (or proxy hides `/models`), provide clean starter models per route
-  if (conn.type === 'rp_proxy' && map.size === 0) {
+  if (isRpMode && map.size === 0) {
     for (const r of getConnectionRoutes(conn)) {
       for (const fm of r.fallbackModels || []) {
         const norm = normalizeModelEntry(
@@ -435,7 +460,8 @@ export function buildConnectionModelsList(conn) {
   }
 
   const telemetry = getConnectionRuntimeTelemetry(conn.id);
-  return Array.from(map.values()).map((m) => enrichModelWithTelemetry(m, conn.type, telemetry));
+  const telemetryKind = isRpMode ? 'rp_proxy' : conn.type;
+  return Array.from(map.values()).map((m) => enrichModelWithTelemetry(m, telemetryKind, telemetry));
 }
 
 
@@ -474,7 +500,17 @@ async function syncActiveSelectionToSTSettings(store) {
     if (!settings.oai_settings) settings.oai_settings = {};
     settings.main_api = 'openai';
 
-    if (conn.type === 'rp_proxy') {
+    const endpointMode = resolveConnectionEndpointMode(conn);
+
+    if (conn.type === 'official_api') {
+      const off = OFFICIAL_BY_ID.get(conn.officialProviderId);
+      if (off) {
+        settings.oai_settings.chat_completion_source = off.stSource;
+        settings.oai_settings.reverse_proxy = '';
+        if (modelId) settings.oai_settings[off.stModelField] = modelId;
+        if (activeRawKey) await setSecretValue(off.secretKey, activeRawKey);
+      }
+    } else if (endpointMode === 'rp_proxy') {
       const routes = getConnectionRoutes(conn);
       const allModels = buildConnectionModelsList(conn);
       const modelObj = allModels.find((m) => m.id === modelId);
@@ -497,8 +533,8 @@ async function syncActiveSelectionToSTSettings(store) {
       if (cleanUpstreamModel && route?.stModelField) {
         settings.oai_settings[route.stModelField] = cleanUpstreamModel;
       }
-    } else if (conn.type === 'oai_proxy') {
-      const isOpenRouter = conn.baseUrl.toLowerCase().includes('openrouter.ai');
+    } else {
+      const isOpenRouter = String(conn.baseUrl || '').toLowerCase().includes('openrouter.ai');
       if (isOpenRouter) {
         settings.oai_settings.chat_completion_source = 'openrouter';
         if (modelId) settings.oai_settings.openrouter_model = modelId;
@@ -508,14 +544,6 @@ async function syncActiveSelectionToSTSettings(store) {
         settings.oai_settings.custom_url = conn.baseUrl;
         if (modelId) settings.oai_settings.custom_model = modelId;
         if (activeRawKey) await setSecretValue('api_key_custom', activeRawKey);
-      }
-    } else if (conn.type === 'official_api') {
-      const off = OFFICIAL_BY_ID.get(conn.officialProviderId);
-      if (off) {
-        settings.oai_settings.chat_completion_source = off.stSource;
-        settings.oai_settings.reverse_proxy = '';
-        if (modelId) settings.oai_settings[off.stModelField] = modelId;
-        if (activeRawKey) await setSecretValue(off.secretKey, activeRawKey);
       }
     }
 
@@ -539,7 +567,7 @@ export async function executeWithConnectionKeyFailover(connectionId, executorFn,
         `All ${totalKeys} key(s) on "${conn.name}" are marked dead (invalid or out of quota). Replace or add a fresh key.`,
       );
     }
-    if (conn.type === 'oai_proxy' && !options.requireKey) {
+    if (conn.type !== 'official_api' && !options.requireKey) {
       try {
         const result = await executorFn({
           apiKey: '',
@@ -717,9 +745,13 @@ export function getApiHubState() {
       keysSanitized[0] ||
       null;
 
+    const endpointMode = resolveConnectionEndpointMode(conn);
+    const isRpMode = conn.type !== 'official_api' && endpointMode === 'rp_proxy';
     const isKeylessLocal =
-      conn.type === 'oai_proxy' &&
-      /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i.test(conn.baseUrl || '');
+      conn.type !== 'official_api' &&
+      /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?/i.test(
+        conn.baseUrl || '',
+      );
     const isConfigured = aliveKeysCount > 0 || isKeylessLocal;
 
     const eqModel = activeModelId ? findEquivalentModelInCatalog(activeModelId, models) : null;
@@ -731,12 +763,13 @@ export function getApiHubState() {
       id: conn.id,
       order: idx,
       type: conn.type,
+      endpointMode,
       name: conn.name,
       baseUrl: conn.baseUrl || '',
       officialProviderId: conn.officialProviderId || '',
       activeRouteId: conn.activeRouteId || '',
       discoveredRoutes: Array.isArray(conn.discoveredRoutes) ? conn.discoveredRoutes : [],
-      routes: conn.type === 'rp_proxy' ? getConnectionRoutes(conn) : [],
+      routes: isRpMode ? getConnectionRoutes(conn) : [],
       keys: keysSanitized,
       activeKeyId: activeKeyObj?.id || '',
       activeKeyMasked: activeKeyObj?.masked || '',
@@ -800,33 +833,45 @@ export function getApiHubState() {
 
 
 export async function createHubConnection(payload = {}) {
-  const type = ['rp_proxy', 'oai_proxy', 'official_api'].includes(payload.type)
-    ? payload.type
-    : 'rp_proxy';
+  const rawType = String(payload.type || 'custom_endpoint').trim();
+  const type = rawType === 'official_api' ? 'official_api' : 'custom_endpoint';
 
   const store = readApiHubStore();
   const connId = makeShortId('conn');
 
   let baseUrl;
+  let endpointMode;
+  let initialRouteId = '';
   let officialProviderId = '';
   let cleanName = String(payload.name || '').trim();
 
   if (type === 'official_api') {
+    endpointMode = 'official';
     const offId = String(payload.officialProviderId || 'makersuite').trim();
     const off = OFFICIAL_BY_ID.get(offId) || OFFICIAL_API_PROVIDERS[0];
     officialProviderId = off.id;
     baseUrl = off.defaultBaseUrl;
     if (!cleanName) cleanName = off.name;
-  } else if (type === 'rp_proxy') {
-    baseUrl = normalizeRpProxyBaseUrl(payload.baseUrl, payload.customRoutes);
-    if (!baseUrl) throw new Error('Proxy Base URL is required');
-    if (!/^https?:\/\//i.test(baseUrl)) baseUrl = `https://${baseUrl}`;
-    if (!cleanName) cleanName = deriveConnectionNameFromUrl(baseUrl, 'RP Proxy');
+  } else if (rawType === 'rp_proxy') {
+    baseUrl = ensureEndpointProtocol(
+      normalizeRpProxyBaseUrl(payload.baseUrl, payload.customRoutes),
+    );
+    if (!baseUrl) throw new Error('Endpoint URL is required');
+    endpointMode = 'rp_proxy';
+    initialRouteId = 'anthropic';
+    if (!cleanName) cleanName = deriveConnectionNameFromUrl(baseUrl, 'Custom Endpoint');
+  } else if (rawType === 'oai_proxy') {
+    baseUrl = ensureEndpointProtocol(normalizeOaiBaseUrl(payload.baseUrl));
+    if (!baseUrl) throw new Error('Endpoint URL is required');
+    endpointMode = 'direct';
+    if (!cleanName) cleanName = deriveConnectionNameFromUrl(baseUrl, 'Custom Endpoint');
   } else {
-    baseUrl = normalizeOaiBaseUrl(payload.baseUrl);
-    if (!baseUrl) throw new Error('Endpoint Base URL is required');
-    if (!/^https?:\/\//i.test(baseUrl)) baseUrl = `https://${baseUrl}`;
-    if (!cleanName) cleanName = deriveConnectionNameFromUrl(baseUrl, 'OAI Proxy');
+    const spec = inferCustomEndpointSpecFromUrl(payload.baseUrl, payload.customRoutes);
+    if (!spec.baseUrl) throw new Error('Endpoint URL is required');
+    baseUrl = spec.baseUrl;
+    endpointMode = spec.endpointMode;
+    initialRouteId = spec.initialRouteId;
+    if (!cleanName) cleanName = deriveConnectionNameFromUrl(baseUrl, 'Custom Endpoint');
   }
 
   const rawKeyList = [
@@ -858,10 +903,11 @@ export async function createHubConnection(payload = {}) {
   const newConn = {
     id: connId,
     type,
+    ...(type !== 'official_api' ? { endpointMode } : {}),
     name: cleanName,
     baseUrl,
     officialProviderId,
-    activeRouteId: type === 'rp_proxy' ? 'anthropic' : '',
+    activeRouteId: endpointMode === 'rp_proxy' ? initialRouteId || 'anthropic' : '',
     customRoutes: Array.isArray(payload.customRoutes) ? payload.customRoutes : [],
     keys,
     preferredKeyId: keys[0]?.id || '',
@@ -916,7 +962,11 @@ export async function selectActiveHubModel(connectionId, modelId = null) {
     if (eq) {
       chosenModelId = eq.id;
       keptSameModel = true;
-    } else if (conn.type === 'rp_proxy' && models.length === 0) {
+    } else if (
+      conn.type !== 'official_api' &&
+      resolveConnectionEndpointMode(conn) === 'rp_proxy' &&
+      models.length === 0
+    ) {
       chosenModelId = previousModelId;
       keptSameModel = true;
     } else {
@@ -938,7 +988,11 @@ export async function selectActiveHubModel(connectionId, modelId = null) {
     conn.lastUsedModelId = chosenModelId;
   }
 
-  if (conn.type === 'rp_proxy' && chosenModelId) {
+  if (
+    conn.type !== 'official_api' &&
+    resolveConnectionEndpointMode(conn) === 'rp_proxy' &&
+    chosenModelId
+  ) {
     const matchedObj = models.find((m) => m.id === chosenModelId);
     conn.activeRouteId = matchedObj?.routeId || inferRpRouteIdForModel(chosenModelId);
   }
@@ -960,16 +1014,20 @@ export async function updateHubConnection(connectionId, patch = {}) {
   }
 
   if (patch.baseUrl !== undefined && conn.type !== 'official_api') {
-    const cleanUrl =
-      conn.type === 'rp_proxy'
-        ? normalizeRpProxyBaseUrl(patch.baseUrl, patch.customRoutes ?? conn.customRoutes)
-        : normalizeOaiBaseUrl(patch.baseUrl);
-    if (cleanUrl) {
-      conn.baseUrl = /^https?:\/\//i.test(cleanUrl) ? cleanUrl : `https://${cleanUrl}`;
+    const spec = inferCustomEndpointSpecFromUrl(
+      patch.baseUrl,
+      patch.customRoutes ?? conn.customRoutes,
+    );
+    if (spec.baseUrl) {
+      conn.baseUrl = spec.baseUrl;
+      if (spec.explicitRpProxy) {
+        conn.endpointMode = 'rp_proxy';
+        if (spec.initialRouteId) conn.activeRouteId = spec.initialRouteId;
+      }
     }
   }
 
-  if (Array.isArray(patch.customRoutes) && conn.type === 'rp_proxy') {
+  if (Array.isArray(patch.customRoutes) && conn.type !== 'official_api') {
     conn.customRoutes = patch.customRoutes;
   }
 
@@ -1070,9 +1128,10 @@ export async function updateHubConnection(connectionId, patch = {}) {
     const parsed = parseManualModelInput(patch.addCustomModel);
     if (parsed) {
       if (!Array.isArray(conn.customModels)) conn.customModels = [];
+      const isRpMode =
+        conn.type !== 'official_api' && resolveConnectionEndpointMode(conn) === 'rp_proxy';
       const routeId =
-        patch.customModelRouteId ||
-        (conn.type === 'rp_proxy' ? inferRpRouteIdForModel(parsed.id) : '');
+        patch.customModelRouteId || (isRpMode ? inferRpRouteIdForModel(parsed.id) : '');
       const existingIdx = conn.customModels.findIndex(
         (m) => (typeof m === 'string' ? m : m?.id) === parsed.id,
       );
@@ -1086,7 +1145,7 @@ export async function updateHubConnection(connectionId, patch = {}) {
         store.activeConnectionId = conn.id;
         store.activeModelId = parsed.id;
         conn.lastUsedModelId = parsed.id;
-        if (conn.type === 'rp_proxy' && routeId) conn.activeRouteId = routeId;
+        if (isRpMode && routeId) conn.activeRouteId = routeId;
       }
     }
   }
@@ -1110,18 +1169,31 @@ export async function saveFetchedConnectionCatalog(
   models = [],
   resolvedBaseUrl = null,
   discoveredRoutes = null,
+  resolvedEndpointMode = null,
 ) {
   const store = readApiHubStore();
   const conn = (store.connections || []).find((c) => c.id === connectionId);
   if (!conn) throw new Error(`Connection "${connectionId}" not found`);
 
+  if (
+    conn.type !== 'official_api' &&
+    (resolvedEndpointMode === 'rp_proxy' || resolvedEndpointMode === 'direct')
+  ) {
+    conn.endpointMode = resolvedEndpointMode;
+  }
+
   conn.catalogModels = models.map((m) => normalizeModelEntry(m)).filter(Boolean);
   conn.lastFetchedAt = new Date().toISOString();
-  if (resolvedBaseUrl && conn.type === 'oai_proxy') {
+  if (resolvedBaseUrl && conn.type !== 'official_api') {
     conn.baseUrl = resolvedBaseUrl;
   }
-  if (Array.isArray(discoveredRoutes) && conn.type === 'rp_proxy') {
-    conn.discoveredRoutes = discoveredRoutes;
+  if (conn.type !== 'official_api') {
+    if (resolveConnectionEndpointMode(conn) === 'rp_proxy' && Array.isArray(discoveredRoutes)) {
+      conn.discoveredRoutes = discoveredRoutes;
+    } else if (resolveConnectionEndpointMode(conn) === 'direct') {
+      conn.discoveredRoutes = [];
+      conn.activeRouteId = '';
+    }
   }
 
   const allModels = buildConnectionModelsList(conn);
@@ -1313,6 +1385,15 @@ export function resolveActiveGenerationTarget({ connectionId = '', modelId = '' 
       '',
   ).trim();
 
+  return resolveGenerationTargetFromConnection(conn, allModels, targetModelId);
+}
+
+export function resolveGenerationTargetFromConnection(
+  conn,
+  allModels = [],
+  targetModelIdRaw = '',
+) {
+  const targetModelId = String(targetModelIdRaw || '').trim();
   if (!targetModelId) {
     throw new Error(`No model selected for "${conn.name}". Select a model in the composer bar.`);
   }
@@ -1331,34 +1412,9 @@ export function resolveActiveGenerationTarget({ connectionId = '', modelId = '' 
   let endpointUrl;
   let routeId = '';
 
-  if (conn.type === 'rp_proxy') {
-    const base = normalizeRpProxyBaseUrl(conn.baseUrl);
-    if (!base) {
-      throw new Error(`RP Proxy "${conn.name}" has an empty Base URL.`);
-    }
-    const routes = getConnectionRoutes(conn);
-    routeId =
-      catalogEntry?.routeId ||
-      (targetModelId.includes('::') ? targetModelId.split('::')[0] : '') ||
-      conn.activeRouteId ||
-      inferRpRouteIdForModel(upstreamModelId);
+  const endpointMode = resolveConnectionEndpointMode(conn);
 
-    const route =
-      routes.find((r) => r.id === routeId) ||
-      RP_ROUTE_BY_ID.get(routeId) ||
-      buildRouteDescriptorFromSuffix(`/proxy/${String(routeId || 'openai').replace(/^\/+/, '')}`);
-
-    protocol = route?.protocol || catalogEntry?.protocol || 'openai';
-    const routeBase = `${base}${route.suffix}`;
-
-    if (protocol === 'anthropic') {
-      endpointUrl = `${routeBase}/v1/messages`;
-    } else if (protocol === 'gemini') {
-      endpointUrl = `${routeBase}/v1beta/models/${encodeURIComponent(upstreamModelId)}:streamGenerateContent?alt=sse`;
-    } else {
-      endpointUrl = `${routeBase}/v1/chat/completions`;
-    }
-  } else if (conn.type === 'official_api') {
+  if (conn.type === 'official_api') {
     const off = OFFICIAL_BY_ID.get(conn.officialProviderId) || null;
     protocol = off?.protocol || catalogEntry?.protocol || 'openai';
     const rawBase = String(conn.baseUrl || off?.defaultBaseUrl || '')
@@ -1382,21 +1438,60 @@ export function resolveActiveGenerationTarget({ connectionId = '', modelId = '' 
         ? rawBase
         : `${rawBase}/chat/completions`;
     }
+  } else if (endpointMode === 'rp_proxy') {
+    const base = normalizeRpProxyBaseUrl(conn.baseUrl);
+    if (!base) {
+      throw new Error(`Endpoint "${conn.name}" has an empty Base URL.`);
+    }
+    const routes = getConnectionRoutes(conn);
+    routeId =
+      catalogEntry?.routeId ||
+      (targetModelId.includes('::') ? targetModelId.split('::')[0] : '') ||
+      conn.activeRouteId ||
+      inferRpRouteIdForModel(upstreamModelId);
+
+    const route =
+      routes.find((r) => r.id === routeId) ||
+      RP_ROUTE_BY_ID.get(routeId) ||
+      buildRouteDescriptorFromSuffix(`/proxy/${String(routeId || 'openai').replace(/^\/+/, '')}`);
+
+    protocol = route?.protocol || catalogEntry?.protocol || 'openai';
+    const routeBase = `${base}${route.suffix}`;
+
+    if (protocol === 'anthropic') {
+      endpointUrl = `${routeBase}/v1/messages`;
+    } else if (protocol === 'gemini') {
+      endpointUrl = `${routeBase}/v1beta/models/${encodeURIComponent(upstreamModelId)}:streamGenerateContent?alt=sse`;
+    } else {
+      endpointUrl = `${routeBase}/v1/chat/completions`;
+    }
   } else {
-    protocol = 'openai';
+    protocol = catalogEntry?.protocol || 'openai';
     const cleanBase = normalizeOaiBaseUrl(conn.baseUrl);
     if (!cleanBase) {
       throw new Error(`Connection "${conn.name}" has an empty Base URL.`);
     }
-    endpointUrl = cleanBase.endsWith('/chat/completions')
-      ? cleanBase
-      : `${cleanBase}/chat/completions`;
+    if (protocol === 'anthropic') {
+      endpointUrl = cleanBase.endsWith('/messages')
+        ? cleanBase
+        : cleanBase.endsWith('/v1')
+          ? `${cleanBase}/messages`
+          : `${cleanBase}/v1/messages`;
+    } else if (protocol === 'gemini') {
+      const geminiRoot = cleanBase.includes('/v1beta') ? cleanBase : `${cleanBase}/v1beta`;
+      endpointUrl = `${geminiRoot}/models/${encodeURIComponent(upstreamModelId)}:streamGenerateContent?alt=sse`;
+    } else {
+      endpointUrl = cleanBase.endsWith('/chat/completions')
+        ? cleanBase
+        : `${cleanBase}/chat/completions`;
+    }
   }
 
   return {
     connectionId: conn.id,
     connectionName: conn.name,
     connectionType: conn.type,
+    endpointMode,
     routeId,
     protocol,
     endpointUrl,

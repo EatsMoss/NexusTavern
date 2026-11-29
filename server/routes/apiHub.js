@@ -67,8 +67,8 @@ apiHubRouter.post('/select', async (req, res) => {
 
 /**
  * POST /api/hub/connections (and `/custom` alias)
- * Creates a new connection (`rp_proxy` | `oai_proxy` | `official_api`) with 1 or multiple keys,
- * and automatically fetches its live `/models` catalog unless `autoFetch: false`.
+ * Creates a new connection (`custom_endpoint` | `official_api`, plus legacy `rp_proxy` / `oai_proxy` aliases)
+ * with 1 or multiple keys, and automatically detects topology & fetches its live `/models` catalog unless `autoFetch: false`.
  */
 async function handleCreateConnection(req, res) {
   try {

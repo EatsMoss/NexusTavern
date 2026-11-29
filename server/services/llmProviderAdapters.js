@@ -689,6 +689,7 @@ export function applyPromptCachingBreakpoints(payload, target, promptCaching) {
     const isOpenRouter =
       endpointLower.includes('openrouter.ai') || routeLower.includes('openrouter');
     const isProxy =
+      target?.connectionType === 'custom_endpoint' ||
       target?.connectionType === 'oai_proxy' ||
       target?.connectionType === 'rp_proxy' ||
       target?.connectionType === 'custom';
@@ -764,7 +765,7 @@ export function buildHeadersForProtocol(
     }
     if (apiKey) {
       headers['x-api-key'] = apiKey;
-      if (target.connectionType === 'rp_proxy') {
+      if (target.connectionType !== 'official_api') {
         headers.Authorization = `Bearer ${apiKey}`;
       }
     }
@@ -774,7 +775,7 @@ export function buildHeadersForProtocol(
     }
     if (apiKey) {
       headers['x-goog-api-key'] = apiKey;
-      if (target.connectionType === 'rp_proxy') {
+      if (target.connectionType !== 'official_api') {
         headers.Authorization = `Bearer ${apiKey}`;
       }
     }

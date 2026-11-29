@@ -1,9 +1,9 @@
 /**
  * Canonical provider, proxy-route, model-matching, and key-health rules for API Hub v2.
  * Hierarchy:
- *   1. `rp_proxy`     — Multi-provider RP Reverse Proxy (1 Base URL + Keychain -> multiple `/proxy/...` routes)
- *   2. `oai_proxy`    — OpenAI-Compatible Proxy / Aggregator (1 `/v1` URL + Keychain -> unified `/models` list)
- *   3. `official_api` — Direct Official Provider API (Fixed endpoint + Keychain)
+ *   1. `custom_endpoint` — Unified Custom Endpoint (auto-detects multi-route RP Reverse Proxy vs direct OpenAI-compatible / custom endpoint)
+ *   2. `official_api`    — Direct Official Provider API (Fixed endpoint + Keychain)
+ *   (Legacy `rp_proxy` and `oai_proxy` records are transparently normalized to `custom_endpoint`.)
  */
 
 export const DEFAULT_RP_PROXY_ROUTES = [
@@ -420,9 +420,103 @@ export function normalizeOaiBaseUrl(rawUrl = '') {
   clean = clean
     .replace(/\/chat\/completions$/i, '')
     .replace(/\/completions$/i, '')
+    .replace(/\/messages$/i, '')
     .replace(/\/models$/i, '')
     .replace(/\/+$/, '');
   return clean;
+}
+
+export function isCustomEndpointType(type = '') {
+  const norm = String(type || '').trim().toLowerCase();
+  return (
+    norm === 'custom_endpoint' ||
+    norm === 'rp_proxy' ||
+    norm === 'oai_proxy' ||
+    norm === 'custom'
+  );
+}
+
+export function ensureEndpointProtocol(rawUrl = '') {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed)) {
+    return `http://${trimmed}`;
+  }
+  return `https://${trimmed}`;
+}
+
+export function hasExplicitRpProxySuffix(rawUrl = '') {
+  return /\/proxy\/[a-z0-9_-]+/i.test(String(rawUrl || '').trim());
+}
+
+export function extractRpRouteIdFromProxyUrl(rawUrl = '') {
+  const match = String(rawUrl || '')
+    .trim()
+    .match(/\/proxy\/([a-z0-9_-]+(?:\/[a-z0-9_-]+)*)/i);
+  if (!match) return '';
+  let routePart = match[1]
+    .replace(/\/(?:v1|v1beta)(?:\/.*)?$/i, '')
+    .replace(/\/(?:chat|completions|messages|models)(?:\/.*)?$/i, '')
+    .replace(/^\/+|\/+$/g, '')
+    .toLowerCase();
+  if (routePart === 'claude') routePart = 'anthropic';
+  else if (routePart === 'gemini' || routePart === 'google') routePart = 'google-ai';
+  else if (routePart === 'mistralai') routePart = 'mistral-ai';
+  return routePart;
+}
+
+/**
+ * Normalizes any user-supplied Custom Endpoint URL while preserving subpaths for direct
+ * endpoints (e.g. `/v1`, `/api/v1`, `/anthropic`) and stripping `/proxy/...` only when
+ * an explicit RP reverse-proxy route suffix is present.
+ */
+export function inferCustomEndpointSpecFromUrl(rawUrl = '', customRoutes = []) {
+  const withProto = ensureEndpointProtocol(rawUrl);
+  if (!withProto) {
+    return { baseUrl: '', endpointMode: 'direct', initialRouteId: '', explicitRpProxy: false };
+  }
+
+  if (hasExplicitRpProxySuffix(withProto)) {
+    const initialRouteId = extractRpRouteIdFromProxyUrl(withProto) || 'anthropic';
+    const baseUrl = normalizeRpProxyBaseUrl(withProto, customRoutes);
+    return {
+      baseUrl: ensureEndpointProtocol(baseUrl),
+      endpointMode: 'rp_proxy',
+      initialRouteId,
+      explicitRpProxy: true,
+    };
+  }
+
+  const baseUrl = normalizeOaiBaseUrl(withProto);
+  return {
+    baseUrl: ensureEndpointProtocol(baseUrl),
+    endpointMode: 'direct',
+    initialRouteId: '',
+    explicitRpProxy: false,
+  };
+}
+
+/**
+ * Resolves the effective routing mode (`'rp_proxy'` | `'direct'` | `'official'`) for any stored
+ * or legacy connection object with 100% backward compatibility.
+ */
+export function resolveConnectionEndpointMode(conn) {
+  if (!conn) return 'direct';
+  if (conn.type === 'official_api') return 'official';
+  if (conn.endpointMode === 'rp_proxy' || conn.endpointMode === 'direct') {
+    return conn.endpointMode;
+  }
+  if (conn.type === 'rp_proxy') return 'rp_proxy';
+  if (conn.type === 'oai_proxy') return 'direct';
+  if (Array.isArray(conn.discoveredRoutes) && conn.discoveredRoutes.length > 0) {
+    return 'rp_proxy';
+  }
+  if (Array.isArray(conn.catalogModels) && conn.catalogModels.some((m) => Boolean(m?.routeId))) {
+    return 'rp_proxy';
+  }
+  if (hasExplicitRpProxySuffix(conn.baseUrl)) return 'rp_proxy';
+  return 'direct';
 }
 
 export function deriveConnectionNameFromUrl(rawUrl = '', fallback = 'Proxy') {

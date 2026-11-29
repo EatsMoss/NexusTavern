@@ -1104,7 +1104,7 @@ export function AtomsMoleculesShowcase() {
             connections={[
               {
                 id: 'openrouter',
-                type: 'rp_proxy',
+                type: 'custom_endpoint',
                 name: 'Club RP Proxy',
                 baseUrl: 'https://club-rp.example',
                 isConfigured: true,
@@ -1170,8 +1170,8 @@ export function AtomsMoleculesShowcase() {
               },
               {
                 id: 'deepseek',
-                type: 'oai_proxy',
-                name: 'Backup OAI Proxy',
+                type: 'custom_endpoint',
+                name: 'Backup Custom Endpoint',
                 isConfigured: true,
                 hasKey: true,
                 aliveKeysCount: 1,

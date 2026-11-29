@@ -15,12 +15,11 @@ import {
 import './ApiHubModal.css';
 
 const CONNECTION_TYPE_TABS = [
-  { value: 'rp_proxy', label: 'RP Proxy' },
-  { value: 'oai_proxy', label: 'OAI-Compatible' },
+  { value: 'custom_endpoint', label: 'Custom Endpoint' },
   { value: 'official_api', label: 'Official API' },
 ];
 
-const DEFAULT_OAI_SHORTCUTS = [
+const DEFAULT_ENDPOINT_SHORTCUTS = [
   { id: 'openrouter', name: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' },
   { id: 'featherless', name: 'Featherless', baseUrl: 'https://api.featherless.ai/v1' },
   { id: 'nanogpt', name: 'NanoGPT', baseUrl: 'https://nano-gpt.com/api/v1' },
@@ -39,16 +38,24 @@ const DEFAULT_OFFICIAL_OPTIONS = [
   { value: 'groq', label: 'Groq Cloud', meta: 'Fast LPU' },
 ];
 
-function previewCleanRpBase(raw = '') {
+function previewCleanEndpointUrl(raw = '') {
   let s = String(raw || '').trim().replace(/\/+$/, '');
   if (!s) return '';
-  s = s
-    .replace(/\/(?:v1|v1beta)\/(?:chat\/completions|completions|messages|models)$/i, '')
-    .replace(/\/(?:chat\/completions|completions|messages|models)$/i, '')
-    .replace(/\/(?:v1|v1beta)$/i, '')
-    .replace(/\/proxy\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i, '')
+  if (/\/proxy\/[a-z0-9_-]+/i.test(s)) {
+    s = s
+      .replace(/\/(?:v1|v1beta)\/(?:chat\/completions|completions|messages|models)$/i, '')
+      .replace(/\/(?:chat\/completions|completions|messages|models)$/i, '')
+      .replace(/\/(?:v1|v1beta)$/i, '')
+      .replace(/\/proxy\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i, '')
+      .replace(/\/+$/, '');
+    return s;
+  }
+  return s
+    .replace(/\/chat\/completions$/i, '')
+    .replace(/\/completions$/i, '')
+    .replace(/\/messages$/i, '')
+    .replace(/\/models$/i, '')
     .replace(/\/+$/, '');
-  return s;
 }
 
 function previewAutoName(type, rawUrl, officialId) {
@@ -57,8 +64,8 @@ function previewAutoName(type, rawUrl, officialId) {
     return found ? found.label : 'Official API';
   }
   const clean = String(rawUrl || '').trim();
-  if (!clean) return type === 'rp_proxy' ? 'RP Proxy' : 'OAI Proxy';
-  const preset = DEFAULT_OAI_SHORTCUTS.find((p) =>
+  if (!clean) return 'Custom Endpoint';
+  const preset = DEFAULT_ENDPOINT_SHORTCUTS.find((p) =>
     clean.toLowerCase().startsWith(p.baseUrl.replace(/\/v1$/i, '').toLowerCase()),
   );
   if (preset) return preset.name;
@@ -68,9 +75,9 @@ function previewAutoName(type, rawUrl, officialId) {
     if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') {
       return u.port ? `Local :${u.port}` : 'Local Server';
     }
-    return u.hostname.replace(/^www\./i, '') || 'Proxy';
+    return u.hostname.replace(/^www\./i, '') || 'Custom Endpoint';
   } catch {
-    return 'Proxy';
+    return 'Custom Endpoint';
   }
 }
 
@@ -80,7 +87,7 @@ export function ApiHubModal({
   onClose,
   onCreateCustomProvider,
 }) {
-  const [connType, setConnType] = useState('rp_proxy');
+  const [connType, setConnType] = useState('custom_endpoint');
   const [baseUrl, setBaseUrl] = useState('');
   const [officialId, setOfficialId] = useState('makersuite');
   const [keysText, setKeysText] = useState('');
@@ -95,7 +102,7 @@ export function ApiHubModal({
       setUnsavedPromptOpen(false);
       return;
     }
-    setConnType('rp_proxy');
+    setConnType('custom_endpoint');
     setBaseUrl('');
     setOfficialId('makersuite');
     setKeysText('');
@@ -114,30 +121,25 @@ export function ApiHubModal({
     [keysText],
   );
 
-  const normalizedRpPreview = useMemo(
-    () => (connType === 'rp_proxy' ? previewCleanRpBase(baseUrl) : ''),
+  const normalizedUrlPreview = useMemo(
+    () => (connType === 'custom_endpoint' ? previewCleanEndpointUrl(baseUrl) : ''),
     [connType, baseUrl],
   );
 
   const autoNameHint = useMemo(
-    () => previewAutoName(connType, normalizedRpPreview || baseUrl, officialId),
-    [connType, normalizedRpPreview, baseUrl, officialId],
+    () => previewAutoName(connType, normalizedUrlPreview || baseUrl, officialId),
+    [connType, normalizedUrlPreview, baseUrl, officialId],
   );
 
   if (!open) return null;
 
-  const oaiShortcuts = hubState?.presetsCatalog?.oaiPresets?.length
+  const endpointShortcuts = hubState?.presetsCatalog?.oaiPresets?.length
     ? hubState.presetsCatalog.oaiPresets
-    : DEFAULT_OAI_SHORTCUTS;
+    : DEFAULT_ENDPOINT_SHORTCUTS;
 
   const canSubmit =
     !busy &&
-    (connType === 'official_api'
-      ? parsedKeysCount > 0
-      : Boolean(baseUrl.trim()) &&
-        (connType === 'oai_proxy' && /^https?:\/\/(?:localhost|127\.0\.0\.1)/i.test(baseUrl.trim())
-          ? true
-          : parsedKeysCount > 0 || connType === 'oai_proxy'));
+    (connType === 'official_api' ? parsedKeysCount > 0 : Boolean(baseUrl.trim()));
 
   const isDirty = Boolean(
     !banner &&
@@ -241,27 +243,25 @@ export function ApiHubModal({
               />
             </SettingsCard>
           ) : (
-            <SettingsCard title={connType === 'rp_proxy' ? 'Proxy URL' : 'Endpoint URL'}>
-              {connType === 'oai_proxy' && (
-                <div className="bb-api-modal__presets">
-                  {oaiShortcuts.map((sc) => {
-                    const active = baseUrl.trim().toLowerCase() === sc.baseUrl.toLowerCase();
-                    return (
-                      <button
-                        key={sc.id}
-                        type="button"
-                        className={`bb-api-modal__preset-chip ${active ? 'is-active' : ''}`}
-                        onClick={() => {
-                          setBaseUrl(sc.baseUrl);
-                          if (!customName.trim()) setCustomName(sc.name);
-                        }}
-                      >
-                        {sc.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+            <SettingsCard title="Endpoint URL">
+              <div className="bb-api-modal__presets">
+                {endpointShortcuts.map((sc) => {
+                  const active = baseUrl.trim().toLowerCase() === sc.baseUrl.toLowerCase();
+                  return (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      className={`bb-api-modal__preset-chip ${active ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setBaseUrl(sc.baseUrl);
+                        if (!customName.trim()) setCustomName(sc.name);
+                      }}
+                    >
+                      {sc.name}
+                    </button>
+                  );
+                })}
+              </div>
 
               <Input
                 type="url"
@@ -270,29 +270,24 @@ export function ApiHubModal({
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
-                placeholder={
-                  connType === 'rp_proxy'
-                    ? 'https://your-rp-proxy.org'
-                    : 'https://your-oai-proxy.com/v1'
-                }
+                placeholder="https://your-endpoint.org or .../v1"
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
               />
 
-              {connType === 'rp_proxy' &&
-                normalizedRpPreview &&
-                normalizedRpPreview.toLowerCase() !==
+              {normalizedUrlPreview &&
+                normalizedUrlPreview.toLowerCase() !==
                   baseUrl.trim().replace(/\/+$/, '').toLowerCase() && (
                   <div className="bb-api-modal__url-preview">
                     <Icon name="check" size={12} />
-                    <span>{normalizedRpPreview}</span>
+                    <span>{normalizedUrlPreview}</span>
                   </div>
                 )}
             </SettingsCard>
           )}
 
           <SettingsCard
-            title={connType === 'rp_proxy' ? 'Proxy Key(s)' : 'API Key(s)'}
+            title={connType === 'official_api' ? 'API Key(s)' : 'API / Proxy Key(s)'}
             badge={
               parsedKeysCount > 1 ? (
                 <Badge variant="tonal" size="sm" mono>
@@ -346,7 +341,7 @@ export function ApiHubModal({
         !canSubmit
           ? connType === 'official_api'
             ? 'Enter at least one API key before saving, or discard changes.'
-            : 'Enter a valid endpoint URL and key before saving, or discard changes.'
+            : 'Enter a valid endpoint URL before saving, or discard changes.'
           : ''
       }
       busy={busy}

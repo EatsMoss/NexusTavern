@@ -50,6 +50,7 @@ const FAMILY_LABELS = {
 };
 
 function formatConnTypeLabel(type) {
+  if (type === 'custom_endpoint') return 'Custom Endpoint';
   if (type === 'rp_proxy') return 'RP Proxy';
   if (type === 'oai_proxy') return 'OAI-Comp';
   if (type === 'official_api') return 'Official API';
@@ -418,7 +419,9 @@ export function ConnectionModelPicker({
   const dotClass = getConnDotState(activeConn);
   const showStatusDot = dotClass !== 'is-ok';
   const isProxyOrOai =
-    activeConn?.type === 'rp_proxy' || activeConn?.type === 'oai_proxy';
+    activeConn?.type === 'custom_endpoint' ||
+    activeConn?.type === 'rp_proxy' ||
+    activeConn?.type === 'oai_proxy';
   const maskedProviderLabel = activeConn
     ? showConnectionName && activeConn.name
       ? activeConn.name

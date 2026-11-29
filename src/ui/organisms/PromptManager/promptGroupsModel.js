@@ -1053,7 +1053,10 @@ export function resolvePromptCacheStatus(cacheInfo = null) {
     routeLower.includes('anthropic') ||
     routeLower.includes('claude');
   const isProxy =
-    connType === 'oai_proxy' || connType === 'rp_proxy' || connType === 'custom';
+    connType === 'custom_endpoint' ||
+    connType === 'oai_proxy' ||
+    connType === 'rp_proxy' ||
+    connType === 'custom';
   const explicitBreakpointsActive =
     isClaude &&
     Boolean(cfg.enabled) &&

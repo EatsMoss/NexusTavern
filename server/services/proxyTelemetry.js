@@ -1,4 +1,8 @@
-import { OFFICIAL_BY_ID, inferModelFamily } from './apiHubProviders.js';
+import {
+  OFFICIAL_BY_ID,
+  inferModelFamily,
+  resolveConnectionEndpointMode,
+} from './apiHubProviders.js';
 
 const TELEMETRY_TIMEOUT_MS = 3800;
 
@@ -230,12 +234,7 @@ export async function probeSingleConnectionTelemetry(conn, activeRawKey = '') {
     let targetUrl = '';
     const headers = {};
 
-    if (conn.type === 'rp_proxy') {
-      // Root status page is outside `/proxy/*` rate-limiter and consumes 0 tokens / 0 RPM
-      const base = String(conn.baseUrl || '').trim().replace(/\/+$/, '');
-      if (!base) throw new Error('Empty proxy URL');
-      targetUrl = `${base}/`;
-    } else if (conn.type === 'official_api') {
+    if (conn.type === 'official_api') {
       const off = OFFICIAL_BY_ID.get(conn.officialProviderId);
       const base = (off?.defaultBaseUrl || conn.baseUrl || '').replace(/\/+$/, '');
       if (off?.protocol === 'gemini') {
@@ -251,6 +250,11 @@ export async function probeSingleConnectionTelemetry(conn, activeRawKey = '') {
           headers.Authorization = `Bearer ${activeRawKey}`;
         }
       }
+    } else if (resolveConnectionEndpointMode(conn) === 'rp_proxy') {
+      // Root status page is outside `/proxy/*` rate-limiter and consumes 0 tokens / 0 RPM
+      const base = String(conn.baseUrl || '').trim().replace(/\/+$/, '');
+      if (!base) throw new Error('Empty proxy URL');
+      targetUrl = `${base}/`;
     } else {
       const base = String(conn.baseUrl || '').trim().replace(/\/+$/, '');
       if (!base) throw new Error('Empty endpoint URL');
@@ -273,7 +277,7 @@ export async function probeSingleConnectionTelemetry(conn, activeRawKey = '') {
       });
     }
 
-    if (conn.type === 'rp_proxy') {
+    if (conn.type !== 'official_api' && resolveConnectionEndpointMode(conn) === 'rp_proxy') {
       const bodyText = await res.text().catch(() => '');
       const parsed = parseRpProxyStatusPage(bodyText);
       return setConnectionRuntimeTelemetry(conn.id, {
