@@ -86,6 +86,7 @@ export function ApiHubModal({
   hubState = null,
   onClose,
   onCreateCustomProvider,
+  skipLabel = '',
 }) {
   const [connType, setConnType] = useState('custom_endpoint');
   const [baseUrl, setBaseUrl] = useState('');
@@ -204,7 +205,7 @@ export function ApiHubModal({
             disabled={busy}
             onClick={handleRequestClose}
           >
-            {banner ? 'Done' : 'Cancel'}
+            {banner ? 'Done' : skipLabel || 'Cancel'}
           </Button>
           <Button
             variant="b1"

@@ -71,7 +71,13 @@ export function AppShellOverlays({
     handleCreateCustomHubConn: onCreateCustomHubConn,
     setApiModalOpen,
   } = apiHub;
-  const onCloseApiModal = () => setApiModalOpen(false);
+  const onCloseApiModal = () => {
+    setApiModalOpen(false);
+    if (boot.onboardingSetupPending) {
+      boot.finishOnboardingSetup();
+      onOpenCreatePersonaModal();
+    }
+  };
   const {
     renameDialog,
     setRenameDialog,
@@ -104,12 +110,12 @@ export function AppShellOverlays({
           <LazyWelcomeModal
             open
             onClose={markOnboardingDismissed}
-            onStartEmpty={markOnboardingDismissed}
-            onFocusTourStep={onFocusWelcomeTourStep}
-            onCreatePersona={() => {
+            onStartEmpty={() => {
               markOnboardingDismissed();
-              onOpenCreatePersonaModal();
+              boot.beginOnboardingSetup();
+              setApiModalOpen(true);
             }}
+            onFocusTourStep={onFocusWelcomeTourStep}
             importer={stImporter}
           />
         </Suspense>
@@ -122,6 +128,7 @@ export function AppShellOverlays({
             hubState={apiHubState}
             onClose={onCloseApiModal}
             onCreateCustomProvider={onCreateCustomHubConn}
+            skipLabel={boot.onboardingSetupPending ? 'Skip' : ''}
           />
         </Suspense>
       )}

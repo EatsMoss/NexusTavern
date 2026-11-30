@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { BrandLogo } from '../../atoms/BrandLogo/BrandLogo.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { ModuleNavCard } from '../../molecules/ModuleNavCard/ModuleNavCard.jsx';
 import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { Modal } from '../Modal/Modal.jsx';
@@ -15,7 +14,7 @@ export const WELCOME_TOUR_STEPS = Object.freeze([
     id: 'characters',
     stepNumber: 1,
     icon: 'addressCard',
-    badgeLabel: 'Step 1 of 4 · Character Library',
+    badgeLabel: 'Step 1 of 5 · Character Library',
     title: 'Your Characters Live Here',
     description:
       'Look here — all your characters and scenarios are stored in this library. You can browse cards, filter by tags, pin favorites, or create new characters anytime.',
@@ -26,7 +25,7 @@ export const WELCOME_TOUR_STEPS = Object.freeze([
     id: 'character-info',
     stepNumber: 2,
     icon: 'bookOpen',
-    badgeLabel: 'Step 2 of 4 · Character Sheet',
+    badgeLabel: 'Step 2 of 5 · Character Sheet',
     title: 'Character Information & Lore',
     description:
       'Over here is the character information sheet — inspect their description, personality, alternate greetings (Intros), lorebooks, and per-character bindings.',
@@ -37,7 +36,7 @@ export const WELCOME_TOUR_STEPS = Object.freeze([
     id: 'personas',
     stepNumber: 3,
     icon: 'user',
-    badgeLabel: 'Step 3 of 4 · Player Personas',
+    badgeLabel: 'Step 3 of 5 · Player Personas',
     title: 'Your Player Personas',
     description:
       'Right here are your player personas. Right now you have the default player persona active — click this chip anytime to customize your name, avatar, backstory, or switch personas.',
@@ -50,10 +49,26 @@ export const WELCOME_TOUR_STEPS = Object.freeze([
     preferredSide: 'top',
   }),
   Object.freeze({
-    id: 'prompts',
+    id: 'connection',
     stepNumber: 4,
+    icon: 'plug',
+    badgeLabel: 'Step 4 of 5 · AI Connection & Model',
+    title: 'Connect Your AI Provider & API Key',
+    description:
+      'Before you start chatting, click this connection pill to add your AI provider (OpenRouter, Anthropic, OpenAI, Google AI, or a local/custom proxy), paste your API key, and pick a model.',
+    targetSelectors: [
+      '.bb-conn-picker__capsule',
+      '.bb-conn-picker',
+      '.bb-mobile-topbar__menu-btn',
+      '.bb-chat-viewport__composer',
+    ],
+    preferredSide: 'top',
+  }),
+  Object.freeze({
+    id: 'prompts',
+    stepNumber: 5,
     icon: 'sliders',
-    badgeLabel: 'Step 4 of 4 · Prompts & Presets',
+    badgeLabel: 'Step 5 of 5 · Prompts & Presets',
     title: 'Prompts & AI Presets',
     description:
       "And here are your prompts and completion presets! That covers the essentials — you'll easily figure out the rest as you go.",
@@ -158,7 +173,6 @@ function WelcomeTourSpotlightPortal({
   tourIdx,
   layout,
   onSkipToFinish,
-  onBackToIntro,
   onSetTourIdx,
 }) {
   const isLastTourStep = tourIdx >= WELCOME_TOUR_STEPS.length - 1;
@@ -184,16 +198,9 @@ function WelcomeTourSpotlightPortal({
           <Badge variant="tonal" size="sm" icon={activeTourStep.icon}>
             {activeTourStep.badgeLabel}
           </Badge>
-          <div className="bb-welcome-tour__dots" aria-hidden="true">
-            {WELCOME_TOUR_STEPS.map((s, idx) => (
-              <span
-                key={s.id}
-                className={`bb-welcome-tour__dot ${
-                  idx === tourIdx ? 'is-active' : idx < tourIdx ? 'is-done' : ''
-                }`.trim()}
-              />
-            ))}
-          </div>
+          <span className="bb-welcome-tour__progress">
+            {tourIdx + 1} / {WELCOME_TOUR_STEPS.length}
+          </span>
         </div>
 
         <div className="bb-welcome-tour__title">{activeTourStep.title}</div>
@@ -205,7 +212,7 @@ function WelcomeTourSpotlightPortal({
           </Button>
 
           <div className="bb-welcome-tour__nav-btns">
-            {tourIdx > 0 ? (
+            {tourIdx > 0 && (
               <Button
                 variant="b1"
                 emphasis="outlined"
@@ -216,19 +223,7 @@ function WelcomeTourSpotlightPortal({
               >
                 Back
               </Button>
-            ) : (
-              <Button
-                variant="b1"
-                emphasis="outlined"
-                size="sm"
-                pill
-                icon="arrowLeft"
-                onClick={onBackToIntro}
-              >
-                Intro
-              </Button>
             )}
-
             <Button
               variant="b1"
               emphasis="filled"
@@ -236,11 +231,8 @@ function WelcomeTourSpotlightPortal({
               pill
               icon={isLastTourStep ? 'check' : undefined}
               onClick={() => {
-                if (isLastTourStep) {
-                  onSkipToFinish();
-                } else {
-                  onSetTourIdx((i) => i + 1);
-                }
+                if (isLastTourStep) onSkipToFinish();
+                else onSetTourIdx((i) => i + 1);
               }}
             >
               {isLastTourStep ? 'Finish Tour' : 'Next'}
@@ -262,7 +254,6 @@ export function WelcomeModal({
   open = false,
   onClose,
   onStartEmpty,
-  onCreatePersona,
   onFocusTourStep,
   importer = null,
 }) {
@@ -352,6 +343,12 @@ export function WelcomeModal({
     setStage('finish');
   };
 
+  const handleProceedToConnectionSetup = () => {
+    if (isImporting) return;
+    if (onStartEmpty) onStartEmpty();
+    else onClose?.();
+  };
+
   const handleOpenImportStep = () => {
     importer?.handleSetAllCategories?.(true);
     setStage('import');
@@ -359,8 +356,7 @@ export function WelcomeModal({
 
   const handleDismiss = () => {
     if (isImporting) return;
-    if (onStartEmpty) onStartEmpty();
-    else onClose?.();
+    onClose?.();
   };
 
   if (!open) return null;
@@ -372,7 +368,6 @@ export function WelcomeModal({
         tourIdx={tourIdx}
         layout={layout}
         onSkipToFinish={handleSkipToFinish}
-        onBackToIntro={() => setStage('intro')}
         onSetTourIdx={setTourIdx}
       />
     );
@@ -389,7 +384,7 @@ export function WelcomeModal({
     stage === 'import'
       ? 'Select your SillyTavern folder to migrate backgrounds, characters, personas, regex & chats'
       : stage === 'finish'
-        ? 'Migrate your existing SillyTavern library or start fresh with the default cards'
+        ? 'Choose how you want to begin'
         : 'Freely create, customize, and chat with AI characters';
 
   return (
@@ -422,13 +417,13 @@ export function WelcomeModal({
               pill
               icon={importCompleted ? 'check' : undefined}
               disabled={isImporting}
-              onClick={handleDismiss}
+              onClick={importCompleted ? handleProceedToConnectionSetup : handleDismiss}
             >
-              {importCompleted ? 'Finish Setup' : 'Close'}
+              {importCompleted ? 'Continue' : 'Close'}
             </Button>
           </div>
         ) : stage === 'finish' ? (
-          <div className="bb-welcome-modal__footer-row">
+          <div className="bb-welcome-modal__footer-row bb-welcome-modal__footer-row--end">
             <Button
               variant="b2"
               size="sm"
@@ -440,21 +435,6 @@ export function WelcomeModal({
             >
               Replay Tour
             </Button>
-            <div className="bb-welcome-modal__footer-actions">
-              <Button variant="b1" emphasis="outlined" size="sm" pill onClick={handleDismiss}>
-                Start Fresh
-              </Button>
-              <Button
-                variant="b1"
-                emphasis="filled"
-                size="sm"
-                pill
-                icon="fileImport"
-                onClick={handleOpenImportStep}
-              >
-                Import from SillyTavern
-              </Button>
-            </div>
           </div>
         ) : (
           <div className="bb-welcome-modal__footer-row">
@@ -462,9 +442,6 @@ export function WelcomeModal({
               Skip Tour
             </Button>
             <div className="bb-welcome-modal__footer-actions">
-              <Button variant="b1" emphasis="outlined" size="sm" pill onClick={handleDismiss}>
-                Start Fresh
-              </Button>
               <Button
                 variant="b1"
                 emphasis="filled"
@@ -488,27 +465,9 @@ export function WelcomeModal({
               <div className="bb-welcome-modal__hero-title">Welcome to NexusTavern!</div>
               <p className="bb-welcome-modal__hero-sub">
                 In this app you can freely create and chat with characters. Would you like to take a
-                quick 4-step tour around the workspace?
+                quick 5-step tour around the workspace?
               </p>
             </div>
-          </div>
-
-          <div className="bb-welcome-modal__tour-preview">
-            {WELCOME_TOUR_STEPS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="bb-welcome-modal__step-pill"
-                onClick={() => {
-                  setTourIdx(item.stepNumber - 1);
-                  setStage('tour');
-                }}
-              >
-                <span className="bb-welcome-modal__step-num">{item.stepNumber}</span>
-                <Icon name={item.icon} size={14} />
-                <span className="bb-welcome-modal__step-label">{item.title}</span>
-              </button>
-            ))}
           </div>
         </div>
       ) : stage === 'finish' ? (
@@ -537,18 +496,10 @@ export function WelcomeModal({
             <ModuleNavCard
               icon="sparkles"
               title="Start Fresh"
-              subtitle="Jump right into your workspace with the default player persona and starter characters"
+              subtitle="Use the starter cards and continue to optional connection and persona setup"
               badge="Clean Start"
-              onClick={handleDismiss}
+              onClick={handleProceedToConnectionSetup}
             />
-            {onCreatePersona && (
-              <ModuleNavCard
-                icon="user"
-                title="Customize Player Persona"
-                subtitle="Open the persona editor to set your player name, portrait, and roleplay description"
-                onClick={() => onCreatePersona()}
-              />
-            )}
           </SettingsGroup>
         </div>
       ) : (

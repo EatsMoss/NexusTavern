@@ -888,7 +888,7 @@ export function AppShell({
           mobileNav.navigateMobileTab('characters');
         } else if (stepId === 'character-info') {
           mobileNav.navigateMobileTab('card');
-        } else if (stepId === 'personas' || stepId === 'finish') {
+        } else if (stepId === 'personas' || stepId === 'connection' || stepId === 'finish') {
           mobileNav.navigateMobileTab('chat');
         } else if (stepId === 'prompts') {
           mobileNav.navigateMobileTab('prompts');
@@ -902,7 +902,7 @@ export function AppShell({
       } else if (stepId === 'character-info') {
         setRightOpen(true);
         setRightTab('selected');
-      } else if (stepId === 'personas') {
+      } else if (stepId === 'personas' || stepId === 'connection') {
         setTimelinesOpen(false);
         if (isOverlayDrawer) {
           closeDrawers();

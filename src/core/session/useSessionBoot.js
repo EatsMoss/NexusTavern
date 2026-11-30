@@ -323,11 +323,10 @@ export function useSessionBoot({
       if (cancelled || sessionBootCompletedRef.current) return undefined;
       sessionBootCompletedRef.current = true;
 
-      if (res?.onboardingDismissed) {
+      const serverOnboardingDismissed = Boolean(res?.onboardingDismissed);
+      if (serverOnboardingDismissed) {
         onboardingDismissedRef.current = true;
         writeCachedOnboardingDismissed(true);
-      } else if (onboardingDismissedRef.current) {
-        queueSessionPatch({ onboardingDismissed: true });
       }
 
       const localLastChat = readCachedLastChat();
@@ -397,8 +396,14 @@ export function useSessionBoot({
 
       return loader().then((bootCardsInfo) => {
         if (cancelled) return undefined;
-        if (bootCardsInfo?.isStarterLibrary && !onboardingDismissedRef.current) {
-          setWelcomeModalOpen(true);
+        if (bootCardsInfo?.isStarterLibrary) {
+          if (!serverOnboardingDismissed) {
+            onboardingDismissedRef.current = false;
+            writeCachedOnboardingDismissed(false);
+            setWelcomeModalOpen(true);
+          }
+        } else if (onboardingDismissedRef.current && !serverOnboardingDismissed) {
+          queueSessionPatch({ onboardingDismissed: true });
         }
         if (!bootCardsInfo?.count) {
           finishBootSplash();
@@ -560,6 +565,17 @@ export function useSessionBoot({
     }
   }, []);
 
+  const [onboardingSetupPending, setOnboardingSetupPending] = useState(false);
+
+  const beginOnboardingSetup = useCallback(() => {
+    setOnboardingSetupPending(true);
+  }, []);
+
+  const finishOnboardingSetup = useCallback(() => {
+    setOnboardingSetupPending(false);
+    markOnboardingDismissed();
+  }, [markOnboardingDismissed]);
+
   const openWelcomeModal = useCallback(() => {
     setWelcomeModalOpen(true);
   }, []);
@@ -571,6 +587,9 @@ export function useSessionBoot({
     finishBootSplash,
     welcomeModalOpen,
     openWelcomeModal,
+    onboardingSetupPending,
+    beginOnboardingSetup,
+    finishOnboardingSetup,
     markOnboardingDismissed,
     ensureSessionPromise,
     queueSessionPatch,
