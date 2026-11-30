@@ -198,9 +198,6 @@ function WelcomeTourSpotlightPortal({
           <Badge variant="tonal" size="sm" icon={activeTourStep.icon}>
             {activeTourStep.badgeLabel}
           </Badge>
-          <span className="bb-welcome-tour__progress">
-            {tourIdx + 1} / {WELCOME_TOUR_STEPS.length}
-          </span>
         </div>
 
         <div className="bb-welcome-tour__title">{activeTourStep.title}</div>
