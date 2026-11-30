@@ -312,7 +312,7 @@ export function StageBackdropSection({
                 value={config.bgPatternOpacity}
                 min={0}
                 max={100}
-                defaultValue={36}
+                defaultValue={8}
                 unit="%"
                 onChange={(bgPatternOpacity) => updateConfig({ bgPatternOpacity })}
               />
@@ -322,7 +322,7 @@ export function StageBackdropSection({
                 value={config.bgPatternScale}
                 min={50}
                 max={300}
-                defaultValue={150}
+                defaultValue={278}
                 unit="%"
                 onChange={(bgPatternScale) => updateConfig({ bgPatternScale })}
               />
@@ -602,7 +602,7 @@ export function StageBackdropSection({
             value={config.bgBlur}
             min={0}
             max={40}
-            defaultValue={0}
+            defaultValue={1}
             unit="px"
             onChange={(bgBlur) => updateConfig({ bgBlur })}
           />

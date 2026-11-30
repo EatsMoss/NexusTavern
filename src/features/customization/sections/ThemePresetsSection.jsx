@@ -15,6 +15,8 @@ export function ThemePresetsSection({ customization, onNotify }) {
   const {
     config,
     allPresets,
+    activeCustomPreset,
+    isActiveCustomPresetDirty,
     matchedCharacterPreset,
     onClearCharacterTheme,
     applyPreset,
@@ -27,6 +29,13 @@ export function ThemePresetsSection({ customization, onNotify }) {
   const [draftName, setDraftName] = useState('');
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const importInputRef = useRef(null);
+
+  const canUpdatePreset = Boolean(activeCustomPreset);
+
+  const handleUpdateCurrentPreset = async () => {
+    if (!activeCustomPreset) return;
+    await handleSavePreset(activeCustomPreset.name, activeCustomPreset.id);
+  };
 
   const handleConfirmModal = async () => {
     const clean = draftName.trim();
@@ -67,14 +76,30 @@ export function ThemePresetsSection({ customization, onNotify }) {
             <Button
               variant="b1"
               size="sm"
+              emphasis={isActiveCustomPresetDirty ? 'filled' : 'tonal'}
+              icon="check"
+              disabled={!canUpdatePreset}
+              title={
+                canUpdatePreset
+                  ? `Overwrite "${activeCustomPreset.name}" with current theme settings`
+                  : 'Built-in themes are read-only — use Save As to create a custom preset'
+              }
+              onClick={handleUpdateCurrentPreset}
+            >
+              Update
+            </Button>
+            <Button
+              variant="b1"
+              size="sm"
               emphasis="tonal"
               icon="plus"
+              title="Save current theme colors as a new custom preset"
               onClick={() => {
                 setDraftName('');
                 setModalMode({ type: 'create', preset: null });
               }}
             >
-              Save Preset
+              Save As
             </Button>
             <Button
               variant="b2"

@@ -31,6 +31,7 @@ export function ColorSchemeSection({
   const hasActivePortrait = Boolean(activePortraitUrl);
   const hasAnyBackdropImage =
     config.backdropMode === 'image' && Boolean(effectiveBackdropState?.imageFile);
+  const portraitSwatches = config.portraitPalette?.swatches || undefined;
   const sampledSourceKind = config.portraitPalette?.sourceKind || 'portrait';
   const showSampledSwatches =
     portraitSwatches?.length > 0 &&
@@ -52,7 +53,6 @@ export function ColorSchemeSection({
     paletteOverrides: null,
   });
 
-  const portraitSwatches = config.portraitPalette?.swatches || undefined;
   const activeOverrides = config.paletteOverrides || {};
 
   const handlePatchSlot = (slotKey, nextHex) => {
@@ -63,7 +63,6 @@ export function ColorSchemeSection({
       nextOverrides[slotKey] = nextHex;
     }
     updateConfig({
-      activePresetId: 'custom',
       paletteOverrides: Object.keys(nextOverrides).length > 0 ? nextOverrides : null,
     });
   };
@@ -97,7 +96,7 @@ export function ColorSchemeSection({
                 <ToggleGroup
                   size="sm"
                   value={config.themeMode}
-                  onChange={(themeMode) => updateConfig({ themeMode, activePresetId: 'custom' })}
+                  onChange={(themeMode) => updateConfig({ themeMode })}
                   options={[
                     { value: 'dark', icon: 'moon', label: 'Dark' },
                     { value: 'light', icon: 'sun', label: 'Light' },
@@ -116,9 +115,7 @@ export function ColorSchemeSection({
                 <ToggleGroup
                   size="sm"
                   value={config.colorScheme}
-                  onChange={(colorScheme) =>
-                    updateConfig({ colorScheme, activePresetId: 'custom' })
-                  }
+                  onChange={(colorScheme) => updateConfig({ colorScheme })}
                   options={[
                     { value: 'two-color', label: 'Two-Color' },
                     { value: 'monochrome', label: 'Monochrome' },
@@ -173,7 +170,7 @@ export function ColorSchemeSection({
                           type="button"
                           className="bb-cust-portrait-dot"
                           style={{ backgroundColor: hex }}
-                          onClick={() => updateConfig({ accentColor: hex, activePresetId: 'custom' })}
+                          onClick={() => updateConfig({ accentColor: hex })}
                         />
                       </Tooltip>
                     ))}
@@ -194,9 +191,7 @@ export function ColorSchemeSection({
                 value={config.primaryColor}
                 defaultValue="#6D6D83"
                 swatches={portraitSwatches}
-                onChange={(primaryColor) =>
-                  updateConfig({ primaryColor, activePresetId: 'custom' })
-                }
+                onChange={(primaryColor) => updateConfig({ primaryColor })}
               />
 
               {config.colorScheme === 'two-color' && (
@@ -206,9 +201,7 @@ export function ColorSchemeSection({
                   value={config.accentColor}
                   defaultValue="#6575B3"
                   swatches={portraitSwatches}
-                  onChange={(accentColor) =>
-                    updateConfig({ accentColor, activePresetId: 'custom' })
-                  }
+                  onChange={(accentColor) => updateConfig({ accentColor })}
                 />
               )}
             </SettingsCard>

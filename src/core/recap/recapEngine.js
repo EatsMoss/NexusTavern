@@ -12,7 +12,7 @@ import {
 } from '../regex/regexEngine.js';
 
 export const RECAP_CONFIG_SCHEMA_VERSION = 2;
-export const DEFAULT_KEEP_FULL_DEPTH = 4;
+export const DEFAULT_KEEP_FULL_DEPTH = 6;
 
 export const DEFAULT_OPENING_PROMPT = `[RESPONSE & RECAP PROTOCOL: Always write every reply in two consecutive blocks:
 1. <story>...</story> — Write the full immersive roleplay response matching {{user}}'s language, with natural grammar and properly adapted names/terms. Start your reply directly with <story> on the first line (older <story> blocks are stripped from context to save tokens).

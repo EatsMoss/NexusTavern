@@ -22,6 +22,60 @@ function isDemoAvatarId(id) {
   return /^(?:c\d+|c_\d+)$/.test(String(id || ''));
 }
 
+export const DEFAULT_STARTER_CARD_AVATARS = Object.freeze([
+  'Nexus High.png',
+  'Nexus Assistant.png',
+]);
+
+const STARTER_CARD_KEY_SET = new Set([
+  'nexus high.png',
+  'nexus high.json',
+  'nexus high',
+  'nexus assistant.png',
+  'nexus assistant.json',
+  'nexus assistant',
+]);
+
+export function isDefaultStarterCard(cardOrAvatar) {
+  if (!cardOrAvatar) return false;
+  if (typeof cardOrAvatar === 'string') {
+    return STARTER_CARD_KEY_SET.has(cardOrAvatar.trim().toLowerCase());
+  }
+  const avatarKey = String(cardOrAvatar.avatar || cardOrAvatar.id || '')
+    .trim()
+    .toLowerCase();
+  const nameKey = String(cardOrAvatar.name || '')
+    .trim()
+    .toLowerCase();
+  return STARTER_CARD_KEY_SET.has(avatarKey) || STARTER_CARD_KEY_SET.has(nameKey);
+}
+
+/**
+ * Returns `true` when the workspace library is either empty (0 cards) or contains
+ * only the built-in clean-launch starter cards (`Nexus High` / `Nexus Assistant`),
+ * with zero custom user personas or chat histories created yet.
+ */
+export function isStarterOnlyLibrary({ cards = [], personas = [] } = {}) {
+  const cardList = Array.isArray(cards) ? cards : [];
+  if (cardList.length > 2) return false;
+  const allStarterCards = cardList.every(
+    (card) => isDefaultStarterCard(card) && !(Number(card?.chatsCount) > 0),
+  );
+  if (!allStarterCards) return false;
+
+  const personaList = Array.isArray(personas) ? personas : [];
+  if (personaList.length > 1) return false;
+  if (personaList.length === 1) {
+    const onlyPersona = personaList[0];
+    const pAvatar = String(onlyPersona?.avatar || '').trim().toLowerCase();
+    const pDesc = String(onlyPersona?.description || '').trim();
+    if ((pAvatar && pAvatar !== 'user-default.png') || pDesc.length > 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Coordinates the startup boot pipeline, SplashScreen lifecycle, first-run
  * WelcomeModal onboarding state, UI layout persistence, and last-opened chat
@@ -343,11 +397,11 @@ export function useSessionBoot({
 
       return loader().then((bootCardsInfo) => {
         if (cancelled) return undefined;
+        if (bootCardsInfo?.isStarterLibrary && !onboardingDismissedRef.current) {
+          setWelcomeModalOpen(true);
+        }
         if (!bootCardsInfo?.count) {
           finishBootSplash();
-          if (!bootCardsInfo?.personasCount && !onboardingDismissedRef.current) {
-            setWelcomeModalOpen(true);
-          }
         } else {
           scheduleBootVisualStep(660, () => {
             setBootStage((prev) =>

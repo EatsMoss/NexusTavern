@@ -63,7 +63,7 @@ export function AmbientStageLightsExpander({
               value={config.ambientLightsIntensity}
               min={5}
               max={100}
-              defaultValue={34}
+              defaultValue={15}
               unit="%"
               disabled={lowGpu}
               onChange={(ambientLightsIntensity) => updateConfig({ ambientLightsIntensity })}
@@ -76,7 +76,7 @@ export function AmbientStageLightsExpander({
                 value={config.ambientLightsSpeed}
                 min={0}
                 max={100}
-                defaultValue={45}
+                defaultValue={54}
                 unit="%"
                 disabled={lowGpu}
                 onChange={(ambientLightsSpeed) => updateConfig({ ambientLightsSpeed })}
@@ -88,7 +88,7 @@ export function AmbientStageLightsExpander({
               value={config.ambientLightsScale}
               min={50}
               max={180}
-              defaultValue={100}
+              defaultValue={77}
               unit="%"
               disabled={lowGpu}
               onChange={(ambientLightsScale) => updateConfig({ ambientLightsScale })}

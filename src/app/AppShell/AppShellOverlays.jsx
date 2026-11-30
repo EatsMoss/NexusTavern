@@ -37,6 +37,7 @@ const LazyApiHubModal = lazy(() =>
 export function AppShellOverlays({
   viewMode,
   boot,
+  onFocusWelcomeTourStep,
   characterWs,
   chat,
   personasWs,
@@ -104,6 +105,7 @@ export function AppShellOverlays({
             open
             onClose={markOnboardingDismissed}
             onStartEmpty={markOnboardingDismissed}
+            onFocusTourStep={onFocusWelcomeTourStep}
             onCreatePersona={() => {
               markOnboardingDismissed();
               onOpenCreatePersonaModal();

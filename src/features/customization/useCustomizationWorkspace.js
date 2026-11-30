@@ -183,6 +183,40 @@ export function useCustomizationWorkspace({
     [config, activeCharacterAvatar, hydrated, availableBackgroundFileSet],
   );
 
+  const activeCustomPreset = useMemo(
+    () => customPresets.find((p) => p.id === config.activePresetId) || null,
+    [customPresets, config.activePresetId],
+  );
+
+  const isActiveCustomPresetDirty = useMemo(() => {
+    if (!activeCustomPreset) return false;
+    const normCurrent = normalizeThemePreset({
+      id: activeCustomPreset.id,
+      name: activeCustomPreset.name,
+      builtin: false,
+      themeMode: config.themeMode,
+      colorScheme: config.colorScheme,
+      primaryColor: config.primaryColor,
+      accentColor: config.accentColor,
+      paletteOverrides: config.paletteOverrides,
+      bgPatternId: config.bgPatternId,
+      chatText: config.chatText,
+      chatTextAuto: config.chatTextAuto,
+    });
+    const normSaved = normalizeThemePreset(activeCustomPreset);
+    return JSON.stringify(normCurrent) !== JSON.stringify(normSaved);
+  }, [
+    activeCustomPreset,
+    config.themeMode,
+    config.colorScheme,
+    config.primaryColor,
+    config.accentColor,
+    config.paletteOverrides,
+    config.bgPatternId,
+    config.chatText,
+    config.chatTextAuto,
+  ]);
+
   const applyPreset = useCallback(
     (preset) => {
       if (!preset) return;
@@ -609,6 +643,8 @@ export function useCustomizationWorkspace({
     hydrated,
     allPresets,
     customPresets,
+    activeCustomPreset,
+    isActiveCustomPresetDirty,
     backgrounds,
     uploadingBackgrounds,
     effectiveBackdropState,

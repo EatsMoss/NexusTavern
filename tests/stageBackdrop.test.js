@@ -125,8 +125,8 @@ test('stageBackdrop — framing, character bindings, DOM vars & GIF background s
     assert.equal(domVars.vars['--bb-bg-overlay-color'], '#3A4B7C');
     assert.equal(domVars.vars['--bb-bg-overlay-opacity'], '0.42');
     assert.equal(domVars.vars['--bb-bg-overlay-blend'], 'soft-light');
-    assert.equal(domVars.vars['--bb-bg-gradient-image'], 'none');
-    assert.equal(domVars.vars['--bb-bg-gradient-opacity'], '0');
+    assert.match(domVars.vars['--bb-bg-gradient-image'], /^linear-gradient\(180deg,/);
+    assert.equal(domVars.vars['--bb-bg-gradient-opacity'], '1');
     assert.equal(domVars.vars['--bb-screen-dim-opacity'], '0.28');
   });
 

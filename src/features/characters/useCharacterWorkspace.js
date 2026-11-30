@@ -34,6 +34,7 @@ import {
   isDemoCardId,
   applyCardChatSummaryPatch,
 } from '@core/cards/cardsApi.js';
+import { isStarterOnlyLibrary } from '@core/session/useSessionBoot.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
 import { useImageCropQueue } from '@ui/index.js';
 import { serializeCardEditableSnapshot } from './CharacterSheet/CharacterSheet.jsx';
@@ -197,6 +198,10 @@ export function useCharacterWorkspace({
       return {
         count: loadedChars.length,
         personasCount: loadedPersonas.length,
+        isStarterLibrary: isStarterOnlyLibrary({
+          cards: loadedChars,
+          personas: loadedPersonas,
+        }),
         selectedId: chosenBootCardId,
       };
     } catch (err) {

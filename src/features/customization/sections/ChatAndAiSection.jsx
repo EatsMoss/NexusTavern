@@ -470,7 +470,7 @@ export function ChatAndAiSection({
                     min={1}
                     max={10}
                     step={1}
-                    defaultValue={2}
+                    defaultValue={6}
                     onChange={(historyDepth) => patchCache({ historyDepth })}
                   />
                 )}

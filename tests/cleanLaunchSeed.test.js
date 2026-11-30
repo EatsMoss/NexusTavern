@@ -15,6 +15,7 @@ import {
 } from '../server/defaults/defaultCards.js';
 import { readCardFromPngBuffer } from '../server/services/pngCardCodec.js';
 import { resolveActivePresetFromList } from '../server/services/presetStore.js';
+import { isDefaultStarterCard, isStarterOnlyLibrary } from '@core/session/useSessionBoot.js';
 
 test('ensureCleanLaunchDefaults — clean first-run workspace seeding', async (t) => {
   await t.test('seeds default characters, presets, active RP preset & assistant binding on empty userDir', () => {
@@ -130,5 +131,58 @@ test('ensureCleanLaunchDefaults — clean first-run workspace seeding', async (t
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  await t.test('identifies starter-only library (Nexus High & Nexus Assistant) for first-run WelcomeModal trigger', () => {
+    assert.equal(isDefaultStarterCard('Nexus High.png'), true);
+    assert.equal(isDefaultStarterCard('Nexus Assistant.png'), true);
+    assert.equal(isDefaultStarterCard('CustomHero.png'), false);
+
+    // Empty library -> triggers welcome tour
+    assert.equal(isStarterOnlyLibrary({ cards: [], personas: [] }), true);
+
+    // Clean seeded launch with only Nexus High & Nexus Assistant and default user persona -> triggers welcome tour
+    assert.equal(
+      isStarterOnlyLibrary({
+        cards: [
+          { id: 'Nexus High.png', avatar: 'Nexus High.png', name: 'Nexus High', chatsCount: 0 },
+          {
+            id: 'Nexus Assistant.png',
+            avatar: 'Nexus Assistant.png',
+            name: 'Nexus Assistant',
+            chatsCount: 0,
+          },
+        ],
+        personas: [{ avatar: 'user-default.png', name: 'User', description: '' }],
+      }),
+      true,
+    );
+
+    // Once user has started a chat or added a custom card/persona -> no longer starter-only
+    assert.equal(
+      isStarterOnlyLibrary({
+        cards: [
+          { id: 'Nexus High.png', avatar: 'Nexus High.png', name: 'Nexus High', chatsCount: 1 },
+          {
+            id: 'Nexus Assistant.png',
+            avatar: 'Nexus Assistant.png',
+            name: 'Nexus Assistant',
+            chatsCount: 0,
+          },
+        ],
+        personas: [{ avatar: 'user-default.png', name: 'User', description: '' }],
+      }),
+      false,
+    );
+    assert.equal(
+      isStarterOnlyLibrary({
+        cards: [
+          { id: 'Nexus High.png', avatar: 'Nexus High.png', name: 'Nexus High', chatsCount: 0 },
+          { id: 'Aura.png', avatar: 'Aura.png', name: 'Aura', chatsCount: 0 },
+        ],
+        personas: [],
+      }),
+      false,
+    );
   });
 });

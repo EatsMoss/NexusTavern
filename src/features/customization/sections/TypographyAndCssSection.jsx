@@ -137,7 +137,7 @@ export function TypographyAndCssSection({
               value={config.fontScale}
               min={75}
               max={135}
-              defaultValue={100}
+              defaultValue={110}
               unit="%"
               onChange={(fontScale) => updateConfig({ fontScale })}
             />

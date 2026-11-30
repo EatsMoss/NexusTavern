@@ -114,6 +114,7 @@ export default [
           ignoreRestSiblings: true,
         },
       ],
+      'no-use-before-define': ['error', { functions: false, classes: true, variables: false }],
       'no-empty': ['error', { allowEmptyCatch: true }],
       'no-constant-condition': ['error', { checkLoops: false }],
       'no-control-regex': 'off',

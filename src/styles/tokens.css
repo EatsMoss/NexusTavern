@@ -80,11 +80,11 @@
   --bb-shader-pearl-c: #92a0d6;
   --bb-shader-vignette: #131317;
 
-  --bb-ambient-enabled: 1;
-  --bb-ambient-style: aura;
-  --bb-ambient-intensity: 0.34;
-  --bb-ambient-speed: 0.45;
-  --bb-ambient-scale: 1;
+  --bb-ambient-enabled: 0;
+  --bb-ambient-style: fireflies;
+  --bb-ambient-intensity: 0.15;
+  --bb-ambient-speed: 0.54;
+  --bb-ambient-scale: 0.77;
   --bb-ambient-base: var(--md-sys-color-background);
   --bb-ambient-color-a: var(--md-sys-color-primary);
   --bb-ambient-color-b: var(--md-sys-color-secondary);
@@ -291,7 +291,7 @@
   --bb-font-heading: 'PT Serif', Georgia, 'Times New Roman', serif;
   --bb-font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --bb-font-mono: 'LXGW WenKai Mono TC', 'JetBrains Mono', 'Consolas', monospace;
-  --bb-font-scale: 1;
+  --bb-font-scale: 1.1;
 
   /* Six type steps — every component reads one of these, never a raw px */
   --bb-display-size: calc(24px * var(--bb-font-scale));
@@ -334,7 +334,7 @@
      composer and top bar width. Any surface that must align with the chat
      (e.g. the expanded character sheet) reads these instead of hard-coding px. */
   --bb-chat-column-gutter: 18px;
-  --bb-chat-column-max: 784px;
+  --bb-chat-column-max: 750px;
   --bb-chat-column-width: calc(100% - var(--bb-chat-column-gutter) * 2);
   --bb-msg-avatar-sticky-top: 24px;
 

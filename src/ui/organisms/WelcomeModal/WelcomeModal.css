@@ -1,6 +1,6 @@
 /* ==========================================================================
-   NEXUSTAVERN UI — WELCOME QUICK-START MODAL (UNIFIED M3 TONAL DESIGN)
-   Shown on clean/empty launches to create a Persona or run Full ST Import.
+   NEXUSTAVERN UI — WELCOME QUICK-START MODAL & M3 SPOTLIGHT TOUR
+   Shown on clean/starter launches for interactive onboarding & ST migration.
    ========================================================================== */
 
 .bb-welcome-modal {
@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 14px;
+  padding: 13px 15px;
   border-radius: 12px;
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
@@ -22,13 +22,13 @@
 .bb-welcome-modal__hero-copy {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
 .bb-welcome-modal__hero-title {
   font-family: var(--bb-font-heading);
-  font-size: calc(14.5px * var(--bb-font-scale, 1));
+  font-size: calc(15px * var(--bb-font-scale, 1));
   font-weight: 700;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }
@@ -36,9 +36,61 @@
 .bb-welcome-modal__hero-sub {
   margin: 0;
   font-family: var(--bb-font-body);
-  font-size: calc(12px * var(--bb-font-scale, 1));
-  line-height: 1.42;
+  font-size: calc(12.2px * var(--bb-font-scale, 1));
+  line-height: 1.45;
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
+}
+
+.bb-welcome-modal__tour-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bb-welcome-modal__step-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-lowest));
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+  font-family: var(--bb-font-body);
+  font-size: calc(11.8px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+
+.bb-welcome-modal__step-pill:hover {
+  background: var(--bb-list-card-hover-bg, var(--md-sys-color-surface-container));
+  border-color: var(--md-sys-color-primary);
+}
+
+.bb-welcome-modal__step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-family: var(--bb-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.bb-welcome-modal__step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bb-welcome-modal .bb-module-nav-card__subtitle {
@@ -59,15 +111,148 @@
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+  flex-wrap: wrap;
 }
 
 .bb-welcome-modal__footer-row--end {
   justify-content: flex-end;
 }
 
+.bb-welcome-modal__footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ==========================================================================
+   INTERACTIVE M3 SPOTLIGHT TOUR OVERLAY & COACHMARK CARD
+   ========================================================================== */
+
+.bb-welcome-tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 3200;
+  pointer-events: auto;
+}
+
+.bb-welcome-tour__backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 7, 12, 0.64);
+}
+
+.bb-welcome-tour__spotlight {
+  position: fixed;
+  border-radius: var(--md-sys-shape-corner-md, 14px);
+  border: 2px solid var(--md-sys-color-primary);
+  box-shadow:
+    0 0 0 9999px rgba(8, 7, 12, 0.66),
+    0 0 0 5px color-mix(in srgb, var(--md-sys-color-primary) 26%, transparent),
+    0 12px 32px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  transition:
+    top 220ms cubic-bezier(0.2, 0, 0, 1),
+    left 220ms cubic-bezier(0.2, 0, 0, 1),
+    width 220ms cubic-bezier(0.2, 0, 0, 1),
+    height 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-theme='light'] .bb-welcome-tour__spotlight {
+  box-shadow:
+    0 0 0 9999px rgba(20, 18, 28, 0.44),
+    0 0 0 5px color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent),
+    0 10px 26px rgba(20, 18, 28, 0.24);
+}
+
+.bb-welcome-tour__card {
+  position: fixed;
+  z-index: 3202;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--md-sys-shape-corner-md, 16px);
+  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  background: var(--md-sys-color-background);
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+  box-shadow: var(--md-sys-elevation-5, 0 18px 44px rgba(0, 0, 0, 0.62));
+  box-sizing: border-box;
+  transition:
+    top 220ms cubic-bezier(0.2, 0, 0, 1),
+    left 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.bb-welcome-tour__card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bb-welcome-tour__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bb-welcome-tour__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+  transition:
+    width 160ms ease,
+    background-color 160ms ease;
+}
+
+.bb-welcome-tour__dot.is-done {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 56%, transparent);
+}
+
+.bb-welcome-tour__dot.is-active {
+  width: 18px;
+  background: var(--md-sys-color-primary);
+}
+
+.bb-welcome-tour__title {
+  font-family: var(--bb-font-heading);
+  font-size: calc(15.5px * var(--bb-font-scale, 1));
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-welcome-tour__desc {
+  margin: 0;
+  font-family: var(--bb-font-body);
+  font-size: calc(12.4px * var(--bb-font-scale, 1));
+  line-height: 1.48;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
+}
+
+.bb-welcome-tour__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+}
+
+.bb-welcome-tour__nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (max-width: 640px) {
   .bb-welcome-modal__hero {
     align-items: flex-start;
     padding: 12px;
+  }
+
+  .bb-welcome-modal__tour-preview {
+    grid-template-columns: 1fr;
   }
 }

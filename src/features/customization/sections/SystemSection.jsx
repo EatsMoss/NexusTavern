@@ -76,6 +76,10 @@ export function SystemSection({
   const patchSys = (patch) => updateConfig({ system: patch });
   const patchAi = (patch) => updateConfig({ chatAndAi: patch });
   const show = (key) => !visibleKeys || visibleKeys.has(key);
+  const tunnelActive = Boolean(serverStatus?.tunnel?.active);
+  const isHostPc = serverStatus ? Boolean(serverStatus.isLocalHost) : true;
+  const lanList = Array.isArray(serverStatus?.lanAddresses) ? serverStatus.lanAddresses : [];
+
   const showAnyNetwork = show('sys-network') || (isHostPc && show('sys-auto-browser'));
   const showAnyPerformance =
     show('sys-low-gpu') ||
@@ -88,10 +92,6 @@ export function SystemSection({
   const [importingBackup, setImportingBackup] = useState(false);
   const [confirmResetMode, setConfirmResetMode] = useState(null); // null | 'appearance' | 'all'
   const backupInputRef = useRef(null);
-
-  const tunnelActive = Boolean(serverStatus?.tunnel?.active);
-  const isHostPc = serverStatus ? Boolean(serverStatus.isLocalHost) : true;
-  const lanList = Array.isArray(serverStatus?.lanAddresses) ? serverStatus.lanAddresses : [];
 
   const handleCopyUrl = async (url, label = 'URL') => {
     if (!url) return;

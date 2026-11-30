@@ -294,6 +294,36 @@ export const BUILTIN_THEME_PRESETS = [
     },
   },
   {
+    id: 'corrupted-purple',
+    name: 'Corrupted Purple',
+    builtin: true,
+    themeMode: 'dark',
+    colorScheme: 'two-color',
+    primaryColor: '#5B5778',
+    accentColor: '#9F64B8',
+    bgPatternId: 'royal-crest',
+    chatText: {
+      text: '#A59DC3',
+      quote: '#ECE3EE',
+      apostrophe: '#5F5C7C',
+      italic: '#E29898',
+      bold: '#F5E6E6',
+      code: { text: '#EB6565', bg: '#140A0A', bgAlpha: 0 },
+      codeBlock: { text: '#C8AEAE', bg: '#0D0606', bgAlpha: 1 },
+      details: { text: '#C9C8D6', bg: '#0E0D13', bgAlpha: 0.88 },
+    },
+    chatTextAuto: {
+      text: false,
+      quote: false,
+      apostrophe: false,
+      italic: true,
+      bold: true,
+      code: true,
+      codeBlock: true,
+      details: false,
+    },
+  },
+  {
     id: 'rose-quartz',
     name: 'Rose Quartz',
     builtin: true,
@@ -342,53 +372,53 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   chatTextAuto: { ...DEFAULT_INDIGO_PRESET.chatTextAuto },
 
   // Chat Reading Column & Message Surface Feel
-  chatColumnMaxWidth: 784, // 620..1240 px
-  mesBgOpacity: 84, // 0..100 %
+  chatColumnMaxWidth: 750, // 620..1240 px
+  mesBgOpacity: 100, // 0..100 %
   mesBackdropBlur: 0, // 0..32 px
   chatEdgeFade: true,
 
   // Last Message Pearlescent Shader
-  shaderStyle: 'nacre', // 'nacre' | 'caustics' | 'off'
-  shaderIntensity: 38, // 15..100 %
+  shaderStyle: 'caustics', // 'nacre' | 'caustics' | 'off'
+  shaderIntensity: 15, // 15..100 %
   shaderTintAuto: true,
   shaderTintColor: '#6575B3',
 
   // Side Tomes & Stage Backdrop
   idleFade: false,
   tomeIdleOpacity: 55, // 20..100 %
-  tomeSurfaceOpacity: 92, // 45..100 %
+  tomeSurfaceOpacity: 67, // 45..100 %
   tomeCardOpacity: 100, // 0..100 %
   tomeBackdropBlur: 0, // 0..32 px
   backdropMode: 'solid', // 'solid' | 'jrpg-pattern' | 'image'
   bgSolidColorAuto: true,
   bgSolidColor: '#111115',
   bgPatternId: 'astral-stars',
-  bgPatternOpacity: 36, // 0..100 %
-  bgPatternScale: 150, // 50..300 %
+  bgPatternOpacity: 8, // 0..100 %
+  bgPatternScale: 278, // 50..300 %
   bgImageFile: '',
   bgFramingMap: {}, // { [fileName]: { fit, zoom, posX, posY } }
   bgCharacterBindings: {}, // { [characterAvatar]: fileName }
   bgGifAnimated: true,
-  bgBlur: 0, // 0..40 px
-  bgOverlayColorAuto: true,
-  bgOverlayColor: '#111115',
+  bgBlur: 1, // 0..40 px
+  bgOverlayColorAuto: false,
+  bgOverlayColor: '#6A6A8F',
   bgOverlayOpacity: 0, // 0..100 %
-  bgOverlayBlendMode: 'normal',
+  bgOverlayBlendMode: 'multiply',
   bgGradient: normalizeBackdropGradient(DEFAULT_BACKDROP_GRADIENT),
   screenDimOpacity: 0, // 0..90 %
 
   // Ambient Stage Lights (Atmospheric Background Glow)
-  ambientLightsEnabled: true,
-  ambientLightsStyle: 'aura', // 'aura' | 'bokeh' | 'fireflies'
-  ambientLightsIntensity: 34, // 5..100 %
-  ambientLightsSpeed: 45, // 0..100 %
-  ambientLightsScale: 100, // 50..180 %
+  ambientLightsEnabled: false,
+  ambientLightsStyle: 'fireflies', // 'aura' | 'bokeh' | 'fireflies'
+  ambientLightsIntensity: 15, // 5..100 %
+  ambientLightsSpeed: 54, // 0..100 %
+  ambientLightsScale: 77, // 50..180 %
   ambientLightsColorAuto: true,
   ambientLightsColorA: '#6575B3',
   ambientLightsColorB: '#6D6D83',
 
   // Typography & Scale
-  fontScale: 100, // 75..135 %
+  fontScale: 110, // 75..135 %
   fontHeading: 'PT Serif',
   fontBody: 'Inter',
   fontMono: 'LXGW WenKai Mono TC',
@@ -397,7 +427,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   reducedMotion: false,
 
   // User Custom CSS
-  customCssEnabled: true,
+  customCssEnabled: false,
   customCss: '',
 
   // II. Chat, Formatting & AI Context Settings
@@ -446,13 +476,13 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
       enabled: true,
       cacheSystemPrompt: true,
       cacheHistoryAtDepth: true,
-      historyDepth: 2, // 1..10 messages from tail
+      historyDepth: 6, // 1..10 messages from tail
       ttl: '5m', // '5m' | '1h'
       enableOnProxies: true,
     },
 
     // Audio Notification
-    playCompletionSound: false,
+    playCompletionSound: true,
     soundOnlyWhenUnfocused: true,
   },
 

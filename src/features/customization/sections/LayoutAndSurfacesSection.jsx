@@ -39,7 +39,7 @@ export function LayoutAndSurfacesSection({
               value={config.chatColumnMaxWidth}
               min={620}
               max={1280}
-              defaultValue={784}
+              defaultValue={750}
               unit="px"
               onChange={(chatColumnMaxWidth) => updateConfig({ chatColumnMaxWidth })}
             />
@@ -54,7 +54,7 @@ export function LayoutAndSurfacesSection({
                 value={config.mesBgOpacity}
                 min={0}
                 max={100}
-                defaultValue={84}
+                defaultValue={100}
                 unit="%"
                 onChange={(mesBgOpacity) => updateConfig({ mesBgOpacity })}
               />
@@ -94,7 +94,7 @@ export function LayoutAndSurfacesSection({
             value={config.tomeSurfaceOpacity}
             min={45}
             max={100}
-            defaultValue={92}
+            defaultValue={67}
             unit="%"
             onChange={(tomeSurfaceOpacity) => updateConfig({ tomeSurfaceOpacity })}
           />
@@ -174,7 +174,7 @@ export function LayoutAndSurfacesSection({
                   : 'Iridescent WebGL glow behind the latest AI reply'
               }
               checked={config.shaderStyle !== 'off'}
-              onToggle={(on) => updateConfig({ shaderStyle: on ? 'nacre' : 'off' })}
+              onToggle={(on) => updateConfig({ shaderStyle: on ? 'caustics' : 'off' })}
               defaultOpen={config.shaderStyle !== 'off'}
               forceOpen={forceOpen}
             >
@@ -184,7 +184,7 @@ export function LayoutAndSurfacesSection({
                 control={
                   <ToggleGroup
                     size="sm"
-                    value={config.shaderStyle === 'off' ? 'nacre' : config.shaderStyle}
+                    value={config.shaderStyle === 'off' ? 'caustics' : config.shaderStyle}
                     onChange={(shaderStyle) => updateConfig({ shaderStyle })}
                     options={[
                       { value: 'nacre', label: 'Pearl Nacre' },
@@ -201,7 +201,7 @@ export function LayoutAndSurfacesSection({
                     value={config.shaderIntensity}
                     min={15}
                     max={100}
-                    defaultValue={38}
+                    defaultValue={15}
                     unit="%"
                     disabled={lowGpu}
                     onChange={(shaderIntensity) => updateConfig({ shaderIntensity })}

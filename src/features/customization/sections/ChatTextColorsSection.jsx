@@ -97,7 +97,7 @@ export function ChatTextColorsSection({
     CHAT_TEXT_CARDS.forEach((c) => {
       nextAuto[c.key] = true;
     });
-    updateConfig({ chatTextAuto: nextAuto, activePresetId: 'custom' });
+    updateConfig({ chatTextAuto: nextAuto });
   };
 
   return (
@@ -130,7 +130,6 @@ export function ChatTextColorsSection({
             if (nextAuto) {
               updateConfig({
                 chatTextAuto: { [card.key]: true },
-                activePresetId: 'custom',
               });
             } else {
               const seedVal = isPair
@@ -139,7 +138,6 @@ export function ChatTextColorsSection({
               updateConfig({
                 chatTextAuto: { [card.key]: false },
                 chatText: { [card.key]: seedVal },
-                activePresetId: 'custom',
               });
             }
           };
@@ -163,7 +161,6 @@ export function ChatTextColorsSection({
                   updateConfig({
                     chatTextAuto: { [card.key]: false },
                     chatText: { [card.key]: hex },
-                    activePresetId: 'custom',
                   })
                 }
               >
@@ -195,7 +192,6 @@ export function ChatTextColorsSection({
                   chatText: {
                     [card.key]: { ...effectiveChatText[card.key], text },
                   },
-                  activePresetId: 'custom',
                 })
               }
               onBgChange={(bg) =>
@@ -204,7 +200,6 @@ export function ChatTextColorsSection({
                   chatText: {
                     [card.key]: { ...effectiveChatText[card.key], bg },
                   },
-                  activePresetId: 'custom',
                 })
               }
               onBgOpacityChange={(pct) =>
@@ -216,7 +211,6 @@ export function ChatTextColorsSection({
                       bgAlpha: Number((pct / 100).toFixed(2)),
                     },
                   },
-                  activePresetId: 'custom',
                 })
               }
             >

@@ -34,16 +34,17 @@ export const BACKDROP_BLEND_MODE_OPTIONS = Object.freeze([
 export const BACKDROP_GRADIENT_SHAPES = Object.freeze(['linear', 'radial']);
 
 export const DEFAULT_BACKDROP_GRADIENT_STOPS = Object.freeze([
-  Object.freeze({ id: 'stop-0', color: '#111115', opacity: 0, position: 35 }),
-  Object.freeze({ id: 'stop-1', color: '#111115', opacity: 92, position: 100 }),
+  Object.freeze({ id: 'stop-mx1wpem7-2', color: '#171313', opacity: 100, position: 39 }),
+  Object.freeze({ id: 'stop-mx1wh7b5-2', color: '#1A1A1F', opacity: 50, position: 60.8 }),
+  Object.freeze({ id: 'stop-1', color: '#1A1A1F', opacity: 100, position: 77.3 }),
 ]);
 
 export const DEFAULT_BACKDROP_GRADIENT = Object.freeze({
-  enabled: false,
+  enabled: true,
   shape: 'linear',
   angle: 180,
-  spread: 0,
-  opacity: 85,
+  spread: -25,
+  opacity: 100,
   blendMode: 'normal',
   stops: DEFAULT_BACKDROP_GRADIENT_STOPS,
 });

@@ -46,6 +46,7 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     assert.ok(BUILTIN_THEME_PRESETS.some((p) => p.id === 'bronze-tome'));
     assert.ok(BUILTIN_THEME_PRESETS.some((p) => p.id === 'crimson-eclipse'));
     assert.ok(BUILTIN_THEME_PRESETS.some((p) => p.id === 'abyssal-void'));
+    assert.ok(BUILTIN_THEME_PRESETS.some((p) => p.id === 'corrupted-purple'));
   });
 
   await t.test('derives full Dark & Light M3 + 8-slot RP chat typography palettes automatically', () => {
@@ -222,11 +223,11 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
 
   await t.test('normalizes Ambient Stage Lights config and derives M3 Auto & Custom dual colors', () => {
     const defCfg = normalizeCustomizationConfig({});
-    assert.equal(defCfg.ambientLightsEnabled, true);
-    assert.equal(defCfg.ambientLightsStyle, 'aura');
-    assert.equal(defCfg.ambientLightsIntensity, 34);
-    assert.equal(defCfg.ambientLightsSpeed, 45);
-    assert.equal(defCfg.ambientLightsScale, 100);
+    assert.equal(defCfg.ambientLightsEnabled, false);
+    assert.equal(defCfg.ambientLightsStyle, 'fireflies');
+    assert.equal(defCfg.ambientLightsIntensity, 15);
+    assert.equal(defCfg.ambientLightsSpeed, 54);
+    assert.equal(defCfg.ambientLightsScale, 77);
     assert.equal(defCfg.ambientLightsColorAuto, true);
 
     const clampedCfg = normalizeCustomizationConfig({

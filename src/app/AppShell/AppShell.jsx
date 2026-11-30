@@ -881,6 +881,56 @@ export function AppShell({
       onOpenQrModal: () => setQrModalOpen(true),
     });
 
+  const handleFocusWelcomeTourStep = useCallback(
+    (stepId) => {
+      if (isCompactLayout) {
+        if (stepId === 'characters') {
+          mobileNav.navigateMobileTab('characters');
+        } else if (stepId === 'character-info') {
+          mobileNav.navigateMobileTab('card');
+        } else if (stepId === 'personas' || stepId === 'finish') {
+          mobileNav.navigateMobileTab('chat');
+        } else if (stepId === 'prompts') {
+          mobileNav.navigateMobileTab('prompts');
+        }
+        return;
+      }
+
+      if (stepId === 'characters') {
+        setLeftOpen(true);
+        setLeftTab('characters');
+      } else if (stepId === 'character-info') {
+        setRightOpen(true);
+        setRightTab('selected');
+      } else if (stepId === 'personas') {
+        setTimelinesOpen(false);
+        if (isOverlayDrawer) {
+          closeDrawers();
+        }
+      } else if (stepId === 'prompts') {
+        setRightOpen(true);
+        setRightTab('aiconfig');
+        setAiSubTab('prompts');
+      } else if (stepId === 'finish') {
+        if (isOverlayDrawer) {
+          closeDrawers();
+        }
+      }
+    },
+    [
+      isCompactLayout,
+      isOverlayDrawer,
+      mobileNav,
+      setLeftOpen,
+      setLeftTab,
+      setRightOpen,
+      setRightTab,
+      setAiSubTab,
+      setTimelinesOpen,
+      closeDrawers,
+    ],
+  );
+
   const overlaysContent = (
     <>
       {viewMode !== 'sandbox' && (
@@ -889,6 +939,7 @@ export function AppShell({
       <AppShellOverlays
         viewMode={viewMode}
         boot={boot}
+        onFocusWelcomeTourStep={handleFocusWelcomeTourStep}
         characterWs={characterWs}
         chat={chat}
         personasWs={personasWs}
