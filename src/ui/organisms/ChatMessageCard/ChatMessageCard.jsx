@@ -17,6 +17,12 @@ import { ModelIcon } from '../../atoms/ModelIcon/ModelIcon.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { MessageDecorator } from '../../molecules/MessageDecorator/MessageDecorator.jsx';
+import { shouldSubmitMessageEditOnKeyDown } from '@core/chats/messageMultiSelectMath.js';
+import {
+  getCustomizationRuntimeSnapshot,
+  subscribeCustomizationRuntime,
+} from '@core/customization/customizationRuntimeStore.js';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { replaceRecapBlockInRawText } from '@core/messages/messageDecorator.js';
 import { AttachmentLightbox } from '../../molecules/AttachmentPreview/AttachmentPreview.jsx';
 import {
@@ -118,7 +124,16 @@ function ChatMessageCardInner({
   onToggleMultiSelect,
   onInspectPortrait,
   recapCompressDepth = null,
+  submitShortcutMode = null,
 }) {
+  const { isMobile } = useViewport();
+  const globalEnterMode = useSyncExternalStore(
+    subscribeCustomizationRuntime,
+    () => getCustomizationRuntimeSnapshot()?.chatAndAi?.enterToSend || 'enter',
+    () => 'enter',
+  );
+  const resolvedSubmitMode = submitShortcutMode || globalEnterMode || 'enter';
+
   const [isEditing, setIsEditing] = useState(false);
   const [draftText, setDraftText] = useState(message?.text || '');
   const [draftReasoning, setDraftReasoning] = useState(message?.reasoning || '');
@@ -385,6 +400,58 @@ function ChatMessageCardInner({
     return curSave(curMsg.index, updatedRawText, false, curMsg.reasoning || '');
   }, []);
 
+  const handleCancelEdit = useCallback(() => {
+    setDraftText(message?.text || '');
+    setDraftReasoning(message?.reasoning || '');
+    setIsEditing(false);
+  }, [message?.text, message?.reasoning]);
+
+  const handleCommitEdit = useCallback(
+    async (asNewSwipe = false) => {
+      if (onSaveEdit && message) {
+        const ok = await onSaveEdit(message.index, draftText, asNewSwipe, draftReasoning);
+        if (ok === false) return;
+      }
+      setIsEditing(false);
+    },
+    [onSaveEdit, message, draftText, draftReasoning],
+  );
+
+  const handleEditKeyDown = useCallback(
+    (e) => {
+      if (!isEditing) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleCancelEdit();
+        return;
+      }
+      if (
+        shouldSubmitMessageEditOnKeyDown(e, resolvedSubmitMode, {
+          isMobile,
+        })
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleCommitEdit(false);
+      }
+    },
+    [isEditing, handleCancelEdit, resolvedSubmitMode, isMobile, handleCommitEdit],
+  );
+
+  useEffect(() => {
+    if (!isEditing) return undefined;
+    const onWinKeyDown = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (document.querySelector('.bb-modal-backdrop')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      handleCancelEdit();
+    };
+    window.addEventListener('keydown', onWinKeyDown);
+    return () => window.removeEventListener('keydown', onWinKeyDown);
+  }, [isEditing, handleCancelEdit]);
+
   if (!message) return null;
 
   const isUser = Boolean(message.isUser);
@@ -529,14 +596,6 @@ function ChatMessageCardInner({
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 1400);
-  };
-
-  const handleCommitEdit = async (asNewSwipe = false) => {
-    if (onSaveEdit) {
-      const ok = await onSaveEdit(message.index, draftText, asNewSwipe, draftReasoning);
-      if (ok === false) return;
-    }
-    setIsEditing(false);
   };
 
   const mobileSheetMetaSubtitle = [
@@ -962,11 +1021,15 @@ function ChatMessageCardInner({
         </header>
 
         {isEditing ? (
-          <div className="bb-chat-msg-card__editor">
+          <div
+            className="bb-chat-msg-card__editor"
+            onKeyDown={handleEditKeyDown}
+          >
             <MarkdownEditor
               label={`Delta Edit Message #${msgNum}`}
               value={draftText}
               onChange={setDraftText}
+              onKeyDown={handleEditKeyDown}
               autoFocusEnd
             />
             {(!isUser || draftReasoning) && (
@@ -974,6 +1037,7 @@ function ChatMessageCardInner({
                 label="Chain of Thought / Reasoning (optional)"
                 value={draftReasoning}
                 onChange={(e) => setDraftReasoning(e.target.value)}
+                onKeyDown={handleEditKeyDown}
                 placeholder="Optional thinking process..."
               />
             )}
@@ -982,7 +1046,8 @@ function ChatMessageCardInner({
                 variant="b1"
                 size="sm"
                 icon="close"
-                onClick={() => setIsEditing(false)}
+                title="Cancel editing (Esc)"
+                onClick={handleCancelEdit}
               >
                 Cancel
               </Button>
@@ -1002,6 +1067,13 @@ function ChatMessageCardInner({
                   size="sm"
                   emphasis="filled"
                   icon="check"
+                  title={
+                    resolvedSubmitMode === 'ctrl-enter'
+                      ? 'Save changes (Ctrl+Enter)'
+                      : resolvedSubmitMode === 'enter'
+                        ? 'Save changes (Enter)'
+                        : 'Save changes'
+                  }
                   onClick={() => handleCommitEdit(false)}
                 >
                   Save Delta
@@ -1405,6 +1477,7 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.multiSelectActive === next.multiSelectActive &&
     prev.multiSelected === next.multiSelected &&
     prev.recapCompressDepth === next.recapCompressDepth &&
+    prev.submitShortcutMode === next.submitShortcutMode &&
     prev.onSwipe === next.onSwipe &&
     prev.onGenerateSwipe === next.onGenerateSwipe &&
     prev.onContinue === next.onContinue &&

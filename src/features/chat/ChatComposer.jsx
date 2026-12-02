@@ -58,6 +58,8 @@ export const ChatComposer = memo(
       loadingChat = false,
       characterName = 'Character',
       isMobile = false,
+      enterModeOverride: controlledEnterModeOverride,
+      onToggleEnterMode,
       emojiOpen = false,
       emojiBtnRef,
       onToggleEmoji,
@@ -135,8 +137,12 @@ export const ChatComposer = memo(
       getComposerPrefsSnapshot,
     );
     const [globalEnterMode, restoreDraftFlag] = prefsKey.split('|');
-    const [localEnterOverride, setLocalEnterOverride] = useState(null);
-    const effectiveEnterMode = localEnterOverride || globalEnterMode || 'enter';
+    const [uncontrolledEnterOverride, setUncontrolledEnterOverride] = useState(null);
+    const effectiveEnterOverride =
+      controlledEnterModeOverride !== undefined
+        ? controlledEnterModeOverride
+        : uncontrolledEnterOverride;
+    const effectiveEnterMode = effectiveEnterOverride || globalEnterMode || 'enter';
     const enterToSend = effectiveEnterMode === 'enter';
     const restoreUnsavedDraft = restoreDraftFlag === '1';
 
@@ -176,7 +182,7 @@ export const ChatComposer = memo(
     }, [draftMsg, restoreUnsavedDraft]);
 
     useEffect(() => {
-      setLocalEnterOverride(null);
+      setUncontrolledEnterOverride(null);
     }, [globalEnterMode]);
 
     const syncTextareaHeight = useCallback(() => {
@@ -377,11 +383,15 @@ export const ChatComposer = memo(
     };
 
     const handleToggleEnterToSend = useCallback(() => {
-      setLocalEnterOverride((prev) => {
+      if (typeof onToggleEnterMode === 'function') {
+        onToggleEnterMode();
+        return;
+      }
+      setUncontrolledEnterOverride((prev) => {
         const cur = prev || globalEnterMode || 'enter';
         return cur === 'enter' ? 'ctrl-enter' : 'enter';
       });
-    }, [globalEnterMode]);
+    }, [globalEnterMode, onToggleEnterMode]);
 
     const dispatchSubmit = useCallback(async () => {
       if (!hasActiveCharacter || isGenerating || switchingCharacter || loadingChat) return;

@@ -43,6 +43,10 @@ import {
 } from '@core/chats/chatScrollPaginationMath.js';
 import { postClientConsoleLog } from '@core/system/consoleApi.js';
 import {
+  computeAvalancheSelectionFrom,
+  toggleAvalancheSelection,
+} from '@core/chats/messageMultiSelectMath.js';
+import {
   getCustomizationRuntimeSnapshot,
   subscribeCustomizationRuntime,
 } from '@core/customization/customizationRuntimeStore.js';
@@ -75,7 +79,8 @@ function getCharacterEnterPrefsSnapshot() {
   const portraitMode = ai?.characterEnterPortraitMode === 'fast' ? 'fast' : 'full';
   const branchNotify = ai?.characterEnterBranchNotify !== false ? '1' : '0';
   const branchStyle = ai?.characterEnterBranchStyle === 'compact' ? 'compact' : 'map';
-  return `${enabled}|${portraitMode}|${branchNotify}|${branchStyle}`;
+  const enterToSend = ai?.enterToSend || 'enter';
+  return `${enabled}|${portraitMode}|${branchNotify}|${branchStyle}|${enterToSend}`;
 }
 
 export function ChatViewport({
@@ -197,7 +202,19 @@ export function ChatViewport({
     enterPortraitModePref,
     enterBranchNotifyFlag,
     enterBranchStylePref,
+    globalEnterToSendMode,
   ] = enterPrefsRaw.split('|');
+  const [composerEnterOverride, setComposerEnterOverride] = useState(null);
+  useEffect(() => {
+    setComposerEnterOverride(null);
+  }, [globalEnterToSendMode]);
+  const effectiveEnterMode = composerEnterOverride || globalEnterToSendMode || 'enter';
+  const handleToggleComposerEnterMode = useCallback(() => {
+    setComposerEnterOverride((prev) => {
+      const cur = prev || globalEnterToSendMode || 'enter';
+      return cur === 'enter' ? 'ctrl-enter' : 'enter';
+    });
+  }, [globalEnterToSendMode]);
   const enterAnimationsEnabled = enterAnimsEnabledFlag === '1';
   const enterBranchNotifyEnabled =
     enterAnimationsEnabled && enterBranchNotifyFlag === '1';
@@ -245,10 +262,6 @@ export function ChatViewport({
   const prevLoggedChatKeyRef = useRef('');
   const [msgMultiSelectActive, setMsgMultiSelectActive] = useState(false);
   const [selectedMsgIndices, setSelectedMsgIndices] = useState([]);
-  const [lastMsgSelectClick, setLastMsgSelectClick] = useState({
-    index: null,
-    selected: true,
-  });
   const [msgDeleteConfirm, setMsgDeleteConfirm] = useState(null); // number[] | null
   const [deletingMsgs, setDeletingMsgs] = useState(false);
   const [branchingAtIndex, setBranchingAtIndex] = useState(null);
@@ -1350,7 +1363,6 @@ export function ChatViewport({
   const handleExitMsgMultiSelect = useCallback(() => {
     setMsgMultiSelectActive(false);
     setSelectedMsgIndices([]);
-    setLastMsgSelectClick({ index: null, selected: true });
     setMsgDeleteConfirm(null);
   }, []);
 
@@ -1388,11 +1400,21 @@ export function ChatViewport({
   const isGeneratingRef = useRef(isGenerating);
   isGeneratingRef.current = isGenerating;
 
+  const multiSelectStateRef = useRef({
+    msgMultiSelectActive: false,
+    selectableMsgIndices: [],
+  });
+  multiSelectStateRef.current = {
+    msgMultiSelectActive,
+    selectableMsgIndices,
+  };
+
   const handleEnterMsgMultiSelect = useCallback((mIdx) => {
     if (isGeneratingRef.current || !Number.isInteger(mIdx)) return;
+    const { selectableMsgIndices: selectable } = multiSelectStateRef.current;
+    const initial = computeAvalancheSelectionFrom(selectable, mIdx);
     setMsgMultiSelectActive(true);
-    setSelectedMsgIndices([mIdx]);
-    setLastMsgSelectClick({ index: mIdx, selected: true });
+    setSelectedMsgIndices(initial.length > 0 ? initial : [mIdx]);
   }, []);
 
   const handleDeleteSingleMessage = useCallback(
@@ -1408,47 +1430,18 @@ export function ChatViewport({
     [onDeleteMessage],
   );
 
-  const multiSelectStateRef = useRef({
-    msgMultiSelectActive: false,
-    lastMsgSelectClick: { index: null, selected: true },
-    selectableMsgIndices: [],
-  });
-  multiSelectStateRef.current = {
-    msgMultiSelectActive,
-    lastMsgSelectClick,
-    selectableMsgIndices,
-  };
-
-  const handleToggleMsgMultiSelect = useCallback((mIdx, { shiftKey = false } = {}) => {
+  const handleToggleMsgMultiSelect = useCallback((mIdx) => {
     if (!Number.isInteger(mIdx)) return;
     const {
       msgMultiSelectActive: isActive,
-      lastMsgSelectClick: lastClick,
       selectableMsgIndices: selectable,
     } = multiSelectStateRef.current;
     if (!isActive) {
       setMsgMultiSelectActive(true);
     }
-    setSelectedMsgIndices((prev) => {
-      const set = new Set(prev);
-      const targetState = !set.has(mIdx);
-      if (shiftKey && lastClick.index !== null) {
-        const a = selectable.indexOf(lastClick.index);
-        const b = selectable.indexOf(mIdx);
-        if (a !== -1 && b !== -1) {
-          const [start, end] = a < b ? [a, b] : [b, a];
-          for (let i = start; i <= end; i += 1) {
-            if (lastClick.selected) set.add(selectable[i]);
-            else set.delete(selectable[i]);
-          }
-          return Array.from(set).sort((x, y) => x - y);
-        }
-      }
-      if (targetState) set.add(mIdx);
-      else set.delete(mIdx);
-      setLastMsgSelectClick({ index: mIdx, selected: targetState });
-      return Array.from(set).sort((x, y) => x - y);
-    });
+    setSelectedMsgIndices((prev) =>
+      toggleAvalancheSelection(selectable, prev, mIdx),
+    );
   }, []);
 
   const allLoadedMsgsSelected = useMemo(() => {
@@ -2021,6 +2014,7 @@ export function ChatViewport({
               }
               onInspectPortrait={handleInspectPortrait}
               recapCompressDepth={recapCompressDepth}
+              submitShortcutMode={effectiveEnterMode}
             />
           );
 
@@ -2130,6 +2124,8 @@ export function ChatViewport({
         loadingChat={loadingChat}
         characterName={characterName}
         isMobile={isMobile}
+        enterModeOverride={composerEnterOverride}
+        onToggleEnterMode={handleToggleComposerEnterMode}
         emojiOpen={composerEmojiOpen}
         emojiBtnRef={composerEmojiBtnRef}
         onToggleEmoji={handleToggleComposerEmoji}

@@ -114,6 +114,7 @@ export function MarkdownEditor({
   headerActions = null,
   value = '',
   onChange,
+  onKeyDown,
   placeholder = 'Write character description, first message, or prompt...',
   defaultLiveMd = true,
   fillHeight = false,
@@ -442,7 +443,11 @@ export function MarkdownEditor({
       setHeadingOpen(false);
     };
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setHeadingOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setHeadingOpen(false);
+      }
     };
     const onViewportChange = () => setHeadingOpen(false);
     document.addEventListener('pointerdown', onPointerDown, true);
@@ -496,6 +501,13 @@ export function MarkdownEditor({
   };
 
   const handleSharedKeyDown = (e, isRichMode) => {
+    if (onKeyDown) {
+      onKeyDown(e);
+      if (e.defaultPrevented) {
+        return;
+      }
+    }
+
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       const code = e.code;
       const key = e.key?.toLowerCase();
