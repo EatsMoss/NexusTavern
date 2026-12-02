@@ -23,6 +23,12 @@ export const ST_IMPORT_CATEGORIES = [
     defaultHint: 'Scene wallpapers & animated loops (backgrounds/)',
   },
   {
+    id: 'presets',
+    label: 'Presets',
+    icon: 'sliders',
+    defaultHint: 'OpenAI, TextGen, Kobold, Novel, Instruct, Context, Sysprompt & Reasoning',
+  },
+  {
     id: 'characters',
     label: 'Characters',
     icon: 'addressCard',
@@ -53,6 +59,17 @@ const CONFLICT_MODE_OPTIONS = [
   { value: 'overwrite', label: 'Overwrite' },
 ];
 
+const PRESET_CATEGORY_SHORT_LABELS = [
+  ['openai', 'Chat'],
+  ['textgen', 'TextGen'],
+  ['instruct', 'Instruct'],
+  ['context', 'Context'],
+  ['sysprompt', 'Sysprompt'],
+  ['reasoning', 'Reasoning'],
+  ['kobold', 'Kobold'],
+  ['novel', 'Novel'],
+];
+
 function formatNum(value) {
   const num = Number(value || 0);
   return Number.isFinite(num) ? num.toLocaleString('en-US') : '0';
@@ -65,6 +82,15 @@ function buildCategorySubtitle(catId, counts, defaultHint) {
 
   if (catId === 'backgrounds') {
     return `${formatNum(entry.total)} background file${entry.total === 1 ? '' : 's'} ready`;
+  }
+  if (catId === 'presets') {
+    const byCat = entry.byCategory && typeof entry.byCategory === 'object' ? entry.byCategory : {};
+    const parts = PRESET_CATEGORY_SHORT_LABELS
+      .filter(([key]) => Number(byCat[key] || 0) > 0)
+      .map(([key, label]) => `${formatNum(byCat[key])} ${label}`);
+    return parts.length > 0
+      ? parts.join(' · ')
+      : `${formatNum(entry.total)} preset file${entry.total === 1 ? '' : 's'} ready`;
   }
   if (catId === 'characters') {
     const parts = [`${formatNum(entry.cards ?? entry.total)} cards`];
@@ -109,6 +135,7 @@ export function StImporterManager({
   onSelectProfile,
   categories = {
     backgrounds: true,
+    presets: true,
     characters: true,
     personas: true,
     regex: true,
@@ -216,7 +243,7 @@ export function StImporterManager({
     >
       <PanelScreenHeader
         title="SillyTavern Importer"
-        subtitle="Import cards, chats, personas, backgrounds & regex"
+        subtitle="Import cards, presets, chats, personas, backgrounds & regex"
         icon="fileImport"
         backLabel={backLabel}
         onBack={onBack}

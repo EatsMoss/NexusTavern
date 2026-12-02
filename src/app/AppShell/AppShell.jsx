@@ -512,14 +512,29 @@ export function AppShell({
 
   const stImporter = useStImporter({
     enabled: backgroundReady,
-    onImportCompleted: async () => {
+    onImportCompleted: async (report) => {
       boot.markOnboardingDismissed({ closeModal: false });
-      await Promise.all([
+      const cats = report?.categories || {};
+      const tasks = [
         characterWs.loadCardsAndPersonas(),
         regexWorkspace.syncWorkspace(),
         chat.reloadActiveCharacterChatList(),
         Promise.resolve(onRefreshStatus?.()),
-      ]);
+      ];
+      if ((cats.backgrounds?.imported || 0) > 0) {
+        tasks.push(customization.refreshBackgrounds());
+      }
+      if ((cats.presets?.imported || 0) > 0) {
+        if (presets.isCurrentPresetDirty) {
+          tasks.push(
+            presets.refreshCategoryListState('openai'),
+            presets.refreshCategoryListState('textgen').catch(() => null),
+          );
+        } else {
+          tasks.push(presets.loadPresetsAndVault());
+        }
+      }
+      await Promise.all(tasks);
     },
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });

@@ -485,7 +485,7 @@ export function WelcomeModal({
             <ModuleNavCard
               icon="fileImport"
               title="Transfer Data from SillyTavern"
-              subtitle="Import your characters, tags, groups, personas, chat histories, backgrounds & global regex in one pass"
+              subtitle="Import your characters, presets, tags, groups, personas, chat histories, backgrounds & global regex in one pass"
               badge="Migrate ST"
               badgeTone="active"
               onClick={handleOpenImportStep}

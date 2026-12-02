@@ -998,6 +998,7 @@ export function usePresetsWorkspace({
     handleBindPresetToCharacter,
     handleUnbindAllCharactersFromPreset,
     handleRefreshActivePresetScripts,
+    loadPresetsAndVault,
     handleChangeEditingPromptSelection,
     handlePatchOpenaiData,
     handleSaveEditedPromptInDoc,

@@ -6,17 +6,10 @@ import {
   DEFAULT_USER_DIR,
   NEXUSTAVERN_ST_IMPORTER_FILE,
 } from '../utils/paths.js';
+import { ALLOWED_BACKGROUND_IMAGE_EXTS } from './backgroundsStore.js';
+import { PRESET_CATEGORIES } from './presetStore.js';
 
-export const BACKGROUND_EXTENSIONS = new Set([
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.webp',
-  '.gif',
-  '.mp4',
-  '.webm',
-  '.avif',
-]);
+export const BACKGROUND_EXTENSIONS = ALLOWED_BACKGROUND_IMAGE_EXTS;
 
 export const CARD_EXTENSIONS = new Set(['.png', '.json']);
 export const PERSONA_IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
@@ -181,6 +174,63 @@ export function listFlatFiles(dirPath, allowedExts = null) {
   } catch {
     return [];
   }
+}
+
+export function listBackgroundImportFiles(dirPath) {
+  return listFlatFiles(dirPath, BACKGROUND_EXTENSIONS).filter((fileName) => {
+    if (!fileName || fileName.startsWith('.') || fileName === '__transparent.png') {
+      return false;
+    }
+    try {
+      const stat = fs.statSync(path.join(dirPath, fileName));
+      return stat.isFile() && stat.size > 0;
+    } catch {
+      return false;
+    }
+  });
+}
+
+export function collectPresetImportEntries(profileDir) {
+  const byCategory = {};
+  const allEntries = [];
+
+  for (const cfg of Object.values(PRESET_CATEGORIES)) {
+    const folderPath = path.join(profileDir, cfg.folder);
+    const allowedExts = new Set(cfg.extensions.map((e) => e.toLowerCase()));
+    const files = listFlatFiles(folderPath, allowedExts);
+
+    // Deduplicate `.json` and `.settings` with the same basename (preferring `.json`,
+    // matching `presetStore.listCategoryPresets()`).
+    const byBaseName = new Map();
+    for (const fileName of files) {
+      if (fileName.startsWith('.')) continue;
+      const ext = path.extname(fileName).toLowerCase();
+      const baseName = fileName.replace(/\.(json|settings)$/i, '');
+      if (!baseName) continue;
+      const existing = byBaseName.get(baseName);
+      if (!existing || ext === '.json') {
+        byBaseName.set(baseName, fileName);
+      }
+    }
+
+    const catEntries = [];
+    for (const [baseName, fileName] of byBaseName.entries()) {
+      const entry = {
+        category: cfg.id,
+        folder: cfg.folder,
+        fileName,
+        baseName,
+        targetFileName: `${baseName}.json`,
+        srcPath: path.join(folderPath, fileName),
+      };
+      catEntries.push(entry);
+      allEntries.push(entry);
+    }
+
+    byCategory[cfg.id] = catEntries.length;
+  }
+
+  return { byCategory, allEntries };
 }
 
 export function collectRecursiveFiles(rootDir, allowedExts = null) {
@@ -449,10 +499,10 @@ export async function scanStDirectory(rawInputPath, requestedProfile = '') {
   }
 
   const sourceSettings = readJsonSafe(path.join(sourceProfileDir, 'settings.json')) || {};
-  const backgroundFiles = listFlatFiles(
+  const backgroundFiles = listBackgroundImportFiles(
     path.join(sourceProfileDir, 'backgrounds'),
-    BACKGROUND_EXTENSIONS,
   );
+  const presetScan = collectPresetImportEntries(sourceProfileDir);
   const cardFiles = listFlatFiles(
     path.join(sourceProfileDir, 'characters'),
     CARD_EXTENSIONS,
@@ -513,6 +563,10 @@ export async function scanStDirectory(rawInputPath, requestedProfile = '') {
     counts: {
       backgrounds: {
         total: backgroundFiles.length,
+      },
+      presets: {
+        total: presetScan.allEntries.length,
+        byCategory: presetScan.byCategory,
       },
       characters: {
         total: cardFiles.length,

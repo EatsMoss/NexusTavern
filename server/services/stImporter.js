@@ -13,16 +13,19 @@ import {
   invalidateCardStoreCaches,
 } from './cardStore.js';
 import { invalidateChatStoreCaches } from './chatStore.js';
+import { invalidateBackgroundsCache } from './backgroundsStore.js';
+import { invalidatePresetCaches } from './presetStore.js';
 import { ensureThumbnailFile } from './thumbnails.js';
 import { normalizeRegexScript } from '../../src/core/regex/regexEngine.js';
 import {
-  BACKGROUND_EXTENSIONS,
   CARD_EXTENSIONS,
   PERSONA_IMAGE_EXTENSIONS,
   normalizeFsComparePath,
   readJsonSafe,
   resolveStRootAndProfiles,
   listFlatFiles,
+  listBackgroundImportFiles,
+  collectPresetImportEntries,
   collectRecursiveFiles,
   readImporterPersistedState,
   clearImporterPersistedState,
@@ -372,14 +375,19 @@ async function executeImportPipeline({
   const sourceSettings = readJsonSafe(path.join(sourceProfileDir, 'settings.json')) || {};
 
   const wantBackgrounds = Boolean(categories?.backgrounds);
+  const wantPresets = Boolean(categories?.presets);
   const wantCharacters = Boolean(categories?.characters);
   const wantPersonas = Boolean(categories?.personas);
   const wantRegex = Boolean(categories?.regex);
   const wantChats = Boolean(categories?.chats);
 
   const bgFiles = wantBackgrounds
-    ? listFlatFiles(path.join(sourceProfileDir, 'backgrounds'), BACKGROUND_EXTENSIONS)
+    ? listBackgroundImportFiles(path.join(sourceProfileDir, 'backgrounds'))
     : [];
+  const presetImportData = wantPresets
+    ? collectPresetImportEntries(sourceProfileDir)
+    : { byCategory: {}, allEntries: [] };
+  const presetEntries = presetImportData.allEntries;
   const cardFiles = wantCharacters
     ? listFlatFiles(path.join(sourceProfileDir, 'characters'), CARD_EXTENSIONS)
     : [];
@@ -430,6 +438,7 @@ async function executeImportPipeline({
 
   const totalUnits =
     bgFiles.length +
+    presetEntries.length +
     cardFiles.length +
     groupFiles.length +
     personaFiles.length +
@@ -455,6 +464,7 @@ async function executeImportPipeline({
     totals: { imported: 0, skipped: 0, errors: 0 },
     categories: {
       backgrounds: createCategoryBucket(),
+      presets: createCategoryBucket(),
       characters: createCategoryBucket(),
       personas: createCategoryBucket(),
       regex: createCategoryBucket(),
@@ -496,6 +506,58 @@ async function executeImportPipeline({
       }
       await stepUnit(`Importing backgrounds (${i + 1} / ${bgFiles.length})...`);
     }
+    invalidateBackgroundsCache();
+  }
+
+  if (wantPresets && !cancelRequested) {
+    updateJobProgress({
+      phase: 'presets',
+      label: `Importing presets (0 / ${presetEntries.length})...`,
+    });
+
+    const presetByCategory = {};
+    for (let i = 0; i < presetEntries.length; i += 1) {
+      if (cancelRequested) break;
+      const entry = presetEntries[i];
+      if (!presetByCategory[entry.category]) {
+        presetByCategory[entry.category] = { imported: 0, skipped: 0, errors: 0 };
+      }
+      try {
+        const dstDir = path.join(DEFAULT_USER_DIR, entry.folder);
+        const targetJsonPath = path.join(dstDir, entry.targetFileName);
+        const legacySettingsPath = path.join(dstDir, `${entry.baseName}.settings`);
+        const alreadyExists =
+          fs.existsSync(targetJsonPath) || fs.existsSync(legacySettingsPath);
+
+        if (alreadyExists && !overwrite) {
+          report.categories.presets.skipped += 1;
+          presetByCategory[entry.category].skipped += 1;
+        } else {
+          const rawText = await fsp.readFile(entry.srcPath, 'utf8');
+          const parsed = JSON.parse(rawText);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error(`Invalid preset JSON object in ${entry.fileName}`);
+          }
+          if (!fs.existsSync(dstDir)) {
+            await fsp.mkdir(dstDir, { recursive: true });
+          }
+          await fsp.writeFile(
+            targetJsonPath,
+            JSON.stringify(parsed, null, 2),
+            'utf8',
+          );
+          report.categories.presets.imported += 1;
+          presetByCategory[entry.category].imported += 1;
+        }
+      } catch {
+        report.categories.presets.errors += 1;
+        presetByCategory[entry.category].errors += 1;
+      }
+      await stepUnit(`Importing presets (${i + 1} / ${presetEntries.length})...`);
+    }
+
+    report.categories.presets.details.byCategory = presetByCategory;
+    invalidatePresetCaches();
   }
 
   if (wantCharacters && !cancelRequested) {
@@ -720,6 +782,8 @@ async function executeImportPipeline({
 
   invalidateCardStoreCaches();
   invalidateChatStoreCaches();
+  invalidateBackgroundsCache();
+  invalidatePresetCaches();
 
   for (const bucket of Object.values(report.categories)) {
     report.totals.imported += bucket.imported;

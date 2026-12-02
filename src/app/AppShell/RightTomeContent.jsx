@@ -405,7 +405,7 @@ export function RightTomeContent({
                       : null
                   }
                   badgeTone="active"
-                  subtitle="One-click import of cards, chats, personas, backgrounds & regex"
+                  subtitle="One-click import of cards, presets, chats, personas, backgrounds & regex"
                   onClick={() => setActiveExtensionId('st-importer')}
                 />
               </SettingsGroup>

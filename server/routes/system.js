@@ -95,9 +95,9 @@ systemRouter.get('/status', async (req, res) => {
       counts: {
         characters: countFilesInUserDir('characters', ['.png', '.json']),
         personas: countFilesInUserDir('User Avatars', ['.png', '.jpg', '.jpeg', '.webp']),
-        backgrounds: countFilesInUserDir('backgrounds', ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4']),
-        openaiPresets: countFilesInUserDir('OpenAI Settings', ['.json']),
-        textgenPresets: countFilesInUserDir('TextGen Settings', ['.json']),
+        backgrounds: countFilesInUserDir('backgrounds', ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif']),
+        openaiPresets: countFilesInUserDir('OpenAI Settings', ['.json', '.settings']),
+        textgenPresets: countFilesInUserDir('TextGen Settings', ['.json', '.settings']),
         worlds: countFilesInUserDir('worlds', ['.json']),
         themes: countFilesInUserDir('themes', ['.json']),
       },

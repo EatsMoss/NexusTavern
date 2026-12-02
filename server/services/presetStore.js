@@ -231,6 +231,24 @@ export const PRESET_CATEGORIES = {
 const categoryListCache = new Map();
 const presetFileCache = new Map();
 
+export function invalidatePresetCaches(category = null) {
+  if (category) {
+    const cfg = PRESET_CATEGORIES[String(category).toLowerCase().trim()];
+    if (cfg) {
+      categoryListCache.delete(cfg.id);
+      const { fullPath } = getCategoryDirPath(cfg.id);
+      for (const key of presetFileCache.keys()) {
+        if (key.startsWith(fullPath)) {
+          presetFileCache.delete(key);
+        }
+      }
+      return;
+    }
+  }
+  categoryListCache.clear();
+  presetFileCache.clear();
+}
+
 function resolveCategoryConfig(category) {
   const key = String(category || '').toLowerCase().trim();
   const cfg = PRESET_CATEGORIES[key];
@@ -891,6 +909,60 @@ function resolveGlobalPromptOrderEntry(promptOrderList = []) {
         ),
       );
     }
+
+    // Legacy SillyTavern OpenAI preset without `prompts` / `prompt_order` (e.g. classic Default.json
+    // using top-level `main_prompt`, `nsfw_prompt`, `jailbreak_prompt`).
+    if (orderedPrompts.length === 0) {
+      const legacyOrderIds = [
+        'main',
+        'worldInfoBefore',
+        'personaDescription',
+        'charDescription',
+        'charPersonality',
+        'scenario',
+        'enhanceDefinitions',
+        'nsfw',
+        'worldInfoAfter',
+        'dialogueExamples',
+        'chatHistory',
+        'jailbreak',
+      ];
+      for (const id of legacyOrderIds) {
+        const sysDef = ST_DEFAULT_PROMPT_MAP.get(id);
+        if (!sysDef) continue;
+        let content = sysDef.content;
+        let enabled = true;
+        if (id === 'main') {
+          content =
+            typeof presetData.main_prompt === 'string'
+              ? presetData.main_prompt
+              : sysDef.content;
+        } else if (id === 'nsfw') {
+          content =
+            typeof presetData.nsfw_prompt === 'string'
+              ? presetData.nsfw_prompt
+              : sysDef.content;
+          enabled =
+            presetData.nsfw_toggle !== undefined
+              ? Boolean(presetData.nsfw_toggle)
+              : Boolean(content.trim());
+        } else if (id === 'jailbreak') {
+          content =
+            typeof presetData.jailbreak_prompt === 'string'
+              ? presetData.jailbreak_prompt
+              : sysDef.content;
+          enabled =
+            presetData.jailbreak_system !== undefined
+              ? Boolean(presetData.jailbreak_system)
+              : Boolean(content.trim());
+        } else if (id === 'enhanceDefinitions') {
+          enabled = Boolean(presetData.enhance_definitions ?? false);
+        }
+        orderedPrompts.push(
+          normalizePromptDefinition({ ...sysDef, content }, enabled),
+        );
+      }
+    }
   }
 
   return { orderedPrompts, unlinkedPrompts };
@@ -1136,12 +1208,15 @@ export async function savePresetByName(category, nameOrFile, payload = {}) {
 
   const incomingData =
     payload.data && typeof payload.data === 'object' ? payload.data : payload;
-  let merged = {
-    ...existingData,
-    ...incomingData,
-  };
+  let merged = payload.replaceExisting
+    ? { ...incomingData }
+    : {
+        ...existingData,
+        ...incomingData,
+      };
   delete merged.orderedPrompts;
   delete merged.unlinkedPrompts;
+  delete merged.replaceExisting;
 
   if (cfg.id === 'openai') {
     merged = restorePresetSecretsBeforeWrite(merged, existingData);
@@ -1347,12 +1422,14 @@ export async function importPresetsToCategory(category, items = []) {
       payloadData.data &&
       Array.isArray(payloadData.data.prompts)
     ) {
-      const pmData = payloadData.data;
+      const { version: _v, data: pmData, ...outerRest } = payloadData;
       payloadData = {
         temperature: 1,
         top_p: 1,
         openai_max_context: 16384,
         openai_max_tokens: 1000,
+        ...outerRest,
+        ...pmData,
         prompts: pmData.prompts,
         prompt_order: Array.isArray(pmData.prompt_order)
           ? pmData.prompt_order
@@ -1362,7 +1439,10 @@ export async function importPresetsToCategory(category, items = []) {
       };
     }
 
-    const saved = await savePresetByName(cfg.id, safeName, { data: payloadData });
+    const saved = await savePresetByName(cfg.id, safeName, {
+      data: payloadData,
+      replaceExisting: true,
+    });
     imported.push(saved);
   }
 

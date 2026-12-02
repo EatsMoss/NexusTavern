@@ -423,6 +423,7 @@ export function OrganismsShowcase() {
             onSetAllCategories={(val) =>
               setDemoStCategories({
                 backgrounds: val,
+                presets: val,
                 characters: val,
                 personas: val,
                 regex: val,
@@ -438,6 +439,19 @@ export function OrganismsShowcase() {
               profiles: [{ id: 'default-user', label: 'default-user (Primary)' }],
               counts: {
                 backgrounds: { total: 34 },
+                presets: {
+                  total: 128,
+                  byCategory: {
+                    openai: 42,
+                    textgen: 18,
+                    instruct: 24,
+                    context: 18,
+                    sysprompt: 12,
+                    reasoning: 4,
+                    kobold: 6,
+                    novel: 4,
+                  },
+                },
                 characters: { total: 118, cards: 118, tags: 6, groups: 2 },
                 personas: { total: 8, avatars: 8 },
                 regex: { total: 17 },

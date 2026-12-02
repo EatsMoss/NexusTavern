@@ -479,6 +479,19 @@ export function useCustomizationWorkspace({
     [onNotify],
   );
 
+  const refreshBackgrounds = useCallback(async () => {
+    try {
+      const res = await fetchCustomizationBundle();
+      if (!res?.ok) return [];
+      const bgList = Array.isArray(res.backgrounds) ? res.backgrounds : [];
+      setBackgrounds(bgList);
+      writeCachedBackgrounds(bgList);
+      return bgList;
+    } catch {
+      return [];
+    }
+  }, []);
+
   const handleUploadBackgrounds = useCallback(
     async (fileList) => {
       const files = Array.from(fileList || []).filter(Boolean);
@@ -668,6 +681,7 @@ export function useCustomizationWorkspace({
     handleRemoveFont,
     handleRemoveGoogleFont,
     handleUploadBackgrounds,
+    refreshBackgrounds,
     handleRenameBackground,
     handleDeleteBackground,
     handleSetBackgroundFraming,

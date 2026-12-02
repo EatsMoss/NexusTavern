@@ -11,6 +11,7 @@ import {
 
 const DEFAULT_CATEGORIES = {
   backgrounds: true,
+  presets: true,
   characters: true,
   personas: true,
   regex: true,
@@ -229,6 +230,7 @@ export function useStImporter({ enabled = true, onImportCompleted, onNotify } = 
     const val = Boolean(checked);
     setCategories({
       backgrounds: val,
+      presets: val,
       characters: val,
       personas: val,
       regex: val,
