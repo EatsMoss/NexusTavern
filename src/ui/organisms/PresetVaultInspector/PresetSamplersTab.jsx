@@ -12,6 +12,7 @@ import {
 } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { YamlCodeField } from '../../molecules/YamlCodeField/YamlCodeField.jsx';
 import { resolveModelCapabilities } from '@core/models/modelCapabilities.js';
+import { resolveEffectiveUseSysprompt } from '@core/presets/promptCompilationRules.js';
 import {
   parseAdditionalBodyInclude,
   parseAdditionalBodyExclude,
@@ -408,6 +409,7 @@ export function PresetSamplersCard({
 export function PresetSamplersTab({
   oaiData = {},
   patchOaiField,
+  activeModelMeta = null,
 }) {
   const additionalDiag = useMemo(() => {
     const inc = parseAdditionalBodyInclude(oaiData.custom_include_body);
@@ -447,6 +449,26 @@ export function PresetSamplersTab({
   return (
     <>
       <SettingsGroup title="Prompt Processing & Behavior" icon="sparkles">
+        <SettingsCard
+          title="Use System Prompt"
+          description="Send leading system instructions in the native API system / systemInstruction field instead of user messages"
+          checked={resolveEffectiveUseSysprompt(oaiData, activeModelMeta)}
+          onToggle={(val) =>
+            patchOaiField?.({
+              use_sysprompt: val,
+              claude_use_sysprompt: val,
+              use_makersuite_sysprompt: val,
+            })
+          }
+        />
+
+        <SettingsCard
+          title="Squash Consecutive System Messages"
+          description="Merge adjacent leading system blocks into a single system message before applying post-processing"
+          checked={Boolean(oaiData.squash_system_messages ?? true)}
+          onToggle={(val) => patchOaiField?.({ squash_system_messages: val })}
+        />
+
         <SettingsCard
           title="Prompt Post-Processing"
           description="Role merging & alternation rules sent to the model API"

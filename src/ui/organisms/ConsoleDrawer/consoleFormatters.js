@@ -73,6 +73,10 @@ export function matchesConsoleQuery(entry, rawQuery = '') {
       d.connectionName,
       d.modelName,
       d.modelId,
+      d.requestedModel,
+      d.respondedModel,
+      d.streaming?.modeLabel,
+      d.streaming?.statusText,
       d.character,
       d.user,
       d.presetName,
@@ -90,6 +94,117 @@ export function matchesConsoleQuery(entry, rawQuery = '') {
   }
 
   return haystacks.some((item) => item && String(item).toLowerCase().includes(q));
+}
+
+export function buildConsoleSamplerPairs(details = {}) {
+  const wireSamplers =
+    details?.wireSamplers && typeof details.wireSamplers === 'object'
+      ? details.wireSamplers
+      : {};
+  const compiledSamplers =
+    details?.compiledSamplers && typeof details.compiledSamplers === 'object'
+      ? details.compiledSamplers
+      : null;
+
+  const seen = new Set();
+  const pairs = [];
+  const pushPair = (k, v) => {
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    pairs.push([k, v]);
+  };
+
+  for (const [k, v] of Object.entries(wireSamplers)) {
+    if (k === 'model' || k === 'stream' || k === 'safetySettings' || k === 'safety_settings') {
+      continue;
+    }
+    pushPair(k, v);
+  }
+
+  if (compiledSamplers) {
+    const fallbackKeys = [
+      'max_context',
+      'max_tokens',
+      'temperature',
+      'top_p',
+      'top_k',
+      'min_p',
+      'top_a',
+      'frequency_penalty',
+      'presence_penalty',
+      'repetition_penalty',
+      'seed',
+      'reasoning_effort',
+      'verbosity',
+      'show_thoughts',
+      'enable_web_search',
+    ];
+    for (const k of fallbackKeys) {
+      if (compiledSamplers[k] === undefined) continue;
+      if (
+        (k === 'max_tokens' && seen.has('maxOutputTokens')) ||
+        (k === 'top_p' && seen.has('topP')) ||
+        (k === 'top_k' && seen.has('topK'))
+      ) {
+        continue;
+      }
+      pushPair(k, compiledSamplers[k]);
+    }
+  }
+
+  return pairs;
+}
+
+function formatSamplerVal(val) {
+  if (val === null || val === undefined) return 'null';
+  if (typeof val === 'object') return JSON.stringify(val);
+  return String(val);
+}
+
+function appendFooterForClipboard(lines, d, fallbackStatusText) {
+  const requestedModel = d.requestedModel || d.modelId || d.modelName || '(unknown)';
+  const respondedModel =
+    d.respondedModel ||
+    (d.streaming?.status === 'in_progress'
+      ? '(pending...)'
+      : '(not reported by provider)');
+  const streamingLabel =
+    d.streaming?.modeLabel ||
+    (d.wireSamplers?.stream === false ? 'Off (No SSE)' : 'On (SSE)');
+  const useSyspromptFlag =
+    typeof d.compiledSamplers?.use_sysprompt === 'boolean'
+      ? d.compiledSamplers.use_sysprompt
+      : d.rawPayload
+        ? Boolean(
+            d.rawPayload.system ||
+              d.rawPayload.systemInstruction ||
+              (Array.isArray(d.rawPayload.messages) &&
+                d.rawPayload.messages.some((m) => m?.role === 'system')),
+          )
+        : null;
+  const systemPromptLabel =
+    useSyspromptFlag === true
+      ? 'On (Native API system)'
+      : useSyspromptFlag === false
+        ? 'Off (Converted to user)'
+        : '(unknown)';
+  const statusText = d.streaming?.statusText || fallbackStatusText || '';
+  const samplerPairs = buildConsoleSamplerPairs(d);
+
+  lines.push(`  Requested model: ${requestedModel}`);
+  lines.push(`  Responded model: ${respondedModel}`);
+  if (samplerPairs.length > 0) {
+    lines.push('  Samplers:');
+    for (const [k, v] of samplerPairs) {
+      lines.push(`    ${k}: ${formatSamplerVal(v)}`);
+    }
+  }
+  lines.push(`  System Prompt: ${systemPromptLabel}`);
+  lines.push(`  Streaming: ${streamingLabel}`);
+  if (statusText) {
+    lines.push('');
+    lines.push(`  ${statusText}`);
+  }
 }
 
 export function formatEntryForClipboard(entry) {
@@ -115,7 +230,6 @@ export function formatEntryForClipboard(entry) {
     lines.push(
       `  Context : Character="${d.character || ''}" • Persona="${d.user || ''}" • Preset="${d.presetName || ''}"`,
     );
-    lines.push(`  Samplers: ${JSON.stringify(d.wireSamplers || {})}`);
     const msgs = Array.isArray(d.messages) ? d.messages : [];
     lines.push(`  Messages (${msgs.length} turns • ~${d.totalTokens || 0} tok):`);
     for (const m of msgs) {
@@ -125,6 +239,7 @@ export function formatEntryForClipboard(entry) {
         lines.push(`  │ ${ln}`);
       }
     }
+    appendFooterForClipboard(lines, d, 'streaming request in progress...');
   } else if (entry.category === 'output' && d) {
     lines.push(
       `  Metrics : Status=${d.status || 'completed'} • Duration=${d.durationMs ?? 0}ms${
@@ -141,6 +256,11 @@ export function formatEntryForClipboard(entry) {
     for (const ln of String(d.response || '').split(/\r?\n/)) {
       lines.push(`  │ ${ln}`);
     }
+    appendFooterForClipboard(
+      lines,
+      d,
+      d.status === 'stopped' ? 'streaming request stopped' : 'streaming request finished',
+    );
   } else if (d && (d.errorBody || d.meta)) {
     lines.push(JSON.stringify(d.errorBody || d.meta, null, 2));
   }

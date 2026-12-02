@@ -317,6 +317,7 @@ apiHubRouter.post('/generate', async (req, res) => {
   try {
     await streamChatGeneration({
       ...(req.body || {}),
+      requestId,
       signal: session.abortCtrl.signal,
       onEvent: (evt) => pushGenerationEvent(session, evt),
     });

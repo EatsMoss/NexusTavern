@@ -98,6 +98,11 @@ export async function finalizeAndPersistStreamResponse({
     ttftMs,
     reasoningDurationMs,
     tokenUsage = null,
+    requestedModel = activeTarget.upstreamModelId || activeTarget.modelName || activeTarget.modelId || '',
+    respondedModel = null,
+    streaming = null,
+    wireSamplers = null,
+    compiledSamplers = null,
   } = attemptResult;
 
   const rawCleanText =
@@ -190,13 +195,46 @@ export async function finalizeAndPersistStreamResponse({
   const cachePct =
     promptTok > 0 && cachedTok > 0 ? Math.min(100, Math.round((cachedTok / promptTok) * 100)) : 0;
 
+  const resolvedRequestedModel =
+    requestedModel || activeTarget.upstreamModelId || activeTarget.modelName || activeTarget.modelId || '';
+  const resolvedRespondedModel = respondedModel || null;
+  const resolvedStreaming =
+    streaming && typeof streaming === 'object'
+      ? streaming
+      : {
+          modeKey: compiled?.samplers?.stream === false
+            ? compiled?.samplers?.upstream_non_streaming === true
+              ? 'off_no_sse'
+              : 'off_sse'
+            : 'on',
+          modeLabel: compiled?.samplers?.stream === false
+            ? compiled?.samplers?.upstream_non_streaming === true
+              ? 'Off (No SSE)'
+              : 'Off (Buffered SSE)'
+            : 'On (SSE)',
+          clientStream: compiled?.samplers?.stream !== false,
+          upstreamStream: !(compiled?.samplers?.stream === false && compiled?.samplers?.upstream_non_streaming === true),
+          status: stoppedByUser ? 'stopped' : 'finished',
+          statusText: stoppedByUser ? 'streaming request stopped' : 'streaming request finished',
+        };
+  const resolvedStreamBadgeLabel =
+    resolvedStreaming.modeKey === 'on'
+      ? 'STREAM: ON'
+      : resolvedStreaming.modeKey === 'off_sse'
+        ? 'STREAM: OFF (SSE)'
+        : 'STREAM: OFF (NO-SSE)';
+
   recordConsoleLog({
     category: 'output',
     level: stoppedByUser ? 'warn' : 'success',
     scope: 'LLM Output',
-    title: `${stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${activeTarget.modelName}`,
+    title: `${stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
     summary: `~${outputTokens} tok in ${(durationMs / 1000).toFixed(2)}s${
       tokensPerSec ? ` (${tokensPerSec} tok/s)` : ''
+    }${
+      resolvedRespondedModel && resolvedRespondedModel !== resolvedRequestedModel
+        ? ` • Actual: ${resolvedRespondedModel}`
+        : ''
     }${
       cachedTok > 0
         ? ` • Cached ${cachedTok.toLocaleString('en-US')} tok (${cachePct}%)`
@@ -206,6 +244,10 @@ export async function finalizeAndPersistStreamResponse({
     }${chatFileName ? ` • Saved to "${chatFileName}"` : ''}`,
     badges: [
       { label: stoppedByUser ? 'STOPPED' : 'OK', tone: stoppedByUser ? 'warn' : 'ok' },
+      { label: resolvedStreamBadgeLabel, tone: resolvedStreaming.modeKey === 'on' ? 'ok' : 'warn' },
+      ...(resolvedRespondedModel && resolvedRespondedModel !== resolvedRequestedModel
+        ? [{ label: `ACTUAL: ${resolvedRespondedModel}`, tone: 'accent' }]
+        : []),
       { label: `~${outputTokens} tok`, tone: 'neutral' },
       { label: `${durationMs}ms`, tone: 'neutral' },
       ...(tokensPerSec ? [{ label: `${tokensPerSec} t/s`, tone: 'accent' }] : []),
@@ -219,6 +261,12 @@ export async function finalizeAndPersistStreamResponse({
       status: stoppedByUser ? 'stopped' : 'completed',
       connectionName: activeTarget.connectionName,
       modelName: activeTarget.modelName,
+      modelId: activeTarget.upstreamModelId,
+      requestedModel: resolvedRequestedModel,
+      respondedModel: resolvedRespondedModel,
+      streaming: resolvedStreaming,
+      wireSamplers: wireSamplers || null,
+      compiledSamplers: compiledSamplers || compiled?.samplers || null,
       mode: normalizedMode,
       ttftMs: ttftMs || null,
       durationMs,
@@ -246,6 +294,8 @@ export async function finalizeAndPersistStreamResponse({
     reasoningDurationMs,
     api: activeTarget.connectionName,
     model: activeTarget.modelName,
+    requestedModel: resolvedRequestedModel,
+    respondedModel: resolvedRespondedModel,
     fallbackInfo: fallbackInfo || null,
     tokenUsage: tokenUsage || null,
     totalMessages: savedResult?.totalMessages ?? null,

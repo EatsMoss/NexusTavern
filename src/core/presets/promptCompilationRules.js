@@ -292,3 +292,43 @@ export function resolveEffectiveOrderedPrompts(
   walkRange(0, orderedPrompts.length, 0, null);
   return effective;
 }
+export function resolveEffectiveUseSysprompt(oaiData = {}, targetOrProtocol = 'openai') {
+  if (!oaiData || typeof oaiData !== 'object') return true;
+  if (typeof oaiData.use_sysprompt === 'boolean') {
+    return oaiData.use_sysprompt;
+  }
+  const proto =
+    typeof targetOrProtocol === 'string'
+      ? targetOrProtocol.toLowerCase()
+      : String(targetOrProtocol?.protocol || 'openai').toLowerCase();
+  const route =
+    typeof targetOrProtocol === 'object' && targetOrProtocol
+      ? String(targetOrProtocol.routeId || '').toLowerCase()
+      : '';
+  const model =
+    typeof targetOrProtocol === 'object' && targetOrProtocol
+      ? String(targetOrProtocol.upstreamModelId || targetOrProtocol.modelId || '').toLowerCase()
+      : '';
+
+  if (proto === 'anthropic' || route.includes('claude') || model.includes('claude')) {
+    if (typeof oaiData.claude_use_sysprompt === 'boolean') {
+      return oaiData.claude_use_sysprompt;
+    }
+  }
+  if (
+    proto === 'gemini' ||
+    route.includes('google') ||
+    route.includes('gemini') ||
+    route.includes('vertex') ||
+    model.includes('gemini')
+  ) {
+    if (typeof oaiData.use_makersuite_sysprompt === 'boolean') {
+      return oaiData.use_makersuite_sysprompt;
+    }
+  }
+  if (proto === 'openai') {
+    return true;
+  }
+  return Boolean(oaiData.claude_use_sysprompt ?? oaiData.use_makersuite_sysprompt ?? true);
+}
+

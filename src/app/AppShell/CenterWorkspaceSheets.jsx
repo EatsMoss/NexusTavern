@@ -1,5 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
+import { resolveEffectiveUseSysprompt } from '@core/presets/promptCompilationRules.js';
 import { Button, ProgressIndicator, OverlayScrollArea } from '@ui/index.js';
 import { ChatViewport } from '@features/chat/ChatViewport.jsx';
 import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterSheet.jsx';
@@ -463,11 +464,9 @@ export function CenterWorkspaceSheets({
       upstreamNonStreaming={Boolean(
         presets.activeOpenaiDoc?.data?.upstream_non_streaming ?? false,
       )}
-      systemPromptEnabled={Boolean(
-        presets.activeOpenaiDoc?.data?.use_sysprompt ??
-          presets.activeOpenaiDoc?.data?.claude_use_sysprompt ??
-          presets.activeOpenaiDoc?.data?.use_makersuite_sysprompt ??
-          true,
+      systemPromptEnabled={resolveEffectiveUseSysprompt(
+        presets.activeOpenaiDoc?.data,
+        apiHub.activeModelMeta,
       )}
       presetTogglesDisabled={!presets.activeOpenaiDoc}
       onPatchOpenaiData={presets.handlePatchOpenaiData}

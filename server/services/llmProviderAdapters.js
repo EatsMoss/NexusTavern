@@ -114,16 +114,35 @@ export function resolveOpenAiReasoningEffort(effortRaw, target, showThoughts = t
   const effort = String(effortRaw || 'auto')
     .trim()
     .toLowerCase();
-  if (!effort || effort === 'auto') return undefined;
-
-  const isOpenRouter = String(target?.routeId || '')
-    .toLowerCase()
-    .includes('openrouter');
+  const routeLower = String(target?.routeId || '').toLowerCase();
+  const endpointLower = String(target?.endpointUrl || '').toLowerCase();
+  const isOpenRouter =
+    routeLower.includes('openrouter') || endpointLower.includes('openrouter.ai');
   const modelLower = String(target?.upstreamModelId || '').toLowerCase();
   const isGpt5 = modelLower.startsWith('gpt-5') || modelLower.includes('/gpt-5');
+  const isClaude = modelLower.includes('claude') || routeLower.includes('claude');
+  const isGemini = modelLower.includes('gemini') || routeLower.includes('gemini');
+  const isOpenAiReasoning =
+    /^(?:o1|o3|o4)(?:[-_]|$)/i.test(modelLower) ||
+    modelLower.includes('/o1') ||
+    modelLower.includes('/o3') ||
+    modelLower.includes('/o4');
+  const isGrok = routeLower === 'xai' || modelLower.includes('grok');
+
+  if (!showThoughts) {
+    if (isOpenRouter) {
+      return isGemini && modelLower.includes('pro') ? 'low' : 'none';
+    }
+    if (isGpt5) return 'minimal';
+    if (isGemini) return modelLower.includes('pro') ? 'low' : 'minimal';
+    if (isClaude) return undefined;
+    if (isOpenAiReasoning || isGrok) return 'low';
+    return undefined;
+  }
+
+  if (!effort || effort === 'auto') return undefined;
 
   if (effort === 'min') {
-    if (isOpenRouter && !showThoughts) return 'none';
     if (isOpenRouter || isGpt5) return 'minimal';
     return 'low';
   }
@@ -136,7 +155,13 @@ export function resolveOpenAiReasoningEffort(effortRaw, target, showThoughts = t
   return undefined;
 }
 
-export function calculateClaudeThinkingConfig(maxTokens, effortRaw, caps) {
+export function calculateClaudeThinkingConfig(
+  maxTokens,
+  effortRaw,
+  caps,
+  showThoughts = true,
+) {
+  if (!showThoughts) return null;
   const effort = String(effortRaw || 'auto')
     .trim()
     .toLowerCase();
@@ -191,6 +216,15 @@ export function calculateGeminiThinkingConfig(
 
   const cfg = { includeThoughts: Boolean(includeThoughts) };
 
+  if (!includeThoughts) {
+    if (isGemini3) {
+      cfg.thinkingLevel = isPro ? 'LOW' : 'MINIMAL';
+      return cfg;
+    }
+    cfg.thinkingBudget = isPro ? 128 : 0;
+    return cfg;
+  }
+
   if (isGemini3) {
     if (effort === 'min') cfg.thinkingLevel = isPro ? 'LOW' : 'MINIMAL';
     else if (effort === 'low') cfg.thinkingLevel = 'LOW';
@@ -224,11 +258,17 @@ export function calculateGeminiThinkingConfig(
 
 export function buildOpenAiPayload(target, compiled, caps, continueMode = false) {
   const { samplers } = compiled;
+  const isClaudeProfile =
+    caps.profileId === 'claude_45_plus' || caps.profileId === 'claude_legacy';
+  const isGeminiProfile = caps.profileId === 'gemini';
   const useSysPrompt =
-    samplers.use_sysprompt !== undefined
-      ? samplers.use_sysprompt !== false
-      : samplers.claude_use_sysprompt !== false &&
-        samplers.use_makersuite_sysprompt !== false;
+    typeof samplers.use_sysprompt === 'boolean'
+      ? samplers.use_sysprompt
+      : isClaudeProfile
+        ? samplers.claude_use_sysprompt !== false
+        : isGeminiProfile
+          ? samplers.use_makersuite_sysprompt !== false
+          : true;
   const allowContinuePrefill = Boolean(continueMode && samplers.continue_prefill);
   const sanitized = sanitizeMessagesForCapabilities(compiled.messages, caps, {
     charName: compiled.charName,
@@ -245,11 +285,22 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
       const text = m.content.trim();
       const imgs = Array.isArray(m.images) ? m.images : [];
       if (!text && imgs.length === 0) continue;
-      if (m.role === 'system' && useSysPrompt && !seenDialogue && imgs.length === 0) {
+      const isLeadingSystem =
+        m.role === 'system' &&
+        useSysPrompt &&
+        !seenDialogue &&
+        imgs.length === 0 &&
+        m.source !== 'newChatPrompt' &&
+        m.source !== 'dialogueExamples';
+      if (isLeadingSystem) {
         systemLead.push(text);
       } else {
         seenDialogue = true;
-        const role = m.role === 'assistant' ? 'assistant' : 'user';
+        const role =
+          m.role === 'assistant' ||
+          (m.source === 'dialogueExamples' && m.name === 'example_assistant')
+            ? 'assistant'
+            : 'user';
         if (dialogue.length > 0 && dialogue[dialogue.length - 1].role === role) {
           const prev = dialogue[dialogue.length - 1];
           prev.text = prev.text && text ? `${prev.text}\n\n${text}` : prev.text || text;
@@ -385,13 +436,14 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
 export function buildAnthropicPayload(target, compiled, caps, continueMode = false) {
   const { samplers } = compiled;
   const useSysPrompt =
-    samplers.use_sysprompt !== undefined
-      ? samplers.use_sysprompt !== false
+    typeof samplers.use_sysprompt === 'boolean'
+      ? samplers.use_sysprompt
       : samplers.claude_use_sysprompt !== false;
   const claudeThinking = calculateClaudeThinkingConfig(
     samplers.max_tokens,
     samplers.reasoning_effort,
     caps,
+    samplers.show_thoughts !== false,
   );
   const allowContinuePrefill = Boolean(
     continueMode && samplers.continue_prefill && !claudeThinking && !caps.isClaudeAdaptive,
@@ -411,11 +463,22 @@ export function buildAnthropicPayload(target, compiled, caps, continueMode = fal
     const text = String(m.content ?? '').trim();
     const imgs = Array.isArray(m.images) ? m.images : [];
     if (!text && imgs.length === 0) continue;
-    if (m.role === 'system' && useSysPrompt && !seenDialogue && imgs.length === 0) {
+    const isLeadingSystem =
+      m.role === 'system' &&
+      useSysPrompt &&
+      !seenDialogue &&
+      imgs.length === 0 &&
+      m.source !== 'newChatPrompt' &&
+      m.source !== 'dialogueExamples';
+    if (isLeadingSystem) {
       systemParts.push(text);
     } else {
       seenDialogue = true;
-      const role = m.role === 'assistant' ? 'assistant' : 'user';
+      const role =
+        m.role === 'assistant' ||
+        (m.source === 'dialogueExamples' && m.name === 'example_assistant')
+          ? 'assistant'
+          : 'user';
       if (rawTurns.length > 0 && rawTurns[rawTurns.length - 1].role === role) {
         const prev = rawTurns[rawTurns.length - 1];
         prev.text = prev.text && text ? `${prev.text}\n\n${text}` : prev.text || text;
@@ -508,8 +571,8 @@ export function buildAnthropicPayload(target, compiled, caps, continueMode = fal
 export function buildGeminiPayload(target, compiled, caps, continueMode = false) {
   const { samplers } = compiled;
   const useSysPrompt =
-    samplers.use_sysprompt !== undefined
-      ? samplers.use_sysprompt !== false
+    typeof samplers.use_sysprompt === 'boolean'
+      ? samplers.use_sysprompt
       : samplers.use_makersuite_sysprompt !== false;
   const sanitized = sanitizeMessagesForCapabilities(compiled.messages, caps, {
     charName: compiled.charName,
@@ -524,11 +587,22 @@ export function buildGeminiPayload(target, compiled, caps, continueMode = false)
     const text = String(m.content ?? '').trim();
     const imgs = Array.isArray(m.images) ? m.images : [];
     if (!text && imgs.length === 0) continue;
-    if (m.role === 'system' && useSysPrompt && !seenDialogue && imgs.length === 0) {
+    const isLeadingSystem =
+      m.role === 'system' &&
+      useSysPrompt &&
+      !seenDialogue &&
+      imgs.length === 0 &&
+      m.source !== 'newChatPrompt' &&
+      m.source !== 'dialogueExamples';
+    if (isLeadingSystem) {
       systemParts.push({ text });
     } else {
       seenDialogue = true;
-      const role = m.role === 'assistant' ? 'model' : 'user';
+      const role =
+        m.role === 'assistant' ||
+        (m.source === 'dialogueExamples' && m.name === 'example_assistant')
+          ? 'model'
+          : 'user';
       const turnParts = [];
       for (const img of imgs) {
         if (img?.mimeType && img?.base64Data) {
@@ -587,7 +661,9 @@ export function buildGeminiPayload(target, compiled, caps, continueMode = false)
   }
   if (
     caps.samplers.reasoning_effort &&
-    (target.supportsReasoning || (samplers.reasoning_effort && samplers.reasoning_effort !== 'auto'))
+    (target.supportsReasoning ||
+      samplers.show_thoughts === false ||
+      (samplers.reasoning_effort && samplers.reasoning_effort !== 'auto'))
   ) {
     generationConfig.thinkingConfig = calculateGeminiThinkingConfig(
       samplers.max_tokens,
@@ -1212,6 +1288,26 @@ export function finalizeUsageAccumulator(acc, breakpointsInjected = 0) {
   };
 }
 
+export function extractRespondedModelFromPayload(json) {
+  if (!json || typeof json !== 'object') return '';
+  const candidates = [
+    json.model,
+    json.modelVersion,
+    json.model_version,
+    json.message?.model,
+    json.message?.modelVersion,
+    json.response?.model,
+    json.response?.modelVersion,
+    json.x_groq?.model,
+  ];
+  for (const c of candidates) {
+    if (typeof c === 'string' && c.trim()) {
+      return c.trim();
+    }
+  }
+  return '';
+}
+
 export async function readUpstreamSseBody({
   res,
   protocol,
@@ -1219,14 +1315,45 @@ export async function readUpstreamSseBody({
   emitReasoning,
   inlineSplitter,
   breakpointsInjected = 0,
+  onModelDetected = null,
 }) {
   let stoppedByUser = false;
   const usageAcc = createUsageAccumulator(protocol);
-  const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+  const contentType = String(res?.headers?.get?.('content-type') || '').toLowerCase();
+  let respondedModel =
+    typeof res?.headers?.get === 'function'
+      ? String(
+          res.headers.get('openai-model') ||
+            res.headers.get('x-model') ||
+            res.headers.get('x-responded-model') ||
+            res.headers.get('x-upstream-model') ||
+            res.headers.get('anthropic-model') ||
+            '',
+        ).trim()
+      : '';
+  let lastNotifiedModel = '';
+  const notifyModel = (candidate) => {
+    const clean = typeof candidate === 'string' ? candidate.trim() : '';
+    if (!clean) return;
+    respondedModel = clean;
+    if (typeof onModelDetected === 'function' && clean !== lastNotifiedModel) {
+      lastNotifiedModel = clean;
+      try {
+        onModelDetected(clean);
+      } catch {
+        // never interrupt stream parsing on logger callback errors
+      }
+    }
+  };
+  if (respondedModel) {
+    notifyModel(respondedModel);
+  }
 
   if (!res.body || contentType.includes('application/json')) {
     const fullJson = await res.json().catch(() => null);
     if (fullJson) {
+      const jsonModel = extractRespondedModelFromPayload(fullJson);
+      if (jsonModel) notifyModel(jsonModel);
       ingestChunkUsage(usageAcc, fullJson);
       parseProtocolSseDataPayload(protocol, fullJson, emitReasoning, (raw) =>
         inlineSplitter.push(raw),
@@ -1235,6 +1362,7 @@ export async function readUpstreamSseBody({
     return {
       stoppedByUser,
       tokenUsage: finalizeUsageAccumulator(usageAcc, breakpointsInjected),
+      respondedModel: respondedModel || null,
     };
   }
 
@@ -1253,6 +1381,7 @@ export async function readUpstreamSseBody({
       return {
         stoppedByUser,
         tokenUsage: finalizeUsageAccumulator(usageAcc, breakpointsInjected),
+        respondedModel: respondedModel || null,
       };
     }
     signal.addEventListener('abort', cancelReaderOnAbort, { once: true });
@@ -1284,6 +1413,8 @@ export async function readUpstreamSseBody({
           parsedChunk = null;
         }
         if (parsedChunk) {
+          const chunkModel = extractRespondedModelFromPayload(parsedChunk);
+          if (chunkModel) notifyModel(chunkModel);
           ingestChunkUsage(usageAcc, parsedChunk);
           parseProtocolSseDataPayload(protocol, parsedChunk, emitReasoning, (raw) =>
             inlineSplitter.push(raw),
@@ -1303,6 +1434,8 @@ export async function readUpstreamSseBody({
     if (dataStr && dataStr !== '[DONE]') {
       try {
         const parsedTail = JSON.parse(dataStr);
+        const tailModel = extractRespondedModelFromPayload(parsedTail);
+        if (tailModel) notifyModel(tailModel);
         ingestChunkUsage(usageAcc, parsedTail);
         parseProtocolSseDataPayload(protocol, parsedTail, emitReasoning, (raw) =>
           inlineSplitter.push(raw),
@@ -1316,6 +1449,7 @@ export async function readUpstreamSseBody({
   return {
     stoppedByUser,
     tokenUsage: finalizeUsageAccumulator(usageAcc, breakpointsInjected),
+    respondedModel: respondedModel || null,
   };
 }
 

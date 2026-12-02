@@ -104,6 +104,23 @@ export function useConsoleStream({ enabled = true } = {}) {
                   ? next.slice(next.length - MAX_CLIENT_LOGS)
                   : next;
               });
+              return;
+            }
+
+            if (evt.type === 'update' && evt.entry) {
+              const updatedEntry = evt.entry;
+              setEntries((prev) => {
+                const idx = prev.findIndex((x) => x.id === updatedEntry.id);
+                if (idx === -1) {
+                  const next = [...prev, updatedEntry];
+                  return next.length > MAX_CLIENT_LOGS
+                    ? next.slice(next.length - MAX_CLIENT_LOGS)
+                    : next;
+                }
+                const next = [...prev];
+                next[idx] = updatedEntry;
+                return next;
+              });
             }
           },
         });

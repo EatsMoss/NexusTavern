@@ -6,12 +6,42 @@ import {
   formatConsoleTime,
   formatEntryForClipboard,
   copyConsoleText,
+  buildConsoleSamplerPairs,
 } from './consoleFormatters.js';
 
 function formatSamplerValue(val) {
   if (val === null || val === undefined) return 'null';
   if (typeof val === 'object') return JSON.stringify(val);
   return String(val);
+}
+
+function resolveStreamingDisplay(details = {}, fallbackStatusText = '') {
+  const streaming = details?.streaming && typeof details.streaming === 'object'
+    ? details.streaming
+    : null;
+  const modeLabel =
+    streaming?.modeLabel ||
+    (details?.wireSamplers?.stream === false ? 'Off (No SSE)' : 'On (SSE)');
+  const status = streaming?.status || '';
+  const statusText = streaming?.statusText || fallbackStatusText || '';
+  const requestedModel =
+    details?.requestedModel || details?.modelId || details?.modelName || '(unknown)';
+  const respondedModel =
+    details?.respondedModel ||
+    (status === 'in_progress' ? 'Pending...' : 'Not reported by provider');
+  const modelMismatch =
+    Boolean(details?.respondedModel) &&
+    Boolean(requestedModel) &&
+    details.respondedModel !== requestedModel;
+
+  return {
+    modeLabel,
+    status,
+    statusText,
+    requestedModel,
+    respondedModel,
+    modelMismatch,
+  };
 }
 
 function PromptDetailsView({ details }) {
@@ -21,11 +51,8 @@ function PromptDetailsView({ details }) {
 
   const wireMessages = Array.isArray(details?.messages) ? details.messages : [];
   const compiledBlocks = Array.isArray(details?.compiledBlocks) ? details.compiledBlocks : [];
-  const samplersObj =
-    details?.wireSamplers && typeof details.wireSamplers === 'object'
-      ? details.wireSamplers
-      : {};
-  const samplerPairs = Object.entries(samplersObj);
+  const samplerPairs = buildConsoleSamplerPairs(details);
+  const streamMeta = resolveStreamingDisplay(details, 'streaming request in progress...');
 
   const toggleTurn = (idx) => {
     setExpandedTurns((prev) => {
@@ -61,6 +88,42 @@ function PromptDetailsView({ details }) {
             <strong>{details.character || 'Character'}</strong> ↔{' '}
             <strong>{details.user || 'User'}</strong> • Preset:{' '}
             <span className="bb-console-inline-code">{details.presetName || 'Default'}</span>
+          </span>
+        </div>
+        <div className="bb-console-kv">
+          <span className="bb-console-kv__key">Models</span>
+          <span className="bb-console-kv__val bb-console-kv__val--mono">
+            Requested: <strong>{streamMeta.requestedModel}</strong> • Responded:{' '}
+            <strong
+              className={
+                streamMeta.modelMismatch
+                  ? 'bb-console-model-mismatch'
+                  : details.respondedModel
+                    ? 'bb-console-model-match'
+                    : ''
+              }
+            >
+              {streamMeta.respondedModel}
+            </strong>
+          </span>
+        </div>
+        <div className="bb-console-kv">
+          <span className="bb-console-kv__key">Streaming</span>
+          <span className="bb-console-kv__val bb-console-kv__val--mono">
+            <strong>{streamMeta.modeLabel}</strong>
+            {streamMeta.statusText && (
+              <>
+                {' '}
+                •{' '}
+                <span
+                  className={`bb-console-stream-status bb-console-stream-status--${
+                    streamMeta.status || 'in_progress'
+                  }`}
+                >
+                  {streamMeta.statusText}
+                </span>
+              </>
+            )}
           </span>
         </div>
       </div>
@@ -210,9 +273,53 @@ function OutputDetailsView({ details }) {
   const promptTok = Number(tu?.promptTokens) || 0;
   const cachePct =
     promptTok > 0 && cachedTok > 0 ? Math.min(100, Math.round((cachedTok / promptTok) * 100)) : 0;
+  const samplerPairs = buildConsoleSamplerPairs(details);
+  const streamMeta = resolveStreamingDisplay(
+    details,
+    details.status === 'stopped' ? 'streaming request stopped' : 'streaming request finished',
+  );
 
   return (
     <div className="bb-console-entry__body">
+      <div className="bb-console-kv-grid">
+        <div className="bb-console-kv">
+          <span className="bb-console-kv__key">Models</span>
+          <span className="bb-console-kv__val bb-console-kv__val--mono">
+            Requested: <strong>{streamMeta.requestedModel}</strong> • Responded:{' '}
+            <strong
+              className={
+                streamMeta.modelMismatch
+                  ? 'bb-console-model-mismatch'
+                  : details.respondedModel
+                    ? 'bb-console-model-match'
+                    : ''
+              }
+            >
+              {streamMeta.respondedModel}
+            </strong>
+          </span>
+        </div>
+        <div className="bb-console-kv">
+          <span className="bb-console-kv__key">Streaming</span>
+          <span className="bb-console-kv__val bb-console-kv__val--mono">
+            <strong>{streamMeta.modeLabel}</strong>
+            {streamMeta.statusText && (
+              <>
+                {' '}
+                •{' '}
+                <span
+                  className={`bb-console-stream-status bb-console-stream-status--${
+                    streamMeta.status || 'finished'
+                  }`}
+                >
+                  {streamMeta.statusText}
+                </span>
+              </>
+            )}
+          </span>
+        </div>
+      </div>
+
       <div className="bb-console-samplers">
         <span className="bb-console-sampler-chip">
           <span className="bb-console-sampler-chip__k">Status:</span>
@@ -259,6 +366,17 @@ function OutputDetailsView({ details }) {
           </span>
         )}
       </div>
+
+      {samplerPairs.length > 0 && (
+        <div className="bb-console-samplers">
+          {samplerPairs.map(([k, v]) => (
+            <span key={k} className="bb-console-sampler-chip">
+              <span className="bb-console-sampler-chip__k">{k}:</span>
+              <span className="bb-console-sampler-chip__v">{formatSamplerValue(v)}</span>
+            </span>
+          ))}
+        </div>
+      )}
 
       {details.fallbackInfo && (
         <div className="bb-console-callout bb-console-callout--warn">

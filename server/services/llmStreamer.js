@@ -13,6 +13,8 @@ import { readRefusalCatcherConfig } from './refusalStore.js';
 import { estimateTokens } from './macroResolver.js';
 import {
   recordConsoleLog,
+  updateConsoleLog,
+  resolveStreamingLogState,
   maskUrlSecrets,
   extractWireMessagesForLog,
   extractWireSamplersForLog,
@@ -77,31 +79,71 @@ async function executeSingleTargetAttempt({
     : [];
 
   const resolvedEndpointUrl = resolveRequestUrlForTarget(target, payload);
+  const clientStreamEnabled = compiled.samplers.stream !== false;
   const upstreamStreamEnabled = payload?._upstreamStream !== false && payload?.stream !== false;
+  const requestedModel = target.upstreamModelId || target.modelName || target.modelId || '';
+  const initialStreamingState = resolveStreamingLogState({
+    clientStream: clientStreamEnabled,
+    upstreamStream: upstreamStreamEnabled,
+    status: 'in_progress',
+  });
+  const streamBadgeLabel =
+    initialStreamingState.modeKey === 'on'
+      ? 'STREAM: ON'
+      : initialStreamingState.modeKey === 'off_sse'
+        ? 'STREAM: OFF (SSE)'
+        : 'STREAM: OFF (NO-SSE)';
+  const streamBadgeTone = initialStreamingState.modeKey === 'on' ? 'ok' : 'warn';
+
+  const buildPromptBadges = (status = 'in_progress', detectedModel = null) => [
+    { label: normalizedMode.toUpperCase(), tone: 'accent' },
+    { label: target.protocol.toUpperCase(), tone: 'neutral' },
+    { label: streamBadgeLabel, tone: streamBadgeTone },
+    {
+      label:
+        status === 'finished'
+          ? 'FINISHED'
+          : status === 'stopped'
+            ? 'STOPPED'
+            : status === 'error'
+              ? 'FAILED'
+              : 'IN PROGRESS',
+      tone:
+        status === 'finished'
+          ? 'ok'
+          : status === 'error'
+            ? 'danger'
+            : status === 'stopped'
+              ? 'warn'
+              : 'accent',
+    },
+    ...(detectedModel && detectedModel !== requestedModel
+      ? [{ label: `ACTUAL: ${detectedModel}`, tone: 'accent' }]
+      : []),
+    ...(payload?.service_tier === 'flex' ? [{ label: 'FLEX -50%', tone: 'ok' }] : []),
+    { label: `~${wireTotalTokens} tok`, tone: 'neutral' },
+    ...(savedHistoryTok > 0
+      ? [{ label: `Saved ${savedHistoryTok} tok`, tone: 'ok' }]
+      : []),
+  ];
 
   const savedHistoryTok = Number(compiled.stats?.historyTokensSaved) || 0;
-  recordConsoleLog({
+  const promptLogEntry = recordConsoleLog({
     category: 'prompt',
     level: 'info',
     scope: 'LLM Request',
     title: `Generating ${normalizedMode.toUpperCase()} via ${target.connectionName} → ${target.modelName}`,
-    summary: `${wireMessages.length} wire turns (~${wireTotalTokens} tok${savedHistoryTok > 0 ? `, saved ~${savedHistoryTok} tok via regex/recap` : ''}) • Preset "${compiled.presetName || 'Default'}"`,
-    badges: [
-      { label: normalizedMode.toUpperCase(), tone: 'accent' },
-      { label: target.protocol.toUpperCase(), tone: 'neutral' },
-      ...(!upstreamStreamEnabled ? [{ label: 'NO-SSE', tone: 'warn' }] : []),
-      ...(payload?.service_tier === 'flex' ? [{ label: 'FLEX -50%', tone: 'ok' }] : []),
-      { label: `~${wireTotalTokens} tok`, tone: 'neutral' },
-      ...(savedHistoryTok > 0
-        ? [{ label: `Saved ${savedHistoryTok} tok`, tone: 'ok' }]
-        : []),
-    ],
+    summary: `${wireMessages.length} wire turns (~${wireTotalTokens} tok${savedHistoryTok > 0 ? `, saved ~${savedHistoryTok} tok via regex/recap` : ''}) • Streaming: ${initialStreamingState.modeLabel} • Preset "${compiled.presetName || 'Default'}"`,
+    badges: buildPromptBadges('in_progress', null),
     details: {
       endpoint: maskUrlSecrets(resolvedEndpointUrl || ''),
       protocol: target.protocol,
       connectionName: target.connectionName,
       modelId: target.upstreamModelId,
       modelName: target.modelName,
+      requestedModel,
+      respondedModel: null,
+      streaming: initialStreamingState,
       mode: normalizedMode,
       character: compiled.charName,
       user: compiled.userName,
@@ -109,10 +151,25 @@ async function executeSingleTargetAttempt({
       totalTokens: wireTotalTokens,
       promptStats: compiled.stats || null,
       wireSamplers,
+      compiledSamplers: compiled.samplers,
       compiledBlocks,
       messages: wireMessages,
       rawPayload: payload,
     },
+  });
+
+  // Separate live status block in App Console (Windows console already prints this at the end of Prompt)
+  recordConsoleLog({
+    category: 'system',
+    level: 'info',
+    scope: 'Stream Status',
+    title: initialStreamingState.statusText,
+    summary: `Requested: ${requestedModel} • Streaming: ${initialStreamingState.modeLabel}`,
+    badges: [
+      { label: 'IN PROGRESS', tone: 'accent' },
+      { label: streamBadgeLabel, tone: streamBadgeTone },
+    ],
+    silentTerminal: true,
   });
 
   const prefillPrefix =
@@ -123,12 +180,62 @@ async function executeSingleTargetAttempt({
       ? `${compiled.assistantPrefill}`
       : '';
 
-  const clientStreamEnabled = compiled.samplers.stream !== false;
   const showThoughts = compiled.samplers.show_thoughts !== false;
   const refusalStreamHoldActive =
     Boolean(refusalConfig.enabled) &&
     refusalConfig.bannedPhrases.length > 0 &&
     clientStreamEnabled;
+
+  let detectedRespondedModel = null;
+  let promptStatusFinalized = false;
+  const finalizePromptStatus = (statusKey, { emitAppStreamEvent = true } = {}) => {
+    if (promptStatusFinalized) return;
+    promptStatusFinalized = true;
+    const nextStreaming = resolveStreamingLogState({
+      clientStream: clientStreamEnabled,
+      upstreamStream: upstreamStreamEnabled,
+      status: statusKey,
+    });
+    updateConsoleLog(promptLogEntry.id, {
+      badges: buildPromptBadges(statusKey, detectedRespondedModel),
+      detailsPatch: {
+        respondedModel: detectedRespondedModel || null,
+        streaming: nextStreaming,
+      },
+    });
+    if (emitAppStreamEvent) {
+      recordConsoleLog({
+        category: 'system',
+        level: statusKey === 'error' ? 'error' : statusKey === 'stopped' ? 'warn' : 'success',
+        scope: 'Stream Status',
+        title:
+          statusKey === 'finished' || statusKey === 'stopped' || statusKey === 'error'
+            ? statusKey === 'finished'
+              ? 'streaming request finished'
+              : `${nextStreaming.statusText} (streaming request finished)`
+            : 'streaming request finished',
+        summary: `Requested: ${requestedModel} • Responded: ${detectedRespondedModel || '(not reported by provider)'} • Streaming: ${nextStreaming.modeLabel}`,
+        badges: [
+          {
+            label:
+              statusKey === 'stopped'
+                ? 'STOPPED'
+                : statusKey === 'error'
+                  ? 'FAILED'
+                  : 'FINISHED',
+            tone:
+              statusKey === 'error'
+                ? 'danger'
+                : statusKey === 'stopped'
+                  ? 'warn'
+                  : 'ok',
+          },
+          { label: streamBadgeLabel, tone: streamBadgeTone },
+        ],
+        silentTerminal: true,
+      });
+    }
+  };
 
   const streamAbortCtrl = new AbortController();
   const forwardExternalAbort = () => {
@@ -166,6 +273,7 @@ async function executeSingleTargetAttempt({
     if (signal) signal.removeEventListener('abort', forwardExternalAbort);
     if (err?.name === 'AbortError' || signal?.aborted) {
       const waitMs = Math.max(1, Math.round(performance.now() - connectStartMs));
+      finalizePromptStatus('stopped');
       recordConsoleLog({
         category: 'output',
         level: 'warn',
@@ -180,6 +288,15 @@ async function executeSingleTargetAttempt({
           status: 'stopped',
           connectionName: target.connectionName,
           modelName: target.modelName,
+          requestedModel,
+          respondedModel: detectedRespondedModel || null,
+          streaming: resolveStreamingLogState({
+            clientStream: clientStreamEnabled,
+            upstreamStream: upstreamStreamEnabled,
+            status: 'stopped',
+          }),
+          wireSamplers,
+          compiledSamplers: compiled.samplers,
           mode: normalizedMode,
           durationMs: waitMs,
           ttftMs: null,
@@ -201,12 +318,15 @@ async function executeSingleTargetAttempt({
           reasoningDurationMs: null,
           api: target.connectionName,
           model: target.modelName,
+          requestedModel,
+          respondedModel: detectedRespondedModel || null,
           totalMessages: null,
           message: null,
           hub: getApiHubState(),
         },
       };
     }
+    finalizePromptStatus('error');
     if (err?.filterBlock && refusalConfig.enabled) {
       const refusalErr = new Error(formatFilterRefusalErrorMessage(err.filterBlock));
       refusalErr.refusalDetected = true;
@@ -422,7 +542,20 @@ async function executeSingleTargetAttempt({
       emitReasoning,
       inlineSplitter,
       breakpointsInjected: Number(payload?._cacheBreakpointsCount) || 0,
+      onModelDetected: (modelStr) => {
+        if (!modelStr || modelStr === detectedRespondedModel) return;
+        detectedRespondedModel = modelStr;
+        updateConsoleLog(promptLogEntry.id, {
+          badges: buildPromptBadges('in_progress', detectedRespondedModel),
+          detailsPatch: {
+            respondedModel: detectedRespondedModel,
+          },
+        });
+      },
     });
+    if (outcome.respondedModel) {
+      detectedRespondedModel = outcome.respondedModel;
+    }
     tokenUsage = outcome.tokenUsage || null;
     stoppedByUser = Boolean(outcome.stoppedByUser && !caughtRefusal && signal?.aborted);
   } catch (streamErr) {
@@ -436,6 +569,7 @@ async function executeSingleTargetAttempt({
     } else if (streamErr.name === 'AbortError' || signal?.aborted) {
       stoppedByUser = true;
     } else if (!generatedText.trim()) {
+      finalizePromptStatus('error');
       const check = await verifyConnectionOnlineStatus(target.connectionId).catch(() => null);
       if (check?.isOffline) {
         const offlineErr = new Error(
@@ -468,6 +602,7 @@ async function executeSingleTargetAttempt({
   }
 
   if (caughtRefusal) {
+    finalizePromptStatus('error');
     const refusalErr = new Error(
       caughtRefusal.matchedFilter
         ? formatFilterRefusalErrorMessage(caughtRefusal.matchedFilter)
@@ -501,6 +636,9 @@ async function executeSingleTargetAttempt({
     flushGateBufferNow();
   }
 
+  const finalStatusKey = stoppedByUser ? 'stopped' : 'finished';
+  finalizePromptStatus(finalStatusKey);
+
   const genFinishedIso = new Date().toISOString();
   const durationMs = Math.max(1, Math.round(performance.now() - genStartMs));
   const reasoningDurationMs =
@@ -519,6 +657,15 @@ async function executeSingleTargetAttempt({
     ttftMs: firstChunkMs,
     reasoningDurationMs,
     tokenUsage,
+    requestedModel,
+    respondedModel: detectedRespondedModel || null,
+    streaming: resolveStreamingLogState({
+      clientStream: clientStreamEnabled,
+      upstreamStream: upstreamStreamEnabled,
+      status: finalStatusKey,
+    }),
+    wireSamplers,
+    compiledSamplers: compiled.samplers,
   };
 }
 

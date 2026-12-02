@@ -515,6 +515,34 @@
   font-size: 11.5px;
 }
 
+.bb-console-model-match {
+  color: var(--md-sys-color-success);
+}
+
+.bb-console-model-mismatch {
+  color: var(--md-sys-color-warning);
+}
+
+.bb-console-stream-status {
+  font-weight: 600;
+}
+
+.bb-console-stream-status--in_progress {
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+.bb-console-stream-status--finished {
+  color: var(--md-sys-color-success);
+}
+
+.bb-console-stream-status--stopped {
+  color: var(--md-sys-color-warning);
+}
+
+.bb-console-stream-status--error {
+  color: var(--bb-danger-ink, var(--md-sys-color-error));
+}
+
 .bb-console-samplers {
   display: flex;
   flex-wrap: wrap;

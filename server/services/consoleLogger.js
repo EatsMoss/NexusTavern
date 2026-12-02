@@ -236,6 +236,7 @@ export function extractWireMessagesForLog(protocol, payload = {}) {
 
 /**
  * Extracts active wire-level generation parameters without the messages array.
+ * Flattens Gemini `generationConfig` / `thinkingConfig` into readable sampler keys.
  */
 export function extractWireSamplersForLog(payload = {}) {
   if (!payload || typeof payload !== 'object') return {};
@@ -244,9 +245,172 @@ export function extractWireSamplersForLog(payload = {}) {
     if (k === 'messages' || k === 'system' || k === 'contents' || k === 'systemInstruction') {
       continue;
     }
+    if (k === 'generationConfig' && v && typeof v === 'object' && !Array.isArray(v)) {
+      for (const [gk, gv] of Object.entries(v)) {
+        out[gk] = sanitizePayloadForLog(gv, gk);
+      }
+      continue;
+    }
     out[k] = sanitizePayloadForLog(v, k);
   }
   return out;
+}
+
+const STREAMING_LABELS = {
+  on: 'On (SSE)',
+  off_sse: 'Off (Buffered SSE)',
+  off_no_sse: 'Off (No SSE)',
+};
+
+export function resolveStreamingLogState({
+  clientStream = true,
+  upstreamStream = true,
+  status = 'in_progress',
+} = {}) {
+  const modeKey = !clientStream
+    ? upstreamStream
+      ? 'off_sse'
+      : 'off_no_sse'
+    : 'on';
+  const modeLabel = STREAMING_LABELS[modeKey] || 'On (SSE)';
+  const statusText =
+    status === 'finished'
+      ? 'streaming request finished'
+      : status === 'stopped'
+        ? 'streaming request stopped'
+        : status === 'error'
+          ? 'streaming request failed'
+          : 'streaming request in progress...';
+  return {
+    modeKey,
+    modeLabel,
+    clientStream: Boolean(clientStream),
+    upstreamStream: Boolean(upstreamStream),
+    status,
+    statusText,
+  };
+}
+
+function formatSamplerLineValue(val) {
+  if (val === null || val === undefined) return 'null';
+  if (typeof val === 'object') return JSON.stringify(val);
+  return String(val);
+}
+
+export function buildSamplerEntriesForLog(wireSamplers = {}, compiledSamplers = null) {
+  const seen = new Set();
+  const entries = [];
+  const pushEntry = (key, val) => {
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    entries.push([key, val]);
+  };
+
+  if (wireSamplers && typeof wireSamplers === 'object') {
+    for (const [k, v] of Object.entries(wireSamplers)) {
+      if (k === 'model' || k === 'stream' || k === 'safetySettings' || k === 'safety_settings') {
+        continue;
+      }
+      pushEntry(k, v);
+    }
+  }
+
+  if (compiledSamplers && typeof compiledSamplers === 'object') {
+    const fallbackKeys = [
+      'max_context',
+      'max_tokens',
+      'temperature',
+      'top_p',
+      'top_k',
+      'min_p',
+      'top_a',
+      'frequency_penalty',
+      'presence_penalty',
+      'repetition_penalty',
+      'seed',
+      'reasoning_effort',
+      'verbosity',
+      'show_thoughts',
+      'enable_web_search',
+    ];
+    for (const k of fallbackKeys) {
+      if (compiledSamplers[k] === undefined) continue;
+      // Map Gemini camelCase keys if already present
+      if (
+        (k === 'max_tokens' && seen.has('maxOutputTokens')) ||
+        (k === 'top_p' && seen.has('topP')) ||
+        (k === 'top_k' && seen.has('topK'))
+      ) {
+        continue;
+      }
+      pushEntry(k, compiledSamplers[k]);
+    }
+  }
+
+  return entries;
+}
+
+function resolveUseSyspromptFlagForLog(d = {}) {
+  const compiledSamplers = d.compiledSamplers && typeof d.compiledSamplers === 'object'
+    ? d.compiledSamplers
+    : null;
+  if (compiledSamplers && typeof compiledSamplers.use_sysprompt === 'boolean') {
+    return compiledSamplers.use_sysprompt;
+  }
+  const hasNativeSys =
+    d.rawPayload &&
+    typeof d.rawPayload === 'object' &&
+    (Boolean(d.rawPayload.system) ||
+      Boolean(d.rawPayload.systemInstruction) ||
+      (Array.isArray(d.rawPayload.messages) &&
+        d.rawPayload.messages.some((m) => m?.role === 'system')));
+  if (d.rawPayload) return hasNativeSys;
+  return null;
+}
+
+function formatExecutionFooterLines(d = {}, { fallbackStatusText = '' } = {}) {
+  const requestedModel = d.requestedModel || d.modelId || d.modelName || '(unknown)';
+  const respondedModel =
+    d.respondedModel ||
+    (d.streaming?.status === 'in_progress'
+      ? '(pending...)'
+      : '(not reported by provider)');
+  const streamingInfo = d.streaming && typeof d.streaming === 'object' ? d.streaming : {};
+  const streamingLabel =
+    streamingInfo.modeLabel ||
+    (d.wireSamplers?.stream === false ? 'Off (No SSE)' : 'On (SSE)');
+  const useSyspromptFlag = resolveUseSyspromptFlagForLog(d);
+  const systemPromptLabel =
+    useSyspromptFlag === true
+      ? 'On (Native API system)'
+      : useSyspromptFlag === false
+        ? 'Off (Converted to user)'
+        : '(unknown)';
+  const statusText =
+    streamingInfo.statusText ||
+    fallbackStatusText ||
+    '';
+
+  const samplerEntries = buildSamplerEntriesForLog(d.wireSamplers, d.compiledSamplers);
+  const lines = [
+    `  ${ANSI.dim}Requested model:${ANSI.reset} ${requestedModel}`,
+    `  ${ANSI.dim}Responded model:${ANSI.reset} ${respondedModel}`,
+  ];
+  if (samplerEntries.length > 0) {
+    lines.push(`  ${ANSI.dim}Samplers:${ANSI.reset}`);
+    for (const [k, v] of samplerEntries) {
+      lines.push(`    ${ANSI.dim}${k}:${ANSI.reset} ${formatSamplerLineValue(v)}`);
+    }
+  } else {
+    lines.push(`  ${ANSI.dim}Samplers:${ANSI.reset} (none)`);
+  }
+  lines.push(`  ${ANSI.dim}System Prompt:${ANSI.reset} ${systemPromptLabel}`);
+  lines.push(`  ${ANSI.dim}Streaming:${ANSI.reset} ${streamingLabel}`);
+  if (statusText) {
+    lines.push('');
+    lines.push(`  ${ANSI.cyan}${ANSI.bold}${statusText}${ANSI.reset}`);
+  }
+  return lines;
 }
 
 function formatClockTime(isoString) {
@@ -300,7 +464,6 @@ function printEntryToWindowsConsole(entry) {
       `${ANSI.gray}[${timeStr}]${ANSI.reset} ${color}${ANSI.bold}[${tag}]${ANSI.reset} ${ANSI.bold}${entry.title}${ANSI.reset}${badgeText}`,
       `  ${ANSI.dim}Endpoint:${ANSI.reset} POST ${d.endpoint || '(resolved upstream)'} (${d.protocol || 'openai'})`,
       `  ${ANSI.dim}Context :${ANSI.reset} Character="${d.character || 'Character'}" • Persona="${d.user || 'User'}" • Preset="${d.presetName || 'Default'}"`,
-      `  ${ANSI.dim}Samplers:${ANSI.reset} ${JSON.stringify(d.wireSamplers || {})}`,
     ];
 
     const msgs = Array.isArray(d.messages) ? d.messages : [];
@@ -316,6 +479,11 @@ function printEntryToWindowsConsole(entry) {
       );
       lines.push(indentMultiline(m.content || '(empty)', `  ${ANSI.gray}│${ANSI.reset} `));
     }
+    lines.push(
+      ...formatExecutionFooterLines(d, {
+        fallbackStatusText: 'streaming request in progress...',
+      }),
+    );
     lines.push(divider);
     console.log(lines.join('\n'));
     return;
@@ -349,6 +517,14 @@ function printEntryToWindowsConsole(entry) {
       `  ${ANSI.green}${ANSI.bold}┌── [ASSISTANT RESPONSE] (~${d.responseTokens || estimateTokens(d.response || '')} tok)${ANSI.reset}`,
     );
     lines.push(indentMultiline(d.response || '(empty)', `  ${ANSI.gray}│${ANSI.reset} `));
+    lines.push(
+      ...formatExecutionFooterLines(d, {
+        fallbackStatusText:
+          d.status === 'stopped'
+            ? 'streaming request stopped'
+            : 'streaming request finished',
+      }),
+    );
     lines.push(divider);
     console.log(lines.join('\n'));
     return;
@@ -438,6 +614,59 @@ export function recordConsoleLog({
   }
 
   return entry;
+}
+
+/**
+ * Updates an existing buffered log entry (e.g. setting respondedModel or
+ * transitioning streaming status from `in_progress` to `finished`) and
+ * broadcasts the updated entry to all live UI console subscribers.
+ */
+export function updateConsoleLog(
+  entryId,
+  { title, summary, level, badges, detailsPatch } = {},
+) {
+  if (!entryId) return null;
+  const idx = logBuffer.findIndex((item) => item && item.id === entryId);
+  if (idx === -1) return null;
+
+  const prev = logBuffer[idx];
+  const nextDetails =
+    detailsPatch && typeof detailsPatch === 'object'
+      ? sanitizePayloadForLog({
+          ...(prev.details || {}),
+          ...detailsPatch,
+        })
+      : prev.details;
+
+  const nextEntry = {
+    ...prev,
+    ...(title !== undefined ? { title: String(title) } : {}),
+    ...(summary !== undefined ? { summary: String(summary) } : {}),
+    ...(level !== undefined ? { level } : {}),
+    ...(Array.isArray(badges)
+      ? {
+          badges: badges
+            .filter((b) => b && b.label)
+            .map((b) => ({
+              label: String(b.label),
+              tone: b.tone || 'neutral',
+            })),
+        }
+      : {}),
+    details: nextDetails,
+  };
+
+  logBuffer[idx] = nextEntry;
+
+  for (const listener of subscribers) {
+    try {
+      listener({ type: 'update', entry: nextEntry });
+    } catch {
+      // ignore stale subscriber errors
+    }
+  }
+
+  return nextEntry;
 }
 
 export function getConsoleLogsSnapshot({ afterSeq = 0, bootId = '' } = {}) {

@@ -3,12 +3,22 @@ import assert from 'node:assert/strict';
 import {
   matchesPromptInjectionTrigger,
   resolveEffectiveOrderedPrompts,
+  resolveEffectiveUseSysprompt,
 } from '../src/core/presets/promptCompilationRules.js';
 import {
   buildPromptTree,
   flattenPromptTree,
 } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
-import { compileChatPrompt } from '../server/services/promptCompiler.js';
+import {
+  compileChatPrompt,
+  applyPromptPostProcessing,
+} from '../server/services/promptCompiler.js';
+import {
+  buildOpenAiPayload,
+  buildAnthropicPayload,
+  buildGeminiPayload,
+} from '../server/services/llmProviderAdapters.js';
+import { resolveModelCapabilities } from '../server/services/modelCapabilities.js';
 
 test('promptCompilationRules & personaDescription compilation', async (t) => {
   await t.test('propagates XML group role and @Depth onto nested markers', () => {
@@ -191,5 +201,223 @@ test('promptCompilationRules & personaDescription compilation', async (t) => {
     assert.equal(personaBlock.role, 'user');
     assert.ok(charBlock);
     assert.equal(charBlock.role, 'user');
+  });
+
+  await t.test('resolves native API system prompts per protocol without claude_use_sysprompt leaking to Gemini/OpenAI', () => {
+    const legacyStPresetData = {
+      claude_use_sysprompt: false,
+      use_makersuite_sysprompt: true,
+    };
+    assert.equal(resolveEffectiveUseSysprompt(legacyStPresetData, { protocol: 'anthropic' }), false);
+    assert.equal(resolveEffectiveUseSysprompt(legacyStPresetData, { protocol: 'gemini' }), true);
+    assert.equal(resolveEffectiveUseSysprompt(legacyStPresetData, { protocol: 'openai' }), true);
+
+    const compiledGemini = compileChatPrompt({
+      cardOverride: {
+        name: 'Elowen',
+        description: 'Silver knight.',
+        first_mes: 'Hail, traveler.',
+      },
+      targetModel: {
+        protocol: 'gemini',
+        upstreamModelId: 'gemini-2.5-pro',
+      },
+      presetOverride: {
+        data: {
+          ...legacyStPresetData,
+          squash_system_messages: false,
+          new_chat_prompt: '[Start]',
+        },
+        orderedPrompts: [
+          {
+            identifier: 'main',
+            name: 'Main',
+            role: 'system',
+            content: 'Follow RP rules.',
+            enabled: true,
+          },
+          {
+            identifier: 'charDescription',
+            name: 'Char',
+            role: 'system',
+            marker: true,
+            enabled: true,
+          },
+          {
+            identifier: 'chatHistory',
+            name: 'Chat History',
+            marker: true,
+            enabled: true,
+          },
+        ],
+      },
+    });
+
+    assert.equal(compiledGemini.samplers.use_sysprompt, true);
+    const geminiCaps = resolveModelCapabilities({ modelId: 'gemini-2.5-pro', protocol: 'gemini' });
+    const geminiBody = buildGeminiPayload(
+      { protocol: 'gemini', upstreamModelId: 'gemini-2.5-pro' },
+      compiledGemini,
+      geminiCaps,
+      false,
+    );
+    assert.ok(geminiBody.systemInstruction?.parts?.length >= 2);
+    const sysText = geminiBody.systemInstruction.parts.map((p) => p.text).join('\n');
+    assert.match(sysText, /Follow RP rules\./);
+    assert.doesNotMatch(sysText, /\[Start\]/);
+    assert.equal(geminiBody.contents[0].role, 'user');
+    assert.match(geminiBody.contents[0].parts[0].text, /\[Start\]/);
+
+    // Verify strict post-processing with squash_system_messages=false preserves all leading system blocks
+    const strictMerged = applyPromptPostProcessing(
+      [
+        { role: 'system', content: 'Rule 1', source: 'main' },
+        { role: 'system', content: 'Char info', source: 'charDescription' },
+        { role: 'system', content: '[Start]', source: 'newChatPrompt' },
+        { role: 'user', content: 'Hi', source: 'chatHistory' },
+        { role: 'system', content: 'Post-history nudge', source: 'jailbreak' },
+      ],
+      'strict',
+    );
+    assert.equal(strictMerged[0].role, 'system');
+    assert.match(strictMerged[0].content, /Rule 1/);
+    assert.match(strictMerged[0].content, /Char info/);
+    assert.equal(strictMerged[1].role, 'user');
+    assert.match(strictMerged[1].content, /\[Start\]/);
+
+    // Verify Anthropic native top-level `system` excludes `[Start]` and `dialogueExamples`
+    const anthCaps = resolveModelCapabilities({ modelId: 'claude-sonnet-4-5', protocol: 'anthropic' });
+    const anthBody = buildAnthropicPayload(
+      { protocol: 'anthropic', upstreamModelId: 'claude-sonnet-4-5' },
+      {
+        charName: 'Elowen',
+        messages: [
+          { role: 'system', content: 'System guide', source: 'main' },
+          { role: 'system', content: 'Example', name: 'example_assistant', source: 'dialogueExamples' },
+          { role: 'system', content: '[Start]', source: 'newChatPrompt' },
+          { role: 'user', content: 'Hello!', source: 'chatHistory' },
+        ],
+        samplers: { max_tokens: 512, temperature: 1, use_sysprompt: true },
+      },
+      anthCaps,
+      false,
+    );
+    assert.equal(anthBody.system, 'System guide');
+    assert.equal(anthBody.messages[0].role, 'user');
+
+    // Verify OpenAI native system role preserves `system` at index 0 even under strict alternation
+    const claudeOaiCaps = resolveModelCapabilities({ modelId: 'claude-sonnet-4-5', protocol: 'openai' });
+    const claudeOaiBody = buildOpenAiPayload(
+      { protocol: 'openai', upstreamModelId: 'claude-sonnet-4-5' },
+      {
+        charName: 'Elowen',
+        messages: [
+          { role: 'system', content: 'System guide', source: 'main' },
+          { role: 'system', content: '[Start]', source: 'newChatPrompt' },
+          { role: 'user', content: 'Hello!', source: 'chatHistory' },
+        ],
+        samplers: { max_tokens: 512, temperature: 1, use_sysprompt: true },
+      },
+      claudeOaiCaps,
+      false,
+    );
+    assert.equal(claudeOaiBody.messages[0].role, 'system');
+    assert.equal(claudeOaiBody.messages[0].content, 'System guide');
+    assert.equal(claudeOaiBody.messages[1].role, 'user');
+    assert.match(claudeOaiBody.messages[1].content, /\[Start\]/);
+  });
+
+  await t.test('disables reasoning / thinking across OpenAI, OpenRouter, Anthropic & Gemini when show_thoughts is false', () => {
+    // 1. OpenRouter (OpenAI protocol): sends reasoning_effort: 'none' (and 'low' for Gemini Pro) even when effort is 'high'
+    const orTarget = {
+      protocol: 'openai',
+      routeId: 'openrouter',
+      endpointUrl: 'https://openrouter.ai/api/v1/chat/completions',
+      upstreamModelId: 'deepseek/deepseek-r1',
+    };
+    const orCaps = resolveModelCapabilities({
+      modelId: 'deepseek/deepseek-r1',
+      protocol: 'openai',
+      routeId: 'openrouter',
+    });
+    const orBody = buildOpenAiPayload(
+      orTarget,
+      {
+        charName: 'Elowen',
+        messages: [{ role: 'user', content: 'Hi' }],
+        samplers: { max_tokens: 1024, temperature: 1, reasoning_effort: 'high', show_thoughts: false },
+      },
+      orCaps,
+      false,
+    );
+    assert.equal(orBody.reasoning_effort, 'none');
+
+    // 2. GPT-5 (OpenAI protocol): clamps to 'minimal' when show_thoughts is false
+    const gpt5Target = {
+      protocol: 'openai',
+      routeId: 'openai',
+      endpointUrl: 'https://api.openai.com/v1/chat/completions',
+      upstreamModelId: 'gpt-5.2',
+    };
+    const gpt5Caps = resolveModelCapabilities({ modelId: 'gpt-5.2', protocol: 'openai' });
+    const gpt5Body = buildOpenAiPayload(
+      gpt5Target,
+      {
+        charName: 'Elowen',
+        messages: [{ role: 'user', content: 'Hi' }],
+        samplers: { max_tokens: 1024, temperature: 1, reasoning_effort: 'high', show_thoughts: false },
+      },
+      gpt5Caps,
+      false,
+    );
+    assert.equal(gpt5Body.reasoning_effort, 'minimal');
+
+    // 3. Anthropic (Claude 4.5+): omits `thinking` & `output_config` effort when show_thoughts is false
+    const anthCaps = resolveModelCapabilities({ modelId: 'claude-sonnet-4-5', protocol: 'anthropic' });
+    const anthBody = buildAnthropicPayload(
+      { protocol: 'anthropic', upstreamModelId: 'claude-sonnet-4-5' },
+      {
+        charName: 'Elowen',
+        messages: [{ role: 'user', content: 'Hi' }],
+        samplers: { max_tokens: 4096, temperature: 1, reasoning_effort: 'high', show_thoughts: false },
+      },
+      anthCaps,
+      false,
+    );
+    assert.equal(anthBody.thinking, undefined);
+    assert.equal(anthBody.temperature, 1);
+
+    // 4. Gemini 2.5 Flash & Pro + Gemini 3: disables thinkingBudget (0 for Flash, 128 for Pro) and sets includeThoughts: false
+    const gemFlashCaps = resolveModelCapabilities({ modelId: 'gemini-2.5-flash', protocol: 'gemini' });
+    const gemFlashBody = buildGeminiPayload(
+      { protocol: 'gemini', upstreamModelId: 'gemini-2.5-flash', supportsReasoning: false },
+      {
+        charName: 'Elowen',
+        messages: [{ role: 'user', content: 'Hi' }],
+        samplers: { max_tokens: 2048, temperature: 1, reasoning_effort: 'auto', show_thoughts: false },
+      },
+      gemFlashCaps,
+      false,
+    );
+    assert.deepEqual(gemFlashBody.generationConfig.thinkingConfig, {
+      includeThoughts: false,
+      thinkingBudget: 0,
+    });
+
+    const gemProCaps = resolveModelCapabilities({ modelId: 'gemini-2.5-pro', protocol: 'gemini' });
+    const gemProBody = buildGeminiPayload(
+      { protocol: 'gemini', upstreamModelId: 'gemini-2.5-pro', supportsReasoning: true },
+      {
+        charName: 'Elowen',
+        messages: [{ role: 'user', content: 'Hi' }],
+        samplers: { max_tokens: 2048, temperature: 1, reasoning_effort: 'high', show_thoughts: false },
+      },
+      gemProCaps,
+      false,
+    );
+    assert.deepEqual(gemProBody.generationConfig.thinkingConfig, {
+      includeThoughts: false,
+      thinkingBudget: 128,
+    });
   });
 });

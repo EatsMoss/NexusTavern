@@ -508,6 +508,7 @@ export function PresetVaultInspector({
           <PresetSamplersTab
             oaiData={oaiData}
             patchOaiField={patchOaiField}
+            activeModelMeta={activeModelMeta}
           />
         )}
 

@@ -37,6 +37,7 @@ import { applyTextFormattingRules } from '../../src/core/messages/messageDecorat
 import {
   normalizePromptRole,
   resolveEffectiveOrderedPrompts,
+  resolveEffectiveUseSysprompt,
 } from '../../src/core/presets/promptCompilationRules.js';
 import {
   evaluatePromptModelFilter,
@@ -239,7 +240,7 @@ function squashConsecutiveSystemMessages(messages = []) {
   return out;
 }
 
-function applyPromptPostProcessing(messages = [], mode = '') {
+export function applyPromptPostProcessing(messages = [], mode = '') {
   const cleanMode = String(mode || '')
     .trim()
     .toLowerCase();
@@ -265,25 +266,24 @@ function applyPromptPostProcessing(messages = [], mode = '') {
     ];
   }
 
-  // Convert mid-prompt system messages to user for semi / strict alternation
-  let working = messages.map((m, idx) => {
-    if (baseMode === 'strict') {
-      if (m.role === 'system' && idx > 0) {
-        return { ...m, role: 'user' };
-      }
-    } else if (baseMode === 'semi') {
-      const hasPriorNonSystem = messages.slice(0, idx).some((x) => x.role !== 'system');
-      if (m.role === 'system' && hasPriorNonSystem) {
+  // Convert mid-prompt system messages (and non-leading dialogue boundary markers) to user
+  // for semi / strict alternation while keeping ALL leading system instructions intact.
+  let seenBoundary = false;
+  let working = messages.map((m) => {
+    const isDialogueBoundary =
+      m.role !== 'system' || m.source === 'newChatPrompt' || m.source === 'dialogueExamples';
+    if (baseMode === 'strict' || baseMode === 'semi') {
+      if (isDialogueBoundary) {
+        seenBoundary = true;
+        if (m.role === 'system') {
+          return { ...m, role: 'user' };
+        }
+      } else if (m.role === 'system' && seenBoundary) {
         return { ...m, role: 'user' };
       }
     }
     return { ...m };
   });
-
-  if (baseMode === 'strict' && working[0]?.role === 'system') {
-    // Keep at most a single leading system block; if followed by system, merge below,
-    // and ensure first non-system turn is user.
-  }
 
   // Merge consecutive identical roles (merge / semi / strict)
   const merged = [];
@@ -1144,12 +1144,7 @@ export function compileChatPrompt({
   )
     .trim()
     .toLowerCase();
-  const unifiedUseSysprompt = Boolean(
-    oaiData.use_sysprompt ??
-      oaiData.claude_use_sysprompt ??
-      oaiData.use_makersuite_sysprompt ??
-      true,
-  );
+  const effectiveUseSysprompt = resolveEffectiveUseSysprompt(oaiData, activeModelContext);
 
   return {
     elapsedMs: Number((performance.now() - t0).toFixed(2)),
@@ -1172,9 +1167,16 @@ export function compileChatPrompt({
       seed: Number(oaiData.seed ?? -1),
       max_tokens: maxTokens,
       max_context: maxContext,
-      use_sysprompt: unifiedUseSysprompt,
-      claude_use_sysprompt: unifiedUseSysprompt,
-      use_makersuite_sysprompt: unifiedUseSysprompt,
+      use_sysprompt:
+        typeof oaiData.use_sysprompt === 'boolean'
+          ? oaiData.use_sysprompt
+          : effectiveUseSysprompt,
+      claude_use_sysprompt: Boolean(
+        oaiData.claude_use_sysprompt ?? oaiData.use_sysprompt ?? true,
+      ),
+      use_makersuite_sysprompt: Boolean(
+        oaiData.use_makersuite_sysprompt ?? oaiData.use_sysprompt ?? true,
+      ),
       reasoning_effort: rawReasoningEffort || 'auto',
       verbosity: String(oaiData.verbosity || 'auto')
         .trim()
