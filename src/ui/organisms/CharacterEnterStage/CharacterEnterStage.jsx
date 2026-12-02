@@ -1,6 +1,5 @@
 import React, { forwardRef } from 'react';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
-import { TimelineEnterVisual } from '../../atoms/TimelineEnterVisual/TimelineEnterVisual.jsx';
 import {
   resolveCharacterTimelineDescriptor,
   computePortraitFlightTransform,
@@ -17,7 +16,7 @@ const RESTING_MOVER_STYLE = {
 export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
   {
     open = false,
-    phase = 'entering', // 'entering' | 'arming' | 'flying' | 'reveal-underneath' | 'settling' | 'fading' | 'lingering' | 'lingering-out'
+    phase = 'entering', // 'entering' | 'arming' | 'flying' | 'reveal-underneath' | 'settling' | 'fading'
     inline = false,
     replayKey = 0,
     characterName = 'Character',
@@ -27,12 +26,6 @@ export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
     personaName = 'User',
     personaAvatarUrl = null,
     personaInitials = 'US',
-    timelineChats = null,
-    activeChatFile = '',
-    timelineLoading = false,
-    timelineVariant = 'main',
-    chatLabel = 'Chat #1',
-    branchLabel = 'Branch #1',
     flight = null,
     onFlightTransitionEnd,
     className = '',
@@ -41,8 +34,6 @@ export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
 ) {
   if (!open) return null;
 
-  const isLingering = phase === 'lingering' || phase === 'lingering-out';
-  const isTopExiting = phase === 'lingering-out';
   const isArming = phase === 'arming' && Boolean(flight);
   const isFlying =
     (phase === 'flying' || phase === 'reveal-underneath' || phase === 'settling') &&
@@ -72,8 +63,6 @@ export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
         isFlying ? 'is-flying' : '',
         isSettling ? 'is-settling' : '',
         isFading ? 'is-fading' : '',
-        isLingering ? 'is-lingering' : '',
-        isTopExiting ? 'is-top-exiting' : '',
         className,
       ]
         .filter(Boolean)
@@ -84,102 +73,69 @@ export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
     >
       <div className="bb-char-enter__backdrop" aria-hidden="true" />
 
-      <div key={`top-${replayKey}`} className="bb-char-enter__top-track" aria-hidden="true">
-        <div className="bb-char-enter__top-pill">
-          <TimelineEnterVisual
-            frameless
-            chats={timelineChats}
-            activeChatFile={activeChatFile}
-            loading={timelineLoading}
-            variant={timelineVariant}
-            replayKey={replayKey}
-          />
-        </div>
-      </div>
+      <div key={`center-${replayKey}`} className="bb-char-enter__center">
+        <div className="bb-char-enter__portrait-slot">
+          <div className="bb-char-enter__halo" aria-hidden="true" />
 
-      {!isLingering && (
-        <div key={`center-${replayKey}`} className="bb-char-enter__center">
-          <div className="bb-char-enter__portrait-slot">
-            <div className="bb-char-enter__halo" aria-hidden="true" />
+          <div
+            ref={portraitRef}
+            className={[
+              'bb-char-enter__mover',
+              isArming || isFlying ? 'is-armed' : '',
+              isFlying ? 'is-flying' : '',
+              isSettling ? 'is-settling' : '',
+              crossfadeToPersona ? 'has-persona-crossfade' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            style={moverStyle}
+            onTransitionEnd={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.propertyName !== 'transform') return;
+              onFlightTransitionEnd?.();
+            }}
+          >
+            <div className="bb-char-enter__portrait">
+              <div className="bb-char-enter__layer bb-char-enter__layer--character">
+                <SafeImage
+                  src={characterAvatarUrl}
+                  alt={characterName}
+                  loading="eager"
+                  className="bb-char-enter__img"
+                  fallback={
+                    <span className="bb-char-enter__initials">
+                      {characterInitials || 'CH'}
+                    </span>
+                  }
+                />
+              </div>
 
-            <div
-              ref={portraitRef}
-              className={[
-                'bb-char-enter__mover',
-                isArming || isFlying ? 'is-armed' : '',
-                isFlying ? 'is-flying' : '',
-                isSettling ? 'is-settling' : '',
-                crossfadeToPersona ? 'has-persona-crossfade' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              style={moverStyle}
-              onTransitionEnd={(e) => {
-                if (e.target !== e.currentTarget) return;
-                if (e.propertyName !== 'transform') return;
-                onFlightTransitionEnd?.();
-              }}
-            >
-              <div className="bb-char-enter__portrait">
-                <div className="bb-char-enter__layer bb-char-enter__layer--character">
+              {crossfadeToPersona && (
+                <div
+                  className="bb-char-enter__layer bb-char-enter__layer--persona"
+                  aria-hidden="true"
+                >
                   <SafeImage
-                    src={characterAvatarUrl}
-                    alt={characterName}
+                    src={personaAvatarUrl}
+                    alt={personaName}
                     loading="eager"
                     className="bb-char-enter__img"
                     fallback={
                       <span className="bb-char-enter__initials">
-                        {characterInitials || 'CH'}
+                        {personaInitials || 'US'}
                       </span>
                     }
                   />
                 </div>
-
-                {crossfadeToPersona && (
-                  <div
-                    className="bb-char-enter__layer bb-char-enter__layer--persona"
-                    aria-hidden="true"
-                  >
-                    <SafeImage
-                      src={personaAvatarUrl}
-                      alt={personaName}
-                      loading="eager"
-                      className="bb-char-enter__img"
-                      fallback={
-                        <span className="bb-char-enter__initials">
-                          {personaInitials || 'US'}
-                        </span>
-                      }
-                    />
-                  </div>
-                )}
-              </div>
+              )}
             </div>
           </div>
-
-          <div className="bb-char-enter__meta">
-            <div className="bb-char-enter__name">{characterName}</div>
-
-            {(chatLabel || branchLabel) && (
-              <div className="bb-char-enter__numbers">
-                {chatLabel && (
-                  <span className="bb-char-enter__number-item">{chatLabel}</span>
-                )}
-                {chatLabel && branchLabel && (
-                  <span className="bb-char-enter__number-sep" aria-hidden="true">
-                    ·
-                  </span>
-                )}
-                {branchLabel && (
-                  <span className="bb-char-enter__number-item bb-char-enter__number-item--accent">
-                    {branchLabel}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
         </div>
-      )}
+
+        <div className="bb-char-enter__meta">
+          <div className="bb-char-enter__name">{characterName}</div>
+        </div>
+      </div>
     </div>
   );
 });

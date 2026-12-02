@@ -16,6 +16,59 @@ export const DEFAULT_ICON_BY_VARIANT = {
 
 const MAX_VISIBLE_TOASTS = 3;
 
+/**
+ * Orders toasts so `pinTop` notifications (such as active branch / timeline
+ * banners) stay anchored at the top of the stack while standard notifications
+ * always appear beneath them without overlapping.
+ */
+export function orderAndTrimToasts(list = [], maxVisible = MAX_VISIBLE_TOASTS) {
+  const arr = Array.isArray(list) ? list : [];
+  const limit = Math.max(1, Number(maxVisible) || MAX_VISIBLE_TOASTS);
+  const pinned = [];
+  const regular = [];
+  for (let i = 0; i < arr.length; i += 1) {
+    const item = arr[i];
+    if (!item) continue;
+    if (item.pinTop) pinned.push(item);
+    else regular.push(item);
+  }
+  return [...pinned, ...regular].slice(0, limit);
+}
+
+export function enqueueToastItem(prevList = [], nextItem, { maxVisible = MAX_VISIBLE_TOASTS } = {}) {
+  const prev = Array.isArray(prevList) ? prevList : [];
+  if (!nextItem) return orderAndTrimToasts(prev, maxVisible);
+
+  const existingIdx = prev.findIndex((t) => t.dedupeKey === nextItem.dedupeKey);
+  if (existingIdx !== -1) {
+    const existing = prev[existingIdx];
+    const updated = {
+      ...existing,
+      icon: nextItem.icon || existing.icon,
+      visual: nextItem.visual ?? existing.visual,
+      timelineVariant: nextItem.timelineVariant ?? existing.timelineVariant ?? 'main',
+      timelineChats: nextItem.timelineChats ?? existing.timelineChats ?? null,
+      activeChatFile: nextItem.activeChatFile ?? existing.activeChatFile ?? '',
+      pinTop: nextItem.pinTop ?? existing.pinTop ?? false,
+      badge: nextItem.badge,
+      title: nextItem.title,
+      message: nextItem.message,
+      fullText: nextItem.fullText,
+      durationMs: nextItem.durationMs ?? existing.durationMs,
+      actionLabel: nextItem.actionLabel ?? existing.actionLabel,
+      actionIcon: nextItem.actionIcon ?? existing.actionIcon,
+      onAction: nextItem.onAction ?? existing.onAction,
+      count: nextItem.resetCount ? 1 : (existing.count || 1) + 1,
+      resetToken: (existing.resetToken || 0) + 1,
+    };
+    const next = [...prev];
+    next.splice(existingIdx, 1);
+    return orderAndTrimToasts([updated, ...next], maxVisible);
+  }
+
+  return orderAndTrimToasts([nextItem, ...prev], maxVisible);
+}
+
 const ACTION_FAILURE_RE =
   /^(Save As failed|Save failed|Import failed|Export failed|ZIP export failed|Rename failed|Duplicate failed|Delete failed|Bulk delete failed|Upload error|Switch failed|Remove failed|Create group failed|Tunnel error|Error)\s*:\s*(.+)$/i;
 
@@ -123,6 +176,11 @@ export function useToastQueue({ maxVisible = MAX_VISIBLE_TOASTS } = {}) {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  const dismissToastByKey = useCallback((dedupeKey) => {
+    if (!dedupeKey) return;
+    setToasts((prev) => prev.filter((item) => item.dedupeKey !== dedupeKey));
+  }, []);
+
   const clearToasts = useCallback(() => {
     setToasts([]);
   }, []);
@@ -141,43 +199,27 @@ export function useToastQueue({ maxVisible = MAX_VISIBLE_TOASTS } = {}) {
 
       let resolvedId = null;
       setToasts((prev) => {
-        const existingIdx = prev.findIndex((t) => t.dedupeKey === dedupeKey);
-        if (existingIdx !== -1) {
-          const existing = prev[existingIdx];
+        const existing = prev.find((t) => t.dedupeKey === dedupeKey);
+        if (existing) {
           resolvedId = existing.id;
-          const updated = {
-            ...existing,
-            icon: obj.icon || existing.icon,
-            visual: obj.visual ?? existing.visual,
-            timelineChats: obj.timelineChats ?? existing.timelineChats ?? null,
-            activeChatFile: obj.activeChatFile ?? existing.activeChatFile ?? '',
-            badge: parsed.badge,
-            title: parsed.title,
-            message: parsed.message,
-            fullText: parsed.fullText,
-            durationMs: obj.durationMs ?? existing.durationMs,
-            actionLabel: obj.actionLabel ?? existing.actionLabel,
-            actionIcon: obj.actionIcon ?? existing.actionIcon,
-            onAction: obj.onAction ?? existing.onAction,
-            count: (existing.count || 1) + 1,
-            resetToken: (existing.resetToken || 0) + 1,
-          };
-          const next = [...prev];
-          next.splice(existingIdx, 1);
-          return [updated, ...next].slice(0, maxVisible);
+        } else {
+          seqRef.current += 1;
+          resolvedId = `toast_${Date.now()}_${seqRef.current}`;
         }
 
-        seqRef.current += 1;
-        resolvedId = `toast_${Date.now()}_${seqRef.current}`;
-        return [
+        return enqueueToastItem(
+          prev,
           {
             id: resolvedId,
             dedupeKey,
             variant,
             icon: obj.icon || '',
             visual: obj.visual || '',
+            timelineVariant: obj.timelineVariant || 'main',
             timelineChats: obj.timelineChats || null,
             activeChatFile: obj.activeChatFile || '',
+            pinTop: Boolean(obj.pinTop),
+            resetCount: Boolean(obj.resetCount),
             badge: parsed.badge,
             title: parsed.title,
             message: parsed.message,
@@ -189,8 +231,8 @@ export function useToastQueue({ maxVisible = MAX_VISIBLE_TOASTS } = {}) {
             count: 1,
             resetToken: 0,
           },
-          ...prev,
-        ].slice(0, maxVisible);
+          { maxVisible },
+        );
       });
 
       return resolvedId;
@@ -198,5 +240,5 @@ export function useToastQueue({ maxVisible = MAX_VISIBLE_TOASTS } = {}) {
     [maxVisible],
   );
 
-  return { toasts, pushToast, dismissToast, clearToasts };
+  return { toasts, pushToast, dismissToast, dismissToastByKey, clearToasts };
 }

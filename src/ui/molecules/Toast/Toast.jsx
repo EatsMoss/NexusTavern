@@ -24,6 +24,7 @@ export function Toast({
   variant = 'info',
   icon,
   visual = '',
+  timelineVariant = 'main',
   timelineChats = null,
   activeChatFile = '',
   badge = '',
@@ -39,12 +40,16 @@ export function Toast({
   onDismiss,
 }) {
   const isBranchVisual = visual === 'branch-created';
+  const isTimelineEnterVisual = visual === 'timeline-enter';
+  const hasTimelineStage = isBranchVisual || isTimelineEnterVisual;
   const resolvedVariant = DEFAULT_DURATION_BY_VARIANT[variant] ? variant : 'info';
   const effectiveDuration =
     Number.isFinite(Number(durationMs)) && Number(durationMs) > 0
       ? Number(durationMs)
-      : isBranchVisual
-        ? 4400
+      : hasTimelineStage
+        ? isBranchVisual
+          ? 4400
+          : 3400
         : DEFAULT_DURATION_BY_VARIANT[resolvedVariant];
   const resolvedIcon = icon || DEFAULT_ICON_BY_VARIANT[resolvedVariant];
 
@@ -111,6 +116,16 @@ export function Toast({
     };
   }, [hovered, cycleKey, resetToken, effectiveDuration, triggerExit]);
 
+  // Safety guarantee: when exiting begins, ensure the toast is always removed from the queue
+  // even if a browser throttles or drops CSS animation events.
+  useEffect(() => {
+    if (!exiting) return undefined;
+    const hardCleanup = setTimeout(() => {
+      onDismiss?.(id);
+    }, TOAST_EXIT_MS + 120);
+    return () => clearTimeout(hardCleanup);
+  }, [exiting, id, onDismiss]);
+
   const handleMouseEnter = () => {
     if (isDismissingRef.current) return;
     setHovered(true);
@@ -142,7 +157,8 @@ export function Toast({
       className={[
         'bb-toast',
         `bb-toast--${resolvedVariant}`,
-        isBranchVisual ? 'bb-toast--branch' : '',
+        hasTimelineStage ? 'bb-toast--branch' : '',
+        isTimelineEnterVisual ? 'bb-toast--timeline-enter' : '',
         exiting ? 'is-exiting' : '',
       ]
         .filter(Boolean)
@@ -152,13 +168,13 @@ export function Toast({
       onClick={triggerExit}
       onKeyDown={handleToastKeyDown}
     >
-      {isBranchVisual ? (
+      {hasTimelineStage ? (
         <>
           <div className="bb-toast__branch-stage" aria-hidden="true">
             <TimelineEnterVisual
               frameless
-              spawnActiveBranch
-              variant="branch"
+              spawnActiveBranch={isBranchVisual}
+              variant={isBranchVisual ? 'branch' : timelineVariant}
               chats={timelineChats}
               activeChatFile={activeChatFile}
               replayKey={resetToken}
@@ -167,7 +183,7 @@ export function Toast({
 
           <div className="bb-toast__branch-row">
             <span className="bb-toast__icon-wrap" aria-hidden="true">
-              <Icon name={icon || 'codeBranch'} size={15} />
+              <Icon name={icon || (isBranchVisual ? 'codeBranch' : 'timeline')} size={15} />
             </span>
 
             <div

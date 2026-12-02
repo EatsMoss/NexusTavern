@@ -1053,6 +1053,7 @@ export function useChatWorkspace({
             visual: 'branch-created',
             timelineChats: files,
             activeChatFile: branched.fileName,
+            pinTop: true,
             title: parsedBranch.branchLabel
               ? `${parsedBranch.branchLabel} created`
               : 'Branch created',

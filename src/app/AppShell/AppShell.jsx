@@ -128,7 +128,7 @@ export function AppShell({
   });
 
   const [viewMode, setViewMode] = useState('tavern'); // 'tavern' | 'sandbox'
-  const { toasts, pushToast, dismissToast } = useToastQueue();
+  const { toasts, pushToast, dismissToast, dismissToastByKey } = useToastQueue();
   const [leftTab, setLeftTab] = useState(() => initialUi.leftTab || 'chats');
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
   const [aiSubTab, setAiSubTab] = useState(() => initialUi.aiSubTab || 'prompts');
@@ -782,6 +782,7 @@ export function AppShell({
     shaderIntensity,
     lowGpu,
     pushToast,
+    dismissToastByKey,
     consoleStream,
     consoleOpen,
     onChangeConsoleOpen: setConsoleOpen,

@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useSyncExternalStore,
   lazy,
   Suspense,
 } from 'react';
@@ -41,7 +42,10 @@ import {
   computeAnchoredPrependScrollTop,
 } from '@core/chats/chatScrollPaginationMath.js';
 import { postClientConsoleLog } from '@core/system/consoleApi.js';
-import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
+import {
+  getCustomizationRuntimeSnapshot,
+  subscribeCustomizationRuntime,
+} from '@core/customization/customizationRuntimeStore.js';
 import {
   CHAT_EDGE_BOTTOM_FADE_PX,
   CHAT_EDGE_TOP_FADE_PX,
@@ -64,6 +68,15 @@ const LazyConsoleDrawer = lazy(() =>
     default: m.ConsoleDrawer,
   })),
 );
+
+function getCharacterEnterPrefsSnapshot() {
+  const ai = getCustomizationRuntimeSnapshot()?.chatAndAi;
+  const enabled = ai?.characterEnterAnimationsEnabled !== false ? '1' : '0';
+  const portraitMode = ai?.characterEnterPortraitMode === 'fast' ? 'fast' : 'full';
+  const branchNotify = ai?.characterEnterBranchNotify !== false ? '1' : '0';
+  const branchStyle = ai?.characterEnterBranchStyle === 'compact' ? 'compact' : 'map';
+  return `${enabled}|${portraitMode}|${branchNotify}|${branchStyle}`;
+}
 
 export function ChatViewport({
   streamRef,
@@ -151,6 +164,7 @@ export function ChatViewport({
   onDeleteMessagesBatch,
   onCreateBranch,
   onNotify,
+  onDismissToastByKey,
   onSendMessage,
   isGenerating = false,
   onStopGeneration,
@@ -172,6 +186,21 @@ export function ChatViewport({
   onOpenImportCharacter,
 }) {
   const { isMobile } = useViewport();
+  const enterPrefsRaw = useSyncExternalStore(
+    subscribeCustomizationRuntime,
+    getCharacterEnterPrefsSnapshot,
+    getCharacterEnterPrefsSnapshot,
+  );
+  const [
+    enterAnimsEnabledFlag,
+    enterPortraitModePref,
+    enterBranchNotifyFlag,
+    enterBranchStylePref,
+  ] = enterPrefsRaw.split('|');
+  const enterAnimationsEnabled = enterAnimsEnabledFlag === '1';
+  const enterBranchNotifyEnabled =
+    enterAnimationsEnabled && enterBranchNotifyFlag === '1';
+  const enterBranchCompact = enterBranchStylePref === 'compact';
   const internalStreamRef = useRef(null);
   const resolvedStreamRef = streamRef || internalStreamRef;
   const internalComposerRef = useRef(null);
@@ -287,6 +316,8 @@ export function ChatViewport({
     };
   }, [activeChatFile, switchingCharacter, resolvedStreamRef]);
 
+  const justBranchedFileRef = useRef('');
+
   const handleTriggerCreateBranch = useCallback(
     async (mIdx) => {
       if (!onCreateBranch || branchingAtIndex !== null) return;
@@ -298,6 +329,10 @@ export function ChatViewport({
           Promise.resolve(onCreateBranch(mIdx, { deferApply: true })),
           minAnimDelay,
         ]);
+
+        if (branchRes?.fileName) {
+          justBranchedFileRef.current = branchRes.fileName;
+        }
 
         if (branchRes?.apply) {
           const streamEl = resolvedStreamRef.current;
@@ -322,6 +357,7 @@ export function ChatViewport({
             visual: 'branch-created',
             timelineChats: branchRes.chats || null,
             activeChatFile: branchRes.fileName,
+            pinTop: true,
             title,
             message: 'Switched to new branch',
           });
@@ -1588,7 +1624,148 @@ export function ChatViewport({
     timelinesOpen,
     messagesCount: messages.length,
     streamRef: resolvedStreamRef,
+    animationsEnabled: enterAnimationsEnabled,
+    portraitMode: enterPortraitModePref,
   });
+
+  const lastAnnouncedEnterTokenRef = useRef(0);
+  const characterEnterReady =
+    enterBranchNotifyEnabled &&
+    hasActiveCharacter &&
+    !isDemoCard &&
+    !bootSplashActive &&
+    !switchingCharacter &&
+    !loadingChat &&
+    !timelinesOpen &&
+    characterEnterToken > 0;
+
+  useEffect(() => {
+    if (!characterEnterReady) return;
+    if (lastAnnouncedEnterTokenRef.current === characterEnterToken) return;
+    lastAnnouncedEnterTokenRef.current = characterEnterToken;
+
+    onNotify?.({
+      variant: 'info',
+      visual: enterBranchCompact ? '' : 'timeline-enter',
+      icon: enterBranchCompact ? 'timeline' : undefined,
+      timelineVariant: characterTimelineDescriptor.variant,
+      timelineChats: allTimelineChats,
+      activeChatFile,
+      pinTop: true,
+      resetCount: true,
+      dedupeKey: 'character-enter-timeline',
+      badge: characterTimelineDescriptor.chatLabel,
+      title: characterTimelineDescriptor.branchLabel,
+      message: characterName || 'Character',
+      durationMs: enterBranchCompact ? 3400 : 4200,
+    });
+  }, [
+    characterEnterReady,
+    characterEnterToken,
+    onNotify,
+    enterBranchCompact,
+    characterTimelineDescriptor.variant,
+    characterTimelineDescriptor.chatLabel,
+    characterTimelineDescriptor.branchLabel,
+    allTimelineChats,
+    activeChatFile,
+    characterName,
+  ]);
+
+  const prevVisibleRef = useRef(false);
+  useEffect(() => {
+    const isVisible = Boolean(
+      hasActiveCharacter &&
+        !isDemoCard &&
+        !switchingCharacter &&
+        !loadingChat &&
+        !bootSplashActive &&
+        !timelinesOpen,
+    );
+    const wasVisible = prevVisibleRef.current;
+    prevVisibleRef.current = isVisible;
+    if (timelinesOpen && wasVisible) {
+      onDismissToastByKey?.('character-enter-timeline');
+    }
+  }, [
+    hasActiveCharacter,
+    isDemoCard,
+    switchingCharacter,
+    loadingChat,
+    bootSplashActive,
+    timelinesOpen,
+    onDismissToastByKey,
+  ]);
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+  const activeDescriptorRef = useRef(characterTimelineDescriptor);
+  activeDescriptorRef.current = characterTimelineDescriptor;
+  const activeTimelineChatsRef = useRef(allTimelineChats);
+  activeTimelineChatsRef.current = allTimelineChats;
+  const characterNameRef = useRef(characterName);
+  characterNameRef.current = characterName;
+
+  const prevChatSelectionRef = useRef({
+    file: activeChatFile,
+    cardSwitching: Boolean(switchingCharacter),
+  });
+  useEffect(() => {
+    const prev = prevChatSelectionRef.current;
+    prevChatSelectionRef.current = {
+      file: activeChatFile,
+      cardSwitching: Boolean(switchingCharacter),
+    };
+    if (
+      !enterBranchNotifyEnabled ||
+      !hasActiveCharacter ||
+      isDemoCard ||
+      switchingCharacter ||
+      loadingChat ||
+      bootSplashActive ||
+      timelinesOpen ||
+      enterStageOpen ||
+      prev.cardSwitching
+    ) {
+      return;
+    }
+    if (
+      activeChatFile &&
+      prev.file &&
+      activeChatFile !== prev.file &&
+      justBranchedFileRef.current !== activeChatFile
+    ) {
+      const desc = activeDescriptorRef.current;
+      onNotifyRef.current?.({
+        variant: 'info',
+        visual: enterBranchCompact ? '' : 'timeline-enter',
+        icon: enterBranchCompact ? 'timeline' : undefined,
+        timelineVariant: desc.variant,
+        timelineChats: activeTimelineChatsRef.current,
+        activeChatFile,
+        pinTop: true,
+        resetCount: true,
+        dedupeKey: 'character-enter-timeline',
+        badge: desc.chatLabel,
+        title: desc.branchLabel,
+        message: characterNameRef.current || 'Character',
+        durationMs: enterBranchCompact ? 3400 : 3600,
+      });
+    }
+    if (justBranchedFileRef.current === activeChatFile) {
+      justBranchedFileRef.current = '';
+    }
+  }, [
+    activeChatFile,
+    enterBranchNotifyEnabled,
+    enterBranchCompact,
+    hasActiveCharacter,
+    isDemoCard,
+    switchingCharacter,
+    loadingChat,
+    bootSplashActive,
+    timelinesOpen,
+    enterStageOpen,
+  ]);
 
   const {
     displayPersonaName,
@@ -1939,12 +2116,6 @@ export function ChatViewport({
           personaName={lastMsgPersonaName}
           personaAvatarUrl={lastMsgPersonaAvatarUrl}
           personaInitials={lastMsgPersonaInitials}
-          timelineChats={allTimelineChats}
-          activeChatFile={activeChatFile}
-          timelineLoading={Boolean(switchingCharacter)}
-          timelineVariant={characterTimelineDescriptor.variant}
-          chatLabel={characterTimelineDescriptor.chatLabel}
-          branchLabel={characterTimelineDescriptor.branchLabel}
           flight={enterStageFlight}
           onFlightTransitionEnd={handleFlightTransitionEnd}
         />

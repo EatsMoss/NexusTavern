@@ -56,5 +56,9 @@ describe('settingsNavigationMeta — 5-screen M3 hub & granular search index', (
 
     const gradSearch = matchSettingsQuery('gradient spread');
     assert.equal(gradSearch.keys.has('stage-bg-gradient'), true);
+
+    const branchNotifyMatches = matchSettingsQuery('branch notification compact');
+    assert.equal(branchNotifyMatches.keys.has('chat-character-enter'), true);
+    assert.equal(branchNotifyMatches.screenIds.has('chat-experience'), true);
   });
 });

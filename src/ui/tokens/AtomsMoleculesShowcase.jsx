@@ -1500,11 +1500,46 @@ export function AtomsMoleculesShowcase() {
             <Button
               variant="b1"
               size="sm"
+              icon="timeline"
+              onClick={() =>
+                pushSandboxToast({
+                  variant: 'info',
+                  visual: 'timeline-enter',
+                  timelineVariant: 'branch',
+                  pinTop: true,
+                  resetCount: true,
+                  dedupeKey: 'sandbox-timeline-enter',
+                  timelineChats: [
+                    { fileName: 'Moonlit Archive.jsonl', messageCount: 20 },
+                    {
+                      fileName: 'Moonlit Archive - Branch #1.jsonl',
+                      parentChat: 'Moonlit Archive.jsonl',
+                      messageCount: 14,
+                    },
+                    {
+                      fileName: 'Moonlit Archive - Branch #3.jsonl',
+                      parentChat: 'Moonlit Archive - Branch #1.jsonl',
+                      messageCount: 22,
+                    },
+                  ],
+                  activeChatFile: 'Moonlit Archive - Branch #3.jsonl',
+                  badge: 'Chat #2',
+                  title: 'Branch #3',
+                  message: 'Elowen Vane',
+                })
+              }
+            >
+              Trigger Character Enter
+            </Button>
+            <Button
+              variant="b1"
+              size="sm"
               icon="codeBranch"
               onClick={() =>
                 pushSandboxToast({
                   variant: 'info',
                   visual: 'branch-created',
+                  pinTop: true,
                   timelineChats: [
                     { fileName: 'Moonlit Archive.jsonl', messageCount: 20 },
                     {

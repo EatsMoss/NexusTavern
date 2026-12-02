@@ -59,6 +59,7 @@ export function CenterWorkspaceSheets({
   shaderIntensity,
   lowGpu,
   pushToast,
+  dismissToastByKey,
   consoleStream,
   consoleOpen,
   onChangeConsoleOpen,
@@ -444,6 +445,7 @@ export function CenterWorkspaceSheets({
       onDeleteMessagesBatch={chat.stableHandleDeleteMessagesBatch}
       onCreateBranch={chat.stableHandleCreateBranchAtMessage}
       onNotify={pushToast}
+      onDismissToastByKey={dismissToastByKey}
       onSendMessage={chat.stableHandleSend}
       isGenerating={chat.isGenerating}
       onStopGeneration={chat.handleStopGeneration}

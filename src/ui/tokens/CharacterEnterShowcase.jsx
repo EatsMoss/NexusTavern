@@ -7,6 +7,8 @@ import {
   ChatMessageCard,
   PersonaChip,
   CharacterEnterStage,
+  ToastStack,
+  useToastQueue,
   resolveCharacterTimelineDescriptor,
   computePortraitFlightTransform,
 } from '@ui/index.js';
@@ -51,6 +53,11 @@ export function CharacterEnterShowcase() {
   const stageWrapRef = useRef(null);
   const heroPortraitRef = useRef(null);
   const timersRef = useRef([]);
+  const {
+    toasts: stageToasts,
+    pushToast: pushStageToast,
+    dismissToast: dismissStageToast,
+  } = useToastQueue();
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => clearTimeout(id));
@@ -64,7 +71,7 @@ export function CharacterEnterShowcase() {
     setStageState('settling');
     timersRef.current.push(
       setTimeout(() => {
-        setStageState('lingering');
+        setStageState('idle');
         setFlight(null);
         if (personaSwitchMode === 'changed') {
           setComposerPersonaAnim((prev) => ({
@@ -93,16 +100,6 @@ export function CharacterEnterShowcase() {
             collapsing: false,
           }));
         }
-        timersRef.current.push(
-          setTimeout(() => {
-            setStageState('lingering-out');
-            timersRef.current.push(
-              setTimeout(() => {
-                setStageState('idle');
-              }, 440),
-            );
-          }, 3000),
-        );
       }, 145),
     );
   }, [clearTimers, personaSwitchMode]);
@@ -155,28 +152,6 @@ export function CharacterEnterShowcase() {
     });
   }, [finishFlightIntoTopHold]);
 
-  const triggerPlay = useCallback(
-    (holdOnly = false) => {
-      clearTimers();
-      setFlight(null);
-      setReplayKey((k) => k + 1);
-      setStageState('entering');
-      setComposerPersonaAnim((prev) => ({
-        ...prev,
-        phase: personaSwitchMode === 'changed' ? 'holding-prev' : 'settled',
-      }));
-
-      if (!holdOnly) {
-        timersRef.current.push(
-          setTimeout(() => {
-            measureAndFly();
-          }, 780),
-        );
-      }
-    },
-    [clearTimers, measureAndFly, personaSwitchMode],
-  );
-
   const descriptor = resolveCharacterTimelineDescriptor({
     activeChatFile:
       timelineMode === 'branch'
@@ -188,6 +163,56 @@ export function CharacterEnterShowcase() {
     isBranchChild: timelineMode === 'branch',
     activeIntroIdx: 0,
   });
+
+  const triggerPlay = useCallback(
+    (holdOnly = false) => {
+      clearTimers();
+      setFlight(null);
+      setReplayKey((k) => k + 1);
+      setStageState('entering');
+      setComposerPersonaAnim((prev) => ({
+        ...prev,
+        phase: personaSwitchMode === 'changed' ? 'holding-prev' : 'settled',
+      }));
+
+      pushStageToast({
+        variant: 'info',
+        visual: 'timeline-enter',
+        timelineVariant: descriptor.variant,
+        activeChatFile:
+          timelineMode === 'branch'
+            ? 'Root - Branch #3.jsonl'
+            : timelineMode === 'main'
+              ? 'Root.jsonl'
+              : '',
+        pinTop: true,
+        resetCount: true,
+        dedupeKey: 'showcase-character-enter-timeline',
+        badge: descriptor.chatLabel,
+        title: descriptor.branchLabel,
+        message: 'Elowen Vane',
+        durationMs: 4200,
+      });
+
+      if (!holdOnly) {
+        timersRef.current.push(
+          setTimeout(() => {
+            measureAndFly();
+          }, 780),
+        );
+      }
+    },
+    [
+      clearTimers,
+      measureAndFly,
+      personaSwitchMode,
+      pushStageToast,
+      descriptor.variant,
+      descriptor.chatLabel,
+      descriptor.branchLabel,
+      timelineMode,
+    ],
+  );
 
   const isPersonaLast = lastSpeaker === 'persona';
   const hideTargetPortrait =
@@ -224,7 +249,7 @@ export function CharacterEnterShowcase() {
   return (
     <FolderCard
       title="CharacterEnterStage — Character Selection & Timeline Entry Choreography"
-      subtitle="Top soft-surface timeline map + centered 2:3 hero portrait, character name, chat number & branch number"
+      subtitle="Centered 2:3 hero portrait FLIP flight + character name (timeline & branch badge now live in the top Toast stack)"
       icon="sparkles"
       defaultOpen
     >
@@ -305,6 +330,21 @@ export function CharacterEnterShowcase() {
             `}</style>
 
             <div
+              style={{
+                position: 'absolute',
+                top: 8,
+                left: 0,
+                right: 0,
+                zIndex: 30,
+                display: 'flex',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+              }}
+            >
+              <ToastStack toasts={stageToasts} onDismiss={dismissStageToast} inline />
+            </div>
+
+            <div
               className={hideTargetPortrait ? 'bb-demo-hide-target-avatar' : ''}
               style={{ width: '100%', maxWidth: 740, margin: '0 auto' }}
             >
@@ -333,9 +373,6 @@ export function CharacterEnterShowcase() {
               personaName="Aiden"
               personaAvatarUrl={DEMO_PERSONA_PORTRAIT}
               personaInitials="AI"
-              timelineVariant={descriptor.variant}
-              chatLabel={descriptor.chatLabel}
-              branchLabel={descriptor.branchLabel}
               flight={flight}
               onFlightTransitionEnd={finishFlightIntoTopHold}
             />

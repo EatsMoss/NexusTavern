@@ -146,4 +146,60 @@ describe('characterEnterMath — timeline descriptors & distortion-free FLIP geo
     assert.equal(spawnEdges[0].toId, 'Archive - Branch #3.jsonl');
     assert.ok(model.spawnStartTransform.includes('translate3d('));
   });
+
+  test('keeps pinTop timeline notifications anchored above standard notifications without overlapping', async () => {
+    const { orderAndTrimToasts, enqueueToastItem } = await import(
+      '../src/ui/molecules/Toast/toastUtils.js'
+    );
+
+    let queue = [];
+    queue = enqueueToastItem(queue, {
+      id: 'enter-1',
+      dedupeKey: 'character-enter-timeline',
+      pinTop: true,
+      badge: 'Chat #2',
+      title: 'Branch #3',
+      message: 'Elowen Vane',
+    });
+
+    // Subsequent standard notifications must appear BELOW the pinned timeline toast
+    queue = enqueueToastItem(queue, {
+      id: 'err-1',
+      dedupeKey: 'err-1',
+      pinTop: false,
+      title: 'Saved',
+      message: 'Preset updated',
+    });
+    queue = enqueueToastItem(queue, {
+      id: 'err-2',
+      dedupeKey: 'err-2',
+      pinTop: false,
+      title: 'Connection',
+      message: 'Synced models',
+    });
+
+    assert.deepEqual(
+      queue.map((t) => t.id),
+      ['enter-1', 'err-2', 'err-1'],
+    );
+
+    // Updating the pinned timeline toast resets its cycle without bumping count when resetCount=true
+    queue = enqueueToastItem(queue, {
+      id: 'enter-1',
+      dedupeKey: 'character-enter-timeline',
+      pinTop: true,
+      resetCount: true,
+      badge: 'Chat #2',
+      title: 'Branch #4',
+      message: 'Elowen Vane',
+    });
+    assert.equal(queue[0].id, 'enter-1');
+    assert.equal(queue[0].title, 'Branch #4');
+    assert.equal(queue[0].count, 1);
+    assert.equal(queue[0].resetToken, 1);
+
+    const trimmed = orderAndTrimToasts(queue, 3);
+    assert.equal(trimmed.length, 3);
+    assert.equal(trimmed[0].pinTop, true);
+  });
 });

@@ -233,6 +233,12 @@ export const SETTINGS_SEARCH_INDEX = [
     keywords: 'mobile horizontal swipe gestures touchscreen switch replies',
   },
   {
+    key: 'chat-character-enter',
+    screenId: 'chat-experience',
+    keywords:
+      'character selection enter animation portrait flight fast simple branch notification timeline map compact toast',
+  },
+  {
     key: 'chat-text-hygiene',
     screenId: 'chat-experience',
     keywords:

@@ -106,6 +106,14 @@
   font-size: calc(13.5px * var(--bb-font-scale, 1));
 }
 
+.bb-toast--timeline-enter .bb-toast__branch-stage {
+  padding: 2px 6px;
+}
+
+.bb-toast--timeline-enter .bb-toast__message {
+  font-size: calc(12px * var(--bb-font-scale, 1));
+}
+
 .bb-toast.is-exiting {
   animation: bb-toast-exit 380ms cubic-bezier(0.2, 0, 0, 1) forwards;
   pointer-events: none;

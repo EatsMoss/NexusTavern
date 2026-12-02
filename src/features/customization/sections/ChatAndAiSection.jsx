@@ -26,6 +26,16 @@ const EXAMPLE_BEHAVIOR_OPTIONS = [
   { value: 'strip', label: 'Strip' },
 ];
 
+const PORTRAIT_ANIM_MODE_OPTIONS = [
+  { value: 'full', label: 'Hero Flight' },
+  { value: 'fast', label: 'Simple & Fast' },
+];
+
+const BRANCH_TOAST_STYLE_OPTIONS = [
+  { value: 'map', label: 'Timeline Map' },
+  { value: 'compact', label: 'Compact' },
+];
+
 export function ChatAndAiSection({
   customization,
   forceOpen = false,
@@ -48,7 +58,10 @@ export function ChatAndAiSection({
   const showAnyStreaming =
     show('chat-auto-scroll') || show('chat-smooth-stream') || show('chat-chime');
   const showAnyCardDisplay =
-    show('chat-badges') || show('chat-hide-portraits') || show('chat-mobile-swipes');
+    show('chat-badges') ||
+    show('chat-hide-portraits') ||
+    show('chat-mobile-swipes') ||
+    show('chat-character-enter');
 
   const badgeChipItems = [
     {
@@ -284,6 +297,59 @@ export function ChatAndAiSection({
               checked={Boolean(ai.mobileSwipeGestures)}
               onToggle={(mobileSwipeGestures) => patchAi({ mobileSwipeGestures })}
             />
+          )}
+          {show('chat-character-enter') && (
+            <SettingsExpander
+              title="Character Entry & Branch Notification"
+              description="Portrait reveal animation and active branch banner when opening a character or chat"
+              checked={ai.characterEnterAnimationsEnabled !== false}
+              onToggle={(characterEnterAnimationsEnabled) =>
+                patchAi({ characterEnterAnimationsEnabled })
+              }
+              defaultOpen={false}
+              forceOpen={forceOpen}
+            >
+              <SettingsSubRow
+                title="Portrait Reveal Animation"
+                description="Choose Hero FLIP flight into the chat or a quick, minimal fade reveal"
+                wrapNarrow
+                control={
+                  <ToggleGroup
+                    size="sm"
+                    value={ai.characterEnterPortraitMode === 'fast' ? 'fast' : 'full'}
+                    onChange={(characterEnterPortraitMode) =>
+                      patchAi({ characterEnterPortraitMode })
+                    }
+                    options={PORTRAIT_ANIM_MODE_OPTIONS}
+                  />
+                }
+              />
+              <SettingsSubRow
+                title="Show Branch Notification on Chat Open"
+                description="Display which chat & branch you opened in the top notification stack"
+                checked={ai.characterEnterBranchNotify !== false}
+                onToggle={(characterEnterBranchNotify) =>
+                  patchAi({ characterEnterBranchNotify })
+                }
+              />
+              {ai.characterEnterBranchNotify !== false && (
+                <SettingsSubRow
+                  title="Branch Notification Style"
+                  description="Full interactive mini-map or a compact single-row notification"
+                  wrapNarrow
+                  control={
+                    <ToggleGroup
+                      size="sm"
+                      value={ai.characterEnterBranchStyle === 'compact' ? 'compact' : 'map'}
+                      onChange={(characterEnterBranchStyle) =>
+                        patchAi({ characterEnterBranchStyle })
+                      }
+                      options={BRANCH_TOAST_STYLE_OPTIONS}
+                    />
+                  }
+                />
+              )}
+            </SettingsExpander>
           )}
         </SettingsGroup>
       )}

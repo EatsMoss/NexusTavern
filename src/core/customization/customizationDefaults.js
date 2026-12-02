@@ -460,6 +460,12 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
     autoFixMarkdown: true,
     trimIncompleteSentences: false,
 
+    // Character & Branch Entry Animations
+    characterEnterAnimationsEnabled: true,
+    characterEnterPortraitMode: 'full', // 'full' | 'fast'
+    characterEnterBranchNotify: true,
+    characterEnterBranchStyle: 'map', // 'map' | 'compact'
+
     // Reasoning / Chain-of-Thought Handling
     reasoningAutoParse: true,
     reasoningAutoExpand: false,
@@ -640,6 +646,15 @@ function normalizeChatAndAiBlock(rawAi = {}, defAi) {
     collapseNewlines: pickBool('collapseNewlines'),
     autoFixMarkdown: pickBool('autoFixMarkdown'),
     trimIncompleteSentences: pickBool('trimIncompleteSentences'),
+
+    characterEnterAnimationsEnabled: pickBool('characterEnterAnimationsEnabled'),
+    characterEnterPortraitMode: ['full', 'fast'].includes(rawAi.characterEnterPortraitMode)
+      ? rawAi.characterEnterPortraitMode
+      : defAi.characterEnterPortraitMode,
+    characterEnterBranchNotify: pickBool('characterEnterBranchNotify'),
+    characterEnterBranchStyle: ['map', 'compact'].includes(rawAi.characterEnterBranchStyle)
+      ? rawAi.characterEnterBranchStyle
+      : defAi.characterEnterBranchStyle,
 
     reasoningAutoParse: pickBool('reasoningAutoParse'),
     reasoningAutoExpand: pickBool('reasoningAutoExpand'),

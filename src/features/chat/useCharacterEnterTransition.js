@@ -3,10 +3,11 @@ import { computePortraitFlightTransform } from '@ui/index.js';
 
 const HOLD_ON_SWITCH_MS = 820;
 const HOLD_ON_BOOT_MS = 920;
+const HOLD_FAST_SWITCH_MS = 260;
+const HOLD_FAST_BOOT_MS = 320;
 const FADE_FALLBACK_MS = 230;
+const FAST_FADE_MS = 160;
 const FLIGHT_SAFETY_TIMEOUT_MS = 640;
-const TOP_BRANCH_HOLD_MS = 3000;
-const TOP_BRANCH_EXIT_MS = 440;
 
 function shouldSkipPortraitFlight() {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -37,10 +38,14 @@ export function useCharacterEnterTransition({
   timelinesOpen = false,
   messagesCount = 0,
   streamRef,
+  animationsEnabled = true,
+  portraitMode = 'full', // 'full' | 'fast'
 }) {
+  const isFastMode = portraitMode === 'fast';
   const heroPortraitRef = useRef(null);
   const [transition, setTransition] = useState(() => {
     const shouldStart =
+      animationsEnabled &&
       characterEnterToken > 0 &&
       characterEnterToken !== completedCharacterEnterToken &&
       hasActiveCharacter &&
@@ -55,6 +60,7 @@ export function useCharacterEnterTransition({
   });
 
   const pendingNewToken =
+    animationsEnabled &&
     hasActiveCharacter &&
     !isDemoCard &&
     characterEnterToken > 0 &&
@@ -71,9 +77,9 @@ export function useCharacterEnterTransition({
     });
   }
 
-  if ((!hasActiveCharacter || isDemoCard) && transition.phase !== 'idle') {
+  if ((!hasActiveCharacter || isDemoCard || !animationsEnabled) && transition.phase !== 'idle') {
     setTransition({
-      token: transition.token,
+      token: characterEnterToken || transition.token,
       phase: 'idle',
       isBootRun: false,
       flight: null,
@@ -98,28 +104,30 @@ export function useCharacterEnterTransition({
     },
     [onCompleteCharacterEnter],
   );
-
-  const enterTopHold = useCallback(
-    (tokenToHold) => {
-      setTransition((prev) => {
-        if (prev.phase === 'idle' || prev.token !== tokenToHold) return prev;
-        return {
-          ...prev,
-          phase: 'lingering',
-          flight: null,
-          holdDone: false,
-        };
-      });
-      if (tokenToHold > 0) {
-        onCompleteCharacterEnter?.(tokenToHold);
-      }
-    },
-    [onCompleteCharacterEnter],
-  );
   const activeTokenRef = useRef(transition.token);
   useEffect(() => {
     activeTokenRef.current = transition.token;
   }, [transition.token]);
+
+  // If character entry animations are disabled, mark token completed immediately
+  useEffect(() => {
+    if (
+      !animationsEnabled &&
+      hasActiveCharacter &&
+      !isDemoCard &&
+      characterEnterToken > 0 &&
+      characterEnterToken !== completedCharacterEnterToken
+    ) {
+      onCompleteCharacterEnter?.(characterEnterToken);
+    }
+  }, [
+    animationsEnabled,
+    hasActiveCharacter,
+    isDemoCard,
+    characterEnterToken,
+    completedCharacterEnterToken,
+    onCompleteCharacterEnter,
+  ]);
 
   useEffect(() => {
     if (transition.phase !== 'entering' || transition.holdDone) {
@@ -129,7 +137,13 @@ export function useCharacterEnterTransition({
       return undefined;
     }
 
-    const holdMs = transition.isBootRun ? HOLD_ON_BOOT_MS : HOLD_ON_SWITCH_MS;
+    const holdMs = isFastMode
+      ? transition.isBootRun
+        ? HOLD_FAST_BOOT_MS
+        : HOLD_FAST_SWITCH_MS
+      : transition.isBootRun
+        ? HOLD_ON_BOOT_MS
+        : HOLD_ON_SWITCH_MS;
     const timer = setTimeout(() => {
       setTransition((prev) =>
         prev.phase === 'entering' && prev.token === transition.token
@@ -146,6 +160,7 @@ export function useCharacterEnterTransition({
     transition.token,
     bootSplashActive,
     switchingCharacter,
+    isFastMode,
   ]);
 
   useEffect(() => {
@@ -158,23 +173,13 @@ export function useCharacterEnterTransition({
 
     const runToken = transition.token;
 
-    if (timelinesOpen) {
+    if (timelinesOpen || messagesCount <= 0 || isFastMode || shouldSkipPortraitFlight()) {
       setTransition((prev) =>
         prev.token === runToken ? { ...prev, phase: 'fading', flight: null } : prev,
       );
       const fadeTimer = setTimeout(() => {
         finishTransition(runToken);
-      }, FADE_FALLBACK_MS);
-      return () => clearTimeout(fadeTimer);
-    }
-
-    if (messagesCount <= 0 || shouldSkipPortraitFlight()) {
-      setTransition((prev) =>
-        prev.token === runToken ? { ...prev, phase: 'fading', flight: null } : prev,
-      );
-      const fadeTimer = setTimeout(() => {
-        enterTopHold(runToken);
-      }, FADE_FALLBACK_MS);
+      }, isFastMode ? FAST_FADE_MS : FADE_FALLBACK_MS);
       return () => clearTimeout(fadeTimer);
     }
 
@@ -224,7 +229,7 @@ export function useCharacterEnterTransition({
           setTransition((prev) =>
             prev.token === runToken ? { ...prev, phase: 'fading', flight: null } : prev,
           );
-          safetyTimer = setTimeout(() => enterTopHold(runToken), FADE_FALLBACK_MS);
+          safetyTimer = setTimeout(() => finishTransition(runToken), FADE_FALLBACK_MS);
           return;
         }
 
@@ -251,7 +256,7 @@ export function useCharacterEnterTransition({
     messagesCount,
     streamRef,
     finishTransition,
-    enterTopHold,
+    isFastMode,
   ]);
 
   // Frame 2 of 2-frame FLIP: flush the armed resting styles, then trigger `flying`
@@ -315,48 +320,16 @@ export function useCharacterEnterTransition({
     };
   }, [transition.phase, transition.token]);
 
-  // Step 3b (`settling`): smoothly dissolve the landed clone over 145ms, then keep the top branch map visible for 3s
+  // Step 3b (`settling`): smoothly dissolve the landed clone over 150ms, then complete entry
   useEffect(() => {
     if (transition.phase !== 'settling') {
       return undefined;
     }
     const runToken = transition.token;
     const settleTimer = setTimeout(() => {
-      enterTopHold(runToken);
+      finishTransition(runToken);
     }, 150);
     return () => clearTimeout(settleTimer);
-  }, [transition.phase, transition.token, enterTopHold]);
-
-  // Step 4a (`lingering`): hold the top branch visual on its soft surface for 3 seconds
-  useEffect(() => {
-    if (transition.phase !== 'lingering') {
-      return undefined;
-    }
-    if (timelinesOpen) {
-      finishTransition(transition.token);
-      return undefined;
-    }
-    const runToken = transition.token;
-    const holdTimer = setTimeout(() => {
-      setTransition((prev) =>
-        prev.token === runToken && prev.phase === 'lingering'
-          ? { ...prev, phase: 'lingering-out' }
-          : prev,
-      );
-    }, TOP_BRANCH_HOLD_MS);
-    return () => clearTimeout(holdTimer);
-  }, [transition.phase, transition.token, timelinesOpen, finishTransition]);
-
-  // Step 4b (`lingering-out`): fade out the top branch visual smoothly
-  useEffect(() => {
-    if (transition.phase !== 'lingering-out') {
-      return undefined;
-    }
-    const runToken = transition.token;
-    const exitTimer = setTimeout(() => {
-      finishTransition(runToken);
-    }, TOP_BRANCH_EXIT_MS);
-    return () => clearTimeout(exitTimer);
   }, [transition.phase, transition.token, finishTransition]);
 
   const handleFlightTransitionEnd = useCallback(() => {
@@ -365,9 +338,10 @@ export function useCharacterEnterTransition({
 
   const isOpen = transition.phase !== 'idle';
   const hideTargetPortrait =
-    transition.phase === 'entering' ||
-    transition.phase === 'arming' ||
-    transition.phase === 'flying';
+    !isFastMode &&
+    (transition.phase === 'entering' ||
+      transition.phase === 'arming' ||
+      transition.phase === 'flying');
 
   return {
     heroPortraitRef,
