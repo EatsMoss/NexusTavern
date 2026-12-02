@@ -68,6 +68,7 @@ export const ChatComposer = memo(
       requestReasoningEnabled = true,
       sendInlineMediaEnabled = true,
       streamingEnabled = true,
+      upstreamNonStreaming = false,
       systemPromptEnabled = true,
       presetTogglesDisabled = false,
       onPatchOpenaiData,
@@ -737,13 +738,33 @@ export const ChatComposer = memo(
                     },
                     {
                       id: 'streaming',
-                      icon: 'bolt',
+                      icon: !streamingEnabled && upstreamNonStreaming ? 'boltOff' : 'bolt',
                       label: 'Streaming',
                       active: streamingEnabled,
                       disabled: presetTogglesDisabled,
-                      tooltip: `Streaming: ${streamingEnabled ? 'On' : 'Off'} — stream tokens incrementally`,
-                      onToggle: (next) =>
-                        onPatchOpenaiData?.({ stream_openai: next }),
+                      tooltip: streamingEnabled
+                        ? 'Streaming: On — stream tokens incrementally (click for Off • SSE)'
+                        : upstreamNonStreaming
+                          ? 'Streaming: Off (No SSE) — true non-streaming upstream request (click for On)'
+                          : 'Streaming: Off (SSE) — buffer upstream stream on server & show final reply (click for Off • No SSE)',
+                      onToggle: () => {
+                        if (streamingEnabled) {
+                          onPatchOpenaiData?.({
+                            stream_openai: false,
+                            upstream_non_streaming: false,
+                          });
+                        } else if (!upstreamNonStreaming) {
+                          onPatchOpenaiData?.({
+                            stream_openai: false,
+                            upstream_non_streaming: true,
+                          });
+                        } else {
+                          onPatchOpenaiData?.({
+                            stream_openai: true,
+                            upstream_non_streaming: false,
+                          });
+                        }
+                      },
                     },
                     {
                       id: 'system-prompt',

@@ -499,6 +499,19 @@ export function PresetSamplersTab({
           onToggle={(val) => patchOaiField?.({ continue_prefill: val })}
         />
 
+        <SettingsCard
+          title="True Non-Streaming Upstream Requests (No SSE)"
+          description="When Streaming is disabled, also send stream: false (and :generateContent on Gemini) directly to the upstream provider instead of buffering an SSE stream on the server"
+          checked={Boolean(oaiData.upstream_non_streaming ?? false)}
+          onToggle={(val) =>
+            patchOaiField?.(
+              val
+                ? { stream_openai: false, upstream_non_streaming: true }
+                : { upstream_non_streaming: false },
+            )
+          }
+        />
+
         {mediaInliningEnabled && (
           <SettingsCard
             title="Inline Image Quality"

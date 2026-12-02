@@ -151,6 +151,25 @@
   color: var(--bb-ink-accent, var(--md-sys-color-primary));
 }
 
+.bb-icon-toggle-btn--ghost.is-tone-warning,
+.bb-icon-toggle-btn--ghost.is-tone-warning:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--bb-status-warning, #e0a83d);
+}
+
+.bb-icon-toggle-btn--ghost.is-tone-secondary,
+.bb-icon-toggle-btn--ghost.is-tone-secondary:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--md-sys-color-on-surface-variant, var(--md-sys-color-on-surface));
+  opacity: 0.78;
+}
+
+.bb-icon-toggle-btn.is-tone-warning {
+  color: var(--bb-status-warning, #e0a83d);
+}
+
 .bb-icon-toggle-group__chevron {
   transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
 }

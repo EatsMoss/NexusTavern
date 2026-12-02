@@ -460,6 +460,9 @@ export function CenterWorkspaceSheets({
           true,
       )}
       streamingEnabled={Boolean(presets.activeOpenaiDoc?.data?.stream_openai ?? true)}
+      upstreamNonStreaming={Boolean(
+        presets.activeOpenaiDoc?.data?.upstream_non_streaming ?? false,
+      )}
       systemPromptEnabled={Boolean(
         presets.activeOpenaiDoc?.data?.use_sysprompt ??
           presets.activeOpenaiDoc?.data?.claude_use_sysprompt ??

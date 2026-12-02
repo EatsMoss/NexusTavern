@@ -175,6 +175,7 @@ export function ChatViewport({
   requestReasoningEnabled = true,
   sendInlineMediaEnabled = true,
   streamingEnabled = true,
+  upstreamNonStreaming = false,
   systemPromptEnabled = true,
   presetTogglesDisabled = false,
   onPatchOpenaiData,
@@ -2139,6 +2140,7 @@ export function ChatViewport({
         requestReasoningEnabled={requestReasoningEnabled}
         sendInlineMediaEnabled={sendInlineMediaEnabled}
         streamingEnabled={streamingEnabled}
+        upstreamNonStreaming={upstreamNonStreaming}
         systemPromptEnabled={systemPromptEnabled}
         presetTogglesDisabled={presetTogglesDisabled}
         onPatchOpenaiData={onPatchOpenaiData}

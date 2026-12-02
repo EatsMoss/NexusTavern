@@ -35,6 +35,7 @@ import {
   buildProviderRequestPayload,
   openUpstreamStreamWithFailover,
   readUpstreamSseBody,
+  resolveRequestUrlForTarget,
 } from './llmProviderAdapters.js';
 import { finalizeAndPersistStreamResponse } from './llmResponsePersistence.js';
 
@@ -75,6 +76,9 @@ async function executeSingleTargetAttempt({
       }))
     : [];
 
+  const resolvedEndpointUrl = resolveRequestUrlForTarget(target, payload);
+  const upstreamStreamEnabled = payload?._upstreamStream !== false && payload?.stream !== false;
+
   const savedHistoryTok = Number(compiled.stats?.historyTokensSaved) || 0;
   recordConsoleLog({
     category: 'prompt',
@@ -85,6 +89,7 @@ async function executeSingleTargetAttempt({
     badges: [
       { label: normalizedMode.toUpperCase(), tone: 'accent' },
       { label: target.protocol.toUpperCase(), tone: 'neutral' },
+      ...(!upstreamStreamEnabled ? [{ label: 'NO-SSE', tone: 'warn' }] : []),
       ...(payload?.service_tier === 'flex' ? [{ label: 'FLEX -50%', tone: 'ok' }] : []),
       { label: `~${wireTotalTokens} tok`, tone: 'neutral' },
       ...(savedHistoryTok > 0
@@ -92,7 +97,7 @@ async function executeSingleTargetAttempt({
         : []),
     ],
     details: {
-      endpoint: maskUrlSecrets(target.endpointUrl || ''),
+      endpoint: maskUrlSecrets(resolvedEndpointUrl || ''),
       protocol: target.protocol,
       connectionName: target.connectionName,
       modelId: target.upstreamModelId,

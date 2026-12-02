@@ -8,7 +8,21 @@ import {
 import { detectGeminiFilterRefusal } from '../../src/core/refusal/refusalEngine.js';
 
 export const CONNECT_TIMEOUT_MS = 45000;
+export const NON_STREAM_CONNECT_TIMEOUT_MS = 300000;
 export const FLEX_CONNECT_TIMEOUT_MS = 600000;
+
+export function resolveUpstreamStreamEnabled(samplers = {}) {
+  return !(samplers?.stream === false && samplers?.upstream_non_streaming === true);
+}
+
+export function resolveRequestUrlForTarget(target, payload) {
+  const baseUrl = String(target?.endpointUrl || '');
+  if (!baseUrl || target?.protocol !== 'gemini') return baseUrl;
+  const isNonStreamGemini =
+    payload && payload._upstreamStream === false;
+  if (!isNonStreamGemini) return baseUrl;
+  return baseUrl.replace(/:streamGenerateContent(?:\?alt=sse)?/i, ':generateContent');
+}
 
 export function formatOpenAiTurnContent(text, images = []) {
   if (!Array.isArray(images) || images.length === 0) {
@@ -280,10 +294,12 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
       }));
   }
 
+  const upstreamStream = resolveUpstreamStreamEnabled(samplers);
+
   const body = {
     model: target.upstreamModelId,
     messages,
-    stream: true,
+    stream: upstreamStream,
     max_tokens: samplers.max_tokens,
   };
 
@@ -359,7 +375,7 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
     endpointLower.includes('api.x.ai') ||
     endpointLower.includes('api.moonshot');
 
-  if (supportsStreamUsageOption) {
+  if (body.stream !== false && supportsStreamUsageOption) {
     body.stream_options = { include_usage: true };
   }
 
@@ -425,10 +441,12 @@ export function buildAnthropicPayload(target, compiled, caps, continueMode = fal
     });
   }
 
+  const upstreamStream = resolveUpstreamStreamEnabled(samplers);
+
   const body = {
     model: target.upstreamModelId,
     max_tokens: samplers.max_tokens,
-    stream: true,
+    stream: upstreamStream,
     messages: rawTurns.map((t) => ({
       role: t.role,
       content: formatAnthropicTurnContent(t.text, t.images),
@@ -736,6 +754,13 @@ export function buildProviderRequestPayload(target, compiled, caps, continueMode
         ? buildGeminiPayload(target, compiled, caps, continueMode)
         : buildOpenAiPayload(target, compiled, caps, continueMode);
 
+  const upstreamStream = resolveUpstreamStreamEnabled(compiled?.samplers);
+  Object.defineProperty(payload, '_upstreamStream', {
+    value: upstreamStream,
+    enumerable: false,
+    configurable: true,
+  });
+
   applyPromptCachingBreakpoints(payload, target, compiled.promptCaching);
 
   applyAdditionalBodyParameters(payload, {
@@ -743,6 +768,10 @@ export function buildProviderRequestPayload(target, compiled, caps, continueMode
     excludeRaw: compiled.samplers.custom_exclude_body,
     protocol: target.protocol,
   });
+
+  if (target.protocol === 'openai' && payload.stream === false && 'stream_options' in payload) {
+    delete payload.stream_options;
+  }
 
   return payload;
 }
@@ -753,9 +782,13 @@ export function buildHeadersForProtocol(
   payload = null,
   customIncludeHeadersRaw = '',
 ) {
+  const isNonStreamRequest =
+    payload?._upstreamStream === false || payload?.stream === false;
   const headers = {
     'Content-Type': 'application/json',
-    Accept: 'text/event-stream, application/json',
+    Accept: isNonStreamRequest
+      ? 'application/json'
+      : 'text/event-stream, application/json',
   };
 
   if (target.protocol === 'anthropic') {
@@ -823,6 +856,15 @@ export function parseProtocolSseDataPayload(protocol, json, emitNativeReasoning,
         emitNativeReasoning(String(json.delta.thinking));
       } else if (json.delta.type === 'text_delta' && json.delta.text) {
         pushRawText(String(json.delta.text));
+      }
+    } else if (Array.isArray(json.content)) {
+      for (const block of json.content) {
+        if (!block || typeof block !== 'object') continue;
+        if (block.type === 'thinking' && block.thinking) {
+          emitNativeReasoning(String(block.thinking));
+        } else if (block.type === 'text' && block.text) {
+          pushRawText(String(block.text));
+        }
       }
     }
     return;
@@ -904,17 +946,22 @@ export async function openUpstreamStreamWithFailover(
   customIncludeHeadersRaw = '',
 ) {
   const isGeminiFlex = target?.protocol === 'gemini' && payload?.service_tier === 'flex';
+  const isNonStreamRequest =
+    payload?._upstreamStream === false || payload?.stream === false;
   const effectiveConnectTimeoutMs = isGeminiFlex
     ? FLEX_CONNECT_TIMEOUT_MS
-    : CONNECT_TIMEOUT_MS;
+    : isNonStreamRequest
+      ? NON_STREAM_CONNECT_TIMEOUT_MS
+      : CONNECT_TIMEOUT_MS;
   const maxAttemptsPerKey = isGeminiFlex ? 2 : 1;
 
   return executeWithConnectionKeyFailover(target.connectionId, async ({ apiKey }) => {
     const cleanKey = typeof apiKey === 'string' ? apiKey.trim() : '';
+    const resolvedBaseUrl = resolveRequestUrlForTarget(target, payload);
     const requestUrl =
       target.protocol === 'gemini' && cleanKey
-        ? `${target.endpointUrl}${target.endpointUrl.includes('?') ? '&' : '?'}key=${encodeURIComponent(cleanKey)}`
-        : target.endpointUrl;
+        ? `${resolvedBaseUrl}${resolvedBaseUrl.includes('?') ? '&' : '?'}key=${encodeURIComponent(cleanKey)}`
+        : resolvedBaseUrl;
 
     for (let flexAttempt = 0; flexAttempt < maxAttemptsPerKey; flexAttempt += 1) {
       if (signal?.aborted) {
@@ -1004,7 +1051,9 @@ export async function openUpstreamStreamWithFailover(
         if (signal) signal.removeEventListener('abort', onExternalAbort);
         if (err.name === 'AbortError' && !signal?.aborted) {
           const tErr = new Error(
-            `Upstream timed out waiting for first byte (${Math.round(effectiveConnectTimeoutMs / 1000)}s)`,
+            isNonStreamRequest
+              ? `Upstream non-streaming response timed out (${Math.round(effectiveConnectTimeoutMs / 1000)}s)`
+              : `Upstream timed out waiting for first byte (${Math.round(effectiveConnectTimeoutMs / 1000)}s)`,
           );
           tErr.httpStatus = 0;
           throw tErr;

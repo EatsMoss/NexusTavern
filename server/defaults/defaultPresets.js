@@ -101,6 +101,7 @@ function buildPresetShell({
     personality_format: personalityFormat,
     group_nudge_prompt: groupNudgePrompt,
     stream_openai: true,
+    upstream_non_streaming: false,
     prompts,
     prompt_order: buildPromptOrderSlots(order),
     assistant_prefill: '',

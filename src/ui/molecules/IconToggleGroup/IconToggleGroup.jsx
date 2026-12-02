@@ -22,6 +22,7 @@ function readStoredExpanded(storageKey, defaultExpanded) {
 export function IconToggleButton({
   icon,
   active = false,
+  tone = '', // '' | 'secondary' | 'warning'
   variant = 'tonal', // 'standard' (borderless unselected -> tonal selected) | 'ghost' | 'tonal'
   size = 'sm', // 'sm' | 'md' | 'lg'
   disabled = false,
@@ -57,6 +58,7 @@ export function IconToggleButton({
             ? `bb-icon-toggle-btn--standard bb-icon-toggle-btn--${size}`
             : `bb-icon-toggle-btn--${size}`,
         active ? 'is-active' : '',
+        tone ? `is-tone-${tone}` : '',
         className,
       ]
         .filter(Boolean)
@@ -163,12 +165,14 @@ export function IconToggleGroup({
             icon={item.icon}
             variant={variant}
             active={Boolean(item.active)}
+            tone={item.tone || ''}
             size={size}
             disabled={Boolean(item.disabled)}
             label={item.label}
             tooltip={item.tooltip}
             disabledReason={item.disabledReason}
             onToggle={item.onToggle}
+            className={item.className || ''}
           />
         ))}
     </div>

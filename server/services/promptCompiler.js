@@ -1192,6 +1192,7 @@ export function compileChatPrompt({
       custom_exclude_body: String(oaiData.custom_exclude_body || ''),
       custom_include_headers: String(oaiData.custom_include_headers || ''),
       stream: Boolean(oaiData.stream_openai ?? true),
+      upstream_non_streaming: Boolean(oaiData.upstream_non_streaming ?? false),
     },
     assistantPrefill: prefill,
     promptCaching: aiCfg.promptCaching,

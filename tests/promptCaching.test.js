@@ -5,7 +5,11 @@ import {
   buildOpenAiPayload,
   buildAnthropicPayload,
   buildGeminiPayload,
+  buildProviderRequestPayload,
   buildHeadersForProtocol,
+  parseProtocolSseDataPayload,
+  resolveRequestUrlForTarget,
+  resolveUpstreamStreamEnabled,
   createUsageAccumulator,
   ingestChunkUsage,
   finalizeUsageAccumulator,
@@ -357,6 +361,102 @@ test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injec
         latestReplyMeta: null,
       }),
       null,
+    );
+  });
+
+  await t.test('supports 3-state streaming modes: On, Off (SSE), and Off (No SSE) across OpenAI, Anthropic & Gemini', () => {
+    assert.equal(resolveUpstreamStreamEnabled({ stream: true, upstream_non_streaming: false }), true);
+    assert.equal(resolveUpstreamStreamEnabled({ stream: false, upstream_non_streaming: false }), true);
+    assert.equal(resolveUpstreamStreamEnabled({ stream: false, upstream_non_streaming: true }), false);
+
+    const baseCompiled = {
+      charName: 'Elowen',
+      messages: [
+        { role: 'system', content: 'System rules' },
+        { role: 'user', content: 'Hello' },
+      ],
+      samplers: {
+        max_tokens: 512,
+        temperature: 1.0,
+        top_p: 1.0,
+        top_k: 0,
+        seed: -1,
+        use_sysprompt: true,
+        claude_use_sysprompt: true,
+        use_makersuite_sysprompt: true,
+        stream: false,
+        upstream_non_streaming: true,
+      },
+    };
+
+    const oaiTarget = {
+      protocol: 'openai',
+      routeId: 'openai',
+      upstreamModelId: 'gpt-4o',
+      endpointUrl: 'https://api.openai.com/v1/chat/completions',
+    };
+    const oaiCaps = resolveModelCapabilities({ modelId: 'gpt-4o', protocol: 'openai' });
+    const oaiNoSse = buildProviderRequestPayload(oaiTarget, baseCompiled, oaiCaps, false);
+    assert.equal(oaiNoSse.stream, false);
+    assert.equal('stream_options' in oaiNoSse, false);
+    assert.equal(
+      buildHeadersForProtocol(oaiTarget, 'sk-test', oaiNoSse).Accept,
+      'application/json',
+    );
+
+    const oaiBufferedSse = buildProviderRequestPayload(
+      oaiTarget,
+      { ...baseCompiled, samplers: { ...baseCompiled.samplers, upstream_non_streaming: false } },
+      oaiCaps,
+      false,
+    );
+    assert.equal(oaiBufferedSse.stream, true);
+    assert.deepEqual(oaiBufferedSse.stream_options, { include_usage: true });
+    assert.equal(
+      buildHeadersForProtocol(oaiTarget, 'sk-test', oaiBufferedSse).Accept,
+      'text/event-stream, application/json',
+    );
+
+    const claudeTarget = {
+      protocol: 'anthropic',
+      upstreamModelId: 'claude-sonnet-4-5',
+      endpointUrl: 'https://api.anthropic.com/v1/messages',
+    };
+    const claudeCaps = resolveModelCapabilities({ modelId: 'claude-sonnet-4-5', protocol: 'anthropic' });
+    const claudeNoSse = buildProviderRequestPayload(claudeTarget, baseCompiled, claudeCaps, false);
+    assert.equal(claudeNoSse.stream, false);
+
+    // Non-streaming Anthropic JSON (`type: 'message'`, `content: [...]`) parsing
+    const anthReasoning = [];
+    const anthText = [];
+    parseProtocolSseDataPayload(
+      'anthropic',
+      {
+        id: 'msg_123',
+        type: 'message',
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: 'Let me think...' },
+          { type: 'text', text: 'Hello from Anthropic JSON!' },
+        ],
+      },
+      (r) => anthReasoning.push(r),
+      (t) => anthText.push(t),
+    );
+    assert.deepEqual(anthReasoning, ['Let me think...']);
+    assert.deepEqual(anthText, ['Hello from Anthropic JSON!']);
+
+    const geminiTarget = {
+      protocol: 'gemini',
+      upstreamModelId: 'gemini-2.5-pro',
+      endpointUrl:
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse',
+    };
+    const geminiCaps = resolveModelCapabilities({ modelId: 'gemini-2.5-pro', protocol: 'gemini' });
+    const geminiNoSse = buildProviderRequestPayload(geminiTarget, baseCompiled, geminiCaps, false);
+    assert.equal(
+      resolveRequestUrlForTarget(geminiTarget, geminiNoSse),
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent',
     );
   });
 });
