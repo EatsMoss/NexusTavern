@@ -228,6 +228,12 @@ export const SETTINGS_SEARCH_INDEX = [
     keywords: 'hide chat portraits avatars novel mode pure prose',
   },
   {
+    key: 'chat-floating-avatar',
+    screenId: 'chat-experience',
+    keywords:
+      'floating avatar portrait animation hover bobbing motion idle latest message card',
+  },
+  {
     key: 'chat-mobile-swipes',
     screenId: 'chat-experience',
     keywords: 'mobile horizontal swipe gestures touchscreen switch replies',
@@ -286,7 +292,7 @@ export const SETTINGS_SEARCH_INDEX = [
   {
     key: 'sys-reduced-motion',
     screenId: 'system-network-backup',
-    keywords: 'reduced motion accessibility disable animations transitions floating avatar',
+    keywords: 'reduced motion accessibility disable animations transitions',
   },
   {
     key: 'sys-history-window',

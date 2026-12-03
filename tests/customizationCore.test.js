@@ -42,6 +42,7 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     assert.equal(cfg.chatAndAi.trimSpaces, true);
     assert.equal(cfg.chatAndAi.collapseNewlines, true);
     assert.equal(cfg.chatAndAi.autoFixMarkdown, true);
+    assert.equal(cfg.chatAndAi.floatingChatAvatar, true);
     assert.equal(cfg.chatAndAi.characterEnterAnimationsEnabled, true);
     assert.equal(cfg.chatAndAi.characterEnterPortraitMode, 'full');
     assert.equal(cfg.chatAndAi.characterEnterBranchNotify, true);
@@ -54,12 +55,14 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
 
     const customEnter = normalizeCustomizationConfig({
       chatAndAi: {
+        floatingChatAvatar: false,
         characterEnterAnimationsEnabled: false,
         characterEnterPortraitMode: 'fast',
         characterEnterBranchNotify: false,
         characterEnterBranchStyle: 'compact',
       },
     });
+    assert.equal(customEnter.chatAndAi.floatingChatAvatar, false);
     assert.equal(customEnter.chatAndAi.characterEnterAnimationsEnabled, false);
     assert.equal(customEnter.chatAndAi.characterEnterPortraitMode, 'fast');
     assert.equal(customEnter.chatAndAi.characterEnterBranchNotify, false);

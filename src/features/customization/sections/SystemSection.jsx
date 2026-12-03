@@ -328,7 +328,7 @@ export function SystemSection({
           {show('sys-reduced-motion') && (
             <SettingsCard
               title="Reduced Motion"
-              description="Disable non-essential UI animations and floating avatar motion"
+              description="Disable non-essential UI animations and transitions across the workspace"
               checked={Boolean(config.reducedMotion)}
               onToggle={(reducedMotion) => updateConfig({ reducedMotion })}
             />

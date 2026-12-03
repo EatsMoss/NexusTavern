@@ -60,6 +60,7 @@ export function ChatAndAiSection({
   const showAnyCardDisplay =
     show('chat-badges') ||
     show('chat-hide-portraits') ||
+    show('chat-floating-avatar') ||
     show('chat-mobile-swipes') ||
     show('chat-character-enter');
 
@@ -288,6 +289,14 @@ export function ChatAndAiSection({
               description="Pure prose novel mode without side portraits in chat"
               checked={Boolean(ai.hideChatAvatars)}
               onToggle={(hideChatAvatars) => patchAi({ hideChatAvatars })}
+            />
+          )}
+          {show('chat-floating-avatar') && (
+            <SettingsCard
+              title="Floating Avatar Animation"
+              description="Gentle idle floating motion on the latest message portrait"
+              checked={ai.floatingChatAvatar !== false}
+              onToggle={(floatingChatAvatar) => patchAi({ floatingChatAvatar })}
             />
           )}
           {show('chat-mobile-swipes') && (

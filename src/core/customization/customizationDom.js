@@ -343,6 +343,7 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   root.setAttribute('data-hide-msg-ids', ai.showMessageIds ? 'false' : 'true');
   root.setAttribute('data-hide-msg-tokens', ai.showMessageTokens ? 'false' : 'true');
   root.setAttribute('data-hide-chat-avatars', ai.hideChatAvatars ? 'true' : 'false');
+  root.setAttribute('data-floating-avatar', ai.floatingChatAvatar !== false ? 'true' : 'false');
   root.setAttribute('data-always-expand-actions', ai.alwaysExpandActions ? 'true' : 'false');
   root.setAttribute('data-mobile-swipe-gestures', ai.mobileSwipeGestures ? 'true' : 'false');
   root.setAttribute('data-click-to-edit', ai.clickMessageToEdit || 'off');

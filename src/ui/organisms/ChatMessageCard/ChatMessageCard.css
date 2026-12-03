@@ -119,7 +119,8 @@
   will-change: transform;
 }
 
-[data-gpu-mode='low'] .bb-chat-msg-card--last .bb-chat-msg-card__avatar {
+[data-gpu-mode='low'] .bb-chat-msg-card--last .bb-chat-msg-card__avatar,
+[data-floating-avatar='false'] .bb-chat-msg-card--last .bb-chat-msg-card__avatar {
   animation: none;
   will-change: auto;
 }
