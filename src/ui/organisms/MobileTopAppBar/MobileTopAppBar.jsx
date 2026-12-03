@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
@@ -40,6 +40,25 @@ export function MobileTopAppBar({
   const resolvedInitials = avatarInitials || computeInitials(title);
   const showAvatar = Boolean(avatarUrl || avatarInitials);
 
+  const [subtitleTrack, setSubtitleTrack] = useState(() => ({
+    subtitle,
+    phase: 'none',
+  }));
+  let activeSubtitleTrack = subtitleTrack;
+  if (subtitleTrack.subtitle !== subtitle) {
+    const nextPhase =
+      subtitleTrack.subtitle && subtitle
+        ? subtitleTrack.phase === 'a'
+          ? 'b'
+          : 'a'
+        : 'none';
+    activeSubtitleTrack = {
+      subtitle,
+      phase: nextPhase,
+    };
+    setSubtitleTrack(activeSubtitleTrack);
+  }
+
   const identityInner = (
     <>
       {showAvatar ? (
@@ -72,7 +91,17 @@ export function MobileTopAppBar({
             />
           )}
         </span>
-        {subtitle && <span className="bb-mobile-topbar__subtitle">{subtitle}</span>}
+        {subtitle && (
+          <span
+            className={`bb-mobile-topbar__subtitle ${
+              activeSubtitleTrack.phase !== 'none'
+                ? `is-anim-${activeSubtitleTrack.phase}`
+                : ''
+            }`.trim()}
+          >
+            {subtitle}
+          </span>
+        )}
       </span>
     </>
   );

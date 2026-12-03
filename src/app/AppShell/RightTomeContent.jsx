@@ -166,7 +166,7 @@ export function RightTomeContent({
               }
             >
               <LazyAdvancedDefinitionsPanel
-                card={matchedActiveCardFull}
+                card={characterSheetSharedProps.card || matchedActiveCardFull}
                 isDirty={isActiveCardDirty}
                 saving={cardSaving}
                 onChangeCardField={characterSheetSharedProps.onChangeCardField}

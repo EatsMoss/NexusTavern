@@ -815,15 +815,28 @@ export function AppShell({
         leftTomeInset={leftTomeInset}
         rightTomeInset={rightTomeInset}
         chatTitle={
-          (chat.committedChatCardId === characterWs.selectedCardId
-            ? chat.activeChatDisplayTitle || chat.activeChatFile
-            : '') ||
-          (characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : 'NexusTavern')
+          isDemoCardId(characterWs.selectedCardId)
+            ? characterWs.hasActiveCharacter
+              ? characterWs.activeCharacter.name
+              : 'NexusTavern'
+            : chat.committedChatCardId === characterWs.selectedCardId
+              ? chat.activeChatDisplayTitle ||
+                chat.activeChatFile ||
+                (characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : 'NexusTavern')
+              : chat.committedChatCardId
+                ? chat.activeChatDisplayTitle ||
+                  chat.activeChatFile ||
+                  chat.committedCharacterObj?.name ||
+                  'NexusTavern'
+                : characterWs.hasActiveCharacter
+                  ? characterWs.activeCharacter.name
+                  : 'NexusTavern'
         }
         canRenameChat={Boolean(
           characterWs.hasActiveCharacter &&
             !isDemoCardId(characterWs.selectedCardId) &&
-            chat.committedChatCardId === characterWs.selectedCardId &&
+            (chat.committedChatCardId === characterWs.selectedCardId ||
+              Boolean(chat.committedChatCardId)) &&
             chat.activeChatFile,
         )}
         onRenameChat={() => chat.handleOpenRenameChatBranch(chat.activeChatFile)}

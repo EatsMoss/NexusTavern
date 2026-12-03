@@ -158,6 +158,7 @@ export function useChatWorkspace({
   const loadedSessionRef = useRef({ cardId: null, chatFile: null });
   const chatWindowSeqRef = useRef(0);
   const cardLoadSeqRef = useRef(0);
+  const creatingNewChatRef = useRef(false);
   const loadingOlderRef = useRef(false);
   const olderPrefetchEpochRef = useRef(0);
   const olderPrefetchRef = useRef({
@@ -342,7 +343,7 @@ export function useChatWorkspace({
 
   const openChatFileWindow = useCallback(
     async (avatarId, targetFile = null, options = {}) => {
-      const { force = false } = options;
+      const { force = false, onBeforeCommit = null } = options;
       if (!avatarId || isDemoCardId(avatarId)) return null;
 
       // Skip re-fetching if the exact same character and chat file are already open
@@ -370,6 +371,7 @@ export function useChatWorkspace({
           return null;
         }
         if (win?.found && Array.isArray(win.messages)) {
+          onBeforeCommit?.();
           const resolvedName = win.fileName || '';
           loadedSessionRef.current = {
             cardId: avatarId,
@@ -464,20 +466,25 @@ export function useChatWorkspace({
     ])
       .then(async ([full, chatListRes]) => {
         if (cancelled || cardLoadSeqRef.current !== loadSeq || !full) return;
-        commitLoadedActiveCard(full, { resetIntroState: true });
 
         const files = chatListRes?.chats || [];
-        setChatFiles(files);
-        setTimelineChats(files);
-        if ((chatListRes?.totalChats ?? files.length) > files.length) {
-          refreshTimelineChats(selectedCardId);
-        }
-        setChatListMeta({
-          totalChats: chatListRes?.totalChats ?? files.length,
-          hasMore: Boolean(chatListRes?.hasMore),
-          nextOffset: chatListRes?.nextOffset ?? files.length,
-          loadingMore: false,
-        });
+        let didCommitCardAndChatList = false;
+        const commitCardAndChatList = () => {
+          if (didCommitCardAndChatList) return;
+          didCommitCardAndChatList = true;
+          commitLoadedActiveCard(full, { resetIntroState: true });
+          setChatFiles(files);
+          setTimelineChats(files);
+          if ((chatListRes?.totalChats ?? files.length) > files.length) {
+            refreshTimelineChats(selectedCardId);
+          }
+          setChatListMeta({
+            totalChats: chatListRes?.totalChats ?? files.length,
+            hasMore: Boolean(chatListRes?.hasMore),
+            nextOffset: chatListRes?.nextOffset ?? files.length,
+            loadingMore: false,
+          });
+        };
 
         if (files.length > 0) {
           // Honour the boot pointer or the per-character last-opened chat (`lastChats`),
@@ -492,8 +499,9 @@ export function useChatWorkspace({
             chatListRes?.defaultChatFile ||
             files[0].fileName;
 
-          const opened = await openChatFileWindow(selectedCardId, targetFileName, {
+          let opened = await openChatFileWindow(selectedCardId, targetFileName, {
             force: true,
+            onBeforeCommit: commitCardAndChatList,
           });
           if (cancelled || cardLoadSeqRef.current !== loadSeq) return;
           // A stale pointer whose file vanished between listing and opening still
@@ -505,12 +513,24 @@ export function useChatWorkspace({
                 { rememberedFile: '', cardChat: full.chat || '' },
               ) || files[0]?.fileName;
             if (fallbackFileName && fallbackFileName !== targetFileName) {
-              await openChatFileWindow(selectedCardId, fallbackFileName, { force: true });
+              opened = await openChatFileWindow(selectedCardId, fallbackFileName, {
+                force: true,
+                onBeforeCommit: commitCardAndChatList,
+              });
             } else if (fallbackFileName) {
-              await openChatFileWindow(selectedCardId, fallbackFileName, { force: true });
+              opened = await openChatFileWindow(selectedCardId, fallbackFileName, {
+                force: true,
+                onBeforeCommit: commitCardAndChatList,
+              });
             }
+            if (cancelled || cardLoadSeqRef.current !== loadSeq) return;
+          }
+          if (!didCommitCardAndChatList) {
+            commitCardAndChatList();
+            setCommittedChatCardId(selectedCardId);
           }
         } else {
+          commitCardAndChatList();
           clearOlderPrefetch();
           loadedSessionRef.current = { cardId: selectedCardId, chatFile: '' };
           setActiveChatFile('');
@@ -1557,7 +1577,9 @@ export function useChatWorkspace({
 
   const handleCreateNewChat = useCallback(
     async (introOverride = null) => {
-      if (!selectedCardId || isDemoCardId(selectedCardId) || loadingChat) return;
+      if (!selectedCardId || isDemoCardId(selectedCardId) || creatingNewChatRef.current) return;
+      creatingNewChatRef.current = true;
+      const reqSeq = ++chatWindowSeqRef.current;
       const hasExplicitIntro =
         introOverride && typeof introOverride === 'object' && Number.isInteger(introOverride.index);
       const chosenIdx = hasExplicitIntro ? introOverride.index : activeIntroIdx;
@@ -1655,12 +1677,14 @@ export function useChatWorkspace({
           scrollToChatBottom();
         }
       } finally {
-        setLoadingChat(false);
+        creatingNewChatRef.current = false;
+        if (chatWindowSeqRef.current === reqSeq) {
+          setLoadingChat(false);
+        }
       }
     },
     [
       selectedCardId,
-      loadingChat,
       activeIntroIdx,
       setActiveIntroIdx,
       activeCardFull,
@@ -2733,6 +2757,7 @@ export function useChatWorkspace({
     setMessages,
     isGenerating,
     isSwitchingCharacter,
+    committedCharacterObj,
     chatDisplayCharacter,
     activeCharacterAvatarUrl,
     chatCharacterAvatarUrl,

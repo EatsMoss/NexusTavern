@@ -13,6 +13,7 @@ import {
   Slider,
   TagChip,
   UnsavedChangesBar,
+  ViewTransitionStage,
 } from '@ui/index.js';
 
 const DEPTH_ROLE_OPTIONS = [
@@ -185,6 +186,11 @@ export function AdvancedDefinitionsPanel({
           ref={scrollRef}
           className={`bb-cs-body bb-scrollbar--hidden ${isFillExamples ? 'is-fill-mode' : ''}`.trim()}
         >
+          <ViewTransitionStage
+            viewKey={activeTab}
+            mode="tab"
+            fill={isFillExamples}
+          >
           {activeTab === 'personality' && (
             <div className="bb-adv-modal__stack">
               <SettingsGroup title="Core Persona & Scenario" surface="plain">
@@ -472,6 +478,7 @@ export function AdvancedDefinitionsPanel({
               </SettingsGroup>
             </div>
           )}
+          </ViewTransitionStage>
         </div>
 
         {!isFillExamples && (

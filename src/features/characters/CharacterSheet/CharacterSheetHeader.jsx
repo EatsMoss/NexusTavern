@@ -78,7 +78,27 @@ export function CharacterSheetHeader({
   const isHighPermanent = tokenStats.permanent >= 2000;
   const specBadge = card?.spec === 'chara_card_v3' || card?.hasCcv3Chunk ? 'CCv3' : 'V2';
   const chatsCount = card?.chatStats?.chatsCount ?? card?.chatsCount ?? 0;
-  const portraitSrc = card?.avatarUrl || card?.thumbnailUrl || null;
+  const portraitSrc = card?.thumbnailUrl || card?.avatarUrl || null;
+
+  const [portraitTrack, setPortraitTrack] = useState(() => ({
+    currentSrc: portraitSrc,
+    prevSrc: null,
+    phase: 'none',
+  }));
+  let activePortraitTrack = portraitTrack;
+  if (portraitTrack.currentSrc !== portraitSrc) {
+    activePortraitTrack = {
+      currentSrc: portraitSrc,
+      prevSrc: portraitTrack.currentSrc,
+      phase:
+        portraitTrack.currentSrc && portraitSrc
+          ? portraitTrack.phase === 'a'
+            ? 'b'
+            : 'a'
+          : 'none',
+    };
+    setPortraitTrack(activePortraitTrack);
+  }
 
   const characterMenuItems = useMemo(
     () => [
@@ -189,10 +209,24 @@ export function CharacterSheetHeader({
           }}
           onDrop={handleDropOnPortrait}
         >
+          {activePortraitTrack.prevSrc &&
+            activePortraitTrack.prevSrc !== portraitSrc && (
+              <SafeImage
+                src={activePortraitTrack.prevSrc}
+                alt=""
+                aria-hidden="true"
+                className="bb-cs-portrait__img bb-cs-portrait__img--prev"
+                draggable={false}
+              />
+            )}
           <SafeImage
             src={portraitSrc}
             alt={card?.name || 'Portrait'}
-            className="bb-cs-portrait__img"
+            className={`bb-cs-portrait__img ${
+              activePortraitTrack.phase !== 'none'
+                ? `is-crossfade-${activePortraitTrack.phase}`
+                : ''
+            }`.trim()}
             draggable={false}
             fallback={
               <div className="bb-cs-portrait__fallback">

@@ -67,22 +67,23 @@ export function MobileCompactTopBar({
   onOpenQrModal,
 }) {
   const isDemo = !characterWs.hasActiveCharacter || isDemoCardId(characterWs.selectedCardId);
-  const activeChatFile =
-    chat.committedChatCardId === characterWs.selectedCardId ? chat.activeChatFile : '';
-  const activeChatCustomTitle =
-    chat.committedChatCardId === characterWs.selectedCardId
-      ? chat.activeChatDisplayTitle || ''
-      : '';
+  const isCommittedCardSynced = chat.committedChatCardId === characterWs.selectedCardId;
+  const keepCommittedChatMeta =
+    !isDemo && (isCommittedCardSynced || Boolean(chat.committedChatCardId));
+  const activeChatFile = keepCommittedChatMeta ? chat.activeChatFile : '';
+  const activeChatCustomTitle = keepCommittedChatMeta ? chat.activeChatDisplayTitle || '' : '';
+  const headerCharacterObj =
+    keepCommittedChatMeta && !isCommittedCardSynced && chat.committedCharacterObj
+      ? chat.committedCharacterObj
+      : characterWs.activeCharacter;
 
   const defaultChatSubtitle = formatMobileChatSubtitle({
     activeChatFile,
     hasActiveCharacter: characterWs.hasActiveCharacter,
-    isSwitchingCharacter: chat.isSwitchingCharacter,
+    isSwitchingCharacter: chat.isSwitchingCharacter && !chat.committedChatCardId,
   });
   const chatSubtitle =
-    activeChatFile && activeChatCustomTitle && !chat.isSwitchingCharacter
-      ? activeChatCustomTitle
-      : defaultChatSubtitle;
+    activeChatFile && activeChatCustomTitle ? activeChatCustomTitle : defaultChatSubtitle;
 
   const chatMenuItems = useMemo(
     () => [
@@ -190,9 +191,9 @@ export function MobileCompactTopBar({
         }
         avatarUrl={characterWs.hasActiveCharacter ? chat.activeCharacterAvatarUrl : ''}
         avatarInitials={
-          characterWs.hasActiveCharacter ? characterWs.activeCharacter.initials || 'CH' : 'NT'
+          characterWs.hasActiveCharacter ? headerCharacterObj?.initials || 'CH' : 'NT'
         }
-        title={characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : 'NexusTavern'}
+        title={characterWs.hasActiveCharacter ? headerCharacterObj?.name : 'NexusTavern'}
         subtitle={timelinesOpen ? 'Timeline Graph · Tap a branch node' : chatSubtitle}
         titleExpanded={chatBranchesOpen}
         titleButtonLabel={
@@ -225,7 +226,7 @@ export function MobileCompactTopBar({
               emphasis="filled"
               icon={<Icon name="chatPlus" size={23} />}
               className="bb-mobile-topbar__icon-btn bb-mobile-topbar__new-chat-btn"
-              disabled={isDemo || chat.loadingChat}
+              disabled={isDemo}
               title="New Chat"
               aria-label="New Chat"
               onClick={() => chat.handleCreateNewChat?.()}

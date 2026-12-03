@@ -7,7 +7,6 @@ import {
   MarkdownEditor,
   ProgressIndicator,
   ScrollIndicator,
-  SkeletonCharacterSheet,
   UnsavedChangesBar,
   ViewTransitionStage,
 } from '@ui/index.js';
@@ -107,10 +106,34 @@ export function CharacterSheet({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [card, editingIntroTarget, isDirty, saving, onSaveCard]);
 
-  if (!card) {
-    if (loading) {
-      return <SkeletonCharacterSheet isExpanded={isExpanded} />;
+  const cardKey = String(card?.avatar || card?.id || card?.name || '');
+
+  const [cardTrack, setCardTrack] = useState(() => ({
+    key: cardKey,
+    phase: 'none',
+  }));
+  let activeCardTrack = cardTrack;
+  if (cardTrack.key !== cardKey) {
+    const nextPhase =
+      cardTrack.key && cardKey
+        ? cardTrack.phase === 'a'
+          ? 'b'
+          : 'a'
+        : 'none';
+    activeCardTrack = {
+      key: cardKey,
+      phase: nextPhase,
+    };
+    setCardTrack(activeCardTrack);
+  }
+
+  useEffect(() => {
+    if (bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0;
     }
+  }, [cardKey]);
+
+  if (!card) {
     return (
       <EmptyState
         icon="addressCard"
@@ -144,9 +167,14 @@ export function CharacterSheet({
 
   return (
     <div
-      className={`bb-character-sheet ${isExpanded ? 'bb-character-sheet--expanded' : ''} ${
-        isDirty ? 'has-dirty-bar' : ''
-      }`.trim()}
+      className={[
+        'bb-character-sheet',
+        isExpanded ? 'bb-character-sheet--expanded' : '',
+        isDirty ? 'has-dirty-bar' : '',
+        activeCardTrack.phase !== 'none' ? `is-card-switch-${activeCardTrack.phase}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <div className="bb-cs-top">
         <CharacterSheetHeader
@@ -174,7 +202,7 @@ export function CharacterSheet({
         <AvatarGalleryStrip
           gallery={card.characterMeta?.avatarGallery || []}
           activePortraitId={card.characterMeta?.activePortraitId || null}
-          defaultPortraitUrl={card.avatarUrl || card.thumbnailUrl || null}
+          defaultPortraitUrl={card.thumbnailUrl || card.avatarUrl || null}
           fallbackInitials={card.initials || 'CH'}
           cardName={card.name || 'Character'}
           busy={busyPortrait}

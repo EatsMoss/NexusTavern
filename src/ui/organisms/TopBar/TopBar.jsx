@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
@@ -72,6 +72,25 @@ export function TopBar({
     promptEditorOpen ||
     workspaceSheetOpen;
   const { fullTitle, displayTitle } = formatTopBarChatTitle(chatTitle);
+
+  const [titleTrack, setTitleTrack] = useState(() => ({
+    title: displayTitle,
+    phase: 'none',
+  }));
+  let activeTitleTrack = titleTrack;
+  if (titleTrack.title !== displayTitle) {
+    const nextPhase =
+      titleTrack.title && displayTitle
+        ? titleTrack.phase === 'a'
+          ? 'b'
+          : 'a'
+        : 'none';
+    activeTitleTrack = {
+      title: displayTitle,
+      phase: nextPhase,
+    };
+    setTitleTrack(activeTitleTrack);
+  }
   const resolvedParticipants =
     Array.isArray(participants) && participants.length > 0
       ? participants
@@ -145,7 +164,15 @@ export function TopBar({
                     className="bb-top-back-avatars"
                   />
                   {displayTitle && (
-                    <span className="bb-top-back-title">{displayTitle}</span>
+                    <span
+                      className={`bb-top-back-title ${
+                        activeTitleTrack.phase !== 'none'
+                          ? `is-anim-${activeTitleTrack.phase}`
+                          : ''
+                      }`.trim()}
+                    >
+                      {displayTitle}
+                    </span>
                   )}
                 </button>
               </Tooltip>
@@ -210,7 +237,6 @@ export function TopBar({
                 emphasis="filled"
                 icon="chatPlus"
                 className="bb-topbar__action-btn"
-                disabled={loadingChat}
                 title="Create a new .jsonl chat from current greeting"
                 aria-label="New Chat"
                 onClick={onCreateNewChat}

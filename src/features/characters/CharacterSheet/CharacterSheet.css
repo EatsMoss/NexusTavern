@@ -62,10 +62,107 @@
 }
 
 .bb-cs-portrait__img {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.bb-cs-portrait__img--prev {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+@keyframes bb-cs-portrait-crossfade-a {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bb-cs-portrait-crossfade-b {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bb-cs-portrait__img.is-crossfade-a {
+  animation: bb-cs-portrait-crossfade-a var(--md-sys-motion-duration-medium, 220ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.bb-cs-portrait__img.is-crossfade-b {
+  animation: bb-cs-portrait-crossfade-b var(--md-sys-motion-duration-medium, 220ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+/* M3 Character Switch Data Glide — stationary chrome, smooth data update without page flash */
+@keyframes bb-cs-data-glide-a {
+  from {
+    opacity: 0.45;
+    transform: translate3d(0, 3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes bb-cs-data-glide-b {
+  from {
+    opacity: 0.45;
+    transform: translate3d(0, 3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bb-character-sheet.is-card-switch-a .bb-cs-controls__top,
+.bb-character-sheet.is-card-switch-a .bb-cs-gallery__thumb,
+.bb-character-sheet.is-card-switch-a .bb-md-editor-counter,
+.bb-character-sheet.is-card-switch-a .bb-md-editor__surface,
+.bb-character-sheet.is-card-switch-a .bb-cs-intros,
+.bb-character-sheet.is-card-switch-a .bb-cs-links-tab {
+  animation: bb-cs-data-glide-a 200ms
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.bb-character-sheet.is-card-switch-b .bb-cs-controls__top,
+.bb-character-sheet.is-card-switch-b .bb-cs-gallery__thumb,
+.bb-character-sheet.is-card-switch-b .bb-md-editor-counter,
+.bb-character-sheet.is-card-switch-b .bb-md-editor__surface,
+.bb-character-sheet.is-card-switch-b .bb-cs-intros,
+.bb-character-sheet.is-card-switch-b .bb-cs-links-tab {
+  animation: bb-cs-data-glide-b 200ms
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+}
+
+[data-gpu-mode='low'] .bb-cs-portrait__img,
+[data-reduced-motion='true'] .bb-cs-portrait__img,
+[data-gpu-mode='low'] .bb-character-sheet .bb-cs-controls__top,
+[data-reduced-motion='true'] .bb-character-sheet .bb-cs-controls__top,
+[data-gpu-mode='low'] .bb-character-sheet .bb-cs-gallery__thumb,
+[data-reduced-motion='true'] .bb-character-sheet .bb-cs-gallery__thumb,
+[data-gpu-mode='low'] .bb-character-sheet .bb-md-editor-counter,
+[data-reduced-motion='true'] .bb-character-sheet .bb-md-editor-counter,
+[data-gpu-mode='low'] .bb-character-sheet .bb-md-editor__surface,
+[data-reduced-motion='true'] .bb-character-sheet .bb-md-editor__surface,
+[data-gpu-mode='low'] .bb-character-sheet .bb-cs-intros,
+[data-reduced-motion='true'] .bb-character-sheet .bb-cs-intros,
+[data-gpu-mode='low'] .bb-character-sheet .bb-cs-links-tab,
+[data-reduced-motion='true'] .bb-character-sheet .bb-cs-links-tab {
+  animation: none !important;
 }
 
 .bb-cs-portrait__fallback {

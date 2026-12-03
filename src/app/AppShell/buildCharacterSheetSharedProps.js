@@ -1,3 +1,4 @@
+import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { resolveCharacterBoundPreset } from '@core/presets/presetsApi.js';
 import { BUILTIN_THEME_PRESETS } from '@core/customization/customizationDefaults.js';
 
@@ -26,11 +27,18 @@ export function buildCharacterSheetSharedProps({
   scrollToChatBottom,
 }) {
   const { activeCardFull, selectedCardId } = characterWs;
+  const resolvedSheetCard =
+    characterWs.matchedActiveCardFull ||
+    (characterWs.hasActiveCharacter
+      ? !isDemoCardId(selectedCardId) && activeCardFull
+        ? activeCardFull
+        : characterWs.activeCharacter
+      : null);
 
   return {
-    card: characterWs.matchedActiveCardFull,
+    card: resolvedSheetCard,
     compactMode: isCompact,
-    loading: Boolean(characterWs.hasActiveCharacter && !characterWs.matchedActiveCardFull),
+    loading: false,
     cleanSnapshot: characterWs.cleanCardSnapshot,
     activeIntroIdx: characterWs.activeIntroIdx,
     onChangeIntroIdx: characterWs.setActiveIntroIdx,
