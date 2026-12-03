@@ -7,6 +7,9 @@ import {
   buildGeminiPayload,
   buildProviderRequestPayload,
   buildHeadersForProtocol,
+  extractInBandProxyError,
+  isGeminiFlexPayload,
+  isServiceTierRejectionError,
   parseProtocolSseDataPayload,
   resolveRequestUrlForTarget,
   resolveUpstreamStreamEnabled,
@@ -131,9 +134,49 @@ test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injec
 
     const flexPayload = buildGeminiPayload(target, compiledFlex, caps, false);
     assert.equal(flexPayload.service_tier, 'flex');
+    assert.equal(isGeminiFlexPayload(flexPayload), true);
 
     const flexHeaders = buildHeadersForProtocol(target, 'test-key', flexPayload, '');
     assert.equal(flexHeaders['X-Server-Timeout'], '600');
+
+    // Vertex AI GCP Gemini route uses serviceTier: "SERVICE_TIER_FLEX"
+    const gcpTarget = {
+      protocol: 'gemini',
+      routeId: 'gcp/gemini',
+      upstreamModelId: 'gemini-3.8-flash',
+      supportsReasoning: true,
+    };
+    const gcpFlexPayload = buildGeminiPayload(gcpTarget, compiledFlex, caps, false);
+    assert.equal(gcpFlexPayload.serviceTier, 'SERVICE_TIER_FLEX');
+    assert.equal(gcpFlexPayload.service_tier, undefined);
+    assert.equal(isGeminiFlexPayload(gcpFlexPayload), true);
+    const gcpFlexHeaders = buildHeadersForProtocol(gcpTarget, 'test-key', gcpFlexPayload, '');
+    assert.equal(gcpFlexHeaders['X-Server-Timeout'], '600');
+
+    // In-band proxy error detection & service_tier rejection recognition
+    const proxyErrSse =
+      'data: {"candidates":[{"content":{"parts":[{"text":"### **Proxy error (HTTP 400 Bad Request)**\\n\\n*Request is not valid. (Google AI rejected the request: Invalid value at \'generate_content_request.service_tier\' (type.googleapis.com/google.ai.generativelanguage.v1beta.ServiceTier), \\"SERVICE_TIER_FLEX\\")*\\n\\n```\\n{\\n  \\"error\\": {\\n    \\"message\\": \\"Request is not valid. (Google AI rejected the request: Invalid value at \'generate_content_request.service_tier\' (type.googleapis.com/google.ai.generativelanguage.v1beta.ServiceTier), \\\\\\"SERVICE_TIER_FLEX\\\\\\")\\",\\n    \\"type\\": \\"proxy_bad_request\\"\\n  }\\n}\\n```\\n\\n<!-- oai-proxy-error -->"}],"role":"model"},"finishReason":"Proxy error (HTTP 400 Bad Request)","index":0}]}';
+    const inBand = extractInBandProxyError({
+      errorHeader: 'Proxy error (HTTP 400 Bad Request)',
+      statusHeader: '400',
+      rawText: proxyErrSse,
+    });
+    assert.ok(inBand);
+    assert.equal(inBand.status, 400);
+    assert.match(inBand.message, /service_tier/i);
+    assert.equal(isServiceTierRejectionError(inBand.status, inBand.message, proxyErrSse), true);
+
+    // Usage accumulator captures actual serviceTier reported by Gemini
+    const gemAcc = createUsageAccumulator('gemini');
+    ingestChunkUsage(gemAcc, {
+      usageMetadata: {
+        promptTokenCount: 120,
+        candidatesTokenCount: 40,
+        serviceTier: 'flex',
+      },
+    });
+    const gemUsage = finalizeUsageAccumulator(gemAcc);
+    assert.equal(gemUsage.serviceTier, 'flex');
 
     const stdPayload = buildGeminiPayload(
       target,
@@ -145,6 +188,14 @@ test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injec
       false,
     );
     assert.equal(stdPayload.service_tier, undefined);
+
+    const latestAliasCaps = resolveModelCapabilities({
+      modelId: 'gemini-flash-latest',
+      protocol: 'gemini',
+      routeId: 'google-ai',
+      connectionType: 'official_api',
+    });
+    assert.equal(latestAliasCaps.samplers.service_tier, true);
 
     const legacyCaps = resolveModelCapabilities({
       modelId: 'gemini-2.0-flash',

@@ -35,6 +35,7 @@ import {
 } from './llmReasoningParser.js';
 import {
   buildProviderRequestPayload,
+  isGeminiFlexPayload,
   openUpstreamStreamWithFailover,
   readUpstreamSseBody,
   resolveRequestUrlForTarget,
@@ -95,37 +96,55 @@ async function executeSingleTargetAttempt({
         : 'STREAM: OFF (NO-SSE)';
   const streamBadgeTone = initialStreamingState.modeKey === 'on' ? 'ok' : 'warn';
 
-  const buildPromptBadges = (status = 'in_progress', detectedModel = null) => [
-    { label: normalizedMode.toUpperCase(), tone: 'accent' },
-    { label: target.protocol.toUpperCase(), tone: 'neutral' },
-    { label: streamBadgeLabel, tone: streamBadgeTone },
-    {
-      label:
-        status === 'finished'
-          ? 'FINISHED'
-          : status === 'stopped'
-            ? 'STOPPED'
-            : status === 'error'
-              ? 'FAILED'
-              : 'IN PROGRESS',
-      tone:
-        status === 'finished'
-          ? 'ok'
-          : status === 'error'
-            ? 'danger'
+  const buildPromptBadges = (
+    status = 'in_progress',
+    detectedModel = null,
+    actualServiceTier = null,
+  ) => {
+    const requestedFlex =
+      isGeminiFlexPayload(payload) || payload?._requestedGeminiServiceTier === 'flex';
+    const flexFellBack =
+      Boolean(payload?._flexFallbackReason) ||
+      (requestedFlex && Boolean(actualServiceTier) && actualServiceTier !== 'flex');
+
+    return [
+      { label: normalizedMode.toUpperCase(), tone: 'accent' },
+      { label: target.protocol.toUpperCase(), tone: 'neutral' },
+      { label: streamBadgeLabel, tone: streamBadgeTone },
+      {
+        label:
+          status === 'finished'
+            ? 'FINISHED'
             : status === 'stopped'
-              ? 'warn'
-              : 'accent',
-    },
-    ...(detectedModel && detectedModel !== requestedModel
-      ? [{ label: `ACTUAL: ${detectedModel}`, tone: 'accent' }]
-      : []),
-    ...(payload?.service_tier === 'flex' ? [{ label: 'FLEX -50%', tone: 'ok' }] : []),
-    { label: `~${wireTotalTokens} tok`, tone: 'neutral' },
-    ...(savedHistoryTok > 0
-      ? [{ label: `Saved ${savedHistoryTok} tok`, tone: 'ok' }]
-      : []),
-  ];
+              ? 'STOPPED'
+              : status === 'error'
+                ? 'FAILED'
+                : 'IN PROGRESS',
+        tone:
+          status === 'finished'
+            ? 'ok'
+            : status === 'error'
+              ? 'danger'
+              : status === 'stopped'
+                ? 'warn'
+                : 'accent',
+      },
+      ...(detectedModel && detectedModel !== requestedModel
+        ? [{ label: `ACTUAL: ${detectedModel}`, tone: 'accent' }]
+        : []),
+      ...(requestedFlex
+        ? [
+            flexFellBack
+              ? { label: 'FLEX → STANDARD', tone: 'warn' }
+              : { label: 'FLEX -50%', tone: 'ok' },
+          ]
+        : []),
+      { label: `~${wireTotalTokens} tok`, tone: 'neutral' },
+      ...(savedHistoryTok > 0
+        ? [{ label: `Saved ${savedHistoryTok} tok`, tone: 'ok' }]
+        : []),
+    ];
+  };
 
   const savedHistoryTok = Number(compiled.stats?.historyTokensSaved) || 0;
   const promptLogEntry = recordConsoleLog({
@@ -187,6 +206,7 @@ async function executeSingleTargetAttempt({
     clientStreamEnabled;
 
   let detectedRespondedModel = null;
+  let detectedServiceTier = null;
   let promptStatusFinalized = false;
   const finalizePromptStatus = (statusKey, { emitAppStreamEvent = true } = {}) => {
     if (promptStatusFinalized) return;
@@ -197,10 +217,14 @@ async function executeSingleTargetAttempt({
       status: statusKey,
     });
     updateConsoleLog(promptLogEntry.id, {
-      badges: buildPromptBadges(statusKey, detectedRespondedModel),
+      badges: buildPromptBadges(statusKey, detectedRespondedModel, detectedServiceTier),
       detailsPatch: {
         respondedModel: detectedRespondedModel || null,
         streaming: nextStreaming,
+        wireSamplers: extractWireSamplersForLog(payload),
+        ...(payload?._flexFallbackReason
+          ? { flexFallbackReason: payload._flexFallbackReason }
+          : {}),
       },
     });
     if (emitAppStreamEvent) {
@@ -269,6 +293,26 @@ async function executeSingleTargetAttempt({
     );
     res = opened.res;
     onExternalAbort = opened.onExternalAbort;
+    if (payload?._flexFallbackReason) {
+      updateConsoleLog(promptLogEntry.id, {
+        badges: buildPromptBadges('in_progress', detectedRespondedModel, 'standard'),
+        detailsPatch: {
+          wireSamplers: extractWireSamplersForLog(payload),
+          flexFallbackReason: payload._flexFallbackReason,
+        },
+      });
+      recordConsoleLog({
+        category: 'system',
+        level: 'warn',
+        scope: 'Gemini Service Tier',
+        title: `Flex tier rejected by ${target.connectionName} → automatically retried on Standard tier`,
+        summary: payload._flexFallbackReason,
+        badges: [
+          { label: 'FLEX → STANDARD', tone: 'warn' },
+          { label: target.modelName, tone: 'neutral' },
+        ],
+      });
+    }
   } catch (err) {
     if (signal) signal.removeEventListener('abort', forwardExternalAbort);
     if (err?.name === 'AbortError' || signal?.aborted) {
@@ -557,6 +601,9 @@ async function executeSingleTargetAttempt({
       detectedRespondedModel = outcome.respondedModel;
     }
     tokenUsage = outcome.tokenUsage || null;
+    if (tokenUsage?.serviceTier) {
+      detectedServiceTier = tokenUsage.serviceTier;
+    }
     stoppedByUser = Boolean(outcome.stoppedByUser && !caughtRefusal && signal?.aborted);
   } catch (streamErr) {
     if (caughtRefusal) {

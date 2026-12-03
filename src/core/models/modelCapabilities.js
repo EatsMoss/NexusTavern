@@ -128,6 +128,7 @@ export function resolveModelCapabilities({
         id.includes('gemini-3') ||
         id.includes('gemini-4') ||
         /(?:^|\/|-)4(?:[-_.]|$)/.test(id) ||
+        /gemini-(?:flash|pro)(?:-lite)?-latest/i.test(id) ||
         !id);
     const supportsGeminiThinking = isModernGemini25Plus || (!isGemmaOrLearn && id.includes('thinking'));
     const supportsGeminiFlex = proto === 'gemini' && isModernGemini25Plus;

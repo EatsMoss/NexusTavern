@@ -690,10 +690,35 @@ export function buildGeminiPayload(target, compiled, caps, continueMode = false)
   }
 
   if (caps.samplers?.service_tier && samplers.gemini_service_tier === 'flex') {
-    body.service_tier = 'flex';
+    const isVertexGcpGeminiRoute =
+      String(target?.routeId || '').trim().toLowerCase() === 'gcp/gemini';
+    if (isVertexGcpGeminiRoute) {
+      body.serviceTier = 'SERVICE_TIER_FLEX';
+    } else {
+      body.service_tier = 'flex';
+    }
   }
 
   return body;
+}
+
+export function isGeminiFlexPayload(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  const rawTier = String(payload.service_tier ?? payload.serviceTier ?? '')
+    .trim()
+    .toLowerCase();
+  return rawTier === 'flex' || rawTier === 'service_tier_flex';
+}
+
+export function normalizeGeminiServiceTierValue(raw) {
+  if (typeof raw !== 'string') return null;
+  const clean = raw.trim().toLowerCase();
+  if (!clean) return null;
+  if (clean === 'flex' || clean === 'service_tier_flex') return 'flex';
+  if (clean === 'standard' || clean === 'service_tier_standard') return 'standard';
+  if (clean === 'priority' || clean === 'service_tier_priority') return 'priority';
+  if (clean === 'unspecified' || clean === 'service_tier_unspecified') return 'unspecified';
+  return clean;
 }
 
 function attachCacheControlToTurnContent(content, cacheCtrl) {
@@ -879,7 +904,7 @@ export function buildHeadersForProtocol(
       }
     }
   } else if (target.protocol === 'gemini') {
-    if (payload?.service_tier === 'flex') {
+    if (isGeminiFlexPayload(payload)) {
       headers['X-Server-Timeout'] = '600';
     }
     if (apiKey) {
@@ -901,6 +926,113 @@ export function buildHeadersForProtocol(
   return headers;
 }
 
+function extractEmbeddedProxyErrorDetails(text = '') {
+  const str = String(text || '');
+  if (!str) return null;
+
+  let bodyJson = null;
+  const codeBlockMatch = str.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/i);
+  if (codeBlockMatch?.[1]) {
+    try {
+      bodyJson = JSON.parse(codeBlockMatch[1]);
+    } catch {
+      bodyJson = null;
+    }
+  }
+
+  const italicMatch = str.match(/\n\*([^*\r\n]+)\*\s*(?:\r?\n|$)/);
+  const statusFromHeading = str.match(/Proxy error\s*\(HTTP\s*(\d{3})[^)]*\)/i);
+  const status = statusFromHeading ? Number(statusFromHeading[1]) || 400 : 400;
+  const message =
+    bodyJson?.error?.message ||
+    (typeof bodyJson?.error === 'string' ? bodyJson.error : '') ||
+    bodyJson?.proxy_note ||
+    italicMatch?.[1]?.trim() ||
+    statusFromHeading?.[0] ||
+    'Proxy error';
+
+  return {
+    status,
+    message,
+    bodyJson,
+  };
+}
+
+export function extractInBandProxyError({
+  errorHeader = '',
+  statusHeader = '',
+  rawText = '',
+  parsedJson = null,
+} = {}) {
+  const cleanHeader = String(errorHeader || '').trim();
+  const cleanStatusHeader = Number(statusHeader) || 0;
+
+  let jsonObj = parsedJson;
+  const trimmedText = String(rawText || '').trim();
+  if (!jsonObj && trimmedText) {
+    const sseDataMatch = trimmedText.match(/(?:^|\r?\n)\s*data:\s*(\{[\s\S]*\})\s*$/);
+    const jsonCandidate = sseDataMatch?.[1] || (trimmedText.startsWith('{') ? trimmedText : '');
+    if (jsonCandidate) {
+      try {
+        jsonObj = JSON.parse(jsonCandidate);
+      } catch {
+        jsonObj = null;
+      }
+    }
+  }
+
+  const candidate = Array.isArray(jsonObj?.candidates) ? jsonObj.candidates[0] : null;
+  const choice = Array.isArray(jsonObj?.choices) ? jsonObj.choices[0] : null;
+  const finishReason = String(
+    candidate?.finishReason || choice?.finish_reason || '',
+  ).trim();
+  const candidateText = Array.isArray(candidate?.content?.parts)
+    ? candidate.content.parts.map((p) => p?.text || '').join('\n')
+    : String(choice?.message?.content || choice?.delta?.content || '');
+
+  const hasInBandMarker =
+    Boolean(cleanHeader) ||
+    cleanStatusHeader >= 400 ||
+    /^Proxy error\b/i.test(finishReason) ||
+    candidateText.includes('<!-- oai-proxy-error -->') ||
+    trimmedText.includes('<!-- oai-proxy-error -->');
+
+  if (!hasInBandMarker) return null;
+
+  const embedded = extractEmbeddedProxyErrorDetails(candidateText || trimmedText);
+  const headerStatusMatch = (cleanHeader || finishReason).match(/HTTP\s*(\d{3})/i);
+  const status =
+    cleanStatusHeader >= 400
+      ? cleanStatusHeader
+      : headerStatusMatch
+        ? Number(headerStatusMatch[1]) || 400
+        : embedded?.status || 400;
+
+  const message =
+    embedded?.message ||
+    jsonObj?.error?.message ||
+    cleanHeader ||
+    finishReason ||
+    `Proxy error (HTTP ${status})`;
+
+  return {
+    status,
+    message,
+    bodyJson: embedded?.bodyJson || jsonObj || null,
+  };
+}
+
+export function isServiceTierRejectionError(_status = 0, message = '', rawText = '') {
+  const combined = `${message || ''} ${rawText || ''}`.toLowerCase();
+  if (!combined) return false;
+  return (
+    combined.includes('service_tier') ||
+    combined.includes('servicetier') ||
+    combined.includes('service tier') ||
+    combined.includes('service_tier_flex')
+  );
+}
+
 export function parseProtocolSseDataPayload(protocol, json, emitNativeReasoning, pushRawText) {
   if (!json || typeof json !== 'object') return;
 
@@ -914,6 +1046,14 @@ export function parseProtocolSseDataPayload(protocol, json, emitNativeReasoning,
     if (filterHit) {
       err.filterBlock = filterHit.matchedFilter;
     }
+    throw err;
+  }
+
+  const inBandErr = extractInBandProxyError({ parsedJson: json });
+  if (inBandErr) {
+    const err = new Error(inBandErr.message);
+    err.httpStatus = inBandErr.status;
+    err.bodyJson = inBandErr.bodyJson;
     throw err;
   }
 
@@ -1021,15 +1161,17 @@ export async function openUpstreamStreamWithFailover(
   signal,
   customIncludeHeadersRaw = '',
 ) {
-  const isGeminiFlex = target?.protocol === 'gemini' && payload?.service_tier === 'flex';
+  const initiallyRequestedFlex = target?.protocol === 'gemini' && isGeminiFlexPayload(payload);
+  if (initiallyRequestedFlex && payload && typeof payload === 'object') {
+    Object.defineProperty(payload, '_requestedGeminiServiceTier', {
+      value: 'flex',
+      enumerable: false,
+      configurable: true,
+      writable: true,
+    });
+  }
   const isNonStreamRequest =
     payload?._upstreamStream === false || payload?.stream === false;
-  const effectiveConnectTimeoutMs = isGeminiFlex
-    ? FLEX_CONNECT_TIMEOUT_MS
-    : isNonStreamRequest
-      ? NON_STREAM_CONNECT_TIMEOUT_MS
-      : CONNECT_TIMEOUT_MS;
-  const maxAttemptsPerKey = isGeminiFlex ? 2 : 1;
 
   return executeWithConnectionKeyFailover(target.connectionId, async ({ apiKey }) => {
     const cleanKey = typeof apiKey === 'string' ? apiKey.trim() : '';
@@ -1039,33 +1181,21 @@ export async function openUpstreamStreamWithFailover(
         ? `${resolvedBaseUrl}${resolvedBaseUrl.includes('?') ? '&' : '?'}key=${encodeURIComponent(cleanKey)}`
         : resolvedBaseUrl;
 
-    for (let flexAttempt = 0; flexAttempt < maxAttemptsPerKey; flexAttempt += 1) {
+    let flex503RetriesUsed = 0;
+
+    while (true) {
       if (signal?.aborted) {
         const abErr = new Error('Generation stopped by user');
         abErr.name = 'AbortError';
         throw abErr;
       }
 
-      if (flexAttempt > 0) {
-        await new Promise((resolve) => {
-          const retryTimer = setTimeout(resolve, 2500);
-          if (signal) {
-            signal.addEventListener(
-              'abort',
-              () => {
-                clearTimeout(retryTimer);
-                resolve();
-              },
-              { once: true },
-            );
-          }
-        });
-        if (signal?.aborted) {
-          const abErr = new Error('Generation stopped by user');
-          abErr.name = 'AbortError';
-          throw abErr;
-        }
-      }
+      const activeIsFlex = target?.protocol === 'gemini' && isGeminiFlexPayload(payload);
+      const effectiveConnectTimeoutMs = activeIsFlex
+        ? FLEX_CONNECT_TIMEOUT_MS
+        : isNonStreamRequest
+          ? NON_STREAM_CONNECT_TIMEOUT_MS
+          : CONNECT_TIMEOUT_MS;
 
       const connectCtrl = new AbortController();
       const timeoutId = setTimeout(() => connectCtrl.abort(), effectiveConnectTimeoutMs);
@@ -1087,7 +1217,12 @@ export async function openUpstreamStreamWithFailover(
 
         clearTimeout(timeoutId);
 
-        if (!res.ok) {
+        const proxyErrHeader = res.headers?.get?.('x-oai-proxy-error') || '';
+        const proxyStatusHeader = res.headers?.get?.('x-oai-proxy-error-status') || '';
+        const hasInBandProxyErrorHeader =
+          Boolean(String(proxyErrHeader).trim()) || Number(proxyStatusHeader) >= 400;
+
+        if (!res.ok || hasInBandProxyErrorHeader) {
           if (signal) signal.removeEventListener('abort', onExternalAbort);
           const errText = await res.text().catch(() => '');
           let bodyJson = null;
@@ -1096,19 +1231,66 @@ export async function openUpstreamStreamWithFailover(
           } catch {
             bodyJson = null;
           }
+
+          const inBand = extractInBandProxyError({
+            errorHeader: proxyErrHeader,
+            statusHeader: proxyStatusHeader,
+            rawText: errText,
+            parsedJson: bodyJson,
+          });
+
+          const effectiveStatus = !res.ok
+            ? res.status
+            : inBand?.status || Number(proxyStatusHeader) || 400;
+
+          if (inBand?.bodyJson) {
+            bodyJson = inBand.bodyJson;
+          }
+
           const cleanMsg =
+            inBand?.message ||
             bodyJson?.error?.message ||
             (typeof bodyJson?.error === 'string' ? bodyJson.error : '') ||
             bodyJson?.message ||
             errText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240) ||
-            `HTTP ${res.status}`;
+            `HTTP ${effectiveStatus}`;
 
-          if (isGeminiFlex && res.status === 503 && flexAttempt + 1 < maxAttemptsPerKey) {
+          if (activeIsFlex && effectiveStatus === 503 && flex503RetriesUsed < 1) {
+            flex503RetriesUsed += 1;
+            await new Promise((resolve) => {
+              const retryTimer = setTimeout(resolve, 2500);
+              if (signal) {
+                signal.addEventListener(
+                  'abort',
+                  () => {
+                    clearTimeout(retryTimer);
+                    resolve();
+                  },
+                  { once: true },
+                );
+              }
+            });
             continue;
           }
 
-          const err = new Error(`${target.connectionName} (${res.status}): ${cleanMsg}`);
-          err.httpStatus = res.status;
+          if (
+            activeIsFlex &&
+            (effectiveStatus === 503 ||
+              isServiceTierRejectionError(effectiveStatus, cleanMsg, errText))
+          ) {
+            delete payload.service_tier;
+            delete payload.serviceTier;
+            Object.defineProperty(payload, '_flexFallbackReason', {
+              value: cleanMsg,
+              enumerable: false,
+              configurable: true,
+              writable: true,
+            });
+            continue;
+          }
+
+          const err = new Error(`${target.connectionName} (${effectiveStatus}): ${cleanMsg}`);
+          err.httpStatus = effectiveStatus;
           err.bodyJson = bodyJson;
           const filterHit = detectGeminiFilterRefusal({
             ...(bodyJson && typeof bodyJson === 'object' ? bodyJson : {}),
@@ -1137,8 +1319,6 @@ export async function openUpstreamStreamWithFailover(
         throw err;
       }
     }
-
-    throw new Error(`${target.connectionName}: Flex request failed`);
   });
 }
 
@@ -1151,6 +1331,7 @@ export function createUsageAccumulator(protocol = 'openai') {
     cachedTokens: 0,
     cacheWriteTokens: 0,
     completionTokens: 0,
+    serviceTier: null,
   };
 }
 
@@ -1195,6 +1376,19 @@ export function ingestChunkUsage(acc, json) {
       (json.usage_metadata && typeof json.usage_metadata === 'object'
         ? json.usage_metadata
         : null);
+    const proxyTokens =
+      json.proxy?.tokens && typeof json.proxy.tokens === 'object' ? json.proxy.tokens : null;
+    const rawTier =
+      um?.serviceTier ??
+      um?.service_tier ??
+      proxyTokens?.google_ai_service_tier ??
+      proxyTokens?.google_ai_usage?.serviceTier ??
+      json.serviceTier ??
+      json.service_tier;
+    const normalizedTier = normalizeGeminiServiceTierValue(rawTier);
+    if (normalizedTier) {
+      acc.serviceTier = normalizedTier;
+    }
     if (um) {
       const promptCnt = um.promptTokenCount ?? um.prompt_token_count;
       const cachedCnt = um.cachedContentTokenCount ?? um.cached_content_token_count;
@@ -1285,6 +1479,7 @@ export function finalizeUsageAccumulator(acc, breakpointsInjected = 0) {
     completionTokens: Math.max(0, Math.round(acc.completionTokens || 0)),
     breakpointsInjected: bp,
     reportedByProvider: Boolean(acc.hasUsage),
+    ...(acc.serviceTier ? { serviceTier: acc.serviceTier } : {}),
   };
 }
 

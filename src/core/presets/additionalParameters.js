@@ -491,6 +491,10 @@ export function applyAdditionalBodyParameters(
       if (proto === 'gemini' && (key === 'safety_settings' || key === 'safetySettings')) {
         delete body.safetySettings;
       }
+      if (key === 'service_tier' || key === 'serviceTier') {
+        delete body.service_tier;
+        delete body.serviceTier;
+      }
       if (proto === 'anthropic') {
         if (key === 'stop') delete body.stop_sequences;
         else if (key === 'reasoning_effort') delete body.thinking;
