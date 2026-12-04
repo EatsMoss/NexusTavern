@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useViewport } from '@core/hooks/useViewport.js';
+import { DESKTOP_CARD_SIZE_DEFAULT } from './galleryDensity.js';
 
 /**
  * NexusTavern — character gallery view state.
@@ -11,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const STORAGE_KEYS = {
   cardSize: 'nexustavern_char_card_size',
+  desktopCardSize: 'nexustavern_char_desktop_card_size',
   layoutMode: 'nexustavern_char_layout_mode',
   sort: 'nexustavern_char_sort',
   entity: 'nexustavern_char_entity',
@@ -48,23 +51,29 @@ function readStored(key, allowed, fallback) {
   }
 }
 
-function readStoredCardSize() {
-  if (typeof localStorage === 'undefined') return CARD_SIZE_DEFAULT;
+function readStoredCardSize(key = STORAGE_KEYS.cardSize, fallback = CARD_SIZE_DEFAULT) {
+  if (typeof localStorage === 'undefined') return fallback;
   try {
-    const raw = Number(localStorage.getItem(STORAGE_KEYS.cardSize));
+    const raw = Number(localStorage.getItem(key));
     if (Number.isFinite(raw) && raw >= CARD_SIZE_MIN && raw <= CARD_SIZE_MAX) {
       return Math.round(raw);
     }
   } catch {
     // ignore
   }
-  return CARD_SIZE_DEFAULT;
+  return fallback;
 }
 
 export function useCharacterGallery() {
+  const { isMobile } = useViewport();
   const [query, setQuery] = useState('');
   const [chipState, setChipState] = useState({}); // { [tagId]: 'or'|'and'|'not' }
-  const [cardSize, setCardSizeState] = useState(readStoredCardSize);
+  const [mobileCardSize, setMobileCardSize] = useState(() => readStoredCardSize());
+  const [desktopCardSize, setDesktopCardSize] = useState(() =>
+    readStoredCardSize(STORAGE_KEYS.desktopCardSize, DESKTOP_CARD_SIZE_DEFAULT),
+  );
+  const cardSize = isMobile ? mobileCardSize : desktopCardSize;
+  const setCardSizeState = isMobile ? setMobileCardSize : setDesktopCardSize;
   const [layoutMode, setLayoutModeState] = useState(() =>
     readStored(STORAGE_KEYS.layoutMode, VALID_LAYOUT_MODES, 'grid'),
   );
@@ -129,14 +138,14 @@ export function useCharacterGallery() {
     if (!Number.isFinite(num)) return;
     const clamped = Math.max(CARD_SIZE_MIN, Math.min(CARD_SIZE_MAX, Math.round(num)));
     setCardSizeState(clamped);
-  }, []);
+  }, [setCardSizeState]);
 
   const setCardSizePreset = useCallback((presetKey) => {
     const targetPx = CARD_SIZE_PRESETS[presetKey];
     if (targetPx) {
       setCardSizeState(targetPx);
     }
-  }, []);
+  }, [setCardSizeState]);
 
   const cardSizePreset = useMemo(() => resolveCardSizePreset(cardSize), [cardSize]);
   const firstRunRef = useRef(true);
@@ -146,7 +155,8 @@ export function useCharacterGallery() {
       return;
     }
     try {
-      localStorage.setItem(STORAGE_KEYS.cardSize, String(cardSize));
+      localStorage.setItem(STORAGE_KEYS.cardSize, String(mobileCardSize));
+      localStorage.setItem(STORAGE_KEYS.desktopCardSize, String(desktopCardSize));
       localStorage.setItem(STORAGE_KEYS.layoutMode, layoutMode);
       localStorage.setItem(STORAGE_KEYS.sort, sortMode);
       localStorage.setItem(STORAGE_KEYS.entity, entityFilter);
@@ -154,7 +164,7 @@ export function useCharacterGallery() {
     } catch {
       // Storage can be unavailable in private mode; the layout still works.
     }
-  }, [cardSize, layoutMode, sortMode, entityFilter, splitView]);
+  }, [mobileCardSize, desktopCardSize, layoutMode, sortMode, entityFilter, splitView]);
 
   /**
    * Cycles a tag chip through OR -> AND -> NOT -> OR, or adds it as OR when it is

@@ -86,7 +86,7 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--bb-char-cols, 5), minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--bb-char-grid-gap, 8px);
   align-content: start;
   width: 100%;
   padding: 2px 0 6px;

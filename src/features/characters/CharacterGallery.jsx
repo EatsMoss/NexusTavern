@@ -164,7 +164,7 @@ export function CharacterGalleryHeaderActions({
             options={[
               { value: 'small', label: 'Small', title: 'Small cards' },
               { value: 'medium', label: 'Medium', title: 'Medium cards' },
-              { value: 'big', label: 'Big', title: 'Big cards (default)' },
+              { value: 'big', label: 'Big', title: 'Big cards' },
             ]}
           />
         </div>
@@ -361,6 +361,7 @@ export function CharacterGallery({
         : visibleCards.length;
 
   const colsCount = Math.max(1, Number(gridStyle?.['--bb-char-cols']) || 5);
+  const gridGap = parseFloat(gridStyle?.['--bb-char-grid-gap']) || 8;
   const activeChipsKey = activeChipIds.map((id) => `${id}:${chipState[id]}`).join('|');
   const windowResetKey = `${entityFilter}|${sortMode}|${isListMode ? 'list' : 'grid'}|${query}|${activeChipsKey}`;
 
@@ -395,8 +396,8 @@ export function CharacterGallery({
     cols: isListMode ? 1 : colsCount,
     isList: isListMode,
     aspect: 'portrait',
-    rowGap: isListMode ? 2 : 8,
-    colGap: 8,
+    rowGap: isListMode ? 2 : gridGap,
+    colGap: gridGap,
     horizontalPadding: 0,
     basePaddingTop: isListMode ? 2 : 0,
     basePaddingBottom: 8,

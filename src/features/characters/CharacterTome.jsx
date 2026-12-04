@@ -28,6 +28,7 @@ import { FolderPopover } from './FolderPopover.jsx';
 import { CharacterGallery, CharacterGalleryHeaderActions } from './CharacterGallery.jsx';
 import { sortCards, countCardsByTag, filterPinnedEntries, TAG_MODES } from './tagFilters.js';
 import { usePinnedSplit } from './usePinnedSplit.js';
+import { computeGalleryColumns, resolveGalleryGridGap } from './galleryDensity.js';
 import './CharacterTome.css';
 
 const REORDER_DWELL_MS = 45;
@@ -71,17 +72,20 @@ function measureGridSlots(gridEl, slotSelector, colsCount) {
 
   let stepX = 0;
   let stepY = 0;
+  const gridStyles = window.getComputedStyle(gridEl);
+  const columnGap = parseFloat(gridStyles.columnGap) || 0;
+  const rowGap = parseFloat(gridStyles.rowGap) || 0;
 
   if (rects.length >= 2) {
     stepX = rects[1].left - rects[0].left;
   } else if (rects.length === 1) {
-    stepX = rects[0].width + 8;
+    stepX = rects[0].width + columnGap;
   }
 
   if (rects.length > cols) {
     stepY = rects[cols].top - rects[0].top;
   } else if (rects.length >= 1) {
-    stepY = rects[0].height + 8;
+    stepY = rects[0].height + rowGap;
   }
 
   return {
@@ -521,12 +525,12 @@ export function CharacterTome({
     return () => ro.disconnect();
   }, [gallery.entityFilter]);
 
+  const gridGap = resolveGalleryGridGap(isMobile);
   const colsCount = useMemo(() => {
     const targetCardSize = Number(gallery.cardSize) || 88;
-    const gap = 8;
     const width = measuredGridWidth || 480;
-    return Math.max(1, Math.floor((width + gap) / (targetCardSize + gap)));
-  }, [measuredGridWidth, gallery.cardSize]);
+    return computeGalleryColumns(width, targetCardSize, gridGap);
+  }, [measuredGridWidth, gallery.cardSize, gridGap]);
 
   const pinnedEntriesCount = pinnedLayout?.resolvedEntries?.length || 0;
   const splitRecomputeKey = `${isSplitMode}:${pinnedEntriesCount}:${colsCount}:${gallery.cardSize}:${gallery.entityFilter}:${gallery.activeChipIds?.length || 0}`;
@@ -547,8 +551,9 @@ export function CharacterTome({
     () => ({
       ...gallery.gridStyle,
       '--bb-char-cols': colsCount,
+      '--bb-char-grid-gap': `${gridGap}px`,
     }),
-    [gallery.gridStyle, colsCount],
+    [gallery.gridStyle, colsCount, gridGap],
   );
 
   useEffect(() => {
@@ -1230,7 +1235,7 @@ export function CharacterTome({
             onDropImportFiles && (
               <IconToggleButton
                 variant="tonal"
-                size="md"
+                size={isMobile ? 'md' : 'sm'}
                 icon="fileImport"
                 active={false}
                 label="Import cards"
@@ -1243,7 +1248,7 @@ export function CharacterTome({
             <Button
               variant="b1"
               emphasis={newTagBarOpen ? 'tonal' : 'filled'}
-              size="md"
+              size={isMobile ? 'md' : 'sm'}
               icon={newTagBarOpen ? 'close' : 'plus'}
               className="bb-char-tome__primary-cta"
               title={newTagBarOpen ? 'Cancel creating tag' : 'Create a new tag'}
@@ -1266,7 +1271,7 @@ export function CharacterTome({
             <Button
               variant="b1"
               emphasis="filled"
-              size="md"
+              size={isMobile ? 'md' : 'sm'}
               icon="users"
               className="bb-char-tome__primary-cta"
               title="Create a new group chat"
@@ -1281,7 +1286,7 @@ export function CharacterTome({
               <Button
                 variant="b1"
                 emphasis="filled"
-                size="md"
+                size={isMobile ? 'md' : 'sm'}
                 icon="plus"
                 className="bb-char-tome__primary-cta"
                 title="Create or import character"
