@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { NEXUSTAVERN_SESSION_FILE } from '../utils/paths.js';
 import { stripRedundantOpenaiDraftData } from '../../src/core/presets/presetDraftHelpers.js';
+import { normalizeWorkspacePages } from '../../src/core/session/workspaceNavigation.js';
 
 /**
  * Persists the UI session state so the app restores the last opened chat, active tabs,
@@ -10,8 +11,6 @@ import { stripRedundantOpenaiDraftData } from '../../src/core/presets/presetDraf
  *   `data/default-user/.nexustavern/session.json`
  */
 
-const VALID_LEFT_TABS = new Set(['characters', 'chats', 'worldinfo', 'usersettings']);
-const VALID_RIGHT_TABS = new Set(['selected', 'aiconfig', 'media', 'extensions']);
 const VALID_SHEET_TABS = new Set(['description', 'intros', 'links']);
 const VALID_AI_SUB_TABS = new Set(['prompts', 'samplers']);
 const VALID_PRESET_DRAFT_CATEGORIES = new Set(['openai', 'textgen']);
@@ -100,8 +99,7 @@ function normalizeSplitRatioValue(val) {
 
 function normalizeUiState(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const leftTab = VALID_LEFT_TABS.has(raw.leftTab) ? raw.leftTab : 'chats';
-  const rightTab = VALID_RIGHT_TABS.has(raw.rightTab) ? raw.rightTab : 'selected';
+  const { leftTab, rightTab } = normalizeWorkspacePages(raw);
   const activeSheetTab = VALID_SHEET_TABS.has(raw.activeSheetTab)
     ? raw.activeSheetTab
     : 'description';

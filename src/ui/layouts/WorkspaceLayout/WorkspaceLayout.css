@@ -20,6 +20,17 @@
   z-index: 0;
 }
 
+.bb-workspace-navigation {
+  position: relative;
+  z-index: 70;
+  flex: 0 0 var(--bb-workspace-nav-rail-width);
+  height: 100%;
+}
+
+.bb-app-shell.has-navigation-rail .bb-tome--left {
+  left: var(--bb-workspace-nav-rail-width);
+}
+
 .bb-app-shell__ambient {
   z-index: 0;
 }

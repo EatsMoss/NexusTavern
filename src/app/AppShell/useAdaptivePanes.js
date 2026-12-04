@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { resolveLayoutMode } from '@core/hooks/useViewport.js';
+import { COMPACT_MAX_WIDTH } from '@core/hooks/viewportMath.js';
+import { WORKSPACE_NAV_RAIL_WIDTH, resolveWorkspaceWidth } from '@core/session/workspaceNavigation.js';
 import {
   DEFAULT_TOME_WIDTH,
   MIN_SINGLE_TOME_WIDTH,
@@ -44,7 +46,10 @@ export function useAdaptivePanes({
   rightWidth,
 }) {
   const layoutMode = useMemo(
-    () => resolveLayoutMode(viewportWidth, chatColumnMaxWidth),
+    () => resolveLayoutMode(
+      viewportWidth <= COMPACT_MAX_WIDTH ? viewportWidth : Math.max(COMPACT_MAX_WIDTH + 1, resolveWorkspaceWidth(viewportWidth)),
+      chatColumnMaxWidth,
+    ),
     [viewportWidth, chatColumnMaxWidth],
   );
 
@@ -133,7 +138,7 @@ export function useAdaptivePanes({
     () =>
       computeAdaptiveTomeGeometry({
         layoutMode,
-        viewportWidth,
+        viewportWidth: layoutMode === 'compact' ? viewportWidth : viewportWidth - WORKSPACE_NAV_RAIL_WIDTH,
         chatColumnMaxWidth,
         leftOpen: panes.leftOpen,
         rightOpen: panes.rightOpen,

@@ -6,6 +6,8 @@ import {
   ViewTransitionStage,
 } from '@ui/index.js';
 import { CharacterTome } from '@features/characters/CharacterTome.jsx';
+import { PluginsTomeContent } from './PluginsTomeContent.jsx';
+import { MediaTomeContent } from './MediaTomeContent.jsx';
 
 const LazySettingsTomePanel = lazy(() =>
   import('@features/customization/SettingsTomePanel.jsx').then((m) => ({
@@ -19,7 +21,7 @@ const LazyJournalTomePanel = lazy(() =>
 );
 
 /**
- * Left Tome tab router (`characters` | `chats` | `worldinfo` | `usersettings`).
+ * Left Tome page router for workspace navigation destinations.
  */
 export function LeftTomeContent({
   leftTab,
@@ -39,6 +41,7 @@ export function LeftTomeContent({
   onRefreshStatus,
   onOpenQrModal,
   onOpenWelcomeGuide,
+  pluginsProps,
 }) {
   const {
     pinnedLayout,
@@ -112,6 +115,8 @@ export function LeftTomeContent({
       mode="tab"
       fill
     >
+      {leftTab === 'media' && <MediaTomeContent />}
+      {leftTab === 'extensions' && <PluginsTomeContent {...pluginsProps} />}
       {leftTab === 'characters' && (
         <CharacterTome
           pinnedLayout={pinnedLayout}

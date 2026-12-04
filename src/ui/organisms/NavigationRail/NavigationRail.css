@@ -1,0 +1,89 @@
+.bb-navigation-rail {
+  display: flex;
+  flex: 0 0 var(--bb-workspace-nav-rail-width);
+  width: var(--bb-workspace-nav-rail-width);
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: calc(12px + var(--bb-safe-area-top)) 0 calc(12px + var(--bb-safe-area-bottom));
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.bb-navigation-rail__scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+}
+
+.bb-navigation-rail__items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.bb-navigation-rail__item {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 64px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--bb-font-body);
+  cursor: pointer;
+}
+
+.bb-navigation-rail__indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 32px;
+  border-radius: var(--md-sys-shape-corner-full);
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.bb-navigation-rail__label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.bb-navigation-rail__item.is-active .bb-navigation-rail__indicator {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.bb-navigation-rail__item.is-active .bb-navigation-rail__label {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 700;
+}
+
+.bb-navigation-rail__item:hover:not(:disabled) .bb-navigation-rail__indicator {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface-container));
+}
+
+.bb-navigation-rail__item.is-active:hover .bb-navigation-rail__indicator {
+  background: color-mix(in srgb, var(--md-sys-color-on-secondary-container) 8%, var(--md-sys-color-secondary-container));
+}
+
+.bb-navigation-rail__item:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+  border-radius: var(--md-sys-shape-corner-md);
+}
+
+.bb-navigation-rail__item:disabled {
+  opacity: 0.38;
+  cursor: default;
+}

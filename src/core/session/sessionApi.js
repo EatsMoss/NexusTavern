@@ -1,4 +1,5 @@
 import { apiFetchJson } from '@core/api/apiClient.js';
+import { normalizeWorkspacePages } from './workspaceNavigation.js';
 
 const LAST_CHAT_STORAGE_KEY = 'nexustavern_last_chat_v1';
 const LAST_CHATS_MAP_STORAGE_KEY = 'nexustavern_last_chats_map_v1';
@@ -7,8 +8,6 @@ const PRESET_DRAFT_STORAGE_KEY = 'nexustavern_preset_draft_v1';
 const PRE_AUTO_PRESETS_STORAGE_KEY = 'nexustavern_pre_auto_presets_v1';
 const ONBOARDING_DISMISSED_KEY = 'nexustavern_onboarding_dismissed_v1';
 
-const VALID_LEFT_TABS = new Set(['characters', 'chats', 'worldinfo', 'usersettings']);
-const VALID_RIGHT_TABS = new Set(['selected', 'aiconfig', 'media', 'extensions']);
 const VALID_SHEET_TABS = new Set(['description', 'intros', 'links']);
 const VALID_AI_SUB_TABS = new Set(['prompts', 'samplers']);
 
@@ -24,8 +23,7 @@ export function sanitizeUiState(raw) {
   return {
     leftOpen: typeof raw.leftOpen === 'boolean' ? raw.leftOpen : true,
     rightOpen: typeof raw.rightOpen === 'boolean' ? raw.rightOpen : true,
-    leftTab: VALID_LEFT_TABS.has(raw.leftTab) ? raw.leftTab : 'chats',
-    rightTab: VALID_RIGHT_TABS.has(raw.rightTab) ? raw.rightTab : 'selected',
+    ...normalizeWorkspacePages(raw),
     activeSheetTab: VALID_SHEET_TABS.has(raw.activeSheetTab)
       ? raw.activeSheetTab
       : 'description',

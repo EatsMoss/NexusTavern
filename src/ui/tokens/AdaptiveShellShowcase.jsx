@@ -12,6 +12,7 @@ import {
   Switch,
   BottomSheet,
   NavigationDrawer,
+  NavigationRail,
   MobileTopAppBar,
 } from '@ui/index.js';
 
@@ -47,6 +48,7 @@ const DEMO_BRANCHES = [
 export function AdaptiveShellShowcase() {
   const vp = useViewport();
   const [navTab, setNavTab] = useState('chat');
+  const [railTab, setRailTab] = useState('characters');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activeBranchId, setActiveBranchId] = useState('b1');
@@ -65,6 +67,21 @@ export function AdaptiveShellShowcase() {
       defaultOpen
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', height: 480 }}>
+          <NavigationRail
+            activeId={railTab}
+            onSelect={setRailTab}
+            items={[
+              { id: 'characters', label: 'Characters', icon: 'addressCard' },
+              { id: 'chats', label: 'Chats', icon: 'comments' },
+              { id: 'media', label: 'Media', icon: 'images' },
+              { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
+              { id: 'usersettings', label: 'Settings', icon: 'settings' },
+              { id: 'worldinfo', label: 'Journal', icon: 'bookAtlas' },
+            ]}
+          />
+          <div style={{ padding: 16 }}>M3 Navigation Rail · Active page: {railTab}</div>
+        </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           <Badge variant="tonal" mono>{`mode: ${vp.layoutMode}`}</Badge>
           <Badge variant="neutral" mono>{`${vp.width}×${vp.height}`}</Badge>

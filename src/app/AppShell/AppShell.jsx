@@ -11,6 +11,7 @@ import {
   ToastStack,
   useToastQueue,
   WorkspaceLayout,
+  NavigationRail,
 } from '@ui/index.js';
 import { useChatWorkspace } from '@features/chat/useChatWorkspace.js';
 import { useConsoleStream } from '@features/chat/useConsoleStream.js';
@@ -44,15 +45,15 @@ import { useMobileCompactChrome } from './MobileCompactStage.jsx';
 const LEFT_TABS = [
   { id: 'characters', label: 'Characters', icon: 'addressCard' },
   { id: 'chats', label: 'Chats', icon: 'comments' },
-  { id: 'worldinfo', label: 'Journal', icon: 'bookAtlas' },
+  { id: 'media', label: 'Media', icon: 'images' },
+  { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
   { id: 'usersettings', label: 'Settings', icon: 'settings' },
+  { id: 'worldinfo', label: 'Journal', icon: 'bookAtlas' },
 ];
 
 const RIGHT_TABS = [
   { id: 'selected', label: 'Selected', icon: 'bookOpen' },
   { id: 'aiconfig', label: 'Prompts', icon: 'sliders' },
-  { id: 'media', label: 'Media', icon: 'images' },
-  { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
 ];
 
 const TOME_WIDTH_STORAGE_KEY = 'bookbound_panel_widths_v1';
@@ -132,6 +133,10 @@ export function AppShell({
   const { toasts, pushToast, dismissToast, dismissToastByKey } = useToastQueue();
   const [leftTab, setLeftTab] = useState(() => initialUi.leftTab || 'chats');
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
+  const handleSelectLeftPage = useCallback((id) => {
+    setLeftTab(id);
+    setLeftOpen(true);
+  }, [setLeftOpen]);
   const [aiSubTab, setAiSubTab] = useState(() => initialUi.aiSubTab || 'prompts');
   const [charSplitRatio, setCharSplitRatio] = useState(() => {
     if (typeof localStorage !== 'undefined') {
@@ -780,6 +785,12 @@ export function AppShell({
   });
 
   const leftTomeSharedProps = {
+    pluginsProps: {
+      characterWs, personasWs, apiHub, presets, chat, promptTokenContext,
+      savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
+      stImporter, messageRecap, refusalCatcher, regexWorkspace,
+      onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
+    },
     characterWs,
     personasWs,
     worldsWs,
@@ -1032,6 +1043,9 @@ export function AppShell({
       leftWidth={effectiveLeftWidth}
       onChangeLeftWidth={setLeftWidth}
       leftTabs={LEFT_TABS}
+      navigationRail={
+        <NavigationRail items={LEFT_TABS} activeId={leftTab} onSelect={handleSelectLeftPage} />
+      }
       leftTab={leftTab}
       onChangeLeftTab={setLeftTab}
       leftScrollDisabled={

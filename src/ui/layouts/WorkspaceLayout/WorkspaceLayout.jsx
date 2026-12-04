@@ -27,6 +27,7 @@ export function WorkspaceLayout({
   onChangeLeftTab,
   leftScrollDisabled = false,
   leftContent = null,
+  navigationRail = null,
   rightOpen = false,
   rightWidth = 550,
   onChangeRightWidth,
@@ -74,11 +75,13 @@ export function WorkspaceLayout({
 
   return (
     <div
-      className={`bb-app-shell bb-app-shell--${layoutMode}`}
+      className={`bb-app-shell bb-app-shell--${layoutMode}${navigationRail ? ' has-navigation-rail' : ''}`}
       data-shell-mode={layoutMode}
     >
       <StageBackdrop className="bb-app-shell__backdrop" />
       <AmbientStageLights className="bb-app-shell__ambient" />
+
+      {navigationRail && <div className="bb-workspace-navigation">{navigationRail}</div>}
 
       {showDrawerScrim && (
         <div
@@ -102,11 +105,13 @@ export function WorkspaceLayout({
             .join(' ')}
           style={isModalDrawer ? undefined : { width: leftWidth }}
         >
-          <BookmarkRibbons
-            tabs={leftTabs}
-            activeId={leftTab}
-            onChange={onChangeLeftTab}
-          />
+          {!navigationRail && (
+            <BookmarkRibbons
+              tabs={leftTabs}
+              activeId={leftTab}
+              onChange={onChangeLeftTab}
+            />
+          )}
 
           <OverlayScrollArea
             className="bb-tome__body-wrap"
