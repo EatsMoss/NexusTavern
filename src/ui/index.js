@@ -1,5 +1,6 @@
 export { Icon } from './atoms/Icon/Icon.jsx';
 export { NavigationRail } from './organisms/NavigationRail/NavigationRail.jsx';
+export { WorkspacePanel } from './molecules/WorkspacePanel/WorkspacePanel.jsx';
 export { Badge } from './atoms/Badge/Badge.jsx';
 export {
   BrandLogo,

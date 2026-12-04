@@ -4,6 +4,7 @@ import { AmbientStageLights } from '../../atoms/AmbientStageLights/AmbientStageL
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
 import { TomeResizeCurtain } from '../../molecules/TomeResizeCurtain/TomeResizeCurtain.jsx';
+import { WorkspacePanel } from '../../molecules/WorkspacePanel/WorkspacePanel.jsx';
 import './WorkspaceLayout.css';
 
 /**
@@ -92,7 +93,8 @@ export function WorkspaceLayout({
       )}
 
       {leftOpen && (
-        <aside
+        <WorkspacePanel
+          as="aside"
           id="left-nav-panel"
           aria-label="Left workspace navigation tome"
           className={[
@@ -131,13 +133,14 @@ export function WorkspaceLayout({
               onChangeWidth={onChangeLeftWidth}
             />
           )}
-        </aside>
+        </WorkspacePanel>
       )}
 
-      <main className="bb-center-column">{children}</main>
+      <WorkspacePanel as="main" className="bb-center-column">{children}</WorkspacePanel>
 
       {rightOpen && (
-        <aside
+        <WorkspacePanel
+          as="aside"
           id="right-nav-panel"
           aria-label="Right character and prompts tome"
           className={[
@@ -174,7 +177,7 @@ export function WorkspaceLayout({
           >
             {rightContent}
           </OverlayScrollArea>
-        </aside>
+        </WorkspacePanel>
       )}
 
       {overlays}

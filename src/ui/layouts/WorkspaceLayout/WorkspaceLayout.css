@@ -35,6 +35,65 @@
   z-index: 0;
 }
 
+/* Desktop editor windows share a single layout surface and an 8px resize gutter. */
+.bb-app-shell:not(.bb-app-shell--compact) {
+  gap: var(--bb-workspace-panel-gap);
+  padding: var(--bb-workspace-panel-gap);
+  box-sizing: border-box;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact) .bb-workspace-navigation,
+.bb-app-shell:not(.bb-app-shell--compact) .bb-center-column {
+  height: 100%;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact) .bb-center-column {
+  width: auto;
+  border-radius: var(--bb-workspace-panel-radius);
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+.bb-app-shell--expanded-dual .bb-tome.bb-workspace-panel {
+  position: relative;
+  top: auto;
+  bottom: auto;
+  left: auto;
+  right: auto;
+  height: 100%;
+  border: 0;
+  border-radius: var(--bb-workspace-panel-radius);
+  box-shadow: none;
+}
+
+.bb-app-shell--expanded-dual.has-navigation-rail .bb-tome--left {
+  left: auto;
+}
+
+.bb-app-shell--expanded-dual .bb-tome-curtain::before {
+  opacity: 0;
+}
+
+.bb-app-shell--expanded-dual .bb-tome-curtain:hover::before,
+.bb-app-shell--expanded-dual .bb-tome-curtain.is-active::before {
+  opacity: 1;
+}
+
+.bb-app-shell--medium .bb-tome.bb-workspace-panel {
+  top: var(--bb-workspace-panel-gap);
+  bottom: var(--bb-workspace-panel-gap);
+  height: calc(100dvh - 2 * var(--bb-workspace-panel-gap));
+  border: 0;
+  border-radius: var(--bb-workspace-panel-radius);
+}
+
+.bb-app-shell--medium.has-navigation-rail .bb-tome--left {
+  left: calc(var(--bb-workspace-nav-rail-width) + 2 * var(--bb-workspace-panel-gap));
+}
+
+.bb-app-shell--medium .bb-tome--right.bb-workspace-panel {
+  right: var(--bb-workspace-panel-gap);
+}
+
 .bb-app-shell::before {
   content: '';
   position: absolute;

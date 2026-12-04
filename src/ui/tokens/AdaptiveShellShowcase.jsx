@@ -13,6 +13,7 @@ import {
   BottomSheet,
   NavigationDrawer,
   NavigationRail,
+  WorkspacePanel,
   MobileTopAppBar,
 } from '@ui/index.js';
 
@@ -67,6 +68,13 @@ export function AdaptiveShellShowcase() {
       defaultOpen
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 'var(--bb-workspace-panel-gap)', padding: 'var(--bb-workspace-panel-gap)', background: 'var(--md-sys-color-background)' }}>
+          {['Left Tome', 'Chat Workspace', 'Right Tome'].map((label) => (
+            <WorkspacePanel key={label} style={{ flex: 1, padding: 16, minHeight: 120 }}>
+              {label}
+            </WorkspacePanel>
+          ))}
+        </div>
         <div style={{ display: 'flex', height: 480 }}>
           <NavigationRail
             activeId={railTab}

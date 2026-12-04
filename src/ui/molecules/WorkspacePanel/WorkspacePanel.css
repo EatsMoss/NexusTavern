@@ -1,0 +1,7 @@
+.bb-workspace-panel {
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  border-radius: var(--bb-workspace-panel-radius);
+  background-color: var(--bb-workspace-panel-bg, var(--md-sys-color-surface-container-low));
+}

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { resolveLayoutMode } from '@core/hooks/useViewport.js';
 import { COMPACT_MAX_WIDTH } from '@core/hooks/viewportMath.js';
-import { WORKSPACE_NAV_RAIL_WIDTH, resolveWorkspaceWidth } from '@core/session/workspaceNavigation.js';
+import { resolveWorkspaceWidth } from '@core/session/workspaceNavigation.js';
 import {
   DEFAULT_TOME_WIDTH,
   MIN_SINGLE_TOME_WIDTH,
@@ -138,7 +138,7 @@ export function useAdaptivePanes({
     () =>
       computeAdaptiveTomeGeometry({
         layoutMode,
-        viewportWidth: layoutMode === 'compact' ? viewportWidth : viewportWidth - WORKSPACE_NAV_RAIL_WIDTH,
+        viewportWidth: layoutMode === 'compact' ? viewportWidth : resolveWorkspaceWidth(viewportWidth),
         chatColumnMaxWidth,
         leftOpen: panes.leftOpen,
         rightOpen: panes.rightOpen,
@@ -166,5 +166,8 @@ export function useAdaptivePanes({
     hydrateDesktopPanes,
     desktopPanesRef,
     ...geometry,
+    // Docked panels now occupy the flex layout instead of overlaying the central stage.
+    leftTomeInset: 0,
+    rightTomeInset: 0,
   };
 }
