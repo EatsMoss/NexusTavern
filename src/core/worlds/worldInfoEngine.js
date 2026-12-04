@@ -1,0 +1,239 @@
+import {
+  WI_POSITION,
+  WI_ROLE_OPTIONS,
+  normalizeWorldScanSettings,
+  estimateLoreTokens,
+} from './worldInfoModel.js';
+import { normalizeLoreEntry } from './worldInfoEntryCodec.js';
+import {
+  matchWorldInfoKey,
+  evaluateSecondaryLogic,
+  passesCharacterAndTriggerFilters,
+  evaluateTimedEffectStatus,
+  resolveInclusionGroups,
+} from './worldInfoMatchers.js';
+
+export { matchWorldInfoKey };
+
+function buildEntryPool(books, extraContext, generationType) {
+  const pool = [];
+  const seenIds = new Set();
+  for (const book of books) {
+    if (!book || !Array.isArray(book.entries)) continue;
+    const bookName = String(book.name || 'World').trim() || 'World';
+    const bookSource = String(book.source || 'world');
+    book.entries.forEach((rawEntry, idx) => {
+      const entry = normalizeLoreEntry(rawEntry, idx);
+      if (entry.disable || !entry.content.trim()) return;
+      const compositeId = `${bookName}::${entry.uid}`;
+      if (seenIds.has(compositeId)) return;
+      seenIds.add(compositeId);
+      if (!passesCharacterAndTriggerFilters(entry, { ...extraContext, generationType })) return;
+      pool.push({ compositeId, bookName, bookSource, entry });
+    });
+  }
+  return pool;
+}
+
+function buildEntryBaseHaystack(entry, messageStrings, cfg, extraContext) {
+  const depth =
+    entry.scanDepth !== null && entry.scanDepth !== undefined ? entry.scanDepth : cfg.scanDepth;
+  const chunks = depth > 0 ? [...messageStrings.slice(-depth)] : [];
+  if (entry.matchPersonaDescription && extraContext.personaDescription) {
+    chunks.push(extraContext.personaDescription);
+  }
+  if (entry.matchCharacterDescription && extraContext.charDescription) {
+    chunks.push(extraContext.charDescription);
+  }
+  if (entry.matchScenario && extraContext.scenario) chunks.push(extraContext.scenario);
+  if (entry.matchCreatorNotes && extraContext.creatorNotes) {
+    chunks.push(extraContext.creatorNotes);
+  }
+  if (entry.matchCharacterDepthPrompt && extraContext.depthPrompt) {
+    chunks.push(extraContext.depthPrompt);
+  }
+  return chunks.join('\n');
+}
+
+function checkEntryAgainstBuffer(entry, bufferText, cfg) {
+  if (!entry.key || entry.key.length === 0) return { hit: false, matchedKey: '' };
+  const opts = {
+    caseSensitive: entry.caseSensitive !== null ? entry.caseSensitive : cfg.caseSensitive,
+    matchWholeWords: entry.matchWholeWords !== null ? entry.matchWholeWords : cfg.matchWholeWords,
+  };
+  const matchedKey = entry.key.find((k) => matchWorldInfoKey(bufferText, k, opts)) || '';
+  if (!matchedKey) return { hit: false, matchedKey: '' };
+
+  if (entry.selective && entry.keysecondary.length > 0) {
+    const secOk = evaluateSecondaryLogic(entry.keysecondary, entry.selectiveLogic, (sk) =>
+      matchWorldInfoKey(bufferText, sk, opts),
+    );
+    if (!secOk) return { hit: false, matchedKey: '' };
+  }
+  return { hit: true, matchedKey };
+}
+
+/**
+ * Isomorphic SillyTavern World Info Scanner & Live Debugger Engine.
+ */
+export function runWorldInfoEngine({
+  books = [],
+  scanSettings = {},
+  messages = [],
+  extraContext = {},
+  generationType = 'normal',
+  maxContextTokens = 16384,
+  ignoreProbability = false,
+  rng = Math.random,
+} = {}) {
+  const cfg = normalizeWorldScanSettings({ world_info: scanSettings });
+  const messageStrings = (Array.isArray(messages) ? messages : []).map((m) => {
+    if (typeof m === 'string') return m;
+    if (!m || typeof m !== 'object') return '';
+    const txt = String(m.rawContent ?? m.text ?? '');
+    if (cfg.includeNames && m.speakerName && !txt.startsWith(`${m.speakerName}:`)) {
+      return `${m.speakerName}: ${txt}`;
+    }
+    return txt;
+  });
+
+  const pool = buildEntryPool(books, extraContext, generationType);
+  if (pool.length === 0) {
+    return {
+      activated: [],
+      skippedByBudget: [],
+      totalTokens: 0,
+      budgetTokens: 0,
+      recursionStepsRun: 0,
+      positions: {
+        beforeChar: [],
+        afterChar: [],
+        anTop: [],
+        anBottom: [],
+        atDepth: [],
+        emTop: [],
+        emBottom: [],
+      },
+    };
+  }
+
+  const activatedMap = new Map();
+  let recursionBuffer = '';
+  let step = 0;
+  const maxSteps = cfg.recursive ? Math.max(0, cfg.maxRecursionSteps) : 0;
+
+  while (step <= maxSteps) {
+    const stepCandidates = [];
+
+    for (const item of pool) {
+      if (activatedMap.has(item.compositeId)) continue;
+      const { entry } = item;
+
+      if (step > 0 && entry.excludeRecursion) continue;
+      if (step === 0 && entry.delayUntilRecursion) continue;
+      if (
+        typeof entry.delayUntilRecursion === 'number' &&
+        entry.delayUntilRecursion > 0 &&
+        step < entry.delayUntilRecursion
+      ) {
+        continue;
+      }
+
+      let matchedKey = '';
+      let triggerReason;
+
+      if (entry.constant) {
+        if (step > 0) continue;
+        triggerReason = 'constant';
+      } else {
+        const timed = evaluateTimedEffectStatus(
+          entry,
+          messageStrings,
+          (msgText) => checkEntryAgainstBuffer(entry, msgText, cfg).hit,
+        );
+        if (timed.blocked) continue;
+
+        if (timed.stickyHit && step === 0) {
+          triggerReason = 'sticky';
+          matchedKey = 'Sticky';
+        } else {
+          const targetText =
+            step === 0
+              ? buildEntryBaseHaystack(entry, messageStrings, cfg, extraContext)
+              : recursionBuffer;
+          const res = checkEntryAgainstBuffer(entry, targetText, cfg);
+          if (!res.hit) continue;
+          matchedKey = res.matchedKey;
+          triggerReason = step > 0 ? 'recursion' : 'keyword';
+        }
+      }
+
+      if (!ignoreProbability && entry.useProbability && entry.probability < 100) {
+        if (rng() * 100 > entry.probability) continue;
+      }
+
+      stepCandidates.push({ ...item, matchedKey, triggerReason, recursionStep: step });
+    }
+
+    if (stepCandidates.length === 0) break;
+
+    const groupWinners = resolveInclusionGroups(stepCandidates, rng);
+    const nextRecursionTexts = [];
+    for (const winner of groupWinners) {
+      activatedMap.set(winner.compositeId, winner);
+      if (!winner.entry.preventRecursion && winner.entry.content) {
+        nextRecursionTexts.push(winner.entry.content);
+      }
+    }
+
+    if (!cfg.recursive || nextRecursionTexts.length === 0) break;
+    recursionBuffer = nextRecursionTexts.join('\n');
+    step += 1;
+  }
+
+  const ordered = Array.from(activatedMap.values()).sort(
+    (a, b) => a.entry.order - b.entry.order,
+  );
+
+  const pctBudget = Math.max(
+    64,
+    Math.floor((maxContextTokens * (cfg.contextBudgetPercent || 25)) / 100),
+  );
+  const budgetTokens =
+    cfg.budgetCapTokens > 0 ? Math.min(pctBudget, cfg.budgetCapTokens) : pctBudget;
+
+  const finalActivated = [];
+  const skippedByBudget = [];
+  let usedTokens = 0;
+
+  for (const item of ordered) {
+    const tok = estimateLoreTokens(item.entry.content);
+    if (!item.entry.constant && usedTokens + tok > budgetTokens && finalActivated.length > 0) {
+      skippedByBudget.push({ ...item, tokens: tok });
+      continue;
+    }
+    usedTokens += tok;
+    finalActivated.push({
+      ...item,
+      tokens: tok,
+      roleString: WI_ROLE_OPTIONS.find((r) => r.value === item.entry.role)?.role || 'system',
+    });
+  }
+
+  return {
+    activated: finalActivated,
+    skippedByBudget,
+    totalTokens: usedTokens,
+    budgetTokens,
+    recursionStepsRun: step,
+    positions: {
+      beforeChar: finalActivated.filter((x) => x.entry.position === WI_POSITION.BEFORE_CHAR),
+      afterChar: finalActivated.filter((x) => x.entry.position === WI_POSITION.AFTER_CHAR),
+      anTop: finalActivated.filter((x) => x.entry.position === WI_POSITION.AN_TOP),
+      anBottom: finalActivated.filter((x) => x.entry.position === WI_POSITION.AN_BOTTOM),
+      atDepth: finalActivated.filter((x) => x.entry.position === WI_POSITION.AT_DEPTH),
+      emTop: finalActivated.filter((x) => x.entry.position === WI_POSITION.EM_TOP),
+      emBottom: finalActivated.filter((x) => x.entry.position === WI_POSITION.EM_BOTTOM),
+    },
+  };
+}

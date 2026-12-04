@@ -31,6 +31,7 @@ export async function persistGeneratedOutput({
   target,
   fallbackInfo = null,
   tokenUsage = null,
+  worldInfoInfo = null,
 }) {
   const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0;
   if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
@@ -47,6 +48,7 @@ export async function persistGeneratedOutput({
     time_spent: durationMs,
     send_date: formatSillyTavernSendDate(),
     ...(tokenUsage ? { token_usage: tokenUsage } : {}),
+    ...(worldInfoInfo ? { world_info_activated: worldInfoInfo } : {}),
     ...(normalizedMode === 'continue'
       ? fallbackInfo
         ? { fallback_info: fallbackInfo }
@@ -179,6 +181,7 @@ export async function finalizeAndPersistStreamResponse({
     target: activeTarget,
     fallbackInfo,
     tokenUsage,
+    worldInfoInfo: compiled?.worldInfoInfo || null,
   });
 
   const responseTokens = estimateTokens(finalCleanText);
@@ -298,6 +301,7 @@ export async function finalizeAndPersistStreamResponse({
     respondedModel: resolvedRespondedModel,
     fallbackInfo: fallbackInfo || null,
     tokenUsage: tokenUsage || null,
+    worldInfoInfo: compiled?.worldInfoInfo || null,
     totalMessages: savedResult?.totalMessages ?? null,
     message: savedResult?.message ?? null,
     hub: getApiHubState(),

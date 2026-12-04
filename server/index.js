@@ -14,6 +14,7 @@ import { refusalRouter } from './routes/refusal.js';
 import { recapRouter } from './routes/recap.js';
 import { stImportRouter } from './routes/stImport.js';
 import { customizationRouter } from './routes/customization.js';
+import { worldsRouter } from './routes/worlds.js';
 import { readCustomizationConfig } from './services/customizationStore.js';
 import { getLanAddresses } from './utils/network.js';
 import {
@@ -224,6 +225,7 @@ app.use('/api/refusal-catcher', refusalRouter);
 app.use('/api/message-recap', recapRouter);
 app.use('/api/st-import', stImportRouter);
 app.use('/api/customization', customizationRouter);
+app.use('/api/worlds', worldsRouter);
 app.use('/api/thumbnails', thumbnailsRouter);
 
 // Serve built frontend in production / standalone & remote tunnel mode

@@ -1,7 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import {
-  FolderCard,
   ProgressIndicator,
   TimelineBranchList,
   ViewTransitionStage,
@@ -13,6 +12,11 @@ const LazySettingsTomePanel = lazy(() =>
     default: m.SettingsTomePanel,
   })),
 );
+const LazyJournalTomePanel = lazy(() =>
+  import('@features/worlds/JournalTomePanel.jsx').then((m) => ({
+    default: m.JournalTomePanel,
+  })),
+);
 
 /**
  * Left Tome tab router (`characters` | `chats` | `worldinfo` | `usersettings`).
@@ -21,11 +25,13 @@ export function LeftTomeContent({
   leftTab,
   characterWs,
   personasWs,
+  worldsWs,
   chat,
   charSplitRatio,
   setCharSplitRatio,
   timelinesOpen,
   customization,
+  onOpenBeforeLoreEditor,
   onNotifyToast,
   serverStatus = null,
   tunnelBusy = false,
@@ -104,7 +110,7 @@ export function LeftTomeContent({
     <ViewTransitionStage
       viewKey={leftTab}
       mode="tab"
-      fill={leftTab !== 'worldinfo'}
+      fill
     >
       {leftTab === 'characters' && (
         <CharacterTome
@@ -188,16 +194,37 @@ export function LeftTomeContent({
         />
       )}
 
-      {leftTab === 'worldinfo' && (
-        <FolderCard
-          title="Journal & Lorebooks"
-          subtitle="World Info & Author's Notes"
-          icon="bookAtlas"
+      {leftTab === 'worldinfo' && worldsWs && (
+        <Suspense
+          fallback={
+            <ProgressIndicator
+              variant="linear"
+              size="sm"
+              overlay="top"
+              ariaLabel="Loading journal"
+            />
+          }
         >
-          <div className="bb-caption-text">
-            World Info &amp; Lorebooks module will be connected in Stage 4.
-          </div>
-        </FolderCard>
+          <LazyJournalTomePanel
+            worldsWs={worldsWs}
+            cards={cards}
+            activeCharacter={activeCharacter}
+            activeCardFull={characterWs.activeCardFull}
+            hasActiveCharacter={hasActiveCharacter}
+            characterName={activeCharacter?.name || ''}
+            activeChatFile={committedChatCardId === selectedCardId ? activeChatFile : ''}
+            activeChatWorld={chat.activeChatWorld || ''}
+            activePersonaName={resolvedPersonaName}
+            activePersonaLorebook={activePersonaObj?.lorebook || ''}
+            busyCharacterAction={characterWs.busyLinksAction}
+            onToggleBindActiveCharacter={async (worldName, nextBound) => {
+              const ok = await characterWs.handleToggleWorldOnActiveCard(worldName, nextBound);
+              if (ok) await worldsWs.refreshWorlds();
+            }}
+            onExtractEmbeddedLore={characterWs.handleImportEmbeddedLoreOnActiveCard}
+            onOpenBeforeEditor={onOpenBeforeLoreEditor}
+          />
+        </Suspense>
       )}
 
       {leftTab === 'usersettings' && customization && (

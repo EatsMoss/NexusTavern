@@ -14,6 +14,7 @@ const DEFAULT_CATEGORIES = {
   presets: true,
   characters: true,
   personas: true,
+  worlds: true,
   regex: true,
   chats: true,
 };
@@ -233,6 +234,7 @@ export function useStImporter({ enabled = true, onImportCompleted, onNotify } = 
       presets: val,
       characters: val,
       personas: val,
+      worlds: val,
       regex: val,
       chats: val,
     });

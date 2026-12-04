@@ -1,0 +1,184 @@
+.bb-lorebook-row__active-badge {
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 45%, transparent);
+  color: var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent);
+}
+
+.bb-lorebook-row__active-badge::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--md-sys-color-primary);
+  vertical-align: middle;
+}
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — LOREBOOK ROW MOLECULE (1:1 Cover + Prompts-Style Bindings)
+   ========================================================================== */
+
+.bb-lorebook-cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(
+      circle at 50% 30%,
+      color-mix(in srgb, var(--md-sys-color-primary-container) 52%, transparent),
+      transparent 74%
+    ),
+    var(--bb-sheet-well-bg, var(--md-sys-color-surface-container));
+  color: var(--md-sys-color-primary);
+}
+
+.bb-lorebook-cover-fallback__icon {
+  opacity: 0.92;
+}
+
+.bb-lorebook-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 58px;
+  padding: 6px 10px 6px 7px;
+  border-radius: var(--bb-control-radius, 8px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  box-sizing: border-box;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.bb-lorebook-row:hover {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) 5.5%,
+    var(--bb-list-card-bg, var(--md-sys-color-surface-container-low))
+  );
+  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline));
+}
+
+.bb-lorebook-row.is-selected {
+  border-color: var(--md-sys-color-primary);
+}
+
+.bb-lorebook-row.is-ghost {
+  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+}
+
+.bb-lorebook-row__grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-width: 24px;
+  height: 32px;
+  color: var(--bb-ink-muted);
+  cursor: grab;
+  touch-action: none;
+  opacity: 0.6;
+  flex-shrink: 0;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.bb-lorebook-row:hover .bb-lorebook-row__grip,
+.bb-lorebook-row.is-ghost .bb-lorebook-row__grip {
+  opacity: 1;
+  color: var(--bb-ink-heading);
+}
+
+.bb-lorebook-row__grip:active {
+  cursor: grabbing;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .bb-lorebook-row__grip {
+    width: 30px;
+    min-width: 30px;
+    height: 34px;
+    opacity: 0.85;
+  }
+}
+
+.bb-lorebook-row__body {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bb-lorebook-row__cover {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: var(--bb-control-radius, 8px);
+  overflow: hidden;
+  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container));
+  box-shadow: inset 0 0 0 1px var(--bb-page-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bb-lorebook-row__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+.bb-lorebook-row__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.bb-lorebook-row__title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bb-lorebook-row__title {
+  font-family: var(--bb-font-heading);
+  font-size: calc(13px * var(--bb-font-scale, 1));
+  font-weight: 700;
+  color: var(--bb-ink-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bb-lorebook-row__meta {
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  color: var(--bb-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bb-lorebook-row__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+

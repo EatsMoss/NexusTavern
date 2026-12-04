@@ -166,6 +166,9 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
       ...(typeof payload.time_spent === 'number' ? { time_spent: payload.time_spent } : {}),
       ...(payload.token_usage ? { token_usage: payload.token_usage } : {}),
       ...(payload.fallback_info ? { fallback_info: payload.fallback_info } : {}),
+      ...(payload.world_info_activated
+        ? { world_info_activated: payload.world_info_activated }
+        : {}),
       ...attachmentExtra,
       ...(payload.extra || {}),
     },
@@ -199,6 +202,9 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
                 : {}),
               ...(payload.token_usage ? { token_usage: payload.token_usage } : {}),
               ...(payload.fallback_info ? { fallback_info: payload.fallback_info } : {}),
+              ...(payload.world_info_activated
+                ? { world_info_activated: payload.world_info_activated }
+                : {}),
             }
           : {}),
       },
@@ -318,6 +324,13 @@ export async function patchChatMessage(
         sInfo.extra.fallback_info = patch.fallback_info;
       } else {
         delete sInfo.extra.fallback_info;
+      }
+    }
+    if (patch.world_info_activated !== undefined) {
+      if (patch.world_info_activated) {
+        sInfo.extra.world_info_activated = patch.world_info_activated;
+      } else {
+        delete sInfo.extra.world_info_activated;
       }
     }
   };

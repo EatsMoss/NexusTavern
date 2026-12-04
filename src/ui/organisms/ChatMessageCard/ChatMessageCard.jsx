@@ -539,6 +539,13 @@ function ChatMessageCardInner({
     !isUser && message.fallbackInfo && typeof message.fallbackInfo === 'object'
       ? message.fallbackInfo
       : null;
+  const worldInfoInfo =
+    !isUser &&
+    message.worldInfoInfo &&
+    typeof message.worldInfoInfo === 'object' &&
+    Number(message.worldInfoInfo.count) > 0
+      ? message.worldInfoInfo
+      : null;
 
   const formatEndpointLabel = (modelVal, apiVal) => {
     const cleanModel = String(modelVal || '').trim();
@@ -587,6 +594,36 @@ function ChatMessageCardInner({
           {fallbackInfo.error || fallbackInfo.reason || 'Generation refused'}
         </span>
       </div>
+    </div>
+  ) : null;
+
+  const worldInfoTooltipNode = worldInfoInfo ? (
+    <div className="bb-m3-tooltip-detail">
+      <div className="bb-m3-tooltip-detail__head">
+        <Icon name="bookAtlas" size={12} />
+        <span>
+          Lorebook Context ({worldInfoInfo.count} {worldInfoInfo.count === 1 ? 'entry' : 'entries'}
+          {worldInfoInfo.tokens ? ` · ~${worldInfoInfo.tokens} tok` : ''})
+        </span>
+      </div>
+      {Array.isArray(worldInfoInfo.entries) &&
+        worldInfoInfo.entries.slice(0, 8).map((item, idx) => (
+          <div key={`${item.book}-${item.uid}-${idx}`} className="bb-m3-tooltip-detail__row">
+            <span className="bb-m3-tooltip-detail__label">{item.book || 'Lore'}</span>
+            <span className="bb-m3-tooltip-detail__value">
+              {item.title}
+              {item.matchedKey ? ` (${item.matchedKey})` : item.strategy === 'constant' ? ' (Always)' : ''}
+            </span>
+          </div>
+        ))}
+      {Array.isArray(worldInfoInfo.entries) && worldInfoInfo.entries.length > 8 && (
+        <div className="bb-m3-tooltip-detail__row">
+          <span className="bb-m3-tooltip-detail__label">More</span>
+          <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">
+            +{worldInfoInfo.entries.length - 8} more activated
+          </span>
+        </div>
+      )}
     </div>
   ) : null;
 
@@ -926,7 +963,7 @@ function ChatMessageCardInner({
               />
             </span>
             <h3 className="bb-chat-msg-card__sender">{senderLabel}</h3>
-            {(hasModelInfo || fallbackInfo) && (
+            {(hasModelInfo || fallbackInfo || worldInfoInfo) && (
               <span className="bb-chat-msg-card__model-group">
                 {hasModelInfo && (
                   <Tooltip content={modelTooltipText} mono>
@@ -936,6 +973,18 @@ function ChatMessageCardInner({
                       aria-label={`Model: ${modelTooltipText}`}
                     >
                       <ModelIcon model={message.model} api={message.api} size={15} />
+                    </span>
+                  </Tooltip>
+                )}
+                {worldInfoInfo && (
+                  <Tooltip content={worldInfoTooltipNode} rich>
+                    <span
+                      className="bb-chat-msg-card__lore-badge"
+                      tabIndex={0}
+                      aria-label={`Lorebook entries injected: ${worldInfoInfo.count}`}
+                    >
+                      <Icon name="bookAtlas" size={12} />
+                      <span>{worldInfoInfo.count}</span>
                     </span>
                   </Tooltip>
                 )}
@@ -1452,6 +1501,7 @@ function areMessagesEquivalent(a, b) {
     a.api === b.api &&
     a.model === b.model &&
     a.fallbackInfo === b.fallbackInfo &&
+    a.worldInfoInfo === b.worldInfoInfo &&
     a.sender === b.sender &&
     a.time === b.time &&
     Boolean(a.isUser) === Boolean(b.isUser) &&

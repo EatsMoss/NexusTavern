@@ -28,6 +28,11 @@ const LazyIntroEditorSheet = lazy(() =>
     default: m.IntroEditorSheet,
   })),
 );
+const LazyLoreEntryEditorSheet = lazy(() =>
+  import('@features/worlds/LoreEntryEditorSheet.jsx').then((m) => ({
+    default: m.LoreEntryEditorSheet,
+  })),
+);
 
 /**
  * Renders an active central workspace sheet (`sandbox` | `createCharacter` |
@@ -47,6 +52,7 @@ export function CenterWorkspaceSheets({
   chatComposerRef,
   characterWs,
   personasWs,
+  worldsWs,
   apiHub,
   presets,
   chat,
@@ -119,6 +125,7 @@ export function CenterWorkspaceSheets({
     handlePersonaDirtyChange: onPersonaDirtyChange,
     handlePromptDirtyChange: onPromptDirtyChange,
     handleIntroDirtyChange: onIntroDirtyChange,
+    handleLoreEntryDirtyChange: onLoreEntryDirtyChange,
   } = sheetDismiss;
   if (viewMode === 'sandbox') {
     return (
@@ -225,6 +232,7 @@ export function CenterWorkspaceSheets({
               activePersonaAvatar={activePersonaAvatar}
               cards={cards}
               groups={groups}
+              worlds={characterWs.worlds}
               activeCharacter={activeCharacter}
               hasUserMessages={effectiveHasUserMessages}
               userMessageCount={effectiveUserMessageCount}
@@ -319,6 +327,33 @@ export function CenterWorkspaceSheets({
               }}
               onStartChat={(introPayload) => onCreateNewChat(introPayload)}
               onUploadPortraitFile={onUploadIntroPortrait}
+            />
+          </Suspense>
+        </div>
+      </section>
+    );
+  }
+
+  if (worldsWs?.editingLoreTarget) {
+    return (
+      <section className="bb-center-column__sheet" aria-label="Lorebook entry editor workspace">
+        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
+          <Suspense
+            fallback={
+              <ProgressIndicator
+                variant="linear"
+                size="sm"
+                overlay="top"
+                ariaLabel="Loading lore entry editor"
+              />
+            }
+          >
+            <LazyLoreEntryEditorSheet
+              ref={worldsWs.loreEditorSheetRef}
+              target={worldsWs.editingLoreTarget}
+              onClose={requestCloseActiveWorkspaceSheet}
+              onSaveEntry={worldsWs.handleSaveEditedLoreEntry}
+              onDirtyChange={onLoreEntryDirtyChange}
             />
           </Suspense>
         </div>

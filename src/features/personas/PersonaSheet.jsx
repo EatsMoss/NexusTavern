@@ -56,6 +56,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     activePersonaAvatar = '',
     cards = [],
     groups = [],
+    worlds = [],
     activeCharacter = null,
     hasUserMessages = false,
     userMessageCount = 0,
@@ -80,6 +81,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
   const [nameDraft, setNameDraft] = useState('');
   const [titleDraft, setTitleDraft] = useState('');
   const [descDraft, setDescDraft] = useState('');
+  const [lorebookDraft, setLorebookDraft] = useState('');
   const [connsDraft, setConnsDraft] = useState([]);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState(null);
   const [pendingAvatarBase64, setPendingAvatarBase64] = useState('');
@@ -100,6 +102,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     setNameDraft(persona.name || '');
     setTitleDraft(persona.title || '');
     setDescDraft(persona.description || '');
+    setLorebookDraft(persona.lorebook || '');
     setConnsDraft(normalizeConnections(persona.connections));
     setAvatarPreviewUrl(persona.avatarUrl || persona.thumbnailUrl || null);
     setPendingAvatarBase64('');
@@ -114,6 +117,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     setNameDraft('');
     setTitleDraft('');
     setDescDraft('');
+    setLorebookDraft('');
     setConnsDraft([]);
     setAvatarPreviewUrl(null);
     setPendingAvatarBase64('');
@@ -158,6 +162,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
         nameDraft.trim() ||
           titleDraft.trim() ||
           descDraft.trim() ||
+          lorebookDraft.trim() ||
           pendingAvatarBase64 ||
           connsDraft.length > 0,
       );
@@ -167,6 +172,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     if (nameDraft.trim() !== (selectedPersonaObj.name || '').trim()) return true;
     if (titleDraft.trim() !== (selectedPersonaObj.title || '').trim()) return true;
     if (descDraft !== (selectedPersonaObj.description || '')) return true;
+    if (lorebookDraft.trim() !== (selectedPersonaObj.lorebook || '').trim()) return true;
     const origConns = JSON.stringify(normalizeConnections(selectedPersonaObj.connections));
     const nextConns = JSON.stringify(normalizeConnections(connsDraft));
     return origConns !== nextConns;
@@ -176,6 +182,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     nameDraft,
     titleDraft,
     descDraft,
+    lorebookDraft,
     connsDraft,
     pendingAvatarBase64,
   ]);
@@ -312,6 +319,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
           name: cleanName,
           title: titleDraft.trim(),
           description: descDraft,
+          lorebook: lorebookDraft.trim(),
           imageBase64: pendingAvatarBase64 || '',
           connections: normalizeConnections(connsDraft),
           setAsActive: !hasUserMessages,
@@ -332,6 +340,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
           name: cleanName,
           title: titleDraft.trim(),
           description: descDraft,
+          lorebook: lorebookDraft.trim(),
           connections: normalizeConnections(connsDraft),
         });
         setPendingAvatarBase64('');
@@ -353,6 +362,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     mode,
     titleDraft,
     descDraft,
+    lorebookDraft,
     pendingAvatarBase64,
     connsDraft,
     hasUserMessages,
@@ -738,6 +748,27 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
           />
         ) : (
           <div className="bb-persona-sheet__conns">
+            <div className="bb-m3-field">
+              <div className="bb-m3-field__label-row">
+                <label className="bb-m3-field__label">Persona Lorebook</label>
+              </div>
+              <Dropdown
+                options={[
+                  { value: '', label: '— None —' },
+                  ...worlds.map((w) => ({
+                    value: w.name,
+                    label: w.name,
+                    meta: `${w.entriesCount ?? 0}`,
+                  })),
+                ]}
+                value={lorebookDraft}
+                onChange={(val) => setLorebookDraft(val || '')}
+                allowStars={false}
+                placeholder="— None —"
+                searchPlaceholder="Search lorebooks..."
+              />
+            </div>
+
             {activeCharEntity && (
               <div
                 className={`bb-persona-sheet__entity-row ${

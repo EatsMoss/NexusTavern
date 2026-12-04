@@ -1,0 +1,262 @@
+/* ==========================================================================
+   NEXUSTAVERN UI-KIT — KEYWORD CHIP INPUT MOLECULE (Pure M3 Tokens)
+   ========================================================================== */
+
+.bb-kw-field {
+  width: 100%;
+}
+
+.bb-kw-input {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: var(--bb-control-height-md, 34px);
+  padding: 4px 8px;
+  border-radius: var(--bb-input-radius, 8px);
+  border: 1px solid var(--bb-field-border-idle, var(--bb-page-border));
+  background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  color: var(--bb-ink-main);
+  cursor: text;
+  box-sizing: border-box;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+[data-theme='light'] .bb-kw-input {
+  box-shadow: var(--md-sys-elevation-1);
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
+}
+
+.bb-kw-input--sm {
+  min-height: var(--bb-control-height-sm, 28px);
+  padding: 3px 6px;
+}
+
+.bb-kw-input:hover:not(.is-disabled):not(.is-focused) {
+  background-color: var(--bb-page-input-hover);
+  border-color: var(--bb-page-border-mid);
+}
+
+.bb-kw-input.is-focused {
+  background-color: var(--bb-page-input-focus);
+  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+}
+
+.bb-kw-input.is-invalid {
+  border-color: var(--md-sys-color-error);
+}
+
+.bb-kw-input.is-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.bb-kw-input__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bb-kw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  max-width: 100%;
+  padding: 0 5px 0 9px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
+  color: var(--md-sys-color-on-surface);
+  box-sizing: border-box;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.bb-kw-input--sm .bb-kw-chip {
+  height: 22px;
+  padding: 0 4px 0 8px;
+}
+
+.bb-kw-chip:hover {
+  border-color: var(--bb-page-border-mid, var(--md-sys-color-outline));
+  background: var(--bb-sheet-item-hover, var(--md-sys-color-surface-container-highest));
+}
+
+.bb-kw-chip--regex {
+  padding-left: 7px;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 62%,
+    var(--md-sys-color-surface-container-high)
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--md-sys-color-primary) 38%,
+    var(--bb-page-border-subtle)
+  );
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.bb-kw-chip--regex .bb-kw-chip__label-btn {
+  font-family: var(--bb-font-mono);
+  font-size: var(--bb-mono-size, 11.5px);
+}
+
+.bb-kw-chip--invalid,
+.bb-kw-chip--invalid:hover {
+  background: var(--md-sys-color-error-container);
+  border-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.bb-kw-chip__kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: currentColor;
+  opacity: 0.85;
+}
+
+.bb-kw-chip__label-btn {
+  appearance: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--bb-font-body);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  line-height: 1;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bb-kw-chip__label-btn:disabled {
+  cursor: not-allowed;
+}
+
+.bb-kw-chip__remove {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: transparent;
+  color: currentColor;
+  opacity: 0.68;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+}
+
+.bb-kw-chip__remove:hover {
+  opacity: 1;
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.bb-kw-input__field {
+  flex: 1 1 128px;
+  min-width: 88px;
+  height: 24px;
+  padding: 0 4px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--bb-ink-main);
+  font-family: var(--bb-font-body);
+  font-size: calc(13px * var(--bb-font-scale, 1));
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.bb-kw-input__field::placeholder {
+  color: var(--bb-ink-muted);
+  opacity: 0.78;
+  font-weight: 400;
+}
+
+.bb-kw-input__field:disabled {
+  cursor: not-allowed;
+}
+
+.bb-kw-input__clear {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: transparent;
+  color: var(--bb-ink-muted);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.bb-kw-input__clear:hover {
+  background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
+  color: var(--bb-ink-heading);
+}
+
+.bb-kw-field__error {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--bb-font-body);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  color: var(--md-sys-color-error);
+}
+
+.bb-kw-field__error code {
+  font-family: var(--bb-font-mono);
+  font-size: 0.94em;
+}
+
+@media (max-width: 767px) {
+  .bb-kw-input {
+    min-height: var(--bb-control-height-md, 38px);
+    padding: 5px 8px;
+  }
+
+  /* >= 16px prevents mobile browser focus auto-zoom */
+  .bb-kw-input__field {
+    height: 28px;
+    line-height: 28px;
+    font-size: 16px;
+  }
+
+  .bb-kw-chip {
+    height: 28px;
+  }
+
+  .bb-kw-chip__remove {
+    width: 22px;
+    height: 22px;
+  }
+
+  .bb-kw-input__clear {
+    width: 28px;
+    height: 28px;
+  }
+}

@@ -87,6 +87,7 @@ function applyStreamDonePayload({
   streamApiName,
   streamModelName,
   streamFallbackInfo = null,
+  streamWorldInfoInfo = null,
   isRealCard,
   selectedCardId,
   targetFile,
@@ -166,6 +167,10 @@ function applyStreamDonePayload({
           evt.fallbackInfo ||
           streamFallbackInfo ||
           (mode === 'continue' ? m.fallbackInfo || null : null),
+        worldInfoInfo:
+          evt.worldInfoInfo ||
+          streamWorldInfoInfo ||
+          (mode === 'continue' ? m.worldInfoInfo || null : null),
       };
     }),
   );
@@ -253,6 +258,7 @@ function flushStreamFrame({
   streamApiName,
   streamModelName,
   streamFallbackInfo = null,
+  streamWorldInfoInfo = null,
   setMessages,
 }) {
   const displayBody = mode === 'continue' ? `${baseText}${streamText}` : streamText;
@@ -276,6 +282,7 @@ function flushStreamFrame({
               api: streamApiName,
               model: streamModelName,
               fallbackInfo: streamFallbackInfo,
+              worldInfoInfo: streamWorldInfoInfo,
             }
           : m;
       }
@@ -293,6 +300,8 @@ function flushStreamFrame({
             model: streamModelName || m.model,
             fallbackInfo:
               streamFallbackInfo || (mode === 'continue' ? m.fallbackInfo || null : null),
+            worldInfoInfo:
+              streamWorldInfoInfo || (mode === 'continue' ? m.worldInfoInfo || null : null),
           }
         : m;
     }),
@@ -462,6 +471,7 @@ export function useChatStreaming({
       let streamApiName = apiHubState?.activeProviderName || null;
       let streamModelName = apiHubState?.activeModelName || null;
       let streamFallbackInfo = null;
+      let streamWorldInfoInfo = null;
       let receivedDone = false;
       let donePayloadRef = null;
       let resolveDrainRef = null;
@@ -573,6 +583,7 @@ export function useChatStreaming({
             streamApiName,
             streamModelName,
             streamFallbackInfo,
+            streamWorldInfoInfo,
             setMessages,
           });
 
@@ -620,6 +631,7 @@ export function useChatStreaming({
                   streamApiName,
                   streamModelName,
                   streamFallbackInfo,
+                  streamWorldInfoInfo,
                   setMessages,
                 });
               }, STREAM_STALL_THRESHOLD_MS);
@@ -659,6 +671,7 @@ export function useChatStreaming({
               } else if (evt.type === 'start') {
                 streamApiName = evt.api || streamApiName;
                 streamModelName = evt.model || streamModelName;
+                if (evt.worldInfoInfo) streamWorldInfoInfo = evt.worldInfoInfo;
                 if (mode === 'continue' && typeof evt.baseText === 'string') baseText = evt.baseText;
                 scheduleUiFlush();
               } else if (evt.type === 'fallback_reset') {
@@ -707,6 +720,9 @@ export function useChatStreaming({
                 if (evt.fallbackInfo) {
                   streamFallbackInfo = evt.fallbackInfo;
                 }
+                if (evt.worldInfoInfo) {
+                  streamWorldInfoInfo = evt.worldInfoInfo;
+                }
                 if (!streamText && typeof evt.appendedText === 'string' && evt.appendedText) {
                   streamText = evt.appendedText;
                   streamPhase = 'streaming';
@@ -747,6 +763,7 @@ export function useChatStreaming({
               streamApiName,
               streamModelName,
               streamFallbackInfo,
+              streamWorldInfoInfo,
               isRealCard,
               selectedCardId: streamCardId,
               targetFile,

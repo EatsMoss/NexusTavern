@@ -363,6 +363,79 @@ function mergeRegexIntoSettings(settings, sourceRegexList, overwrite, report) {
   return dirty;
 }
 
+function mergeWorldInfoIntoSettings(settings, sourceSettings, overwrite) {
+  let dirty = false;
+  const srcWi =
+    sourceSettings?.world_info && typeof sourceSettings.world_info === 'object'
+      ? sourceSettings.world_info
+      : null;
+  if (!settings.world_info || typeof settings.world_info !== 'object') {
+    settings.world_info = {};
+  }
+
+  if (srcWi) {
+    if (Array.isArray(srcWi.globalSelect) && srcWi.globalSelect.length > 0) {
+      const existing = Array.isArray(settings.world_info.globalSelect)
+        ? settings.world_info.globalSelect
+        : [];
+      const merged = overwrite
+        ? Array.from(new Set(srcWi.globalSelect.map(String).filter(Boolean)))
+        : Array.from(new Set([...existing, ...srcWi.globalSelect.map(String).filter(Boolean)]));
+      settings.world_info.globalSelect = merged;
+      dirty = true;
+    }
+
+    if (Array.isArray(srcWi.charLore) && srcWi.charLore.length > 0) {
+      const curLore = Array.isArray(settings.world_info.charLore)
+        ? [...settings.world_info.charLore]
+        : [];
+      const byName = new Map(curLore.filter((x) => x?.name).map((x) => [x.name, x]));
+      for (const row of srcWi.charLore) {
+        if (!row?.name || !Array.isArray(row.extraBooks)) continue;
+        const books = row.extraBooks.map(String).filter(Boolean);
+        if (books.length === 0) continue;
+        const prev = byName.get(row.name);
+        if (!prev) {
+          const item = { name: row.name, extraBooks: Array.from(new Set(books)) };
+          curLore.push(item);
+          byName.set(row.name, item);
+          dirty = true;
+        } else if (overwrite) {
+          prev.extraBooks = Array.from(new Set(books));
+          dirty = true;
+        } else {
+          prev.extraBooks = Array.from(new Set([...(prev.extraBooks || []), ...books]));
+          dirty = true;
+        }
+      }
+      settings.world_info.charLore = curLore;
+    }
+  }
+
+  const topKeys = [
+    'world_info_depth',
+    'world_info_budget',
+    'world_info_budget_cap',
+    'world_info_min_activations',
+    'world_info_min_activations_depth_max',
+    'world_info_recursive',
+    'world_info_max_recursion_steps',
+    'world_info_include_names',
+    'world_info_case_sensitive',
+    'world_info_match_whole_words',
+    'world_info_use_group_scoring',
+    'world_info_overflow_alert',
+  ];
+  for (const key of topKeys) {
+    if (sourceSettings?.[key] !== undefined && (overwrite || settings[key] === undefined)) {
+      settings[key] = sourceSettings[key];
+      dirty = true;
+    }
+  }
+
+  return dirty;
+}
+
 async function executeImportPipeline({
   sourceProfileDir,
   resolvedRoot,
@@ -378,6 +451,7 @@ async function executeImportPipeline({
   const wantPresets = Boolean(categories?.presets);
   const wantCharacters = Boolean(categories?.characters);
   const wantPersonas = Boolean(categories?.personas);
+  const wantWorlds = Boolean(categories?.worlds);
   const wantRegex = Boolean(categories?.regex);
   const wantChats = Boolean(categories?.chats);
 
@@ -397,6 +471,9 @@ async function executeImportPipeline({
       : [];
   const personaFiles = wantPersonas
     ? listFlatFiles(path.join(sourceProfileDir, 'User Avatars'), PERSONA_IMAGE_EXTENSIONS)
+    : [];
+  const worldFiles = wantWorlds
+    ? listFlatFiles(path.join(sourceProfileDir, 'worlds'), new Set(['.json']))
     : [];
 
   const sourcePersonasMap =
@@ -434,7 +511,10 @@ async function executeImportPipeline({
     : [];
 
   const settingsSteps =
-    (wantCharacters ? 1 : 0) + (wantPersonas ? 1 : 0) + (wantRegex ? 1 : 0);
+    (wantCharacters ? 1 : 0) +
+    (wantPersonas ? 1 : 0) +
+    (wantWorlds ? 1 : 0) +
+    (wantRegex ? 1 : 0);
 
   const totalUnits =
     bgFiles.length +
@@ -442,6 +522,7 @@ async function executeImportPipeline({
     cardFiles.length +
     groupFiles.length +
     personaFiles.length +
+    worldFiles.length +
     chatJsonlList.length +
     groupChatList.length +
     userImgList.length +
@@ -467,6 +548,7 @@ async function executeImportPipeline({
       presets: createCategoryBucket(),
       characters: createCategoryBucket(),
       personas: createCategoryBucket(),
+      worlds: createCategoryBucket(),
       regex: createCategoryBucket(),
       chats: createCategoryBucket(),
     },
@@ -651,10 +733,35 @@ async function executeImportPipeline({
     report.categories.personas.details.avatarsCopied = avatarsCopied;
   }
 
-  if ((wantCharacters || wantPersonas || wantRegex) && !cancelRequested) {
+  if (wantWorlds && !cancelRequested) {
+    updateJobProgress({
+      phase: 'worlds',
+      label: `Importing lorebooks (0 / ${worldFiles.length})...`,
+    });
+    const srcWorldDir = path.join(sourceProfileDir, 'worlds');
+    const dstWorldDir = path.join(DEFAULT_USER_DIR, 'worlds');
+
+    for (let i = 0; i < worldFiles.length; i += 1) {
+      if (cancelRequested) break;
+      const fileName = worldFiles[i];
+      try {
+        const outcome = await copySingleFileWithPolicy(
+          path.join(srcWorldDir, fileName),
+          path.join(dstWorldDir, fileName),
+          overwrite,
+        );
+        report.categories.worlds[outcome] += 1;
+      } catch {
+        report.categories.worlds.errors += 1;
+      }
+      await stepUnit(`Importing lorebooks (${i + 1} / ${worldFiles.length})...`);
+    }
+  }
+
+  if ((wantCharacters || wantPersonas || wantWorlds || wantRegex) && !cancelRequested) {
     updateJobProgress({
       phase: 'settings',
-      label: 'Merging tags, personas & regex rules...',
+      label: 'Merging tags, personas, lorebooks & regex rules...',
     });
 
     await withUserSettingsLock(async () => {
@@ -674,6 +781,9 @@ async function executeImportPipeline({
             overwrite,
             report,
           ) || dirty;
+      }
+      if (wantWorlds) {
+        dirty = mergeWorldInfoIntoSettings(settings, sourceSettings, overwrite) || dirty;
       }
       if (wantRegex) {
         dirty = mergeRegexIntoSettings(settings, sourceRegexList, overwrite, report) || dirty;

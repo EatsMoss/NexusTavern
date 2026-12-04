@@ -23,6 +23,7 @@ import { useRefusalCatcher } from '@features/refusal/useRefusalCatcher.js';
 import { useMessageRecap } from '@features/recap/useMessageRecap.js';
 import { useStImporter } from '@features/st-importer/useStImporter.js';
 import { useCustomizationWorkspace } from '@features/customization/useCustomizationWorkspace.js';
+import { useWorldsWorkspace } from '@features/worlds/useWorldsWorkspace.js';
 import { useWorkspaceSheetDismiss } from './useWorkspaceSheetDismiss.js';
 import {
   useAdaptivePanes,
@@ -354,6 +355,27 @@ export function AppShell({
     pushToast,
   });
 
+  const worldsWs = useWorldsWorkspace({
+    onSyncAvailableWorlds: characterWs.setWorlds,
+    runWithWorkspaceUnsavedGuard,
+    pushToast: ({ message, tone = 'info' }) => pushToast({ variant: tone, message }),
+  });
+
+  const handleOpenBeforeLoreEditor = useCallback(() => {
+    setTimelinesOpen(false);
+    presets.setEditingPromptSelection(null);
+    characterWs.setEditingIntroTarget(null);
+    characterWs.setCreateCharacterModalOpen(false);
+    personasWs.setPersonaModalOpen(false);
+    setSheetExpanded(false);
+  }, [
+    setTimelinesOpen,
+    presets,
+    characterWs,
+    personasWs,
+    setSheetExpanded,
+  ]);
+
   presetBridgeRef.current = {
     refreshCategory: presets.refreshCategoryListState,
     setEditingPromptSelection: presets.setEditingPromptSelection,
@@ -387,6 +409,7 @@ export function AppShell({
     setTimelinesOpen,
     setEditingPromptSelection: presets.setEditingPromptSelection,
     setEditingIntroTarget: characterWs.setEditingIntroTarget,
+    setEditingLoreTarget: worldsWs.setEditingLoreTarget,
     setCreateCharacterModalOpen: characterWs.setCreateCharacterModalOpen,
     setPersonaModalOpen: personasWs.setPersonaModalOpen,
     setSheetExpanded,
@@ -517,6 +540,7 @@ export function AppShell({
       const cats = report?.categories || {};
       const tasks = [
         characterWs.loadCardsAndPersonas(),
+        worldsWs.refreshWorlds(),
         regexWorkspace.syncWorkspace(),
         chat.reloadActiveCharacterChatList(),
         Promise.resolve(onRefreshStatus?.()),
@@ -693,6 +717,8 @@ export function AppShell({
     setEditingPromptSelection: presets.setEditingPromptSelection,
     resolvedEditingIntro: characterWs.resolvedEditingIntro,
     setEditingIntroTarget: characterWs.setEditingIntroTarget,
+    editingLoreTarget: worldsWs.editingLoreTarget,
+    setEditingLoreTarget: worldsWs.setEditingLoreTarget,
     sheetExpanded,
     setSheetExpanded,
     setRightTab,
@@ -708,6 +734,7 @@ export function AppShell({
     personaSheetRef: personasWs.personaSheetRef,
     promptEditorSheetRef: presets.promptEditorSheetRef,
     introEditorSheetRef,
+    loreEditorSheetRef: worldsWs.loreEditorSheetRef,
     centerSheetSurfaceRef,
     workspaceGuardBridgeRef,
     scrollToChatBottom,
@@ -755,11 +782,13 @@ export function AppShell({
   const leftTomeSharedProps = {
     characterWs,
     personasWs,
+    worldsWs,
     chat,
     charSplitRatio,
     setCharSplitRatio,
     timelinesOpen,
     customization,
+    onOpenBeforeLoreEditor: handleOpenBeforeLoreEditor,
     onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
     serverStatus,
     tunnelBusy,
@@ -784,6 +813,7 @@ export function AppShell({
     chatComposerRef,
     characterWs,
     personasWs,
+    worldsWs,
     apiHub,
     presets,
     chat,
@@ -848,6 +878,7 @@ export function AppShell({
         promptEditorOpen={Boolean(resolvedEditingPrompt)}
         workspaceSheetOpen={Boolean(
           characterWs.resolvedEditingIntro ||
+            worldsWs.editingLoreTarget ||
             characterWs.createCharacterModalOpen ||
             personasWs.personaModalOpen,
         )}
@@ -1004,7 +1035,10 @@ export function AppShell({
       leftTab={leftTab}
       onChangeLeftTab={setLeftTab}
       leftScrollDisabled={
-        leftTab === 'characters' || leftTab === 'chats' || leftTab === 'usersettings'
+        leftTab === 'characters' ||
+        leftTab === 'chats' ||
+        leftTab === 'worldinfo' ||
+        leftTab === 'usersettings'
       }
       leftContent={leftTomeContent}
       rightOpen={rightOpen}

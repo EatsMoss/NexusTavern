@@ -70,6 +70,7 @@ export function useChatWorkspace({
   setTimelinesOpen,
   setEditingPromptSelection,
   setEditingIntroTarget,
+  setEditingLoreTarget,
   setCreateCharacterModalOpen,
   setPersonaModalOpen,
   setSheetExpanded,
@@ -199,6 +200,7 @@ export function useChatWorkspace({
       api: m.extra?.api || null,
       model: m.extra?.model || null,
       fallbackInfo: m.fallbackInfo || m.extra?.fallback_info || null,
+      worldInfoInfo: m.worldInfoInfo || m.extra?.world_info_activated || null,
       tokenUsage: m.tokenUsage || m.extra?.token_usage || null,
       userAvatarUrl: m.userAvatarUrl || null,
       userAvatarMissing: Boolean(m.userAvatarMissing),
@@ -811,6 +813,7 @@ export function useChatWorkspace({
       setTimelinesOpen(false);
       setEditingPromptSelection(null);
       setEditingIntroTarget(null);
+      setEditingLoreTarget?.(null);
       setCreateCharacterModalOpen(false);
       setPersonaModalOpen(false);
       setSheetExpanded((wasExpanded) => {
@@ -825,6 +828,7 @@ export function useChatWorkspace({
     setTimelinesOpen,
     setEditingPromptSelection,
     setEditingIntroTarget,
+    setEditingLoreTarget,
     setCreateCharacterModalOpen,
     setPersonaModalOpen,
     setSheetExpanded,

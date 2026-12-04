@@ -462,6 +462,7 @@ async function executeSingleTargetAttempt({
     protocol: target.protocol,
     charName: compiled.charName,
     promptStats: compiled.stats,
+    worldInfoInfo: compiled.worldInfoInfo || null,
   });
 
   const respContentType = String(res.headers.get('content-type') || '').toLowerCase();

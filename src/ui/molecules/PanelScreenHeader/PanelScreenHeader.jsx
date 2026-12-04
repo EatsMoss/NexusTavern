@@ -13,6 +13,7 @@ export function PanelScreenHeader({
   title,
   subtitle = '',
   icon = '',
+  leadingVisual = null,
   badge = null,
   backLabel = 'Back',
   onBack,
@@ -33,6 +34,7 @@ export function PanelScreenHeader({
             onClick={onBack}
           />
         )}
+        {leadingVisual}
         <div className="bb-panel-screen-header__titles">
           <div className="bb-panel-screen-header__title-row">
             {icon && (

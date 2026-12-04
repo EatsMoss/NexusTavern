@@ -884,6 +884,57 @@ export function useCharacterWorkspace({
     [activeCardFull?.avatar],
   );
 
+  const handleToggleWorldOnActiveCard = useCallback(
+    async (worldName, nextBound) => {
+      if (!activeCardFull?.avatar) return false;
+      const cleanWorld = String(worldName || '').trim();
+      if (!cleanWorld) return false;
+      const targetLower = cleanWorld.toLowerCase();
+
+      const curPrimary = String(activeCardFull.extensions?.world || '').trim();
+      const curAux = Array.isArray(activeCardFull.auxWorlds) ? activeCardFull.auxWorlds : [];
+      const isPrimaryMatch = curPrimary.toLowerCase() === targetLower;
+      const isAuxMatch = curAux.some((x) => String(x || '').trim().toLowerCase() === targetLower);
+      const currentlyBound = isPrimaryMatch || isAuxMatch;
+      const desired = typeof nextBound === 'boolean' ? nextBound : !currentlyBound;
+
+      setBusyLinksAction(true);
+      try {
+        let payload;
+        if (desired) {
+          const nextAux = isAuxMatch ? curAux : [...curAux, cleanWorld];
+          payload = { extraBooks: nextAux };
+        } else {
+          const nextAux = curAux.filter(
+            (x) => String(x || '').trim().toLowerCase() !== targetLower,
+          );
+          payload = {
+            extraBooks: nextAux,
+            ...(isPrimaryMatch ? { primaryWorld: '' } : {}),
+          };
+        }
+        const updated = await updateCharacterLoreBindings(activeCardFull.avatar, payload);
+        if (updated) {
+          setActiveCardFull(updated);
+          if (cleanCardObjRef.current?.avatar === activeCardFull.avatar) {
+            cleanCardObjRef.current = {
+              ...cleanCardObjRef.current,
+              extensions: updated.extensions,
+              auxWorlds: updated.auxWorlds,
+            };
+          }
+        }
+        return true;
+      } catch (err) {
+        setCardSaveStatus(`Lore error: ${err.message}`);
+        return false;
+      } finally {
+        setBusyLinksAction(false);
+      }
+    },
+    [activeCardFull],
+  );
+
   const handleImportEmbeddedLoreOnActiveCard = useCallback(async () => {
     if (!activeCardFull?.avatar) return;
     setBusyLinksAction(true);
@@ -895,8 +946,10 @@ export function useCharacterWorkspace({
       }
       setCardSaveStatus(`Extracted "${res?.worldName}" (${res?.entriesCount} entries)`);
       setTimeout(() => setCardSaveStatus(''), 2500);
+      return res;
     } catch (err) {
       setCardSaveStatus(`Import lore error: ${err.message}`);
+      return null;
     } finally {
       setBusyLinksAction(false);
     }
@@ -2492,6 +2545,7 @@ export function useCharacterWorkspace({
     busyLinksAction,
     setBusyLinksAction,
     worlds,
+    setWorlds,
     activeIntroIdx,
     setActiveIntroIdx,
     editingIntroTarget,
@@ -2563,6 +2617,7 @@ export function useCharacterWorkspace({
     handleImportEmbeddedTagsOnActiveCard,
     handleChangePrimaryWorld,
     handleUpdateAuxWorlds,
+    handleToggleWorldOnActiveCard,
     handleImportEmbeddedLoreOnActiveCard,
     handleOpenCreateCharacterModal,
     handleOpenCreateGroupModal,

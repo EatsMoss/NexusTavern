@@ -70,6 +70,12 @@ export function isWorkspaceSheetExemptClickTarget(target, sheetSurfaceEl, active
   if (activeKind === 'intro' && target.closest('.bb-intro-card')) {
     return true;
   }
+  if (
+    activeKind === 'loreEntry' &&
+    target.closest('.bb-lore-row, .bb-journal-book__toolbar')
+  ) {
+    return true;
+  }
 
   // Selecting another character card in CharacterTome runs its own guarded switcher
   if (target.closest('.bb-char-tile, .bb-char-row')) {
@@ -99,6 +105,8 @@ export function useWorkspaceSheetDismiss({
   setEditingPromptSelection,
   resolvedEditingIntro,
   setEditingIntroTarget,
+  editingLoreTarget,
+  setEditingLoreTarget,
   sheetExpanded,
   setSheetExpanded,
   setRightTab,
@@ -114,6 +122,7 @@ export function useWorkspaceSheetDismiss({
   personaSheetRef,
   promptEditorSheetRef,
   introEditorSheetRef,
+  loreEditorSheetRef,
   centerSheetSurfaceRef,
   workspaceGuardBridgeRef,
   scrollToChatBottom,
@@ -155,6 +164,15 @@ export function useWorkspaceSheetDismiss({
       saveLabel: 'Save & Close',
       busy: false,
     },
+    loreEntry: {
+      isDirty: false,
+      canSave: true,
+      cannotSaveReason: '',
+      itemName: '',
+      subtitle: '',
+      saveLabel: 'Save & Close',
+      busy: false,
+    },
   });
   const [workspaceUnsavedGuard, setWorkspaceUnsavedGuard] = useState(null);
   const workspaceGuardActionRef = useRef(null);
@@ -187,12 +205,20 @@ export function useWorkspaceSheetDismiss({
     }));
   }, []);
 
+  const handleLoreEntryDirtyChange = useCallback((meta) => {
+    setSheetDirtyMeta((prev) => ({
+      ...prev,
+      loreEntry: { ...prev.loreEntry, ...meta },
+    }));
+  }, []);
+
   const activeWorkspaceSheetKind = useMemo(() => {
     if (viewMode === 'sandbox') return null;
     if (createCharacterModalOpen) return 'createCharacter';
     if (personaModalOpen) return 'persona';
     if (resolvedEditingPrompt) return 'prompt';
     if (resolvedEditingIntro && matchedActiveCardFull) return 'intro';
+    if (editingLoreTarget) return 'loreEntry';
     if (sheetExpanded && (matchedActiveCardFull || hasActiveCharacter)) return 'expandedCharacter';
     return null;
   }, [
@@ -201,6 +227,7 @@ export function useWorkspaceSheetDismiss({
     personaModalOpen,
     resolvedEditingPrompt,
     resolvedEditingIntro,
+    editingLoreTarget,
     matchedActiveCardFull,
     sheetExpanded,
     hasActiveCharacter,
@@ -265,6 +292,20 @@ export function useWorkspaceSheetDismiss({
           discard: () => introEditorSheetRef.current?.discard?.(),
         };
       }
+      if (targetKind === 'loreEntry') {
+        const m = sheetDirtyMeta.loreEntry;
+        if (!m.isDirty) return null;
+        return {
+          kind: 'loreEntry',
+          subtitle: m.subtitle || 'Lorebook Entry',
+          itemName: m.itemName || 'Entry',
+          saveLabel: 'Save & Close',
+          canSave: Boolean(m.canSave),
+          cannotSaveReason: m.cannotSaveReason || '',
+          save: async () => (await loreEditorSheetRef.current?.save?.()) !== false,
+          discard: () => loreEditorSheetRef.current?.discard?.(),
+        };
+      }
       if (targetKind === 'expandedCharacter') {
         if (!isActiveCardDirty) return null;
         const canSaveCard = Boolean(
@@ -298,6 +339,7 @@ export function useWorkspaceSheetDismiss({
       personaSheetRef,
       promptEditorSheetRef,
       introEditorSheetRef,
+      loreEditorSheetRef,
     ],
   );
 
@@ -355,6 +397,11 @@ export function useWorkspaceSheetDismiss({
       }
       return;
     }
+    if (editingLoreTarget) {
+      setEditingLoreTarget(null);
+      scrollToChatBottom();
+      return;
+    }
     if (sheetExpanded) {
       setSheetExpanded(false);
       setRightTab('selected');
@@ -369,6 +416,8 @@ export function useWorkspaceSheetDismiss({
     setEditingPromptSelection,
     resolvedEditingIntro,
     setEditingIntroTarget,
+    editingLoreTarget,
+    setEditingLoreTarget,
     sheetExpanded,
     setSheetExpanded,
     setRightTab,
@@ -476,6 +525,7 @@ export function useWorkspaceSheetDismiss({
     handlePersonaDirtyChange,
     handlePromptDirtyChange,
     handleIntroDirtyChange,
+    handleLoreEntryDirtyChange,
     requestCloseActiveWorkspaceSheet,
     handleCancelWorkspaceGuard,
     handleDiscardWorkspaceGuard,

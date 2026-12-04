@@ -335,12 +335,11 @@ export function useMobileCompactChrome({
     );
   } else if (mobileTab === 'worldinfo') {
     activeScreenNode = (
-      <OverlayScrollArea
-        className="bb-mobile-scroll-wrap"
-        viewportClassName="bb-mobile-scroll"
-      >
-        <LeftTomeContent {...leftTomeSharedProps} leftTab="worldinfo" />
-      </OverlayScrollArea>
+      <div className="bb-mobile-pane bb-mobile-pane--settings">
+        <div className="bb-mobile-pane__fill">
+          <LeftTomeContent {...leftTomeSharedProps} leftTab="worldinfo" />
+        </div>
+      </div>
     );
   } else if (mobileTab === 'media') {
     activeScreenNode = (

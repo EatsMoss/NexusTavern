@@ -1,147 +1,201 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { WORLDS_DIR, resolveCharacterAuxWorlds } from './worldBindingsStore.js';
-import { resolveMacros } from './macroResolver.js';
+import { resolveMacros, estimateTokens } from './macroResolver.js';
+import {
+  WI_POSITION,
+  normalizeWorldScanSettings,
+} from '../../src/core/worlds/worldInfoModel.js';
+import {
+  parseWorldBookDocument,
+  resolveLoreEntryDisplayTitle,
+} from '../../src/core/worlds/worldInfoSerializer.js';
+import { runWorldInfoEngine } from '../../src/core/worlds/worldInfoEngine.js';
 
-function normalizeRawWorldEntries(rawBook, sourceName) {
-  if (!rawBook || typeof rawBook !== 'object') return [];
-  const rawList = Array.isArray(rawBook.entries)
-    ? rawBook.entries
-    : rawBook.entries && typeof rawBook.entries === 'object'
-      ? Object.values(rawBook.entries)
-      : [];
-
-  return rawList
-    .map((e, idx) => {
-      if (!e || typeof e !== 'object') return null;
-      if (Boolean(e.disable) || e.enabled === false) return null;
-
-      const keys = Array.isArray(e.key) ? e.key : Array.isArray(e.keys) ? e.keys : [];
-      const secondaryKeys = Array.isArray(e.keysecondary)
-        ? e.keysecondary
-        : Array.isArray(e.secondary_keys)
-          ? e.secondary_keys
-          : [];
-
-      const position = Number(e.position ?? e.extensions?.position ?? 0);
-      const depth = Number(e.depth ?? e.extensions?.depth ?? 4);
-      const roleNum = Number(e.role ?? e.extensions?.role ?? 0);
-      const role = roleNum === 1 ? 'user' : roleNum === 2 ? 'assistant' : 'system';
-
-      return {
-        uid: `${sourceName}:${e.uid ?? e.id ?? idx}`,
-        comment: String(e.comment || e.name || `Lore #${idx + 1}`).trim(),
-        content: String(e.content || '').trim(),
-        constant: Boolean(e.constant),
-        selective: e.selective !== undefined ? Boolean(e.selective) : secondaryKeys.length > 0,
-        keys: keys.map((k) => String(k || '').trim()).filter(Boolean),
-        secondaryKeys: secondaryKeys.map((k) => String(k || '').trim()).filter(Boolean),
-        order: Number(e.order ?? e.insertion_order ?? 100),
-        position,
-        depth: Number.isFinite(depth) ? depth : 4,
-        role,
-      };
-    })
-    .filter((item) => item && item.content.length > 0);
-}
-
-function loadWorldFileByName(worldName) {
+function loadParsedWorldBook(worldName, sourceTag = 'world') {
   const clean = String(worldName || '').trim().replace(/\.json$/i, '');
-  if (!clean) return [];
+  if (!clean) return null;
   const filePath = path.join(WORLDS_DIR, `${path.basename(clean)}.json`);
-  if (!fs.existsSync(filePath)) return [];
+  if (!fs.existsSync(filePath)) return null;
   try {
-    return normalizeRawWorldEntries(JSON.parse(fs.readFileSync(filePath, 'utf8')), clean);
+    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    const parsed = parseWorldBookDocument(raw);
+    return { name: clean, source: sourceTag, entries: parsed.entries };
   } catch {
-    return [];
+    return null;
   }
 }
 
-function matchesKeyword(haystackLower, rawKey) {
-  const k = String(rawKey || '').trim();
-  if (!k) return false;
-  const rxMatch = k.match(/^\/(.+)\/([gimsuy]*)$/);
-  if (rxMatch) {
-    try {
-      return new RegExp(rxMatch[1], rxMatch[2] || 'i').test(haystackLower);
-    } catch {
-      return false;
+export function collectActiveWorldBooksForContext({
+  card = null,
+  settings = {},
+  chatMetadata = {},
+  personaLorebook = '',
+} = {}) {
+  const books = [];
+  const loadedWorldNames = new Set();
+
+  const pushNamedWorld = (rawName, sourceTag) => {
+    const clean = String(rawName || '').trim().replace(/\.json$/i, '');
+    if (!clean || loadedWorldNames.has(clean.toLowerCase())) return;
+    const loaded = loadParsedWorldBook(clean, sourceTag);
+    if (loaded) {
+      loadedWorldNames.add(clean.toLowerCase());
+      books.push(loaded);
+    }
+  };
+
+  const primaryWorld = String(card?.extensions?.world || '').trim();
+  if (card?.character_book && !primaryWorld) {
+    const parsedEmbedded = parseWorldBookDocument(card.character_book);
+    if (parsedEmbedded.entries.length > 0) {
+      books.push({
+        name: String(card.character_book?.name || `${card.name || 'Character'} Book`).trim(),
+        source: 'embedded',
+        entries: parsedEmbedded.entries,
+      });
     }
   }
-  return haystackLower.includes(k.toLowerCase());
+
+  if (primaryWorld) pushNamedWorld(primaryWorld, 'character-primary');
+  for (const aux of resolveCharacterAuxWorlds(card?.avatar, card?.name, settings)) {
+    pushNamedWorld(aux, 'character-aux');
+  }
+
+  const chatWorld = String(chatMetadata?.world_info || chatMetadata?.world || '').trim();
+  if (chatWorld) pushNamedWorld(chatWorld, 'chat');
+  if (personaLorebook) pushNamedWorld(personaLorebook, 'persona');
+
+  const scanCfg = normalizeWorldScanSettings(settings);
+  for (const gw of scanCfg.globalSelect) {
+    pushNamedWorld(gw, 'global');
+  }
+
+  return { books, scanSettings: scanCfg };
 }
+
 
 export function scanWorldInfoForPrompt({
   card,
   settings,
   chatMetadata = {},
+  personaLorebook = '',
+  messages = [],
   recentMessagesText = '',
   wiFormat = '{0}',
   macroCtx = {},
+  generationType = 'normal',
+  maxContextTokens = 16384,
+  ignoreProbability = false,
 }) {
-  const collected = [];
-  const primaryWorld = String(card?.extensions?.world || '').trim();
-  if (card?.character_book && !primaryWorld) {
-    collected.push(...normalizeRawWorldEntries(card.character_book, 'Embedded Lore'));
-  }
-
-  const worldNames = new Set();
-  if (primaryWorld) worldNames.add(primaryWorld);
-  for (const aux of resolveCharacterAuxWorlds(card?.avatar, card?.name, settings)) {
-    worldNames.add(aux);
-  }
-  if (chatMetadata?.world) worldNames.add(String(chatMetadata.world).trim());
-  if (Array.isArray(settings?.world_info?.globalSelect)) {
-    for (const gw of settings.world_info.globalSelect) {
-      if (gw) worldNames.add(String(gw).trim());
-    }
-  }
-  for (const wName of worldNames) {
-    collected.push(...loadWorldFileByName(wName));
-  }
-
-  if (collected.length === 0) {
-    return { beforeText: '', afterText: '', depthEntries: [], activatedCount: 0 };
-  }
-
-  const haystack = String(recentMessagesText || '').toLowerCase();
-  const activated = collected.filter((entry) => {
-    if (entry.constant) return true;
-    if (entry.keys.length === 0) return false;
-    const hit = entry.keys.some((k) => matchesKeyword(haystack, k));
-    if (!hit) return false;
-    if (entry.selective && entry.secondaryKeys.length > 0) {
-      return entry.secondaryKeys.some((sk) => matchesKeyword(haystack, sk));
-    }
-    return true;
+  const { books, scanSettings } = collectActiveWorldBooksForContext({
+    card,
+    settings,
+    chatMetadata,
+    personaLorebook,
   });
 
-  activated.sort((a, b) => a.order - b.order);
+  if (books.length === 0) {
+    return {
+      beforeText: '',
+      afterText: '',
+      anTopText: '',
+      anBottomText: '',
+      emTopText: '',
+      emBottomText: '',
+      depthEntries: [],
+      activatedCount: 0,
+      totalTokens: 0,
+      activatedEntries: [],
+    };
+  }
+
+  const effectiveMessages =
+    Array.isArray(messages) && messages.length > 0
+      ? messages
+      : recentMessagesText
+        ? [String(recentMessagesText)]
+        : [];
+
+  const scanResult = runWorldInfoEngine({
+    books,
+    scanSettings,
+    messages: effectiveMessages,
+    extraContext: {
+      charName: macroCtx.charName || card?.name || '',
+      cardAvatar: card?.avatar || '',
+      cardTags: Array.isArray(card?.tags) ? card.tags : [],
+      personaDescription: macroCtx.personaDescription || '',
+      charDescription: macroCtx.charDescription || '',
+      scenario: macroCtx.charScenario || '',
+      creatorNotes: card?.creator_notes || '',
+      depthPrompt: card?.extensions?.depth_prompt?.prompt || '',
+    },
+    generationType,
+    maxContextTokens,
+    ignoreProbability,
+  });
 
   const beforeParts = [];
   const afterParts = [];
+  const anTopParts = [];
+  const anBottomParts = [];
+  const emTopParts = [];
+  const emBottomParts = [];
   const depthEntries = [];
+  const activatedEntries = [];
+  let totalResolvedTokens = 0;
 
-  for (const item of activated) {
-    const resolvedContent = resolveMacros(item.content, macroCtx).trim();
+  for (const item of scanResult.activated) {
+    const resolvedContent = resolveMacros(item.entry.content, macroCtx).trim();
     if (!resolvedContent) continue;
     const formatted =
       wiFormat && wiFormat.includes('{0}')
         ? resolveMacros(wiFormat.replace(/\{0\}/g, resolvedContent), macroCtx)
         : resolvedContent;
 
-    if (item.position === 4) {
+    const tok = estimateTokens(formatted);
+    totalResolvedTokens += tok;
+
+    const displayTitle = resolveLoreEntryDisplayTitle({
+      title: item.entry.comment,
+      keys: item.entry.key,
+      fallbackIndex: item.entry.uid,
+    }).text;
+
+    activatedEntries.push({
+      uid: item.entry.uid,
+      book: item.bookName,
+      source: item.bookSource,
+      title: displayTitle,
+      strategy: item.triggerReason,
+      matchedKey: item.matchedKey || '',
+      recursionStep: item.recursionStep || 0,
+      position: item.entry.position,
+      depth: item.entry.depth,
+      tokens: tok,
+    });
+
+    if (item.entry.position === WI_POSITION.AT_DEPTH) {
       depthEntries.push({
-        identifier: `wi_${item.uid}`,
-        name: `World Info: ${item.comment}`,
-        role: item.role,
+        identifier: `wi_${item.bookName}_${item.entry.uid}`,
+        name: `World Info: ${displayTitle}`,
+        role: item.roleString,
         content: formatted,
-        injection_depth: item.depth,
-        injection_order: item.order,
+        injection_depth: item.entry.depth,
+        injection_order: item.entry.order,
         source: 'worldInfoDepth',
       });
-    } else if (item.position === 0) {
+    } else if (item.entry.position === WI_POSITION.BEFORE_CHAR) {
       beforeParts.push(formatted);
+    } else if (item.entry.position === WI_POSITION.AN_TOP) {
+      anTopParts.push(formatted);
+    } else if (item.entry.position === WI_POSITION.AN_BOTTOM) {
+      anBottomParts.push(formatted);
+    } else if (item.entry.position === WI_POSITION.EM_TOP) {
+      emTopParts.push(formatted);
+    } else if (item.entry.position === WI_POSITION.EM_BOTTOM) {
+      emBottomParts.push(formatted);
     } else {
       afterParts.push(formatted);
     }
@@ -150,7 +204,13 @@ export function scanWorldInfoForPrompt({
   return {
     beforeText: beforeParts.join('\n\n'),
     afterText: afterParts.join('\n\n'),
+    anTopText: anTopParts.join('\n\n'),
+    anBottomText: anBottomParts.join('\n\n'),
+    emTopText: emTopParts.join('\n\n'),
+    emBottomText: emBottomParts.join('\n\n'),
     depthEntries,
-    activatedCount: activated.length,
+    activatedCount: activatedEntries.length,
+    totalTokens: totalResolvedTokens,
+    activatedEntries,
   };
 }

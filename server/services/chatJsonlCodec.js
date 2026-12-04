@@ -530,6 +530,10 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
   const tokenUsage = activeSwipeInfo
     ? activeSwipeInfo.extra?.token_usage || (activeSwipeId === 0 ? rawMsg.extra?.token_usage || null : null)
     : rawMsg.extra?.token_usage || null;
+  const worldInfoInfo = activeSwipeInfo
+    ? activeSwipeInfo.extra?.world_info_activated ||
+      (activeSwipeId === 0 ? rawMsg.extra?.world_info_activated || null : null)
+    : rawMsg.extra?.world_info_activated || null;
 
   const rawForceAvatar = rawMsg.force_avatar || null;
   let userAvatarUrl = null;
@@ -568,14 +572,16 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
     attachments,
     fallbackInfo,
     tokenUsage,
+    worldInfoInfo,
     extra:
-      apiName || modelName || durationMs || fallbackInfo || tokenUsage
+      apiName || modelName || durationMs || fallbackInfo || tokenUsage || worldInfoInfo
         ? {
             api: apiName,
             model: modelName,
             time_spent: durationMs,
             ...(fallbackInfo ? { fallback_info: fallbackInfo } : {}),
             ...(tokenUsage ? { token_usage: tokenUsage } : {}),
+            ...(worldInfoInfo ? { world_info_activated: worldInfoInfo } : {}),
           }
         : null,
   };

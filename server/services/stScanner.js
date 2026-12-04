@@ -530,6 +530,10 @@ export async function scanStDirectory(rawInputPath, requestedProfile = '') {
   const rawRegex = Array.isArray(sourceSettings?.extension_settings?.regex)
     ? sourceSettings.extension_settings.regex.filter((r) => r && typeof r === 'object')
     : [];
+  const worldFiles = listFlatFiles(
+    path.join(sourceProfileDir, 'worlds'),
+    new Set(['.json']),
+  );
 
   const chatJsonlEntries = collectRecursiveFiles(
     path.join(sourceProfileDir, 'chats'),
@@ -578,6 +582,9 @@ export async function scanStDirectory(rawInputPath, requestedProfile = '') {
         total: uniquePersonaKeys.size,
         avatars: personaAvatarFiles.length,
         configured: Object.keys(personasMap).length,
+      },
+      worlds: {
+        total: worldFiles.length,
       },
       regex: {
         total: rawRegex.length,

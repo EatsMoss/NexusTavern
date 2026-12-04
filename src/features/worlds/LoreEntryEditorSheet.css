@@ -1,0 +1,164 @@
+/* ==========================================================================
+   NEXUSTAVERN — LORE ENTRY EDITOR SHEET (Central Workspace M3 Sheet)
+   ========================================================================== */
+
+.bb-lore-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  height: 100%;
+  flex: 1 1 auto;
+}
+
+.bb-lore-sheet__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 12px 14px;
+  border-radius: var(--md-sys-shape-corner-sm, 11px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+}
+
+.bb-lore-sheet__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--md-sys-shape-corner-md, 14px);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  flex-shrink: 0;
+}
+
+.bb-lore-sheet__head-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bb-lore-sheet__submeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  color: var(--md-sys-color-on-surface-muted);
+}
+
+.bb-lore-sheet__head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bb-lore-sheet__scroll-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.bb-lore-sheet__scroll {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.bb-lore-sheet.has-dirty-bar .bb-lore-sheet__scroll {
+  padding-bottom: 72px;
+}
+
+.bb-lore-sheet__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--md-sys-shape-corner-sm, 11px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+}
+
+.bb-lore-sheet__mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bb-lore-sheet__secondary-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+}
+
+.bb-lore-sheet__secondary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bb-lore-sheet__placement-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) 110px;
+  gap: 10px;
+  align-items: end;
+}
+
+.bb-lore-sheet__placement-grid.is-depth {
+  grid-template-columns: minmax(150px, 1.3fr) minmax(110px, 1fr) 88px 88px;
+}
+
+.bb-lore-sheet__editor-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 260px;
+  flex: 1 0 auto;
+}
+
+.bb-lore-adv {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 2px 2px;
+}
+
+.bb-lore-adv__grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bb-lore-adv__grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bb-lore-adv__switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding-top: 4px;
+}
+
+@media (max-width: 767px) {
+  .bb-lore-sheet__placement-grid,
+  .bb-lore-sheet__placement-grid.is-depth,
+  .bb-lore-adv__grid-2,
+  .bb-lore-adv__grid-3 {
+    grid-template-columns: 1fr;
+  }
+}

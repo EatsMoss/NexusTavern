@@ -114,6 +114,23 @@ export {
 export { TimelineMinimap } from './molecules/TimelineMinimap/TimelineMinimap.jsx';
 export { FloatingPortraitCard } from './molecules/FloatingPortraitCard/FloatingPortraitCard.jsx';
 export { RegexPatternInput } from './molecules/RegexPatternInput/RegexPatternInput.jsx';
+export { KeywordChipInput } from './molecules/KeywordChipInput/KeywordChipInput.jsx';
+export {
+  inspectKeywordToken,
+  splitKeywordInputTokens,
+  mergeUniqueKeywords,
+  shouldCommitDraftOnComma,
+} from './molecules/KeywordChipInput/keywordChipMath.js';
+export { LoreEntryRow } from './molecules/LoreEntryRow/LoreEntryRow.jsx';
+export { resolveLoreEntryDisplayTitle } from './molecules/LoreEntryRow/loreEntryRowMath.js';
+export {
+  LorebookRow,
+  LorebookCoverPlaceholder,
+} from './molecules/LorebookCard/LorebookCard.jsx';
+export {
+  CollapsibleTreeGroup,
+  CollapsibleTreeEmptySlot,
+} from './molecules/CollapsibleTreeGroup/CollapsibleTreeGroup.jsx';
 export { YamlCodeField } from './molecules/YamlCodeField/YamlCodeField.jsx';
 export { ColorField } from './molecules/ColorField/ColorField.jsx';
 export { PaletteStrip } from './molecules/PaletteStrip/PaletteStrip.jsx';

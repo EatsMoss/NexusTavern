@@ -55,6 +55,10 @@ import {
   AmbientStageLights,
   StageBackdrop,
   RegexPatternInput,
+  KeywordChipInput,
+  LoreEntryRow,
+  LorebookRow,
+  CollapsibleTreeGroup,
   YamlCodeField,
   EmojiPicker,
   AttachmentTray,
@@ -126,6 +130,47 @@ export function AtomsMoleculesShowcase() {
   const [favPinned, setFavPinned] = useState(true);
   const [demoCornerBox, setDemoCornerBox] = useState({ width: 224, height: 112 });
   const [demoFloatingPortraitOpen, setDemoFloatingPortraitOpen] = useState(false);
+  const [demoLoreKeywords, setDemoLoreKeywords] = useState([
+    'observatory',
+    'astral compass',
+    '/\\bspire\\s+\\d{1,2}\\b/i',
+  ]);
+  const [demoEditingLoreId, setDemoEditingLoreId] = useState('le-1');
+  const [demoLoreEntries, setDemoLoreEntries] = useState([
+    {
+      id: 'le-1',
+      title: 'The Resonant Spire',
+      strategy: 'keyword',
+      enabled: true,
+      keys: ['observatory', 'spire', '/\\bward(s)?\\b/i', 'brass astrolabe'],
+      secondaryCount: 1,
+      secondaryLogicLabel: 'AND',
+      placementLabel: 'Before Char',
+      tokens: 142,
+      matchInfo: { matchedKey: 'observatory', recursionStep: 0 },
+    },
+    {
+      id: 'le-2',
+      title: 'World Laws & Calendar',
+      strategy: 'constant',
+      enabled: true,
+      keys: [],
+      placementLabel: '@D4 · sys',
+      tokens: 96,
+      advancedBadge: 'Sticky 3',
+      matchInfo: null,
+    },
+    {
+      id: 'le-3',
+      title: '',
+      strategy: 'keyword',
+      enabled: false,
+      keys: ['crimson seal', 'vault'],
+      placementLabel: 'After Char',
+      tokens: 68,
+      matchInfo: null,
+    },
+  ]);
   const [demoSelectedBgTile, setDemoSelectedBgTile] = useState('tavern');
   const [demoBgGradient, setDemoBgGradient] = useState(() => ({
     ...DEFAULT_BACKDROP_GRADIENT,
@@ -942,6 +987,51 @@ export function AtomsMoleculesShowcase() {
                 description="Clear search or reset active tag filters."
                 actions={<Button variant="b2" size="sm" icon="close">Reset</Button>}
               />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--bb-space-2)' }}>
+            <span className="bb-t3-heading">
+              LorebookRow (1:1 Cover + Bound AvatarStack + Link) &amp; CollapsibleTreeGroup (PromptManager L1 / L2)
+            </span>
+            <div style={{ maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <CollapsibleTreeGroup
+                variant="section"
+                level={1}
+                draggable
+                icon="bookmark"
+                title="Chapter I · Dramatis Personae"
+                count={3}
+                metaLabel="~3.4k tok"
+                open
+                enabled
+                onToggleEnabled={() => {}}
+              >
+                <CollapsibleTreeGroup
+                  variant="folder"
+                  level={2}
+                  draggable
+                  icon="folder"
+                  title="Main Heroes"
+                  count={1}
+                  open
+                >
+                  <LorebookRow
+                    draggable
+                    book={{
+                      name: 'Eldoria Codex',
+                      entriesCount: 24,
+                      totalTokens: 3420,
+                      isGlobal: true,
+                    }}
+                    linkedCharacters={demoBindCharacters}
+                    activeCharacter={demoBindCharacters[0]}
+                    onToggleBindActiveCharacter={() => {}}
+                    onToggleGlobal={() => {}}
+                    kebabItems={[{ id: 'open', label: 'Open Entries', icon: 'bookOpen' }]}
+                  />
+                </CollapsibleTreeGroup>
+              </CollapsibleTreeGroup>
             </div>
           </div>
         </div>
@@ -2515,6 +2605,86 @@ export function AtomsMoleculesShowcase() {
               src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='900' viewBox='0 0 600 900'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%232b3354'/><stop offset='55%' stop-color='%236575b3'/><stop offset='100%' stop-color='%231a1a24'/></linearGradient></defs><rect width='600' height='900' fill='url(%23g)'/><circle cx='300' cy='315' r='124' fill='rgba(255,255,255,0.16)'/><text x='300' y='780' fill='rgba(255,255,255,0.9)' font-family='serif' font-size='36' text-anchor='middle'>Nexus High</text></svg>"
             />
           </SettingsGroup>
+        </div>
+      </FolderCard>
+
+      <FolderCard
+        title="Lorebook & Trigger Primitives (KeywordChipInput + LoreEntryRow)"
+        subtitle="M3 progressive-disclosure molecules for World Info keyword authoring and clean 2-line entry lists"
+        icon="bookAtlas"
+        defaultOpen
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 520 }}>
+          <KeywordChipInput
+            label="Trigger Keywords & Regex"
+            hint="Press Enter or comma to add chips; /pattern/flags automatically validates as Regex."
+            values={demoLoreKeywords}
+            onChange={setDemoLoreKeywords}
+          />
+
+          <SortableStack
+            items={demoLoreEntries}
+            getKey={(item) => item.id}
+            dragHandleSelector=".bb-lore-row__grip"
+            onReorder={(fromIdx, toIdx) =>
+              setDemoLoreEntries((prev) => {
+                const next = [...prev];
+                const [moved] = next.splice(fromIdx, 1);
+                next.splice(toIdx, 0, moved);
+                return next;
+              })
+            }
+            renderItem={(entry, idx, { isGhost }) => (
+              <LoreEntryRow
+                title={entry.title}
+                fallbackIndex={idx}
+                strategy={entry.strategy}
+                enabled={entry.enabled}
+                keys={entry.keys}
+                secondaryCount={entry.secondaryCount}
+                secondaryLogicLabel={entry.secondaryLogicLabel}
+                placementLabel={entry.placementLabel}
+                tokens={entry.tokens}
+                advancedBadge={entry.advancedBadge}
+                matchInfo={entry.matchInfo}
+                editing={demoEditingLoreId === entry.id}
+                draggable={demoLoreEntries.length > 1}
+                isGhost={isGhost}
+                onClick={() => setDemoEditingLoreId(entry.id)}
+                onToggleEnabled={(val) =>
+                  setDemoLoreEntries((prev) =>
+                    prev.map((it) => (it.id === entry.id ? { ...it, enabled: val } : it)),
+                  )
+                }
+                kebabItems={[
+                  {
+                    id: 'dup',
+                    label: 'Duplicate Entry',
+                    icon: 'copy',
+                    onSelect: () =>
+                      setDemoLoreEntries((prev) => [
+                        ...prev,
+                        {
+                          ...entry,
+                          id: `le-${Date.now()}`,
+                          title: entry.title ? `${entry.title} (Copy)` : '',
+                        },
+                      ]),
+                  },
+                  {
+                    id: 'del',
+                    label: 'Delete Entry',
+                    icon: 'trash',
+                    danger: true,
+                    onSelect: () =>
+                      setDemoLoreEntries((prev) =>
+                        prev.length > 1 ? prev.filter((it) => it.id !== entry.id) : prev,
+                      ),
+                  },
+                ]}
+              />
+            )}
+          />
         </div>
       </FolderCard>
 

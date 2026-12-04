@@ -1232,9 +1232,49 @@ function extractCardSummaryCore(card) {
     greetingsCount,
     hasLorebook: loreEntriesCount > 0,
     loreEntriesCount,
+    primaryWorld: String(card.extensions?.world || '').trim(),
     fileSize: card.fileSize,
     lastModified: card.lastModified,
   };
+}
+
+/**
+ * Returns lightweight `{ avatar, name, primaryWorld }` records for all character cards,
+ * reading from `cardSummaryIndexCache` in memory whenever available.
+ */
+export function listCharacterWorldRefsSync() {
+  ensurePersistentIndexLoadedSync();
+  if (!fs.existsSync(CHARACTERS_DIR)) return [];
+  const entries = fs
+    .readdirSync(CHARACTERS_DIR, { withFileTypes: true })
+    .filter((e) => e.isFile() && /\.(png|json)$/i.test(e.name));
+
+  const out = [];
+  for (const entry of entries) {
+    const safeName = entry.name;
+    const cached = cardSummaryIndexCache.get(safeName);
+    if (cached?.core && cached.core.primaryWorld !== undefined) {
+      out.push({
+        avatar: safeName,
+        name: cached.core.name || safeName.replace(/\.(png|json)$/i, ''),
+        primaryWorld: cached.core.primaryWorld || '',
+      });
+      continue;
+    }
+    try {
+      const card = loadCharacterCardByFilename(safeName);
+      if (card) {
+        out.push({
+          avatar: card.avatar || safeName,
+          name: card.name || safeName.replace(/\.(png|json)$/i, ''),
+          primaryWorld: String(card.extensions?.world || '').trim(),
+        });
+      }
+    } catch {
+      // ignore unreadable card file
+    }
+  }
+  return out;
 }
 
 /**
@@ -2285,6 +2325,7 @@ export async function listPersonas() {
       name: displayName,
       description: String(meta.description || ''),
       title: String(meta.title || ''),
+      lorebook: String(meta.lorebook || ''),
       connections: Array.isArray(meta.connections) ? meta.connections : [],
       isActive: avatar === activeAvatar,
       existsOnDisk: exists,
@@ -2419,6 +2460,7 @@ export async function duplicatePersona(avatarFilename) {
     name: `${sourceName} (Copy)`,
     title: String(sourceMeta.title || ''),
     description: String(sourceMeta.description || ''),
+    lorebook: String(sourceMeta.lorebook || ''),
     connections: [],
     setAsActive: false,
   });
@@ -2504,6 +2546,10 @@ export async function savePersona(avatarFilename, updates = {}) {
         : Array.isArray(prevMeta.connections)
           ? prevMeta.connections
           : [],
+      lorebook:
+        updates.lorebook !== undefined
+          ? String(updates.lorebook || '').trim()
+          : String(prevMeta.lorebook || '').trim(),
     };
 
     if (updates.setAsActive) {

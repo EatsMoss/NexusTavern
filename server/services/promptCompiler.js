@@ -113,6 +113,7 @@ function resolveActivePersonaContext(
     avatar: avatarKey,
     userName: String(userName).trim() || 'User',
     description: String(meta.description || '').trim(),
+    lorebook: String(meta.lorebook || '').trim(),
     role: normalizePromptRole(meta.role, 'system'),
   };
 }
@@ -609,19 +610,18 @@ export function compileChatPrompt({
     newExampleChatPrompt: oaiData.new_example_chat_prompt ?? '[Example Chat]',
   };
 
-  // 5. Scan World Info against recent 12 messages
-  const scanWindowText = normalizedHistoryAll
-    .slice(-12)
-    .map((m) => m.rawContent)
-    .join('\n');
-
+  // 5. Scan World Info across active Lorebooks (Embedded / Character / Chat / Persona / Global)
+  const effectiveGenerationType = generationType || (continueMode ? 'continue' : 'normal');
   const worldInfo = scanWorldInfoForPrompt({
     card,
     settings,
     chatMetadata: chatHeader?.chat_metadata || {},
-    recentMessagesText: scanWindowText,
+    personaLorebook: persona.lorebook || '',
+    messages: normalizedHistoryAll,
     wiFormat: String(oaiData.wi_format ?? '{0}'),
     macroCtx,
+    generationType: effectiveGenerationType,
+    maxContextTokens: tokenBudget,
   });
 
   // Resolve active Regex stack (Global + Preset + Card) for Prompt-stage transformations
@@ -632,22 +632,22 @@ export function compileChatPrompt({
   });
 
   if (activeRegexScripts.length > 0) {
-    if (worldInfo.beforeText) {
-      worldInfo.beforeText = applyRegexPipeline(worldInfo.beforeText, activeRegexScripts, {
-        placement: REGEX_PLACEMENT.WORLD_INFO,
-        isPrompt: true,
-        charName,
-        userName,
-      }).trim();
-    }
-    if (worldInfo.afterText) {
-      worldInfo.afterText = applyRegexPipeline(worldInfo.afterText, activeRegexScripts, {
-        placement: REGEX_PLACEMENT.WORLD_INFO,
-        isPrompt: true,
-        charName,
-        userName,
-      }).trim();
-    }
+    const transformWiField = (fieldKey) => {
+      if (worldInfo[fieldKey]) {
+        worldInfo[fieldKey] = applyRegexPipeline(worldInfo[fieldKey], activeRegexScripts, {
+          placement: REGEX_PLACEMENT.WORLD_INFO,
+          isPrompt: true,
+          charName,
+          userName,
+        }).trim();
+      }
+    };
+    transformWiField('beforeText');
+    transformWiField('afterText');
+    transformWiField('anTopText');
+    transformWiField('anBottomText');
+    transformWiField('emTopText');
+    transformWiField('emBottomText');
     for (const dEntry of worldInfo.depthEntries) {
       if (dEntry && dEntry.content) {
         dEntry.content = applyRegexPipeline(dEntry.content, activeRegexScripts, {
@@ -683,7 +683,6 @@ export function compileChatPrompt({
   }
 
   // 7. Walk Prompt Manager `orderedPrompts` into pre-history, post-history & @Depth segments
-  const effectiveGenerationType = generationType || (continueMode ? 'continue' : 'normal');
   const effectiveOrderedPrompts = resolveEffectiveOrderedPrompts(orderedPrompts, {
     generationType: effectiveGenerationType,
     activeModelContext,
@@ -790,11 +789,30 @@ export function compileChatPrompt({
         });
       } else if (
         id === 'dialogueExamples' &&
-        card.mes_example &&
-        aiCfg.exampleMessagesBehavior !== 'strip'
+        (worldInfo.emTopText ||
+          (card.mes_example && aiCfg.exampleMessagesBehavior !== 'strip') ||
+          worldInfo.emBottomText)
       ) {
-        for (const ex of parseMesExampleBlocks(card.mes_example, macroCtx)) {
-          pushEntry(bucket, { ...ex, source: 'dialogueExamples' });
+        if (worldInfo.emTopText) {
+          pushEntry(bucket, {
+            role: itemRole,
+            content: worldInfo.emTopText,
+            label: 'World Info (Before Examples)',
+            source: 'worldInfoBeforeExamples',
+          });
+        }
+        if (card.mes_example && aiCfg.exampleMessagesBehavior !== 'strip') {
+          for (const ex of parseMesExampleBlocks(card.mes_example, macroCtx)) {
+            pushEntry(bucket, { ...ex, source: 'dialogueExamples' });
+          }
+        }
+        if (worldInfo.emBottomText) {
+          pushEntry(bucket, {
+            role: itemRole,
+            content: worldInfo.emBottomText,
+            label: 'World Info (After Examples)',
+            source: 'worldInfoAfterExamples',
+          });
         }
       }
       continue;
@@ -821,6 +839,50 @@ export function compileChatPrompt({
       label: p.name || id,
       source: Number(p.injection_position) === 1 ? 'promptManagerDepth' : id,
     });
+  }
+
+  // 7.4. Author's Note + Before/After Author's Note World Info positions (ST `position 2 & 3`)
+  const chatMeta = chatHeader?.chat_metadata || {};
+  const rawAnPrompt = resolveMacros(String(chatMeta.note_prompt || ''), macroCtx).trim();
+  const anInterval = Math.max(0, Number(chatMeta.note_interval ?? 1));
+  const shouldIncludeAn =
+    Boolean(rawAnPrompt) && anInterval > 0 && normalizedHistoryAll.length % anInterval === 0;
+  const anCombinedParts = [
+    worldInfo.anTopText || '',
+    shouldIncludeAn ? rawAnPrompt : '',
+    worldInfo.anBottomText || '',
+  ].filter(Boolean);
+  if (anCombinedParts.length > 0) {
+    const anPos = Number(chatMeta.note_position ?? 1);
+    const anDepth = Math.max(0, Number(chatMeta.note_depth ?? 4));
+    const anRoleNum = Number(chatMeta.note_role ?? 0);
+    const anRole = anRoleNum === 1 ? 'user' : anRoleNum === 2 ? 'assistant' : 'system';
+    const anText = anCombinedParts.join('\n\n');
+    if (anPos === 1) {
+      depthInjections.push({
+        identifier: 'authorsNoteDepth',
+        name: "Author's Note & World Info",
+        role: anRole,
+        content: anText,
+        injection_depth: anDepth,
+        injection_order: 110,
+        source: 'authorsNote',
+      });
+    } else if (anPos === 2) {
+      pushEntry(preHistoryMessages, {
+        role: anRole,
+        content: anText,
+        label: "Author's Note & World Info",
+        source: 'authorsNote',
+      });
+    } else {
+      pushEntry(postHistoryMessages, {
+        role: anRole,
+        content: anText,
+        label: "Author's Note & World Info",
+        source: 'authorsNote',
+      });
+    }
   }
 
   // 7.5. Inject native Message Recap prompts (Opening Rules & Closing Reminder)
@@ -1213,7 +1275,16 @@ export function compileChatPrompt({
       recapEnabled: Boolean(recapConfig.enabled),
       depthInjectionsCount: sortedDepth.length,
       worldInfoActivated: worldInfo.activatedCount,
+      worldInfoTokens: worldInfo.totalTokens || 0,
     },
+    worldInfoInfo:
+      worldInfo.activatedCount > 0
+        ? {
+            count: worldInfo.activatedCount,
+            tokens: worldInfo.totalTokens || 0,
+            entries: worldInfo.activatedEntries || [],
+          }
+        : null,
     messages: compiledMessages,
   };
 }

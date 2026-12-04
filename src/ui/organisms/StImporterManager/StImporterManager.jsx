@@ -41,6 +41,12 @@ export const ST_IMPORT_CATEGORIES = [
     defaultHint: 'User avatars, descriptions & character bindings',
   },
   {
+    id: 'worlds',
+    label: 'Lorebooks',
+    icon: 'bookAtlas',
+    defaultHint: 'World Info .json books, global triggers & character bindings (worlds/)',
+  },
+  {
     id: 'regex',
     label: 'Regex',
     icon: 'regex',
@@ -101,6 +107,9 @@ function buildCategorySubtitle(catId, counts, defaultHint) {
   if (catId === 'personas') {
     return `${formatNum(entry.total)} personas (${formatNum(entry.avatars)} image avatars)`;
   }
+  if (catId === 'worlds') {
+    return `${formatNum(entry.total)} lorebook${entry.total === 1 ? '' : 's'} in worlds/`;
+  }
   if (catId === 'regex') {
     return `${formatNum(entry.total)} global script${entry.total === 1 ? '' : 's'} in settings.json`;
   }
@@ -138,6 +147,7 @@ export function StImporterManager({
     presets: true,
     characters: true,
     personas: true,
+    worlds: true,
     regex: true,
     chats: true,
   },

@@ -494,6 +494,9 @@ const ICON_PATHS = {
   cornerDownLeft: (
     <path d="M19 7v4H5.83l3.58-3.59L8 6l-6 6 6 6 1.41-1.41L5.83 13H21V7h-2z" />
   ),
+  bookmark: (
+    <path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z" />
+  ),
 };
 
 export function Icon({ name, size = 18, className = '', style }) {
