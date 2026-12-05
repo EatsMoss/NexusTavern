@@ -1056,6 +1056,7 @@ export function AppShell({
         />
       }
       leftTab={leftTab}
+      leftPanelFrameless={leftTab === 'characters' && Boolean(characterWs.gallery?.splitView) && layoutMode !== 'compact'}
       onChangeLeftTab={setLeftTab}
       leftScrollDisabled={
         leftTab === 'characters' ||

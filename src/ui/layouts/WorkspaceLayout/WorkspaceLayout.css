@@ -130,6 +130,18 @@
   opacity: var(--bb-screen-dim-opacity, 0);
 }
 
+.bb-tome.bb-tome--frameless,
+[data-tome-blur='true'] .bb-tome.bb-tome--frameless {
+  background: transparent;
+  padding: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.bb-tome--frameless .bb-tome__body {
+  padding-top: 0;
+}
+
 /* --- 1. Center Column (Always Centered in Viewport Regardless of Side Tomes) --- */
 .bb-center-column {
   position: relative;

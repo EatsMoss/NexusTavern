@@ -345,11 +345,6 @@ body.bb-char-dragging .bb-pinned-slot {
     0 0 0 2px var(--bb-accent-color);
 }
 
-/* Global cursor while dragging a tile or resizing the splitter */
-body.bb-char-resizing {
-  cursor: row-resize;
-  user-select: none;
-}
 
 body.bb-char-dragging,
 body.bb-char-dragging * {

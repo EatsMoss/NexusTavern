@@ -28,6 +28,7 @@ export function WorkspaceLayout({
   onChangeLeftTab,
   leftScrollDisabled = false,
   leftContent = null,
+  leftPanelFrameless = false,
   navigationRail = null,
   rightOpen = false,
   rightWidth = 550,
@@ -102,6 +103,7 @@ export function WorkspaceLayout({
           className={[
             'bb-tome',
             'bb-tome--left',
+            leftPanelFrameless ? 'bb-tome--frameless' : '',
             isModalDrawer ? 'bb-tome--modal-drawer' : '',
             showIdleFade ? 'bb-tome--idle-fade' : '',
           ]

@@ -142,7 +142,44 @@ body.bb-panel-resize-dragging .bb-tome-curtain * {
 }
 
 @media (max-width: 900px) {
-  .bb-tome-curtain {
+  .bb-tome-curtain:not(.bb-tome-curtain--horizontal) {
     display: none;
   }
+}
+
+.bb-tome-curtain.bb-tome-curtain--horizontal {
+  position: relative;
+  inset: auto;
+  flex: 0 0 var(--bb-workspace-panel-gap);
+  width: 100%;
+  height: var(--bb-workspace-panel-gap);
+  cursor: row-resize;
+}
+
+.bb-tome-curtain--horizontal.bb-tome-curtain--gutter.bb-tome-curtain--right,
+.bb-tome-curtain--horizontal.bb-tome-curtain--gutter.bb-tome-curtain--left {
+  inset: auto;
+}
+
+.bb-tome-curtain--horizontal::before {
+  width: 64px;
+  height: 3px;
+  opacity: 0;
+}
+
+.bb-tome-curtain--horizontal:hover::before,
+.bb-tome-curtain--horizontal.is-active::before,
+.bb-tome-curtain--horizontal:focus-visible::before {
+  width: 110px;
+  height: 3px;
+  opacity: 1;
+}
+
+.bb-tome-curtain:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+body.bb-panel-resize-dragging--horizontal {
+  cursor: row-resize !important;
 }

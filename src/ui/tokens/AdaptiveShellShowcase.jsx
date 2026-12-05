@@ -14,6 +14,7 @@ import {
   NavigationDrawer,
   NavigationRail,
   WorkspacePanel,
+  TomeResizeCurtain,
   MobileTopAppBar,
 } from '@ui/index.js';
 
@@ -57,6 +58,7 @@ export function AdaptiveShellShowcase() {
   const [cardSize, setCardSize] = useState(144);
   const [splitPinned, setSplitPinned] = useState(false);
   const [frameOpacity, setFrameOpacity] = useState(100);
+  const [splitHeight, setSplitHeight] = useState(160);
   const [demoTagState, setDemoTagState] = useState({ t1: 'and', t3: 'not' });
 
   const activeBranch = DEMO_BRANCHES.find((b) => b.id === activeBranchId) || DEMO_BRANCHES[0];
@@ -87,6 +89,21 @@ export function AdaptiveShellShowcase() {
               {label}
             </WorkspacePanel>
           ))}
+        </div>
+        <div style={{ position: 'relative', isolation: 'isolate', display: 'flex', flexDirection: 'column', height: 360 }}>
+          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'var(--bb-workspace-frame-bg)', opacity: frameOpacity / 100, zIndex: -1 }} />
+          <WorkspacePanel style={{ flex: '0 0 auto', height: splitHeight, padding: 16 }}>Pinned window</WorkspacePanel>
+          <TomeResizeCurtain
+            orientation="horizontal"
+            placement="gutter"
+            label="Pinned window"
+            width={splitHeight}
+            minWidth={80}
+            maxWidth={272}
+            defaultWidth={160}
+            onChangeWidth={setSplitHeight}
+          />
+          <WorkspacePanel style={{ flex: 1, padding: 16 }}>All window · Drag, click to enter height, double-click to reset</WorkspacePanel>
         </div>
         <div style={{ display: 'flex', height: 480 }}>
           <NavigationRail

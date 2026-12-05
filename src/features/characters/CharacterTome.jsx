@@ -21,7 +21,8 @@ import {
   CharacterCardTile,
   FolderTile,
   MultiSelectBar,
-  Tooltip,
+  WorkspacePanel,
+  TomeResizeCurtain,
 } from '@ui/index.js';
 import { PinnedSection } from './PinnedSection.jsx';
 import { FolderPopover } from './FolderPopover.jsx';
@@ -535,7 +536,7 @@ export function CharacterTome({
   const pinnedEntriesCount = pinnedLayout?.resolvedEntries?.length || 0;
   const splitRecomputeKey = `${isSplitMode}:${pinnedEntriesCount}:${colsCount}:${gallery.cardSize}:${gallery.entityFilter}:${gallery.activeChipIds?.length || 0}`;
 
-  const { layout, handleSplitterPointerDown, stepSplit, resetSplit } = usePinnedSplit({
+  const { layout, setPinnedHeight, startResize, finishResize, resetSplit } = usePinnedSplit({
     enabled: isSplitMode,
     rootRef,
     pinnedRef,
@@ -1163,6 +1164,7 @@ export function CharacterTome({
       ref={tomeRef}
       className={[
         'bb-char-tome',
+        isSplitMode ? 'bb-char-tome--split-windows' : '',
         multiSelectActive ? 'is-multi-select-active' : '',
         isDraggingFiles ? 'is-dropping-files' : '',
       ]
@@ -1406,46 +1408,31 @@ export function CharacterTome({
       <div className={isSplitMode ? 'bb-char-tome__split' : 'bb-char-tome__stage'} ref={rootRef}>
         {isSplitMode && (
           <>
-            <section
+            <WorkspacePanel
               className="bb-char-tome__pinned"
               ref={pinnedRef}
               style={{ height: layout.pinnedH, minHeight: layout.minPinnedH }}
             >
               {pinnedSectionNode}
-            </section>
+            </WorkspacePanel>
 
-            <Tooltip content="Drag or use ↑ / ↓ keys to resize Starred (double-click or Home to reset)">
-              <div
-                className="bb-char-splitter"
-                role="separator"
-                tabIndex={0}
-                aria-orientation="horizontal"
-                aria-label="Resize Starred section"
-                aria-valuemin={Math.round(layout.minPinnedH || 0)}
-                aria-valuemax={Math.round(layout.maxPinnedH || 0)}
-                aria-valuenow={Math.round(layout.pinnedH || 0)}
-                onPointerDown={handleSplitterPointerDown}
-                onDoubleClick={resetSplit}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    stepSplit(-24);
-                  } else if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    stepSplit(24);
-                  } else if (e.key === 'Home') {
-                    e.preventDefault();
-                    resetSplit();
-                  }
-                }}
-              >
-                <span className="bb-char-splitter-grip" />
-              </div>
-            </Tooltip>
+            <TomeResizeCurtain
+              orientation="horizontal"
+              placement="gutter"
+              label="Starred section"
+              width={layout.pinnedH}
+              minWidth={layout.minPinnedH}
+              maxWidth={layout.maxPinnedH}
+              onChangeWidth={setPinnedHeight}
+              onResizeStart={startResize}
+              onResizeEnd={finishResize}
+              onReset={resetSplit}
+            />
           </>
         )}
 
-        <div
+        <WorkspacePanel
+          rounded={isSplitMode}
           className="bb-char-tome__all-wrap"
           ref={allWrapRef}
           style={isSplitMode ? { minHeight: layout.minAllH } : undefined}
@@ -1516,7 +1503,7 @@ export function CharacterTome({
               kebabItemsFor={kebabItemsFor}
               dragState={dragState}
             />
-          </div>
+          </WorkspacePanel>
 
           {/* Floating M3 Contextual Action Bar at the bottom of the Left Tome */}
           <MultiSelectBar
