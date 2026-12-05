@@ -451,7 +451,7 @@ export function decorateTextNodesInHtml(html = '') {
     if (!node.data) continue;
     const parent = node.parentElement;
     // Never touch code / pre / style / script / textarea content.
-    if (parent && parent.closest('code, pre, script, style, custom-style, textarea')) {
+    if (parent && parent.closest('code, pre, script, style, custom-style, textarea, svg')) {
       continue;
     }
     // Skip whitespace-only text nodes directly inside table/list containers.
@@ -510,6 +510,18 @@ const KNOWN_HTML_TAGS = new Set([
   'strong', 'style', 'sub', 'summary', 'sup', 'svg',
   'table', 'tbody', 'td', 'textarea', 'tfoot', 'th', 'thead', 'tr', 'track',
   'ul', 'video', 'wbr',
+  // Preserve SVG vocabulary here; DOMPurify remains the security boundary.
+  'altglyph', 'altglyphdef', 'altglyphitem', 'animate', 'animatecolor',
+  'animatemotion', 'animatetransform', 'circle', 'clippath', 'defs', 'desc',
+  'ellipse', 'feblend', 'fecolormatrix', 'fecomponenttransfer', 'fecomposite',
+  'feconvolvematrix', 'fediffuselighting', 'fedisplacementmap', 'fedistantlight',
+  'fedropshadow', 'feflood', 'fefunca', 'fefuncb', 'fefuncg', 'fefuncr',
+  'fegaussianblur', 'feimage', 'femerge', 'femergenode', 'femorphology',
+  'feoffset', 'fepointlight', 'fespecularlighting', 'fespotlight', 'fetile',
+  'feturbulence', 'filter', 'g', 'glyph', 'glyphref', 'image', 'line',
+  'lineargradient', 'marker', 'mask', 'metadata', 'mpath', 'path', 'pattern',
+  'polygon', 'polyline', 'radialgradient', 'rect', 'set', 'stop', 'switch',
+  'symbol', 'text', 'textpath', 'title', 'tref', 'tspan', 'use', 'view',
 ]);
 
 /**
@@ -558,7 +570,7 @@ export function stripNonHtmlXmlTags(text = '', { stripTrailingPartial = false } 
  * (as opposed to plain prose or transparent preset XML wrappers like `<ru>`).
  */
 export function hasHtmlMarkup(text = '') {
-  const value = String(text);
+  const value = String(text).replace(/(```[\s\S]*?```|`[^`\n]+`)/g, '');
   if (!value.includes('<')) return false;
   const tagRe = /<\/?([a-zA-Z][\w:-]*)(?:\s[^<>]*)?\/?>/g;
   let match;

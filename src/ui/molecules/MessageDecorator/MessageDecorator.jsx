@@ -16,6 +16,7 @@ import {
   hasHtmlMarkup,
 } from '@core/messages/messageDecorator.js';
 import { sanitizeMessageHtml } from '@core/messages/messageHtml.js';
+import { prepareMessageHtml } from '@core/messages/messageMarkup.js';
 import {
   applyRegexPipeline,
   REGEX_PLACEMENT,
@@ -290,7 +291,7 @@ function findLastVisibleTextNode(root) {
     const node = walker.currentNode;
     if (!node.data || !node.data.trim()) continue;
     const parent = node.parentElement;
-    if (parent && parent.closest('style, script, custom-style, noscript')) {
+    if (parent && parent.closest('style, script, custom-style, noscript, svg')) {
       continue;
     }
     const closedDetails = parent?.closest('details:not([open])');
@@ -402,6 +403,11 @@ function renderStreamingSanitizedHtml(sanitizedHtml = '', appendTailDots = false
       }
     }
 
+    // Sanitized SVG stays native: HTML spans would break SVG text and namespaces.
+    if (tag === 'svg') {
+      return <svg {...props} dangerouslySetInnerHTML={{ __html: node.innerHTML }} />;
+    }
+
     if (VOID_HTML_TAGS.has(tag)) {
       return React.createElement(tag, props);
     }
@@ -413,7 +419,7 @@ function renderStreamingSanitizedHtml(sanitizedHtml = '', appendTailDots = false
       return React.createElement(
         tag,
         props,
-        trimmedCode,
+        tag === 'pre' ? <code>{trimmedCode}</code> : trimmedCode,
         containsTarget ? (
           <TypingDots key="stall-dots" inline className="bb-decorator-stall-dots" />
         ) : null,
@@ -552,7 +558,7 @@ export const MessageDecorator = memo(function MessageDecorator({
       });
 
       if (hasHtmlMarkup(cleanedBody)) {
-        const sanitized = sanitizeMessageHtml(cleanedBody, {
+        const sanitized = sanitizeMessageHtml(prepareMessageHtml(cleanedBody), {
           allowExternalMedia: !forbidExternalMedia,
         });
         if (isStreaming) {

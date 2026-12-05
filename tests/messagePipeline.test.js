@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { prepareMessageHtml } from '../src/core/messages/messageMarkup.js';
 import {
   scopeCssStylesheet,
   sanitizeMessageHtml,
@@ -16,6 +17,35 @@ import {
 } from '../src/core/messages/messageDecorator.js';
 
 describe('messageHtml & messageDecorator — CSS sandbox, sanitization & tag extraction', () => {
+  it('preserves SVG shapes, gradients, filters and labels when stripping preset wrappers', () => {
+    const svg = '<svg viewBox="0 0 20 20"><defs><linearGradient id="g"><stop offset="0%" /></linearGradient><filter id="f"><feGaussianBlur stdDeviation="2" /></filter></defs><g><path d="M0 0L20 20" /><text><tspan>Map</tspan></text></g></svg>';
+    assert.equal(stripNonHtmlXmlTags(`<story>${svg}</story>`), svg);
+    assert.equal(hasHtmlMarkup(svg), true);
+    assert.equal(hasHtmlMarkup('```html\n<div>literal</div>\n```'), false);
+    assert.equal(hasHtmlMarkup('`<svg>literal</svg>`'), false);
+  });
+
+  it('renders fenced and inline code in HTML cells before sanitizing literal tags', () => {
+    const source = '<table><tr><td>```html\n<script>alert("x")</script>\n<div>**literal**</div>\n```\n`<story>literal</story>`</td></tr></table>';
+    const prepared = prepareMessageHtml(source);
+    assert.match(prepared, /<td><pre class="bb-decorator-codeblock__pre"><code class="language-html">/);
+    assert.match(prepared, /&lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;/);
+    assert.match(prepared, /<\/code><\/pre>/);
+    assert.match(prepared, /<code class="bb-decorator-inline-code">&lt;story&gt;literal&lt;\/story&gt;<\/code>/);
+    assert.equal(sanitizeMessageHtml(prepared).includes('<script>'), false);
+  });
+
+  it('supports longer fences, tilde fences, CRLF and unfinished streaming fences', () => {
+    assert.match(prepareMessageHtml('<td>````text\n```literal```\n````</td>'), /<code class="language-text">```literal```<\/code>/);
+    assert.match(prepareMessageHtml('<td>~~~js\r\nconst x = 1;\r\n~~~</td>'), /const x = 1;<\/code><\/pre><\/td>/);
+    assert.match(prepareMessageHtml('<td>```html\n<div>'), /&lt;div&gt;<\/code><\/pre>$/);
+  });
+
+  it('does not rewrite backticks in attributes or native code, CSS and SVG regions', () => {
+    const source = '<div title="`literal`"><style>.x::after { content: "`raw`"; }</style><pre><code>```\nraw\n```</code></pre><svg><text>`label`</text></svg></div>';
+    assert.equal(prepareMessageHtml(source), source);
+  });
+
   it('strictly scopes :root, html, body, @media, and functional pseudos to .bb-decorator-body', () => {
     const rawCss = `
       @import url("https://evil.example.com/leak.css");
