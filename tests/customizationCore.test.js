@@ -31,6 +31,10 @@ import {
   resolveStageBackdropDomVars,
 } from '@core/customization/customizationDom.js';
 import {
+  readCachedCustomization,
+  writeCachedCustomization,
+} from '@core/customization/customizationApi.js';
+import {
   decorateInlineText,
   tokenizeStreamingInline,
   applyTextFormattingRules,
@@ -38,6 +42,61 @@ import {
 } from '@core/messages/messageDecorator.js';
 
 test('customizationCore — Indigo Slate default, automatic palette engine & RP apostrophes/formatting', async (t) => {
+  await t.test('preserves Custom CSS beyond 60,000 characters through normalization and JSON round trips', () => {
+    const finalRule = '*/\n:root { --css-limit-test: "🌸"; }';
+    for (const length of [59_999, 60_000, 60_001, 250_000, 1_000_000]) {
+      const customCss = `/*${'x'.repeat(length - 2 - finalRule.length)}${finalRule}`;
+      for (const customCssEnabled of [false, true]) {
+        const cfg = normalizeCustomizationConfig({ customCss, customCssEnabled });
+        assert.equal(cfg.customCss, customCss);
+        assert.equal(cfg.customCssEnabled, customCssEnabled);
+        assert.equal(normalizeCustomizationConfig(JSON.parse(JSON.stringify(cfg))).customCss, customCss);
+      }
+    }
+    for (const customCss of [undefined, null, 123, false, [], {}]) {
+      assert.equal(normalizeCustomizationConfig({ customCss }).customCss, '');
+    }
+    assert.equal(normalizeCustomizationConfig({ customCss: '' }).customCss, '');
+  });
+
+  await t.test('caches and applies the full long Custom CSS stylesheet, including its final rule', () => {
+    const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const nodes = new Map();
+    const storage = new Map();
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+      documentElement: { style: { setProperty() {} }, setAttribute() {} },
+      head: { querySelectorAll: () => [], appendChild: (node) => nodes.set(node.id, node) },
+      getElementById: (id) => nodes.get(id),
+      createElement: () => ({}),
+      querySelector: () => null,
+    } });
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      setItem: (key, value) => storage.set(key, value),
+      getItem: (key) => storage.get(key) ?? null,
+    } });
+    try {
+      const customCss = `/*${'x'.repeat(250_000)}*/\n:root { --css-limit-test: 1; }`;
+      writeCachedCustomization({ customCss, customCssEnabled: true });
+      const cfg = readCachedCustomization();
+      assert.equal(cfg.customCss, customCss);
+      applyCustomizationToDom(cfg);
+      const style = nodes.get('bb-user-custom-css');
+      assert.equal(style.textContent, customCss);
+      applyCustomizationToDom({ ...cfg, customCssEnabled: false });
+      assert.equal(style.textContent, '');
+      assert.equal(readCachedCustomization().customCss, customCss);
+      applyCustomizationToDom(cfg);
+      assert.equal(nodes.get('bb-user-custom-css'), style);
+      assert.equal(style.textContent, customCss);
+    } finally {
+      if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+      else delete globalThis.document;
+      if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+      else delete globalThis.localStorage;
+    }
+  });
+
   await t.test('darkens the darkest window surface, including custom palettes with a darker center', () => {
     assert.equal(resolveWorkspaceFrameColor({
       slots: { bgDeepHex: '#202020' },

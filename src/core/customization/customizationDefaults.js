@@ -840,7 +840,7 @@ export function normalizeCustomizationConfig(raw = {}) {
     reducedMotion: typeof src.reducedMotion === 'boolean' ? src.reducedMotion : def.reducedMotion,
 
     customCssEnabled: typeof src.customCssEnabled === 'boolean' ? src.customCssEnabled : def.customCssEnabled,
-    customCss: typeof src.customCss === 'string' ? src.customCss.slice(0, 60_000) : '',
+    customCss: typeof src.customCss === 'string' ? src.customCss : '',
 
     chatAndAi: normalizeChatAndAiBlock(
       src.chatAndAi && typeof src.chatAndAi === 'object' ? src.chatAndAi : {},
