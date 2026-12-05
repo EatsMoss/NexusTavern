@@ -7,6 +7,26 @@ import { resolveLayoutMode } from '../src/core/hooks/viewportMath.js';
 import { computeAdaptiveTomeGeometry } from '../src/core/hooks/adaptivePanesMath.js';
 
 describe('workspace navigation', () => {
+  it('routes Advanced independently of center expansion and removes the duplicate desktop action', () => {
+    const router = readFileSync(new URL('../src/app/AppShell/RightTomeContent.jsx', import.meta.url), 'utf8');
+    const sheet = readFileSync(new URL('../src/features/characters/CharacterSheet/CharacterSheet.jsx', import.meta.url), 'utf8');
+    const props = readFileSync(new URL('../src/app/AppShell/buildCharacterSheetSharedProps.js', import.meta.url), 'utf8');
+    assert.match(router, /rightTab === 'advanced' &&/);
+    assert.doesNotMatch(router, /sheetExpanded/);
+    assert.match(sheet, /onOpenAdvanced=\{compactMode \? onOpenAdvanced : undefined\}/);
+    assert.match(sheet, /onToggleExpand=\{onToggleExpand\}/);
+    const openAdvanced = props.slice(props.indexOf('onOpenAdvanced:'), props.indexOf('onToggleExpand:'));
+    assert.match(openAdvanced, /setRightTab\('advanced'\)/);
+    assert.doesNotMatch(openAdvanced, /setSheetExpanded/);
+  });
+  it('shows Worlds in the left navigation and removes Journal from right tabs', () => {
+    const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
+    const leftTabs = shell.slice(shell.indexOf('const LEFT_TABS'), shell.indexOf('const RIGHT_TABS'));
+    const rightTabs = shell.slice(shell.indexOf('const RIGHT_TABS'), shell.indexOf('const TOME_WIDTH_STORAGE_KEY'));
+    assert.match(leftTabs, /id: 'worldinfo', label: 'Worlds'/);
+    assert.doesNotMatch(rightTabs, /worldinfo|Journal/);
+    assert.match(rightTabs, /id: 'selected', label: 'Definitions'[\s\S]*id: 'advanced', label: 'Advanced'/);
+  });
   it('groups Plugins and Settings below the primary destinations', () => {
     const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
     assert.match(shell, /items=\{LEFT_TABS\.filter\(\(item\) => item\.id !== 'extensions' && item\.id !== 'usersettings'\)\}/);
@@ -24,18 +44,19 @@ describe('workspace navigation', () => {
     assert.match(css, /\.bb-navigation-rail__item--compact\s*\{\s*min-height:\s*48px;/);
   });
 
-  it('accepts all six left destinations and only two right destinations', () => {
-    for (const leftTab of ['characters', 'chats', 'media', 'extensions', 'aiconfig', 'usersettings']) {
-      assert.deepEqual(normalizeWorkspacePages({ leftTab, rightTab: 'worldinfo' }), { leftTab, rightTab: 'worldinfo' });
+  it('accepts all seven left destinations and the definitions destination on the right', () => {
+    for (const leftTab of ['characters', 'chats', 'worldinfo', 'media', 'extensions', 'aiconfig', 'usersettings']) {
+      assert.deepEqual(normalizeWorkspacePages({ leftTab, rightTab: 'selected' }), { leftTab, rightTab: 'selected' });
       assert.equal(sanitizeUiState({ leftTab }).leftTab, leftTab);
     }
+    assert.equal(sanitizeUiState({ rightTab: 'advanced' }).rightTab, 'advanced');
     assert.deepEqual(normalizeWorkspacePages({ leftTab: 'invalid', rightTab: 'invalid' }), {
       leftTab: 'chats', rightTab: 'selected',
     });
   });
 
   it('migrates previously selected Media, Plugins and Prompts pages to the left tome', () => {
-    for (const rightTab of ['media', 'extensions', 'aiconfig']) {
+    for (const rightTab of ['worldinfo', 'media', 'extensions', 'aiconfig']) {
       assert.deepEqual(normalizeWorkspacePages({ leftTab: 'chats', rightTab }), {
         leftTab: rightTab, rightTab: 'selected',
       });
@@ -65,7 +86,7 @@ describe('workspace navigation', () => {
     const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
     const railCss = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.css', import.meta.url), 'utf8');
     const frameToken = tokens.match(/--bb-workspace-frame-bg:[^;]+;/)?.[0];
-    assert.match(railCss, /background:\s*var\(--md-sys-color-surface-container\)/);
+    assert.match(railCss, /background:\s*var\(--md-sys-color-surface-container-low\)/);
     assert.match(frameToken, /var\(--md-sys-color-background\)/);
     assert.doesNotMatch(frameToken, /surface-container-lowest/);
     assert.match(frameToken, /80%, #000000 20%/);
@@ -94,12 +115,15 @@ describe('workspace navigation', () => {
     }
   });
 
-  it('migrates Journal from the left tome and Prompts from the right simultaneously', () => {
+  it('keeps Worlds on the left and migrates previous right-side selections', () => {
     assert.deepEqual(normalizeWorkspacePages({ leftTab: 'worldinfo', rightTab: 'aiconfig' }), {
-      leftTab: 'aiconfig', rightTab: 'worldinfo',
+      leftTab: 'aiconfig', rightTab: 'selected',
     });
     assert.deepEqual(normalizeWorkspacePages({ leftTab: 'worldinfo', rightTab: 'selected' }), {
-      leftTab: 'chats', rightTab: 'worldinfo',
+      leftTab: 'worldinfo', rightTab: 'selected',
+    });
+    assert.deepEqual(normalizeWorkspacePages({ leftTab: 'chats', rightTab: 'worldinfo' }), {
+      leftTab: 'worldinfo', rightTab: 'selected',
     });
   });
 

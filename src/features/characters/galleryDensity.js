@@ -1,5 +1,5 @@
 export const DESKTOP_CARD_SIZE_DEFAULT = 74;
-export const DESKTOP_GRID_GAP = 6;
+export const DESKTOP_GRID_GAP = 8;
 export const MOBILE_GRID_GAP = 8;
 
 export function resolveGalleryGridGap(isMobile) {

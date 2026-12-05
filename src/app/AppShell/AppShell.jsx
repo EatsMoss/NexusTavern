@@ -6,6 +6,9 @@ import { readCachedCustomization } from '@core/customization/customizationApi.js
 import { useSessionBoot } from '@core/session/useSessionBoot.js';
 import {
   TopBar,
+  buildPromptTree,
+  buildAssistantPrefillPrompt,
+  computeTotalPromptTokens,
   resolvePromptEditorTarget,
   buildExtensionPromptConfigPatch,
   ToastStack,
@@ -45,6 +48,7 @@ import { useMobileCompactChrome } from './MobileCompactStage.jsx';
 const LEFT_TABS = [
   { id: 'characters', label: 'Chars', icon: 'addressCard' },
   { id: 'chats', label: 'Chats', icon: 'comments' },
+  { id: 'worldinfo', label: 'Worlds', icon: 'bookAtlas' },
   { id: 'media', label: 'Media', icon: 'images' },
   { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
   { id: 'aiconfig', label: 'Prompts', icon: 'sliders' },
@@ -52,8 +56,8 @@ const LEFT_TABS = [
 ];
 
 const RIGHT_TABS = [
-  { id: 'selected', label: 'Selected', icon: 'bookOpen' },
-  { id: 'worldinfo', label: 'Journal', icon: 'bookAtlas' },
+  { id: 'selected', label: 'Definitions', icon: 'bookOpen' },
+  { id: 'advanced', label: 'Advanced', icon: 'sliders' },
 ];
 
 const TOME_WIDTH_STORAGE_KEY = 'bookbound_panel_widths_v1';
@@ -662,6 +666,15 @@ export function AppShell({
     },
   ];
 
+  const totalPromptTokens = useMemo(() => {
+    const doc = presets.activeOpenaiDoc;
+    return computeTotalPromptTokens(
+      buildPromptTree(doc?.orderedPrompts || [], promptTokenContext),
+      promptTokenContext,
+      buildAssistantPrefillPrompt(doc?.data || {}, promptTokenContext),
+    );
+  }, [presets.activeOpenaiDoc, promptTokenContext]);
+
   const resolvedEditingPrompt = useMemo(
     () =>
       resolvePromptEditorTarget(
@@ -852,6 +865,7 @@ export function AppShell({
   const centerContent = (
     <>
       <TopBar
+        promptTokens={totalPromptTokens}
         leftOpen={leftOpen}
         onToggleLeft={() => setLeftOpen((v) => !v)}
         rightOpen={rightOpen}
@@ -911,7 +925,6 @@ export function AppShell({
   );
 
   const rightTomeSharedProps = {
-    journalProps: { characterWs, personasWs, worldsWs, chat, onOpenBeforeLoreEditor: handleOpenBeforeLoreEditor },
     sheetExpanded,
     characterWs,
     personasWs,
@@ -1071,7 +1084,7 @@ export function AppShell({
       rightTabs={RIGHT_TABS}
       rightTab={rightTab}
       onChangeRightTab={setRightTab}
-      rightScrollDisabled={rightTab === 'selected' || rightTab === 'worldinfo'}
+      rightScrollDisabled={rightTab === 'selected' || rightTab === 'advanced'}
       rightContent={rightTomeContent}
       onCloseDrawers={closeDrawers}
       mobileTopBar={mobileTopBarNode}

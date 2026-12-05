@@ -1,4 +1,7 @@
 export { Icon } from './atoms/Icon/Icon.jsx';
+export { TokenCountChip } from './molecules/TokenCountChip/TokenCountChip.jsx';
+export { buildPromptTree, computeTotalPromptTokens } from './organisms/PromptManager/promptGroupsModel.js';
+export { PrivacyMaskFilter } from './atoms/PrivacyMaskFilter/PrivacyMaskFilter.jsx';
 export { NavigationRail } from './organisms/NavigationRail/NavigationRail.jsx';
 export { WorkspacePanel } from './molecules/WorkspacePanel/WorkspacePanel.jsx';
 export { Badge } from './atoms/Badge/Badge.jsx';
@@ -28,6 +31,7 @@ export { SafeImage } from './atoms/SafeImage/SafeImage.jsx';
 export { Button, SegmentedGroup } from './atoms/Button/Button.jsx';
 export { Input, SearchInput, Textarea } from './atoms/Input/Input.jsx';
 export { Switch } from './atoms/Switch/Switch.jsx';
+export { PrivacyModeButton } from './molecules/PrivacyModeButton/PrivacyModeButton.jsx';
 export { Checkbox } from './atoms/Checkbox/Checkbox.jsx';
 export { ScrollIndicator } from './atoms/ScrollIndicator/ScrollIndicator.jsx';
 export { CornerResizeHandle } from './atoms/CornerResizeHandle/CornerResizeHandle.jsx';

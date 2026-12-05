@@ -3,13 +3,14 @@ import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { AvatarStack } from '@ui/molecules/AvatarStack/AvatarStack.jsx';
+import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import './TopBar.css';
 
-export const TOPBAR_CHAT_TITLE_MAX_CHARS = 36;
+export const TOPBAR_CHAT_TITLE_MAX_CHARS = 29;
 
 /**
  * Formats a `.jsonl` chat filename or raw title for the TopBar back/history trigger:
- * strips `.jsonl` extension and truncates at 36 characters with `...`.
+ * strips `.jsonl` extension and truncates at 29 characters with `...`.
  */
 export function formatTopBarChatTitle(rawTitle = '', maxChars = TOPBAR_CHAT_TITLE_MAX_CHARS) {
   const clean = String(rawTitle || '')
@@ -46,6 +47,7 @@ export function TopBar({
   leftTomeInset = 0,
   rightTomeInset = 0,
   chatTitle = '',
+  promptTokens = null,
   canRenameChat = false,
   onRenameChat = null,
   participants = [],
@@ -187,6 +189,7 @@ export function TopBar({
                   onClick={onRenameChat}
                 />
               )}
+              {promptTokens !== null && <TokenCountChip tokens={promptTokens} variant="tonal" />}
             </div>
           )}
         </div>

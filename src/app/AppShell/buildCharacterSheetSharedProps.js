@@ -74,9 +74,8 @@ export function buildCharacterSheetSharedProps({
           characterWs.setEditingIntroTarget(null);
           characterWs.setCreateCharacterModalOpen(false);
           personasWs.setPersonaModalOpen(false);
-          setSheetExpanded(true);
           setRightOpen(true);
-          setRightTab('selected');
+          setRightTab('advanced');
         },
         { targetKind: guardKind },
       );

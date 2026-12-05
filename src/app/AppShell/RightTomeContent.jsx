@@ -4,7 +4,6 @@ import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterShe
 import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
-import { JournalTomeContent } from './JournalTomeContent.jsx';
 
 const LazyAdvancedDefinitionsPanel = lazy(() =>
   import('@features/characters/CharacterSheet/AdvancedDefinitionsPanel.jsx').then((m) => ({
@@ -16,7 +15,6 @@ const LazyAdvancedDefinitionsPanel = lazy(() =>
  */
 export function RightTomeContent({
   rightTab,
-  sheetExpanded,
   characterWs,
   personasWs,
   apiHub,
@@ -34,7 +32,6 @@ export function RightTomeContent({
   onNotifyToast,
   activeExtensionId: controlledExtensionId,
   onChangeExtensionId,
-  journalProps,
 }) {
   const {
     matchedActiveCardFull,
@@ -44,39 +41,30 @@ export function RightTomeContent({
     handleDiscardCardChanges: onDiscardCardChanges,
   } = characterWs;
   return (
-    <ViewTransitionStage viewKey={rightTab} mode="tab" fill={rightTab === 'selected' || rightTab === 'worldinfo'}>
-      {rightTab === 'worldinfo' && <JournalTomeContent {...journalProps} />}
+    <ViewTransitionStage viewKey={rightTab} mode="tab" fill={rightTab === 'selected' || rightTab === 'advanced'}>
       {rightTab === 'selected' && (
-        <ViewTransitionStage
-          viewKey={sheetExpanded ? 'advanced' : 'sheet'}
-          depth={sheetExpanded ? 1 : 0}
-          fill
+        <CharacterSheet {...characterSheetSharedProps} isExpanded={false} />
+      )}
+      {rightTab === 'advanced' && (
+        <Suspense
+          fallback={
+            <ProgressIndicator
+              variant="linear"
+              size="sm"
+              overlay="top"
+              ariaLabel="Loading advanced definitions"
+            />
+          }
         >
-          {sheetExpanded ? (
-            <Suspense
-              fallback={
-                <ProgressIndicator
-                  variant="linear"
-                  size="sm"
-                  overlay="top"
-                  ariaLabel="Loading advanced definitions"
-                />
-              }
-            >
-              <LazyAdvancedDefinitionsPanel
-                card={characterSheetSharedProps.card || matchedActiveCardFull}
-                isDirty={isActiveCardDirty}
-                saving={cardSaving}
-                onChangeCardField={characterSheetSharedProps.onChangeCardField}
-                onSaveCard={onSaveCardToPng}
-                onDiscardChanges={onDiscardCardChanges}
-                onCollapseExpand={characterSheetSharedProps.onToggleExpand}
-              />
-            </Suspense>
-          ) : (
-            <CharacterSheet {...characterSheetSharedProps} isExpanded={false} />
-          )}
-        </ViewTransitionStage>
+          <LazyAdvancedDefinitionsPanel
+            card={characterSheetSharedProps.card || matchedActiveCardFull}
+            isDirty={isActiveCardDirty}
+            saving={cardSaving}
+            onChangeCardField={characterSheetSharedProps.onChangeCardField}
+            onSaveCard={onSaveCardToPng}
+            onDiscardChanges={onDiscardCardChanges}
+          />
+        </Suspense>
       )}
 
       {rightTab === 'aiconfig' && (

@@ -97,7 +97,7 @@ export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
           >
             <div className="bb-char-enter__portrait">
               <div className="bb-char-enter__layer bb-char-enter__layer--character">
-                <SafeImage
+                <SafeImage portrait
                   src={characterAvatarUrl}
                   alt={characterName}
                   loading="eager"
@@ -115,7 +115,7 @@ export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
                   className="bb-char-enter__layer bb-char-enter__layer--persona"
                   aria-hidden="true"
                 >
-                  <SafeImage
+                  <SafeImage portrait
                     src={personaAvatarUrl}
                     alt={personaName}
                     loading="eager"

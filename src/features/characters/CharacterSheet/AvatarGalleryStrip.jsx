@@ -138,7 +138,7 @@ export function AvatarGalleryStrip({
                       if (!isActive && !item.isVirtualMain) onSelectPortrait?.(item);
                     }}
                   >
-                    <SafeImage
+                    <SafeImage portrait
                       src={item.url}
                       alt={item.label || `Portrait ${idx + 1}`}
                       draggable={false}

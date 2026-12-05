@@ -260,7 +260,7 @@ export function IntroCard({
             }}
             onDrop={handlePortraitDrop}
           >
-            <SafeImage
+            <SafeImage portrait
               src={effectivePortrait}
               alt={title || defaultTitle}
               className="bb-intro-card__portrait-img"
@@ -399,7 +399,7 @@ export function IntroCard({
                           setPickerOpen(false);
                         }}
                       >
-                        <SafeImage
+                        <SafeImage portrait
                           src={g.url}
                           alt={g.label || `Portrait ${gIdx + 1}`}
                           draggable={false}

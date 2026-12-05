@@ -343,7 +343,7 @@ export function LinksBindingsTab({
                       className="bb-cs-persona-row__main"
                       onClick={() => onSelectActivePersona?.(p.avatar)}
                     >
-                      <SafeImage
+                      <SafeImage portrait
                         src={p.thumbnailUrl || p.avatarUrl}
                         alt={p.name}
                         className="bb-cs-persona-row__avatar"

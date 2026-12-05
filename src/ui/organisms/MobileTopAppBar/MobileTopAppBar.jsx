@@ -64,7 +64,7 @@ export function MobileTopAppBar({
       {showAvatar ? (
         <span className="bb-mobile-topbar__avatar">
           {avatarUrl ? (
-            <SafeImage
+            <SafeImage portrait
               src={avatarUrl}
               alt={title || 'Avatar'}
               className="bb-mobile-topbar__avatar-img"

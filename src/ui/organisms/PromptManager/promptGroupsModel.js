@@ -1,4 +1,5 @@
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
+import { formatCompactTokens } from '../../molecules/TokenCountChip/tokenCountMath.js';
 import {
   normalizeRecapConfig,
   DEFAULT_OPENING_PROMPT,
@@ -271,14 +272,7 @@ export function estimatePromptTokens(prompt, tokenContext = null) {
   return estimateTextTokens(prompt.content, tokenContext);
 }
 
-export function formatCompactTokens(tokens) {
-  const n = Number(tokens) || 0;
-  if (n <= 0) return '0';
-  if (n >= 1000) {
-    return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
-  }
-  return String(n);
-}
+export { formatCompactTokens };
 export function buildPromptTree(orderedPrompts = [], tokenContext = null) {
   const n = orderedPrompts.length;
   const matchedPairByOpenIdx = new Map();
@@ -520,6 +514,12 @@ export function computeTotalEnabledTreeTokens(treeNodes = [], tokenContext = nul
     }
   }
   return sum;
+}
+
+export function computeTotalPromptTokens(treeNodes, tokenContext, prefillEntry = null) {
+  const prefillTokens = prefillEntry?.prompt.enabled && !prefillEntry.isModelFilteredOut
+    ? prefillEntry.tokens || 0 : 0;
+  return computeTotalEnabledTreeTokens(treeNodes, tokenContext) + prefillTokens;
 }
 export function flattenPromptTree(
   treeNodes = [],

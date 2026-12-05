@@ -84,6 +84,10 @@
   max-width: 100%;
 }
 
+.bb-top-title-group .bb-token-count-chip {
+  margin-inline: 6px;
+}
+
 .bb-top-rename-btn.bb-m3-btn--b2.bb-m3-btn--icon-only {
   width: 26px;
   min-width: 26px;

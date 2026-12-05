@@ -256,7 +256,7 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
             className="bb-intro-sheet__portrait"
             onClick={() => setGalleryOpen((v) => !v)}
           >
-            <SafeImage
+            <SafeImage portrait
               src={effectivePortrait}
               alt={defaultTitle}
               draggable={false}
@@ -430,7 +430,7 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
                       }))
                     }
                   >
-                    <SafeImage
+                    <SafeImage portrait
                       src={g.url}
                       alt={g.label || `Portrait ${idx + 1}`}
                       draggable={false}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './BookmarkRibbons.css';
 
@@ -12,20 +13,23 @@ import './BookmarkRibbons.css';
  *
  * Tabs may carry `disabled` and `disabledReason`; a disabled tab stays visible
  * but cannot be activated, and `title` explains why it is unavailable.
+ * Optional counts, highlight state and data attributes support library tabs and drop targets.
  */
 export function BookmarkRibbons({
   tabs = [],
   activeId,
   onChange,
   variant = 'primary',
+  ariaLabel,
   className = '',
 }) {
   const variantClass = variant === 'secondary' ? 'bb-m3-tabs--secondary' : '';
   return (
-    <nav className={`bb-m3-tabs ${variantClass} ${className}`.trim()} role="tablist">
+    <nav className={`bb-m3-tabs ${variantClass} ${className}`.trim()} role="tablist" aria-label={ariaLabel}>
       {tabs.map((tab) => {
         const isActive = tab.id === activeId;
         const isDisabled = Boolean(tab.disabled);
+        const showCount = typeof tab.count === 'number' && tab.count > 0;
         const tipContent = isDisabled ? tab.disabledReason : tab.title;
         return (
           <Tooltip key={tab.id} content={tipContent}>
@@ -35,19 +39,27 @@ export function BookmarkRibbons({
               aria-selected={isActive}
               aria-disabled={isDisabled || undefined}
               tabIndex={isDisabled ? -1 : undefined}
+              {...(tab.dataAttrs || {})}
               onClick={() => {
                 if (!isDisabled) onChange?.(tab.id);
               }}
               className={`bb-m3-tab ${isActive ? 'bb-m3-tab--active' : ''} ${
                 isDisabled ? 'bb-m3-tab--disabled' : ''
-              }`.trim()}
+              } ${tab.icon ? 'bb-m3-tab--with-icon' : ''} ${tab.highlighted ? 'bb-m3-tab--highlighted' : ''}`.trim()}
             >
-              {tab.icon && (
-                <span className="bb-m3-tab__icon">
-                  <Icon name={tab.icon} size={18} />
-                </span>
-              )}
-              <span className="bb-m3-tab__title">{tab.label}</span>
+              <span className="bb-m3-tab__content">
+                {tab.icon && (
+                  <span className="bb-m3-tab__icon">
+                    <Icon name={tab.icon} size={variant === 'secondary' ? 16 : 18} />
+                  </span>
+                )}
+                <span className="bb-m3-tab__title">{tab.label}</span>
+                {showCount && (
+                  <Badge variant="neutral" size="sm" mono className="bb-m3-tab__count">
+                    {tab.count}
+                  </Badge>
+                )}
+              </span>
             </button>
           </Tooltip>
         );

@@ -82,6 +82,11 @@
 }
 
 /* A disabled tab stays legible but reads as unavailable (M3 disabled state) */
+.bb-m3-tab--highlighted {
+  background-color: var(--md-sys-color-secondary-container);
+  box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
+}
+
 .bb-m3-tab--disabled,
 .bb-m3-tab--disabled:hover {
   color: var(--bb-ink-muted);
@@ -131,6 +136,43 @@
 }
 
 /* Secondary M3 Sheet / Panel Sub-Tabs (Selected Character & Completion Presets) */
+.bb-m3-tab__content {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.bb-m3-tabs--secondary .bb-m3-tab__content {
+  flex-direction: row;
+}
+
+.bb-m3-tabs--secondary .bb-m3-tab__count {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.bb-m3-badge.bb-m3-tab__count {
+  height: 22px;
+  padding: 0 8px 0 6px;
+  background: color-mix(in srgb, var(--bb-sheet-well-bg, var(--bb-page-input-bg)) 75%, var(--md-sys-color-surface-bright));
+  color: var(--bb-ink-muted);
+  font-size: calc(11px * var(--bb-font-scale, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  flex-shrink: 0;
+}
+
+.bb-m3-tabs--secondary .bb-m3-tab--with-icon {
+  flex-direction: row;
+}
+
 .bb-m3-tabs--secondary .bb-m3-tab {
   min-width: 54px;
   padding: 7px 4px 9px;

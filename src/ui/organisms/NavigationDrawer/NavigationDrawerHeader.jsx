@@ -43,7 +43,7 @@ export function NavigationDrawerHeader({
     <>
       <span className="bb-nav-drawer__avatar">
         {avatarUrl ? (
-          <SafeImage
+          <SafeImage portrait
             src={avatarUrl}
             alt={name}
             className="bb-nav-drawer__avatar-img"

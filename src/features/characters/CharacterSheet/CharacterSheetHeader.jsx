@@ -211,7 +211,7 @@ export function CharacterSheetHeader({
         >
           {activePortraitTrack.prevSrc &&
             activePortraitTrack.prevSrc !== portraitSrc && (
-              <SafeImage
+              <SafeImage portrait
                 src={activePortraitTrack.prevSrc}
                 alt=""
                 aria-hidden="true"
@@ -219,7 +219,7 @@ export function CharacterSheetHeader({
                 draggable={false}
               />
             )}
-          <SafeImage
+          <SafeImage portrait
             src={portraitSrc}
             alt={card?.name || 'Portrait'}
             className={`bb-cs-portrait__img ${
@@ -341,7 +341,7 @@ export function CharacterSheetHeader({
             />
           </div>
 
-          <div className="bb-cs-toolbar__right">
+          {onOpenAdvanced && <div className="bb-cs-toolbar__right">
             <Button
               variant="b2"
               size="sm"
@@ -358,7 +358,7 @@ export function CharacterSheetHeader({
             >
               Advanced
             </Button>
-          </div>
+          </div>}
         </div>
       </div>
     </header>

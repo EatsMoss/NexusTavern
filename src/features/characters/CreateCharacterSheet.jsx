@@ -327,7 +327,7 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
                   if (file) handlePickPortrait(file);
                 }}
               >
-                <SafeImage
+                <SafeImage portrait
                   src={avatarPreviewUrl}
                   alt="Portrait preview"
                   className="bb-create-char-sheet__portrait-img"

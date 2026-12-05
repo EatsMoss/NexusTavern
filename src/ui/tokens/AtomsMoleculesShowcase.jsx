@@ -5,6 +5,7 @@ import {
 } from '@core/customization/stageBackdropMath.js';
 import {
   Badge,
+  TokenCountChip,
   Button,
   SegmentedGroup,
   Input,
@@ -19,6 +20,7 @@ import {
   TagChip,
   ToggleGroup,
   IconToggleButton,
+  PrivacyModeButton,
   IconToggleGroup,
   FilterChipStrip,
   ChipScrollStrip,
@@ -106,6 +108,7 @@ const PANEL_SUB_TABS = [
 ];
 
 export function AtomsMoleculesShowcase() {
+  const [demoPrivacyMode, setDemoPrivacyMode] = useState('off');
   const [leftTab, setLeftTab] = useState('chats');
   const [rightTab, setRightTab] = useState('selected');
   const [panelSubTab, setPanelSubTab] = useState('prompts');
@@ -412,6 +415,18 @@ export function AtomsMoleculesShowcase() {
             tabs={PANEL_SUB_TABS}
             activeId={panelSubTab}
             onChange={setPanelSubTab}
+          />
+          <BookmarkRibbons
+            variant="secondary"
+            ariaLabel="Library tabs demo"
+            tabs={[
+              { id: 'characters', label: 'All', icon: 'gridView', count: 128 },
+              { id: 'pinned', label: 'Starred', icon: 'star', count: 12, highlighted: true },
+              { id: 'groups', label: 'Groups', icon: 'users', count: 4 },
+              { id: 'tags', label: 'Tags', icon: 'tags', count: 8 },
+            ]}
+            activeId={viewMode}
+            onChange={setViewMode}
           />
         </div>
       </div>
@@ -1426,6 +1441,14 @@ export function AtomsMoleculesShowcase() {
         defaultOpen
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingTop: 8 }}>
+          <PrivacyModeButton value={demoPrivacyMode} onChange={setDemoPrivacyMode} />
+          <TokenCountChip tokens={12480} />
+          <TokenCountChip tokens={12480} variant="tonal" />
+          <span data-privacy-mode={demoPrivacyMode} data-privacy-snippets="all">
+            <span data-snippet-kind="message" style={{ display: 'inline-block', borderRadius: 8, overflow: 'hidden', padding: '8px 12px' }}>
+              Matte privacy preview
+            </span>
+          </span>
           <IconToggleButton
             variant="standard"
             size="sm"

@@ -17,7 +17,7 @@ import {
   IconToggleButton,
   TagChip,
   TagPicker,
-  FilterChipStrip,
+  BookmarkRibbons,
   CharacterCardTile,
   FolderTile,
   MultiSelectBar,
@@ -1315,14 +1315,15 @@ export function CharacterTome({
           )}
         </div>
 
-        <FilterChipStrip
+        <BookmarkRibbons
+          variant="secondary"
           ariaLabel="Library view"
-          value={gallery.entityFilter}
+          activeId={gallery.entityFilter}
           onChange={(nextId) => {
             setTagPickerOpen(false);
             gallery.setEntityFilter(nextId);
           }}
-          items={[
+          tabs={[
             {
               id: 'characters',
               label: 'All',

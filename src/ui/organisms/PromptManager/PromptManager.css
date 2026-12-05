@@ -537,14 +537,6 @@
   white-space: nowrap;
 }
 
-.bb-pm-tokens.is-header {
-  width: auto;
-  display: inline-flex;
-  align-items: center;
-  font-weight: 700;
-  color: var(--bb-ink-heading);
-}
-
 .bb-pm-tokens.is-compressed {
   color: var(--bb-cache-chip-ink);
   font-weight: 700;

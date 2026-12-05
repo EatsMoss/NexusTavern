@@ -685,7 +685,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
               if (f) await handleAvatarFileChosen(f);
             }}
           >
-            <SafeImage
+            <SafeImage portrait
               src={avatarPreviewUrl}
               alt="Persona portrait"
               className="bb-persona-sheet__portrait-img"
@@ -777,7 +777,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
               >
                 <div className="bb-persona-sheet__entity-main">
                   <span className="bb-persona-sheet__entity-avatar">
-                    <SafeImage
+                    <SafeImage portrait
                       src={activeCharEntity.avatarUrl}
                       alt=""
                       draggable={false}
@@ -861,7 +861,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
                     >
                       <div className="bb-persona-sheet__entity-main">
                         <span className="bb-persona-sheet__entity-avatar">
-                          <SafeImage
+                          <SafeImage portrait
                             src={ent.avatarUrl}
                             alt=""
                             draggable={false}
@@ -907,7 +907,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
                       >
                         <div className="bb-persona-sheet__entity-main">
                           <span className="bb-persona-sheet__entity-avatar">
-                            <SafeImage
+                            <SafeImage portrait
                               src={ent.avatarUrl}
                               alt=""
                               draggable={false}

@@ -5,6 +5,7 @@ import {
   ToggleGroup,
   PopoverSheet,
   IconToggleButton,
+  PrivacyModeButton,
   CharacterCardTile,
   CharacterCardRow,
   FolderTile,
@@ -16,6 +17,7 @@ import {
   ViewTransitionStage,
 } from '@ui/index.js';
 import { useVirtualWindow } from '@core/hooks/useVirtualWindow.js';
+import { setPrivacyMode, usePrivacyMode } from '@core/session/privacyStore.js';
 import {
   filterCards,
   sortCards,
@@ -62,6 +64,7 @@ export function CharacterGalleryHeaderActions({
   multiSelectActive = false,
   onToggleMultiSelectMode,
 }) {
+  const privacyMode = usePrivacyMode();
   const {
     cardSizePreset = 'big',
     setCardSizePreset,
@@ -79,6 +82,9 @@ export function CharacterGalleryHeaderActions({
 
   return (
     <div className="bb-char-gallery__header-actions">
+      {entityFilter === 'characters' && (
+        <PrivacyModeButton value={privacyMode} onChange={setPrivacyMode} />
+      )}
       {entityFilter !== 'tags' && onToggleMultiSelectMode && (
         <IconToggleButton
           variant="ghost"
@@ -461,7 +467,7 @@ export function CharacterGallery({
       : resolveSortSubtitleLabel(sortMode);
 
   return (
-    <div className="bb-char-gallery">
+    <div className="bb-char-gallery" data-privacy-snippets={entityFilter === 'characters' ? 'all' : undefined}>
       <div className="bb-char-gallery__chrome" ref={chromeRef}>
         <div className="bb-char-gallery__section-header">
           <div className="bb-char-gallery__section-meta">

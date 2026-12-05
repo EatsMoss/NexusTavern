@@ -8,6 +8,7 @@ export function SafeImage({
   src,
   alt = '',
   fallback = null,
+  portrait = false,
   onError,
   ...imgProps
 }) {
@@ -20,6 +21,7 @@ export function SafeImage({
   return (
     <img
       decoding="async"
+      data-portrait={portrait ? 'true' : undefined}
       {...imgProps}
       src={src}
       alt={alt}

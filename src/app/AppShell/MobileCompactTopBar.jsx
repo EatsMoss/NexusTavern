@@ -16,7 +16,7 @@ const SCREEN_HEADER_META = {
   },
   card: {
     icon: 'bookOpen',
-    title: 'Character Card',
+    title: 'Definitions',
     subtitle: 'Definitions, greetings & links',
   },
   prompts: {
@@ -26,7 +26,7 @@ const SCREEN_HEADER_META = {
   },
   worldinfo: {
     icon: 'bookAtlas',
-    title: 'Journal & Lorebooks',
+    title: 'Worlds',
     subtitle: "World Info & Author's Notes",
   },
   media: {

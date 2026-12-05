@@ -1,0 +1,51 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+describe('library secondary tabs', () => {
+  it('reuses the Definitions tab component while retaining library actions and drop targets', () => {
+    const tome = readFileSync(new URL('../src/features/characters/CharacterTome.jsx', import.meta.url), 'utf8');
+    const tabs = tome.slice(tome.indexOf('<BookmarkRibbons'), tome.indexOf("{gallery.entityFilter === 'tags' && newTagBarOpen"));
+    assert.match(tabs, /variant="secondary"/);
+    assert.match(tabs, /activeId=\{gallery.entityFilter\}/);
+    assert.match(tabs, /gallery\.setEntityFilter\(nextId\)/);
+    assert.match(tabs, /setTagPickerOpen\(false\)/);
+    for (const label of ['All', 'Starred', 'Groups', 'Tags']) {
+      assert.ok(tabs.includes(`label: '${label}'`));
+    }
+    assert.match(tabs, /!isSplitMode &&/);
+    assert.match(tabs, /highlighted: pinnedDropHovered/);
+    assert.match(tabs, /'data-bb-pin-drop-tab': 'true'/);
+    assert.match(tabs, /count: matchingTagsCount/);
+    assert.doesNotMatch(tome, /FilterChipStrip/);
+  });
+
+  it('supports optional counts and drop highlighting without altering plain secondary tabs', () => {
+    const component = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.css', import.meta.url), 'utf8');
+    assert.match(component, /typeof tab.count === 'number' && tab.count > 0/);
+    assert.match(component, /\{showCount &&/);
+    assert.match(component, /tab\.dataAttrs/);
+    assert.match(component, /tab\.highlighted/);
+    assert.match(component, /aria-label=\{ariaLabel\}/);
+    assert.match(css, /\.bb-m3-tabs--secondary \.bb-m3-tab--with-icon\s*\{\s*flex-direction: row;/);
+    assert.match(css, /font-variant-numeric: tabular-nums/);
+  });
+
+  it('uses muted capsule badges and smaller icons without changing tab height', () => {
+    const component = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.css', import.meta.url), 'utf8');
+    assert.match(component, /<Badge variant="neutral" size="sm" mono className="bb-m3-tab__count">/);
+    assert.match(component, /size=\{variant === 'secondary' \? 16 : 18\}/);
+    assert.match(css, /\.bb-m3-badge\.bb-m3-tab__count\s*\{[^}]*height: 22px;[^}]*background: color-mix\(in srgb, var\(--bb-sheet-well-bg, var\(--bb-page-input-bg\)\) 75%, var\(--md-sys-color-surface-bright\)\);[^}]*color: var\(--bb-ink-muted\);/);
+    assert.match(css, /\.bb-m3-tab\s*\{[^}]*min-height: 46px;/);
+    assert.match(css, /@media \(max-width: 640px\)\s*\{\s*\.bb-m3-tab\s*\{\s*min-height: 50px;/);
+  });
+  it('centers the icon and title independently of the trailing count', () => {
+    const component = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.css', import.meta.url), 'utf8');
+    assert.match(component, /className="bb-m3-tab__content"/);
+    assert.match(css, /\.bb-m3-tab__content\s*\{\s*position: relative;/);
+    assert.match(css, /\.bb-m3-tabs--secondary \.bb-m3-tab__count\s*\{\s*position: absolute;\s*left: calc\(100% \+ 4px\);/);
+  });
+});

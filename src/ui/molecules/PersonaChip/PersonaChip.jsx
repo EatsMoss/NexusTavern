@@ -111,7 +111,7 @@ export function PersonaChip({
           <span className="bb-persona-chip__trail-inner">
             <span className="bb-persona-chip__from-avatar">
               {showFromImage ? (
-                <img
+                <img data-portrait="true"
                   src={fromAvatarUrl}
                   alt=""
                   draggable={false}
@@ -141,7 +141,7 @@ export function PersonaChip({
               className="bb-persona-chip__avatar-layer bb-persona-chip__avatar-layer--outgoing"
             >
               {showFromImage ? (
-                <img
+                <img data-portrait="true"
                   src={fromAvatarUrl}
                   alt=""
                   draggable={false}
@@ -164,7 +164,7 @@ export function PersonaChip({
               .join(' ')}
           >
             {showImage ? (
-              <img
+              <img data-portrait="true"
                 src={avatarUrl}
                 alt=""
                 draggable={false}

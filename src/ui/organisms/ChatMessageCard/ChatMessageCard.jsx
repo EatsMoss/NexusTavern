@@ -924,7 +924,7 @@ function ChatMessageCardInner({
           onClick={canInspectPortrait ? handleAvatarClick : undefined}
           onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
         >
-          <SafeImage
+          <SafeImage portrait
             src={avatarSrc}
             alt={senderLabel}
             loading={isLast ? 'eager' : 'lazy'}
@@ -954,7 +954,7 @@ function ChatMessageCardInner({
               onClick={canInspectPortrait ? handleAvatarClick : undefined}
               onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
             >
-              <SafeImage
+              <SafeImage portrait
                 src={avatarSrc}
                 alt=""
                 loading={isLast ? 'eager' : 'lazy'}

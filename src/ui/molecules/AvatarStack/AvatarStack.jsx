@@ -49,7 +49,7 @@ function AvatarStackItem({
       style={style}
     >
       {showImage ? (
-        <img
+        <img data-portrait="true"
           src={item.avatarUrl}
           alt={label}
           className="bb-avatar-stack__img"

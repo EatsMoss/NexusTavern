@@ -15,56 +15,6 @@
   box-sizing: border-box;
 }
 
-/* Desktop density is scoped to the library; mobile touch sizing stays unchanged. */
-@media (min-width: 768px) {
-  .bb-char-tome {
-    --bb-char-chrome-gap: 4px;
-    gap: var(--bb-char-chrome-gap);
-    padding-top: 0;
-  }
-
-  .bb-char-tome .bb-char-tome__top-chrome {
-    gap: var(--bb-char-chrome-gap);
-  }
-
-  .bb-char-tome .bb-char-tome__search-bar,
-  .bb-char-tome .bb-char-tome__search-field {
-    gap: 4px;
-  }
-
-  .bb-char-tome .bb-char-tome__primary-cta.bb-m3-btn {
-    padding: 0 10px;
-  }
-
-  .bb-char-tome .bb-char-gallery,
-  .bb-char-tome .bb-char-gallery__chrome {
-    gap: var(--bb-char-chrome-gap);
-  }
-
-  .bb-char-tome .bb-char-gallery {
-    padding-top: 0;
-  }
-
-  .bb-char-tome .bb-char-gallery__section-header,
-  .bb-char-tome .bb-char-section-header {
-    gap: 4px;
-    padding: 0;
-  }
-
-  .bb-char-tome .bb-char-gallery__section-meta,
-  .bb-char-tome .bb-char-tome__active-tags {
-    gap: 4px;
-  }
-
-  .bb-char-tome .bb-pinned-grid {
-    padding-top: 0;
-  }
-
-  .bb-char-tome .bb-char-tome__new-tag-bar {
-    padding: 4px 6px;
-  }
-}
-
 .bb-char-tome.is-dropping-files {
   box-shadow: inset 0 0 0 1.5px var(--md-sys-color-primary);
   background: color-mix(in srgb, var(--md-sys-color-primary) 6%, transparent);

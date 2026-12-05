@@ -9,6 +9,7 @@ import { Tooltip, HelpTooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
+import { TokenCountChip } from '../../molecules/TokenCountChip/TokenCountChip.jsx';
 import {
   NON_GROUPABLE_PROMPT_IDS,
   UNDELETABLE_SYSTEM_PROMPT_IDS,
@@ -19,7 +20,7 @@ import {
   sanitizeXmlTagName,
   buildPromptTree,
   flattenPromptTree,
-  computeTotalEnabledTreeTokens,
+  computeTotalPromptTokens,
   formatCompactTokens,
   createNewPromptEntry,
   createNewXmlGroupPair,
@@ -303,14 +304,10 @@ export function PromptManager({
     [extensionInjectEntries, hasChatHistoryInTree],
   );
 
-  const totalEnabledTokens = useMemo(() => {
-    const base = computeTotalEnabledTreeTokens(promptTree, tokenContext);
-    const prefillTok =
-      prefillEntry && prefillEntry.prompt.enabled && !prefillEntry.isModelFilteredOut
-        ? prefillEntry.tokens || 0
-        : 0;
-    return base + prefillTok;
-  }, [promptTree, tokenContext, prefillEntry]);
+  const totalEnabledTokens = useMemo(
+    () => computeTotalPromptTokens(promptTree, tokenContext, prefillEntry),
+    [promptTree, tokenContext, prefillEntry],
+  );
 
   const chatHistoryRawTokens = Math.max(
     Number(tokenContext?.chatHistoryTokens) || 0,
@@ -1598,11 +1595,7 @@ export function PromptManager({
               onToggle={handleToggleOrderLocked}
             />
 
-            <Tooltip content={`${totalEnabledTokens.toLocaleString('en-US')} total enabled tokens`}>
-              <span className="bb-pm-tokens is-header">
-                {formatCompactTokens(totalEnabledTokens)}
-              </span>
-            </Tooltip>
+            <TokenCountChip tokens={totalEnabledTokens} />
             <span className="bb-pm-switch-cell">
               <Switch
                 bare

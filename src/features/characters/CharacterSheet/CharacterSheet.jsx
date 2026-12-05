@@ -187,7 +187,7 @@ export function CharacterSheet({
             linksProps?.onUpdateCharacterMeta?.({ subtitle: nextSub })
           }
           onTogglePin={onTogglePin}
-          onOpenAdvanced={onOpenAdvanced}
+          onOpenAdvanced={compactMode ? onOpenAdvanced : undefined}
           onToggleExpand={onToggleExpand}
           onStartNewChat={onStartNewChat}
           onPickMainPortraitFile={onPickMainPortraitFile}

@@ -328,7 +328,7 @@ export function FloatingPortraitCard({
         className="bb-floating-portrait__frame"
         onPointerDown={handlePointerDownFrame}
       >
-        <SafeImage
+        <SafeImage portrait
           src={src}
           alt={alt}
           draggable={false}

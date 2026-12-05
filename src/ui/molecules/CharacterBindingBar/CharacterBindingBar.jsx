@@ -96,7 +96,7 @@ export function CharacterLinkActionButton({
       >
       {leadItem ? (
         <span className="bb-char-link-btn__badge">
-          <SafeImage
+          <SafeImage portrait
             src={leadItem.avatarUrl}
             alt=""
             draggable={false}
@@ -254,7 +254,7 @@ export function CharacterBindingBar({
                     }}
                   >
                     <span className="bb-char-bind-chip__avatar">
-                      <SafeImage
+                      <SafeImage portrait
                         src={thumb}
                         alt=""
                         draggable={false}

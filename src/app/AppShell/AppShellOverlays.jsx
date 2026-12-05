@@ -395,7 +395,7 @@ export function AppShellOverlays({
                     const avatarSrc = member.thumbnailUrl || member.avatarUrl || null;
                     return (
                       <span key={member.id} className="bb-m3-ms-modal-member-pill">
-                        <SafeImage
+                        <SafeImage portrait
                           src={avatarSrc}
                           alt={member.name}
                           className="bb-m3-ms-modal-member-avatar"
@@ -476,7 +476,7 @@ export function AppShellOverlays({
                         }
                       >
                         <Checkbox checked={isPicked} interactive={false} />
-                        <SafeImage
+                        <SafeImage portrait
                           src={avatarSrc}
                           alt={card.name}
                           className="bb-m3-ms-modal-member-avatar"
@@ -533,7 +533,7 @@ export function AppShellOverlays({
                 const avatarSrc = item.thumbnailUrl || item.avatarUrl || null;
                 return (
                   <span key={item.id} className="bb-m3-ms-modal-member-pill">
-                    <SafeImage
+                    <SafeImage portrait
                       src={avatarSrc}
                       alt={item.name}
                       className="bb-m3-ms-modal-member-avatar"

@@ -96,7 +96,7 @@ function CharacterCardRowInner({
       }}
     >
       <div className="bb-char-row__portrait">
-        <SafeImage
+        <SafeImage portrait
           src={avatarSrc}
           alt={item.name}
           loading="lazy"
@@ -195,7 +195,7 @@ function CharacterCardRowInner({
           </Tooltip>
         )}
 
-        <div className="bb-char-row__snippet">
+        <div className="bb-char-row__snippet" data-snippet-kind={snippetText ? (isIntro ? 'intro' : 'message') : undefined}>
           {snippetText ? (
             <>
               {isIntro && <span className="bb-char-row__intro-tag">Intro:</span>}

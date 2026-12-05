@@ -390,7 +390,7 @@ export function PersonaPicker({
           <div className="bb-persona-picker__confirm">
             <div className="bb-persona-picker__confirm-swap">
               <div className="bb-persona-picker__swap-pill is-danger">
-                <SafeImage
+                <SafeImage portrait
                   src={pendingDeleteTarget.thumbnailUrl || pendingDeleteTarget.avatarUrl}
                   alt=""
                   className="bb-persona-picker__swap-img"
@@ -436,7 +436,7 @@ export function PersonaPicker({
           <div className="bb-persona-picker__confirm">
             <div className="bb-persona-picker__confirm-swap">
               <div className="bb-persona-picker__swap-pill">
-                <SafeImage
+                <SafeImage portrait
                   src={personaAvatarUrl}
                   alt=""
                   className="bb-persona-picker__swap-img"
@@ -452,7 +452,7 @@ export function PersonaPicker({
               <Icon name="arrowRight" size={15} className="bb-persona-picker__swap-arrow" />
 
               <div className="bb-persona-picker__swap-pill is-target">
-                <SafeImage
+                <SafeImage portrait
                   src={pendingTarget.thumbnailUrl || pendingTarget.avatarUrl}
                   alt=""
                   className="bb-persona-picker__swap-img"
@@ -555,7 +555,7 @@ export function PersonaPicker({
                         onClick={() => handlePickRow(p)}
                       >
                         <span className="bb-persona-picker__avatar">
-                          <SafeImage
+                          <SafeImage portrait
                             src={avatarSrc}
                             alt=""
                             loading="lazy"
@@ -625,7 +625,7 @@ export function PersonaPicker({
                             >
                               {leadLinkedItem ? (
                                 <span className="bb-persona-picker__linked-badge">
-                                  <SafeImage
+                                  <SafeImage portrait
                                     src={leadLinkedItem.avatarUrl}
                                     alt=""
                                     draggable={false}

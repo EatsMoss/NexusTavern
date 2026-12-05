@@ -12,7 +12,7 @@ function renderPreviewCell(member, slot, isIncoming = false) {
       className={`bb-folder-tile__cell ${isIncoming ? 'is-incoming' : ''}`.trim()}
     >
       {member ? (
-        <SafeImage
+        <SafeImage portrait
           src={member.thumbnailUrl || member.avatarUrl}
           alt={member.name}
           loading="lazy"

@@ -88,7 +88,7 @@ function CharacterCardTileInner({
       }}
     >
       <div className="bb-char-tile__portrait">
-        <SafeImage
+        <SafeImage portrait
           src={avatarSrc}
           alt={item.name}
           loading="lazy"

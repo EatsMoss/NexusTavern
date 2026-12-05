@@ -169,7 +169,7 @@ export function useMobileCompactChrome({
         items: [
           {
             id: 'worldinfo',
-            label: 'Journal & Lorebooks',
+            label: 'Worlds',
             icon: 'bookAtlas',
           },
           {

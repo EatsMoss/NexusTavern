@@ -1,0 +1,36 @@
+:root {
+  --bb-privacy-matte-surface: var(--md-sys-color-surface-container-high);
+  --bb-privacy-snippet-surface: color-mix(in srgb, var(--bb-privacy-matte-surface) 62.5%, #000000 37.5%);
+  --bb-char-row-selected-bg: color-mix(in srgb, var(--md-sys-color-primary-container, var(--bb-accent-surface-top)) 42%, var(--bb-page-card-bg));
+  --bb-privacy-snippet-selected-surface: color-mix(in srgb, var(--bb-char-row-selected-bg) 92%, #ffffff 8%);
+}
+
+.bb-privacy-matte__surface {
+  flood-color: var(--bb-privacy-snippet-surface);
+  flood-opacity: 1;
+}
+
+.bb-privacy-glass__surface {
+  flood-color: var(--bb-privacy-matte-surface);
+  flood-opacity: 0.35;
+}
+
+.bb-privacy-matte__surface--selected {
+  flood-color: var(--bb-privacy-snippet-selected-surface);
+}
+
+[data-privacy-mode='messages'] [data-privacy-snippets='all'] [data-snippet-kind='message'],
+[data-privacy-mode='all'] [data-privacy-snippets='all'] [data-snippet-kind] {
+  filter: url('#bb-privacy-matte');
+  clip-path: inset(0 round var(--bb-control-radius, 8px));
+  user-select: none;
+}
+
+[data-privacy-mode='messages'] [data-privacy-snippets='all'] .bb-char-row.is-selected [data-snippet-kind='message'],
+[data-privacy-mode='all'] [data-privacy-snippets='all'] .bb-char-row.is-selected [data-snippet-kind] {
+  filter: url('#bb-privacy-matte-selected');
+}
+
+[data-privacy-mode='all'] [data-portrait='true'] {
+  filter: url('#bb-privacy-glass');
+}
