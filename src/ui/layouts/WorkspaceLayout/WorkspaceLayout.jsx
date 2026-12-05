@@ -77,7 +77,7 @@ export function WorkspaceLayout({
 
   return (
     <div
-      className={`bb-app-shell bb-app-shell--${layoutMode}${navigationRail ? ' has-navigation-rail' : ''}`}
+      className={`bb-app-shell bb-app-shell--${layoutMode}${navigationRail ? ' has-navigation-rail' : ''}${navigationRail && leftOpen ? ' has-unified-left-panel' : ''}`}
       data-shell-mode={layoutMode}
     >
       <StageBackdrop className="bb-app-shell__backdrop" />

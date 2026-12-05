@@ -152,4 +152,31 @@
   overflow: hidden;
 }
 
+/* Desktop split sections belong to the shared navigation tome surface. */
+.bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows {
+  gap: 0;
+  padding-top: 0;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows .bb-char-tome__top-chrome,
+.bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows .bb-char-tome__pinned,
+.bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows .bb-char-tome__all-wrap {
+  background-color: transparent;
+  border-radius: 0;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows .bb-char-tome__top-chrome {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows .bb-tome-curtain--horizontal::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 1px;
+  background-color: var(--md-sys-color-outline-variant);
+  pointer-events: none;
+}
+
 

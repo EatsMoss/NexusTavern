@@ -7,6 +7,36 @@ import { resolveLayoutMode } from '../src/core/hooks/viewportMath.js';
 import { computeAdaptiveTomeGeometry } from '../src/core/hooks/adaptivePanesMath.js';
 
 describe('workspace navigation', () => {
+  it('joins the rail and open left tome in desktop layouts without changing compact rendering', () => {
+    const layout = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css', import.meta.url), 'utf8');
+    assert.match(layout, /navigationRail && leftOpen \? ' has-unified-left-panel' : ''/);
+    const compactReturn = layout.slice(layout.indexOf('if (isCompact)'), layout.indexOf('className={`bb-app-shell'));
+    assert.doesNotMatch(compactReturn, /has-unified-left-panel/);
+    assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\)\.has-unified-left-panel \.bb-navigation-rail\s*\{[^}]*background:\s*var\(--bb-tome-surface-bg, var\(--bb-page-bg\)\);[^}]*border-top-right-radius:\s*0;[^}]*border-bottom-right-radius:\s*0;/);
+    assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\)\.has-unified-left-panel \.bb-tome--left\.bb-workspace-panel\s*\{[^}]*border-left:\s*1px solid var\(--md-sys-color-outline-variant\);[^}]*border-top-left-radius:\s*0;[^}]*border-bottom-left-radius:\s*0;/);
+    assert.match(css, /\.bb-app-shell--expanded-dual\.has-unified-left-panel \.bb-tome--left\.bb-workspace-panel\s*\{\s*margin-left:\s*calc\(-1 \* var\(--bb-workspace-panel-gap\)\);/);
+  });
+
+  it('joins the medium overlay to the rail with desktop surfaces and no seam shadow', () => {
+    const layout = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css', import.meta.url), 'utf8');
+    assert.match(css, /\.bb-app-shell--medium\.has-unified-left-panel \.bb-tome--left\.bb-workspace-panel\s*\{\s*left:\s*calc\(var\(--bb-workspace-nav-rail-width\) \+ var\(--bb-workspace-panel-gap\)\);\s*box-shadow:\s*none;/);
+    assert.match(css, /\.bb-app-shell--medium \.bb-tome\.bb-workspace-panel\s*\{\s*background:\s*var\(--bb-tome-surface-bg, var\(--bb-page-bg\)\);/);
+    assert.match(layout, /const showDrawerScrim = Boolean\(isModalDrawer && \(leftOpen \|\| rightOpen\)\)/);
+    assert.match(layout, /onClick=\{onCloseDrawers\}/);
+  });
+
+  it('shares desktop tome color tokens with mobile pages without adaptive card recoloring', () => {
+    const css = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css', import.meta.url), 'utf8');
+    const mobileCss = readFileSync(new URL('../src/app/AppShell/MobileCompactStage.css', import.meta.url), 'utf8');
+    assert.match(css, /\.bb-tome__body,\s*\.bb-app-shell--compact \.bb-mobile-pane,\s*\.bb-app-shell--compact \.bb-mobile-scroll\s*\{[^}]*--bb-list-card-bg:\s*var\(--bb-tome-card-bg/);
+    assert.equal((css.match(/--bb-list-card-bg:/g) || []).length, 1);
+    assert.doesNotMatch(css, /\.bb-tl-leaf-item/);
+    assert.match(mobileCss, /\.bb-mobile-pane\s*\{[^}]*background:\s*var\(--bb-tome-surface-bg, var\(--bb-page-bg\)\);/);
+    assert.match(mobileCss, /\.bb-mobile-scroll-wrap\s*\{[^}]*background:\s*var\(--bb-tome-surface-bg, var\(--bb-page-bg\)\);/);
+  });
+
   it('routes Advanced independently of center expansion and removes the duplicate desktop action', () => {
     const router = readFileSync(new URL('../src/app/AppShell/RightTomeContent.jsx', import.meta.url), 'utf8');
     const sheet = readFileSync(new URL('../src/features/characters/CharacterSheet/CharacterSheet.jsx', import.meta.url), 'utf8');

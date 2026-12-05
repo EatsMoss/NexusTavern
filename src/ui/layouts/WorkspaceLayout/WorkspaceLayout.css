@@ -142,6 +142,37 @@
   padding-top: 0;
 }
 
+/* Desktop navigation and its open tome share one surface, with an M3 divider. */
+.bb-app-shell:not(.bb-app-shell--compact).has-unified-left-panel .bb-navigation-rail {
+  background: var(--bb-tome-surface-bg, var(--bb-page-bg));
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact).has-unified-left-panel .bb-tome--left.bb-workspace-panel {
+  border-left: 1px solid var(--md-sys-color-outline-variant);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact).has-unified-left-panel .bb-tome--left.bb-tome--frameless {
+  background: var(--bb-tome-surface-bg, var(--bb-page-bg));
+}
+
+.bb-app-shell--expanded-dual.has-unified-left-panel .bb-tome--left.bb-workspace-panel {
+  margin-left: calc(-1 * var(--bb-workspace-panel-gap));
+}
+
+.bb-app-shell--medium.has-unified-left-panel .bb-tome--left.bb-workspace-panel {
+  left: calc(var(--bb-workspace-nav-rail-width) + var(--bb-workspace-panel-gap));
+  box-shadow: none;
+}
+
+/* Drawer geometry changes across viewports; its surface matches the desktop tome. */
+.bb-app-shell--medium .bb-tome.bb-workspace-panel {
+  background: var(--bb-tome-surface-bg, var(--bb-page-bg));
+}
+
 /* --- 1. Center Column (Always Centered in Viewport Regardless of Side Tomes) --- */
 .bb-center-column {
   position: relative;
@@ -232,7 +263,9 @@
   --bb-scroll-indicator-right: -11px;
 }
 
-.bb-tome__body {
+.bb-tome__body,
+.bb-app-shell--compact .bb-mobile-pane,
+.bb-app-shell--compact .bb-mobile-scroll {
   /* Scope inner-card opacity tokens strictly inside side-tome scroll bodies so
      portaled M3 popovers, dropdowns, kebab menus, and modals remain 100% opaque. */
   --bb-list-card-bg: var(--bb-tome-card-bg, var(--md-sys-color-surface-container-low));
@@ -251,7 +284,9 @@
     var(--md-sys-color-primary-container, #2d3452) 22%,
     var(--bb-tome-surface-card-bg, transparent)
   );
+}
 
+.bb-tome__body {
   container-type: inline-size;
   flex: 1 1 0%;
   min-height: 0;
