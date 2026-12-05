@@ -8,8 +8,8 @@ import { computeAdaptiveTomeGeometry } from '../src/core/hooks/adaptivePanesMath
 
 describe('workspace navigation', () => {
   it('accepts all six left destinations and only two right destinations', () => {
-    for (const leftTab of ['characters', 'chats', 'media', 'extensions', 'usersettings', 'worldinfo']) {
-      assert.deepEqual(normalizeWorkspacePages({ leftTab, rightTab: 'aiconfig' }), { leftTab, rightTab: 'aiconfig' });
+    for (const leftTab of ['characters', 'chats', 'media', 'extensions', 'aiconfig', 'usersettings']) {
+      assert.deepEqual(normalizeWorkspacePages({ leftTab, rightTab: 'worldinfo' }), { leftTab, rightTab: 'worldinfo' });
       assert.equal(sanitizeUiState({ leftTab }).leftTab, leftTab);
     }
     assert.deepEqual(normalizeWorkspacePages({ leftTab: 'invalid', rightTab: 'invalid' }), {
@@ -17,8 +17,8 @@ describe('workspace navigation', () => {
     });
   });
 
-  it('migrates previously selected Media and Plugins pages to the left tome', () => {
-    for (const rightTab of ['media', 'extensions']) {
+  it('migrates previously selected Media, Plugins and Prompts pages to the left tome', () => {
+    for (const rightTab of ['media', 'extensions', 'aiconfig']) {
       assert.deepEqual(normalizeWorkspacePages({ leftTab: 'chats', rightTab }), {
         leftTab: rightTab, rightTab: 'selected',
       });
@@ -27,7 +27,7 @@ describe('workspace navigation', () => {
 
   it('reserves rail space before calculating docked tome widths', () => {
     const viewportWidth = resolveWorkspaceWidth(1920);
-    assert.equal(viewportWidth, 1800);
+    assert.equal(viewportWidth, 1816);
     assert.equal(resolveLayoutMode(resolveWorkspaceWidth(1680)), 'medium');
     assert.equal(resolveLayoutMode(resolveWorkspaceWidth(1800)), 'expanded-dual');
     const geometry = computeAdaptiveTomeGeometry({ layoutMode: 'expanded-dual', viewportWidth });
@@ -36,10 +36,21 @@ describe('workspace navigation', () => {
 
   it('keeps rail sizing consistent with the UI token', () => {
     const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
-    assert.match(tokens, /--bb-workspace-nav-rail-width:\s*80px/);
+    assert.match(tokens, /--bb-workspace-nav-rail-width:\s*64px/);
     assert.match(tokens, /--bb-workspace-panel-gap:\s*8px/);
+    assert.match(tokens, /--bb-workspace-frame-bg:\s*#08090d/);
     assert.match(tokens, /--bb-workspace-panel-radius:\s*var\(--md-sys-shape-corner-md\)/);
     assert.equal(WORKSPACE_PANEL_GAP, 8);
+  });
+
+  it('isolates the fixed desktop frame from backdrop effects and the compact shell', () => {
+    const layout = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css', import.meta.url), 'utf8');
+    const compactReturn = layout.slice(layout.indexOf('if (isCompact)'), layout.indexOf('className={`bb-app-shell'));
+    assert.doesNotMatch(compactReturn, /bb-workspace-frame/);
+    assert.match(layout, /className="bb-workspace-frame" aria-hidden="true"/);
+    assert.match(css, /\.bb-workspace-frame\s*\{[^}]*z-index:\s*1;[^}]*background-color:\s*var\(--bb-workspace-frame-bg\)/);
+    assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\)::before,[\s\S]*?::after\s*\{\s*display:\s*none;/);
   });
 
   it('fits three editor windows and their gutters beside the navigation rail', () => {
@@ -51,7 +62,23 @@ describe('workspace navigation', () => {
       });
       const centerWidth = availableWidth - geometry.effectiveLeftWidth - geometry.effectiveRightWidth;
       assert.ok(centerWidth >= 784);
-      assert.equal(availableWidth + 80 + 5 * WORKSPACE_PANEL_GAP, width);
+      assert.equal(availableWidth + 64 + 5 * WORKSPACE_PANEL_GAP, width);
     }
+  });
+
+  it('migrates Journal from the left tome and Prompts from the right simultaneously', () => {
+    assert.deepEqual(normalizeWorkspacePages({ leftTab: 'worldinfo', rightTab: 'aiconfig' }), {
+      leftTab: 'aiconfig', rightTab: 'worldinfo',
+    });
+    assert.deepEqual(normalizeWorkspacePages({ leftTab: 'worldinfo', rightTab: 'selected' }), {
+      leftTab: 'chats', rightTab: 'worldinfo',
+    });
+  });
+
+  it('places resize handles entirely inside the 8px inter-panel gutter', () => {
+    const css = readFileSync(new URL('../src/ui/molecules/TomeResizeCurtain/TomeResizeCurtain.css', import.meta.url), 'utf8');
+    assert.match(css, /\.bb-tome-curtain--gutter\s*\{\s*width:\s*var\(--bb-workspace-panel-gap\)/);
+    assert.match(css, /\.bb-tome-curtain--gutter\.bb-tome-curtain--right\s*\{\s*right:\s*calc\(-1 \* var\(--bb-workspace-panel-gap\)\)/);
+    assert.match(css, /\.bb-tome-curtain--gutter\.bb-tome-curtain--left\s*\{\s*left:\s*calc\(-1 \* var\(--bb-workspace-panel-gap\)\)/);
   });
 });

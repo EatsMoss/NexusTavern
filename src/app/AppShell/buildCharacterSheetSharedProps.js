@@ -21,6 +21,8 @@ export function buildCharacterSheetSharedProps({
   setSheetExpanded,
   setRightOpen,
   setRightTab,
+  setLeftOpen,
+  setLeftTab,
   setTimelinesOpen,
   activeWorkspaceSheetKind,
   runWithWorkspaceUnsavedGuard,
@@ -184,8 +186,8 @@ export function buildCharacterSheetSharedProps({
           onNavigateMobileTab?.('prompts');
           return;
         }
-        setRightOpen(true);
-        setRightTab('aiconfig');
+        setLeftOpen(true);
+        setLeftTab('aiconfig');
       },
       onChangePrimaryWorld: characterWs.handleChangePrimaryWorld,
       onAddAuxWorld: (wName) => {

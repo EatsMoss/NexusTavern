@@ -82,6 +82,8 @@ export function WorkspaceLayout({
       <StageBackdrop className="bb-app-shell__backdrop" />
       <AmbientStageLights className="bb-app-shell__ambient" />
 
+      <div className="bb-workspace-frame" aria-hidden="true" />
+
       {navigationRail && <div className="bb-workspace-navigation">{navigationRail}</div>}
 
       {showDrawerScrim && (
@@ -126,6 +128,7 @@ export function WorkspaceLayout({
           {showResizeCurtain && (
             <TomeResizeCurtain
               side="left"
+              placement="gutter"
               width={leftWidth}
               minWidth={minTomeWidth}
               maxWidth={maxTomeWidth}
@@ -142,7 +145,7 @@ export function WorkspaceLayout({
         <WorkspacePanel
           as="aside"
           id="right-nav-panel"
-          aria-label="Right character and prompts tome"
+          aria-label="Right character and journal tome"
           className={[
             'bb-tome',
             'bb-tome--right',
@@ -156,6 +159,7 @@ export function WorkspaceLayout({
           {showResizeCurtain && (
             <TomeResizeCurtain
               side="right"
+              placement="gutter"
               width={rightWidth}
               minWidth={minTomeWidth}
               maxWidth={maxTomeWidth}

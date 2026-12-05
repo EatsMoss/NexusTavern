@@ -68,7 +68,7 @@ export function AdaptiveShellShowcase() {
       defaultOpen
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', gap: 'var(--bb-workspace-panel-gap)', padding: 'var(--bb-workspace-panel-gap)', background: 'var(--md-sys-color-background)' }}>
+        <div style={{ display: 'flex', gap: 'var(--bb-workspace-panel-gap)', padding: 'var(--bb-workspace-panel-gap)', background: 'var(--bb-workspace-frame-bg)' }}>
           {['Left Tome', 'Chat Workspace', 'Right Tome'].map((label) => (
             <WorkspacePanel key={label} style={{ flex: 1, padding: 16, minHeight: 120 }}>
               {label}
@@ -79,13 +79,13 @@ export function AdaptiveShellShowcase() {
           <NavigationRail
             activeId={railTab}
             onSelect={setRailTab}
+            bottomItems={[{ id: 'usersettings', label: 'Settings', icon: 'settings' }]}
             items={[
-              { id: 'characters', label: 'Characters', icon: 'addressCard' },
+              { id: 'characters', label: 'Chars', icon: 'addressCard' },
               { id: 'chats', label: 'Chats', icon: 'comments' },
               { id: 'media', label: 'Media', icon: 'images' },
               { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
-              { id: 'usersettings', label: 'Settings', icon: 'settings' },
-              { id: 'worldinfo', label: 'Journal', icon: 'bookAtlas' },
+              { id: 'aiconfig', label: 'Prompts', icon: 'sliders' },
             ]}
           />
           <div style={{ padding: 16 }}>M3 Navigation Rail · Active page: {railTab}</div>

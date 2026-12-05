@@ -1,6 +1,6 @@
 /* ==========================================================================
    NEXUSTAVERN UI — TOME RESIZE CURTAIN, LIVE READOUT & WIDTH EDITOR
-   Ported 1:1 from BookboundUI (ui/panelResize.js & 05-tomes-and-bookmarks.css)
+   Shared edge and inter-panel gutter resize affordance
    ========================================================================== */
 
 .bb-tome-curtain {
@@ -23,6 +23,20 @@
 
 .bb-tome-curtain--left {
   left: -5px;
+}
+
+.bb-tome-curtain--gutter {
+  width: var(--bb-workspace-panel-gap);
+  top: var(--bb-workspace-panel-radius);
+  bottom: var(--bb-workspace-panel-radius);
+}
+
+.bb-tome-curtain--gutter.bb-tome-curtain--right {
+  right: calc(-1 * var(--bb-workspace-panel-gap));
+}
+
+.bb-tome-curtain--gutter.bb-tome-curtain--left {
+  left: calc(-1 * var(--bb-workspace-panel-gap));
 }
 
 .bb-tome-curtain::before {

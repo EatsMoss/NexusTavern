@@ -43,17 +43,17 @@ import { useMobileNavigation } from './useMobileNavigation.js';
 import { useMobileCompactChrome } from './MobileCompactStage.jsx';
 
 const LEFT_TABS = [
-  { id: 'characters', label: 'Characters', icon: 'addressCard' },
+  { id: 'characters', label: 'Chars', icon: 'addressCard' },
   { id: 'chats', label: 'Chats', icon: 'comments' },
   { id: 'media', label: 'Media', icon: 'images' },
   { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
+  { id: 'aiconfig', label: 'Prompts', icon: 'sliders' },
   { id: 'usersettings', label: 'Settings', icon: 'settings' },
-  { id: 'worldinfo', label: 'Journal', icon: 'bookAtlas' },
 ];
 
 const RIGHT_TABS = [
   { id: 'selected', label: 'Selected', icon: 'bookOpen' },
-  { id: 'aiconfig', label: 'Prompts', icon: 'sliders' },
+  { id: 'worldinfo', label: 'Journal', icon: 'bookAtlas' },
 ];
 
 const TOME_WIDTH_STORAGE_KEY = 'bookbound_panel_widths_v1';
@@ -778,6 +778,8 @@ export function AppShell({
     setSheetExpanded,
     setRightOpen,
     setRightTab,
+    setLeftOpen,
+    setLeftTab,
     setTimelinesOpen,
     activeWorkspaceSheetKind: sheetDismiss.activeWorkspaceSheetKind,
     runWithWorkspaceUnsavedGuard,
@@ -785,6 +787,7 @@ export function AppShell({
   });
 
   const leftTomeSharedProps = {
+    promptsProps: { characterWs, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext },
     pluginsProps: {
       characterWs, personasWs, apiHub, presets, chat, promptTokenContext,
       savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
@@ -908,6 +911,7 @@ export function AppShell({
   );
 
   const rightTomeSharedProps = {
+    journalProps: { characterWs, personasWs, worldsWs, chat, onOpenBeforeLoreEditor: handleOpenBeforeLoreEditor },
     sheetExpanded,
     characterWs,
     personasWs,
@@ -979,8 +983,8 @@ export function AppShell({
           closeDrawers();
         }
       } else if (stepId === 'prompts') {
-        setRightOpen(true);
-        setRightTab('aiconfig');
+        setLeftOpen(true);
+        setLeftTab('aiconfig');
         setAiSubTab('prompts');
       } else if (stepId === 'finish') {
         if (isOverlayDrawer) {
@@ -1044,7 +1048,12 @@ export function AppShell({
       onChangeLeftWidth={setLeftWidth}
       leftTabs={LEFT_TABS}
       navigationRail={
-        <NavigationRail items={LEFT_TABS} activeId={leftTab} onSelect={handleSelectLeftPage} />
+        <NavigationRail
+          items={LEFT_TABS.filter((item) => item.id !== 'usersettings')}
+          bottomItems={LEFT_TABS.filter((item) => item.id === 'usersettings')}
+          activeId={leftTab}
+          onSelect={handleSelectLeftPage}
+        />
       }
       leftTab={leftTab}
       onChangeLeftTab={setLeftTab}
@@ -1061,7 +1070,7 @@ export function AppShell({
       rightTabs={RIGHT_TABS}
       rightTab={rightTab}
       onChangeRightTab={setRightTab}
-      rightScrollDisabled={rightTab === 'selected'}
+      rightScrollDisabled={rightTab === 'selected' || rightTab === 'worldinfo'}
       rightContent={rightTomeContent}
       onCloseDrawers={closeDrawers}
       mobileTopBar={mobileTopBarNode}

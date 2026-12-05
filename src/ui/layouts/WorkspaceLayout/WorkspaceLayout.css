@@ -36,6 +36,19 @@
 }
 
 /* Desktop editor windows share a single layout surface and an 8px resize gutter. */
+.bb-workspace-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-color: var(--bb-workspace-frame-bg);
+  pointer-events: none;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact)::before,
+.bb-app-shell:not(.bb-app-shell--compact)::after {
+  display: none;
+}
+
 .bb-app-shell:not(.bb-app-shell--compact) {
   gap: var(--bb-workspace-panel-gap);
   padding: var(--bb-workspace-panel-gap);

@@ -8,18 +8,14 @@ import {
 import { CharacterTome } from '@features/characters/CharacterTome.jsx';
 import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
+import { JournalTomeContent } from './JournalTomeContent.jsx';
+import { PromptsTomeContent } from './PromptsTomeContent.jsx';
 
 const LazySettingsTomePanel = lazy(() =>
   import('@features/customization/SettingsTomePanel.jsx').then((m) => ({
     default: m.SettingsTomePanel,
   })),
 );
-const LazyJournalTomePanel = lazy(() =>
-  import('@features/worlds/JournalTomePanel.jsx').then((m) => ({
-    default: m.JournalTomePanel,
-  })),
-);
-
 /**
  * Left Tome page router for workspace navigation destinations.
  */
@@ -42,6 +38,7 @@ export function LeftTomeContent({
   onOpenQrModal,
   onOpenWelcomeGuide,
   pluginsProps,
+  promptsProps,
 }) {
   const {
     pinnedLayout,
@@ -116,6 +113,7 @@ export function LeftTomeContent({
       fill
     >
       {leftTab === 'media' && <MediaTomeContent />}
+      {leftTab === 'aiconfig' && <PromptsTomeContent {...promptsProps} />}
       {leftTab === 'extensions' && <PluginsTomeContent {...pluginsProps} />}
       {leftTab === 'characters' && (
         <CharacterTome
@@ -200,36 +198,7 @@ export function LeftTomeContent({
       )}
 
       {leftTab === 'worldinfo' && worldsWs && (
-        <Suspense
-          fallback={
-            <ProgressIndicator
-              variant="linear"
-              size="sm"
-              overlay="top"
-              ariaLabel="Loading journal"
-            />
-          }
-        >
-          <LazyJournalTomePanel
-            worldsWs={worldsWs}
-            cards={cards}
-            activeCharacter={activeCharacter}
-            activeCardFull={characterWs.activeCardFull}
-            hasActiveCharacter={hasActiveCharacter}
-            characterName={activeCharacter?.name || ''}
-            activeChatFile={committedChatCardId === selectedCardId ? activeChatFile : ''}
-            activeChatWorld={chat.activeChatWorld || ''}
-            activePersonaName={resolvedPersonaName}
-            activePersonaLorebook={activePersonaObj?.lorebook || ''}
-            busyCharacterAction={characterWs.busyLinksAction}
-            onToggleBindActiveCharacter={async (worldName, nextBound) => {
-              const ok = await characterWs.handleToggleWorldOnActiveCard(worldName, nextBound);
-              if (ok) await worldsWs.refreshWorlds();
-            }}
-            onExtractEmbeddedLore={characterWs.handleImportEmbeddedLoreOnActiveCard}
-            onOpenBeforeEditor={onOpenBeforeLoreEditor}
-          />
-        </Suspense>
+        <JournalTomeContent characterWs={characterWs} personasWs={personasWs} worldsWs={worldsWs} chat={chat} onOpenBeforeLoreEditor={onOpenBeforeLoreEditor} />
       )}
 
       {leftTab === 'usersettings' && customization && (

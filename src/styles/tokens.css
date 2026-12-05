@@ -240,8 +240,9 @@
   --md-sys-state-disabled-container-opacity: 0.12;
   --md-sys-state-disabled-content-opacity: 0.38;
 
-  --bb-workspace-nav-rail-width: 80px;
+  --bb-workspace-nav-rail-width: 64px;
   --bb-workspace-panel-gap: 8px;
+  --bb-workspace-frame-bg: #08090d;
   --bb-workspace-panel-radius: var(--md-sys-shape-corner-md);
   --md-sys-shape-corner-none: 0px;
   --md-sys-shape-corner-xs: 6px;

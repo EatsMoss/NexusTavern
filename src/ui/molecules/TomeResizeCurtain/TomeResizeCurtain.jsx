@@ -9,8 +9,7 @@ function clampWidth(value, minW, maxW) {
 }
 
 /**
- * TomeResizeCurtain — Inner-edge resize handle for the Left & Right Tomes.
- * Ported 1:1 from BookboundUI (ui/panelResize.js):
+ * TomeResizeCurtain — Edge or gutter resize handle for the Left & Right Tomes.
  * - Dragging resizes the tome within [minWidth, maxWidth] and shows a floating pixel readout at the cursor.
  * - Single-clicking (without dragging) opens a compact pixel input at the click point (Enter applies, Esc/outside cancels).
  * - Double-clicking resets the tome width to `defaultWidth` (clamped to [minWidth, maxWidth]).
@@ -22,6 +21,7 @@ export function TomeResizeCurtain({
   maxWidth = 900,
   defaultWidth = 550,
   onChangeWidth,
+  placement = 'edge',
 }) {
   const curtainRef = useRef(null);
   const tooltipRef = useRef(null);
@@ -221,7 +221,7 @@ export function TomeResizeCurtain({
           aria-valuenow={Math.round(width)}
           aria-valuemin={minWidth}
           aria-valuemax={Math.max(minWidth, maxWidth)}
-          className={`bb-tome-curtain ${curtainPositionClass} ${dragging ? 'is-active' : ''}`.trim()}
+          className={`bb-tome-curtain ${curtainPositionClass} ${placement === 'gutter' ? 'bb-tome-curtain--gutter' : ''} ${dragging ? 'is-active' : ''}`.trim()}
           onPointerDown={handlePointerDown}
           onDoubleClick={handleDoubleClick}
         />
