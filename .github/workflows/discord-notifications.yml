@@ -1,0 +1,41 @@
+name: Discord notifications
+
+on:
+  push:
+  create:
+  delete:
+  pull_request_target:
+    types: [opened, reopened, closed, ready_for_review]
+  release:
+    types: [published]
+  workflow_run:
+    # Replace with the actual CI workflow names when CI notifications are needed.
+    workflows: [NexusTavern CI]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: vars.DISCORD_NOTIFICATIONS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Never checkout PR head code or download untrusted workflow artifacts.
+      - name: Checkout trusted default branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Send notification
+        env:
+          DISCORD_NOTIFICATIONS_ENABLED: ${{ vars.DISCORD_NOTIFICATIONS_ENABLED }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_BRANCHES: ${{ vars.DISCORD_BRANCHES }}
+        run: node tools/discord-integration/notifications.js
