@@ -106,7 +106,7 @@ export const SETTINGS_SEARCH_INDEX = [
     key: 'stage-tomes-glass',
     screenId: 'stage-layout-fonts',
     keywords:
-      'side tomes panels surface inner card cards rows groups opacity backdrop blur idle translucency fade',
+      'side tomes panels workspace window opacity separate chat inheritance surface inner card cards rows groups backdrop blur idle translucency fade',
   },
   {
     key: 'stage-workspace-frame',

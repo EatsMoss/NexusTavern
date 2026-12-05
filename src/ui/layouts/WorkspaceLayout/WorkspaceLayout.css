@@ -45,7 +45,6 @@
   pointer-events: none;
 }
 
-.bb-app-shell:not(.bb-app-shell--compact)::before,
 .bb-app-shell:not(.bb-app-shell--compact)::after {
   z-index: 0;
 }
@@ -64,7 +63,9 @@
 .bb-app-shell:not(.bb-app-shell--compact) .bb-center-column {
   width: auto;
   border-radius: var(--bb-workspace-panel-radius);
-  background-color: var(--md-sys-color-surface-container-low);
+  background-color: var(--bb-chat-window-bg, var(--bb-workspace-window-bg, var(--md-sys-color-surface-container-low)));
+  backdrop-filter: var(--bb-chat-window-backdrop-filter, none);
+  -webkit-backdrop-filter: var(--bb-chat-window-backdrop-filter, none);
 }
 
 .bb-app-shell--expanded-dual .bb-tome.bb-workspace-panel {
@@ -106,18 +107,6 @@
 
 .bb-app-shell--medium .bb-tome--right.bb-workspace-panel {
   right: var(--bb-workspace-panel-gap);
-}
-
-.bb-app-shell::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-  background-image: var(--bb-stage-pattern-image, none);
-  background-size: var(--bb-stage-pattern-size, 48px 48px);
-  background-repeat: repeat;
-  opacity: var(--bb-stage-pattern-opacity, 0);
 }
 
 .bb-app-shell::after {

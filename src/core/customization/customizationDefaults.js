@@ -385,9 +385,15 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
 
   // Side Tomes & Stage Backdrop
   workspaceFrameOpacity: 100, // 0..100 %
+  imageWorkspaceFrameOpacity: 50, // 0..100 %, stored independently for wallpaper
+  imageWindowOpacity: 67, // 0..100 %, shared by chat and side windows
+  patternWorkspaceFrameOpacity: 50, // 0..100 %, stored independently for patterns
+  patternWindowOpacity: 67, // 0..100 %
+  separateChatWindowOpacity: false,
+  chatWindowOpacity: 67, // 0..100 %, used only when inheritance is disabled
   idleFade: false,
   tomeIdleOpacity: 55, // 20..100 %
-  tomeSurfaceOpacity: 67, // 45..100 %
+  tomeSurfaceOpacity: 67, // 0..100 %
   tomeCardOpacity: 100, // 0..100 %
   tomeBackdropBlur: 0, // 0..32 px
   backdropMode: 'solid', // 'solid' | 'jrpg-pattern' | 'image'
@@ -752,9 +758,15 @@ export function normalizeCustomizationConfig(raw = {}) {
     shaderTintColor: cleanHex(src.shaderTintColor, def.shaderTintColor),
 
     workspaceFrameOpacity: clampNum(Math.round(toFinite(src.workspaceFrameOpacity, def.workspaceFrameOpacity)), 0, 100),
+    imageWorkspaceFrameOpacity: clampNum(Math.round(toFinite(src.imageWorkspaceFrameOpacity, def.imageWorkspaceFrameOpacity)), 0, 100),
+    imageWindowOpacity: clampNum(Math.round(toFinite(src.imageWindowOpacity, def.imageWindowOpacity)), 0, 100),
+    patternWorkspaceFrameOpacity: clampNum(Math.round(toFinite(src.patternWorkspaceFrameOpacity, def.patternWorkspaceFrameOpacity)), 0, 100),
+    patternWindowOpacity: clampNum(Math.round(toFinite(src.patternWindowOpacity, def.patternWindowOpacity)), 0, 100),
+    separateChatWindowOpacity: typeof src.separateChatWindowOpacity === 'boolean' ? src.separateChatWindowOpacity : def.separateChatWindowOpacity,
+    chatWindowOpacity: clampNum(Math.round(toFinite(src.chatWindowOpacity, def.chatWindowOpacity)), 0, 100),
     idleFade: typeof src.idleFade === 'boolean' ? src.idleFade : def.idleFade,
     tomeIdleOpacity: clampNum(Math.round(toFinite(src.tomeIdleOpacity, def.tomeIdleOpacity)), 20, 100),
-    tomeSurfaceOpacity: clampNum(Math.round(toFinite(src.tomeSurfaceOpacity, def.tomeSurfaceOpacity)), 45, 100),
+    tomeSurfaceOpacity: clampNum(Math.round(toFinite(src.tomeSurfaceOpacity, def.tomeSurfaceOpacity)), 0, 100),
     tomeCardOpacity: clampNum(Math.round(toFinite(src.tomeCardOpacity, def.tomeCardOpacity)), 0, 100),
     tomeBackdropBlur: clampNum(Math.round(toFinite(src.tomeBackdropBlur, def.tomeBackdropBlur)), 0, 32),
     backdropMode: BACKDROP_MODES.includes(src.backdropMode)

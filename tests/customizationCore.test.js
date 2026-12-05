@@ -85,11 +85,11 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     for (const themeMode of ['dark', 'light']) {
       for (const backdropMode of ['solid', 'jrpg-pattern', 'image']) {
         for (const workspaceFrameOpacity of [0, 43, 100]) {
-          const cfg = normalizeCustomizationConfig({ themeMode, backdropMode, workspaceFrameOpacity, bgImageFile: 'frame-test.jpg' });
+          const cfg = normalizeCustomizationConfig({ themeMode, backdropMode, workspaceFrameOpacity, imageWorkspaceFrameOpacity: workspaceFrameOpacity, patternWorkspaceFrameOpacity: workspaceFrameOpacity, bgImageFile: 'frame-test.jpg' });
           const palette = buildDerivedTavernPalette(cfg);
           const options = { authorizeUrl: (url) => url };
           const dom = resolveStageBackdropDomVars(cfg, palette, options);
-          const opaque = resolveStageBackdropDomVars({ ...cfg, workspaceFrameOpacity: 100 }, palette, options);
+          const opaque = resolveStageBackdropDomVars({ ...cfg, workspaceFrameOpacity: 100, imageWorkspaceFrameOpacity: 100, patternWorkspaceFrameOpacity: 100 }, palette, options);
           assert.equal(dom.vars['--bb-workspace-frame-opacity'], String(workspaceFrameOpacity / 100));
           const { '--bb-workspace-frame-opacity': _opacity, ...backgroundVars } = dom.vars;
           const { '--bb-workspace-frame-opacity': _opaqueOpacity, ...opaqueBackgroundVars } = opaque.vars;
@@ -308,6 +308,10 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
   });
 
   await t.test('returns strict "none" backdrop-filter when blur is 0, surface is opaque, or lowGpu is enabled', () => {
+    assert.deepEqual(
+      resolveSurfaceBackdropFilter({ blurPx: 12, opacityPct: 0 }),
+      { blurPx: 0, cssFilter: 'none' },
+    );
     assert.deepEqual(
       resolveSurfaceBackdropFilter({ blurPx: 0, opacityPct: 85, lowGpu: false }),
       { blurPx: 0, cssFilter: 'none' },

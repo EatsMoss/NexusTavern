@@ -161,7 +161,8 @@ describe('workspace navigation', () => {
     const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
     const railCss = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.css', import.meta.url), 'utf8');
     const frameToken = tokens.match(/--bb-workspace-frame-bg:[^;]+;/)?.[0];
-    assert.match(railCss, /background:\s*var\(--md-sys-color-surface-container-low\)/);
+    assert.match(railCss, /background:\s*var\(--bb-workspace-window-bg, var\(--md-sys-color-surface-container-low\)\)/);
+    assert.match(tokens, /--bb-workspace-window-bg:\s*var\(--md-sys-color-surface-container-low\)/);
     assert.match(frameToken, /var\(--md-sys-color-background\)/);
     assert.doesNotMatch(frameToken, /surface-container-lowest/);
     assert.match(frameToken, /80%, #000000 20%/);
@@ -174,7 +175,7 @@ describe('workspace navigation', () => {
     assert.doesNotMatch(compactReturn, /bb-workspace-frame/);
     assert.match(layout, /className="bb-workspace-frame" aria-hidden="true"/);
     assert.match(css, /\.bb-workspace-frame\s*\{[^}]*z-index:\s*1;[^}]*background-color:\s*var\(--bb-workspace-frame-bg\);[^}]*opacity:\s*var\(--bb-workspace-frame-opacity\)/);
-    assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\)::before,[\s\S]*?::after\s*\{\s*z-index:\s*0;/);
+    assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\)::after\s*\{\s*z-index:\s*0;/);
   });
 
   it('fits three editor windows and their gutters beside the navigation rail', () => {

@@ -81,6 +81,12 @@ describe('ambientLightsMath — M3 AmbientStageLights normalization, buffer down
     });
     assert.equal(overBackdropImg.transparentBg, true);
 
+    const overPattern = resolveAmbientRuntimeParams({ domHasBackdropPattern: true });
+    assert.equal(overPattern.transparentBg, true);
+    assert.equal(resolveAmbientRuntimeParams({
+      domHasBackdropPattern: true, propTransparentBg: false,
+    }).transparentBg, false);
+
     const explicitOpaque = resolveAmbientRuntimeParams({
       propTransparentBg: false,
       domHasBackdropImage: true,

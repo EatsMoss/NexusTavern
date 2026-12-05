@@ -296,7 +296,7 @@ export function useMobileCompactChrome({
   let activeScreenNode = null;
 
   if (hasActiveFullScreenEditor || mobileTab === 'chat') {
-    activeScreenNode = (
+    const centerScreen = (
       <CenterWorkspaceSheets
         {...centerSheetsSharedProps}
         leftTomeInset={0}
@@ -304,6 +304,9 @@ export function useMobileCompactChrome({
         sheetExpanded={false}
       />
     );
+    activeScreenNode = hasActiveFullScreenEditor
+      ? centerScreen
+      : <div className="bb-mobile-chat-window">{centerScreen}</div>;
   } else if (mobileTab === 'characters') {
     activeScreenNode = (
       <div className="bb-mobile-pane">

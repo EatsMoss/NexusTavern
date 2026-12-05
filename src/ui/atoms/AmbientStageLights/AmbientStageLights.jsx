@@ -26,6 +26,7 @@ function readRootAmbientSnapshot() {
     domLowGpu: root.getAttribute('data-gpu-mode') === 'low',
     domReducedMotion: root.getAttribute('data-reduced-motion') === 'true',
     domHasBackdropImage: hasBackdropImage,
+    domHasBackdropPattern: root.getAttribute('data-backdrop-mode') === 'jrpg-pattern',
     cssEnabled: getVar('--bb-ambient-enabled') || '1',
     cssStyle: getVar('--bb-ambient-style') || 'aura',
     cssIntensity: getVar('--bb-ambient-intensity') || '0.34',
@@ -64,6 +65,7 @@ function buildResolvedAmbientState(p, dom) {
     cssSpeed: dom.cssSpeed,
     cssScale: dom.cssScale,
     domHasBackdropImage: dom.domHasBackdropImage,
+    domHasBackdropPattern: dom.domHasBackdropPattern,
   });
 
   const effectiveLowGpu = typeof p.lowGpu === 'boolean' ? p.lowGpu : dom.domLowGpu;

@@ -3,5 +3,5 @@
   min-height: 0;
   box-sizing: border-box;
   border-radius: var(--bb-workspace-panel-radius);
-  background-color: var(--bb-workspace-panel-bg, var(--md-sys-color-surface-container-low));
+  background-color: var(--bb-workspace-panel-bg, var(--bb-workspace-window-bg, var(--md-sys-color-surface-container-low)));
 }

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { resolveSurfaceBackdropFilter } from '@core/customization/customizationDom.js';
 import {
   Badge,
   Button,
@@ -9,6 +10,8 @@ import {
   TagPicker,
   ToggleGroup,
   Slider,
+  SettingsExpander,
+  SettingsSubRow,
   Switch,
   BottomSheet,
   NavigationDrawer,
@@ -58,6 +61,10 @@ export function AdaptiveShellShowcase() {
   const [cardSize, setCardSize] = useState(144);
   const [splitPinned, setSplitPinned] = useState(false);
   const [frameOpacity, setFrameOpacity] = useState(100);
+  const [windowOpacity, setWindowOpacity] = useState(67);
+  const [separateChatOpacity, setSeparateChatOpacity] = useState(false);
+  const [chatOpacity, setChatOpacity] = useState(67);
+  const [windowBlur, setWindowBlur] = useState(0);
   const [splitHeight, setSplitHeight] = useState(160);
   const [demoTagState, setDemoTagState] = useState({ t1: 'and', t3: 'not' });
 
@@ -74,7 +81,7 @@ export function AdaptiveShellShowcase() {
         <Slider
           variant="row"
           label="Workspace Frame Opacity"
-          description="Theme-colored frame only; window content stays opaque"
+          description="Theme-colored frame only; independent of window fills"
           min={0}
           max={100}
           defaultValue={100}
@@ -82,10 +89,39 @@ export function AdaptiveShellShowcase() {
           value={frameOpacity}
           onChange={setFrameOpacity}
         />
-        <div style={{ position: 'relative', display: 'flex', gap: 'var(--bb-workspace-panel-gap)', padding: 'var(--bb-workspace-panel-gap)', background: 'var(--md-sys-color-primary-container)', isolation: 'isolate' }}>
+        <Slider
+          variant="row"
+          label="Workspace Window Opacity"
+          description="Window fills only; text and controls remain opaque"
+          min={0}
+          max={100}
+          defaultValue={67}
+          unit="%"
+          value={windowOpacity}
+          onChange={setWindowOpacity}
+        />
+        <SettingsExpander
+          title="Separate Chat Window Opacity"
+          description="Chat can inherit the window fill or use a separate value"
+          checked={separateChatOpacity}
+          onToggle={setSeparateChatOpacity}
+        >
+          <SettingsSubRow>
+            <Slider variant="row" label="Chat Window Opacity" value={chatOpacity} min={0} max={100} defaultValue={67} unit="%" onChange={setChatOpacity} />
+          </SettingsSubRow>
+        </SettingsExpander>
+        <Slider variant="row" label="Workspace Window Backdrop Blur" value={windowBlur} min={0} max={32} defaultValue={0} unit="px" onChange={setWindowBlur} />
+        <div style={{ '--bb-workspace-window-bg': `color-mix(in srgb, var(--md-sys-color-surface-container-low) ${windowOpacity}%, transparent)`, position: 'relative', display: 'flex', gap: 'var(--bb-workspace-panel-gap)', padding: 'var(--bb-workspace-panel-gap)', background: 'var(--md-sys-color-primary-container)', isolation: 'isolate' }}>
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'var(--bb-workspace-frame-bg)', opacity: frameOpacity / 100, pointerEvents: 'none', zIndex: -1 }} />
           {['Left Tome', 'Chat Workspace', 'Right Tome'].map((label) => (
-            <WorkspacePanel key={label} style={{ flex: 1, padding: 16, minHeight: 120 }}>
+            <WorkspacePanel key={label} style={{
+              flex: 1, padding: 16, minHeight: 120,
+              '--bb-workspace-panel-bg': `color-mix(in srgb, var(--md-sys-color-surface-container-low) ${label === 'Chat Workspace' && separateChatOpacity ? chatOpacity : windowOpacity}%, transparent)`,
+              backdropFilter: resolveSurfaceBackdropFilter({
+                blurPx: windowBlur,
+                opacityPct: label === 'Chat Workspace' && separateChatOpacity ? chatOpacity : windowOpacity,
+              }).cssFilter,
+            }}>
               {label}
             </WorkspacePanel>
           ))}

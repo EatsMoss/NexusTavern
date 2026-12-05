@@ -146,6 +146,7 @@ export function resolveAmbientRuntimeParams({
   cssSpeed = '0.45',
   cssScale = '1',
   domHasBackdropImage = false,
+  domHasBackdropPattern = false,
 } = {}) {
   const enabled =
     typeof propEnabled === 'boolean'
@@ -164,7 +165,9 @@ export function resolveAmbientRuntimeParams({
   const scale = clamp(Number.isFinite(rawScale) ? rawScale : 1, 0.45, 2.2);
 
   const transparentBg =
-    typeof propTransparentBg === 'boolean' ? propTransparentBg : Boolean(domHasBackdropImage);
+    typeof propTransparentBg === 'boolean'
+      ? propTransparentBg
+      : Boolean(domHasBackdropImage || domHasBackdropPattern);
 
   return {
     enabled,
