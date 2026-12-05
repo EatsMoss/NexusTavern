@@ -7,6 +7,57 @@ import { resolveLayoutMode } from '../src/core/hooks/viewportMath.js';
 import { computeAdaptiveTomeGeometry } from '../src/core/hooks/adaptivePanesMath.js';
 
 describe('workspace navigation', () => {
+  it('places the right toggle at the workspace edge with accurate open and close descriptions', () => {
+    const topBar = readFileSync(new URL('../src/ui/organisms/TopBar/TopBar.jsx', import.meta.url), 'utf8');
+    const layout = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css', import.meta.url), 'utf8');
+    assert.match(topBar, /rightOpen \? 'Close' : 'Open'/);
+    assert.match(topBar, /Character Definitions & Advanced Settings/);
+    assert.match(topBar, /title=\{rightToggleLabel\}/);
+    assert.match(topBar, /aria-label=\{rightToggleLabel\}/);
+    assert.doesNotMatch(topBar, /Selected Character, Prompts, Media & Plugins Tome/);
+    assert.match(topBar, /createPortal\(rightToggle, headerActionsTarget\)/);
+    assert.match(layout, /className="bb-workspace-header-actions" ref=\{setHeaderActionsTarget\}/);
+    assert.match(css, /\.bb-workspace-header-actions\s*\{[^}]*right: calc\(var\(--bb-chat-right-inset\) \+ 8px\);/);
+  });
+
+  it('centers the chat in the application with symmetric space for docked panels and the rail', () => {
+    const layout = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css', import.meta.url), 'utf8');
+    assert.match(layout, /'--bb-docked-left-inset': !isModalDrawer && leftOpen/);
+    assert.match(layout, /'--bb-docked-right-inset': !isModalDrawer && rightOpen/);
+    assert.match(css, /--bb-center-inset: max\(/);
+    assert.match(css, /--bb-center-inset: max\(var\(--bb-chat-left-inset\), var\(--bb-chat-right-inset\)\)/);
+    assert.match(css, /\.bb-chat-window-surface\s*\{[^}]*inset: var\(--bb-workspace-panel-gap\) var\(--bb-chat-right-inset\) var\(--bb-workspace-panel-gap\) var\(--bb-chat-left-inset\);/);
+    assert.match(layout, /<div className="bb-chat-window-surface" aria-hidden="true"\s*\/>/);
+    assert.match(css, /calc\(var\(--bb-workspace-panel-gap\) \+ var\(--bb-navigation-inset\) \+ var\(--bb-docked-left-inset, 0px\) - var\(--bb-unified-panel-inset\)\)/);
+    assert.match(css, /calc\(var\(--bb-workspace-panel-gap\) \+ var\(--bb-docked-right-inset, 0px\)\)/);
+    assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\) \.bb-center-column\s*\{\s*position: absolute;\s*inset: var\(--bb-workspace-panel-gap\) var\(--bb-center-inset\);\s*height: auto;/);
+    assert.match(css, /\.bb-app-shell--expanded-dual \.bb-tome--right\.bb-workspace-panel\s*\{\s*margin-left: auto;/);
+    for (const viewport of [768, 1280, 1800, 1920, 2560]) {
+      for (const rail of [0, 64]) {
+        for (const left of [0, 400, 550]) {
+          for (const right of [0, 400, 550]) {
+            const docked = viewport >= 1800;
+            const leftInset = 8 + (rail ? rail + 8 : 0) + (docked && left ? left + (rail ? 0 : 8) : 0);
+            const rightInset = 8 + (docked && right ? right + 8 : 0);
+            const inset = Math.max(leftInset, rightInset);
+            const chatWidth = viewport - 2 * inset;
+            assert.equal(inset + chatWidth / 2, viewport / 2);
+            assert.ok(chatWidth > 0);
+            assert.ok(inset >= leftInset && inset >= rightInset);
+            const surfaceWidth = viewport - leftInset - rightInset;
+            assert.ok(surfaceWidth >= chatWidth);
+            if (docked && left && !right) {
+              assert.equal(viewport - rightInset, viewport - WORKSPACE_PANEL_GAP);
+              assert.ok(surfaceWidth > chatWidth);
+            }
+          }
+        }
+      }
+    }
+  });
+
   it('uses the shared character information icon for the right tome and its sandbox preview', () => {
     const icons = readFileSync(new URL('../src/ui/atoms/Icon/Icon.jsx', import.meta.url), 'utf8');
     const topBar = readFileSync(new URL('../src/ui/organisms/TopBar/TopBar.jsx', import.meta.url), 'utf8');

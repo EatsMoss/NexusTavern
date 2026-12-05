@@ -57,7 +57,6 @@ export function CharacterSheet({
   onChangeTab,
   isExpanded = false,
   compactMode = false,
-  loading = false,
   saving = false,
   busyPortrait = false,
   statusMsg = '',

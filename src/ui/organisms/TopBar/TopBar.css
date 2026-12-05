@@ -284,6 +284,10 @@
     margin: 0;
   }
 
+  .bb-topbar.has-workspace-edge-action {
+    padding-right: max(var(--bb-chat-column-gutter), calc(52px - var(--bb-center-inset) + var(--bb-chat-right-inset)));
+  }
+
   .bb-top-back-btn,
   .bb-top-back-btn.has-title {
     margin-left: 0;

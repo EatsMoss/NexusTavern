@@ -50,9 +50,22 @@
 }
 
 .bb-app-shell:not(.bb-app-shell--compact) {
+  --bb-navigation-inset: 0px;
+  --bb-unified-panel-inset: 0px;
+  --bb-chat-left-inset: calc(var(--bb-workspace-panel-gap) + var(--bb-navigation-inset) + var(--bb-docked-left-inset, 0px) - var(--bb-unified-panel-inset));
+  --bb-chat-right-inset: calc(var(--bb-workspace-panel-gap) + var(--bb-docked-right-inset, 0px));
+  --bb-center-inset: max(var(--bb-chat-left-inset), var(--bb-chat-right-inset));
   gap: var(--bb-workspace-panel-gap);
   padding: var(--bb-workspace-panel-gap);
   box-sizing: border-box;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact).has-navigation-rail {
+  --bb-navigation-inset: calc(var(--bb-workspace-nav-rail-width) + var(--bb-workspace-panel-gap));
+}
+
+.bb-app-shell--expanded-dual.has-unified-left-panel {
+  --bb-unified-panel-inset: var(--bb-workspace-panel-gap);
 }
 
 .bb-app-shell:not(.bb-app-shell--compact) .bb-workspace-navigation,
@@ -61,11 +74,40 @@
 }
 
 .bb-app-shell:not(.bb-app-shell--compact) .bb-center-column {
+  position: absolute;
+  inset: var(--bb-workspace-panel-gap) var(--bb-center-inset);
+  height: auto;
   width: auto;
+  border-radius: var(--bb-workspace-panel-radius);
+  background-color: transparent;
+}
+
+/* The window fills free workspace space; its content stays centered in the application. */
+.bb-chat-window-surface {
+  position: absolute;
+  inset: var(--bb-workspace-panel-gap) var(--bb-chat-right-inset) var(--bb-workspace-panel-gap) var(--bb-chat-left-inset);
+  z-index: 1;
+  pointer-events: none;
   border-radius: var(--bb-workspace-panel-radius);
   background-color: var(--bb-chat-window-bg, var(--bb-workspace-window-bg, var(--md-sys-color-surface-container-low)));
   backdrop-filter: var(--bb-chat-window-backdrop-filter, none);
   -webkit-backdrop-filter: var(--bb-chat-window-backdrop-filter, none);
+}
+
+.bb-app-shell--expanded-dual .bb-tome--right.bb-workspace-panel {
+  margin-left: auto;
+}
+
+.bb-workspace-header-actions {
+  position: absolute;
+  top: calc(var(--bb-workspace-panel-gap) + 15px);
+  right: calc(var(--bb-chat-right-inset) + 8px);
+  z-index: 35;
+}
+
+.bb-workspace-header-actions .bb-topbar__drawer-slot {
+  position: static;
+  transform: none;
 }
 
 .bb-app-shell--expanded-dual .bb-tome.bb-workspace-panel {

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { WorkspaceHeaderContext } from './workspaceHeaderContext.js';
 import { StageBackdrop } from '../../atoms/StageBackdrop/StageBackdrop.jsx';
 import { AmbientStageLights } from '../../atoms/AmbientStageLights/AmbientStageLights.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
@@ -44,6 +45,7 @@ export function WorkspaceLayout({
   overlays = null,
   children,
 }) {
+  const [headerActionsTarget, setHeaderActionsTarget] = useState(null);
   const isCompact = layoutMode === 'compact';
   const isModalDrawer = layoutMode === 'medium';
   const showIdleFade = Boolean(idleFade && !isModalDrawer && layoutMode === 'expanded-dual');
@@ -79,6 +81,10 @@ export function WorkspaceLayout({
     <div
       className={`bb-app-shell bb-app-shell--${layoutMode}${navigationRail ? ' has-navigation-rail' : ''}${navigationRail && leftOpen ? ' has-unified-left-panel' : ''}`}
       data-shell-mode={layoutMode}
+      style={{
+        '--bb-docked-left-inset': !isModalDrawer && leftOpen ? `calc(${leftWidth}px + var(--bb-workspace-panel-gap))` : '0px',
+        '--bb-docked-right-inset': !isModalDrawer && rightOpen ? `calc(${rightWidth}px + var(--bb-workspace-panel-gap))` : '0px',
+      }}
     >
       <StageBackdrop className="bb-app-shell__backdrop" />
       <AmbientStageLights className="bb-app-shell__ambient" />
@@ -141,13 +147,19 @@ export function WorkspaceLayout({
         </WorkspacePanel>
       )}
 
-      <WorkspacePanel as="main" className="bb-center-column">{children}</WorkspacePanel>
+      <div className="bb-chat-window-surface" aria-hidden="true" />
+      <div className="bb-workspace-header-actions" ref={setHeaderActionsTarget} />
+      <WorkspacePanel as="main" className="bb-center-column">
+        <WorkspaceHeaderContext.Provider value={headerActionsTarget}>
+          {children}
+        </WorkspaceHeaderContext.Provider>
+      </WorkspacePanel>
 
       {rightOpen && (
         <WorkspacePanel
           as="aside"
           id="right-nav-panel"
-          aria-label="Right character and journal tome"
+          aria-label="Character Definitions & Advanced Settings"
           className={[
             'bb-tome',
             'bb-tome--right',

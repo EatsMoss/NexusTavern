@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { WorkspaceHeaderContext } from '../../layouts/WorkspaceLayout/workspaceHeaderContext.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
@@ -60,11 +62,28 @@ export function TopBar({
   onClickQrButton,
   showQrButton = true,
   isDemoCard = false,
-  loadingChat = false,
   onCreateNewChat,
   className = '',
   style,
 }) {
+  const headerActionsTarget = useContext(WorkspaceHeaderContext);
+  const rightToggleLabel = `${rightOpen ? 'Close' : 'Open'} Character Definitions & Advanced Settings`;
+  const rightToggle = (
+    <div className="bb-topbar__drawer-slot bb-topbar__drawer-slot--right">
+      <Button
+        variant="b2"
+        size="md"
+        active={rightOpen}
+        className={`bb-topbar__book-toggle ${rightOpen ? 'is-open' : ''}`.trim()}
+        icon={<Icon name="characterInfo" size={21} className="bb-topbar__book-icon" />}
+        title={rightToggleLabel}
+        aria-label={rightToggleLabel}
+        aria-controls="right-nav-panel"
+        aria-expanded={rightOpen}
+        onClick={onToggleRight}
+      />
+    </div>
+  );
   const isAlternateViewOpen =
     timelinesOpen ||
     sheetExpanded ||
@@ -110,7 +129,7 @@ export function TopBar({
   return (
     <header
       id="top-settings-holder"
-      className={`bb-topbar ${timelinesOpen ? 'is-timelines-open' : ''} ${className}`.trim()}
+      className={`bb-topbar ${headerActionsTarget ? 'has-workspace-edge-action' : ''} ${timelinesOpen ? 'is-timelines-open' : ''} ${className}`.trim()}
       style={mergedStyle}
       role="banner"
     >
@@ -232,20 +251,7 @@ export function TopBar({
       ) : null}
       </div>
 
-      {/* Right Tome Toggle — positioned outside chat width right at the Right Tome edge */}
-      <div className="bb-topbar__drawer-slot bb-topbar__drawer-slot--right">
-        <Button
-          variant="b2"
-          size="md"
-          active={rightOpen}
-          className={`bb-topbar__book-toggle ${rightOpen ? 'is-open' : ''}`.trim()}
-          icon={<Icon name="characterInfo" size={21} className="bb-topbar__book-icon" />}
-          title="Selected Character, Prompts, Media & Plugins Tome"
-          aria-label="Toggle Right Character & Prompts Tome"
-          aria-expanded={rightOpen}
-          onClick={onToggleRight}
-        />
-      </div>
+      {headerActionsTarget ? createPortal(rightToggle, headerActionsTarget) : rightToggle}
     </header>
   );
 }

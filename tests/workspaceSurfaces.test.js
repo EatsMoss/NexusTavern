@@ -133,7 +133,7 @@ test('workspace UI uses shared fill tokens and mode-specific sliders, not contai
   const layout = source('ui/layouts/WorkspaceLayout/WorkspaceLayout.css');
   const panel = source('ui/molecules/WorkspacePanel/WorkspacePanel.css');
   const settings = source('features/customization/sections/LayoutAndSurfacesSection.jsx');
-  assert.match(layout, /\.bb-app-shell:not\(\.bb-app-shell--compact\) \.bb-center-column\s*\{[^}]*background-color:\s*var\(--bb-chat-window-bg/);
+  assert.match(layout, /\.bb-chat-window-surface\s*\{[^}]*background-color:\s*var\(--bb-chat-window-bg/);
   assert.match(panel, /background-color:\s*var\(--bb-workspace-panel-bg, var\(--bb-workspace-window-bg/);
   assert.doesNotMatch(panel, /(?:^|\s)opacity:/);
   assert.match(settings, /value=\{surfaces\.windowOpacity\}\s+min=\{0\}/);
@@ -277,7 +277,7 @@ test('shared blur reaches desktop and mobile windows and the separate chat contr
   const layout = source('ui/layouts/WorkspaceLayout/WorkspaceLayout.css');
   const mobile = source('app/AppShell/MobileCompactStage.css');
   const settings = source('features/customization/sections/LayoutAndSurfacesSection.jsx');
-  assert.match(layout, /\.bb-center-column\s*\{[^}]*backdrop-filter:\s*var\(--bb-chat-window-backdrop-filter, none\)/);
+  assert.match(layout, /\.bb-chat-window-surface\s*\{[^}]*backdrop-filter:\s*var\(--bb-chat-window-backdrop-filter, none\)/);
   for (const selector of ['bb-mobile-pane', 'bb-mobile-scroll-wrap']) {
     assert.match(mobile, new RegExp(`\\.${selector}\\s*\\{[^}]*backdrop-filter:\\s*var\\(--bb-tome-backdrop-filter, none\\)`));
   }

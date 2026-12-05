@@ -200,9 +200,9 @@ export default [
   // Strict per-feature isolation rules
   ...featureIsolationConfigs,
 
-  // Backend Server (Node.js ESM)
+  // Backend server and local tooling (Node.js ESM)
   {
-    files: ['server/**/*.js'],
+    files: ['server/**/*.js', 'tools/**/*.js'],
     languageOptions: {
       globals: {
         ...globals.node,
