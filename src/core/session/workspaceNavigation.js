@@ -10,6 +10,10 @@ export function resolveWorkspaceWidth(viewportWidth) {
   return Math.max(0, Number(viewportWidth) - WORKSPACE_NAV_RAIL_WIDTH - WORKSPACE_PANEL_GAP * 5);
 }
 
+export function resolveLeftPageOpen(currentPageId, selectedPageId, isOpen) {
+  return currentPageId !== selectedPageId || !isOpen;
+}
+
 export function normalizeWorkspacePages(raw) {
   return {
     leftTab: MOVED_PAGE_IDS.has(raw.rightTab)

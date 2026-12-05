@@ -1,12 +1,57 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { normalizeWorkspacePages, resolveWorkspaceWidth, WORKSPACE_PANEL_GAP } from '../src/core/session/workspaceNavigation.js';
+import { normalizeWorkspacePages, resolveWorkspaceWidth, resolveLeftPageOpen, WORKSPACE_PANEL_GAP } from '../src/core/session/workspaceNavigation.js';
 import { sanitizeUiState } from '../src/core/session/sessionApi.js';
 import { resolveLayoutMode } from '../src/core/hooks/viewportMath.js';
 import { computeAdaptiveTomeGeometry } from '../src/core/hooks/adaptivePanesMath.js';
 
 describe('workspace navigation', () => {
+  it('uses the shared character information icon for the right tome and its sandbox preview', () => {
+    const icons = readFileSync(new URL('../src/ui/atoms/Icon/Icon.jsx', import.meta.url), 'utf8');
+    const topBar = readFileSync(new URL('../src/ui/organisms/TopBar/TopBar.jsx', import.meta.url), 'utf8');
+    const showcase = readFileSync(new URL('../src/ui/tokens/OrganismsShowcase.jsx', import.meta.url), 'utf8');
+    assert.match(icons, /characterInfo:\s*\([\s\S]*?<circle cx="9" cy="7" r="4"\s*\/>[\s\S]*?fillRule="evenodd"/);
+    assert.match(topBar, /icon=\{<Icon name="characterInfo" size=\{21\} className="bb-topbar__book-icon"\s*\/>\}/);
+    assert.match(topBar, /onClick=\{onToggleRight\}/);
+    assert.match(showcase, /<TopBar/);
+  });
+
+  it('toggles the current left page and opens a different page for every menu destination', () => {
+    const pageIds = ['characters', 'chats', 'worldinfo', 'media', 'extensions', 'aiconfig', 'usersettings'];
+    for (const currentPageId of pageIds) {
+      assert.equal(resolveLeftPageOpen(currentPageId, currentPageId, true), false);
+      assert.equal(resolveLeftPageOpen(currentPageId, currentPageId, false), true);
+      for (const selectedPageId of pageIds.filter((id) => id !== currentPageId)) {
+        assert.equal(resolveLeftPageOpen(currentPageId, selectedPageId, true), true);
+        assert.equal(resolveLeftPageOpen(currentPageId, selectedPageId, false), true);
+      }
+    }
+  });
+
+  it('routes repeated menu selection through the existing adaptive left pane setter', () => {
+    const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
+    const handler = shell.slice(shell.indexOf('const handleSelectLeftPage'), shell.indexOf('const [aiSubTab'));
+    assert.match(handler, /setLeftOpen\(\(isOpen\) => resolveLeftPageOpen\(leftTab, id, isOpen\)\)/);
+    assert.match(handler, /setLeftTab\(id\)/);
+    assert.match(handler, /\[leftTab, setLeftOpen\]/);
+    assert.match(shell, /onSelect=\{handleSelectLeftPage\}/);
+  });
+
+  it('removes the redundant left tome toggle while retaining chat history and the right tome toggle', () => {
+    const topBar = readFileSync(new URL('../src/ui/organisms/TopBar/TopBar.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/organisms/TopBar/TopBar.css', import.meta.url), 'utf8');
+    const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
+    const showcase = readFileSync(new URL('../src/ui/tokens/OrganismsShowcase.jsx', import.meta.url), 'utf8');
+    assert.doesNotMatch(topBar, /onToggleLeft|leftOpen|leftTomeInset|bb-topbar__drawer-slot--left/);
+    assert.doesNotMatch(css, /bb-topbar__drawer-slot--left|--bb-topbar-left-inset/);
+    assert.doesNotMatch(shell, /onToggleLeft=/);
+    assert.doesNotMatch(showcase, /onToggleLeft=/);
+    assert.match(topBar, /onClick=\{onToggleRight\}/);
+    assert.match(topBar, /onToggleChatList/);
+    assert.match(shell, /onToggleChatList=\{chat.handleToggleChatList\}/);
+  });
+
   it('joins the rail and open left tome in desktop layouts without changing compact rendering', () => {
     const layout = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.jsx', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css', import.meta.url), 'utf8');

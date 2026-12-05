@@ -130,6 +130,13 @@ const ICON_PATHS = {
   user: (
     <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
   ),
+  characterInfo: (
+    <>
+      <circle cx="9" cy="7" r="4" />
+      <path d="M9 13c-2.8 0-7 1.4-7 4.5V20h9.7a6.5 6.5 0 0 1 1-6.1A14 14 0 0 0 9 13z" />
+      <path fillRule="evenodd" d="M18 12a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm-.75 2h1.5v1.5h-1.5V14zm0 3h1.5v3h-1.5v-3z" />
+    </>
+  ),
   qr: (
     <path d="M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zM13 3v8h8V3h-8zm6 6h-4V5h4v4zM13 13h2v2h-2zM15 15h2v2h-2zM13 17h2v2h-2zM17 17h2v2h-2zM19 19h2v2h-2zM15 19h2v2h-2zM17 13h2v2h-2zM19 15h2v2h-2z" />
   ),

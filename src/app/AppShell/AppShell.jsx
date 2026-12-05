@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useViewport } from '@core/hooks/useViewport.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { readCachedUiState } from '@core/session/sessionApi.js';
+import { resolveLeftPageOpen } from '@core/session/workspaceNavigation.js';
 import { readCachedCustomization } from '@core/customization/customizationApi.js';
 import { useSessionBoot } from '@core/session/useSessionBoot.js';
 import {
@@ -138,9 +139,9 @@ export function AppShell({
   const [leftTab, setLeftTab] = useState(() => initialUi.leftTab || 'chats');
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
   const handleSelectLeftPage = useCallback((id) => {
+    setLeftOpen((isOpen) => resolveLeftPageOpen(leftTab, id, isOpen));
     setLeftTab(id);
-    setLeftOpen(true);
-  }, [setLeftOpen]);
+  }, [leftTab, setLeftOpen]);
   const [aiSubTab, setAiSubTab] = useState(() => initialUi.aiSubTab || 'prompts');
   const [charSplitRatio, setCharSplitRatio] = useState(() => {
     if (typeof localStorage !== 'undefined') {
@@ -866,11 +867,8 @@ export function AppShell({
     <>
       <TopBar
         promptTokens={totalPromptTokens}
-        leftOpen={leftOpen}
-        onToggleLeft={() => setLeftOpen((v) => !v)}
         rightOpen={rightOpen}
         onToggleRight={() => setRightOpen((v) => !v)}
-        leftTomeInset={leftTomeInset}
         rightTomeInset={rightTomeInset}
         chatTitle={
           isDemoCardId(characterWs.selectedCardId)

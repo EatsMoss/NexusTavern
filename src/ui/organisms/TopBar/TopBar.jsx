@@ -33,18 +33,15 @@ export function formatTopBarChatTitle(rawTitle = '', maxChars = TOPBAR_CHAT_TITL
 /**
  * TopBar — NexusTavern Top Bar (#top-settings-holder)
  * Spans the full width of the center column:
- * - Left & Right Tome toggle buttons sit outside the chat width right against the inner edges
- *   of the Left & Right Tomes (or viewport edges when a tome is closed).
+ * - The Right Tome toggle sits outside the chat width against the tome's inner edge
+ *   (or viewport edge when the tome is closed). Left Tome navigation belongs to the rail.
  * - The inner header track aligns strictly with the chat column width (784px), placing
  *   Open Chats (`AvatarStack` + chat title / `Back to Chat`) flush with the left chat edge
  *   and `Timelines` + `New Chat` flush with the right chat edge.
  */
 export function TopBar({
-  leftOpen = false,
-  onToggleLeft,
   rightOpen = false,
   onToggleRight,
-  leftTomeInset = 0,
   rightTomeInset = 0,
   chatTitle = '',
   promptTokens = null,
@@ -104,10 +101,8 @@ export function TopBar({
     ? `Open chats & branches in Left Tome — ${fullTitle}`
     : 'Open chats & branches in Left Tome';
 
-  const resolvedLeftInset = Math.max(0, Math.round(Number(leftTomeInset) || 0));
   const resolvedRightInset = Math.max(0, Math.round(Number(rightTomeInset) || 0));
   const mergedStyle = {
-    '--bb-topbar-left-inset': `${resolvedLeftInset}px`,
     '--bb-topbar-right-inset': `${resolvedRightInset}px`,
     ...style,
   };
@@ -119,21 +114,6 @@ export function TopBar({
       style={mergedStyle}
       role="banner"
     >
-      {/* Left Tome Toggle — positioned outside chat width right at the Left Tome edge */}
-      <div className="bb-topbar__drawer-slot bb-topbar__drawer-slot--left">
-        <Button
-          variant="b2"
-          size="md"
-          active={leftOpen}
-          className={`bb-topbar__book-toggle ${leftOpen ? 'is-open' : ''}`.trim()}
-          icon={<Icon name="addressCard" size={21} className="bb-topbar__book-icon" />}
-          title="Characters, Chats, Journal & Settings Tome"
-          aria-label="Toggle Left Characters & Chats Tome"
-          aria-expanded={leftOpen}
-          onClick={onToggleLeft}
-        />
-      </div>
-
       {/* Chat-Width Aligned Inner Bar: Open Chats flush left, Timelines + New Chat flush right */}
       <div className="bb-topbar__center">
       {(onToggleChatList || onBackToChat) && (
@@ -259,7 +239,7 @@ export function TopBar({
           size="md"
           active={rightOpen}
           className={`bb-topbar__book-toggle ${rightOpen ? 'is-open' : ''}`.trim()}
-          icon={<Icon name="sliders" size={21} className="bb-topbar__book-icon" />}
+          icon={<Icon name="characterInfo" size={21} className="bb-topbar__book-icon" />}
           title="Selected Character, Prompts, Media & Plugins Tome"
           aria-label="Toggle Right Character & Prompts Tome"
           aria-expanded={rightOpen}

@@ -226,7 +226,6 @@ export function OrganismsShowcase() {
               ]}
               onToggleChatList={() => {}}
               onBackToChat={() => {}}
-              onToggleLeft={() => {}}
               onToggleRight={() => {}}
               qrModalOpen={qrDemoOpen}
               onClickQrButton={() => setQrDemoOpen(true)}

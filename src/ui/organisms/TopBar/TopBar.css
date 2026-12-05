@@ -61,10 +61,6 @@
   pointer-events: auto;
 }
 
-.bb-topbar__drawer-slot--left {
-  left: calc(var(--bb-topbar-left-inset, 0px) + 8px);
-}
-
 .bb-topbar__drawer-slot--right {
   right: calc(var(--bb-topbar-right-inset, 0px) + 8px);
 }
@@ -264,8 +260,8 @@
   );
 }
 
-/* 1. Container narrower than chat column + side toggle clearances:
-   dock Left & Right Tome buttons inline at the edges so they never collide with center track */
+/* 1. Container narrower than chat column + side toggle clearance:
+   dock the Right Tome button inline so it never collides with the center track */
 @container (max-width: 887px) {
   .bb-topbar {
     justify-content: space-between;
