@@ -241,8 +241,12 @@
   --md-sys-state-disabled-content-opacity: 0.38;
 
   --bb-workspace-nav-rail-width: 64px;
+  --bb-workspace-nav-utility-color: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 80%, var(--md-sys-color-surface-container));
+  --bb-workspace-nav-utility-active-bg: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, var(--md-sys-color-surface-container));
+  --bb-workspace-nav-utility-hover-bg: color-mix(in srgb, var(--md-sys-color-on-surface) 16%, var(--md-sys-color-surface-container));
   --bb-workspace-panel-gap: 8px;
-  --bb-workspace-frame-bg: #08090d;
+  --bb-workspace-frame-bg: color-mix(in srgb, var(--md-sys-color-background) 80%, #000000 20%);
+  --bb-workspace-frame-opacity: 1;
   --bb-workspace-panel-radius: var(--md-sys-shape-corner-md);
   --md-sys-shape-corner-none: 0px;
   --md-sys-shape-corner-xs: 6px;

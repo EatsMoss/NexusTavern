@@ -384,6 +384,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   shaderTintColor: '#6575B3',
 
   // Side Tomes & Stage Backdrop
+  workspaceFrameOpacity: 100, // 0..100 %
   idleFade: false,
   tomeIdleOpacity: 55, // 20..100 %
   tomeSurfaceOpacity: 67, // 45..100 %
@@ -750,6 +751,7 @@ export function normalizeCustomizationConfig(raw = {}) {
     shaderTintAuto: typeof src.shaderTintAuto === 'boolean' ? src.shaderTintAuto : def.shaderTintAuto,
     shaderTintColor: cleanHex(src.shaderTintColor, def.shaderTintColor),
 
+    workspaceFrameOpacity: clampNum(Math.round(toFinite(src.workspaceFrameOpacity, def.workspaceFrameOpacity)), 0, 100),
     idleFade: typeof src.idleFade === 'boolean' ? src.idleFade : def.idleFade,
     tomeIdleOpacity: clampNum(Math.round(toFinite(src.tomeIdleOpacity, def.tomeIdleOpacity)), 20, 100),
     tomeSurfaceOpacity: clampNum(Math.round(toFinite(src.tomeSurfaceOpacity, def.tomeSurfaceOpacity)), 45, 100),

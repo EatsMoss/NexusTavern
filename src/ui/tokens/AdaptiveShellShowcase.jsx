@@ -56,6 +56,7 @@ export function AdaptiveShellShowcase() {
   const [viewLayout, setViewLayout] = useState('portrait');
   const [cardSize, setCardSize] = useState(144);
   const [splitPinned, setSplitPinned] = useState(false);
+  const [frameOpacity, setFrameOpacity] = useState(100);
   const [demoTagState, setDemoTagState] = useState({ t1: 'and', t3: 'not' });
 
   const activeBranch = DEMO_BRANCHES.find((b) => b.id === activeBranchId) || DEMO_BRANCHES[0];
@@ -68,7 +69,19 @@ export function AdaptiveShellShowcase() {
       defaultOpen
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', gap: 'var(--bb-workspace-panel-gap)', padding: 'var(--bb-workspace-panel-gap)', background: 'var(--bb-workspace-frame-bg)' }}>
+        <Slider
+          variant="row"
+          label="Workspace Frame Opacity"
+          description="Theme-colored frame only; window content stays opaque"
+          min={0}
+          max={100}
+          defaultValue={100}
+          unit="%"
+          value={frameOpacity}
+          onChange={setFrameOpacity}
+        />
+        <div style={{ position: 'relative', display: 'flex', gap: 'var(--bb-workspace-panel-gap)', padding: 'var(--bb-workspace-panel-gap)', background: 'var(--md-sys-color-primary-container)', isolation: 'isolate' }}>
+          <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'var(--bb-workspace-frame-bg)', opacity: frameOpacity / 100, pointerEvents: 'none', zIndex: -1 }} />
           {['Left Tome', 'Chat Workspace', 'Right Tome'].map((label) => (
             <WorkspacePanel key={label} style={{ flex: 1, padding: 16, minHeight: 120 }}>
               {label}
@@ -79,12 +92,14 @@ export function AdaptiveShellShowcase() {
           <NavigationRail
             activeId={railTab}
             onSelect={setRailTab}
-            bottomItems={[{ id: 'usersettings', label: 'Settings', icon: 'settings' }]}
+            bottomItems={[
+              { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
+              { id: 'usersettings', label: 'Settings', icon: 'settings' },
+            ]}
             items={[
               { id: 'characters', label: 'Chars', icon: 'addressCard' },
               { id: 'chats', label: 'Chats', icon: 'comments' },
               { id: 'media', label: 'Media', icon: 'images' },
-              { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
               { id: 'aiconfig', label: 'Prompts', icon: 'sliders' },
             ]}
           />

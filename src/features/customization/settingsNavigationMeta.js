@@ -109,6 +109,12 @@ export const SETTINGS_SEARCH_INDEX = [
       'side tomes panels surface inner card cards rows groups opacity backdrop blur idle translucency fade',
   },
   {
+    key: 'stage-workspace-frame',
+    screenId: 'stage-layout-fonts',
+    keywords:
+      'workspace frame opacity transparency translucent outer borders gaps desktop windows theme background wallpaper',
+  },
+  {
     key: 'stage-ambient-lights',
     screenId: 'stage-layout-fonts',
     keywords:

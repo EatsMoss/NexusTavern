@@ -21,6 +21,7 @@ import {
   resolveEffectiveAmbientLightColors,
   resolveEffectiveChatTextColors,
   hexToRgba,
+  resolveWorkspaceFrameColor,
 } from './paletteEngine.js';
 import { buildJrpgPatternDataUri } from './jrpgPatterns.js';
 import {
@@ -295,6 +296,8 @@ export function resolveStageBackdropDomVars(
     },
     vars: {
       '--bb-stage-solid-bg': stageBaseBg,
+      '--bb-workspace-frame-bg': resolveWorkspaceFrameColor(derivedPalette),
+      '--bb-workspace-frame-opacity': String((cfg.workspaceFrameOpacity ?? DEFAULT_CUSTOMIZATION_CONFIG.workspaceFrameOpacity) / 100),
       '--bb-bg-pos-x': `${effectiveBackdrop.framing.posX}%`,
       '--bb-bg-pos-y': `${effectiveBackdrop.framing.posY}%`,
       '--bb-bg-zoom': String(effectiveBackdrop.framing.zoom),
@@ -440,6 +443,8 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
           ...derived.vars,
           ...mesSurfaceDom.vars,
           ...tomeSurfaceDom.vars,
+          '--bb-workspace-frame-bg': backdropDom.vars['--bb-workspace-frame-bg'],
+          '--bb-workspace-frame-opacity': backdropDom.vars['--bb-workspace-frame-opacity'],
           '--bb-stage-solid-bg': stageValOrFallback(backdropDom.vars['--bb-stage-solid-bg'], derived.slots?.bgDeepHex),
           '--bb-font-scale': String(scaleFloat),
           '--bb-font-heading': `"${cfg.fontHeading}", Georgia, 'Times New Roman', serif`,

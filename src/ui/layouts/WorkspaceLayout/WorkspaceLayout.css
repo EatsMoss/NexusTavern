@@ -41,12 +41,13 @@
   inset: 0;
   z-index: 1;
   background-color: var(--bb-workspace-frame-bg);
+  opacity: var(--bb-workspace-frame-opacity);
   pointer-events: none;
 }
 
 .bb-app-shell:not(.bb-app-shell--compact)::before,
 .bb-app-shell:not(.bb-app-shell--compact)::after {
-  display: none;
+  z-index: 0;
 }
 
 .bb-app-shell:not(.bb-app-shell--compact) {

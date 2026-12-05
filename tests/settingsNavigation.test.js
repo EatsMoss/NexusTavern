@@ -9,6 +9,15 @@ import {
 } from '../src/features/customization/settingsNavigationMeta.js';
 
 describe('settingsNavigationMeta — 5-screen M3 hub & granular search index', () => {
+  it('finds frame opacity independently of window content and background effects', () => {
+    for (const query of ['workspace frame', 'frame opacity', 'outer borders', 'desktop gaps']) {
+      const matches = matchSettingsQuery(query);
+      assert.deepEqual(Array.from(matches.keys), ['stage-workspace-frame']);
+      assert.deepEqual(Array.from(matches.screenIds), ['stage-layout-fonts']);
+    }
+    assert.equal(getSettingsKeysForScreen('stage-layout-fonts').has('stage-workspace-frame'), true);
+  });
+
   it('exposes exactly 5 top-level screens without nested secondary tabs', () => {
     assert.equal(SETTINGS_SCREEN_ORDER.length, 5);
     for (const screenId of SETTINGS_SCREEN_ORDER) {

@@ -95,3 +95,17 @@
   opacity: 0.38;
   cursor: default;
 }
+
+.bb-navigation-rail__item--compact {
+  min-height: 48px;
+  color: var(--bb-workspace-nav-utility-color);
+}
+
+.bb-navigation-rail__item--compact.is-active .bb-navigation-rail__indicator {
+  background: var(--bb-workspace-nav-utility-active-bg);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.bb-navigation-rail__item--compact.is-active:hover:not(:disabled) .bb-navigation-rail__indicator {
+  background: var(--bb-workspace-nav-utility-hover-bg);
+}

@@ -92,6 +92,29 @@ export function hslToRgba(h, s, l, a = 1) {
   return hexToRgba(hslToHex(h, s, l), a);
 }
 
+/** Derives an opaque frame 20% darker than the darkest workspace window fill. */
+export function resolveWorkspaceFrameColor(derivedPalette) {
+  const sideRgb = hexToRgb(derivedPalette.slots.bgDeepHex);
+  const centerColor = derivedPalette.vars['--md-sys-color-surface-container-low'];
+  const centerHex = normalizeHexColor(centerColor, '');
+  const centerChannels = /^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/.exec(centerColor);
+  const centerRgb = centerHex
+    ? hexToRgb(centerHex)
+    : centerChannels
+      ? { r: Number(centerChannels[1]), g: Number(centerChannels[2]), b: Number(centerChannels[3]) }
+      : sideRgb;
+  const luminance = ({ r, g, b }) => {
+    const linear = (channel) => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  };
+  const darkest = luminance(sideRgb) <= luminance(centerRgb) ? sideRgb : centerRgb;
+  const toHex = (channel) => Math.round(channel * 0.8).toString(16).padStart(2, '0');
+  return `#${toHex(darkest.r)}${toHex(darkest.g)}${toHex(darkest.b)}`.toUpperCase();
+}
+
 export function buildDerivedTavernPalette({
   themeMode = 'dark',
   colorScheme = 'two-color',

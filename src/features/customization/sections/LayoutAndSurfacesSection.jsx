@@ -85,6 +85,22 @@ export function LayoutAndSurfacesSection({
         </SettingsGroup>
       )}
 
+      {show('stage-workspace-frame') && (
+        <SettingsGroup title="Workspace Frame" icon="window">
+          <Slider
+            variant="row"
+            label="Workspace Frame Opacity"
+            description="Theme-colored outer frame and gaps between desktop windows; lower values reveal the stage background"
+            value={config.workspaceFrameOpacity}
+            min={0}
+            max={100}
+            defaultValue={100}
+            unit="%"
+            onChange={(workspaceFrameOpacity) => updateConfig({ workspaceFrameOpacity })}
+          />
+        </SettingsGroup>
+      )}
+
       {show('stage-tomes-glass') && (
         <SettingsGroup title="Side Tomes & Panels" icon="book">
           <Slider

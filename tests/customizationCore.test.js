@@ -11,6 +11,8 @@ import {
   buildDerivedTavernPalette,
   resolveEffectiveAmbientLightColors,
   resolveEffectiveChatTextColors,
+  resolveWorkspaceFrameColor,
+  hexToRgb,
 } from '@core/customization/paletteEngine.js';
 import {
   deriveThemeSeedsFromClusters,
@@ -21,10 +23,12 @@ import {
   buildJrpgPatternDataUri,
 } from '@core/customization/jrpgPatterns.js';
 import {
+  applyCustomizationToDom,
   resolveAmbientLightsDomVars,
   resolveMessageSurfaceDomVars,
   resolveSurfaceBackdropFilter,
   resolveTomeSurfaceDomVars,
+  resolveStageBackdropDomVars,
 } from '@core/customization/customizationDom.js';
 import {
   decorateInlineText,
@@ -34,6 +38,110 @@ import {
 } from '@core/messages/messageDecorator.js';
 
 test('customizationCore — Indigo Slate default, automatic palette engine & RP apostrophes/formatting', async (t) => {
+  await t.test('darkens the darkest window surface, including custom palettes with a darker center', () => {
+    assert.equal(resolveWorkspaceFrameColor({
+      slots: { bgDeepHex: '#202020' },
+      vars: { '--md-sys-color-surface-container-low': 'rgba(100, 100, 100, 0.84)' },
+    }), '#1A1A1A');
+    assert.equal(resolveWorkspaceFrameColor({
+      slots: { bgDeepHex: '#AAAAAA' },
+      vars: { '--md-sys-color-surface-container-low': '#101010' },
+    }), '#0D0D0D');
+    const luminance = ({ r, g, b }) => {
+      const linear = (channel) => {
+        const v = channel / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      return linear(r) * 0.2126 + linear(g) * 0.7152 + linear(b) * 0.0722;
+    };
+    for (const preset of BUILTIN_THEME_PRESETS) {
+      for (const themeMode of ['dark', 'light']) {
+        const palette = buildDerivedTavernPalette({ ...preset, themeMode });
+        const frame = hexToRgb(resolveWorkspaceFrameColor(palette));
+        const centerColor = palette.vars['--md-sys-color-surface-container-low'];
+        const channels = /^rgba?\((\d+), (\d+), (\d+)/.exec(centerColor);
+        const center = channels
+          ? { r: +channels[1], g: +channels[2], b: +channels[3] }
+          : hexToRgb(centerColor);
+        const side = hexToRgb(palette.slots.bgDeepHex);
+        assert.ok(luminance(frame) < luminance(side), `${preset.id}/${themeMode}: side`);
+        assert.ok(luminance(frame) < luminance(center), `${preset.id}/${themeMode}: center`);
+      }
+    }
+  });
+
+  await t.test('normalizes frame opacity independently and preserves it through a storage round trip', () => {
+    assert.equal(normalizeCustomizationConfig({}).workspaceFrameOpacity, 100);
+    for (const [raw, expected] of [[0, 0], [43, 43], [100, 100], [-10, 0], [180, 100], [42.7, 43], ['invalid', 100]]) {
+      const cfg = normalizeCustomizationConfig({ workspaceFrameOpacity: raw });
+      assert.equal(cfg.workspaceFrameOpacity, expected);
+      assert.equal(normalizeCustomizationConfig(JSON.parse(JSON.stringify(cfg))).workspaceFrameOpacity, expected);
+      assert.equal(cfg.tomeSurfaceOpacity, DEFAULT_CUSTOMIZATION_CONFIG.tomeSurfaceOpacity);
+      assert.equal(cfg.mesBgOpacity, DEFAULT_CUSTOMIZATION_CONFIG.mesBgOpacity);
+    }
+  });
+
+  await t.test('applies frame opacity across background modes and Dark/Light themes without altering background effects', () => {
+    for (const themeMode of ['dark', 'light']) {
+      for (const backdropMode of ['solid', 'jrpg-pattern', 'image']) {
+        for (const workspaceFrameOpacity of [0, 43, 100]) {
+          const cfg = normalizeCustomizationConfig({ themeMode, backdropMode, workspaceFrameOpacity, bgImageFile: 'frame-test.jpg' });
+          const palette = buildDerivedTavernPalette(cfg);
+          const options = { authorizeUrl: (url) => url };
+          const dom = resolveStageBackdropDomVars(cfg, palette, options);
+          const opaque = resolveStageBackdropDomVars({ ...cfg, workspaceFrameOpacity: 100 }, palette, options);
+          assert.equal(dom.vars['--bb-workspace-frame-opacity'], String(workspaceFrameOpacity / 100));
+          const { '--bb-workspace-frame-opacity': _opacity, ...backgroundVars } = dom.vars;
+          const { '--bb-workspace-frame-opacity': _opaqueOpacity, ...opaqueBackgroundVars } = opaque.vars;
+          assert.deepEqual(backgroundVars, opaqueBackgroundVars);
+          assert.deepEqual(dom.attrs, opaque.attrs);
+          assert.ok(palette.vars['--md-sys-color-surface-container-lowest']);
+        }
+      }
+    }
+  });
+
+  await t.test('updates the frame DOM token and caches it for startup while theme colors follow the active preset', () => {
+    const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const vars = new Map();
+    const storage = new Map();
+    const nodes = new Map();
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+      documentElement: { style: { setProperty: (key, value) => vars.set(key, value) }, setAttribute() {} },
+      head: { querySelectorAll: () => [], appendChild: (node) => nodes.set(node.id, node) },
+      getElementById: (id) => nodes.get(id),
+      createElement: () => ({}),
+      querySelector: () => null,
+    } });
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      setItem: (key, value) => storage.set(key, value),
+    } });
+    try {
+      for (const workspaceFrameOpacity of [0, 43, 100]) {
+        applyCustomizationToDom({ workspaceFrameOpacity });
+        assert.equal(vars.get('--bb-workspace-frame-opacity'), String(workspaceFrameOpacity / 100));
+        assert.equal(vars.get('--bb-workspace-frame-bg'), resolveWorkspaceFrameColor(buildDerivedTavernPalette(DEFAULT_CUSTOMIZATION_CONFIG)));
+        const snapshot = JSON.parse(storage.get('nexustavern_early_theme_vars_v1'));
+        assert.equal(snapshot.vars['--bb-workspace-frame-opacity'], String(workspaceFrameOpacity / 100));
+        assert.equal(snapshot.vars['--bb-workspace-frame-bg'], vars.get('--bb-workspace-frame-bg'));
+      }
+      const darkSurface = vars.get('--md-sys-color-surface-container-lowest');
+      applyCustomizationToDom({ workspaceFrameOpacity: 43, themeMode: 'light' });
+      assert.notEqual(vars.get('--md-sys-color-surface-container-lowest'), darkSurface);
+      applyCustomizationToDom({ workspaceFrameOpacity: 43 }, { characterThemePresetId: 'bronze-tome' });
+      const expected = buildDerivedTavernPalette(BUILTIN_THEME_PRESETS.find((preset) => preset.id === 'bronze-tome'));
+      assert.equal(vars.get('--md-sys-color-surface-container-lowest'), expected.vars['--md-sys-color-surface-container-lowest']);
+      assert.equal(vars.get('--bb-workspace-frame-bg'), resolveWorkspaceFrameColor(expected));
+      assert.equal(vars.get('--bb-workspace-frame-opacity'), '0.43');
+    } finally {
+      if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+      else delete globalThis.document;
+      if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+      else delete globalThis.localStorage;
+    }
+  });
+
   await t.test('keeps Indigo Slate as default and enables ST Formatting hygiene rules by default', () => {
     const cfg = normalizeCustomizationConfig({});
     assert.equal(cfg.activePresetId, 'indigo-slate');

@@ -7,6 +7,23 @@ import { resolveLayoutMode } from '../src/core/hooks/viewportMath.js';
 import { computeAdaptiveTomeGeometry } from '../src/core/hooks/adaptivePanesMath.js';
 
 describe('workspace navigation', () => {
+  it('groups Plugins and Settings below the primary destinations', () => {
+    const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
+    assert.match(shell, /items=\{LEFT_TABS\.filter\(\(item\) => item\.id !== 'extensions' && item\.id !== 'usersettings'\)\}/);
+    assert.match(shell, /bottomItems=\{LEFT_TABS\.filter\(\(item\) => item\.id === 'extensions' \|\| item\.id === 'usersettings'\)\}/);
+  });
+
+  it('keeps compact utility destinations named and reachable with 48px targets', () => {
+    const rail = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.jsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.css', import.meta.url), 'utf8');
+    assert.match(rail, /aria-label=\{compact \? item\.label : undefined\}/);
+    assert.match(rail, /content=\{compact \? item\.label : null\}/);
+    assert.match(rail, /size=\{compact \? 20 : 24\}/);
+    assert.match(rail, /\{!compact && <span className="bb-navigation-rail__label">/);
+    assert.match(rail, /bottomItems\.map\(\(item\) => renderItem\(item, true\)\)/);
+    assert.match(css, /\.bb-navigation-rail__item--compact\s*\{\s*min-height:\s*48px;/);
+  });
+
   it('accepts all six left destinations and only two right destinations', () => {
     for (const leftTab of ['characters', 'chats', 'media', 'extensions', 'aiconfig', 'usersettings']) {
       assert.deepEqual(normalizeWorkspacePages({ leftTab, rightTab: 'worldinfo' }), { leftTab, rightTab: 'worldinfo' });
@@ -38,19 +55,30 @@ describe('workspace navigation', () => {
     const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
     assert.match(tokens, /--bb-workspace-nav-rail-width:\s*64px/);
     assert.match(tokens, /--bb-workspace-panel-gap:\s*8px/);
-    assert.match(tokens, /--bb-workspace-frame-bg:\s*#08090d/);
+    assert.match(tokens, /--bb-workspace-frame-bg:\s*color-mix\(in srgb, var\(--md-sys-color-background\) 80%, #000000 20%\)/);
+    assert.match(tokens, /--bb-workspace-frame-opacity:\s*1;/);
     assert.match(tokens, /--bb-workspace-panel-radius:\s*var\(--md-sys-shape-corner-md\)/);
     assert.equal(WORKSPACE_PANEL_GAP, 8);
   });
 
-  it('isolates the fixed desktop frame from backdrop effects and the compact shell', () => {
+  it('uses the deep theme background for the frame before customization is applied', () => {
+    const tokens = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8');
+    const railCss = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.css', import.meta.url), 'utf8');
+    const frameToken = tokens.match(/--bb-workspace-frame-bg:[^;]+;/)?.[0];
+    assert.match(railCss, /background:\s*var\(--md-sys-color-surface-container\)/);
+    assert.match(frameToken, /var\(--md-sys-color-background\)/);
+    assert.doesNotMatch(frameToken, /surface-container-lowest/);
+    assert.match(frameToken, /80%, #000000 20%/);
+  });
+
+  it('layers the translucent desktop frame above backdrop effects without affecting the compact shell', () => {
     const layout = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.jsx', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css', import.meta.url), 'utf8');
     const compactReturn = layout.slice(layout.indexOf('if (isCompact)'), layout.indexOf('className={`bb-app-shell'));
     assert.doesNotMatch(compactReturn, /bb-workspace-frame/);
     assert.match(layout, /className="bb-workspace-frame" aria-hidden="true"/);
-    assert.match(css, /\.bb-workspace-frame\s*\{[^}]*z-index:\s*1;[^}]*background-color:\s*var\(--bb-workspace-frame-bg\)/);
-    assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\)::before,[\s\S]*?::after\s*\{\s*display:\s*none;/);
+    assert.match(css, /\.bb-workspace-frame\s*\{[^}]*z-index:\s*1;[^}]*background-color:\s*var\(--bb-workspace-frame-bg\);[^}]*opacity:\s*var\(--bb-workspace-frame-opacity\)/);
+    assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\)::before,[\s\S]*?::after\s*\{\s*z-index:\s*0;/);
   });
 
   it('fits three editor windows and their gutters beside the navigation rail', () => {

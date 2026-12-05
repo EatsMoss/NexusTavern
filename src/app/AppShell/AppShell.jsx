@@ -1049,8 +1049,8 @@ export function AppShell({
       leftTabs={LEFT_TABS}
       navigationRail={
         <NavigationRail
-          items={LEFT_TABS.filter((item) => item.id !== 'usersettings')}
-          bottomItems={LEFT_TABS.filter((item) => item.id === 'usersettings')}
+          items={LEFT_TABS.filter((item) => item.id !== 'extensions' && item.id !== 'usersettings')}
+          bottomItems={LEFT_TABS.filter((item) => item.id === 'extensions' || item.id === 'usersettings')}
           activeId={leftTab}
           onSelect={handleSelectLeftPage}
         />
