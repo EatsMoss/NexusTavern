@@ -19,6 +19,7 @@ import {
   OverlayScrollArea,
   TagChip,
   ToggleGroup,
+  Dropdown,
   IconToggleButton,
   PrivacyModeButton,
   IconToggleGroup,
@@ -2098,10 +2099,11 @@ export function AtomsMoleculesShowcase() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            <span className="bb-caption-text">Light Mood</span>
-            <ToggleGroup
-              size="sm"
+          <div>
+            <Dropdown
+              label="Light Mood"
+              searchable={false}
+              allowStars={false}
               value={demoAmbientStyle}
               onChange={setDemoAmbientStyle}
               options={[

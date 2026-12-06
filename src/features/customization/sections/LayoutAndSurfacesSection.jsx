@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ToggleGroup,
+  Dropdown,
   Slider,
   SettingsGroup,
   SettingsCard,
@@ -226,8 +226,9 @@ export function LayoutAndSurfacesSection({
                 title="Shader Pattern"
                 description="Choose organic pearl nacre or flowing caustic waves"
                 control={
-                  <ToggleGroup
-                    size="sm"
+                  <Dropdown
+                    searchable={false}
+                    allowStars={false}
                     value={config.shaderStyle === 'off' ? 'caustics' : config.shaderStyle}
                     onChange={(shaderStyle) => updateConfig({ shaderStyle })}
                     options={[

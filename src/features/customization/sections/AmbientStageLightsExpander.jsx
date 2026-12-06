@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ToggleGroup,
+  Dropdown,
   Slider,
   SettingsExpander,
   SettingsSubRow,
@@ -42,8 +42,9 @@ export function AmbientStageLightsExpander({
         title="Light Mood"
         description="Velvet peripheral aura, out-of-focus bokeh orbs, or drifting nocturnal fireflies"
         control={
-          <ToggleGroup
-            size="sm"
+          <Dropdown
+            searchable={false}
+            allowStars={false}
             value={config.ambientLightsStyle}
             onChange={(ambientLightsStyle) =>
               updateConfig({ ambientLightsEnabled: true, ambientLightsStyle })

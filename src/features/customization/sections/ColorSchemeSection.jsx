@@ -6,6 +6,7 @@ import {
   Button,
   Tooltip,
   ToggleGroup,
+  Dropdown,
   SettingsGroup,
   SettingsCard,
   SettingsExpander,
@@ -112,8 +113,9 @@ export function ColorSchemeSection({
               description="Dual primary + accent seeds or single monochrome tonal scale"
               wrapNarrow
               control={
-                <ToggleGroup
-                  size="sm"
+                <Dropdown
+                  searchable={false}
+                  allowStars={false}
                   value={config.colorScheme}
                   onChange={(colorScheme) => updateConfig({ colorScheme })}
                   options={[

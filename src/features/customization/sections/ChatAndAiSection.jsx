@@ -4,7 +4,7 @@ import {
   Icon,
   Badge,
   Button,
-  ToggleGroup,
+  Dropdown,
   FilterChipStrip,
   Slider,
   SettingsGroup,
@@ -120,8 +120,9 @@ export function ChatAndAiSection({
               description="Keyboard shortcut to send messages (Shift+Enter inserts a line break)"
               wrapNarrow
               control={
-                <ToggleGroup
-                  size="sm"
+                <Dropdown
+                  searchable={false}
+                  allowStars={false}
                   value={ai.enterToSend}
                   onChange={(enterToSend) => patchAi({ enterToSend })}
                   options={ENTER_SEND_OPTIONS}
@@ -323,8 +324,9 @@ export function ChatAndAiSection({
                 description="Choose Hero FLIP flight into the chat or a quick, minimal fade reveal"
                 wrapNarrow
                 control={
-                  <ToggleGroup
-                    size="sm"
+                  <Dropdown
+                    searchable={false}
+                    allowStars={false}
                     value={ai.characterEnterPortraitMode === 'fast' ? 'fast' : 'full'}
                     onChange={(characterEnterPortraitMode) =>
                       patchAi({ characterEnterPortraitMode })
@@ -347,8 +349,9 @@ export function ChatAndAiSection({
                   description="Full interactive mini-map or a compact single-row notification"
                   wrapNarrow
                   control={
-                    <ToggleGroup
-                      size="sm"
+                    <Dropdown
+                      searchable={false}
+                      allowStars={false}
                       value={ai.characterEnterBranchStyle === 'compact' ? 'compact' : 'map'}
                       onChange={(characterEnterBranchStyle) =>
                         patchAi({ characterEnterBranchStyle })
@@ -451,8 +454,9 @@ export function ChatAndAiSection({
             description="Gradual push-out, always keep in context, or strip completely"
             wrapNarrow
             control={
-              <ToggleGroup
-                size="sm"
+              <Dropdown
+                searchable={false}
+                allowStars={false}
                 value={ai.exampleMessagesBehavior}
                 onChange={(exampleMessagesBehavior) => patchAi({ exampleMessagesBehavior })}
                 options={EXAMPLE_BEHAVIOR_OPTIONS}
@@ -555,8 +559,10 @@ export function ChatAndAiSection({
                 description="Standard 5m window or extended 1h TTL for Claude"
                 disabled={!cache.enabled}
                 control={
-                  <ToggleGroup
-                    size="sm"
+                  <Dropdown
+                    searchable={false}
+                    allowStars={false}
+                    disabled={!cache.enabled}
                     value={cache.ttl}
                     onChange={(ttl) => patchCache({ ttl })}
                     options={[

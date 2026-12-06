@@ -3,7 +3,7 @@ import { downloadCustomizationJsonFile } from '@core/customization/customization
 import {
   Badge,
   Button,
-  ToggleGroup,
+  Dropdown,
   SettingsGroup,
   SettingsCard,
   SettingsExpander,
@@ -339,8 +339,9 @@ export function SystemSection({
               description="Latest messages fetched upfront; AI compiler always reads full .jsonl on disk"
               wrapNarrow
               control={
-                <ToggleGroup
-                  size="sm"
+                <Dropdown
+                  searchable={false}
+                  allowStars={false}
                   value={String(ai.tailLoadCount || 20)}
                   onChange={(val) => patchAi({ tailLoadCount: Number(val) })}
                   options={TAIL_WINDOW_OPTIONS}

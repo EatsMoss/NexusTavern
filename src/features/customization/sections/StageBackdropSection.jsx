@@ -20,7 +20,6 @@ import {
   Tooltip,
   Input,
   SearchInput,
-  ToggleGroup,
   FilterChipStrip,
   Dropdown,
   Slider,
@@ -249,8 +248,9 @@ export function StageBackdropSection({
             description="Choose solid surface fill, geometric pattern, or background gallery"
           wrapNarrow
           control={
-            <ToggleGroup
-              size="sm"
+            <Dropdown
+              searchable={false}
+              allowStars={false}
               value={config.backdropMode}
               onChange={(backdropMode) => updateConfig({ backdropMode })}
               options={[
