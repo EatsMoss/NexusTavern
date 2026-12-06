@@ -199,6 +199,7 @@ export function CharacterSheet({
         />
 
         <AvatarGalleryStrip
+          key={cardKey}
           gallery={card.characterMeta?.avatarGallery || []}
           activePortraitId={card.characterMeta?.activePortraitId || null}
           defaultPortraitUrl={card.thumbnailUrl || card.avatarUrl || null}

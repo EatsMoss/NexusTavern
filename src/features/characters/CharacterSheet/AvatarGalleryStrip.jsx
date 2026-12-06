@@ -2,7 +2,7 @@ import React, { useRef, useState, useMemo } from 'react';
 import { Badge, Button, Icon, SafeImage, Tooltip } from '@ui/index.js';
 
 /**
- * AvatarGalleryStrip — Always-visible M3 character portrait strip.
+ * AvatarGalleryStrip — Collapsible M3 character portrait strip, closed by default.
  * Shows the current main portrait even when no alternate portraits have been
  * uploaded yet, alongside a 1-click "+ Add" tile and drag-and-drop upload.
  */
@@ -18,7 +18,7 @@ export function AvatarGalleryStrip({
   onDeletePortrait,
 }) {
   const fileInputRef = useRef(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [dragOver, setDragOver] = useState(false);
 
   const items = useMemo(() => {

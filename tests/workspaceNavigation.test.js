@@ -159,6 +159,15 @@ describe('workspace navigation', () => {
     assert.match(shell, /bottomItems=\{LEFT_TABS\.filter\(\(item\) => item\.id === 'extensions' \|\| item\.id === 'usersettings'\)\}/);
   });
 
+  it('marks a left destination active only while its panel is open', () => {
+    const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
+    const rail = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.jsx', import.meta.url), 'utf8');
+    assert.match(shell, /activeId=\{leftOpen \? leftTab : ''\}/);
+    assert.match(rail, /item\.id === activeId \? ' is-active' : ''/);
+    assert.match(rail, /aria-current=\{item\.id === activeId \? 'page' : undefined\}/);
+    assert.match(shell, /onSelect=\{handleSelectLeftPage\}/);
+  });
+
   it('keeps compact utility destinations named and reachable with 48px targets', () => {
     const rail = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.jsx', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.css', import.meta.url), 'utf8');
