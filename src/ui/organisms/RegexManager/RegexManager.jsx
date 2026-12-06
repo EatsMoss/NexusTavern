@@ -6,7 +6,6 @@ import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Input, SearchInput } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
-import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
@@ -23,6 +22,9 @@ import {
 } from '@core/regex/regexEngine.js';
 import { downloadJsonFile, sanitizeDownloadFilename } from '@core/utils/downloadJson.js';
 import { RegexEditorModal } from './RegexEditorModal.jsx';
+import { RuleBindingIndicators } from '../../molecules/RuleBindingIndicators/RuleBindingIndicators.jsx';
+import { normalizeRegexBinding } from '@core/regex/regexBindings.js';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { UnsavedChangesModal } from '../UnsavedChangesModal/UnsavedChangesModal.jsx';
 import './RegexManager.css';
 
@@ -51,18 +53,18 @@ function formatRuleSummary(script) {
 }
 
 /**
- * RegexManager — Reusable Pure M3 Organism for managing Global, Character (Card),
- * and Preset Regex pipelines with folders, Drag & Drop order, bulk actions,
+ * RegexManager — Shared Regex rules with character and preset bindings,
+ * folders, Drag & Drop order, bulk actions,
  * SillyTavern JSON import/export, and integrated Live Debugger modal.
  */
 export function RegexManager({
   masterEnabled = true,
   onToggleMaster,
-  activeScope = 'global', // 'global' | 'card' | 'preset'
-  onChangeScope,
   globalScripts = [],
-  cardScripts = [],
-  presetScripts = [],
+  activeScripts = [],
+  bindings = {},
+  cards = [],
+  activeCardAvatar = '',
   hasActiveCharacter = false,
   characterName = '',
   presetName = '',
@@ -72,11 +74,13 @@ export function RegexManager({
   scopeAssignments = {},
   onSaveScripts,
   onSaveFolders,
-  onTransferScript,
+  onToggleBinding,
   onNotify,
   onBack = null,
   backLabel = 'Back to Plugins',
 }) {
+  const { isMobile } = useViewport();
+  const actionSize = isMobile ? 'md' : 'sm';
   const fileInputRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedFolders, setCollapsedFolders] = useState(() => new Set());
@@ -112,52 +116,10 @@ export function RegexManager({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [multiSelect, editorTarget, folderModal, assignModal]);
 
-  const currentScripts = useMemo(() => {
-    if (activeScope === 'card') return cardScripts;
-    if (activeScope === 'preset') return presetScripts;
-    return globalScripts;
-  }, [activeScope, globalScripts, cardScripts, presetScripts]);
-
-  const activeTotalStackCount = useMemo(() => {
-    if (!masterEnabled) return 0;
-    const g = globalScripts.filter((s) => !s.disabled).length;
-    const p = presetScripts.filter((s) => !s.disabled).length;
-    const c = hasActiveCharacter ? cardScripts.filter((s) => !s.disabled).length : 0;
-    return g + p + c;
-  }, [masterEnabled, globalScripts, presetScripts, cardScripts, hasActiveCharacter]);
-
-  const scopeLockedReason =
-    activeScope === 'card' && !hasActiveCharacter
-      ? 'Select a character card first to manage character-specific rules.'
-      : '';
-
-  const scopeLabel =
-    activeScope === 'card'
-      ? `Character · ${characterName || 'None'}`
-      : activeScope === 'preset'
-        ? `Preset · ${presetName || 'Default'}`
-        : 'Global Rules';
-
-  const scopeOptions = useMemo(
-    () => [
-      {
-        value: 'global',
-        label: 'Global Rules',
-        meta: `${globalScripts.length}`,
-      },
-      {
-        value: 'card',
-        label: characterName ? `Character · ${characterName}` : 'Character Rules',
-        meta: `${cardScripts.length}`,
-      },
-      {
-        value: 'preset',
-        label: `Preset · ${presetName || 'Default'}`,
-        meta: `${presetScripts.length}`,
-      },
-    ],
-    [globalScripts.length, cardScripts.length, presetScripts.length, characterName, presetName],
-  );
+  const currentScripts = globalScripts;
+  const scopeLabel = 'Shared Rules';
+  const activeTotalStackCount = masterEnabled ? activeScripts.filter((s) => !s.disabled).length : 0;
+  const cardsByAvatar = useMemo(() => new Map(cards.map((card) => [card.avatar || card.id, card])), [cards]);
 
   const qLower = searchQuery.trim().toLowerCase();
   const isFiltered = Boolean(qLower);
@@ -206,21 +168,21 @@ export function RegexManager({
       const next = currentScripts.map((s) =>
         s.id === scriptId ? { ...s, disabled: !enabled } : s,
       );
-      onSaveScripts?.(activeScope, next);
+      onSaveScripts?.(next);
     },
-    [currentScripts, activeScope, onSaveScripts],
+    [currentScripts, onSaveScripts],
   );
 
   const handleSaveEditedScript = (savedScript) => {
     if (!editorTarget) return;
     if (editorTarget.isNew) {
-      onSaveScripts?.(activeScope, [...currentScripts, savedScript]);
+      onSaveScripts?.([...currentScripts, savedScript]);
       onNotify?.(`Created rule "${savedScript.scriptName}"`, 'success');
     } else {
       const next = currentScripts.map((s) =>
         s.id === savedScript.id ? savedScript : s,
       );
-      onSaveScripts?.(activeScope, next);
+      onSaveScripts?.(next);
       onNotify?.(`Saved rule "${savedScript.scriptName}"`, 'success');
     }
   };
@@ -234,7 +196,7 @@ export function RegexManager({
     const idx = currentScripts.findIndex((s) => s.id === script.id);
     const next = [...currentScripts];
     next.splice(idx >= 0 ? idx + 1 : next.length, 0, copy);
-    onSaveScripts?.(activeScope, next);
+    onSaveScripts?.(next);
     const fId = scopeAssignments?.[script.id];
     if (fId) {
       onSaveFolders?.(scopeFolders, { ...scopeAssignments, [copy.id]: fId });
@@ -244,7 +206,7 @@ export function RegexManager({
   const handleDeleteScripts = (idsToDelete = []) => {
     const idSet = new Set(idsToDelete);
     const next = currentScripts.filter((s) => !idSet.has(s.id));
-    onSaveScripts?.(activeScope, next);
+    onSaveScripts?.(next);
     setSelectedIds((prev) => prev.filter((id) => !idSet.has(id)));
     onNotify?.(
       idsToDelete.length === 1
@@ -270,7 +232,7 @@ export function RegexManager({
       }
       return s;
     });
-    onSaveScripts?.(activeScope, nextFull);
+    onSaveScripts?.(nextFull);
   };
 
   const handleImportFiles = async (fileList) => {
@@ -300,7 +262,7 @@ export function RegexManager({
     }
 
     if (imported.length > 0) {
-      onSaveScripts?.(activeScope, [...currentScripts, ...imported]);
+      onSaveScripts?.([...currentScripts, ...imported]);
       onNotify?.(
         `Imported ${imported.length} SillyTavern regex ${imported.length === 1 ? 'rule' : 'rules'}`,
         'success',
@@ -382,15 +344,9 @@ export function RegexManager({
     const safety = analyzeRegexSafety(script.findRegex);
     const summaryText = formatRuleSummary(script);
 
-    const otherScopes = [
-      activeScope !== 'global' && { scope: 'global', label: 'Global' },
-      activeScope !== 'card' &&
-        hasActiveCharacter && { scope: 'card', label: characterName ? `Character (${characterName})` : 'Character' },
-      activeScope !== 'preset' && {
-        scope: 'preset',
-        label: `Preset (${presetName || 'Default'})`,
-      },
-    ].filter(Boolean);
+    const binding = normalizeRegexBinding(bindings[script.id]);
+    const linkedToCharacter = binding.characters.includes(activeCardAvatar);
+    const linkedToPreset = binding.presets.includes(presetName);
 
     const kebabItems = [
       {
@@ -424,16 +380,18 @@ export function RegexManager({
             },
           ]
         : []),
-      ...otherScopes.map((dst) => ({
-        label: `Move to ${dst.label}`,
-        icon: 'externalLink',
-        onClick: () => onTransferScript?.(script.id, dst.scope, 'move'),
-      })),
-      ...otherScopes.map((dst) => ({
-        label: `Copy to ${dst.label}`,
-        icon: 'plus',
-        onClick: () => onTransferScript?.(script.id, dst.scope, 'copy'),
-      })),
+      {
+        label: `${linkedToCharacter ? 'Unlink from' : 'Link to'} current character`,
+        icon: linkedToCharacter ? 'unlink' : 'link',
+        disabled: !hasActiveCharacter || !activeCardAvatar,
+        onClick: () => onToggleBinding?.(script.id, 'characters'),
+      },
+      {
+        label: `${linkedToPreset ? 'Unlink from' : 'Link to'} current preset`,
+        icon: linkedToPreset ? 'unlink' : 'link',
+        disabled: !presetName,
+        onClick: () => onToggleBinding?.(script.id, 'presets'),
+      },
       {
         label: 'Export .json',
         icon: 'fileExport',
@@ -489,6 +447,9 @@ export function RegexManager({
         >
           <div className="bb-rx-item__top">
             <span className="bb-rx-item__name">{script.scriptName || 'Untitled Rule'}</span>
+            <Badge variant="neutral" size="xs" className="bb-rx-item__meta">
+              {summaryText}
+            </Badge>
             {!safety.valid && (
               <Badge variant="danger" size="xs" title={safety.error}>
                 Invalid
@@ -501,9 +462,6 @@ export function RegexManager({
             )}
           </div>
           <div className="bb-rx-item__sub">
-            <Badge variant="neutral" size="xs" className="bb-rx-item__meta">
-              {summaryText}
-            </Badge>
             {script.findRegex && (
               <span className="bb-rx-item__pattern">{script.findRegex}</span>
             )}
@@ -515,6 +473,12 @@ export function RegexManager({
           data-rx-nodrag="true"
           onClick={(e) => e.stopPropagation()}
         >
+          <RuleBindingIndicators
+            characters={binding.characters.map((avatar) => cardsByAvatar.get(avatar) || {
+              avatar, name: avatar, thumbnailUrl: `/api/thumbnails/${encodeURIComponent(avatar)}`,
+            })}
+            presets={binding.presets}
+          />
           <Switch
             bare
             checked={!script.disabled}
@@ -538,7 +502,6 @@ export function RegexManager({
       onClick: () => {
         const set = new Set(selectedIds);
         onSaveScripts?.(
-          activeScope,
           currentScripts.map((s) => (set.has(s.id) ? { ...s, disabled: false } : s)),
         );
       },
@@ -550,7 +513,6 @@ export function RegexManager({
       onClick: () => {
         const set = new Set(selectedIds);
         onSaveScripts?.(
-          activeScope,
           currentScripts.map((s) => (set.has(s.id) ? { ...s, disabled: true } : s)),
         );
       },
@@ -568,7 +530,7 @@ export function RegexManager({
       onClick: () => {
         const set = new Set(selectedIds);
         const picked = currentScripts.filter((s) => set.has(s.id));
-        downloadJsonFile(`nexustavern_regex_${activeScope}.json`, picked);
+        downloadJsonFile('nexustavern_regex.json', picked);
       },
     },
     {
@@ -578,34 +540,6 @@ export function RegexManager({
       danger: true,
       onClick: () => handleDeleteScripts(selectedIds),
     },
-  ];
-
-  const headerMenuItems = [
-    ...(!scopeLockedReason
-      ? [
-          {
-            label: 'New Folder',
-            icon: 'folderPlus',
-            onClick: () => setFolderModal({ mode: 'create', name: '', initialName: '' }),
-          },
-        ]
-      : []),
-    ...(currentScripts.length > 0 && !scopeLockedReason
-      ? [
-          {
-            label: multiSelect ? 'Exit Multi-Select' : 'Select Multiple',
-            icon: 'selectAll',
-            active: multiSelect,
-            onClick: handleToggleMultiSelectMode,
-          },
-          {
-            label: 'Export Scope (.json)',
-            icon: 'fileExport',
-            onClick: () =>
-              downloadJsonFile(`nexustavern_${activeScope}_regex.json`, currentScripts),
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -622,7 +556,7 @@ export function RegexManager({
         }
       }}
       onDrop={(e) => {
-        if (e.dataTransfer?.files?.length && !scopeLockedReason) {
+        if (e.dataTransfer?.files?.length) {
           e.preventDefault();
           handleImportFiles(e.dataTransfer.files);
         }
@@ -630,7 +564,7 @@ export function RegexManager({
     >
       <PanelScreenHeader
         title="Regex Studio"
-        subtitle="Global, character & preset regex pipeline"
+        subtitle="Shared rules with character & preset bindings"
         icon="regex"
         backLabel={backLabel}
         onBack={onBack}
@@ -639,7 +573,7 @@ export function RegexManager({
             variant={masterEnabled ? 'tonal' : 'neutral'}
             size="sm"
             mono
-            title="Active rules across Global, Character & Preset"
+            title="Active rules for the current character or preset"
           >
             {activeTotalStackCount}
           </Badge>
@@ -652,82 +586,25 @@ export function RegexManager({
               onChange={(val) => onToggleMaster?.(val)}
               title={masterEnabled ? 'Regex enabled' : 'Regex paused'}
             />
-            {headerMenuItems.length > 0 && (
-              <KebabMenu items={headerMenuItems} size="sm" title="More options" />
-            )}
+            <IconToggleButton variant="ghost" size="sm" icon="fileExport"
+              active={false} label="Export all" tooltip="Export all rules (.json)"
+              onToggle={() => downloadJsonFile('nexustavern_regex.json', currentScripts)} />
           </>
         }
       />
 
-      <SettingsGroup title="Rule Scope & Actions" padded>
-        <div className="bb-rx-top-actions">
-          <Button
-            variant="b1"
-            emphasis="filled"
-            fullWidth
-            icon="plus"
-            disabled={Boolean(scopeLockedReason)}
-            title={scopeLockedReason || `Create a new rule in ${scopeLabel}`}
-            onClick={() =>
-              setEditorTarget({
-                script: createDefaultRegexScript(),
-                isNew: true,
-              })
-            }
-          >
-            New Rule
-          </Button>
-          <Button
-            variant="b1"
-            emphasis="tonal"
-            fullWidth
-            icon="fileImport"
-            disabled={Boolean(scopeLockedReason)}
-            title={scopeLockedReason || `Import SillyTavern regex .json into ${scopeLabel}`}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Import
-          </Button>
-        </div>
-
-        <Dropdown
-          options={scopeOptions}
-          value={activeScope}
-          onChange={(val) => {
-            setMultiSelect(false);
-            setSelectedIds([]);
-            onChangeScope?.(val);
-          }}
-          searchable={false}
-          allowStars={false}
-        />
-
-        {!scopeLockedReason && (currentScripts.length > 0 || Boolean(searchQuery) || multiSelect) && (
-          <div className="bb-rx-search-row">
-            <SearchInput
-              className="bb-rx-search-field"
-              value={searchQuery}
-              onChange={setSearchQuery}
-              placeholder="Search rules or patterns..."
-            />
-            {(currentScripts.length > 0 || multiSelect) && (
-              <IconToggleButton
-                variant="ghost"
-                size="sm"
-                icon="selectAll"
-                active={multiSelect}
-                label={multiSelect ? 'Exit multi-select' : 'Select multiple'}
-                tooltip={
-                  multiSelect
-                    ? 'Exit multi-select mode'
-                    : 'Select multiple rules'
-                }
-                onToggle={handleToggleMultiSelectMode}
-              />
-            )}
-          </div>
-        )}
-      </SettingsGroup>
+      <div className="bb-rx-search-row">
+        <SearchInput size="sm" className="bb-rx-search-field"
+          value={searchQuery} onChange={setSearchQuery} placeholder="Search rules or patterns..." />
+        <IconToggleButton variant="tonal" size={actionSize} icon="fileImport" active={false}
+          label="Import rules" tooltip="Import rules (.json)"
+          onToggle={() => fileInputRef.current?.click()} />
+        <Button variant="b1" emphasis="filled" size={actionSize} icon="plus"
+          className="bb-rx-primary-cta" title="Create a new rule"
+          onClick={() => setEditorTarget({ script: createDefaultRegexScript(), isNew: true })}>
+          New
+        </Button>
+      </div>
 
       <input
         ref={fileInputRef}
@@ -741,14 +618,16 @@ export function RegexManager({
         }}
       />
 
-      {scopeLockedReason ? (
-        <EmptyState
-          compact
-          icon="addressCard"
-          title="No character card selected"
-          description={scopeLockedReason}
-        />
-      ) : (
+      <SettingsGroup title="Regex Rules" surface="plain" className="bb-rx-rules"
+        actions={<>
+          <IconToggleButton variant="ghost" size="sm" icon="folderPlus" active={false}
+            label="New folder" tooltip="New folder"
+            onToggle={() => setFolderModal({ mode: 'create', name: '', initialName: '' })} />
+          <IconToggleButton variant="ghost" size="sm" icon="selectAll" active={multiSelect}
+            label={multiSelect ? 'Exit multi-select' : 'Select multiple'}
+            tooltip={multiSelect ? 'Exit multi-select mode' : 'Select multiple rules'}
+            onToggle={handleToggleMultiSelectMode} />
+        </>}>
         <div className="bb-rx-sheet__body">
 
           {groupedStructure.folders.map((folder) => {
@@ -783,7 +662,6 @@ export function RegexManager({
                         onChange={(val) => {
                           const fIds = new Set(folder.items.map((x) => x.id));
                           onSaveScripts?.(
-                            activeScope,
                             currentScripts.map((s) =>
                               fIds.has(s.id) ? { ...s, disabled: !val } : s,
                             ),
@@ -879,7 +757,7 @@ export function RegexManager({
             actions={batchActions}
           />
         </div>
-      )}
+      </SettingsGroup>
 
       <Modal
         open={Boolean(folderModal)}
@@ -951,7 +829,7 @@ export function RegexManager({
         </SettingsGroup>
         {scopeFolders.length === 0 && (
           <div className="bb-rx-hint bb-rx-hint--centered">
-            No folders created yet. Use &ldquo;New Folder&rdquo; in the top menu first.
+            No folders created yet. Use the New folder button above the rule list.
           </div>
         )}
       </Modal>

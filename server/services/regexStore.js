@@ -14,8 +14,8 @@ import {
   savePresetByName,
   getConnectionAndPresetSettings,
 } from './presetStore.js';
-import { readSession } from './sessionStore.js';
 import { normalizeRegexScript } from '../../src/core/regex/regexEngine.js';
+import { normalizeRegexBinding, resolveBoundRegexScripts, toggleRegexBinding } from '../../src/core/regex/regexBindings.js';
 
 export const REGEX_META_FILE = path.join(DEFAULT_USER_DIR, '.nexustavern', 'regex-meta.json');
 
@@ -91,7 +91,6 @@ export function readPresetRegexScripts(presetNameOrData) {
 export function resolveActiveRegexScriptsServer({
   card = null,
   cardAvatar = '',
-  oaiData = null,
   presetName = '',
   settings = null,
 } = {}) {
@@ -99,28 +98,10 @@ export function resolveActiveRegexScriptsServer({
   const { masterEnabled, globalScripts } = readGlobalRegexFromSettings(resolvedSettings);
   if (!masterEnabled) return [];
 
-  const resolvedCard = card || (cardAvatar ? getFullCharacterCard(cardAvatar) : null);
-  const cardScripts = readCardRegexScripts(resolvedCard);
-
-  let effectiveOaiData = oaiData;
-  if (!effectiveOaiData) {
-    const activeName =
-      presetName || getConnectionAndPresetSettings()?.activePresets?.openai || 'Default';
-    const sessionDraft = readSession()?.presetDraft;
-    if (
-      sessionDraft &&
-      sessionDraft.category === 'openai' &&
-      sessionDraft.presetName === activeName &&
-      sessionDraft.data
-    ) {
-      effectiveOaiData = sessionDraft.data;
-    } else {
-      effectiveOaiData = getPresetByName('openai', activeName)?.data || {};
-    }
-  }
-  const presetScripts = readPresetRegexScripts(effectiveOaiData);
-
-  return [...globalScripts, ...presetScripts, ...cardScripts];
+  return resolveBoundRegexScripts(globalScripts, readRegexMeta().bindings, {
+    cardAvatar: cardAvatar || card?.avatar || '',
+    presetName: presetName || getConnectionAndPresetSettings()?.activePresets?.openai || 'Default',
+  });
 }
 
 export function getRegexWorkspaceState({ cardAvatar = '', presetName = '' } = {}) {
@@ -129,10 +110,6 @@ export function getRegexWorkspaceState({ cardAvatar = '', presetName = '' } = {}
   const effectivePresetName =
     presetName || getConnectionAndPresetSettings()?.activePresets?.openai || 'Default';
 
-  const cardScripts = cardAvatar ? readCardRegexScripts(cardAvatar) : [];
-  const presetScripts = effectivePresetName
-    ? readPresetRegexScripts(effectivePresetName)
-    : [];
   const meta = readRegexMeta();
 
   return {
@@ -140,9 +117,8 @@ export function getRegexWorkspaceState({ cardAvatar = '', presetName = '' } = {}
     activeCardAvatar: cardAvatar || '',
     activePresetName: effectivePresetName,
     globalScripts,
-    cardScripts,
-    presetScripts,
-    foldersMeta: meta.scopes || {},
+    bindings: meta.bindings || {},
+    foldersMeta: { global: meta.scopes?.global || { folders: [], assignments: {} } },
   };
 }
 
@@ -252,6 +228,23 @@ export async function saveScopeFoldersMeta(scopeKey, { folders = [], assignments
     };
     await writeRegexMeta(meta);
     return meta.scopes;
+  });
+}
+
+export async function toggleStoredRegexBinding(scriptId, type, target) {
+  if (type !== 'characters' && type !== 'presets') throw new Error('Unknown Regex binding type');
+  if (!readGlobalRegexFromSettings().globalScripts.some((script) => script.id === scriptId)) {
+    throw new Error('Regex rule not found');
+  }
+  if (type === 'characters' && !getFullCharacterCard(target)) throw new Error('Character not found');
+  if (type === 'presets' && !getPresetByName('openai', target)) throw new Error('Preset not found');
+  return withRegexMetaLock(async () => {
+    const meta = readRegexMeta();
+    meta.bindings = { ...meta.bindings, [scriptId]: normalizeRegexBinding(
+      toggleRegexBinding(meta.bindings?.[scriptId], type, target),
+    ) };
+    await writeRegexMeta(meta);
+    return meta.bindings;
   });
 }
 

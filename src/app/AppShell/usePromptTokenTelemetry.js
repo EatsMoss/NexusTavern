@@ -29,17 +29,10 @@ export function usePromptTokenTelemetry({
 }) {
   const activePromptRegexScripts = useMemo(() => {
     if (!regexWorkspace.masterEnabled) return [];
-    return [
-      ...(regexWorkspace.globalScripts || []),
-      ...(regexWorkspace.presetScripts || []),
-      ...(hasActiveCharacter ? regexWorkspace.cardScripts || [] : []),
-    ];
+    return regexWorkspace.activeScripts || [];
   }, [
     regexWorkspace.masterEnabled,
-    regexWorkspace.globalScripts,
-    regexWorkspace.presetScripts,
-    regexWorkspace.cardScripts,
-    hasActiveCharacter,
+    regexWorkspace.activeScripts,
   ]);
 
   const compressionSignature = useMemo(() => {

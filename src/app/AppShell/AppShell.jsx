@@ -514,18 +514,7 @@ export function AppShell({
     activeCardAvatar: characterWs.hasActiveCharacter
       ? characterWs.activeCharacter.avatar || characterWs.activeCharacter.id
       : '',
-    hasActiveCharacter: characterWs.hasActiveCharacter,
     activePresetName: presets.activePresets?.openai || 'Default',
-    liveCardScripts: characterWs.hasActiveCharacter
-      ? characterWs.activeCardFull?.extensions?.regex_scripts ?? null
-      : null,
-    livePresetScripts: presets.activeOpenaiDoc?.data?.extensions?.regex_scripts ?? null,
-    onRefreshActiveCard: (updatedCard) => {
-      if (updatedCard && updatedCard.avatar === characterWs.selectedCardId) {
-        characterWs.commitLoadedActiveCard(updatedCard);
-      }
-    },
-    onRefreshActivePresetScripts: presets.handleRefreshActivePresetScripts,
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });
 

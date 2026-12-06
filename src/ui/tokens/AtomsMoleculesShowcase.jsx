@@ -5,6 +5,7 @@ import {
 } from '@core/customization/stageBackdropMath.js';
 import {
   Badge,
+  RuleBindingIndicators,
   TokenCountChip,
   Button,
   SegmentedGroup,
@@ -1403,6 +1404,7 @@ export function AtomsMoleculesShowcase() {
         defaultOpen
       >
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 18, paddingTop: 8 }}>
+          <RuleBindingIndicators characters={demoBindCharacters} presets={['Prose Engine', 'Roleplay']} />
           <AvatarStack
             size={24}
             overlap={0.35}

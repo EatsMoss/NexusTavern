@@ -195,6 +195,7 @@ export { BottomSheet } from './organisms/BottomSheet/BottomSheet.jsx';
 export { NavigationDrawer } from './organisms/NavigationDrawer/NavigationDrawer.jsx';
 export { MobileTopAppBar } from './organisms/MobileTopAppBar/MobileTopAppBar.jsx';
 export { WorkspaceLayout } from './layouts/WorkspaceLayout/WorkspaceLayout.jsx';
+export { RuleBindingIndicators } from './molecules/RuleBindingIndicators/RuleBindingIndicators.jsx';
 
 
 

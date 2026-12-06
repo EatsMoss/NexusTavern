@@ -624,10 +624,10 @@ export function compileChatPrompt({
     maxContextTokens: tokenBudget,
   });
 
-  // Resolve active Regex stack (Global + Preset + Card) for Prompt-stage transformations
+  // Resolve shared Regex rules matching the current character or preset.
   const activeRegexScripts = resolveActiveRegexScriptsServer({
     card,
-    oaiData,
+    presetName: activePresetName,
     settings,
   });
 

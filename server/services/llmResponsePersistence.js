@@ -81,7 +81,6 @@ export async function finalizeAndPersistStreamResponse({
   characterAvatar,
   cardOverride,
   chatFileName,
-  presetOverride,
   compiled,
   normalizedMode,
   resolvedIdx,
@@ -116,7 +115,7 @@ export async function finalizeAndPersistStreamResponse({
   const activeRegexScripts = resolveActiveRegexScriptsServer({
     cardAvatar: characterAvatar,
     card: cardOverride || null,
-    oaiData: presetOverride?.data || null,
+    presetName: compiled?.presetName || '',
   });
 
   let finalCleanText = rawCleanText;

@@ -61,18 +61,10 @@ export function PluginsTomeContent({
 
   const activeRegexCount = useMemo(() => {
     if (!regexWorkspace?.masterEnabled) return 0;
-    const g = (regexWorkspace.globalScripts || []).filter((s) => !s.disabled).length;
-    const p = (regexWorkspace.presetScripts || []).filter((s) => !s.disabled).length;
-    const c = hasActiveCharacter
-      ? (regexWorkspace.cardScripts || []).filter((s) => !s.disabled).length
-      : 0;
-    return g + p + c;
+    return (regexWorkspace.activeScripts || []).filter((s) => !s.disabled).length;
   }, [
     regexWorkspace?.masterEnabled,
-    regexWorkspace?.globalScripts,
-    regexWorkspace?.presetScripts,
-    regexWorkspace?.cardScripts,
-    hasActiveCharacter,
+    regexWorkspace?.activeScripts,
   ]);
 
   const recapEnabled = Boolean(messageRecap?.config?.enabled);
@@ -138,6 +130,8 @@ export function PluginsTomeContent({
               workspace={regexWorkspace}
               hasActiveCharacter={hasActiveCharacter}
               activeCharacterName={activeCharacter?.name || ''}
+              activeCardAvatar={hasActiveCharacter ? activeCharacter?.avatar || activeCharacter?.id || '' : ''}
+              cards={characterWs.cards}
               activePresetName={activePresets?.openai || 'Default'}
               personaName={personaName}
               latestMessageText={latestMessageText}

@@ -9,6 +9,8 @@ export function RegexTomePanel({
   hasActiveCharacter = false,
   activeCharacterName = '',
   activePresetName = '',
+  activeCardAvatar = '',
+  cards = [],
   personaName = 'User',
   latestMessageText = '',
   onNotify,
@@ -21,11 +23,11 @@ export function RegexTomePanel({
       onBack={onBack}
       masterEnabled={workspace.masterEnabled}
       onToggleMaster={workspace.handleToggleMaster}
-      activeScope={workspace.activeScope}
-      onChangeScope={workspace.setActiveScope}
       globalScripts={workspace.globalScripts}
-      cardScripts={workspace.cardScripts}
-      presetScripts={workspace.presetScripts}
+      activeScripts={workspace.activeScripts}
+      bindings={workspace.bindings}
+      cards={cards}
+      activeCardAvatar={activeCardAvatar}
       hasActiveCharacter={hasActiveCharacter}
       characterName={activeCharacterName}
       presetName={activePresetName}
@@ -35,7 +37,7 @@ export function RegexTomePanel({
       scopeAssignments={workspace.scopeAssignments}
       onSaveScripts={workspace.handleSaveScripts}
       onSaveFolders={workspace.handleSaveFolders}
-      onTransferScript={workspace.handleTransferScript}
+      onToggleBinding={workspace.handleToggleBinding}
       onNotify={onNotify}
     />
   );

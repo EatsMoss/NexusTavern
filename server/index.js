@@ -34,6 +34,7 @@ import {
   ensureUserDirectories,
 } from './utils/paths.js';
 import { ensureCleanLaunchDefaults } from './services/defaultWorkspaceSeeder.js';
+import { migrateLegacyRegexRules } from './services/regexMigration.js';
 
 function openBrowser(url) {
   const platform = process.platform;
@@ -134,6 +135,7 @@ function isAllowedOrigin(rawOrigin, req = null) {
 
 ensureUserDirectories();
 ensureCleanLaunchDefaults();
+await migrateLegacyRegexRules();
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
