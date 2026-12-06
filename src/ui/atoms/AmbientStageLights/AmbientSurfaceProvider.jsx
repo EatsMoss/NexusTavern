@@ -31,16 +31,16 @@ export function AmbientSurfaceProvider({ children }) {
     };
   }, []);
 
-  const publishFrame = useCallback((source, visible) => {
-    if (sourceRef.current?.canvas !== source) {
-      sourceRef.current = { canvas: source, rect: null };
+  const publishFrame = useCallback((source, visible, resolution = 'low') => {
+    if (sourceRef.current?.canvas !== source || sourceRef.current?.resolution !== resolution) {
+      sourceRef.current = { canvas: source, rect: null, resolution };
       geometryDirtyRef.current = true;
     }
     if (geometryDirtyRef.current && visible) {
       sourceRef.current.rect = source.getBoundingClientRect();
       for (const [canvas, target] of targetsRef.current) {
         target.rect = canvas.getBoundingClientRect();
-        const size = computeAmbientBufferSize(target.rect.width, target.rect.height, window.devicePixelRatio || 1);
+        const size = computeAmbientBufferSize(target.rect.width, target.rect.height, window.devicePixelRatio || 1, resolution);
         if (canvas.width !== size.width) canvas.width = size.width;
         if (canvas.height !== size.height) canvas.height = size.height;
       }

@@ -59,6 +59,7 @@ import {
   SkeletonTimelineGroup,
   SplashScreen,
   AmbientStageLights,
+  AMBIENT_RESOLUTION_OPTIONS,
   StageBackdrop,
   RegexPatternInput,
   KeywordChipInput,
@@ -311,6 +312,7 @@ export function AtomsMoleculesShowcase() {
     dismissToast: dismissSandboxToast,
   } = useToastQueue();
   const [demoAmbientStyle, setDemoAmbientStyle] = useState('aura');
+  const [demoAmbientResolution, setDemoAmbientResolution] = useState('low');
   const [demoAmbientIntensity, setDemoAmbientIntensity] = useState(42);
   const [demoAmbientSpeed, setDemoAmbientSpeed] = useState(55);
   const [demoAmbientScale, setDemoAmbientScale] = useState(100);
@@ -2105,6 +2107,7 @@ export function AtomsMoleculesShowcase() {
             <AmbientStageLights
               enabled
               lightStyle={demoAmbientStyle}
+              resolution={demoAmbientResolution}
               intensity={demoAmbientIntensity / 100}
               speed={(demoAmbientSpeed / 100) * 1.1}
               scale={demoAmbientScale / 100}
@@ -2138,10 +2141,19 @@ export function AtomsMoleculesShowcase() {
                 { value: 'aura', label: 'Velvet Aura' },
                 { value: 'bokeh', label: 'Soft Bokeh' },
                 { value: 'fireflies', label: 'Fireflies' },
+                { value: 'psp', label: 'Waves' },
               ]}
             />
           </div>
 
+          <Dropdown
+            label="Render Resolution"
+            searchable={false}
+            allowStars={false}
+            value={demoAmbientResolution}
+            onChange={setDemoAmbientResolution}
+            options={AMBIENT_RESOLUTION_OPTIONS}
+          />
           <Slider
             label="Glow Intensity"
             value={demoAmbientIntensity}

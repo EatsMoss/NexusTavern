@@ -417,7 +417,8 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
 
   // Ambient Stage Lights (Atmospheric Background Glow)
   ambientLightsEnabled: false,
-  ambientLightsStyle: 'fireflies', // 'aura' | 'bokeh' | 'fireflies'
+  ambientLightsResolution: 'low', // 'low' | 'medium' | 'high' | 'native'
+  ambientLightsStyle: 'fireflies', // 'aura' | 'bokeh' | 'fireflies' | 'psp'
   ambientLightsIntensity: 15, // 5..100 %
   ambientLightsSpeed: 54, // 0..100 %
   ambientLightsScale: 77, // 50..180 %
@@ -808,9 +809,11 @@ export function normalizeCustomizationConfig(raw = {}) {
     ambientLightsStyle:
       src.ambientLightsStyle === 'candlelight'
         ? 'fireflies'
-        : ['aura', 'bokeh', 'fireflies'].includes(src.ambientLightsStyle)
+        : ['aura', 'bokeh', 'fireflies', 'psp'].includes(src.ambientLightsStyle)
           ? src.ambientLightsStyle
           : def.ambientLightsStyle,
+    ambientLightsResolution: ['low', 'medium', 'high', 'native'].includes(src.ambientLightsResolution)
+      ? src.ambientLightsResolution : def.ambientLightsResolution,
     ambientLightsIntensity: clampNum(
       Math.round(toFinite(src.ambientLightsIntensity, def.ambientLightsIntensity)),
       5,

@@ -4,9 +4,19 @@
  * low-resolution buffer sizing deterministic and unit-testable.
  */
 
-export const AMBIENT_LIGHT_STYLES = ['aura', 'bokeh', 'fireflies'];
+export const AMBIENT_LIGHT_STYLES = ['aura', 'bokeh', 'fireflies', 'psp'];
 
 export const DEFAULT_AMBIENT_FPS = 24;
+export const AMBIENT_RESOLUTION_OPTIONS = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'native', label: 'Native' },
+];
+
+export function normalizeAmbientResolution(value) {
+  return AMBIENT_RESOLUTION_OPTIONS.some((option) => option.value === value) ? value : 'low';
+}
 
 const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 
@@ -22,7 +32,36 @@ export function styleToShaderIndex(style) {
   const norm = normalizeAmbientLightStyle(style);
   if (norm === 'bokeh') return 1.0;
   if (norm === 'fireflies') return 2.0;
+  if (norm === 'psp') return 3.0;
   return 0.0;
+}
+
+// Distinct personalities: quiet, broad swell, short ripples, long drifting arc.
+export const PSP_WAVE_PROFILES = Object.freeze([
+  Object.freeze({ base: 0.12, amplitude: 0.018, frequency: 0.80, speed: 0.055, phase: 0.4, secondaryAmplitude: 0.006, secondaryFrequency: 1.4, secondarySpeed: -0.025 }),
+  Object.freeze({ base: 0.17, amplitude: 0.090, frequency: 1.85, speed: -0.13, phase: 2.6, secondaryAmplitude: 0.025, secondaryFrequency: 2.7, secondarySpeed: 0.07 }),
+  Object.freeze({ base: 0.80, amplitude: 0.045, frequency: 4.60, speed: 0.19, phase: 4.3, secondaryAmplitude: 0.018, secondaryFrequency: 6.2, secondarySpeed: -0.11 }),
+  Object.freeze({ base: 0.86, amplitude: 0.075, frequency: 1.10, speed: -0.075, phase: 1.7, secondaryAmplitude: 0.015, secondaryFrequency: 1.9, secondarySpeed: 0.035 }),
+]);
+
+export function resolvePspWaveHeight(x, time, index, scale = 1) {
+  const centeredX = x * 3 - 1.5;
+  const profile = PSP_WAVE_PROFILES[index];
+  const waveScale = Math.max(0.65, Math.min(1.35, scale));
+  return profile.base
+    + Math.sin(centeredX * profile.frequency + time * profile.speed + profile.phase)
+      * profile.amplitude * waveScale
+    + Math.sin(centeredX * profile.secondaryFrequency + time * profile.secondarySpeed + profile.phase * 0.73)
+      * profile.secondaryAmplitude * waveScale;
+}
+
+/** Signed UV distance: lower waves fade upward, upper waves fade downward. */
+export function resolvePspWaveRibbonOpacity(offset, index, scale = 1) {
+  const distance = offset * (index < 2 ? 1 : -1);
+  const width = (0.09 + index * 0.004) * Math.max(0.65, Math.min(1.1, scale));
+  if (distance < 0 || distance >= width) return 0;
+  const fraction = distance / width;
+  return 1 - fraction * fraction * (3 - 2 * fraction);
 }
 
 /**
@@ -102,18 +141,19 @@ export function resolveEffectiveLightPalette({
 }
 
 /**
- * Computes a compact internal render resolution (~0.24x CSS size, capped at 560px)
- * so hardware bilinear upscaling produces ultra-soft velvet diffusion with ~0% iGPU load.
+ * Low preserves the original buffer; higher tiers trade more pixels for sharper detail.
+ * Native respects display density, capped at 4096px for bounded canvas allocation.
  */
-export function computeAmbientBufferSize(cssWidth, cssHeight, dpr = 1) {
+export function computeAmbientBufferSize(cssWidth, cssHeight, dpr = 1, resolution = 'low') {
   const safeW = Math.max(1, Number(cssWidth) || 1);
   const safeH = Math.max(1, Number(cssHeight) || 1);
-  const safeDpr = clamp(Number(dpr) || 1, 1, 1.5);
-  const scaleFactor = 0.24 * safeDpr;
+  const quality = normalizeAmbientResolution(resolution);
+  const safeDpr = clamp(Number(dpr) || 1, 1, quality === 'low' ? 1.5 : 3);
+  const scaleFactor = ({ low: 0.24, medium: 0.5, high: 0.75, native: 1 })[quality] * safeDpr;
 
   const rawW = Math.round(safeW * scaleFactor);
   const rawH = Math.round(safeH * scaleFactor);
-  const maxDim = 560;
+  const maxDim = ({ low: 560, medium: 1280, high: 2560, native: 4096 })[quality];
   const minDim = 64;
 
   if (rawW <= maxDim && rawH <= maxDim) {
@@ -140,11 +180,13 @@ export function resolveAmbientRuntimeParams({
   propSpeed,
   propScale,
   propTransparentBg,
+  propResolution,
   cssEnabled = '1',
   cssStyle = 'aura',
   cssIntensity = '0.34',
   cssSpeed = '0.45',
   cssScale = '1',
+  cssResolution = 'low',
   domHasBackdropImage = false,
   domHasBackdropPattern = false,
 } = {}) {
@@ -176,5 +218,6 @@ export function resolveAmbientRuntimeParams({
     speed,
     scale,
     transparentBg,
+    resolution: normalizeAmbientResolution(propResolution ?? cssResolution),
   };
 }

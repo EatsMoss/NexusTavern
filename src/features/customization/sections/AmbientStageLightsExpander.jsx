@@ -1,4 +1,5 @@
 import React from 'react';
+import { AMBIENT_RESOLUTION_OPTIONS } from '@ui/atoms/AmbientStageLights/ambientLightsMath.js';
 import {
   Dropdown,
   Slider,
@@ -11,6 +12,7 @@ const AMBIENT_STYLE_OPTIONS = [
   { value: 'aura', label: 'Velvet Aura' },
   { value: 'bokeh', label: 'Soft Bokeh' },
   { value: 'fireflies', label: 'Fireflies' },
+  { value: 'psp', label: 'Waves' },
 ];
 
 export function AmbientStageLightsExpander({
@@ -40,7 +42,7 @@ export function AmbientStageLightsExpander({
     >
       <SettingsSubRow
         title="Light Mood"
-        description="Velvet peripheral aura, out-of-focus bokeh orbs, or drifting nocturnal fireflies"
+        description="Soft aura, bokeh orbs, nocturnal fireflies, or flowing gradient waves"
         control={
           <Dropdown
             searchable={false}
@@ -56,6 +58,20 @@ export function AmbientStageLightsExpander({
 
       {config.ambientLightsEnabled && (
         <>
+          <SettingsSubRow
+            title="Render Resolution"
+            description="Low saves GPU power; Medium and High sharpen details. Native uses display resolution up to 4096px and costs the most GPU power"
+            control={
+              <Dropdown
+                searchable={false}
+                allowStars={false}
+                value={config.ambientLightsResolution}
+                onChange={(ambientLightsResolution) => updateConfig({ ambientLightsResolution })}
+                options={AMBIENT_RESOLUTION_OPTIONS}
+                disabled={lowGpu}
+              />
+            }
+          />
           <SettingsSubRow>
             <Slider
               variant="flat"

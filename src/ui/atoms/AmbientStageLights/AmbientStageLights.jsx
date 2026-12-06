@@ -33,6 +33,7 @@ function readRootAmbientSnapshot() {
     cssIntensity: getVar('--bb-ambient-intensity') || '0.34',
     cssSpeed: getVar('--bb-ambient-speed') || '0.45',
     cssScale: getVar('--bb-ambient-scale') || '1',
+    cssResolution: getVar('--bb-ambient-resolution') || 'low',
     bgRgb: parseCssColorToUnitRgb(
       getVar('--bb-ambient-base') || getVar('--md-sys-color-background') || '#111115',
       [0.067, 0.067, 0.082],
@@ -60,11 +61,13 @@ function buildResolvedAmbientState(p, dom) {
     propSpeed: p.speed,
     propScale: p.scale,
     propTransparentBg: p.transparentBg,
+    propResolution: p.resolution,
     cssEnabled: dom.cssEnabled,
     cssStyle: dom.cssStyle,
     cssIntensity: dom.cssIntensity,
     cssSpeed: dom.cssSpeed,
     cssScale: dom.cssScale,
+    cssResolution: dom.cssResolution,
     domHasBackdropImage: dom.domHasBackdropImage,
     domHasBackdropPattern: dom.domHasBackdropPattern,
   });
@@ -117,6 +120,7 @@ export function AmbientStageLights({
   colorC,
   baseColor,
   transparentBg,
+  resolution,
   fpsLimit = DEFAULT_AMBIENT_FPS,
   paused = false,
   lowGpu,
@@ -142,6 +146,7 @@ export function AmbientStageLights({
     colorC,
     baseColor,
     transparentBg,
+    resolution,
     fpsLimit,
     paused,
     lowGpu,
@@ -160,6 +165,7 @@ export function AmbientStageLights({
     colorC,
     baseColor,
     transparentBg,
+    resolution,
     fpsLimit,
     paused,
     lowGpu,
@@ -181,7 +187,8 @@ export function AmbientStageLights({
     const syncCanvasDimensions = () => {
       const cssW = Math.max(1, container.clientWidth || container.getBoundingClientRect().width || 1);
       const cssH = Math.max(1, container.clientHeight || container.getBoundingClientRect().height || 1);
-      const { width, height } = computeAmbientBufferSize(cssW, cssH, window.devicePixelRatio || 1);
+      const quality = buildResolvedAmbientState(propsRef.current, cachedDom).resolution;
+      const { width, height } = computeAmbientBufferSize(cssW, cssH, window.devicePixelRatio || 1, quality);
       const changed = canvas.width !== width || canvas.height !== height;
       if (changed) {
         canvas.width = width;
@@ -215,7 +222,7 @@ export function AmbientStageLights({
       } else {
         drawAmbientFallback2d(ctx2d, canvas, state, elapsedSec);
       }
-      sceneRef.current?.publishFrame(canvas, true);
+      sceneRef.current?.publishFrame(canvas, true, state.resolution);
     };
 
     const shouldAnimate = (state) =>

@@ -41,6 +41,7 @@ export { ViewTransitionStage } from './atoms/ViewTransitionStage/ViewTransitionS
 export { resolveViewTransitionVariant } from './atoms/ViewTransitionStage/viewTransitionMath.js';
 export { PearlescentShader } from './atoms/PearlescentShader/PearlescentShader.jsx';
 export { AmbientStageLights } from './atoms/AmbientStageLights/AmbientStageLights.jsx';
+export { AMBIENT_RESOLUTION_OPTIONS } from './atoms/AmbientStageLights/ambientLightsMath.js';
 export { AmbientSurfaceProvider } from './atoms/AmbientStageLights/AmbientSurfaceProvider.jsx';
 export { AmbientSurfaceLight } from './atoms/AmbientStageLights/AmbientSurfaceLight.jsx';
 export { StageBackdrop } from './atoms/StageBackdrop/StageBackdrop.jsx';

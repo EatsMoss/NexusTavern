@@ -1,4 +1,18 @@
-import { mixUnitRgb, styleToShaderIndex } from './ambientLightsMath.js';
+import { mixUnitRgb, PSP_WAVE_PROFILES, resolvePspWaveHeight, resolvePspWaveRibbonOpacity, styleToShaderIndex } from './ambientLightsMath.js';
+
+const glslFloat = (value) => Number(value).toFixed(6);
+// Generate shader constants from the same profiles used by the 2D renderer.
+const PSP_WAVE_HEIGHT_GLSL = `
+float pspWaveHeight(float x, float t, float index, float waveScale) {
+${PSP_WAVE_PROFILES.map((p, index) => `
+  ${index === 0 ? 'if' : 'else if'} (index < ${glslFloat(index + 0.5)}) {
+    return ${glslFloat(p.base)}
+      + sin(x * ${glslFloat(p.frequency)} + t * ${glslFloat(p.speed)} + ${glslFloat(p.phase)}) * ${glslFloat(p.amplitude)} * waveScale
+      + sin(x * ${glslFloat(p.secondaryFrequency)} + t * ${glslFloat(p.secondarySpeed)} + ${glslFloat(p.phase * 0.73)}) * ${glslFloat(p.secondaryAmplitude)} * waveScale;
+  }`).join('\n')}
+  return 0.5;
+}
+`;
 
 export const AMBIENT_VERTEX_SHADER_SRC = `
 attribute vec2 a_position;
@@ -21,9 +35,11 @@ uniform vec3 u_colorB;
 uniform vec3 u_colorC;
 uniform float u_intensity;
 uniform float u_scale;
-uniform float u_style; // 0.0 = aura, 1.0 = bokeh, 2.0 = fireflies
+uniform float u_style; // 0.0 = aura, 1.0 = bokeh, 2.0 = fireflies, 3.0 = PSP waves
 uniform float u_isLight;
 uniform float u_transparentBg;
+
+${PSP_WAVE_HEIGHT_GLSL}
 
 // Interleaved Gradient Noise eliminates 8-bit color banding in deep dark gradients
 float ign(vec2 fragCoord) {
@@ -122,7 +138,7 @@ void main() {
 
       accumLight += orbColor * disc * breathe * 0.44;
     }
-  } else {
+  } else if (u_style < 2.5) {
     // 2: FIREFLIES — Quiet nocturnal fireflies wandering & pulsing asynchronously in the dark
     vec2 mistA = vec2(-0.34 * aspect * cos(t * 0.14), -0.22 + 0.14 * sin(t * 0.12));
     vec2 mistB = vec2(0.36 * aspect * sin(t * 0.13 + 1.9), 0.20 * cos(t * 0.15));
@@ -163,6 +179,31 @@ void main() {
       vec3 coreTint = mix(glowTint, vec3(1.0, 0.96, 0.86), 0.38);
 
       accumLight += (coreTint * core * 0.88 + glowTint * halo * 0.36) * pulse;
+    }
+  }
+
+  if (u_style > 2.5) {
+    // 3: PSP WAVES — Thin sweeping XMB arcs over a quiet themed gradient.
+    float gradientPhase = clamp(uv.y + 0.12 * sin(uv.x * 2.4 + t * 0.08), 0.0, 1.0);
+    vec3 gradientTint = mix(u_colorA, u_colorB, gradientPhase);
+    accumLight = gradientTint * (0.18 + 0.16 * gradientPhase);
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i);
+      float x = uv.x * 3.0 - 1.5;
+      float waveScale = clamp(sc, 0.65, 1.35);
+      float center = pspWaveHeight(x, t, fi, waveScale);
+      float distanceToWave = abs(uv.y - center);
+      float thickness = max(0.0018 * sc, 0.8 / u_resolution.y);
+      float line = exp(-pow(distanceToWave / thickness, 2.0));
+      float halo = exp(-pow(distanceToWave / (0.018 * sc), 2.0));
+      float side = fi < 2.0 ? 1.0 : -1.0;
+      float ribbonDistance = (uv.y - center) * side;
+      float ribbonWidth = (0.09 + fi * 0.004) * clamp(sc, 0.65, 1.1);
+      float ribbon = step(0.0, ribbonDistance)
+        * (1.0 - smoothstep(0.0, ribbonWidth, ribbonDistance));
+      vec3 tint = mix(mix(u_colorA, u_colorB, fi / 3.0), u_colorC, 0.35);
+      tint = mix(tint, vec3(1.0), 0.26);
+      accumLight += tint * (line * 0.70 + halo * 0.12 + ribbon * 0.32);
     }
   }
 
@@ -327,6 +368,54 @@ export function drawAmbientFallback2d(ctx2d, canvas, state, t) {
   ctx2d.globalCompositeOperation = state.isLightTheme ? 'source-over' : 'lighter';
   const maxDim = Math.max(w, h);
   const alphaBase = state.intensity * (state.isLightTheme ? 0.22 : 0.34);
+
+  if (state.style === 'psp') {
+    const gradient = ctx2d.createLinearGradient(0, h, w * 0.12 * Math.sin(t * 0.08), 0);
+    gradient.addColorStop(0, unitRgbToCssRgba(colorARgb, alphaBase * 0.18));
+    gradient.addColorStop(1, unitRgbToCssRgba(colorBRgb, alphaBase * 0.34));
+    ctx2d.fillStyle = gradient;
+    ctx2d.fillRect(0, 0, w, h);
+    for (let index = 0; index < 4; index++) {
+      const tint = mixUnitRgb(mixUnitRgb(mixUnitRgb(colorARgb, colorBRgb, index / 3), colorCRgb, 0.35), [1, 1, 1], 0.26);
+      // Narrow filled strips follow the curve, keeping the fade on one side only.
+      const side = index < 2 ? 1 : -1;
+      const ribbonWidth = (0.09 + index * 0.004) * Math.max(0.65, Math.min(1.1, state.scale));
+      for (let strip = 0; strip < 16; strip++) {
+        const near = ribbonWidth * strip / 16 * side;
+        const far = ribbonWidth * (strip + 1) / 16 * side;
+        const opacity = resolvePspWaveRibbonOpacity((near + far) / 2, index, state.scale);
+        ctx2d.beginPath();
+        for (let step = 0; step <= 80; step++) {
+          const x = step / 80;
+          const y = (1 - resolvePspWaveHeight(x, t, index, state.scale) - near) * h;
+          if (step === 0) ctx2d.moveTo(x * w, y);
+          else ctx2d.lineTo(x * w, y);
+        }
+        for (let step = 80; step >= 0; step--) {
+          const x = step / 80;
+          ctx2d.lineTo(x * w, (1 - resolvePspWaveHeight(x, t, index, state.scale) - far) * h);
+        }
+        ctx2d.closePath();
+        ctx2d.fillStyle = unitRgbToCssRgba(tint, alphaBase * 0.32 * opacity);
+        ctx2d.fill();
+      }
+      ctx2d.beginPath();
+      for (let step = 0; step <= 80; step++) {
+        const x = step / 80;
+        const y = (1 - resolvePspWaveHeight(x, t, index, state.scale)) * h;
+        if (step === 0) ctx2d.moveTo(x * w, y);
+        else ctx2d.lineTo(x * w, y);
+      }
+      ctx2d.strokeStyle = unitRgbToCssRgba(tint, alphaBase * 0.12);
+      ctx2d.lineWidth = Math.max(2, h * 0.018 * state.scale);
+      ctx2d.stroke();
+      ctx2d.strokeStyle = unitRgbToCssRgba(tint, alphaBase * 0.70);
+      ctx2d.lineWidth = Math.max(1, h * 0.0036 * state.scale);
+      ctx2d.stroke();
+    }
+    ctx2d.globalCompositeOperation = 'source-over';
+    return;
+  }
 
   const orbs = [
     {

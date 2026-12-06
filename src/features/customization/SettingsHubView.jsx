@@ -33,7 +33,9 @@ export function SettingsHubView({
         ? 'Bokeh'
         : config.ambientLightsStyle === 'fireflies'
           ? 'Fireflies'
-          : 'Aura';
+          : config.ambientLightsStyle === 'psp'
+            ? 'Waves'
+            : 'Aura';
 
   const backdropLabel =
     customization.effectiveBackdropState?.mode === 'image' &&
