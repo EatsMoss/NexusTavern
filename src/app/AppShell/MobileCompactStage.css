@@ -3,6 +3,8 @@
    ========================================================================== */
 
 .bb-mobile-pane {
+  position: relative;
+  isolation: isolate;
   container-type: inline-size;
   flex: 1 1 0%;
   min-height: 0;
@@ -42,6 +44,7 @@
 }
 
 .bb-mobile-scroll-wrap {
+  isolation: isolate;
   flex: 1 1 0%;
   min-height: 0;
   height: 100%;
@@ -52,6 +55,8 @@
 }
 
 .bb-mobile-chat-window {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   flex: 1 1 0%;

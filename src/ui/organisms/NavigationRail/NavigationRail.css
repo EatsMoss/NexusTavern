@@ -1,4 +1,6 @@
 .bb-navigation-rail {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex: 0 0 var(--bb-workspace-nav-rail-width);
   width: var(--bb-workspace-nav-rail-width);

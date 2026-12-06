@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { WorkspaceHeaderContext } from './workspaceHeaderContext.js';
 import { StageBackdrop } from '../../atoms/StageBackdrop/StageBackdrop.jsx';
 import { AmbientStageLights } from '../../atoms/AmbientStageLights/AmbientStageLights.jsx';
+import { AmbientSurfaceProvider } from '../../atoms/AmbientStageLights/AmbientSurfaceProvider.jsx';
+import { AmbientSurfaceLight } from '../../atoms/AmbientStageLights/AmbientSurfaceLight.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
 import { TomeResizeCurtain } from '../../molecules/TomeResizeCurtain/TomeResizeCurtain.jsx';
@@ -15,7 +17,11 @@ import './WorkspaceLayout.css';
  * `medium` centered stage + M3 Modal Overlay Drawers with Scrim, and `compact` mobile shell)
  * with zero `@features/*` or `@core/*` imports.
  */
-export function WorkspaceLayout({
+export function WorkspaceLayout(props) {
+  return <AmbientSurfaceProvider><WorkspaceLayoutContent {...props} /></AmbientSurfaceProvider>;
+}
+
+function WorkspaceLayoutContent({
   layoutMode = 'expanded-dual',
   idleFade = false,
   allowResize = true,
@@ -85,7 +91,7 @@ export function WorkspaceLayout({
         data-shell-mode="compact"
       >
         <StageBackdrop className="bb-app-shell__backdrop" />
-        <AmbientStageLights className="bb-app-shell__ambient" />
+        <AmbientStageLights transparentBg className="bb-app-shell__ambient" />
         <div className="bb-compact-main">
           {mobileTopBar}
           <main className="bb-compact-stage">{children}</main>
@@ -107,9 +113,10 @@ export function WorkspaceLayout({
       }}
     >
       <StageBackdrop className="bb-app-shell__backdrop" />
-      <AmbientStageLights className="bb-app-shell__ambient" />
+      <AmbientStageLights transparentBg className="bb-app-shell__ambient" />
 
       <div className="bb-workspace-frame" aria-hidden="true" />
+      <div className="bb-workspace-atmosphere"><AmbientSurfaceLight /></div>
 
       {navigationRail && <div className="bb-workspace-navigation">{navigationRail}</div>}
 
@@ -125,6 +132,7 @@ export function WorkspaceLayout({
         <WorkspacePanel
           as="aside"
           id="left-nav-panel"
+          ambient={!leftPanelFrameless}
           aria-label="Left workspace navigation tome"
           className={[
             'bb-tome',
@@ -169,9 +177,9 @@ export function WorkspaceLayout({
         </WorkspacePanel>
       )}
 
-      <div className="bb-chat-window-surface" aria-hidden="true" />
+      <div className="bb-chat-window-surface" aria-hidden="true"><AmbientSurfaceLight /></div>
       <div className="bb-workspace-header-actions" ref={setHeaderActionsTarget} />
-      <WorkspacePanel as="main" className="bb-center-column">
+      <WorkspacePanel as="main" ambient={false} className="bb-center-column">
         <WorkspaceHeaderContext.Provider value={headerActionsTarget}>
           {children}
         </WorkspaceHeaderContext.Provider>

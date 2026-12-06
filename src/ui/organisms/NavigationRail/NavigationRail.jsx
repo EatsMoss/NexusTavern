@@ -2,6 +2,7 @@ import React from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
+import { AmbientSurfaceLight } from '../../atoms/AmbientStageLights/AmbientSurfaceLight.jsx';
 import './NavigationRail.css';
 
 export function NavigationRail({ items = [], bottomItems = [], activeId = '', onSelect, ariaLabel = 'Workspace navigation' }) {
@@ -22,6 +23,7 @@ export function NavigationRail({ items = [], bottomItems = [], activeId = '', on
   );
   return (
     <nav className="bb-navigation-rail" aria-label={ariaLabel}>
+      <AmbientSurfaceLight />
       <OverlayScrollArea className="bb-navigation-rail__scroll" viewportClassName="bb-navigation-rail__items">
         {items.map((item) => renderItem(item))}
       </OverlayScrollArea>

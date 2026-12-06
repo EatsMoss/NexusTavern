@@ -17,6 +17,8 @@ import {
   NavigationDrawer,
   NavigationRail,
   WorkspacePanel,
+  AmbientSurfaceProvider,
+  AmbientStageLights,
   TomeResizeCurtain,
   MobileTopAppBar,
 } from '@ui/index.js';
@@ -114,12 +116,23 @@ export function AdaptiveShellShowcase() {
           </SettingsSubRow>
         </SettingsExpander>
         <Slider variant="row" label="Workspace Window Backdrop Blur" value={windowBlur} min={0} max={32} defaultValue={0} unit="px" onChange={setWindowBlur} />
-        <div style={{ '--bb-workspace-window-bg': `color-mix(in srgb, var(--md-sys-color-surface-container-low) ${windowOpacity}%, transparent)`, position: 'relative', display: 'flex', gap: 'var(--bb-workspace-panel-gap)', padding: 'var(--bb-workspace-panel-gap)', background: 'var(--md-sys-color-primary-container)', isolation: 'isolate' }}>
+        <AmbientSurfaceProvider>
+          <div style={{ position: 'relative', display: 'flex', gap: 8, minHeight: 160, isolation: 'isolate' }}>
+            <AmbientStageLights enabled transparentBg intensity={0.8} style={{ opacity: 0 }} />
+            {['Ambient over opaque fill', 'Content above shared lights'].map((label) => (
+              <WorkspacePanel key={label} style={{ flex: 1, padding: 16, '--bb-workspace-panel-bg': 'var(--md-sys-color-background)' }}>
+                <p>{label}</p>
+                <Button onClick={() => setSheetOpen(true)}>Open unaffected sheet</Button>
+              </WorkspacePanel>
+            ))}
+          </div>
+        </AmbientSurfaceProvider>
+        <div style={{ '--bb-workspace-window-bg': `color-mix(in srgb, var(--md-sys-color-background) ${windowOpacity}%, transparent)`, position: 'relative', display: 'flex', gap: 'var(--bb-workspace-panel-gap)', padding: 'var(--bb-workspace-panel-gap)', background: 'var(--md-sys-color-primary-container)', isolation: 'isolate' }}>
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'var(--bb-workspace-frame-bg)', opacity: frameOpacity / 100, pointerEvents: 'none', zIndex: -1 }} />
           {['Left Tome', 'Chat Workspace', 'Right Tome'].map((label) => (
             <WorkspacePanel key={label} style={{
               flex: 1, padding: 16, minHeight: 120,
-              '--bb-workspace-panel-bg': `color-mix(in srgb, var(--md-sys-color-surface-container-low) ${label === 'Chat Workspace' && separateChatOpacity ? chatOpacity : windowOpacity}%, transparent)`,
+              '--bb-workspace-panel-bg': `color-mix(in srgb, var(--md-sys-color-background) ${label === 'Chat Workspace' && separateChatOpacity ? chatOpacity : windowOpacity}%, transparent)`,
               backdropFilter: resolveSurfaceBackdropFilter({
                 blurPx: windowBlur,
                 opacityPct: label === 'Chat Workspace' && separateChatOpacity ? chatOpacity : windowOpacity,

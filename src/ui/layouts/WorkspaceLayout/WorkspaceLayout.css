@@ -33,6 +33,15 @@
 
 .bb-app-shell__ambient {
   z-index: 0;
+  opacity: 0;
+}
+
+.bb-workspace-atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  isolation: isolate;
+  pointer-events: none;
 }
 
 /* Desktop editor windows share a single layout surface and an 8px resize gutter. */
@@ -84,6 +93,7 @@
 
 /* The window fills free workspace space; its content stays centered in the application. */
 .bb-chat-window-surface {
+  isolation: isolate;
   position: absolute;
   inset: var(--bb-workspace-panel-gap) var(--bb-chat-right-inset) var(--bb-workspace-panel-gap) var(--bb-chat-left-inset);
   z-index: 1;

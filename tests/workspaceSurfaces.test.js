@@ -55,7 +55,8 @@ test('wallpaper frame and windows resolve independently in both themes and GPU m
         assert.equal(windows.surfaceAlpha, windowOpacity / 100);
         assert.match(windows.vars['--bb-tome-surface-bg'], new RegExp(`, ${windowOpacity / 100}\\)$`));
         assert.equal(windows.vars['--bb-workspace-window-bg'],
-          `color-mix(in srgb, var(--md-sys-color-surface-container-low) ${windowOpacity}%, transparent)`);
+          windows.vars['--bb-tome-surface-bg']);
+        assert.equal(windows.vars['--bb-chat-window-bg'], windows.vars['--bb-tome-surface-bg']);
         assert.equal(windows.cardAlpha, 1);
         assert.match(palette.vars['--bb-sheet-bg'], /^#/);
       }
@@ -74,7 +75,7 @@ test('missing wallpaper uses plain-stage surfaces without losing image settings'
   const windows = resolveTomeSurfaceDomVars(config, palette, { imageMode: Boolean(backdrop.attrs['data-bg-src']) });
   assert.equal(backdrop.vars['--bb-workspace-frame-opacity'], '0.91');
   assert.equal(windows.surfaceAlpha, 0.82);
-  assert.equal(windows.vars['--bb-workspace-window-bg'], 'color-mix(in srgb, var(--md-sys-color-surface-container-low) 82%, transparent)');
+  assert.equal(windows.vars['--bb-workspace-window-bg'], windows.vars['--bb-tome-surface-bg']);
   assert.equal(config.imageWindowOpacity, 0);
 });
 
@@ -115,7 +116,7 @@ test('DOM application and startup cache follow wallpaper switches and character 
       if (backdropMode === 'jrpg-pattern') {
         assert.match(vars.get('--bb-stage-pattern-image'), /^url\(/);
         assert.equal(vars.get('--bb-stage-pattern-opacity'), '0.08');
-        assert.match(vars.get('--bb-chat-window-bg'), / 0%, transparent\)$/);
+        assert.match(vars.get('--bb-chat-window-bg'), /, 0\)$/);
       } else {
         assert.equal(vars.get('--bb-stage-pattern-image'), 'none');
       }
@@ -180,7 +181,8 @@ test('shared window blur respects chat opacity independently and disables unused
         assert.equal(dom.vars['--bb-tome-backdrop-filter'], !lowGpu && windowOpacity > 0 && windowOpacity < 100 ? 'blur(14px)' : 'none');
         assert.equal(dom.vars['--bb-chat-window-backdrop-filter'], !lowGpu && chatOpacity > 0 && chatOpacity < 100 ? 'blur(14px)' : 'none');
         assert.equal(dom.vars['--bb-chat-window-bg'],
-          `color-mix(in srgb, var(--md-sys-color-surface-container-low) ${chatOpacity}%, transparent)`);
+          resolveTomeSurfaceDomVars(normalizeCustomizationConfig({ ...config, separateChatWindowOpacity: false,
+            tomeSurfaceOpacity: chatOpacity, imageWindowOpacity: chatOpacity, patternWindowOpacity: chatOpacity }), palette, { lowGpu }).vars['--bb-tome-surface-bg']);
         assert.equal(dom.surfaceAlpha, windowOpacity / 100);
         const noBlur = resolveTomeSurfaceDomVars({ ...config, tomeBackdropBlur: 0 }, palette);
         assert.equal(noBlur.vars['--bb-tome-backdrop-filter'], 'none');
@@ -222,7 +224,7 @@ test('pattern defaults reveal the stage independently of opaque plain-stage sett
   assert.equal(resolveStageBackdropDomVars(config, palette).vars['--bb-workspace-frame-opacity'], '0.5');
   const windows = resolveTomeSurfaceDomVars(config, palette);
   assert.equal(windows.surfaceAlpha, 0.67);
-  assert.equal(windows.vars['--bb-chat-window-bg'], 'color-mix(in srgb, var(--md-sys-color-surface-container-low) 67%, transparent)');
+  assert.equal(windows.vars['--bb-chat-window-bg'], windows.vars['--bb-tome-surface-bg']);
 });
 
 test('pattern is a child of the backdrop above its base fill, not a covered shell pseudo-element', () => {

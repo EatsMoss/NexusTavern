@@ -22,6 +22,7 @@ export const OverlayScrollArea = forwardRef(function OverlayScrollArea(
     style,
     viewportStyle,
     children,
+    backgroundLayer = null,
     ...viewportProps
   },
   forwardedRef,
@@ -45,6 +46,7 @@ export const OverlayScrollArea = forwardRef(function OverlayScrollArea(
       className={`bb-overlay-scroll-area ${className}`.trim()}
       style={style}
     >
+      {backgroundLayer}
       <ViewportTag
         ref={assignViewportRef}
         className={[

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
+import { AmbientSurfaceContext } from './ambientSurfaceContext.js';
 import {
   DEFAULT_AMBIENT_FPS,
   computeAmbientBufferSize,
@@ -122,6 +123,9 @@ export function AmbientStageLights({
   className = '',
   style,
 }) {
+  const scene = useContext(AmbientSurfaceContext);
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const wakeRef = useRef(null);
@@ -196,7 +200,10 @@ export function AmbientStageLights({
     const drawFrame = (now, precomputedState = null) => {
       const state = precomputedState || buildResolvedAmbientState(propsRef.current, cachedDom);
       syncVisibilityClass(state.isOff);
-      if (state.isOff) return;
+      if (state.isOff) {
+        sceneRef.current?.publishFrame(canvas, false);
+        return;
+      }
 
       const dt = Math.max(0, Math.min(0.1, (now - lastNow) * 0.001));
       lastNow = now;
@@ -208,6 +215,7 @@ export function AmbientStageLights({
       } else {
         drawAmbientFallback2d(ctx2d, canvas, state, elapsedSec);
       }
+      sceneRef.current?.publishFrame(canvas, true);
     };
 
     const shouldAnimate = (state) =>
@@ -241,6 +249,7 @@ export function AmbientStageLights({
       const state = buildResolvedAmbientState(propsRef.current, cachedDom);
       syncVisibilityClass(state.isOff);
       if (state.isOff) {
+        sceneRef.current?.publishFrame(canvas, false);
         stopLoop();
         return;
       }
@@ -270,6 +279,7 @@ export function AmbientStageLights({
       cachedDom = readRootAmbientSnapshot();
       syncLoop(true);
     };
+    const unbindRenderer = sceneRef.current?.bindRenderer(wakeRef.current);
 
     const themeMo = new MutationObserver(() => {
       cachedDom = readRootAmbientSnapshot();
@@ -306,6 +316,7 @@ export function AmbientStageLights({
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      unbindRenderer?.();
       wakeRef.current = null;
       stopLoop();
       document.removeEventListener('visibilitychange', onVisibilityChange);

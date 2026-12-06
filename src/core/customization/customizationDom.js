@@ -205,8 +205,8 @@ export function resolveTomeSurfaceDomVars(cfg, derivedPalette, {
     vars: {
       '--bb-tome-idle-opacity': String(cfg?.idleFade ? idleAlpha : 1),
       '--bb-tome-surface-bg': hexToRgba(deepHex, surfaceAlpha),
-      '--bb-workspace-window-bg': `color-mix(in srgb, var(--md-sys-color-surface-container-low) ${clampedSurfaceOpacity}%, transparent)`,
-      '--bb-chat-window-bg': `color-mix(in srgb, var(--md-sys-color-surface-container-low) ${surfaces.chatOpacity}%, transparent)`,
+      '--bb-workspace-window-bg': hexToRgba(deepHex, surfaceAlpha),
+      '--bb-chat-window-bg': hexToRgba(deepHex, Number((surfaces.chatOpacity / 100).toFixed(3))),
       '--bb-chat-window-backdrop-filter': chatBackdrop.cssFilter,
       '--bb-tome-backdrop-blur': `${tomeBackdrop.blurPx}px`,
       '--bb-tome-backdrop-filter': tomeBackdrop.cssFilter,

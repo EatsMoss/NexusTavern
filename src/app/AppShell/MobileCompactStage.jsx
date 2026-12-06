@@ -5,6 +5,7 @@ import {
   PersonaPicker,
   ConnectionModelPicker,
   ViewTransitionStage,
+  AmbientSurfaceLight,
 } from '@ui/index.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
@@ -306,16 +307,18 @@ export function useMobileCompactChrome({
     );
     activeScreenNode = hasActiveFullScreenEditor
       ? centerScreen
-      : <div className="bb-mobile-chat-window">{centerScreen}</div>;
+      : <div className="bb-mobile-chat-window"><AmbientSurfaceLight />{centerScreen}</div>;
   } else if (mobileTab === 'characters') {
     activeScreenNode = (
       <div className="bb-mobile-pane">
+        <AmbientSurfaceLight />
         <LeftTomeContent {...leftTomeSharedProps} leftTab="characters" />
       </div>
     );
   } else if (mobileTab === 'chats') {
     activeScreenNode = (
       <div className="bb-mobile-pane">
+        <AmbientSurfaceLight />
         <div className="bb-mobile-pane__fill">
           <LeftTomeContent {...leftTomeSharedProps} chat={mobileChatsBridge} leftTab="chats" />
         </div>
@@ -324,6 +327,7 @@ export function useMobileCompactChrome({
   } else if (mobileTab === 'card') {
     activeScreenNode = (
       <div className="bb-mobile-pane">
+        <AmbientSurfaceLight />
         <RightTomeContent {...rightTomeSharedProps} rightTab="selected" sheetExpanded={false} />
       </div>
     );
@@ -331,6 +335,7 @@ export function useMobileCompactChrome({
     activeScreenNode = (
       <OverlayScrollArea
         className="bb-mobile-scroll-wrap"
+        backgroundLayer={<AmbientSurfaceLight />}
         viewportClassName="bb-mobile-scroll"
       >
         <RightTomeContent {...rightTomeSharedProps} rightTab="aiconfig" sheetExpanded={false} />
@@ -339,6 +344,7 @@ export function useMobileCompactChrome({
   } else if (mobileTab === 'worldinfo') {
     activeScreenNode = (
       <div className="bb-mobile-pane bb-mobile-pane--settings">
+        <AmbientSurfaceLight />
         <div className="bb-mobile-pane__fill">
           <LeftTomeContent {...leftTomeSharedProps} leftTab="worldinfo" />
         </div>
@@ -348,6 +354,7 @@ export function useMobileCompactChrome({
     activeScreenNode = (
       <OverlayScrollArea
         className="bb-mobile-scroll-wrap"
+        backgroundLayer={<AmbientSurfaceLight />}
         viewportClassName="bb-mobile-scroll"
       >
         <RightTomeContent {...rightTomeSharedProps} rightTab="media" sheetExpanded={false} />
@@ -357,6 +364,7 @@ export function useMobileCompactChrome({
     activeScreenNode = (
       <OverlayScrollArea
         className="bb-mobile-scroll-wrap"
+        backgroundLayer={<AmbientSurfaceLight />}
         viewportClassName="bb-mobile-scroll"
       >
         <RightTomeContent
@@ -370,6 +378,7 @@ export function useMobileCompactChrome({
   } else if (mobileTab === 'settings') {
     activeScreenNode = (
       <div className="bb-mobile-pane bb-mobile-pane--settings">
+        <AmbientSurfaceLight />
         <div className="bb-mobile-pane__fill">
           <LeftTomeContent {...leftTomeSharedProps} leftTab="usersettings" />
         </div>

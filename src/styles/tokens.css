@@ -249,7 +249,7 @@
   --bb-workspace-panel-gap: 8px;
   --bb-workspace-frame-bg: color-mix(in srgb, var(--md-sys-color-background) 80%, #000000 20%);
   --bb-workspace-frame-opacity: 1;
-  --bb-workspace-window-bg: var(--md-sys-color-surface-container-low);
+  --bb-workspace-window-bg: var(--md-sys-color-background);
   --bb-chat-window-bg: var(--bb-workspace-window-bg);
   --bb-chat-window-backdrop-filter: none;
   --bb-workspace-panel-radius: var(--md-sys-shape-corner-md);

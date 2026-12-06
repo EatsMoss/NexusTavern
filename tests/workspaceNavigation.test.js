@@ -29,7 +29,7 @@ describe('workspace navigation', () => {
     assert.match(css, /--bb-center-inset: max\(/);
     assert.match(css, /--bb-center-inset: max\(var\(--bb-chat-left-inset\), var\(--bb-chat-right-inset\)\)/);
     assert.match(css, /\.bb-chat-window-surface\s*\{[^}]*inset: var\(--bb-workspace-panel-gap\) var\(--bb-chat-right-inset\) var\(--bb-workspace-panel-gap\) var\(--bb-chat-left-inset\);/);
-    assert.match(layout, /<div className="bb-chat-window-surface" aria-hidden="true"\s*\/>/);
+    assert.match(layout, /<div className="bb-chat-window-surface" aria-hidden="true"><AmbientSurfaceLight \/><\/div>/);
     assert.match(css, /calc\(var\(--bb-workspace-panel-gap\) \+ var\(--bb-navigation-inset\) \+ var\(--bb-docked-left-inset, 0px\) - var\(--bb-unified-panel-inset\)\)/);
     assert.match(css, /calc\(var\(--bb-workspace-panel-gap\) \+ var\(--bb-docked-right-inset, 0px\)\)/);
     assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\) \.bb-center-column\s*\{\s*position: absolute;\s*inset: var\(--bb-workspace-panel-gap\) var\(--bb-center-inset\);\s*height: auto;/);
@@ -222,7 +222,7 @@ describe('workspace navigation', () => {
     const railCss = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.css', import.meta.url), 'utf8');
     const frameToken = tokens.match(/--bb-workspace-frame-bg:[^;]+;/)?.[0];
     assert.match(railCss, /background:\s*var\(--bb-workspace-window-bg, var\(--md-sys-color-surface-container-low\)\)/);
-    assert.match(tokens, /--bb-workspace-window-bg:\s*var\(--md-sys-color-surface-container-low\)/);
+    assert.match(tokens, /--bb-workspace-window-bg:\s*var\(--md-sys-color-background\)/);
     assert.match(frameToken, /var\(--md-sys-color-background\)/);
     assert.doesNotMatch(frameToken, /surface-container-lowest/);
     assert.match(frameToken, /80%, #000000 20%/);
