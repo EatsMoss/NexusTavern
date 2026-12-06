@@ -1318,6 +1318,7 @@ export function CharacterTome({
         <BookmarkRibbons
           variant="secondary"
           ariaLabel="Library view"
+          hideOverflowCounts
           activeId={gallery.entityFilter}
           onChange={(nextId) => {
             setTagPickerOpen(false);

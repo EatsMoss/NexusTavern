@@ -82,8 +82,9 @@
 
 .bb-md-toolbar {
   display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  flex-shrink: 0;
   gap: 4px;
   padding: 4px 6px;
   background: var(--bb-sheet-header-bg, var(--bb-page-card-bg));
@@ -94,19 +95,10 @@
 .bb-md-toolbar-track {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 2px;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.bb-md-toolbar-track::-webkit-scrollbar {
-  display: none;
 }
 
 @media (max-width: 767px) {
@@ -127,8 +119,9 @@
 .bb-md-toolbar-group {
   display: inline-flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   flex-shrink: 0;
+  max-width: 100%;
   gap: 1px;
 }
 
@@ -537,7 +530,7 @@
   opacity: 1;
 }
 
-/* Compact button sizing in medium/narrow containers so all tools fit in 1 row */
+/* Compact controls wrap naturally as the editor container narrows. */
 @container (max-width: 680px) {
   .bb-md-toolbar {
     gap: 3px;

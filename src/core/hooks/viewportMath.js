@@ -5,21 +5,13 @@ export const SHORT_VIEWPORT_MAX_HEIGHT = 520;
 export const KEYBOARD_OPEN_THRESHOLD_PX = 132;
 
 const DEFAULT_CHAT_COLUMN_WIDTH = 784;
-const MIN_SIDE_TOME_CLEARANCE = 448; // 400px min tome + 48px toggle clearance
 
 /**
  * Minimum viewport width required to keep both Left & Right Tomes docked beside the chat column.
  */
-export function computeDualTomeMinWidth(chatColumnMaxWidth = DEFAULT_CHAT_COLUMN_WIDTH) {
-  const numericChatWidth = Number(chatColumnMaxWidth);
-  const resolvedChatWidth =
-    Number.isFinite(numericChatWidth) && numericChatWidth > 0
-      ? numericChatWidth
-      : DEFAULT_CHAT_COLUMN_WIDTH;
-  return Math.max(
-    DEFAULT_EXPANDED_DUAL_MIN_WIDTH,
-    Math.round(resolvedChatWidth + MIN_SIDE_TOME_CLEARANCE * 2),
-  );
+export function computeDualTomeMinWidth() {
+  // The reading-column preference is a maximum, not a docking requirement.
+  return DEFAULT_EXPANDED_DUAL_MIN_WIDTH;
 }
 
 /**

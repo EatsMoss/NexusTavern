@@ -35,7 +35,8 @@ describe('library secondary tabs', () => {
   it('uses muted capsule badges and smaller icons without changing tab height', () => {
     const component = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.css', import.meta.url), 'utf8');
-    assert.match(component, /<Badge variant="neutral" size="sm" mono className="bb-m3-tab__count">/);
+    assert.match(component, /<Badge\s+ref=\{countRef\}\s+variant="neutral"\s+size="sm"\s+mono/);
+    assert.match(component, /className=\{`bb-m3-tab__count/);
     assert.match(component, /size=\{variant === 'secondary' \? 16 : 18\}/);
     assert.match(css, /\.bb-m3-badge\.bb-m3-tab__count\s*\{[^}]*height: 22px;[^}]*background: color-mix\(in srgb, var\(--bb-sheet-well-bg, var\(--bb-page-input-bg\)\) 75%, var\(--md-sys-color-surface-bright\)\);[^}]*color: var\(--bb-ink-muted\);/);
     assert.match(css, /\.bb-m3-tab\s*\{[^}]*min-height: 46px;/);

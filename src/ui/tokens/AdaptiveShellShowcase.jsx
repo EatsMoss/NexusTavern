@@ -66,6 +66,9 @@ export function AdaptiveShellShowcase() {
   const [chatOpacity, setChatOpacity] = useState(67);
   const [windowBlur, setWindowBlur] = useState(0);
   const [splitHeight, setSplitHeight] = useState(160);
+  const [demoPanelWidth, setDemoPanelWidth] = useState(240);
+  const [demoOtherPanelWidth, setDemoOtherPanelWidth] = useState(240);
+  const [demoLinkedWidths, setDemoLinkedWidths] = useState(true);
   const [demoTagState, setDemoTagState] = useState({ t1: 'and', t3: 'not' });
 
   const activeBranch = DEMO_BRANCHES.find((b) => b.id === activeBranchId) || DEMO_BRANCHES[0];
@@ -140,6 +143,28 @@ export function AdaptiveShellShowcase() {
             onChangeWidth={setSplitHeight}
           />
           <WorkspacePanel style={{ flex: 1, padding: 16 }}>All window · Drag, click to enter height, double-click to reset</WorkspacePanel>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
+          <WorkspacePanel style={{ position: 'relative', width: demoPanelWidth, height: 120, padding: 16 }}>
+            Click the right gutter · Link panel widths
+            <TomeResizeCurtain
+              side="left"
+              placement="gutter"
+              width={demoPanelWidth}
+              minWidth={160}
+              maxWidth={320}
+              defaultWidth={240}
+              linked={demoLinkedWidths}
+              onToggleLinked={setDemoLinkedWidths}
+              onChangeWidth={(width) => {
+                setDemoPanelWidth(width);
+                if (demoLinkedWidths) setDemoOtherPanelWidth(width);
+              }}
+            />
+          </WorkspacePanel>
+          <WorkspacePanel style={{ width: demoOtherPanelWidth, height: 120, padding: 16 }}>
+            Linked preview · {demoOtherPanelWidth}px
+          </WorkspacePanel>
         </div>
         <div style={{ display: 'flex', height: 480 }}>
           <NavigationRail

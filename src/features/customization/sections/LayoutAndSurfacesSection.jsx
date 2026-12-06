@@ -37,7 +37,7 @@ export function LayoutAndSurfacesSection({
             <Slider
               variant="row"
               label="Chat Reading Column Width"
-              description="Maximum width of messages, composer & top bar"
+              description="Maximum width of messages, composer & top bar; docked panels can narrow it"
               value={config.chatColumnMaxWidth}
               min={620}
               max={1280}

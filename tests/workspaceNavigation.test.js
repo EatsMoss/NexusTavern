@@ -195,7 +195,7 @@ describe('workspace navigation', () => {
     assert.equal(resolveLayoutMode(resolveWorkspaceWidth(1680)), 'medium');
     assert.equal(resolveLayoutMode(resolveWorkspaceWidth(1800)), 'expanded-dual');
     const geometry = computeAdaptiveTomeGeometry({ layoutMode: 'expanded-dual', viewportWidth });
-    assert.ok(geometry.effectiveLeftWidth * 2 + 784 + 104 <= viewportWidth);
+    assert.ok(geometry.effectiveLeftWidth * 2 + 360 + 36 + 32 + 128 <= viewportWidth);
   });
 
   it('keeps rail sizing consistent with the UI token', () => {
@@ -237,7 +237,7 @@ describe('workspace navigation', () => {
         leftWidth: 2400, rightWidth: 2400,
       });
       const centerWidth = availableWidth - geometry.effectiveLeftWidth - geometry.effectiveRightWidth;
-      assert.ok(centerWidth >= 784);
+      assert.ok(centerWidth >= 360 + 36);
       assert.equal(availableWidth + 64 + 5 * WORKSPACE_PANEL_GAP, width);
     }
   });

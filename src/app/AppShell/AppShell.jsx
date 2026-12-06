@@ -74,6 +74,7 @@ function loadInitialTomeWidths() {
     const left = Number(parsed?.left);
     const right = Number(parsed?.right);
     return {
+      linked: parsed?.linked !== false,
       left: sanitizeStoredTomeWidth(
         Number.isFinite(left) && left >= MIN_SINGLE_TOME_WIDTH ? left : DEFAULT_TOME_WIDTH,
       ),
@@ -83,7 +84,7 @@ function loadInitialTomeWidths() {
     };
   } catch (_err) {
     const def = sanitizeStoredTomeWidth(DEFAULT_TOME_WIDTH);
-    return { left: def, right: def };
+    return { left: def, right: def, linked: true };
   }
 }
 
@@ -107,6 +108,7 @@ export function AppShell({
   );
   const [leftWidth, setLeftWidth] = useState(() => loadInitialTomeWidths().left);
   const [rightWidth, setRightWidth] = useState(() => loadInitialTomeWidths().right);
+  const [linkedPaneWidths, setLinkedPaneWidths] = useState(() => loadInitialTomeWidths().linked);
 
   const {
     layoutMode,
@@ -118,7 +120,8 @@ export function AppShell({
     hydrateDesktopPanes,
     desktopPanesRef,
     minTomeWidth,
-    maxTomeWidth,
+    maxLeftTomeWidth,
+    maxRightTomeWidth,
     effectiveLeftWidth,
     effectiveRightWidth,
     leftTomeInset,
@@ -502,12 +505,13 @@ export function AppShell({
         JSON.stringify({
           left: sanitizeStoredTomeWidth(leftWidth),
           right: sanitizeStoredTomeWidth(rightWidth),
+          linked: linkedPaneWidths,
         }),
       );
     } catch (_err) {
       // ignore storage quota errors
     }
-  }, [leftWidth, rightWidth]);
+  }, [leftWidth, rightWidth, linkedPaneWidths]);
 
   const regexWorkspace = useRegexWorkspace({
     enabled: backgroundReady,
@@ -1041,8 +1045,11 @@ export function AppShell({
       idleFade={idleFade}
       allowResize={allowResize}
       minTomeWidth={minTomeWidth}
-      maxTomeWidth={maxTomeWidth}
+      maxLeftTomeWidth={maxLeftTomeWidth}
+      maxRightTomeWidth={maxRightTomeWidth}
       defaultTomeWidth={DEFAULT_TOME_WIDTH}
+      linkedPaneWidths={linkedPaneWidths}
+      onToggleLinkedPaneWidths={setLinkedPaneWidths}
       leftOpen={leftOpen}
       leftWidth={effectiveLeftWidth}
       onChangeLeftWidth={setLeftWidth}

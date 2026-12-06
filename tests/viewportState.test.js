@@ -29,10 +29,9 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
     assert.equal(resolveLayoutMode(1920), 'expanded-dual');
   });
 
-  it('expands dual-tome threshold dynamically when chatColumnMaxWidth is widened', () => {
-    // 1100px chat column + 2 * 448px tome clearance = 1996px
-    assert.equal(computeDualTomeMinWidth(1100), 1996);
-    assert.equal(resolveLayoutMode(1920, 1100), 'medium');
+  it('keeps docking independent of the maximum reading-column preference', () => {
+    assert.equal(computeDualTomeMinWidth(1100), 1680);
+    assert.equal(resolveLayoutMode(1920, 1100), 'expanded-dual');
     assert.equal(resolveLayoutMode(2048, 1100), 'expanded-dual');
   });
 
@@ -200,11 +199,11 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
       leftOpen: true,
       rightOpen: false,
     });
-    assert.equal(mediumGeo.allowResize, false);
+    assert.equal(mediumGeo.allowResize, true);
     assert.equal(mediumGeo.isOverlayDrawer, true);
     assert.equal(mediumGeo.leftTomeInset, 0);
     assert.equal(mediumGeo.rightTomeInset, 0);
-    assert.equal(mediumGeo.effectiveLeftWidth, 460);
+    assert.equal(mediumGeo.effectiveLeftWidth, 550);
   });
 
   it('formats SillyTavern mobile branch subtitles and resolves drawer edge-swipe eligibility', () => {

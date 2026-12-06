@@ -194,6 +194,11 @@
   transform: translateY(-50%);
 }
 
+/* Keep measurable geometry so counters can return without an overflow feedback loop. */
+.bb-m3-tab__count--hidden {
+  visibility: hidden;
+}
+
 .bb-m3-badge.bb-m3-tab__count {
   height: 22px;
   padding: 0 8px 0 6px;

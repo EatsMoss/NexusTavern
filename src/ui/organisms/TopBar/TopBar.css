@@ -213,15 +213,20 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--bb-topbar-action-gap);
+}
+
+.bb-topbar__chat-actions .bb-topbar__drawer-slot {
+  position: static;
+  transform: none;
 }
 
 .bb-topbar__book-toggle.bb-m3-btn--b2.bb-m3-btn--icon-only {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  max-height: 36px;
+  width: var(--bb-topbar-toggle-size);
+  min-width: var(--bb-topbar-toggle-size);
+  height: var(--bb-topbar-toggle-size);
+  min-height: var(--bb-topbar-toggle-size);
+  max-height: var(--bb-topbar-toggle-size);
   background: transparent;
   border-color: transparent;
   box-shadow: var(--md-sys-elevation-1);
@@ -282,10 +287,6 @@
     width: auto;
     max-width: none;
     margin: 0;
-  }
-
-  .bb-topbar.has-workspace-edge-action {
-    padding-right: max(var(--bb-chat-column-gutter), calc(52px - var(--bb-center-inset) + var(--bb-chat-right-inset)));
   }
 
   .bb-top-back-btn,

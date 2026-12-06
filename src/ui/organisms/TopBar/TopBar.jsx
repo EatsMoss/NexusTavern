@@ -6,6 +6,7 @@ import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { AvatarStack } from '@ui/molecules/AvatarStack/AvatarStack.jsx';
 import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
+import { useTopBarRightToggle } from './useTopBarRightToggle.js';
 import './TopBar.css';
 
 export const TOPBAR_CHAT_TITLE_MAX_CHARS = 29;
@@ -35,8 +36,8 @@ export function formatTopBarChatTitle(rawTitle = '', maxChars = TOPBAR_CHAT_TITL
 /**
  * TopBar — NexusTavern Top Bar (#top-settings-holder)
  * Spans the full width of the center column:
- * - The Right Tome toggle sits outside the chat width against the tome's inner edge
- *   (or viewport edge when the tome is closed). Left Tome navigation belongs to the rail.
+ * - The Right Tome toggle sits at the workspace edge while space allows, otherwise
+ *   joins the chat actions. Left Tome navigation belongs to the rail.
  * - The inner header track aligns strictly with the chat column width (784px), placing
  *   Open Chats (`AvatarStack` + chat title / `Back to Chat`) flush with the left chat edge
  *   and `Timelines` + `New Chat` flush with the right chat edge.
@@ -67,6 +68,8 @@ export function TopBar({
   style,
 }) {
   const headerActionsTarget = useContext(WorkspaceHeaderContext);
+  const [headerTrack, setHeaderTrack] = useState(null);
+  const inlineRightToggle = useTopBarRightToggle(headerTrack, headerActionsTarget);
   const rightToggleLabel = `${rightOpen ? 'Close' : 'Open'} Character Definitions & Advanced Settings`;
   const rightToggle = (
     <div className="bb-topbar__drawer-slot bb-topbar__drawer-slot--right">
@@ -129,12 +132,12 @@ export function TopBar({
   return (
     <header
       id="top-settings-holder"
-      className={`bb-topbar ${headerActionsTarget ? 'has-workspace-edge-action' : ''} ${timelinesOpen ? 'is-timelines-open' : ''} ${className}`.trim()}
+      className={`bb-topbar ${inlineRightToggle ? 'has-inline-right-action' : 'has-workspace-edge-action'} ${timelinesOpen ? 'is-timelines-open' : ''} ${className}`.trim()}
       style={mergedStyle}
       role="banner"
     >
       {/* Chat-Width Aligned Inner Bar: Open Chats flush left, Timelines + New Chat flush right */}
-      <div className="bb-topbar__center">
+      <div className="bb-topbar__center" ref={setHeaderTrack}>
       {(onToggleChatList || onBackToChat) && (
         <div className="bb-topbar__back-slot">
           {isAlternateViewOpen ? (
@@ -195,7 +198,7 @@ export function TopBar({
       )}
 
       {/* Right Edge of Chat Width: QR Pairing + Chat Actions (Timelines + New Chat) */}
-      {(showQrButton && onClickQrButton) || !isDemoCard ? (
+      {(showQrButton && onClickQrButton) || !isDemoCard || inlineRightToggle ? (
         <div className="bb-topbar__chat-actions">
           {showQrButton && onClickQrButton && (
             <Button
@@ -247,11 +250,12 @@ export function TopBar({
               </Button>
             </>
           )}
+          {inlineRightToggle && rightToggle}
         </div>
       ) : null}
       </div>
 
-      {headerActionsTarget ? createPortal(rightToggle, headerActionsTarget) : rightToggle}
+      {!inlineRightToggle && headerActionsTarget && createPortal(rightToggle, headerActionsTarget)}
     </header>
   );
 }

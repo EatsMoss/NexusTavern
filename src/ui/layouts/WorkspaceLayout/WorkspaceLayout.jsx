@@ -6,6 +6,7 @@ import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollAr
 import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
 import { TomeResizeCurtain } from '../../molecules/TomeResizeCurtain/TomeResizeCurtain.jsx';
 import { WorkspacePanel } from '../../molecules/WorkspacePanel/WorkspacePanel.jsx';
+import { getLinkedPaneResizeBounds, resolveLinkedPaneWidths } from './linkedPaneResizeMath.js';
 import './WorkspaceLayout.css';
 
 /**
@@ -20,7 +21,11 @@ export function WorkspaceLayout({
   allowResize = true,
   minTomeWidth = 380,
   maxTomeWidth = 760,
+  maxLeftTomeWidth = maxTomeWidth,
+  maxRightTomeWidth = maxTomeWidth,
   defaultTomeWidth = 550,
+  linkedPaneWidths = true,
+  onToggleLinkedPaneWidths,
   leftOpen = false,
   leftWidth = 550,
   onChangeLeftWidth,
@@ -31,6 +36,7 @@ export function WorkspaceLayout({
   leftContent = null,
   leftPanelFrameless = false,
   navigationRail = null,
+  navigationRailWidth = 64,
   rightOpen = false,
   rightWidth = 550,
   onChangeRightWidth,
@@ -49,7 +55,21 @@ export function WorkspaceLayout({
   const isCompact = layoutMode === 'compact';
   const isModalDrawer = layoutMode === 'medium';
   const showIdleFade = Boolean(idleFade && !isModalDrawer && layoutMode === 'expanded-dual');
-  const showResizeCurtain = Boolean(allowResize && !isModalDrawer && !isCompact);
+  const showResizeCurtain = Boolean(allowResize && !isCompact);
+  const leftWidthOffset = navigationRail ? navigationRailWidth : 0;
+  const linkedBounds = getLinkedPaneResizeBounds({
+    minWidth: minTomeWidth,
+    maxLeftWidth: maxLeftTomeWidth,
+    maxRightWidth: maxRightTomeWidth,
+    leftWidthOffset,
+  });
+  const canLinkWidths = Boolean(onChangeLeftWidth && onChangeRightWidth && onToggleLinkedPaneWidths);
+  const resizeLinked = linkedPaneWidths && canLinkWidths;
+  const applyLinkedWidth = (totalWidth) => {
+    const next = resolveLinkedPaneWidths(totalWidth, linkedBounds, leftWidthOffset);
+    onChangeLeftWidth(next.leftWidth);
+    onChangeRightWidth(next.rightWidth);
+  };
   const showDrawerScrim = Boolean(isModalDrawer && (leftOpen || rightOpen));
 
   if (isCompact) {
@@ -115,7 +135,7 @@ export function WorkspaceLayout({
           ]
             .filter(Boolean)
             .join(' ')}
-          style={isModalDrawer ? undefined : { width: leftWidth }}
+          style={{ width: leftWidth }}
         >
           {!navigationRail && (
             <BookmarkRibbons
@@ -137,11 +157,13 @@ export function WorkspaceLayout({
             <TomeResizeCurtain
               side="left"
               placement="gutter"
-              width={leftWidth}
-              minWidth={minTomeWidth}
-              maxWidth={maxTomeWidth}
-              defaultWidth={defaultTomeWidth}
-              onChangeWidth={onChangeLeftWidth}
+              width={leftWidth + leftWidthOffset}
+              minWidth={resizeLinked ? linkedBounds.minWidth : minTomeWidth + leftWidthOffset}
+              maxWidth={resizeLinked ? linkedBounds.maxWidth : maxLeftTomeWidth + leftWidthOffset}
+              defaultWidth={defaultTomeWidth + leftWidthOffset}
+              onChangeWidth={resizeLinked ? applyLinkedWidth : onChangeLeftWidth ? (width) => onChangeLeftWidth(width - leftWidthOffset) : undefined}
+              linked={resizeLinked}
+              onToggleLinked={canLinkWidths ? onToggleLinkedPaneWidths : undefined}
             />
           )}
         </WorkspacePanel>
@@ -168,17 +190,19 @@ export function WorkspaceLayout({
           ]
             .filter(Boolean)
             .join(' ')}
-          style={isModalDrawer ? undefined : { width: rightWidth }}
+          style={{ width: rightWidth }}
         >
           {showResizeCurtain && (
             <TomeResizeCurtain
               side="right"
               placement="gutter"
               width={rightWidth}
-              minWidth={minTomeWidth}
-              maxWidth={maxTomeWidth}
-              defaultWidth={defaultTomeWidth}
-              onChangeWidth={onChangeRightWidth}
+              minWidth={resizeLinked ? linkedBounds.minWidth : minTomeWidth}
+              maxWidth={resizeLinked ? linkedBounds.maxWidth : maxRightTomeWidth}
+              defaultWidth={resizeLinked ? defaultTomeWidth + leftWidthOffset : defaultTomeWidth}
+              onChangeWidth={resizeLinked ? applyLinkedWidth : onChangeRightWidth}
+              linked={resizeLinked}
+              onToggleLinked={canLinkWidths ? onToggleLinkedPaneWidths : undefined}
             />
           )}
 

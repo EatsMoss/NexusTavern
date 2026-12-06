@@ -3,6 +3,7 @@ import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { ChipScrollStrip } from '@ui/molecules/ChipScrollStrip/ChipScrollStrip.jsx';
+import { useTabCountVisibility } from './useTabCountVisibility.js';
 import './BookmarkRibbons.css';
 
 /**
@@ -15,6 +16,7 @@ import './BookmarkRibbons.css';
  * Tabs may carry `disabled` and `disabledReason`; a disabled tab stays visible
  * but cannot be activated, and `title` explains why it is unavailable.
  * Optional counts, highlight state and data attributes support library tabs and drop targets.
+ * `hideOverflowCounts` hides each secondary-tab counter when it cannot fit completely.
  */
 export function BookmarkRibbons({
   tabs = [],
@@ -22,6 +24,7 @@ export function BookmarkRibbons({
   onChange,
   variant = 'primary',
   scrollable = false,
+  hideOverflowCounts = false,
   ariaLabel,
   className = '',
 }) {
@@ -33,52 +36,72 @@ export function BookmarkRibbons({
     : { className: tabsClassName, role: 'tablist', 'aria-label': ariaLabel };
   return (
     <Container {...containerProps}>
-      {tabs.map((tab) => {
-        const isActive = tab.id === activeId;
-        const isDisabled = Boolean(tab.disabled);
-        const showCount = typeof tab.count === 'number' && tab.count > 0;
-        const tipContent = isDisabled ? tab.disabledReason : tab.title;
-        const tabButton = (
-          <Tooltip key={tab.id} content={tipContent}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-disabled={isDisabled || undefined}
-              tabIndex={isDisabled ? -1 : undefined}
-              {...(tab.dataAttrs || {})}
-              onClick={() => {
-                if (!isDisabled) onChange?.(tab.id);
-              }}
-              className={`bb-m3-tab ${isActive ? 'bb-m3-tab--active' : ''} ${
-                isDisabled ? 'bb-m3-tab--disabled' : ''
-              } ${tab.icon ? 'bb-m3-tab--with-icon' : ''} ${tab.highlighted ? 'bb-m3-tab--highlighted' : ''}`.trim()}
-            >
-              <span className="bb-m3-tab__content">
-                {tab.icon && (
-                  <span className="bb-m3-tab__icon">
-                    <Icon name={tab.icon} size={variant === 'secondary' ? 16 : 18} />
-                  </span>
-                )}
-                {tab.label && <span className="bb-m3-tab__title">{tab.label}</span>}
-                {showCount && (
-                  <Badge variant="neutral" size="sm" mono className="bb-m3-tab__count">
-                    {tab.count}
-                  </Badge>
-                )}
-              </span>
-            </button>
-          </Tooltip>
-        );
-        return tab.trailingAction ? (
-          <div key={tab.id} className="bb-m3-tab-with-action">
-            {tabButton}
-            <div className="bb-m3-tab__action">{tab.trailingAction}</div>
-          </div>
-        ) : tabButton;
-      })}
+      {tabs.map((tab) => (
+        <BookmarkRibbonTab
+          key={tab.id}
+          tab={tab}
+          activeId={activeId}
+          onChange={onChange}
+          variant={variant}
+          hideOverflowCounts={hideOverflowCounts && variant === 'secondary'}
+        />
+      ))}
     </Container>
   );
+}
+
+function BookmarkRibbonTab({ tab, activeId, onChange, variant, hideOverflowCounts }) {
+  const showCount = typeof tab.count === 'number' && tab.count > 0;
+  const { tabRef, countRef, countHidden } = useTabCountVisibility(hideOverflowCounts, showCount);
+  const isActive = tab.id === activeId;
+  const isDisabled = Boolean(tab.disabled);
+  const tipContent = isDisabled ? tab.disabledReason : tab.title;
+  const tabButton = (
+    <Tooltip content={tipContent}>
+      <button
+        ref={tabRef}
+        type="button"
+        role="tab"
+        aria-selected={isActive}
+        aria-disabled={isDisabled || undefined}
+        tabIndex={isDisabled ? -1 : undefined}
+        {...(tab.dataAttrs || {})}
+        onClick={() => {
+          if (!isDisabled) onChange?.(tab.id);
+        }}
+        className={`bb-m3-tab ${isActive ? 'bb-m3-tab--active' : ''} ${
+          isDisabled ? 'bb-m3-tab--disabled' : ''
+        } ${tab.icon ? 'bb-m3-tab--with-icon' : ''} ${tab.highlighted ? 'bb-m3-tab--highlighted' : ''}`.trim()}
+      >
+        <span className="bb-m3-tab__content">
+          {tab.icon && (
+            <span className="bb-m3-tab__icon">
+              <Icon name={tab.icon} size={variant === 'secondary' ? 16 : 18} />
+            </span>
+          )}
+          {tab.label && <span className="bb-m3-tab__title">{tab.label}</span>}
+          {showCount && (
+            <Badge
+              ref={countRef}
+              variant="neutral"
+              size="sm"
+              mono
+              aria-hidden={countHidden || undefined}
+              className={`bb-m3-tab__count${countHidden ? ' bb-m3-tab__count--hidden' : ''}`}
+            >
+              {tab.count}
+            </Badge>
+          )}
+        </span>
+      </button>
+    </Tooltip>
+  );
+  return tab.trailingAction ? (
+    <div className="bb-m3-tab-with-action">
+      {tabButton}
+      <div className="bb-m3-tab__action">{tab.trailingAction}</div>
+    </div>
+  ) : tabButton;
 }
 
 

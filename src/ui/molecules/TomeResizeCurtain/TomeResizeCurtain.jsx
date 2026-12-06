@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
+import { IconToggleButton } from '../IconToggleGroup/IconToggleGroup.jsx';
 import { clampResizeSize, resolveResizeSize } from './resizeCurtainMath.js';
 import './TomeResizeCurtain.css';
 
@@ -17,6 +18,8 @@ export function TomeResizeCurtain({
   maxWidth = 900,
   defaultWidth = 550,
   onChangeWidth,
+  linked = false,
+  onToggleLinked,
   placement = 'edge',
   orientation = 'vertical',
   label,
@@ -291,6 +294,17 @@ export function TomeResizeCurtain({
               onKeyDown={handleEditorKeyDown}
             />
             <span className="bb-panel-resize-editor-unit">px</span>
+            {onToggleLinked && (
+              <IconToggleButton
+                variant="ghost"
+                size="sm"
+                icon="link"
+                active={linked}
+                label="Resize both panels together"
+                tooltip={linked ? 'Resize both panels together · Click to resize separately' : 'Resize panels separately · Click to link widths'}
+                onToggle={onToggleLinked}
+              />
+            )}
           </div>,
           document.body,
         )}

@@ -423,7 +423,7 @@ export function AtomsMoleculesShowcase() {
           <BookmarkRibbons
             variant="secondary"
             ariaLabel="Library tabs demo"
-            scrollable
+            hideOverflowCounts
             tabs={[
               { id: 'characters', label: 'All', icon: 'gridView', count: 128 },
               { id: 'pinned', label: 'Starred', icon: 'star', count: 12, highlighted: true },
