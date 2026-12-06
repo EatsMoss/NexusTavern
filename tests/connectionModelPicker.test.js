@@ -8,6 +8,14 @@ const readSource = (path) => readFileSync(new URL(path, import.meta.url), 'utf8'
 const picker = readSource('../src/ui/molecules/ConnectionModelPicker/ConnectionModelPicker.jsx');
 
 describe('connection model picker', () => {
+  it('only expands the active connection and clears stale key editing state when it becomes inactive', () => {
+    assert.match(picker, /const isKeysOpen = isSelected && expandedKeysConnId === conn.id/);
+    assert.match(picker, /title="Keys & connection options"\s+disabled=\{!isSelected\}\s+aria-expanded=\{isKeysOpen\}/);
+    assert.match(picker, /onClick=\{\(\) => \{\s+if \(!isSelected\) return;\s+setExpandedKeysConnId/);
+    assert.match(picker, /if \(!expandedKeysConnId \|\| expandedKeysConnId === pickerConnectionId\) return;\s+setExpandedKeysConnId\(null\);\s+setReplacingKeyId\(null\);\s+setReplaceKeyDraft\(''\);\s+setNewBackupKeyDraft\(''\);\s+setConfirmDeleteKey\(null\);\s+\}, \[pickerConnectionId, expandedKeysConnId\]\)/);
+    assert.match(picker, /\{isKeysOpen && \(\s+<div className="bb-conn-picker__keychain">/);
+  });
+
   it('requests an uncached GET for every live catalog refresh and retains POST for pending changes', async (t) => {
     const requests = [];
     t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -161,7 +169,7 @@ describe('connection model picker', () => {
     assert.match(keychain, /border-top: 1px solid/);
     assert.doesNotMatch(keychain, /background:|border-radius:/);
     assert.doesNotMatch(css, /prov-row:focus-within/);
-    assert.match(picker, /title="Keys & connection options"\s+aria-expanded=\{isKeysOpen\}/);
+    assert.match(picker, /title="Keys & connection options"\s+disabled=\{!isSelected\}\s+aria-expanded=\{isKeysOpen\}/);
     assert.match(picker, /<span className="bb-conn-picker__keys-title">Keys<\/span>/);
     assert.doesNotMatch(picker, /Copy URL|<span>Refresh Keys/);
   });

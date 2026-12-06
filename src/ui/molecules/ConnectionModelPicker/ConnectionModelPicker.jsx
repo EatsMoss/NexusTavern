@@ -359,6 +359,15 @@ export function ConnectionModelPicker({
   );
 
   const pickerConnectionId = activeConn?.id || '';
+  useEffect(() => {
+    if (!expandedKeysConnId || expandedKeysConnId === pickerConnectionId) return;
+    setExpandedKeysConnId(null);
+    setReplacingKeyId(null);
+    setReplaceKeyDraft('');
+    setNewBackupKeyDraft('');
+    setConfirmDeleteKey(null);
+  }, [pickerConnectionId, expandedKeysConnId]);
+
   const familyFilter = filtersByConnection[pickerConnectionId] || 'all';
   const setFamilyFilter = useCallback((next) => {
     setFiltersByConnection((previous) => ({
@@ -968,7 +977,7 @@ export function ConnectionModelPicker({
               >
                 {connections.map((conn) => {
                   const isSelected = conn.id === activeConn?.id;
-                  const isKeysOpen = expandedKeysConnId === conn.id;
+                  const isKeysOpen = isSelected && expandedKeysConnId === conn.id;
                   const isBusy = busyConnId === conn.id;
                   const connDot = getConnDotState(conn);
 
@@ -1047,8 +1056,10 @@ export function ConnectionModelPicker({
                               size="sm"
                               icon="sliders"
                               title="Keys & connection options"
+                              disabled={!isSelected}
                               aria-expanded={isKeysOpen}
                               onClick={() => {
+                                if (!isSelected) return;
                                 setExpandedKeysConnId(isKeysOpen ? null : conn.id);
                                 setConfirmDeleteConnId(null);
                                 setReplacingKeyId(null);
