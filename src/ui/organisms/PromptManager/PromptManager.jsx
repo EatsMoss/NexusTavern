@@ -27,33 +27,11 @@ import {
   resolvePromptCacheStatus,
   resolvePromptItemId,
 } from './promptGroupsModel.js';
-import {
-  TOUCH_LONG_PRESS_MS,
-  TOUCH_HANDLE_THRESHOLD_PX,
-  resolvePointerDragMode,
-  shouldCancelLongPressOnMove,
-  triggerDragHaptic,
-  installTouchDragGuard,
-  swallowNextSyntheticClick,
-} from '@core/hooks/touchGestureMath.js';
+import { useSortableTreeDrag } from '../../molecules/SortableTree/useSortableTreeDrag.js';
+import { computeVerticalSlotDisplacement, computeDropIndicatorBox } from '../../molecules/SortableTree/sortableTreeMath.js';
 import './PromptManager.css';
+import '../../molecules/SortableTree/SortableTree.css';
 
-const DRAG_THRESHOLD_PX = 5;
-const PM_AUTO_SCROLL_EDGE_PX = 52;
-const PM_AUTO_SCROLL_MAX_STEP_PX = 12;
-
-function findScrollParent(el) {
-  let cur = el?.parentElement || null;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
-    const style = window.getComputedStyle(cur);
-    const oy = style.overflowY;
-    if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight + 2) {
-      return cur;
-    }
-    cur = cur.parentElement;
-  }
-  return null;
-}
 const COLLAPSED_GROUPS_KEY = 'nexustavern_pm_collapsed_groups_v1';
 const BULK_SNAPSHOT_KEY = 'nexustavern_pm_bulk_snapshot_v1';
 const ORDER_LOCKED_KEY = 'nexustavern_pm_order_locked_v1';
@@ -95,125 +73,6 @@ function saveCollapsedSet(set) {
   }
 }
 
-/**
- * Measures the baseline vertical rectangles of all `[data-pm-slot]` children
- * inside a container (root list or an open group body) at drag start.
- */
-function measureContainerSlots(containerEl, scopeId) {
-  if (!containerEl) return null;
-  const containerRect = containerEl.getBoundingClientRect();
-  const slotEls = Array.from(containerEl.children).filter((el) =>
-    el.hasAttribute('data-pm-slot'),
-  );
-  const rects = slotEls.map((el) => {
-    const r = el.getBoundingClientRect();
-    return {
-      top: r.top,
-      bottom: r.bottom,
-      left: r.left,
-      right: r.right,
-      width: r.width,
-      height: r.height,
-      cy: r.top + r.height / 2,
-    };
-  });
-  const stepY =
-    rects.length >= 2
-      ? rects[1].top - rects[0].top
-      : rects.length === 1
-        ? rects[0].height + 6
-        : 48;
-  return {
-    scopeId,
-    containerRect,
-    rects,
-    stepY,
-  };
-}
-
-/**
- * Computes the smooth vertical `translate3d(0, dy, 0)` displacement for slot `index`
- * inside `scopeId` when items slide apart to make room at `targetIndex`.
- */
-function computeVerticalSlotDisplacement(index, hover, metrics, draggedHeight = 42) {
-  if (!hover || !metrics || hover.scopeId !== metrics.scopeId) return undefined;
-  const { sourceScopeId, sourceIndex, targetIndex } = hover;
-  if (typeof targetIndex !== 'number') return undefined;
-
-  const rects = metrics.rects || [];
-  const currentRect = rects[index];
-  if (!currentRect) return undefined;
-
-  const shiftPx = Math.round((draggedHeight || currentRect.height) + 6);
-
-  if (sourceScopeId === metrics.scopeId && typeof sourceIndex === 'number' && sourceIndex >= 0) {
-    // Reorder within the same container
-    if (index === sourceIndex) return undefined;
-    if (sourceIndex < targetIndex && index > sourceIndex && index <= targetIndex) {
-      return { transform: `translate3d(0, ${-shiftPx}px, 0)` };
-    }
-    if (sourceIndex > targetIndex && index >= targetIndex && index < sourceIndex) {
-      return { transform: `translate3d(0, ${shiftPx}px, 0)` };
-    }
-    return undefined;
-  }
-
-  // External insertion into this container: shift items at >= targetIndex down
-  if (index >= targetIndex) {
-    return { transform: `translate3d(0, ${shiftPx}px, 0)` };
-  }
-  return undefined;
-}
-
-/**
- * Computes the dashed drop indicator box `{ top, height }` relative to the container.
- */
-function computeDropIndicatorBox(hover, metrics, draggedHeight = 42) {
-  if (!hover || !metrics || hover.scopeId !== metrics.scopeId) return null;
-  const { sourceScopeId, sourceIndex, targetIndex } = hover;
-  if (typeof targetIndex !== 'number') return null;
-
-  const { rects, containerRect } = metrics;
-  const h = Math.max(38, Math.round(draggedHeight || 42));
-
-  if (rects.length === 0) {
-    return { top: 6, height: h };
-  }
-
-  if (sourceScopeId === metrics.scopeId && typeof sourceIndex === 'number' && sourceIndex >= 0) {
-    if (targetIndex === sourceIndex) {
-      return {
-        top: Math.round(rects[sourceIndex].top - containerRect.top),
-        height: Math.round(rects[sourceIndex].height),
-      };
-    }
-    if (targetIndex < sourceIndex) {
-      return {
-        top: Math.round(rects[targetIndex].top - containerRect.top),
-        height: h,
-      };
-    }
-    // targetIndex > sourceIndex
-    const targetRect = rects[targetIndex] || rects[rects.length - 1];
-    return {
-      top: Math.round(targetRect.bottom - containerRect.top - h),
-      height: h,
-    };
-  }
-
-  // External insertion
-  if (targetIndex < rects.length) {
-    return {
-      top: Math.round(rects[targetIndex].top - containerRect.top),
-      height: h,
-    };
-  }
-  const lastRect = rects[rects.length - 1];
-  return {
-    top: Math.round(lastRect.bottom - containerRect.top + 6),
-    height: h,
-  };
-}
 export function PromptManager({
   orderedPrompts = [],
   unlinkedPrompts = [],
@@ -669,250 +528,22 @@ export function PromptManager({
     [emitUpdatedTree],
   );
 
-  const handleStartPointerDrag = (e, { scopeId, index, node }) => {
-    if (isOrderLocked) return;
-    if (e.button !== undefined && e.button !== 0) return;
-    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-    const onHandle = Boolean(e.target.closest('.bb-pm-grip, [data-bb-drag-handle]'));
-    if (!onHandle && e.target.closest('[data-pm-nodrag]')) return;
-    const isFilterActive = Boolean(searchQuery.trim()) || filterMode !== 'all';
-    if (isFilterActive) return;
+  const handleStartPointerDrag = useSortableTreeDrag({
+    rootListRef, groupBodyRefs, suppressNextClickRef, setDragState,
+    onMove: moveTreeNode,
+    disabled: isOrderLocked || Boolean(searchQuery.trim()) || filterMode !== 'all',
+    slotAttribute: 'data-pm-slot',
+    handleSelector: '.bb-pm-grip, [data-bb-drag-handle]',
+    ignoreSelector: '[data-pm-nodrag]',
+    canDrop: (node, targetScopeId) => {
+      if (targetScopeId === 'root') return true;
+      if (node.type === 'prompt') return !NON_GROUPABLE_PROMPT_IDS.has(node.prompt?.identifier);
+      const isLevel2Target = promptTree.some((top) => top.type === 'group'
+        && (top.children || []).some((sub) => sub.type === 'group' && sub.groupId === targetScopeId));
+      return !isLevel2Target && !node.hasSubgroups;
+    },
+  });
 
-    const slotEl = e.currentTarget.closest('[data-pm-slot]');
-    if (!slotEl) return;
-    const slotRect = slotEl.getBoundingClientRect();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const offsetY = startY - slotRect.top;
-
-    const dragMode = resolvePointerDragMode({
-      pointerType: e.pointerType,
-      onHandle,
-    });
-
-    let started = false;
-    let metricsMap = new Map();
-    let latestHover = null;
-    let latestClientX = startX;
-    let latestClientY = startY;
-    let scrollParent = null;
-    let rafId = null;
-    let longPressTimer = null;
-
-    const disposeTouchGuard =
-      dragMode !== 'threshold' ? installTouchDragGuard(() => started) : () => {};
-
-    const captureAllMetrics = () => {
-      const m = new Map();
-      if (rootListRef.current) {
-        m.set('root', measureContainerSlots(rootListRef.current, 'root'));
-      }
-      for (const [gId, bodyEl] of groupBodyRefs.current.entries()) {
-        if (bodyEl && bodyEl.isConnected) {
-          m.set(gId, measureContainerSlots(bodyEl, gId));
-        }
-      }
-      return m;
-    };
-
-    const resolveHover = (clientX, clientY) => {
-      let targetMetrics = metricsMap.get('root') || null;
-      let forbidden = false;
-
-      for (const [gId, m] of metricsMap.entries()) {
-        if (gId === 'root' || !m) continue;
-        if (node.type === 'group' && node.groupId === gId) continue;
-        const r = m.containerRect;
-        if (
-          clientY >= r.top - 6 &&
-          clientY <= r.bottom + 6 &&
-          clientX >= r.left - 12 &&
-          clientX <= r.right + 12
-        ) {
-          targetMetrics = m;
-        }
-      }
-
-      if (!targetMetrics) return null;
-      const tScopeId = targetMetrics.scopeId;
-
-      if (tScopeId !== 'root') {
-        if (
-          node.type === 'prompt' &&
-          NON_GROUPABLE_PROMPT_IDS.has(node.prompt?.identifier)
-        ) {
-          forbidden = true;
-        } else if (node.type === 'group') {
-          const isLevel2Target = promptTree.some(
-            (top) =>
-              top.type === 'group' &&
-              (top.children || []).some((sub) => sub.type === 'group' && sub.groupId === tScopeId),
-          );
-          if (isLevel2Target || node.hasSubgroups) {
-            forbidden = true;
-          }
-        }
-      }
-
-      const rects = targetMetrics.rects;
-      let targetIndex = rects.length;
-      for (let i = 0; i < rects.length; i += 1) {
-        if (clientY < rects[i].cy) {
-          targetIndex = i;
-          break;
-        }
-      }
-
-      if (tScopeId === scopeId && targetIndex >= rects.length) {
-        targetIndex = Math.max(0, rects.length - 1);
-      }
-
-      return {
-        scopeId: tScopeId,
-        sourceScopeId: scopeId,
-        sourceIndex: tScopeId === scopeId ? index : -1,
-        targetIndex,
-        forbidden,
-      };
-    };
-
-    const pushHoverAndGhost = () => {
-      if (!started) return;
-      latestHover = resolveHover(latestClientX, latestClientY);
-      setDragState({
-        active: true,
-        sourceScopeId: scopeId,
-        sourceIndex: index,
-        node,
-        metricsMap,
-        hover: latestHover,
-        ghost: {
-          x: slotRect.left,
-          y: latestClientY - offsetY,
-          width: slotRect.width,
-          height: slotRect.height,
-        },
-      });
-    };
-
-    const runAutoScrollLoop = () => {
-      if (!started || !scrollParent) {
-        rafId = null;
-        return;
-      }
-      const spRect = scrollParent.getBoundingClientRect();
-      let delta = 0;
-      if (latestClientY < spRect.top + PM_AUTO_SCROLL_EDGE_PX) {
-        const ratio =
-          (spRect.top + PM_AUTO_SCROLL_EDGE_PX - latestClientY) / PM_AUTO_SCROLL_EDGE_PX;
-        delta = -Math.ceil(Math.min(1, ratio) * PM_AUTO_SCROLL_MAX_STEP_PX);
-      } else if (latestClientY > spRect.bottom - PM_AUTO_SCROLL_EDGE_PX) {
-        const ratio =
-          (latestClientY - (spRect.bottom - PM_AUTO_SCROLL_EDGE_PX)) / PM_AUTO_SCROLL_EDGE_PX;
-        delta = Math.ceil(Math.min(1, ratio) * PM_AUTO_SCROLL_MAX_STEP_PX);
-      }
-
-      if (delta !== 0) {
-        const prevScroll = scrollParent.scrollTop;
-        scrollParent.scrollTop += delta;
-        const actualDelta = scrollParent.scrollTop - prevScroll;
-        if (actualDelta !== 0) {
-          metricsMap = captureAllMetrics();
-          pushHoverAndGhost();
-        }
-      }
-      rafId = requestAnimationFrame(runAutoScrollLoop);
-    };
-
-    const activateDrag = () => {
-      if (started) return;
-      started = true;
-      if (dragMode !== 'threshold') {
-        triggerDragHaptic(10);
-      }
-      document.body.classList.add('bb-char-dragging');
-      metricsMap = captureAllMetrics();
-      scrollParent = findScrollParent(rootListRef.current);
-      if (scrollParent && !rafId) {
-        rafId = requestAnimationFrame(runAutoScrollLoop);
-      }
-      pushHoverAndGhost();
-    };
-
-    const cleanup = () => {
-      if (longPressTimer !== null) {
-        clearTimeout(longPressTimer);
-        longPressTimer = null;
-      }
-      disposeTouchGuard();
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerCancel);
-      document.body.classList.remove('bb-char-dragging');
-    };
-
-    if (dragMode === 'long-press') {
-      longPressTimer = setTimeout(() => {
-        longPressTimer = null;
-        activateDrag();
-      }, TOUCH_LONG_PRESS_MS);
-    }
-
-    const onPointerMove = (ev) => {
-      if (ev.pointerId !== e.pointerId) return;
-      latestClientX = ev.clientX;
-      latestClientY = ev.clientY;
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-
-      if (!started) {
-        if (dragMode === 'long-press') {
-          if (shouldCancelLongPressOnMove(dx, dy)) {
-            cleanup();
-          }
-          return;
-        }
-        const minMove = dragMode === 'handle' ? TOUCH_HANDLE_THRESHOLD_PX : DRAG_THRESHOLD_PX;
-        if (Math.hypot(dx, dy) < minMove) return;
-        activateDrag();
-      }
-
-      if (ev.cancelable) {
-        ev.preventDefault();
-      }
-      pushHoverAndGhost();
-    };
-
-    const onPointerUp = (ev) => {
-      if (ev.pointerId !== e.pointerId) return;
-      cleanup();
-      if (started) {
-        suppressNextClickRef.current = true;
-        swallowNextSyntheticClick();
-        setTimeout(() => {
-          suppressNextClickRef.current = false;
-        }, 80);
-        if (latestHover && !latestHover.forbidden) {
-          moveTreeNode(scopeId, index, latestHover.scopeId, latestHover.targetIndex);
-        }
-      }
-      setDragState(null);
-    };
-
-    const onPointerCancel = (ev) => {
-      if (ev.pointerId !== e.pointerId) return;
-      cleanup();
-      setDragState(null);
-    };
-
-    window.addEventListener('pointermove', onPointerMove, { passive: false });
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerCancel);
-  };
   const matchesFilter = useCallback(
     (p) => {
       if (!p) return false;
@@ -1139,7 +770,7 @@ export function PromptManager({
         key={p.identifier}
         data-pm-slot={idx}
         style={displacement}
-        className={`bb-pm-slot ${isSource ? 'is-dragging-source' : ''}`.trim()}
+        className={`bb-pm-slot bb-sortable-tree-slot ${isSource ? 'is-dragging-source' : ''}`.trim()}
       >
         <div
           className={`bb-pm-row ${!p.enabled ? 'is-disabled' : ''} ${
@@ -1364,7 +995,7 @@ export function PromptManager({
         key={node.groupId}
         data-pm-slot={idx}
         style={displacement}
-        className={`bb-pm-slot ${isSource ? 'is-dragging-source' : ''}`}
+        className={`bb-pm-slot bb-sortable-tree-slot ${isSource ? 'is-dragging-source' : ''}`}
       >
         <div
           className={`bb-pm-group ${node.level >= 2 ? 'is-level-2' : ''} ${
@@ -1507,7 +1138,7 @@ export function PromptManager({
             >
               {dropIndicator && (
                 <div
-                  className="bb-pm-drop-indicator"
+                  className="bb-pm-drop-indicator bb-sortable-tree-drop-indicator"
                   style={{
                     top: `${dropIndicator.top}px`,
                     height: `${dropIndicator.height}px`,
@@ -1633,10 +1264,10 @@ export function PromptManager({
           { id: 'assistant', label: 'Assistant' },
         ]}
       />
-      <div ref={rootListRef} className="bb-pm-list">
+      <div ref={rootListRef} className="bb-pm-list bb-sortable-tree-list">
         {rootDropIndicator && (
           <div
-            className="bb-pm-drop-indicator"
+            className="bb-pm-drop-indicator bb-sortable-tree-drop-indicator"
             style={{
               top: `${rootDropIndicator.top}px`,
               height: `${rootDropIndicator.height}px`,
@@ -1832,7 +1463,7 @@ export function PromptManager({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className={`bb-pm-drag-ghost ${dragState.hover?.forbidden ? 'is-forbidden' : ''}`}
+            className={`bb-pm-drag-ghost bb-sortable-tree-drag-ghost ${dragState.hover?.forbidden ? 'is-forbidden' : ''}`}
             style={{
               left: `${Math.round(dragState.ghost.x)}px`,
               top: `${Math.round(dragState.ghost.y)}px`,

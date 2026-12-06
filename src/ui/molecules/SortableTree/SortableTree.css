@@ -1,0 +1,42 @@
+/* Shared Prompt Manager slot physics, insertion indicator and floating ghost. */
+.bb-sortable-tree-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.bb-sortable-tree-slot {
+  position: relative;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+  will-change: transform;
+}
+
+.bb-sortable-tree-slot.is-dragging-source {
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.bb-sortable-tree-drop-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  border: 1.5px dashed var(--bb-accent-border);
+  background: color-mix(in srgb, var(--bb-accent-color, var(--md-sys-color-primary)) 14%, transparent);
+  pointer-events: none;
+  transition: top 0.16s cubic-bezier(0.22, 1, 0.36, 1), height 0.16s ease;
+}
+
+.bb-sortable-tree-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  box-shadow: var(--md-sys-elevation-5), 0 0 0 1px var(--bb-accent-border);
+  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  opacity: 1;
+  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+  transform: scale(1.015);
+}

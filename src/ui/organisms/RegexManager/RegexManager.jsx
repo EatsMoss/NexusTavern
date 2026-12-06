@@ -11,7 +11,10 @@ import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
 import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
-import { SortableStack } from '../../molecules/SortableStack/SortableStack.jsx';
+import { createPortal } from 'react-dom';
+import { useSortableTreeDrag } from '../../molecules/SortableTree/useSortableTreeDrag.js';
+import { computeVerticalSlotDisplacement, computeDropIndicatorBox } from '../../molecules/SortableTree/sortableTreeMath.js';
+import '../../molecules/SortableTree/SortableTree.css';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import {
@@ -25,6 +28,7 @@ import { RegexEditorModal } from './RegexEditorModal.jsx';
 import { RuleBindingIndicators } from '../../molecules/RuleBindingIndicators/RuleBindingIndicators.jsx';
 import { normalizeRegexBinding } from '@core/regex/regexBindings.js';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { reorderRegexFolders, moveRegexRule } from '@core/regex/regexOrganization.js';
 import { UnsavedChangesModal } from '../UnsavedChangesModal/UnsavedChangesModal.jsx';
 import './RegexManager.css';
 
@@ -82,6 +86,10 @@ export function RegexManager({
   const { isMobile } = useViewport();
   const actionSize = isMobile ? 'md' : 'sm';
   const fileInputRef = useRef(null);
+  const rootListRef = useRef(null);
+  const groupBodyRefs = useRef(new Map());
+  const suppressNextClickRef = useRef(false);
+  const [dragState, setDragState] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedFolders, setCollapsedFolders] = useState(() => new Set());
 
@@ -163,6 +171,48 @@ export function RegexManager({
     });
   };
 
+  const handleStartPointerDrag = useSortableTreeDrag({
+    rootListRef, groupBodyRefs, suppressNextClickRef, setDragState,
+    disabled: isFiltered || multiSelect,
+    ignoreSelector: '[data-rx-nodrag], button, input, label',
+    canDrop: (node, scopeId) => node.type !== 'group' || scopeId === 'root',
+    onMove: (sourceScope, sourceIndex, targetScope, targetIndex) => {
+      if (sourceScope === 'root' && dragState?.node.type === 'group') {
+        const destination = Math.min(scopeFolders.length - 1, targetIndex);
+        onSaveFolders?.(reorderRegexFolders(scopeFolders, sourceIndex, destination), scopeAssignments);
+        return;
+      }
+      const next = moveRegexRule(currentScripts, scopeAssignments, dragState?.node.script.id,
+        targetScope === 'root' ? null : targetScope,
+        targetScope === 'root' ? Math.max(0, targetIndex - scopeFolders.length) : targetIndex,
+        scopeFolders);
+      if (!next) return;
+      onSaveScripts?.(next.scripts);
+      if (next.assignments !== scopeAssignments) onSaveFolders?.(scopeFolders, next.assignments);
+    },
+  });
+
+  const renderDropIndicator = (scopeId) => {
+    if (dragState?.hover?.forbidden) return null;
+    const box = computeDropIndicatorBox(dragState?.hover,
+      dragState?.metricsMap?.get(scopeId), dragState?.ghost?.height);
+    return box ? <div className="bb-sortable-tree-drop-indicator"
+      style={{ top: `${box.top}px`, height: `${box.height}px` }} /> : null;
+  };
+
+  const renderRuleSlot = (script, scopeId, index) => {
+    const source = dragState?.sourceScopeId === scopeId && dragState?.sourceIndex === index;
+    const style = !dragState?.hover?.forbidden ? computeVerticalSlotDisplacement(index,
+      dragState?.hover, dragState?.metricsMap?.get(scopeId), dragState?.ghost?.height) : undefined;
+    return <div key={script.id} data-sortable-tree-slot={index} style={style}
+      className={`bb-sortable-tree-slot ${source ? 'is-dragging-source' : ''}`}
+      onPointerDown={(event) => handleStartPointerDrag(event, {
+        scopeId, index, node: { type: 'rule', script },
+      })}>
+      {renderScriptItem(script)}
+    </div>;
+  };
+
   const handleToggleSingleScript = useCallback(
     (scriptId, enabled) => {
       const next = currentScripts.map((s) =>
@@ -214,25 +264,6 @@ export function RegexManager({
         : `Deleted ${idsToDelete.length} regex rules`,
       'info',
     );
-  };
-
-  const handleReorderSubset = (subsetItems, fromIdx, toIdx) => {
-    if (fromIdx === toIdx) return;
-    const reorderedSubset = [...subsetItems];
-    const [moved] = reorderedSubset.splice(fromIdx, 1);
-    reorderedSubset.splice(toIdx, 0, moved);
-
-    const subsetIds = new Set(subsetItems.map((s) => s.id));
-    let cursor = 0;
-    const nextFull = currentScripts.map((s) => {
-      if (subsetIds.has(s.id)) {
-        const item = reorderedSubset[cursor];
-        cursor += 1;
-        return item;
-      }
-      return s;
-    });
-    onSaveScripts?.(nextFull);
   };
 
   const handleImportFiles = async (fileList) => {
@@ -339,7 +370,7 @@ export function RegexManager({
     }
   };
 
-  const renderScriptItem = (script) => {
+  const renderScriptItem = (script, { isGhost = false } = {}) => {
     const isChecked = selectedIds.includes(script.id);
     const safety = analyzeRegexSafety(script.findRegex);
     const summaryText = formatRuleSummary(script);
@@ -413,7 +444,7 @@ export function RegexManager({
       <div
         className={[
           'bb-rx-item',
-          script.disabled ? 'is-disabled' : '',
+          script.disabled && !isGhost ? 'is-disabled' : '',
           isChecked ? 'is-selected' : '',
           !safety.valid ? 'has-error' : '',
         ]
@@ -438,6 +469,7 @@ export function RegexManager({
         <div
           className="bb-rx-item__body"
           onClick={() => {
+            if (suppressNextClickRef.current) return;
             if (multiSelect) {
               handleToggleSelectId(script.id);
             } else {
@@ -628,19 +660,32 @@ export function RegexManager({
             tooltip={multiSelect ? 'Exit multi-select mode' : 'Select multiple rules'}
             onToggle={handleToggleMultiSelectMode} />
         </>}>
-        <div className="bb-rx-sheet__body">
+        <div className="bb-rx-sheet__body bb-sortable-tree-list" ref={rootListRef}>
+          {renderDropIndicator('root')}
 
-          {groupedStructure.folders.map((folder) => {
+          {groupedStructure.folders.map((folder, index) => {
             const isCollapsed = collapsedFolders.has(folder.id);
             const allEnabledInFolder =
               folder.items.length > 0 && folder.items.every((s) => !s.disabled);
             return (
-              <div key={folder.id} className="bb-rx-folder">
+              <div key={folder.id} data-sortable-tree-slot={index}
+                className={`bb-sortable-tree-slot ${dragState?.sourceScopeId === 'root' && dragState?.sourceIndex === index ? 'is-dragging-source' : ''}`}
+                style={!dragState?.hover?.forbidden ? computeVerticalSlotDisplacement(index, dragState?.hover,
+                  dragState?.metricsMap?.get('root'), dragState?.ghost?.height) : undefined}>
+              <div className={`bb-rx-folder ${isCollapsed ? 'is-collapsed' : ''} ${dragState?.hover?.scopeId === folder.id ? 'is-drop-target' : ''}`}>
                 <div
                   className="bb-rx-folder__header"
-                  onClick={() => handleToggleCollapseFolder(folder.id)}
+                  onPointerDown={(event) => handleStartPointerDrag(event, {
+                    scopeId: 'root', index, node: { type: 'group', groupId: folder.id },
+                  })}
+                  onClick={() => { if (!suppressNextClickRef.current) handleToggleCollapseFolder(folder.id); }}
                 >
                   <div className="bb-rx-folder__left">
+                    <Tooltip content="Drag to reorder folder">
+                      <span className="bb-rx-item__grip" data-bb-drag-handle="true">
+                        <Icon name="gripVertical" size={14} />
+                      </span>
+                    </Tooltip>
                     <Icon
                       name={isCollapsed ? 'chevronRight' : 'chevronDown'}
                       size={15}
@@ -652,7 +697,7 @@ export function RegexManager({
                     </Badge>
                   </div>
                   <div
-                    className="bb-rx-folder__right"
+                    className="bb-rx-folder__right" data-rx-nodrag="true"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {folder.items.length > 0 && (
@@ -693,50 +738,29 @@ export function RegexManager({
                     />
                   </div>
                 </div>
-                {!isCollapsed && folder.items.length > 0 && (
-                  <div className="bb-rx-folder__body">
-                    <SortableStack
-                      items={folder.items}
-                      getKey={(s) => s.id}
-                      disabled={isFiltered || multiSelect}
-                      ignoreDragSelector="[data-rx-nodrag], button, input, label"
-                      onReorder={(from, to) =>
-                        handleReorderSubset(folder.items, from, to)
-                      }
-                      renderItem={(s) => renderScriptItem(s)}
-                    />
+                {!isCollapsed && (
+                  <div className="bb-rx-folder__body"
+                    ref={(element) => {
+                      if (element) groupBodyRefs.current.set(folder.id, element);
+                      else groupBodyRefs.current.delete(folder.id);
+                    }}>
+                    {renderDropIndicator(folder.id)}
+                    {folder.items.length === 0 ? (
+                      <div className="bb-rx-folder__empty">Empty folder — drag rules here</div>
+                    ) : folder.items.map((script, ruleIndex) => renderRuleSlot(script, folder.id, ruleIndex))}
                   </div>
                 )}
+              </div>
               </div>
             );
           })}
 
-          {groupedStructure.rootItems.length > 0 ? (
-            <SortableStack
-              className="bb-rx-list"
-              items={groupedStructure.rootItems}
-              getKey={(s) => s.id}
-              disabled={isFiltered || multiSelect}
-              ignoreDragSelector="[data-rx-nodrag], button, input, label"
-              onReorder={(from, to) =>
-                handleReorderSubset(groupedStructure.rootItems, from, to)
-              }
-              renderItem={(s) => renderScriptItem(s)}
-            />
-          ) : (
-            groupedStructure.folders.length === 0 && (
-              <EmptyState
-                compact
-                icon={isFiltered ? 'search' : 'regex'}
-                title={
-                  isFiltered
-                    ? 'No rules match your search'
-                    : `No regex rules in ${scopeLabel} yet`
-                }
-              />
-            )
+          {groupedStructure.rootItems.map((script, index) =>
+            renderRuleSlot(script, 'root', scopeFolders.length + index))}
+          {groupedStructure.folders.length === 0 && groupedStructure.rootItems.length === 0 && (
+            <EmptyState compact icon={isFiltered ? 'search' : 'regex'}
+              title={isFiltered ? 'No rules match your search' : `No regex rules in ${scopeLabel} yet`} />
           )}
-
           <MultiSelectBar
             open={multiSelect}
             count={selectedIds.length}
@@ -758,6 +782,26 @@ export function RegexManager({
           />
         </div>
       </SettingsGroup>
+
+      {dragState?.ghost && typeof document !== 'undefined' && createPortal(
+        <div className="bb-sortable-tree-drag-ghost" style={{
+          left: `${Math.round(dragState.ghost.x)}px`, top: `${Math.round(dragState.ghost.y)}px`,
+          width: `${Math.round(dragState.ghost.width)}px`,
+          height: dragState.node.type === 'rule' ? `${Math.round(dragState.ghost.height)}px` : undefined,
+        }}>
+          {dragState.node.type === 'rule' ? renderScriptItem(dragState.node.script, { isGhost: true })
+            : <div className="bb-rx-folder is-collapsed">
+              <div className="bb-rx-folder__header">
+                <div className="bb-rx-folder__left">
+                  <span className="bb-rx-item__grip"><Icon name="gripVertical" size={14} /></span>
+                  <Icon name="chevronRight" size={15} />
+                  <Icon name="folder" size={15} />
+                  <span>{scopeFolders.find((folder) => folder.id === dragState.node.groupId)?.name}</span>
+                </div>
+              </div>
+            </div>}
+        </div>, document.body,
+      )}
 
       <Modal
         open={Boolean(folderModal)}
