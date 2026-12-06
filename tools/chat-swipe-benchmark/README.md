@@ -68,9 +68,8 @@ node 'C:\AI\bookbound-app\tools\chat-swipe-benchmark\tokenBenchmark.js'
 Compares cached/uncached estimation on 300 messages over 100 repeats, with and
 without recap and alternating tail-depth offsets. Every total is checked for
 equality. This creates no files and measures neither a full swipe nor browser FPS.
-See `C:\AI\bookbound-app\CHAT_SWIPE_OPTIMIZATION.md` for recorded results and status.
-Owner browser profiling is optional under the latest instruction; its absence is
-not evidence of weak-device smoothness.
+The runner prints measured results for the current environment. Browser profiling
+is separate; its absence is not evidence of weak-device smoothness.
 
 ## S5 isolated serialization benchmark
 
