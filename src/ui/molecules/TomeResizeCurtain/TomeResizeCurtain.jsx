@@ -64,25 +64,27 @@ export function TomeResizeCurtain({
   }, [tooltip]);
 
   // Position and focus the single-click width editor inside viewport bounds
+  const editorSessionId = editor?.sessionId ?? 0;
+  const editorX = editor?.x;
+  const editorY = editor?.y;
+
   useLayoutEffect(() => {
-    if (!editor || !editorRef.current) return;
+    if (!editorSessionId || !editorRef.current) return;
     const wrap = editorRef.current;
     const rect = wrap.getBoundingClientRect();
-    let left = editor.x + 12;
-    let top = editor.y - 14;
+    let left = editorX + 12;
+    let top = editorY - 14;
     if (left + rect.width > window.innerWidth - 8) {
-      left = editor.x - rect.width - 12;
+      left = editorX - rect.width - 12;
     }
     if (left < 8) left = 8;
     if (top + rect.height > window.innerHeight - 8) {
-      top = editor.y - rect.height - 12;
+      top = editorY - rect.height - 12;
     }
     if (top < 8) top = 8;
     wrap.style.left = `${Math.round(left)}px`;
     wrap.style.top = `${Math.round(top)}px`;
-  }, [editor?.x, editor?.y]);
-
-  const editorSessionId = editor?.sessionId ?? 0;
+  }, [editorSessionId, editorX, editorY]);
 
   useEffect(() => {
     if (!editorSessionId) return undefined;

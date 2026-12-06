@@ -1,6 +1,7 @@
 import React, {
   useState,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useCallback,
@@ -127,21 +128,26 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     setFeedback(null);
   }, []);
 
-  useEffect(() => {
+  // List refreshes and active-persona changes must not overwrite the open draft.
+  const initializePersonaDraft = useEffectEvent((nextMode, targetAvatar) => {
     setEntityQuery('');
-    if (initialMode === 'create' || personas.length === 0) {
+    if (nextMode === 'create' || personas.length === 0) {
       resetForCreate();
       return;
     }
     const target =
-      personas.find((p) => p.avatar === initialTargetAvatar) ||
+      personas.find((p) => p.avatar === targetAvatar) ||
       personas.find((p) => p.avatar === activePersonaAvatar) ||
       personas[0];
     if (target) {
       loadPersonaIntoDraft(target);
       setActiveTab('details');
     }
-  }, [initialMode, initialTargetAvatar, resetForCreate, loadPersonaIntoDraft]);
+  });
+
+  useEffect(() => {
+    initializePersonaDraft(initialMode, initialTargetAvatar);
+  }, [initialMode, initialTargetAvatar]);
 
   const selectedPersonaObj = useMemo(
     () => personas.find((p) => p.avatar === selectedAvatar) || null,

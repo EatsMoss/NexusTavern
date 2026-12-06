@@ -685,6 +685,8 @@ export function AppShell({
     ],
   );
 
+  const { setEditingPromptSelection, handleSaveEditedGroupInDoc } = presets;
+
   useEffect(() => {
     if (
       !presets.loadingPreset &&
@@ -692,14 +694,14 @@ export function AppShell({
       presets.editingPromptSelection &&
       !resolvedEditingPrompt
     ) {
-      presets.setEditingPromptSelection(null);
+      setEditingPromptSelection(null);
     }
   }, [
     presets.loadingPreset,
     presets.activeOpenaiDoc,
     presets.editingPromptSelection,
     resolvedEditingPrompt,
-    presets.setEditingPromptSelection,
+    setEditingPromptSelection,
   ]);
 
   const handleSavePromptWithContext = useCallback(
@@ -715,8 +717,8 @@ export function AppShell({
   );
 
   const handleSaveGroupWithContext = useCallback(
-    (updatedGroup) => presets.handleSaveEditedGroupInDoc(updatedGroup, promptTokenContext),
-    [presets.handleSaveEditedGroupInDoc, promptTokenContext],
+    (updatedGroup) => handleSaveEditedGroupInDoc(updatedGroup, promptTokenContext),
+    [handleSaveEditedGroupInDoc, promptTokenContext],
   );
 
   const sheetDismiss = useWorkspaceSheetDismiss({
