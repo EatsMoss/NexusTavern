@@ -2,6 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {
+  getActiveSwipeId,
+  canPersistSwipeContinuation,
+  saveUserSwipeContinuation,
+  loadUserSwipeContinuation,
+  selectUserSwipeContinuation,
+} from './chatSwipeContinuations.js';
+import { chatSwipeContinuationStore } from './chatSwipeContinuationStore.js';
+import {
   readUserSettings,
   invalidateCardStoreCaches,
 } from './cardStore.js';
@@ -46,7 +54,8 @@ export async function getOrSelectMessageSwipe(
     fileName,
     isGroup,
   );
-  const parsed = readParsedJsonlChat(filePath);
+  const source = readParsedJsonlChat(filePath);
+  const parsed = source ? { ...source, messages: source.messages.slice() } : null;
   if (!parsed) {
     throw new Error('Chat file not found');
   }
@@ -56,16 +65,35 @@ export async function getOrSelectMessageSwipe(
     throw new Error(`Message index ${messageIndex} out of range`);
   }
 
-  const targetMsg = parsed.messages[idx];
+  const targetMsg = {
+    ...parsed.messages[idx],
+    swipe_info: Array.isArray(parsed.messages[idx].swipe_info)
+      ? parsed.messages[idx].swipe_info.map((info) =>
+          info
+            ? {
+                ...info,
+                extra: info.extra ? { ...info.extra } : {},
+              }
+            : info,
+        )
+      : parsed.messages[idx].swipe_info,
+  };
+  parsed.messages[idx] = targetMsg;
   const swipes =
     Array.isArray(targetMsg.swipes) && targetMsg.swipes.length > 0
       ? targetMsg.swipes
       : [String(targetMsg.mes ?? '')];
 
   const requestedSwipe = Number(swipeId ?? 0);
+  if (!Number.isInteger(requestedSwipe) || requestedSwipe < 0 || requestedSwipe >= swipes.length) {
+    throw new Error('Swipe index out of range');
+  }
   const normalizedSwipeId =
     ((requestedSwipe % swipes.length) + swipes.length) % swipes.length;
 
+  const continuationChanged = canPersistSwipeContinuation(targetMsg, idx) && persistSelection
+    ? await selectUserSwipeContinuation(parsed.messages, idx, normalizedSwipeId, options.continuationStore)
+    : false;
   targetMsg.swipe_id = normalizedSwipeId;
   targetMsg.mes = String(swipes[normalizedSwipeId] ?? '');
   if (
@@ -84,6 +112,10 @@ export async function getOrSelectMessageSwipe(
     chatFolder,
     fileName,
     message: toCompactClientMessage(targetMsg, idx),
+    ...(continuationChanged ? {
+      continuationChanged: true,
+      ...getChatWindow(avatarOrFolder, { fileName, isGroup, afterIndex: idx, limit: options.limit || 20 }),
+    } : {}),
   };
 }
 
@@ -266,13 +298,15 @@ export async function patchChatMessage(
   messageIndex,
   patch = {},
   isGroup = false,
+  { continuationStore = chatSwipeContinuationStore } = {},
 ) {
   const { chatFolder, filePath, card } = resolveChatFilePath(
     avatarOrFolder,
     fileName,
     isGroup,
   );
-  const parsed = readParsedJsonlChat(filePath);
+  const source = readParsedJsonlChat(filePath);
+  const parsed = source ? { ...source, messages: source.messages.slice() } : null;
   if (!parsed) {
     throw new Error('Chat file not found');
   }
@@ -283,7 +317,16 @@ export async function patchChatMessage(
   }
 
   const backupFile = ensureChatBackup(filePath, chatFolder, false);
-  const msg = parsed.messages[idx];
+  const msg = structuredClone(parsed.messages[idx]);
+  parsed.messages[idx] = msg;
+  const editDepth = Math.max(0, parsed.messages.length - 1 - idx);
+  const createsUserSwipe = Boolean(
+    canPersistSwipeContinuation(msg, idx) && typeof patch.addSwipeText === 'string',
+  );
+  if (createsUserSwipe) {
+    await saveUserSwipeContinuation(parsed.messages, idx, continuationStore);
+    parsed.messages.splice(idx + 1);
+  }
 
   const ensureSwipeInfoAt = (sIdx, swText) => {
     if (!Array.isArray(msg.swipe_info)) msg.swipe_info = [];
@@ -341,7 +384,6 @@ export async function patchChatMessage(
       if (!isGroup) {
         const activeRegexScripts = resolveActiveRegexScriptsServer({ card });
         if (activeRegexScripts.length > 0) {
-          const editDepth = Math.max(0, parsed.messages.length - 1 - idx);
           swipeText = applyRegexPipeline(swipeText, activeRegexScripts, {
             placement: msg.is_user ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT,
             isPermanent: true,
@@ -419,7 +461,6 @@ export async function patchChatMessage(
       if (!isGroup) {
         const activeRegexScripts = resolveActiveRegexScriptsServer({ card });
         if (activeRegexScripts.length > 0) {
-          const editDepth = Math.max(0, parsed.messages.length - 1 - idx);
           nextText = applyRegexPipeline(nextText, activeRegexScripts, {
             placement: msg.is_user ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT,
             isPermanent: true,
@@ -532,6 +573,10 @@ export async function patchChatMessage(
     backupFile,
     totalMessages: parsed.messages.length,
     message: toCompactClientMessage(msg, idx),
+    ...(createsUserSwipe ? {
+      continuationChanged: true,
+      ...getChatWindow(avatarOrFolder, { fileName, isGroup, limit: patch.windowLimit || 20 }),
+    } : {}),
   };
 }
 
@@ -541,9 +586,11 @@ export async function deleteMessageSwipe(
   messageIndex,
   swipeId,
   isGroup = false,
+  { continuationStore = chatSwipeContinuationStore } = {},
 ) {
   const { chatFolder, filePath } = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
-  const parsed = readParsedJsonlChat(filePath);
+  const source = readParsedJsonlChat(filePath);
+  const parsed = source ? { ...source, messages: source.messages.slice() } : null;
   if (!parsed) {
     throw new Error('Chat file not found');
   }
@@ -553,7 +600,8 @@ export async function deleteMessageSwipe(
     throw new Error(`Message index ${messageIndex} out of range`);
   }
 
-  const msg = parsed.messages[idx];
+  const msg = structuredClone(parsed.messages[idx]);
+  parsed.messages[idx] = msg;
   if (!Array.isArray(msg.swipes) || msg.swipes.length <= 1) {
     throw new Error('Cannot delete the only swipe of a message');
   }
@@ -564,12 +612,23 @@ export async function deleteMessageSwipe(
   }
 
   const backupFile = ensureChatBackup(filePath, chatFolder, false);
+  const previousSwipeId = getActiveSwipeId(msg);
+  const hasSwipeContinuation = canPersistSwipeContinuation(msg, idx);
+  const deletesActiveUserSwipe = Boolean(hasSwipeContinuation && targetSwipe === previousSwipeId);
+  if (deletesActiveUserSwipe) {
+    const replacementId = targetSwipe + 1 < msg.swipes.length ? targetSwipe + 1 : targetSwipe - 1;
+    const tail = await loadUserSwipeContinuation(msg, replacementId, continuationStore);
+    parsed.messages.length = idx + 1;
+    for (const item of tail) parsed.messages.push(item);
+  }
   msg.swipes.splice(targetSwipe, 1);
   if (Array.isArray(msg.swipe_info) && targetSwipe < msg.swipe_info.length) {
     msg.swipe_info.splice(targetSwipe, 1);
   }
 
-  const nextSwipeId = Math.max(0, Math.min(targetSwipe, msg.swipes.length - 1));
+  const nextSwipeId = hasSwipeContinuation && !deletesActiveUserSwipe
+    ? previousSwipeId - (targetSwipe < previousSwipeId ? 1 : 0)
+    : Math.max(0, Math.min(targetSwipe, msg.swipes.length - 1));
   msg.swipe_id = nextSwipeId;
   msg.mes = String(msg.swipes[nextSwipeId] ?? '');
   const activeInfo = Array.isArray(msg.swipe_info) ? msg.swipe_info[nextSwipeId] : null;
@@ -589,6 +648,10 @@ export async function deleteMessageSwipe(
     backupFile,
     totalMessages: parsed.messages.length,
     message: toCompactClientMessage(msg, idx),
+    ...(deletesActiveUserSwipe ? {
+      continuationChanged: true,
+      ...getChatWindow(avatarOrFolder, { fileName, isGroup, limit: 20 }),
+    } : {}),
   };
 }
 

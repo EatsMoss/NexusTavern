@@ -109,6 +109,7 @@ export function ChatViewport({
   loadingChat = false,
   loadingOlderMessages = false,
   onLoadOlderMessages,
+  onLoadNewerMessages,
   messages = [],
   demoSwipeIdx = 0,
   personas = [],
@@ -272,11 +273,18 @@ export function ChatViewport({
   const branchSettleTimerRef = useRef(null);
   const branchSlideAnchorRef = useRef(null);
   const branchSlidingRef = useRef(false);
+  const swipeReadingAnchorRef = useRef(null);
+  const swipeTransitionBusyRef = useRef(false);
+  const swipeEnterClearTimerRef = useRef(null);
+  const [swipeEnteringAtIndex, setSwipeEnteringAtIndex] = useState(null);
 
   useEffect(() => {
     return () => {
       if (branchSettleTimerRef.current) {
         clearTimeout(branchSettleTimerRef.current);
+      }
+      if (swipeEnterClearTimerRef.current) {
+        clearTimeout(swipeEnterClearTimerRef.current);
       }
     };
   }, []);
@@ -336,6 +344,13 @@ export function ChatViewport({
 
   const justBranchedFileRef = useRef('');
 
+  const captureBranchSlideAnchor = useCallback((index) => {
+    const anchorEl = resolvedStreamRef.current?.querySelector(`[data-msg-index="${index}"]`);
+    if (anchorEl) {
+      branchSlideAnchorRef.current = { index, prevBottom: anchorEl.getBoundingClientRect().bottom };
+    }
+  }, [resolvedStreamRef]);
+
   const handleTriggerCreateBranch = useCallback(
     async (mIdx) => {
       if (!onCreateBranch || branchingAtIndex !== null) return;
@@ -353,14 +368,7 @@ export function ChatViewport({
         }
 
         if (branchRes?.apply) {
-          const streamEl = resolvedStreamRef.current;
-          const anchorEl = streamEl?.querySelector(`[data-msg-index="${mIdx}"]`);
-          if (streamEl && anchorEl) {
-            branchSlideAnchorRef.current = {
-              index: mIdx,
-              prevBottom: anchorEl.getBoundingClientRect().bottom,
-            };
-          }
+          captureBranchSlideAnchor(mIdx);
           branchRes.apply();
         }
         setBranchingAtIndex(null);
@@ -384,7 +392,7 @@ export function ChatViewport({
         setBranchingAtIndex(null);
       }
     },
-    [onCreateBranch, branchingAtIndex, resolvedStreamRef, onNotify],
+    [onCreateBranch, branchingAtIndex, captureBranchSlideAnchor, onNotify],
   );
 
   const [showJumpBottom, setShowJumpBottom] = useState(false);
@@ -594,6 +602,137 @@ export function ChatViewport({
     cancelPendingAutoScroll();
     syncScrollEdges(resolvedStreamRef.current);
   }, [cancelPendingAutoScroll, resolvedStreamRef, syncScrollEdges]);
+
+  const captureSwipeReadingAnchor = useCallback((index) => {
+    const el = resolvedStreamRef.current;
+    const slot = el?.querySelector(`[data-msg-index="${index}"]`);
+    if (!el) return;
+    detachFromBottom();
+    swipeReadingAnchorRef.current = { index, top: slot?.getBoundingClientRect().top, scrollTop: el.scrollTop };
+    skipAutoScrollRef.current = true;
+  }, [resolvedStreamRef, detachFromBottom]);
+
+  const swipeMessagesRef = useRef(messages);
+  swipeMessagesRef.current = messages;
+
+  const createUserSwipeMotionOptions = useCallback((index, editorOptions = {}) => {
+    let settleDuration = 0;
+    const preserveReadingPosition = Boolean(editorOptions.preserveReadingPosition);
+    let preserveBottomPosition = false;
+    return {
+      onStart: async () => {
+        cancelPendingAutoScroll();
+        if (preserveReadingPosition) {
+          const el = resolvedStreamRef.current;
+          preserveBottomPosition = Boolean(el && !chatMetaStats.hasMoreNewer &&
+            swipeMessagesRef.current.at(-1)?.index === index &&
+            el.scrollHeight - el.scrollTop - el.clientHeight <= 2);
+          if (!preserveBottomPosition) detachFromBottom();
+          return;
+        }
+        if (!swipeMessagesRef.current.some((message) => message.index > index)) return;
+        setBranchingAtIndex(index);
+        await new Promise((resolve) => setTimeout(resolve, 210));
+      },
+      onBeforeCommit: (res) => {
+        editorOptions.onSaved?.();
+        if (swipeEnterClearTimerRef.current) {
+          clearTimeout(swipeEnterClearTimerRef.current);
+          swipeEnterClearTimerRef.current = null;
+        }
+        const hasContinuation = res.totalMessages > index + 1 || Boolean(res.hasMoreNewer);
+        if (preserveReadingPosition) {
+          settleDuration = 350;
+          if (preserveBottomPosition && !hasContinuation) {
+            swipeReadingAnchorRef.current = null;
+            isPinnedToBottomRef.current = true;
+          } else {
+            captureSwipeReadingAnchor(index);
+          }
+          setSwipeEnteringAtIndex(null);
+          setBranchingAtIndex(null);
+          return;
+        }
+        if (hasContinuation) {
+          settleDuration = 210;
+          captureSwipeReadingAnchor(index);
+          setSwipeEnteringAtIndex(index);
+          swipeEnterClearTimerRef.current = setTimeout(() => {
+            swipeEnterClearTimerRef.current = null;
+            setSwipeEnteringAtIndex(null);
+          }, 220);
+        } else {
+          settleDuration = 340;
+          swipeReadingAnchorRef.current = null;
+          setSwipeEnteringAtIndex(null);
+          captureBranchSlideAnchor(index);
+        }
+        setBranchingAtIndex(null);
+      },
+      onAfterCommit: () => settleDuration > 0
+        ? new Promise((resolve) => setTimeout(resolve, settleDuration))
+        : undefined,
+    };
+  }, [cancelPendingAutoScroll, detachFromBottom, captureSwipeReadingAnchor, captureBranchSlideAnchor, resolvedStreamRef, chatMetaStats.hasMoreNewer]);
+
+  const handleSwipeWithMotion = useCallback(async (message, nextId) => {
+    if (!message.isUser && !(message.index > 0)) return onSwipeMessage?.(message, nextId);
+    if (swipeTransitionBusyRef.current) return;
+    swipeTransitionBusyRef.current = true;
+    try {
+      await onSwipeMessage?.(message, nextId, {
+        ...createUserSwipeMotionOptions(message.index, { preserveReadingPosition: true }),
+      });
+    } finally {
+      swipeTransitionBusyRef.current = false;
+      setBranchingAtIndex(null);
+    }
+  }, [onSwipeMessage, createUserSwipeMotionOptions]);
+
+  const handleGenerateSwipeWithMotion = useCallback(async (message) => {
+    if (!onGenerateSwipe) return;
+    if (message.isUser || !(message.index > 0)) {
+      return onGenerateSwipe(message);
+    }
+    const hasTrailingMessages =
+      swipeMessagesRef.current.some((item) => item.index > message.index) ||
+      Boolean(chatMetaStats.hasMoreNewer);
+    if (!hasTrailingMessages) {
+      return onGenerateSwipe(message);
+    }
+    if (swipeTransitionBusyRef.current) return;
+    swipeTransitionBusyRef.current = true;
+    try {
+      cancelPendingAutoScroll();
+      setBranchingAtIndex(message.index);
+      await new Promise((resolve) => setTimeout(resolve, 210));
+      swipeReadingAnchorRef.current = null;
+      setSwipeEnteringAtIndex(null);
+      captureBranchSlideAnchor(message.index);
+      setBranchingAtIndex(null);
+      await onGenerateSwipe(message);
+    } finally {
+      swipeTransitionBusyRef.current = false;
+      setBranchingAtIndex(null);
+    }
+  }, [onGenerateSwipe, chatMetaStats.hasMoreNewer, cancelPendingAutoScroll, captureBranchSlideAnchor]);
+
+  const handleSaveEditWithMotion = useCallback(async (index, text, asNewSwipe, reasoning, editorOptions = {}) => {
+    const targetMessage = swipeMessagesRef.current.find((item) => item.index === index);
+    if (!asNewSwipe || (!targetMessage?.isUser && !(index > 0))) {
+      return onSaveEditedMessage?.(index, text, asNewSwipe, reasoning);
+    }
+    if (swipeTransitionBusyRef.current) return false;
+    swipeTransitionBusyRef.current = true;
+    try {
+      return await onSaveEditedMessage?.(index, text, asNewSwipe, reasoning,
+        createUserSwipeMotionOptions(index, editorOptions));
+    } finally {
+      swipeTransitionBusyRef.current = false;
+      setBranchingAtIndex(null);
+      setSwipeEnteringAtIndex(null);
+    }
+  }, [onSaveEditedMessage, createUserSwipeMotionOptions]);
 
   const wheelDetachStateRef = useRef(null);
   if (!wheelDetachStateRef.current) {
@@ -834,12 +973,26 @@ export function ChatViewport({
 
     scheduleSyncScrollEdges(el);
     maybeTriggerOlderAutoLoad();
+    if (!swipeTransitionBusyRef.current && !branchSlidingRef.current && chatMetaStats.hasMoreNewer && distanceFromBottom < el.clientHeight * 2) {
+      onLoadNewerMessages?.({ onBeforeCommit: () => captureSwipeReadingAnchor(messages[0]?.index) });
+    }
   }, [
     resolvedStreamRef,
     detachFromBottom,
     scheduleSyncScrollEdges,
     maybeTriggerOlderAutoLoad,
+    chatMetaStats.hasMoreNewer,
+    onLoadNewerMessages,
+    captureSwipeReadingAnchor,
+    messages,
   ]);
+
+  useEffect(() => {
+    const el = resolvedStreamRef.current;
+    if (!loadingChat && !swipeTransitionBusyRef.current && !branchSlidingRef.current && chatMetaStats.hasMoreNewer && el && el.scrollHeight - el.scrollTop - el.clientHeight < el.clientHeight * 2) {
+      onLoadNewerMessages?.({ onBeforeCommit: () => captureSwipeReadingAnchor(messages[0]?.index) });
+    }
+  }, [loadingChat, chatMetaStats.hasMoreNewer, chatMetaStats.endIndex, messages, resolvedStreamRef, onLoadNewerMessages, captureSwipeReadingAnchor]);
 
   // Restore exact live reading scroll position after older messages are prepended
   useLayoutEffect(() => {
@@ -921,6 +1074,21 @@ export function ChatViewport({
     const nextTailId = nextTail?.id ?? null;
     lastRenderedCountRef.current = messages.length;
     lastTailMsgIdRef.current = nextTailId;
+
+    if (swipeReadingAnchorRef.current) {
+      const anchor = swipeReadingAnchorRef.current;
+      swipeReadingAnchorRef.current = null;
+      const slot = el.querySelector(`[data-msg-index="${anchor.index}"]`);
+      const delta = slot && anchor.top !== undefined ? slot.getBoundingClientRect().top - anchor.top : 0;
+      programmaticScrollRef.current = true;
+      el.scrollTop = slot ? el.scrollTop + delta : anchor.scrollTop;
+      lastScrollTopRef.current = el.scrollTop;
+      isPinnedToBottomRef.current = false;
+      skipAutoScrollRef.current = false;
+      requestAnimationFrame(() => { programmaticScrollRef.current = false; });
+      syncScrollEdges(el);
+      return undefined;
+    }
 
     const userMessageAppended =
       messages.length > prevCount &&
@@ -1007,6 +1175,12 @@ export function ChatViewport({
       skipAutoScrollRef.current = false;
       return undefined;
     }
+
+    if (swipeTransitionBusyRef.current && isPinnedToBottomRef.current) {
+      applyProgrammaticScrollToBottom(el);
+      return undefined;
+    }
+    if (branchSlidingRef.current || swipeTransitionBusyRef.current) return undefined;
 
     const generationJustStarted = !wasGeneratingRef.current && Boolean(isGenerating);
     wasGeneratingRef.current = Boolean(isGenerating);
@@ -1151,13 +1325,15 @@ export function ChatViewport({
     }
 
     const ro = new ResizeObserver(() => {
-      if (prependAnchorRef.current || branchSlidingRef.current) {
+      if (prependAnchorRef.current || branchSlidingRef.current ||
+          (swipeTransitionBusyRef.current && !isPinnedToBottomRef.current)) {
         return;
       }
       const autoScrollEnabled =
         getCustomizationRuntimeSnapshot()?.chatAndAi?.autoScrollOnStream !== false;
 
-      if (activeFollow && isPinnedToBottomRef.current && autoScrollEnabled) {
+      if (activeFollow && isPinnedToBottomRef.current &&
+          (autoScrollEnabled || swipeTransitionBusyRef.current)) {
         const dist =
           streamEl.scrollHeight - streamEl.scrollTop - streamEl.clientHeight;
         if (dist > 0.5) {
@@ -1984,17 +2160,18 @@ export function ChatViewport({
               chatScopeKey={activeChatFile || characterName || 'demo'}
               depth={messageDepth}
               isLast={isLast}
+              actionsDisabled={isGenerating || loadingChat}
               dimmed={!isLast}
               userName={personaName}
               userAvatarUrl={personaAvatarUrl}
               charName={characterName}
               charAvatarUrl={characterAvatarUrl}
               charInitials={characterInitials}
-              onSwipe={isLast ? onSwipeMessage : undefined}
-              onGenerateSwipe={isLast ? onGenerateSwipe : undefined}
-              onContinue={isLast && !normalizedMessage.isUser ? onContinueMessage : undefined}
+              onSwipe={isLast || normalizedMessage.isUser || normalizedMessage.index > 0 ? handleSwipeWithMotion : undefined}
+              onGenerateSwipe={(isLast && !chatMetaStats.hasMoreNewer) || (!normalizedMessage.isUser && normalizedMessage.index > 0) ? handleGenerateSwipeWithMotion : undefined}
+              onContinue={isLast && !chatMetaStats.hasMoreNewer && !normalizedMessage.isUser ? onContinueMessage : undefined}
               onDeleteSwipe={hasActions ? onDeleteSwipe : undefined}
-              onSaveEdit={hasActions ? onSaveEditedMessage : undefined}
+              onSaveEdit={hasActions ? handleSaveEditWithMotion : undefined}
               onRemoveAttachment={onRemoveMessageAttachment}
               onDelete={hasActions && onDeleteMessage ? handleDeleteSingleMessage : undefined}
               onCreateBranch={
@@ -2030,7 +2207,9 @@ export function ChatViewport({
             ? 'bb-chat-viewport__slot--branch-anchor'
             : isBranchExit
               ? 'bb-chat-viewport__slot--branch-exit'
-              : '';
+              : swipeEnteringAtIndex !== null && normalizedMessage.index > swipeEnteringAtIndex
+                ? 'bb-chat-viewport__slot--branch-enter'
+                : '';
 
           return isLast ? (
             <div

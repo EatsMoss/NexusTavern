@@ -64,10 +64,11 @@ chatsRouter.get('/:avatar', (req, res) => {
 chatsRouter.get('/:avatar/messages', (req, res) => {
   try {
     const startMs = performance.now();
-    const { file, beforeIndex, limit, group } = req.query;
+    const { file, beforeIndex, afterIndex, limit, group } = req.query;
     const windowData = getChatWindow(req.params.avatar, {
       fileName: file || null,
       beforeIndex: beforeIndex !== undefined ? beforeIndex : null,
+      afterIndex: afterIndex !== undefined ? afterIndex : null,
       limit: limit ? Number(limit) : 20,
       isGroup: group === 'true',
     });
@@ -318,7 +319,7 @@ chatsRouter.post('/:avatar/messages', async (req, res) => {
 chatsRouter.post('/:avatar/messages/:index/swipe', async (req, res) => {
   try {
     const startMs = performance.now();
-    const { file, swipeId, persist = true } = req.body || {};
+    const { file, swipeId, persist = true, limit = 20 } = req.body || {};
     if (!file) {
       return res.status(400).json({ ok: false, error: 'Target chat file is required' });
     }
@@ -327,7 +328,7 @@ chatsRouter.post('/:avatar/messages/:index/swipe', async (req, res) => {
       file,
       Number(req.params.index),
       Number(swipeId),
-      { persistSelection: Boolean(persist) },
+      { persistSelection: Boolean(persist), limit },
     );
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });

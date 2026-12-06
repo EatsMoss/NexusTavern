@@ -110,6 +110,10 @@ export function OrganismsShowcase() {
   const [qrDemoOpen, setQrDemoOpen] = useState(false);
   const [demoSwipeId, setDemoSwipeId] = useState(1);
   const [demoSwipeCount, setDemoSwipeCount] = useState(3);
+  const [userSwipeDemo, setUserSwipeDemo] = useState({
+    texts: ['I open the archive door.', 'I wait outside the archive.'],
+    active: 0,
+  });
   const [demoRefusalEnabled, setDemoRefusalEnabled] = useState(true);
   const [demoFallbackEnabled, setDemoFallbackEnabled] = useState(true);
   const [demoFallbackTarget, setDemoFallbackTarget] = useState({
@@ -366,6 +370,25 @@ export function OrganismsShowcase() {
               onReturnToParentChat={() => {}}
               parentChatLabel="Root Chat"
               onSaveEdit={(_, nextText) => setMdText(nextText)}
+            />
+          </FolderCard>
+
+          <FolderCard title="User Message Swipes" subtitle="Existing variants, empty new-swipe editor and Save Swipe / Save Delta" icon="comments">
+            <ChatMessageCard
+              userName="Alden"
+              message={{
+                id: 'user-swipe-demo', index: 10, sender: 'Alden', isUser: true,
+                text: userSwipeDemo.texts[userSwipeDemo.active],
+                swipeId: userSwipeDemo.active, swipeCount: userSwipeDemo.texts.length,
+              }}
+              onSwipe={(_, active) => setUserSwipeDemo((prev) => ({ ...prev, active }))}
+              onSaveEdit={(_, text, asNewSwipe) => {
+                setUserSwipeDemo((prev) => ({
+                  texts: asNewSwipe ? [...prev.texts, text] : prev.texts.map((item, index) => index === prev.active ? text : item),
+                  active: asNewSwipe ? prev.texts.length : prev.active,
+                }));
+                return true;
+              }}
             />
           </FolderCard>
 

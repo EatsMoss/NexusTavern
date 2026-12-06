@@ -1034,6 +1034,7 @@ export function getChatWindow(avatarOrFolder, options = {}) {
   const {
     fileName = null,
     beforeIndex = null,
+    afterIndex = null,
     limit = 20,
     isGroup = false,
   } = options;
@@ -1096,11 +1097,12 @@ export function getChatWindow(avatarOrFolder, options = {}) {
 
   const totalMessages = parsed.messages.length;
   const safeLimit = Math.max(1, Math.min(Number(limit) || 20, 100));
-  const endIndex =
+  const forwardStart = afterIndex !== null ? Math.max(0, Math.min(Number(afterIndex) || 0, totalMessages)) : null;
+  const endIndex = forwardStart !== null ? Math.min(totalMessages, forwardStart + safeLimit) :
     beforeIndex !== null && beforeIndex !== undefined && beforeIndex !== ''
       ? Math.max(0, Math.min(Number(beforeIndex), totalMessages))
       : totalMessages;
-  const startIndex = Math.max(0, endIndex - safeLimit);
+  const startIndex = forwardStart !== null ? forwardStart : Math.max(0, endIndex - safeLimit);
 
   const slice = [];
   for (let idx = startIndex; idx < endIndex; idx++) {
@@ -1147,6 +1149,7 @@ export function getChatWindow(avatarOrFolder, options = {}) {
     startIndex,
     endIndex,
     hasMoreOlder: startIndex > 0,
+    hasMoreNewer: endIndex < totalMessages,
     olderCount: startIndex,
     olderHistoryTokens,
     olderHistoryRawTokens,

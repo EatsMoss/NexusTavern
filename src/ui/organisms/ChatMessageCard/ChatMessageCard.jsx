@@ -102,6 +102,8 @@ function ChatMessageCardInner({
   chatScopeKey = '',
   depth = 0,
   isLast = false,
+  actionsDisabled = false,
+  swipeMotionEnabled = true,
   dimmed = false,
   userName = 'User',
   userAvatarUrl = null,
@@ -135,6 +137,9 @@ function ChatMessageCardInner({
   const resolvedSubmitMode = submitShortcutMode || globalEnterMode || 'enter';
 
   const [isEditing, setIsEditing] = useState(false);
+  const [isNewSwipeDraft, setIsNewSwipeDraft] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const savingEditRef = useRef(false);
   const [draftText, setDraftText] = useState(message?.text || '');
   const [draftReasoning, setDraftReasoning] = useState(message?.reasoning || '');
   const [copied, setCopied] = useState(false);
@@ -152,6 +157,7 @@ function ChatMessageCardInner({
 
   // Swipe stage state — animates only MessageDecorator; portrait, header & footer stay stationary
   const swipeStageRef = useRef(null);
+  const swipeStageHeightRef = useRef(null);
   const activeSwipePaneRef = useRef(null);
   const liveSwipeHeightRef = useRef(0);
   const prevSwipeSnapRef = useRef(null);
@@ -163,6 +169,7 @@ function ChatMessageCardInner({
   const [activePaneSeq, setActivePaneSeq] = useState(0);
   const [activePaneDir, setActivePaneDir] = useState(null);
   const [swipeStageHeight, setSwipeStageHeight] = useState(null);
+  swipeStageHeightRef.current = swipeStageHeight;
   const [swipeHeightAnimating, setSwipeHeightAnimating] = useState(false);
 
   const totalSwipesVal = Math.max(1, Number(message?.swipeCount ?? 1));
@@ -256,19 +263,19 @@ function ChatMessageCardInner({
   ]);
 
   useLayoutEffect(() => {
-    if (!message) return;
+    if (!msgIdentity) return;
     const prev = prevSwipeSnapRef.current;
     const nextSnap = {
       msgIdentity,
       swipeIdx: currentSwipeVal,
       totalSwipes: totalSwipesVal,
-      text: message.text || '',
-      reasoning: message.reasoning || '',
-      reasoningDurationMs: message.reasoningDurationMs ?? null,
+      text: message?.text || '',
+      reasoning: message?.reasoning || '',
+      reasoningDurationMs: message?.reasoningDurationMs ?? null,
       isStreaming: isStreamingProp,
     };
 
-    if (prev && prev.msgIdentity === msgIdentity && !isEditing) {
+    if (prev && prev.msgIdentity === msgIdentity && !isEditing && swipeMotionEnabled) {
       const idxChanged = currentSwipeVal !== prev.swipeIdx;
       const deletedShift =
         !idxChanged &&
@@ -285,7 +292,7 @@ function ChatMessageCardInner({
           ? Math.ceil(swipeStageRef.current.getBoundingClientRect().height)
           : 0;
         const fromH =
-          swipeStageHeight !== null && stageRectH > 0
+          swipeStageHeightRef.current !== null && stageRectH > 0
             ? stageRectH
             : liveSwipeHeightRef.current || stageRectH;
         const toH = activeSwipePaneRef.current
@@ -323,7 +330,7 @@ function ChatMessageCardInner({
           fromH > 0 &&
           toH > 0 &&
           Math.abs(fromH - toH) > 1 &&
-          !(isStreamingProp && Boolean(message.text || message.reasoning))
+          !(isStreamingProp && Boolean(nextSnap.text || nextSnap.reasoning))
         ) {
           setSwipeHeightAnimating(false);
           setSwipeStageHeight(fromH);
@@ -369,6 +376,7 @@ function ChatMessageCardInner({
     message?.reasoningDurationMs,
     isStreamingProp,
     isEditing,
+    swipeMotionEnabled,
   ]);
 
   useEffect(() => {
@@ -381,6 +389,7 @@ function ChatMessageCardInner({
   useEffect(() => {
     if (multiSelectActive && isEditing) {
       setIsEditing(false);
+      setIsNewSwipeDraft(false);
     }
   }, [multiSelectActive, isEditing]);
 
@@ -401,20 +410,45 @@ function ChatMessageCardInner({
   }, []);
 
   const handleCancelEdit = useCallback(() => {
+    if (savingEditRef.current) return;
     setDraftText(message?.text || '');
     setDraftReasoning(message?.reasoning || '');
     setIsEditing(false);
+    setIsNewSwipeDraft(false);
   }, [message?.text, message?.reasoning]);
+
+  const handleToggleEdit = () => {
+    if (savingEditRef.current || actionsDisabled) return;
+    if (isEditing) {
+      handleCancelEdit();
+    } else {
+      setDraftText(message?.text || '');
+      setDraftReasoning(message?.reasoning || '');
+      setIsNewSwipeDraft(false);
+      setIsEditing(true);
+    }
+  };
 
   const handleCommitEdit = useCallback(
     async (asNewSwipe = false) => {
-      if (onSaveEdit && message) {
-        const ok = await onSaveEdit(message.index, draftText, asNewSwipe, draftReasoning);
-        if (ok === false) return;
+      if (savingEditRef.current || actionsDisabled) return;
+      savingEditRef.current = true;
+      setSavingEdit(true);
+      try {
+        if (onSaveEdit && message) {
+          const ok = await onSaveEdit(message.index, draftText, asNewSwipe || isNewSwipeDraft, draftReasoning, {
+            onSaved: () => { setIsEditing(false); setIsNewSwipeDraft(false); },
+          });
+          if (ok === false) return;
+        }
+        setIsEditing(false);
+        setIsNewSwipeDraft(false);
+      } finally {
+        savingEditRef.current = false;
+        setSavingEdit(false);
       }
-      setIsEditing(false);
     },
-    [onSaveEdit, message, draftText, draftReasoning],
+    [onSaveEdit, message, draftText, draftReasoning, isNewSwipeDraft, actionsDisabled],
   );
 
   const handleEditKeyDown = useCallback(
@@ -456,6 +490,7 @@ function ChatMessageCardInner({
 
   const isUser = Boolean(message.isUser);
   const isStreaming = Boolean(message.isStreaming);
+  const controlsDisabled = isStreaming || Boolean(actionsDisabled);
   const isDimmed = dimmed && !isLast;
   const msgNum = Number.isInteger(message.index) ? message.index + 1 : 1;
   const senderLabel = message.sender || (isUser ? userName : charName);
@@ -513,9 +548,23 @@ function ChatMessageCardInner({
     Math.min(Number(message.swipeId ?? 0), totalSwipes - 1),
   );
   const isGreetingMsg = message.index === 0 && !isUser;
-  const canSwipe = isLast && !isUser;
+  const canSwipe = isUser
+    ? Boolean(onSwipe && onSaveEdit)
+    : isGreetingMsg
+      ? isLast && Boolean(onSwipe)
+      : Boolean(onSwipe);
+  const canCreateUserSwipe = isUser && Boolean(onSaveEdit);
   const canGenerateNextSwipe =
-    canSwipe && !isGreetingMsg && Boolean(onGenerateSwipe);
+    !isUser && canSwipe && !isGreetingMsg && Boolean(onGenerateSwipe);
+  const canAdvanceSwipe = canCreateUserSwipe || canGenerateNextSwipe;
+  const handleNewUserSwipe = () => {
+    if (controlsDisabled || savingEditRef.current) return;
+    resetTouchDrag();
+    setDraftText('');
+    setDraftReasoning('');
+    setIsNewSwipeDraft(true);
+    setIsEditing(true);
+  };
   const isAtLastSwipe = currentSwipeIdx >= totalSwipes - 1;
   const canReturnToParentChat = isLast && Boolean(onReturnToParentChat);
   const returnToParentTitle = parentChatLabel
@@ -656,7 +705,7 @@ function ChatMessageCardInner({
       id: 'edit',
       icon: 'edit',
       label: isEditing ? 'Close Editor' : 'Edit Message',
-      onClick: () => setIsEditing((prev) => !prev),
+      onClick: handleToggleEdit,
     },
     canCreateBranch && {
       id: 'branch',
@@ -670,11 +719,10 @@ function ChatMessageCardInner({
       label: 'Select Messages',
       onClick: () => onEnterMultiSelect(message.index),
     },
-    (!isUser && !isGreetingMsg && totalSwipes > 1 && onDeleteSwipe) || onDelete
+    (!isGreetingMsg && totalSwipes > 1 && onDeleteSwipe) || onDelete
       ? { divider: true, id: 'danger-div' }
       : null,
-    !isUser &&
-      !isGreetingMsg &&
+    !isGreetingMsg &&
       totalSwipes > 1 &&
       onDeleteSwipe && {
         id: 'delete-swipe',
@@ -735,7 +783,7 @@ function ChatMessageCardInner({
   };
 
   const handleTouchStart = (e) => {
-    if (!canSwipe || isEditing || isStreaming || multiSelectActive) return;
+    if (!canSwipe || isEditing || controlsDisabled || multiSelectActive) return;
     if (
       typeof document !== 'undefined' &&
       document.documentElement.getAttribute('data-mobile-swipe-gestures') === 'false'
@@ -772,7 +820,7 @@ function ChatMessageCardInner({
 
   const handleTouchMove = (e) => {
     const st = touchStartRef.current;
-    if (!st || !canSwipe || isEditing || isStreaming) return;
+    if (!st || !canSwipe || isEditing || controlsDisabled) return;
     const t = e.touches?.[0];
     if (!t) return;
     const dx = t.clientX - st.x;
@@ -802,7 +850,7 @@ function ChatMessageCardInner({
     st.lastTime = now;
 
     const blockedRight = dx > 0 && currentSwipeIdx <= 0;
-    const blockedLeft = dx < 0 && isAtLastSwipe && !canGenerateNextSwipe;
+    const blockedLeft = dx < 0 && isAtLastSwipe && !canAdvanceSwipe;
     const liveOffset = blockedRight || blockedLeft ? dx * 0.22 : dx;
     st.liveOffset = liveOffset;
 
@@ -822,7 +870,7 @@ function ChatMessageCardInner({
   const handleTouchEnd = (e) => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start || !canSwipe || isEditing || isStreaming) return;
+    if (!start || !canSwipe || isEditing || controlsDisabled) return;
     if (start.axis !== 'horizontal') return;
 
     const t = e.changedTouches?.[0];
@@ -859,10 +907,15 @@ function ChatMessageCardInner({
       return;
     }
 
-    if (canGenerateNextSwipe) {
+    if (canAdvanceSwipe) {
       lastSwipeReleaseXRef.current = Math.round(start.liveOffset);
       triggerSwipeHaptic();
-      onGenerateSwipe(message);
+      if (canCreateUserSwipe) {
+        animatePaneSnapBack();
+        handleNewUserSwipe();
+      } else {
+        onGenerateSwipe(message);
+      }
       return;
     }
 
@@ -870,7 +923,7 @@ function ChatMessageCardInner({
   };
 
   const handleDoubleClickBody = (e) => {
-    if (isEditing || isStreaming || multiSelectActive || !onSaveEdit) return;
+    if (isEditing || controlsDisabled || multiSelectActive || !onSaveEdit) return;
     if (
       typeof document === 'undefined' ||
       document.documentElement.getAttribute('data-click-to-edit') !== 'double-click'
@@ -1047,7 +1100,7 @@ function ChatMessageCardInner({
               {multiSelectActive ? (
                 <Checkbox
                   checked={multiSelected}
-                  disabled={isStreaming}
+                  disabled={controlsDisabled}
                   size="md"
                   aria-label={`Select message #${msgNum}`}
                   onChange={(_, evt) =>
@@ -1062,7 +1115,7 @@ function ChatMessageCardInner({
                   size="sm"
                   title={`${senderLabel} · Message #${msgNum}`}
                   subtitle={mobileSheetMetaSubtitle}
-                  disabled={isStreaming}
+                  disabled={controlsDisabled}
                 />
               )}
             </div>
@@ -1075,7 +1128,7 @@ function ChatMessageCardInner({
             onKeyDown={handleEditKeyDown}
           >
             <MarkdownEditor
-              label={`Delta Edit Message #${msgNum}`}
+              label={isNewSwipeDraft ? `New Swipe · Message #${msgNum}` : `Delta Edit Message #${msgNum}`}
               value={draftText}
               onChange={setDraftText}
               onKeyDown={handleEditKeyDown}
@@ -1096,19 +1149,21 @@ function ChatMessageCardInner({
                 size="sm"
                 icon="close"
                 title="Cancel editing (Esc)"
+                disabled={savingEdit}
                 onClick={handleCancelEdit}
               >
                 Cancel
               </Button>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {canSwipe && (
+                {!isGreetingMsg && (canSwipe || canCreateUserSwipe) && !isNewSwipeDraft && (
                   <Button
                     variant="b1"
                     size="sm"
                     icon="plus"
+                    disabled={savingEdit || actionsDisabled}
                     onClick={() => handleCommitEdit(true)}
                   >
-                    Save as New Swipe
+                    Save Swipe
                   </Button>
                 )}
                 <Button
@@ -1116,6 +1171,7 @@ function ChatMessageCardInner({
                   size="sm"
                   emphasis="filled"
                   icon="check"
+                  disabled={savingEdit || actionsDisabled}
                   title={
                     resolvedSubmitMode === 'ctrl-enter'
                       ? 'Save changes (Ctrl+Enter)'
@@ -1125,7 +1181,7 @@ function ChatMessageCardInner({
                   }
                   onClick={() => handleCommitEdit(false)}
                 >
-                  Save Delta
+                  {isNewSwipeDraft ? 'Save Swipe' : 'Save Delta'}
                 </Button>
               </div>
             </div>
@@ -1332,7 +1388,7 @@ function ChatMessageCardInner({
                           size="md"
                           className="bb-chat-msg-card__ctrl-btn is-generate-next"
                           icon={<Icon name="sparkles" size={16} />}
-                          disabled={isStreaming}
+                          disabled={controlsDisabled}
                           title={`Generate ${charName}'s reply`}
                           aria-label={`Generate ${charName}'s reply`}
                           onClick={() => onGenerateSwipe(message)}
@@ -1345,7 +1401,7 @@ function ChatMessageCardInner({
                           size="md"
                           className="bb-chat-msg-card__ctrl-btn"
                           icon={<Icon name="continueArrow" size={17} />}
-                          disabled={isStreaming}
+                          disabled={controlsDisabled}
                           title="Continue message"
                           aria-label="Continue message"
                           onClick={() => onContinue(message)}
@@ -1358,7 +1414,7 @@ function ChatMessageCardInner({
                           size="md"
                           className="bb-chat-msg-card__ctrl-btn"
                           icon={<Icon name="undo" size={17} />}
-                          disabled={isStreaming}
+                          disabled={controlsDisabled}
                           title={returnToParentTitle}
                           aria-label={returnToParentTitle}
                           onClick={() => onReturnToParentChat()}
@@ -1375,14 +1431,14 @@ function ChatMessageCardInner({
                       <div
                         className="bb-chat-msg-card__swipe-stepper"
                         role="group"
-                        aria-label="Response variants"
+                          aria-label={isUser ? 'User message variants' : 'Response variants'}
                       >
                         <Button
                           variant="b2"
                           size="md"
                           className="bb-chat-msg-card__ctrl-btn"
                           icon={<Icon name="chevronLeft" size={18} />}
-                          disabled={isStreaming || currentSwipeIdx <= 0}
+                          disabled={controlsDisabled || currentSwipeIdx <= 0}
                           title="Previous swipe (←)"
                           aria-label="Previous swipe"
                           onClick={() => {
@@ -1404,20 +1460,22 @@ function ChatMessageCardInner({
                             isAtLastSwipe && canGenerateNextSwipe ? 'is-generate-next' : ''
                           }`.trim()}
                           icon={<Icon name="chevronRight" size={18} />}
-                          disabled={isStreaming || (isAtLastSwipe && !canGenerateNextSwipe)}
+                          disabled={controlsDisabled || (isAtLastSwipe && !canAdvanceSwipe)}
                           title={
-                            isAtLastSwipe && canGenerateNextSwipe
-                              ? 'Generate new swipe (→)'
+                            isAtLastSwipe && canAdvanceSwipe
+                              ? canCreateUserSwipe ? 'Create new swipe (→)' : 'Generate new swipe (→)'
                               : 'Next swipe (→)'
                           }
                           aria-label={
-                            isAtLastSwipe && canGenerateNextSwipe
-                              ? 'Generate new swipe'
+                            isAtLastSwipe && canAdvanceSwipe
+                              ? canCreateUserSwipe ? 'Create new swipe' : 'Generate new swipe'
                               : 'Next swipe'
                           }
                           onClick={() => {
                             triggerSwipeHaptic();
-                            if (isAtLastSwipe && canGenerateNextSwipe) {
+                            if (isAtLastSwipe && canCreateUserSwipe) {
+                              handleNewUserSwipe();
+                            } else if (isAtLastSwipe && canGenerateNextSwipe) {
                               onGenerateSwipe(message);
                             } else if (onSwipe) {
                               onSwipe(message, currentSwipeIdx + 1);
@@ -1441,7 +1499,7 @@ function ChatMessageCardInner({
                           size="md"
                           className="bb-chat-msg-card__ctrl-btn"
                           icon={<Icon name="codeBranch" size={17} />}
-                          disabled={isStreaming}
+                          disabled={controlsDisabled}
                           title="Create branch from this message"
                           aria-label="Create branch from this message"
                           onClick={() => onCreateBranch(message.index)}
@@ -1455,10 +1513,10 @@ function ChatMessageCardInner({
                           className="bb-chat-msg-card__ctrl-btn"
                           icon={<Icon name="edit" size={16} />}
                           active={isEditing}
-                          disabled={isStreaming}
+                          disabled={controlsDisabled}
                           title="Edit message"
                           aria-label="Edit message"
-                          onClick={() => setIsEditing((prev) => !prev)}
+                          onClick={handleToggleEdit}
                         />
                       )}
                     </div>
@@ -1517,6 +1575,8 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.chatScopeKey === next.chatScopeKey &&
     prev.depth === next.depth &&
     prev.isLast === next.isLast &&
+    prev.actionsDisabled === next.actionsDisabled &&
+    prev.swipeMotionEnabled === next.swipeMotionEnabled &&
     prev.dimmed === next.dimmed &&
     prev.userName === next.userName &&
     prev.userAvatarUrl === next.userAvatarUrl &&

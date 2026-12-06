@@ -62,13 +62,14 @@ export async function fetchCharacterChats(avatarOrFolder, options = {}) {
  * Tail-First paginated window of `.jsonl` messages (`GET /api/chats/:avatar/messages`).
  */
 export async function fetchChatWindow(avatarOrFolder, options = {}) {
-  const { file = null, beforeIndex = null, limit = 20, isGroup = false } = options;
+  const { file = null, beforeIndex = null, afterIndex = null, limit = 20, isGroup = false } = options;
   const params = new URLSearchParams();
   if (file) params.set('file', file);
   if (beforeIndex !== null && beforeIndex !== undefined) {
     params.set('beforeIndex', String(beforeIndex));
   }
   if (limit) params.set('limit', String(limit));
+  if (afterIndex !== null) params.set('afterIndex', String(afterIndex));
   if (isGroup) params.set('group', 'true');
 
   const query = params.toString();
@@ -321,12 +322,13 @@ export async function switchChatMessageSwipe(
   messageIndex,
   swipeId,
   persist = true,
+  limit = 20,
 ) {
   const res = await apiFetchJson(
     `/api/chats/${encodeURIComponent(avatarOrFolder)}/messages/${messageIndex}/swipe`,
     {
       method: 'POST',
-      body: { file, swipeId, persist },
+      body: { file, swipeId, persist, limit },
     },
   );
   return normalizeChatWindowResponse(res);

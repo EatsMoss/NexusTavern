@@ -52,10 +52,14 @@ function applyOptimisticStreamStart(setMessages, {
     return;
   }
 
-  setMessages((prev) =>
-    prev.map((m, idx) => {
+  setMessages((prev) => {
+    const trimmed =
+      mode === 'swipe' && targetMessageIndex !== null
+        ? prev.filter((m) => m.index === undefined || m.index <= targetMessageIndex)
+        : prev;
+    return trimmed.map((m, idx) => {
       const isTarget =
-        targetMessageIndex !== null ? m.index === targetMessageIndex : idx === prev.length - 1;
+        targetMessageIndex !== null ? m.index === targetMessageIndex : idx === trimmed.length - 1;
       if (!isTarget) return m;
       if (mode === 'continue') {
         onCaptureContinueBase(m.text || '', m.reasoning || '');
@@ -72,8 +76,8 @@ function applyOptimisticStreamStart(setMessages, {
         swipeId: m.swipeCount || 1,
         swipeCount: (m.swipeCount || 1) + 1,
       };
-    }),
-  );
+    });
+  });
 }
 
 function applyStreamDonePayload({
@@ -113,6 +117,7 @@ function applyStreamDonePayload({
         ...prev,
         totalMessages: evt.totalMessages,
         endIndex: evt.totalMessages,
+        hasMoreNewer: false,
         elapsedMs: evt.durationMs || 0,
         syncStatus: `${evt.stopped ? 'Stopped & saved' : 'Generated'} via ${evt.model || 'LLM'} (${evt.durationMs || 0} ms)`,
       }));
@@ -511,6 +516,18 @@ export function useChatStreaming({
           baseReasoning = rsn;
         },
       });
+      if (mode === 'swipe' && targetMessageIndex !== null) {
+        setChatMetaStats((prev) =>
+          prev.totalMessages > targetMessageIndex + 1 || prev.hasMoreNewer
+            ? {
+                ...prev,
+                totalMessages: targetMessageIndex + 1,
+                endIndex: targetMessageIndex + 1,
+                hasMoreNewer: false,
+              }
+            : prev,
+        );
+      }
 
       const scheduleUiFlush = () => {
         if (genRafRef.current) return;

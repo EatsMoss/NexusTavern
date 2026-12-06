@@ -248,9 +248,15 @@
 }
 
 .bb-chat-viewport__slot--branch-exit {
-  content-visibility: visible;
   pointer-events: none;
+}
+
+.bb-chat-viewport__slot--branch-exit:is([data-in-view], :nth-last-child(-n + 22), .bb-chat-viewport__slot--last) {
   animation: bb-branch-tail-collapse 210ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) forwards;
+}
+
+.bb-chat-viewport__slot--branch-enter:is([data-in-view], :nth-last-child(-n + 22), .bb-chat-viewport__slot--last) {
+  animation: bb-branch-tail-collapse 210ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) reverse both;
 }
 
 @keyframes bb-branch-anchor-pulse {
@@ -282,9 +288,12 @@
     animation: none;
   }
 
-  .bb-chat-viewport__slot--branch-exit {
+  .bb-chat-viewport__slot--branch-exit:is([data-in-view], :nth-last-child(-n + 22), .bb-chat-viewport__slot--last) {
     animation-duration: 120ms;
     transform: none;
+  }
+  .bb-chat-viewport__slot--branch-enter:is([data-in-view], :nth-last-child(-n + 22), .bb-chat-viewport__slot--last) {
+    animation-duration: 120ms;
   }
 }
 
