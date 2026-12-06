@@ -318,7 +318,7 @@ export function OrganismsShowcase() {
 
           <FolderCard
             title="ChatMessageCard & MessageDecorator"
-            subtitle="Quotes, italic thoughts, collapsible Chain-of-Thought, timer & Lazy Swipes"
+            subtitle="Chat Layout in Settings selects Classic or Overlapping Portraits; both share the same message controls"
             icon="sparkles"
           >
             <ChatMessageCard

@@ -82,6 +82,11 @@ export const SETTINGS_SEARCH_INDEX = [
 
   // 2. Stage, Layout & Fonts
   {
+    key: 'stage-chat-layout',
+    screenId: 'stage-layout-fonts',
+    keywords: 'appearance chat layout classic overlapping portraits avatar message cards centered design style',
+  },
+  {
     key: 'stage-column-width',
     screenId: 'stage-layout-fonts',
     keywords: 'chat reading column max width messages composer top bar pixels',

@@ -229,16 +229,14 @@
 
 /* DOM Virtualization Slot for 200+ messages x 3k tokens */
 .bb-chat-viewport__slot {
-  width: var(--bb-chat-column-width);
-  max-width: var(--bb-chat-column-max);
+  width: var(--bb-chat-surface-width);
   flex-shrink: 0;
   content-visibility: auto;
   contain-intrinsic-size: auto 180px;
 }
 
 .bb-chat-viewport__slot--last {
-  width: var(--bb-chat-column-width);
-  max-width: var(--bb-chat-column-max);
+  width: var(--bb-chat-surface-width);
   flex-shrink: 0;
 }
 
@@ -307,7 +305,7 @@
   left: auto;
   right: clamp(
     calc(var(--bb-chat-inset-right, 0px) + var(--bb-chat-column-gutter, 18px) + 6px),
-    calc(50% - (var(--bb-chat-column-max, 784px) / 2) + 8px),
+    calc(50% - (var(--bb-chat-surface-width) / 2) + 8px),
     calc(100% - var(--bb-chat-inset-left, 0px) - 56px)
   );
   z-index: 28;
@@ -320,7 +318,7 @@
 .bb-chat-viewport__stage > .bb-scroll-indicator {
   --bb-scroll-indicator-right: max(
     0px,
-    calc(50% - (min(var(--bb-chat-column-width), var(--bb-chat-column-max)) / 2) - 11px)
+    calc(50% - (var(--bb-chat-surface-width) / 2) - 11px)
   );
 }
 
@@ -332,8 +330,8 @@
 .bb-chat-viewport__composer {
   position: relative;
   z-index: 40;
-  width: var(--bb-chat-column-width);
-  max-width: var(--bb-chat-column-max);
+  box-sizing: border-box;
+  width: var(--bb-chat-surface-width);
   margin: 0 var(--bb-chat-column-gutter) 14px;
   padding: 6px 12px;
   border-radius: var(--md-sys-shape-corner-sm, 11px);

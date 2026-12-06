@@ -33,6 +33,7 @@ import {
 } from '../../molecules/AttachmentPreview/attachmentModel.js';
 import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor.jsx';
 import './ChatMessageCard.css';
+import './ChatMessageCardClassic.css';
 
 const TELEMETRY_STORAGE_KEY = 'nexustavern_msg_telemetry_collapsed_v1';
 const telemetryListeners = new Set();
@@ -131,6 +132,13 @@ function ChatMessageCardInner({
   submitShortcutMode = null,
 }) {
   const { isMobile } = useViewport();
+  const chatLayout = useSyncExternalStore(
+    subscribeCustomizationRuntime,
+    () => getCustomizationRuntimeSnapshot()?.chatLayout || 'classic',
+    () => 'classic',
+  );
+  const isClassicLayout = chatLayout === 'classic';
+  const renderInnerSurface = isClassicLayout ? renderPlainContentSurface : renderContentSurface;
   const globalEnterMode = useSyncExternalStore(
     subscribeCustomizationRuntime,
     () => getCustomizationRuntimeSnapshot()?.chatAndAi?.enterToSend || 'enter',
@@ -946,10 +954,11 @@ function ChatMessageCardInner({
     setIsEditing(true);
   };
 
-  return (
+  const cardElement = (
     <article
       className={[
         'bb-chat-msg-card',
+        isClassicLayout ? 'bb-chat-msg-card--classic' : 'bb-chat-msg-card--overlapping',
         isUser ? 'bb-chat-msg-card--user' : 'bb-chat-msg-card--ai',
         isLast ? 'bb-chat-msg-card--last' : '',
         isDimmed && !multiSelected ? 'bb-chat-msg-card--dimmed' : '',
@@ -995,7 +1004,7 @@ function ChatMessageCardInner({
       </div>
 
       <div className="bb-chat-msg-card__surface">
-        {renderContentSurface(<div className="bb-chat-msg-card__content">
+        {renderInnerSurface(<div className="bb-chat-msg-card__content">
         <header className="bb-chat-msg-card__header">
           <div className="bb-chat-msg-card__sender-wrap">
             <span
@@ -1544,6 +1553,7 @@ function ChatMessageCardInner({
       )}
     </article>
   );
+  return isClassicLayout ? renderContentSurface(cardElement, { isLast }) : cardElement;
 }
 
 function areMessagesEquivalent(a, b) {

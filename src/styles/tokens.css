@@ -350,6 +350,14 @@
   --bb-chat-column-max: 750px;
   --bb-chat-column-width: calc(100% - var(--bb-chat-column-gutter) * 2);
   --bb-msg-avatar-sticky-top: 24px;
+  --bb-msg-portrait-overlap: 20px;
+  --bb-msg-portrait-gap: 12px;
+  --bb-msg-portrait-dim-brightness: 0.5;
+  --bb-msg-portrait-exposed-width: calc(80px - var(--bb-msg-portrait-overlap));
+  --bb-chat-surface-width: min(
+    calc(var(--bb-chat-column-width) - var(--bb-msg-portrait-exposed-width) * 2),
+    calc(var(--bb-chat-column-max) - var(--bb-msg-portrait-exposed-width))
+  );
 
   /* M3 Portrait Card Scrim & Glass Action Overlays (always legible over artwork in Dark & Light) */
   --bb-portrait-overlay-bg: rgba(14, 14, 19, 0.74);
@@ -413,7 +421,18 @@
     --bb-list-row-height: 48px;
     --bb-list-row-2line-height: 62px;
     --bb-chat-column-gutter: 8px;
+    --bb-msg-portrait-dim-brightness: 0.78;
+    --bb-msg-portrait-exposed-width: 0px;
   }
+}
+
+[data-hide-chat-avatars='true'] {
+  --bb-msg-portrait-exposed-width: 0px;
+}
+
+:root:not([data-chat-layout='overlapping']) {
+  --bb-msg-portrait-exposed-width: 0px;
+  --bb-chat-surface-width: min(var(--bb-chat-column-width), var(--bb-chat-column-max));
 }
 
 [data-theme='light'] {

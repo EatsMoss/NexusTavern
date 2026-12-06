@@ -26,8 +26,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  width: var(--bb-chat-column-width);
-  max-width: var(--bb-chat-column-max);
+  width: var(--bb-chat-surface-width);
   min-width: 0;
   margin: 0 auto;
   padding: 4px 0;
@@ -271,7 +270,7 @@
   .bb-topbar {
     justify-content: space-between;
     gap: 8px;
-    padding: 4px var(--bb-chat-column-gutter);
+    padding: 4px 0;
   }
 
   .bb-topbar__drawer-slot {
@@ -283,10 +282,9 @@
   }
 
   .bb-topbar__center {
-    flex: 1 1 auto;
-    width: auto;
-    max-width: none;
-    margin: 0;
+    flex: 0 1 auto;
+    width: var(--bb-chat-surface-width);
+    margin: 0 auto;
   }
 
   .bb-top-back-btn,
@@ -320,10 +318,6 @@
 }
 
 @media (max-width: 767px) {
-  .bb-topbar {
-    --bb-chat-column-gutter: 10px;
-  }
-
   .bb-topbar__chat-actions {
     gap: 6px;
   }

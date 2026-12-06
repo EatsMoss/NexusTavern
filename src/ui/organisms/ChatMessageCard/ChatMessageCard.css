@@ -6,18 +6,21 @@
   --bb-msg-avatar-height: 120px;
   position: relative;
   box-sizing: border-box;
+  width: calc(100% + var(--bb-msg-portrait-exposed-width, 60px));
+  margin-inline-start: calc(-1 * var(--bb-msg-portrait-exposed-width, 60px));
   min-height: calc(var(--bb-msg-avatar-height, 120px) + 26px);
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--bb-msg-portrait-gap, 12px);
 }
 
-/* The surface belongs only to the content; the portrait rail stays outside it. */
+/* Reserve the overlapping portrait's width before all message content. */
 .bb-chat-msg-card__content {
   box-sizing: border-box;
   min-height: calc(var(--bb-msg-avatar-height, 120px) + 26px);
   padding: 13px 24px;
+  padding-inline-start: calc(24px + var(--bb-msg-portrait-overlap, 20px));
   border-radius: var(--md-sys-shape-corner-xs, 7px);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-mes-card-bg, var(--bb-page-card-bg, var(--md-sys-color-surface-container)));
@@ -66,7 +69,7 @@
   );
 }
 
-/* --- External Sticky Avatar Rail & Portrait (2:3 format, glides beside the card) --- */
+/* --- Overlapping Sticky Avatar Rail & Portrait (2:3 format) --- */
 .bb-chat-msg-card__avatar-rail {
   position: sticky;
   top: var(--bb-msg-avatar-sticky-top, 24px);
@@ -103,7 +106,7 @@
   user-select: none;
   transform-origin: top left;
   transition:
-    opacity var(--md-sys-motion-duration-medium, 250ms) var(--md-sys-motion-easing-standard, ease),
+    filter var(--md-sys-motion-duration-medium, 250ms) var(--md-sys-motion-easing-standard, ease),
     transform var(--md-sys-motion-duration-medium, 250ms) var(--md-sys-motion-easing-standard, ease);
 }
 
@@ -164,18 +167,17 @@
 }
 
 /*
- * Previous messages: every avatar except the last message's sits at 50% opacity
- * and 75% scale, so the eye lands on the live message. Only opacity and
- * transform animate, so the flow footprint (80x120) is unchanged and the list
- * never reflows.
+ * Previous portraits stay opaque at reduced brightness and 75% scale, so the
+ * card never shows through the overlap. The flow footprint (80x120) is unchanged.
  *
- * `transform-origin: top left` keeps the scaled-down box anchored by its top
- * edge, so the shrunken avatar stays flush with the sender name instead of
+ * `transform-origin: top right` keeps the scaled-down box anchored by its right
+ * edge, preserving the overlap while the shrunken avatar stays aligned instead of
  * sinking towards the middle of its original 120px slot. The extra 2px matches
  * the half-leading of the sender line inside the 28px header.
  */
 .bb-chat-msg-card--dimmed .bb-chat-msg-card__avatar {
-  opacity: 0.5;
+  filter: brightness(var(--bb-msg-portrait-dim-brightness, 0.5));
+  transform-origin: top right;
   transform: translateY(2px) scale(0.75);
 }
 
@@ -202,6 +204,7 @@
 .bb-chat-msg-card__surface {
   flex: 1 1 auto;
   min-width: 0;
+  margin-inline-start: calc(-1 * (var(--bb-msg-portrait-gap, 12px) + var(--bb-msg-portrait-overlap, 20px)));
 }
 
 .bb-chat-msg-card__content {
@@ -928,6 +931,14 @@
   min-height: 0;
 }
 
+[data-hide-chat-avatars='true'] .bb-chat-msg-card__surface {
+  margin-inline-start: 0;
+}
+
+[data-hide-chat-avatars='true'] .bb-chat-msg-card__content {
+  padding-inline-start: 24px;
+}
+
 /* Inline Rounded-Square Header Portrait (Persona-style 1:1 framing, hidden on wide desktop) */
 .bb-chat-msg-card__inline-avatar {
   display: none;
@@ -972,6 +983,14 @@
     padding: 11px 13px;
   }
 
+  .bb-chat-msg-card__surface {
+    margin-inline-start: 0;
+  }
+
+  [data-hide-chat-avatars='true'] .bb-chat-msg-card__content {
+    padding-inline-start: 13px;
+  }
+
   .bb-chat-msg-card__avatar-rail,
   .bb-chat-msg-card__avatar {
     display: none;
@@ -982,7 +1001,7 @@
   }
 
   .bb-chat-msg-card--dimmed .bb-chat-msg-card__inline-avatar {
-    opacity: 0.78;
+    filter: brightness(var(--bb-msg-portrait-dim-brightness, 0.78));
   }
 
   .bb-chat-msg-card__header {

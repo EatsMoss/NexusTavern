@@ -23,6 +23,7 @@ export function LayoutAndSurfacesSection({
   const surfaces = resolveWorkspaceSurfaceSettings(config);
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showAnyColumn =
+    show('stage-chat-layout') ||
     show('stage-column-width') ||
     show('stage-message-glass') ||
     (!lowGpu && show('stage-edge-fade'));
@@ -33,6 +34,24 @@ export function LayoutAndSurfacesSection({
     <>
       {showAnyColumn && (
         <SettingsGroup title="Reading Column & Message Glass" icon="layers">
+          {show('stage-chat-layout') && (
+            <SettingsSubRow
+              title="Chat Layout"
+              description="Classic keeps portraits inside cards; Overlapping Portraits centers cards with portraits over the edge"
+              control={
+                <Dropdown
+                  searchable={false}
+                  allowStars={false}
+                  value={config.chatLayout}
+                  onChange={(chatLayout) => updateConfig({ chatLayout })}
+                  options={[
+                    { value: 'classic', label: 'Classic' },
+                    { value: 'overlapping', label: 'Overlapping Portraits' },
+                  ]}
+                />
+              }
+            />
+          )}
           {show('stage-column-width') && (
             <Slider
               variant="row"

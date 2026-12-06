@@ -372,6 +372,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   chatTextAuto: { ...DEFAULT_INDIGO_PRESET.chatTextAuto },
 
   // Chat Reading Column & Message Surface Feel
+  chatLayout: 'classic', // 'classic' | 'overlapping'
   chatColumnMaxWidth: 750, // 620..1240 px
   mesBgOpacity: 100, // 0..100 %
   mesBackdropBlur: 0, // 0..32 px
@@ -748,6 +749,7 @@ export function normalizeCustomizationConfig(raw = {}) {
     chatTextAuto,
 
     chatColumnMaxWidth: clampNum(Math.round(toFinite(src.chatColumnMaxWidth, def.chatColumnMaxWidth)), 620, 1280),
+    chatLayout: ['classic', 'overlapping'].includes(src.chatLayout) ? src.chatLayout : def.chatLayout,
     mesBgOpacity: clampNum(Math.round(toFinite(src.mesBgOpacity, def.mesBgOpacity)), 0, 100),
     mesBackdropBlur: clampNum(Math.round(toFinite(src.mesBackdropBlur, def.mesBackdropBlur)), 0, 32),
     chatEdgeFade: typeof src.chatEdgeFade === 'boolean' ? src.chatEdgeFade : def.chatEdgeFade,

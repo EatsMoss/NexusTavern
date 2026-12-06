@@ -355,6 +355,7 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   root.setAttribute('data-bb-theme-mode', derived.themeMode);
   root.setAttribute('data-gpu-mode', lowGpu ? 'low' : 'high');
   root.setAttribute('data-reduced-motion', cfg.reducedMotion ? 'true' : 'false');
+  root.setAttribute('data-chat-layout', cfg.chatLayout);
 
   // Message card badge & interaction flags (zero-rerender CSS & DOM attributes)
   const ai = cfg.chatAndAi;
