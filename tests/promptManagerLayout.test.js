@@ -1,0 +1,60 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const component = readFileSync(new URL('../src/ui/organisms/PromptManager/PromptManager.jsx', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../src/ui/organisms/PromptManager/PromptManager.css', import.meta.url), 'utf8');
+
+describe('Prompt Manager compact layout', () => {
+  it('reuses Definitions secondary tabs and retains every filter', () => {
+    const tabs = component.slice(component.indexOf('<BookmarkRibbons'), component.indexOf('<div ref={rootListRef}'));
+    assert.match(tabs, /variant="secondary"/);
+    assert.match(tabs, /activeId=\{filterMode\}/);
+    assert.match(tabs, /onChange=\{setFilterMode\}/);
+    assert.doesNotMatch(tabs, /scrollable/);
+    for (const id of ['all', 'enabled', 'depth', 'system', 'user', 'assistant']) {
+      assert.ok(tabs.includes(`id: '${id}'`));
+    }
+    assert.doesNotMatch(component, /FilterChipStrip/);
+  });
+
+  it('keeps compact creation actions and uses Characters divider tokens', () => {
+    const footer = component.slice(component.indexOf('<div className="bb-pm-footer">'), component.indexOf('{dragState?.active &&', component.indexOf('<div className="bb-pm-footer">')));
+    assert.match(footer, /onClick=\{handleCreateNewPrompt\}\s*>\s*New\s*<\/Button>/);
+    assert.match(footer, /icon="folderPlus"[\s\S]*?aria-label="Create folder"\s*className="bb-pm-footer-btn"\s*onClick=\{handleCreateNewGroup\}\s*\/>/);
+    assert.doesNotMatch(footer, /Add Group|Add New/);
+    assert.match(component, /<Divider fullBleed \/>\s*<div className="bb-pm-header">/);
+    const presetCss = readFileSync(new URL('../src/ui/organisms/PresetVaultInspector/PresetVaultInspector.css', import.meta.url), 'utf8');
+    const presetComponent = readFileSync(new URL('../src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx', import.meta.url), 'utf8');
+    assert.match(presetComponent, /<Divider fullBleed \/>\s*<BookmarkRibbons/);
+    assert.doesNotMatch(presetCss, /\.bb-tome:has\(\.bb-aiconfig-root\)/);
+    assert.match(presetCss, /\.bb-tome__body:has\(\.bb-aiconfig-root\)\s*\{[^}]*--bb-divider-inset: 12px;[^}]*width: calc\(100% \+ 2 \* var\(--bb-divider-inset\)\);[^}]*margin-inline: calc\(-1 \* var\(--bb-divider-inset\)\);[^}]*padding-inline: var\(--bb-divider-inset\);/);
+    assert.doesNotMatch(presetCss, /:has\(> \.bb-aiconfig-root\)/);
+    const dividerCss = readFileSync(new URL('../src/ui/atoms/Divider/Divider.css', import.meta.url), 'utf8');
+    assert.match(dividerCss, /border-top: 1px solid var\(--md-sys-color-outline-variant\);/);
+    assert.match(dividerCss, /margin-inline: calc\(-1 \* var\(--bb-divider-inset, 0px\)\);/);
+  });
+
+  it('removes folder item counts without removing tokens or group controls', () => {
+    const group = component.slice(component.indexOf('const renderGroupNode'), component.indexOf('const rootDropIndicator'));
+    assert.doesNotMatch(group, /enabledChildrenCount|node\.children\.length/);
+    assert.match(group, /formatCompactTokens\(node.tokens\)/);
+    assert.match(group, /handleToggleGroupEnabled/);
+    assert.match(group, /handleToggleCollapseGroup/);
+    assert.match(group, /handleUngroupFolder/);
+  });
+
+  it('reclaims idle action space while keeping keyboard, touch and raw token access', () => {
+    assert.match(css, /--bb-pm-copy-width: 0px;/);
+    assert.match(css, /--bb-pm-unlink-width: 0px;/);
+    assert.match(css, /:is\(:hover, :focus-within\)/);
+    assert.match(css, /@media \(hover: none\), \(pointer: coarse\)/);
+    assert.match(css, /--bb-pm-action-size: 32px;/);
+    assert.match(css, /\.bb-pm-cols:has\(\.bb-pm-tokens-raw\)\s*\{\s*--bb-pm-copy-width: 44px;/);
+    assert.match(css, /\.bb-pm-group-tag-chip\s*\{\s*display: block;[^}]*text-overflow: ellipsis;/);
+    for (const selector of ['.bb-pm-row', '.bb-pm-group-header']) {
+      const block = css.slice(css.indexOf(`\n${selector} {`)).split('}')[0];
+      assert.match(block, /min-height: var\(--bb-list-row-height, 42px\)/);
+    }
+  });
+});

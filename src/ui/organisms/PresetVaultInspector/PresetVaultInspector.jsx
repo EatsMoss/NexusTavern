@@ -5,6 +5,7 @@ import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { ViewTransitionStage } from '../../atoms/ViewTransitionStage/ViewTransitionStage.jsx';
 import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
+import { Divider } from '../../atoms/Divider/Divider.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { AvatarStack } from '../../molecules/AvatarStack/AvatarStack.jsx';
@@ -459,6 +460,7 @@ export function PresetVaultInspector({
             />
         </section>
 
+        <Divider fullBleed />
         <BookmarkRibbons
           variant="secondary"
           tabs={PRESET_SUB_TABS}

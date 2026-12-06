@@ -21,8 +21,7 @@
   justify-content: space-between;
   gap: 8px;
   min-height: 30px;
-  /* Exact 19px right offset matching root, Level 1, and Level 2 rows/headers */
-  padding: 0 19px 0 4px;
+  padding: 0 13px 0 4px;
   box-sizing: border-box;
 }
 
@@ -130,7 +129,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--bb-space-1, 4px);
   padding: 2px 0;
 }
 
@@ -138,10 +137,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--bb-space-1, 4px);
   min-height: var(--bb-list-row-height, 42px);
-  /* 1px border + 13px left = 14px grip column; 1px border + 18px right = 19px right column */
-  padding: 4px 18px 4px 13px;
+  padding: 4px 12px 4px 7px;
   border-radius: var(--bb-list-card-radius, 6px);
   border: 1px solid var(--bb-list-card-border, var(--bb-page-border));
   background: var(--bb-sheet-bg, var(--bb-page-card-bg));
@@ -247,7 +245,7 @@
 .bb-pm-main-col {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--bb-space-1, 4px);
   flex: 1 1 auto;
   min-width: 0;
   cursor: pointer;
@@ -466,14 +464,30 @@
   color: var(--bb-ink-muted);
 }
 
-/* Strict 4-column table grid shared across header, folders, nested folders, and prompts:
-   [1: Copy (28px)] [2: Unlink (28px)] [3: Tokens before switch (44px)] [4: Bare Switch (36px)] */
+/* Contextual action columns release title space while tokens and switches stay aligned. */
 .bb-pm-cols {
+  --bb-pm-action-size: 28px;
+  --bb-pm-copy-width: 0px;
+  --bb-pm-unlink-width: 0px;
   display: grid;
-  grid-template-columns: 28px 28px 44px 36px;
-  column-gap: 6px;
+  grid-template-columns: var(--bb-pm-copy-width) var(--bb-pm-unlink-width) 44px 36px;
+  column-gap: var(--bb-space-1, 4px);
   align-items: center;
   flex-shrink: 0;
+}
+
+.bb-pm-cols:has(.bb-pm-tokens-raw) {
+  --bb-pm-copy-width: 44px;
+}
+
+:is(.bb-pm-row, .bb-pm-group-header):is(:hover, :focus-within)
+  .bb-pm-cols:has(.bb-pm-act-btn:not(.is-danger)) {
+  --bb-pm-copy-width: var(--bb-pm-action-size);
+}
+
+:is(.bb-pm-row, .bb-pm-group-header):is(:hover, :focus-within)
+  .bb-pm-cols:has(.bb-pm-act-btn.is-danger) {
+  --bb-pm-unlink-width: var(--bb-pm-action-size);
 }
 
 .bb-pm-cols.bb-pm-cols--header {
@@ -583,6 +597,14 @@
 }
 
 @media (hover: none), (pointer: coarse) {
+  .bb-pm-cols:has(.bb-pm-act-btn:not(.is-danger)) {
+    --bb-pm-copy-width: var(--bb-pm-action-size);
+  }
+
+  .bb-pm-cols:has(.bb-pm-act-btn.is-danger) {
+    --bb-pm-unlink-width: var(--bb-pm-action-size);
+  }
+
   .bb-pm-act-btn {
     opacity: 0.9;
     pointer-events: auto;
@@ -698,10 +720,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--bb-space-1, 4px);
   min-height: var(--bb-list-row-height, 42px);
-  /* 1px group border + 13px left = 14px grip column; 1px group border + 18px right = 19px right column */
-  padding: 5px 18px 5px 13px;
+  padding: 5px 12px 5px 7px;
   border: none;
   border-bottom: 1px solid
     color-mix(
@@ -721,9 +742,8 @@
 }
 
 .bb-pm-group.is-level-2 > .bb-pm-group-header {
-  /* 1px L1 border + 5px L1 pad + 1px L2 border + 7px left = 14px grip column; + 12px right = 19px */
-  padding-left: 7px;
-  padding-right: 12px;
+  padding-left: 1px;
+  padding-right: 6px;
   border-bottom: 1px solid
     color-mix(
       in srgb,
@@ -810,12 +830,11 @@
 
 /* M3 Lowercase XML Tag Chip shown in place of folder title */
 .bb-pm-group-tag-chip {
-  display: inline-flex;
-  align-items: center;
+  display: block;
   max-width: 100%;
   min-width: 0;
   height: 24px;
-  padding: 0 9px;
+  padding: 0 6px;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
   border: none;
   background: color-mix(
@@ -828,7 +847,7 @@
   font-size: calc(12px * var(--bb-font-scale, 1));
   font-weight: 700;
   letter-spacing: 0.01em;
-  line-height: 1;
+  line-height: 24px;
   text-transform: lowercase;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -847,21 +866,21 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--bb-space-1, 4px);
   margin: 0;
-  padding: 6px 5px;
+  padding: 4px 5px;
 }
 
-/* 1px L1 border + 5px L1 pad + 1px row border + 7px left = 14px grip column; + 12px right = 19px */
+/* Keep first-level child controls aligned with the root rows. */
 .bb-pm-group-body .bb-pm-row {
-  padding-left: 7px;
-  padding-right: 12px;
-}
-
-/* 1px L1 border + 5px L1 pad + 1px L2 border + 5px L2 pad + 1px row border + 1px left = 14px grip column; + 6px right = 19px */
-.bb-pm-group.is-level-2 > .bb-pm-group-body .bb-pm-row {
   padding-left: 1px;
   padding-right: 6px;
+}
+
+/* Retain a small nesting indent without squeezing the title column. */
+.bb-pm-group.is-level-2 > .bb-pm-group-body .bb-pm-row {
+  padding-left: 1px;
+  padding-right: 0;
 }
 
 .bb-pm-group-body > .bb-pm-drop-indicator {
@@ -870,7 +889,7 @@
 }
 
 .bb-pm-group.is-level-2 > .bb-pm-group-body {
-  padding: 6px 5px;
+  padding: 4px 5px;
 }
 
 .bb-pm-group.is-level-2 > .bb-pm-group-body > .bb-pm-drop-indicator {
@@ -1365,8 +1384,19 @@
   }
 
   .bb-pm-cols {
-    grid-template-columns: 32px 32px 42px 36px;
+    --bb-pm-action-size: 32px;
+    --bb-pm-copy-width: 0px;
+    --bb-pm-unlink-width: 0px;
+    grid-template-columns: var(--bb-pm-copy-width) var(--bb-pm-unlink-width) 42px 36px;
     column-gap: 4px;
+  }
+
+  .bb-pm-cols:has(.bb-pm-act-btn:not(.is-danger)) {
+    --bb-pm-copy-width: var(--bb-pm-action-size);
+  }
+
+  .bb-pm-cols:has(.bb-pm-act-btn.is-danger) {
+    --bb-pm-unlink-width: var(--bb-pm-action-size);
   }
 
   .bb-pm-cols.bb-pm-cols--header {

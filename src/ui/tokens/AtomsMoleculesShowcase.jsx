@@ -5,6 +5,7 @@ import {
 } from '@core/customization/stageBackdropMath.js';
 import {
   Badge,
+  Divider,
   Icon,
   RuleBindingIndicators,
   TokenCountChip,
@@ -516,8 +517,9 @@ export function AtomsMoleculesShowcase() {
 
             <div>
               <div className="bb-caption-text" style={{ marginBottom: 6 }}>
-                FilterChipStrip (Full-Width M3 Chips + Trailing Split Toggle):
+                Divider &amp; FilterChipStrip (Full-Width M3 Chips + Trailing Split Toggle):
               </div>
+              <Divider />
               <FilterChipStrip
                 ariaLabel="Library category demo"
                 value={viewMode}

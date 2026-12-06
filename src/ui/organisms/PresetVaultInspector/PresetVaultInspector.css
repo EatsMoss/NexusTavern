@@ -10,6 +10,15 @@
   gap: 10px;
 }
 
+/* Extend only the scroll viewport into the tome gutter; content keeps its inset. */
+.bb-tome__body:has(.bb-aiconfig-root) {
+  --bb-divider-inset: 12px;
+  width: calc(100% + 2 * var(--bb-divider-inset));
+  margin-inline: calc(-1 * var(--bb-divider-inset));
+  padding-inline: var(--bb-divider-inset);
+  box-sizing: border-box;
+}
+
 .bb-preset-subtab-stage {
   display: flex;
   flex-direction: column;

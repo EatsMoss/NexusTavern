@@ -1,4 +1,5 @@
 export { Icon } from './atoms/Icon/Icon.jsx';
+export { Divider } from './atoms/Divider/Divider.jsx';
 export { TokenCountChip } from './molecules/TokenCountChip/TokenCountChip.jsx';
 export { buildPromptTree, computeTotalPromptTokens } from './organisms/PromptManager/promptGroupsModel.js';
 export { PrivacyMaskFilter } from './atoms/PrivacyMaskFilter/PrivacyMaskFilter.jsx';

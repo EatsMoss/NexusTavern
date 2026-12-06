@@ -2,11 +2,12 @@ import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Divider } from '../../atoms/Divider/Divider.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
 import { ModelIcon } from '../../atoms/ModelIcon/ModelIcon.jsx';
 import { Tooltip, HelpTooltip } from '../../atoms/Tooltip/Tooltip.jsx';
-import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
+import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { TokenCountChip } from '../../molecules/TokenCountChip/TokenCountChip.jsx';
@@ -1091,9 +1092,6 @@ export function PromptManager({
               )}
               {renderRoleIndicator(false, node.role)}
               {renderModelFilterBadge(node.modelBadgeMeta)}
-              <span className="bb-pm-badge">
-                {node.enabledChildrenCount}/{node.children.length}
-              </span>
             </div>
 
             <div
@@ -1190,6 +1188,7 @@ export function PromptManager({
 
   return (
     <div className={`bb-pm-root ${isOrderLocked ? 'is-order-locked' : ''}`.trim()}>
+      <Divider fullBleed />
       <div className="bb-pm-header">
         <div className="bb-pm-header-title-row">
           <Icon name="bookOpen" size={17} className="bb-pm-accent-icon" />
@@ -1251,11 +1250,12 @@ export function PromptManager({
         className="bb-pm-search"
       />
 
-      <FilterChipStrip
+      <BookmarkRibbons
+        variant="secondary"
         ariaLabel="Filter prompts"
-        value={filterMode}
+        activeId={filterMode}
         onChange={setFilterMode}
-        items={[
+        tabs={[
           { id: 'all', label: 'All' },
           { id: 'enabled', label: 'Enabled' },
           { id: 'depth', label: '@Depth' },
@@ -1443,7 +1443,7 @@ export function PromptManager({
           className="bb-pm-footer-btn"
           onClick={handleCreateNewPrompt}
         >
-          Add New
+          New
         </Button>
 
         <Button
@@ -1451,11 +1451,10 @@ export function PromptManager({
           size="md"
           icon="folderPlus"
           title="Create a new XML prompt group (<tag>...</tag>)"
+          aria-label="Create folder"
           className="bb-pm-footer-btn"
           onClick={handleCreateNewGroup}
-        >
-          Add Group
-        </Button>
+        />
       </div>
 
       {dragState?.active &&
