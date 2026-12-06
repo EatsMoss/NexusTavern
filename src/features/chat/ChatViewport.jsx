@@ -178,6 +178,8 @@ export function ChatViewport({
   onChangeConsoleOpen,
   webSearchEnabled = false,
   requestReasoningEnabled = true,
+  reasoningHidden = false,
+  reasoningEffort = 'auto',
   sendInlineMediaEnabled = true,
   streamingEnabled = true,
   upstreamNonStreaming = false,
@@ -2134,6 +2136,8 @@ export function ChatViewport({
         onToggleConsole={handleToggleConsole}
         webSearchEnabled={webSearchEnabled}
         requestReasoningEnabled={requestReasoningEnabled}
+        reasoningHidden={reasoningHidden}
+        reasoningEffort={reasoningEffort}
         sendInlineMediaEnabled={sendInlineMediaEnabled}
         streamingEnabled={streamingEnabled}
         upstreamNonStreaming={upstreamNonStreaming}

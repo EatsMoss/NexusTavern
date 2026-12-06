@@ -694,8 +694,8 @@ export function compileChatPrompt({
   let seenChatHistoryMarker = false;
 
   const pushEntry = (targetArr, msgObj) => {
-    const content = String(msgObj.content || '').trim();
-    if (!content) return;
+    const content = String(msgObj.content ?? '');
+    if (!content.trim()) return;
     targetArr.push({
       role: msgObj.role || 'system',
       ...(msgObj.name ? { name: msgObj.name } : {}),
@@ -708,15 +708,15 @@ export function compileChatPrompt({
   };
 
   const pushRelativeOrDepth = (p, bucket, { role, content, label, source }) => {
-    const trimmed = String(content || '').trim();
-    if (!trimmed) return;
+    const rawStr = String(content ?? '');
+    if (!rawStr.trim()) return;
     const resolvedRole = normalizePromptRole(role, 'system');
     if (Number(p.injection_position) === 1) {
       depthInjections.push({
         identifier: p.identifier,
         name: label || p.name || p.identifier,
         role: resolvedRole,
-        content: trimmed,
+        content: rawStr,
         injection_depth: Number(p.injection_depth ?? 4),
         injection_order: Number(p.injection_order ?? 100),
         source: source || 'promptManagerDepth',
@@ -725,7 +725,7 @@ export function compileChatPrompt({
     }
     pushEntry(bucket, {
       role: resolvedRole,
-      content: trimmed,
+      content: rawStr,
       label: label || p.name || p.identifier,
       source: source || p.identifier,
     });
@@ -1179,8 +1179,9 @@ export function compileChatPrompt({
         activeModelContext,
         activeModelContext.customFamilies,
       ).isMatch;
-  const prefill =
-    isPrefillEnabled && prefillMatchesModel ? resolveMacros(rawPrefill, macroCtx).trim() : '';
+  const resolvedPrefillRaw =
+    isPrefillEnabled && prefillMatchesModel ? resolveMacros(rawPrefill, macroCtx) : '';
+  const prefill = resolvedPrefillRaw.trim() ? resolvedPrefillRaw : '';
   if (prefill && !(continueMode && continuePrefill)) {
     compiledMessages.push({
       role: 'assistant',
@@ -1244,6 +1245,7 @@ export function compileChatPrompt({
         .trim()
         .toLowerCase(),
       show_thoughts: Boolean(oaiData.show_thoughts ?? true),
+      reasoning_hidden: Boolean(oaiData.reasoning_hidden ?? false),
       enable_web_search: Boolean(oaiData.enable_web_search ?? false),
       gemini_service_tier:
         String(oaiData.gemini_service_tier || 'standard').trim().toLowerCase() === 'flex'

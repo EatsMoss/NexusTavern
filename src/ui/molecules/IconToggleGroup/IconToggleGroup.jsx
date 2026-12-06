@@ -93,6 +93,7 @@ export function IconToggleGroup({
   storageKey = '',
   expandTooltip = 'Show generation options',
   collapseTooltip = 'Hide generation options',
+  trailingSlot = null,
   ariaLabel,
   className = '',
 }) {
@@ -175,6 +176,8 @@ export function IconToggleGroup({
             className={item.className || ''}
           />
         ))}
+
+      {isExpanded && trailingSlot}
     </div>
   );
 }

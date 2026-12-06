@@ -23,11 +23,21 @@ import {
   PersonaPicker,
   AttachmentTray,
   IconToggleGroup,
+  Dropdown,
   createAttachmentDraft,
   revokeAttachmentDraft,
 } from '@ui/index.js';
 
 const COMPOSER_DRAFT_STORAGE_KEY = 'nexustavern_composer_draft_v1';
+
+const COMPOSER_REASONING_EFFORT_OPTIONS = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'min', label: 'Min' },
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Med' },
+  { value: 'high', label: 'High' },
+  { value: 'max', label: 'Max' },
+];
 
 function getComposerPrefsSnapshot() {
   const ai = getCustomizationRuntimeSnapshot()?.chatAndAi;
@@ -68,6 +78,8 @@ export const ChatComposer = memo(
       onToggleConsole,
       webSearchEnabled = false,
       requestReasoningEnabled = true,
+      reasoningHidden = false,
+      reasoningEffort = 'auto',
       sendInlineMediaEnabled = true,
       streamingEnabled = true,
       upstreamNonStreaming = false,
@@ -724,16 +736,6 @@ export const ChatComposer = memo(
                         onPatchOpenaiData?.({ enable_web_search: next }),
                     },
                     {
-                      id: 'request-reasoning',
-                      icon: 'lightbulb',
-                      label: 'Request Reasoning',
-                      active: requestReasoningEnabled,
-                      disabled: presetTogglesDisabled,
-                      tooltip: `Request Reasoning: ${requestReasoningEnabled ? 'On' : 'Off'} — request model thinking blocks`,
-                      onToggle: (next) =>
-                        onPatchOpenaiData?.({ show_thoughts: next }),
-                    },
-                    {
                       id: 'inline-media',
                       icon: 'image',
                       label: 'Send Inline Media',
@@ -790,7 +792,77 @@ export const ChatComposer = memo(
                           use_makersuite_sysprompt: next,
                         }),
                     },
+                    {
+                      id: 'request-reasoning',
+                      icon: !requestReasoningEnabled ? 'lightbulbOff' : 'lightbulb',
+                      label: 'Reasoning Mode',
+                      active: requestReasoningEnabled && !reasoningHidden,
+                      tone: requestReasoningEnabled && reasoningHidden ? 'warning' : '',
+                      disabled: presetTogglesDisabled,
+                      tooltip: !requestReasoningEnabled
+                        ? 'Reasoning: Off (Disabled) — thinking disabled (click for On • Show Thoughts)'
+                        : reasoningHidden
+                          ? 'Reasoning: On (Hide Thoughts) — model thinks at selected effort, thoughts hidden (click for Off • Disable Thinking)'
+                          : 'Reasoning: On (Show Thoughts) — model thinks & thoughts are shown (click for On • Hide Thoughts)',
+                      onToggle: () => {
+                        if (requestReasoningEnabled && !reasoningHidden) {
+                          onPatchOpenaiData?.({
+                            show_thoughts: true,
+                            reasoning_hidden: true,
+                          });
+                        } else if (requestReasoningEnabled && reasoningHidden) {
+                          onPatchOpenaiData?.({
+                            show_thoughts: false,
+                            reasoning_hidden: false,
+                          });
+                        } else {
+                          onPatchOpenaiData?.({
+                            show_thoughts: true,
+                            reasoning_hidden: false,
+                          });
+                        }
+                      },
+                    },
                   ]}
+                  trailingSlot={
+                    <Tooltip
+                      content={
+                        requestReasoningEnabled
+                          ? `Reasoning Effort: ${reasoningEffort.toUpperCase()} (${
+                              reasoningHidden ? 'On • Hide Thoughts' : 'On • Show Thoughts'
+                            })`
+                          : 'Reasoning Effort (currently Off — select an effort to enable thinking)'
+                      }
+                    >
+                      <div
+                        className={`bb-composer-effort-picker ${
+                          !requestReasoningEnabled ? 'is-reasoning-off' : ''
+                        }`.trim()}
+                      >
+                        <Dropdown
+                          options={COMPOSER_REASONING_EFFORT_OPTIONS}
+                          value={
+                            COMPOSER_REASONING_EFFORT_OPTIONS.some(
+                              (o) => o.value === reasoningEffort,
+                            )
+                              ? reasoningEffort
+                              : 'auto'
+                          }
+                          searchable={false}
+                          allowStars={false}
+                          disabled={presetTogglesDisabled}
+                          className="bb-composer-effort-dropdown"
+                          onChange={(val) =>
+                            onPatchOpenaiData?.({
+                              reasoning_effort: val,
+                              openai_reasoning_effort: val,
+                              ...(!requestReasoningEnabled ? { show_thoughts: true } : {}),
+                            })
+                          }
+                        />
+                      </div>
+                    </Tooltip>
+                  }
                 />
               )}
             </div>

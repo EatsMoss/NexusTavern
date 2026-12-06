@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import {
   matchesPromptInjectionTrigger,
   resolveEffectiveOrderedPrompts,
@@ -17,6 +22,7 @@ import {
   buildOpenAiPayload,
   buildAnthropicPayload,
   buildGeminiPayload,
+  calculateGeminiThinkingConfig,
 } from '../server/services/llmProviderAdapters.js';
 import { resolveModelCapabilities } from '../server/services/modelCapabilities.js';
 
@@ -145,7 +151,7 @@ test('promptCompilationRules & personaDescription compilation', async (t) => {
   });
 
   await t.test('compiles active player personaDescription with inherited XML group role', () => {
-    const compiled = compileChatPrompt({
+    const input = {
       cardOverride: {
         name: 'TestHeroine',
         description: 'A knight of the silver order.',
@@ -192,15 +198,57 @@ test('promptCompilationRules & personaDescription compilation', async (t) => {
           },
         ],
       },
-    });
+    };
+    const rootDir = fileURLToPath(new URL('../', import.meta.url));
+    const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-prompt-persona-'));
+    try {
+      // Isolate filesystem-backed services without reading or changing user data.
+      fs.cpSync(path.join(rootDir, 'server'), path.join(workspace, 'server'), { recursive: true });
+      fs.cpSync(path.join(rootDir, 'src', 'core'), path.join(workspace, 'src', 'core'), {
+        recursive: true,
+      });
+      fs.writeFileSync(path.join(workspace, 'package.json'), '{"type":"module"}');
+      fs.symlinkSync(path.join(rootDir, 'node_modules'), path.join(workspace, 'node_modules'), 'junction');
 
-    const personaBlock = compiled.messages.find((m) => m.source === 'personaDescription');
-    const charBlock = compiled.messages.find((m) => m.source === 'charDescription');
-    assert.ok(personaBlock, 'Expected personaDescription block in compiled prompt');
-    assert.ok(personaBlock.content.length > 0);
-    assert.equal(personaBlock.role, 'user');
-    assert.ok(charBlock);
-    assert.equal(charBlock.role, 'user');
+      const output = execFileSync(process.execPath, ['--input-type=module', '-e', `
+        import assert from 'node:assert/strict';
+        import fs from 'node:fs';
+        import path from 'node:path';
+        import { compileChatPrompt } from './server/services/promptCompiler.js';
+        import { SETTINGS_FILE_PATH } from './server/services/cardStore.js';
+
+        const avatar = 'test-player.png';
+        const description = 'A cartographer searching for the lost silver city.';
+        const settings = {
+          user_avatar: avatar,
+          power_user: {
+            personas: { [avatar]: 'Test Player' },
+            persona_descriptions: { [avatar]: { description, role: 'system' } },
+          },
+        };
+        fs.mkdirSync(path.dirname(SETTINGS_FILE_PATH), { recursive: true });
+        fs.writeFileSync(SETTINGS_FILE_PATH, JSON.stringify(settings));
+        const input = ${JSON.stringify(input)};
+        const compiled = compileChatPrompt(input);
+        const personaBlock = compiled.messages.find(m => m.source === 'personaDescription');
+        const charBlock = compiled.messages.find(m => m.source === 'charDescription');
+        assert.ok(personaBlock, 'Expected personaDescription block in compiled prompt');
+        assert.equal(personaBlock.content, description);
+        assert.equal(personaBlock.role, 'user');
+        assert.ok(charBlock);
+        assert.equal(charBlock.role, 'user');
+
+        settings.power_user.persona_descriptions[avatar].description = '';
+        fs.writeFileSync(SETTINGS_FILE_PATH, JSON.stringify(settings));
+        const empty = compileChatPrompt(input);
+        assert.equal(empty.messages.some(m => m.source === 'personaDescription'), false);
+        assert.ok(empty.messages.some(m => m.source === 'charDescription'));
+        console.log('Isolated persona compilation checks passed');
+      `], { cwd: workspace, encoding: 'utf8', timeout: 30000 });
+      assert.match(output, /Isolated persona compilation checks passed/);
+    } finally {
+      fs.rmSync(workspace, { recursive: true, force: true });
+    }
   });
 
   await t.test('resolves native API system prompts per protocol without claude_use_sysprompt leaking to Gemini/OpenAI', () => {
@@ -303,9 +351,12 @@ test('promptCompilationRules & personaDescription compilation', async (t) => {
       false,
     );
     assert.equal(anthBody.system, 'System guide');
-    assert.equal(anthBody.messages[0].role, 'user');
+    assert.equal(anthBody.messages[0].role, 'assistant');
+    assert.equal(anthBody.messages[0].content, 'Example');
+    assert.equal(anthBody.messages[1].role, 'user');
+    assert.match(anthBody.messages[1].content, /\[Start\]/);
 
-    // Verify OpenAI native system role preserves `system` at index 0 even under strict alternation
+    // Verify OpenAI payload preserves compiled message roles 1:1 without hidden strictAlternation rewrites
     const claudeOaiCaps = resolveModelCapabilities({ modelId: 'claude-sonnet-4-5', protocol: 'openai' });
     const claudeOaiBody = buildOpenAiPayload(
       { protocol: 'openai', upstreamModelId: 'claude-sonnet-4-5' },
@@ -323,8 +374,10 @@ test('promptCompilationRules & personaDescription compilation', async (t) => {
     );
     assert.equal(claudeOaiBody.messages[0].role, 'system');
     assert.equal(claudeOaiBody.messages[0].content, 'System guide');
-    assert.equal(claudeOaiBody.messages[1].role, 'user');
+    assert.equal(claudeOaiBody.messages[1].role, 'system');
     assert.match(claudeOaiBody.messages[1].content, /\[Start\]/);
+    assert.equal(claudeOaiBody.messages[2].role, 'user');
+    assert.equal(claudeOaiBody.messages[2].content, 'Hello!');
   });
 
   await t.test('disables reasoning / thinking across OpenAI, OpenRouter, Anthropic & Gemini when show_thoughts is false', () => {
@@ -417,7 +470,63 @@ test('promptCompilationRules & personaDescription compilation', async (t) => {
     );
     assert.deepEqual(gemProBody.generationConfig.thinkingConfig, {
       includeThoughts: false,
-      thinkingBudget: 128,
+      thinkingBudget: 0,
     });
+
+    // 5. "On (Hide Thoughts)" mode (`show_thoughts: true, reasoning_hidden: true`):
+    // keeps active thinking budget/effort while setting `includeThoughts: false`
+    const gemHiddenBody = buildGeminiPayload(
+      { protocol: 'gemini', upstreamModelId: 'gemini-4-argon', supportsReasoning: true },
+      {
+        charName: 'Elowen',
+        messages: [{ role: 'user', content: 'Hi' }],
+        samplers: {
+          max_tokens: 4000,
+          temperature: 1,
+          reasoning_effort: 'high',
+          show_thoughts: true,
+          reasoning_hidden: true,
+        },
+      },
+      resolveModelCapabilities({ modelId: 'gemini-4-argon', protocol: 'gemini' }),
+      false,
+    );
+    assert.deepEqual(gemHiddenBody.generationConfig.thinkingConfig, {
+      includeThoughts: false,
+      thinkingLevel: 'HIGH',
+    });
+
+    // 6. Gemini 4 models map effort to thinkingLevel 1:1 without silent fallbacks and preserve trailing space on assistant prefill turns
+    assert.deepEqual(calculateGeminiThinkingConfig(30000, 'medium', 'gemini-4-argon', true, true), {
+      includeThoughts: true,
+      thinkingLevel: 'MEDIUM',
+    });
+    assert.deepEqual(calculateGeminiThinkingConfig(30000, 'auto', 'gemini-4-argon', false, false), {
+      includeThoughts: false,
+      thinkingLevel: 'MINIMAL',
+    });
+
+    const gemPrefillBody = buildGeminiPayload(
+      { protocol: 'gemini', upstreamModelId: 'gemini-4-argon', supportsReasoning: true },
+      {
+        charName: 'Elowen',
+        messages: [
+          { role: 'user', content: 'Привет' },
+          { role: 'assistant', content: 'Она ' },
+        ],
+        samplers: {
+          max_tokens: 4000,
+          temperature: 1,
+          reasoning_effort: 'medium',
+          show_thoughts: true,
+        },
+      },
+      resolveModelCapabilities({ modelId: 'gemini-4-argon', protocol: 'gemini' }),
+      false,
+    );
+    assert.equal(
+      gemPrefillBody.contents[gemPrefillBody.contents.length - 1].parts[0].text,
+      'Она ',
+    );
   });
 });

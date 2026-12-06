@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { prepareMessageHtml } from '../src/core/messages/messageMarkup.js';
 import {
   scopeCssStylesheet,
@@ -14,6 +15,7 @@ import {
   applyTextFormattingRules,
   stripNonHtmlXmlTags,
   hasHtmlMarkup,
+  decoratorStyles,
 } from '../src/core/messages/messageDecorator.js';
 
 describe('messageHtml & messageDecorator — CSS sandbox, sanitization & tag extraction', () => {
@@ -220,5 +222,20 @@ describe('messageHtml & messageDecorator — CSS sandbox, sanitization & tag ext
 
     const multilineSpeech = '"Line one of speech,\nline two of the same speech."';
     assert.equal(applyTextFormattingRules(multilineSpeech), multilineSpeech);
+  });
+
+  it('enforces word wrap on chat code blocks and inline code so tables and cards never overflow horizontally', () => {
+    const cssText = fs.readFileSync(
+      new URL('../src/ui/molecules/MessageDecorator/MessageDecorator.css', import.meta.url),
+      'utf8',
+    );
+    const runtimeCss = decoratorStyles();
+
+    for (const sheet of [cssText, runtimeCss]) {
+      assert.match(sheet, /\.bb-decorator-codeblock__pre[\s\S]*?white-space:\s*pre-wrap/);
+      assert.match(sheet, /\.bb-decorator-codeblock__pre[\s\S]*?overflow-wrap:\s*anywhere/);
+      assert.match(sheet, /\.bb-decorator-codeblock__pre[\s\S]*?word-break:\s*break-word/);
+      assert.match(sheet, /\.bb-decorator-inline-code[\s\S]*?white-space:\s*pre-wrap/);
+    }
   });
 });

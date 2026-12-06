@@ -604,6 +604,24 @@ export function decoratorStyles() {
   color: var(--bb-chat-code-text, inherit);
   font-family: var(--bb-font-mono, monospace);
   font-size: 0.9em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.bb-decorator-codeblock__pre,
+.bb-decorator-body pre {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.bb-decorator-codeblock__pre code,
+.bb-decorator-body pre code {
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
 }
 .bb-decorator-blockquote {
   margin: 2px 0;

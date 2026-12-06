@@ -29,6 +29,12 @@ const REASONING_EFFORT_OPTIONS = [
   { value: 'max', label: 'Maximum' },
 ];
 
+const REASONING_MODE_OPTIONS = [
+  { value: 'off', label: 'Off (Disabled)' },
+  { value: 'hide', label: 'On (Hide Thoughts)' },
+  { value: 'show', label: 'On (Show Thoughts)' },
+];
+
 const VERBOSITY_OPTIONS = [
   { value: 'auto', label: 'Auto' },
   { value: 'low', label: 'Low' },
@@ -367,25 +373,53 @@ export function PresetSamplersCard({
         )}
 
         {caps.samplers.reasoning_effort && (
-          <SettingsSubRow
-            title="Reasoning Effort"
-            description={getReasoningEffortHint(caps)}
-          >
-            <Dropdown
-              options={REASONING_EFFORT_OPTIONS}
-              value={activeReasoningEffort}
-              searchable={false}
-              allowStars={false}
-              onChange={(val) =>
-                patchOaiField?.({
-                  reasoning_effort: val,
-                  ...(oaiData.openai_reasoning_effort !== undefined
-                    ? { openai_reasoning_effort: val }
-                    : {}),
-                })
+          <>
+            <SettingsSubRow
+              title="Reasoning Mode"
+              description="Disable thinking completely, think with hidden thoughts, or show thoughts in chat"
+              control={
+                <ToggleGroup
+                  size="sm"
+                  options={REASONING_MODE_OPTIONS}
+                  value={
+                    oaiData.show_thoughts === false
+                      ? 'off'
+                      : oaiData.reasoning_hidden
+                        ? 'hide'
+                        : 'show'
+                  }
+                  onChange={(modeVal) => {
+                    if (modeVal === 'off') {
+                      patchOaiField?.({ show_thoughts: false, reasoning_hidden: false });
+                    } else if (modeVal === 'hide') {
+                      patchOaiField?.({ show_thoughts: true, reasoning_hidden: true });
+                    } else {
+                      patchOaiField?.({ show_thoughts: true, reasoning_hidden: false });
+                    }
+                  }}
+                />
               }
             />
-          </SettingsSubRow>
+            <SettingsSubRow
+              title="Reasoning Effort"
+              description={getReasoningEffortHint(caps)}
+            >
+              <Dropdown
+                options={REASONING_EFFORT_OPTIONS}
+                value={activeReasoningEffort}
+                searchable={false}
+                allowStars={false}
+                onChange={(val) =>
+                  patchOaiField?.({
+                    reasoning_effort: val,
+                    ...(oaiData.openai_reasoning_effort !== undefined
+                      ? { openai_reasoning_effort: val }
+                      : {}),
+                  })
+                }
+              />
+            </SettingsSubRow>
+          </>
         )}
 
         {caps.samplers.verbosity && (

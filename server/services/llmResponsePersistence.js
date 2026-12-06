@@ -107,9 +107,11 @@ export async function finalizeAndPersistStreamResponse({
     compiledSamplers = null,
   } = attemptResult;
 
+  const showThoughts =
+    compiled?.samplers?.show_thoughts !== false && !compiled?.samplers?.reasoning_hidden;
   const rawCleanText =
     normalizedMode === 'continue' ? generatedText : generatedText.replace(/^\s*\r?\n/, '');
-  const rawCleanReasoning = generatedReasoning.trim();
+  const rawCleanReasoning = showThoughts ? generatedReasoning.trim() : '';
 
   const activeRegexScripts = resolveActiveRegexScriptsServer({
     cardAvatar: characterAvatar,

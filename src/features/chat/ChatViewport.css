@@ -386,6 +386,33 @@
   margin-right: 4px;
 }
 
+.bb-composer-effort-picker {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 1px;
+  transition: opacity 140ms ease;
+}
+
+.bb-composer-effort-picker.is-reasoning-off {
+  opacity: 0.52;
+}
+
+.bb-composer-effort-dropdown.bb-dropdown-wrap {
+  width: auto;
+}
+
+.bb-composer-effort-dropdown .bb-custom-select-trigger {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 7px 0 8px;
+  gap: 4px;
+  border-radius: 999px;
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 70%, transparent);
+  border-color: var(--bb-control-border-hairline, var(--bb-page-border-subtle));
+}
+
 .bb-chat-viewport.is-console-open > .bb-chat-viewport__composer {
   margin-bottom: 6px;
 }

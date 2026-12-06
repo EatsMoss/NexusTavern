@@ -199,7 +199,8 @@ async function executeSingleTargetAttempt({
       ? `${compiled.assistantPrefill}`
       : '';
 
-  const showThoughts = compiled.samplers.show_thoughts !== false;
+  const showThoughts =
+    compiled.samplers.show_thoughts !== false && !compiled.samplers.reasoning_hidden;
   const refusalStreamHoldActive =
     Boolean(refusalConfig.enabled) &&
     refusalConfig.bannedPhrases.length > 0 &&

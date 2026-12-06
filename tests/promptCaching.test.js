@@ -206,7 +206,7 @@ test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injec
     assert.equal(legacyCaps.samplers.service_tier, false);
   });
 
-  await t.test('appends neutral "[Continue the roleplay naturally.]" trailing assistant guard when required', () => {
+  await t.test('preserves trailing assistant/model messages without injecting synthetic user guards', () => {
     const compiledTrailingAi = {
       charName: 'Elowen',
       messages: [
@@ -233,8 +233,8 @@ test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injec
       oaiCaps,
       false,
     );
-    assert.equal(oaiBody.messages.at(-1).role, 'user');
-    assert.equal(oaiBody.messages.at(-1).content, '[Continue the roleplay naturally.]');
+    assert.equal(oaiBody.messages.at(-1).role, 'assistant');
+    assert.equal(oaiBody.messages.at(-1).content, 'Greeting from AI.');
 
     const claudeCaps = resolveModelCapabilities({ modelId: 'claude-sonnet-4-5', protocol: 'anthropic' });
     const claudeBody = buildAnthropicPayload(
@@ -243,8 +243,8 @@ test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injec
       claudeCaps,
       false,
     );
-    assert.equal(claudeBody.messages.at(-1).role, 'user');
-    assert.equal(claudeBody.messages.at(-1).content, '[Continue the roleplay naturally.]');
+    assert.equal(claudeBody.messages.at(-1).role, 'assistant');
+    assert.equal(claudeBody.messages.at(-1).content, 'Greeting from AI.');
 
     const geminiCaps = resolveModelCapabilities({ modelId: 'gemini-2.5-pro', protocol: 'gemini' });
     const geminiBody = buildGeminiPayload(
@@ -253,8 +253,8 @@ test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injec
       geminiCaps,
       false,
     );
-    assert.equal(geminiBody.contents.at(-1).role, 'user');
-    assert.equal(geminiBody.contents.at(-1).parts[0].text, '[Continue the roleplay naturally.]');
+    assert.equal(geminiBody.contents.at(-1).role, 'model');
+    assert.equal(geminiBody.contents.at(-1).parts[0].text, 'Greeting from AI.');
   });
 
   await t.test('extracts exact prompt cache hit & write telemetry across Anthropic, OpenRouter/OpenAI/DeepSeek, and Gemini', () => {

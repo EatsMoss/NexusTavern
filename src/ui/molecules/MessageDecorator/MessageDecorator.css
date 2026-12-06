@@ -425,6 +425,9 @@
   font-family: var(--bb-font-mono);
   font-size: 0.9em;
   color: var(--bb-chat-code-text, var(--md-sys-color-tertiary));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Blockquote (> ...) */
@@ -451,11 +454,19 @@
 /* Fenced Code Block (```lang ... ```) */
 .bb-decorator-codeblock,
 .bb-decorator-body pre {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border-radius: var(--md-sys-shape-corner-xs, 6px);
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   background: var(--bb-chat-codeblock-bg, var(--md-sys-color-surface-container-lowest));
   color: var(--bb-chat-codeblock-text, var(--md-sys-color-on-surface));
   overflow: hidden;
+}
+
+.bb-decorator-codeblock > .bb-decorator-codeblock__pre {
+  border: none;
+  border-radius: 0;
 }
 
 .bb-decorator-codeblock__bar {
@@ -485,14 +496,25 @@
   background: color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent);
 }
 
-.bb-decorator-codeblock__pre {
+.bb-decorator-codeblock__pre,
+.bb-decorator-body pre {
   margin: 0;
   padding: 10px 12px;
   overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   font-family: var(--bb-font-mono);
   font-size: calc(12px * var(--bb-font-scale, 1));
   line-height: 1.5;
   color: var(--bb-chat-codeblock-text, var(--md-sys-color-on-surface));
+}
+
+.bb-decorator-codeblock__pre code,
+.bb-decorator-body pre code {
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
 }
 
 /* ==========================================================================
