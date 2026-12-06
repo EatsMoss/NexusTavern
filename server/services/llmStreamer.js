@@ -10,6 +10,8 @@ import {
 } from './chatStore.js';
 import { resolveModelCapabilities } from './modelCapabilities.js';
 import { readRefusalCatcherConfig } from './refusalStore.js';
+import { resolveActiveRegexScriptsServer } from './regexStore.js';
+import { inspectRefusalTextAfterRegex } from '../../src/core/refusal/refusalTextPipeline.js';
 import { estimateTokens } from './macroResolver.js';
 import {
   recordConsoleLog,
@@ -20,9 +22,7 @@ import {
   extractWireSamplersForLog,
 } from './consoleLogger.js';
 import {
-  detectRefusalInHead,
   detectRefusalInReasoningHeadings,
-  startsWithRpMarker,
   formatRefusalErrorMessage,
   formatReasoningRefusalErrorMessage,
   formatFilterRefusalErrorMessage,
@@ -51,6 +51,7 @@ async function executeSingleTargetAttempt({
   resolvedIdx,
   baseContinueText,
   refusalConfig,
+  refusalRegexScripts,
   signal,
   onEvent,
 }) {
@@ -404,6 +405,13 @@ async function executeSingleTargetAttempt({
   let bufferedStreamDelta = refusalStreamHoldActive ? prefillPrefix : '';
   let gateTimer = null;
 
+  const inspectResponseText = () => inspectRefusalTextAfterRegex(
+    modelGeneratedText,
+    refusalConfig,
+    refusalRegexScripts,
+    { charName: compiled.charName, userName: compiled.userName },
+  );
+
   const clearGateTimer = () => {
     if (gateTimer !== null) {
       clearTimeout(gateTimer);
@@ -433,7 +441,7 @@ async function executeSingleTargetAttempt({
   const releaseRefusalGateIfSafe = () => {
     clearGateTimer();
     if (gateReleased || caughtRefusal) return;
-    const match = detectRefusalInHead(modelGeneratedText, refusalConfig);
+    const { match } = inspectResponseText();
     if (match) {
       triggerRefusalAbort(match);
       return;
@@ -535,16 +543,9 @@ async function executeSingleTargetAttempt({
     modelGeneratedText += tDelta;
     generatedText += effectiveDelta;
 
-    if (!rpBypassConfirmed && startsWithRpMarker(modelGeneratedText)) {
-      rpBypassConfirmed = true;
-    }
-
-    if (
-      !rpBypassConfirmed &&
-      refusalConfig.enabled &&
-      modelGeneratedText.length <= refusalConfig.headWindowChars + 120
-    ) {
-      const match = detectRefusalInHead(modelGeneratedText, refusalConfig);
+    if (refusalConfig.enabled) {
+      const { match, rpBypass } = inspectResponseText();
+      rpBypassConfirmed = rpBypass;
       if (match) {
         triggerRefusalAbort(match);
         return;
@@ -646,8 +647,8 @@ async function executeSingleTargetAttempt({
     });
   }
 
-  if (!caughtRefusal && !stoppedByUser && !rpBypassConfirmed && refusalConfig.enabled) {
-    caughtRefusal = detectRefusalInHead(modelGeneratedText, refusalConfig);
+  if (!caughtRefusal && !stoppedByUser && refusalConfig.enabled) {
+    caughtRefusal = inspectResponseText().match;
   }
 
   if (caughtRefusal) {
@@ -777,6 +778,13 @@ export async function streamChatGeneration({
   });
 
   const refusalConfig = readRefusalCatcherConfig();
+  const refusalRegexScripts = refusalConfig.enabled
+    ? resolveActiveRegexScriptsServer({
+        cardAvatar: characterAvatar,
+        card: cardOverride,
+        presetName: compiled.presetName,
+      })
+    : [];
   let activeTarget = primaryTarget;
   let fallbackInfo = null;
   let attemptResult;
@@ -789,6 +797,7 @@ export async function streamChatGeneration({
       resolvedIdx,
       baseContinueText,
       refusalConfig,
+      refusalRegexScripts,
       signal,
       onEvent,
     });
@@ -887,6 +896,13 @@ export async function streamChatGeneration({
         resolvedIdx,
         baseContinueText,
         refusalConfig,
+        refusalRegexScripts: refusalConfig.enabled
+          ? resolveActiveRegexScriptsServer({
+              cardAvatar: characterAvatar,
+              card: cardOverride,
+              presetName: fallbackCompiled.presetName,
+            })
+          : [],
         signal,
         onEvent,
       });
