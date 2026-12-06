@@ -2384,12 +2384,6 @@ export async function createPersona({
     if (isPngBuffer(buf)) {
       await ensureThumbnailFile('persona', avatar);
     }
-  } else {
-    const defaultAvatarPath = path.join(USER_AVATARS_DIR, 'user-default.png');
-    if (fs.existsSync(defaultAvatarPath)) {
-      fs.copyFileSync(defaultAvatarPath, fullPath);
-      await ensureThumbnailFile('persona', avatar);
-    }
   }
 
   const res = await savePersona(avatar, {

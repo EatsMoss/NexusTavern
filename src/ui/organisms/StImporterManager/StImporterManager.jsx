@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { DirectoryPicker } from '../DirectoryPicker/DirectoryPicker.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
@@ -131,6 +132,8 @@ function buildCategorySubtitle(catId, counts, defaultHint) {
 export function StImporterManager({
   isLocalHost = true,
   canBrowseNative = true,
+  canBrowseDirectory = false,
+  loadDirectory,
   rootPath = '',
   onChangeRootPath,
   onBrowseDirectory,
@@ -164,6 +167,7 @@ export function StImporterManager({
   backLabel = 'Back to Plugins',
   className = '',
 }) {
+  const [directoryPickerOpen, setDirectoryPickerOpen] = useState(false);
   const isRunning = Boolean(job?.running);
   const busy = scanning || isRunning;
 
@@ -308,7 +312,7 @@ export function StImporterManager({
                     />
                   </div>
 
-                    {canBrowseNative && (
+                    {(canBrowseNative || canBrowseDirectory) && (
                       <Button
                         variant={browsing ? 'b4' : 'b2'}
                         size="sm"
@@ -317,9 +321,11 @@ export function StImporterManager({
                         title={
                           browsing
                             ? 'Cancel folder picker (or check your taskbar if dialog opened in background)'
-                            : 'Browse folder on this PC'
+                            : 'Browse folders on this device'
                         }
-                        onClick={() => onBrowseDirectory?.()}
+                        onClick={() => canBrowseNative
+                          ? onBrowseDirectory?.()
+                          : setDirectoryPickerOpen(true)}
                       >
                         {browsing ? 'Cancel' : 'Browse'}
                       </Button>
@@ -566,6 +572,17 @@ export function StImporterManager({
             </>
           )}
         </div>
+      <DirectoryPicker
+        open={directoryPickerOpen && isLocalHost && !busy}
+        initialPath={rootPath}
+        loadDirectory={loadDirectory}
+        onClose={() => setDirectoryPickerOpen(false)}
+        onSelect={(nextPath) => {
+          setDirectoryPickerOpen(false);
+          onChangeRootPath?.(nextPath);
+          onScanDirectory?.(nextPath, selectedProfile);
+        }}
+      />
     </section>
   );
 }

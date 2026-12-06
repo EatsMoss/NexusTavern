@@ -82,6 +82,17 @@ const INITIAL_CARDS = [
   { id: 'c8', name: 'Cassian', initials: 'CS', pinned: false, folderId: null, badge: 'v2', tags: ['modern'] },
 ];
 
+async function loadDemoDirectory(targetPath = '') {
+  const currentPath = targetPath.startsWith('/home') ? targetPath : '/home';
+  return {
+    path: currentPath,
+    parentPath: currentPath === '/home' ? null : '/home',
+    directories: currentPath === '/home'
+      ? [{ name: 'SillyTavern', path: '/home/SillyTavern' }]
+      : [],
+  };
+}
+
 export function OrganismsShowcase() {
   const [selectedModel, setSelectedModel] = useState('claude-3-7-sonnet');
   const [starredModels, setStarredModels] = useState(['claude-3-7-sonnet', 'gemini-2.5-pro']);
@@ -413,6 +424,9 @@ export function OrganismsShowcase() {
           />
 
           <StImporterManager
+            canBrowseNative={false}
+            canBrowseDirectory
+            loadDirectory={loadDemoDirectory}
             rootPath={demoStRootPath}
             onChangeRootPath={setDemoStRootPath}
             categories={demoStCategories}

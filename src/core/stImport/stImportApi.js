@@ -4,6 +4,13 @@ export async function fetchStImporterState() {
   return apiFetchJson('/api/st-import/state');
 }
 
+export async function listStDirectories(path = '', { signal } = {}) {
+  const res = await apiFetchJson('/api/st-import/directories', {
+    method: 'POST', body: { path }, signal,
+  });
+  return res.directory;
+}
+
 export async function clearStImporterState() {
   return apiFetchJson('/api/st-import/state', {
     method: 'DELETE',

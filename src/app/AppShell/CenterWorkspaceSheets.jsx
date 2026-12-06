@@ -490,6 +490,14 @@ export function CenterWorkspaceSheets({
       onChangeConsoleOpen={onChangeConsoleOpen}
       webSearchEnabled={Boolean(presets.activeOpenaiDoc?.data?.enable_web_search ?? false)}
       requestReasoningEnabled={Boolean(presets.activeOpenaiDoc?.data?.show_thoughts ?? true)}
+      reasoningHidden={Boolean(presets.activeOpenaiDoc?.data?.reasoning_hidden ?? false)}
+      reasoningEffort={String(
+        presets.activeOpenaiDoc?.data?.reasoning_effort ??
+          presets.activeOpenaiDoc?.data?.openai_reasoning_effort ??
+          'auto',
+      )
+        .trim()
+        .toLowerCase()}
       sendInlineMediaEnabled={Boolean(
         presets.activeOpenaiDoc?.data?.media_inlining ??
           presets.activeOpenaiDoc?.data?.image_inlining ??

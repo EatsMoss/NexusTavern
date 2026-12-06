@@ -3,6 +3,7 @@ import {
   fetchStImporterState,
   clearStImporterState,
   browseStDirectory,
+  listStDirectories,
   scanStDirectoryApi,
   startStImportApi,
   fetchStImportJobApi,
@@ -20,8 +21,9 @@ const DEFAULT_CATEGORIES = {
 };
 
 export function useStImporter({ enabled = true, onImportCompleted, onNotify } = {}) {
-  const [isLocalHost, setIsLocalHost] = useState(true);
-  const [canBrowseNative, setCanBrowseNative] = useState(true);
+  const [isLocalHost, setIsLocalHost] = useState(false);
+  const [canBrowseNative, setCanBrowseNative] = useState(false);
+  const [canBrowseDirectory, setCanBrowseDirectory] = useState(false);
   const [rootPath, setRootPath] = useState('');
   const [selectedProfile, setSelectedProfile] = useState('default-user');
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
@@ -96,6 +98,7 @@ export function useStImporter({ enabled = true, onImportCompleted, onNotify } = 
         if (cancelled || !res?.ok) return;
         setIsLocalHost(Boolean(res.isLocalHost));
         setCanBrowseNative(Boolean(res.canBrowseNative));
+        setCanBrowseDirectory(Boolean(res.canBrowseDirectory));
 
         if (res.persisted) {
           if (res.persisted.lastRootPath) setRootPath(res.persisted.lastRootPath);
@@ -295,6 +298,8 @@ export function useStImporter({ enabled = true, onImportCompleted, onNotify } = 
   return {
     isLocalHost,
     canBrowseNative,
+    canBrowseDirectory,
+    loadDirectory: listStDirectories,
     rootPath,
     selectedProfile,
     categories,

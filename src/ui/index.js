@@ -155,6 +155,7 @@ export {
 export { MarkdownEditor } from './organisms/MarkdownEditor/MarkdownEditor.jsx';
 export { PinnedLayout } from './organisms/PinnedLayout/PinnedLayout.jsx';
 export { Modal } from './organisms/Modal/Modal.jsx';
+export { DirectoryPicker } from './organisms/DirectoryPicker/DirectoryPicker.jsx';
 export { ImageCropModal } from './organisms/ImageCropModal/ImageCropModal.jsx';
 export { useImageCropQueue } from './organisms/ImageCropModal/useImageCropQueue.js';
 export { BackdropFramingModal } from './organisms/BackdropFramingModal/BackdropFramingModal.jsx';

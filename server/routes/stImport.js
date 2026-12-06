@@ -10,6 +10,7 @@ import {
   cancelStImportJob,
 } from '../services/stImporter.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
+import { canUseNativeDirectoryDialog, listLocalDirectories } from '../services/directoryBrowser.js';
 
 export const stImportRouter = Router();
 
@@ -34,6 +35,7 @@ stImportRouter.get('/state', (req, res) => {
       ok: true,
       isLocalHost: false,
       canBrowseNative: false,
+      canBrowseDirectory: false,
       persisted: null,
       job: null,
     });
@@ -43,10 +45,21 @@ stImportRouter.get('/state', (req, res) => {
   return res.json({
     ok: true,
     isLocalHost: true,
-    canBrowseNative: true,
+    canBrowseNative: canUseNativeDirectoryDialog(),
+    canBrowseDirectory: true,
     persisted,
     job: getStImportJobSnapshot(),
   });
+});
+
+/** Local-only folder browsing for environments without a native desktop dialog. */
+stImportRouter.post('/directories', ensureHostOnly, async (req, res) => {
+  try {
+    const directory = await listLocalDirectories(req.body?.path ?? '');
+    res.json({ ok: true, directory });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
 });
 
 /**
