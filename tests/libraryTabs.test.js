@@ -27,7 +27,7 @@ describe('library secondary tabs', () => {
     assert.match(component, /\{showCount &&/);
     assert.match(component, /tab\.dataAttrs/);
     assert.match(component, /tab\.highlighted/);
-    assert.match(component, /aria-label=\{ariaLabel\}/);
+    assert.match(component, /'aria-label': ariaLabel/);
     assert.match(css, /\.bb-m3-tabs--secondary \.bb-m3-tab--with-icon\s*\{\s*flex-direction: row;/);
     assert.match(css, /font-variant-numeric: tabular-nums/);
   });

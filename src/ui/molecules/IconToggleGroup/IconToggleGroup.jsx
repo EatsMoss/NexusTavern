@@ -26,6 +26,7 @@ export function IconToggleButton({
   variant = 'tonal', // 'standard' (borderless unselected -> tonal selected) | 'ghost' | 'tonal'
   size = 'sm', // 'sm' | 'md' | 'lg'
   disabled = false,
+  busy = false,
   label = '',
   tooltip,
   disabledReason = '',
@@ -48,6 +49,7 @@ export function IconToggleButton({
     <button
       type="button"
       disabled={disabled}
+      aria-busy={busy || undefined}
       aria-pressed={Boolean(active)}
       aria-label={label || (typeof resolvedTooltip === 'string' ? resolvedTooltip : undefined)}
       className={[
@@ -64,7 +66,7 @@ export function IconToggleButton({
         .filter(Boolean)
         .join(' ')}
       onClick={() => {
-        if (!disabled) onToggle?.(!active);
+        if (!disabled && !busy) onToggle?.(!active);
       }}
       {...rest}
     >

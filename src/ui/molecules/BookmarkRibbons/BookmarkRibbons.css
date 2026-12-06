@@ -136,6 +136,43 @@
 }
 
 /* Secondary M3 Sheet / Panel Sub-Tabs (Selected Character & Completion Presets) */
+.bb-m3-tabs.bb-m3-tabs--scrollable {
+  align-items: stretch;
+  gap: 0;
+}
+
+.bb-m3-tabs--scrollable .bb-m3-tab,
+.bb-m3-tabs--scrollable .bb-m3-tab-with-action {
+  flex: 0 0 auto;
+}
+
+.bb-m3-tabs.bb-m3-tabs--scrollable .bb-m3-tab {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.bb-m3-tab-with-action {
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 0;
+  min-width: 0;
+  border-right: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
+}
+
+.bb-m3-tab-with-action:last-child {
+  border-right: none;
+}
+
+.bb-m3-tab-with-action .bb-m3-tab {
+  border-right: none;
+}
+
+.bb-m3-tab__action {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+}
+
 .bb-m3-tab__content {
   position: relative;
   display: inline-flex;

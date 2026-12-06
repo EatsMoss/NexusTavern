@@ -5,6 +5,7 @@ import {
 } from '@core/customization/stageBackdropMath.js';
 import {
   Badge,
+  Icon,
   RuleBindingIndicators,
   TokenCountChip,
   Button,
@@ -421,11 +422,12 @@ export function AtomsMoleculesShowcase() {
           <BookmarkRibbons
             variant="secondary"
             ariaLabel="Library tabs demo"
+            scrollable
             tabs={[
               { id: 'characters', label: 'All', icon: 'gridView', count: 128 },
               { id: 'pinned', label: 'Starred', icon: 'star', count: 12, highlighted: true },
               { id: 'groups', label: 'Groups', icon: 'users', count: 4 },
-              { id: 'tags', label: 'Tags', icon: 'tags', count: 8 },
+              { id: 'tags', label: 'Tags', icon: 'tags', count: 8, trailingAction: <Button variant="b2" size="sm" icon="close" title="Remove demo filter" onClick={() => setViewMode('characters')} /> },
             ]}
             activeId={viewMode}
             onChange={setViewMode}
@@ -478,6 +480,14 @@ export function AtomsMoleculesShowcase() {
                 <Button variant="b2" icon="sliders" active title="Active Filter" />
                 <Button variant="b2" icon="expand" title="Expand Panel" />
                 <Button variant="b2" icon="refresh" title="Reset" />
+                <IconToggleButton
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon name="keyRotation" size={16} />}
+                  active={favPinned}
+                  label="Auto Switch Keys"
+                  onToggle={setFavPinned}
+                />
                 <Button variant="b2" size="lg" borderless icon="send" title="Large Borderless Send Icon (38x38)" />
                 <Button variant="b4" icon="trash">
                   Delete Card

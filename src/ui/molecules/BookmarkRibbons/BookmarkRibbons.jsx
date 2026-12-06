@@ -2,6 +2,7 @@ import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
+import { ChipScrollStrip } from '@ui/molecules/ChipScrollStrip/ChipScrollStrip.jsx';
 import './BookmarkRibbons.css';
 
 /**
@@ -20,18 +21,24 @@ export function BookmarkRibbons({
   activeId,
   onChange,
   variant = 'primary',
+  scrollable = false,
   ariaLabel,
   className = '',
 }) {
   const variantClass = variant === 'secondary' ? 'bb-m3-tabs--secondary' : '';
+  const Container = scrollable ? ChipScrollStrip : 'nav';
+  const tabsClassName = `bb-m3-tabs ${variantClass} ${scrollable ? 'bb-m3-tabs--scrollable' : ''} ${className}`.trim();
+  const containerProps = scrollable
+    ? { trackClassName: tabsClassName, role: 'tablist', ariaLabel, fadeBg: 'var(--bb-sheet-bg, var(--md-sys-color-surface-container))' }
+    : { className: tabsClassName, role: 'tablist', 'aria-label': ariaLabel };
   return (
-    <nav className={`bb-m3-tabs ${variantClass} ${className}`.trim()} role="tablist" aria-label={ariaLabel}>
+    <Container {...containerProps}>
       {tabs.map((tab) => {
         const isActive = tab.id === activeId;
         const isDisabled = Boolean(tab.disabled);
         const showCount = typeof tab.count === 'number' && tab.count > 0;
         const tipContent = isDisabled ? tab.disabledReason : tab.title;
-        return (
+        const tabButton = (
           <Tooltip key={tab.id} content={tipContent}>
             <button
               type="button"
@@ -53,7 +60,7 @@ export function BookmarkRibbons({
                     <Icon name={tab.icon} size={variant === 'secondary' ? 16 : 18} />
                   </span>
                 )}
-                <span className="bb-m3-tab__title">{tab.label}</span>
+                {tab.label && <span className="bb-m3-tab__title">{tab.label}</span>}
                 {showCount && (
                   <Badge variant="neutral" size="sm" mono className="bb-m3-tab__count">
                     {tab.count}
@@ -63,8 +70,14 @@ export function BookmarkRibbons({
             </button>
           </Tooltip>
         );
+        return tab.trailingAction ? (
+          <div key={tab.id} className="bb-m3-tab-with-action">
+            {tabButton}
+            <div className="bb-m3-tab__action">{tab.trailingAction}</div>
+          </div>
+        ) : tabButton;
       })}
-    </nav>
+    </Container>
   );
 }
 

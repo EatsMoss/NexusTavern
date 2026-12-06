@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
-import { Switch } from '@ui/atoms/Switch/Switch.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { Input, SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
-import { ChipScrollStrip } from '@ui/molecules/ChipScrollStrip/ChipScrollStrip.jsx';
+import { BookmarkRibbons } from '@ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx';
+import { IconToggleButton } from '@ui/molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
 import { Modal } from '@ui/organisms/Modal/Modal.jsx';
 import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
@@ -687,6 +687,54 @@ export function ConnectionModelPicker({
     }
   };
 
+  const modelFilterTabs = [
+    { id: 'all', label: `All (${(activeConn?.models || []).length})` },
+    { id: 'starred', label: 'Starred', icon: 'starFilled' },
+    ...(isRpProxyConn
+      ? availableRoutes.map((route) => ({
+        id: route.chipKey,
+        label: route.label,
+        title: `${route.suffix} (${route.count})`,
+        trailingAction: route.isCustom && familyFilter === route.chipKey ? (
+          <Button variant="b2" size="sm" icon="close" iconSize={16}
+            title={`Remove ${route.label} endpoint`}
+            onClick={() => {
+              setFamilyFilter('all');
+              if (onUpdateConnection) {
+                runConnAction(activeConn.id, () => onUpdateConnection(activeConn.id, { removeCustomRoute: route.id }));
+              } else {
+                setLocalRoutesByConn((previous) => ({
+                  ...previous,
+                  [activeConn.id]: (previous[activeConn.id] || []).filter((item) => item.id !== route.id),
+                }));
+              }
+            }} />
+        ) : null,
+      }))
+      : [
+        ...availableFamilies.map((family) => ({ id: family, label: FAMILY_LABELS[family] })),
+        ...mergedCustomFamilies.map((family) => ({
+          id: family.id,
+          label: family.label,
+          title: `Filter by "${family.match}"`,
+          trailingAction: familyFilter === family.id ? (
+            <Button variant="b2" size="sm" icon="close" iconSize={16}
+              title={`Remove ${family.label} filter`}
+              onClick={() => {
+                setFamilyFilter('all');
+                if (onDeleteCustomFamily) onDeleteCustomFamily(family.id);
+                else setLocalFamilies((previous) => previous.filter((item) => item.id !== family.id));
+              }} />
+          ) : null,
+        })),
+      ]),
+    {
+      id: 'add-filter',
+      icon: 'plus',
+      title: isRpProxyConn ? 'Add custom proxy endpoint (e.g. gcp/gemini)' : 'Add new company / model family',
+    },
+  ];
+
   if (connections.length === 0) {
     if (hideTrigger) return null;
     return (
@@ -864,6 +912,29 @@ export function ConnectionModelPicker({
                         Models
                       </Button>
                     )}
+                    {onUpdateSettings && (
+                      <IconToggleButton
+                        variant="ghost"
+                        size="sm"
+                        icon={<Icon name="keyRotation" size={16} />}
+                        label="Auto Switch Keys"
+                        tooltip={`Auto Switch Keys: ${(pendingAutoSwitchKeys ?? autoSwitchKeys) ? 'On' : 'Off'} · Use backup keys on errors for all connections`}
+                        active={pendingAutoSwitchKeys ?? autoSwitchKeys}
+                        busy={savingSettings}
+                        onToggle={async (checked) => {
+                          setPendingAutoSwitchKeys(checked);
+                          setSavingSettings(true);
+                          try {
+                            await onUpdateSettings({ autoSwitchKeys: checked });
+                          } catch (err) {
+                            setFeedback({ type: 'error', text: err.message || 'Could not update key switching' });
+                          } finally {
+                            setPendingAutoSwitchKeys(null);
+                            setSavingSettings(false);
+                          }
+                        }}
+                      />
+                    )}
                     <Button
                       variant="b1"
                       size="sm"
@@ -879,26 +950,6 @@ export function ConnectionModelPicker({
                     </Button>
                   </div>
                 </div>
-                {onUpdateSettings && (
-                  <Switch
-                    label="Auto Switch Keys"
-                    description="Use backup keys on errors for all connections"
-                    checked={pendingAutoSwitchKeys ?? autoSwitchKeys}
-                    busy={savingSettings}
-                    onChange={async (checked) => {
-                      setPendingAutoSwitchKeys(checked);
-                      setSavingSettings(true);
-                      try {
-                        await onUpdateSettings({ autoSwitchKeys: checked });
-                      } catch (err) {
-                        setFeedback({ type: 'error', text: err.message || 'Could not update key switching' });
-                      } finally {
-                        setPendingAutoSwitchKeys(null);
-                        setSavingSettings(false);
-                      }
-                    }}
-                  />
-                )}
                 {feedback && (
                   <div
                     className={`bb-conn-picker__feedback ${
@@ -1332,139 +1383,17 @@ export function ConnectionModelPicker({
                   placeholder={`Search models on ${activeConn.name}...`}
                 />
 
-                <ChipScrollStrip
-                  trackClassName="bb-conn-picker__chips"
+                <BookmarkRibbons
+                  variant="secondary"
+                  scrollable
+                  tabs={modelFilterTabs}
+                  activeId={addingFamily ? 'add-filter' : familyFilter}
                   ariaLabel="Filter models by provider or family"
-                >
-                  <button
-                    type="button"
-                className={`bb-conn-picker__chip ${familyFilter === 'all' ? 'is-active' : ''}`}
-                onClick={() => setFamilyFilter('all')}
-              >
-                All ({(activeConn.models || []).length})
-              </button>
-              <button
-                type="button"
-                className={`bb-conn-picker__chip ${familyFilter === 'starred' ? 'is-active' : ''}`}
-                onClick={() => setFamilyFilter((f) => (f === 'starred' ? 'all' : 'starred'))}
-              >
-                <Icon name="starFilled" size={16} className="bb-conn-picker__star-icon" />
-                <span>Starred</span>
-              </button>
-              {isRpProxyConn ? (
-                availableRoutes.map((rt) => {
-                  const isAct = familyFilter === rt.chipKey;
-                  return (
-                    <Tooltip key={rt.chipKey} content={`${rt.suffix} (${rt.count})`} mono>
-                      <button
-                        type="button"
-                        className={`bb-conn-picker__chip ${isAct ? 'is-active' : ''}`}
-                        onClick={() =>
-                          setFamilyFilter((f) => (f === rt.chipKey ? 'all' : rt.chipKey))
-                        }
-                      >
-                        <span>{rt.label}</span>
-                        {rt.isCustom && isAct && (
-                          <Tooltip content={`Remove ${rt.label} endpoint`}>
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              className="bb-conn-picker__chip-del"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setFamilyFilter('all');
-                                if (onUpdateConnection) {
-                                  runConnAction(activeConn.id, () =>
-                                    onUpdateConnection(activeConn.id, {
-                                      removeCustomRoute: rt.id,
-                                    }),
-                                  );
-                                } else {
-                                  setLocalRoutesByConn((prev) => ({
-                                    ...prev,
-                                    [activeConn.id]: (prev[activeConn.id] || []).filter(
-                                      (x) => x.id !== rt.id,
-                                    ),
-                                  }));
-                                }
-                              }}
-                            >
-                              <Icon name="close" size={16} />
-                            </span>
-                          </Tooltip>
-                        )}
-                      </button>
-                    </Tooltip>
-                  );
-                })
-              ) : (
-                <>
-                  {availableFamilies.map((fam) => (
-                    <button
-                      key={fam}
-                      type="button"
-                      className={`bb-conn-picker__chip ${familyFilter === fam ? 'is-active' : ''}`}
-                      onClick={() => setFamilyFilter((f) => (f === fam ? 'all' : fam))}
-                    >
-                      {FAMILY_LABELS[fam]}
-                    </button>
-                  ))}
-                  {mergedCustomFamilies.map((cf) => {
-                    const isAct = familyFilter === cf.id;
-                    return (
-                      <Tooltip key={cf.id} content={`Filter by "${cf.match}"`}>
-                        <button
-                          type="button"
-                          className={`bb-conn-picker__chip ${isAct ? 'is-active' : ''}`}
-                          onClick={() => setFamilyFilter((f) => (f === cf.id ? 'all' : cf.id))}
-                        >
-                          <span>{cf.label}</span>
-                          {isAct && (
-                            <Tooltip content={`Remove ${cf.label} filter`}>
-                              <span
-                                role="button"
-                                tabIndex={0}
-                                className="bb-conn-picker__chip-del"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setFamilyFilter('all');
-                                  if (onDeleteCustomFamily) {
-                                    onDeleteCustomFamily(cf.id);
-                                  } else {
-                                    setLocalFamilies((prev) =>
-                                      prev.filter((x) => x.id !== cf.id),
-                                    );
-                                  }
-                                }}
-                              >
-                                <Icon name="close" size={16} />
-                              </span>
-                            </Tooltip>
-                          )}
-                        </button>
-                      </Tooltip>
-                    );
-                  })}
-                </>
-              )}
-              <Tooltip
-                content={
-                  isRpProxyConn
-                    ? 'Add custom proxy endpoint (e.g. gcp/gemini)'
-                    : 'Add new company / model family chip'
-                }
-              >
-                <button
-                  type="button"
-                  className={`bb-conn-picker__chip bb-conn-picker__chip--add ${
-                    addingFamily ? 'is-active' : ''
-                  }`}
-                  onClick={() => setAddingFamily((v) => !v)}
-                >
-                <Icon name="plus" size={16} />
-                </button>
-              </Tooltip>
-                </ChipScrollStrip>
+                  onChange={(id) => {
+                    if (id === 'add-filter') setAddingFamily((previous) => !previous);
+                    else setFamilyFilter((previous) => previous === id ? 'all' : id);
+                  }}
+                />
 
             {addingFamily &&
               (isRpProxyConn ? (

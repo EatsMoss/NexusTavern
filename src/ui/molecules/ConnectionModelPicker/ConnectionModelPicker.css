@@ -341,6 +341,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px 6px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .bb-conn-picker__search-wrap {
@@ -362,65 +363,6 @@
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding: 8px 10px 12px;
-}
-
-.bb-conn-picker__chips {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-
-.bb-conn-picker__chip {
-  appearance: none;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 9999px;
-  border: 1px solid transparent;
-  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-lowest));
-  color: var(--bb-ink-muted);
-  font-family: var(--bb-font-body);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.bb-conn-picker__chip:hover {
-  background: var(--bb-sheet-item-hover, var(--md-sys-color-surface-container-high));
-  color: var(--bb-ink-heading);
-  border-color: transparent;
-}
-
-.bb-conn-picker__chip.is-active {
-  background: var(--bb-sheet-item-selected, var(--md-sys-color-primary-container));
-  border-color: transparent;
-  color: var(--bb-ink-heading);
-}
-
-.bb-conn-picker__chip--add {
-  padding: 0 10px;
-  border-color: var(--bb-page-border-mid);
-  border-style: dashed;
-}
-
-.bb-conn-picker__chip-del {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 2px;
-  opacity: 0.75;
-}
-
-.bb-conn-picker__chip-del:hover {
-  opacity: 1;
-  color: var(--bb-danger-ink);
 }
 
 /* Spacious M3 Connection Cards */
@@ -1016,11 +958,6 @@
     padding-bottom: 6px;
   }
 
-  .bb-conn-picker__chip {
-    height: 34px;
-    padding: 0 14px;
-    font-size: 13px;
-  }
 
   .bb-conn-picker__prov-row {
     min-height: 62px;

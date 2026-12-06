@@ -83,7 +83,7 @@ describe('connection model picker', () => {
     assert.match(picker, /refreshKeys: true/);
     assert.match(picker, /title="Refresh keys"/);
     assert.doesNotMatch(picker, /Sync Models|Pinned|Unpin|Pin to favorites/);
-    assert.match(picker, /<span>Starred<\/span>/);
+    assert.match(picker, /id: 'starred', label: 'Starred'/);
   });
 
   it('revives only dead keys without changing preferred key, secrets or healthy status', () => {
@@ -150,7 +150,7 @@ describe('connection model picker', () => {
     const calls = store.match(/getOrderedCandidateKeys\(conn, rawSecrets[^)]*\)/g);
     assert.equal(calls.length, 6);
     for (const call of calls.slice(1)) assert.ok(call.includes('store.autoSwitchKeys'), call);
-    assert.match(picker, /<Switch[\s\S]*?label="Auto Switch Keys"/);
+    assert.match(picker, /<IconToggleButton[\s\S]*?label="Auto Switch Keys"/);
     assert.match(readSource('../src/app/AppShell/MobileCompactStage.jsx'), /onUpdateSettings=\{apiHub.handleUpdateHubSettings\}/);
     assert.match(readSource('../src/features/chat/ChatComposer.jsx'), /onUpdateSettings=\{onUpdateHubSettings\}/);
   });
@@ -167,12 +167,19 @@ describe('connection model picker', () => {
   });
 
   it('updates the key switch immediately and blocks saving clicks without disabled dimming', () => {
-    assert.match(picker, /checked=\{pendingAutoSwitchKeys \?\? autoSwitchKeys\}/);
+    const toggleStart = picker.indexOf('<IconToggleButton');
+    const toggleEnd = picker.indexOf('/>', picker.indexOf('onToggle=', toggleStart));
+    const toggle = picker.slice(toggleStart, toggleEnd);
+    assert.match(toggle, /variant="ghost"/);
+    assert.match(toggle, /name="keyRotation"/);
+    assert.match(picker.slice(toggleEnd, toggleEnd + 800), /onOpenAddConnection\?\.\(\)/);
+    assert.match(readSource('../src/ui/molecules/ConnectionModelPicker/ConnectionModelPicker.css'), /\.bb-conn-picker__controls\s*\{[^}]*border-bottom: 1px solid var\(--md-sys-color-outline-variant\)/);
+    assert.match(picker, /active=\{pendingAutoSwitchKeys \?\? autoSwitchKeys\}/);
     assert.match(picker, /busy=\{savingSettings\}/);
     assert.doesNotMatch(picker, /disabled=\{savingSettings\}/);
     assert.match(picker, /setPendingAutoSwitchKeys\(checked\)/);
-    const switchSource = readSource('../src/ui/atoms/Switch/Switch.jsx');
-    assert.match(switchSource, /if \(disabled \|\| busy\) return/);
+    const switchSource = readSource('../src/ui/molecules/IconToggleGroup/IconToggleGroup.jsx');
+    assert.match(switchSource, /if \(!disabled && !busy\) onToggle/);
     assert.match(switchSource, /aria-busy=\{busy \|\| undefined\}/);
   });
 
@@ -195,7 +202,7 @@ describe('connection model picker', () => {
 
   it('uses uniform 16px icons throughout both picker menus without changing button sizes', () => {
     const icons = picker.match(/<Icon\b[\s\S]*?\/>/g) || [];
-    assert.ok(icons.length > 20);
+    assert.ok(icons.length > 15);
     for (const icon of icons) assert.match(icon, /size=\{16\}/, icon);
     const buttons = picker.match(/<Button\b[\s\S]*?(?:\/>|>)/g) || [];
     for (const button of buttons.filter((block) => /icon=(?!\{<Icon)/.test(block))) {
@@ -219,5 +226,31 @@ describe('connection model picker', () => {
       '../src/ui/molecules/CharacterCardRow/CharacterCardRow.css',
       '../src/ui/organisms/TimelineBranchList/TimelineBranchList.css',
     ]) assert.match(readSource(path), /box-shadow: inset 0 0 0 1px var\(--bb-accent-border\)/);
+  });
+
+  it('reuses Definitions secondary tabs for all model filters and keeps custom actions separate', () => {
+    assert.match(picker, /<BookmarkRibbons\s+variant="secondary"\s+scrollable\s+tabs=\{modelFilterTabs\}/);
+    assert.match(picker, /availableRoutes.map/);
+    assert.match(picker, /availableFamilies.map/);
+    assert.match(picker, /mergedCustomFamilies.map/);
+    assert.match(picker, /removeCustomRoute: route.id/);
+    assert.match(picker, /onDeleteCustomFamily\(family.id\)/);
+    assert.doesNotMatch(picker, /bb-conn-picker__chip/);
+    const tabs = readSource('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx');
+    assert.match(tabs, /tab.trailingAction \?/);
+    assert.match(tabs, /scrollable \? ChipScrollStrip : 'nav'/);
+    assert.match(tabs, /trackClassName: tabsClassName, role: 'tablist'/);
+    assert.match(tabs, /<div className="bb-m3-tab__action">\{tab.trailingAction\}<\/div>/);
+    assert.match(readSource('../src/features/characters/CharacterSheet/CharacterSheet.jsx'), /<BookmarkRibbons\s+variant="secondary"/);
+    assert.doesNotMatch(readSource('../src/ui/molecules/ConnectionModelPicker/ConnectionModelPicker.css'), /bb-conn-picker__chip/);
+  });
+
+  it('fades model filters into the themed sheet surface without hardcoded strip colors', () => {
+    const tabs = readSource('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx');
+    const stripCss = readSource('../src/ui/molecules/ChipScrollStrip/ChipScrollStrip.css');
+    assert.match(tabs, /fadeBg: 'var\(--bb-sheet-bg, var\(--md-sys-color-surface-container\)\)'/);
+    assert.doesNotMatch(stripCss, /#[\da-f]{3,8}\b|rgba?\(/i);
+    assert.equal((stripCss.match(/color-mix\(in srgb, var\(--bb-chip-strip-fade-bg\) 0%, transparent\)/g) || []).length, 2);
+    assert.match(stripCss, /box-shadow: var\(--md-sys-elevation-2\)/);
   });
 });

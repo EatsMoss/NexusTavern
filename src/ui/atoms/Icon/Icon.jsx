@@ -25,6 +25,14 @@ const ICON_PATHS = {
   refresh: (
     <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
   ),
+  keyRotation: (
+    <g>
+      <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+        d="M4 6a10 10 0 0 1 15-1l1 1M20 2v4h-4M20 18a10 10 0 0 1-15 1l-1-1M4 22v-4h4" />
+      <path fillRule="evenodd"
+        d="M11.3 11a3.5 3.5 0 1 0 0 2H14v2h2v-2h1v2h2v-4h-7.7ZM8 10.7a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z" />
+    </g>
+  ),
   sliders: (
     <path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" />
   ),
