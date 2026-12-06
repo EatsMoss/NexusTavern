@@ -280,6 +280,9 @@ export function usePresetsWorkspace({
           oaiDoc = await fetchPresetDetails('openai', fallbackOaiName).catch(() => null);
           if (oaiDoc?.preset) {
             setActivePresets((prev) => ({ ...prev, openai: oaiDoc.preset.name }));
+            patchPresetAndConnectionSettings({
+              activePresets: { openai: oaiDoc.preset.name },
+            }).catch(() => {});
           }
         }
       }
@@ -933,12 +936,26 @@ export function usePresetsWorkspace({
     ],
   );
 
-  const handlePatchOpenaiData = useCallback((patch) => {
-    if (!patch || typeof patch !== 'object') return;
-    setActiveOpenaiDoc((prev) =>
-      prev ? { ...prev, data: { ...(prev.data || {}), ...patch } } : prev,
-    );
-  }, []);
+  const handlePatchOpenaiData = useCallback(
+    (patch) => {
+      if (!patch || typeof patch !== 'object') return;
+      const baseDoc = activeOpenaiDocRef.current;
+      if (!baseDoc) {
+        setActiveOpenaiDoc((prev) =>
+          prev ? { ...prev, data: { ...(prev.data || {}), ...patch } } : prev,
+        );
+        return;
+      }
+      const nextDoc = {
+        ...baseDoc,
+        data: { ...(baseDoc.data || {}), ...patch },
+      };
+      activeOpenaiDocRef.current = nextDoc;
+      setActiveOpenaiDoc(nextDoc);
+      syncOpenaiDraftPersistence(nextDoc, cleanOpenaiSnapshotRef.current, { immediate: true });
+    },
+    [syncOpenaiDraftPersistence],
+  );
 
   const handleSaveEditedPromptInDoc = useCallback(
     (updatedPrompt) => {

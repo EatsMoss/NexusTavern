@@ -20,21 +20,6 @@ import {
 } from '@core/presets/additionalParameters.js';
 import { PresetPromptsUtilities } from './PresetPromptsUtilities.jsx';
 
-const REASONING_EFFORT_OPTIONS = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'min', label: 'Minimum' },
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-  { value: 'max', label: 'Maximum' },
-];
-
-const REASONING_MODE_OPTIONS = [
-  { value: 'off', label: 'Off (Disabled)' },
-  { value: 'hide', label: 'On (Hide Thoughts)' },
-  { value: 'show', label: 'On (Show Thoughts)' },
-];
-
 const VERBOSITY_OPTIONS = [
   { value: 'auto', label: 'Auto' },
   { value: 'low', label: 'Low' },
@@ -87,19 +72,6 @@ function resolveNamesBehaviorValue(oaiData = {}) {
   return '0';
 }
 
-function getReasoningEffortHint(caps) {
-  if (caps.profileId === 'claude_45_plus' || caps.profileId === 'claude_legacy') {
-    if (caps.isClaudeAdaptive) {
-      return 'Adaptive thinking (Opus/Sonnet 4.6+): sets output effort level. Auto does not force thinking.';
-    }
-    return 'Claude Thinking budget: Min (1024 tok), Low (10%), Med (25%), High (50%), Max (95%). Auto omits forced thinking.';
-  }
-  if (caps.profileId === 'gemini') {
-    return 'Gemini Thinking: sets dynamic thinking level (Gemini 3) or token budget (Gemini 2.5). Auto lets the model decide.';
-  }
-  return 'Constrains reasoning depth (low / medium / high; min & max map per provider). Auto omits explicit effort.';
-}
-
 function formatCompactContextTokens(rawTokens) {
   const num = Math.max(0, Math.round(Number(rawTokens) || 0));
   if (num >= 1000000) {
@@ -137,15 +109,6 @@ export function PresetSamplersCard({
       activeModelMeta?.connectionType,
     ],
   );
-
-  const rawEffort = String(
-    oaiData.reasoning_effort ?? oaiData.openai_reasoning_effort ?? 'auto',
-  )
-    .trim()
-    .toLowerCase();
-  const activeReasoningEffort = REASONING_EFFORT_OPTIONS.some((o) => o.value === rawEffort)
-    ? rawEffort
-    : 'auto';
 
   const rawVerbosity = String(oaiData.verbosity ?? 'auto')
     .trim()
@@ -370,56 +333,6 @@ export function PresetSamplersCard({
               />
             }
           />
-        )}
-
-        {caps.samplers.reasoning_effort && (
-          <>
-            <SettingsSubRow
-              title="Reasoning Mode"
-              description="Disable thinking completely, think with hidden thoughts, or show thoughts in chat"
-              control={
-                <ToggleGroup
-                  size="sm"
-                  options={REASONING_MODE_OPTIONS}
-                  value={
-                    oaiData.show_thoughts === false
-                      ? 'off'
-                      : oaiData.reasoning_hidden
-                        ? 'hide'
-                        : 'show'
-                  }
-                  onChange={(modeVal) => {
-                    if (modeVal === 'off') {
-                      patchOaiField?.({ show_thoughts: false, reasoning_hidden: false });
-                    } else if (modeVal === 'hide') {
-                      patchOaiField?.({ show_thoughts: true, reasoning_hidden: true });
-                    } else {
-                      patchOaiField?.({ show_thoughts: true, reasoning_hidden: false });
-                    }
-                  }}
-                />
-              }
-            />
-            <SettingsSubRow
-              title="Reasoning Effort"
-              description={getReasoningEffortHint(caps)}
-            >
-              <Dropdown
-                options={REASONING_EFFORT_OPTIONS}
-                value={activeReasoningEffort}
-                searchable={false}
-                allowStars={false}
-                onChange={(val) =>
-                  patchOaiField?.({
-                    reasoning_effort: val,
-                    ...(oaiData.openai_reasoning_effort !== undefined
-                      ? { openai_reasoning_effort: val }
-                      : {}),
-                  })
-                }
-              />
-            </SettingsSubRow>
-          </>
         )}
 
         {caps.samplers.verbosity && (
