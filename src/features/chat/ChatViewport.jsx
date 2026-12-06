@@ -1984,6 +1984,19 @@ export function ChatViewport({
     enterStageOpen &&
     (enterStagePhase === 'entering' || enterStagePhase === 'arming');
 
+  const renderMessageContentSurface = useCallback((content, { isLast }) => (
+    <PearlescentShader
+      variant={isLast ? 'last-message' : 'message'}
+      shaderStyle={shaderStyle}
+      intensity={isLast ? shaderIntensity : 0}
+      speed={0.283}
+      paused={Boolean(timelinesOpen)}
+      lowGpu={lowGpu}
+    >
+      {content}
+    </PearlescentShader>
+  ), [shaderStyle, shaderIntensity, timelinesOpen, lowGpu]);
+
   return (
     <section
       id="sheld"
@@ -2168,6 +2181,7 @@ export function ChatViewport({
               chatScopeKey={activeChatFile || characterName || 'demo'}
               depth={messageDepth}
               isLast={isLast}
+              renderContentSurface={renderMessageContentSurface}
               actionsDisabled={isGenerating || loadingChat}
               dimmed={!isLast}
               userName={personaName}
@@ -2228,16 +2242,7 @@ export function ChatViewport({
                 hideTargetPortrait ? 'is-portrait-flight-target-hidden' : ''
               }`.trim()}
             >
-              <PearlescentShader
-                variant={isLast ? 'last-message' : 'message'}
-                shaderStyle={shaderStyle}
-                intensity={isLast ? shaderIntensity : 0}
-                speed={0.283}
-                paused={Boolean(timelinesOpen)}
-                lowGpu={lowGpu}
-              >
-                {cardElement}
-              </PearlescentShader>
+              {cardElement}
             </div>
           );
         })

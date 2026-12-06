@@ -36,6 +36,7 @@ import './ChatMessageCard.css';
 
 const TELEMETRY_STORAGE_KEY = 'nexustavern_msg_telemetry_collapsed_v1';
 const telemetryListeners = new Set();
+const renderPlainContentSurface = (content) => content;
 
 function readTelemetryCollapsed() {
   if (typeof window === 'undefined') return false;
@@ -102,6 +103,7 @@ function ChatMessageCardInner({
   chatScopeKey = '',
   depth = 0,
   isLast = false,
+  renderContentSurface = renderPlainContentSurface,
   actionsDisabled = false,
   swipeMotionEnabled = true,
   dimmed = false,
@@ -992,7 +994,8 @@ function ChatMessageCardInner({
         </div>
       </div>
 
-      <div className="bb-chat-msg-card__content">
+      <div className="bb-chat-msg-card__surface">
+        {renderContentSurface(<div className="bb-chat-msg-card__content">
         <header className="bb-chat-msg-card__header">
           <div className="bb-chat-msg-card__sender-wrap">
             <span
@@ -1528,6 +1531,7 @@ function ChatMessageCardInner({
             </div>
           </div>
         )}
+        </div>, { isLast })}
       </div>
 
       {Array.isArray(message?.attachments) && message.attachments.length > 0 && (
@@ -1577,6 +1581,7 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.chatScopeKey === next.chatScopeKey &&
     prev.depth === next.depth &&
     prev.isLast === next.isLast &&
+    prev.renderContentSurface === next.renderContentSurface &&
     prev.actionsDisabled === next.actionsDisabled &&
     prev.swipeMotionEnabled === next.swipeMotionEnabled &&
     prev.dimmed === next.dimmed &&

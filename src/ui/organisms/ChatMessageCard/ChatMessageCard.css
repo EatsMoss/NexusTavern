@@ -11,6 +11,12 @@
   flex-direction: row;
   align-items: flex-start;
   gap: 12px;
+}
+
+/* The surface belongs only to the content; the portrait rail stays outside it. */
+.bb-chat-msg-card__content {
+  box-sizing: border-box;
+  min-height: calc(var(--bb-msg-avatar-height, 120px) + 26px);
   padding: 13px 24px;
   border-radius: var(--md-sys-shape-corner-xs, 7px);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
@@ -21,7 +27,7 @@
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.bb-chat-msg-card--last {
+.bb-chat-msg-card--last .bb-chat-msg-card__content {
   border-color: transparent;
   background: transparent;
   backdrop-filter: none;
@@ -33,12 +39,12 @@
   cursor: pointer;
 }
 
-.bb-chat-msg-card--selectable:hover {
+.bb-chat-msg-card--selectable:hover .bb-chat-msg-card__content {
   border-color: var(--bb-page-border-strong, var(--md-sys-color-outline));
 }
 
-.bb-chat-msg-card--selected,
-.bb-chat-msg-card--selected:hover {
+.bb-chat-msg-card--selected .bb-chat-msg-card__content,
+.bb-chat-msg-card--selected:hover .bb-chat-msg-card__content {
   border-color: var(--bb-accent-border, var(--md-sys-color-primary));
   background: color-mix(
     in srgb,
@@ -50,8 +56,8 @@
     var(--md-sys-elevation-2);
 }
 
-.bb-chat-msg-card--last.bb-chat-msg-card--selected,
-.bb-chat-msg-card--last.bb-chat-msg-card--selected:hover {
+.bb-chat-msg-card--last.bb-chat-msg-card--selected .bb-chat-msg-card__content,
+.bb-chat-msg-card--last.bb-chat-msg-card--selected:hover .bb-chat-msg-card__content {
   border-color: var(--bb-accent-border, var(--md-sys-color-primary));
   background: color-mix(
     in srgb,
@@ -60,13 +66,14 @@
   );
 }
 
-/* --- Sticky Avatar Rail & Portrait (2:3 format, glides down card on scroll) --- */
+/* --- External Sticky Avatar Rail & Portrait (2:3 format, glides beside the card) --- */
 .bb-chat-msg-card__avatar-rail {
   position: sticky;
   top: var(--bb-msg-avatar-sticky-top, 24px);
   align-self: flex-start;
   width: 80px;
   height: var(--bb-msg-avatar-height, 120px);
+  margin-block: 13px;
   flex-shrink: 0;
   z-index: 2;
 }
@@ -192,6 +199,11 @@
 }
 
 /* --- Main Content Column --- */
+.bb-chat-msg-card__surface {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .bb-chat-msg-card__content {
   flex: 1 1 auto;
   min-width: 0;
@@ -911,7 +923,8 @@
   display: none !important;
 }
 
-[data-hide-chat-avatars='true'] .bb-chat-msg-card {
+[data-hide-chat-avatars='true'] .bb-chat-msg-card,
+[data-hide-chat-avatars='true'] .bb-chat-msg-card__content {
   min-height: 0;
 }
 
@@ -951,8 +964,12 @@
   .bb-chat-msg-card {
     --bb-msg-avatar-height: 96px;
     min-height: 0;
-    padding: 11px 13px;
     gap: 8px;
+  }
+
+  .bb-chat-msg-card__content {
+    min-height: 0;
+    padding: 11px 13px;
   }
 
   .bb-chat-msg-card__avatar-rail,

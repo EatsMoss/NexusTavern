@@ -243,7 +243,7 @@
 }
 
 /* --- Branch Creation Motion (M3 Tonal Collapse) --- */
-.bb-chat-viewport__slot--branch-anchor .bb-chat-msg-card {
+.bb-chat-viewport__slot--branch-anchor .bb-chat-msg-card__content {
   animation: bb-branch-anchor-pulse 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
@@ -284,7 +284,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bb-chat-viewport__slot--branch-anchor .bb-chat-msg-card {
+  .bb-chat-viewport__slot--branch-anchor .bb-chat-msg-card__content {
     animation: none;
   }
 

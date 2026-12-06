@@ -43,8 +43,9 @@ it('keeps the message card mounted when swipe continuations change its last-mess
   const slots = viewport.slice(viewport.indexOf('const isBranchAnchor ='), viewport.indexOf('<ScrollIndicator'));
   assert.doesNotMatch(slots, /return isLast \?/);
   assert.equal((slots.match(/\{cardElement\}/g) || []).length, 1);
-  assert.match(slots, /variant=\{isLast \? 'last-message' : 'message'\}/);
-  assert.match(slots, /intensity=\{isLast \? shaderIntensity : 0\}/);
+  assert.match(viewport, /variant=\{isLast \? 'last-message' : 'message'\}/);
+  assert.match(viewport, /intensity=\{isLast \? shaderIntensity : 0\}/);
+  assert.match(viewport, /renderContentSurface=\{renderMessageContentSurface\}/);
   assert.match(slots, /ref=\{isLast \? undefined : registerSlotNode\}/);
   const shaderStyles = fs.readFileSync(new URL('../src/ui/atoms/PearlescentShader/PearlescentShader.css', import.meta.url), 'utf8');
   assert.match(shaderStyles, /\.bb-pearl-shader--message > \.bb-pearl-shader__content\s*\{\s*display: contents;/);
