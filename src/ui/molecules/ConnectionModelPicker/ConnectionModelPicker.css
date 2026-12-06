@@ -440,9 +440,11 @@
 .bb-conn-picker__prov-card.is-selected {
   background: var(--bb-sheet-item-selected, var(--md-sys-color-primary-container));
   border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--bb-accent-border);
 }
 
 .bb-conn-picker__prov-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -468,6 +470,7 @@
 
 .bb-conn-picker__prov-icon {
   position: relative;
+  z-index: 1;
   width: 42px;
   height: 42px;
   border-radius: var(--md-sys-shape-corner-xs, 6px);
@@ -616,17 +619,21 @@
   flex-direction: column;
   gap: 8px;
   margin: 0 10px 10px;
-  padding: 10px;
-  border-radius: var(--bb-control-radius, 8px);
-  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-lowest));
-  border: none;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .bb-conn-picker__keychain-tools {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  justify-content: space-between;
   gap: 6px;
+}
+
+.bb-conn-picker__keys-title {
+  font-family: var(--bb-font-body);
+  font-weight: 600;
+  color: var(--bb-ink-heading);
 }
 
 .bb-conn-picker__tool-pill {
@@ -659,6 +666,7 @@
 }
 
 .bb-conn-picker__key-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -765,6 +773,7 @@
 
 /* Spacious M3 Model Rows */
 .bb-conn-picker__model-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -834,6 +843,30 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+/* The primary native button covers the row; secondary actions remain separate. */
+.bb-conn-picker__prov-main::after,
+.bb-conn-picker__key-pick::after,
+.bb-conn-picker__model-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.bb-conn-picker__prov-actions,
+.bb-conn-picker__model-meta button,
+.bb-conn-picker__key-item .bb-conn-picker__inline-form {
+  position: relative;
+  z-index: 1;
+}
+
+.bb-conn-picker__prov-main:focus-visible::after,
+.bb-conn-picker__key-pick:focus-visible::after,
+.bb-conn-picker__model-btn:focus-visible::after {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
 }
 
 .bb-conn-picker__badge.bb-m3-badge {

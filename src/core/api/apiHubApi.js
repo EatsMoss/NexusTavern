@@ -4,6 +4,10 @@ export async function fetchApiHubState() {
   return apiFetchJson('/api/hub/state');
 }
 
+export async function patchApiHubSettings(patch) {
+  return apiFetchJson('/api/hub/settings', { method: 'PATCH', body: patch });
+}
+
 export async function selectApiHubModel(connectionId, modelId = null) {
   return apiFetchJson('/api/hub/select', {
     method: 'POST',
@@ -32,6 +36,12 @@ export async function deleteApiHubConnection(connectionId) {
 }
 
 export async function fetchConnectionModelsLive(connectionId, pendingPatch = {}) {
+  if (Object.keys(pendingPatch).length === 0) {
+    return apiFetchJson(`/api/hub/connections/${encodeURIComponent(connectionId)}/models`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+  }
   return apiFetchJson(`/api/hub/connections/${encodeURIComponent(connectionId)}/fetch-models`, {
     method: 'POST',
     body: pendingPatch,

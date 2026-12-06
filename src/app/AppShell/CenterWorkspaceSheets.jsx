@@ -450,6 +450,8 @@ export function CenterWorkspaceSheets({
       activeModelName={apiHub.apiHubState?.activeModelName || ''}
       onSelectHubModel={apiHub.handleSelectHubModel}
       onUpdateHubConnection={apiHub.handleUpdateHubProvider}
+      hubAutoSwitchKeys={apiHub.apiHubState?.autoSwitchKeys !== false}
+      onUpdateHubSettings={apiHub.handleUpdateHubSettings}
       onFetchHubModels={apiHub.handleFetchHubModels}
       onDeleteHubConnection={apiHub.handleDeleteCustomHubConn}
       onRevealHubKey={apiHub.handleRevealHubKey}

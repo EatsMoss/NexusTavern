@@ -42,6 +42,15 @@ import { recordConsoleLog } from './consoleLogger.js';
 export const NEXUSTAVERN_META_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
 export const API_HUB_FILE_PATH = path.join(NEXUSTAVERN_META_DIR, 'api-hub.json');
 
+export function refreshDeadConnectionKeys(connection) {
+  for (const key of connection.keys || []) {
+    if (key.status !== 'dead') continue;
+    key.status = 'untested';
+    key.statusReason = '';
+    key.lastErrorAt = null;
+  }
+}
+
 function ensureMetaDir() {
   if (!fs.existsSync(NEXUSTAVERN_META_DIR)) {
     fs.mkdirSync(NEXUSTAVERN_META_DIR, { recursive: true });
@@ -350,6 +359,7 @@ export function readApiHubStore() {
     }
     return {
       version: 2,
+      autoSwitchKeys: parsed.autoSwitchKeys !== false,
       activeConnectionId: String(parsed.activeConnectionId || ''),
       activeModelId: String(parsed.activeModelId || ''),
       customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
@@ -363,6 +373,15 @@ export function readApiHubStore() {
 async function writeApiHubStore(storeObj) {
   ensureMetaDir();
   await writeFileAtomic(API_HUB_FILE_PATH, JSON.stringify(storeObj, null, 2), 'utf8');
+}
+
+export async function updateApiHubSettings(patch) {
+  if (typeof patch?.autoSwitchKeys !== 'boolean') throw new Error('autoSwitchKeys must be a boolean');
+  const store = readApiHubStore();
+  store.autoSwitchKeys = patch.autoSwitchKeys;
+  await writeApiHubStore(store);
+  await syncActiveSelectionToSTSettings(store);
+  return getApiHubState();
 }
 
 export function getConnectionRoutes(conn) {
@@ -504,8 +523,13 @@ export function buildConnectionModelsList(conn) {
 }
 
 
-function getOrderedCandidateKeys(conn, rawSecrets) {
+export function getOrderedCandidateKeys(conn, rawSecrets, autoSwitchKeys = true) {
   const keys = Array.isArray(conn?.keys) ? conn.keys : [];
+  if (!autoSwitchKeys) {
+    const selected = conn.preferredKeyId ? keys.find((key) => key.id === conn.preferredKeyId) : keys[0];
+    const rawKey = selected ? String(rawSecrets[selected.secretKey] || '').trim() : '';
+    return rawKey ? [{ entry: selected, rawKey }] : [];
+  }
   const populated = keys
     .map((k) => {
       const val = String(rawSecrets[k.secretKey] || '').trim();
@@ -531,7 +555,7 @@ async function syncActiveSelectionToSTSettings(store) {
   if (!conn) return;
   const modelId = String(store.activeModelId || '').trim();
   const rawSecrets = readRawSecretsServerOnly();
-  const candidates = getOrderedCandidateKeys(conn, rawSecrets);
+  const candidates = getOrderedCandidateKeys(conn, rawSecrets, store.autoSwitchKeys);
   const activeRawKey = candidates[0]?.rawKey || '';
 
   await withUserSettingsLock(async () => {
@@ -597,11 +621,12 @@ export async function executeWithConnectionKeyFailover(connectionId, executorFn,
   if (!conn) throw new Error(`Connection "${connectionId}" not found`);
 
   const rawSecrets = readRawSecretsServerOnly();
-  const candidates = getOrderedCandidateKeys(conn, rawSecrets);
+  const candidates = getOrderedCandidateKeys(conn, rawSecrets, store.autoSwitchKeys);
 
   if (candidates.length === 0) {
     const totalKeys = Array.isArray(conn.keys) ? conn.keys.length : 0;
     if (totalKeys > 0) {
+      if (store.autoSwitchKeys === false) throw new Error(`Selected key on "${conn.name}" is unavailable. Select or add a key.`);
       throw new Error(
         `All ${totalKeys} key(s) on "${conn.name}" are marked dead (invalid or out of quota). Replace or add a fresh key.`,
       );
@@ -778,11 +803,10 @@ export function getApiHubState() {
 
     const aliveKeysCount = keysSanitized.filter((k) => k.status !== 'dead').length;
     const deadKeysCount = keysSanitized.filter((k) => k.status === 'dead').length;
-    const activeKeyObj =
-      keysSanitized.find((k) => k.isPreferred && k.status !== 'dead') ||
-      keysSanitized.find((k) => k.status !== 'dead') ||
-      keysSanitized[0] ||
-      null;
+    const activeKeyObj = store.autoSwitchKeys === false
+      ? keysSanitized.find((k) => k.isPreferred) || null
+      : keysSanitized.find((k) => k.isPreferred && k.status !== 'dead') ||
+        keysSanitized.find((k) => k.status !== 'dead') || keysSanitized[0] || null;
 
     const endpointMode = resolveConnectionEndpointMode(conn);
     const isRpMode = conn.type !== 'official_api' && endpointMode === 'rp_proxy';
@@ -791,7 +815,7 @@ export function getApiHubState() {
       /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?/i.test(
         conn.baseUrl || '',
       );
-    const isConfigured = aliveKeysCount > 0 || isKeylessLocal;
+    const isConfigured = (store.autoSwitchKeys === false ? Boolean(activeKeyObj) : aliveKeysCount > 0) || isKeylessLocal;
 
     const eqModel = activeModelId ? findEquivalentModelInCatalog(activeModelId, models) : null;
     const fallbackModelId =
@@ -852,6 +876,7 @@ export function getApiHubState() {
   const settingsSync = getConnectionAndPresetSettings();
 
   return {
+    autoSwitchKeys: store.autoSwitchKeys !== false,
     activeConnectionId: activeConnection?.id || '',
     activeProviderId: activeConnection?.id || '',
     activeProviderName: activeConnection?.name || 'No Connection',
@@ -1179,6 +1204,8 @@ export async function updateHubConnection(connectionId, patch = {}) {
     }
   }
 
+  if (patch.refreshKeys === true) refreshDeadConnectionKeys(conn);
+
   if (typeof patch.deleteKeyId === 'string' && patch.deleteKeyId.trim()) {
     const delId = patch.deleteKeyId.trim();
     const idx = (conn.keys || []).findIndex((k) => k.id === delId);
@@ -1405,11 +1432,10 @@ export function revealConnectionKeyForCopy(connectionId, keyId = '') {
   if (keyId) {
     target = keys.find((k) => k.id === keyId) || null;
   } else {
-    target =
-      keys.find((k) => k.id === conn.preferredKeyId && k.status !== 'dead') ||
-      keys.find((k) => k.status !== 'dead') ||
-      keys[0] ||
-      null;
+    target = store.autoSwitchKeys === false
+      ? keys.find((k) => k.id === conn.preferredKeyId) || (!conn.preferredKeyId ? keys[0] : null)
+      : keys.find((k) => k.id === conn.preferredKeyId && k.status !== 'dead') ||
+        keys.find((k) => k.status !== 'dead') || keys[0] || null;
   }
 
   if (!target) throw new Error('Requested key not found');
@@ -1425,7 +1451,7 @@ export async function pingAllHubConnections() {
 
   await Promise.all(
     conns.map((conn) => {
-      const candidates = getOrderedCandidateKeys(conn, rawSecrets);
+      const candidates = getOrderedCandidateKeys(conn, rawSecrets, store.autoSwitchKeys);
       const activeKey = candidates[0]?.rawKey || '';
       return probeSingleConnectionTelemetry(conn, activeKey);
     }),
@@ -1440,7 +1466,7 @@ export async function refreshSingleConnectionTelemetry(connectionId) {
   if (!conn) throw new Error(`Connection "${connectionId}" not found`);
 
   const rawSecrets = readRawSecretsServerOnly();
-  const candidates = getOrderedCandidateKeys(conn, rawSecrets);
+  const candidates = getOrderedCandidateKeys(conn, rawSecrets, store.autoSwitchKeys);
   const activeKey = candidates[0]?.rawKey || '';
   await probeSingleConnectionTelemetry(conn, activeKey);
 
@@ -1454,7 +1480,7 @@ export async function verifyConnectionOnlineStatus(connectionId) {
   if (!conn) return null;
 
   const rawSecrets = readRawSecretsServerOnly();
-  const candidates = getOrderedCandidateKeys(conn, rawSecrets);
+  const candidates = getOrderedCandidateKeys(conn, rawSecrets, store.autoSwitchKeys);
   const activeKey = candidates[0]?.rawKey || '';
   const telemetry = await probeSingleConnectionTelemetry(conn, activeKey);
   return {

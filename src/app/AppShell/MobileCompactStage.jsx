@@ -436,6 +436,8 @@ export function useMobileCompactChrome({
         activeModelName={apiHub.apiHubState?.activeModelName || ''}
         onSelectConnection={apiHub.handleSelectHubModel}
         onUpdateConnection={apiHub.handleUpdateHubProvider}
+        autoSwitchKeys={apiHub.apiHubState?.autoSwitchKeys !== false}
+        onUpdateSettings={apiHub.handleUpdateHubSettings}
         onFetchConnectionModels={apiHub.handleFetchHubModels}
         onDeleteConnection={apiHub.handleDeleteCustomHubConn}
         onRevealConnectionKey={apiHub.handleRevealHubKey}

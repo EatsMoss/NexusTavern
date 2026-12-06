@@ -108,6 +108,25 @@
   padding-right: 32px;
 }
 
+.bb-m3-input--has-trailing {
+  padding-right: 48px;
+}
+
+.bb-m3-input--has-trailing.bb-m3-input--has-clear {
+  padding-right: 76px;
+}
+
+.bb-m3-input-wrap:has(.bb-m3-input--has-trailing) .bb-m3-input__clear {
+  right: 48px;
+}
+
+.bb-m3-input__trailing {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+}
+
 .bb-m3-input--sm.bb-m3-input--has-clear {
   padding-right: 28px;
 }

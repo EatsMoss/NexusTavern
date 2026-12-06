@@ -686,6 +686,14 @@ export function AtomsMoleculesShowcase() {
               value={charName}
               onChange={(e) => setCharName(e.target.value)}
             />
+            <Input
+              id="demo-input-action"
+              label="Input with trailing action"
+              placeholder="Enter a value..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              trailing={<Button variant="b2" size="sm" icon="plus" iconSize={18} title="Apply value" onClick={() => setSearchQuery('')} />}
+            />
             <Textarea
               id="demo-scenario"
               label="Scenario / Opening Context"
@@ -719,6 +727,12 @@ export function AtomsMoleculesShowcase() {
               onChange={setPromptCacheEnabled}
               label="Server-Side Prompt Caching"
               description="Keep character cards & lorebooks warm in memory for instant generation"
+            />
+            <Switch
+              checked
+              busy
+              label="Saving switch state"
+              description="Blocks repeated toggles without dimming the control"
             />
             <Switch
               checked={false}

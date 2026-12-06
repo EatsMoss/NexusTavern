@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getApiHubState,
+  updateApiHubSettings,
   createHubConnection,
   selectActiveHubModel,
   updateHubConnection,
@@ -36,6 +37,14 @@ apiHubRouter.get('/state', (_req, res) => {
     res.json({ ok: true, ...state });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+apiHubRouter.patch('/settings', async (req, res) => {
+  try {
+    res.json({ ok: true, ...await updateApiHubSettings(req.body) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
   }
 });
 
@@ -170,7 +179,8 @@ apiHubRouter.delete('/connections/:id', handleDeleteConnection);
 apiHubRouter.delete('/providers/:id', handleDeleteConnection);
 
 /**
- * POST /api/hub/connections/:id/fetch-models (and `/providers/:id/fetch-models` alias)
+ * GET /api/hub/connections/:id/models refreshes the live catalog without caching.
+ * POST /api/hub/connections/:id/fetch-models also accepts pending connection changes.
  * Runs live `/models` discovery with automatic keychain failover & dead-key marking.
  */
 async function handleFetchModels(req, res) {
@@ -213,6 +223,10 @@ async function handleFetchModels(req, res) {
 
 apiHubRouter.post('/connections/:id/fetch-models', handleFetchModels);
 apiHubRouter.post('/providers/:id/fetch-models', handleFetchModels);
+apiHubRouter.get('/connections/:id/models', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return handleFetchModels(req, res);
+});
 
 /**
  * POST /api/hub/connections/:id/reveal-key

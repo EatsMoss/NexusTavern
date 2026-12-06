@@ -9,6 +9,7 @@ export function Input({
   hint,
   size = 'md',
   icon = null,
+  trailing = null,
   pill = false,
   mono = false,
   onClear = null,
@@ -43,6 +44,7 @@ export function Input({
     size === 'sm' ? 'bb-m3-input--sm' : '',
     icon ? 'bb-m3-input--has-icon' : '',
     showClear ? 'bb-m3-input--has-clear' : '',
+    trailing ? 'bb-m3-input--has-trailing' : '',
     pill ? 'bb-m3-input--pill' : '',
     mono ? 'bb-m3-input--mono' : '',
     className,
@@ -80,6 +82,7 @@ export function Input({
           </button>
         </Tooltip>
       )}
+      {trailing && <span className="bb-m3-input__trailing">{trailing}</span>}
     </div>
   );
 

@@ -17,6 +17,7 @@ export function KebabMenu({
   getItems = null,
   icon = 'moreVert',
   size = 'sm',
+  iconSize,
   align = 'right',
   title = 'Actions',
   subtitle = '',
@@ -167,13 +168,13 @@ export function KebabMenu({
           >
             {item.icon && (
               <span className="bb-kebab-menu__item-icon">
-                <Icon name={item.icon} size={inSheet ? 18 : 16} />
+                <Icon name={item.icon} size={iconSize ?? (inSheet ? 18 : 16)} />
               </span>
             )}
             <span className="bb-kebab-menu__item-label">{item.label}</span>
             {item.active && (
               <span className="bb-kebab-menu__item-check">
-                <Icon name="check" size={inSheet ? 16 : 14} />
+                <Icon name="check" size={iconSize ?? (inSheet ? 16 : 14)} />
               </span>
             )}
           </button>
@@ -198,6 +199,7 @@ export function KebabMenu({
       <Button
         variant="b2"
         size={size}
+        iconSize={iconSize}
         icon={icon}
         active={open}
         disabled={disabled}

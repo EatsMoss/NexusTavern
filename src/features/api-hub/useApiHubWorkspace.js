@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   fetchApiHubState,
+  patchApiHubSettings,
   selectApiHubModel,
   patchApiHubProvider,
   fetchProviderModelsLive,
@@ -91,6 +92,12 @@ export function useApiHubWorkspace({ onModelError } = {}) {
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
     };
+  }, [applyHubResponse]);
+
+  const handleUpdateHubSettings = useCallback(async (patch) => {
+    const res = await patchApiHubSettings(patch);
+    applyHubResponse(res);
+    return res;
   }, [applyHubResponse]);
 
   const handleSelectHubModel = useCallback(
@@ -226,6 +233,7 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     applyHubResponse,
     handleSelectHubModel,
     handleUpdateHubProvider,
+    handleUpdateHubSettings,
     handleFetchHubModels,
     handleCreateCustomHubConn,
     handleDeleteCustomHubConn,

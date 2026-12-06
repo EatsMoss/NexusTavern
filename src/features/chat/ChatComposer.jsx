@@ -96,6 +96,8 @@ export const ChatComposer = memo(
       activeModelName = '',
       onSelectHubModel,
       onUpdateHubConnection,
+      hubAutoSwitchKeys = true,
+      onUpdateHubSettings,
       onFetchHubModels,
       onDeleteHubConnection,
       onRevealHubKey,
@@ -705,6 +707,8 @@ export const ChatComposer = memo(
                 placement="top"
                 onSelectConnection={onSelectHubModel}
                 onUpdateConnection={onUpdateHubConnection}
+                autoSwitchKeys={hubAutoSwitchKeys}
+                onUpdateSettings={onUpdateHubSettings}
                 onFetchConnectionModels={onFetchHubModels}
                 onDeleteConnection={onDeleteHubConnection}
                 onRevealConnectionKey={onRevealHubKey}

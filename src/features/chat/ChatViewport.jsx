@@ -139,6 +139,8 @@ export function ChatViewport({
   activeModelName = '',
   onSelectHubModel,
   onUpdateHubConnection,
+  hubAutoSwitchKeys = true,
+  onUpdateHubSettings,
   onFetchHubModels,
   onDeleteHubConnection,
   onRevealHubKey,
@@ -2154,6 +2156,8 @@ export function ChatViewport({
         activeModelName={activeModelName}
         onSelectHubModel={onSelectHubModel}
         onUpdateHubConnection={onUpdateHubConnection}
+        hubAutoSwitchKeys={hubAutoSwitchKeys}
+        onUpdateHubSettings={onUpdateHubSettings}
         onFetchHubModels={onFetchHubModels}
         onDeleteHubConnection={onDeleteHubConnection}
         onRevealHubKey={onRevealHubKey}
