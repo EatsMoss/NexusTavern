@@ -89,11 +89,7 @@ export async function deduplicateCharacterChats(
     const parsedChild = readParsedJsonlChat(childPath);
     if (!parsedChild) continue;
 
-    try {
-      ensureChatBackup(childPath, chatFolder, false);
-    } catch {
-      // ignore non-critical backup warning
-    }
+    await ensureChatBackup(childPath, chatFolder, false);
 
     const newParentStem = rep.newParentFile.replace(/\.jsonl$/i, '');
     const prevMeta = parsedChild.header?.chat_metadata || {};
@@ -120,7 +116,7 @@ export async function deduplicateCharacterChats(
   }
 
   // 2. Delete the duplicate `.jsonl` files (automatically creates rotating backups)
-  const delRes = deleteCharacterChatFiles(avatarOrFolder, plan.filesToDelete);
+  const delRes = await deleteCharacterChatFiles(avatarOrFolder, plan.filesToDelete);
 
   // 3. Re-list fresh chat summaries
   const refreshed = listCharacterChats(avatarOrFolder, { offset: 0, limit: null });
@@ -185,7 +181,7 @@ export async function cleanDeadEndCharacterChats(
         chats: summaries,
       };
     }
-    const delRes = deleteCharacterChatFiles(avatarOrFolder, safeTargets);
+    const delRes = await deleteCharacterChatFiles(avatarOrFolder, safeTargets);
     const refreshed = listCharacterChats(avatarOrFolder, { offset: 0, limit: null });
     return {
       chatFolder,
@@ -281,7 +277,7 @@ export async function cleanDeadEndCharacterChats(
     };
   }
 
-  const delRes = deleteCharacterChatFiles(
+  const delRes = await deleteCharacterChatFiles(
     avatarOrFolder,
     matched.map((m) => m.fileName),
   );

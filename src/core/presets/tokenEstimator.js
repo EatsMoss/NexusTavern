@@ -5,12 +5,26 @@
 
 import {
   applyRegexPipeline,
+  shouldRunRegexScript,
   REGEX_PLACEMENT,
 } from '../regex/regexEngine.js';
 import {
   normalizeRecapConfig,
   buildRecapSyntheticRegexScript,
 } from '../recap/recapEngine.js';
+import { createTokenEstimateCache } from './tokenEstimateCache.js';
+
+const textEstimateCache = createTokenEstimateCache();
+const processedEstimateCache = createTokenEstimateCache();
+
+export function clearTokenEstimateCaches() {
+  textEstimateCache.clear();
+  processedEstimateCache.clear();
+}
+
+export function getTokenEstimateCacheStats() {
+  return { text: textEstimateCache.getStats(), processed: processedEstimateCache.getStats() };
+}
 
 const REASONING_TAGS_RE =
   /<(?:think|thinking|reasoning|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thought)>/gi;
@@ -20,8 +34,16 @@ export function stripReasoningBlocksForTokens(rawText = '') {
   return String(rawText).replace(REASONING_TAGS_RE, '').trim();
 }
 
-export function estimateTextTokens(rawText = '', tokenContext = null) {
+export function estimateTextTokens(rawText = '', tokenContext = null, { useCache = true } = {}) {
   if (!rawText) return 0;
+  const cacheKey = useCache ? JSON.stringify([
+    tokenContext ? [tokenContext.charName || 'Character', tokenContext.userName || 'User'] : null,
+    String(rawText),
+  ]) : null;
+  if (useCache) {
+    const cached = textEstimateCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+  }
   let text = String(rawText)
     .replace(/\{\{\/\/[\s\S]*?\}\}/g, '')
     .replace(/\{\{(?:trim|noop)\}\}/gi, '')
@@ -37,7 +59,10 @@ export function estimateTextTokens(rawText = '', tokenContext = null) {
   }
 
   const trimmed = text.trim();
-  if (!trimmed) return 0;
+  if (!trimmed) {
+    if (useCache) textEstimateCache.set(cacheKey, 0);
+    return 0;
+  }
 
   let latinCount = 0;
   let cyrillicCount = 0;
@@ -72,7 +97,7 @@ export function estimateTextTokens(rawText = '', tokenContext = null) {
     }
   }
 
-  return Math.max(
+  const result = Math.max(
     1,
     Math.ceil(
       latinCount / 3.95 +
@@ -81,6 +106,8 @@ export function estimateTextTokens(rawText = '', tokenContext = null) {
         cjkOrSymbolCount / 1.25,
     ),
   );
+  if (useCache) textEstimateCache.set(cacheKey, result);
+  return result;
 }
 
 function extractRawHistoryMessageText(msg) {
@@ -121,7 +148,7 @@ export function estimateHistorySliceTokens(messages = [], tokenContext = null) {
 export function estimateHistorySliceTokenBreakdown(
   messages = [],
   tokenContext = null,
-  { regexScripts = [], recapConfig = null, tailCountAfterSlice = 0 } = {},
+  { regexScripts = [], recapConfig = null, tailCountAfterSlice = 0, useCache = true } = {},
 ) {
   if (!Array.isArray(messages) || messages.length === 0) {
     return { activeTokens: 0, rawTokens: 0, savedTokens: 0 };
@@ -139,6 +166,11 @@ export function estimateHistorySliceTokenBreakdown(
       : [];
 
   const tailOffset = Math.max(0, Math.floor(Number(tailCountAfterSlice) || 0));
+  // Snapshot values on every call, including in-place edits. Do not cache by object identity.
+  // Only fields consumed by the prompt regex pipeline affect the processed estimate.
+  const scriptSignatures = useCache ? effectiveScripts.map((script) =>
+    script ? JSON.stringify([String(script.findRegex ?? ''), String(script.replaceString ?? ''),
+      script.trimStrings || [], script.substituteRegex ?? 0]) : null) : [];
   let rawTokens = 0;
   let activeTokens = 0;
 
@@ -150,7 +182,7 @@ export function estimateHistorySliceTokenBreakdown(
     const cleanText = isUser ? rawText : stripReasoningBlocksForTokens(rawText);
     if (!cleanText || !cleanText.trim()) continue;
 
-    const rawTok = estimateTextTokens(cleanText, tokenContext);
+    const rawTok = estimateTextTokens(cleanText, tokenContext, { useCache });
     rawTokens += rawTok;
 
     if (effectiveScripts.length === 0) {
@@ -159,15 +191,37 @@ export function estimateHistorySliceTokenBreakdown(
     }
 
     const msgDepth = messages.length - 1 - i + tailOffset;
-    const transformed = applyRegexPipeline(cleanText, effectiveScripts, {
-      placement: isUser ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT,
+    const placement = isUser ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT;
+    const applicableScripts = effectiveScripts.filter((script) => shouldRunRegexScript(script, {
+      placement, isPrompt: true, depth: msgDepth,
+    }));
+    if (applicableScripts.length === 0) {
+      activeTokens += rawTok;
+      continue;
+    }
+    // Depth/role select applicable rules. Their ordered content, not the exact
+    // depth within an unchanged rule range, determines the transformation.
+    const applicableSignature = useCache ? scriptSignatures.filter((_, index) =>
+      shouldRunRegexScript(effectiveScripts[index], { placement, isPrompt: true, depth: msgDepth })) : null;
+    const processedKey = useCache ? JSON.stringify([
+      applicableSignature, charName, userName, Boolean(tokenContext), cleanText,
+    ]) : null;
+    const cachedProcessed = useCache ? processedEstimateCache.get(processedKey) : undefined;
+    if (cachedProcessed !== undefined) {
+      activeTokens += cachedProcessed;
+      continue;
+    }
+    const transformed = applyRegexPipeline(cleanText, applicableScripts, {
+      placement,
       isPrompt: true,
       depth: msgDepth,
       charName,
       userName,
     }).trim();
 
-    activeTokens += transformed ? estimateTextTokens(transformed, tokenContext) : 0;
+    const activeTok = transformed ? estimateTextTokens(transformed, tokenContext, { useCache }) : 0;
+    if (useCache) processedEstimateCache.set(processedKey, activeTok);
+    activeTokens += activeTok;
   }
 
   return {

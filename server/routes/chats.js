@@ -207,7 +207,7 @@ chatsRouter.post('/:avatar/dead-ends', async (req, res) => {
 chatsRouter.delete('/:avatar/all', async (req, res) => {
   try {
     const startMs = performance.now();
-    const result = deleteAllCharacterChats(req.params.avatar);
+    const result = await deleteAllCharacterChats(req.params.avatar);
     await saveSession({ lastChats: { [req.params.avatar]: null } }).catch(() => {});
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
@@ -252,7 +252,7 @@ chatsRouter.post('/:avatar/import', async (req, res) => {
   }
 });
 
-chatsRouter.delete('/:avatar', (req, res) => {
+chatsRouter.delete('/:avatar', async (req, res) => {
   try {
     const startMs = performance.now();
     const filesParam = req.body?.files || req.body?.file || req.query.file;
@@ -264,7 +264,7 @@ chatsRouter.delete('/:avatar', (req, res) => {
     if (filesList.length === 0) {
       return res.status(400).json({ ok: false, error: 'At least one chat file is required' });
     }
-    const result = deleteCharacterChatFiles(req.params.avatar, filesList);
+    const result = await deleteCharacterChatFiles(req.params.avatar, filesList);
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     recordConsoleLog({
       category: 'change',

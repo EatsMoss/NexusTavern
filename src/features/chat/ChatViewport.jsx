@@ -619,10 +619,13 @@ export function ChatViewport({
     let settleDuration = 0;
     const preserveReadingPosition = Boolean(editorOptions.preserveReadingPosition);
     let preserveBottomPosition = false;
+    let hadContinuation = false;
     return {
       onStart: async () => {
         cancelPendingAutoScroll();
         if (preserveReadingPosition) {
+          hadContinuation = Boolean(chatMetaStats.hasMoreNewer ||
+            swipeMessagesRef.current.some((message) => message.index > index));
           const el = resolvedStreamRef.current;
           preserveBottomPosition = Boolean(el && !chatMetaStats.hasMoreNewer &&
             swipeMessagesRef.current.at(-1)?.index === index &&
@@ -642,8 +645,10 @@ export function ChatViewport({
         }
         const hasContinuation = res.totalMessages > index + 1 || Boolean(res.hasMoreNewer);
         if (preserveReadingPosition) {
-          settleDuration = 350;
-          if (preserveBottomPosition && !hasContinuation) {
+          if (hadContinuation && !hasContinuation) {
+            swipeReadingAnchorRef.current = null;
+            captureBranchSlideAnchor(index);
+          } else if (preserveBottomPosition && !hasContinuation) {
             swipeReadingAnchorRef.current = null;
             isPinnedToBottomRef.current = true;
           } else {
@@ -1162,6 +1167,9 @@ export function ChatViewport({
               streamTrackRef.current.style.transform = '';
             }
             branchSlidingRef.current = false;
+            if (resolvedStreamRef.current === el && isPinnedToBottomRef.current) {
+              applyProgrammaticScrollToBottom(el);
+            }
           }, 320);
 
           return () => cancelAnimationFrame(rafSlide);
@@ -2211,33 +2219,25 @@ export function ChatViewport({
                 ? 'bb-chat-viewport__slot--branch-enter'
                 : '';
 
-          return isLast ? (
+          return (
             <div
               key={mes.id}
+              ref={isLast ? undefined : registerSlotNode}
               data-msg-index={normalizedMessage.index}
-              className={`bb-chat-viewport__slot--last ${branchAnimClass} ${
+              className={`${isLast ? 'bb-chat-viewport__slot--last' : 'bb-chat-viewport__slot'} ${branchAnimClass} ${
                 hideTargetPortrait ? 'is-portrait-flight-target-hidden' : ''
               }`.trim()}
             >
               <PearlescentShader
-                variant="last-message"
+                variant={isLast ? 'last-message' : 'message'}
                 shaderStyle={shaderStyle}
-                intensity={shaderIntensity}
+                intensity={isLast ? shaderIntensity : 0}
                 speed={0.283}
                 paused={Boolean(timelinesOpen)}
                 lowGpu={lowGpu}
               >
                 {cardElement}
               </PearlescentShader>
-            </div>
-          ) : (
-            <div
-              key={mes.id}
-              ref={registerSlotNode}
-              data-msg-index={normalizedMessage.index}
-              className={`bb-chat-viewport__slot ${branchAnimClass}`.trim()}
-            >
-              {cardElement}
             </div>
           );
         })

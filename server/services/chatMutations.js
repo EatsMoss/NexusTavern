@@ -104,7 +104,7 @@ export async function getOrSelectMessageSwipe(
   }
 
   if (persistSelection) {
-    ensureChatBackup(filePath, chatFolder, false);
+    await ensureChatBackup(filePath, chatFolder, false);
     await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
   }
 
@@ -144,7 +144,7 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
     };
     parsed = await writeParsedJsonlChat(filePath, header, []);
   } else {
-    ensureChatBackup(filePath, chatFolder, false);
+    await ensureChatBackup(filePath, chatFolder, false);
   }
 
   const isUser = payload.is_user !== undefined ? Boolean(payload.is_user) : true;
@@ -316,7 +316,7 @@ export async function patchChatMessage(
     throw new Error(`Message index ${messageIndex} out of range`);
   }
 
-  const backupFile = ensureChatBackup(filePath, chatFolder, false);
+  const backupFile = await ensureChatBackup(filePath, chatFolder, false);
   const msg = structuredClone(parsed.messages[idx]);
   parsed.messages[idx] = msg;
   const editDepth = Math.max(0, parsed.messages.length - 1 - idx);
@@ -611,7 +611,7 @@ export async function deleteMessageSwipe(
     throw new Error(`Swipe index ${swipeId} out of range`);
   }
 
-  const backupFile = ensureChatBackup(filePath, chatFolder, false);
+  const backupFile = await ensureChatBackup(filePath, chatFolder, false);
   const previousSwipeId = getActiveSwipeId(msg);
   const hasSwipeContinuation = canPersistSwipeContinuation(msg, idx);
   const deletesActiveUserSwipe = Boolean(hasSwipeContinuation && targetSwipe === previousSwipeId);
@@ -677,7 +677,7 @@ export async function deleteChatMessage(
     throw new Error(`Message index ${messageIndex} out of range`);
   }
 
-  const backupFile = ensureChatBackup(filePath, chatFolder, true);
+  const backupFile = await ensureChatBackup(filePath, chatFolder, true);
   if (truncateTail) {
     parsed.messages.splice(idx);
   } else {
@@ -725,7 +725,7 @@ export async function deleteChatMessagesBatch(
     throw new Error('No valid message indices provided');
   }
 
-  const backupFile = ensureChatBackup(filePath, chatFolder, true);
+  const backupFile = await ensureChatBackup(filePath, chatFolder, true);
   const nextMessages = parsed.messages.filter((_, idx) => !validSet.has(idx));
   const deletedCount = parsed.messages.length - nextMessages.length;
 
@@ -944,7 +944,7 @@ export async function branchCharacterChat(avatarOrFolder, sourceFileName, option
 /**
  * Deletes one or more `.jsonl` chat files for a character (saving a backup first).
  */
-export function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
+export async function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
   const targets = Array.isArray(fileNames) ? fileNames : [fileNames];
   const uniqueNames = Array.from(
     new Set(
@@ -964,11 +964,7 @@ export function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
   for (const name of uniqueNames) {
     const filePath = path.join(dirPath, name);
     if (!fs.existsSync(filePath)) continue;
-    try {
-      ensureChatBackup(filePath, chatFolder, true);
-    } catch {
-      // ignore backup error on delete
-    }
+    await ensureChatBackup(filePath, chatFolder, true);
     fs.unlinkSync(filePath);
     invalidateChatFileCache(filePath);
     clearChatBackupTimestamp(filePath);
@@ -993,7 +989,7 @@ export function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
  * Deletes every `.jsonl` chat file inside a character's chat directory (creating rotating
  * backups first) and invalidates both chat and card summary caches.
  */
-export function deleteAllCharacterChats(avatarOrFolder) {
+export async function deleteAllCharacterChats(avatarOrFolder) {
   const { chatFolder, dirPath } = resolveCharacterChatDir(avatarOrFolder);
   if (!fs.existsSync(dirPath)) {
     return {
@@ -1018,7 +1014,7 @@ export function deleteAllCharacterChats(avatarOrFolder) {
     };
   }
 
-  const result = deleteCharacterChatFiles(avatarOrFolder, allJsonlNames);
+  const result = await deleteCharacterChatFiles(avatarOrFolder, allJsonlNames);
   invalidateCardStoreCaches();
   return result;
 }
@@ -1098,7 +1094,7 @@ export async function replacePersonaInChat(
     throw new Error('Chat file not found');
   }
 
-  ensureChatBackup(filePath, chatFolder, true);
+  await ensureChatBackup(filePath, chatFolder, true);
 
   let updatedUserMessages = 0;
   for (const msg of parsed.messages) {

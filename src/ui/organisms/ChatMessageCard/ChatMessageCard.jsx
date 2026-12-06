@@ -188,8 +188,10 @@ function ChatMessageCardInner({
   useLayoutEffect(() => {
     const paneEl = activeSwipePaneRef.current;
     if (!paneEl || isEditing) return undefined;
-    const measurePane = () => {
-      const h = Math.ceil(paneEl.getBoundingClientRect().height);
+    const measurePane = (entries = []) => {
+      const borderSize = entries[0]?.borderBoxSize;
+      const box = Array.isArray(borderSize) ? borderSize[0] : borderSize;
+      const h = Math.ceil(box?.blockSize ?? paneEl.getBoundingClientRect().height);
       if (h > 0) liveSwipeHeightRef.current = h;
     };
     measurePane();

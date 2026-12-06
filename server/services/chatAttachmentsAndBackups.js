@@ -12,6 +12,7 @@ import {
   invalidateCardStoreCaches,
 } from './cardStore.js';
 import { buildZipBuffer, extractZipEntries } from '../utils/zipBuilder.js';
+import { createChatBackupStore } from './chatBackupStore.js';
 import {
   resolveCharacterChatDir,
   formatSillyTavernSendDate,
@@ -24,78 +25,18 @@ import {
 
 export const BACKUPS_DIR = path.join(DEFAULT_USER_DIR, 'backups');
 
-/**
- * Tracks last backup timestamp per chat file path to avoid spamming disk on every keystroke.
- */
-const lastBackupTimeMap = new Map();
-const BACKUP_THROTTLE_MS = 60 * 1000;
-const MAX_BACKUPS_PER_PREFIX = 10;
+const chatBackupStore = createChatBackupStore({ directory: BACKUPS_DIR });
 
 export function clearChatBackupTimestamp(filePath) {
-  if (!filePath) return;
-  lastBackupTimeMap.delete(filePath);
+  chatBackupStore.clearTimestamp(filePath);
 }
 
 export function clearAllChatBackupTimestamps() {
-  lastBackupTimeMap.clear();
+  chatBackupStore.clearTimestamps();
 }
 
 export function ensureChatBackup(filePath, chatFolder, force = false) {
-  if (!fs.existsSync(filePath)) return null;
-  const now = Date.now();
-  const lastBackup = lastBackupTimeMap.get(filePath) || 0;
-  if (!force && now - lastBackup < BACKUP_THROTTLE_MS) {
-    return null;
-  }
-
-  if (!fs.existsSync(BACKUPS_DIR)) {
-    fs.mkdirSync(BACKUPS_DIR, { recursive: true });
-  }
-
-  const safeFolder = String(chatFolder || 'chat')
-    .replace(/[^a-zA-Z0-9_-]/g, '_')
-    .toLowerCase();
-  const d = new Date(now);
-  const stamp = [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, '0'),
-    String(d.getDate()).padStart(2, '0'),
-    '-',
-    String(d.getHours()).padStart(2, '0'),
-    String(d.getMinutes()).padStart(2, '0'),
-    String(d.getSeconds()).padStart(2, '0'),
-  ].join('');
-  const backupName = `chat_${safeFolder}_${stamp}.jsonl`;
-  const backupPath = path.join(BACKUPS_DIR, backupName);
-
-  try {
-    fs.copyFileSync(filePath, backupPath);
-    lastBackupTimeMap.set(filePath, now);
-
-    const prefix = `chat_${safeFolder}_`;
-    const existing = fs
-      .readdirSync(BACKUPS_DIR, { withFileTypes: true })
-      .filter((e) => e.isFile() && e.name.startsWith(prefix) && e.name.endsWith('.jsonl'))
-      .map((e) => {
-        const full = path.join(BACKUPS_DIR, e.name);
-        const st = fs.statSync(full);
-        return { name: e.name, full, mtimeMs: st.mtimeMs };
-      })
-      .sort((a, b) => b.mtimeMs - a.mtimeMs);
-
-    if (existing.length > MAX_BACKUPS_PER_PREFIX) {
-      for (const old of existing.slice(MAX_BACKUPS_PER_PREFIX)) {
-        try {
-          fs.unlinkSync(old.full);
-        } catch {
-          // ignore cleanup failure
-        }
-      }
-    }
-    return backupName;
-  } catch {
-    return null;
-  }
+  return chatBackupStore.ensure(filePath, chatFolder, force);
 }
 
 export function listChatBackups() {

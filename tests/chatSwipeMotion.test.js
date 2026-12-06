@@ -8,6 +8,48 @@ const workspace = fs.readFileSync(new URL('../src/features/chat/useChatWorkspace
 const styles = fs.readFileSync(new URL('../src/features/chat/ChatViewport.css', import.meta.url), 'utf8');
 const messageCard = fs.readFileSync(new URL('../src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx', import.meta.url), 'utf8');
 
+it('pins scroll to the final bottom after branch glide unless the reader detached or changed containers', () => {
+  const start = viewport.indexOf('branchSettleTimerRef.current = setTimeout(() => {');
+  const body = viewport.slice(start + 'branchSettleTimerRef.current = setTimeout(() => {'.length,
+    viewport.indexOf('}, 320);', start));
+  const el = { scrollTop: 100, scrollHeight: 2400, clientHeight: 600 };
+  const pinned = { current: true };
+  const stream = { current: el };
+  const track = { current: { style: { transition: 'transform 300ms', transform: 'translate3d(0, 0, 0)' } } };
+  const sliding = { current: true };
+  const finish = vm.runInNewContext(`() => { ${body} }`, {
+    el,
+    streamTrackRef: track,
+    branchSlidingRef: sliding,
+    resolvedStreamRef: stream,
+    isPinnedToBottomRef: pinned,
+    applyProgrammaticScrollToBottom: (target) => { target.scrollTop = target.scrollHeight - target.clientHeight; },
+  });
+  finish();
+  assert.equal(el.scrollTop, 1800);
+  assert.equal(sliding.current, false);
+  assert.equal(track.current.style.transform, '');
+  el.scrollTop = 500;
+  pinned.current = false;
+  finish();
+  assert.equal(el.scrollTop, 500, 'Manual upward scroll must be respected');
+  pinned.current = true;
+  stream.current = {};
+  finish();
+  assert.equal(el.scrollTop, 500, 'An old animation must not scroll another chat container');
+});
+
+it('keeps the message card mounted when swipe continuations change its last-message status', () => {
+  const slots = viewport.slice(viewport.indexOf('const isBranchAnchor ='), viewport.indexOf('<ScrollIndicator'));
+  assert.doesNotMatch(slots, /return isLast \?/);
+  assert.equal((slots.match(/\{cardElement\}/g) || []).length, 1);
+  assert.match(slots, /variant=\{isLast \? 'last-message' : 'message'\}/);
+  assert.match(slots, /intensity=\{isLast \? shaderIntensity : 0\}/);
+  assert.match(slots, /ref=\{isLast \? undefined : registerSlotNode\}/);
+  const shaderStyles = fs.readFileSync(new URL('../src/ui/atoms/PearlescentShader/PearlescentShader.css', import.meta.url), 'utf8');
+  assert.match(shaderStyles, /\.bb-pearl-shader--message > \.bb-pearl-shader__content\s*\{\s*display: contents;/);
+});
+
 it('rerenders memoized user swipe controls when actions lock or unlock', () => {
   const comparatorSource = messageCard.slice(
     messageCard.indexOf('function areMessagesEquivalent('),
@@ -103,9 +145,13 @@ it('uses branch glide only for an empty continuation and preserves the reading a
     assert.deepEqual(events, ['cancel-scroll', 'detach']);
     events.length = 0;
     selection.onBeforeCommit(response);
-    assert.deepEqual(events, [['reading', 4], ['enter', null], ['exit', null]]);
+    assert.deepEqual(events, [
+      [response.totalMessages === 5 && !response.hasMoreNewer ? 'glide' : 'reading', 4],
+      ['enter', null], ['exit', null],
+    ]);
+    const delayCount = delays.length;
     await selection.onAfterCommit();
-    assert.equal(delays.at(-1), 350);
+    assert.equal(delays.length, delayCount, 'Existing swipe selection must not wait for an animation timeout');
   }
   events.length = 0;
   messagesRef.current = [{ index: 4 }];
@@ -118,6 +164,9 @@ it('uses branch glide only for an empty continuation and preserves the reading a
   assert.equal(pinnedRef.current, true);
   assert.equal(readingAnchor.current, null);
   assert.deepEqual(events, [['enter', null], ['exit', null]]);
+  const delayCount = delays.length;
+  await bottomSelection.onAfterCommit();
+  assert.equal(delays.length, delayCount, 'Bottom anchoring must not add a selection timeout');
   assert.match(viewport, /swipeTransitionBusyRef\.current && isPinnedToBottomRef\.current\)\s*\{\s*applyProgrammaticScrollToBottom\(el\)/);
   const selectionHandler = viewport.slice(viewport.indexOf('const handleSwipeWithMotion ='), viewport.indexOf('const handleGenerateSwipeWithMotion ='));
   assert.match(selectionHandler, /preserveReadingPosition: true/);

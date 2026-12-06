@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DEFAULT_USER_DIR } from '../server/utils/paths.js';
 import { createChatSwipeContinuationStore } from '../server/services/chatSwipeContinuationStore.js';
-import { patchChatMessage, getOrSelectMessageSwipe, deleteMessageSwipe } from '../server/services/chatMutations.js';
+import { patchChatMessage, getOrSelectMessageSwipe, deleteMessageSwipe, deleteChatMessage, deleteChatMessagesBatch, appendChatMessage, replacePersonaInChat, deleteCharacterChatFiles } from '../server/services/chatMutations.js';
 import { writeParsedJsonlChat, readParsedJsonlChat, invalidateChatFileCache, getChatWindow } from '../server/services/chatJsonlCodec.js';
 import { BACKUPS_DIR, clearChatBackupTimestamp } from '../server/services/chatAttachmentsAndBackups.js';
 
@@ -100,4 +100,65 @@ it('persists user swipe creation, delta edits, paginated restoration and deletio
   assert.equal(aiRestored0.continuationChanged, true);
   assert.equal(aiRestored0.totalMessages, 37);
   assert.equal(aiRestored0.message.mes, 'Reply A 0');
+});
+
+it('aborts chat mutations on backup failure without changing disk or cached history and retries safely', async (t) => {
+  const folder = `nt_backup_failure_${crypto.randomUUID()}`;
+  const directory = path.join(DEFAULT_USER_DIR, 'chats', folder);
+  const fileName = 'test.jsonl';
+  const filePath = path.join(directory, fileName);
+  t.after(async () => {
+    invalidateChatFileCache(filePath);
+    clearChatBackupTimestamp(filePath);
+    await fs.rm(directory, { recursive: true, force: true });
+    const backups = await fs.readdir(BACKUPS_DIR);
+    for (const name of backups.filter((name) => name.startsWith(`chat_${folder}_`))) {
+      await fs.unlink(path.join(BACKUPS_DIR, name));
+    }
+  });
+  await fs.mkdir(directory, { recursive: true });
+  await writeParsedJsonlChat(filePath, { user_name: 'User', chat_metadata: {} }, [
+    { is_user: false, mes: 'Intro', swipes: ['Intro', 'Other intro'], swipe_id: 0 },
+    { is_user: true, name: 'User', mes: 'Original', swipes: ['Original', 'Other'], swipe_id: 0 },
+  ]);
+  const original = await fs.readFile(filePath, 'utf8');
+  const cached = structuredClone(readParsedJsonlChat(filePath));
+  const copyMock = t.mock.method(fs, 'copyFile', async () => {
+    throw Object.assign(new Error('Backup permission denied'), { code: 'EACCES' });
+  });
+  const operations = [
+    () => getOrSelectMessageSwipe(folder, fileName, 0, 1),
+    () => patchChatMessage(folder, fileName, 1, { mes: 'Changed' }),
+    () => deleteMessageSwipe(folder, fileName, 1, 1),
+    () => deleteChatMessage(folder, fileName, 1),
+    () => deleteChatMessagesBatch(folder, fileName, [1]),
+    () => appendChatMessage(folder, fileName, { mes: 'New', is_user: true }),
+    () => replacePersonaInChat(folder, fileName, { personaAvatar: 'test.png', personaName: 'New persona' }),
+    () => deleteCharacterChatFiles(folder, [fileName]),
+  ];
+  for (const operation of operations) {
+    await assert.rejects(operation(), /Failed to create chat backup.*Backup permission denied/);
+    assert.equal(await fs.readFile(filePath, 'utf8'), original);
+    assert.deepEqual(readParsedJsonlChat(filePath), cached);
+  }
+  copyMock.mock.restore();
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let entered;
+  const started = new Promise((resolve) => { entered = resolve; });
+  const realCopy = fs.copyFile;
+  const delayedCopy = t.mock.method(fs, 'copyFile', async (...args) => {
+    entered();
+    await gate;
+    return realCopy(...args);
+  });
+  const edit = patchChatMessage(folder, fileName, 1, { mes: 'Changed' });
+  await started;
+  assert.equal(await fs.readFile(filePath, 'utf8'), original);
+  assert.deepEqual(readParsedJsonlChat(filePath), cached);
+  release();
+  const edited = await edit;
+  delayedCopy.mock.restore();
+  assert.equal(edited.message.mes, 'Changed');
+  assert.equal(await fs.readFile(path.join(BACKUPS_DIR, edited.backupFile), 'utf8'), original);
 });

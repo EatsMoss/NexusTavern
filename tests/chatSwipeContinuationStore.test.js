@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { safeWriteFileAtomic } from '../server/utils/safeWriteFile.js';
 import { createChatSwipeContinuationStore } from '../server/services/chatSwipeContinuationStore.js';
 
 async function fixture(t, options = {}) {
@@ -52,6 +53,106 @@ it('deduplicates identical content and creates no files for an empty continuatio
   const reference = await store.save([{ mes: 'Same' }]);
   assert.equal(await store.save([{ mes: 'Same' }]), reference);
   assert.equal((await fs.readdir(directory)).length, 1);
+  assert.deepEqual(store.getSaveStats(), { writes: 1, reused: 1, coalesced: 0 });
+});
+
+it('reuses verified snapshots after cache eviction and store restart without writing again', async (t) => {
+  const { directory, store } = await fixture(t, { maxEntries: 1 });
+  const messages = [{ mes: 'Original', extra: { reasoning: 'Thought' } }];
+  const reference = await store.save(messages);
+  await store.save([{ mes: 'Evicts original' }]);
+  assert.equal(await store.save(messages), reference);
+  const restarted = createChatSwipeContinuationStore({ directory, maxEntries: 0 });
+  assert.equal(await restarted.save(messages), reference);
+  assert.deepEqual(restarted.getSaveStats(), { writes: 0, reused: 1, coalesced: 0 });
+});
+
+it('repairs missing and damaged snapshots from the outgoing data even with a cached copy', async (t) => {
+  const { directory, store } = await fixture(t);
+  const messages = [{ mes: 'Original', extra: { unknown: { value: 123 } } }];
+  const reference = await store.save(messages);
+  const file = path.join(directory, `${reference}.json`);
+  await fs.unlink(file);
+  assert.equal(await store.save(messages), reference);
+  await fs.writeFile(file, 'Corrupted externally');
+  assert.equal(await store.save(messages), reference);
+  const restarted = createChatSwipeContinuationStore({ directory });
+  assert.deepEqual(await restarted.load(reference), messages);
+  assert.deepEqual(store.getSaveStats(), { writes: 3, reused: 0, coalesced: 0 });
+});
+
+it('coalesces identical pending writes, waits for commit and retries after a shared failure', async (t) => {
+  let release;
+  let entered;
+  let fail = true;
+  let calls = 0;
+  const enteredWrite = new Promise((resolve) => { entered = resolve; });
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { store } = await fixture(t, {
+    writeFile: async (...args) => {
+      calls += 1;
+      entered();
+      await gate;
+      if (fail) throw new Error('Simulated disk failure');
+      await safeWriteFileAtomic(...args);
+    },
+  });
+  const messages = [{ mes: 'Same pending snapshot' }];
+  let settled = false;
+  const first = store.save(messages);
+  const second = store.save(structuredClone(messages));
+  const outcome = Promise.allSettled([first, second]).then((result) => { settled = true; return result; });
+  await enteredWrite;
+  assert.equal(calls, 1);
+  assert.equal(settled, false, 'No caller may report success before the disk commit');
+  release();
+  const results = await outcome;
+  assert.ok(results.every((result) => result.status === 'rejected' && /disk failure/.test(result.reason.message)));
+  assert.deepEqual(store.getCacheStats(), { entries: 0, bytes: 0 });
+  fail = false;
+  const reference = await store.save(messages);
+  assert.equal(calls, 2, 'Failed pending save must be removed so it can be retried');
+  assert.deepEqual(await store.load(reference), messages);
+  assert.deepEqual(store.getSaveStats(), { writes: 1, reused: 0, coalesced: 1 });
+});
+
+it('does not hide read errors or overwrite a non-file destination', async (t) => {
+  const { directory, store } = await fixture(t);
+  const messages = [{ mes: 'Blocked destination' }];
+  const serialized = JSON.stringify({ version: 1, messages });
+  const reference = crypto.createHash('sha256').update(serialized).digest('hex');
+  await fs.mkdir(path.join(directory, `${reference}.json`));
+  await assert.rejects(store.save(messages));
+  assert.deepEqual(store.getSaveStats(), { writes: 0, reused: 0, coalesced: 0 });
+  assert.deepEqual(store.getCacheStats(), { entries: 0, bytes: 0 });
+});
+
+it('saves new snapshots for same-length edits to text, reasoning, attachments and nested references', async (t) => {
+  const { store } = await fixture(t);
+  const original = [{
+    mes: 'Text A',
+    extra: { reasoning: 'Thought A', file: { url: '/a.txt' }, unknown: 'A' },
+    swipe_info: [{ extra: { nexustavern: { continuation: 'a'.repeat(64) } } }],
+  }];
+  const originalReference = await store.save(original);
+  const edits = [
+    (message) => { message.mes = 'Text B'; },
+    (message) => { message.extra.reasoning = 'Thought B'; },
+    (message) => { message.extra.file.url = '/b.txt'; },
+    (message) => { message.extra.unknown = 'B'; },
+    (message) => { message.swipe_info[0].extra.nexustavern.continuation = 'b'.repeat(64); },
+  ];
+  const references = new Set([originalReference]);
+  for (const edit of edits) {
+    const changed = structuredClone(original);
+    edit(changed[0]);
+    const reference = await store.save(changed);
+    assert.ok(!references.has(reference));
+    references.add(reference);
+    assert.deepEqual(await store.load(reference), changed);
+  }
+  assert.deepEqual(await store.load(originalReference), original);
+  assert.equal(store.getSaveStats().writes, 6);
 });
 
 it('enforces entry and byte limits and skips caching oversized tails', async (t) => {

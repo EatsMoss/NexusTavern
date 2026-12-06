@@ -24,12 +24,15 @@ export function createChatSwipeContinuationStore({
   directory = path.join(NEXUSTAVERN_DIR, 'chat-swipe-continuations'),
   maxEntries = MAX_CONTINUATION_CACHE_ENTRIES,
   maxBytes = MAX_CONTINUATION_CACHE_BYTES,
+  writeFile = safeWriteFileAtomic,
 } = {}) {
   if (!Number.isInteger(maxEntries) || maxEntries < 0 ||
       !Number.isSafeInteger(maxBytes) || maxBytes < 0) {
     throw new Error('Invalid swipe continuation cache limits');
   }
   const cache = new Map();
+  const pendingSaves = new Map();
+  const saveStats = { writes: 0, reused: 0, coalesced: 0 };
   let cacheBytes = 0;
 
   function resolveReference(reference) {
@@ -62,10 +65,36 @@ export function createChatSwipeContinuationStore({
       const serialized = JSON.stringify({ version: 1, messages });
       const reference = crypto.createHash('sha256').update(serialized).digest('hex');
       const filePath = resolveReference(reference);
-      await fs.mkdir(directory, { recursive: true });
-      await safeWriteFileAtomic(filePath, serialized, 'utf8');
-      remember(reference, serialized);
-      return reference;
+      const pending = pendingSaves.get(reference);
+      if (pending) {
+        saveStats.coalesced += 1;
+        return pending;
+      }
+      const operation = (async () => {
+        // Verify disk contents even on a cache hit: missing or externally damaged
+        // snapshots must not be treated as durably saved by an in-memory cache.
+        let existing;
+        try {
+          existing = await fs.readFile(filePath, 'utf8');
+        } catch (err) {
+          if (err.code !== 'ENOENT') throw err;
+        }
+        if (existing === serialized) {
+          saveStats.reused += 1;
+        } else {
+          await fs.mkdir(directory, { recursive: true });
+          await writeFile(filePath, serialized, 'utf8');
+          saveStats.writes += 1;
+        }
+        remember(reference, serialized);
+        return reference;
+      })();
+      pendingSaves.set(reference, operation);
+      try {
+        return await operation;
+      } finally {
+        pendingSaves.delete(reference);
+      }
     },
 
     async load(reference) {
@@ -101,6 +130,10 @@ export function createChatSwipeContinuationStore({
 
     getCacheStats() {
       return { entries: cache.size, bytes: cacheBytes };
+    },
+
+    getSaveStats() {
+      return { ...saveStats };
     },
   };
 }

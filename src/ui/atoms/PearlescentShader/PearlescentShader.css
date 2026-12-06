@@ -30,6 +30,12 @@
   z-index: 1;
 }
 
+/* Keep message children mounted when the last-message treatment changes. */
+.bb-pearl-shader--message,
+.bb-pearl-shader--message > .bb-pearl-shader__content {
+  display: contents;
+}
+
 .bb-pearl-shader--last-message {
   flex-shrink: 0;
   width: 100%;
