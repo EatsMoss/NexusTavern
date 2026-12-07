@@ -8,6 +8,13 @@ const readSource = (path) => readFileSync(new URL(path, import.meta.url), 'utf8'
 const picker = readSource('../src/ui/molecules/ConnectionModelPicker/ConnectionModelPicker.jsx');
 
 describe('connection model picker', () => {
+  it('positions both desktop panes before paint without waiting for passive effects', () => {
+    assert.match(picker, /useLayoutEffect\(\(\) => \{\s+if \(openPane && !isMobile\) updatePosition\(\);\s+\}, \[openPane, isMobile, updatePosition\]\)/);
+    const openEffect = picker.match(/useEffect\(\(\) => \{\s+if \(!openPane\) \{[\s\S]*?const onPointerDown/)?.[0];
+    assert.ok(openEffect);
+    assert.doesNotMatch(openEffect, /updatePosition\(\)/);
+  });
+
   it('only expands the active connection and clears stale key editing state when it becomes inactive', () => {
     assert.match(picker, /const isKeysOpen = isSelected && expandedKeysConnId === conn.id/);
     assert.match(picker, /title="Keys & connection options"\s+disabled=\{!isSelected\}\s+aria-expanded=\{isKeysOpen\}/);

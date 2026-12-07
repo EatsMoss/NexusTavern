@@ -353,6 +353,10 @@ export function ConnectionModelPicker({
     });
   }, [placement]);
 
+  useLayoutEffect(() => {
+    if (openPane && !isMobile) updatePosition();
+  }, [openPane, isMobile, updatePosition]);
+
   const activeConn = useMemo(
     () => connections.find((c) => c.id === activeConnectionId) || connections[0] || null,
     [connections, activeConnectionId],
@@ -429,8 +433,6 @@ export function ConnectionModelPicker({
       setFeedback(null);
       return undefined;
     }
-
-    updatePosition();
 
     const onPointerDown = (e) => {
       if (nestedOverlayOpenRef.current) return;
