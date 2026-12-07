@@ -294,6 +294,16 @@
 }
 
 /* --- Shader & splash previews -------------------------------------------- */
+.bb-dust-preview,
+.bb-cosmos-preview {
+  position: relative;
+  height: 240px;
+  overflow: hidden;
+  border-radius: var(--bb-control-radius);
+  margin-bottom: var(--bb-space-3);
+  background: var(--md-sys-color-background);
+}
+
 .bb-shader-grid {
   display: grid;
   grid-template-columns: 1.25fr 1fr;

@@ -13,6 +13,8 @@ const AMBIENT_STYLE_OPTIONS = [
   { value: 'bokeh', label: 'Soft Bokeh' },
   { value: 'fireflies', label: 'Fireflies' },
   { value: 'psp', label: 'Waves' },
+  { value: 'dust', label: 'Dust Motes' },
+  { value: 'cosmos', label: 'Milky Way' },
 ];
 
 export function AmbientStageLightsExpander({
@@ -42,7 +44,7 @@ export function AmbientStageLightsExpander({
     >
       <SettingsSubRow
         title="Light Mood"
-        description="Soft aura, bokeh orbs, nocturnal fireflies, or flowing gradient waves"
+        description="Aura, bokeh, fireflies, waves, drifting dust, or a star-filled Milky Way"
         control={
           <Dropdown
             searchable={false}

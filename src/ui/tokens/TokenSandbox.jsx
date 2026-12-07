@@ -10,6 +10,7 @@ import {
 } from './themeTokens.js';
 import { SegmentedGroup, Button, Tooltip, SplashScreen } from '@ui/index.js';
 import { PearlescentShader } from '@ui/atoms/PearlescentShader/PearlescentShader.jsx';
+import { AmbientStageLights } from '@ui/atoms/AmbientStageLights/AmbientStageLights.jsx';
 import { AtomsMoleculesShowcase } from './AtomsMoleculesShowcase.jsx';
 import { OrganismsShowcase } from './OrganismsShowcase.jsx';
 import './TokenSandbox.css';
@@ -351,6 +352,36 @@ export function TokenSandbox() {
           </section>
           {/* 8. Shaders */}
           <section id="bb-kit-shaders" className="bb-sandbox-section">
+            <h3 className="bb-t2-heading">Dust Motes</h3>
+            <p className="bb-caption-text">Delicate themed dust with steady opacity and slow drifting motion.</p>
+            <div className="bb-dust-preview">
+              <AmbientStageLights
+                enabled
+                lightStyle="dust"
+                intensity={0.5}
+                speed={0.54}
+                scale={1}
+                resolution="high"
+                lowGpu={lowGpu}
+                colorA={activeSeed.primaryHex}
+                colorB={activeSeed.secondaryHex}
+              />
+            </div>
+            <h3 className="bb-t2-heading">Milky Way</h3>
+            <p className="bb-caption-text">Quiet themed stars with subtle twinkling and a slowly drifting galactic cloud band.</p>
+            <div className="bb-cosmos-preview">
+              <AmbientStageLights
+                enabled
+                lightStyle="cosmos"
+                intensity={0.65}
+                speed={0.54}
+                scale={1}
+                resolution="high"
+                lowGpu={lowGpu}
+                colorA={activeSeed.primaryHex}
+                colorB={activeSeed.secondaryHex}
+              />
+            </div>
             <header className="bb-sandbox-section-head">
               <div>
                 <span className="bb-sandbox-eyebrow">Rare accents</span>

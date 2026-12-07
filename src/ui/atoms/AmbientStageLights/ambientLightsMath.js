@@ -4,7 +4,7 @@
  * low-resolution buffer sizing deterministic and unit-testable.
  */
 
-export const AMBIENT_LIGHT_STYLES = ['aura', 'bokeh', 'fireflies', 'psp'];
+export const AMBIENT_LIGHT_STYLES = ['aura', 'bokeh', 'fireflies', 'psp', 'dust', 'cosmos'];
 
 export const DEFAULT_AMBIENT_FPS = 24;
 export const AMBIENT_RESOLUTION_OPTIONS = [
@@ -33,7 +33,28 @@ export function styleToShaderIndex(style) {
   if (norm === 'bokeh') return 1.0;
   if (norm === 'fireflies') return 2.0;
   if (norm === 'psp') return 3.0;
+  if (norm === 'dust') return 4.0;
+  if (norm === 'cosmos') return 5.0;
   return 0.0;
+}
+
+export const DUST_MOTE_COUNT = 48;
+
+/** Stable particle traits shared by WebGL and Canvas, without pulsing or random frame changes. */
+export function resolveDustMote(index, time, scale = 1) {
+  const fract = (value) => value - Math.floor(value);
+  const seed = index * 2.399963;
+  const depth = fract(index * 0.618034 + 0.23);
+  return {
+    x: 0.08 + 0.84 * fract(index * 0.754877 + 0.13)
+      + 0.045 * Math.sin(time * (0.035 + depth * 0.025) + seed)
+      + 0.012 * Math.sin(time * 0.11 + seed * 1.7),
+    y: 0.08 + 0.84 * fract(index * 0.569841 + 0.37)
+      + 0.055 * Math.cos(time * (0.028 + depth * 0.018) + seed * 1.3),
+    radius: (0.0009 + depth * 0.0014) * scale,
+    opacity: 0.18 + depth * 0.32,
+    tint: fract(index * 0.381966),
+  };
 }
 
 // Distinct personalities: quiet, broad swell, short ripples, long drifting arc.

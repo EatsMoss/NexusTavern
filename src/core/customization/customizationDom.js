@@ -226,7 +226,7 @@ export function resolveTomeSurfaceDomVars(cfg, derivedPalette, {
 export function resolveAmbientLightsDomVars(cfg, derivedPalette, { lowGpu = false } = {}) {
   const colors = resolveEffectiveAmbientLightColors(cfg, derivedPalette);
   const enabled = !lowGpu && cfg.ambientLightsEnabled !== false;
-  const style = ['aura', 'bokeh', 'fireflies', 'psp'].includes(cfg.ambientLightsStyle)
+  const style = ['aura', 'bokeh', 'fireflies', 'psp', 'dust', 'cosmos'].includes(cfg.ambientLightsStyle)
     ? cfg.ambientLightsStyle
     : 'aura';
   const intensity = enabled ? Number((cfg.ambientLightsIntensity / 100).toFixed(3)) : 0;

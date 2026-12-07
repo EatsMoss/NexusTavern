@@ -1,4 +1,5 @@
-import { mixUnitRgb, PSP_WAVE_PROFILES, resolvePspWaveHeight, resolvePspWaveRibbonOpacity, styleToShaderIndex } from './ambientLightsMath.js';
+import { DUST_MOTE_COUNT, resolveDustMote, mixUnitRgb, PSP_WAVE_PROFILES, resolvePspWaveHeight, resolvePspWaveRibbonOpacity, styleToShaderIndex } from './ambientLightsMath.js';
+import { COSMOS_CLOUD_COLUMNS, COSMOS_CLOUD_STOPS, COSMOS_GLSL, resolveCosmosStar, resolveMilkyWayField } from './ambientCosmosMath.js';
 
 const glslFloat = (value) => Number(value).toFixed(6);
 // Generate shader constants from the same profiles used by the 2D renderer.
@@ -24,7 +25,11 @@ void main() {
 `;
 
 export const AMBIENT_FRAGMENT_SHADER_SRC = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 varying vec2 v_uv;
 
 uniform float u_time;
@@ -35,11 +40,12 @@ uniform vec3 u_colorB;
 uniform vec3 u_colorC;
 uniform float u_intensity;
 uniform float u_scale;
-uniform float u_style; // 0.0 = aura, 1.0 = bokeh, 2.0 = fireflies, 3.0 = PSP waves
+uniform float u_style; // 0 = aura, 1 = bokeh, 2 = fireflies, 3 = waves, 4 = dust, 5 = cosmos
 uniform float u_isLight;
 uniform float u_transparentBg;
 
 ${PSP_WAVE_HEIGHT_GLSL}
+${COSMOS_GLSL}
 
 // Interleaved Gradient Noise eliminates 8-bit color banding in deep dark gradients
 float ign(vec2 fragCoord) {
@@ -68,6 +74,66 @@ void main() {
   float t = u_time;
 
   vec3 accumLight = vec3(0.0);
+
+  if (u_style > 4.5) {
+    vec2 cloud = milkyWayField(uv, t, sc);
+    vec3 cloudTint = mix(u_colorA, u_colorB, cloud.y);
+    float cloudAlpha = cloud.x * u_intensity;
+    vec3 cosmosColor = u_transparentBg > 0.5 ? cloudTint * cloudAlpha : mix(u_bg, cloudTint, cloudAlpha);
+    float cosmosAlpha = cloudAlpha;
+
+    // One deterministic star per cell: constant-cost sampling even at native resolution.
+    float cellSize = 0.055 / clamp(sc, 0.65, 1.5);
+    vec2 starPosition = uv * vec2(aspect, 1.0);
+    vec2 cell = floor(starPosition / cellSize);
+    float seed = cosmosCellHash(cell + vec2(1.0));
+    float size = cosmosCellHash(cell + vec2(7.0, 13.0));
+    vec2 center = (cell + vec2(0.2 + seed * 0.6, 0.2 + size * 0.6)) * cellSize;
+    float radius = max((0.00065 + pow(size, 4.0) * 0.0018) * sc, 0.55 / u_resolution.y);
+    float distance = length(starPosition - center) / radius;
+    float brightness = (0.35 + size * 0.65) * (0.96 + 0.04 * sin(t * 0.22 + seed * 6.283185));
+    float starAlpha = step(0.42, seed) * (1.0 - smoothstep(0.0, 1.0, distance)) * brightness * u_intensity;
+    vec3 starTint = mix(mix(u_colorA, u_colorB, seed), vec3(1.0), u_isLight > 0.5 ? 0.18 : 0.65);
+    if (u_transparentBg > 0.5) {
+      cosmosColor = cosmosColor * (1.0 - starAlpha) + starTint * starAlpha;
+    } else {
+      cosmosColor = mix(cosmosColor, starTint, starAlpha);
+    }
+    cosmosAlpha += starAlpha * (1.0 - cosmosAlpha);
+    gl_FragColor = vec4(cosmosColor, u_transparentBg > 0.5 ? cosmosAlpha : 1.0);
+    return;
+  }
+
+  if (u_style > 3.5) {
+    // Matte, softly edged dust: no halos, additive glow, or time-varying opacity.
+    vec3 dustColor = u_transparentBg > 0.5 ? vec3(0.0) : u_bg;
+    float dustAlpha = 0.0;
+    for (int i = 0; i < ${DUST_MOTE_COUNT}; i++) {
+      float fi = float(i);
+      float seed = fi * 2.399963;
+      float depth = fract(fi * 0.618034 + 0.23);
+      vec2 center = vec2(
+        0.08 + 0.84 * fract(fi * 0.754877 + 0.13)
+          + 0.045 * sin(t * (0.035 + depth * 0.025) + seed)
+          + 0.012 * sin(t * 0.11 + seed * 1.7),
+        0.08 + 0.84 * fract(fi * 0.569841 + 0.37)
+          + 0.055 * cos(t * (0.028 + depth * 0.018) + seed * 1.3)
+      );
+      float radius = max((0.0009 + depth * 0.0014) * sc, 0.45 / u_resolution.y);
+      float distance = length((uv - center) * vec2(aspect, 1.0)) / radius;
+      float alpha = (1.0 - smoothstep(0.15, 1.0, distance))
+        * (0.18 + depth * 0.32) * u_intensity;
+      vec3 tint = mix(u_colorA, u_colorB, fract(fi * 0.381966));
+      if (u_transparentBg > 0.5) {
+        dustColor = dustColor * (1.0 - alpha) + tint * alpha;
+      } else {
+        dustColor = mix(dustColor, tint, alpha);
+      }
+      dustAlpha = dustAlpha + alpha * (1.0 - dustAlpha);
+    }
+    gl_FragColor = vec4(dustColor, u_transparentBg > 0.5 ? dustAlpha : 1.0);
+    return;
+  }
 
   if (u_style < 0.5) {
     // 0: VELVET AURA — Slow enveloping peripheral ribbons & deep atmospheric pools
@@ -368,6 +434,59 @@ export function drawAmbientFallback2d(ctx2d, canvas, state, t) {
   ctx2d.globalCompositeOperation = state.isLightTheme ? 'source-over' : 'lighter';
   const maxDim = Math.max(w, h);
   const alphaBase = state.intensity * (state.isLightTheme ? 0.22 : 0.34);
+
+  if (state.style === 'cosmos') {
+    ctx2d.globalCompositeOperation = 'source-over';
+    // Sample the same cloud field into bounded vertical gradients, avoiding pixel buffers.
+    for (let column = 0; column < COSMOS_CLOUD_COLUMNS; column++) {
+      const x = (column + 0.5) / COSMOS_CLOUD_COLUMNS;
+      const gradient = ctx2d.createLinearGradient(0, h, 0, 0);
+      for (let stop = 0; stop <= COSMOS_CLOUD_STOPS; stop++) {
+        const y = stop / COSMOS_CLOUD_STOPS;
+        const cloud = resolveMilkyWayField(x, y, t, state.scale);
+        gradient.addColorStop(y, unitRgbToCssRgba(mixUnitRgb(colorARgb, colorBRgb, cloud.tint), cloud.opacity * state.intensity));
+      }
+      ctx2d.fillStyle = gradient;
+      ctx2d.fillRect(column * w / COSMOS_CLOUD_COLUMNS, 0, w / COSMOS_CLOUD_COLUMNS, h);
+    }
+    const cellSize = 0.055 / Math.max(0.65, Math.min(1.5, state.scale));
+    const columns = Math.ceil(w / h / cellSize);
+    const rows = Math.ceil(1 / cellSize);
+    for (let column = 0; column < columns; column++) {
+      for (let row = 0; row < rows; row++) {
+        const star = resolveCosmosStar(column, row, t, state.scale);
+        if (!star.visible) continue;
+        const x = star.x * h;
+        const y = (1 - star.y) * h;
+        const radius = Math.max(star.radius * h, 0.55);
+        const tint = mixUnitRgb(mixUnitRgb(colorARgb, colorBRgb, star.tint), [1, 1, 1], state.isLightTheme ? 0.18 : 0.65);
+        const gradient = ctx2d.createRadialGradient(x, y, 0, x, y, radius);
+        gradient.addColorStop(0, unitRgbToCssRgba(tint, star.brightness * state.intensity));
+        gradient.addColorStop(1, unitRgbToCssRgba(tint, 0));
+        ctx2d.fillStyle = gradient;
+        ctx2d.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      }
+    }
+    return;
+  }
+
+  if (state.style === 'dust') {
+    ctx2d.globalCompositeOperation = 'source-over';
+    for (let index = 0; index < DUST_MOTE_COUNT; index++) {
+      const mote = resolveDustMote(index, t, state.scale);
+      const x = mote.x * w;
+      const y = (1 - mote.y) * h;
+      const radius = Math.max(mote.radius * h, 0.45);
+      const tint = mixUnitRgb(colorARgb, colorBRgb, mote.tint);
+      const gradient = ctx2d.createRadialGradient(x, y, 0, x, y, radius);
+      gradient.addColorStop(0, unitRgbToCssRgba(tint, mote.opacity * state.intensity));
+      gradient.addColorStop(0.15, unitRgbToCssRgba(tint, mote.opacity * state.intensity));
+      gradient.addColorStop(1, unitRgbToCssRgba(tint, 0));
+      ctx2d.fillStyle = gradient;
+      ctx2d.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+    return;
+  }
 
   if (state.style === 'psp') {
     const gradient = ctx2d.createLinearGradient(0, h, w * 0.12 * Math.sin(t * 0.08), 0);
