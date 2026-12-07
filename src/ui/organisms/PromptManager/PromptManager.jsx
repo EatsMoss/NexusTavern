@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
-import { USER_MESSAGE_PROMPT_ID, buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
+import { USER_MESSAGE_PROMPT_ID, buildUserMessagePrompt, readUserMessageTemplate, writeUserMessageTemplate } from '@core/presets/userMessageTemplate.js';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
@@ -464,7 +464,7 @@ export function PromptManager({
 
   const handleCreateNewPrompt = () => {
     const created = createNewPromptEntry({ name: 'New Prompt', enabled: true });
-    const nextOrdered = [created, ...orderedPrompts];
+    const nextOrdered = [...orderedPrompts, created];
     onChangePrompts?.({ orderedPrompts: nextOrdered, unlinkedPrompts });
     onChangeEditorSelection?.({ mode: 'prompt', id: created.identifier });
   };
@@ -474,7 +474,7 @@ export function PromptManager({
       orderedPrompts,
       'prompt_group',
     );
-    const nextOrdered = [openPrompt, closePrompt, ...orderedPrompts];
+    const nextOrdered = [...orderedPrompts, openPrompt, closePrompt];
     onChangePrompts?.({ orderedPrompts: nextOrdered, unlinkedPrompts });
     onChangeEditorSelection?.({ mode: 'group', id: groupId });
   };
@@ -990,6 +990,24 @@ export function PromptManager({
                     size={14}
                   />
                   {renderRoleIndicator(false, 'user')}
+                  <span className="bb-pm-user-message__affixes">
+                    <Tooltip content="User message prefix and postfix">
+                      <Icon name="code" size={16} />
+                    </Tooltip>
+                    <Switch
+                      bare
+                      size="sm"
+                      checked={readUserMessageTemplate(oaiData || {}).affixesEnabled}
+                      title={readUserMessageTemplate(oaiData || {}).affixesEnabled
+                        ? 'Disable user message prefix and postfix'
+                        : 'Enable user message prefix and postfix'}
+                      onChange={(affixesEnabled) => {
+                        const template = readUserMessageTemplate(oaiData || {});
+                        const nextData = writeUserMessageTemplate(oaiData || {}, { ...template, affixesEnabled });
+                        onPatchOaiField?.({ extensions: nextData.extensions });
+                      }}
+                    />
+                  </span>
                 </div>
               </div>
             )}
@@ -1495,6 +1513,16 @@ export function PromptManager({
         <Button
           variant="b1"
           size="md"
+          icon="folderPlus"
+          title="Create a new XML prompt group (<tag>...</tag>)"
+          aria-label="Create folder"
+          className="bb-pm-footer-btn"
+          onClick={handleCreateNewGroup}
+        />
+
+        <Button
+          variant="b1"
+          size="md"
           icon="plus"
           title="Create a new prompt"
           className="bb-pm-footer-btn"
@@ -1503,15 +1531,6 @@ export function PromptManager({
           New
         </Button>
 
-        <Button
-          variant="b1"
-          size="md"
-          icon="folderPlus"
-          title="Create a new XML prompt group (<tag>...</tag>)"
-          aria-label="Create folder"
-          className="bb-pm-footer-btn"
-          onClick={handleCreateNewGroup}
-        />
       </div>
 
       {dragState?.active &&

@@ -19,6 +19,15 @@
   justify-content: flex-start;
 }
 
+.bb-pm-user-message__affixes {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bb-space-1, 4px);
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  color: var(--bb-ink-muted);
+}
+
 .bb-pm-user-message__edit {
   display: flex;
   align-items: center;

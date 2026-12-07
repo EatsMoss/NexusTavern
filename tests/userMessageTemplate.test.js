@@ -16,9 +16,9 @@ test('user message template preserves unrelated preset extensions and whitespace
   assert.deepEqual(saved.extensions.other, data.extensions.other);
   assert.equal(saved.extensions.nexustavern.other, true);
   assert.equal(data.extensions.nexustavern.userMessage, undefined);
-  assert.deepEqual(readUserMessageTemplate(JSON.parse(JSON.stringify(saved))), { prefix: '<user>\n', postfix: '\n</user>' });
+  assert.deepEqual(readUserMessageTemplate(JSON.parse(JSON.stringify(saved))), { affixesEnabled: true, prefix: '<user>\n', postfix: '\n</user>' });
   assert.equal(wrapUserMessage('hello', readUserMessageTemplate(saved)), '<user>\nhello\n</user>');
-  assert.deepEqual(readUserMessageTemplate({ extensions: { nexustavern: { userMessage: { prefix: 123 } } } }), { prefix: '', postfix: '' });
+  assert.deepEqual(readUserMessageTemplate({ extensions: { nexustavern: { userMessage: { prefix: 123 } } } }), { affixesEnabled: true, prefix: '', postfix: '' });
   assert.equal(wrapUserMessage('hello', readUserMessageTemplate()), 'hello');
 });
 
@@ -28,6 +28,19 @@ test('user message editor target is synthetic and cannot enter the prompt order'
   assert.deepEqual(target.target, buildUserMessagePrompt(data));
   assert.equal(target.isInherited, false);
   assert.equal(target.target.role, 'user');
+});
+
+test('affix toggle preserves text, survives storage and stays disabled when text is edited', () => {
+  const original = writeUserMessageTemplate({}, { prefix: '<user>', postfix: '</user>' });
+  const disabled = writeUserMessageTemplate(original, { ...readUserMessageTemplate(original), affixesEnabled: false });
+  const restored = JSON.parse(JSON.stringify(disabled));
+  assert.deepEqual(readUserMessageTemplate(restored), { affixesEnabled: false, prefix: '<user>', postfix: '</user>' });
+  assert.equal(wrapUserMessage('hello', readUserMessageTemplate(restored), () => { throw new Error('Disabled affixes must not resolve macros'); }), 'hello');
+  const edited = writeUserMessageTemplate(restored, { prefix: '<request>', postfix: '</request>' });
+  assert.equal(readUserMessageTemplate(edited).affixesEnabled, false);
+  assert.equal(buildUserMessagePrompt(edited).enabled, true);
+  const enabled = writeUserMessageTemplate(edited, { ...readUserMessageTemplate(edited), affixesEnabled: true });
+  assert.equal(wrapUserMessage('hello', readUserMessageTemplate(enabled)), '<request>hello</request>');
 });
 
 function compile(messages, template, options = {}) {
@@ -66,6 +79,8 @@ test('compiler wraps only the last user message and preserves Continue ordering 
   assert.equal(wrapped[3].content, baseline[3].content);
   assert.ok(wrapped[2].tokens > baseline[2].tokens);
   assert.deepEqual(messages, original);
+  const disabled = compile(messages, { prefix: '<request>\n', postfix: '\n</request>', affixesEnabled: false }, { continueMode: true });
+  assert.deepEqual(disabled, baseline);
 });
 
 test('compiler applies macros to wrappers and targets pending input or regeneration context', () => {

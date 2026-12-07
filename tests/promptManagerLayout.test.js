@@ -22,6 +22,7 @@ describe('Prompt Manager compact layout', () => {
     const footer = component.slice(component.indexOf('<div className="bb-pm-footer">'), component.indexOf('{dragState?.active &&', component.indexOf('<div className="bb-pm-footer">')));
     assert.match(footer, /onClick=\{handleCreateNewPrompt\}\s*>\s*New\s*<\/Button>/);
     assert.match(footer, /icon="folderPlus"[\s\S]*?aria-label="Create folder"\s*className="bb-pm-footer-btn"\s*onClick=\{handleCreateNewGroup\}\s*\/>/);
+    assert.ok(footer.indexOf('onClick={handleCreateNewGroup}') < footer.indexOf('onClick={handleCreateNewPrompt}'));
     assert.doesNotMatch(footer, /Add Group|Add New/);
     assert.match(component, /<Divider fullBleed \/>\s*<div className="bb-pm-header">/);
     const presetCss = readFileSync(new URL('../src/ui/organisms/PresetVaultInspector/PresetVaultInspector.css', import.meta.url), 'utf8');
@@ -33,6 +34,15 @@ describe('Prompt Manager compact layout', () => {
     const dividerCss = readFileSync(new URL('../src/ui/atoms/Divider/Divider.css', import.meta.url), 'utf8');
     assert.match(dividerCss, /border-top: 1px solid var\(--md-sys-color-outline-variant\);/);
     assert.match(dividerCss, /margin-inline: calc\(-1 \* var\(--bb-divider-inset, 0px\)\);/);
+  });
+
+  it('appends new prompts and folders while retaining automatic editor selection', () => {
+    const creation = component.slice(component.indexOf('const handleCreateNewPrompt'), component.indexOf('const moveTreeNode'));
+    assert.match(creation, /const nextOrdered = \[\.\.\.orderedPrompts, created\];/);
+    assert.match(creation, /const nextOrdered = \[\.\.\.orderedPrompts, openPrompt, closePrompt\];/);
+    assert.match(creation, /onChangeEditorSelection\?\.\(\{ mode: 'prompt', id: created.identifier \}\)/);
+    assert.match(creation, /onChangeEditorSelection\?\.\(\{ mode: 'group', id: groupId \}\)/);
+    assert.doesNotMatch(creation, /\[created, \.\.\.orderedPrompts\]|\[openPrompt, closePrompt, \.\.\.orderedPrompts\]/);
   });
 
   it('removes folder item counts without removing tokens or group controls', () => {
@@ -67,6 +77,15 @@ describe('Prompt Manager compact layout', () => {
     assert.match(css, /\.bb-pm-row\.bb-pm-user-message__row\s*\{\s*justify-content: flex-start;/);
     assert.match(css, /\.bb-pm-user-message__edit\s*\{[^}]*flex: 0 1 auto;/);
     assert.doesNotMatch(child.slice(child.indexOf('<button'), child.indexOf('</button>')), /HelpTooltip/);
+  });
+
+  it('provides a standalone affix switch with the shared code icon on its left', () => {
+    const child = component.slice(component.indexOf('id="bb-pm-chat-history-body"'), component.indexOf('const renderGroupNode'));
+    assert.match(child, /<Icon name="code" size=\{16\} \/>\s*<\/Tooltip>\s*<Switch\s+bare\s+size="sm"/);
+    assert.match(child, /checked=\{readUserMessageTemplate\(oaiData \|\| \{\}\)\.affixesEnabled\}/);
+    assert.match(child, /title=\{readUserMessageTemplate\(oaiData \|\| \{\}\)\.affixesEnabled\s*\? 'Disable user message prefix and postfix'\s*: 'Enable user message prefix and postfix'\}/);
+    assert.match(child, /writeUserMessageTemplate\(oaiData \|\| \{\}, \{ \.\.\.template, affixesEnabled \}\)/);
+    assert.doesNotMatch(child.slice(child.indexOf('<button'), child.indexOf('</button>')), /<Switch/);
   });
 
   it('reclaims idle action space while keeping keyboard, touch and raw token access', () => {
