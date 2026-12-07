@@ -474,6 +474,7 @@ export const MessageDecorator = memo(function MessageDecorator({
   reasoningDurationMs = null,
   userName = 'User',
   charName = 'Character',
+  macroContext = null,
   isUser = false,
   depth = 0,
   overrideRegexScripts = null,
@@ -504,7 +505,7 @@ export const MessageDecorator = memo(function MessageDecorator({
 
   const { reasoningText, recapText, isRecapStreaming, blocks, htmlBody, streamingHtmlNodes } =
     useMemo(() => {
-      const macroResolved = replaceDisplayMacros(text, userName, charName);
+      const macroResolved = replaceDisplayMacros(text, userName, charName, macroContext || {});
       const extracted = reasoningAutoParse
         ? extractThinkingAndCleanBody(macroResolved, reasoning, { isStreaming })
         : {
@@ -515,6 +516,7 @@ export const MessageDecorator = memo(function MessageDecorator({
         extracted.reasoningText,
         userName,
         charName,
+        macroContext || {},
       );
 
       const recapExtracted = !isUser
@@ -603,6 +605,7 @@ export const MessageDecorator = memo(function MessageDecorator({
       reasoning,
       userName,
       charName,
+      macroContext,
       isUser,
       depth,
       activeDisplayScripts,

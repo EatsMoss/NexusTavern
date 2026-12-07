@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { MacroAutocompleteShowcase } from './MacroAutocompleteShowcase.jsx';
 import {
   DEFAULT_BACKDROP_GRADIENT,
   buildBackdropGradientCss,
@@ -406,6 +407,7 @@ export function AtomsMoleculesShowcase() {
       </div>
 
       <div className="bb-grid">
+        <MacroAutocompleteShowcase />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--bb-space-2)' }}>
           <span className="bb-t3-heading">Left Tome Navigation (M3 Bottom Underline Tabs)</span>
           <BookmarkRibbons tabs={LEFT_TOME_TABS} activeId={leftTab} onChange={setLeftTab} />

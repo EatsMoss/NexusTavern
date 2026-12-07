@@ -14,6 +14,10 @@ import {
 } from '../../src/core/regex/regexEngine.js';
 import { applyTextFormattingRules } from '../../src/core/messages/messageDecorator.js';
 import { formatEmptyResponseErrorMessage } from '../../src/core/refusal/refusalEngine.js';
+import { persistGlobalMacroVariables } from './macroVariablePersistence.js';
+import { readUserSettings } from './cardStore.js';
+import { resolveChatFilePath, readParsedJsonlChat } from './chatStore.js';
+import { buildMacroHistory } from '../../src/core/macros/macroHistory.js';
 
 export async function persistGeneratedOutput({
   persist,
@@ -32,6 +36,7 @@ export async function persistGeneratedOutput({
   fallbackInfo = null,
   tokenUsage = null,
   worldInfoInfo = null,
+  macroVariableChanges = null,
 }) {
   const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0;
   if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
@@ -39,6 +44,7 @@ export async function persistGeneratedOutput({
   }
 
   const metaFields = {
+    macroVariableChanges: macroVariableChanges?.local,
     api: target.connectionName,
     model: target.modelName,
     reasoning: finalCleanReasoning,
@@ -183,7 +189,15 @@ export async function finalizeAndPersistStreamResponse({
     fallbackInfo,
     tokenUsage,
     worldInfoInfo: compiled?.worldInfoInfo || null,
+    macroVariableChanges: compiled?.macroVariableChanges,
   });
+  if (savedResult) await persistGlobalMacroVariables(compiled?.macroVariableChanges?.global);
+  const savedChat = savedResult ? readParsedJsonlChat(resolveChatFilePath(characterAvatar, chatFileName).filePath) : null;
+  const savedMacroState = savedChat ? {
+    chatMetadata: savedChat.header?.chat_metadata || {},
+    macroHistory: buildMacroHistory(savedChat.messages),
+    globalMacroVariables: readUserSettings().extension_settings?.variables?.global || {},
+  } : {};
 
   const responseTokens = estimateTokens(finalCleanText);
   const reasoningTokens = finalCleanReasoning ? estimateTokens(finalCleanReasoning) : 0;
@@ -289,6 +303,7 @@ export async function finalizeAndPersistStreamResponse({
 
   return {
     type: 'done',
+    ...savedMacroState,
     mode: normalizedMode,
     stopped: stoppedByUser,
     text: normalizedMode === 'continue' ? `${baseContinueText}${finalCleanText}` : finalCleanText,

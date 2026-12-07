@@ -1,5 +1,5 @@
 import React from 'react';
-import { Input, Textarea } from '../../atoms/Input/Input.jsx';
+import { MacroInput, MacroTextarea } from '../../molecules/MacroAutocomplete/MacroTextField.jsx';
 import {
   SettingsGroup,
   SettingsExpander,
@@ -18,10 +18,10 @@ export function PresetPromptsUtilities({ oaiData = {}, patchOaiField }) {
           title="World Info Format ({0})"
           description="Wrapper applied around injected Lorebook / World Info entries"
         >
-          <Input
+          <MacroInput
             aria-label="World Info Format ({0})"
             value={oaiData.wi_format || ''}
-            onChange={(e) => patchOaiField?.({ wi_format: e.target.value })}
+            onValueChange={(value) => patchOaiField?.({ wi_format: value })}
           />
         </SettingsSubRow>
 
@@ -29,10 +29,10 @@ export function PresetPromptsUtilities({ oaiData = {}, patchOaiField }) {
           title="Scenario Format ({{scenario}})"
           description="Wrapper applied around the character card Scenario block"
         >
-          <Input
+          <MacroInput
             aria-label="Scenario Format ({{scenario}})"
             value={oaiData.scenario_format || ''}
-            onChange={(e) => patchOaiField?.({ scenario_format: e.target.value })}
+            onValueChange={(value) => patchOaiField?.({ scenario_format: value })}
           />
         </SettingsSubRow>
 
@@ -40,10 +40,10 @@ export function PresetPromptsUtilities({ oaiData = {}, patchOaiField }) {
           title="Personality Format ({{personality}})"
           description="Wrapper applied around the character card Personality block"
         >
-          <Input
+          <MacroInput
             aria-label="Personality Format ({{personality}})"
             value={oaiData.personality_format || ''}
-            onChange={(e) => patchOaiField?.({ personality_format: e.target.value })}
+            onValueChange={(value) => patchOaiField?.({ personality_format: value })}
           />
         </SettingsSubRow>
       </SettingsExpander>
@@ -58,15 +58,15 @@ export function PresetPromptsUtilities({ oaiData = {}, patchOaiField }) {
           description="Inserted at the start of main chat history and before example dialogue blocks"
         >
           <div className="bb-samplers-grid-2col">
-            <Input
+            <MacroInput
               label="New Chat Prompt"
               value={oaiData.new_chat_prompt || ''}
-              onChange={(e) => patchOaiField?.({ new_chat_prompt: e.target.value })}
+              onValueChange={(value) => patchOaiField?.({ new_chat_prompt: value })}
             />
-            <Input
+            <MacroInput
               label="New Example Chat"
               value={oaiData.new_example_chat_prompt || ''}
-              onChange={(e) => patchOaiField?.({ new_example_chat_prompt: e.target.value })}
+              onValueChange={(value) => patchOaiField?.({ new_example_chat_prompt: value })}
             />
           </div>
         </SettingsSubRow>
@@ -76,15 +76,15 @@ export function PresetPromptsUtilities({ oaiData = {}, patchOaiField }) {
           description="Header and turn nudge injected during multi-character group chats"
         >
           <div className="bb-samplers-grid-2col">
-            <Input
+            <MacroInput
               label="New Group Chat Prompt"
               value={oaiData.new_group_chat_prompt || ''}
-              onChange={(e) => patchOaiField?.({ new_group_chat_prompt: e.target.value })}
+              onValueChange={(value) => patchOaiField?.({ new_group_chat_prompt: value })}
             />
-            <Input
+            <MacroInput
               label="Group Nudge Prompt"
               value={oaiData.group_nudge_prompt || ''}
-              onChange={(e) => patchOaiField?.({ group_nudge_prompt: e.target.value })}
+              onValueChange={(value) => patchOaiField?.({ group_nudge_prompt: value })}
             />
           </div>
         </SettingsSubRow>
@@ -93,11 +93,11 @@ export function PresetPromptsUtilities({ oaiData = {}, patchOaiField }) {
           title="Continue Nudge Prompt"
           description="System instruction appended when requesting the AI to continue its last message"
         >
-          <Textarea
+          <MacroTextarea
             aria-label="Continue Nudge Prompt"
             rows={2}
             value={oaiData.continue_nudge_prompt || ''}
-            onChange={(e) => patchOaiField?.({ continue_nudge_prompt: e.target.value })}
+            onValueChange={(value) => patchOaiField?.({ continue_nudge_prompt: value })}
           />
         </SettingsSubRow>
       </SettingsExpander>

@@ -111,6 +111,7 @@ function ChatMessageCardInner({
   userName = 'User',
   userAvatarUrl = null,
   charName = 'Character',
+  macroContext = null,
   charAvatarUrl = null,
   charInitials = 'CH',
   onSwipe,
@@ -1244,6 +1245,7 @@ function ChatMessageCardInner({
                   >
                     <MessageDecorator
                       text={swipeTransition.outgoing.text}
+                      macroContext={macroContext}
                       reasoning={swipeTransition.outgoing.reasoning}
                       reasoningDurationMs={swipeTransition.outgoing.reasoningDurationMs}
                       userName={userName}
@@ -1281,6 +1283,7 @@ function ChatMessageCardInner({
                     message.attachments.length === 0) && (
                     <MessageDecorator
                       text={message.text}
+                      macroContext={macroContext}
                       reasoning={message.reasoning}
                       reasoningDurationMs={message.reasoningDurationMs}
                       userName={userName}
@@ -1598,6 +1601,7 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.userName === next.userName &&
     prev.userAvatarUrl === next.userAvatarUrl &&
     prev.charName === next.charName &&
+    prev.macroContext === next.macroContext &&
     prev.charAvatarUrl === next.charAvatarUrl &&
     prev.charInitials === next.charInitials &&
     prev.parentChatLabel === next.parentChatLabel &&

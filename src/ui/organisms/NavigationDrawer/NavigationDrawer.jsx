@@ -1,3 +1,4 @@
+import { hasOpenMacroSuggestions } from '@ui/molecules/MacroAutocomplete/macroKeyboard.js';
 import React, { useEffect, useId, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
@@ -61,6 +62,7 @@ export function NavigationDrawer({
     if (!open || inline) return undefined;
     openDrawerStack.push(drawerId);
     const handleKeyDown = (e) => {
+      if (hasOpenMacroSuggestions(e.target)) return;
       if (e.key === 'Escape' && openDrawerStack[openDrawerStack.length - 1] === drawerId) {
         e.stopPropagation();
         onClose?.();

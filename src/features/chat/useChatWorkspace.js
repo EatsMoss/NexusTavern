@@ -394,6 +394,9 @@ export function useChatWorkspace({
           setCommittedChatCardId(avatarId);
           setMessages(win.messages.map(mapServerMsgToUi));
           setChatMetaStats({
+            chatMetadata: win.chatMetadata || {},
+            macroHistory: win.macroHistory || null,
+            globalMacroVariables: win.globalMacroVariables || {},
             totalMessages: win.totalMessages || 0,
             startIndex: win.startIndex || 0,
             endIndex: win.endIndex || 0,
@@ -767,6 +770,9 @@ export function useChatWorkspace({
         setChatMetaStats((prev) => ({
           ...prev,
           startIndex: olderWin.startIndex,
+          chatMetadata: olderWin.chatMetadata || prev.chatMetadata,
+          macroHistory: olderWin.macroHistory || prev.macroHistory,
+          globalMacroVariables: olderWin.globalMacroVariables || prev.globalMacroVariables,
           hasMoreOlder: Boolean(olderWin.hasMoreOlder),
           olderCount: olderWin.olderCount || 0,
           olderHistoryTokens: Number(olderWin.olderHistoryTokens || 0),
@@ -1041,6 +1047,9 @@ export function useChatWorkspace({
           setMessages(branchedUiMessages);
           setChatMetaStats({
             totalMessages: branched.totalMessages || 0,
+            chatMetadata: branched.chatMetadata || {},
+            macroHistory: branched.macroHistory || null,
+            globalMacroVariables: branched.globalMacroVariables || {},
             startIndex: branched.startIndex || 0,
             endIndex: branched.endIndex || 0,
             hasMoreOlder: Boolean(branched.hasMoreOlder),
@@ -1657,6 +1666,9 @@ export function useChatWorkspace({
           };
           setChatMetaStats({
             totalMessages: created.totalMessages || 0,
+            chatMetadata: created.chatMetadata || {},
+            macroHistory: created.macroHistory || null,
+            globalMacroVariables: created.globalMacroVariables || {},
             startIndex: created.startIndex || 0,
             endIndex: created.endIndex || 0,
             hasMoreOlder: false,
@@ -1874,6 +1886,9 @@ export function useChatWorkspace({
     setChatMetaStats((prev) => ({
       ...prev,
       totalMessages: res.totalMessages,
+      chatMetadata: res.chatMetadata || prev.chatMetadata,
+      macroHistory: res.macroHistory || prev.macroHistory,
+      globalMacroVariables: res.globalMacroVariables || prev.globalMacroVariables,
       startIndex: preservePrefix ? Math.min(prev.startIndex, res.startIndex) : res.startIndex,
       endIndex: res.endIndex,
       hasMoreOlder: preservePrefix ? prev.hasMoreOlder : Boolean(res.hasMoreOlder),
@@ -2233,6 +2248,9 @@ export function useChatWorkspace({
           });
           setChatMetaStats({
             totalMessages: branched.totalMessages || 0,
+            chatMetadata: branched.chatMetadata || {},
+            macroHistory: branched.macroHistory || null,
+            globalMacroVariables: branched.globalMacroVariables || {},
             startIndex: branched.startIndex || 0,
             endIndex: branched.endIndex || 0,
             hasMoreOlder: Boolean(branched.hasMoreOlder),

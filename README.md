@@ -61,6 +61,8 @@ npm test       # Fast Node.js unit test suite
 
 > Detailed architecture, directory layout, and data specifications are documented in **[PROJECT.md](./PROJECT.md)**.
 
+Classic macro support and its explicit compatibility boundaries are documented in **[MACROS.md](./MACROS.md)**.
+
 ---
 
 ## Русский

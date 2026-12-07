@@ -116,6 +116,9 @@ function applyStreamDonePayload({
       setChatMetaStats((prev) => ({
         ...prev,
         totalMessages: evt.totalMessages,
+        chatMetadata: evt.chatMetadata || prev.chatMetadata,
+        macroHistory: evt.macroHistory || prev.macroHistory,
+        globalMacroVariables: evt.globalMacroVariables || prev.globalMacroVariables,
         endIndex: evt.totalMessages,
         hasMoreNewer: false,
         elapsedMs: evt.durationMs || 0,

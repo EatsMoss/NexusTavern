@@ -20,6 +20,7 @@ import {
   REGEX_PLACEMENT,
 } from '../../src/core/regex/regexEngine.js';
 import { applyTextFormattingRules } from '../../src/core/messages/messageDecorator.js';
+import { applyMacroVariableChanges, hasMacroVariableChanges } from '../../src/core/macros/macroState.js';
 import {
   resolveCharacterChatDir,
   resolveChatFilePath,
@@ -148,6 +149,12 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
   }
 
   const isUser = payload.is_user !== undefined ? Boolean(payload.is_user) : true;
+  if (hasMacroVariableChanges(payload.macroVariableChanges)) {
+    parsed = { ...parsed, header: { ...parsed.header, chat_metadata: {
+      ...parsed.header?.chat_metadata,
+      variables: applyMacroVariableChanges(parsed.header?.chat_metadata?.variables, payload.macroVariableChanges),
+    } } };
+  }
   const isSystem = Boolean(payload.is_system);
   let text = String(payload.mes ?? payload.text ?? '');
   const sendDate = payload.send_date || formatSillyTavernSendDate();
@@ -247,7 +254,7 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
     newMsg.force_avatar = payload.force_avatar;
   }
 
-  let headerDirty = false;
+  let headerDirty = hasMacroVariableChanges(payload.macroVariableChanges);
   if (isUser) {
     if (!parsed.header) {
       parsed.header = {
@@ -564,6 +571,12 @@ export async function patchChatMessage(
     msg.name = String(patch.name);
   }
 
+  if (hasMacroVariableChanges(patch.macroVariableChanges)) {
+    parsed.header = { ...parsed.header, chat_metadata: {
+      ...parsed.header?.chat_metadata,
+      variables: applyMacroVariableChanges(parsed.header?.chat_metadata?.variables, patch.macroVariableChanges),
+    } };
+  }
   await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
   invalidateChatSummaryFileCache(filePath);
 

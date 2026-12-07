@@ -64,6 +64,9 @@ export {
   SettingsSubRow,
 } from './molecules/SettingsCard/SettingsCard.jsx';
 export { PopoverSheet } from './molecules/PopoverSheet/PopoverSheet.jsx';
+export { MacroAutocomplete } from './molecules/MacroAutocomplete/MacroAutocomplete.jsx';
+export { useMacroAutocomplete } from './molecules/MacroAutocomplete/useMacroAutocomplete.js';
+export { MacroInput, MacroTextarea } from './molecules/MacroAutocomplete/MacroTextField.jsx';
 export { FolderCard } from './molecules/FolderCard/FolderCard.jsx';
 export { Dropdown } from './molecules/Dropdown/Dropdown.jsx';
 export { KebabMenu } from './molecules/KebabMenu/KebabMenu.jsx';

@@ -35,6 +35,9 @@ import {
   buildRecapSyntheticRegexScript,
 } from '../../src/core/recap/recapEngine.js';
 import { applyTextFormattingRules } from '../../src/core/messages/messageDecorator.js';
+import { buildMacroContext } from '../../src/core/macros/macroContext.js';
+import { diffMacroVariables } from '../../src/core/macros/macroState.js';
+import { buildMacroTemplateContext } from '../../src/core/macros/macroTemplates.js';
 import {
   normalizePromptRole,
   resolveEffectiveOrderedPrompts,
@@ -421,6 +424,8 @@ export function compileChatPrompt({
 
   if (rawChatMessages.length === 0 && Array.isArray(messagesOverride) && messagesOverride.length > 0) {
     rawChatMessages = messagesOverride.map((m) => ({
+      ...m,
+      swipe_id: m.swipe_id ?? m.swipeId ?? 0,
       name: m.name || m.sender,
       is_user: m.role === 'user' || Boolean(m.is_user ?? m.isUser),
       is_system: m.role === 'system' || Boolean(m.is_system),
@@ -506,9 +511,27 @@ export function compileChatPrompt({
   const customizationCfg = readCustomizationConfig();
   const aiCfg = customizationCfg.chatAndAi;
 
-  const varsMap = new Map(
-    Object.entries(chatHeader?.chat_metadata?.variables || {}).map(([k, v]) => [k, String(v)]),
-  );
+  const initialMacroContext = buildMacroContext({
+    card, messages: rawChatMessages, metadata: chatHeader?.chat_metadata || {}, settings,
+    userName, modelId: activeModelContext.modelId,
+    chatId: `${characterAvatar}/${chatFileName}`, input: draftUserMessage,
+    generationType: generationType || (continueMode ? 'continue' : 'normal'),
+    maxContextTokens: maxContext, maxResponseTokens: maxTokens,
+  });
+  const readTemplate = (category, fallback) => {
+    const name = presetSettings.activePresets?.[category];
+    return (name ? getPresetByName(category, name)?.data : null) || fallback || {};
+  };
+  Object.assign(initialMacroContext, buildMacroTemplateContext({
+    instruct: readTemplate('instruct', settings.power_user?.instruct),
+    context: readTemplate('context', settings.power_user?.context),
+    sysprompt: readTemplate('sysprompt', settings.power_user?.sysprompt),
+    reasoning: readTemplate('reasoning', settings.power_user?.reasoning),
+  }));
+  initialMacroContext.systemPrompt = card.system_prompt && aiCfg.preferCharacterPrompt
+    ? card.system_prompt : orderedPrompts.find((prompt) => prompt.identifier === 'main')?.content || initialMacroContext.defaultSystemPrompt;
+  const initialLocalVariables = new Map(initialMacroContext.variables);
+  const initialGlobalVariables = new Map(initialMacroContext.globalVariables);
 
   const nonSystemMessages = rawChatMessages.filter((m) => m && !m.is_system);
   const assistantIndices = [];
@@ -585,10 +608,9 @@ export function compileChatPrompt({
     [...normalizedHistoryAll].reverse().find((m) => m.role === 'assistant')?.rawContent || '';
 
   const baseMacroCtx = {
+    ...initialMacroContext,
     charName,
     userName,
-    modelId: hubState.activeModelId || '',
-    variables: varsMap,
     lastMessage: lastMsg,
     lastUserMessage: lastUserMsg,
     lastCharMessage: lastCharMsg,
@@ -624,6 +646,7 @@ export function compileChatPrompt({
     generationType: effectiveGenerationType,
     maxContextTokens: tokenBudget,
   });
+  macroCtx.outlets = worldInfo.outlets || {};
 
   // Resolve shared Regex rules matching the current character or preset.
   const activeRegexScripts = resolveActiveRegexScriptsServer({
@@ -836,7 +859,7 @@ export function compileChatPrompt({
 
     pushRelativeOrDepth(p, bucket, {
       role: itemRole,
-      content: resolveMacros(rawPromptContent, { ...macroCtx, original: p.content || '' }),
+      content: resolveMacros(rawPromptContent, { ...macroCtx, sourceId: `prompt:${id}`, original: p.content || '' }),
       label: p.name || id,
       source: Number(p.injection_position) === 1 ? 'promptManagerDepth' : id,
     });
@@ -1001,11 +1024,12 @@ export function compileChatPrompt({
   let visionMessagesIncluded = 0;
   let historyTokensSum = 0;
   let historyTokensRawSum = 0;
+  let firstIncludedMessageId = -1;
 
   for (let i = normalizedHistoryAll.length - 1; i >= 0; i -= 1) {
     const h = normalizedHistoryAll[i];
     const msgDepth = normalizedHistoryAll.length - 1 - i;
-    const rawResolvedMsg = resolveMacros(h.rawContent, macroCtx).trim();
+    const rawResolvedMsg = resolveMacros(h.rawContent, { ...macroCtx, sourceId: `message:${h.index}` }).trim();
     let resolvedMsg = rawResolvedMsg;
     if (resolvedMsg && historyRegexScripts.length > 0) {
       resolvedMsg = applyRegexPipeline(resolvedMsg, historyRegexScripts, {
@@ -1059,6 +1083,7 @@ export function compileChatPrompt({
     }
     remainingHistoryBudget -= msgTok;
     historyTokensSum += msgTok;
+    firstIncludedMessageId = h.index;
     historyTokensRawSum += Math.max(msgTok, rawMsgTok);
     selectedHistoryReversed.push({
       role: h.role,
@@ -1072,6 +1097,7 @@ export function compileChatPrompt({
   }
 
   const historySegment = selectedHistoryReversed.reverse();
+  macroCtx.firstIncludedMessageId = seenChatHistoryMarker ? firstIncludedMessageId : -1;
 
   // Gradual push-out (`exampleMessagesBehavior === 'normal'`): once real chat history
   // overflows the budget, drop example dialogues so actual conversation wins tokens.
@@ -1203,6 +1229,11 @@ export function compileChatPrompt({
     compiledMessages = squashConsecutiveSystemMessages(compiledMessages);
   }
 
+  compiledMessages = compiledMessages.map((message) => {
+    const content = message.content.replace(/\{\{\s*firstIncludedMessageId\s*\}\}/gi, String(macroCtx.firstIncludedMessageId));
+    return content === message.content ? message : { ...message, content, tokens: estimateTokens(content) };
+  });
+
   const postProcessingMode = String(oaiData.custom_prompt_post_processing || '').trim();
   if (postProcessingMode) {
     compiledMessages = applyPromptPostProcessing(compiledMessages, postProcessingMode);
@@ -1217,6 +1248,10 @@ export function compileChatPrompt({
   const effectiveUseSysprompt = resolveEffectiveUseSysprompt(oaiData, activeModelContext);
 
   return {
+    macroVariableChanges: {
+      local: diffMacroVariables(initialLocalVariables, macroCtx.variables),
+      global: diffMacroVariables(initialGlobalVariables, macroCtx.globalVariables),
+    },
     elapsedMs: Number((performance.now() - t0).toFixed(2)),
     providerId: hubState.activeProviderId,
     providerName: hubState.activeProviderName,

@@ -26,6 +26,7 @@ import {
   resolveCharacterTimelineDescriptor,
 } from '@ui/index.js';
 import { toFullResPortraitUrl } from '@core/cards/cardsApi.js';
+import { buildMacroContext } from '@core/macros/macroContext.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import {
   createStreamWheelDetachState,
@@ -122,6 +123,7 @@ export function ChatViewport({
   cards = [],
   groups = [],
   activeCharacter = null,
+  macroCharacter = null,
   hasUserMessages = false,
   userMessageCount = 0,
   onSelectPersona,
@@ -197,6 +199,26 @@ export function ChatViewport({
   onOpenImportCharacter,
 }) {
   const { isMobile } = useViewport();
+  const displayMacroContext = useMemo(() => {
+    const context = buildMacroContext({
+      card: macroCharacter || activeCharacter || {}, messages, userName: personaName,
+      metadata: chatMetaStats.chatMetadata || {},
+      settings: { extension_settings: { variables: { global: chatMetaStats.globalMacroVariables || {} } } },
+      modelId: activeModelId, chatId: activeChatFile,
+    });
+    delete context.maxPrompt;
+    delete context.maxContextTokens;
+    delete context.maxResponseTokens;
+    return {
+      ...context, isMobile,
+      ...(chatMetaStats.hasMoreNewer ? chatMetaStats.macroHistory : {}),
+      personaDescription: personas.find((persona) => persona.avatar === activePersonaAvatar)?.description || '',
+      firstDisplayedMessageId: messages[0]?.index ?? 0,
+      lastMessageId: Math.max(context.lastMessageId, Number(chatMetaStats.totalMessages || 0) - 1),
+    };
+  }, [macroCharacter, activeCharacter, messages, personaName, chatMetaStats.chatMetadata, chatMetaStats.globalMacroVariables,
+    chatMetaStats.totalMessages, chatMetaStats.hasMoreNewer, chatMetaStats.macroHistory,
+    activeModelId, activeChatFile, isMobile, personas, activePersonaAvatar]);
   const enterPrefsRaw = useSyncExternalStore(
     subscribeCustomizationRuntime,
     getCharacterEnterPrefsSnapshot,
@@ -2178,6 +2200,9 @@ export function ChatViewport({
           const cardElement = (
             <ChatMessageCard
               message={normalizedMessage}
+              macroContext={/\{\{|<(?:USER|BOT|CHAR|GROUP)>/i.test(`${normalizedMessage.text || ''}${normalizedMessage.reasoning || ''}`)
+                ? { ...displayMacroContext, sourceId: `message:${resolvedIdx}`, currentSwipeId: currentSwipeIdx + 1, lastSwipeId: totalSwipes }
+                : null}
               chatScopeKey={activeChatFile || characterName || 'demo'}
               depth={messageDepth}
               isLast={isLast}

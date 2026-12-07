@@ -430,6 +430,7 @@ export function CenterWorkspaceSheets({
       cards={characterWs.cards}
       groups={characterWs.groups}
       activeCharacter={characterWs.activeCharacter}
+      macroCharacter={matchedActiveCardFull}
       hasUserMessages={chat.effectiveHasUserMessages}
       userMessageCount={chat.effectiveUserMessageCount}
       onSelectPersona={personasWs.handleSelectPersona}

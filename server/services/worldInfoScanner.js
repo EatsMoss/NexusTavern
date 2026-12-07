@@ -144,10 +144,12 @@ export function scanWorldInfoForPrompt({
   const emBottomParts = [];
   const depthEntries = [];
   const activatedEntries = [];
+  const outlets = {};
   let totalResolvedTokens = 0;
 
   for (const item of scanResult.activated) {
-    const resolvedContent = resolveMacros(item.entry.content, macroCtx).trim();
+    const entryMacroCtx = { ...macroCtx, sourceId: `world:${item.bookName}:${item.entry.uid}` };
+    const resolvedContent = resolveMacros(item.entry.content, entryMacroCtx).trim();
     if (!resolvedContent) continue;
     const formatted =
       wiFormat && wiFormat.includes('{0}')
@@ -176,7 +178,13 @@ export function scanWorldInfoForPrompt({
       tokens: tok,
     });
 
-    if (item.entry.position === WI_POSITION.AT_DEPTH) {
+    if (item.entry.position === WI_POSITION.OUTLET) {
+      const rawExtra = item.entry.rawExtra || {};
+      const key = String(rawExtra.outletName ?? rawExtra.extensions?.outletName ?? '').trim();
+      if (key) Object.defineProperty(outlets, key, {
+        value: [Object.hasOwn(outlets, key) ? outlets[key] : '', formatted].filter(Boolean).join('\n\n'), enumerable: true, configurable: true,
+      });
+    } else if (item.entry.position === WI_POSITION.AT_DEPTH) {
       depthEntries.push({
         identifier: `wi_${item.bookName}_${item.entry.uid}`,
         name: `World Info: ${displayTitle}`,
@@ -212,5 +220,6 @@ export function scanWorldInfoForPrompt({
     activatedCount: activatedEntries.length,
     totalTokens: totalResolvedTokens,
     activatedEntries,
+    outlets,
   };
 }

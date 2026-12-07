@@ -4,6 +4,9 @@ import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { EmojiPicker } from '@ui/molecules/EmojiPicker/EmojiPicker.jsx';
+import { MacroAutocomplete } from '@ui/molecules/MacroAutocomplete/MacroAutocomplete.jsx';
+import { useMacroAutocomplete } from '@ui/molecules/MacroAutocomplete/useMacroAutocomplete.js';
+import { getRichCaretRect, getTextControlCaretRect } from '@ui/molecules/MacroAutocomplete/macroCaretGeometry.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import {
   renderLiveMarkdownHtml,
@@ -119,6 +122,7 @@ export function MarkdownEditor({
   defaultLiveMd = true,
   fillHeight = false,
   autoFocusEnd = false,
+  macroAutocomplete = true,
   className = '',
 }) {
   const { isMobile } = useViewport();
@@ -341,6 +345,19 @@ export function MarkdownEditor({
     [commitEdit, getSelection, strValue],
   );
 
+  const applyMacroEdit = useCallback((edit) => {
+    commitEdit(edit.text, edit.start, edit.end, { historyKind: 'command' });
+  }, [commitEdit]);
+  const macros = useMacroAutocomplete({ value: strValue, onApply: applyMacroEdit, enabled: macroAutocomplete });
+  const updateMacroSelection = macros.updateSelection;
+  const captureMacroSelection = useCallback(() => {
+    const selection = captureSelection();
+    if (!composingRef.current) updateMacroSelection(selection.start, selection.end);
+    return selection;
+  }, [captureSelection, updateMacroSelection]);
+  const getMacroAnchorRect = useCallback(() => liveMd
+    ? getRichCaretRect(richRef.current) : getTextControlCaretRect(textareaRef.current), [liveMd]);
+
   const handleToggleWrap = useCallback(
     (openSym, closeSym = openSym, sample = 'text') => {
       runTransform((txt, s, e) => toggleInlineWrap(txt, s, e, openSym, closeSym, sample));
@@ -481,6 +498,7 @@ export function MarkdownEditor({
       setRichSelectionOffsets(el, resolvedSel.start, resolvedSel.end);
     }
     onChange?.(plain);
+    macros.updateSelection(resolvedSel.start, resolvedSel.end);
   };
 
   const handleRichBeforeInput = (e) => {
@@ -501,6 +519,8 @@ export function MarkdownEditor({
   };
 
   const handleSharedKeyDown = (e, isRichMode) => {
+    if (macros.onKeyDown(e)) return;
+    if (composingRef.current || e.nativeEvent?.isComposing || e.keyCode === 229) return;
     if (onKeyDown) {
       onKeyDown(e);
       if (e.defaultPrevented) {
@@ -804,6 +824,7 @@ export function MarkdownEditor({
                 className={`bb-md-livemd-toggle ${liveMd ? 'is-active' : ''}`}
                 onClick={() => {
                   lastRenderedValueRef.current = null;
+                  macros.deactivate();
                   setLiveMd((v) => !v);
                 }}
               >
@@ -823,21 +844,27 @@ export function MarkdownEditor({
               spellCheck
               role="textbox"
               aria-multiline="true"
+              aria-label={label || 'Markdown editor'}
+              {...macros.editorProps}
               data-placeholder={placeholder}
               className={`bb-md-rich-editor bb-md-editor__surface bb-scrollbar--hidden ${
                 strValue.length === 0 ? 'is-empty' : ''
               }`.trim()}
               onBeforeInput={handleRichBeforeInput}
               onInput={handleRichInput}
-              onKeyUp={captureSelection}
-              onMouseUp={captureSelection}
+              onKeyUp={captureMacroSelection}
+              onMouseUp={captureMacroSelection}
+              onFocus={captureMacroSelection}
+              onBlur={macros.close}
               onKeyDown={(e) => handleSharedKeyDown(e, true)}
               onPaste={handleRichPaste}
               onCompositionStart={() => {
                 composingRef.current = true;
+                macros.onCompositionStart();
               }}
               onCompositionEnd={() => {
                 composingRef.current = false;
+                macros.onCompositionEnd();
                 handleRichInput();
               }}
               onLoadCapture={(e) => {
@@ -855,6 +882,8 @@ export function MarkdownEditor({
             <textarea
               ref={textareaRef}
               value={strValue}
+              aria-label={label || 'Markdown editor'}
+              {...macros.editorProps}
               onChange={(e) => {
                 const nextVal = e.target.value;
                 const sel = {
@@ -866,11 +895,16 @@ export function MarkdownEditor({
                 recordHistorySnapshot(nextVal, sel.start, sel.end, 'typing');
                 setActiveHeadingLevel(detectActiveHeadingLevel(nextVal, sel.start));
                 onChange?.(nextVal);
+                if (!composingRef.current) macros.updateSelection(sel.start, sel.end);
               }}
               onKeyDown={(e) => handleSharedKeyDown(e, false)}
-              onSelect={captureSelection}
-              onKeyUp={captureSelection}
-              onMouseUp={captureSelection}
+              onSelect={captureMacroSelection}
+              onKeyUp={captureMacroSelection}
+              onMouseUp={captureMacroSelection}
+              onFocus={captureMacroSelection}
+              onBlur={macros.close}
+              onCompositionStart={() => { composingRef.current = true; macros.onCompositionStart(); }}
+              onCompositionEnd={() => { composingRef.current = false; macros.onCompositionEnd(); captureMacroSelection(); }}
               placeholder={placeholder}
               className="bb-md-textarea bb-md-editor__surface bb-scrollbar--hidden"
             />
@@ -886,6 +920,8 @@ export function MarkdownEditor({
           />
         </div>
       </div>
+
+      <MacroAutocomplete controller={macros} anchorRef={liveMd ? richRef : textareaRef} getAnchorRect={getMacroAnchorRect} />
 
       {headingOpen &&
         typeof document !== 'undefined' &&

@@ -13,6 +13,7 @@ import {
   parseInlineTree,
   flattenInlineTreeToSegments,
 } from './inlineTokenizer.js';
+import { resolveDisplayMacros } from '../macros/macroDisplay.js';
 
 export { startsWithDialogueOpenQuote, hasUnclosedDialogueQuote };
 
@@ -227,17 +228,9 @@ export function extractLatestReasoningHeading(reasoningText = '') {
   return latest;
 }
 
-/** Resolves {{user}} / {{char}} macros for display. */
-export function replaceDisplayMacros(text, userName, charName) {
-  if (!text) return '';
-  let result = text;
-  if (userName) {
-    result = result.replace(/\{\{user\}\}/gi, userName);
-  }
-  if (charName) {
-    result = result.replace(/\{\{char\}\}/gi, charName);
-  }
-  return result;
+/** Resolves supported macros for display without changing persisted variable state. */
+export function replaceDisplayMacros(text, userName, charName, context = {}) {
+  return resolveDisplayMacros(text, { ...context, userName, charName });
 }
 
 const BLOCK_ELEMENT_TAGS = new Set([

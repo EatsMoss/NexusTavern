@@ -10,6 +10,8 @@ import React, {
   memo,
 } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { MacroAutocomplete } from '@ui/molecules/MacroAutocomplete/MacroAutocomplete.jsx';
+import { useMacroTextControl } from '@ui/molecules/MacroAutocomplete/useMacroTextControl.js';
 import {
   subscribeCustomizationRuntime,
   getCustomizationRuntimeSnapshot,
@@ -208,6 +210,16 @@ export const ChatComposer = memo(
       }
     }, []);
 
+    const changeMacroValue = useCallback((value) => {
+      draftMsgRef.current = value;
+      setDraftMsg(value);
+      window.requestAnimationFrame(syncTextareaHeight);
+    }, [syncTextareaHeight]);
+    const macroAdapter = useMacroTextControl({
+      value: draftMsg, onValueChange: changeMacroValue, inputRef: textareaRef, enabled: hasActiveCharacter,
+    });
+    const captureMacroSelection = macroAdapter.captureSelection;
+
 
     const captureComposerSelection = useCallback(() => {
       const curText = draftMsgRef.current;
@@ -218,6 +230,7 @@ export const ChatComposer = memo(
           end: ta.selectionEnd ?? curText.length,
         };
         composerSelectionRef.current = sel;
+        captureMacroSelection();
         return sel;
       }
       if (composerSelectionRef.current) {
@@ -227,7 +240,7 @@ export const ChatComposer = memo(
         };
       }
       return { start: curText.length, end: curText.length };
-    }, []);
+    }, [captureMacroSelection]);
 
     const handleAddAttachments = useCallback(async (rawFiles) => {
       const list = Array.from(rawFiles || []).filter(Boolean);
@@ -317,6 +330,7 @@ export const ChatComposer = memo(
     );
 
     const handleTextareaChange = (e) => {
+      macroAdapter.recordChange(e);
       const val = e.target.value;
       composerSelectionRef.current = {
         start: e.target.selectionStart ?? val.length,
@@ -444,6 +458,8 @@ export const ChatComposer = memo(
     }, [hasActiveCharacter, isGenerating, switchingCharacter, loadingChat, onSendMessage]);
 
     const handleTextareaKeyDown = (e) => {
+      if (macroAdapter.onKeyDown(e)) return;
+      if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape' && isGenerating && onStopGeneration) {
         e.preventDefault();
         onStopGeneration();
@@ -549,6 +565,7 @@ export const ChatComposer = memo(
           <div className="bb-chat-viewport__input-stage">
             <textarea
               ref={textareaRef}
+              {...macroAdapter.macros.editorProps}
               rows={1}
               value={draftMsg}
               disabled={!hasActiveCharacter}
@@ -558,15 +575,20 @@ export const ChatComposer = memo(
               onKeyUp={captureComposerSelection}
               onMouseUp={captureComposerSelection}
               onFocus={() => {
+                macroAdapter.captureSelection();
                 if (isMobile && emojiOpen) {
                   onCloseEmoji?.();
                 }
               }}
               onKeyDown={handleTextareaKeyDown}
+              onBlur={macroAdapter.macros.close}
+              onCompositionStart={macroAdapter.macros.onCompositionStart}
+              onCompositionEnd={() => { macroAdapter.macros.onCompositionEnd(); macroAdapter.captureSelection(); }}
               placeholder=""
               aria-label={`Write a message to ${characterName}`}
               className="bb-chat-viewport__textarea bb-scrollbar--hidden"
             />
+            <MacroAutocomplete controller={macroAdapter.macros} anchorRef={textareaRef} getAnchorRect={macroAdapter.getAnchorRect} />
             <ScrollIndicator
               scrollRef={textareaRef}
               variant="compact"

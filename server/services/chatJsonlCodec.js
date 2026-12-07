@@ -13,6 +13,7 @@ import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readMessageRecapConfig } from './recapStore.js';
 import { readSession } from './sessionStore.js';
 import { estimateHistorySliceTokenBreakdown } from '../../src/core/presets/tokenEstimator.js';
+import { buildMacroHistory } from '../../src/core/macros/macroHistory.js';
 
 export const GROUP_CHATS_DIR = path.join(DEFAULT_USER_DIR, 'group chats');
 
@@ -1139,6 +1140,8 @@ export function getChatWindow(avatarOrFolder, options = {}) {
     fileName: resolvedFile,
     fileSize: parsed.size,
     chatMetadata: parsed.header?.chat_metadata || {},
+    globalMacroVariables: readUserSettings().extension_settings?.variables?.global || {},
+    macroHistory: buildMacroHistory(parsed.messages),
     userName: parsed.header?.user_name || 'User',
     characterName: parsed.header?.character_name || chatFolder,
     hasUserMessages: personaState.hasUserMessages,

@@ -764,7 +764,7 @@ export async function streamChatGeneration({
     }
   }
 
-  const compiled = compileChatPrompt({
+  let compiled = compileChatPrompt({
     characterAvatar,
     cardOverride,
     chatFileName,
@@ -907,6 +907,7 @@ export async function streamChatGeneration({
         onEvent,
       });
       activeTarget = fallbackTarget;
+      compiled = fallbackCompiled;
       fallbackInfo = pendingFallbackInfo;
     } catch (fallbackErr) {
       if (fallbackErr?.refusalDetected) {
