@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { readUserMessageTemplate, wrapUserMessage } from '../../src/core/presets/userMessageTemplate.js';
 import path from 'node:path';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
 import {
@@ -995,6 +996,8 @@ export function compileChatPrompt({
   };
 
   const selectedHistoryReversed = [];
+  const userMessageTemplate = readUserMessageTemplate(oaiData);
+  const lastUserHistoryIndex = normalizedHistoryAll.findLastIndex((message) => message.role === 'user');
   let visionMessagesIncluded = 0;
   let historyTokensSum = 0;
   let historyTokensRawSum = 0;
@@ -1044,7 +1047,11 @@ export function compileChatPrompt({
     }
 
     const effectiveText = resolvedMsg || '[Attached image]';
-    const { formattedContent, messageApiName } = formatSpeakerMessage(effectiveText, h);
+    const speakerMessage = formatSpeakerMessage(effectiveText, h);
+    const messageApiName = speakerMessage.messageApiName;
+    const formattedContent = i === lastUserHistoryIndex
+      ? wrapUserMessage(speakerMessage.formattedContent, userMessageTemplate, (text) => resolveMacros(text, macroCtx))
+      : speakerMessage.formattedContent;
     const msgTok = estimateTokens(formattedContent) + imageTokens;
 
     if (selectedHistoryReversed.length > 0 && msgTok > remainingHistoryBudget) {

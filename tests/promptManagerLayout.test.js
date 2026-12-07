@@ -44,6 +44,31 @@ describe('Prompt Manager compact layout', () => {
     assert.match(group, /handleUngroupFolder/);
   });
 
+  it('moves Chat History and its fixed User Message child as one measured folder slot', () => {
+    const history = component.slice(component.indexOf('<React.Fragment key={p.identifier}>'), component.indexOf('const renderGroupNode'));
+    assert.match(history, /data-pm-slot=\{idx\}[\s\S]*bb-pm-history-folder[\s\S]*\{rowSlotNode\}[\s\S]*bb-pm-group-body bb-pm-user-message/);
+    const child = history.slice(history.indexOf('id="bb-pm-chat-history-body"'));
+    assert.doesNotMatch(child, /data-pm-slot|onPointerDown|handleStartPointerDrag|groupBodyRefs|group-tag-chip/);
+    assert.match(child, /handleOpenEditPrompt\(userMessagePrompt\)/);
+    assert.match(component, /data-pm-slot=\{isChatHistory \? undefined : idx\}/);
+    assert.match(component, /className=\{isChatHistory \? 'bb-pm-history-header-slot'/);
+    assert.match(component, /handleToggleCollapseGroup\('chatHistory'\)/);
+    assert.match(component, /aria-expanded=\{!isHistoryCollapsed\}/);
+    assert.match(component, /const selfVisible = !isFilterActive \|\| matchesFilter\(p\) \|\| userMessageVisible/);
+  });
+
+  it('places the shared help icon immediately after the User Message title and before its role', () => {
+    const child = component.slice(component.indexOf('id="bb-pm-chat-history-body"'), component.indexOf('const renderGroupNode'));
+    assert.match(child, /<\/button>\s*<HelpTooltip\s+content="Configure the prefix and postfix for the user message here\."/);
+    assert.match(child, /ariaLabel="User Message prefix and postfix help"/);
+    assert.match(child, /className="bb-pm-user-message__edit"/);
+    assert.match(child, /<span className="bb-pm-name">User Message<\/span>\s*<\/button>\s*<HelpTooltip/);
+    assert.match(child, /size=\{14\}\s*\/>\s*\{renderRoleIndicator\(false, 'user'\)\}/);
+    assert.match(css, /\.bb-pm-row\.bb-pm-user-message__row\s*\{\s*justify-content: flex-start;/);
+    assert.match(css, /\.bb-pm-user-message__edit\s*\{[^}]*flex: 0 1 auto;/);
+    assert.doesNotMatch(child.slice(child.indexOf('<button'), child.indexOf('</button>')), /HelpTooltip/);
+  });
+
   it('reclaims idle action space while keeping keyboard, touch and raw token access', () => {
     assert.match(css, /--bb-pm-copy-width: 0px;/);
     assert.match(css, /--bb-pm-unlink-width: 0px;/);

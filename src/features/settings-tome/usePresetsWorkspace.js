@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { USER_MESSAGE_PROMPT_ID, writeUserMessageTemplate } from '@core/presets/userMessageTemplate.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { fetchApiHubState } from '@core/api/apiHubApi.js';
 import {
@@ -42,6 +43,9 @@ import {
 
 function computeDocWithEditedPrompt(prev, updatedPrompt) {
   if (!prev || !updatedPrompt) return prev;
+  if (updatedPrompt.identifier === USER_MESSAGE_PROMPT_ID) {
+    return { ...prev, data: writeUserMessageTemplate(prev.data || {}, updatedPrompt) };
+  }
   if (updatedPrompt.identifier === ASSISTANT_PREFILL_PROMPT_ID) {
     const nextContent = String(updatedPrompt.content ?? '');
     const prevContent = String(prev.data?.claude_assistant_prefill ?? '');

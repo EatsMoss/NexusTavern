@@ -25,6 +25,7 @@ import { AdaptiveShellShowcase } from './AdaptiveShellShowcase.jsx';
 import { CharacterEnterShowcase } from './CharacterEnterShowcase.jsx';
 import { DEFAULT_BANNED_PHRASES } from '@core/refusal/refusalEngine.js';
 import { normalizeRecapConfig } from '@core/recap/recapEngine.js';
+import { buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
 
 const MODEL_OPTIONS = [
   { value: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Extended Thinking)', meta: '200k' },
@@ -94,6 +95,7 @@ async function loadDemoDirectory(targetPath = '') {
 }
 
 export function OrganismsShowcase() {
+  const [demoUserMessage, setDemoUserMessage] = useState(() => buildUserMessagePrompt());
   const [selectedModel, setSelectedModel] = useState('claude-3-7-sonnet');
   const [starredModels, setStarredModels] = useState(['claude-3-7-sonnet', 'gemini-2.5-pro']);
   const [selectedPreset, setSelectedPreset] = useState('nexustavern-prose-v3');
@@ -311,6 +313,21 @@ export function OrganismsShowcase() {
                 mode="prompt"
                 target={demoPromptTarget}
                 onSavePrompt={setDemoPromptTarget}
+                onClose={() => {}}
+              />
+            </div>
+          </FolderCard>
+
+          <FolderCard
+            title="User Message Prefix & Postfix"
+            subtitle="Wraps only the last user message without moving it, including Continue"
+            icon="user"
+          >
+            <div style={{ height: 520, display: 'flex', flexDirection: 'column' }}>
+              <PromptEditorSheet
+                mode="prompt"
+                target={demoUserMessage}
+                onSavePrompt={setDemoUserMessage}
                 onClose={() => {}}
               />
             </div>

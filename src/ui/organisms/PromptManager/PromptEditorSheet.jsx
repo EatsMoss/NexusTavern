@@ -23,6 +23,7 @@ import { UnsavedChangesBar } from '../../molecules/UnsavedChangesBar/UnsavedChan
 import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor.jsx';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { normalizePromptModelFilter } from '@core/presets/promptModelFilter.js';
+import { USER_MESSAGE_PROMPT_ID } from '@core/presets/userMessageTemplate.js';
 import {
   ASSISTANT_PREFILL_PROMPT_ID,
   sanitizeXmlTagName,
@@ -120,6 +121,10 @@ function serializePromptDraftSnapshot(mode, draft) {
     name: normP.name.trim() || draft.identifier || '',
     role: draft.role || 'system',
     content: String(draft.content ?? ''),
+    ...(draft.identifier === USER_MESSAGE_PROMPT_ID ? {
+      prefix: String(draft.prefix ?? ''),
+      postfix: String(draft.postfix ?? ''),
+    } : {}),
     injection_position: Number(draft.injection_position ?? 0),
     injection_depth: Math.max(0, Number(draft.injection_depth ?? 4) || 0),
     injection_order: Number(draft.injection_order ?? 100),
@@ -301,6 +306,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
   }
 
   const isMarker = mode === 'prompt' && Boolean(draft.marker);
+  const isUserMessage = mode === 'prompt' && draft.identifier === USER_MESSAGE_PROMPT_ID;
   const isAssistantPrefill =
     mode === 'prompt' &&
     Boolean(draft.isAssistantPrefill || draft.identifier === ASSISTANT_PREFILL_PROMPT_ID);
@@ -377,7 +383,13 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
           />
         )}
         <div className="bb-pm-sheet__icon-slot">
-          {isAssistantPrefill ? (
+          {isUserMessage ? (
+            <Tooltip content="Last user message formatting">
+              <span className="bb-pm-sheet__emoji-btn bb-pm-sheet__emoji-btn--static">
+                <Icon name="user" size={20} />
+              </span>
+            </Tooltip>
+          ) : isAssistantPrefill ? (
             <Tooltip content="Pinned Assistant Prefill">
               <span className="bb-pm-sheet__emoji-btn bb-pm-sheet__emoji-btn--static">
                 <Icon name="editNote" size={20} />
@@ -430,7 +442,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
         </div>
 
         <div className="bb-pm-sheet__head-main">
-          {isAssistantPrefill || isExtensionInject ? (
+          {isUserMessage || isAssistantPrefill || isExtensionInject ? (
             <div className="bb-pm-sheet__static-title-row">
               <span className="bb-pm-sheet__static-title">
                 {isAssistantPrefill ? 'Assistant Prefill' : draft.name}
@@ -527,7 +539,14 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
           )}
 
           <div className="bb-pm-sheet__telemetry">
-            {mode === 'group' ? (
+            {isUserMessage ? (
+              <>
+                <Badge variant="tonal" size="xs">User</Badge>
+                <span className="bb-pm-sheet__telemetry-item">
+                  Wraps the last user message in place, including Continue. Supports macros.
+                </span>
+              </>
+            ) : mode === 'group' ? (
               <>
                 <Badge variant="tonal" size="xs">
                   XML Group
@@ -624,7 +643,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       </header>
 
       {/* 2. COMPACT TOP SETTINGS STRIP */}
-      {!isMarker && !isAssistantPrefill && (
+      {!isMarker && !isAssistantPrefill && !isUserMessage && (
         <section
           className={`bb-pm-sheet__settings ${isInherited ? 'is-inherited' : ''}`}
           aria-label="Prompt delivery settings"
@@ -817,7 +836,28 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
 
       {/* 3. FULL-HEIGHT EDITOR WORKSPACE */}
       <div className="bb-pm-sheet__stage">
-        {mode === 'group' ? (
+        {isUserMessage ? (
+          <div className="bb-pm-sheet__group-editors">
+            <div className="bb-pm-sheet__group-editor-slot">
+              <MarkdownEditor
+                label="Prefix (Before User Message)"
+                fillHeight
+                value={draft.prefix || ''}
+                onChange={(prefix) => setDraft((prev) => ({ ...prev, prefix }))}
+                placeholder="Optional text before the last user message. Whitespace is preserved."
+              />
+            </div>
+            <div className="bb-pm-sheet__group-editor-slot">
+              <MarkdownEditor
+                label="Postfix (After User Message)"
+                fillHeight
+                value={draft.postfix || ''}
+                onChange={(postfix) => setDraft((prev) => ({ ...prev, postfix }))}
+                placeholder="Optional text after the last user message. Whitespace is preserved."
+              />
+            </div>
+          </div>
+        ) : mode === 'group' ? (
           <div className="bb-pm-sheet__group-editors">
             <div className="bb-pm-sheet__group-editor-slot">
               <MarkdownEditor

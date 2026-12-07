@@ -1,4 +1,5 @@
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
+import { USER_MESSAGE_PROMPT_ID, buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
 import { formatCompactTokens } from '../../molecules/TokenCountChip/tokenCountMath.js';
 import {
   normalizeRecapConfig,
@@ -906,6 +907,14 @@ export function resolvePromptEditorTarget(
   oaiData = null,
 ) {
   if (!selection || !selection.id) return null;
+  if (selection.mode === 'prompt' && selection.id === USER_MESSAGE_PROMPT_ID) {
+    return {
+      mode: 'prompt',
+      id: USER_MESSAGE_PROMPT_ID,
+      target: buildUserMessagePrompt(oaiData || {}),
+      isInherited: false,
+    };
+  }
   if (selection.mode === 'prompt' && selection.id === ASSISTANT_PREFILL_PROMPT_ID) {
     return {
       mode: 'prompt',

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
+import { USER_MESSAGE_PROMPT_ID, buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
@@ -722,6 +723,7 @@ export function PromptManager({
   const renderPromptRow = (node, scopeId, idx) => {
     const p = node.prompt;
     const isChatHistory = p.identifier === 'chatHistory';
+    const isHistoryCollapsed = isChatHistory && collapsedGroupIds.has('chatHistory') && !searchQuery.trim() && filterMode === 'all';
     const isEditing =
       !isChatHistory &&
       activeEditorSelection?.mode === 'prompt' &&
@@ -742,7 +744,10 @@ export function PromptManager({
         : undefined;
 
     const isFilterActive = Boolean(searchQuery.trim()) || filterMode !== 'all';
-    const selfVisible = !isFilterActive || matchesFilter(p);
+    const userMessagePrompt = isChatHistory ? buildUserMessagePrompt(oaiData || {}) : null;
+    const userMessageVisible = isChatHistory && onPatchOaiField &&
+      (!isFilterActive || matchesFilter(userMessagePrompt) || matchesFilter(p));
+    const selfVisible = !isFilterActive || matchesFilter(p) || userMessageVisible;
 
     if (!isChatHistory && !selfVisible) return null;
 
@@ -769,12 +774,12 @@ export function PromptManager({
     const rowSlotNode = selfVisible ? (
       <div
         key={p.identifier}
-        data-pm-slot={idx}
-        style={displacement}
-        className={`bb-pm-slot bb-sortable-tree-slot ${isSource ? 'is-dragging-source' : ''}`.trim()}
+        data-pm-slot={isChatHistory ? undefined : idx}
+        style={isChatHistory ? undefined : displacement}
+        className={isChatHistory ? 'bb-pm-history-header-slot' : `bb-pm-slot bb-sortable-tree-slot ${isSource ? 'is-dragging-source' : ''}`.trim()}
       >
         <div
-          className={`bb-pm-row ${!p.enabled ? 'is-disabled' : ''} ${
+          className={`${isChatHistory ? 'bb-pm-group-header' : 'bb-pm-row'} ${!p.enabled ? 'is-disabled' : ''} ${
             p.enabled && node.isModelFilteredOut ? 'is-model-standby' : ''
           } ${isChatHistory ? 'is-chat-history' : ''} ${
             isEditing ? 'is-editing' : ''
@@ -806,11 +811,29 @@ export function PromptManager({
             </span>
           </Tooltip>
 
+          {isChatHistory && (
+            <Tooltip content={isHistoryCollapsed ? 'Expand Chat History' : 'Collapse Chat History'}>
+              <button
+                type="button"
+                className="bb-pm-group-collapse-btn"
+                data-pm-nodrag="1"
+                aria-expanded={!isHistoryCollapsed}
+                aria-controls="bb-pm-chat-history-body"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleToggleCollapseGroup('chatHistory');
+                }}
+              >
+                <Icon name="chevronDown" size={15} className={`bb-pm-group-chevron ${isHistoryCollapsed ? 'is-collapsed' : ''}`} />
+              </button>
+            </Tooltip>
+          )}
+
           <div className="bb-pm-main-col">
             <span className="bb-pm-emoji-slot" aria-hidden={!isChatHistory}>
               {isChatHistory ? (
                 <Icon
-                  name="chatHistory"
+                  name="folder"
                   size={16}
                   className="bb-pm-chat-lock-icon"
                 />
@@ -930,14 +953,48 @@ export function PromptManager({
       </div>
     ) : null;
 
-    if (!isChatHistory || (beforeInjectNodes.length === 0 && afterInjectNodes.length === 0)) {
+    if (!isChatHistory) {
       return rowSlotNode;
     }
 
     return (
       <React.Fragment key={p.identifier}>
         {beforeInjectNodes}
-        {rowSlotNode}
+        <div
+          data-pm-slot={idx}
+          style={displacement}
+          className={`bb-pm-slot bb-sortable-tree-slot ${isSource ? 'is-dragging-source' : ''}`.trim()}
+        >
+          <div className={`bb-pm-group bb-pm-history-folder ${isHistoryCollapsed ? 'is-collapsed' : ''}`}>
+            {rowSlotNode}
+            {userMessageVisible && !isHistoryCollapsed && (
+              <div id="bb-pm-chat-history-body" className="bb-pm-group-body bb-pm-user-message">
+                <div className={`bb-pm-row bb-pm-user-message__row ${activeEditorSelection?.id === USER_MESSAGE_PROMPT_ID ? 'is-editing' : ''}`}>
+                  <button
+                    type="button"
+                    className="bb-pm-user-message__edit"
+                    onClick={() => handleOpenEditPrompt(userMessagePrompt)}
+                    aria-label="Edit User Message prefix and postfix"
+                  >
+                    <span className="bb-pm-grip is-locked" aria-hidden="true">
+                      <Icon name="lock" size={13} />
+                    </span>
+                    <span className="bb-pm-emoji-slot" aria-hidden="true">
+                      <Icon name="user" size={16} />
+                    </span>
+                    <span className="bb-pm-name">User Message</span>
+                  </button>
+                  <HelpTooltip
+                    content="Configure the prefix and postfix for the user message here."
+                    ariaLabel="User Message prefix and postfix help"
+                    size={14}
+                  />
+                  {renderRoleIndicator(false, 'user')}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
         {afterInjectNodes}
       </React.Fragment>
     );
@@ -1495,7 +1552,7 @@ export function PromptManager({
                   <>
                     <span className="bb-pm-emoji-slot" aria-hidden="true">
                       {dragState.node.prompt?.identifier === 'chatHistory' ? (
-                        <Icon name="chatHistory" size={15} className="bb-pm-chat-lock-icon" />
+                        <Icon name="folder" size={15} className="bb-pm-chat-lock-icon" />
                       ) : dragState.node.prompt?.bb_icon ? (
                         <span className="bb-pm-emoji">{dragState.node.prompt.bb_icon}</span>
                       ) : null}
