@@ -13,6 +13,7 @@ import {
   getTimelineNodeNeighbors,
 } from '@core/chats/timelineForest.js';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { buildChatMessageTimelineLayout } from '@core/chats/chatMessageTimelineLayout.js';
 import {
   TIMELINE_COMPACT_PREVIEW_MAX_W,
   computePinchAnchor,
@@ -26,7 +27,9 @@ import {
   computeSmoothWheelZoom,
 } from '@core/hooks/wheelGestureMath.js';
 import { Button } from '../../atoms/Button/Button.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
@@ -47,6 +50,8 @@ import './TimelineTree.css';
 
 const NODE_W = 264;
 const NODE_H = 84;
+const MSG_NODE_W = 368;
+const MSG_NODE_H = 148;
 const GAP_X = 96;
 const GAP_Y = 28;
 const ROOT_GAP_Y = 44;
@@ -56,6 +61,7 @@ const ZOOM_MIN = 0.17;
 const ZOOM_MAX = 2.0;
 const CULL_OVERSCAN_PX = 560;
 const CULL_COMMIT_STEP_PX = 220;
+const EMPTY_CHATS = Object.freeze([]);
 
 function buildLastMessageForPreview(node, characterName) {
   const lm = node?.lastMessage;
@@ -78,6 +84,13 @@ function buildLastMessageForPreview(node, characterName) {
       durationMs: lm.durationMs ?? lm.extra?.time_spent ?? null,
       api: lm.extra?.api || null,
       model: lm.extra?.model || null,
+      fallbackInfo: lm.fallbackInfo || lm.extra?.fallback_info || null,
+      worldInfoInfo: lm.worldInfoInfo || lm.extra?.world_info_activated || null,
+      tokenUsage: lm.tokenUsage || lm.extra?.token_usage || null,
+      userAvatarUrl: lm.userAvatarUrl || null,
+      userAvatarMissing: Boolean(lm.userAvatarMissing),
+      attachments: Array.isArray(lm.attachments) ? lm.attachments : [],
+      checkpoint: node.checkpoint || lm.checkpoint || null,
     };
   }
 
@@ -98,6 +111,8 @@ function buildLastMessageForPreview(node, characterName) {
 
 const TimelineNodeCard = memo(function TimelineNodeCard({
   node,
+  nodeHeight = NODE_H,
+  isVertical = false,
   isCurrent,
   isSelected,
   characterName,
@@ -107,9 +122,67 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
   defaultPersonaAvatarUrl,
   onClickNode,
   onDoubleClickNode,
+  onToggleChain,
   getNodeMenuItems,
 }) {
-  const famColor = familyColorFor(node.familyIndex);
+  const isCollapsedNode = Boolean(node.isCollapsedChain);
+  const famColor =
+    node.message || isCollapsedNode
+      ? 'var(--md-sys-color-primary)'
+      : familyColorFor(node.familyIndex);
+  const resolvedHeight = node.height || nodeHeight;
+
+  if (isCollapsedNode) {
+    const rangeLabel = `#${node.startIndex + 1} – #${node.endIndex + 1}`;
+    const countLabel = `${node.collapsedCount} ${
+      node.collapsedCount === 1 ? 'message' : 'messages'
+    } collapsed`;
+    return (
+      <Tooltip content={`Click to expand ${node.collapsedCount} linear messages (${rangeLabel})`}>
+        <div
+          role="button"
+          tabIndex={0}
+          className={`bb-tl-node bb-tl-node--collapsed ${isCurrent ? 'is-current' : ''}`.trim()}
+          style={{
+            left: `${Math.round(node.x)}px`,
+            top: `${Math.round(node.y - resolvedHeight / 2)}px`,
+            width: `${node.width || 236}px`,
+            height: `${resolvedHeight}px`,
+            '--bb-tl-family-color': famColor,
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleChain?.(node.chainId, node);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleChain?.(node.chainId, node);
+            }
+          }}
+        >
+          <span className="bb-tl-node__collapsed-icon" aria-hidden="true">
+            <Icon
+              name="unfoldMore"
+              size={18}
+              style={isVertical ? undefined : { transform: 'rotate(90deg)' }}
+            />
+          </span>
+
+          <div className="bb-tl-node__body">
+            <div className="bb-tl-node__top-row">
+              <span className="bb-tl-node__root-pill">{rangeLabel}</span>
+              {node.active && <span className="bb-tl-node__active-dot">Active</span>}
+            </div>
+            <div className="bb-tl-node__title">{countLabel}</div>
+            <div className="bb-tl-node__collapsed-cta">Click to expand</div>
+          </div>
+        </div>
+      </Tooltip>
+    );
+  }
+
   const msgCount = typeof node.messageCount === 'number' ? node.messageCount : 0;
   const resolvedCharacterAvatar = node.characterAvatarUrl || characterAvatarUrl || null;
   const resolvedPersonaName = node.personaName || defaultPersonaName || 'User';
@@ -119,17 +192,49 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
   const resolvedPersonaInitials =
     String(resolvedPersonaName).trim().slice(0, 2).toUpperCase() || 'ME';
 
+  const isMessageNode = Boolean(node.message);
+  const isUserMessage = Boolean(node.message?.is_user);
+  const messageSenderName = isMessageNode
+    ? node.message.name || (isUserMessage ? resolvedPersonaName : characterName || 'Character')
+    : '';
+  const messagePortraitUrl = isMessageNode
+    ? isUserMessage
+      ? node.message.userAvatarMissing
+        ? null
+        : node.message.userAvatarUrl || resolvedPersonaAvatar
+      : resolvedCharacterAvatar
+    : null;
+  const messagePortraitInitials = isMessageNode
+    ? isUserMessage
+      ? String(messageSenderName || resolvedPersonaName).trim().slice(0, 2).toUpperCase() || 'ME'
+      : characterInitials ||
+        String(messageSenderName || characterName || 'CH').trim().slice(0, 2).toUpperCase() ||
+        'CH'
+    : '';
+  const menuItems = getNodeMenuItems ? getNodeMenuItems(node) : null;
+  const nodeCheckpoint = node.checkpoint || node.message?.checkpoint || null;
+
   return (
-    <Tooltip content={`${node.fileName}\nClick: Preview last message • Double-click: Open chat`}>
+    <Tooltip
+      content={
+        isMessageNode
+          ? `${
+              nodeCheckpoint ? `Checkpoint: ${nodeCheckpoint.label}\n` : ''
+            }Click: Preview message • Double-click: Jump to message`
+          : `${node.fileName}\nClick: Preview last message • Double-click: Open chat`
+      }
+    >
       <div
         role="button"
         tabIndex={0}
-        className={`bb-tl-node ${isCurrent ? 'is-current' : ''} ${
-          isSelected ? 'is-selected' : ''
-        } ${node.orphan ? 'is-orphan' : ''}`.trim()}
+        className={`bb-tl-node ${isMessageNode ? 'bb-tl-node--message' : ''} ${
+          nodeCheckpoint ? 'has-checkpoint' : ''
+        } ${isCurrent ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${
+          node.orphan ? 'is-orphan' : ''
+        }`.trim()}
         style={{
           left: `${Math.round(node.x)}px`,
-          top: `${Math.round(node.y - NODE_H / 2)}px`,
+          top: `${Math.round(node.y - resolvedHeight / 2)}px`,
           '--bb-tl-family-color': famColor,
         }}
         onClick={(e) => onClickNode(e, node)}
@@ -144,38 +249,90 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
       >
         <span className="bb-tl-node__accent" />
 
-        <AvatarStack
-          size={34}
-          overlap={0.35}
-          cutoutGapPx={1.75}
-          className="bb-tl-node__avatar-stack"
-          items={[
-            {
-              id: `char-${node.fileName}`,
-              name: characterName || 'Character',
-              avatarUrl: resolvedCharacterAvatar,
-              initials: characterInitials || 'CH',
-              title: `Character: ${characterName}`,
-            },
-            {
-              id: `persona-${node.fileName}`,
-              name: resolvedPersonaName,
-              avatarUrl: resolvedPersonaAvatar,
-              initials: resolvedPersonaInitials,
-              title: `Persona: ${resolvedPersonaName}`,
-            },
-          ]}
-        />
+        {isMessageNode ? (
+          <div className="bb-tl-node__portrait" aria-hidden="true">
+            <SafeImage
+              portrait
+              src={messagePortraitUrl}
+              alt={messageSenderName}
+              loading="lazy"
+              draggable={false}
+              className="bb-tl-node__portrait-img"
+              fallback={
+                <span className="bb-tl-node__portrait-initials">
+                  {messagePortraitInitials}
+                </span>
+              }
+            />
+          </div>
+        ) : (
+          <AvatarStack
+            size={34}
+            overlap={0.35}
+            cutoutGapPx={1.75}
+            className="bb-tl-node__avatar-stack"
+            items={[
+              {
+                id: `char-${node.fileName}`,
+                name: characterName || 'Character',
+                avatarUrl: resolvedCharacterAvatar,
+                initials: characterInitials || 'CH',
+                title: `Character: ${characterName}`,
+              },
+              {
+                id: `persona-${node.fileName}`,
+                name: resolvedPersonaName,
+                avatarUrl: resolvedPersonaAvatar,
+                initials: resolvedPersonaInitials,
+                title: `Persona: ${resolvedPersonaName}`,
+              },
+            ]}
+          />
+        )}
 
         <div className="bb-tl-node__body">
           <div className="bb-tl-node__top-row">
-            {node.branchLabel ? (
+            {isMessageNode ? (
+              <span className="bb-tl-node__root-pill">#{node.index + 1}</span>
+            ) : node.branchLabel ? (
               <span className="bb-tl-node__branch-pill">{node.branchLabel}</span>
             ) : (
               <span className="bb-tl-node__root-pill">Main</span>
             )}
-            {isCurrent && <span className="bb-tl-node__active-dot">Active</span>}
-            {getNodeMenuItems && (
+            {isMessageNode && node.isFork && (
+              <span className="bb-tl-node__branch-pill">Swipe {node.swipeId + 1}</span>
+            )}
+            {(isCurrent || node.active) && <span className="bb-tl-node__active-dot">Active</span>}
+            {isMessageNode && nodeCheckpoint && (
+              <Badge
+                size="xs"
+                variant="tonal"
+                icon="flag"
+                className="bb-tl-node__checkpoint-badge"
+              >
+                {nodeCheckpoint.label}
+              </Badge>
+            )}
+            {isMessageNode && node.expandedChainId && onToggleChain && (
+              <Tooltip content={`Collapse linear chain (${node.expandedChainCount} middle messages)`}>
+                <button
+                  type="button"
+                  className="bb-tl-node__collapse-btn"
+                  aria-label="Collapse linear chain"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleChain(node.expandedChainId, node);
+                  }}
+                >
+                  <Icon
+                    name="unfoldLess"
+                    size={14}
+                    style={isVertical ? undefined : { transform: 'rotate(90deg)' }}
+                  />
+                </button>
+              </Tooltip>
+            )}
+            {menuItems && menuItems.length > 0 && (
               <div className="bb-tl-node__actions">
                 <KebabMenu
                   size="sm"
@@ -187,30 +344,36 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
           </div>
 
           <div className="bb-tl-node__title">
-            {node.customTitle || node.timelineTitle || node.baseTitle}
+            {isMessageNode ? node.baseTitle : node.customTitle || node.timelineTitle || node.baseTitle}
           </div>
 
-          <div className="bb-tl-node__meta">
-            <Tooltip content="Messages">
-              <span className="bb-tl-node__meta-item">
-                <Icon name="comments" size={11} />
-                {msgCount}
-              </span>
-            </Tooltip>
-            <span className="bb-tl-node__meta-item">{formatShortDate(node)}</span>
-            {node.children.length > 0 && (
-              <Tooltip
-                content={`${node.children.length} branch${
-                  node.children.length === 1 ? '' : 'es'
-                }`}
-              >
-                <span className="bb-tl-node__fork-badge">
-                  <Icon name="codeBranch" size={11} />
-                  {node.children.length}
+          {isMessageNode ? (
+            <div className="bb-tl-node__snippet">
+              {String(node.message.mes || '(Empty message)').replace(/\s+/g, ' ').trim()}
+            </div>
+          ) : (
+            <div className="bb-tl-node__meta">
+              <Tooltip content="Messages">
+                <span className="bb-tl-node__meta-item">
+                  <Icon name="comments" size={11} />
+                  {msgCount}
                 </span>
               </Tooltip>
-            )}
-          </div>
+              <span className="bb-tl-node__meta-item">{formatShortDate(node)}</span>
+              {node.children.length > 0 && (
+                <Tooltip
+                  content={`${node.children.length} branch${
+                    node.children.length === 1 ? '' : 'es'
+                  }`}
+                >
+                  <span className="bb-tl-node__fork-badge">
+                    <Icon name="codeBranch" size={11} />
+                    {node.children.length}
+                  </span>
+                </Tooltip>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </Tooltip>
@@ -218,11 +381,13 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
 });
 
 export function TimelineTree({
-  chats = [],
+  chats = EMPTY_CHATS,
+  messageTimeline = null,
   activeChatFile = '',
   focusRequest = null,
   onFocusChange,
   loading = false,
+  error = '',
   characterName = 'Character',
   characterAvatarUrl = null,
   characterInitials = 'CH',
@@ -233,6 +398,7 @@ export function TimelineTree({
   lowGpu = false,
   onSelectChatFile,
   onBranchChatFile,
+  onManageCheckpoint,
   onDeleteChatFiles,
   onRemoveDuplicateBranches,
   onCleanDeadEndBranches,
@@ -291,19 +457,74 @@ export function TimelineTree({
 
   const treeOrientation = isMobile ? 'vertical' : 'horizontal';
   const prevOrientationRef = useRef(treeOrientation);
+  const nodeW = messageTimeline ? MSG_NODE_W : NODE_W;
+  const nodeH = messageTimeline ? MSG_NODE_H : NODE_H;
+  const [expandedChainIds, setExpandedChainIds] = useState(() => new Set());
 
   const layout = useMemo(
     () =>
-      buildTimelineLayout(chats, {
-        orientation: treeOrientation,
-        nodeWidth: NODE_W,
-        nodeHeight: NODE_H,
-        gapX: GAP_X,
-        gapY: GAP_Y,
-        rootGapY: ROOT_GAP_Y,
-      }),
-    [chats, treeOrientation],
+      messageTimeline
+        ? buildChatMessageTimelineLayout(messageTimeline, {
+            orientation: treeOrientation,
+            nodeWidth: nodeW,
+            nodeHeight: nodeH,
+            collapseChains: true,
+            expandedChainIds,
+          })
+        : buildTimelineLayout(chats, {
+            orientation: treeOrientation,
+            nodeWidth: nodeW,
+            nodeHeight: nodeH,
+            gapX: GAP_X,
+            gapY: GAP_Y,
+            rootGapY: ROOT_GAP_Y,
+          }),
+    [chats, messageTimeline, treeOrientation, nodeW, nodeH, expandedChainIds],
   );
+
+  const handleToggleChain = useCallback(
+    (chainId, sourceNode = null) => {
+      if (!chainId) return;
+      setExpandedChainIds((prev) => {
+        const next = new Set(prev);
+        const isCollapsing = next.has(chainId);
+        if (isCollapsing) {
+          next.delete(chainId);
+          if (
+            sourceNode?.chainStartNodeId &&
+            selectedFile &&
+            selectedFile !== sourceNode.chainStartNodeId &&
+            layout.byFile.get(selectedFile)?.expandedChainId === chainId
+          ) {
+            setSelectedFile(sourceNode.chainStartNodeId);
+          }
+        } else {
+          next.add(chainId);
+        }
+        return next;
+      });
+    },
+    [selectedFile, layout.byFile],
+  );
+
+  const allChainsExpanded = Boolean(
+    layout.collapsibleChainCount > 0 &&
+      layout.collapsibleChainIds?.every((id) => expandedChainIds.has(id)),
+  );
+
+  const handleToggleAllChains = useCallback(() => {
+    const allIds = layout.collapsibleChainIds || [];
+    if (allIds.length === 0) return;
+    if (allChainsExpanded) {
+      const curSelected = selectedFile ? layout.byFile.get(selectedFile) : null;
+      if (curSelected?.expandedChainId && curSelected.chainStartNodeId) {
+        setSelectedFile(curSelected.chainStartNodeId);
+      }
+      setExpandedChainIds(new Set());
+    } else {
+      setExpandedChainIds(new Set(allIds));
+    }
+  }, [layout.collapsibleChainIds, layout.byFile, allChainsExpanded, selectedFile]);
   const hasNodes = layout.nodes.length > 0;
 
   useEffect(() => {
@@ -458,11 +679,12 @@ export function TimelineTree({
   );
 
   const latestNode = useMemo(() => {
-    if (!layout.nodes?.length) return null;
-    let best = layout.nodes[0];
+    const candidates = layout.nodes?.filter((n) => !n.isCollapsedChain) || [];
+    if (!candidates.length) return null;
+    let best = candidates[0];
     let bestTs = best?.timestampMs || 0;
-    for (let i = 1; i < layout.nodes.length; i += 1) {
-      const candidate = layout.nodes[i];
+    for (let i = 1; i < candidates.length; i += 1) {
+      const candidate = candidates[i];
       const ts = candidate?.timestampMs || 0;
       if (ts > bestTs) {
         best = candidate;
@@ -473,14 +695,15 @@ export function TimelineTree({
   }, [layout.nodes]);
 
   const longestNode = useMemo(() => {
-    if (!layout.nodes?.length) return null;
-    let best = layout.nodes[0];
+    const candidates = layout.nodes?.filter((n) => !n.isCollapsedChain) || [];
+    if (!candidates.length) return null;
+    let best = candidates[0];
     let bestMsgs = Number(best?.messageCount) || 0;
     let bestDepth = Number(best?.depth) || 0;
     let bestTs = Number(best?.timestampMs) || 0;
 
-    for (let i = 1; i < layout.nodes.length; i += 1) {
-      const candidate = layout.nodes[i];
+    for (let i = 1; i < candidates.length; i += 1) {
+      const candidate = candidates[i];
       const msgs = Number(candidate?.messageCount) || 0;
       const depth = Number(candidate?.depth) || 0;
       const ts = Number(candidate?.timestampMs) || 0;
@@ -519,13 +742,15 @@ export function TimelineTree({
       if (!vp || !node) return;
       const vw = vp.clientWidth || 900;
       const vh = vp.clientHeight || 600;
+      const curNodeW = node.width || nodeW;
+      const curNodeH = node.height || nodeH;
 
       const compactMode = isCompactPreviewRef.current || vw < TIMELINE_COMPACT_PREVIEW_MAX_W;
 
       if (withPreview && compactMode) {
         const curZ = cameraStateRef.current.zoom || 1;
         const targetZoom = Math.max(0.76, Math.min(1.06, curZ));
-        const centerX = node.x + NODE_W / 2;
+        const centerX = node.x + curNodeW / 2;
         const centerY = node.y;
         const visibleCenterY = Math.max(84, Math.round(vh * 0.3));
         animateCameraTo(
@@ -537,13 +762,13 @@ export function TimelineTree({
         return;
       }
 
-      if (withPreview) {
+      if (withPreview && !node.isCollapsedChain) {
         const previewEl = previewAnchorRef.current;
         const previewH = previewEl ? previewEl.offsetHeight || 260 : 260;
         const boxX = node.x;
-        const boxY = node.y - NODE_H / 2;
-        const boxW = NODE_W + PREVIEW_GAP_X + PREVIEW_W;
-        const boxH = Math.max(NODE_H, previewH);
+        const boxY = node.y - curNodeH / 2;
+        const boxW = curNodeW + PREVIEW_GAP_X + PREVIEW_W;
+        const boxH = Math.max(curNodeH, previewH);
 
         const padX = 44;
         const padY = 56;
@@ -564,7 +789,7 @@ export function TimelineTree({
       }
 
       const targetZoom = 1;
-      const centerX = node.x + NODE_W / 2;
+      const centerX = node.x + curNodeW / 2;
       const centerY = node.y;
       animateCameraTo(
         vw / 2 - centerX * targetZoom,
@@ -573,7 +798,7 @@ export function TimelineTree({
         { immediate },
       );
     },
-    [animateCameraTo],
+    [animateCameraTo, nodeW, nodeH],
   );
 
   const handleFitAll = useCallback(() => {
@@ -611,13 +836,13 @@ export function TimelineTree({
       for (let i = 0; i < famNodes.length; i += 1) {
         const n = famNodes[i];
         minX = Math.min(minX, n.x);
-        maxX = Math.max(maxX, n.x + NODE_W);
-        minY = Math.min(minY, n.y - NODE_H / 2);
-        maxY = Math.max(maxY, n.y + NODE_H / 2);
+        maxX = Math.max(maxX, n.x + nodeW);
+        minY = Math.min(minY, n.y - nodeH / 2);
+        maxY = Math.max(maxY, n.y + nodeH / 2);
       }
 
-      const famW = Math.max(NODE_W, maxX - minX);
-      const famH = Math.max(NODE_H, maxY - minY);
+      const famW = Math.max(nodeW, maxX - minX);
+      const famH = Math.max(nodeH, maxY - minY);
       const vw = vp.clientWidth || 900;
       const vh = vp.clientHeight || 600;
       const padX = 64;
@@ -639,7 +864,7 @@ export function TimelineTree({
       }
       animateCameraTo(vw / 2 - centerX * fitZ, vh / 2 - centerY * fitZ, fitZ);
     },
-    [layout.nodes, selectedFile, animateCameraTo],
+    [layout.nodes, selectedFile, animateCameraTo, nodeW, nodeH],
   );
 
   const handleCenterWorldPoint = useCallback(
@@ -706,6 +931,7 @@ export function TimelineTree({
   }, [treeOrientation, layout, selectedFile, activeChatFile, latestNode, focusNodeAndPreview]);
 
   const lastAppliedFocusSeqRef = useRef(0);
+  const lastAutoFocusedFileRef = useRef('');
 
   // Respond to explicit external focus requests (e.g. clicking a branch in Left Tome `Chats`)
   useEffect(() => {
@@ -723,11 +949,18 @@ export function TimelineTree({
     }
   }, [focusRequest, layout, selectedFile, focusNodeAndPreview]);
 
-  // Whenever a branch card is selected, zoom and center on [branch card + preview message]
+  // Whenever a branch/message card is newly selected, zoom and center on [card + preview]
   // once the preview card DOM has rendered and its height is known.
   useEffect(() => {
     onFocusChange?.(selectedFile || '');
-    if (!selectedNode) return undefined;
+    if (!selectedFile || !selectedNode) {
+      lastAutoFocusedFileRef.current = '';
+      return undefined;
+    }
+    if (lastAutoFocusedFileRef.current === selectedFile) {
+      return undefined;
+    }
+    lastAutoFocusedFileRef.current = selectedFile;
     if (previewScrollRef.current) {
       previewScrollRef.current.scrollTop = 0;
     }
@@ -834,7 +1067,7 @@ export function TimelineTree({
     if (!vp) return undefined;
     vp.addEventListener('wheel', handleWheel, { passive: false });
     return () => vp.removeEventListener('wheel', handleWheel);
-  }, [handleWheel]);
+  }, [handleWheel, hasNodes]);
 
   const handlePointerDown = (e) => {
     if (
@@ -1084,15 +1317,18 @@ export function TimelineTree({
   const handleNodeDoubleClick = useCallback(
     (e, node) => {
       e.stopPropagation();
-      if (onSelectChatFile) {
+      if (onSelectChatFile && !loading) {
         onSelectChatFile(node.fileName);
       }
     },
-    [onSelectChatFile],
+    [onSelectChatFile, loading],
   );
 
   const previewMessage = useMemo(
-    () => (selectedNode ? buildLastMessageForPreview(selectedNode, characterName) : null),
+    () =>
+      selectedNode && !selectedNode.isCollapsedChain
+        ? buildLastMessageForPreview(selectedNode, characterName)
+        : null,
     [selectedNode, characterName],
   );
 
@@ -1145,7 +1381,61 @@ export function TimelineTree({
 
   const getNodeMenuItems = useCallback(
     (node) => {
-      if (!node) return [];
+      if (!node || node.isCollapsedChain) return [];
+      if (messageTimeline) {
+        const cp = node.checkpoint || node.message?.checkpoint || null;
+        const msgNum = Number(node.index || 0) + 1;
+        return [
+          {
+            id: 'jump-message',
+            label: 'Jump to Message',
+            icon: 'comments',
+            hidden: !onSelectChatFile,
+            onClick: () => onSelectChatFile?.(node.id),
+          },
+          {
+            id: 'set-checkpoint',
+            label: 'Set Checkpoint',
+            icon: 'flagOutline',
+            hidden: !onManageCheckpoint || Boolean(cp),
+            onClick: () =>
+              onManageCheckpoint?.({
+                action: 'set',
+                nodeId: node.id,
+                messageIndex: node.index,
+                swipeId: node.swipeId,
+                defaultLabel: `Checkpoint #${msgNum}`,
+              }),
+          },
+          {
+            id: 'rename-checkpoint',
+            label: 'Rename Checkpoint',
+            icon: 'edit',
+            hidden: !onManageCheckpoint || !cp,
+            onClick: () =>
+              onManageCheckpoint?.({
+                action: 'open-rename',
+                nodeId: node.id,
+                messageIndex: node.index,
+                swipeId: node.swipeId,
+                checkpoint: cp,
+                defaultLabel: `Checkpoint #${msgNum}`,
+              }),
+          },
+          {
+            id: 'remove-checkpoint',
+            label: 'Remove Checkpoint',
+            icon: 'flag',
+            hidden: !onManageCheckpoint || !cp,
+            onClick: () =>
+              onManageCheckpoint?.({
+                action: 'remove',
+                nodeId: node.id,
+                checkpointId: cp?.id,
+              }),
+          },
+        ];
+      }
       const rootNode = layout.byFile.get(node.rootFile) || node;
       const timelineTitle =
         rootNode?.timelineTitle || rootNode?.baseTitle || node.baseTitle || node.rootFile;
@@ -1215,7 +1505,9 @@ export function TimelineTree({
     },
     [
       layout.byFile,
+      messageTimeline,
       onSelectChatFile,
+      onManageCheckpoint,
       onRenameBranch,
       onRenameTimeline,
       onBranchChatFile,
@@ -1243,6 +1535,7 @@ export function TimelineTree({
 
   // Ordered sequence of all nodes in the active/selected timeline family for BookboundUI Prev/Next stepper
   const activeTimelineSequence = useMemo(() => {
+    if (messageTimeline) return layout.nodes.filter((n) => !n.isCollapsedChain);
     if (!layout.roots?.length) return [];
     const anchor = selectedNode || activeNode || layout.roots[0];
     const rootNode =
@@ -1259,7 +1552,7 @@ export function TimelineTree({
     };
     walk(rootNode);
     return seq;
-  }, [layout, selectedNode, activeNode]);
+  }, [layout, messageTimeline, selectedNode, activeNode]);
 
   const currentStepIndex = useMemo(() => {
     if (activeTimelineSequence.length === 0) return 0;
@@ -1301,18 +1594,24 @@ export function TimelineTree({
     [navAnchorNode, layout, activeChatFile],
   );
 
-  const handleStepDirection = useCallback(
+    const handleStepDirection = useCallback(
     (dir) => {
       if (!navAnchorNode) return;
-      const target = navNeighbors[dir];
-      if (!target) {
-        if (!selectedNode) {
+      let target = navNeighbors[dir];
+      const parentDir = layout.orientation === 'vertical' ? 'up' : 'left';
+      const childDir = layout.orientation === 'vertical' ? 'down' : 'right';
+      if (target?.isCollapsedChain) {
+        target =
+          dir === parentDir
+            ? layout.byFile.get(target.parentFile) || target
+            : target.children?.[0] || target;
+      }
+      if (!target || target.isCollapsedChain) {
+        if (!selectedNode && !navAnchorNode.isCollapsedChain) {
           setSelectedFile(navAnchorNode.fileName);
         }
         return;
       }
-      const parentDir = layout.orientation === 'vertical' ? 'up' : 'left';
-      const childDir = layout.orientation === 'vertical' ? 'down' : 'right';
       if (dir === parentDir) {
         lastVisitedChildRef.current.set(target.fileName, navAnchorNode.fileName);
       } else if (dir === childDir && target.parentFile === navAnchorNode.fileName) {
@@ -1320,7 +1619,7 @@ export function TimelineTree({
       }
       setSelectedFile(target.fileName);
     },
-    [navAnchorNode, navNeighbors, selectedNode, layout.orientation],
+    [navAnchorNode, navNeighbors, selectedNode, layout.orientation, layout.byFile],
   );
 
   useEffect(() => {
@@ -1421,10 +1720,12 @@ export function TimelineTree({
       if (n.fileName === selectedFile || n.fileName === activeChatFile) {
         return true;
       }
+      const curW = n.width || nodeW;
+      const curH = n.height || nodeH;
       const left = n.x;
-      const right = n.x + NODE_W;
-      const top = n.y - NODE_H / 2;
-      const bottom = n.y + NODE_H / 2;
+      const right = n.x + curW;
+      const top = n.y - curH / 2;
+      const bottom = n.y + curH / 2;
       return (
         right >= minWorldX &&
         left <= maxWorldX &&
@@ -1436,12 +1737,15 @@ export function TimelineTree({
     const isVerticalLayout = layout.orientation === 'vertical';
 
     const edgesInView = layout.edges.filter((edge) => {
-      if (highlightedEdgeIds.has(edge.id)) return true;
+      const fromW = edge.from.width || nodeW;
+      const fromH = edge.from.height || nodeH;
+      const toW = edge.to.width || nodeW;
+      const toH = edge.to.height || nodeH;
       if (isVerticalLayout) {
         const minX = Math.min(edge.from.x, edge.to.x);
-        const maxX = Math.max(edge.from.x, edge.to.x) + NODE_W;
-        const sy = edge.from.y + NODE_H / 2;
-        const ty = edge.to.y - NODE_H / 2;
+        const maxX = Math.max(edge.from.x + fromW, edge.to.x + toW);
+        const sy = edge.from.y + fromH / 2;
+        const ty = edge.to.y - toH / 2;
         return (
           maxX >= minWorldX &&
           minX <= maxWorldX &&
@@ -1449,7 +1753,7 @@ export function TimelineTree({
           sy <= maxWorldY
         );
       }
-      const sx = edge.from.x + NODE_W;
+      const sx = edge.from.x + fromW;
       const tx = edge.to.x;
       const minY = Math.min(edge.from.y, edge.to.y);
       const maxY = Math.max(edge.from.y, edge.to.y);
@@ -1466,6 +1770,8 @@ export function TimelineTree({
     layout.orientation,
     layout.nodes,
     layout.edges,
+    nodeW,
+    nodeH,
     pan.x,
     pan.y,
     zoom,
@@ -1473,15 +1779,14 @@ export function TimelineTree({
     viewportSize.h,
     selectedFile,
     activeChatFile,
-    highlightedEdgeIds,
   ]);
 
   if (loading && layout.nodes.length === 0) {
     return (
       <div className="bb-tl-tree">
         <div className="bb-tl-empty">
-          <ProgressIndicator variant="circular" size="md" ariaLabel="Loading character timelines" />
-          <span>Loading character timelines...</span>
+          <ProgressIndicator variant="circular" size="md" ariaLabel="Loading timeline" />
+          <span>Loading timeline...</span>
         </div>
       </div>
     );
@@ -1492,7 +1797,7 @@ export function TimelineTree({
       <div className="bb-tl-tree">
         <div className="bb-tl-empty">
           <Icon name="timeline" size={28} />
-          <span>No saved timelines found for {characterName} yet.</span>
+          <span>{error || (messageTimeline ? 'No messages in the current chat yet.' : `No saved timelines found for ${characterName} yet.`)}</span>
         </div>
       </div>
     );
@@ -1511,7 +1816,11 @@ export function TimelineTree({
           .join(' ')}
         style={
           gridVisible
-            ? { backgroundPosition: `${Math.round(pan.x)}px ${Math.round(pan.y)}px` }
+            ? {
+                backgroundPosition: `${Math.round(cameraStateRef.current.x)}px ${Math.round(
+                  cameraStateRef.current.y,
+                )}px`,
+              }
             : undefined
         }
         onPointerDown={handlePointerDown}
@@ -1523,21 +1832,25 @@ export function TimelineTree({
           ref={worldRef}
           className="bb-tl-tree__world"
           style={{
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transform: `translate(${cameraStateRef.current.x}px, ${cameraStateRef.current.y}px) scale(${cameraStateRef.current.zoom})`,
           }}
         >
           <svg className="bb-tl-tree__edges" width="1" height="1">
             {visibleEdges.map((edge) => {
               let d;
+              const fromW = edge.from.width || nodeW;
+              const fromH = edge.from.height || nodeH;
+              const toW = edge.to.width || nodeW;
+              const toH = edge.to.height || nodeH;
               if (layout.orientation === 'vertical') {
-                const sx = edge.from.x + NODE_W / 2;
-                const sy = edge.from.y + NODE_H / 2;
-                const tx = edge.to.x + NODE_W / 2;
-                const ty = edge.to.y - NODE_H / 2;
+                const sx = edge.from.x + fromW / 2;
+                const sy = edge.from.y + fromH / 2;
+                const tx = edge.to.x + toW / 2;
+                const ty = edge.to.y - toH / 2;
                 const midY = Math.max(22, (ty - sy) / 2);
                 d = `M ${sx} ${sy} C ${sx} ${sy + midY}, ${tx} ${ty - midY}, ${tx} ${ty}`;
               } else {
-                const sx = edge.from.x + NODE_W;
+                const sx = edge.from.x + fromW;
                 const sy = edge.from.y;
                 const tx = edge.to.x;
                 const ty = edge.to.y;
@@ -1546,8 +1859,8 @@ export function TimelineTree({
               }
               const isSelectedPath = highlightedEdgeIds.has(edge.id);
               const isActiveFamily =
-                activeRootFile && edge.rootFile === activeRootFile;
-              const famColor = familyColorFor(edge.familyIndex);
+                messageTimeline ? edge.from.active && edge.to.active : activeRootFile && edge.rootFile === activeRootFile;
+              const famColor = messageTimeline ? 'var(--md-sys-color-primary)' : familyColorFor(edge.familyIndex);
 
               return (
                 <g key={edge.id} style={{ '--bb-tl-family-color': famColor }}>
@@ -1569,7 +1882,9 @@ export function TimelineTree({
             <TimelineNodeCard
               key={node.fileName}
               node={node}
-              isCurrent={node.fileName === activeChatFile}
+              nodeHeight={nodeH}
+              isVertical={layout.orientation === 'vertical'}
+              isCurrent={node.active || node.fileName === activeChatFile}
               isSelected={node.fileName === selectedFile}
               characterName={characterName}
               characterAvatarUrl={characterAvatarUrl}
@@ -1578,16 +1893,17 @@ export function TimelineTree({
               defaultPersonaAvatarUrl={defaultPersonaAvatarUrl}
               onClickNode={handleNodeClick}
               onDoubleClickNode={handleNodeDoubleClick}
+              onToggleChain={handleToggleChain}
               getNodeMenuItems={getNodeMenuItems}
             />
           ))}
-        {!isCompactPreview && selectedNode && previewMessage && (
+        {!isCompactPreview && selectedNode && !selectedNode.isCollapsedChain && previewMessage && (
           <div
             ref={previewAnchorRef}
             className="bb-tl-preview-anchor"
             style={{
-              left: `${Math.round(selectedNode.x + NODE_W + PREVIEW_GAP_X)}px`,
-              top: `${Math.round(selectedNode.y - NODE_H / 2)}px`,
+              left: `${Math.round(selectedNode.x + (selectedNode.width || nodeW) + PREVIEW_GAP_X)}px`,
+              top: `${Math.round(selectedNode.y - (selectedNode.height || nodeH) / 2)}px`,
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -1624,6 +1940,85 @@ export function TimelineTree({
                 className="bb-scroll-indicator--panel bb-scroll-indicator--tl-preview"
               />
             </div>
+
+            {messageTimeline && (
+              <div className="bb-tl-preview-footer">
+                <div className="bb-tl-preview-footer__meta">
+                  <span className="bb-tl-node__root-pill">#{selectedNode.index + 1}</span>
+                  {selectedNode.isFork && (
+                    <span className="bb-tl-node__branch-pill">
+                      Swipe {selectedNode.swipeId + 1}
+                    </span>
+                  )}
+                  <span
+                    className={
+                      selectedNode.active
+                        ? 'bb-tl-node__active-dot'
+                        : 'bb-tl-preview-footer__status'
+                    }
+                  >
+                    {selectedNode.active ? 'Active path' : 'Saved branch'}
+                  </span>
+                  <span className="bb-tl-preview-footer__hint">
+                    Double-click node or press Enter
+                  </span>
+                </div>
+
+                <div className="bb-tl-preview-footer__actions">
+                  {onManageCheckpoint && (() => {
+                    const selectedCp =
+                      selectedNode.checkpoint || selectedNode.message?.checkpoint || null;
+                    const msgNum = Number(selectedNode.index || 0) + 1;
+                    return (
+                      <Button
+                        variant="b2"
+                        size="sm"
+                        icon={selectedCp ? 'flag' : 'flagOutline'}
+                        active={Boolean(selectedCp)}
+                        title={
+                          selectedCp
+                            ? `Edit checkpoint "${selectedCp.label}"`
+                            : 'Set checkpoint on this message'
+                        }
+                        onClick={() =>
+                          onManageCheckpoint(
+                            selectedCp
+                              ? {
+                                  action: 'open-rename',
+                                  nodeId: selectedNode.id,
+                                  messageIndex: selectedNode.index,
+                                  swipeId: selectedNode.swipeId,
+                                  checkpoint: selectedCp,
+                                  defaultLabel: `Checkpoint #${msgNum}`,
+                                }
+                              : {
+                                  action: 'set',
+                                  nodeId: selectedNode.id,
+                                  messageIndex: selectedNode.index,
+                                  swipeId: selectedNode.swipeId,
+                                  defaultLabel: `Checkpoint #${msgNum}`,
+                                },
+                          )
+                        }
+                      >
+                        {selectedCp ? 'Edit Checkpoint' : 'Checkpoint'}
+                      </Button>
+                    );
+                  })()}
+
+                  <Button
+                    variant="b1"
+                    size="sm"
+                    emphasis="filled"
+                    icon="comments"
+                    iconRight="chevronRight"
+                    onClick={() => onSelectChatFile?.(selectedNode.id)}
+                  >
+                    Jump to Message
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1673,12 +2068,37 @@ export function TimelineTree({
               ariaLabel="Toggle grid"
               onClick={handleToggleGrid}
             />
+            {messageTimeline && layout.collapsibleChainCount > 0 && (
+              <FloatingPaletteButton
+                icon={allChainsExpanded ? 'unfoldLess' : 'unfoldMore'}
+                active={allChainsExpanded}
+                title={
+                  allChainsExpanded
+                    ? 'Collapse linear chains without forks'
+                    : `Expand all ${layout.collapsibleChainCount} collapsed ${
+                        layout.collapsibleChainCount === 1 ? 'chain' : 'chains'
+                      }`
+                }
+                ariaLabel={
+                  allChainsExpanded
+                    ? 'Collapse linear chains'
+                    : 'Expand all collapsed chains'
+                }
+                onClick={handleToggleAllChains}
+              />
+            )}
             {activeNode && (
               <FloatingPaletteButton
                 icon="crosshairs"
                 active={selectedFile === activeNode.fileName}
-                title="Focus current chat (F)"
-                ariaLabel="Focus current chat"
+                title={
+                  messageTimeline
+                    ? 'Focus current active message (F)'
+                    : 'Focus current chat (F)'
+                }
+                ariaLabel={
+                  messageTimeline ? 'Focus current active message' : 'Focus current chat'
+                }
                 onClick={handleFocusCurrentChat}
               />
             )}
@@ -1686,8 +2106,8 @@ export function TimelineTree({
               <FloatingPaletteButton
                 icon="history"
                 active={selectedFile === latestNode.fileName}
-                title={`Focus latest chat (L) — ${latestNode.branchLabel || latestNode.baseTitle || latestNode.fileName}`}
-                ariaLabel="Focus latest chat with this character"
+                title={`Focus latest ${messageTimeline ? 'message' : 'chat'} (L)`}
+                ariaLabel={messageTimeline ? 'Focus latest message' : 'Focus latest chat with this character'}
                 onClick={handleFocusLatestChat}
               />
             )}
@@ -1695,8 +2115,8 @@ export function TimelineTree({
               <FloatingPaletteButton
                 icon="farthest"
                 active={selectedFile === longestNode.fileName}
-                title={`Focus farthest / longest chat (M) — ${longestNode.messageCount || 0} msgs · ${longestNode.branchLabel || longestNode.baseTitle || longestNode.fileName}`}
-                ariaLabel="Focus longest chat with most messages"
+                title={`Focus farthest ${messageTimeline ? 'message' : 'chat'} (M)`}
+                ariaLabel={messageTimeline ? 'Focus farthest message' : 'Focus longest chat with most messages'}
                 onClick={handleFocusLongestChat}
               />
             )}
@@ -1728,30 +2148,34 @@ export function TimelineTree({
           {activeTimelineSequence.length > 0 && (
             <FloatingPalette
               role="navigation"
-              ariaLabel="Timeline Chat Stepper"
+              ariaLabel={messageTimeline ? 'Timeline Message Stepper' : 'Timeline Chat Stepper'}
               className="bb-tl-bottom-nav"
             >
               <FloatingPaletteButton
                 icon="chevronLeft"
                 disabled={activeTimelineSequence.length <= 1}
-                title="Previous chat in active timeline ([)"
+                title={messageTimeline ? 'Previous message ([)' : 'Previous chat in active timeline ([)'}
                 onClick={() => stepTimelineChat(-1)}
               >
                 Prev
               </FloatingPaletteButton>
               <FloatingPaletteReadout
-                title={`Timeline "${
-                  activeTimelineSequence[0]?.baseTitle ||
-                  activeTimelineSequence[0]?.fileName ||
-                  ''
-                }" — chat ${currentStepIndex + 1} of ${activeTimelineSequence.length}`}
+                title={
+                  messageTimeline
+                    ? `Message ${currentStepIndex + 1} of ${activeTimelineSequence.length}`
+                    : `Timeline "${
+                        activeTimelineSequence[0]?.baseTitle ||
+                        activeTimelineSequence[0]?.fileName ||
+                        ''
+                      }" — chat ${currentStepIndex + 1} of ${activeTimelineSequence.length}`
+                }
               >
                 {currentStepIndex + 1} / {activeTimelineSequence.length}
               </FloatingPaletteReadout>
               <FloatingPaletteButton
                 iconRight="chevronRight"
                 disabled={activeTimelineSequence.length <= 1}
-                title="Next chat in active timeline (])"
+                title={messageTimeline ? 'Next message (])' : 'Next chat in active timeline (])'}
                 onClick={() => stepTimelineChat(1)}
               >
                 Next
@@ -1763,8 +2187,8 @@ export function TimelineTree({
         <TimelineMinimap
           ref={minimapRef}
           layout={layout}
-          nodeWidth={NODE_W}
-          nodeHeight={NODE_H}
+          nodeWidth={nodeW}
+          nodeHeight={nodeH}
           panX={pan.x}
           panY={pan.y}
           zoom={zoom}
@@ -1784,14 +2208,14 @@ export function TimelineTree({
           onClose={() => setSelectedFile('')}
           icon="codeBranch"
           title={
-            selectedNode
+            messageTimeline && selectedNode ? `Message #${selectedNode.index + 1} · ${selectedNode.baseTitle}` : selectedNode
               ? selectedNode.branchLabel
                 ? `${selectedNode.branchLabel} · ${selectedNode.baseTitle || selectedNode.fileName}`
                 : `Main · ${selectedNode.baseTitle || selectedNode.fileName}`
               : 'Branch Preview'
           }
           subtitle={
-            selectedNode
+            messageTimeline && selectedNode ? `${selectedNode.isFork ? `Swipe ${selectedNode.swipeId + 1} · ` : ''}${selectedNode.active ? 'Active path' : 'Saved continuation'}` : selectedNode
               ? `${selectedNode.messageCount || 0} messages · ${formatShortDate(selectedNode)}${
                   selectedNode.fileName === activeChatFile ? ' · Active chat' : ''
                 }`
@@ -1809,8 +2233,8 @@ export function TimelineTree({
                       variant="b2"
                       size="sm"
                       icon="chevronLeft"
-                      title="Previous branch in family"
-                      aria-label="Previous branch"
+                      title={messageTimeline ? 'Previous message' : 'Previous branch in family'}
+                      aria-label={messageTimeline ? 'Previous message' : 'Previous branch'}
                       onClick={() => stepTimelineChat(-1)}
                     >
                       Prev
@@ -1822,8 +2246,8 @@ export function TimelineTree({
                       variant="b2"
                       size="sm"
                       iconRight="chevronRight"
-                      title="Next branch in family"
-                      aria-label="Next branch"
+                      title={messageTimeline ? 'Next message' : 'Next branch in family'}
+                      aria-label={messageTimeline ? 'Next message' : 'Next branch'}
                       onClick={() => stepTimelineChat(1)}
                     >
                       Next
@@ -1834,6 +2258,41 @@ export function TimelineTree({
                 )}
 
                 <div className="bb-tl-sheet-preview__actions">
+                  {messageTimeline && onManageCheckpoint && (() => {
+                    const selectedCp =
+                      selectedNode.checkpoint || selectedNode.message?.checkpoint || null;
+                    const msgNum = Number(selectedNode.index || 0) + 1;
+                    return (
+                      <Button
+                        variant="b2"
+                        size="sm"
+                        icon={selectedCp ? 'flag' : 'flagOutline'}
+                        active={Boolean(selectedCp)}
+                        onClick={() =>
+                          onManageCheckpoint(
+                            selectedCp
+                              ? {
+                                  action: 'open-rename',
+                                  nodeId: selectedNode.id,
+                                  messageIndex: selectedNode.index,
+                                  swipeId: selectedNode.swipeId,
+                                  checkpoint: selectedCp,
+                                  defaultLabel: `Checkpoint #${msgNum}`,
+                                }
+                              : {
+                                  action: 'set',
+                                  nodeId: selectedNode.id,
+                                  messageIndex: selectedNode.index,
+                                  swipeId: selectedNode.swipeId,
+                                  defaultLabel: `Checkpoint #${msgNum}`,
+                                },
+                          )
+                        }
+                      >
+                        {selectedCp ? 'Edit Checkpoint' : 'Checkpoint'}
+                      </Button>
+                    );
+                  })()}
                   <Button
                     variant="b2"
                     size="sm"
@@ -1852,7 +2311,7 @@ export function TimelineTree({
                       onSelectChatFile?.(targetFile);
                     }}
                   >
-                    Open Chat
+                    {messageTimeline ? 'Jump to Message' : 'Open Chat'}
                   </Button>
                 </div>
               </div>

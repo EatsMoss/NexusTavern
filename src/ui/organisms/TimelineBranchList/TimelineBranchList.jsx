@@ -1,5 +1,5 @@
 import React, { useState, useRef, useLayoutEffect, useEffect, useCallback, useMemo } from 'react';
-import { buildTimelineForest } from '@core/chats/timelineForest.js';
+import { buildTimelineForest, cleanChatPreview, formatShortChatDate } from '@core/chats/timelineForest.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
@@ -13,6 +13,7 @@ import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/Settin
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import { TimelineGroupCard } from './TimelineGroupCard.jsx';
+import { LegacyBranchBackups } from '../LegacyBranchBackups/LegacyBranchBackups.jsx';
 import {
   buildTimelineVirtualLayouts,
   sliceTimelineVirtualWindow,
@@ -27,6 +28,14 @@ function nodeMatchesQuery(node, q) {
   return hay.includes(q);
 }
 
+function checkpointMatchesQuery(cp, q) {
+  if (!q) return true;
+  const hay = `${cp.label || ''} ${cp.preview || ''} ${cp.speakerName || ''} #${
+    Number(cp.messageIndex || 0) + 1
+  }`.toLowerCase();
+  return hay.includes(q);
+}
+
 /**
  * TimelineBranchList — Reusable M3 Organism for navigating a character's chats
  * grouped by Timeline families and displaying only active leaf branches
@@ -37,6 +46,7 @@ export function TimelineBranchList({
   chats = [],
   forest: externalForest = null,
   activeChatFile = '',
+  activeCheckpointId = '',
   focusedTreeFile = '',
   characterName = 'Character',
   characterAvatarUrl = null,
@@ -51,12 +61,19 @@ export function TimelineBranchList({
   onCreateNewChat,
   onSelectChatFile,
   onBranchChatFile,
+  onSelectCheckpoint,
+  onRenameCheckpoint,
+  onRemoveCheckpoint,
   onDeleteChatFiles,
   onImportChats,
   onExportAllChats,
   onDeleteAllChats,
   onRemoveDuplicateBranches,
   onCleanDeadEndBranches,
+  onMergeLegacyBranches,
+  legacyBackups = null,
+  onRestoreLegacyBackup,
+  onDeleteLegacyBackup,
   onRenameBranch,
   onRenameTimeline,
   busyBulkAction = false,
@@ -140,23 +157,66 @@ export function TimelineBranchList({
         ? [activeNodeInGroup, ...grp.leafNodes]
         : grp.leafNodes;
 
-      const filteredRows = q
-        ? baseRows.filter((n) => nodeMatchesQuery(n, q) || nodeMatchesQuery(grp.rootNode, q))
-        : baseRows;
+      const expandedRows = [];
+      let totalCheckpoints = 0;
 
-      if (filteredRows.length === 0) continue;
+      for (const node of baseRows) {
+        const rawCheckpoints = Array.isArray(node.checkpoints) ? node.checkpoints : [];
+        const sortedCheckpoints =
+          rawCheckpoints.length > 1
+            ? rawCheckpoints
+                .slice()
+                .sort(
+                  (a, b) =>
+                    (a.messageIndex || 0) - (b.messageIndex || 0) ||
+                    (a.createdAt || 0) - (b.createdAt || 0),
+                )
+            : rawCheckpoints;
+        totalCheckpoints += sortedCheckpoints.length;
+
+        const nodeDirectMatch = !q || nodeMatchesQuery(node, q) || nodeMatchesQuery(grp.rootNode, q);
+        const matchingCheckpoints = q
+          ? sortedCheckpoints.filter((cp) => nodeDirectMatch || checkpointMatchesQuery(cp, q))
+          : sortedCheckpoints;
+
+        if (!nodeDirectMatch && matchingCheckpoints.length === 0) continue;
+
+        expandedRows.push(node);
+        for (const cp of matchingCheckpoints) {
+          expandedRows.push({
+            rowKey: `cp:${node.fileName}:${cp.id}`,
+            isCheckpointRow: true,
+            parentFileName: node.fileName,
+            checkpoint: cp,
+            isMatchedByActiveHead: node.activeHead?.matchingCheckpointId === cp.id,
+            cleanedPreview: cleanChatPreview(cp.preview || ''),
+            lastPreview: cp.preview || '',
+            lastSendDate: cp.sendDate || '',
+            shortDateLabel: formatShortChatDate({
+              sortTimestampMs: cp.createdAt || 0,
+              lastSendDate: cp.sendDate || '',
+            }),
+          });
+        }
+      }
+
+      if (expandedRows.length === 0) continue;
 
       out.push({
         ...grp,
         containsActiveChat: Boolean(activeNodeInGroup),
-        visibleRows: filteredRows,
+        totalCheckpoints,
+        visibleRows: expandedRows,
       });
     }
     return out;
   }, [forest.groups, activeChatFile, searchQuery]);
 
   const allVisibleRowFiles = useMemo(
-    () => visibleGroups.flatMap((g) => g.visibleRows.map((r) => r.fileName)),
+    () =>
+      visibleGroups.flatMap((g) =>
+        g.visibleRows.filter((r) => !r.isCheckpointRow).map((r) => r.fileName),
+      ),
     [visibleGroups],
   );
   const handleToggleCollapse = useCallback((rootFile) => {
@@ -271,7 +331,7 @@ export function TimelineBranchList({
       return;
     }
     if (cur.timelinesOpen && cur.onFocusNodeOnTree) {
-      cur.onFocusNodeOnTree(fileName, { openTree: false });
+      cur.onFocusNodeOnTree(fileName, { openTree: true });
       return;
     }
     cur.onSelectChatFile?.(fileName);
@@ -319,7 +379,9 @@ export function TimelineBranchList({
   }, []);
 
   const handleGroupSelectLeavesStable = useCallback((grp) => {
-    const leafNames = grp.visibleRows.map((r) => r.fileName);
+    const leafNames = grp.visibleRows
+      .filter((r) => !r.isCheckpointRow)
+      .map((r) => r.fileName);
     setMultiSelectActive(true);
     setSelectedFiles((prev) => Array.from(new Set([...prev, ...leafNames])));
   }, []);
@@ -507,6 +569,12 @@ export function TimelineBranchList({
   const headerKebabItems = useMemo(
     () => [
       {
+        id: 'merge-legacy', label: 'Merge Legacy Branches', icon: 'codeBranch',
+        hidden: !onMergeLegacyBranches,
+        disabled: busyBulkAction || loadingChat || totalChatFilesCount < 2,
+        onClick: () => onMergeLegacyBranches?.({ rootFile: null }),
+      },
+      {
         id: 'select-multiple',
         label: multiSelectActive ? 'Exit Multi-Select' : 'Select Multiple',
         icon: 'selectAll',
@@ -575,6 +643,7 @@ export function TimelineBranchList({
       onDeleteAllChats,
       onRemoveDuplicateBranches,
       onCleanDeadEndBranches,
+      onMergeLegacyBranches,
       totalChatFilesCount,
     ],
   );
@@ -748,6 +817,9 @@ export function TimelineBranchList({
                   activeChatFileInGroup={
                     grp.rootFile === activeGroupRootFile ? activeChatFile : ''
                   }
+                  activeCheckpointIdInGroup={
+                    grp.rootFile === activeGroupRootFile ? activeCheckpointId : ''
+                  }
                   focusedTreeFileInGroup={
                     grp.rootFile === focusedGroupRootFile ? focusedTreeFile : ''
                   }
@@ -766,6 +838,7 @@ export function TimelineBranchList({
                   hasRenameBranch={Boolean(onRenameBranch)}
                   hasRemoveDuplicateBranches={Boolean(onRemoveDuplicateBranches)}
                   hasCleanDeadEndBranches={Boolean(onCleanDeadEndBranches)}
+                  onMergeLegacyBranches={onMergeLegacyBranches}
                   onToggleCollapse={handleToggleCollapse}
                   onRenameTimeline={handleGroupRenameTimelineStable}
                   onFocusGroupOnTree={handleGroupFocusOnTreeStable}
@@ -776,16 +849,21 @@ export function TimelineBranchList({
                   onRowPrimaryClick={handleRowPrimaryClick}
                   onRowDoubleClick={handleRowDoubleClickStable}
                   onRowEnterKey={handleRowEnterKeyStable}
-                  onRowBranch={handleRowBranchStable}
+                  onRowBranch={onBranchChatFile ? handleRowBranchStable : null}
                   onRowRename={handleRowRenameStable}
                   onRowStartSelect={handleRowStartSelectStable}
                   onRowRequestDelete={handleRowRequestDeleteStable}
+                  onSelectCheckpoint={onSelectCheckpoint}
+                  onRenameCheckpoint={onRenameCheckpoint}
+                  onRemoveCheckpoint={onRemoveCheckpoint}
                   onMeasureHeight={handleMeasureGroupHeight}
                 />
               );
             })}
             </div>
           )}
+          {!isDemoCard && !loadingList && <LegacyBranchBackups key={legacyBackups?.chatFolder || 'empty'} backups={legacyBackups}
+            busy={busyBulkAction || loadingChat} onRestore={onRestoreLegacyBackup} onDelete={onDeleteLegacyBackup} />}
         </div>
 
         <ScrollIndicator

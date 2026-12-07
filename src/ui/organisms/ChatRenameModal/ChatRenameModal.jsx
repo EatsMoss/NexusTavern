@@ -9,6 +9,7 @@ export function ChatRenameModal({
   target = null,
   saving = false,
   onSave,
+  onRemove,
   onClose,
 }) {
   const [draft, setDraft] = useState('');
@@ -28,6 +29,8 @@ export function ChatRenameModal({
   }, [open, target]);
 
   const isTimeline = target?.kind === 'timeline';
+  const isCheckpoint = target?.kind === 'checkpoint';
+  const isCreateCheckpoint = isCheckpoint && !target?.checkpointId;
   const busy = Boolean(saving);
   const cleanDraft = String(draft ?? '').trim();
 
@@ -37,17 +40,48 @@ export function ChatRenameModal({
     onSave?.(cleanDraft);
   };
 
+  const modalTitle = isCheckpoint
+    ? isCreateCheckpoint
+      ? 'Set Checkpoint'
+      : 'Rename Checkpoint'
+    : isTimeline
+      ? 'Rename Timeline'
+      : 'Rename Chat Branch';
+
+  const fieldLabel = isCheckpoint
+    ? 'Checkpoint Name'
+    : isTimeline
+      ? 'Timeline Title'
+      : 'Branch Title';
+
   return (
     <Modal
       open={Boolean(open && target)}
       onClose={() => !busy && onClose?.()}
-      title={isTimeline ? 'Rename Timeline' : 'Rename Chat Branch'}
-      subtitle={target?.defaultTitle ? `Default: ${target.defaultTitle}` : undefined}
-      icon="edit"
+      title={modalTitle}
+      subtitle={
+        isCheckpoint
+          ? target?.subtitle || (target?.defaultTitle ? `Default: ${target.defaultTitle}` : undefined)
+          : target?.defaultTitle
+            ? `Default: ${target.defaultTitle}`
+            : undefined
+      }
+      icon={isCheckpoint ? 'flag' : 'edit'}
       width={440}
       footer={
         <div className="bb-chat-rename__footer">
-          {target?.hasCustomTitle ? (
+          {isCheckpoint && target?.checkpointId && onRemove ? (
+            <Button
+              variant="b4"
+              size="sm"
+              icon="trash"
+              disabled={busy}
+              title="Remove this checkpoint"
+              onClick={() => !busy && onRemove?.(target)}
+            >
+              Remove
+            </Button>
+          ) : !isCheckpoint && target?.hasCustomTitle ? (
             <Button
               variant="b2"
               size="sm"
@@ -83,12 +117,17 @@ export function ChatRenameModal({
         <form className="bb-chat-rename" onSubmit={handleSubmit}>
           <div ref={inputWrapRef} className="bb-chat-rename__field">
             <Input
-              label={isTimeline ? 'Timeline Title' : 'Branch Title'}
+              label={fieldLabel}
               value={draft}
-              maxLength={100}
+              maxLength={120}
               disabled={busy}
               placeholder={
-                target.defaultTitle || (isTimeline ? 'Timeline title...' : 'Branch title...')
+                target.defaultTitle ||
+                (isCheckpoint
+                  ? 'Checkpoint name...'
+                  : isTimeline
+                    ? 'Timeline title...'
+                    : 'Branch title...')
               }
               onChange={(e) => setDraft(e.target.value)}
             />

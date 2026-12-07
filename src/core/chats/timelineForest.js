@@ -398,10 +398,15 @@ export function buildTimelineForest(chats = []) {
 
 function subtreeContainsFile(node, targetFile) {
   if (!node || !targetFile) return false;
-  if (node.fileName === targetFile) return true;
-  return Array.isArray(node.children)
-    ? node.children.some((c) => subtreeContainsFile(c, targetFile))
-    : false;
+  const pending = [node];
+  while (pending.length) {
+    const current = pending.pop();
+    if (current.fileName === targetFile) return true;
+    if (Array.isArray(current.children)) {
+      for (const child of current.children) pending.push(child);
+    }
+  }
+  return false;
 }
 
 /**

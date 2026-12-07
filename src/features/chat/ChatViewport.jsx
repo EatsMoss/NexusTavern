@@ -32,10 +32,7 @@ import {
   createStreamWheelDetachState,
   shouldDetachStreamOnWheel,
 } from '@core/hooks/wheelGestureMath.js';
-import {
-  buildTimelineForest,
-  parseChatTitleAndBranch,
-} from '@core/chats/timelineForest.js';
+import { buildTimelineForest } from '@core/chats/timelineForest.js';
 import {
   computeUpwardScrollVelocity,
   computePrependRunwayPx,
@@ -57,6 +54,7 @@ import {
   computeCardEdgeMaskCss,
 } from '@core/customization/chatEdgeFadeMath.js';
 import { useConsoleStream } from './useConsoleStream.js';
+import { useChatMessageTimeline } from './useChatMessageTimeline.js';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
@@ -89,22 +87,17 @@ export function ChatViewport({
   composerRef,
   isDemoCard = false,
   timelinesOpen = false,
+  timelineAvatar = '',
+  isGroupChat = false,
+  timelineRefreshKey = 0,
+  timelineJumpRequest = null,
+  onSelectTimelineMessage,
   timelineChats = [],
   timelineForest = null,
-  loadingTimelines = false,
-  focusedTimelineRequest = null,
-  onTimelineFocusChange,
   leftTomeInset = 0,
   rightTomeInset = 0,
   chatFiles = [],
   onSelectChatFile,
-  onBranchChatFile,
-  onDeleteChatFiles,
-  onRemoveDuplicateBranches,
-  onCleanDeadEndBranches,
-  onRenameBranch,
-  onRenameTimeline,
-  busyBulkAction = false,
   activeChatFile = '',
   chatMetaStats = {},
   loadingChat = false,
@@ -172,7 +165,7 @@ export function ChatViewport({
   onRemoveMessageAttachment,
   onDeleteMessage,
   onDeleteMessagesBatch,
-  onCreateBranch,
+  onManageCheckpoint,
   onNotify,
   onDismissToastByKey,
   onSendMessage,
@@ -199,6 +192,20 @@ export function ChatViewport({
   onOpenImportCharacter,
 }) {
   const { isMobile } = useViewport();
+  const messageTimelineState = useChatMessageTimeline({
+    open: timelinesOpen,
+    avatar: isDemoCard ? '' : timelineAvatar,
+    file: activeChatFile,
+    isGroup: isGroupChat,
+    messages,
+    refreshKey: timelineRefreshKey,
+  });
+  const handleSelectTimelineNode = useCallback(
+    (nodeId) => {
+      onSelectTimelineMessage?.(nodeId, messageTimelineState.graph.revision);
+    },
+    [onSelectTimelineMessage, messageTimelineState.graph.revision],
+  );
   const displayMacroContext = useMemo(() => {
     const context = buildMacroContext({
       card: macroCharacter || activeCharacter || {}, messages, userName: personaName,
@@ -372,50 +379,6 @@ export function ChatViewport({
       branchSlideAnchorRef.current = { index, prevBottom: anchorEl.getBoundingClientRect().bottom };
     }
   }, [resolvedStreamRef]);
-
-  const handleTriggerCreateBranch = useCallback(
-    async (mIdx) => {
-      if (!onCreateBranch || branchingAtIndex !== null) return;
-      setBranchingAtIndex(mIdx);
-
-      const minAnimDelay = new Promise((resolve) => setTimeout(resolve, 210));
-      try {
-        const [branchRes] = await Promise.all([
-          Promise.resolve(onCreateBranch(mIdx, { deferApply: true })),
-          minAnimDelay,
-        ]);
-
-        if (branchRes?.fileName) {
-          justBranchedFileRef.current = branchRes.fileName;
-        }
-
-        if (branchRes?.apply) {
-          captureBranchSlideAnchor(mIdx);
-          branchRes.apply();
-        }
-        setBranchingAtIndex(null);
-
-        if (branchRes?.fileName) {
-          const parsed = parseChatTitleAndBranch(branchRes.fileName);
-          const title = parsed.branchLabel
-            ? `${parsed.branchLabel} created`
-            : 'Branch created';
-          onNotify?.({
-            variant: 'info',
-            visual: 'branch-created',
-            timelineChats: branchRes.chats || null,
-            activeChatFile: branchRes.fileName,
-            pinTop: true,
-            title,
-            message: 'Switched to new branch',
-          });
-        }
-      } catch {
-        setBranchingAtIndex(null);
-      }
-    },
-    [onCreateBranch, branchingAtIndex, captureBranchSlideAnchor, onNotify],
-  );
 
   const [showJumpBottom, setShowJumpBottom] = useState(false);
   // Direct DOM edge-fade class flags & O(1) boundary-card mask tracker (zero React re-renders).
@@ -1070,6 +1033,7 @@ export function ChatViewport({
     messages.length > 0 ? messages[messages.length - 1]?.id ?? null : null,
   );
   const wasOverlayOpenRef = useRef(Boolean(timelinesOpen));
+  const lastAppliedTimelineJumpSeqRef = useRef(0);
 
   // Auto-scroll to the very bottom when a chat is opened, returned to from
   // the timelines view, or when the user sends a new message.
@@ -1101,6 +1065,35 @@ export function ChatViewport({
     const nextTailId = nextTail?.id ?? null;
     lastRenderedCountRef.current = messages.length;
     lastTailMsgIdRef.current = nextTailId;
+
+    if (
+      timelineJumpRequest?.seq &&
+      timelineJumpRequest.seq !== lastAppliedTimelineJumpSeqRef.current
+    ) {
+      const targetSlot = el.querySelector(`[data-msg-index="${timelineJumpRequest.index}"]`);
+      if (targetSlot) {
+        lastAppliedTimelineJumpSeqRef.current = timelineJumpRequest.seq;
+        cancelPendingAutoScroll();
+        skipAutoScrollRef.current = false;
+        smoothJumpActiveRef.current = false;
+        const streamRect = el.getBoundingClientRect();
+        const slotRect = targetSlot.getBoundingClientRect();
+        const rawTop = el.scrollTop + (slotRect.top - streamRect.top) - 18;
+        const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+        const clampedTop = Math.max(0, Math.min(maxScrollTop, rawTop));
+        programmaticScrollRef.current = true;
+        el.scrollTop = clampedTop;
+        lastScrollTopRef.current = el.scrollTop;
+        lastScrollHeightRef.current = el.scrollHeight;
+        isPinnedToBottomRef.current =
+          !chatMetaStats.hasMoreNewer && maxScrollTop - el.scrollTop <= AT_BOTTOM_THRESHOLD_PX;
+        requestAnimationFrame(() => {
+          programmaticScrollRef.current = false;
+        });
+        syncScrollEdges(el);
+        return undefined;
+      }
+    }
 
     if (swipeReadingAnchorRef.current) {
       const anchor = swipeReadingAnchorRef.current;
@@ -1267,6 +1260,8 @@ export function ChatViewport({
     isGenerating,
     activeChatFile,
     timelinesOpen,
+    timelineJumpRequest,
+    chatMetaStats.hasMoreNewer,
     resolvedStreamRef,
     cancelPendingAutoScroll,
     applyProgrammaticScrollToBottom,
@@ -2054,11 +2049,11 @@ export function ChatViewport({
             }
           >
             <LazyTimelineTree
-              chats={allTimelineChats}
-              activeChatFile={activeChatFile}
-              focusRequest={focusedTimelineRequest}
-              onFocusChange={onTimelineFocusChange}
-              loading={loadingTimelines}
+              key={`${timelineAvatar}:${activeChatFile}`}
+              messageTimeline={messageTimelineState.graph}
+              activeChatFile={messageTimelineState.graph.activeNodeIds.at(-1) || ''}
+              loading={messageTimelineState.loading}
+              error={messageTimelineState.error}
               characterName={characterName}
               characterAvatarUrl={characterAvatarUrl}
               characterInitials={characterInitials}
@@ -2067,14 +2062,8 @@ export function ChatViewport({
               shaderStyle={shaderStyle}
               shaderIntensity={shaderIntensity}
               lowGpu={lowGpu}
-              onSelectChatFile={onSelectChatFile}
-              onBranchChatFile={onBranchChatFile}
-              onDeleteChatFiles={onDeleteChatFiles}
-              onRemoveDuplicateBranches={onRemoveDuplicateBranches}
-              onCleanDeadEndBranches={onCleanDeadEndBranches}
-              onRenameBranch={onRenameBranch}
-              onRenameTimeline={onRenameTimeline}
-              busyBulkAction={busyBulkAction}
+              onSelectChatFile={handleSelectTimelineNode}
+              onManageCheckpoint={onManageCheckpoint}
             />
           </Suspense>
         </div>
@@ -2221,9 +2210,7 @@ export function ChatViewport({
               onSaveEdit={hasActions ? handleSaveEditWithMotion : undefined}
               onRemoveAttachment={onRemoveMessageAttachment}
               onDelete={hasActions && onDeleteMessage ? handleDeleteSingleMessage : undefined}
-              onCreateBranch={
-                onCreateBranch ? handleTriggerCreateBranch : undefined
-              }
+              onManageCheckpoint={onManageCheckpoint}
               onReturnToParentChat={
                 isLast && parentChatInfo && onSelectChatFile
                   ? handleReturnToParentChat

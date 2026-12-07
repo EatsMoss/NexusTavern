@@ -71,7 +71,7 @@ it('routes user and non-greeting AI swipe saves, selections and generations thro
   assert.match(viewport, /onSwipe=\{isLast \|\| normalizedMessage\.isUser \|\| normalizedMessage\.index > 0 \? handleSwipeWithMotion/);
   assert.match(viewport, /onGenerateSwipe=\{\(isLast && !chatMetaStats\.hasMoreNewer\) \|\| \(!normalizedMessage\.isUser && normalizedMessage\.index > 0\) \? handleGenerateSwipeWithMotion/);
   assert.match(viewport, /onSaveEdit=\{hasActions \? handleSaveEditWithMotion/);
-  assert.match(viewport, /captureBranchSlideAnchor\(mIdx\)/);
+  assert.match(viewport, /captureBranchSlideAnchor\(message\.index\)/);
   assert.match(viewport, /captureBranchSlideAnchor\(index\)/);
   assert.match(styles, /slot--branch-enter:is\([^\n]*\)\s*\{[^}]*bb-branch-tail-collapse[^}]*reverse both/s);
 });
@@ -185,7 +185,7 @@ it('keeps offscreen continuation slots virtualized and save callbacks stable acr
 
 it('runs continuation requests in parallel with exit motion and avoids full-chat loadingChat rerenders on swipes', () => {
   const select = workspace.slice(workspace.indexOf('const handleSwipeMessage'), workspace.indexOf('const handleDeleteMessage'));
-  const save = workspace.slice(workspace.indexOf('const handleSaveEditedMessage'), workspace.indexOf('const handleCreateBranchAtMessage'));
+  const save = workspace.slice(workspace.indexOf('const handleSaveEditedMessage'), workspace.indexOf('const handleManageMessageCheckpoint'));
   for (const handler of [select, save]) {
     assert.match(handler, /const \[res\] = await Promise\.all\(/);
     assert.match(handler, /options\.onStart\?\.\(\)/);
@@ -206,7 +206,7 @@ it('restores the reading anchor and fetches continuation pages forward without a
 });
 
 it('starts a reply only after successfully committing a new user continuation and settling its motion', () => {
-  const save = workspace.slice(workspace.indexOf('const handleSaveEditedMessage'), workspace.indexOf('const handleCreateBranchAtMessage'));
+  const save = workspace.slice(workspace.indexOf('const handleSaveEditedMessage'), workspace.indexOf('const handleManageMessageCheckpoint'));
   assert.match(save, /if \(res\.continuationChanged\)\s*\{\s*await options\.onAfterCommit\?\.\(\)/);
   assert.match(save, /runChatGenerationStream\(\{ mode: 'reply', targetFile: activeChatFile/);
   const select = workspace.slice(workspace.indexOf('const handleSwipeMessage'), workspace.indexOf('const handleDeleteMessage'));

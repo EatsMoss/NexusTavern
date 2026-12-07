@@ -88,6 +88,7 @@ export function LeftTomeContent({
     timelineForest,
     chatFiles,
     activeChatFile,
+    activeCheckpointId,
     focusedTimelineNodeFile,
     activeCharacterAvatarUrl,
     loadingChat,
@@ -95,7 +96,9 @@ export function LeftTomeContent({
     handleFocusNodeOnTree: onFocusNodeOnTree,
     handleCreateNewChat: onCreateNewChat,
     handleSelectChatFromList: onSelectChatFromList,
-    handleBranchChatFromList: onBranchChatFromList,
+    handleSelectCheckpointFromList: onSelectCheckpoint,
+    handleOpenRenameCheckpointFromList: onRenameCheckpoint,
+    handleRemoveCheckpointFromList: onRemoveCheckpoint,
     handleDeleteChatsFromList: onDeleteChatsFromList,
     handleImportCharacterChats: onImportCharacterChats,
     handleExportAllCharacterChats: onExportAllCharacterChats,
@@ -171,6 +174,7 @@ export function LeftTomeContent({
               : null
           }
           activeChatFile={committedChatCardId === selectedCardId ? activeChatFile : ''}
+          activeCheckpointId={committedChatCardId === selectedCardId ? activeCheckpointId : ''}
           focusedTreeFile={focusedTimelineNodeFile}
           characterName={activeCharacter.name}
           characterAvatarUrl={activeCharacterAvatarUrl}
@@ -184,7 +188,9 @@ export function LeftTomeContent({
           onFocusNodeOnTree={onFocusNodeOnTree}
           onCreateNewChat={onCreateNewChat}
           onSelectChatFile={onSelectChatFromList}
-          onBranchChatFile={onBranchChatFromList}
+          onSelectCheckpoint={onSelectCheckpoint}
+          onRenameCheckpoint={onRenameCheckpoint}
+          onRemoveCheckpoint={onRemoveCheckpoint}
           onDeleteChatFiles={onDeleteChatsFromList}
           onImportChats={onImportCharacterChats}
           onExportAllChats={onExportAllCharacterChats}
@@ -194,6 +200,10 @@ export function LeftTomeContent({
           onRenameBranch={onRenameBranch}
           onRenameTimeline={onRenameTimeline}
           busyBulkAction={chatBulkBusy}
+          onMergeLegacyBranches={chat.handleInspectLegacyBranches}
+          legacyBackups={chat.legacyBackups}
+          onRestoreLegacyBackup={chat.handleRestoreLegacyBackup}
+          onDeleteLegacyBackup={chat.handleDeleteLegacyBackup}
         />
       )}
 

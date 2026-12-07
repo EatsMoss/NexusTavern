@@ -121,7 +121,7 @@ function ChatMessageCardInner({
   onSaveEdit,
   onRemoveAttachment,
   onDelete,
-  onCreateBranch,
+  onManageCheckpoint,
   onReturnToParentChat,
   parentChatLabel = '',
   multiSelectActive = false,
@@ -583,14 +583,17 @@ function ChatMessageCardInner({
   const returnToParentTitle = parentChatLabel
     ? `Return to parent chat (${parentChatLabel})`
     : 'Return to parent chat';
-  const canCreateBranch = Boolean(onCreateBranch);
+  const canManageCheckpoint = Boolean(onManageCheckpoint);
+  const activeCheckpoint =
+    message?.checkpoint && typeof message.checkpoint === 'object' ? message.checkpoint : null;
+  const hasCheckpoint = Boolean(activeCheckpoint?.id);
   const canEdit = Boolean(onSaveEdit);
   const canUserTriggerReply = isLast && isUser && Boolean(onGenerateSwipe);
   const showSwipeBar =
     !multiSelectActive &&
     (canSwipe ||
       canReturnToParentChat ||
-      canCreateBranch ||
+      canManageCheckpoint ||
       canEdit ||
       canUserTriggerReply);
 
@@ -720,12 +723,46 @@ function ChatMessageCardInner({
       label: isEditing ? 'Close Editor' : 'Edit Message',
       onClick: handleToggleEdit,
     },
-    canCreateBranch && {
-      id: 'branch',
-      icon: 'codeBranch',
-      label: 'Create Branch Here',
-      onClick: () => onCreateBranch(message.index),
-    },
+    canManageCheckpoint &&
+      !hasCheckpoint && {
+        id: 'set-checkpoint',
+        icon: 'flagOutline',
+        label: 'Set Checkpoint',
+        onClick: () =>
+          onManageCheckpoint({
+            action: 'set',
+            messageIndex: message.index,
+            swipeId: currentSwipeIdx,
+            defaultLabel: `Checkpoint #${msgNum}`,
+          }),
+      },
+    canManageCheckpoint &&
+      hasCheckpoint && {
+        id: 'rename-checkpoint',
+        icon: 'edit',
+        label: 'Rename Checkpoint',
+        onClick: () =>
+          onManageCheckpoint({
+            action: 'open-rename',
+            messageIndex: message.index,
+            swipeId: currentSwipeIdx,
+            checkpoint: activeCheckpoint,
+            defaultLabel: `Checkpoint #${msgNum}`,
+          }),
+      },
+    canManageCheckpoint &&
+      hasCheckpoint && {
+        id: 'remove-checkpoint',
+        icon: 'flag',
+        label: 'Remove Checkpoint',
+        onClick: () =>
+          onManageCheckpoint({
+            action: 'remove',
+            messageIndex: message.index,
+            swipeId: currentSwipeIdx,
+            checkpointId: activeCheckpoint.id,
+          }),
+      },
     onEnterMultiSelect && {
       id: 'select',
       icon: 'selectAll',
@@ -1072,6 +1109,59 @@ function ChatMessageCardInner({
             {message.index === 0 && !isUser && totalSwipes > 1 && (
               <Badge size="xs" mono className="bb-chat-msg-card__role-pill">
                 Intro {currentSwipeIdx + 1}/{totalSwipes}
+              </Badge>
+            )}
+            {hasCheckpoint && (
+              <Badge
+                size="xs"
+                variant="tonal"
+                icon="flag"
+                className={[
+                  'bb-chat-msg-card__checkpoint-badge',
+                  canManageCheckpoint && !controlsDisabled ? 'is-interactive' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                tooltip={
+                  canManageCheckpoint && !controlsDisabled
+                    ? `Checkpoint: ${activeCheckpoint.label} (Click to rename)`
+                    : `Checkpoint: ${activeCheckpoint.label}`
+                }
+                role={canManageCheckpoint && !controlsDisabled ? 'button' : undefined}
+                tabIndex={canManageCheckpoint && !controlsDisabled ? 0 : undefined}
+                onClick={
+                  canManageCheckpoint && !controlsDisabled
+                    ? (e) => {
+                        e.stopPropagation();
+                        onManageCheckpoint({
+                          action: 'open-rename',
+                          messageIndex: message.index,
+                          swipeId: currentSwipeIdx,
+                          checkpoint: activeCheckpoint,
+                          defaultLabel: `Checkpoint #${msgNum}`,
+                        });
+                      }
+                    : undefined
+                }
+                onKeyDown={
+                  canManageCheckpoint && !controlsDisabled
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onManageCheckpoint({
+                            action: 'open-rename',
+                            messageIndex: message.index,
+                            swipeId: currentSwipeIdx,
+                            checkpoint: activeCheckpoint,
+                            defaultLabel: `Checkpoint #${msgNum}`,
+                          });
+                        }
+                      }
+                    : undefined
+                }
+              >
+                {activeCheckpoint.label}
               </Badge>
             )}
           </div>
@@ -1503,23 +1593,49 @@ function ChatMessageCardInner({
                     )}
 
                     {(canSwipe
-                      ? Boolean(canCreateBranch || canEdit)
+                      ? Boolean(canManageCheckpoint || canEdit)
                       : Boolean(
                           (canUserTriggerReply || canReturnToParentChat) &&
-                            (canCreateBranch || canEdit),
+                            (canManageCheckpoint || canEdit),
                         )) && <span className="bb-chat-msg-card__ctrl-sep" aria-hidden="true" />}
 
                     <div className="bb-chat-msg-card__swipes-right">
-                      {canCreateBranch && (
+                      {canManageCheckpoint && (
                         <Button
                           variant="b2"
                           size="md"
                           className="bb-chat-msg-card__ctrl-btn"
-                          icon={<Icon name="codeBranch" size={17} />}
+                          icon={<Icon name={hasCheckpoint ? 'flag' : 'flagOutline'} size={16} />}
+                          active={hasCheckpoint}
                           disabled={controlsDisabled}
-                          title="Create branch from this message"
-                          aria-label="Create branch from this message"
-                          onClick={() => onCreateBranch(message.index)}
+                          title={
+                            hasCheckpoint
+                              ? `Checkpoint "${activeCheckpoint.label}" (Click to edit or remove)`
+                              : 'Set checkpoint on this message'
+                          }
+                          aria-label={
+                            hasCheckpoint
+                              ? `Edit checkpoint ${activeCheckpoint.label}`
+                              : 'Set checkpoint on this message'
+                          }
+                          onClick={() =>
+                            onManageCheckpoint(
+                              hasCheckpoint
+                                ? {
+                                    action: 'open-rename',
+                                    messageIndex: message.index,
+                                    swipeId: currentSwipeIdx,
+                                    checkpoint: activeCheckpoint,
+                                    defaultLabel: `Checkpoint #${msgNum}`,
+                                  }
+                                : {
+                                    action: 'set',
+                                    messageIndex: message.index,
+                                    swipeId: currentSwipeIdx,
+                                    defaultLabel: `Checkpoint #${msgNum}`,
+                                  },
+                            )
+                          }
                         />
                       )}
 
@@ -1584,7 +1700,9 @@ function areMessagesEquivalent(a, b) {
     Boolean(a.isUser) === Boolean(b.isUser) &&
     a.userAvatarUrl === b.userAvatarUrl &&
     Boolean(a.userAvatarMissing) === Boolean(b.userAvatarMissing) &&
-    a.attachments === b.attachments
+    a.attachments === b.attachments &&
+    (a.checkpoint?.id || null) === (b.checkpoint?.id || null) &&
+    (a.checkpoint?.label || '') === (b.checkpoint?.label || '')
   );
 }
 
@@ -1616,7 +1734,7 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.onSaveEdit === next.onSaveEdit &&
     prev.onRemoveAttachment === next.onRemoveAttachment &&
     prev.onDelete === next.onDelete &&
-    prev.onCreateBranch === next.onCreateBranch &&
+    prev.onManageCheckpoint === next.onManageCheckpoint &&
     prev.onReturnToParentChat === next.onReturnToParentChat &&
     prev.onEnterMultiSelect === next.onEnterMultiSelect &&
     prev.onToggleMultiSelect === next.onToggleMultiSelect &&

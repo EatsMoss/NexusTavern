@@ -177,6 +177,8 @@ export { ChatMessageCard } from './organisms/ChatMessageCard/ChatMessageCard.jsx
 export { MultiSelectBar } from './organisms/MultiSelectBar/MultiSelectBar.jsx';
 export { TimelineBranchList } from './organisms/TimelineBranchList/TimelineBranchList.jsx';
 export { DuplicateBranchesModal } from './organisms/DuplicateBranchesModal/DuplicateBranchesModal.jsx';
+export { MergeBranchesModal } from './organisms/MergeBranchesModal/MergeBranchesModal.jsx';
+export { LegacyBranchBackups } from './organisms/LegacyBranchBackups/LegacyBranchBackups.jsx';
 export { DeadEndCleanupModal } from './organisms/DeadEndCleanupModal/DeadEndCleanupModal.jsx';
 export { ChatRenameModal } from './organisms/ChatRenameModal/ChatRenameModal.jsx';
 export {

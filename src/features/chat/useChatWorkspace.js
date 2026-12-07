@@ -20,12 +20,16 @@ import {
   uploadChatAttachments,
   appendMessageToChat,
   switchChatMessageSwipe,
+  selectChatMessageTimelineNode,
+  manageChatCheckpoint,
+  selectChatCheckpoint,
   patchMessageInChat,
   deleteSwipeFromMessage,
   deleteMessageFromChat,
   deleteMessagesFromChat,
   updateChatMetadata,
 } from '@core/chats/chatsApi.js';
+import { computeActiveHeadPoint } from '@core/chats/chatCheckpoints.js';
 import {
   buildTimelineForest,
   parseChatTitleAndBranch,
@@ -38,6 +42,7 @@ import { applyTextFormattingRules } from '@core/messages/messageDecorator.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
 import { revokeAttachmentDraft } from '@ui/index.js';
 import { useChatStreaming } from './useChatStreaming.js';
+import { useLegacyBranchMigration } from './useLegacyBranchMigration.js';
 
 /**
  * Domain workspace controller for `.jsonl` chat windows, tail-first pagination,
@@ -134,6 +139,7 @@ export function useChatWorkspace({
   const [loadingTimelines, setLoadingTimelines] = useState(false);
   const [focusedTimelineRequest, setFocusedTimelineRequest] = useState(null);
   const [focusedTimelineNodeFile, setFocusedTimelineNodeFile] = useState('');
+  const [timelineJumpRequest, setTimelineJumpRequest] = useState(null);
   const [chatMetaStats, setChatMetaStats] = useState({
     totalMessages: 0,
     startIndex: 0,
@@ -155,10 +161,13 @@ export function useChatWorkspace({
   const [cleaningDeadEnds, setCleaningDeadEnds] = useState(false);
   const [chatRenameDialog, setChatRenameDialog] = useState(null);
   const [savingChatRename, setSavingChatRename] = useState(false);
+  const [activeCheckpointId, setActiveCheckpointId] = useState('');
+  const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
   const [messages, setMessages] = useState([]);
 
   const loadedSessionRef = useRef({ cardId: null, chatFile: null });
   const chatWindowSeqRef = useRef(0);
+  const timelineJumpSeqRef = useRef(0);
   const swipeMutationBusyRef = useRef(false);
   const loadingNewerRef = useRef(false);
   const cardLoadSeqRef = useRef(0);
@@ -208,7 +217,58 @@ export function useChatWorkspace({
       userAvatarUrl: m.userAvatarUrl || null,
       userAvatarMissing: Boolean(m.userAvatarMissing),
       attachments: Array.isArray(m.attachments) ? m.attachments : [],
+      checkpoint: m.checkpoint || null,
     }),
+    [],
+  );
+
+  const syncLocalChatCheckpoints = useCallback(
+    (targetFile, nextCheckpoints, windowPatch = null) => {
+      if (!targetFile || !Array.isArray(nextCheckpoints)) return;
+      const patchList = (list) => {
+        if (!Array.isArray(list)) return list;
+        return list.map((item) => {
+          if (item.fileName !== targetFile) return item;
+          const nextMessageCount =
+            windowPatch && Number.isFinite(windowPatch.totalMessages)
+              ? windowPatch.totalMessages
+              : item.messageCount;
+          const nextLastMsg =
+            windowPatch && Array.isArray(windowPatch.messages) && !windowPatch.hasMoreNewer
+              ? windowPatch.messages.at(-1) || item.lastMessage
+              : item.lastMessage;
+          const nextPreview =
+            nextLastMsg && typeof nextLastMsg.mes === 'string'
+              ? nextLastMsg.mes.slice(0, 160)
+              : item.lastPreview;
+          const nextSendDate =
+            nextLastMsg && typeof nextLastMsg.send_date === 'string'
+              ? nextLastMsg.send_date
+              : item.lastSendDate;
+          const nextHead = computeActiveHeadPoint(
+            {
+              messageCount: nextMessageCount,
+              lastMessage: nextLastMsg,
+              lastPreview: nextPreview,
+              lastSendDate: nextSendDate,
+              personaName: item.personaName,
+            },
+            nextCheckpoints,
+          );
+          return {
+            ...item,
+            messageCount: nextMessageCount,
+            lastMessage: nextLastMsg,
+            lastPreview: nextPreview,
+            lastSendDate: nextSendDate,
+            checkpoints: nextCheckpoints,
+            activeHead: nextHead,
+          };
+        });
+      };
+      setChatFiles(patchList);
+      setTimelineChats(patchList);
+    },
     [],
   );
 
@@ -317,6 +377,7 @@ export function useChatWorkspace({
         offset: 0,
         limit: null,
       });
+      if (selectedCardIdRef.current !== cid) return;
       const files = chatListRes?.chats || [];
       setChatFiles(files);
       setTimelineChats(files);
@@ -326,6 +387,7 @@ export function useChatWorkspace({
         nextOffset: chatListRes?.nextOffset ?? files.length,
         loadingMore: false,
       });
+      return chatListRes;
     } catch {
       // ignore if active card chats refresh fails
     }
@@ -871,8 +933,11 @@ export function useChatWorkspace({
   const handleFocusNodeOnTree = useCallback(
     (fileName, { openTree = false } = {}) => {
       if (!fileName) return;
-      const proceed = () => {
+      const proceed = async () => {
         if (openTree) {
+          if (selectedCardId && !isDemoCardId(selectedCardId) && fileName !== activeChatFile) {
+            await openChatFileWindow(selectedCardId, fileName);
+          }
           setEditingPromptSelection(null);
           setEditingIntroTarget(null);
           setCreateCharacterModalOpen(false);
@@ -899,6 +964,8 @@ export function useChatWorkspace({
     },
     [
       selectedCardId,
+      activeChatFile,
+      openChatFileWindow,
       refreshTimelineChats,
       setEditingPromptSelection,
       setEditingIntroTarget,
@@ -985,6 +1052,7 @@ export function useChatWorkspace({
 
   const handleSelectChatFromList = useCallback(
     async (fileName) => {
+      setActiveCheckpointId('');
       if (!fileName || !selectedCardId || isDemoCardId(selectedCardId)) {
         setTimelinesOpen(false);
         if (isMobile) setLeftOpen(false);
@@ -1929,6 +1997,110 @@ export function useChatWorkspace({
     }
   }, [loadingChat, chatMetaStats.hasMoreNewer, chatMetaStats.endIndex, selectedCardId, selectedCardIdRef, activeChatFile, mapServerMsgToUi, pushToast]);
 
+  const handleSelectTimelineMessage = useCallback(async (nodeId, revision) => {
+    if (!selectedCardId || !activeChatFile || isGenerating || loadingChat || swipeMutationBusyRef.current) return;
+    swipeMutationBusyRef.current = true;
+    const reqSeq = ++chatWindowSeqRef.current;
+    clearOlderPrefetch();
+    try {
+      const tailLimit = getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20;
+      const isGroup = groups.some((g) => g.id === selectedCardId);
+      const win = await selectChatMessageTimelineNode(
+        selectedCardId,
+        activeChatFile,
+        nodeId,
+        tailLimit,
+        revision,
+        isGroup,
+      );
+      if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return;
+      setActiveCheckpointId('');
+      if (win?.found && Array.isArray(win.messages)) {
+        const resolvedName = win.fileName || activeChatFile;
+        if (Array.isArray(win.checkpoints)) {
+          syncLocalChatCheckpoints(resolvedName, win.checkpoints, win);
+        }
+        loadedSessionRef.current = {
+          cardId: selectedCardId,
+          chatFile: resolvedName,
+        };
+        setActiveChatFile(resolvedName);
+        setActiveChatWorld(String(win.chatMetadata?.world_info || ''));
+        const storedPortraitUrl =
+          win.chatMetadata?.character_portrait_url ||
+          win.chatMetadata?.scenario_portrait_url ||
+          null;
+        setActiveChatPortraitUrl(
+          storedPortraitUrl ? getAuthorizedAssetUrl(storedPortraitUrl) : null,
+        );
+        setCommittedChatCardId(selectedCardId);
+        setMessages(win.messages.map(mapServerMsgToUi));
+        setChatMetaStats({
+          chatMetadata: win.chatMetadata || {},
+          macroHistory: win.macroHistory || null,
+          globalMacroVariables: win.globalMacroVariables || {},
+          totalMessages: win.totalMessages || 0,
+          startIndex: win.startIndex || 0,
+          endIndex: win.endIndex || 0,
+          hasMoreOlder: Boolean(win.hasMoreOlder),
+          hasMoreNewer: Boolean(win.hasMoreNewer),
+          olderCount: win.olderCount || 0,
+          olderHistoryTokens: Number(win.olderHistoryTokens || 0),
+          olderHistoryRawTokens: Number(
+            win.olderHistoryRawTokens ?? win.olderHistoryTokens ?? 0,
+          ),
+          hasUserMessages: Boolean(win.hasUserMessages),
+          userMessageCount: Number(win.userMessageCount || 0),
+          fileSize: win.fileSize || 0,
+          elapsedMs: win.elapsedMs || 0,
+          syncStatus: `Timeline jumped (${win.elapsedMs || 0} ms)`,
+        });
+        if (win.hasMoreOlder && (win.startIndex || 0) > 0) {
+          const warmEpoch = olderPrefetchEpochRef.current;
+          setTimeout(() => {
+            if (olderPrefetchEpochRef.current === warmEpoch) {
+              primeOlderMessagesPrefetch(selectedCardId, resolvedName, win.startIndex, tailLimit);
+            }
+          }, 0);
+        }
+        const nextHint = {
+          chatPersonaAvatar: win.chatPersonaAvatar || null,
+          hasUserMessages: Boolean(win.hasUserMessages),
+          cardAvatar: selectedCardId,
+        };
+        sessionPersonaHintRef.current = nextHint;
+        syncSessionPersona(nextHint);
+        const jumpIndex = Number.isInteger(win.targetMessageIndex)
+          ? win.targetMessageIndex
+          : win.messages.at(-1)?.index ?? 0;
+        setTimelineJumpRequest({
+          index: jumpIndex,
+          seq: ++timelineJumpSeqRef.current,
+        });
+      }
+      setTimelinesOpen(false);
+    } catch (error) {
+      pushToast({ variant: 'error', message: error.message || 'Failed to jump to message' });
+    } finally {
+      swipeMutationBusyRef.current = false;
+    }
+  }, [
+    selectedCardId,
+    activeChatFile,
+    isGenerating,
+    loadingChat,
+    groups,
+    selectedCardIdRef,
+    clearOlderPrefetch,
+    mapServerMsgToUi,
+    syncLocalChatCheckpoints,
+    primeOlderMessagesPrefetch,
+    sessionPersonaHintRef,
+    syncSessionPersona,
+    setTimelinesOpen,
+    pushToast,
+  ]);
+
   const handleSwipeMessage = useCallback(async (mes, nextSwipeId, options = {}) => {
     if (isGenerating || loadingChat || swipeMutationBusyRef.current) return;
     if (mes.swipes && !activeChatFile) {
@@ -1999,6 +2171,9 @@ export function useChatWorkspace({
         truncateTail,
       );
       if (res?.ok) {
+        if (Array.isArray(res.checkpoints)) {
+          syncLocalChatCheckpoints(activeChatFile, res.checkpoints);
+        }
         await openChatFileWindow(selectedCardId, activeChatFile, { force: true });
         setChatMetaStats((prev) => ({
           ...prev,
@@ -2013,7 +2188,7 @@ export function useChatWorkspace({
         message: err?.message || 'Failed to delete message',
       });
     }
-  }, [selectedCardId, activeChatFile, openChatFileWindow, pushToast]);
+  }, [selectedCardId, activeChatFile, openChatFileWindow, syncLocalChatCheckpoints, pushToast]);
 
   const handleDeleteMessagesBatch = async (messageIndices = []) => {
     if (
@@ -2031,6 +2206,9 @@ export function useChatWorkspace({
         messageIndices,
       );
       if (res?.ok) {
+        if (Array.isArray(res.checkpoints)) {
+          syncLocalChatCheckpoints(activeChatFile, res.checkpoints);
+        }
         await openChatFileWindow(selectedCardId, activeChatFile, { force: true });
         const removed = Number(res.deletedCount || messageIndices.length);
         setChatMetaStats((prev) => ({
@@ -2169,6 +2347,296 @@ export function useChatWorkspace({
     }
   }, [isGenerating, loadingChat, selectedCardId, activeChatFile, selectedCardIdRef, clearOlderPrefetch,
     mapServerMsgToUi, applySwipeContinuationWindow, runChatGenerationStream, pushToast]);
+
+  const handleManageMessageCheckpoint = useCallback(
+    async (payload = {}) => {
+      const {
+        file = null,
+        action = 'set',
+        messageIndex = null,
+        swipeId = null,
+        nodeId = null,
+        checkpointId = null,
+        checkpoint = null,
+        label = '',
+        defaultLabel = '',
+      } = payload || {};
+
+      const targetFile = file || activeChatFile;
+      const msgNum = Number.isInteger(messageIndex) ? messageIndex + 1 : 1;
+      const fallbackTitle = defaultLabel || `Checkpoint #${msgNum}`;
+
+      if (!selectedCardId || isDemoCardId(selectedCardId) || !targetFile) {
+        if (action === 'open-rename') return null;
+        if (Number.isInteger(messageIndex)) {
+          setMessages((prev) =>
+            prev.map((m, idx) => {
+              if ((m.index ?? idx) !== messageIndex) return m;
+              if (action === 'remove') return { ...m, checkpoint: null };
+              return {
+                ...m,
+                checkpoint: {
+                  id: checkpoint?.id || `demo_cp_${messageIndex}`,
+                  label: String(label || fallbackTitle).trim() || fallbackTitle,
+                  kind: 'manual',
+                  createdAt: Date.now(),
+                },
+              };
+            }),
+          );
+        }
+        return null;
+      }
+
+      if (action === 'open-rename') {
+        const currentCp = checkpoint || null;
+        setChatRenameDialog({
+          kind: 'checkpoint',
+          targetFile,
+          messageIndex,
+          swipeId,
+          nodeId,
+          checkpointId: currentCp?.id || checkpointId || null,
+          currentTitle: currentCp?.label || fallbackTitle,
+          defaultTitle: fallbackTitle,
+          subtitle: Number.isInteger(messageIndex) ? `Message #${messageIndex + 1}` : undefined,
+        });
+        return null;
+      }
+
+      if (isGenerating) return null;
+      const isGroup = groups.some((g) => g.id === selectedCardId);
+      const tailLimit = getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20;
+
+      try {
+        const res = await manageChatCheckpoint(selectedCardId, {
+          file: targetFile,
+          action,
+          messageIndex,
+          swipeId,
+          nodeId,
+          checkpointId: checkpointId || checkpoint?.id || null,
+          label: String(label || fallbackTitle).trim(),
+          limit: tailLimit,
+          isGroup,
+        });
+
+        if (Array.isArray(res?.checkpoints)) {
+          syncLocalChatCheckpoints(targetFile, res.checkpoints, res);
+        }
+
+        if (targetFile === activeChatFile && Number.isInteger(messageIndex) && !nodeId) {
+          setMessages((prev) =>
+            prev.map((item) => {
+              if (item.index !== messageIndex) return item;
+              const targetSwipe =
+                swipeId === null || swipeId === undefined ? item.swipeId ?? 0 : Number(swipeId);
+              if ((item.swipeId ?? 0) !== targetSwipe) return item;
+              return { ...item, checkpoint: res?.checkpoint || null };
+            }),
+          );
+        } else if (targetFile === activeChatFile && Array.isArray(res?.messages)) {
+          const byIndex = new Map(res.messages.map((m) => [m.index, m.checkpoint || null]));
+          setMessages((prev) =>
+            prev.map((item) =>
+              byIndex.has(item.index) ? { ...item, checkpoint: byIndex.get(item.index) } : item,
+            ),
+          );
+        }
+
+        if (action === 'remove') {
+          const removedId = checkpointId || checkpoint?.id || '';
+          if (removedId && activeCheckpointId === removedId) {
+            setActiveCheckpointId('');
+          }
+        }
+
+        setTimelineRefreshKey((k) => k + 1);
+        pushToast({
+          variant: 'success',
+          icon: 'flag',
+          message:
+            action === 'remove'
+              ? 'Checkpoint removed'
+              : action === 'rename'
+                ? `Checkpoint renamed to "${res?.checkpoint?.label || label}"`
+                : `Checkpoint "${res?.checkpoint?.label || fallbackTitle}" saved`,
+        });
+        return res;
+      } catch (err) {
+        pushToast({
+          variant: 'error',
+          message: err?.message || 'Failed to update checkpoint',
+        });
+        return null;
+      }
+    },
+    [
+      activeChatFile,
+      selectedCardId,
+      isGenerating,
+      groups,
+      syncLocalChatCheckpoints,
+      activeCheckpointId,
+      pushToast,
+    ],
+  );
+
+  const handleOpenRenameCheckpointFromList = useCallback(
+    (fileName, cp) => {
+      if (!fileName || !cp) return;
+      handleManageMessageCheckpoint({
+        file: fileName,
+        action: 'open-rename',
+        messageIndex: cp.messageIndex,
+        swipeId: cp.swipeId,
+        checkpoint: cp,
+        checkpointId: cp.id,
+        defaultLabel: `Checkpoint #${Number(cp.messageIndex || 0) + 1}`,
+      });
+    },
+    [handleManageMessageCheckpoint],
+  );
+
+  const handleRemoveCheckpointFromList = useCallback(
+    async (fileName, cpId) => {
+      if (!fileName || !cpId) return;
+      await handleManageMessageCheckpoint({
+        file: fileName,
+        action: 'remove',
+        checkpointId: cpId,
+      });
+    },
+    [handleManageMessageCheckpoint],
+  );
+
+  const handleSelectCheckpointFromList = useCallback(
+    async (fileName, checkpointId) => {
+      const targetFile = fileName || activeChatFile;
+      if (
+        !selectedCardId ||
+        isDemoCardId(selectedCardId) ||
+        !targetFile ||
+        !checkpointId ||
+        isGenerating ||
+        loadingChat ||
+        swipeMutationBusyRef.current
+      ) {
+        return;
+      }
+
+      swipeMutationBusyRef.current = true;
+      const reqSeq = ++chatWindowSeqRef.current;
+      clearOlderPrefetch();
+      try {
+        const tailLimit = getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20;
+        const isGroup = groups.some((g) => g.id === selectedCardId);
+        const win = await selectChatCheckpoint(selectedCardId, {
+          file: targetFile,
+          checkpointId,
+          limit: tailLimit,
+          isGroup,
+        });
+        if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) {
+          return;
+        }
+        if (win?.found && Array.isArray(win.messages)) {
+          const resolvedName = win.fileName || targetFile;
+          loadedSessionRef.current = {
+            cardId: selectedCardId,
+            chatFile: resolvedName,
+          };
+          setActiveChatFile(resolvedName);
+          setActiveCheckpointId(checkpointId);
+          recordSessionPointer(selectedCardId, resolvedName);
+          setActiveChatWorld(String(win.chatMetadata?.world_info || ''));
+          const storedPortraitUrl =
+            win.chatMetadata?.character_portrait_url ||
+            win.chatMetadata?.scenario_portrait_url ||
+            null;
+          setActiveChatPortraitUrl(
+            storedPortraitUrl ? getAuthorizedAssetUrl(storedPortraitUrl) : null,
+          );
+          setCommittedChatCardId(selectedCardId);
+          setMessages(win.messages.map(mapServerMsgToUi));
+          if (Array.isArray(win.checkpoints)) {
+            syncLocalChatCheckpoints(resolvedName, win.checkpoints, win);
+          }
+          setChatMetaStats({
+            chatMetadata: win.chatMetadata || {},
+            macroHistory: win.macroHistory || null,
+            globalMacroVariables: win.globalMacroVariables || {},
+            totalMessages: win.totalMessages || 0,
+            startIndex: win.startIndex || 0,
+            endIndex: win.endIndex || 0,
+            hasMoreOlder: Boolean(win.hasMoreOlder),
+            hasMoreNewer: Boolean(win.hasMoreNewer),
+            olderCount: win.olderCount || 0,
+            olderHistoryTokens: Number(win.olderHistoryTokens || 0),
+            olderHistoryRawTokens: Number(
+              win.olderHistoryRawTokens ?? win.olderHistoryTokens ?? 0,
+            ),
+            hasUserMessages: Boolean(win.hasUserMessages),
+            userMessageCount: Number(win.userMessageCount || 0),
+            fileSize: win.fileSize || 0,
+            elapsedMs: win.elapsedMs || 0,
+            syncStatus: `Jumped to checkpoint "${win.checkpoint?.label || 'Checkpoint'}"`,
+          });
+          if (win.hasMoreOlder && (win.startIndex || 0) > 0) {
+            const warmEpoch = olderPrefetchEpochRef.current;
+            setTimeout(() => {
+              if (olderPrefetchEpochRef.current === warmEpoch) {
+                primeOlderMessagesPrefetch(selectedCardId, resolvedName, win.startIndex, tailLimit);
+              }
+            }, 0);
+          }
+          const nextHint = {
+            chatPersonaAvatar: win.chatPersonaAvatar || null,
+            hasUserMessages: Boolean(win.hasUserMessages),
+            cardAvatar: selectedCardId,
+          };
+          sessionPersonaHintRef.current = nextHint;
+          syncSessionPersona(nextHint);
+          const jumpIndex = Number.isInteger(win.targetMessageIndex)
+            ? win.targetMessageIndex
+            : win.checkpoint?.messageIndex ?? win.messages.at(-1)?.index ?? 0;
+          setTimelineJumpRequest({
+            index: jumpIndex,
+            seq: ++timelineJumpSeqRef.current,
+          });
+          setTimelineRefreshKey((k) => k + 1);
+        }
+        setTimelinesOpen(false);
+        if (isMobile) setLeftOpen(false);
+      } catch (err) {
+        pushToast({
+          variant: 'error',
+          message: err?.message || 'Failed to jump to checkpoint',
+        });
+      } finally {
+        swipeMutationBusyRef.current = false;
+      }
+    },
+    [
+      activeChatFile,
+      selectedCardId,
+      isGenerating,
+      loadingChat,
+      clearOlderPrefetch,
+      groups,
+      selectedCardIdRef,
+      recordSessionPointer,
+      mapServerMsgToUi,
+      syncLocalChatCheckpoints,
+      primeOlderMessagesPrefetch,
+      sessionPersonaHintRef,
+      syncSessionPersona,
+      setTimelinesOpen,
+      isMobile,
+      setLeftOpen,
+      pushToast,
+    ],
+  );
 
   const handleCreateBranchAtMessage = useCallback(
     async (mesIndex, options = {}) => {
@@ -2418,6 +2886,10 @@ export function useChatWorkspace({
         );
         if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return;
         if (res?.message) {
+          setActiveCheckpointId('');
+          if (Array.isArray(res.checkpoints)) {
+            syncLocalChatCheckpoints(activeChatFile, res.checkpoints, res);
+          }
           const updatedUi = mapServerMsgToUi(res.message);
           if (!applySwipeContinuationWindow(res)) setMessages((prev) =>
             prev.map((item) =>
@@ -2436,7 +2908,7 @@ export function useChatWorkspace({
         swipeMutationBusyRef.current = false;
       }
     },
-    [isGenerating, loadingChat, selectedCardId, selectedCardIdRef, activeChatFile, mapServerMsgToUi, setGenerationError, clearOlderPrefetch, applySwipeContinuationWindow],
+    [isGenerating, loadingChat, selectedCardId, selectedCardIdRef, activeChatFile, mapServerMsgToUi, syncLocalChatCheckpoints, setGenerationError, clearOlderPrefetch, applySwipeContinuationWindow],
   );
 
   const handleSend = async (payloadOrEvent) => {
@@ -2444,6 +2916,7 @@ export function useChatWorkspace({
     if (isGenerating || isSwitchingCharacter || loadingChat) {
       return { ok: false, restoreDraft: true };
     }
+    setActiveCheckpointId('');
 
     const rawText =
       payloadOrEvent && typeof payloadOrEvent === 'object' && 'text' in payloadOrEvent
@@ -2621,6 +3094,7 @@ export function useChatWorkspace({
     deleteMsg: handleDeleteMessage,
     deleteBatch: handleDeleteMessagesBatch,
     createBranch: handleCreateBranchAtMessage,
+    manageCheckpoint: handleManageMessageCheckpoint,
   };
 
   const stableHandleSwipeMessage = useCallback(
@@ -2657,6 +3131,10 @@ export function useChatWorkspace({
   );
   const stableHandleCreateBranchAtMessage = useCallback(
     (mIdx, opts) => chatMsgHandlersRef.current.createBranch(mIdx, opts),
+    [],
+  );
+  const stableHandleManageCheckpoint = useCallback(
+    (payload) => chatMsgHandlersRef.current.manageCheckpoint(payload),
     [],
   );
 
@@ -2785,12 +3263,56 @@ export function useChatWorkspace({
     [selectedCardId, activeChatNode, activeChatFile, timelineForest],
   );
 
+  const handleRemoveCheckpointFromRenameDialog = useCallback(
+    async (dialogTarget = null) => {
+      const target = dialogTarget || chatRenameDialog;
+      if (!target || target.kind !== 'checkpoint' || savingChatRename) return;
+      setSavingChatRename(true);
+      try {
+        await handleManageMessageCheckpoint({
+          file: target.targetFile,
+          action: 'remove',
+          messageIndex: target.messageIndex,
+          swipeId: target.swipeId,
+          nodeId: target.nodeId,
+          checkpointId: target.checkpointId,
+        });
+        setChatRenameDialog(null);
+      } finally {
+        setSavingChatRename(false);
+      }
+    },
+    [chatRenameDialog, savingChatRename, handleManageMessageCheckpoint],
+  );
+
   const handleSaveChatRename = useCallback(
     async (rawNextTitle = '') => {
       if (!chatRenameDialog || !selectedCardId || isDemoCardId(selectedCardId) || savingChatRename) {
         return;
       }
       const trimmed = String(rawNextTitle ?? '').trim();
+
+      if (chatRenameDialog.kind === 'checkpoint') {
+        const finalLabel = trimmed || chatRenameDialog.defaultTitle || 'Checkpoint';
+        setSavingChatRename(true);
+        try {
+          await handleManageMessageCheckpoint({
+            file: chatRenameDialog.targetFile,
+            action: chatRenameDialog.checkpointId ? 'rename' : 'set',
+            messageIndex: chatRenameDialog.messageIndex,
+            swipeId: chatRenameDialog.swipeId,
+            nodeId: chatRenameDialog.nodeId,
+            checkpointId: chatRenameDialog.checkpointId,
+            label: finalLabel,
+            defaultLabel: chatRenameDialog.defaultTitle,
+          });
+          setChatRenameDialog(null);
+        } finally {
+          setSavingChatRename(false);
+        }
+        return;
+      }
+
       const isResetOrSameAsDefault =
         !trimmed || trimmed === chatRenameDialog.defaultTitle;
       const valueToPersist = isResetOrSameAsDefault ? null : trimmed;
@@ -2843,10 +3365,41 @@ export function useChatWorkspace({
         setSavingChatRename(false);
       }
     },
-    [chatRenameDialog, selectedCardId, savingChatRename, groups, pushToast],
+    [
+      chatRenameDialog,
+      selectedCardId,
+      savingChatRename,
+      groups,
+      handleManageMessageCheckpoint,
+      pushToast,
+    ],
   );
 
+  const refreshAfterLegacyMigration = useCallback(async (avatar, file) => {
+    if (selectedCardIdRef.current !== avatar) return;
+    const list = await reloadActiveCharacterChatList();
+    if (selectedCardIdRef.current !== avatar) return;
+    if (file) await openChatFileWindow(avatar, file, { force: true });
+    if (selectedCardIdRef.current !== avatar) return;
+    setActiveCheckpointId('');
+    setTimelineRefreshKey((key) => key + 1);
+    if (list) patchCardChatSummary(avatar, deriveCardChatSummaryPatch({
+      chatsCount: list.totalChats,
+      chats: list.chats,
+      activeChatFile: file,
+    }));
+  }, [selectedCardIdRef, reloadActiveCharacterChatList, openChatFileWindow, patchCardChatSummary]);
+  const legacyMigration = useLegacyBranchMigration({
+    avatar: selectedCardId,
+    activeChatFile,
+    blocked: chatBulkBusy || loadingChat || isGenerating || groups.some((group) => group.id === selectedCardId),
+    onRefresh: refreshAfterLegacyMigration,
+    onForgetFiles: forgetDeletedCharacterChats,
+    pushToast,
+  });
+
   return {
+    ...legacyMigration,
     committedChatCardId,
     loadingCardAndChats,
     activeChatWorld,
@@ -2856,6 +3409,8 @@ export function useChatWorkspace({
     setChatFiles,
     chatListMeta,
     activeChatFile,
+    activeCheckpointId,
+    timelineRefreshKey,
     activeChatDisplayTitle,
     timelineChats,
     timelineForest,
@@ -2864,11 +3419,12 @@ export function useChatWorkspace({
     focusedTimelineRequest,
     focusedTimelineNodeFile,
     setFocusedTimelineNodeFile,
+    timelineJumpRequest,
     chatMetaStats,
     setChatMetaStats,
     loadingChat,
     loadingOlderMessages,
-    chatBulkBusy,
+    chatBulkBusy: chatBulkBusy || legacyMigration.migrationBusy,
     messages,
     setMessages,
     isGenerating,
@@ -2895,6 +3451,11 @@ export function useChatWorkspace({
     handleToggleTimelines,
     handleLoadMoreChats,
     handleSelectChatFromList,
+    handleSelectTimelineMessage,
+    handleSelectCheckpointFromList,
+    handleOpenRenameCheckpointFromList,
+    handleRemoveCheckpointFromList,
+    handleManageMessageCheckpoint,
     handleBranchChatFromList,
     handleDeleteChatsFromList,
     handleExportAllCharacterChats,
@@ -2916,6 +3477,7 @@ export function useChatWorkspace({
     handleOpenRenameChatBranch,
     handleOpenRenameTimeline,
     handleSaveChatRename,
+    handleRemoveCheckpointFromRenameDialog,
     handleCreateNewChat,
     handleStopGeneration,
     stableHandleSwipeMessage,
@@ -2927,6 +3489,7 @@ export function useChatWorkspace({
     stableHandleDeleteMessage,
     stableHandleDeleteMessagesBatch,
     stableHandleCreateBranchAtMessage,
+    stableHandleManageCheckpoint,
     stableHandleSend,
   };
 }

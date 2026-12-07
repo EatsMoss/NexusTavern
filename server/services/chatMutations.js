@@ -41,6 +41,7 @@ import {
   clearChatBackupTimestamp,
   buildSillyTavernAttachmentExtra,
 } from './chatAttachmentsAndBackups.js';
+import { syncChatCheckpointsHeader } from './chatMessageTimeline.js';
 
 export async function getOrSelectMessageSwipe(
   avatarOrFolder,
@@ -106,7 +107,11 @@ export async function getOrSelectMessageSwipe(
 
   if (persistSelection) {
     await ensureChatBackup(filePath, chatFolder, false);
-    await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
+    const synced = await syncChatCheckpointsHeader(parsed.header, parsed.messages, {
+      continuationStore: options.continuationStore || chatSwipeContinuationStore,
+    });
+    await writeParsedJsonlChat(filePath, synced.header, parsed.messages);
+    invalidateChatSummaryFileCache(filePath);
   }
 
   return {
@@ -577,6 +582,10 @@ export async function patchChatMessage(
       variables: applyMacroVariableChanges(parsed.header?.chat_metadata?.variables, patch.macroVariableChanges),
     } };
   }
+  const syncedPatch = await syncChatCheckpointsHeader(parsed.header, parsed.messages, {
+    continuationStore,
+  });
+  parsed.header = syncedPatch.header;
   await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
   invalidateChatSummaryFileCache(filePath);
 
@@ -652,7 +661,10 @@ export async function deleteMessageSwipe(
   msg.extra.token_count = estimateTokenCount(msg.mes);
   msg.extra.reasoning = activeInfo?.extra?.reasoning ?? '';
 
-  await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
+  const syncedSwipeDelete = await syncChatCheckpointsHeader(parsed.header, parsed.messages, {
+    continuationStore,
+  });
+  await writeParsedJsonlChat(filePath, syncedSwipeDelete.header, parsed.messages);
   invalidateChatSummaryFileCache(filePath);
 
   return {
@@ -660,6 +672,7 @@ export async function deleteMessageSwipe(
     fileName,
     backupFile,
     totalMessages: parsed.messages.length,
+    checkpoints: syncedSwipeDelete.checkpoints,
     message: toCompactClientMessage(msg, idx),
     ...(deletesActiveUserSwipe ? {
       continuationChanged: true,
@@ -697,7 +710,10 @@ export async function deleteChatMessage(
     parsed.messages.splice(idx, 1);
   }
 
-  await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
+  const syncedDelete = await syncChatCheckpointsHeader(parsed.header, parsed.messages, {
+    continuationStore: options.continuationStore || chatSwipeContinuationStore,
+  });
+  await writeParsedJsonlChat(filePath, syncedDelete.header, parsed.messages);
   invalidateChatSummaryFileCache(filePath);
 
   return {
@@ -705,6 +721,7 @@ export async function deleteChatMessage(
     fileName,
     backupFile,
     totalMessages: parsed.messages.length,
+    checkpoints: syncedDelete.checkpoints,
   };
 }
 
@@ -742,7 +759,10 @@ export async function deleteChatMessagesBatch(
   const nextMessages = parsed.messages.filter((_, idx) => !validSet.has(idx));
   const deletedCount = parsed.messages.length - nextMessages.length;
 
-  await writeParsedJsonlChat(filePath, parsed.header, nextMessages);
+  const syncedBatchDelete = await syncChatCheckpointsHeader(parsed.header, nextMessages, {
+    continuationStore: options.continuationStore || chatSwipeContinuationStore,
+  });
+  await writeParsedJsonlChat(filePath, syncedBatchDelete.header, nextMessages);
   invalidateChatSummaryFileCache(filePath);
 
   return {
@@ -751,6 +771,7 @@ export async function deleteChatMessagesBatch(
     backupFile,
     deletedCount,
     totalMessages: nextMessages.length,
+    checkpoints: syncedBatchDelete.checkpoints,
   };
 }
 

@@ -382,6 +382,13 @@ export function CenterWorkspaceSheets({
       onOpenCreateCharacter={() => characterWs.handleOpenCreateCharacterModal('create')}
       onOpenImportCharacter={() => characterWs.handleOpenCreateCharacterModal('import')}
       timelinesOpen={timelinesOpen}
+      timelineAvatar={
+        chat.committedChatCardId === characterWs.selectedCardId ? characterWs.selectedCardId : ''
+      }
+      isGroupChat={Boolean(characterWs.activeCharacter?.isGroup)}
+      timelineRefreshKey={chat.timelineRefreshKey}
+      timelineJumpRequest={chat.timelineJumpRequest}
+      onSelectTimelineMessage={chat.handleSelectTimelineMessage}
       timelineChats={
         chat.committedChatCardId === characterWs.selectedCardId
           ? chat.timelineChats.length > 0
@@ -394,22 +401,12 @@ export function CenterWorkspaceSheets({
           ? chat.timelineForest
           : null
       }
-      loadingTimelines={chat.loadingTimelines}
-      focusedTimelineRequest={chat.focusedTimelineRequest}
-      onTimelineFocusChange={chat.setFocusedTimelineNodeFile}
       leftTomeInset={leftTomeInset}
       rightTomeInset={rightTomeInset}
       chatFiles={
         chat.committedChatCardId === characterWs.selectedCardId ? chat.chatFiles : []
       }
       onSelectChatFile={chat.handleSelectChatFromList}
-      onBranchChatFile={chat.handleBranchChatFromList}
-      onDeleteChatFiles={chat.handleDeleteChatsFromList}
-      onRemoveDuplicateBranches={chat.handleInspectDuplicateChats}
-      onCleanDeadEndBranches={chat.handleInspectDeadEndChats}
-      onRenameBranch={chat.handleOpenRenameChatBranch}
-      onRenameTimeline={chat.handleOpenRenameTimeline}
-      busyBulkAction={chat.chatBulkBusy}
       activeChatFile={
         chat.committedChatCardId === characterWs.selectedCardId ? chat.activeChatFile : ''
       }
@@ -483,7 +480,7 @@ export function CenterWorkspaceSheets({
       onRemoveMessageAttachment={chat.stableHandleRemoveMessageAttachment}
       onDeleteMessage={chat.stableHandleDeleteMessage}
       onDeleteMessagesBatch={chat.stableHandleDeleteMessagesBatch}
-      onCreateBranch={chat.stableHandleCreateBranchAtMessage}
+      onManageCheckpoint={chat.stableHandleManageCheckpoint}
       onNotify={pushToast}
       onDismissToastByKey={dismissToastByKey}
       onSendMessage={chat.stableHandleSend}

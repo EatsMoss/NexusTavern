@@ -59,8 +59,61 @@ export async function fetchCharacterChats(avatarOrFolder, options = {}) {
 }
 
 /**
- * Tail-First paginated window of `.jsonl` messages (`GET /api/chats/:avatar/messages`).
+ * Full message graph for one chat and its saved swipe continuations.
  */
+export async function fetchChatMessageTimeline(avatarOrFolder, file, { isGroup = false } = {}) {
+  const params = new URLSearchParams({ file });
+  if (isGroup) params.set('group', 'true');
+  const res = await apiFetchJson(
+    `/api/chats/${encodeURIComponent(avatarOrFolder)}/message-timeline?${params.toString()}`,
+  );
+  return {
+    ...res,
+    nodes: res.nodes.map((node) => ({ ...node, message: normalizeChatMessageUrls(node.message) })),
+  };
+}
+
+/** Select a reachable message continuation from the exact displayed graph revision. */
+export async function selectChatMessageTimelineNode(
+  avatarOrFolder,
+  file,
+  nodeId,
+  limit = 20,
+  revision,
+  isGroup = false,
+) {
+  return normalizeChatWindowResponse(
+    await apiFetchJson(
+      `/api/chats/${encodeURIComponent(avatarOrFolder)}/message-timeline/select`,
+      { method: 'POST', body: { file, nodeId, limit, revision, isGroup } },
+    ),
+  );
+}
+
+/** Set, rename, or remove a checkpoint on a message swipe (`POST /api/chats/:avatar/checkpoints`). */
+export async function manageChatCheckpoint(avatarOrFolder, payload = {}) {
+  return normalizeChatWindowResponse(
+    await apiFetchJson(
+      `/api/chats/${encodeURIComponent(avatarOrFolder)}/checkpoints`,
+      { method: 'POST', body: payload },
+    ),
+  );
+}
+
+/** Jump to a saved checkpoint (`POST /api/chats/:avatar/checkpoints/select`). */
+export async function selectChatCheckpoint(
+  avatarOrFolder,
+  { file, checkpointId, limit = 20, isGroup = false } = {},
+) {
+  return normalizeChatWindowResponse(
+    await apiFetchJson(
+      `/api/chats/${encodeURIComponent(avatarOrFolder)}/checkpoints/select`,
+      { method: 'POST', body: { file, checkpointId, limit, isGroup } },
+    ),
+  );
+}
+
+/** Tail-First paginated messages for the active chat path. */
 export async function fetchChatWindow(avatarOrFolder, options = {}) {
   const { file = null, beforeIndex = null, afterIndex = null, limit = 20, isGroup = false } = options;
   const params = new URLSearchParams();
@@ -216,6 +269,101 @@ export async function cleanDeadEndCharacterChats(
   }
   return res;
 }
+
+/**
+ * Analyzes or executes legacy SillyTavern multi-file branch conversion into unified
+ * swipe-continuation timelines with automatic checkpoints (`POST /api/chats/:avatar/merge-legacy-branches`).
+ */
+export async function mergeLegacyCharacterBranches(
+  avatarOrFolder,
+  {
+    dryRun = true,
+    mode = 'archive',
+    rootFile = null,
+    activeChatFile = '',
+    targetFiles = null,
+  } = {},
+) {
+  const res = await apiFetchJson(
+    `/api/chats/${encodeURIComponent(avatarOrFolder)}/merge-legacy-branches`,
+    {
+      method: 'POST',
+      body: {
+        dryRun: Boolean(dryRun),
+        mode,
+        rootFile,
+        activeChatFile,
+        targetFiles,
+      },
+    },
+  );
+  if (res && Array.isArray(res.chats)) {
+    return {
+      ...res,
+      chats: res.chats.map((c) => ({
+        ...c,
+        personaAvatarUrl: c.personaAvatarUrl
+          ? getAuthorizedAssetUrl(c.personaAvatarUrl)
+          : null,
+        lastMessage: normalizeChatMessageUrls(c.lastMessage),
+      })),
+    };
+  }
+  return res;
+}
+
+/**
+ * Lists archived legacy branch backup batches for a character (`GET /api/chats/:avatar/legacy-backups`).
+ */
+export async function fetchLegacyBranchBackups(avatarOrFolder) {
+  return apiFetchJson(
+    `/api/chats/${encodeURIComponent(avatarOrFolder)}/legacy-backups`,
+  );
+}
+
+/**
+ * Restores `.jsonl` chat files from an archived legacy branch backup batch
+ * (`POST /api/chats/:avatar/legacy-backups/:batchId/restore`).
+ */
+export async function restoreLegacyBranchBackup(
+  avatarOrFolder,
+  batchId,
+  { fileNames = null, removeBatchAfterRestore = false } = {},
+) {
+  const res = await apiFetchJson(
+    `/api/chats/${encodeURIComponent(avatarOrFolder)}/legacy-backups/${encodeURIComponent(batchId)}/restore`,
+    {
+      method: 'POST',
+      body: { fileNames, removeBatchAfterRestore },
+    },
+  );
+  if (res && Array.isArray(res.chats)) {
+    return {
+      ...res,
+      chats: res.chats.map((c) => ({
+        ...c,
+        personaAvatarUrl: c.personaAvatarUrl
+          ? getAuthorizedAssetUrl(c.personaAvatarUrl)
+          : null,
+        lastMessage: normalizeChatMessageUrls(c.lastMessage),
+      })),
+    };
+  }
+  return res;
+}
+
+/**
+ * Permanently deletes a single legacy branch backup batch or all backup batches for a character
+ * (`DELETE /api/chats/:avatar/legacy-backups` or `DELETE /api/chats/:avatar/legacy-backups/:batchId`).
+ */
+export async function deleteLegacyBranchBackup(avatarOrFolder, batchId = null) {
+  const suffix = batchId ? `/${encodeURIComponent(batchId)}` : '';
+  return apiFetchJson(
+    `/api/chats/${encodeURIComponent(avatarOrFolder)}/legacy-backups${suffix}`,
+    { method: 'DELETE' },
+  );
+}
+
 
 /**
  * Exports all `.jsonl` chat files for a character packed as a `.zip` archive

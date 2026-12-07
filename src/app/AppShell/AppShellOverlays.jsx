@@ -15,6 +15,7 @@ import {
   UnsavedChangesModal,
   RemoteAccessModal,
   DuplicateBranchesModal,
+  MergeBranchesModal,
   DeadEndCleanupModal,
   ChatRenameModal,
   SplashScreen,
@@ -629,6 +630,14 @@ export function AppShellOverlays({
         onConfirm={() => chat?.handleConfirmRemoveDuplicates?.()}
       />
 
+      {chat?.mergePlanDialog && <MergeBranchesModal
+        open
+        plan={chat.mergePlanDialog}
+        busy={chat.migrationBusy}
+        onClose={() => !chat.migrationBusy && chat.setMergePlanDialog(null)}
+        onConfirm={chat.handleConfirmLegacyMerge}
+      />}
+
       <DeadEndCleanupModal
         open={Boolean(chat?.deadEndPlanDialog)}
         plan={chat?.deadEndPlanDialog || null}
@@ -642,6 +651,7 @@ export function AppShellOverlays({
         target={chat?.chatRenameDialog || null}
         saving={Boolean(chat?.savingChatRename)}
         onSave={(nextTitle) => chat?.handleSaveChatRename?.(nextTitle)}
+        onRemove={(target) => chat?.handleRemoveCheckpointFromRenameDialog?.(target)}
         onClose={() => !chat?.savingChatRename && chat?.setChatRenameDialog?.(null)}
       />
 

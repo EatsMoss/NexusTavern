@@ -233,6 +233,31 @@
   min-width: 0;
 }
 
+.bb-chat-msg-card__checkpoint-badge {
+  max-width: 180px;
+  flex-shrink: 1;
+}
+
+.bb-chat-msg-card__checkpoint-badge .bb-m3-badge__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bb-chat-msg-card__checkpoint-badge.is-interactive {
+  cursor: pointer;
+  transition: filter 120ms ease, box-shadow 120ms ease;
+}
+
+.bb-chat-msg-card__checkpoint-badge.is-interactive:hover {
+  filter: brightness(1.08);
+}
+
+.bb-chat-msg-card__checkpoint-badge.is-interactive:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1.5px var(--bb-accent-border);
+}
+
 .bb-chat-msg-card__sender {
   font-family: var(--bb-font-heading);
   font-size: var(--bb-headline-size, 20px);

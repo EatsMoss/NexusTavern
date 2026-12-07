@@ -256,6 +256,10 @@ export function useMobileCompactChrome({
         await chat.handleSelectChatFromList?.(fileName);
         navigateMobileTab('chat');
       },
+      handleSelectCheckpointFromList: async (fileName, checkpointId) => {
+        await chat.handleSelectCheckpointFromList?.(fileName, checkpointId);
+        navigateMobileTab('chat');
+      },
       handleBranchChatFromList: async (fileName) => {
         await chat.handleBranchChatFromList?.(fileName);
         navigateMobileTab('chat');

@@ -156,7 +156,10 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
         fam = {
           rootFile: key,
           familyIndex: n.familyIndex || 0,
-          color: familyColorFor(n.familyIndex || 0),
+          color:
+            n.message || n.isCollapsedChain
+              ? 'var(--md-sys-color-primary)'
+              : familyColorFor(n.familyIndex || 0),
           title: n.timelineTitle || n.baseTitle || key.replace(/\.jsonl$/i, ''),
           nodes: [],
           edges: [],
@@ -168,12 +171,18 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
         };
         byRoot.set(key, fam);
       }
+      const curW = n.width || nodeWidth;
+      const curH = n.height || nodeHeight;
       fam.nodes.push(n);
-      fam.totalMessages += Number(n.messageCount) || 0;
+      fam.totalMessages += n.isCollapsedChain
+        ? Number(n.collapsedCount) || 0
+        : n.message
+          ? 1
+          : Number(n.messageCount) || 0;
       fam.minX = Math.min(fam.minX, n.x);
-      fam.maxX = Math.max(fam.maxX, n.x + nodeWidth);
-      fam.minY = Math.min(fam.minY, n.y - nodeHeight / 2);
-      fam.maxY = Math.max(fam.maxY, n.y + nodeHeight / 2);
+      fam.maxX = Math.max(fam.maxX, n.x + curW);
+      fam.minY = Math.min(fam.minY, n.y - curH / 2);
+      fam.maxY = Math.max(fam.maxY, n.y + curH / 2);
     }
 
     for (let i = 0; i < edges.length; i += 1) {
@@ -227,13 +236,28 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
     }
   }, [panX, panY, zoom, viewportWidth, viewportHeight, collapsed, syncViewportRect]);
 
-  const handleStageClick = useCallback(
-    (e) => {
+  const isMessageGraph = Boolean(
+    layout?.nodes?.[0]?.message || layout?.nodes?.[0]?.isCollapsedChain,
+  );
+  const messageForkCount = useMemo(() => {
+    if (!isMessageGraph) return 0;
+    const nodes = layout?.nodes || [];
+    let forks = 0;
+    for (let i = 0; i < nodes.length; i += 1) {
+      if ((nodes[i].children?.length || 0) > 1) forks += 1;
+    }
+    return forks;
+  }, [isMessageGraph, layout]);
+
+  const minimapDragRef = useRef(false);
+
+  const centerFromMinimapClientPoint = useCallback(
+    (clientX, clientY) => {
       if (!onCenterWorldPoint || !svgRef.current) return;
       const rect = svgRef.current.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const sx = ((e.clientX - rect.left) / rect.width) * stageW;
-      const sy = ((e.clientY - rect.top) / rect.height) * stageH;
+      const sx = ((clientX - rect.left) / rect.width) * stageW;
+      const sy = ((clientY - rect.top) / rect.height) * stageH;
       const worldX = (sx - projection.offsetX) / projection.scale;
       const worldY = (sy - projection.offsetY) / projection.scale;
       onCenterWorldPoint(worldX, worldY);
@@ -241,11 +265,49 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
     [onCenterWorldPoint, stageW, stageH, projection],
   );
 
+  const handleStageClick = useCallback(
+    (e) => {
+      centerFromMinimapClientPoint(e.clientX, e.clientY);
+    },
+    [centerFromMinimapClientPoint],
+  );
+
+  const handleStagePointerDown = useCallback(
+    (e) => {
+      if (!isMessageGraph || e.button !== 0) return;
+      e.stopPropagation();
+      minimapDragRef.current = true;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      centerFromMinimapClientPoint(e.clientX, e.clientY);
+    },
+    [isMessageGraph, centerFromMinimapClientPoint],
+  );
+
+  const handleStagePointerMove = useCallback(
+    (e) => {
+      if (!minimapDragRef.current) return;
+      centerFromMinimapClientPoint(e.clientX, e.clientY);
+    },
+    [centerFromMinimapClientPoint],
+  );
+
+  const handleStagePointerUp = useCallback((e) => {
+    if (!minimapDragRef.current) return;
+    minimapDragRef.current = false;
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   if (!families.length) return null;
 
-  const hoveredFam = hoveredRootFile
-    ? families.find((f) => f.rootFile === hoveredRootFile)
-    : null;
+  const hoveredFam =
+    !isMessageGraph && hoveredRootFile
+      ? families.find((f) => f.rootFile === hoveredRootFile)
+      : null;
+  const totalMessageNodes = layout?.totalGraphMessages ?? layout?.nodes?.length ?? 0;
 
   return (
     <aside
@@ -286,6 +348,13 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
                 {hoveredFam.title} ({hoveredFam.nodes.length})
               </span>
             </>
+          ) : isMessageGraph ? (
+            <span>
+              Overview · {totalMessageNodes} {totalMessageNodes === 1 ? 'msg' : 'msgs'}
+              {messageForkCount > 0
+                ? ` · ${messageForkCount} ${messageForkCount === 1 ? 'fork' : 'forks'}`
+                : ''}
+            </span>
           ) : (
             <span>
               Overview · {families.length} {families.length === 1 ? 'line' : 'lines'}
@@ -304,7 +373,14 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
       </div>
 
       {!collapsed && (
-        <div className="bb-tl-minimap__stage" onClick={handleStageClick}>
+        <div
+          className="bb-tl-minimap__stage"
+          onClick={isMessageGraph ? undefined : handleStageClick}
+          onPointerDown={handleStagePointerDown}
+          onPointerMove={handleStagePointerMove}
+          onPointerUp={handleStagePointerUp}
+          onPointerCancel={handleStagePointerUp}
+        >
           <svg
             ref={svgRef}
             className={`bb-tl-minimap__svg ${hoveredRootFile ? 'has-hover' : ''}`.trim()}
@@ -318,47 +394,56 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
               const bw = Math.max(8, (fam.maxX - fam.minX) * projection.scale + 6);
               const bh = Math.max(6, (fam.maxY - fam.minY) * projection.scale + 6);
 
-              return (
-                <Tooltip
-                  key={fam.rootFile}
-                  content={`${fam.title} — ${fam.nodes.length} branch${
-                    fam.nodes.length === 1 ? '' : 'es'
-                  }, ${fam.totalMessages} msgs (Click to center timeline)`}
-                >
+              const familyContent = (
                   <g
                     className={`bb-tl-minimap__family ${isHovered ? 'is-hovered' : ''} ${
                       isActive ? 'is-active' : ''
                     }`.trim()}
                     style={{ '--bb-tl-family-color': fam.color }}
-                    onPointerEnter={() => setHoveredRootFile(fam.rootFile)}
-                    onPointerLeave={() =>
-                      setHoveredRootFile((prev) => (prev === fam.rootFile ? '' : prev))
+                    onPointerEnter={
+                      isMessageGraph ? undefined : () => setHoveredRootFile(fam.rootFile)
                     }
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onFocusFamily?.(fam.rootFile);
-                    }}
+                    onPointerLeave={
+                      isMessageGraph
+                        ? undefined
+                        : () =>
+                            setHoveredRootFile((prev) => (prev === fam.rootFile ? '' : prev))
+                    }
+                    onClick={
+                      isMessageGraph
+                        ? undefined
+                        : (e) => {
+                            e.stopPropagation();
+                            onFocusFamily?.(fam.rootFile);
+                          }
+                    }
                   >
-                    <rect
-                    x={bx}
-                    y={by}
-                    width={bw}
-                    height={bh}
-                    rx={3}
-                    className="bb-tl-minimap__family-hit"
-                  />
+                    {!isMessageGraph && (
+                      <rect
+                        x={bx}
+                        y={by}
+                        width={bw}
+                        height={bh}
+                        rx={3}
+                        className="bb-tl-minimap__family-hit"
+                      />
+                    )}
 
                   {fam.edges.map((edge) => {
                     let pathD;
+                    const fromW = edge.from.width || nodeWidth;
+                    const fromH = edge.from.height || nodeHeight;
+                    const toW = edge.to.width || nodeWidth;
+                    const toH = edge.to.height || nodeHeight;
                     if (layout?.orientation === 'vertical') {
                       const sx =
-                        projection.offsetX + (edge.from.x + nodeWidth / 2) * projection.scale;
+                        projection.offsetX + (edge.from.x + fromW / 2) * projection.scale;
                       const sy =
-                        projection.offsetY + (edge.from.y + nodeHeight / 2) * projection.scale;
+                        projection.offsetY + (edge.from.y + fromH / 2) * projection.scale;
                       const tx =
-                        projection.offsetX + (edge.to.x + nodeWidth / 2) * projection.scale;
+                        projection.offsetX + (edge.to.x + toW / 2) * projection.scale;
                       const ty =
-                        projection.offsetY + (edge.to.y - nodeHeight / 2) * projection.scale;
+                        projection.offsetY + (edge.to.y - toH / 2) * projection.scale;
                       const midY = Math.max(2, (ty - sy) / 2);
                       pathD = `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${sx.toFixed(1)} ${(
                         sy + midY
@@ -367,7 +452,7 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
                       )} ${ty.toFixed(1)}`;
                     } else {
                       const sx =
-                        projection.offsetX + (edge.from.x + nodeWidth) * projection.scale;
+                        projection.offsetX + (edge.from.x + fromW) * projection.scale;
                       const sy = projection.offsetY + edge.from.y * projection.scale;
                       const tx = projection.offsetX + edge.to.x * projection.scale;
                       const ty = projection.offsetY + edge.to.y * projection.scale;
@@ -388,51 +473,67 @@ export const TimelineMinimap = forwardRef(function TimelineMinimap(
                   })}
 
                   {fam.nodes.map((n) => {
+                    const curW = n.width || nodeWidth;
+                    const curH = n.height || nodeHeight;
                     const nx = projection.offsetX + n.x * projection.scale;
                     const ny =
-                      projection.offsetY + (n.y - nodeHeight / 2) * projection.scale;
-                    const fullW = Math.max(4, nodeWidth * projection.scale);
-                    const nh = Math.max(2.6, nodeHeight * projection.scale);
+                      projection.offsetY + (n.y - curH / 2) * projection.scale;
+                    const fullW = Math.max(4, curW * projection.scale);
+                    const nh = Math.max(2.6, curH * projection.scale);
                     const msgRatio = Math.max(
                       0.35,
                       Math.min(1, (Number(n.messageCount) || 1) / fam.maxMsg),
                     );
-                    const barW = Math.max(3, fullW * msgRatio);
+                    const barW = n.message || n.isCollapsedChain ? fullW : Math.max(3, fullW * msgRatio);
                     const isCurrentOrSelected =
-                      n.fileName === activeChatFile || n.fileName === selectedFile;
+                      n.active || n.fileName === activeChatFile || n.fileName === selectedFile;
 
-                    return (
-                      <g key={n.fileName}>
+                  return (
+                    <g key={n.fileName}>
+                      <rect
+                        x={nx}
+                        y={ny}
+                        width={fullW}
+                        height={nh}
+                        rx={1.5}
+                        className="bb-tl-minimap__node-track"
+                      />
+                      <rect
+                        x={nx}
+                        y={ny}
+                        width={barW}
+                        height={nh}
+                        rx={1.5}
+                        className="bb-tl-minimap__node-bar"
+                      />
+                      {isCurrentOrSelected && (
                         <rect
-                          x={nx}
-                          y={ny}
-                          width={fullW}
-                          height={nh}
-                          rx={1.5}
-                          className="bb-tl-minimap__node-track"
+                          x={nx - 1}
+                          y={ny - 1}
+                          width={fullW + 2}
+                          height={nh + 2}
+                          rx={2}
+                          className="bb-tl-minimap__node-active-ring"
                         />
-                        <rect
-                          x={nx}
-                          y={ny}
-                          width={barW}
-                          height={nh}
-                          rx={1.5}
-                          className="bb-tl-minimap__node-bar"
-                        />
-                        {isCurrentOrSelected && (
-                          <rect
-                            x={nx - 1}
-                            y={ny - 1}
-                            width={fullW + 2}
-                            height={nh + 2}
-                            rx={2}
-                            className="bb-tl-minimap__node-active-ring"
-                          />
-                        )}
-                      </g>
-                    );
-                  })}
-                  </g>
+                      )}
+                    </g>
+                  );
+                })}
+                </g>
+              );
+
+              if (isMessageGraph) {
+                return <React.Fragment key={fam.rootFile}>{familyContent}</React.Fragment>;
+              }
+
+              return (
+                <Tooltip
+                  key={fam.rootFile}
+                  content={`${fam.title} — ${fam.nodes.length} branch${
+                    fam.nodes.length === 1 ? '' : 'es'
+                  }, ${fam.totalMessages} msgs (Click to center timeline)`}
+                >
+                  {familyContent}
                 </Tooltip>
               );
             })}

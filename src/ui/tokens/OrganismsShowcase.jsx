@@ -7,6 +7,8 @@ import {
   MarkdownEditor,
   PinnedLayout,
   Modal,
+  MergeBranchesModal,
+  LegacyBranchBackups,
   ImageCropModal,
   BackdropFramingModal,
   UnsavedChangesModal,
@@ -23,6 +25,7 @@ import { StImporterManager } from '../organisms/StImporterManager/StImporterMana
 import { ConsoleDrawer } from '../organisms/ConsoleDrawer/ConsoleDrawer.jsx';
 import { AdaptiveShellShowcase } from './AdaptiveShellShowcase.jsx';
 import { CharacterEnterShowcase } from './CharacterEnterShowcase.jsx';
+import { MessageTimelineShowcase } from './MessageTimelineShowcase.jsx';
 import { DEFAULT_BANNED_PHRASES } from '@core/refusal/refusalEngine.js';
 import { normalizeRecapConfig } from '@core/recap/recapEngine.js';
 import { buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
@@ -95,6 +98,7 @@ async function loadDemoDirectory(targetPath = '') {
 }
 
 export function OrganismsShowcase() {
+  const [mergeDemoOpen, setMergeDemoOpen] = useState(false);
   const [demoUserMessage, setDemoUserMessage] = useState(() => buildUserMessagePrompt());
   const [selectedModel, setSelectedModel] = useState('claude-3-7-sonnet');
   const [starredModels, setStarredModels] = useState(['claude-3-7-sonnet', 'gemini-2.5-pro']);
@@ -383,7 +387,7 @@ export function OrganismsShowcase() {
                   setDemoSwipeId((idx) => Math.max(0, idx - 1));
                 }
               }}
-              onCreateBranch={() => {}}
+              onManageCheckpoint={() => {}}
               onReturnToParentChat={() => {}}
               parentChatLabel="Root Chat"
               onSaveEdit={(_, nextText) => setMdText(nextText)}
@@ -649,6 +653,16 @@ export function OrganismsShowcase() {
 
       <div style={{ marginTop: 18 }}>
         <CharacterEnterShowcase />
+        <MessageTimelineShowcase />
+        <FolderCard title="Legacy Branch Migration" subtitle="M3 dry-run review and archived originals" icon="codeBranch">
+          <Button variant="b1" onClick={() => setMergeDemoOpen(true)}>Review Legacy Merge</Button>
+          <LegacyBranchBackups backups={{ totalFiles: 1, batches: [{ batchId: 'demo', createdAt: 1796601600000, fileCount: 1,
+            files: [{ fileName: 'Story - Branch #2.jsonl', displayTitle: 'Forest path', messageCount: 12, fileSize: 2048, role: 'absorbed' }] }] }} />
+        </FolderCard>
+        {mergeDemoOpen && <MergeBranchesModal open onClose={() => setMergeDemoOpen(false)} onConfirm={() => setMergeDemoOpen(false)}
+          plan={{ mergeGroups: [{ targetFile: 'Story.jsonl', timelineTitle: 'Story', activeSourceFile: 'Story.jsonl', estimatedForkCount: 1,
+            estimatedCheckpointCount: 3, absorbedBranches: [{ fileName: 'Story - Branch #2.jsonl', displayTitle: 'Forest path', messageCount: 12 }] }],
+          keptSeparate: [{ fileName: 'Other story.jsonl', reason: 'rule-a-root-mismatch' }] }} />}
       </div>
 
       <div style={{ marginTop: 18 }}>

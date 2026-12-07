@@ -327,6 +327,47 @@
   word-break: break-word;
 }
 
+/* Nested Checkpoint Point Row inside TimelineGroupCard */
+.bb-tl-leaf-item--checkpoint {
+  padding: 6px 8px 6px 14px;
+  margin-left: 12px;
+  border-left: 1.5px solid
+    color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 38%, transparent);
+  border-top-left-radius: 2px;
+  border-bottom-left-radius: 2px;
+}
+
+.bb-tl-leaf-item--checkpoint.is-disabled-in-select {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.bb-tl-checkpoint-marker {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container, var(--bb-accent-surface-top)) 48%,
+    var(--bb-page-input-bg)
+  );
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+.bb-tl-leaf-item--checkpoint.is-active .bb-tl-checkpoint-marker {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.bb-tl-leaf-item--checkpoint .bb-tl-leaf-item__preview {
+  -webkit-line-clamp: 1;
+}
+
 @media (hover: none), (pointer: coarse) {
   .bb-tl-group-card__actions,
   .bb-tl-leaf-item__actions {

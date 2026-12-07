@@ -4,6 +4,8 @@ export const TL_GROUP_HEAD_HEIGHT = 44;
 export const TL_BRANCHES_PAD_Y = 2;
 export const TL_LEAF_ROW_HEIGHT = 84;
 export const TL_LEAF_ROW_COMPACT_HEIGHT = 54;
+export const TL_CHECKPOINT_ROW_HEIGHT = 72;
+export const TL_CHECKPOINT_ROW_COMPACT_HEIGHT = 48;
 export const TL_LEAF_ROW_GAP = 2;
 export const TL_LEAF_STRIDE = TL_LEAF_ROW_HEIGHT + TL_LEAF_ROW_GAP;
 export const TL_BRANCH_WINDOW_THRESHOLD = 12;
@@ -13,9 +15,11 @@ export function estimateTimelineLeafRowHeight(row) {
   if (!row || typeof row !== 'object') return TL_LEAF_ROW_HEIGHT;
   const rawPreview =
     typeof row.cleanedPreview === 'string' ? row.cleanedPreview : row.lastPreview;
-  return rawPreview && String(rawPreview).trim().length > 0
-    ? TL_LEAF_ROW_HEIGHT
-    : TL_LEAF_ROW_COMPACT_HEIGHT;
+  const hasPreview = Boolean(rawPreview && String(rawPreview).trim().length > 0);
+  if (row.isCheckpointRow) {
+    return hasPreview ? TL_CHECKPOINT_ROW_HEIGHT : TL_CHECKPOINT_ROW_COMPACT_HEIGHT;
+  }
+  return hasPreview ? TL_LEAF_ROW_HEIGHT : TL_LEAF_ROW_COMPACT_HEIGHT;
 }
 
 /**

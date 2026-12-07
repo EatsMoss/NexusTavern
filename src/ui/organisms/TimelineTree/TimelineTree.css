@@ -121,6 +121,102 @@
     box-shadow 140ms ease;
 }
 
+.bb-tl-node--message {
+  width: 368px;
+  height: 148px;
+  padding: 11px 13px 11px 14px;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.bb-tl-node--collapsed {
+  padding: 10px 13px;
+  gap: 11px;
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: color-mix(
+    in srgb,
+    var(--bb-tl-family-color, var(--md-sys-color-primary)) 38%,
+    var(--bb-page-border-subtle, var(--md-sys-color-outline-variant))
+  );
+  background: color-mix(
+    in srgb,
+    var(--bb-sheet-bg, var(--bb-page-card-bg)) 92%,
+    var(--bb-tl-family-color, var(--md-sys-color-primary))
+  );
+}
+
+.bb-tl-node--collapsed:hover {
+  border-style: solid;
+  border-color: color-mix(
+    in srgb,
+    var(--bb-tl-family-color, var(--md-sys-color-primary)) 68%,
+    var(--bb-page-border-subtle, var(--md-sys-color-outline-variant))
+  );
+}
+
+.bb-tl-node__collapsed-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(
+    in srgb,
+    var(--bb-tl-family-color, var(--md-sys-color-primary)) 16%,
+    transparent
+  );
+  color: var(--bb-tl-family-color, var(--md-sys-color-primary));
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.bb-tl-node--collapsed:hover .bb-tl-node__collapsed-icon {
+  background: color-mix(
+    in srgb,
+    var(--bb-tl-family-color, var(--md-sys-color-primary)) 26%,
+    transparent
+  );
+  transform: scale(1.05);
+}
+
+.bb-tl-node__collapsed-cta {
+  font-size: var(--bb-caption-size);
+  font-weight: 600;
+  color: var(--bb-tl-family-color, var(--md-sys-color-primary));
+}
+
+.bb-tl-node__collapse-btn {
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(
+    in srgb,
+    var(--bb-tl-family-color, var(--md-sys-color-primary)) 12%,
+    transparent
+  );
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.bb-tl-node__collapse-btn:hover {
+  background: color-mix(
+    in srgb,
+    var(--bb-tl-family-color, var(--md-sys-color-primary)) 24%,
+    transparent
+  );
+  color: var(--bb-tl-family-color, var(--md-sys-color-primary));
+}
+
 [data-theme='light'] .bb-tl-node {
   background: var(--bb-sheet-bg, var(--bb-page-card-bg));
   box-shadow: var(--md-sys-elevation-1);
@@ -151,6 +247,30 @@
   border-style: dashed;
 }
 
+.bb-tl-node.has-checkpoint:not(.is-selected):not(.is-current) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--bb-accent-color, var(--md-sys-color-primary)) 45%, transparent),
+    var(--md-sys-elevation-1);
+}
+
+.bb-tl-node__checkpoint-badge {
+  max-width: 132px;
+  flex-shrink: 1;
+}
+
+.bb-tl-node__checkpoint-badge .bb-m3-badge__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bb-tl-preview-footer__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .bb-tl-node__accent {
   position: absolute;
   left: 0;
@@ -161,9 +281,37 @@
   background: var(--bb-tl-family-color, var(--bb-accent-color, var(--md-sys-color-primary)));
 }
 
-/* Node Portrait */
+/* Node Portrait (Circular Stack for file-mode & 2:3 Thumbnail for message-mode) */
 .bb-tl-node__avatar-stack {
   flex-shrink: 0;
+}
+
+.bb-tl-node__portrait {
+  position: relative;
+  width: 84px;
+  height: 126px;
+  flex: 0 0 84px;
+  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  overflow: hidden;
+  background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bb-tl-node__portrait-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  display: block;
+}
+
+.bb-tl-node__portrait-initials {
+  font-family: var(--bb-font-heading);
+  font-size: calc(13px * var(--bb-font-scale, 1));
+  font-weight: 700;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
 }
 
 /* Node Body */
@@ -174,6 +322,29 @@
   flex-direction: column;
   justify-content: center;
   gap: 4px;
+}
+
+.bb-tl-node--message .bb-tl-node__body {
+  justify-content: flex-start;
+  gap: 5px;
+}
+
+.bb-tl-node__snippet {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-word;
+  min-width: 0;
+  font-family: var(--bb-font-body);
+  font-size: var(--bb-body-sm-size, var(--bb-label-size));
+  line-height: 1.38;
+  color: color-mix(
+    in srgb,
+    var(--bb-ink-main, var(--md-sys-color-on-surface)) 86%,
+    var(--bb-ink-muted, var(--md-sys-color-on-surface-variant))
+  );
 }
 
 .bb-tl-node__top-row {
@@ -331,6 +502,46 @@
   top: 6px;
   bottom: 6px;
   right: 3px;
+}
+
+.bb-tl-preview-footer {
+  margin-top: 8px;
+  padding: 6px 8px 6px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: var(--md-sys-shape-corner-xs, 7px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-sheet-bg, var(--bb-page-card-bg));
+  box-shadow: var(--md-sys-elevation-1);
+}
+
+.bb-tl-preview-footer__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bb-tl-preview-footer__status {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: var(--bb-font-mono);
+  font-size: var(--bb-caption-size);
+  font-weight: 600;
+  background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
+  flex-shrink: 0;
+}
+
+.bb-tl-preview-footer__hint {
+  font-size: var(--bb-caption-size);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* --- Bottom Centered M3 Dock (`FloatingPalette` stacked above `Timeline Chat Stepper`) --- */

@@ -14,6 +14,11 @@ import { readMessageRecapConfig } from './recapStore.js';
 import { readSession } from './sessionStore.js';
 import { estimateHistorySliceTokenBreakdown } from '../../src/core/presets/tokenEstimator.js';
 import { buildMacroHistory } from '../../src/core/macros/macroHistory.js';
+import {
+  readSwipeCheckpoint,
+  normalizeCheckpointsIndex,
+  computeActiveHeadPoint,
+} from '../../src/core/chats/chatCheckpoints.js';
 
 export const GROUP_CHATS_DIR = path.join(DEFAULT_USER_DIR, 'group chats');
 
@@ -29,7 +34,7 @@ const parsedChatCache = new Map();
  * Lightweight summary cache for `listCharacterChats` keyed by normalized file path.
  * Value: { schemaVer, mtimeMs, size, summary }
  */
-const CHAT_SUMMARY_CACHE_SCHEMA_VER = 5;
+const CHAT_SUMMARY_CACHE_SCHEMA_VER = 6;
 const chatSummaryCache = new Map();
 
 function normalizeChatCacheKey(filePath) {
@@ -552,6 +557,7 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
   }
 
   const attachments = extractMessageAttachments(rawMsg, activeSwipeInfo);
+  const checkpoint = readSwipeCheckpoint(rawMsg, activeSwipeId);
 
   return {
     index: messageIndex,
@@ -562,6 +568,7 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
     mes: activeText,
     swipe_id: activeSwipeId,
     swipe_count: swipeCount,
+    checkpoint,
     tokens: tokenCount,
     reasoning: String(reasoning || ''),
     reasoningDurationMs:
@@ -797,6 +804,7 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
       let customTitle = '';
       let customTimelineTitle = '';
       let lastMessage = null;
+      let checkpoints = [];
 
       const normalizeParentChatFile = (rawParent) => {
         if (!rawParent || typeof rawParent !== 'string') return null;
@@ -823,6 +831,9 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         if (typeof cached.header?.chat_metadata?.timeline_title === 'string') {
           customTimelineTitle = cached.header.chat_metadata.timeline_title.trim();
         }
+        checkpoints = normalizeCheckpointsIndex(
+          cached.header?.chat_metadata?.nexustavern_checkpoints,
+        );
         const lastMsg = cached.messages[cached.messages.length - 1];
         if (lastMsg) {
           lastMessage = toCompactClientMessage(lastMsg, cached.messages.length - 1);
@@ -870,6 +881,9 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
             if (typeof headerObj?.chat_metadata?.timeline_title === 'string') {
               customTimelineTitle = headerObj.chat_metadata.timeline_title.trim();
             }
+            checkpoints = normalizeCheckpointsIndex(
+              headerObj?.chat_metadata?.nexustavern_checkpoints,
+            );
             const metaPersona = headerObj?.chat_metadata?.persona;
             if (metaPersona) {
               personaAvatarFile = extractPersonaFileFromForceAvatar(metaPersona);
@@ -947,6 +961,17 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         }
       }
 
+      const activeHead = computeActiveHeadPoint(
+        {
+          messageCount,
+          lastMessage,
+          lastPreview,
+          lastSendDate,
+          personaName,
+        },
+        checkpoints,
+      );
+
       const summary = {
         fileName: entry.name,
         chatFolder,
@@ -954,6 +979,8 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         forkMesId,
         customTitle,
         customTimelineTitle,
+        checkpoints,
+        activeHead,
         fileSize: st.size,
         lastModifiedMs: st.mtimeMs,
         lastModifiedIso: new Date(st.mtimeMs).toISOString(),
@@ -1134,12 +1161,17 @@ export function getChatWindow(avatarOrFolder, options = {}) {
     olderHistoryRawTokens = olderBreakdown.rawTokens;
   }
 
+  const checkpoints = normalizeCheckpointsIndex(
+    parsed.header?.chat_metadata?.nexustavern_checkpoints,
+  );
+
   return {
     found: true,
     chatFolder,
     fileName: resolvedFile,
     fileSize: parsed.size,
     chatMetadata: parsed.header?.chat_metadata || {},
+    checkpoints,
     globalMacroVariables: readUserSettings().extension_settings?.variables?.global || {},
     macroHistory: buildMacroHistory(parsed.messages),
     userName: parsed.header?.user_name || 'User',
