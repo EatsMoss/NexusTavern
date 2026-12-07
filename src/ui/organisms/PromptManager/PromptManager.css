@@ -497,7 +497,7 @@
   color: var(--bb-ink-muted);
 }
 
-/* Contextual action columns release title space while tokens and switches stay aligned. */
+/* Reserve existing action columns so opacity transitions never shift row content. */
 .bb-pm-cols {
   --bb-pm-action-size: 28px;
   --bb-pm-copy-width: 0px;
@@ -513,13 +513,11 @@
   --bb-pm-copy-width: 44px;
 }
 
-:is(.bb-pm-row, .bb-pm-group-header):is(:hover, :focus-within)
-  .bb-pm-cols:has(.bb-pm-act-btn:not(.is-danger)) {
+.bb-pm-cols:has(.bb-pm-act-btn:not(.is-danger)) {
   --bb-pm-copy-width: var(--bb-pm-action-size);
 }
 
-:is(.bb-pm-row, .bb-pm-group-header):is(:hover, :focus-within)
-  .bb-pm-cols:has(.bb-pm-act-btn.is-danger) {
+.bb-pm-cols:has(.bb-pm-act-btn.is-danger) {
   --bb-pm-unlink-width: var(--bb-pm-action-size);
 }
 
@@ -630,14 +628,6 @@
 }
 
 @media (hover: none), (pointer: coarse) {
-  .bb-pm-cols:has(.bb-pm-act-btn:not(.is-danger)) {
-    --bb-pm-copy-width: var(--bb-pm-action-size);
-  }
-
-  .bb-pm-cols:has(.bb-pm-act-btn.is-danger) {
-    --bb-pm-unlink-width: var(--bb-pm-action-size);
-  }
-
   .bb-pm-act-btn {
     opacity: 0.9;
     pointer-events: auto;

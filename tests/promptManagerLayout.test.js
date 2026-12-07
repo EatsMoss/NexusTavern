@@ -88,10 +88,19 @@ describe('Prompt Manager compact layout', () => {
     assert.doesNotMatch(child.slice(child.indexOf('<button'), child.indexOf('</button>')), /<Switch/);
   });
 
-  it('reclaims idle action space while keeping keyboard, touch and raw token access', () => {
+  it('reserves existing action columns while keeping keyboard, touch and raw token access', () => {
     assert.match(css, /--bb-pm-copy-width: 0px;/);
     assert.match(css, /--bb-pm-unlink-width: 0px;/);
-    assert.match(css, /:is\(:hover, :focus-within\)/);
+    assert.match(css, /\n\.bb-pm-cols:has\(\.bb-pm-act-btn:not\(\.is-danger\)\)\s*\{\s*--bb-pm-copy-width: var\(--bb-pm-action-size\);/);
+    assert.match(css, /\n\.bb-pm-cols:has\(\.bb-pm-act-btn\.is-danger\)\s*\{\s*--bb-pm-unlink-width: var\(--bb-pm-action-size\);/);
+    for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (/:hover|:focus/.test(rule[1])) {
+        assert.doesNotMatch(rule[2], /--bb-pm-(?:copy|unlink)-width:/);
+      }
+    }
+    assert.match(css, /\.bb-pm-act-btn\s*\{[^}]*opacity: 0;[^}]*pointer-events: none;[^}]*transition: opacity 0\.12s ease/);
+    assert.match(css, /\.bb-pm-row:focus-within \.bb-pm-act-btn/);
+    assert.match(css, /\.bb-pm-group-header:focus-within \.bb-pm-act-btn/);
     assert.match(css, /@media \(hover: none\), \(pointer: coarse\)/);
     assert.match(css, /--bb-pm-action-size: 32px;/);
     assert.match(css, /\.bb-pm-cols:has\(\.bb-pm-tokens-raw\)\s*\{\s*--bb-pm-copy-width: 44px;/);
