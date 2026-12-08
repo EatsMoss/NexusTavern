@@ -163,7 +163,7 @@ export function KebabMenu({
               e.preventDefault();
               e.stopPropagation();
               setOpen(false);
-              item.onClick?.();
+              (item.onClick || item.onSelect)?.();
             }}
           >
             {item.icon && (
