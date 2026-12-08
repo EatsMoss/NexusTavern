@@ -28,7 +28,7 @@
 .bb-journal-book {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
 .bb-journal-hub__top-actions {

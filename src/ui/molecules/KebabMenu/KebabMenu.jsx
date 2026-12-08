@@ -139,7 +139,7 @@ export function KebabMenu({
 
   const renderMenuItems = (inSheet = false) =>
     visibleItems.map((item, idx) =>
-      item.divider ? (
+      item.divider || item.type === 'divider' ? (
         <div
           key={item.id || `div-${idx}`}
           role="separator"

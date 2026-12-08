@@ -314,9 +314,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--bb-space-1, 4px);
   margin: 0;
-  padding: 6px 5px;
+  padding: 4px 5px;
 }
 
 .bb-tree-group__drop-indicator {

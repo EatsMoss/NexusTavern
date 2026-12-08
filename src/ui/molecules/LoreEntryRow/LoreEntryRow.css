@@ -5,10 +5,10 @@
 .bb-lore-row {
   display: flex;
   align-items: center;
-  gap: var(--bb-space-2, 8px);
-  min-height: 56px;
-  padding: 8px 10px;
-  border-radius: var(--bb-control-radius, 8px);
+  gap: var(--bb-space-1, 4px);
+  min-height: var(--bb-list-row-height, 42px);
+  padding: 4px 12px 4px 7px;
+  border-radius: var(--bb-list-card-radius, 6px);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   color: var(--md-sys-color-on-surface);
