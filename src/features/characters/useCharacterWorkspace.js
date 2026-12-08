@@ -48,6 +48,7 @@ import { usePinnedLayout, isCardInPinnedEntries } from './usePinnedLayout.js';
 import { filterCards, filterPinnedEntries, sortCards } from './tagFilters.js';
 import { MultiSelectPopoverContent } from './MultiSelectPopoverContent.jsx';
 import { buildCardExportKebabItems } from './cardKebabActions.js';
+import { mergeCardLoreBindings } from '@core/cards/cardLoreBindings.js';
 
 export { isDemoCardId };
 
@@ -835,6 +836,16 @@ export function useCharacterWorkspace({
     }
   }, [activeCardFull?.avatar, commitLoadedActiveCard, loadCardsAndPersonas]);
 
+  const applySavedLoreBindings = useCallback((savedCard) => {
+    if (!savedCard || selectedCardIdRef.current !== savedCard.avatar) return;
+    setActiveCardFull((prev) => mergeCardLoreBindings(prev, savedCard));
+    if (cleanCardObjRef.current?.avatar === savedCard.avatar) {
+      const clean = mergeCardLoreBindings(cleanCardObjRef.current, savedCard);
+      cleanCardObjRef.current = clean;
+      setCleanCardSnapshot(serializeCardEditableSnapshot(clean));
+    }
+  }, []);
+
   const handleChangePrimaryWorld = useCallback(
     async (worldName) => {
       if (!activeCardFull?.avatar) return;
@@ -844,7 +855,7 @@ export function useCharacterWorkspace({
           primaryWorld: worldName || '',
         });
         if (updated) {
-          commitLoadedActiveCard(updated);
+          applySavedLoreBindings(updated);
         }
         setCardSaveStatus(
           worldName ? `Primary world set to "${worldName}"` : 'Cleared primary world',
@@ -856,7 +867,7 @@ export function useCharacterWorkspace({
         setBusyLinksAction(false);
       }
     },
-    [activeCardFull?.avatar, commitLoadedActiveCard],
+    [activeCardFull?.avatar, applySavedLoreBindings],
   );
 
   const handleUpdateAuxWorlds = useCallback(
@@ -868,13 +879,7 @@ export function useCharacterWorkspace({
           extraBooks: nextBooks,
         });
         if (updated) {
-          setActiveCardFull(updated);
-          if (cleanCardObjRef.current?.avatar === activeCardFull.avatar) {
-            cleanCardObjRef.current = {
-              ...cleanCardObjRef.current,
-              auxWorlds: updated.auxWorlds,
-            };
-          }
+          applySavedLoreBindings(updated);
         }
       } catch (err) {
         setCardSaveStatus(`Aux lore error: ${err.message}`);
@@ -882,25 +887,28 @@ export function useCharacterWorkspace({
         setBusyLinksAction(false);
       }
     },
-    [activeCardFull?.avatar],
+    [activeCardFull?.avatar, applySavedLoreBindings],
   );
 
-  const handleToggleWorldOnActiveCard = useCallback(
-    async (worldName, nextBound) => {
-      if (!activeCardFull?.avatar) return false;
+  const handleToggleWorldOnCharacter = useCallback(
+    async (avatar, worldName, nextBound) => {
+      if (!avatar) return false;
       const cleanWorld = String(worldName || '').trim();
       if (!cleanWorld) return false;
       const targetLower = cleanWorld.toLowerCase();
 
-      const curPrimary = String(activeCardFull.extensions?.world || '').trim();
-      const curAux = Array.isArray(activeCardFull.auxWorlds) ? activeCardFull.auxWorlds : [];
-      const isPrimaryMatch = curPrimary.toLowerCase() === targetLower;
-      const isAuxMatch = curAux.some((x) => String(x || '').trim().toLowerCase() === targetLower);
-      const currentlyBound = isPrimaryMatch || isAuxMatch;
-      const desired = typeof nextBound === 'boolean' ? nextBound : !currentlyBound;
-
       setBusyLinksAction(true);
       try {
+        const targetCard = activeCardFull?.avatar === avatar
+          ? activeCardFull : await fetchCharacterCard(avatar);
+        if (!targetCard) return false;
+        const curPrimary = String(targetCard.extensions?.world || '').trim();
+        const curAux = Array.isArray(targetCard.auxWorlds) ? targetCard.auxWorlds : [];
+        const isPrimaryMatch = curPrimary.toLowerCase() === targetLower;
+        const isAuxMatch = curAux.some((x) => String(x || '').trim().toLowerCase() === targetLower);
+        const currentlyBound = isPrimaryMatch || isAuxMatch;
+        const desired = typeof nextBound === 'boolean' ? nextBound : !currentlyBound;
+
         let payload;
         if (desired) {
           const nextAux = isAuxMatch ? curAux : [...curAux, cleanWorld];
@@ -914,16 +922,9 @@ export function useCharacterWorkspace({
             ...(isPrimaryMatch ? { primaryWorld: '' } : {}),
           };
         }
-        const updated = await updateCharacterLoreBindings(activeCardFull.avatar, payload);
-        if (updated) {
-          setActiveCardFull(updated);
-          if (cleanCardObjRef.current?.avatar === activeCardFull.avatar) {
-            cleanCardObjRef.current = {
-              ...cleanCardObjRef.current,
-              extensions: updated.extensions,
-              auxWorlds: updated.auxWorlds,
-            };
-          }
+        const updated = await updateCharacterLoreBindings(avatar, payload);
+        if (updated && activeCardFull?.avatar === avatar) {
+          applySavedLoreBindings(updated);
         }
         return true;
       } catch (err) {
@@ -933,7 +934,13 @@ export function useCharacterWorkspace({
         setBusyLinksAction(false);
       }
     },
-    [activeCardFull],
+    [activeCardFull, applySavedLoreBindings],
+  );
+
+  const handleToggleWorldOnActiveCard = useCallback(
+    (worldName, nextBound) =>
+      handleToggleWorldOnCharacter(activeCardFull?.avatar, worldName, nextBound),
+    [activeCardFull?.avatar, handleToggleWorldOnCharacter],
   );
 
   const handleImportEmbeddedLoreOnActiveCard = useCallback(async () => {
@@ -943,7 +950,7 @@ export function useCharacterWorkspace({
       const res = await importEmbeddedCardLore(activeCardFull.avatar);
       if (Array.isArray(res?.worlds)) setWorlds(res.worlds);
       if (res?.card) {
-        commitLoadedActiveCard(res.card);
+        applySavedLoreBindings(res.card);
       }
       setCardSaveStatus(`Extracted "${res?.worldName}" (${res?.entriesCount} entries)`);
       setTimeout(() => setCardSaveStatus(''), 2500);
@@ -954,7 +961,7 @@ export function useCharacterWorkspace({
     } finally {
       setBusyLinksAction(false);
     }
-  }, [activeCardFull?.avatar, commitLoadedActiveCard]);
+  }, [activeCardFull?.avatar, applySavedLoreBindings]);
 
   const handleSelectCard = useCallback(
     (id) => {
@@ -2636,6 +2643,7 @@ export function useCharacterWorkspace({
     handleChangePrimaryWorld,
     handleUpdateAuxWorlds,
     handleToggleWorldOnActiveCard,
+    handleToggleWorldOnCharacter,
     handleImportEmbeddedLoreOnActiveCard,
     handleOpenCreateCharacterModal,
     handleOpenCreateGroupModal,

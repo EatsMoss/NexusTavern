@@ -773,6 +773,7 @@ export function AppShell({
   mobileNavBridgeRef.current.navigateTab = mobileNav.navigateMobileTab;
 
   const characterSheetSharedProps = buildCharacterSheetSharedProps({
+    onRefreshWorlds: worldsWs.refreshWorlds,
     isOverlayDrawer,
     isCompact: isCompactLayout,
     onNavigateMobileTab: mobileNav.navigateMobileTab,

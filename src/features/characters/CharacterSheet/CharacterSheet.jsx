@@ -3,7 +3,6 @@ import {
   Badge,
   BookmarkRibbons,
   EmptyState,
-  Icon,
   MarkdownEditor,
   ProgressIndicator,
   ScrollIndicator,
@@ -59,7 +58,6 @@ export function CharacterSheet({
   compactMode = false,
   saving = false,
   busyPortrait = false,
-  statusMsg = '',
   onChangeCardField,
   onPersistCardPatch,
   onSaveCard,
@@ -210,13 +208,6 @@ export function CharacterSheet({
           onUploadPortraits={onUploadGalleryPortraits}
           onDeletePortrait={onDeleteGalleryPortrait}
         />
-
-        {statusMsg && !isDirty && (
-          <div className="bb-cs-status-pill" role="status">
-            <Icon name="check" size={12} />
-            <span>{statusMsg}</span>
-          </div>
-        )}
 
         <BookmarkRibbons
           variant="secondary"

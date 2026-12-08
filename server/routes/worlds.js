@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { exportAllWorldBooksZip } from '../services/worldExport.js';
-import { getFullCharacterCard, readUserSettings } from '../services/cardStore.js';
-import { resolveChatFilePath, readParsedJsonlChat } from '../services/chatStore.js';
+import { readUserSettings } from '../services/cardStore.js';
 import {
   listWorldsDetailed,
   getWorldBookByName,
@@ -19,10 +18,8 @@ import {
   mutateLibraryFolderInWorlds,
   applyWorldLibraryReorderUpdates,
 } from '../services/worldMutations.js';
-import { collectActiveWorldBooksForContext } from '../services/worldInfoScanner.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
 import { normalizeWorldScanSettings } from '../../src/core/worlds/worldInfoModel.js';
-import { runWorldInfoEngine } from '../../src/core/worlds/worldInfoEngine.js';
 
 export const worldsRouter = Router();
 
@@ -125,87 +122,6 @@ worldsRouter.post('/reorder-library', async (req, res) => {
     const result = await applyWorldLibraryReorderUpdates(updates);
     const worlds = listWorldsDetailed();
     res.json({ ok: true, ...result, worlds });
-  } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
-  }
-});
-
-worldsRouter.post('/scan-preview', (req, res) => {
-  try {
-    const {
-      worldName = '',
-      customText = '',
-      characterAvatar = '',
-      chatFileName = '',
-      personaLorebook = '',
-      useActiveContext = true,
-    } = req.body || {};
-
-    const settings = readUserSettings();
-    const card = characterAvatar ? getFullCharacterCard(characterAvatar) : null;
-    let chatMetadata = {};
-    let chatMessages = [];
-
-    if (characterAvatar && chatFileName) {
-      try {
-        const { filePath } = resolveChatFilePath(characterAvatar, chatFileName, false);
-        const parsed = readParsedJsonlChat(filePath);
-        if (parsed) {
-          chatMetadata = parsed.header?.chat_metadata || {};
-          chatMessages = (parsed.messages || [])
-            .filter((m) => m && !m.is_system)
-            .map((m) => ({
-              speakerName: m.name || '',
-              text: String(m.mes || ''),
-            }));
-        }
-      } catch {
-        // ignore missing chat during preview
-      }
-    }
-
-    let books = [];
-    const scanSettings = normalizeWorldScanSettings(settings);
-    if (worldName && !useActiveContext) {
-      const single = getWorldBookByName(worldName);
-      books = [{ name: single.name, source: 'selected', entries: single.entries }];
-    } else {
-      const active = collectActiveWorldBooksForContext({
-        card,
-        settings,
-        chatMetadata,
-        personaLorebook,
-      });
-      books = active.books;
-      if (
-        worldName &&
-        !books.some((b) => b.name.toLowerCase() === String(worldName).trim().toLowerCase())
-      ) {
-        const single = getWorldBookByName(worldName);
-        books.unshift({ name: single.name, source: 'selected', entries: single.entries });
-      }
-    }
-
-    const messagesToScan = String(customText || '').trim()
-      ? [...chatMessages, { speakerName: '', text: String(customText) }]
-      : chatMessages;
-
-    const result = runWorldInfoEngine({
-      books,
-      scanSettings,
-      messages: messagesToScan,
-      extraContext: {
-        charName: card?.name || '',
-        cardAvatar: card?.avatar || '',
-        cardTags: Array.isArray(card?.tags) ? card.tags : [],
-        charDescription: card?.description || '',
-        scenario: card?.scenario || '',
-        creatorNotes: card?.creator_notes || '',
-      },
-      ignoreProbability: true,
-    });
-
-    res.json({ ok: true, ...result });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }

@@ -27,6 +27,7 @@ export function useSortableTreeDrag({
   slotAttribute = 'data-sortable-tree-slot',
   handleSelector = '[data-bb-drag-handle]',
   ignoreSelector = 'button, input, label, [data-no-drag]',
+  measureSlots = null,
 }) {
   const cleanupRef = useRef(null);
   const onMoveRef = useRef(onMove);
@@ -63,6 +64,7 @@ export function useSortableTreeDrag({
       dragMode !== 'threshold' ? installTouchDragGuard(() => started) : () => {};
 
     const captureAllMetrics = () => {
+      if (measureSlots) return measureSlots();
       const m = new Map();
       if (rootListRef.current) {
         m.set('root', measureContainerSlots(rootListRef.current, 'root', slotAttribute));
@@ -76,6 +78,7 @@ export function useSortableTreeDrag({
     };
 
     const resolveHover = (clientX, clientY) => {
+      if (measureSlots) metricsMap = captureAllMetrics();
       let targetMetrics = metricsMap.get('root') || null;
 
       for (const [gId, m] of metricsMap.entries()) {

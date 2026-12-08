@@ -1,0 +1,140 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+describe('lorebook page layout', () => {
+  const page = read('src/features/worlds/JournalBookView.jsx');
+
+  it('keeps the book header, global switch and character bindings above the full-width search', () => {
+    const fixedStart = page.indexOf('className="bb-journal-book__fixed-header"');
+    const toolbarStart = page.indexOf('className="bb-journal-book__toolbar"');
+    const fixed = page.slice(fixedStart, toolbarStart);
+    assert.match(fixed, /<PanelScreenHeader/);
+    assert.match(fixed, /icon="plus"/);
+    assert.match(fixed, /<KebabMenu/);
+    assert.match(fixed, /title="Enable Globally"/);
+    assert.equal((page.match(/title="Enable this lorebook globally across all chats"/g) || []).length, 1);
+    assert.match(fixed, /globally across all chats/);
+    assert.match(fixed, /checked=\{isGlobal\}/);
+    assert.match(fixed, /<CharacterBindingBar/);
+    assert.equal((fixed.match(/<Divider fullBleed \/>/g) || []).length, 3);
+    assert.doesNotMatch(fixed, /<SearchInput/);
+    const css = read('src/features/worlds/JournalTomePanel.css');
+    assert.match(css, /\.bb-journal-book__fixed-header\s*\{[^}]*flex-shrink: 0;/);
+    assert.doesNotMatch(css, /\.bb-journal-book__fixed-header\s*\{[^}]*background:/);
+    assert.match(page, /<SettingsGroup>\s*<CharacterBindingBar/);
+    assert.match(page, /<CharacterBindingBar\s+entityName=\{[^\n]+\}\s+description=""\s+showAvatarStack/);
+    assert.match(page, /<OverlayScrollArea\s+className="bb-journal-book__entries-scroll-wrap"/);
+    assert.match(css, /\.bb-journal-book__search\s*\{\s*width: 100%;/);
+  });
+
+  it('shows bound avatars immediately before the link action in prompts and lorebooks without header descriptions', () => {
+    const binding = read('src/ui/molecules/CharacterBindingBar/CharacterBindingBar.jsx');
+    const presets = read('src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx');
+    assert.match(presets, /<CharacterBindingBar\s+entityName=\{currentSelectedName\}\s+description=""\s+showAvatarStack/);
+    assert.match(binding, /showAvatarStack = false/);
+    assert.match(binding, /showAvatarStack && linkedCharacters.length > 0/);
+    assert.match(binding, /<AvatarStack\s+size=\{24\}\s+maxVisible=\{3\}/);
+    assert.match(binding, /avatarUrl: character.thumbnailUrl \|\| character.avatarUrl \|\| null/);
+    const actions = binding.slice(binding.indexOf('actions={'));
+    assert.ok(actions.indexOf('<AvatarStack') < actions.indexOf('icon="link"'));
+    assert.match(actions, /<\/AvatarStack>|\/>\s*\)}\s*\{hasRealActive &&/);
+  });
+
+  it('opens the existing floating selection menu with its current public props', () => {
+    assert.match(page, /<MultiSelectBar\s+open=\{multiSelect\}/);
+    assert.match(page, /totalSelectable=\{filteredEntries.length\}/);
+    assert.match(page, /onClose=\{\(\) => \{\s+setMultiSelect\(false\);/);
+    assert.doesNotMatch(page, /totalCount=|onExit=/);
+    const barStart = page.indexOf('<MultiSelectBar');
+    assert.ok(page.indexOf('</OverlayScrollArea>') < barStart);
+    const binding = read('src/ui/molecules/CharacterBindingBar/CharacterBindingBar.jsx');
+    assert.match(binding, /description=\{description\}/);
+    assert.doesNotMatch(binding, /description=\{subtitleText\}/);
+  });
+
+  it('reuses secondary library tabs and places selection next to the entries counter', () => {
+    assert.match(page, /id: 'constant', label: 'Permanent'/);
+    assert.match(page, /<BookmarkRibbons\s+tabs=\{ENTRY_FILTERS\}\s+variant="secondary"\s+ariaLabel="Lorebook entry filters"/);
+    const tabs = page.slice(page.indexOf('<BookmarkRibbons'), page.indexOf('/>', page.indexOf('<BookmarkRibbons')));
+    assert.doesNotMatch(tabs, /scrollable/);
+    assert.doesNotMatch(page, /FilterChipStrip/);
+    assert.match(page, /Lorebook Entries\s+<Badge size="sm" mono>/);
+    assert.match(page, /<IconToggleButton\s+variant="ghost"\s+icon="selectAll"/);
+    assert.match(page, /onToggle=\{\(next\) => \{\s+setMultiSelect\(next\);\s+setSelectedUids\(\[\]\);/);
+  });
+
+  it('moves section and folder creation out of the kebab and immediately before multi-select', () => {
+    const header = page.slice(page.indexOf('<PanelScreenHeader'), page.indexOf('className="bb-journal-book__toolbar"'));
+    assert.doesNotMatch(header, /id: 'new-section'|id: 'new-entry-folder'/);
+    const actions = page.slice(page.indexOf('className="bb-journal-book__entries-actions"'), page.indexOf('<OverlayScrollArea'));
+    assert.equal((actions.match(/<IconToggleButton/g) || []).length, 3);
+    assert.ok(actions.indexOf('icon="bookmark"') < actions.indexOf('icon="folderPlus"'));
+    assert.ok(actions.indexOf('icon="folderPlus"') < actions.indexOf('icon="selectAll"'));
+    assert.match(actions, /label="New section"\s+tooltip="New section"\s+onToggle=\{\(\) => onOpenCreateSection\?\.\(\)\}/);
+    assert.match(actions, /label="New entry folder"\s+tooltip="New entry folder"\s+onToggle=\{\(\) => onOpenCreateFolder\?\.\(\)\}/);
+  });
+
+  it('keeps open-book dividers within an edge-to-edge viewport instead of clipping a shifted viewport', () => {
+    const css = read('src/features/worlds/JournalTomePanel.css');
+    assert.match(css, /\.bb-app-shell \.bb-journal-tome__scroll\.is-scroll-disabled\s*\{\s*width: 100%;\s*margin-inline: 0;/);
+    assert.match(css, /\.bb-app-shell--compact \.bb-mobile-pane:has\(\.bb-journal-book\)\s*\{\s*padding-inline: 0;/);
+    assert.equal((page.match(/<Divider fullBleed \/>/g) || []).length, 4);
+    assert.doesNotMatch(page, /<Divider \/>/);
+  });
+
+  it('extends the open book through desktop page gutters and removes borders duplicating explicit dividers', () => {
+    const css = read('src/features/worlds/JournalTomePanel.css');
+    assert.match(css, /\.bb-tome__body:has\(\.bb-journal-book\)\s*\{\s*--bb-divider-inset: 12px;\s*width: calc\(100% \+ 2 \* var\(--bb-divider-inset\)\);\s*margin-inline: calc\(-1 \* var\(--bb-divider-inset\)\);\s*padding-inline: 0;/);
+    assert.match(css, /\.bb-journal-book__fixed-header > \.bb-settings-card,\s*\.bb-journal-book__fixed-header \.bb-char-bind-bar,\s*\.bb-journal-book__toolbar > \.bb-m3-tabs\s*\{\s*border-bottom: none;/);
+    const header = page.slice(page.indexOf('<PanelScreenHeader'), page.indexOf('<Divider fullBleed'));
+    assert.doesNotMatch(header, /\sfullBleed/);
+  });
+
+  it('removes the extra inner side padding only from the lorebook enable row', () => {
+    assert.match(page, /title="Enable Globally"\s+className="bb-journal-book__enable-row"/);
+    const css = read('src/features/worlds/JournalTomePanel.css');
+    assert.match(css, /\.bb-journal-book__enable-row > \.bb-settings-card__row\s*\{\s*padding-inline: 0;/);
+  });
+
+  it('scrolls only entries while search, filters and the entries heading remain outside the viewport', () => {
+    const scrollStart = page.indexOf('<OverlayScrollArea');
+    const scrollEnd = page.indexOf('</OverlayScrollArea>', scrollStart);
+    const scrollContent = page.slice(scrollStart, scrollEnd);
+    assert.match(scrollContent, /<JournalEntryTree/);
+    assert.doesNotMatch(scrollContent, /<SearchInput|<BookmarkRibbons|<CharacterBindingBar|<PanelScreenHeader|Lorebook Entries|Enable Globally|<IconToggleButton/);
+    assert.ok(page.indexOf('className="bb-journal-book__entries-header"') < scrollStart);
+    assert.ok(page.indexOf('<SearchInput') < scrollStart);
+    assert.ok(page.indexOf('<BookmarkRibbons') < scrollStart);
+    const css = read('src/features/worlds/JournalTomePanel.css');
+    assert.match(css, /\.bb-journal-book__toolbar\s*\{[^}]*flex-shrink: 0;/);
+  });
+
+  it('connects the reusable binding picker to arbitrary character bindings', () => {
+    const panel = read('src/features/worlds/JournalTomePanel.jsx');
+    const shell = read('src/app/AppShell/JournalTomeContent.jsx');
+    const workspace = read('src/features/characters/useCharacterWorkspace.js');
+    assert.match(panel, /availableCharacters=\{cards\}/);
+    assert.match(panel, /onToggleBindCharacter\?\.\(avatar, selectedBookName, true\)/);
+    assert.match(panel, /onToggleBindCharacter\?\.\(avatar, selectedBookName, false\)/);
+    assert.match(shell, /handleToggleWorldOnCharacter\(avatar, worldName, nextBound\)/);
+    assert.match(workspace, /await fetchCharacterCard\(avatar\)/);
+    assert.match(workspace, /await updateCharacterLoreBindings\(avatar, payload\)/);
+    assert.match(workspace, /updated && activeCardFull\?\.avatar === avatar/);
+  });
+
+  it('removes the tester and its unused preview plumbing without removing the generation scanner', () => {
+    for (const path of [
+      'src/features/worlds/JournalBookView.jsx',
+      'src/features/worlds/JournalTomePanel.jsx',
+      'src/features/worlds/useWorldsWorkspace.js',
+      'src/core/worlds/worldsApi.js',
+      'server/routes/worlds.js',
+    ]) {
+      assert.doesNotMatch(read(path), /LiveScanTester|liveScanResult|scanningPreview|scan-preview|testWorldScanOnServer/);
+    }
+    assert.match(read('server/services/worldInfoScanner.js'), /runWorldInfoEngine/);
+  });
+});

@@ -1,0 +1,18 @@
+.bb-virtual-tree {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bb-space-2, 8px);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.bb-virtual-tree__item,
+.bb-virtual-tree__spacer {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.bb-virtual-tree__item {
+  contain: layout style;
+}

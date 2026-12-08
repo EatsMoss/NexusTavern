@@ -510,6 +510,10 @@ export function LinksBindingsTab({
           <Dropdown
             options={worldDropdownOptions}
             value={primaryWorld}
+            disabled={busyAction}
+            triggerAction={primaryWorld ? <Button variant="b2" size="sm" icon="unlink"
+              title="Unlink primary lorebook" disabled={busyAction}
+              onClick={() => onChangePrimaryWorld?.('')} /> : null}
             onChange={(val) => onChangePrimaryWorld?.(val)}
             allowStars={false}
             placeholder="— None —"
@@ -537,7 +541,7 @@ export function LinksBindingsTab({
                   icon="bookAtlas"
                   label={wName}
                   removeTitle={`Unlink auxiliary world "${wName}"`}
-                  onRemove={() => onRemoveAuxWorld?.(wName)}
+                  onRemove={busyAction ? undefined : () => onRemoveAuxWorld?.(wName)}
                 />
               ))}
             </div>
@@ -546,6 +550,7 @@ export function LinksBindingsTab({
             <Dropdown
               options={auxCandidateOptions}
               value=""
+              disabled={busyAction}
               onChange={(val) => {
                 if (val) onAddAuxWorld?.(val);
               }}
@@ -572,6 +577,10 @@ export function LinksBindingsTab({
             <Dropdown
               options={worldDropdownOptions}
               value={activeChatWorld || ''}
+              disabled={busyAction}
+              triggerAction={activeChatWorld ? <Button variant="b2" size="sm" icon="unlink"
+                title="Unlink chat lorebook" disabled={busyAction}
+                onClick={() => onChangeChatWorld?.('')} /> : null}
               onChange={(val) => onChangeChatWorld?.(val)}
               allowStars={false}
               placeholder="— None —"

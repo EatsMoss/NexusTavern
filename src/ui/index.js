@@ -137,6 +137,7 @@ export {
   shouldCommitDraftOnComma,
 } from './molecules/KeywordChipInput/keywordChipMath.js';
 export { LoreEntryRow } from './molecules/LoreEntryRow/LoreEntryRow.jsx';
+export { VirtualTree } from './molecules/VirtualTree/VirtualTree.jsx';
 export { resolveLoreEntryDisplayTitle } from './molecules/LoreEntryRow/loreEntryRowMath.js';
 export {
   LorebookRow,

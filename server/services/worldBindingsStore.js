@@ -69,6 +69,8 @@ export async function updateCharacterAuxWorlds(avatarFilename, extraBooks = []) 
         .filter(Boolean),
     ),
   );
+  const card = loadCharacterCardByFilename(safeAvatar);
+  if (!card) throw new Error(`Character card not found: ${safeAvatar}`);
 
   return withUserSettingsLock(async () => {
     const settings = readUserSettings();
@@ -81,7 +83,7 @@ export async function updateCharacterAuxWorlds(avatarFilename, extraBooks = []) 
 
     const stem = safeAvatar.replace(/\.(png|json)$/i, '');
     settings.world_info.charLore = settings.world_info.charLore.filter(
-      (item) => item && item.name !== safeAvatar && item.name !== stem,
+      (item) => item && item.name !== safeAvatar && item.name !== stem && item.name !== card.name,
     );
 
     if (cleanBooks.length > 0) {

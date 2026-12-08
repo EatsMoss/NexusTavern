@@ -1,30 +1,36 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback, useRef, useLayoutEffect } from 'react';
 import {
-  AvatarStack,
+  Badge,
+  BookmarkRibbons,
   Button,
+  CharacterBindingBar,
+  Divider,
   Dropdown,
   EmptyState,
-  FilterChipStrip,
   IconToggleButton,
   KebabMenu,
   LorebookCoverPlaceholder,
   Modal,
   MultiSelectBar,
+  OverlayScrollArea,
   PanelScreenHeader,
   ProgressIndicator,
   SafeImage,
   SearchInput,
+  SettingsCard,
+  SettingsGroup,
   Switch,
   Tooltip,
+  TokenCountChip,
 } from '@ui/index.js';
-import { LiveScanTesterCard } from './LiveScanTesterCard.jsx';
-import { buildWorldEntryHierarchy } from '@core/worlds/worldBookOrganization.js';
+import { buildWorldEntryHierarchy, filterWorldEntryHierarchy } from '@core/worlds/worldBookOrganization.js';
 import { JournalEntryTree } from './JournalEntryTree.jsx';
+import { estimateLoreTokens } from '@core/worlds/worldInfoModel.js';
 
 const ENTRY_FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'active', label: 'Active' },
-  { id: 'constant', label: 'Always Active' },
+  { id: 'constant', label: 'Permanent' },
   { id: 'keyword', label: 'Keywords' },
   { id: 'depth', label: '@Depth' },
   { id: 'disabled', label: 'Disabled' },
@@ -34,23 +40,24 @@ const EMPTY_ARRAY = Object.freeze([]);
 
 export function JournalBookView({
   bookDoc,
+  revealGroup = null,
   worlds = [],
   linkedCharacters = [],
+  availableCharacters = [],
   activeCharacter = null,
   bindingBusy = false,
   loading = false,
   isGlobal = false,
-  hasActiveChat = false,
   editingEntryUid = null,
-  liveScanResult = null,
-  scanningPreview = false,
   onBack,
-  onToggleBindActiveCharacter,
+  onBindCharacter,
+  onUnbindCharacter,
+  onSelectCharacter,
   onToggleGlobal,
   onStartNewEntry,
   onSelectEntry,
   onToggleEntryEnabled,
-  onReorderEntries,
+  onMoveTreeNode,
   onDuplicateEntry,
   onDeleteEntries,
   onBulkSetEntriesEnabled,
@@ -62,8 +69,6 @@ export function JournalBookView({
   onTriggerSetCover,
   onRemoveCover,
   onOpenMoveBookFolder,
-  onRunLiveScan,
-  onClearLiveScan,
   onOpenCreateSection,
   onOpenRenameSection,
   onDeleteSection,
@@ -75,34 +80,19 @@ export function JournalBookView({
 }) {
   const [query, setQuery] = useState('');
   const [filterId, setFilterId] = useState('all');
-  const [testerOpen, setTesterOpen] = useState(false);
   const [multiSelect, setMultiSelect] = useState(false);
   const [selectedUids, setSelectedUids] = useState([]);
-  const [draggingEntryUid, setDraggingEntryUid] = useState(null);
   const [transferModal, setTransferModal] = useState(null);
-
-  const handleEntryDragStart = (uid) => {
-    setDraggingEntryUid(Number(uid));
-  };
-
-  const handleEntryDragEnd = () => {
-    setDraggingEntryUid(null);
-  };
-
-  const handleEntryDragOver = (e) => {
-    e.preventDefault();
-  };
-
-  const handleEntryDrop = (targetUid) => {
-    if (draggingEntryUid === null || draggingEntryUid === Number(targetUid)) return;
-    const fromIdx = entries.findIndex((entry) => Number(entry.uid) === draggingEntryUid);
-    const toIdx = entries.findIndex((entry) => Number(entry.uid) === Number(targetUid));
-    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
-    onReorderEntries?.(fromIdx, toIdx, entries);
-    setDraggingEntryUid(null);
-  };
+  const entriesScrollRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!revealGroup) return;
+    setQuery('');
+    setFilterId('all');
+  }, [revealGroup]);
 
   const entries = Array.isArray(bookDoc?.entries) ? bookDoc.entries : EMPTY_ARRAY;
+  const enabledTokens = useMemo(() => entries.reduce((sum, entry) =>
+    sum + (entry.disable ? 0 : estimateLoreTokens(entry.content)), 0), [entries]);
   const otherWorlds = useMemo(
     () => worlds.filter((w) => w.name !== bookDoc?.name),
     [worlds, bookDoc?.name],
@@ -112,21 +102,6 @@ export function JournalBookView({
     () => buildWorldEntryHierarchy(entries, bookDoc?.organization || {}),
     [entries, bookDoc?.organization],
   );
-
-  const matchByUid = useMemo(() => {
-    const map = new Map();
-    if (!liveScanResult?.activated || !bookDoc?.name) return map;
-    const bLower = bookDoc.name.toLowerCase();
-    for (const hit of liveScanResult.activated) {
-      if (String(hit.bookName || '').toLowerCase() === bLower) {
-        map.set(Number(hit.entry?.uid ?? hit.uid), {
-          matchedKey: hit.matchedKey || '',
-          recursionStep: hit.recursionStep || 0,
-        });
-      }
-    }
-    return map;
-  }, [liveScanResult, bookDoc?.name]);
 
   const qLower = query.trim().toLowerCase();
   const isFiltered = Boolean(qLower || filterId !== 'all');
@@ -149,39 +124,27 @@ export function JournalBookView({
     });
   }, [entries, filterId, qLower]);
 
-  const handleToggleSelectUid = (uid, nextChecked) => {
+  const visibleHierarchy = useMemo(
+    () => isFiltered
+      ? filterWorldEntryHierarchy(hierarchy, new Set(filteredEntries.map((entry) => Number(entry.uid))))
+      : hierarchy,
+    [hierarchy, filteredEntries, isFiltered],
+  );
+
+  const handleToggleSelectUid = useCallback((uid, nextChecked) => {
     setSelectedUids((prev) => {
       const num = Number(uid);
       if (nextChecked) return prev.includes(num) ? prev : [...prev, num];
       return prev.filter((x) => x !== num);
     });
-  };
+  }, []);
 
   const coverImage = bookDoc?.organization?.coverImage || '';
-  const libraryFolder = bookDoc?.organization?.libraryFolder || '';
-  const headerSubtitle = [
-    libraryFolder ? `Folder: ${libraryFolder}` : '',
-    `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  const activeAvatar = activeCharacter?.avatar || activeCharacter?.id || '';
-  const hasRealActive = Boolean(activeAvatar);
-  const isLinkedToActive = Boolean(
-    hasRealActive &&
-      linkedCharacters.some((ch) => (ch.avatar || ch.id) === activeAvatar),
-  );
-  const activeName = activeCharacter?.name || 'Current Character';
-  const bindTooltip = isLinkedToActive
-    ? `Bound to ${activeName} — click to unbind`
-    : `Bind "${bookDoc?.name || 'lorebook'}" to ${activeName}`;
-
   return (
     <div className="bb-journal-book">
+      <div className="bb-journal-book__fixed-header">
       <PanelScreenHeader
         title={bookDoc?.name || 'Lorebook'}
-        subtitle={headerSubtitle}
         backLabel="Back to Journal"
         onBack={onBack}
         leadingVisual={
@@ -203,50 +166,20 @@ export function JournalBookView({
         }
         actions={
           <div className="bb-journal-book__head-actions">
-            {linkedCharacters.length > 0 && (
-              <AvatarStack
-                size={20}
-                maxVisible={3}
-                overlap={0.35}
-                items={linkedCharacters.map((ch) => ({
-                  id: ch.avatar || ch.id,
-                  name: ch.name || ch.avatar,
-                  initials: ch.initials,
-                  avatarUrl: ch.thumbnailUrl || ch.avatarUrl || null,
-                  title: `Bound to ${ch.name || ch.avatar}`,
-                }))}
-              />
-            )}
-            {hasRealActive && typeof onToggleBindActiveCharacter === 'function' && (
-              <Tooltip content={bindTooltip}>
-                <Button
-                  variant="b2"
-                  size="sm"
-                  icon="link"
-                  active={isLinkedToActive}
-                  disabled={bindingBusy}
-                  aria-pressed={isLinkedToActive}
-                  aria-label={bindTooltip}
-                  onClick={() =>
-                    onToggleBindActiveCharacter(bookDoc?.name, !isLinkedToActive)
-                  }
-                />
-              </Tooltip>
-            )}
-            <Switch
-              bare
+            <Button
+              variant="b1"
+              emphasis="filled"
               size="sm"
-              title="Enable this lorebook globally across all chats"
-              checked={isGlobal}
-              onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
-            />
+              pill
+              icon="plus"
+              onClick={() => onStartNewEntry?.()}
+            >
+              Entry
+            </Button>
             <KebabMenu
               size="sm"
               title={bookDoc?.name || 'Lorebook actions'}
               items={[
-                { id: 'new-section', label: 'New Section...', icon: 'bookmark', onSelect: onOpenCreateSection },
-                { id: 'new-entry-folder', label: 'New Entry Folder...', icon: 'folder',
-                  onSelect: () => onOpenCreateFolder?.() },
                 {
                   id: 'cover',
                   label: coverImage ? 'Change Cover Image...' : 'Set Cover Image...',
@@ -265,7 +198,7 @@ export function JournalBookView({
                   : []),
                 {
                   id: 'move-folder',
-                  label: libraryFolder ? `Folder (${libraryFolder})...` : 'Move to Folder...',
+                  label: 'Move to folder...',
                   icon: 'folder',
                   onSelect: onOpenMoveBookFolder,
                 },
@@ -286,80 +219,153 @@ export function JournalBookView({
           </div>
         }
       />
-
-      <div className="bb-journal-book__enable-row">
-        <div className="bb-journal-book__enable-copy">
-          <span className="bb-journal-book__enable-title">Enable lorebook</span>
-          <span className="bb-journal-book__enable-desc">Apply world info entries globally across all chat sessions</span>
-        </div>
-        <Switch
-          bare
-          size="sm"
-          title="Enable this lorebook globally across all chats"
-          checked={isGlobal}
-          onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
-        />
+      <Divider fullBleed />
+      <SettingsCard
+        title="Enable Globally"
+        className="bb-journal-book__enable-row"
+        description="Activate this lorebook globally across all chats."
+        control={
+          <Switch
+            bare
+            title="Enable this lorebook globally across all chats"
+            checked={isGlobal}
+            onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
+          />
+        }
+      />
+      <Divider fullBleed />
+      <SettingsGroup>
+      <CharacterBindingBar
+        entityName={bookDoc?.name || 'Lorebook'}
+        description=""
+        showAvatarStack
+        linkedCharacters={linkedCharacters}
+        availableCharacters={availableCharacters}
+        activeCharacter={activeCharacter}
+        disabled={bindingBusy}
+        onBindCharacter={onBindCharacter}
+        onUnbindCharacter={onUnbindCharacter}
+        onSelectCharacter={onSelectCharacter}
+      />
+      </SettingsGroup>
+      <Divider fullBleed />
       </div>
 
       <div className="bb-journal-book__toolbar">
-        <div className="bb-journal-book__search-row">
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder="Search titles, keys, or lore text..."
-            className="bb-journal-book__search"
-          />
-          <IconToggleButton
-            icon="bolt"
-            size="md"
-            active={testerOpen || Boolean(liveScanResult)}
-            title="Toggle Live Scan Tester"
-            onClick={() => setTesterOpen((v) => !v)}
-          />
-          <IconToggleButton
-            icon="checklist"
-            size="md"
-            active={multiSelect}
-            title="Multi-select entries"
-            onClick={() => {
-              setMultiSelect((v) => !v);
-              setSelectedUids([]);
-            }}
-          />
-          <Button
-            variant="b1"
-            emphasis="filled"
-            size="md"
-            pill
-            icon="plus"
-            onClick={() => onStartNewEntry?.()}
-          >
-            Entry
-          </Button>
-        </div>
-
-        <FilterChipStrip
-          items={ENTRY_FILTERS}
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Search titles, keys, or lore text..."
+          className="bb-journal-book__search"
+        />
+        <BookmarkRibbons
+          tabs={ENTRY_FILTERS}
+          variant="secondary"
+          ariaLabel="Lorebook entry filters"
           activeId={filterId}
           onChange={setFilterId}
         />
-
-        {(testerOpen || liveScanResult) && (
-          <LiveScanTesterCard
-            bookName={bookDoc?.name || ''}
-            hasActiveChat={hasActiveChat}
-            liveScanResult={liveScanResult}
-            scanning={scanningPreview}
-            onRunScan={onRunLiveScan}
-            onClearScan={onClearLiveScan}
-          />
-        )}
+        <Divider fullBleed />
+        <div className="bb-journal-book__entries-header">
+          <h2 className="bb-journal-book__entries-title">
+            Lorebook Entries
+            <Badge size="sm" mono>
+              {isFiltered ? `${filteredEntries.length} / ${entries.length}` : entries.length}
+            </Badge>
+            <TokenCountChip tokens={enabledTokens} variant="tonal" />
+          </h2>
+          <div className="bb-journal-book__entries-actions">
+            <IconToggleButton
+              variant="ghost"
+              icon="bookmark"
+              size="sm"
+              label="New section"
+              tooltip="New section"
+              onToggle={() => onOpenCreateSection?.()}
+            />
+            <IconToggleButton
+              variant="ghost"
+              icon="folderPlus"
+              size="sm"
+              label="New entry folder"
+              tooltip="New entry folder"
+              onToggle={() => onOpenCreateFolder?.()}
+            />
+            <IconToggleButton
+              variant="ghost"
+              icon="selectAll"
+              size="sm"
+              active={multiSelect}
+              label={multiSelect ? 'Exit multi-select' : 'Select multiple'}
+              tooltip={multiSelect ? 'Exit multi-select mode' : 'Select multiple entries'}
+              onToggle={(next) => {
+                setMultiSelect(next);
+                setSelectedUids([]);
+              }}
+            />
+          </div>
+        </div>
       </div>
+
+      <OverlayScrollArea
+        className="bb-journal-book__entries-scroll-wrap"
+        viewportClassName="bb-journal-book__entries-scroll"
+        watchValue={`${query}:${filterId}:${entries.length}`}
+        ref={entriesScrollRef}
+      >
+      {loading ? (
+        <ProgressIndicator variant="linear" size="sm" ariaLabel="Loading entries" />
+      ) : filteredEntries.length === 0 && (isFiltered ||
+        (hierarchy.sections.length === 0 && hierarchy.rootFolders.length === 0)) ? (
+        <EmptyState
+          icon="bookAtlas"
+          title={entries.length === 0 ? 'Empty Lorebook' : 'No Matching Entries'}
+          description={entries.length === 0
+            ? 'Create your first entry to inject world facts, locations, or character memories.'
+            : 'Try clearing the search query or switching the filter tab above.'}
+          action={entries.length === 0 ? (
+            <Button variant="b1" emphasis="filled" size="sm" pill icon="plus"
+              onClick={() => onStartNewEntry?.()}>
+              Create First Entry
+            </Button>
+          ) : null}
+        />
+      ) : (
+        <JournalEntryTree
+          hierarchy={visibleHierarchy}
+          revealRequest={revealGroup}
+          scrollRef={entriesScrollRef}
+          resetKey={`${bookDoc?.name}:${query}:${filterId}`}
+          treeOrder={bookDoc?.organization?.treeOrder}
+          onMoveTreeNode={onMoveTreeNode}
+          loading={loading}
+          editingEntryUid={editingEntryUid}
+          multiSelect={multiSelect}
+          selectedUids={selectedUids}
+          otherWorlds={otherWorlds}
+          isFiltered={isFiltered}
+          onSelectEntry={onSelectEntry}
+          onToggleEntryEnabled={onToggleEntryEnabled}
+          onToggleSelectUid={handleToggleSelectUid}
+          onDuplicateEntry={onDuplicateEntry}
+          onDeleteEntries={onDeleteEntries}
+          onOpenRenameSection={onOpenRenameSection}
+          onOpenCreateFolder={onOpenCreateFolder}
+          onDeleteSection={onDeleteSection}
+          onOpenRenameFolder={onOpenRenameFolder}
+          onDeleteFolder={onDeleteFolder}
+          onToggleGroupCollapsed={onToggleGroupCollapsed}
+          onToggleGroupEnabled={onToggleGroupEnabled}
+          onSetTransferModal={setTransferModal}
+        />
+      )}
+      </OverlayScrollArea>
 
       {multiSelect && (
         <MultiSelectBar
+          open={multiSelect}
           count={selectedUids.length}
-          totalCount={filteredEntries.length}
+          totalSelectable={filteredEntries.length}
           allSelected={
             filteredEntries.length > 0 && selectedUids.length >= filteredEntries.length
           }
@@ -371,7 +377,7 @@ export function JournalBookView({
             )
           }
           onClear={() => setSelectedUids([])}
-          onExit={() => {
+          onClose={() => {
             setMultiSelect(false);
             setSelectedUids([]);
           }}
@@ -421,62 +427,6 @@ export function JournalBookView({
         />
       )}
 
-      {loading ? (
-        <ProgressIndicator variant="linear" size="sm" ariaLabel="Loading entries" />
-      ) : filteredEntries.length === 0 && (isFiltered ||
-        (hierarchy.sections.length === 0 && hierarchy.rootFolders.length === 0)) ? (
-        <EmptyState
-          icon="bookAtlas"
-          title={entries.length === 0 ? 'Empty Lorebook' : 'No Matching Entries'}
-          description={
-            entries.length === 0
-              ? 'Create your first entry to inject world facts, locations, or character memories.'
-              : 'Try clearing the search query or switching the filter chip above.'
-          }
-          action={
-            entries.length === 0 ? (
-              <Button
-                variant="b1"
-                emphasis="filled"
-                size="sm"
-                pill
-                icon="plus"
-                onClick={() => onStartNewEntry?.()}
-              >
-                Create First Entry
-              </Button>
-            ) : null
-          }
-        />
-      ) : (
-        <JournalEntryTree
-          hierarchy={hierarchy}
-          matchByUid={matchByUid}
-          editingEntryUid={editingEntryUid}
-          multiSelect={multiSelect}
-          selectedUids={selectedUids}
-          otherWorlds={otherWorlds}
-          isFiltered={isFiltered}
-          filteredEntries={filteredEntries}
-          onSelectEntry={onSelectEntry}
-          onToggleEntryEnabled={onToggleEntryEnabled}
-          onToggleSelectUid={handleToggleSelectUid}
-          onDuplicateEntry={onDuplicateEntry}
-          onDeleteEntries={onDeleteEntries}
-          onOpenRenameSection={onOpenRenameSection}
-          onOpenCreateFolder={onOpenCreateFolder}
-          onDeleteSection={onDeleteSection}
-          onOpenRenameFolder={onOpenRenameFolder}
-          onDeleteFolder={onDeleteFolder}
-          onToggleGroupCollapsed={onToggleGroupCollapsed}
-          onToggleGroupEnabled={onToggleGroupEnabled}
-          onSetTransferModal={setTransferModal}
-          onEntryDragStart={handleEntryDragStart}
-          onEntryDragEnd={handleEntryDragEnd}
-          onEntryDragOver={handleEntryDragOver}
-          onEntryDrop={handleEntryDrop}
-        />
-      )}
       <Modal
         open={Boolean(transferModal)}
         onClose={() => setTransferModal(null)}

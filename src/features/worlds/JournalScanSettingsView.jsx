@@ -122,8 +122,8 @@ export function JournalScanSettingsView({
           icon="sliders"
           title="Group Scoring"
           description="Score entries as groups rather than individually"
-          checked={Boolean(cfg.groupScoring)}
-          onToggle={(val) => onPatchScanSettings?.({ groupScoring: val })}
+          checked={Boolean(cfg.useGroupScoring)}
+          onToggle={(val) => onPatchScanSettings?.({ useGroupScoring: val })}
         />
 
         <SettingsSubRow

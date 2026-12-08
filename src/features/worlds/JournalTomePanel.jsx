@@ -34,6 +34,8 @@ export function JournalTomePanel({
   activePersonaLorebook = '',
   busyCharacterAction = false,
   onToggleBindActiveCharacter,
+  onToggleBindCharacter,
+  onSelectCharacter,
   onOpenBeforeEditor,
 }) {
   const fileInputRef = useRef(null);
@@ -46,6 +48,8 @@ export function JournalTomePanel({
   const [moveFolderModal, setMoveFolderModal] = useState(null);
   const [organizationModal, setOrganizationModal] = useState(null);
   const [savingOrganization, setSavingOrganization] = useState(false);
+  const [revealGroup, setRevealGroup] = useState(null);
+  const [revealLibraryFolder, setRevealLibraryFolder] = useState(null);
 
   const { requestCropFile, cropModalProps } = useImageCropQueue({
     defaultTitle: 'Crop Lorebook Cover (1:1)',
@@ -58,8 +62,6 @@ export function JournalTomePanel({
     activeBookDoc,
     loadingBook,
     editingLoreTarget,
-    liveScanResult,
-    scanningPreview,
     draftLibraryFolders,
     libraryFolderOrders,
     openBook,
@@ -83,13 +85,11 @@ export function JournalTomePanel({
     openEntryEditor,
     handleStartNewEntry,
     handleToggleEntryEnabled,
-    handleReorderEntries,
+    handleMoveTreeNode,
     handleDuplicateEntry,
     handleDeleteEntries,
     handleBulkSetEntriesEnabled,
     handleTransferEntries,
-    handleRunLiveScan,
-    setLiveScanResult,
   } = worldsWs;
 
   const handleOrganizationAction = (action) => {
@@ -138,7 +138,15 @@ export function JournalTomePanel({
         type: organizationModal.id ? 'rename' : 'create',
         title: organizationModal.draft,
       });
-      if (saved) setOrganizationModal(null);
+      if (saved) {
+        if (!organizationModal.id) {
+          const key = organizationModal.kind === 'section' ? 'sections' : 'folders';
+          const previousIds = new Set((activeBookDoc.organization?.[key] || []).map((group) => group.id));
+          const created = saved.organization?.[key]?.find((group) => !previousIds.has(group.id));
+          if (created) setRevealGroup({ bookName: saved.name, key: `${organizationModal.kind}:${created.id}` });
+        }
+        setOrganizationModal(null);
+      }
     } finally {
       setSavingOrganization(false);
     }
@@ -344,7 +352,10 @@ export function JournalTomePanel({
     const clean = String(folderModal.draft || '').trim();
     if (!clean) return;
     if (folderModal.mode === 'create') {
-      handleCreateLibraryFolder(clean);
+      if (handleCreateLibraryFolder(clean)) {
+        setBookQuery('');
+        setRevealLibraryFolder({ id: clean.slice(0, 120).toLowerCase() });
+      }
     } else if (folderModal.targetName) {
       await handleRenameLibraryFolder(folderModal.targetName, clean);
     }
@@ -417,42 +428,45 @@ export function JournalTomePanel({
 
       <OverlayScrollArea
         className="bb-journal-tome__scroll-wrap"
+        disabled={Boolean(selectedBookName)}
         viewportClassName="bb-journal-tome__scroll"
         watchValue={`${currentViewKey}:${worlds.length}:${activeBookDoc?.entries?.length || 0}`}
       >
         <ViewTransitionStage
           viewKey={currentViewKey}
           depth={currentDepth}
+          fill={Boolean(selectedBookName)}
           className="bb-journal-tome__stage"
         >
           {selectedBookName ? (
             <JournalBookView
+              revealGroup={revealGroup?.bookName === selectedBookName ? revealGroup : null}
               bookDoc={activeBookDoc || { name: selectedBookName, entries: [] }}
               worlds={worlds}
               linkedCharacters={
                 linkedCharactersByWorld.get(selectedBookName.toLowerCase()) || EMPTY_ARRAY
               }
               activeCharacter={hasActiveCharacter ? activeCharacter : null}
+              availableCharacters={cards}
               bindingBusy={busyCharacterAction}
               loading={loadingBook}
               isGlobal={Boolean((scanSettings?.globalSelect || []).includes(selectedBookName))}
-              hasActiveChat={Boolean(hasActiveCharacter)}
               editingEntryUid={
                 editingLoreTarget?.bookName === selectedBookName
                   ? editingLoreTarget.entry?.uid
                   : null
               }
-              liveScanResult={liveScanResult}
-              scanningPreview={scanningPreview}
               onBack={() => openBook('')}
-              onToggleBindActiveCharacter={onToggleBindActiveCharacter}
+              onBindCharacter={(avatar) => onToggleBindCharacter?.(avatar, selectedBookName, true)}
+              onUnbindCharacter={(avatar) => onToggleBindCharacter?.(avatar, selectedBookName, false)}
+              onSelectCharacter={onSelectCharacter}
               onToggleGlobal={handleToggleGlobalWorld}
               onStartNewEntry={() => handleStartNewEntry(onOpenBeforeEditor)}
               onSelectEntry={(entry) =>
                 openEntryEditor(selectedBookName, entry, false, onOpenBeforeEditor)
               }
               onToggleEntryEnabled={handleToggleEntryEnabled}
-              onReorderEntries={handleReorderEntries}
+              onMoveTreeNode={handleMoveTreeNode}
               onDuplicateEntry={handleDuplicateEntry}
               onDeleteEntries={handleDeleteEntries}
               onOpenCreateSection={handleOpenCreateSection}
@@ -476,15 +490,6 @@ export function JournalTomePanel({
               onTriggerSetCover={() => triggerPickCoverForBook(selectedBookName)}
               onRemoveCover={() => handleSetBookCoverImage(selectedBookName, '')}
               onOpenMoveBookFolder={() => openMoveBookFolderDialog(selectedBookName)}
-              onRunLiveScan={(opts) =>
-                handleRunLiveScan({
-                  ...opts,
-                  characterAvatar: activeCardFull?.avatar || '',
-                  chatFileName: activeChatFile || '',
-                  personaLorebook: activePersonaLorebook || '',
-                })
-              }
-              onClearLiveScan={() => setLiveScanResult(null)}
             />
           ) : subScreen === 'settings' ? (
             <JournalScanSettingsView
@@ -494,6 +499,7 @@ export function JournalTomePanel({
             />
           ) : (
             <JournalHubView
+              revealLibraryFolder={revealLibraryFolder}
               worlds={worlds}
               filteredWorlds={filteredWorlds}
               draftLibraryFolders={draftLibraryFolders}

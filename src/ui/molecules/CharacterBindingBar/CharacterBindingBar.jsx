@@ -5,6 +5,7 @@ import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Dropdown } from '../Dropdown/Dropdown.jsx';
+import { AvatarStack } from '../AvatarStack/AvatarStack.jsx';
 import { SettingsExpander } from '../SettingsCard/SettingsCard.jsx';
 import './CharacterBindingBar.css';
 
@@ -123,6 +124,8 @@ export function CharacterLinkActionButton({
  */
 export function CharacterBindingBar({
   entityName = '',
+  description = 'Auto-load preset when a bound character opens',
+  showAvatarStack = false,
   linkedCharacters = [],
   availableCharacters = [],
   activeCharacter = null,
@@ -166,15 +169,10 @@ export function CharacterBindingBar({
         activeCharacterBoundOther ? ` (replaces "${activeCharacterBoundOther}")` : ''
       }`;
 
-  const subtitleText =
-    linkedCharacters.length > 0
-      ? `${linkedCharacters.length} bound ${linkedCharacters.length === 1 ? 'character' : 'characters'}`
-      : 'Auto-load preset when a bound character opens';
-
   return (
     <SettingsExpander
       title="Bound Characters"
-      description={subtitleText}
+      description={description}
       defaultOpen={defaultOpen}
       forceOpen={!collapsible}
       paddedContent
@@ -201,6 +199,19 @@ export function CharacterBindingBar({
             >
               Clear
             </Button>
+          )}
+          {showAvatarStack && linkedCharacters.length > 0 && (
+            <AvatarStack
+              size={24}
+              maxVisible={3}
+              items={linkedCharacters.map((character) => ({
+                id: character.avatar || character.id,
+                name: character.name || character.avatar || character.id,
+                initials: character.initials,
+                avatarUrl: character.thumbnailUrl || character.avatarUrl || null,
+                title: `Bound to ${character.name || character.avatar || character.id}`,
+              }))}
+            />
           )}
           {hasRealActive && (
             <Tooltip content={quickBindTooltip}>

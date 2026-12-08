@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MacroAutocompleteShowcase } from './MacroAutocompleteShowcase.jsx';
+import { VirtualTreeShowcase } from './VirtualTreeShowcase.jsx';
 import {
   DEFAULT_BACKDROP_GRADIENT,
   buildBackdropGradientCss,
@@ -1608,6 +1609,8 @@ export function AtomsMoleculesShowcase() {
           <CharacterBindingBar
             defaultOpen
             entityName="NexusTavern Prose v3"
+            description=""
+            showAvatarStack
             linkedCharacters={demoBindCharacters.filter((s) =>
               demoBoundAvatars.includes(s.avatar),
             )}
@@ -2732,6 +2735,8 @@ export function AtomsMoleculesShowcase() {
             values={demoLoreKeywords}
             onChange={setDemoLoreKeywords}
           />
+
+          <VirtualTreeShowcase />
 
           <SortableStack
             items={demoLoreEntries}

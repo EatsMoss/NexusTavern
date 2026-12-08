@@ -499,6 +499,8 @@ export function PresetVaultInspector({
           <SettingsGroup title="Scope & Samplers" icon="sliders">
             <CharacterBindingBar
               entityName={currentSelectedName}
+              description=""
+              showAvatarStack
               linkedCharacters={boundCharactersByPreset.get(currentSelectedName) || []}
               availableCharacters={enrichedAvailableCharacters}
               activeCharacter={effectiveActiveCharacter}

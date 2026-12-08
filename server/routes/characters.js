@@ -548,14 +548,8 @@ charactersRouter.put('/:avatar/lore-bindings', async (req, res) => {
       if (!existing) {
         return res.status(404).json({ ok: false, error: 'Character card not found' });
       }
-      const nextExtensions = { ...(existing.extensions || {}) };
       const cleanPrimary = String(primaryWorld || '').trim();
-      if (cleanPrimary) {
-        nextExtensions.world = cleanPrimary;
-      } else {
-        delete nextExtensions.world;
-      }
-      card = await saveCharacterCard(req.params.avatar, { extensions: nextExtensions });
+      card = await saveCharacterCard(req.params.avatar, { extensions: { world: cleanPrimary } });
     } else {
       card = getFullCharacterCard(req.params.avatar);
     }

@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo, useCallback, useRef } from 'react';
+﻿import React, { useState, useMemo, useCallback, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Button,
@@ -40,6 +40,7 @@ const BOOK_DRAG_HEIGHT_PX = 58;
 
 export function JournalHubView({
   worlds = [],
+  revealLibraryFolder = null,
   filteredWorlds = [],
   draftLibraryFolders = [],
   libraryFolderOrders = null,
@@ -92,6 +93,20 @@ export function JournalHubView({
     [filteredWorlds, draftLibraryFolders, libraryFolderOrders, isSearching],
   );
   groupedRef.current = grouped;
+  const revealedFolderRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!revealLibraryFolder || revealedFolderRef.current === revealLibraryFolder || isSearching) return;
+    const header = folderHeaderRefs.current.get(revealLibraryFolder.id);
+    if (!header) return;
+    revealedFolderRef.current = revealLibraryFolder;
+    setCollapsedListFolders((prev) => {
+      if (!prev.has(revealLibraryFolder.id)) return prev;
+      const next = new Set(prev);
+      next.delete(revealLibraryFolder.id);
+      return next;
+    });
+    header.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  }, [revealLibraryFolder, grouped, isSearching]);
 
   const buildBookKebabItems = useCallback(
     (w) => [

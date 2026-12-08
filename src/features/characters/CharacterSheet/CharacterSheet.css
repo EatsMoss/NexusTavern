@@ -544,19 +544,6 @@
   background: var(--md-sys-color-surface-container-high);
 }
 
-.bb-cs-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  padding: 3px 10px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface-variant);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
 /* 3. SCROLLABLE BODY & FULL-HEIGHT DESCRIPTION / NOTES TABS */
 .bb-cs-body-wrap {
   position: relative;

@@ -14,6 +14,7 @@ export function buildCharacterSheetSharedProps({
   personasWs,
   presets,
   chat,
+  onRefreshWorlds = null,
   customization = null,
   activeSheetTab,
   setActiveSheetTab,
@@ -50,7 +51,6 @@ export function buildCharacterSheetSharedProps({
     onChangeTab: setActiveSheetTab,
     saving: characterWs.cardSaving,
     busyPortrait: characterWs.busyPortrait,
-    statusMsg: characterWs.cardSaveStatus,
     onChangeCardField: (patch) =>
       characterWs.setActiveCardFull((prev) => (prev ? { ...prev, ...patch } : prev)),
     onPersistCardPatch: characterWs.handlePersistCardPatch,
@@ -188,20 +188,30 @@ export function buildCharacterSheetSharedProps({
         setLeftOpen(true);
         setLeftTab('aiconfig');
       },
-      onChangePrimaryWorld: characterWs.handleChangePrimaryWorld,
-      onAddAuxWorld: (wName) => {
+      onChangePrimaryWorld: async (worldName) => {
+        await characterWs.handleChangePrimaryWorld(worldName);
+        await onRefreshWorlds?.();
+      },
+      onAddAuxWorld: async (wName) => {
         const cur = Array.isArray(activeCardFull?.auxWorlds)
           ? activeCardFull.auxWorlds
           : [];
-        if (!cur.includes(wName)) characterWs.handleUpdateAuxWorlds([...cur, wName]);
+        if (!cur.includes(wName)) {
+          await characterWs.handleUpdateAuxWorlds([...cur, wName]);
+          await onRefreshWorlds?.();
+        }
       },
-      onRemoveAuxWorld: (wName) => {
+      onRemoveAuxWorld: async (wName) => {
         const cur = Array.isArray(activeCardFull?.auxWorlds)
           ? activeCardFull.auxWorlds
           : [];
-        characterWs.handleUpdateAuxWorlds(cur.filter((x) => x !== wName));
+        await characterWs.handleUpdateAuxWorlds(cur.filter((x) => x !== wName));
+        await onRefreshWorlds?.();
       },
-      onImportEmbeddedLore: characterWs.handleImportEmbeddedLoreOnActiveCard,
+      onImportEmbeddedLore: async () => {
+        const result = await characterWs.handleImportEmbeddedLoreOnActiveCard();
+        if (result) await onRefreshWorlds?.();
+      },
       onChangeChatWorld: chat.handleChangeActiveChatWorld,
       onUpdateCharacterMeta: characterWs.handleUpdateActiveCharacterMeta,
     },

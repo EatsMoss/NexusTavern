@@ -14,7 +14,6 @@ import {
   importWorldBooks,
   updateWorldScanSettings,
   transferEntriesBetweenWorlds,
-  testWorldScanOnServer,
 } from '@core/worlds/worldsApi.js';
 import { DEFAULT_WORLD_SCAN_SETTINGS } from '@core/worlds/worldInfoModel.js';
 import {
@@ -23,7 +22,7 @@ import {
   serializeWorldBookDocument,
 } from '@core/worlds/worldInfoSerializer.js';
 import { buildLibraryLayoutUpdates } from '@core/worlds/worldBookOrganization.js';
-import { reorderWorldEntries } from '@core/worlds/worldEntryOrder.js';
+import { moveWorldTreeNode } from '@core/worlds/worldEntryTree.js';
 import { downloadJsonFile, sanitizeDownloadFilename } from '@core/utils/downloadJson.js';
 
 const DRAFT_LIB_FOLDERS_STORAGE_KEY = 'nexustavern_world_draft_folders_v1';
@@ -93,8 +92,6 @@ export function useWorldsWorkspace({
   const [editingLoreTarget, setEditingLoreTarget] = useState(null);
   const loreEditorSheetRef = useRef(null);
 
-  const [liveScanResult, setLiveScanResult] = useState(null);
-  const [scanningPreview, setScanningPreview] = useState(false);
   const [draftLibraryFolders, setDraftLibraryFolders] = useState(readStoredDraftFolders);
   const [libraryFolderOrders, setLibraryFolderOrders] = useState(readStoredFolderOrders);
 
@@ -166,12 +163,10 @@ export function useWorldsWorkspace({
       if (!clean) {
         setSelectedBookName('');
         setActiveBookDoc(null);
-        setLiveScanResult(null);
         return;
       }
       setSelectedBookName(clean);
       setLoadingBook(true);
-      setLiveScanResult(null);
       try {
         const res = await fetchWorldBook(clean);
         if (res?.book) setActiveBookDoc(res.book);
@@ -647,18 +642,15 @@ export function useWorldsWorkspace({
     [activeBookDoc, persistBookEntries],
   );
 
-  const handleReorderEntries = useCallback(
-    async (fromIdx, toIdx, visibleList) => {
-      if (!activeBookDoc || fromIdx === toIdx) return;
-      const updated = reorderWorldEntries(
-        activeBookDoc.entries, fromIdx, toIdx,
-        Array.isArray(visibleList) ? visibleList : activeBookDoc.entries,
-      );
-      if (updated === activeBookDoc.entries) return;
-      setActiveBookDoc((prev) => (prev ? { ...prev, entries: updated } : prev));
-      await persistBookEntries(activeBookDoc.name, updated, activeBookDoc.rawBookExtra);
+  const handleMoveTreeNode = useCallback(
+    async (sourceScopeId, sourceIndex, targetScopeId, targetIndex) => {
+      if (!activeBookDoc || loadingBook) return;
+      const organization = moveWorldTreeNode(activeBookDoc.entries, activeBookDoc.organization,
+        sourceScopeId, sourceIndex, targetScopeId, targetIndex);
+      if (!organization) return;
+      await handlePatchBookOrganization(activeBookDoc.name, organization);
     },
-    [activeBookDoc, persistBookEntries],
+    [activeBookDoc, loadingBook, handlePatchBookOrganization],
   );
 
   const handleDuplicateEntry = useCallback(
@@ -739,36 +731,6 @@ export function useWorldsWorkspace({
     [activeBookDoc, syncList, pushToast],
   );
 
-  const handleRunLiveScan = useCallback(
-    async ({
-      customText = '',
-      characterAvatar = '',
-      chatFileName = '',
-      personaLorebook = '',
-      useActiveContext = true,
-    } = {}) => {
-      setScanningPreview(true);
-      try {
-        const res = await testWorldScanOnServer({
-          worldName: selectedBookName || '',
-          customText,
-          characterAvatar,
-          chatFileName,
-          personaLorebook,
-          useActiveContext,
-        });
-        setLiveScanResult(res);
-        return res;
-      } catch (err) {
-        pushToast?.({ message: err?.message || 'Scan test failed', tone: 'error' });
-        return null;
-      } finally {
-        setScanningPreview(false);
-      }
-    },
-    [selectedBookName, pushToast],
-  );
-
   return {
     worlds,
     scanSettings,
@@ -779,9 +741,6 @@ export function useWorldsWorkspace({
     editingLoreTarget,
     setEditingLoreTarget,
     loreEditorSheetRef,
-    liveScanResult,
-    setLiveScanResult,
-    scanningPreview,
     draftLibraryFolders,
     libraryFolderOrders,
     refreshWorlds,
@@ -807,12 +766,11 @@ export function useWorldsWorkspace({
     handleStartNewEntry,
     handleSaveEditedLoreEntry,
     handleToggleEntryEnabled,
-    handleReorderEntries,
+    handleMoveTreeNode,
     handleDuplicateEntry,
     handleDeleteEntries,
     handleBulkSetEntriesEnabled,
     handleTransferEntries,
-    handleRunLiveScan,
   };
 }
 

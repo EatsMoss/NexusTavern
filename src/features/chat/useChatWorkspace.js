@@ -752,11 +752,11 @@ export function useChatWorkspace({
     async (worldName) => {
       if (!selectedCardId || !activeChatFile) return;
       const clean = String(worldName || '').trim();
-      setActiveChatWorld(clean);
       try {
         await updateChatMetadata(selectedCardId, activeChatFile, {
           world_info: clean || null,
         });
+        setActiveChatWorld(clean);
         setCardSaveStatus(clean ? `Chat lore set to "${clean}"` : 'Cleared chat lore');
         setTimeout(() => setCardSaveStatus(''), 2000);
       } catch (err) {

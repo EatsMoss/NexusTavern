@@ -39,6 +39,11 @@ export function JournalTomeContent({ characterWs, personasWs, worldsWs, chat, on
               const ok = await characterWs.handleToggleWorldOnActiveCard(worldName, nextBound);
               if (ok) await worldsWs.refreshWorlds();
             }}
+            onToggleBindCharacter={async (avatar, worldName, nextBound) => {
+              const ok = await characterWs.handleToggleWorldOnCharacter(avatar, worldName, nextBound);
+              if (ok) await worldsWs.refreshWorlds();
+            }}
+            onSelectCharacter={characterWs.setSelectedCardId}
             onExtractEmbeddedLore={characterWs.handleImportEmbeddedLoreOnActiveCard}
             onOpenBeforeEditor={onOpenBeforeLoreEditor}
           />

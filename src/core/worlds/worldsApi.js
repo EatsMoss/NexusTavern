@@ -103,10 +103,3 @@ export async function transferEntriesBetweenWorlds({
     body: { sourceWorld, targetWorld, entryUids, mode },
   });
 }
-
-export async function testWorldScanOnServer(payload = {}) {
-  return apiFetchJson('/api/worlds/scan-preview', {
-    method: 'POST',
-    body: payload,
-  });
-}

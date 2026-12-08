@@ -46,6 +46,7 @@ export function LoreEntryRow({
   onDragEnd,
   onDragOver,
   onDrop,
+  onPointerDown,
   isDragging = false,
   className = '',
 }) {
@@ -87,6 +88,7 @@ export function LoreEntryRow({
       onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onDrop={onDrop}
+      onPointerDown={onPointerDown}
     >
       {multiSelect ? (
         <div className="bb-lore-row__select" onClick={(e) => e.stopPropagation()}>
@@ -98,9 +100,9 @@ export function LoreEntryRow({
           />
         </div>
       ) : (
-        draggable && (
-          <Tooltip content="Drag to reorder priority">
-            <span className="bb-lore-row__grip" aria-hidden="true">
+        (draggable || onPointerDown) && (
+          <Tooltip content="Drag to move entry">
+            <span className="bb-lore-row__grip" data-bb-drag-handle="true" aria-hidden="true">
               <Icon name="gripVertical" size={14} />
             </span>
           </Tooltip>
