@@ -238,8 +238,14 @@ export async function saveWorldScanSettingsPatch(patch = {}) {
     }
 
     const cur = normalizeWorldScanSettings(settings);
+    // `retrieval` is a nested block; a partial patch must merge into it instead of
+    // replacing the whole group with the patch keys only.
     const next = normalizeWorldScanSettings({
-      world_info: { ...cur, ...patch },
+      world_info: {
+        ...cur,
+        ...patch,
+        retrieval: { ...cur.retrieval, ...(patch.retrieval || {}) },
+      },
     });
 
     settings.world_info.globalSelect = next.globalSelect;
@@ -255,6 +261,7 @@ export async function saveWorldScanSettingsPatch(patch = {}) {
     settings.world_info_match_whole_words = next.matchWholeWords;
     settings.world_info_use_group_scoring = next.useGroupScoring;
     settings.world_info_overflow_alert = next.overflowAlert;
+    settings.world_info.retrieval = next.retrieval;
 
     await writeUserSettings(settings);
     return next;

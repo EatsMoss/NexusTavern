@@ -59,6 +59,7 @@ export const NEXUSTAVERN_PAIRING_SECRET_FILE = path.join(NEXUSTAVERN_DIR, 'pairi
 export const NEXUSTAVERN_BIN_DIR = path.join(NEXUSTAVERN_DIR, 'bin');
 export const NEXUSTAVERN_THEMES_DIR = path.join(NEXUSTAVERN_DIR, 'themes');
 export const NEXUSTAVERN_FONTS_DIR = path.join(NEXUSTAVERN_DIR, 'fonts');
+export const NEXUSTAVERN_LORE_INDEX_DIR = path.join(NEXUSTAVERN_DIR, 'lore-index');
 export const NEXUSTAVERN_LEGACY_BRANCH_BACKUPS_DIR = path.join(
   NEXUSTAVERN_DIR,
   'legacy-branch-backups',

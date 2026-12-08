@@ -1,0 +1,134 @@
+/**
+ * Retrieval settings contract for Smart Lore Retrieval (`world_info.retrieval`).
+ *
+ * Lives in the same `settings.json` group as the existing SillyTavern `world_info_*`
+ * keys, is read through `normalizeWorldScanSettings` and written through
+ * `saveWorldScanSettingsPatch`, so no new persistence path is introduced.
+ *
+ * Every value is bounded here: a hand-edited `settings.json` must never be able to
+ * produce a zero budget, a negative reserve or an unbounded `topK`.
+ */
+
+export const DEFAULT_LORE_RETRIEVAL_SETTINGS = Object.freeze({
+  enabled: true,
+  chunkTargetTokens: 300,
+  chunkMaxTokens: 600,
+  topK: 12,
+  loreBudgetPercent: 4,
+  loreBudgetCapTokens: 0,
+  constantReservePercent: 15,
+  // Share of an entry's passages that must be relevant before the whole entry is
+  // injected instead of only the matching passages (hybrid granularity).
+  wholeEntryThresholdPercent: 50,
+  legacyConstantUnlimited: false,
+  bm25Weight: 1,
+  routerWeight: 1,
+  embeddingWeight: 1,
+  router: Object.freeze({
+    enabled: false,
+    useMainModel: true,
+    connectionId: '',
+    modelId: '',
+  }),
+  embeddings: Object.freeze({
+    enabled: false,
+    connectionId: '',
+    modelId: 'gemini-embedding-001',
+    dimensions: 768,
+  }),
+});
+
+function toBoundedInt(value, fallback, min, max) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+
+function toBoundedWeight(value, fallback) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) return fallback;
+  return Math.min(10, parsed);
+}
+
+function toBool(value, fallback) {
+  if (typeof value === 'boolean') return value;
+  // Only explicit booleans (or their JSON string form) are accepted; anything else
+  // falls back to the default instead of being coerced by truthiness.
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return fallback;
+}
+
+function toId(value) {
+  return String(value ?? '').trim();
+}
+
+function normalizeRouter(raw, defaults) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    enabled: toBool(src.enabled, defaults.enabled),
+    useMainModel: toBool(src.useMainModel, defaults.useMainModel),
+    connectionId: toId(src.connectionId),
+    modelId: toId(src.modelId),
+  };
+}
+
+function normalizeEmbeddings(raw, defaults) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    enabled: toBool(src.enabled, defaults.enabled),
+    connectionId: toId(src.connectionId),
+    modelId: toId(src.modelId) || defaults.modelId,
+    dimensions: toBoundedInt(src.dimensions, defaults.dimensions, 128, 3072),
+  };
+}
+
+/**
+ * Normalizes raw `world_info.retrieval` settings into the canonical bounded shape.
+ * Distance between `chunkTargetTokens` and `chunkMaxTokens` is repaired the same way
+ * `normalizeChunkerConfig` does it, so the index cache and the retriever agree.
+ */
+export function normalizeLoreRetrievalSettings(raw = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const defaults = DEFAULT_LORE_RETRIEVAL_SETTINGS;
+  const chunkTargetTokens = toBoundedInt(src.chunkTargetTokens, defaults.chunkTargetTokens, 32, 4000);
+  const chunkMaxTokens = Math.max(
+    chunkTargetTokens,
+    toBoundedInt(
+      src.chunkMaxTokens,
+      Math.max(defaults.chunkMaxTokens, chunkTargetTokens),
+      32,
+      8000,
+    ),
+  );
+
+  return {
+    enabled: toBool(src.enabled, defaults.enabled),
+    chunkTargetTokens,
+    chunkMaxTokens,
+    topK: toBoundedInt(src.topK, defaults.topK, 1, 100),
+    loreBudgetPercent: toBoundedInt(src.loreBudgetPercent, defaults.loreBudgetPercent, 1, 100),
+    loreBudgetCapTokens: Math.max(
+      0,
+      toBoundedInt(src.loreBudgetCapTokens, defaults.loreBudgetCapTokens, 0, 2000000),
+    ),
+    constantReservePercent: toBoundedInt(
+      src.constantReservePercent,
+      defaults.constantReservePercent,
+      0,
+      100,
+    ),
+    wholeEntryThresholdPercent: toBoundedInt(
+      src.wholeEntryThresholdPercent,
+      defaults.wholeEntryThresholdPercent,
+      0,
+      100,
+    ),
+    legacyConstantUnlimited: toBool(src.legacyConstantUnlimited, defaults.legacyConstantUnlimited),
+    bm25Weight: toBoundedWeight(src.bm25Weight, defaults.bm25Weight),
+    routerWeight: toBoundedWeight(src.routerWeight, defaults.routerWeight),
+    embeddingWeight: toBoundedWeight(src.embeddingWeight, defaults.embeddingWeight),
+    router: normalizeRouter(src.router, defaults.router),
+    embeddings: normalizeEmbeddings(src.embeddings, defaults.embeddings),
+  };
+}

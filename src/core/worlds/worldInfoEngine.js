@@ -5,6 +5,7 @@ import {
   estimateLoreTokens,
 } from './worldInfoModel.js';
 import { normalizeLoreEntry } from './worldInfoEntryCodec.js';
+import { packLoreBudget } from '../lore/packer.js';
 import {
   matchWorldInfoKey,
   evaluateSecondaryLogic,
@@ -202,29 +203,42 @@ export function runWorldInfoEngine({
   const budgetTokens =
     cfg.budgetCapTokens > 0 ? Math.min(pctBudget, cfg.budgetCapTokens) : pctBudget;
 
-  const finalActivated = [];
-  const skippedByBudget = [];
-  let usedTokens = 0;
-
-  for (const item of ordered) {
-    const tok = estimateLoreTokens(item.entry.content);
-    if (!item.entry.constant && usedTokens + tok > budgetTokens && finalActivated.length > 0) {
-      skippedByBudget.push({ ...item, tokens: tok });
-      continue;
-    }
-    usedTokens += tok;
-    finalActivated.push({
+  // Hard budget: every entry is checked, `constant` included. Constant entries get a
+  // guaranteed reserve slice instead of an unlimited pass, and the rest is ranked by
+  // relevance score (keyword/sticky/recursion hits keep their entry order).
+  const packed = packLoreBudget({
+    items: ordered.map((item) => ({
       ...item,
-      tokens: tok,
+      tokens: estimateLoreTokens(item.entry.content),
+      order: item.entry.order,
+      isConstant: Boolean(item.entry.constant),
+      score: item.retrievalScore ?? 0,
+    })),
+    budgetTokens,
+    constantReservePercent: cfg.retrieval?.constantReservePercent ?? 15,
+    legacyConstantUnlimited: Boolean(cfg.retrieval?.legacyConstantUnlimited),
+  });
+
+  const finalActivated = packed.included
+    .slice()
+    .sort((a, b) => a.entry.order - b.entry.order)
+    .map((item) => ({
+      ...item,
       roleString: WI_ROLE_OPTIONS.find((r) => r.value === item.entry.role)?.role || 'system',
-    });
-  }
+    }));
+  const skippedByBudget = packed.skipped;
+  const usedTokens = packed.usedTokens;
 
   return {
     activated: finalActivated,
     skippedByBudget,
     totalTokens: usedTokens,
     budgetTokens,
+    constantReserveTokens: packed.constantReserveTokens,
+    constantTokens: packed.constantTokens,
+    constantDropped: packed.constantDropped,
+    overflowTokens: packed.overflowTokens,
+    legacyConstantUnlimited: packed.legacyConstantUnlimited,
     recursionStepsRun: step,
     positions: {
       beforeChar: finalActivated.filter((x) => x.entry.position === WI_POSITION.BEFORE_CHAR),

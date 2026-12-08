@@ -6,6 +6,8 @@
  * Shared between client (`src/`) and Node.js server (`server/`).
  */
 
+import { normalizeLoreRetrievalSettings } from '../lore/retrievalSettings.js';
+
 export const WI_SELECTIVE_LOGIC = Object.freeze({
   AND_ANY: 0,
   NOT_ALL: 1,
@@ -76,6 +78,8 @@ function toInt(val, fallback) {
 
 /**
  * Normalizes global `settings.world_info` + top-level SillyTavern `world_info_*` keys.
+ * The Smart Retrieval block lives inside the same `world_info` object, so both the
+ * classic scanner and the retriever read one canonical settings shape.
  */
 export function normalizeWorldScanSettings(settingsObj = {}) {
   const wi = settingsObj?.world_info && typeof settingsObj.world_info === 'object'
@@ -158,5 +162,6 @@ export function normalizeWorldScanSettings(settingsObj = {}) {
         ? Boolean(settingsObj.world_info_use_group_scoring)
         : Boolean(wi.useGroupScoring),
     overflowAlert: Boolean(settingsObj?.world_info_overflow_alert ?? wi.overflowAlert),
+    retrieval: normalizeLoreRetrievalSettings(wi.retrieval),
   };
 }
