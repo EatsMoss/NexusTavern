@@ -1,4 +1,10 @@
 import { apiFetchJson } from '@core/api/apiClient.js';
+import { downloadZipResponse } from '@core/utils/downloadZip.js';
+
+export async function downloadAllWorldBooksZip() {
+  const response = await apiFetchJson('/api/worlds/export-zip', { method: 'POST' });
+  return downloadZipResponse(response, 'lorebooks.zip');
+}
 
 export async function fetchWorldsOverview() {
   return apiFetchJson('/api/worlds');

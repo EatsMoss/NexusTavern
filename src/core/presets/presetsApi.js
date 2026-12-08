@@ -1,4 +1,16 @@
 import { apiFetchJson } from '@core/api/apiClient.js';
+import { downloadZipResponse } from '@core/utils/downloadZip.js';
+
+export async function createEmptyRpPreset(name) {
+  return apiFetchJson('/api/presets/openai/create', { method: 'POST', body: { name } });
+}
+
+export async function downloadCategoryPresetsZip(category = 'openai') {
+  const response = await apiFetchJson(`/api/presets/${encodeURIComponent(category)}/export-zip`, {
+    method: 'POST',
+  });
+  return downloadZipResponse(response, `${category}-presets.zip`);
+}
 
 /**
  * Fetches active preset selections, connection profile settings from `settings.json`,

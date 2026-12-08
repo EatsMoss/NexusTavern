@@ -21,6 +21,8 @@ import {
 } from '@core/presets/presetDraftHelpers.js';
 import {
   fetchPresetsOverview,
+  createEmptyRpPreset,
+  downloadCategoryPresetsZip,
   patchPresetAndConnectionSettings,
   fetchCategoryPresets,
   fetchPresetDetails,
@@ -118,6 +120,7 @@ export function usePresetsWorkspace({
   pushToast,
 }) {
   const promptEditorSheetRef = useRef(null);
+  const [exportingPresets, setExportingPresets] = useState(false);
 
   const [mainApi, setMainApi] = useState('openai');
   const [openaiPresets, setOpenaiPresets] = useState([]);
@@ -509,6 +512,28 @@ export function usePresetsWorkspace({
     },
     [savingPreset, queueSessionPatch, refreshCategoryListState],
   );
+
+  const handleCreateEmptyPreset = useCallback(async (name) => {
+    const response = await createEmptyRpPreset(name);
+    await refreshCategoryListState('openai');
+    setPresetStatusMsg(`Created preset "${response.preset.name}"`);
+    return response.preset;
+  }, [refreshCategoryListState]);
+
+  const handleExportAllPresets = useCallback(async () => {
+    if (exportingPresets) return;
+    setExportingPresets(true);
+    try {
+      const result = await downloadCategoryPresetsZip('openai');
+      setPresetStatusMsg(`Exported ${result.count} preset(s)`);
+      pushToast?.({ message: `Exported ${result.count} preset(s)`, tone: 'success' });
+    } catch (err) {
+      setPresetStatusMsg(`Export failed: ${err.message}`);
+      pushToast?.({ message: `Export failed: ${err.message}`, tone: 'error' });
+    } finally {
+      setExportingPresets(false);
+    }
+  }, [exportingPresets, pushToast]);
 
   const handleSaveAsPreset = useCallback(
     async (category, newName, sourceDoc) => {
@@ -1009,6 +1034,9 @@ export function usePresetsWorkspace({
     handleRevertPreset,
     handleSavePresetDoc,
     handleSaveAsPreset,
+    handleCreateEmptyPreset,
+    handleExportAllPresets,
+    exportingPresets,
     handleRenamePreset,
     handleDuplicatePreset,
     handleDeletePreset,

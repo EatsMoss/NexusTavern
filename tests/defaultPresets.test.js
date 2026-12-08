@@ -5,6 +5,7 @@ import {
   DEFAULT_RP_PRESET_NAME,
   buildBaseAssistantPresetData,
   buildBaseRpPresetData,
+  buildEmptyRpPresetData,
 } from '../server/defaults/defaultPresets.js';
 import { ST_DEFAULT_SYSTEM_PROMPTS } from '../server/services/presetStore.js';
 import {
@@ -26,6 +27,24 @@ function simulateNormalizedOrderedPrompts(presetData) {
     };
   });
 }
+
+test('new RP presets preserve the canonical structure, settings and protected prompts with empty Main and Last', () => {
+  const original = buildBaseRpPresetData();
+  const empty = buildEmptyRpPresetData();
+  const expected = structuredClone(original);
+  for (const prompt of expected.prompts) {
+    if (prompt.identifier === 'main' || prompt.identifier === 'jailbreak') prompt.content = '';
+  }
+  assert.deepEqual(empty, expected);
+  assert.notEqual(original.prompts.find((prompt) => prompt.identifier === 'main').content, '');
+  const ordered = simulateNormalizedOrderedPrompts(empty);
+  for (const id of UNDELETABLE_SYSTEM_PROMPT_IDS) {
+    assert.ok(ordered.some((prompt) => prompt.identifier === id));
+  }
+  const tree = buildPromptTree(ordered);
+  assert.deepEqual(tree.map((node) => node.xmlTag || node.id),
+    ['unused', 'chat_guidelines', 'scenario', 'chatHistory', 'post_history']);
+});
 
 test('defaultPresets — NexusTavern Base Assistant & NexusTavern - Base RP', async (t) => {
   await t.test('names match exact canonical strings', () => {

@@ -1,4 +1,5 @@
 import { apiFetchJson, getAuthorizedAssetUrl } from '@core/api/apiClient.js';
+import { downloadZipResponse } from '@core/utils/downloadZip.js';
 
 export function isDemoCardId(id) {
   return /^(?:c\d+|c_\d+)$/.test(String(id || ''));
@@ -970,27 +971,7 @@ export async function downloadCharacterCardsZip(avatars = [], format = 'png') {
     method: 'POST',
     body: { avatars, format },
   });
-  if (!res?.zipBase64) {
-    throw new Error('Failed to build ZIP archive');
-  }
-
-  const binString = window.atob(res.zipBase64);
-  const bytes = new Uint8Array(binString.length);
-  for (let i = 0; i < binString.length; i += 1) {
-    bytes[i] = binString.charCodeAt(i);
-  }
-
-  const blob = new Blob([bytes], { type: 'application/zip' });
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = objectUrl;
-  link.download = res.fileName || `characters-${format}.zip`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
-
-  return { fileName: res.fileName, count: res.count };
+  return downloadZipResponse(res, `characters-${format}.zip`);
 }
 
 /**

@@ -10,6 +10,15 @@
 export const DEFAULT_ASSISTANT_PRESET_NAME = 'NexusTavern - Base Assistant';
 export const DEFAULT_RP_PRESET_NAME = 'NexusTavern - Base RP';
 
+/** Canonical new RP preset: retain the template and clear only its editable bookends. */
+export function buildEmptyRpPresetData() {
+  const data = buildBaseRpPresetData();
+  for (const prompt of data.prompts) {
+    if (prompt.identifier === 'main' || prompt.identifier === 'jailbreak') prompt.content = '';
+  }
+  return data;
+}
+
 function buildPromptOrderSlots(orderEntries) {
   const cloned = orderEntries.map((entry) => ({
     identifier: entry.identifier,

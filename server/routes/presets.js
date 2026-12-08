@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
   PRESET_CATEGORIES,
+  createEmptyRpPresetByName,
+  exportCategoryPresetsZip,
   ST_DEFAULT_SYSTEM_PROMPTS,
   listCategoryPresets,
   getPresetByName,
@@ -23,6 +25,26 @@ import {
 import { recordConsoleLog } from '../services/consoleLogger.js';
 
 export const presetsRouter = Router();
+
+presetsRouter.post('/openai/create', async (req, res) => {
+  try {
+    const preset = await createEmptyRpPresetByName(req.body?.name);
+    res.json({ ok: true, preset });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+presetsRouter.post('/:category/export-zip', (req, res) => {
+  try {
+    const archive = exportCategoryPresetsZip(req.params.category);
+    if (!archive.count) return res.status(404).json({ ok: false, error: 'No presets found to export' });
+    res.json({ ok: true, fileName: archive.fileName, count: archive.count,
+      zipBase64: archive.buffer.toString('base64') });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
 
 /**
  * GET /api/presets/overview

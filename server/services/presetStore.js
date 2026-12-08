@@ -13,7 +13,8 @@ import {
   normalizePromptModelFilter,
   serializePromptModelFilterForStorage,
 } from '../../src/core/presets/promptModelFilter.js';
-import { DEFAULT_RP_PRESET_NAME } from '../defaults/defaultPresets.js';
+import { DEFAULT_RP_PRESET_NAME, buildEmptyRpPresetData } from '../defaults/defaultPresets.js';
+import { buildZipBuffer } from '../utils/zipBuilder.js';
 
 export const BACKUPS_DIR = path.join(DEFAULT_USER_DIR, 'backups');
 export const NEXUSTAVERN_META_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
@@ -1189,6 +1190,37 @@ function applyOrderedPromptsToPresetData(targetData, orderedPrompts, unlinkedPro
  * Saves or updates a preset in the given category (`data/default-user/<CategoryFolder>/<name>.json`).
  * Preserves untouched `proxy_password` on disk and creates a timestamped backup in `backups/`.
  */
+const pendingPresetCreations = new Set();
+
+export async function createEmptyRpPresetByName(rawName) {
+  const name = String(rawName || '').trim().replace(/\.(json|settings)$/i, '').trim();
+  if (!name || name === '.' || name === '..' || /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name)
+    || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) {
+    throw new Error('Enter a valid preset name without reserved filename characters');
+  }
+  const key = name.toLowerCase();
+  if (pendingPresetCreations.has(key) || fs.existsSync(resolvePresetFilePath('openai', name))) {
+    throw new Error('A preset with this name already exists');
+  }
+  pendingPresetCreations.add(key);
+  try {
+    return await savePresetByName('openai', name, { data: buildEmptyRpPresetData() });
+  } finally {
+    pendingPresetCreations.delete(key);
+  }
+}
+
+export function exportCategoryPresetsZip(category) {
+  const { presets } = listCategoryPresets(category);
+  const entries = presets.map((preset) => exportPresetByName(category, preset.name))
+    .filter(Boolean).map((preset) => ({
+      fileName: preset.fileName,
+      buffer: Buffer.from(JSON.stringify(preset.data, null, 2), 'utf8'),
+      compress: true,
+    }));
+  return { fileName: `${category}-presets.zip`, count: entries.length, buffer: buildZipBuffer(entries) };
+}
+
 export async function savePresetByName(category, nameOrFile, payload = {}) {
   const t0 = performance.now();
   const cfg = resolveCategoryConfig(category);

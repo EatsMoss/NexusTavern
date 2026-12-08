@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   fetchWorldsOverview,
+  downloadAllWorldBooksZip,
   fetchWorldBook,
   createWorldBook,
   saveWorldBook,
@@ -83,6 +84,7 @@ export function useWorldsWorkspace({
   const [worlds, setWorlds] = useState([]);
   const [scanSettings, setScanSettings] = useState(DEFAULT_WORLD_SCAN_SETTINGS);
   const [loadingWorlds, setLoadingWorlds] = useState(false);
+  const [exportingWorlds, setExportingWorlds] = useState(false);
 
   const [selectedBookName, setSelectedBookName] = useState('');
   const [activeBookDoc, setActiveBookDoc] = useState(null);
@@ -510,6 +512,19 @@ export function useWorldsWorkspace({
     [selectedBookName, syncList, pushToast],
   );
 
+  const handleExportAllBooks = useCallback(async () => {
+    if (exportingWorlds || worlds.length === 0) return;
+    setExportingWorlds(true);
+    try {
+      const result = await downloadAllWorldBooksZip();
+      pushToast?.({ message: `Exported ${result.count} lorebook(s)`, tone: 'success' });
+    } catch (err) {
+      pushToast?.({ message: err?.message || 'Failed to export lorebooks', tone: 'error' });
+    } finally {
+      setExportingWorlds(false);
+    }
+  }, [exportingWorlds, worlds.length, pushToast]);
+
   const handleExportBook = useCallback(
     async (name) => {
       try {
@@ -785,6 +800,8 @@ export function useWorldsWorkspace({
     handleDuplicateBook,
     handleDeleteBook,
     handleExportBook,
+    handleExportAllBooks,
+    exportingWorlds,
     handleImportBookFiles,
     openEntryEditor,
     handleStartNewEntry,

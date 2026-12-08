@@ -121,6 +121,7 @@ export function useCharacterWorkspace({
     }
   });
   const [galleryStatus, setGalleryStatus] = useState('');
+  const [exportingCharacters, setExportingCharacters] = useState(false);
   const gallery = useCharacterGallery();
 
   // Multi-select & Rename/Delete/Group dialog state
@@ -1993,22 +1994,37 @@ export function useCharacterWorkspace({
     [selectedCharacterCards, tags],
   );
 
-  const handleBulkExport = useCallback(
-    async (format = 'png') => {
-      const serverAvatars = selectedCharacterCards
-        .map((c) => c.id)
-        .filter((id) => !isDemoCardId(id));
-      if (serverAvatars.length === 0) return;
-      setMultiSelectSubpopover(null);
-      setGalleryStatus(`Packing ${serverAvatars.length} card(s) into ${format.toUpperCase()} ZIP...`);
+  const exportCharacterSelection = useCallback(
+    async (selection, format = 'png') => {
+      const avatars = selection.map((card) => card.id).filter((id) => !isDemoCardId(id));
+      if (avatars.length === 0 || exportingCharacters) return;
+      setExportingCharacters(true);
+      setGalleryStatus(`Packing ${avatars.length} card(s) into ${format.toUpperCase()} ZIP...`);
       try {
-        const res = await downloadCharacterCardsZip(serverAvatars, format);
-        setGalleryStatus(`Exported ${res.count} card(s) to ${res.fileName}`);
+        const result = await downloadCharacterCardsZip(avatars, format);
+        setGalleryStatus(`Exported ${result.count} card(s) to ${result.fileName}`);
+        pushToast?.({ message: `Exported ${result.count} character(s)`, tone: 'success' });
       } catch (err) {
         setGalleryStatus(`ZIP export failed: ${err.message}`);
+        pushToast?.({ message: `ZIP export failed: ${err.message}`, tone: 'error' });
+      } finally {
+        setExportingCharacters(false);
       }
     },
-    [selectedCharacterCards],
+    [exportingCharacters, pushToast],
+  );
+
+  const handleExportAllCharacters = useCallback(
+    () => exportCharacterSelection(cards, 'png'),
+    [cards, exportCharacterSelection],
+  );
+
+  const handleBulkExport = useCallback(
+    async (format = 'png') => {
+      setMultiSelectSubpopover(null);
+      await exportCharacterSelection(selectedCharacterCards, format);
+    },
+    [selectedCharacterCards, exportCharacterSelection],
   );
 
   const handleOpenCreateGroupModal = useCallback(() => {
@@ -2557,6 +2573,8 @@ export function useCharacterWorkspace({
     groups,
     hiddenTagIds,
     galleryStatus,
+    exportingCharacters,
+    handleExportAllCharacters,
     gallery,
     pinnedLayout,
     multiSelectActive,

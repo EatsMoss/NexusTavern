@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { exportAllWorldBooksZip } from '../services/worldExport.js';
 import { getFullCharacterCard, readUserSettings } from '../services/cardStore.js';
 import { resolveChatFilePath, readParsedJsonlChat } from '../services/chatStore.js';
 import {
@@ -24,6 +25,23 @@ import { normalizeWorldScanSettings } from '../../src/core/worlds/worldInfoModel
 import { runWorldInfoEngine } from '../../src/core/worlds/worldInfoEngine.js';
 
 export const worldsRouter = Router();
+
+worldsRouter.post('/export-zip', (_req, res) => {
+  try {
+    const archive = exportAllWorldBooksZip();
+    if (archive.count === 0) {
+      return res.status(404).json({ ok: false, error: 'No lorebooks found to export' });
+    }
+    res.json({
+      ok: true,
+      fileName: archive.fileName,
+      count: archive.count,
+      zipBase64: archive.buffer.toString('base64'),
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 worldsRouter.get('/', (_req, res) => {
   try {
