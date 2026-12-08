@@ -8,7 +8,10 @@ import {
   LorebookRow,
   ModuleNavCard,
   SearchInput,
+  PanelScreenHeader,
+  KebabMenu,
 } from '@ui/index.js';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { groupWorldsByLibraryFolder } from '@core/worlds/worldBookOrganization.js';
 import {
   TOUCH_LONG_PRESS_MS,
@@ -62,6 +65,8 @@ export function JournalHubView({
   onOpenRenameBookModal,
   onDuplicateBook,
   onExportBook,
+  onExportAllBooks,
+  exportingWorlds = false,
   onOpenDeleteBookModal,
   onCommitLibraryLayout,
 }) {
@@ -515,30 +520,52 @@ const startLibraryDrag = useCallback(
     );
   };
 
+  const { isMobile } = useViewport();
+  const pageActions = (
+    <div className="bb-journal-hub__top-actions">
+      <Button
+        variant="b1"
+        emphasis="filled"
+        size="md"
+        pill
+        icon="plus"
+        onClick={() => onOpenCreateBookModal?.('')}
+      >
+        New Book
+      </Button>
+      <Button
+        variant="b1"
+        emphasis="tonal"
+        size="md"
+        pill
+        icon="fileImport"
+        onClick={onTriggerImportFiles}
+      >
+        Import .json
+      </Button>
+    </div>
+  );
+
   return (
     <div className="bb-journal-hub">
-      <div className="bb-journal-hub__top-actions">
-        <Button
-          variant="b1"
-          emphasis="filled"
-          size="md"
-          pill
-          icon="plus"
-          onClick={() => onOpenCreateBookModal?.('')}
-        >
-          New Book
-        </Button>
-        <Button
-          variant="b1"
-          emphasis="tonal"
-          size="md"
-          pill
-          icon="fileImport"
-          onClick={onTriggerImportFiles}
-        >
-          Import .json
-        </Button>
-      </div>
+      {isMobile ? pageActions : (
+        <PanelScreenHeader title="Worlds" count={worlds.length} variant="page" fullBleed actions={
+          <>
+            <Button variant="b1" emphasis="outlined" size="sm" icon="fileImport"
+              title="Import lorebooks (.json)" onClick={onTriggerImportFiles}>
+              Import
+            </Button>
+            <Button variant="b1" emphasis="filled" size="sm" icon="plus"
+              title="Create a new lorebook" onClick={() => onOpenCreateBookModal?.('')}>
+              New
+            </Button>
+            <KebabMenu size="sm" title="Lorebook library actions" items={[
+              { id: 'export-all-lorebooks', label: 'Export All Lorebooks', icon: 'fileExport',
+                disabled: exportingWorlds || worlds.length === 0, onClick: onExportAllBooks },
+            ]} />
+          </>
+        } />
+      )}
 
       <ModuleNavCard
         icon="sliders"
@@ -555,7 +582,7 @@ const startLibraryDrag = useCallback(
 
       <div className="bb-journal-hub__library">
         <div className="bb-journal-hub__lib-head">
-          <span className="bb-journal-hub__lib-title">All Lorebooks ({worlds.length})</span>
+          <span className="bb-journal-hub__lib-title">All Lorebooks{isMobile ? ` (${worlds.length})` : ''}</span>
           <div className="bb-journal-hub__lib-tools">
             <Button
               variant="b2"

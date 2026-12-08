@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { DESKTOP_CARD_SIZE_DEFAULT } from './galleryDensity.js';
+import { CHARACTER_SORT_MODES } from './gallerySort.js';
+export { CHARACTER_SORT_MODES } from './gallerySort.js';
 
 /**
  * NexusTavern — character gallery view state.
@@ -21,7 +23,6 @@ const STORAGE_KEYS = {
 };
 
 const VALID_LAYOUT_MODES = ['grid', 'list'];
-export const CHARACTER_SORT_MODES = ['messages', 'added', 'az', 'za'];
 const VALID_ENTITIES = ['characters', 'pinned', 'groups', 'tags'];
 
 export const CARD_SIZE_MIN = 56;

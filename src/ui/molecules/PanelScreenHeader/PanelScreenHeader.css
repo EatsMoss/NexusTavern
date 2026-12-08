@@ -96,3 +96,9 @@
   gap: 6px;
   flex-shrink: 0;
 }
+
+.bb-panel-screen-header--page {
+  padding: 2px 0;
+  border-bottom: none;
+  animation: none;
+}

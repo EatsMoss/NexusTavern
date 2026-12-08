@@ -15,6 +15,9 @@ export function PresetManageModals({
   saveAsDraftName = '',
   setSaveAsDraftName,
   onSaveAsPreset,
+  createEmptyPresetMode = false,
+  onCreateEmptyPreset,
+  onCreatedPreset,
   renameModalOpen = false,
   setRenameModalOpen,
   renameDraftName = '',
@@ -34,11 +37,14 @@ export function PresetManageModals({
   onSaveActiveDoc,
 }) {
   const [initialSaveAsName, setInitialSaveAsName] = useState('');
+  const [creatingPreset, setCreatingPreset] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [saveAsUnsavedOpen, setSaveAsUnsavedOpen] = useState(false);
   const [renameUnsavedOpen, setRenameUnsavedOpen] = useState(false);
 
   useEffect(() => {
     if (saveAsModalOpen) {
+      setCreateError('');
       setInitialSaveAsName(saveAsDraftName);
       setSaveAsUnsavedOpen(false);
     } else {
@@ -55,9 +61,10 @@ export function PresetManageModals({
 
   const isSaveAsDirty =
     saveAsModalOpen && saveAsDraftName.trim() !== initialSaveAsName.trim();
-  const canConfirmSaveAs = Boolean(saveAsDraftName.trim());
+  const canConfirmSaveAs = Boolean(saveAsDraftName.trim()) && !creatingPreset;
 
   const handleRequestCloseSaveAs = () => {
+    if (creatingPreset) return;
     if (isSaveAsDirty) {
       setSaveAsUnsavedOpen(true);
       return;
@@ -65,9 +72,24 @@ export function PresetManageModals({
     setSaveAsModalOpen(false);
   };
 
-  const handleConfirmSaveAs = () => {
+  const handleConfirmSaveAs = async () => {
     const clean = saveAsDraftName.trim();
-    if (!clean) return;
+    if (!clean || creatingPreset) return;
+    if (createEmptyPresetMode) {
+      setCreatingPreset(true);
+      setCreateError('');
+      try {
+        const preset = await onCreateEmptyPreset(clean);
+        setSaveAsUnsavedOpen(false);
+        setSaveAsModalOpen(false);
+        onCreatedPreset?.(preset);
+      } catch (err) {
+        setCreateError(err.message || 'Failed to create preset');
+      } finally {
+        setCreatingPreset(false);
+      }
+      return;
+    }
     onSaveAsPreset?.(currentCategory, clean, activeDoc);
     setSaveAsUnsavedOpen(false);
     setSaveAsModalOpen(false);
@@ -99,8 +121,8 @@ export function PresetManageModals({
       <Modal
         open={saveAsModalOpen}
         onClose={handleRequestCloseSaveAs}
-        title="Save Preset As"
-        subtitle="New Chat Completion preset"
+        title={createEmptyPresetMode ? 'New Prompt Preset' : 'Save Preset As'}
+        subtitle={createEmptyPresetMode ? 'Base RP structure with empty Main and Last prompts' : 'New Chat Completion preset'}
         icon="plus"
         width={420}
         footer={
@@ -115,14 +137,16 @@ export function PresetManageModals({
               disabled={!canConfirmSaveAs}
               onClick={handleConfirmSaveAs}
             >
-              Save Preset
+              {creatingPreset ? 'Creating...' : createEmptyPresetMode ? 'Create Preset' : 'Save New Preset'}
             </Button>
           </>
         }
       >
+        {createError && <p role="alert">{createError}</p>}
         <Input
           label="Preset Name"
           value={saveAsDraftName}
+          disabled={creatingPreset}
           onChange={(e) => setSaveAsDraftName(e.target.value)}
           placeholder="Enter preset name..."
           onKeyDown={(e) => {
@@ -281,7 +305,7 @@ export function PresetManageModals({
 
       <UnsavedChangesModal
         open={saveAsUnsavedOpen && saveAsModalOpen}
-        subtitle="Save Preset As"
+        subtitle={createEmptyPresetMode ? 'New Prompt Preset' : 'Save Preset As'}
         itemName={saveAsDraftName.trim() || 'New Preset'}
         saveLabel="Save New Preset"
         canSave={canConfirmSaveAs}

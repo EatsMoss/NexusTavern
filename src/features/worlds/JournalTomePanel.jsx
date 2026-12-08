@@ -77,6 +77,8 @@ export function JournalTomePanel({
     handleDuplicateBook,
     handleDeleteBook,
     handleExportBook,
+    handleExportAllBooks,
+    exportingWorlds,
     handleImportBookFiles,
     openEntryEditor,
     handleStartNewEntry,
@@ -534,6 +536,8 @@ export function JournalTomePanel({
               }
               onDuplicateBook={handleDuplicateBook}
               onExportBook={handleExportBook}
+              onExportAllBooks={handleExportAllBooks}
+              exportingWorlds={exportingWorlds}
               onOpenDeleteBookModal={(name) =>
                 setBookModal({ mode: 'delete', targetName: name, draft: '' })
               }

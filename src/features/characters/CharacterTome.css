@@ -21,7 +21,7 @@
   border-radius: var(--bb-char-card-radius, 11px);
 }
 
-/* Top Workspace Chrome: Search + Contextual Primary Action, then Full-Width Category Chips */
+/* Top Workspace Chrome: Page Header, Search and Full-Width Category Chips */
 .bb-char-tome__top-chrome {
   position: relative;
   z-index: 20;
@@ -59,6 +59,15 @@
 
 .bb-char-tome__primary-cta.bb-m3-btn {
   padding: 0 13px;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome {
+  padding-top: 0;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows .bb-char-tome__top-chrome {
+  --bb-divider-inset: 12px;
+  padding-top: 0;
 }
 
 /* Automatically collapse primary CTA label into a clean 1:1 M3 circle on narrow tomes */
@@ -165,9 +174,6 @@
   border-radius: 0;
 }
 
-.bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows .bb-char-tome__top-chrome {
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-}
 
 .bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows .bb-tome-curtain--horizontal::after {
   content: '';

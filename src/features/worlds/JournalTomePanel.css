@@ -37,6 +37,19 @@
   gap: var(--bb-space-2, 8px);
 }
 
+.bb-app-shell:not(.bb-app-shell--compact) .bb-journal-tome__scroll {
+  width: calc(100% + 2 * var(--bb-divider-inset, 12px));
+  margin-inline: calc(-1 * var(--bb-divider-inset, 12px));
+  padding-inline: var(--bb-divider-inset, 12px);
+  box-sizing: border-box;
+  padding-top: 0;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact) .bb-journal-hub__top-actions {
+  display: flex;
+  align-items: center;
+}
+
 .bb-journal-hub__library {
   display: flex;
   flex-direction: column;

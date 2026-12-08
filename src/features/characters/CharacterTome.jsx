@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { setPrivacyMode, usePrivacyMode } from '@core/session/privacyStore.js';
 import {
   TOUCH_LONG_PRESS_MS,
   MOUSE_DRAG_THRESHOLD_PX,
@@ -23,10 +24,14 @@ import {
   MultiSelectBar,
   WorkspacePanel,
   TomeResizeCurtain,
+  PanelScreenHeader,
+  LibraryViewToolbar,
+  Divider,
+  KebabMenu,
 } from '@ui/index.js';
 import { PinnedSection } from './PinnedSection.jsx';
 import { FolderPopover } from './FolderPopover.jsx';
-import { CharacterGallery, CharacterGalleryHeaderActions } from './CharacterGallery.jsx';
+import { CharacterGallery } from './CharacterGallery.jsx';
 import { sortCards, countCardsByTag, filterPinnedEntries, TAG_MODES } from './tagFilters.js';
 import { usePinnedSplit } from './usePinnedSplit.js';
 import { computeGalleryColumns, resolveGalleryGridGap } from './galleryDensity.js';
@@ -339,6 +344,8 @@ export function CharacterTome({
   onOpenCreateModal,
   onOpenCreateGroup,
   onDropImportFiles,
+  onExportAllCharacters,
+  exportingCharacters = false,
   kebabItemsFor,
   kebabItemsForFolder,
   kebabItemsForTagFolder,
@@ -373,6 +380,7 @@ export function CharacterTome({
   const latestGalleryRef = useRef(gallery);
   latestGalleryRef.current = gallery;
   const canSplitView = Boolean(gallery?.setSplitView && !isMobile);
+  const privacyMode = usePrivacyMode();
   const isSplitMode = Boolean(gallery?.splitView && !isMobile);
   const isPinnedMode = !isSplitMode && gallery?.entityFilter === 'pinned';
 
@@ -1124,17 +1132,6 @@ export function CharacterTome({
       isSplitMode={isSplitMode}
       onResetFilters={handleResetSearchAndFilters}
       showHeader={isSplitMode}
-      headerActions={
-        isSplitMode ? (
-          <CharacterGalleryHeaderActions
-            gallery={gallery}
-            isSplitMode={isSplitMode}
-            canSplitView={canSplitView}
-            multiSelectActive={multiSelectActive}
-            onToggleMultiSelectMode={onToggleMultiSelectMode}
-          />
-        ) : null
-      }
       selectedId={selectedCardId}
       openFolderId={pinnedLayout?.openFolderId || null}
       multiSelectActive={multiSelectActive}
@@ -1145,7 +1142,6 @@ export function CharacterTome({
       onTogglePin={onTogglePin}
       onOpenFolder={handleOpenPinnedFolder}
       onRenameFolder={pinnedLayout?.renameFolder}
-      onRemoveCardFromFolder={pinnedLayout?.removeCardFromFolder}
       onStartPointerDrag={handleStartPointerDrag}
       kebabItemsFor={kebabItemsFor}
       kebabItemsForFolder={kebabItemsForFolder}
@@ -1157,6 +1153,98 @@ export function CharacterTome({
       popoverRef={popoverRef}
       popoverGridRef={popoverGridRef}
     />
+  );
+
+  const primaryActions = (
+    <>
+      {gallery.entityFilter !== 'groups' &&
+        gallery.entityFilter !== 'tags' &&
+        onDropImportFiles && (
+          isMobile ? <IconToggleButton
+            variant="tonal"
+            size={isMobile ? 'md' : 'sm'}
+            icon="fileImport"
+            active={false}
+            label="Import cards"
+            tooltip="Import cards (.png / .json)"
+            onToggle={() => importFileInputRef.current?.click()}
+          /> : <Button
+            variant="b1"
+            emphasis="outlined"
+            size="sm"
+            icon="fileImport"
+            title="Import cards (.png / .json)"
+            onClick={() => importFileInputRef.current?.click()}
+          >
+            Import
+          </Button>
+        )}
+
+      {gallery.entityFilter === 'tags' && onCreateTag ? (
+        <Button
+          variant="b1"
+          emphasis={newTagBarOpen ? 'tonal' : 'filled'}
+          size={isMobile ? 'md' : 'sm'}
+          icon={newTagBarOpen ? 'close' : 'plus'}
+          className="bb-char-tome__primary-cta"
+          title={newTagBarOpen ? 'Cancel creating tag' : 'Create a new tag'}
+          aria-label={newTagBarOpen ? 'Cancel creating tag' : 'Create a new tag'}
+          onClick={() => {
+            setNewTagBarOpen((prev) => {
+              const next = !prev;
+              if (next) {
+                requestAnimationFrame(() => newTagInputRef.current?.focus());
+              } else {
+                setNewTagDraft('');
+              }
+              return next;
+            });
+          }}
+        >
+          {newTagBarOpen ? 'Cancel' : 'New Tag'}
+        </Button>
+      ) : gallery.entityFilter === 'groups' && onOpenCreateGroup ? (
+        <Button
+          variant="b1"
+          emphasis="filled"
+          size={isMobile ? 'md' : 'sm'}
+          icon="users"
+          className="bb-char-tome__primary-cta"
+          title="Create a new group chat"
+          aria-label="Create a new group chat"
+          onClick={onOpenCreateGroup}
+        >
+          New Group
+        </Button>
+      ) : (
+        onOpenCreateModal &&
+        gallery.entityFilter !== 'groups' && (
+          <Button
+            variant="b1"
+            emphasis="filled"
+            size={isMobile ? 'md' : 'sm'}
+            icon="plus"
+            className="bb-char-tome__primary-cta"
+            title="Create or import character"
+            aria-label="Create or import character"
+            onClick={() => onOpenCreateModal('create')}
+          >
+            New
+          </Button>
+        )
+      )}
+      {!isMobile && (
+        <KebabMenu size="sm" title="Character library actions" items={[
+          {
+            id: 'export-all-characters',
+            label: 'Export All Characters',
+            icon: 'fileExport',
+            disabled: exportingCharacters || !cards?.length,
+            onClick: onExportAllCharacters,
+          },
+        ]} />
+      )}
+    </>
   );
 
   return (
@@ -1190,6 +1278,9 @@ export function CharacterTome({
       }}
     >
       <div className="bb-char-tome__top-chrome" ref={topChromeRef}>
+        {!isMobile && (
+          <PanelScreenHeader title="Characters" count={cards?.length || 0} variant="page" fullBleed actions={primaryActions} />
+        )}
         <div className="bb-char-tome__search-bar">
           <div className="bb-char-tome__search-field">
             <SearchInput
@@ -1232,73 +1323,7 @@ export function CharacterTome({
             />
           </div>
 
-          {gallery.entityFilter !== 'groups' &&
-            gallery.entityFilter !== 'tags' &&
-            onDropImportFiles && (
-              <IconToggleButton
-                variant="tonal"
-                size={isMobile ? 'md' : 'sm'}
-                icon="fileImport"
-                active={false}
-                label="Import cards"
-                tooltip="Import cards (.png / .json)"
-                onToggle={() => importFileInputRef.current?.click()}
-              />
-            )}
-
-          {gallery.entityFilter === 'tags' && onCreateTag ? (
-            <Button
-              variant="b1"
-              emphasis={newTagBarOpen ? 'tonal' : 'filled'}
-              size={isMobile ? 'md' : 'sm'}
-              icon={newTagBarOpen ? 'close' : 'plus'}
-              className="bb-char-tome__primary-cta"
-              title={newTagBarOpen ? 'Cancel creating tag' : 'Create a new tag'}
-              aria-label={newTagBarOpen ? 'Cancel creating tag' : 'Create a new tag'}
-              onClick={() => {
-                setNewTagBarOpen((prev) => {
-                  const next = !prev;
-                  if (next) {
-                    requestAnimationFrame(() => newTagInputRef.current?.focus());
-                  } else {
-                    setNewTagDraft('');
-                  }
-                  return next;
-                });
-              }}
-            >
-              {newTagBarOpen ? 'Cancel' : 'New Tag'}
-            </Button>
-          ) : gallery.entityFilter === 'groups' && onOpenCreateGroup ? (
-            <Button
-              variant="b1"
-              emphasis="filled"
-              size={isMobile ? 'md' : 'sm'}
-              icon="users"
-              className="bb-char-tome__primary-cta"
-              title="Create a new group chat"
-              aria-label="Create a new group chat"
-              onClick={onOpenCreateGroup}
-            >
-              New Group
-            </Button>
-          ) : (
-            onOpenCreateModal &&
-            gallery.entityFilter !== 'groups' && (
-              <Button
-                variant="b1"
-                emphasis="filled"
-                size={isMobile ? 'md' : 'sm'}
-                icon="plus"
-                className="bb-char-tome__primary-cta"
-                title="Create or import character"
-                aria-label="Create or import character"
-                onClick={() => onOpenCreateModal('create')}
-              >
-                New
-              </Button>
-            )
-          )}
+          {isMobile && primaryActions}
 
           {onDropImportFiles && (
             <input
@@ -1329,7 +1354,7 @@ export function CharacterTome({
               id: 'characters',
               label: 'All',
               icon: 'gridView',
-              count: Array.isArray(visibleCards) ? visibleCards.length : cards?.length || 0,
+              count: isMobile ? (Array.isArray(visibleCards) ? visibleCards.length : cards?.length || 0) : undefined,
             },
             !isSplitMode && {
               id: 'pinned',
@@ -1405,6 +1430,19 @@ export function CharacterTome({
             </Button>
           </div>
         )}
+        <Divider fullBleed />
+        <LibraryViewToolbar
+          cardSizePreset={gallery.cardSizePreset}
+          onCardSizeChange={gallery.setCardSizePreset}
+          privacyMode={privacyMode}
+          onPrivacyChange={setPrivacyMode}
+          splitView={isSplitMode}
+          onSplitViewChange={gallery.setSplitView}
+          canSplitView={canSplitView}
+          multiSelectActive={multiSelectActive}
+          onMultiSelectChange={gallery.entityFilter !== 'tags' ? onToggleMultiSelectMode : undefined}
+        />
+        <Divider fullBleed />
       </div>
 
       <div className={isSplitMode ? 'bb-char-tome__split' : 'bb-char-tome__stage'} ref={rootRef}>
@@ -1453,7 +1491,6 @@ export function CharacterTome({
             multiSelectActive={multiSelectActive}
             multiSelectedIds={multiSelectedIds}
             onToggleMultiSelect={onToggleMultiSelect}
-            onToggleMultiSelectMode={onToggleMultiSelectMode}
             onTriggerImportFiles={
               onDropImportFiles ? () => importFileInputRef.current?.click() : null
             }
@@ -1477,7 +1514,6 @@ export function CharacterTome({
             userName={userName}
             pinnedSlot={isSplitMode ? null : pinnedSectionNode}
             isSplitMode={isSplitMode}
-            canSplitView={canSplitView}
             chromeRef={allChromeRef}
             scrollRef={allScrollRef}
             loading={loading}
@@ -1500,7 +1536,6 @@ export function CharacterTome({
               onOpen={onOpen}
               onClose={() => setOpenAllTagId(null)}
               onRenameFolder={pinnedLayout?.renameFolder}
-              onRemoveCardFromFolder={pinnedLayout?.removeCardFromFolder}
               onStartPointerDrag={handleStartPointerDrag}
               kebabItemsFor={kebabItemsFor}
               dragState={dragState}

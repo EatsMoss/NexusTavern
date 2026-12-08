@@ -148,6 +148,8 @@ export function LeftTomeContent({
           onOpenCreateModal={onOpenCreateCharacterModal}
           onOpenCreateGroup={onOpenCreateGroupModal}
           onDropImportFiles={onDropImportGalleryFiles}
+          onExportAllCharacters={characterWs.handleExportAllCharacters}
+          exportingCharacters={characterWs.exportingCharacters}
           kebabItemsFor={kebabItemsForCard}
           kebabItemsForFolder={kebabItemsForPinnedFolder}
           kebabItemsForTagFolder={kebabItemsForTagFolder}

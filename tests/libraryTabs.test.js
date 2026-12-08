@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 describe('library secondary tabs', () => {
+  it('reuses count badges in split Starred and All section headers without parentheses', () => {
+    const pinned = readFileSync(new URL('../src/features/characters/PinnedSection.jsx', import.meta.url), 'utf8');
+    const gallery = readFileSync(new URL('../src/features/characters/CharacterGallery.jsx', import.meta.url), 'utf8');
+    assert.match(pinned, /<Badge size="sm" mono>\s*\{displayedEntries.length !== entries.length/);
+    assert.match(gallery, /<Badge size="sm" mono>\{countReadout\}<\/Badge>/);
+    assert.doesNotMatch(pinned, /bb-char-section-count/);
+    assert.doesNotMatch(gallery, /bb-char-gallery__section-count/);
+  });
+
   it('reuses the Definitions tab component while retaining library actions and drop targets', () => {
     const tome = readFileSync(new URL('../src/features/characters/CharacterTome.jsx', import.meta.url), 'utf8');
     const tabs = tome.slice(tome.indexOf('<BookmarkRibbons'), tome.indexOf("{gallery.entityFilter === 'tags' && newTagBarOpen"));

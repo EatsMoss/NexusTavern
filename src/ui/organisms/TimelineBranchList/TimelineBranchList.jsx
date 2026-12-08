@@ -7,6 +7,7 @@ import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { SkeletonTimelineGroup } from '../../atoms/Skeleton/Skeleton.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
+import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
 import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
@@ -648,6 +649,43 @@ export function TimelineBranchList({
     ],
   );
 
+  const pageActions = (
+    <>
+      {!isDemoCard && (
+        <div className="bb-tl-branch-list__top-actions">
+          <Button
+            variant="b1"
+            size={isMobile ? 'md' : 'sm'}
+            emphasis="outlined"
+            icon="timeline"
+            onClick={onToggleTimelines}
+            title="Open interactive timeline graph in center column"
+            aria-label="Tree"
+          >
+            {isMobile ? null : 'Tree'}
+          </Button>
+          <Button
+            variant="b1"
+            size={isMobile ? 'md' : 'sm'}
+            emphasis="filled"
+            icon="chatPlus"
+            disabled={loadingChat}
+            onClick={onCreateNewChat}
+            title="Start a new chat"
+            aria-label="New Chat"
+          >
+            {isMobile ? null : 'New Chat'}
+          </Button>
+          <KebabMenu
+            size={isMobile ? 'md' : 'sm'}
+            title="Character chat actions"
+            items={headerKebabItems}
+          />
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div
       className={`bb-tl-branch-list ${
@@ -668,6 +706,9 @@ export function TimelineBranchList({
           }
         }}
       />
+      {!isMobile && (
+        <PanelScreenHeader title="Chats" count={totalChatFilesCount} variant="page" fullBleed actions={pageActions} />
+      )}
       <div className="bb-tl-branch-list__header">
         <div className="bb-tl-branch-list__title-row">
           <div className="bb-tl-branch-list__title-info">
@@ -677,38 +718,7 @@ export function TimelineBranchList({
               {totalEndpoints} {totalEndpoints === 1 ? 'active branch' : 'active branches'}
             </span>
           </div>
-          {!isDemoCard && (
-            <div className="bb-tl-branch-list__top-actions">
-              <Button
-                variant="b1"
-                size={isMobile ? 'md' : 'sm'}
-                emphasis={timelinesOpen ? 'filled' : 'outlined'}
-                icon="timeline"
-                onClick={onToggleTimelines}
-                title="Open interactive timeline graph in center column"
-                aria-label="Tree"
-              >
-                {isMobile ? null : 'Tree'}
-              </Button>
-              <Button
-                variant="b1"
-                size={isMobile ? 'md' : 'sm'}
-                emphasis="filled"
-                icon="chatPlus"
-                disabled={loadingChat}
-                onClick={onCreateNewChat}
-                title="Start a new chat"
-                aria-label="New Chat"
-              >
-                {isMobile ? null : 'New Chat'}
-              </Button>
-              <KebabMenu
-                size={isMobile ? 'md' : 'sm'}
-                title="Character chat actions"
-                items={headerKebabItems}
-              />
-            </div>
-          )}
+          {isMobile && pageActions}
         </div>
 
         <div className="bb-tl-branch-list__search-row">

@@ -39,7 +39,6 @@ export function FolderPopover({
   onOpen,
   onClose,
   onRenameFolder,
-  onRemoveCardFromFolder,
   onStartPointerDrag,
   kebabItemsFor,
   dragState = null,
@@ -312,7 +311,7 @@ export function FolderPopover({
                   if (isMobile && !isUserFolder) return;
                   if (
                     e.target.closest(
-                      '.bb-folder-member-remove, .bb-char-tile__actions, .bb-kebab-menu',
+                      '.bb-char-tile__actions, .bb-kebab-menu',
                     )
                   ) {
                     return;
@@ -339,26 +338,6 @@ export function FolderPopover({
                   onOpen={handleMemberOpen}
                   kebabItemsFor={kebabItemsFor}
                 />
-                {onRemoveCardFromFolder && (
-                  <Tooltip
-                    content={
-                      activeFolder.type === 'tag-folder'
-                        ? `Remove tag "${activeFolder.name}"`
-                        : 'Move out of folder'
-                    }
-                  >
-                    <button
-                      type="button"
-                      className="bb-folder-member-remove"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRemoveCardFromFolder(activeFolder.id, member.id, false);
-                      }}
-                    >
-                      <Icon name="close" size={11} />
-                    </button>
-                  </Tooltip>
-                )}
               </div>
             );
           })}

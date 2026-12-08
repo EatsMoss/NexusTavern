@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+
+test('multi-select floating surfaces do not inherit translucent tome sheet backgrounds', () => {
+  const css = read('ui/organisms/MultiSelectBar/MultiSelectBar.css');
+  for (const name of ['popover-wrap', 'surface']) {
+    assert.match(css, new RegExp(`\\.bb-m3-multiselect-bar__${name}\\s*\\{[^}]*background: var\\(--md-sys-color-surface-container-high\\);`));
+  }
+});
+
+test('folder cards have no removal button while pointer drag extraction remains available', () => {
+  const folder = read('features/characters/FolderPopover.jsx');
+  assert.doesNotMatch(folder, /bb-folder-member-remove|onRemoveCardFromFolder/);
+  assert.match(folder, /sourceOrigin: 'folder-popover'/);
+  assert.match(read('features/characters/CharacterTome.jsx'), /ctrl.removeCardFromFolder\?\.\(meta.sourceFolderId, meta.card.id, false\)/);
+  assert.doesNotMatch(read('features/characters/PinnedSection.css'), /bb-folder-member-remove/);
+});
+
+test('character library switchers use XS on desktop without shrinking mobile controls', () => {
+  const toolbar = read('ui/molecules/LibraryViewToolbar/LibraryViewToolbar.jsx');
+  assert.match(toolbar, /const toggleSize = isMobile \? 'sm' : 'xs'/);
+  assert.equal((toolbar.match(/size=\{toggleSize\}/g) || []).length, 2);
+  assert.match(read('ui/molecules/SortDisplayToolbar/SortDisplayToolbar.jsx'), /size=\{isMobile \? 'sm' : 'xs'\}/);
+});
+
+test('sort buttons use compact desktop spacing and icons while keeping mobile dimensions', () => {
+  const toolbar = read('ui/molecules/SortDisplayToolbar/SortDisplayToolbar.jsx');
+  assert.match(toolbar, /isMobile \? '' : ' bb-sort-display-toolbar--compact'/);
+  assert.match(toolbar, /iconSize=\{isMobile \? 15 : 12\}/);
+  const css = read('ui/molecules/SortDisplayToolbar/SortDisplayToolbar.css');
+  assert.match(css, /\.bb-sort-display-toolbar--compact[^}]*height: calc\(var\(--bb-control-height-sm\) - 4px\);[^}]*padding-inline: 4px;[^}]*font-size: calc\(11.5px/);
+});

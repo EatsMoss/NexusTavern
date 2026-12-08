@@ -340,6 +340,23 @@
   gap: 10px;
 }
 
+/* Full-width page dividers share the scroll viewport; content retains its gutter. */
+.bb-app-shell:not(.bb-app-shell--compact) .bb-tome__body:has(.bb-panel-screen-header--page) {
+  --bb-divider-inset: 12px;
+  width: calc(100% + 2 * var(--bb-divider-inset));
+  margin-inline: calc(-1 * var(--bb-divider-inset));
+  padding-inline: var(--bb-divider-inset);
+  padding-top: 0;
+  box-sizing: border-box;
+}
+
+.bb-app-shell:not(.bb-app-shell--compact) .bb-tome--frameless .bb-tome__body:has(.bb-panel-screen-header--page) {
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: 0;
+  padding-top: 10px;
+}
+
 .bb-tome-plugins-stack {
   display: flex;
   flex-direction: column;

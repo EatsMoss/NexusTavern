@@ -68,6 +68,9 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, set
               onPresetMetaPatch(cat, { assignFolder: { names, folderId } })
             }
             onSaveAsPreset={onSaveAsPreset}
+            onCreateEmptyPreset={presets.handleCreateEmptyPreset}
+            onExportAllPresets={presets.handleExportAllPresets}
+            exportingPresets={presets.exportingPresets}
             onRenamePreset={onRenamePreset}
             onDuplicatePreset={onDuplicatePreset}
             onDeletePreset={onDeletePreset}

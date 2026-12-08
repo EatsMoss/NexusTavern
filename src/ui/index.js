@@ -6,6 +6,8 @@ export { PrivacyMaskFilter } from './atoms/PrivacyMaskFilter/PrivacyMaskFilter.j
 export { NavigationRail } from './organisms/NavigationRail/NavigationRail.jsx';
 export { WorkspacePanel } from './molecules/WorkspacePanel/WorkspacePanel.jsx';
 export { Badge } from './atoms/Badge/Badge.jsx';
+export { LibraryViewToolbar } from './molecules/LibraryViewToolbar/LibraryViewToolbar.jsx';
+export { SortDisplayToolbar } from './molecules/SortDisplayToolbar/SortDisplayToolbar.jsx';
 export {
   BrandLogo,
   BRAND_LOGO_PATH_D,

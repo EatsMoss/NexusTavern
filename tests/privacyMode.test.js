@@ -76,12 +76,10 @@ describe('privacy mode', () => {
     assert.match(read('src/ui/molecules/CharacterCardRow/CharacterCardRow.jsx'), /isIntro \? 'intro' : 'message'/);
   });
 
-  it('places the reusable cycle button in All header actions including split view', () => {
-    const gallery = read('src/features/characters/CharacterGallery.jsx');
-    assert.match(gallery, /entityFilter === 'characters' && \(/);
-    assert.match(gallery, /<PrivacyModeButton value=\{privacyMode\} onChange=\{setPrivacyMode\}/);
-    assert.match(gallery, /\{!isSplitMode && \(\s*<CharacterGalleryHeaderActions/);
-    assert.match(read('src/features/characters/CharacterTome.jsx'), /headerActions=\{\s*isSplitMode \? \(\s*<CharacterGalleryHeaderActions/);
+  it('places the reusable cycle button in the shared library toolbar including split view', () => {
+    const toolbar = read('src/ui/molecules/LibraryViewToolbar/LibraryViewToolbar.jsx');
+    assert.match(toolbar, /<PrivacyModeButton value=\{privacyMode\} onChange=\{onPrivacyChange\}/);
+    assert.match(read('src/features/characters/CharacterTome.jsx'), /<LibraryViewToolbar[\s\S]*?privacyMode=\{privacyMode\}[\s\S]*?onPrivacyChange=\{setPrivacyMode\}/);
     assert.match(read('src/ui/tokens/AtomsMoleculesShowcase.jsx'), /<PrivacyModeButton/);
     assert.match(read('src/main.jsx'), /bootPrivacyModeEarly\(\);/);
   });

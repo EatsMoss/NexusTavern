@@ -1,5 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { Button } from '@ui/atoms/Button/Button.jsx';
+import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { CharacterCardTile } from '@ui/molecules/CharacterCardTile/CharacterCardTile.jsx';
@@ -111,7 +112,6 @@ export function PinnedSection({
   onTogglePin,
   onOpenFolder,
   onRenameFolder,
-  onRemoveCardFromFolder,
   onStartPointerDrag,
   kebabItemsFor,
   kebabItemsForFolder,
@@ -207,13 +207,11 @@ export function PinnedSection({
           <span className="bb-char-section-title">
             <Icon name="star" size={13} className="bb-char-section-title__icon" />
             <span>Starred</span>
-            <span className="bb-char-section-count">
-              (
+            <Badge size="sm" mono>
               {displayedEntries.length !== entries.length
                 ? `${displayedEntries.length} / ${entries.length}`
                 : `${entries.length}`}
-              )
-            </span>
+            </Badge>
           </span>
           {headerActions && (
             <div className="bb-char-section-header__actions">{headerActions}</div>
@@ -426,7 +424,6 @@ export function PinnedSection({
         onOpen={onOpen}
         onClose={() => onOpenFolder?.(null)}
         onRenameFolder={onRenameFolder}
-        onRemoveCardFromFolder={onRemoveCardFromFolder}
         onStartPointerDrag={onStartPointerDrag}
         kebabItemsFor={kebabItemsFor}
         dragState={dragState}

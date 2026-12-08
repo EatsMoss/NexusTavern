@@ -7,6 +7,8 @@ import {
 import {
   Badge,
   Divider,
+  LibraryViewToolbar,
+  SortDisplayToolbar,
   Icon,
   RuleBindingIndicators,
   TokenCountChip,
@@ -114,6 +116,11 @@ const PANEL_SUB_TABS = [
 ];
 
 export function AtomsMoleculesShowcase() {
+  const [demoLibrarySize, setDemoLibrarySize] = useState('medium');
+  const [demoLibrarySplit, setDemoLibrarySplit] = useState(true);
+  const [demoLibraryMultiSelect, setDemoLibraryMultiSelect] = useState(false);
+  const [demoLibraryLayout, setDemoLibraryLayout] = useState('grid');
+  const [demoSortCriterion, setDemoSortCriterion] = useState('messages');
   const [demoPrivacyMode, setDemoPrivacyMode] = useState('off');
   const [leftTab, setLeftTab] = useState('chats');
   const [rightTab, setRightTab] = useState('selected');
@@ -844,6 +851,28 @@ export function AtomsMoleculesShowcase() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--bb-space-2)', alignItems: 'center' }}>
+            <div style={{ width: '100%' }}>
+              <LibraryViewToolbar
+                cardSizePreset={demoLibrarySize}
+                onCardSizeChange={setDemoLibrarySize}
+                privacyMode={demoPrivacyMode}
+                onPrivacyChange={setDemoPrivacyMode}
+                splitView={demoLibrarySplit}
+                onSplitViewChange={setDemoLibrarySplit}
+                canSplitView
+                multiSelectActive={demoLibraryMultiSelect}
+                onMultiSelectChange={setDemoLibraryMultiSelect}
+              />
+              <SortDisplayToolbar
+                layoutMode={demoLibraryLayout}
+                onLayoutChange={setDemoLibraryLayout}
+                options={[
+                  { id: 'messages', label: 'Recent', icon: 'arrowDown', active: demoSortCriterion === 'messages', onClick: () => setDemoSortCriterion('messages') },
+                  { id: 'added', label: 'Addition', icon: 'arrowUp', active: demoSortCriterion === 'added', onClick: () => setDemoSortCriterion('added') },
+                  { id: 'alphabetical', label: 'A–Z', active: demoSortCriterion === 'alphabetical', onClick: () => setDemoSortCriterion('alphabetical') },
+                ]}
+              />
+            </div>
             <span className="bb-t3-heading">ToggleGroup</span>
             <ToggleGroup
               value={galleryCols}
@@ -2448,6 +2477,21 @@ export function AtomsMoleculesShowcase() {
               </div>
             )}
           </ViewTransitionStage>
+
+          <div style={{ paddingInline: 12, '--bb-divider-inset': '12px' }}>
+            <PanelScreenHeader
+              title="Characters"
+              count={24}
+              variant="page"
+              fullBleed
+              actions={
+                <Button variant="b1" size="sm" emphasis="filled" icon="plus"
+                  onClick={() => pushSandboxToast({ message: 'Create character', tone: 'info' })}>
+                  New
+                </Button>
+              }
+            />
+          </div>
 
           <PanelScreenHeader
             title="Regex Studio"
