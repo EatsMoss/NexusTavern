@@ -287,6 +287,20 @@ export function JournalBookView({
         }
       />
 
+      <div className="bb-journal-book__enable-row">
+        <div className="bb-journal-book__enable-copy">
+          <span className="bb-journal-book__enable-title">Enable lorebook</span>
+          <span className="bb-journal-book__enable-desc">Apply world info entries globally across all chat sessions</span>
+        </div>
+        <Switch
+          bare
+          size="sm"
+          title="Enable this lorebook globally across all chats"
+          checked={isGlobal}
+          onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
+        />
+      </div>
+
       <div className="bb-journal-book__toolbar">
         <div className="bb-journal-book__search-row">
           <SearchInput
