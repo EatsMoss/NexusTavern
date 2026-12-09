@@ -15,6 +15,17 @@ export async function selectApiHubModel(connectionId, modelId = null) {
   });
 }
 
+/**
+ * Selects a whole Model Group as the active target. The server still resolves a concrete
+ * `activeModelId` (the group's lead member) so single-model consumers keep working.
+ */
+export async function selectApiHubModelGroup(connectionId, groupId) {
+  return apiFetchJson('/api/hub/select', {
+    method: 'POST',
+    body: { connectionId, groupId },
+  });
+}
+
 export async function createApiHubConnection(payload) {
   return apiFetchJson('/api/hub/connections', {
     method: 'POST',
@@ -70,6 +81,27 @@ export async function addApiHubCustomFamily(payload) {
     method: 'POST',
     body: payload,
   });
+}
+
+export async function createApiHubModelGroup(connectionId, payload = {}) {
+  return apiFetchJson(`/api/hub/connections/${encodeURIComponent(connectionId)}/groups`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export async function updateApiHubModelGroup(connectionId, groupId, patch = {}) {
+  return apiFetchJson(
+    `/api/hub/connections/${encodeURIComponent(connectionId)}/groups/${encodeURIComponent(groupId)}`,
+    { method: 'PATCH', body: patch },
+  );
+}
+
+export async function deleteApiHubModelGroup(connectionId, groupId) {
+  return apiFetchJson(
+    `/api/hub/connections/${encodeURIComponent(connectionId)}/groups/${encodeURIComponent(groupId)}`,
+    { method: 'DELETE' },
+  );
 }
 
 export async function deleteApiHubCustomFamily(familyId) {

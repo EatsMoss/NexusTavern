@@ -36,6 +36,7 @@ export { Input, SearchInput, Textarea } from './atoms/Input/Input.jsx';
 export { Switch } from './atoms/Switch/Switch.jsx';
 export { PrivacyModeButton } from './molecules/PrivacyModeButton/PrivacyModeButton.jsx';
 export { Checkbox } from './atoms/Checkbox/Checkbox.jsx';
+export { SelectionIndicator } from './atoms/SelectionIndicator/SelectionIndicator.jsx';
 export { ScrollIndicator } from './atoms/ScrollIndicator/ScrollIndicator.jsx';
 export { CornerResizeHandle } from './atoms/CornerResizeHandle/CornerResizeHandle.jsx';
 export { OverlayScrollArea } from './atoms/OverlayScrollArea/OverlayScrollArea.jsx';
@@ -100,6 +101,8 @@ export {
   formatContextBadge,
 } from './molecules/ConnectionModelPicker/ConnectionModelPicker.jsx';
 export { PromptModelScopePicker } from './molecules/PromptModelScopePicker/PromptModelScopePicker.jsx';
+export { ModelGroupAssign } from './molecules/ModelGroupAssign/ModelGroupAssign.jsx';
+export { ModelGroupFolder } from './molecules/ModelGroupFolder/ModelGroupFolder.jsx';
 export { PersonaChip } from './molecules/PersonaChip/PersonaChip.jsx';
 export { PersonaPicker } from './molecules/PersonaPicker/PersonaPicker.jsx';
 export { EmojiPicker } from './molecules/EmojiPicker/EmojiPicker.jsx';

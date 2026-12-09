@@ -4,6 +4,7 @@ import {
   updateApiHubSettings,
   createHubConnection,
   selectActiveHubModel,
+  selectActiveHubModelGroup,
   updateHubConnection,
   deleteHubConnection,
   addCustomModelFamily,
@@ -11,6 +12,9 @@ import {
   revealConnectionKeyForCopy,
   pingAllHubConnections,
   refreshSingleConnectionTelemetry,
+  createHubModelGroup,
+  updateHubModelGroup,
+  deleteHubModelGroup,
 } from '../services/apiHubStore.js';
 import { testAndFetchProviderModels } from '../services/modelFetcher.js';
 import { compileChatPrompt } from '../services/promptCompiler.js';
@@ -51,12 +55,32 @@ apiHubRouter.patch('/settings', async (req, res) => {
 /**
  * POST /api/hub/select
  * Switches active connection (keeping same model when `modelId` is omitted — Scenario 1)
- * or switches active connection + model (Scenarios 2 & 3).
+ * or switches active connection + model (Scenarios 2 & 3). Sending `groupId` selects a whole
+ * Model Group instead: the folder becomes the active target and its lead member becomes
+ * `activeModelId`, so every single-model consumer keeps working.
  */
 apiHubRouter.post('/select', async (req, res) => {
   try {
-    const { connectionId, providerId, modelId } = req.body || {};
+    const { connectionId, providerId, modelId, groupId } = req.body || {};
     const targetId = connectionId || providerId;
+
+    if (groupId) {
+      const state = await selectActiveHubModelGroup(targetId, groupId);
+      recordConsoleLog({
+        category: 'change',
+        level: 'info',
+        scope: 'Model Picker',
+        title: `Switched active target to ${state.activeProviderName || targetId} → group "${state.activeModelGroup?.label || groupId}"`,
+        badges: [
+          ...(state.activeProviderName ? [{ label: state.activeProviderName, tone: 'neutral' }] : []),
+          ...(state.activeModelGroup?.label
+            ? [{ label: state.activeModelGroup.label, tone: 'accent' }]
+            : []),
+        ],
+      });
+      return res.json({ ok: true, ...state });
+    }
+
     const state = await selectActiveHubModel(targetId, modelId ?? null);
     recordConsoleLog({
       category: 'change',
@@ -283,6 +307,41 @@ apiHubRouter.post('/custom-families', async (req, res) => {
 apiHubRouter.delete('/custom-families/:id', async (req, res) => {
   try {
     const state = await removeCustomModelFamily(req.params.id);
+    res.json({ ok: true, ...state });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+/**
+ * POST   /api/hub/connections/:id/groups
+ * PATCH  /api/hub/connections/:id/groups/:groupId
+ * DELETE /api/hub/connections/:id/groups/:groupId
+ *
+ * Explicit, user-defined Model Groups: interchangeable model variants on one connection
+ * that Model Failover may retry in order until one responds.
+ */
+apiHubRouter.post('/connections/:id/groups', async (req, res) => {
+  try {
+    const state = await createHubModelGroup(req.params.id, req.body || {});
+    res.json({ ok: true, ...state });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+apiHubRouter.patch('/connections/:id/groups/:groupId', async (req, res) => {
+  try {
+    const state = await updateHubModelGroup(req.params.id, req.params.groupId, req.body || {});
+    res.json({ ok: true, ...state });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+apiHubRouter.delete('/connections/:id/groups/:groupId', async (req, res) => {
+  try {
+    const state = await deleteHubModelGroup(req.params.id, req.params.groupId);
     res.json({ ok: true, ...state });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });

@@ -132,10 +132,12 @@ export function ChatViewport({
   hubConnections = [],
   activeProviderId = '',
   activeModelId = '',
+  activeModelGroupId = '',
   activeModelName = '',
   onSelectHubModel,
   onUpdateHubConnection,
   hubAutoSwitchKeys = true,
+  hubModelFailover = null,
   onUpdateHubSettings,
   onFetchHubModels,
   onDeleteHubConnection,
@@ -145,6 +147,10 @@ export function ChatViewport({
   hubCustomFamilies = [],
   onAddHubCustomFamily,
   onDeleteHubCustomFamily,
+  onCreateHubModelGroup,
+  onSelectHubModelGroup,
+  onUpdateHubModelGroup,
+  onDeleteHubModelGroup,
   characterName = 'Character',
   characterAvatarUrl = null,
   heroCharacterAvatarUrl = null,
@@ -2349,10 +2355,12 @@ export function ChatViewport({
         hubCustomFamilies={hubCustomFamilies}
         activeProviderId={activeProviderId}
         activeModelId={activeModelId}
+        activeModelGroupId={activeModelGroupId}
         activeModelName={activeModelName}
         onSelectHubModel={onSelectHubModel}
         onUpdateHubConnection={onUpdateHubConnection}
         hubAutoSwitchKeys={hubAutoSwitchKeys}
+        hubModelFailover={hubModelFailover}
         onUpdateHubSettings={onUpdateHubSettings}
         onFetchHubModels={onFetchHubModels}
         onDeleteHubConnection={onDeleteHubConnection}
@@ -2361,6 +2369,10 @@ export function ChatViewport({
         onFetchHubTelemetry={onFetchHubTelemetry}
         onAddHubCustomFamily={onAddHubCustomFamily}
         onDeleteHubCustomFamily={onDeleteHubCustomFamily}
+        onCreateHubModelGroup={onCreateHubModelGroup}
+        onSelectHubModelGroup={onSelectHubModelGroup}
+        onUpdateHubModelGroup={onUpdateHubModelGroup}
+        onDeleteHubModelGroup={onDeleteHubModelGroup}
         onClickModelBadge={onClickModelBadge}
         personas={personas}
         activePersonaAvatar={activePersonaAvatar}

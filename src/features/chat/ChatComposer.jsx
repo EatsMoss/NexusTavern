@@ -91,6 +91,7 @@ export const ChatComposer = memo(
       onSendMessage,
       onStopGeneration,
       modelLabel = 'No Model Selected',
+      activeModelGroupId = '',
       hubConnections = [],
       hubCustomFamilies = [],
       activeProviderId = '',
@@ -99,6 +100,7 @@ export const ChatComposer = memo(
       onSelectHubModel,
       onUpdateHubConnection,
       hubAutoSwitchKeys = true,
+      hubModelFailover = null,
       onUpdateHubSettings,
       onFetchHubModels,
       onDeleteHubConnection,
@@ -107,6 +109,10 @@ export const ChatComposer = memo(
       onFetchHubTelemetry,
       onAddHubCustomFamily,
       onDeleteHubCustomFamily,
+      onCreateHubModelGroup,
+      onSelectHubModelGroup,
+      onUpdateHubModelGroup,
+      onDeleteHubModelGroup,
       onClickModelBadge,
       personas = [],
       activePersonaAvatar = '',
@@ -725,11 +731,13 @@ export const ChatComposer = memo(
                 customFamilies={hubCustomFamilies}
                 activeConnectionId={activeProviderId}
                 activeModelId={activeModelId}
+                activeModelGroupId={activeModelGroupId}
                 activeModelName={activeModelName || modelLabel}
                 placement="top"
                 onSelectConnection={onSelectHubModel}
                 onUpdateConnection={onUpdateHubConnection}
                 autoSwitchKeys={hubAutoSwitchKeys}
+                modelFailover={hubModelFailover}
                 onUpdateSettings={onUpdateHubSettings}
                 onFetchConnectionModels={onFetchHubModels}
                 onDeleteConnection={onDeleteHubConnection}
@@ -738,6 +746,10 @@ export const ChatComposer = memo(
                 onFetchTelemetry={onFetchHubTelemetry}
                 onAddCustomFamily={onAddHubCustomFamily}
                 onDeleteCustomFamily={onDeleteHubCustomFamily}
+                onCreateModelGroup={onCreateHubModelGroup}
+                onSelectModelGroup={onSelectHubModelGroup}
+                onUpdateModelGroup={onUpdateHubModelGroup}
+                onDeleteModelGroup={onDeleteHubModelGroup}
                 onOpenAddConnection={onClickModelBadge}
               />
 

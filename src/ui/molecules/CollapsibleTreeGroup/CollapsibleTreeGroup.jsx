@@ -23,6 +23,13 @@ export function CollapsibleTreeEmptySlot({ children, plain = false, className = 
  * CollapsibleTreeGroup — Reusable Material You (M3) Molecule for hierarchical
  * Level-1 Groups/Sections and Level-2 Nested Folders matching PromptManager's
  * framed tonal containers, grip handles, drop-target highlight & dashed slot.
+ *
+ * Passing `onSelect` turns the header into a target row (e.g. selecting a Model Group as the
+ * active generation target): a header click selects, while the chevron keeps expanding. Without
+ * `onSelect` the header only toggles open state, exactly as before.
+ *
+ * `indicator` renders a caller-owned marker in front of the lead content (the model picker puts a
+ * circular selection ring there). Pass null to omit both the marker and its slot.
  */
 export function CollapsibleTreeGroup({
   variant = 'folder', // 'section' | 'folder'
@@ -30,12 +37,18 @@ export function CollapsibleTreeGroup({
   title = '',
   subtitle = '',
   icon,
+  indicator = null,
   count = null,
   metaLabel = '',
   open = true,
   forceOpen = false,
   enabled = null, // boolean | null
   enableTooltip = 'Toggle all items in group',
+  controlsDisabled = false,
+  selected = false,
+  onSelect = null,
+  selectTooltip = 'Select this group',
+  titleSlot = null,
   draggable = false,
   dragTooltip = 'Drag to reorder',
   dropTarget = false,
@@ -59,11 +72,18 @@ export function CollapsibleTreeGroup({
   const resolvedIcon = icon || (variant === 'section' ? 'bookmark' : 'folder');
   const hasKebab = !isGhost && Array.isArray(kebabItems) && kebabItems.length > 0;
   const isLevel2 = Number(level) >= 2;
+  const canSelect = typeof onSelect === 'function';
 
   const handleHeaderClick = (e) => {
     if (forceOpen || isGhost) return;
     if (suppressToggleRef?.current) return;
     if (e.target.closest('[data-bb-nodrag], .bb-tree-group__controls, .bb-kebab-menu')) return;
+    // A selectable group turns its header into a target row: clicking selects the group while
+    // the chevron keeps owning expand/collapse, so both actions stay reachable.
+    if (canSelect) {
+      onSelect();
+      return;
+    }
     onToggleOpen?.(!open);
   };
 
@@ -71,7 +91,8 @@ export function CollapsibleTreeGroup({
     if (forceOpen || isGhost || e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      onToggleOpen?.(!open);
+      if (canSelect) onSelect();
+      else onToggleOpen?.(!open);
     }
   };
 
@@ -82,6 +103,7 @@ export function CollapsibleTreeGroup({
         `bb-tree-group--${variant}`,
         isLevel2 ? 'is-level-2' : '',
         effectiveOpen ? 'is-open' : 'is-collapsed',
+        selected ? 'is-selected' : '',
         enabled === false ? 'is-muted' : '',
         dropTarget ? 'is-drop-target' : '',
         forbiddenTarget ? 'is-forbidden-target' : '',
@@ -97,6 +119,8 @@ export function CollapsibleTreeGroup({
         role={forceOpen || isGhost ? undefined : 'button'}
         tabIndex={forceOpen || isGhost ? undefined : 0}
         aria-expanded={forceOpen || isGhost ? undefined : effectiveOpen}
+        aria-pressed={canSelect ? selected : undefined}
+        title={canSelect ? selectTooltip : undefined}
         className="bb-tree-group__header"
         onPointerDown={onHeaderPointerDown}
         onClick={handleHeaderClick}
@@ -113,6 +137,8 @@ export function CollapsibleTreeGroup({
             </span>
           </Tooltip>
         )}
+
+        {indicator && <span className="bb-tree-group__indicator">{indicator}</span>}
 
         <div className="bb-tree-group__lead">
           {!forceOpen && (
@@ -141,7 +167,7 @@ export function CollapsibleTreeGroup({
           </span>
           <div className="bb-tree-group__titles">
             <div className="bb-tree-group__title-row">
-              <span className="bb-tree-group__title">{title}</span>
+              {titleSlot || <span className="bb-tree-group__title">{title}</span>}
               {count !== null && count !== undefined && (
                 <Badge size="xs" variant="tonal" mono>
                   {count}
@@ -166,6 +192,8 @@ export function CollapsibleTreeGroup({
                 bare
                 size="sm"
                 checked={enabled}
+                disabled={controlsDisabled}
+                busy={controlsDisabled}
                 title={enableTooltip}
                 onChange={(val) => onToggleEnabled(val)}
               />
@@ -173,6 +201,7 @@ export function CollapsibleTreeGroup({
             {hasKebab && (
               <KebabMenu
                 size="sm"
+                disabled={controlsDisabled}
                 title={kebabTitle || title}
                 items={kebabItems}
               />

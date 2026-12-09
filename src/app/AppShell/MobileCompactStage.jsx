@@ -446,10 +446,12 @@ export function useMobileCompactChrome({
           ''
         }
         activeModelId={apiHub.apiHubState?.activeModelId || ''}
+        activeModelGroupId={apiHub.apiHubState?.activeModelGroupId || ''}
         activeModelName={apiHub.apiHubState?.activeModelName || ''}
         onSelectConnection={apiHub.handleSelectHubModel}
         onUpdateConnection={apiHub.handleUpdateHubProvider}
         autoSwitchKeys={apiHub.apiHubState?.autoSwitchKeys !== false}
+        modelFailover={apiHub.apiHubState?.modelFailover || null}
         onUpdateSettings={apiHub.handleUpdateHubSettings}
         onFetchConnectionModels={apiHub.handleFetchHubModels}
         onDeleteConnection={apiHub.handleDeleteCustomHubConn}
@@ -458,6 +460,10 @@ export function useMobileCompactChrome({
         onFetchTelemetry={apiHub.handleFetchHubTelemetry}
         onAddCustomFamily={apiHub.handleAddHubCustomFamily}
         onDeleteCustomFamily={apiHub.handleDeleteHubCustomFamily}
+        onCreateModelGroup={apiHub.handleCreateHubModelGroup}
+        onSelectModelGroup={apiHub.handleSelectHubModelGroup}
+        onUpdateModelGroup={apiHub.handleUpdateHubModelGroup}
+        onDeleteModelGroup={apiHub.handleDeleteHubModelGroup}
         onOpenAddConnection={apiHub.handleClickModelBadge}
       />
     </>

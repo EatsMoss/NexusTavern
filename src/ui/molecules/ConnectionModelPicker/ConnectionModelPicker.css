@@ -164,6 +164,27 @@
   min-width: 0;
 }
 
+/* Folder target in the capsule: `proxy | 🗂 Folder name` — the icon marks that the whole folder
+   is the target, so the name never reads like a single model. */
+.bb-conn-picker__seg-text--group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bb-conn-picker__seg-text--group .bb-icon {
+  flex: 0 0 auto;
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+.bb-conn-picker__seg-group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Connection Health Dots */
 .bb-conn-picker__dot {
   width: 8px;
@@ -698,6 +719,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* The list viewport is a flex column; labels must keep their own height instead of being
+     squeezed by flex-shrink when the catalog is longer than the panel. */
+  flex-shrink: 0;
   padding: 8px 10px 4px;
   font-family: var(--bb-font-body);
   font-size: 11.5px;
@@ -707,10 +731,31 @@
   color: var(--bb-ink-muted);
 }
 
-.bb-conn-picker__divider {
-  height: 1px;
+/* A section title keeps its optional help button on the label's baseline instead of pushing it
+   to the far edge of the row. */
+.bb-conn-picker__sec-label-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* A section title keeps its optional help button on the same baseline as the label text. */
+.bb-conn-picker__sec-label-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* The list uses the kit's `Divider` atom, so this only adds the picker's own rhythm on top of
+   the shared `.bb-divider` rule (hence the compound selector, which wins regardless of import
+   order). Side margins keep the rule inside the list gutter instead of touching the panel edges. */
+.bb-divider.bb-conn-picker__divider {
+  /* A 1px flex item would be the first thing flex-shrink eats in the scrolling column. */
+  flex-shrink: 0;
   margin: 6px 8px;
-  background: var(--bb-page-border);
+  border-top-color: var(--bb-page-border);
 }
 
 /* Spacious M3 Model Rows */
@@ -735,6 +780,16 @@
 .bb-conn-picker__model-row.is-selected {
   background: var(--bb-sheet-item-selected, var(--md-sys-color-primary-container));
   border-color: transparent;
+}
+
+/* A member row already sits inside the folder well, so it drops its own inset frame. */
+.bb-conn-picker__model-row--in-group {
+  min-height: 42px;
+  padding: 2px 6px 2px 4px;
+}
+
+.bb-conn-picker__model-row--in-group.is-selected {
+  background: var(--bb-sheet-item-selected, var(--md-sys-color-primary-container));
 }
 
 .bb-conn-picker__model-row.is-down .bb-conn-picker__model-name {
@@ -821,6 +876,29 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.bb-conn-picker__group-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bb-ink-muted);
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.bb-conn-picker__group-btn:hover {
+  opacity: 1;
+  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
+  color: var(--md-sys-color-primary);
 }
 
 .bb-conn-picker__star-btn {

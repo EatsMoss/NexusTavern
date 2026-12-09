@@ -38,6 +38,15 @@ import {
   probeSingleConnectionTelemetry,
 } from './proxyTelemetry.js';
 import { recordConsoleLog } from './consoleLogger.js';
+import {
+  normalizeModelFailover,
+  normalizeModelGroups,
+  normalizeModelGroupId,
+  resolveActiveModelGroupId,
+  buildModelGroupAttemptOrder,
+  validateModelGroupMembers,
+  MODEL_GROUP_LIMITS,
+} from '../../src/core/api-hub/modelGroups.js';
 
 export const NEXUSTAVERN_META_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
 export const API_HUB_FILE_PATH = path.join(NEXUSTAVERN_META_DIR, 'api-hub.json');
@@ -320,14 +329,23 @@ function buildInitialOrMigratedV2Store(legacyV1 = null) {
 
 export function normalizeStoredConnection(rawConn) {
   if (!rawConn || typeof rawConn !== 'object') return null;
+  const modelGroups = normalizeModelGroups(rawConn.modelGroups);
+  const activeModelGroupId = resolveActiveModelGroupId(modelGroups, rawConn.activeModelGroupId);
   if (rawConn.type === 'official_api') {
-    return { ...rawConn, type: 'official_api' };
+    return {
+      ...rawConn,
+      type: 'official_api',
+      modelGroups,
+      activeModelGroupId,
+    };
   }
   const endpointMode = resolveConnectionEndpointMode(rawConn);
   return {
     ...rawConn,
     type: 'custom_endpoint',
     endpointMode,
+    modelGroups,
+    activeModelGroupId,
   };
 }
 
@@ -358,8 +376,9 @@ export function readApiHubStore() {
       return migrated;
     }
     return {
-      version: 2,
+      version: 3,
       autoSwitchKeys: parsed.autoSwitchKeys !== false,
+      modelFailover: normalizeModelFailover(parsed.modelFailover),
       activeConnectionId: String(parsed.activeConnectionId || ''),
       activeModelId: String(parsed.activeModelId || ''),
       customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
@@ -376,9 +395,19 @@ async function writeApiHubStore(storeObj) {
 }
 
 export async function updateApiHubSettings(patch) {
-  if (typeof patch?.autoSwitchKeys !== 'boolean') throw new Error('autoSwitchKeys must be a boolean');
+  const hasAutoSwitchKeys = typeof patch?.autoSwitchKeys === 'boolean';
+  const hasModelFailover = patch?.modelFailover !== undefined;
+  if (!hasAutoSwitchKeys && !hasModelFailover) {
+    throw new Error('autoSwitchKeys must be a boolean');
+  }
+  if (hasModelFailover && typeof patch?.modelFailover?.enabled !== 'boolean') {
+    throw new Error('modelFailover.enabled must be a boolean');
+  }
   const store = readApiHubStore();
-  store.autoSwitchKeys = patch.autoSwitchKeys;
+  if (hasAutoSwitchKeys) store.autoSwitchKeys = patch.autoSwitchKeys;
+  if (hasModelFailover) {
+    store.modelFailover = normalizeModelFailover(patch.modelFailover);
+  }
   await writeApiHubStore(store);
   await syncActiveSelectionToSTSettings(store);
   return getApiHubState();
@@ -851,6 +880,8 @@ export function getApiHubState() {
         : null,
       models,
       catalogModels: models,
+      modelGroups: Array.isArray(conn.modelGroups) ? conn.modelGroups : [],
+      activeModelGroupId: conn.activeModelGroupId || '',
       starredModels: models.filter((m) => m.starred).map((m) => m.id),
       fetchedCount: Array.isArray(conn.catalogModels) ? conn.catalogModels.length : 0,
       lastFetchedAt: conn.lastFetchedAt || null,
@@ -865,6 +896,10 @@ export function getApiHubState() {
   const activeModelObj =
     activeConnection?.models.find((m) => m.id === activeModelId) ||
     (activeModelId ? { id: activeModelId, name: activeModelId } : null);
+  const activeModelGroup =
+    (activeConnection?.modelGroups || []).find(
+      (group) => group.id === activeConnection?.activeModelGroupId,
+    ) || null;
 
   const quickGroups = connections.map((c) => ({
     providerId: c.id,
@@ -877,12 +912,15 @@ export function getApiHubState() {
 
   return {
     autoSwitchKeys: store.autoSwitchKeys !== false,
+    modelFailover: normalizeModelFailover(store.modelFailover),
     activeConnectionId: activeConnection?.id || '',
     activeProviderId: activeConnection?.id || '',
     activeProviderName: activeConnection?.name || 'No Connection',
     activeProviderConfigured: Boolean(activeConnection?.isConfigured),
     activeModelId,
     activeModelName: activeModelObj?.name || activeModelId || 'Select Model',
+    activeModelGroupId: activeConnection?.activeModelGroupId || '',
+    activeModelGroup,
     connections,
     providers: connections,
     quickGroups,
@@ -1049,6 +1087,9 @@ export async function selectActiveHubModel(connectionId, modelId = null) {
 
   store.activeConnectionId = conn.id;
   store.activeModelId = chosenModelId;
+  // A model-level selection always wins over a folder: picking one member means "just this model",
+  // so the stored group pointer is dropped instead of silently keeping failover aimed at the group.
+  conn.activeModelGroupId = '';
   if (chosenModelId) {
     conn.lastUsedModelId = chosenModelId;
   }
@@ -1065,6 +1106,49 @@ export async function selectActiveHubModel(connectionId, modelId = null) {
   await writeApiHubStore(store);
   await syncActiveSelectionToSTSettings(store);
   return { ...getApiHubState(), keptSameModel };
+}
+
+/**
+ * Selects a whole Model Group as the active target of a connection.
+ *
+ * A folder selection still needs one concrete `activeModelId`, because every existing consumer
+ * (SillyTavern settings sync, prompt compilation, generation target resolution) reads a single
+ * model. The group's own attempt order supplies it: the member that answered last, else the first
+ * declared one. `activeModelGroupId` is what tells the failover engine to walk the whole folder.
+ */
+export async function selectActiveHubModelGroup(connectionId, groupId = '') {
+  const store = readApiHubStore();
+  const conn = (store.connections || []).find((c) => c.id === connectionId);
+  if (!conn) throw new Error(`Connection "${connectionId}" not found`);
+
+  const targetGroupId = normalizeModelGroupId(groupId);
+  if (!targetGroupId) throw new Error('Model group id is required');
+
+  const groups = normalizeModelGroups(conn.modelGroups);
+  const group = groups.find((g) => g.id === targetGroupId);
+  if (!group) throw new Error('Model group not found');
+
+  const attemptOrder = buildModelGroupAttemptOrder(group);
+  const leadModelId = attemptOrder[0] || '';
+  if (!leadModelId) throw new Error(`Model group "${group.label}" has no usable members`);
+
+  store.activeConnectionId = conn.id;
+  store.activeModelId = leadModelId;
+  conn.activeModelGroupId = group.id;
+  conn.lastUsedModelId = leadModelId;
+
+  if (
+    conn.type !== 'official_api' &&
+    resolveConnectionEndpointMode(conn) === 'rp_proxy'
+  ) {
+    const allModels = buildConnectionModelsList(conn);
+    const matchedObj = allModels.find((m) => m.id === leadModelId);
+    conn.activeRouteId = matchedObj?.routeId || inferRpRouteIdForModel(leadModelId);
+  }
+
+  await writeApiHubStore(store);
+  await syncActiveSelectionToSTSettings(store);
+  return getApiHubState();
 }
 
 
@@ -1298,6 +1382,156 @@ export async function updateHubConnection(connectionId, patch = {}) {
   if (store.activeConnectionId === conn.id) {
     await syncActiveSelectionToSTSettings(store);
   }
+  return getApiHubState();
+}
+
+/**
+ * Model Groups CRUD.
+ *
+ * Groups are explicit user declarations stored per connection, so the retry engine never
+ * has to guess which models are interchangeable. Every mutation returns the full sanitized
+ * hub state, matching the rest of this module.
+ */
+
+function findStoreConnectionOrThrow(store, connectionId) {
+  const conn = (store.connections || []).find((c) => c.id === connectionId);
+  if (!conn) throw new Error(`Connection "${connectionId}" not found`);
+  return conn;
+}
+
+/** Model ids the connection actually exposes today — groups may only reference these. */
+function knownModelIdsForConnection(conn) {
+  return buildConnectionModelsList(conn).map((m) => m.id).filter(Boolean);
+}
+
+export async function createHubModelGroup(connectionId, { label = '', members = [] } = {}) {
+  const store = readApiHubStore();
+  const conn = findStoreConnectionOrThrow(store, connectionId);
+
+  const knownModelIds = knownModelIdsForConnection(conn);
+  const validation = validateModelGroupMembers(members, { knownModelIds });
+  if (!validation.ok) throw new Error(validation.error);
+
+  const groups = normalizeModelGroups(conn.modelGroups, { knownModelIds });
+  if (groups.length >= MODEL_GROUP_LIMITS.maxGroupsPerConnection) {
+    throw new Error(`A connection can hold at most ${MODEL_GROUP_LIMITS.maxGroupsPerConnection} model groups.`);
+  }
+
+  const claimed = new Set(groups.flatMap((g) => g.members));
+  const conflict = validation.members.filter((id) => claimed.has(id));
+  if (conflict.length > 0) {
+    throw new Error(
+      `Already grouped in another group: ${conflict.join(', ')}. Remove them from that group first.`,
+    );
+  }
+
+  const id = normalizeModelGroupId(makeShortId('grp'));
+  const cleanLabel =
+    String(label || '').trim().slice(0, MODEL_GROUP_LIMITS.maxLabelLength) || validation.members[0];
+
+  groups.push({
+    id,
+    label: cleanLabel,
+    members: validation.members,
+    preferredMemberId: '',
+  });
+  conn.modelGroups = groups;
+
+  await writeApiHubStore(store);
+  recordConsoleLog({
+    category: 'change',
+    level: 'info',
+    scope: 'Model Groups',
+    title: `Created group "${cleanLabel}" on ${conn.name}`,
+    summary: validation.members.join(' → '),
+    badges: [{ label: `${validation.members.length} MODELS`, tone: 'accent' }],
+  });
+  return getApiHubState();
+}
+
+export async function updateHubModelGroup(connectionId, groupId, patch = {}) {
+  const store = readApiHubStore();
+  const conn = findStoreConnectionOrThrow(store, connectionId);
+  const knownModelIds = knownModelIdsForConnection(conn);
+  const groups = normalizeModelGroups(conn.modelGroups, { knownModelIds });
+
+  const group = groups.find((g) => g.id === normalizeModelGroupId(groupId));
+  if (!group) throw new Error('Model group not found');
+
+  let leadModelChanged = false;
+
+  if (patch.label !== undefined) {
+    const cleanLabel = String(patch.label || '').trim().slice(0, MODEL_GROUP_LIMITS.maxLabelLength);
+    if (cleanLabel) group.label = cleanLabel;
+  }
+
+  if (patch.members !== undefined) {
+    const validation = validateModelGroupMembers(patch.members, { knownModelIds });
+    if (!validation.ok) throw new Error(validation.error);
+    const claimedElsewhere = new Set(
+      groups.filter((g) => g.id !== group.id).flatMap((g) => g.members),
+    );
+    const conflict = validation.members.filter((id) => claimedElsewhere.has(id));
+    if (conflict.length > 0) {
+      throw new Error(
+        `Already grouped in another group: ${conflict.join(', ')}. Remove them from that group first.`,
+      );
+    }
+    group.members = validation.members;
+    if (!group.members.includes(group.preferredMemberId)) group.preferredMemberId = '';
+    // The active folder's lead model is what `activeModelId` mirrors; keep it inside the group
+    // after a member edit, otherwise generation would point at a model the folder no longer owns.
+    if (conn.activeModelGroupId === group.id && !group.members.includes(store.activeModelId)) {
+      const nextLead = buildModelGroupAttemptOrder(group)[0] || '';
+      store.activeModelId = nextLead;
+      if (nextLead) conn.lastUsedModelId = nextLead;
+      leadModelChanged = true;
+    }
+  }
+
+  conn.modelGroups = groups;
+  await writeApiHubStore(store);
+  // Only a changed lead model needs the SillyTavern settings sync; a rename must not rewrite it.
+  if (leadModelChanged && store.activeConnectionId === conn.id) {
+    await syncActiveSelectionToSTSettings(store);
+  }
+  return getApiHubState();
+}
+
+export async function deleteHubModelGroup(connectionId, groupId) {
+  const store = readApiHubStore();
+  const conn = findStoreConnectionOrThrow(store, connectionId);
+  const targetId = normalizeModelGroupId(groupId);
+  const before = normalizeModelGroups(conn.modelGroups).length;
+  const remaining = normalizeModelGroups(conn.modelGroups).filter((g) => g.id !== targetId);
+  if (remaining.length === before) throw new Error('Model group not found');
+
+  conn.modelGroups = remaining;
+  // Deleting the selected folder drops the selection back to the single model it was leading
+  // with; `activeModelId` stays valid because members are real catalog models.
+  if (conn.activeModelGroupId === targetId) conn.activeModelGroupId = '';
+  await writeApiHubStore(store);
+  return getApiHubState();
+}
+
+/**
+ * Records which group member actually answered, so the next request goes straight to it.
+ * Called by the streaming failover engine; a stale or unknown member is ignored.
+ */
+export async function rememberModelGroupPreferredMember(connectionId, groupId, modelId = '') {
+  const store = readApiHubStore();
+  const conn = findStoreConnectionOrThrow(store, connectionId);
+  const groups = normalizeModelGroups(conn.modelGroups);
+  const group = groups.find((g) => g.id === normalizeModelGroupId(groupId));
+  if (!group) return getApiHubState();
+
+  const cleanModelId = String(modelId || '').trim();
+  if (!group.members.includes(cleanModelId)) return getApiHubState();
+  if (group.preferredMemberId === cleanModelId) return getApiHubState();
+
+  group.preferredMemberId = cleanModelId;
+  conn.modelGroups = groups;
+  await writeApiHubStore(store);
   return getApiHubState();
 }
 

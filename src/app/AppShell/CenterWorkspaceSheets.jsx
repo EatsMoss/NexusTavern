@@ -446,10 +446,12 @@ export function CenterWorkspaceSheets({
         ''
       }
       activeModelId={apiHub.apiHubState?.activeModelId || ''}
+      activeModelGroupId={apiHub.apiHubState?.activeModelGroupId || ''}
       activeModelName={apiHub.apiHubState?.activeModelName || ''}
       onSelectHubModel={apiHub.handleSelectHubModel}
       onUpdateHubConnection={apiHub.handleUpdateHubProvider}
       hubAutoSwitchKeys={apiHub.apiHubState?.autoSwitchKeys !== false}
+      hubModelFailover={apiHub.apiHubState?.modelFailover || null}
       onUpdateHubSettings={apiHub.handleUpdateHubSettings}
       onFetchHubModels={apiHub.handleFetchHubModels}
       onDeleteHubConnection={apiHub.handleDeleteCustomHubConn}
@@ -459,6 +461,10 @@ export function CenterWorkspaceSheets({
       hubCustomFamilies={apiHub.apiHubState?.customFamilies || EMPTY_ARRAY}
       onAddHubCustomFamily={apiHub.handleAddHubCustomFamily}
       onDeleteHubCustomFamily={apiHub.handleDeleteHubCustomFamily}
+      onCreateHubModelGroup={apiHub.handleCreateHubModelGroup}
+      onSelectHubModelGroup={apiHub.handleSelectHubModelGroup}
+      onUpdateHubModelGroup={apiHub.handleUpdateHubModelGroup}
+      onDeleteHubModelGroup={apiHub.handleDeleteHubModelGroup}
       onClickModelBadge={apiHub.handleClickModelBadge}
       characterName={chat.chatDisplayCharacter.name}
       characterAvatarUrl={chat.chatCharacterAvatarUrl}

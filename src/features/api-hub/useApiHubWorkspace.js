@@ -3,6 +3,7 @@ import {
   fetchApiHubState,
   patchApiHubSettings,
   selectApiHubModel,
+  selectApiHubModelGroup,
   patchApiHubProvider,
   fetchProviderModelsLive,
   createCustomApiHubProvider,
@@ -12,6 +13,9 @@ import {
   fetchConnectionTelemetry,
   addApiHubCustomFamily,
   deleteApiHubCustomFamily,
+  createApiHubModelGroup,
+  updateApiHubModelGroup,
+  deleteApiHubModelGroup,
 } from '@core/api/apiHubApi.js';
 
 const API_HUB_CACHE_KEY = 'nexustavern_api_hub_cache_v1';
@@ -112,6 +116,18 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     [applyHubResponse, onModelError],
   );
 
+  const handleSelectHubModelGroup = useCallback(
+    async (providerId, groupId) => {
+      try {
+        const res = await selectApiHubModelGroup(providerId, groupId);
+        applyHubResponse(res);
+      } catch (err) {
+        onModelError?.(`Model group switch error: ${err.message}`);
+      }
+    },
+    [applyHubResponse, onModelError],
+  );
+
   const handleUpdateHubProvider = useCallback(
     async (providerId, patch) => {
       const res = await patchApiHubProvider(providerId, patch);
@@ -194,6 +210,33 @@ export function useApiHubWorkspace({ onModelError } = {}) {
 
   const handleClickModelBadge = useCallback(() => setApiModalOpen(true), []);
 
+  const handleCreateHubModelGroup = useCallback(
+    async (connectionId, payload) => {
+      const res = await createApiHubModelGroup(connectionId, payload);
+      applyHubResponse(res);
+      return res;
+    },
+    [applyHubResponse],
+  );
+
+  const handleUpdateHubModelGroup = useCallback(
+    async (connectionId, groupId, patch) => {
+      const res = await updateApiHubModelGroup(connectionId, groupId, patch);
+      applyHubResponse(res);
+      return res;
+    },
+    [applyHubResponse],
+  );
+
+  const handleDeleteHubModelGroup = useCallback(
+    async (connectionId, groupId) => {
+      const res = await deleteApiHubModelGroup(connectionId, groupId);
+      applyHubResponse(res);
+      return res;
+    },
+    [applyHubResponse],
+  );
+
   const selectedModelLabel =
     apiHubState?.activeModelName && apiHubState.activeModelName !== 'Select Model'
       ? apiHubState.activeModelName
@@ -232,6 +275,7 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     activeModelMeta,
     applyHubResponse,
     handleSelectHubModel,
+    handleSelectHubModelGroup,
     handleUpdateHubProvider,
     handleUpdateHubSettings,
     handleFetchHubModels,
@@ -242,6 +286,9 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     handleFetchHubTelemetry,
     handleAddHubCustomFamily,
     handleDeleteHubCustomFamily,
+    handleCreateHubModelGroup,
+    handleUpdateHubModelGroup,
+    handleDeleteHubModelGroup,
     handleClickModelBadge,
   };
 }

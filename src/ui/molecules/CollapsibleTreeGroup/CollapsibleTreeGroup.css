@@ -8,6 +8,10 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* `overflow: hidden` below zeroes the automatic minimum size of a flex item, so inside a
+     scrolling flex-column list (model picker on the "All" tab) a folder collapsed to its 2px
+     border while plain rows survived on their explicit `min-height`. Never let the frame shrink. */
+  flex-shrink: 0;
   border-radius: var(--md-sys-shape-corner-sm, 11px);
   border: 1px solid
     color-mix(
@@ -83,6 +87,21 @@
 
 .bb-tree-group.is-muted {
   opacity: 0.46;
+}
+
+/* A selectable group header is a target row, so it borrows the picker's selected-row inset. */
+.bb-tree-group.is-selected {
+  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+  box-shadow: inset 0 0 0 1px var(--bb-accent-border, var(--md-sys-color-primary));
+}
+
+.bb-tree-group.is-selected > .bb-tree-group__header {
+  background: var(--bb-sheet-item-selected, var(--md-sys-color-primary-container));
+}
+
+.bb-tree-group.is-selected > .bb-tree-group__header .bb-tree-group__title {
+  color: var(--bb-ink-heading);
+  font-weight: 700;
 }
 
 .bb-tree-group.is-muted .bb-tree-group.is-muted {
@@ -209,6 +228,14 @@
   gap: 5px;
   min-width: 0;
   flex: 1 1 auto;
+}
+
+/* Fixed-width marker slot in front of the lead content (selection ring in the model picker). */
+.bb-tree-group__indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .bb-tree-group__collapse-btn {
