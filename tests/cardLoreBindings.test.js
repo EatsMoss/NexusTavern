@@ -31,9 +31,10 @@ test('server clears primary world with an explicit extension override rather tha
   assert.deepEqual({ ...current, world: '' }, { world: '', custom: 42 });
 });
 
-test('auxiliary updates remove imported display-name and filename aliases', () => {
+test('auxiliary updates remove only the current card storage aliases', () => {
   const server = read('server/services/worldBindingsStore.js');
-  assert.match(server, /item.name !== safeAvatar && item.name !== stem && item.name !== card.name/);
+  assert.match(server, /!matchesCharacterStorageName\(item.name, safeAvatar\)/);
+  assert.doesNotMatch(server, /item.name !== card.name/);
   assert.match(server, /if \(!card\) throw new Error/);
 });
 

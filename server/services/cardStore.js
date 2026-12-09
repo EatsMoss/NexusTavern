@@ -26,6 +26,7 @@ import {
   deleteCharacterMeta,
 } from './characterMetaStore.js';
 import { readSession } from './sessionStore.js';
+import { findCharacterLoreBinding } from './characterIdentity.js';
 
 export const CHARACTERS_DIR = path.join(DEFAULT_USER_DIR, 'characters');
 export const CHATS_DIR = path.join(DEFAULT_USER_DIR, 'chats');
@@ -735,14 +736,6 @@ export function getCharacterChatStats(card, options = {}) {
     .trim();
 
   const candidates = [baseFolder].filter(Boolean);
-  if (card.name && card.name !== baseFolder) {
-    const separateCardOwnsName =
-      fs.existsSync(path.join(CHARACTERS_DIR, `${card.name}.png`)) ||
-      fs.existsSync(path.join(CHARACTERS_DIR, `${card.name}.json`));
-    if (!separateCardOwnsName) {
-      candidates.push(card.name);
-    }
-  }
 
   const preferredRemembered = normalizeJsonlChatName(rememberedChatFile);
   const preferredCardChat = normalizeJsonlChatName(card.chat || '');
@@ -1000,7 +993,6 @@ async function getCharacterChatStatsAsync(
   cardCore,
   {
     rememberedChatFile = '',
-    knownCardFilesLowerSet = null,
     chatDirsMap = null,
   } = {},
 ) {
@@ -1009,24 +1001,6 @@ async function getCharacterChatStatsAsync(
     .trim();
 
   const candidates = [baseFolder].filter(Boolean);
-  if (cardCore.name && cardCore.name !== baseFolder) {
-    let separateCardOwnsName;
-    if (knownCardFilesLowerSet) {
-      const lowerName = String(cardCore.name).toLowerCase();
-      separateCardOwnsName =
-        knownCardFilesLowerSet.has(`${lowerName}.png`) ||
-        knownCardFilesLowerSet.has(`${lowerName}.json`);
-    } else {
-      const [pngSt, jsonSt] = await Promise.all([
-        statOrNullAsync(path.join(CHARACTERS_DIR, `${cardCore.name}.png`)),
-        statOrNullAsync(path.join(CHARACTERS_DIR, `${cardCore.name}.json`)),
-      ]);
-      separateCardOwnsName = Boolean(pngSt || jsonSt);
-    }
-    if (!separateCardOwnsName) {
-      candidates.push(cardCore.name);
-    }
-  }
 
   const preferredRemembered = normalizeJsonlChatName(rememberedChatFile);
   const preferredCardChat = normalizeJsonlChatName(cardCore.chat || '');
@@ -1467,7 +1441,6 @@ export async function listCharacterCards() {
   }
 
   const validCardNames = [];
-  const knownCardFilesLowerSet = new Set();
   const seenCardNames = new Set();
 
   for (const entry of entries) {
@@ -1476,7 +1449,6 @@ export async function listCharacterCards() {
     if (ext !== '.png' && ext !== '.json') continue;
     validCardNames.push(entry.name);
     seenCardNames.add(entry.name);
-    knownCardFilesLowerSet.add(entry.name.toLowerCase());
   }
 
   for (const cachedKey of cardSummaryIndexCache.keys()) {
@@ -1515,7 +1487,6 @@ export async function listCharacterCards() {
         const [chatStats, subtitle] = await Promise.all([
           getCharacterChatStatsAsync(core, {
             rememberedChatFile,
-            knownCardFilesLowerSet,
             chatDirsMap,
           }),
           readCharacterSubtitleIfPresentAsync(core.avatar, metaFilesSet),
@@ -1604,10 +1575,7 @@ export function getFullCharacterCard(avatarFilename) {
   const charLore = Array.isArray(settings?.world_info?.charLore)
     ? settings.world_info.charLore
     : [];
-  const stem = safeName.replace(/\.(png|json)$/i, '');
-  const auxEntry = charLore.find(
-    (item) => item && (item.name === safeName || item.name === stem || item.name === card.name),
-  );
+  const auxEntry = findCharacterLoreBinding(charLore, safeName);
   const auxWorlds = Array.isArray(auxEntry?.extraBooks)
     ? auxEntry.extraBooks.map((x) => String(x || '').trim()).filter(Boolean)
     : [];
@@ -1712,11 +1680,29 @@ function buildUniqueAvatarFilename(baseName, extension = '.png') {
     .trim() || 'character';
   let candidate = `${safeBase}${extension}`;
   let counter = 1;
-  while (fs.existsSync(path.join(CHARACTERS_DIR, candidate))) {
+  while (
+    fs.existsSync(path.join(CHARACTERS_DIR, candidate.replace(/\.(png|json)$/i, '.png'))) ||
+    fs.existsSync(path.join(CHARACTERS_DIR, candidate.replace(/\.(png|json)$/i, '.json'))) ||
+    fs.existsSync(path.join(CHATS_DIR, candidate.replace(/\.(png|json)$/i, '')))
+  ) {
     candidate = `${safeBase}_${counter}${extension}`;
     counter += 1;
   }
   return candidate;
+}
+
+let newCardWriteChain = Promise.resolve();
+
+/** Allocates storage names across formats and serializes allocation with the atomic write. */
+function writeNewCharacterFile(baseName, extension, buffer) {
+  const run = newCardWriteChain.then(async () => {
+    const avatar = buildUniqueAvatarFilename(baseName, extension);
+    await writeFileAtomic(path.join(CHARACTERS_DIR, avatar), buffer);
+    invalidateCardCacheEntry(avatar);
+    return avatar;
+  });
+  newCardWriteChain = run.then(() => undefined, () => undefined);
+  return run;
 }
 
 /**
@@ -1732,22 +1718,21 @@ export async function createCharacterCard({
 } = {}) {
   const normalized = normalizeCardData(fields, fields.name || 'character');
   const extension = asJson || !avatarBase64 ? '.json' : '.png';
-  const avatar = buildUniqueAvatarFilename(normalized.name, extension);
-  const fullPath = path.join(CHARACTERS_DIR, avatar);
+  let avatar;
 
   if (extension === '.png') {
     const pngBuf = Buffer.from(String(avatarBase64).replace(/^data:[^,]+,/, ''), 'base64');
     const updatedPng = writeCardToPngBuffer(pngBuf, normalized, {
       writeV3: normalized.spec === 'chara_card_v3',
     });
-    await writeFileAtomic(fullPath, updatedPng);
+    avatar = await writeNewCharacterFile(normalized.name, extension, updatedPng);
     await ensureThumbnailFile('avatar', avatar);
   } else {
     const payload = serializeCardPayload(
-      { ...normalized, avatar },
+      normalized,
       normalized.spec === 'chara_card_v3' ? 'v3' : 'v2',
     );
-    await writeFileAtomic(fullPath, JSON.stringify(payload, null, 2), 'utf8');
+    avatar = await writeNewCharacterFile(normalized.name, extension, JSON.stringify(payload, null, 2));
   }
 
   if (Array.isArray(normalized.tags) && normalized.tags.length > 0) {
@@ -1833,10 +1818,7 @@ export async function importCharacterCards(
       const parsed = readCardFromPngBuffer(buf, rawFileName);
       const baseStem =
         parsed?.name || rawFileName.replace(/\.(png|json)$/i, '') || 'character';
-      const avatar = buildUniqueAvatarFilename(baseStem, '.png');
-      const fullPath = path.join(CHARACTERS_DIR, avatar);
-
-      await writeFileAtomic(fullPath, buf);
+      const avatar = await writeNewCharacterFile(baseStem, '.png', buf);
       await ensureThumbnailFile('avatar', avatar);
 
       if (importEmbeddedTags && Array.isArray(parsed?.tags) && parsed.tags.length > 0) {
@@ -1857,14 +1839,11 @@ export async function importCharacterCards(
       const normalized = normalizeCardData(rawJson, rawFileName);
       const baseStem =
         normalized.name || rawFileName.replace(/\.(png|json)$/i, '') || 'character';
-      const avatar = buildUniqueAvatarFilename(baseStem, '.json');
-      const fullPath = path.join(CHARACTERS_DIR, avatar);
-
       const payload = serializeCardPayload(
-        { ...normalized, avatar },
+        normalized,
         normalized.spec === 'chara_card_v3' ? 'v3' : 'v2',
       );
-      await writeFileAtomic(fullPath, JSON.stringify(payload, null, 2), 'utf8');
+      const avatar = await writeNewCharacterFile(baseStem, '.json', JSON.stringify(payload, null, 2));
 
       if (
         importEmbeddedTags &&
@@ -2128,9 +2107,7 @@ export async function duplicateCharacterCard(avatarFilename) {
   const card = loadCharacterCardByFilename(safeName);
   const baseName = `${card?.name || safeName.replace(/\.(png|json)$/i, '')} copy`;
   const extension = path.extname(safeName).toLowerCase() || '.png';
-  const avatar = buildUniqueAvatarFilename(baseName, extension);
-
-  fs.copyFileSync(srcPath, path.join(CHARACTERS_DIR, avatar));
+  const avatar = await writeNewCharacterFile(baseName, extension, fs.readFileSync(srcPath));
 
   await withUserSettingsLock(async () => {
     const settings = readUserSettings();
@@ -2212,7 +2189,7 @@ export async function deleteCharacterCards(
  * Reads a card ready for export: the untouched `.png` bytes, or the serialized
  * SillyTavern V2/V3 JSON payload for `.json` / `json` requests.
  */
-export function exportCharacterCard(avatarFilename, format = 'png') {
+export function exportCharacterCard(avatarFilename, format = 'png', { useStorageName = false } = {}) {
   const safeName = path.basename(avatarFilename);
   const fullPath = path.join(CHARACTERS_DIR, safeName);
   if (!fs.existsSync(fullPath)) {
@@ -2221,6 +2198,10 @@ export function exportCharacterCard(avatarFilename, format = 'png') {
 
   const card = loadCharacterCardByFilename(safeName);
   const ext = path.extname(safeName).toLowerCase();
+  const exportStem = useStorageName
+    ? safeName.replace(/\.(png|json)$/i, '')
+    : String(card?.name || safeName.replace(/\.(png|json)$/i, ''))
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() || 'character';
 
   if (format === 'json' || ext === '.json') {
     const payload = serializeCardPayload(
@@ -2229,14 +2210,14 @@ export function exportCharacterCard(avatarFilename, format = 'png') {
     );
     return {
       contentType: 'application/json; charset=utf-8',
-      fileName: `${safeName.replace(/\.(png|json)$/i, '')}.json`,
+      fileName: `${exportStem}.json`,
       buffer: Buffer.from(JSON.stringify(payload, null, 2), 'utf8'),
     };
   }
 
   return {
     contentType: 'image/png',
-    fileName: safeName,
+    fileName: `${exportStem}.png`,
     buffer: fs.readFileSync(fullPath),
   };
 }
@@ -2255,7 +2236,7 @@ export function exportCharacterCardsZip(avatarFilenames = [], format = 'png') {
     if (!fs.existsSync(fullPath)) continue;
 
     try {
-      const exported = exportCharacterCard(safeName, fmt);
+      const exported = exportCharacterCard(safeName, fmt, { useStorageName: true });
       zipEntries.push({
         fileName: exported.fileName,
         buffer: exported.buffer,

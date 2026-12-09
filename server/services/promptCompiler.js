@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { readUserMessageTemplate, wrapUserMessage } from '../../src/core/presets/userMessageTemplate.js';
 import path from 'node:path';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
+import { matchesCharacterConnection } from './characterIdentity.js';
 import {
   resolveChatFilePath,
   readParsedJsonlChat,
@@ -83,16 +84,10 @@ function resolveActivePersonaContext(
   }
 
   if (!avatarKey && card?.avatar) {
-    const stem = card.avatar.replace(/\.(png|json)$/i, '');
     for (const [pAvatar, meta] of Object.entries(descMap)) {
       const conns = Array.isArray(meta?.connections) ? meta.connections : [];
       const linked = conns.some(
-        (c) =>
-          c &&
-          (c.id === card.avatar ||
-            c.id === stem ||
-            c.avatar === card.avatar ||
-            c.name === card.name),
+        (connection) => matchesCharacterConnection(connection, card.avatar),
       );
       if (linked) {
         avatarKey = pAvatar;

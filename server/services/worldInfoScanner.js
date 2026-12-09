@@ -58,7 +58,7 @@ export function collectActiveWorldBooksForContext({
   }
 
   if (primaryWorld) pushNamedWorld(primaryWorld, 'character-primary');
-  for (const aux of resolveCharacterAuxWorlds(card?.avatar, card?.name, settings)) {
+  for (const aux of resolveCharacterAuxWorlds(card?.avatar, settings)) {
     pushNamedWorld(aux, 'character-aux');
   }
 

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { findCharacterLoreBinding, matchesCharacterStorageName } from './characterIdentity.js';
 import {
   loadCharacterCardByFilename,
   saveCharacterCard,
@@ -40,19 +41,13 @@ export function listAvailableWorlds() {
   return worlds;
 }
 
-export function resolveCharacterAuxWorlds(avatarFilename, charName = '', settingsObj = null) {
+export function resolveCharacterAuxWorlds(avatarFilename, settingsObj = null) {
   const settings = settingsObj || readUserSettings();
   const charLore = Array.isArray(settings?.world_info?.charLore)
     ? settings.world_info.charLore
     : [];
   const safeAvatar = path.basename(String(avatarFilename || ''));
-  const stem = safeAvatar.replace(/\.(png|json)$/i, '');
-
-  const match = charLore.find(
-    (item) =>
-      item &&
-      (item.name === safeAvatar || item.name === stem || (charName && item.name === charName)),
-  );
+  const match = findCharacterLoreBinding(charLore, safeAvatar);
   return Array.isArray(match?.extraBooks)
     ? match.extraBooks.map((x) => String(x || '').trim()).filter(Boolean)
     : [];
@@ -81,9 +76,8 @@ export async function updateCharacterAuxWorlds(avatarFilename, extraBooks = []) 
       settings.world_info.charLore = [];
     }
 
-    const stem = safeAvatar.replace(/\.(png|json)$/i, '');
     settings.world_info.charLore = settings.world_info.charLore.filter(
-      (item) => item && item.name !== safeAvatar && item.name !== stem && item.name !== card.name,
+      (item) => item && !matchesCharacterStorageName(item.name, safeAvatar),
     );
 
     if (cleanBooks.length > 0) {
