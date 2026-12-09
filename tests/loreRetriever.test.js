@@ -250,3 +250,63 @@ test('topK bounds the number of injected passages', () => {
   assert.ok(wide.stats.keptPassages > narrow.stats.keptPassages);
   assert.ok(retrieveLoreEntries({ chunkSets: [set], queryText: 'Noelle', topK: 0 }).stats.keptPassages <= 1);
 });
+
+test('policy B gates block muted, constant, filtered and phrase-trap entries without starving topK', () => {
+  const entries = [
+    { uid: 0, comment: 'Constant lore', key: [], constant: true, content: paragraph('Noelle', 5) },
+    { uid: 1, comment: 'Muted chapter', key: ['noelle'], probability: 0, content: paragraph('Noelle', 5) },
+    { uid: 2, comment: 'Delayed note', key: ['noelle'], delayUntilRecursion: true, content: paragraph('Noelle', 4) },
+    {
+      uid: 3,
+      comment: 'Hidden ritual',
+      key: ['piano chalk grave'],
+      content: `${paragraph('Noelle', 4)} piano chalk grave`,
+    },
+    {
+      uid: 4,
+      comment: 'Other character',
+      key: ['noelle'],
+      characterFilter: { isExclude: false, names: ['Susie'], tags: [] },
+      content: paragraph('Noelle', 4),
+    },
+    { uid: 5, comment: 'Open Noelle lore', key: ['noelle'], content: paragraph('Noelle', 2) },
+  ];
+  const set = makeChunkSet('Delta', entries);
+
+  // Without `entries`, behaviour stays unchanged and every indexed passage is eligible.
+  const ungated = retrieveLoreEntries({ chunkSets: [set], queryText: 'Noelle piano', topK: 2 });
+  assert.equal(ungated.stats.gated, 0);
+
+  const gated = retrieveLoreEntries({
+    chunkSets: [set],
+    entries,
+    activationContext: { charName: 'Noelle' },
+    queryText: 'Noelle stood by the piano',
+    topK: 2,
+  });
+
+  assert.deepEqual(gated.entries.map((entry) => entry.entryUid), [5]);
+  assert.equal(gated.stats.gated, 5);
+  assert.equal(gated.stats.phraseBlocked, 1);
+  assert.deepEqual(gated.stats.gatedByReason, {
+    constant: 1,
+    'probability-gate': 1,
+    'delay-until-recursion': 1,
+    'phrase-required': 1,
+    filtered: 1,
+  });
+
+  // Saying the full trap phrase unlocks entry 3 while keeping the other gates closed.
+  const unlocked = retrieveLoreEntries({
+    chunkSets: [set],
+    entries,
+    activationContext: { charName: 'Noelle' },
+    queryText: 'Noelle whispered piano chalk grave',
+    topK: 6,
+  });
+  assert.deepEqual(
+    unlocked.entries.map((entry) => entry.entryUid).sort((a, b) => a - b),
+    [3, 5],
+  );
+  assert.equal(unlocked.stats.phraseBlocked, 0);
+});

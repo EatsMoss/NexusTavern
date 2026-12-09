@@ -63,11 +63,13 @@ test('alias dictionary expands russian names to english lorebook terms', () => {
   const aliasMap = buildLoreAliasMap(DEFAULT_LORE_ALIASES);
   const expanded = expandLoreQueryTokens(tokenizeLoreText('она вспомнила Ноэль'), aliasMap);
 
-  assert.ok(expanded.terms.includes('ноэль'));
+  // Alias groups are stored as canonical index terms (`Ноэль` → `ноэл`), so the
+  // expansion speaks exactly the language of the BM25 index.
+  assert.ok(expanded.terms.includes('ноэл'));
   assert.ok(expanded.terms.includes('noelle'));
   assert.equal(expanded.expansions.length, 1);
-  assert.equal(expanded.expansions[0].token, 'ноэль');
-  assert.deepEqual(new Set(expanded.expansions[0].variants), new Set(['noelle', 'ноэль']));
+  assert.equal(expanded.expansions[0].token, 'ноэл');
+  assert.deepEqual(new Set(expanded.expansions[0].variants), new Set(['noelle', 'ноэл']));
 
   const index = buildBm25Index(DOCUMENTS);
   const results = searchBm25(index, queryTokens('она тихо заплакала, вспомнив Ноэль', aliasMap));
@@ -76,7 +78,7 @@ test('alias dictionary expands russian names to english lorebook terms', () => {
 
 test('alias groups drop unusable entries and merge duplicates', () => {
   assert.deepEqual(normalizeAliasGroups([['noelle'], ['Noelle', 'НОЭЛЬ'], []]), [
-    ['noelle', 'ноэль'],
+    ['noelle', 'ноэл'],
   ]);
   const map = buildLoreAliasMap([['kris', 'крис'], ['крис', 'крис2']]);
   assert.deepEqual(new Set(map.get('kris')), new Set(['kris', 'крис', 'крис2']));
@@ -86,10 +88,10 @@ test('alias groups drop unusable entries and merge duplicates', () => {
 test('alias expansion keeps original order and never duplicates terms', () => {
   const aliasMap = buildLoreAliasMap(DEFAULT_LORE_ALIASES);
   const { terms } = expandLoreQueryTokens(
-    ['noelle', 'noelle', 'susie', 'ноэль'],
+    ['noelle', 'noelle', 'susie', 'ноэл'],
     aliasMap,
   );
-  assert.deepEqual(terms, ['noelle', 'ноэль', 'susie', 'сьюзи', 'сюзи']);
+  assert.deepEqual(terms, ['noelle', 'ноэл', 'susie', 'сьюз', 'сюз']);
   assert.deepEqual(expandLoreQueryTokens(['noelle'], null).terms, ['noelle']);
 });
 

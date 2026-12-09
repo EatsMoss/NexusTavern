@@ -3,11 +3,17 @@
  *
  * A Russian message on an English lorebook never matches "Noelle" by tokens alone,
  * so a curated dictionary of known name spellings is used to expand query terms.
- * Entries are plain token groups; every group is normalized through
- * `normalizeLoreToken`, therefore diacritics and case never have to be repeated here.
+ * Entries are plain token groups; every group goes through `normalizeLoreTerm`, so
+ * diacritics, case and inflections never have to be repeated here — the dictionary
+ * always speaks the exact terms the BM25 index and the query tokenizer produce.
  */
 
-import { normalizeLoreToken, normalizeLoreTokens } from './tokenizer.js';
+import { normalizeLoreTerm, normalizeLoreTokens } from './tokenizer.js';
+
+/**
+ * Alias groups are written in plain human spelling; `normalizeLoreTokens` turns them into
+ * the same canonical index terms BM25 stores and queries are expanded with.
+ */
 
 export const DEFAULT_LORE_ALIASES = Object.freeze([
   Object.freeze(['noelle', 'ноэль']),
@@ -90,7 +96,7 @@ export function expandLoreQueryTokens(tokens = [], aliasMap = null) {
   };
 
   for (const raw of list) {
-    const token = normalizeLoreToken(raw);
+    const token = normalizeLoreTerm(raw);
     if (!token) continue;
     const variants = map ? map.get(token) : null;
     if (variants && variants.length > 0) {

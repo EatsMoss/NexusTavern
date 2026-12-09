@@ -18,6 +18,7 @@ test('percentage budget never drops below the floor and honours the cap', () => 
     capApplied: false,
     contextTokens: 100000,
     budgetPercent: 4,
+    autoBudget: false,
   });
 
   const capped = resolveLoreBudget({
@@ -31,6 +32,37 @@ test('percentage budget never drops below the floor and honours the cap', () => 
   const tiny = resolveLoreBudget({ maxContextTokens: 100, loreBudgetPercent: 1 });
   assert.equal(tiny.budgetTokens, MIN_LORE_BUDGET_TOKENS);
   assert.equal(resolveLoreBudget({}).budgetTokens, MIN_LORE_BUDGET_TOKENS);
+});
+
+test('auto budget ladder scales percent with context size and yields to explicit percent', () => {
+  const cases = [
+    [7192, 15, 1078],
+    [8192, 15, 1228],
+    [15384, 12, 1846],
+    [31768, 8, 2541],
+    [64536, 6, 3872],
+    [111616, 4, 4464],
+    [119808, 4, 4792],
+    [226000, 4, 9040],
+    [980000, 4, 39200],
+  ];
+  for (const [maxContextTokens, expectedPercent, expectedBudget] of cases) {
+    const resolved = resolveLoreBudget({ maxContextTokens, loreBudgetPercent: 0 });
+    assert.equal(resolved.autoBudget, true);
+    assert.equal(resolved.budgetPercent, expectedPercent);
+    assert.equal(resolved.budgetTokens, expectedBudget);
+  }
+
+  const manual = resolveLoreBudget({
+    maxContextTokens: 15384,
+    loreBudgetPercent: 5,
+    loreBudgetCapTokens: 600,
+  });
+  assert.equal(manual.autoBudget, false);
+  assert.equal(manual.budgetPercent, 5);
+  assert.equal(manual.percentBudget, 769);
+  assert.equal(manual.budgetTokens, 600);
+  assert.equal(manual.capApplied, true);
 });
 
 test('constant entries no longer bypass the hard budget', () => {

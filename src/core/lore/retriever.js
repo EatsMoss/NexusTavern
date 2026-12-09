@@ -10,6 +10,10 @@
  * build sets inline.
  */
 
+import {
+  LORE_ACTIVATION_REASON,
+  buildLoreActivationIndex,
+} from './activation.js';
 import { DEFAULT_LORE_ALIASES, buildLoreAliasMap, expandLoreQueryTokens } from './aliases.js';
 import { searchBm25 } from './bm25.js';
 import { tokenizeLoreText } from './tokenizer.js';
@@ -128,23 +132,37 @@ export function collectLorePassageMatches({
   terms = [],
   topK = 12,
   minScore = 0,
+  activationIndex = null,
+  gatedEntries = null,
 } = {}) {
   const queryTerms = (Array.isArray(terms) ? terms : []).filter(Boolean);
   if (queryTerms.length === 0) return [];
 
   const pool = Math.max(1, toBoundedInt(topK, 12, 1, 500) * PASSAGE_POOL_FACTOR);
+  const gates = activationIndex instanceof Map ? activationIndex : null;
+  const rejected = gatedEntries instanceof Map ? gatedEntries : null;
   const matches = [];
 
   for (const set of Array.isArray(chunkSets) ? chunkSets : []) {
     const chunks = Array.isArray(set?.chunks) ? set.chunks : [];
     if (chunks.length === 0 || !set?.bm25) continue;
     const bookName = String(set.name || 'World').trim() || 'World';
+    const bm25Hits = searchBm25(set.bm25, queryTerms, { topK: gates ? 0 : pool, minScore });
+    let keptForBook = 0;
 
-    for (const hit of searchBm25(set.bm25, queryTerms, { topK: pool, minScore })) {
+    for (const hit of bm25Hits) {
       const chunk = chunks[hit.index];
       if (!chunk) continue;
+      const key = entryKeyOf(bookName, chunk.entryUid);
+      if (gates) {
+        const decision = gates.get(key);
+        if (decision && !decision.allowed) {
+          if (rejected && !rejected.has(key)) rejected.set(key, decision.reason);
+          continue;
+        }
+      }
       matches.push({
-        key: entryKeyOf(bookName, chunk.entryUid),
+        key,
         bookName,
         entryUid: chunk.entryUid,
         title: String(chunk.title ?? ''),
@@ -155,6 +173,8 @@ export function collectLorePassageMatches({
         score: hit.score,
         matchedTerms: hit.matchedTerms,
       });
+      keptForBook += 1;
+      if (keptForBook >= pool) break;
     }
   }
 
@@ -291,6 +311,8 @@ export function groupPassagesByEntry(
  */
 export function retrieveLoreEntries({
   chunkSets = [],
+  entries: entrySource = null,
+  activationContext = {},
   queryText = '',
   topK = 12,
   aliasMap = null,
@@ -310,14 +332,42 @@ export function retrieveLoreEntries({
     matches: 0,
     keptPassages: 0,
     entries: 0,
+    gated: 0,
+    gatedByReason: {},
+    phraseBlocked: 0,
   };
 
   if (terms.length === 0 || sets.length === 0) {
     return { entries: [], terms, expansions, stats };
   }
 
-  const matches = collectLorePassageMatches({ chunkSets: sets, terms, topK: limit, minScore });
+  const defaultBookName = sets.length === 1 ? String(sets[0].name || 'World').trim() || 'World' : 'World';
+  const activationIndex = entrySource
+    ? buildLoreActivationIndex(entrySource, {
+        ...(activationContext && typeof activationContext === 'object' ? activationContext : {}),
+        defaultBookName,
+        queryTerms: terms,
+      })
+    : null;
+  const gatedEntries = activationIndex ? new Map() : null;
+
+  const matches = collectLorePassageMatches({
+    chunkSets: sets,
+    terms,
+    topK: limit,
+    minScore,
+    activationIndex,
+    gatedEntries,
+  });
   stats.matches = matches.length;
+
+  if (gatedEntries) {
+    stats.gated = gatedEntries.size;
+    for (const reason of gatedEntries.values()) {
+      stats.gatedByReason[reason] = (stats.gatedByReason[reason] || 0) + 1;
+    }
+    stats.phraseBlocked = stats.gatedByReason[LORE_ACTIVATION_REASON.PHRASE] || 0;
+  }
 
   const selected = dedupeLorePassages(matches).slice(0, limit);
   stats.keptPassages = selected.length;

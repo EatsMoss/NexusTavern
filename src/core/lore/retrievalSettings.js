@@ -14,7 +14,9 @@ export const DEFAULT_LORE_RETRIEVAL_SETTINGS = Object.freeze({
   chunkTargetTokens: 300,
   chunkMaxTokens: 600,
   topK: 12,
-  loreBudgetPercent: 4,
+  // 0 = auto: the share of the context comes from the budget ladder in `packer.js`
+  // (15/12/8/6/4%), so a small context is not starved by a flat 4%.
+  loreBudgetPercent: 0,
   loreBudgetCapTokens: 0,
   constantReservePercent: 15,
   // Share of an entry's passages that must be relevant before the whole entry is
@@ -107,7 +109,7 @@ export function normalizeLoreRetrievalSettings(raw = {}) {
     chunkTargetTokens,
     chunkMaxTokens,
     topK: toBoundedInt(src.topK, defaults.topK, 1, 100),
-    loreBudgetPercent: toBoundedInt(src.loreBudgetPercent, defaults.loreBudgetPercent, 1, 100),
+    loreBudgetPercent: toBoundedInt(src.loreBudgetPercent, defaults.loreBudgetPercent, 0, 100),
     loreBudgetCapTokens: Math.max(
       0,
       toBoundedInt(src.loreBudgetCapTokens, defaults.loreBudgetCapTokens, 0, 2000000),

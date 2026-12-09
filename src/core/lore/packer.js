@@ -12,22 +12,59 @@
 
 export const MIN_LORE_BUDGET_TOKENS = 64;
 
+/**
+ * Auto budget ladder from LORE_RETRIEVAL.md §2.7. A flat 4% is too thin on small
+ * contexts (615 tokens at 16 384, which cannot hold even a fraction of the 41 constant
+ * entries of DeltaRune), so the share of the context grows as the context shrinks.
+ * The curve is monotonic: the bigger the context, the larger the absolute budget and the
+ * smaller its share.
+ */
+export const LORE_BUDGET_LADDER = Object.freeze([
+  Object.freeze({ maxContextTokens: 8192, percent: 15 }),
+  Object.freeze({ maxContextTokens: 16384, percent: 12 }),
+  Object.freeze({ maxContextTokens: 32768, percent: 8 }),
+  Object.freeze({ maxContextTokens: 65536, percent: 6 }),
+]);
+
+/** Share used above the largest ladder step. */
+export const FALLBACK_LORE_BUDGET_PERCENT = 4;
+
 function toInt(value, fallback = 0) {
   const parsed = Math.trunc(Number(value));
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 /**
+ * Percent for `loreBudgetPercent: 0` (auto mode). Never returns 0: a zero budget would
+ * silently disable lore injection, which is never what a user asks for.
+ */
+export function resolveAutoLoreBudgetPercent(maxContextTokens = 0) {
+  const contextTokens = Math.max(0, toInt(maxContextTokens));
+  for (const step of LORE_BUDGET_LADDER) {
+    if (contextTokens <= step.maxContextTokens) return step.percent;
+  }
+  return FALLBACK_LORE_BUDGET_PERCENT;
+}
+
+/**
  * Resolves the hard token budget for lore injection.
- * `loreBudgetCapTokens = 0` means "percentage budget only".
+ *
+ * `loreBudgetPercent = 0` means auto: the percent comes from the context-size ladder and
+ * an explicit `1..100` always wins, so manual control is never lost.
+ * `loreBudgetCapTokens = 0` means "percentage budget only"; any positive value is a
+ * second ceiling on top of the percentage.
  */
 export function resolveLoreBudget({
   maxContextTokens = 0,
-  loreBudgetPercent = 4,
+  loreBudgetPercent = 0,
   loreBudgetCapTokens = 0,
 } = {}) {
   const contextTokens = Math.max(0, toInt(maxContextTokens));
-  const percent = Math.min(100, Math.max(1, toInt(loreBudgetPercent, 4)));
+  const requested = toInt(loreBudgetPercent, 0);
+  const autoBudget = requested <= 0;
+  const percent = autoBudget
+    ? resolveAutoLoreBudgetPercent(contextTokens)
+    : Math.min(100, requested);
   const percentBudget = Math.max(
     MIN_LORE_BUDGET_TOKENS,
     Math.floor((contextTokens * percent) / 100),
@@ -41,6 +78,7 @@ export function resolveLoreBudget({
     capApplied: cap > 0 && cap < percentBudget,
     contextTokens,
     budgetPercent: percent,
+    autoBudget,
   };
 }
 

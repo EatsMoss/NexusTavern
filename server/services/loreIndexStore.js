@@ -12,7 +12,7 @@ import {
 } from '../../src/core/lore/chunker.js';
 import { buildBm25Index, summarizeBm25Index } from '../../src/core/lore/bm25.js';
 
-export const LORE_INDEX_VERSION = 1;
+export const LORE_INDEX_VERSION = 2;
 export const MAX_LORE_INDEX_CACHE_ENTRIES = 6;
 
 function hashName(value) {

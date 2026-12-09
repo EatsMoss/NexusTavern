@@ -10,7 +10,8 @@ test('retrieval settings default to enabled with a bounded chunker pair', () => 
   assert.equal(cfg.chunkTargetTokens, 300);
   assert.equal(cfg.chunkMaxTokens, 600);
   assert.equal(cfg.topK, 12);
-  assert.equal(cfg.loreBudgetPercent, 4);
+  // 0 = auto: the percent is derived from the context size by the budget ladder.
+  assert.equal(cfg.loreBudgetPercent, 0);
   assert.equal(cfg.loreBudgetCapTokens, 0);
   assert.equal(cfg.constantReservePercent, 15);
   assert.equal(cfg.wholeEntryThresholdPercent, 50);
@@ -57,6 +58,8 @@ test('retrieval settings repair hostile input instead of trusting it', () => {
   assert.equal(cfg.embeddings.dimensions, 3072);
   assert.equal(cfg.embeddings.connectionId, 'g1');
   assert.equal(cfg.embeddings.modelId, 'gemini-embedding-001', 'blank model keeps the default');
+  assert.equal(normalizeLoreRetrievalSettings({ loreBudgetPercent: 0 }).loreBudgetPercent, 0);
+  assert.equal(normalizeLoreRetrievalSettings({ loreBudgetPercent: -10 }).loreBudgetPercent, 0);
 });
 
 test('world scan settings expose the retrieval block next to the ST keys', () => {

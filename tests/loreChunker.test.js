@@ -20,10 +20,12 @@ function paragraph(index, sentences = 4) {
 test('tokenizer folds diacritics and case while keeping cyrillic whole words', () => {
   assert.equal(normalizeLoreToken('Noëlle'), 'noelle');
   assert.equal(normalizeLoreToken('НОЭЛЬ'), 'ноэль');
+  // Index terms additionally drop the common inflection endings, so `Ноэль` and `Ноэли`
+  // share one term; both sides of a match go through the very same table.
   assert.deepEqual(tokenizeLoreText('Noëlle, Kris! Ноэль-Крис 42'), [
     'noelle',
     'kris',
-    'ноэль',
+    'ноэл',
     'крис',
     '42',
   ]);

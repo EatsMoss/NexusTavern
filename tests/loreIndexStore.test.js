@@ -58,6 +58,7 @@ test('builds an index, persists it and serves memory + disk hits', async (t) => 
 
   const cachePath = resolveLoreIndexFilePath('Deltarune', directory);
   const document = JSON.parse(await fs.readFile(cachePath, 'utf8'));
+  assert.equal(LORE_INDEX_VERSION, 2);
   assert.equal(document.version, LORE_INDEX_VERSION);
   assert.equal(document.sourceName, 'Deltarune');
   assert.equal(document.chunks.length, 2);
@@ -200,4 +201,30 @@ test('index file names are sanitized, unique per name and require a name', () =>
   );
   assert.throws(() => resolveLoreIndexFilePath('', directory), /name is required/);
   assert.throws(() => createLoreIndexStore({ maxEntries: 0 }), /Invalid lore index cache size/);
+});
+
+test('rebuilds persisted v1 index documents automatically when LORE_INDEX_VERSION advances', async (t) => {
+  const dir = await makeTempDir(t);
+  const directory = path.join(dir, 'lore-index');
+  const filePath = path.join(dir, 'LegacyV1.json');
+  await writeWorld(filePath, worldDocument([{ content: 'Hometowns and Hometownian lore.' }]));
+
+  const firstStore = createLoreIndexStore({ directory });
+  firstStore.ensureIndex({ name: 'LegacyV1', filePath });
+  await firstStore.flush();
+
+  const cachePath = resolveLoreIndexFilePath('LegacyV1', directory);
+  const staleDoc = JSON.parse(await fs.readFile(cachePath, 'utf8'));
+  staleDoc.version = 1;
+  await fs.writeFile(cachePath, JSON.stringify(staleDoc), 'utf8');
+
+  const upgradedStore = createLoreIndexStore({ directory });
+  const rebuilt = upgradedStore.ensureIndex({ name: 'LegacyV1', filePath });
+  assert.equal(upgradedStore.getStats().diskHits, 0);
+  assert.equal(upgradedStore.getStats().builds, 1);
+  assert.equal(searchBm25(rebuilt.bm25, tokenizeLoreText('Hometown')).length, 1);
+  await upgradedStore.flush();
+
+  const refreshedDoc = JSON.parse(await fs.readFile(cachePath, 'utf8'));
+  assert.equal(refreshedDoc.version, 2);
 });
