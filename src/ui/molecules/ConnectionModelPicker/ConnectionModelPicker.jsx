@@ -4,7 +4,6 @@ import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Divider } from '@ui/atoms/Divider/Divider.jsx';
-import { SelectionIndicator } from '@ui/atoms/SelectionIndicator/SelectionIndicator.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Tooltip, HelpTooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
@@ -209,8 +208,6 @@ function ModelRow({
     >
       <Tooltip content={model.id} mono>
         <button type="button" className="bb-conn-picker__model-btn" onClick={onSelect}>
-          {/* Only the selected model renders a selection marker. */}
-          <SelectionIndicator selected={isSelected} size="sm" />
           {isDown && (
             <Tooltip content="0 active keys in proxy pool">
               <span className="bb-conn-picker__dot is-dead" />

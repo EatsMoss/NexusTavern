@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Input } from '@ui/atoms/Input/Input.jsx';
 import { CollapsibleTreeGroup } from '@ui/molecules/CollapsibleTreeGroup/CollapsibleTreeGroup.jsx';
-import { SelectionIndicator } from '@ui/atoms/SelectionIndicator/SelectionIndicator.jsx';
 import { MODEL_GROUP_LIMITS } from '@core/api-hub/modelGroups.js';
 import './ModelGroupFolder.css';
 
@@ -14,7 +13,7 @@ import './ModelGroupFolder.css';
  * the model-row visuals it already uses for the rest of the list.
  *
  * There is no per-group switch: the group is used by clicking it, so the row carries only the
- * selection ring, the chevron, the name, the member count and the rename/delete kebab.
+ * chevron, the name, the member count and the rename/delete kebab. Selection uses tonal styling.
  *
  * The row is built on `CollapsibleTreeGroup`, so chevron, count badge and kebab come from the
  * shared kit instead of being re-implemented here.
@@ -90,7 +89,6 @@ export function ModelGroupFolder({
       title={group.label}
       titleSlot={titleSlot}
       icon="layers"
-      indicator={selected ? <SelectionIndicator selected={selected} size="sm" /> : null}
       count={modelCount}
       open={open}
       selected={selected}

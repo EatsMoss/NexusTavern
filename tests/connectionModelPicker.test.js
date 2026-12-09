@@ -372,8 +372,8 @@ describe('connection model picker', () => {
     assert.match(picker, /<Divider className="bb-conn-picker__divider" \/>/);
   });
 
-  it('marks only the chosen model and group without reserving space in unselected rows', () => {
-    // One atom owns the marker for both rows, so a model and a group are picked the same way.
+  it('highlights selected models and groups without markers or reserved marker space', () => {
+    // Both target types use selection styling without the shared marker.
     const indicator = readSource('../src/ui/atoms/SelectionIndicator/SelectionIndicator.jsx');
     assert.match(indicator, /selected = false/);
     assert.match(indicator, /aria-hidden="true"/);
@@ -390,13 +390,17 @@ describe('connection model picker', () => {
       /export \{ SelectionIndicator \} from '\.\/atoms\/SelectionIndicator\/SelectionIndicator\.jsx';/,
     );
 
-    // The shared atom owns the conditional rendering for model rows.
-    assert.match(picker, /<SelectionIndicator selected=\{isSelected\} size="sm" \/>\s*\{isDown && \(/);
+    // Models reserve no marker space in either selection state.
+    assert.doesNotMatch(picker, /SelectionIndicator/);
+    assert.match(picker, /isSelected \? 'is-selected' : ''/);
+    const pickerCss = readSource('../src/ui/molecules/ConnectionModelPicker/ConnectionModelPicker.css');
+    assert.match(pickerCss, /\.bb-conn-picker__model-row\.is-selected \{\s+background: var\(--bb-sheet-item-selected, var\(--md-sys-color-primary-container\)\);/);
     assert.doesNotMatch(picker, /\{isSelected && <Icon name="check" size=\{16\} \/>\}/);
 
-    // The group row also omits the wrapper slot when it is not selected.
+    // Group rows never pass an indicator, so the tree omits its wrapper slot.
     const folder = readSource('../src/ui/molecules/ModelGroupFolder/ModelGroupFolder.jsx');
-    assert.match(folder, /indicator=\{selected \? <SelectionIndicator selected=\{selected\} size="sm" \/> : null\}/);
+    assert.doesNotMatch(folder, /SelectionIndicator|indicator=/);
+    assert.match(folder, /selected=\{selected\}/);
     const tree = readSource('../src/ui/molecules/CollapsibleTreeGroup/CollapsibleTreeGroup.jsx');
     assert.match(tree, /\{indicator && <span className="bb-tree-group__indicator">\{indicator\}<\/span>\}/);
   });
