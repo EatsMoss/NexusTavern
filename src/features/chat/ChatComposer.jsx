@@ -79,6 +79,11 @@ export const ChatComposer = memo(
       consoleOpen = false,
       onToggleConsole,
       webSearchEnabled = false,
+      toolsEnabled = false,
+      toolsDisabled = true,
+      toolsBusy = false,
+      availableToolCount = 0,
+      onToggleTools,
       requestReasoningEnabled = true,
       reasoningHidden = false,
       reasoningEffort = 'auto',
@@ -761,7 +766,7 @@ export const ChatComposer = memo(
                   storageKey="bb_composer_toggles_expanded_v1"
                   expandTooltip="Show generation toggles"
                   collapseTooltip="Hide generation toggles"
-                  ariaLabel="Preset generation toggles"
+                  ariaLabel="Generation toggles"
                   items={[
                     {
                       id: 'web-search',
@@ -772,6 +777,16 @@ export const ChatComposer = memo(
                       tooltip: `Web Search: ${webSearchEnabled ? 'On' : 'Off'} — allow provider web search grounding`,
                       onToggle: (next) =>
                         onPatchOpenaiData?.({ enable_web_search: next }),
+                    },
+                    {
+                      id: 'tools',
+                      icon: 'wrench',
+                      label: 'Tools',
+                      active: toolsEnabled,
+                      disabled: toolsDisabled,
+                      busy: toolsBusy,
+                      tooltip: `Tools: ${toolsEnabled ? 'On' : 'Off'} — global permission for application tools. ${availableToolCount ? 'ComfyUI workflow ready; server checks it again before generation.' : 'No ready tools. Enable ComfyUI and Use Function Tool, then connect and import a valid workflow.'} Function-calling compatibility for the selected model and route is not verified.`,
+                      onToggle: onToggleTools,
                     },
                     {
                       id: 'inline-media',

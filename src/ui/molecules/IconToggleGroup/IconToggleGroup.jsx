@@ -171,6 +171,7 @@ export function IconToggleGroup({
             tone={item.tone || ''}
             size={size}
             disabled={Boolean(item.disabled)}
+            busy={Boolean(item.busy)}
             label={item.label}
             tooltip={item.tooltip}
             disabledReason={item.disabledReason}

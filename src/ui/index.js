@@ -33,6 +33,14 @@ export {
 export { SafeImage } from './atoms/SafeImage/SafeImage.jsx';
 export { Button, SegmentedGroup } from './atoms/Button/Button.jsx';
 export { Input, SearchInput, Textarea } from './atoms/Input/Input.jsx';
+export { PromptReviewModal } from './organisms/PromptReviewModal/PromptReviewModal.jsx';
+export { FileImportField } from './molecules/FileImportField/FileImportField.jsx';
+export { TypedValueField } from './molecules/TypedValueField/TypedValueField.jsx';
+export { ImagePromptBox } from './molecules/ImagePromptBox/ImagePromptBox.jsx';
+export { ImageGenerationFrame } from './molecules/ImageGenerationFrame/ImageGenerationFrame.jsx';
+export { ImageAspectRatioControl } from './molecules/ImageAspectRatioControl/ImageAspectRatioControl.jsx';
+export { ImageGenerationSettingsControl } from './molecules/ImageGenerationSettingsControl/ImageGenerationSettingsControl.jsx';
+export { ImageVariantControls } from './molecules/ImageVariantControls/ImageVariantControls.jsx';
 export { Switch } from './atoms/Switch/Switch.jsx';
 export { PrivacyModeButton } from './molecules/PrivacyModeButton/PrivacyModeButton.jsx';
 export { Checkbox } from './atoms/Checkbox/Checkbox.jsx';

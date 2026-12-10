@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveComfyMessageImages } from '../../src/core/comfyui/messageImages.js';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 import {
@@ -408,7 +409,7 @@ export function extractMessageAttachments(rawMsg, activeSwipeInfo = null) {
     }
   }
 
-  const singleImg = swEx.image || ex.image;
+  const singleImg = swEx.image || (swEx.media ? null : ex.image);
   if (typeof singleImg === 'string' && singleImg.trim()) {
     pushEntry(singleImg, {
       type: 'image',
@@ -556,14 +557,30 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
     }
   }
 
-  const attachments = extractMessageAttachments(rawMsg, activeSwipeInfo);
+  const selectedPlugin = resolveComfyMessageImages(rawMsg);
+  const imagePlugin = !rawMsg.is_system && selectedPlugin?.id === 'comfyui' ? selectedPlugin : null;
+  const imageVariant = imagePlugin?.variants?.[imagePlugin.activeVariant || 0];
+  const explicitlyClearedImages = !rawMsg.is_system && selectedPlugin === null;
+  const attachments = explicitlyClearedImages ? [] : imageVariant?.attachments || extractMessageAttachments(rawMsg, activeSwipeInfo);
   const checkpoint = readSwipeCheckpoint(rawMsg, activeSwipeId);
+  const imageReply = activeSwipeInfo?.extra?.nexustavern?.imageReply ?? rawMsg.extra?.nexustavern?.imageReply;
 
   return {
     index: messageIndex,
     name: String(rawMsg.name || (rawMsg.is_user ? 'User' : 'Character')),
     is_user: Boolean(rawMsg.is_user),
     is_system: Boolean(rawMsg.is_system),
+    ...(imageReply ? { imageReply } : {}),
+    ...(imagePlugin ? { image: { messageId: imagePlugin.messageId,
+      variantId: imageVariant?.variantId || imagePlugin.variantId,
+      positivePrompt: imageVariant?.prompts?.positive || imagePlugin.prompts?.positive || '',
+      swipeId: imagePlugin.activeVariant || 0, swipeCount: imagePlugin.variants?.length || 1 } } : {}),
+    ...(rawMsg.is_system && rawMsg.extra?.nexustavern?.plugin?.id === 'comfyui' ? {
+      plugin: { id: 'comfyui', messageId: rawMsg.extra.nexustavern.plugin.messageId,
+        positivePrompt: activeSwipeInfo?.extra?.nexustavern?.plugin?.prompts?.positive
+          ?? rawMsg.extra.nexustavern.plugin.prompts?.positive ?? '',
+        variantId: activeSwipeInfo?.extra?.nexustavern?.plugin?.variantId || rawMsg.extra.nexustavern.plugin.variantId },
+    } : {}),
     send_date: String(activeSwipeInfo?.send_date || rawMsg.send_date || ''),
     mes: activeText,
     swipe_id: activeSwipeId,

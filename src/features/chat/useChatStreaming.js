@@ -3,8 +3,10 @@ import {
   streamApiHubGeneration,
   stopApiHubGeneration,
   fetchConnectionTelemetry,
+  submitImageReview,
 } from '@core/api/apiHubApi.js';
 import { fetchCharacterChats } from '@core/chats/chatsApi.js';
+import { insertComfyChatMessage, materializeComfyReply } from '@core/comfyui/chatMessages.js';
 import {
   getCustomizationRuntimeSnapshot,
   maybePlayCompletionChime,
@@ -67,6 +69,12 @@ function applyOptimisticStreamStart(setMessages, {
       }
       return {
         ...m,
+        image: undefined,
+        imageReply: undefined,
+        imageGenerating: false,
+        imageProgress: null,
+        imageAspectRatio: undefined,
+        attachments: m.image ? [] : m.attachments,
         isStreaming: true,
         streamPhase: 'waiting',
         streamStalled: false,
@@ -100,18 +108,27 @@ function applyStreamDonePayload({
   setChatMetaStats,
   openChatFileWindow,
 }) {
+  if (evt.imageOnly && !evt.message) {
+    setMessages((previous) => previous.filter((message) => message.id !== tempStreamId));
+    setChatMetaStats((previous) => ({ ...previous, totalMessages: evt.totalMessages,
+      endIndex: evt.totalMessages, hasMoreNewer: false }));
+    return;
+  }
   if (evt.message) {
     const committedUi = mapServerMsgToUi(evt.message);
-    setMessages((prev) =>
-      prev.map((m, idx) => {
+    setMessages((prev) => {
+      if (mode === 'reply' && !prev.some((message) => message.id === tempStreamId)) {
+        return [...prev, committedUi];
+      }
+      return prev.map((m, idx) => {
         if (mode === 'reply') {
           return m.id === tempStreamId ? { ...committedUi, id: m.id } : m;
         }
         const isTarget =
           targetMessageIndex !== null ? m.index === targetMessageIndex : idx === prev.length - 1;
         return isTarget ? { ...committedUi, id: m.id } : m;
-      }),
-    );
+      });
+    });
     if (evt.totalMessages) {
       setChatMetaStats((prev) => ({
         ...prev,
@@ -131,7 +148,7 @@ function applyStreamDonePayload({
   const finalBody = evt.text ?? (mode === 'continue' ? `${baseText}${streamText}` : streamText);
   if (!finalBody && !evt.reasoning) {
     if (mode === 'reply') {
-      setMessages((prev) => prev.filter((m) => m.id !== tempStreamId));
+      setMessages((prev) => prev.filter((m) => m.id !== tempStreamId || m.image));
     } else if (isRealCard && targetFile) {
       openChatFileWindow(selectedCardId, targetFile, { force: true });
     }
@@ -267,6 +284,7 @@ function flushStreamFrame({
   streamModelName,
   streamFallbackInfo = null,
   streamWorldInfoInfo = null,
+  activeCharacterName,
   setMessages,
 }) {
   const displayBody = mode === 'continue' ? `${baseText}${streamText}` : streamText;
@@ -276,8 +294,12 @@ function flushStreamFrame({
       : streamReasoning;
   const approxTok = displayBody ? Math.max(1, Math.ceil(displayBody.length / 3.8)) : 0;
 
-  setMessages((prev) =>
-    prev.map((m, idx) => {
+  setMessages((prev) => {
+    const current = mode === 'reply' ? materializeComfyReply(prev, {
+      id: tempStreamId, text: displayBody, sender: activeCharacterName || 'Character',
+      isUser: false, isStreaming: true, time: 'Now', swipeId: 0, swipeCount: 1,
+    }) : prev;
+    return current.map((m, idx) => {
       if (mode === 'reply') {
         return m.id === tempStreamId
           ? {
@@ -312,8 +334,8 @@ function flushStreamFrame({
               streamWorldInfoInfo || (mode === 'continue' ? m.worldInfoInfo || null : null),
           }
         : m;
-    }),
-  );
+    });
+  });
 }
 
 async function recoverPostStreamState({
@@ -334,10 +356,10 @@ async function recoverPostStreamState({
 }) {
   if (streamErrorMsg) {
     setGenerationError(streamErrorMsg);
-    if (mode === 'reply' && (discardAttemptOutput || !streamText.trim())) {
-      setMessages((prev) => prev.filter((m) => m.id !== tempStreamId));
-    } else if (isRealCard && targetFile) {
+    if (isRealCard && targetFile) {
       await openChatFileWindow(selectedCardId, targetFile, { force: true });
+    } else if (mode === 'reply' && (discardAttemptOutput || !streamText.trim())) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempStreamId || m.image));
     } else if (discardAttemptOutput && Array.isArray(preStreamSnapshot)) {
       setMessages(preStreamSnapshot);
     } else {
@@ -385,6 +407,10 @@ export function useChatStreaming({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState('');
   const [generationNotice, setGenerationNotice] = useState('');
+  const [imageReview, setImageReview] = useState(null);
+  const [imageReviewBusy, setImageReviewBusy] = useState(false);
+  const reviewRef = useRef(null);
+  const reviewSendingRef = useRef(false);
   const genAbortRef = useRef(null);
   const genRequestIdRef = useRef('');
   const activeStreamCardRef = useRef('');
@@ -408,6 +434,8 @@ export function useChatStreaming({
   }, []);
 
   const stopGeneration = useCallback(() => {
+    reviewRef.current = null;
+    setImageReview(null);
     lastStoppedAtMsRef.current = performance.now();
     if (genStallTimerRef.current) {
       clearTimeout(genStallTimerRef.current);
@@ -420,6 +448,27 @@ export function useChatStreaming({
     }
     if (genAbortRef.current) genAbortRef.current.abort();
   }, []);
+
+  const respondImageReview = useCallback(async (action, prompts) => {
+    const pending = reviewRef.current;
+    if (!pending || reviewSendingRef.current) return;
+    reviewSendingRef.current = true;
+    setImageReviewBusy(true);
+    try {
+      await submitImageReview({ requestId: pending.requestId, reviewId: pending.reviewId, action, prompts });
+      if (reviewRef.current?.reviewId === pending.reviewId) { reviewRef.current = null; setImageReview(null); }
+    } catch (error) { setGenerationNotice(`Image review failed: ${error.message}`); }
+    finally { reviewSendingRef.current = false; setImageReviewBusy(false); }
+  }, []);
+
+  useEffect(() => {
+    const pending = reviewRef.current;
+    if (pending && (pending.cardId !== selectedCardId || pending.chatFile !== activeChatFile)) {
+      submitImageReview({ requestId: pending.requestId, reviewId: pending.reviewId, action: 'cancel' }).catch(() => {});
+      reviewRef.current = null;
+      setImageReview(null);
+    }
+  }, [selectedCardId, activeChatFile]);
 
   // Automatically abort any active stream when switching to a different character
   useEffect(() => {
@@ -440,10 +489,12 @@ export function useChatStreaming({
       targetFile = activeChatFile,
       targetMessageIndex = null,
       overrideMessages = null,
+      imageMessageId = null,
     } = {}) => {
       if (performance.now() - lastStoppedAtMsRef.current < 80) {
         return;
       }
+      if (mode === 'image_swipe' && genRequestIdRef.current) return;
       if (genRequestIdRef.current) {
         stopApiHubGeneration(genRequestIdRef.current).catch(() => {});
         genRequestIdRef.current = '';
@@ -507,7 +558,7 @@ export function useChatStreaming({
       let discardAttemptOutput = false;
       const preStreamSnapshot = Array.isArray(messages) ? messages : null;
 
-      applyOptimisticStreamStart(setMessages, {
+      if (mode !== 'image_swipe') applyOptimisticStreamStart(setMessages, {
         mode,
         tempStreamId,
         activeCharacterName,
@@ -533,10 +584,12 @@ export function useChatStreaming({
       }
 
       const scheduleUiFlush = () => {
+        if (mode === 'image_swipe') return;
         if (genRafRef.current) return;
         const stepPacer = (nowMs) => {
           genRafRef.current = null;
-          if (abortCtrl.signal.aborted || latestContextRef.current.selectedCardId !== streamCardId) {
+          if (abortCtrl.signal.aborted || latestContextRef.current.selectedCardId !== streamCardId
+            || latestContextRef.current.activeChatFile !== targetFile) {
             resolveDrainRef?.();
             return;
           }
@@ -604,6 +657,7 @@ export function useChatStreaming({
             streamModelName,
             streamFallbackInfo,
             streamWorldInfoInfo,
+            activeCharacterName,
             setMessages,
           });
 
@@ -675,6 +729,7 @@ export function useChatStreaming({
               : null,
             personaAvatar: activePersonaAvatar || '',
             mode,
+            imageMessageId,
             targetMessageIndex,
             persist: Boolean(isRealCard && targetFile),
           },
@@ -683,7 +738,60 @@ export function useChatStreaming({
             onEvent: (evt) => {
               if (!evt || typeof evt !== 'object') return;
               if (evt.hub) setApiHubState(evt.hub);
-              if (evt.type === 'phase') {
+              if (evt.type === 'image_review') {
+                if (latestContextRef.current.selectedCardId !== streamCardId || latestContextRef.current.activeChatFile !== targetFile) {
+                  submitImageReview({ requestId, reviewId: evt.reviewId, action: 'cancel' }).catch(() => {});
+                  return;
+                }
+                if (reviewRef.current?.reviewId !== evt.reviewId) {
+                  const pending = { ...evt, requestId, cardId: streamCardId, chatFile: targetFile };
+                  reviewRef.current = pending;
+                  setImageReview(pending);
+                }
+                clearStallTimer();
+                streamPhase = 'generating';
+                streamStalled = false;
+                scheduleUiFlush();
+              } else if (evt.type === 'image_review_closed') {
+                if (reviewRef.current?.reviewId === evt.reviewId) { reviewRef.current = null; setImageReview(null); }
+              } else if (evt.type === 'image_start') {
+                if (latestContextRef.current.selectedCardId !== streamCardId
+                  || latestContextRef.current.activeChatFile !== targetFile) return;
+                streamText = '';
+                displayedText = '';
+                baseText = '';
+                textBudgetCarry = 0;
+                setMessages((previous) => previous.map((message) =>
+                  message.id === tempStreamId || (mode !== 'reply' && message.index === targetMessageIndex)
+                    ? { ...message, text: '', reasoning: streamReasoning, imageGenerating: true,
+                      imageAspectRatio: evt.aspectRatio, imageProgress: null } : message));
+                scheduleUiFlush();
+              } else if (evt.type === 'image_message') {
+                if (latestContextRef.current.selectedCardId !== streamCardId
+                  || latestContextRef.current.activeChatFile !== targetFile) return;
+                const image = mapServerMsgToUi(evt.message);
+                if (evt.imageSwipe) {
+                  setMessages((previous) => previous.map((message) =>
+                    (message.image?.messageId || message.plugin?.messageId) === (image.image?.messageId || image.plugin?.messageId)
+                    ? { ...image, id: message.id } : message));
+                  return;
+                }
+                setMessages((previous) => insertComfyChatMessage(previous, image, { tempStreamId, totalMessages: evt.totalMessages }));
+                setChatMetaStats((previous) => ({ ...previous, totalMessages: evt.totalMessages, endIndex: evt.totalMessages }));
+              } else if (evt.type === 'image_status') {
+                if (latestContextRef.current.selectedCardId !== streamCardId
+                  || latestContextRef.current.activeChatFile !== targetFile) return;
+                setMessages((previous) => previous.map((message) =>
+                  message.id === tempStreamId || (mode !== 'reply' && message.index === targetMessageIndex)
+                    ? { ...message, imageGenerating: !['failed', 'cancelled', 'timed_out', 'unavailable'].includes(evt.status),
+                      imageProgress: Object.hasOwn(evt, 'progress') ? evt.progress
+                        : ['downloading', 'saving', 'completed', 'failed', 'cancelled', 'timed_out'].includes(evt.status) ? null : message.imageProgress } : message));
+                clearStallTimer();
+                streamPhase = 'generating';
+                streamStalled = false;
+                scheduleUiFlush();
+                if (['failed', 'timed_out', 'unavailable'].includes(evt.status)) setGenerationNotice(`ComfyUI: ${evt.status.replaceAll('_', ' ')}.`);
+              } else if (evt.type === 'phase') {
                 if (evt.phase && streamPhase !== 'streaming') {
                   streamPhase = evt.phase;
                   scheduleUiFlush();
@@ -737,6 +845,7 @@ export function useChatStreaming({
                 streamStalled = false;
                 receivedDone = true;
                 donePayloadRef = evt;
+                if (mode === 'image_swipe') { resolveDrainRef?.(); return; }
                 if (evt.fallbackInfo) {
                   streamFallbackInfo = evt.fallbackInfo;
                 }
@@ -762,7 +871,8 @@ export function useChatStreaming({
           },
         );
 
-        if (donePayloadRef && latestContextRef.current.selectedCardId === streamCardId) {
+        if (donePayloadRef && latestContextRef.current.selectedCardId === streamCardId
+          && latestContextRef.current.activeChatFile === targetFile) {
           if (!donePayloadRef.stopped && !abortCtrl.signal.aborted) {
             await drainCompletePromise;
             maybePlayCompletionChime(getCustomizationRuntimeSnapshot()?.chatAndAi);
@@ -771,7 +881,8 @@ export function useChatStreaming({
             cancelAnimationFrame(genRafRef.current);
             genRafRef.current = null;
           }
-          if (latestContextRef.current.selectedCardId === streamCardId) {
+          if (latestContextRef.current.selectedCardId === streamCardId
+            && latestContextRef.current.activeChatFile === targetFile) {
             applyStreamDonePayload({
               evt: donePayloadRef,
               mode,
@@ -814,6 +925,12 @@ export function useChatStreaming({
           }
         }
       } finally {
+        if (latestContextRef.current.selectedCardId === streamCardId
+          && latestContextRef.current.activeChatFile === targetFile) {
+          setMessages((previous) => previous.map((message) => message.imageGenerating
+            ? { ...message, imageGenerating: false } : message));
+        }
+        if (reviewRef.current?.requestId === requestId) { reviewRef.current = null; setImageReview(null); }
         clearStallTimer();
         if (genRafRef.current) {
           cancelAnimationFrame(genRafRef.current);
@@ -823,7 +940,8 @@ export function useChatStreaming({
         if (genAbortRef.current === abortCtrl) genAbortRef.current = null;
         if (activeStreamCardRef.current === streamCardId) activeStreamCardRef.current = '';
         setIsGenerating(false);
-        if (latestContextRef.current.selectedCardId === streamCardId) {
+        if (latestContextRef.current.selectedCardId === streamCardId
+          && latestContextRef.current.activeChatFile === targetFile) {
           await recoverPostStreamState({
             streamErrorMsg,
             discardAttemptOutput,
@@ -871,6 +989,9 @@ export function useChatStreaming({
   }, [isGenerating, startGenerationStream]);
 
   return {
+    imageReview,
+    imageReviewBusy,
+    respondImageReview,
     isGenerating,
     generationError,
     setGenerationError,

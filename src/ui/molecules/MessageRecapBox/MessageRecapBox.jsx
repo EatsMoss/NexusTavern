@@ -21,6 +21,12 @@ export function MessageRecapBox({
   defaultOpen = false,
   tokenContext = null,
   onSaveRecap,
+  editLabel = 'Quick-edit scene recap',
+  saveLabel = 'Save Recap',
+  editorPlaceholder = 'Concise past-tense English recap...',
+  label = 'Scene Recap',
+  icon = 'scissors',
+  helpTooltip,
   className = '',
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
@@ -99,6 +105,7 @@ export function MessageRecapBox({
   if (!recapText && !isStreaming) return null;
 
   const toggleOpen = () => {
+    if (saving) return;
     if (isEditing) {
       handleCancelEdit();
     }
@@ -131,9 +138,9 @@ export function MessageRecapBox({
         }}
       >
         <span className="bb-recap-box__toggle">
-          <Icon name="scissors" size={18} className="bb-recap-box__icon" />
+          <Icon name={icon} size={18} className="bb-recap-box__icon" />
           <span className="bb-recap-box__label">
-            {isStreaming ? 'Writing recap…' : 'Scene Recap'}
+            {isStreaming ? 'Writing recap…' : label}
           </span>
           {recapTokens > 0 && (
             <Badge size="xs" mono className="bb-recap-box__chip">
@@ -150,10 +157,10 @@ export function MessageRecapBox({
               Compressed
             </Badge>
           )}
-          <Tooltip content={barTooltipContent} rich placement="top" delayMs={80}>
+          <Tooltip content={helpTooltip ?? barTooltipContent} rich placement="top" delayMs={80}>
             <span
               className="bb-recap-box__help"
-              aria-label="What is Scene Recap?"
+              aria-label={`What is ${label}?`}
               onClick={(e) => e.stopPropagation()}
             >
               <Icon name="helpCircle" size={17} />
@@ -163,13 +170,13 @@ export function MessageRecapBox({
 
         <div className="bb-recap-box__actions">
           {effectiveOpen && canEdit && !isEditing && (
-            <Tooltip content="Quick-edit scene recap" placement="top">
+            <Tooltip content={editLabel} placement="top">
               <Button
                 variant="b2"
                 size="sm"
                 icon={<Icon name="edit" size={15} />}
                 className="bb-recap-box__icon-btn"
-                aria-label="Quick-edit scene recap"
+                aria-label={editLabel}
                 onClick={handleStartEdit}
               />
             </Tooltip>
@@ -190,7 +197,8 @@ export function MessageRecapBox({
               rows={4}
               value={draftRecap}
               onChange={(e) => setDraftRecap(e.target.value)}
-              placeholder="Concise past-tense English recap..."
+              placeholder={editorPlaceholder}
+              aria-label={label}
               disabled={saving}
             />
             <div className="bb-recap-box__editor-actions">
@@ -211,7 +219,7 @@ export function MessageRecapBox({
                 disabled={saving}
                 onClick={handleSaveEdit}
               >
-                Save Recap
+                {saveLabel}
               </Button>
             </div>
           </div>

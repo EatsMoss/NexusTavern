@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback, useContext } from 'react';
+import { PopoverLayerContext } from '../PopoverSheet/popoverLayerContext.js';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
@@ -99,6 +100,7 @@ export function Dropdown({
   disabled = false,
   className = '',
 }) {
+  const popoverOwner = useContext(PopoverLayerContext);
   const { isMobile } = useViewport();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -650,6 +652,7 @@ export function Dropdown({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            data-popover-owner={popoverOwner || undefined}
             className={`bb-starred-dropdown-overlay ${ddClosing ? 'is-closing' : ''} ${
               ddDragging ? 'is-dragging' : ''
             }`.trim()}

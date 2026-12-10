@@ -12,6 +12,8 @@ import { apiHubRouter } from './routes/apiHub.js';
 import { regexRouter } from './routes/regex.js';
 import { refusalRouter } from './routes/refusal.js';
 import { recapRouter } from './routes/recap.js';
+import { comfyuiRouter } from './routes/comfyui.js';
+import { toolsRouter } from './routes/tools.js';
 import { stImportRouter } from './routes/stImport.js';
 import { customizationRouter } from './routes/customization.js';
 import { worldsRouter } from './routes/worlds.js';
@@ -35,6 +37,7 @@ import {
 } from './utils/paths.js';
 import { ensureCleanLaunchDefaults } from './services/defaultWorkspaceSeeder.js';
 import { migrateLegacyRegexRules } from './services/regexMigration.js';
+import { recoverComfyJobs } from './services/comfyJobRecovery.js';
 
 function openBrowser(url) {
   const platform = process.platform;
@@ -225,6 +228,8 @@ app.use('/api/hub', apiHubRouter);
 app.use('/api/regex', regexRouter);
 app.use('/api/refusal-catcher', refusalRouter);
 app.use('/api/message-recap', recapRouter);
+app.use('/api/comfyui', comfyuiRouter);
+app.use('/api/tools', toolsRouter);
 app.use('/api/st-import', stImportRouter);
 app.use('/api/customization', customizationRouter);
 app.use('/api/worlds', worldsRouter);
@@ -304,6 +309,10 @@ async function startServer() {
   }
 
   const httpServer = app.listen(PORT, HOST, () => {
+    void recoverComfyJobs().catch(() => {
+      recordConsoleLog({ category: 'system', level: 'warn', scope: 'ComfyUI',
+        title: 'Image recovery could not read private checkpoints.', silentTerminal: true });
+    });
     const lanList = getLanAddresses();
     console.log(`\n==================================================`);
     console.log(`  NexusTavern Server Core running on port ${PORT}`);

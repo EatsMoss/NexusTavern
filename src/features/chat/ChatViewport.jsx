@@ -83,6 +83,11 @@ function getCharacterEnterPrefsSnapshot() {
 }
 
 export function ChatViewport({
+  renderImageGenerationSettings,
+  imageSwipeOptions,
+  imageSwipeOptionsDisabled = true,
+  imageSwipeOptionsBusy = false,
+  onToggleImageSwipeOption,
   streamRef,
   composerRef,
   isDemoCard = false,
@@ -168,6 +173,7 @@ export function ChatViewport({
   onContinueMessage,
   onDeleteSwipe,
   onSaveEditedMessage,
+  onSaveImagePrompt,
   onRemoveMessageAttachment,
   onDeleteMessage,
   onDeleteMessagesBatch,
@@ -181,6 +187,11 @@ export function ChatViewport({
   consoleOpen: controlledConsoleOpen,
   onChangeConsoleOpen,
   webSearchEnabled = false,
+  toolsEnabled = false,
+  toolsDisabled = true,
+  toolsBusy = false,
+  availableToolCount = 0,
+  onToggleTools,
   requestReasoningEnabled = true,
   reasoningHidden = false,
   reasoningEffort = 'auto',
@@ -672,6 +683,7 @@ export function ChatViewport({
   }, [cancelPendingAutoScroll, detachFromBottom, captureSwipeReadingAnchor, captureBranchSlideAnchor, resolvedStreamRef, chatMetaStats.hasMoreNewer]);
 
   const handleSwipeWithMotion = useCallback(async (message, nextId) => {
+    if (message.imageSwipe) return onSwipeMessage?.(message, nextId);
     if (!message.isUser && !(message.index > 0)) return onSwipeMessage?.(message, nextId);
     if (swipeTransitionBusyRef.current) return;
     swipeTransitionBusyRef.current = true;
@@ -687,6 +699,7 @@ export function ChatViewport({
 
   const handleGenerateSwipeWithMotion = useCallback(async (message) => {
     if (!onGenerateSwipe) return;
+    if (message.imageSwipe) return onGenerateSwipe(message);
     if (message.isUser || !(message.index > 0)) {
       return onGenerateSwipe(message);
     }
@@ -2194,6 +2207,11 @@ export function ChatViewport({
           const messageDepth = Math.max(0, messages.length - 1 - idx);
           const cardElement = (
             <ChatMessageCard
+              renderImageGenerationSettings={renderImageGenerationSettings}
+              imageSwipeOptions={imageSwipeOptions}
+              imageSwipeOptionsDisabled={imageSwipeOptionsDisabled}
+              imageSwipeOptionsBusy={imageSwipeOptionsBusy}
+              onToggleImageSwipeOption={onToggleImageSwipeOption}
               message={normalizedMessage}
               macroContext={/\{\{|<(?:USER|BOT|CHAR|GROUP)>/i.test(`${normalizedMessage.text || ''}${normalizedMessage.reasoning || ''}`)
                 ? { ...displayMacroContext, sourceId: `message:${resolvedIdx}`, currentSwipeId: currentSwipeIdx + 1, lastSwipeId: totalSwipes }
@@ -2209,14 +2227,15 @@ export function ChatViewport({
               charName={characterName}
               charAvatarUrl={characterAvatarUrl}
               charInitials={characterInitials}
-              onSwipe={isLast || normalizedMessage.isUser || normalizedMessage.index > 0 ? handleSwipeWithMotion : undefined}
-              onGenerateSwipe={(isLast && !chatMetaStats.hasMoreNewer) || (!normalizedMessage.isUser && normalizedMessage.index > 0) ? handleGenerateSwipeWithMotion : undefined}
-              onContinue={isLast && !chatMetaStats.hasMoreNewer && !normalizedMessage.isUser ? onContinueMessage : undefined}
-              onDeleteSwipe={hasActions ? onDeleteSwipe : undefined}
-              onSaveEdit={hasActions ? handleSaveEditWithMotion : undefined}
+              onSwipe={normalizedMessage.plugin ? onSwipeMessage : (isLast || normalizedMessage.isUser || normalizedMessage.index > 0) ? handleSwipeWithMotion : undefined}
+              onGenerateSwipe={normalizedMessage.plugin ? onGenerateSwipe : ((isLast && !chatMetaStats.hasMoreNewer) || (!normalizedMessage.isUser && normalizedMessage.index > 0)) ? handleGenerateSwipeWithMotion : undefined}
+              onContinue={!normalizedMessage.plugin && isLast && !chatMetaStats.hasMoreNewer && !normalizedMessage.isUser ? onContinueMessage : undefined}
+              onDeleteSwipe={!normalizedMessage.plugin && hasActions ? onDeleteSwipe : undefined}
+              onSaveEdit={!normalizedMessage.plugin && hasActions ? handleSaveEditWithMotion : undefined}
+              onSaveImagePrompt={hasActions ? onSaveImagePrompt : undefined}
               onRemoveAttachment={onRemoveMessageAttachment}
               onDelete={hasActions && onDeleteMessage ? handleDeleteSingleMessage : undefined}
-              onManageCheckpoint={onManageCheckpoint}
+              onManageCheckpoint={!normalizedMessage.plugin ? onManageCheckpoint : undefined}
               onReturnToParentChat={
                 isLast && parentChatInfo && onSelectChatFile
                   ? handleReturnToParentChat
@@ -2339,6 +2358,11 @@ export function ChatViewport({
         consoleOpen={consoleOpen}
         onToggleConsole={handleToggleConsole}
         webSearchEnabled={webSearchEnabled}
+        toolsEnabled={toolsEnabled}
+        toolsDisabled={toolsDisabled}
+        toolsBusy={toolsBusy}
+        availableToolCount={availableToolCount}
+        onToggleTools={onToggleTools}
         requestReasoningEnabled={requestReasoningEnabled}
         reasoningHidden={reasoningHidden}
         reasoningEffort={reasoningEffort}

@@ -1393,6 +1393,7 @@ export async function readUpstreamSseBody({
   inlineSplitter,
   breakpointsInjected = 0,
   onModelDetected = null,
+  onPayload = null,
 }) {
   let stoppedByUser = false;
   const usageAcc = createUsageAccumulator(protocol);
@@ -1435,6 +1436,7 @@ export async function readUpstreamSseBody({
       parseProtocolSseDataPayload(protocol, fullJson, emitReasoning, (raw) =>
         inlineSplitter.push(raw),
       );
+      onPayload?.(fullJson);
     }
     return {
       stoppedByUser,
@@ -1487,6 +1489,7 @@ export async function readUpstreamSseBody({
         try {
           parsedChunk = JSON.parse(dataStr);
         } catch {
+          if (onPayload) throw new Error('Invalid provider stream JSON');
           parsedChunk = null;
         }
         if (parsedChunk) {
@@ -1496,6 +1499,7 @@ export async function readUpstreamSseBody({
           parseProtocolSseDataPayload(protocol, parsedChunk, emitReasoning, (raw) =>
             inlineSplitter.push(raw),
           );
+          onPayload?.(parsedChunk);
         }
       }
     }
@@ -1509,16 +1513,20 @@ export async function readUpstreamSseBody({
   if (tail.startsWith('data:')) {
     const dataStr = tail.slice(5).trim();
     if (dataStr && dataStr !== '[DONE]') {
+      let parsedTail;
       try {
-        const parsedTail = JSON.parse(dataStr);
+        parsedTail = JSON.parse(dataStr);
+      } catch {
+        if (onPayload) throw new Error('Incomplete provider stream JSON');
+      }
+      if (parsedTail) {
         const tailModel = extractRespondedModelFromPayload(parsedTail);
         if (tailModel) notifyModel(tailModel);
         ingestChunkUsage(usageAcc, parsedTail);
         parseProtocolSseDataPayload(protocol, parsedTail, emitReasoning, (raw) =>
           inlineSplitter.push(raw),
         );
-      } catch {
-        // ignore incomplete trailing fragment
+        onPayload?.(parsedTail);
       }
     }
   }

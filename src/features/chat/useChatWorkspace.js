@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getAuthorizedAssetUrl } from '@core/api/apiClient.js';
+import { selectComfyImageSwipe, updateComfyImagePrompt } from '@core/api/comfyui.js';
 import {
   fetchCharacterCard,
   isDemoCardId,
@@ -201,6 +202,10 @@ export function useChatWorkspace({
       index: m.index,
       sender: m.name,
       isUser: Boolean(m.is_user),
+      isSystem: Boolean(m.is_system),
+      image: m.image || null,
+      plugin: m.plugin || null,
+      imageReply: m.imageReply || null,
       time: m.send_date || 'Saved',
       tokens: m.tokens || Math.max(8, Math.ceil(String(m.mes || '').length / 3.8)),
       text: String(m.mes || ''),
@@ -1900,6 +1905,9 @@ export function useChatWorkspace({
     stopGeneration: handleStopGeneration,
     startGenerationStream: runChatGenerationStream,
     retryLastGeneration: handleRetryGeneration,
+    imageReview,
+    imageReviewBusy,
+    respondImageReview,
   } = useChatStreaming({
     selectedCardId,
     activeChatFile,
@@ -2101,8 +2109,40 @@ export function useChatWorkspace({
     pushToast,
   ]);
 
+  const handleSaveImagePrompt = useCallback(async (mes, positivePrompt) => {
+    const image = mes.image || mes.plugin;
+    if (!image || !selectedCardId || !activeChatFile || isGenerating || loadingChat || swipeMutationBusyRef.current) return false;
+    const reqSeq = ++chatWindowSeqRef.current;
+    const chatFile = activeChatFile;
+    swipeMutationBusyRef.current = true;
+    try {
+      const res = await updateComfyImagePrompt({ characterAvatar: selectedCardId, chatFileName: chatFile,
+        messageId: image.messageId, variantId: image.variantId, positivePrompt });
+      if (selectedCardIdRef.current === selectedCardId && chatWindowSeqRef.current === reqSeq) {
+        setMessages((previous) => previous.map((item) =>
+          (item.image || item.plugin)?.messageId === image.messageId ? { ...mapServerMsgToUi(res.message), id: item.id } : item));
+      }
+      return true;
+    } catch (error) {
+      pushToast({ variant: 'error', message: error.message || 'Failed to save image prompt.' });
+      return false;
+    } finally { swipeMutationBusyRef.current = false; }
+  }, [selectedCardId, activeChatFile, isGenerating, loadingChat, selectedCardIdRef, mapServerMsgToUi, pushToast]);
+
   const handleSwipeMessage = useCallback(async (mes, nextSwipeId, options = {}) => {
     if (isGenerating || loadingChat || swipeMutationBusyRef.current) return;
+    if (mes.imageSwipe && mes.image && selectedCardId && activeChatFile) {
+      const reqSeq = ++chatWindowSeqRef.current;
+      swipeMutationBusyRef.current = true;
+      try {
+        const res = await selectComfyImageSwipe({ characterAvatar: selectedCardId, chatFileName: activeChatFile,
+          messageId: mes.image.messageId, variantIndex: nextSwipeId });
+        if (selectedCardIdRef.current === selectedCardId && chatWindowSeqRef.current === reqSeq) setMessages((previous) => previous.map((item) =>
+          item.index === mes.index ? { ...mapServerMsgToUi(res.message), id: item.id } : item));
+      } catch (error) { pushToast({ variant: 'error', message: error.message }); }
+      finally { swipeMutationBusyRef.current = false; }
+      return;
+    }
     if (mes.swipes && !activeChatFile) {
       const count = mes.swipes.length;
       const clamped = Math.max(0, Math.min(nextSwipeId, count - 1));
@@ -2811,7 +2851,8 @@ export function useChatWorkspace({
       if (isRealCard && !activeChatFile) return;
 
       await runChatGenerationStream({
-        mode: 'swipe',
+        mode: mes.imageSwipe || mes.plugin?.id === 'comfyui' ? 'image_swipe' : 'swipe',
+        imageMessageId: mes.image?.messageId || mes.plugin?.messageId,
         targetFile: activeChatFile,
         targetMessageIndex: mes.index,
       });
@@ -3090,6 +3131,7 @@ export function useChatWorkspace({
     continueMsg: handleContinueMessage,
     deleteSwipe: handleDeleteSwipe,
     saveEdit: handleSaveEditedMessage,
+    saveImagePrompt: handleSaveImagePrompt,
     removeAttachment: handleRemoveMessageAttachment,
     deleteMsg: handleDeleteMessage,
     deleteBatch: handleDeleteMessagesBatch,
@@ -3115,6 +3157,10 @@ export function useChatWorkspace({
   );
   const stableHandleSaveEditedMessage = useCallback(
     (mIdx, txt, asSwipe, rsn, options) => chatMsgHandlersRef.current.saveEdit(mIdx, txt, asSwipe, rsn, options),
+    [],
+  );
+  const stableHandleSaveImagePrompt = useCallback(
+    (mes, prompt) => chatMsgHandlersRef.current.saveImagePrompt(mes, prompt),
     [],
   );
   const stableHandleRemoveMessageAttachment = useCallback(
@@ -3428,6 +3474,9 @@ export function useChatWorkspace({
     messages,
     setMessages,
     isGenerating,
+    imageReview,
+    imageReviewBusy,
+    respondImageReview,
     isSwitchingCharacter,
     committedCharacterObj,
     chatDisplayCharacter,
@@ -3485,6 +3534,7 @@ export function useChatWorkspace({
     stableHandleContinueMessage,
     stableHandleDeleteSwipe,
     stableHandleSaveEditedMessage,
+    stableHandleSaveImagePrompt,
     stableHandleRemoveMessageAttachment,
     stableHandleDeleteMessage,
     stableHandleDeleteMessagesBatch,

@@ -25,6 +25,30 @@ const ICON_PATHS = {
   refresh: (
     <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
   ),
+  seedRotation: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 8a9 9 0 1 0 .5 7M20 3v5h-5M10 8l-1 8M15 8l-1 8M8 11h9M7.5 14h9" />
+    </g>
+  ),
+  frameLock: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 3H3v4M17 3h4v4M3 17v4h4M21 17v4h-4M9 11V8a3 3 0 0 1 6 0v3" />
+      <rect x="7" y="11" width="10" height="8" rx="2" />
+      <path d="M12 14v2" />
+    </g>
+  ),
+  frameUnlock: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 3H3v4M17 3h4v4M3 17v4h4M21 17v4h-4M9 11V8a3 3 0 0 1 6 0" />
+      <rect x="7" y="11" width="10" height="8" rx="2" />
+      <path d="M12 14v2" />
+    </g>
+  ),
+  textRotation: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 8a9 9 0 1 0 .5 7M20 3v5h-5M8.5 9h7M12 9v7" />
+    </g>
+  ),
   keyRotation: (
     <g>
       <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"

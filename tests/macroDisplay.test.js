@@ -36,7 +36,8 @@ test('display random, pick and roll are deterministic across rerenders', () => {
 test('message rendering receives macro context and preserves custom memo invalidation', () => {
   const card = fs.readFileSync(new URL('../src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx', import.meta.url), 'utf8');
   const decorator = fs.readFileSync(new URL('../src/ui/molecules/MessageDecorator/MessageDecorator.jsx', import.meta.url), 'utf8');
-  assert.equal((card.match(/macroContext=\{macroContext\}/g) || []).length, 2);
+  assert.equal((card.match(/macroContext=\{macroContext\}/g) || []).length,
+    (card.match(/<MessageDecorator\b/g) || []).length);
   assert.match(card, /prev\.macroContext === next\.macroContext/);
   assert.match(decorator, /replaceDisplayMacros\(text, userName, charName, macroContext/);
 });

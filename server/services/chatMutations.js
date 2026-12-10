@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { archiveComfyMessageImages } from '../../src/core/comfyui/messageImages.js';
 import {
   getActiveSwipeId,
   canPersistSwipeContinuation,
@@ -330,6 +331,7 @@ export async function patchChatMessage(
 
   const backupFile = await ensureChatBackup(filePath, chatFolder, false);
   const msg = structuredClone(parsed.messages[idx]);
+  if (typeof patch.addSwipeText === 'string') archiveComfyMessageImages(msg);
   parsed.messages[idx] = msg;
   const editDepth = Math.max(0, parsed.messages.length - 1 - idx);
   const createsUserSwipe = Boolean(
@@ -355,6 +357,10 @@ export async function patchChatMessage(
   };
 
   const applySwipeMeta = (sInfo, swText) => {
+    if (patch.extra?.nexustavern?.imageReply) {
+      sInfo.extra.nexustavern = { ...sInfo.extra.nexustavern,
+        imageReply: structuredClone(patch.extra.nexustavern.imageReply) };
+    }
     sInfo.extra.token_count = estimateTokenCount(swText);
     if (patch.gen_started) sInfo.gen_started = patch.gen_started;
     if (patch.gen_finished) sInfo.gen_finished = patch.gen_finished;
@@ -389,6 +395,20 @@ export async function patchChatMessage(
       }
     }
   };
+
+  if (patch.extra?.nexustavern?.plugin) {
+    msg.extra ||= {};
+    msg.extra.nexustavern = { ...msg.extra.nexustavern, plugin: structuredClone(patch.extra.nexustavern.plugin) };
+    if (typeof patch.addSwipeText !== 'string' && msg.swipe_info?.[msg.swipe_id || 0]) {
+      const info = msg.swipe_info[msg.swipe_id || 0];
+      info.extra ||= {};
+      info.extra.nexustavern = { ...info.extra.nexustavern, plugin: structuredClone(patch.extra.nexustavern.plugin) };
+    }
+  }
+  if (Array.isArray(patch.attachments)) {
+    msg.extra ||= {};
+    Object.assign(msg.extra, buildSillyTavernAttachmentExtra(patch.attachments));
+  }
 
   if (typeof patch.addSwipeText === 'string') {
     let swipeText = patch.addSwipeText;
@@ -439,6 +459,11 @@ export async function patchChatMessage(
     const sendDate = patch.send_date || formatSillyTavernSendDate();
     msg.send_date = sendDate;
     const sInfo = ensureSwipeInfoAt(msg.swipe_id, swipeText);
+    if (!msg.is_system && (msg.extra?.nexustavern?.plugin?.id === 'comfyui'
+      || msg.swipe_info.some((info) => info?.extra?.nexustavern?.plugin?.id === 'comfyui'))) {
+      sInfo.extra.nexustavern = { ...sInfo.extra.nexustavern,
+        plugin: patch.extra?.nexustavern?.plugin ? structuredClone(patch.extra.nexustavern.plugin) : null };
+    }
     sInfo.send_date = sendDate;
     applySwipeMeta(sInfo, swipeText);
   }
@@ -562,13 +587,16 @@ export async function patchChatMessage(
     };
 
     if (!msg.extra || typeof msg.extra !== 'object') msg.extra = {};
-    clearExtraMediaKeys(msg.extra);
+    const pluginVariant = msg.extra.nexustavern?.plugin?.id === 'comfyui' && activeSwipeObj?.extra;
+    if (!pluginVariant) clearExtraMediaKeys(msg.extra);
     if (activeSwipeObj?.extra) {
       clearExtraMediaKeys(activeSwipeObj.extra);
     }
 
     if (remaining.length > 0) {
-      Object.assign(msg.extra, buildSillyTavernAttachmentExtra(remaining));
+      Object.assign(pluginVariant || msg.extra, buildSillyTavernAttachmentExtra(remaining));
+    } else if (pluginVariant) {
+      pluginVariant.media = [];
     }
   }
 

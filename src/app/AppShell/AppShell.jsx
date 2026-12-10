@@ -16,6 +16,7 @@ import {
   useToastQueue,
   WorkspaceLayout,
   NavigationRail,
+  PromptReviewModal,
 } from '@ui/index.js';
 import { useChatWorkspace } from '@features/chat/useChatWorkspace.js';
 import { useConsoleStream } from '@features/chat/useConsoleStream.js';
@@ -26,6 +27,9 @@ import { usePresetsWorkspace } from '@features/settings-tome/usePresetsWorkspace
 import { useRegexWorkspace } from '@features/regex/useRegexWorkspace.js';
 import { useRefusalCatcher } from '@features/refusal/useRefusalCatcher.js';
 import { useMessageRecap } from '@features/recap/useMessageRecap.js';
+import { useComfyWorkspace } from '@features/comfyui/useComfyWorkspace.js';
+import { useToolsWorkspace } from '@features/tools/useToolsWorkspace.js';
+import { describeComfyToolAvailability } from '@core/comfyui/toolAvailability.js';
 import { useStImporter } from '@features/st-importer/useStImporter.js';
 import { useCustomizationWorkspace } from '@features/customization/useCustomizationWorkspace.js';
 import { useWorldsWorkspace } from '@features/worlds/useWorldsWorkspace.js';
@@ -531,6 +535,15 @@ export function AppShell({
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });
 
+  const comfyWorkspace = useComfyWorkspace({
+    enabled: backgroundReady,
+    onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
+  });
+  const toolsWorkspace = useToolsWorkspace({
+    enabled: backgroundReady,
+    availableTools: comfyWorkspace.connection ? describeComfyToolAvailability(comfyWorkspace.config, comfyWorkspace.connection) : [],
+    onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
+  });
   const messageRecap = useMessageRecap({
     enabled: backgroundReady,
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
@@ -801,7 +814,7 @@ export function AppShell({
     pluginsProps: {
       characterWs, personasWs, apiHub, presets, chat, promptTokenContext,
       savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
-      stImporter, messageRecap, refusalCatcher, regexWorkspace,
+      stImporter, messageRecap, refusalCatcher, regexWorkspace, comfyWorkspace,
       onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
     },
     characterWs,
@@ -856,6 +869,8 @@ export function AppShell({
     consoleOpen,
     onChangeConsoleOpen: setConsoleOpen,
     recapConfig: messageRecap.config,
+    toolsWorkspace,
+    comfyWorkspace,
     bootSplashActive: Boolean(boot.bootSplashOpen && !boot.bootSplashExiting),
   };
 
@@ -932,6 +947,7 @@ export function AppShell({
     savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
     stImporter,
     messageRecap,
+    comfyWorkspace,
     refusalCatcher,
     regexWorkspace,
     onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
@@ -1039,6 +1055,11 @@ export function AppShell({
         onRotatePairingKeyWithToast={handleRotatePairingKeyWithToast}
         onNotifyToast={(message, tone = 'info') => pushToast({ message, tone })}
       />
+      {chat.imageReview && <PromptReviewModal key={chat.imageReview.reviewId} open
+        prompts={chat.imageReview.prompts} negativeAvailable={chat.imageReview.negativeAvailable}
+        busy={chat.imageReviewBusy}
+        onConfirm={(prompts) => chat.respondImageReview('confirm', prompts)}
+        onCancel={() => chat.respondImageReview('cancel')} />}
     </>
   );
 

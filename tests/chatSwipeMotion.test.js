@@ -68,9 +68,9 @@ it('rerenders memoized user swipe controls when actions lock or unlock', () => {
 });
 
 it('routes user and non-greeting AI swipe saves, selections and generations through branch motion contracts', () => {
-  assert.match(viewport, /onSwipe=\{isLast \|\| normalizedMessage\.isUser \|\| normalizedMessage\.index > 0 \? handleSwipeWithMotion/);
-  assert.match(viewport, /onGenerateSwipe=\{\(isLast && !chatMetaStats\.hasMoreNewer\) \|\| \(!normalizedMessage\.isUser && normalizedMessage\.index > 0\) \? handleGenerateSwipeWithMotion/);
-  assert.match(viewport, /onSaveEdit=\{hasActions \? handleSaveEditWithMotion/);
+  assert.match(viewport, /onSwipe=\{normalizedMessage\.plugin \? onSwipeMessage : \(isLast \|\| normalizedMessage\.isUser \|\| normalizedMessage\.index > 0\) \? handleSwipeWithMotion/);
+  assert.match(viewport, /onGenerateSwipe=\{normalizedMessage\.plugin \? onGenerateSwipe : \(\(isLast && !chatMetaStats\.hasMoreNewer\) \|\| \(!normalizedMessage\.isUser && normalizedMessage\.index > 0\)\) \? handleGenerateSwipeWithMotion/);
+  assert.match(viewport, /onSaveEdit=\{!normalizedMessage\.plugin && hasActions \? handleSaveEditWithMotion/);
   assert.match(viewport, /captureBranchSlideAnchor\(message\.index\)/);
   assert.match(viewport, /captureBranchSlideAnchor\(index\)/);
   assert.match(styles, /slot--branch-enter:is\([^\n]*\)\s*\{[^}]*bb-branch-tail-collapse[^}]*reverse both/s);

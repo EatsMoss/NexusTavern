@@ -4,6 +4,7 @@ import { resolveEffectiveUseSysprompt } from '@core/presets/promptCompilationRul
 import { Button, ProgressIndicator, OverlayScrollArea } from '@ui/index.js';
 import { ChatViewport } from '@features/chat/ChatViewport.jsx';
 import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterSheet.jsx';
+import { ComfyWorkflowFields } from '@features/comfyui/ComfyWorkflowFields.jsx';
 
 const EMPTY_ARRAY = Object.freeze([]);
 
@@ -56,6 +57,7 @@ export function CenterWorkspaceSheets({
   apiHub,
   presets,
   chat,
+  comfyWorkspace,
   sheetDismiss,
   resolvedEditingPrompt,
   onSaveEditedPromptInDoc: customSaveEditedPromptInDoc,
@@ -71,6 +73,7 @@ export function CenterWorkspaceSheets({
   consoleOpen,
   onChangeConsoleOpen,
   recapConfig,
+  toolsWorkspace,
   bootSplashActive = false,
 }) {
   const {
@@ -373,6 +376,13 @@ export function CenterWorkspaceSheets({
 
   return (
     <ChatViewport
+      renderImageGenerationSettings={comfyWorkspace?.connection && comfyWorkspace?.config.imported?.prompt
+        ? () => <ComfyWorkflowFields key={`${comfyWorkspace.config.imported.importedAt}-${comfyWorkspace.connection.checkedAt}`}
+          workspace={comfyWorkspace} generationOnly /> : undefined}
+      imageSwipeOptions={comfyWorkspace?.config}
+      imageSwipeOptionsDisabled={!comfyWorkspace?.ready}
+      imageSwipeOptionsBusy={Boolean(comfyWorkspace?.busy)}
+      onToggleImageSwipeOption={comfyWorkspace?.toggleSwipeOption}
       streamRef={chatStreamRef}
       composerRef={chatComposerRef}
       isDemoCard={!characterWs.hasActiveCharacter || isDemoCardId(characterWs.selectedCardId)}
@@ -483,6 +493,7 @@ export function CenterWorkspaceSheets({
       onContinueMessage={chat.stableHandleContinueMessage}
       onDeleteSwipe={chat.stableHandleDeleteSwipe}
       onSaveEditedMessage={chat.stableHandleSaveEditedMessage}
+      onSaveImagePrompt={chat.stableHandleSaveImagePrompt}
       onRemoveMessageAttachment={chat.stableHandleRemoveMessageAttachment}
       onDeleteMessage={chat.stableHandleDeleteMessage}
       onDeleteMessagesBatch={chat.stableHandleDeleteMessagesBatch}
@@ -496,6 +507,11 @@ export function CenterWorkspaceSheets({
       consoleOpen={consoleOpen}
       onChangeConsoleOpen={onChangeConsoleOpen}
       webSearchEnabled={Boolean(presets.activeOpenaiDoc?.data?.enable_web_search ?? false)}
+      toolsEnabled={toolsWorkspace.config.enabled}
+      toolsDisabled={!toolsWorkspace.ready}
+      toolsBusy={toolsWorkspace.busy}
+      availableToolCount={toolsWorkspace.availableTools.length}
+      onToggleTools={toolsWorkspace.toggle}
       requestReasoningEnabled={Boolean(presets.activeOpenaiDoc?.data?.show_thoughts ?? true)}
       reasoningHidden={Boolean(presets.activeOpenaiDoc?.data?.reasoning_hidden ?? false)}
       reasoningEffort={(() => {

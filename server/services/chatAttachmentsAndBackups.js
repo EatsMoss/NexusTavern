@@ -79,7 +79,7 @@ export function parseBase64Payload(dataUrlOrBase64 = '') {
   };
 }
 
-export async function saveChatAttachments(avatarOrFolder, rawAttachments = []) {
+export async function saveChatAttachments(avatarOrFolder, rawAttachments = [], { reuseExisting = false } = {}) {
   const { chatFolder } = resolveCharacterChatDir(avatarOrFolder);
   const cleanFolder =
     String(chatFolder || 'default').replace(/[<>:"/\\|?*]/g, '_').trim() || 'default';
@@ -107,12 +107,18 @@ export async function saveChatAttachments(avatarOrFolder, rawAttachments = []) {
     let finalFileName = origName;
     let destPath = path.join(targetDir, finalFileName);
     if (fs.existsSync(destPath)) {
-      const stamp = `${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
-      finalFileName = `${stem}_${stamp}${ext}`;
-      destPath = path.join(targetDir, finalFileName);
+      if (reuseExisting) {
+        if (!(await fs.promises.readFile(destPath)).equals(parsed.buffer)) {
+          throw new Error('The saved attachment does not match the recovered image.');
+        }
+      } else {
+        const stamp = `${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+        finalFileName = `${stem}_${stamp}${ext}`;
+        destPath = path.join(targetDir, finalFileName);
+      }
     }
 
-    await writeFileAtomic(destPath, parsed.buffer);
+    if (!reuseExisting || !fs.existsSync(destPath)) await writeFileAtomic(destPath, parsed.buffer);
 
     const stUrl = isImage
       ? `/user/images/${cleanFolder}/${finalFileName}`

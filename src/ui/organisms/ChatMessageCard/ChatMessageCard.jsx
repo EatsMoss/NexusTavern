@@ -16,6 +16,12 @@ import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ModelIcon } from '../../atoms/ModelIcon/ModelIcon.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
+import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
+import { ImagePromptBox } from '../../molecules/ImagePromptBox/ImagePromptBox.jsx';
+import { ImageGenerationFrame } from '../../molecules/ImageGenerationFrame/ImageGenerationFrame.jsx';
+import { ImageVariantControls } from '../../molecules/ImageVariantControls/ImageVariantControls.jsx';
+import { ImageAspectRatioControl } from '../../molecules/ImageAspectRatioControl/ImageAspectRatioControl.jsx';
+import { ImageGenerationSettingsControl } from '../../molecules/ImageGenerationSettingsControl/ImageGenerationSettingsControl.jsx';
 import { MessageDecorator } from '../../molecules/MessageDecorator/MessageDecorator.jsx';
 import { shouldSubmitMessageEditOnKeyDown } from '@core/chats/messageMultiSelectMath.js';
 import {
@@ -100,6 +106,12 @@ function formatTimerBadge(durationMs, tokens) {
 }
 
 function ChatMessageCardInner({
+  renderImageGenerationSettings,
+  imageSwipeOptions,
+  imageSwipeOptionsDisabled = true,
+  imageSwipeOptionsBusy = false,
+  onSaveImagePrompt,
+  onToggleImageSwipeOption,
   message,
   chatScopeKey = '',
   depth = 0,
@@ -502,6 +514,7 @@ function ChatMessageCardInner({
   if (!message) return null;
 
   const isUser = Boolean(message.isUser);
+  const isPlugin = message.plugin?.id === 'comfyui';
   const isStreaming = Boolean(message.isStreaming);
   const controlsDisabled = isStreaming || Boolean(actionsDisabled);
   const isDimmed = dimmed && !isLast;
@@ -510,7 +523,7 @@ function ChatMessageCardInner({
   const resolvedUserAvatarSrc = message.userAvatarMissing
     ? null
     : message.userAvatarUrl || userAvatarUrl;
-  const avatarSrc = isUser ? resolvedUserAvatarSrc : charAvatarUrl;
+  const avatarSrc = isPlugin ? null : isUser ? resolvedUserAvatarSrc : charAvatarUrl;
   const avatarFallback = isUser
     ? String(senderLabel || userName || 'ME').trim().slice(0, 2).toUpperCase() || 'ME'
     : charInitials || (charName || 'CH').slice(0, 2).toUpperCase();
@@ -561,14 +574,14 @@ function ChatMessageCardInner({
     Math.min(Number(message.swipeId ?? 0), totalSwipes - 1),
   );
   const isGreetingMsg = message.index === 0 && !isUser;
-  const canSwipe = isUser
+  const canSwipe = isPlugin ? Boolean(onSwipe) : isUser
     ? Boolean(onSwipe && onSaveEdit)
     : isGreetingMsg
       ? isLast && Boolean(onSwipe)
       : Boolean(onSwipe);
   const canCreateUserSwipe = isUser && Boolean(onSaveEdit);
   const canGenerateNextSwipe =
-    !isUser && canSwipe && !isGreetingMsg && Boolean(onGenerateSwipe);
+    !isUser && canSwipe && (isPlugin || !isGreetingMsg) && Boolean(onGenerateSwipe);
   const canAdvanceSwipe = canCreateUserSwipe || canGenerateNextSwipe;
   const handleNewUserSwipe = () => {
     if (controlsDisabled || savingEditRef.current) return;
@@ -587,7 +600,7 @@ function ChatMessageCardInner({
   const activeCheckpoint =
     message?.checkpoint && typeof message.checkpoint === 'object' ? message.checkpoint : null;
   const hasCheckpoint = Boolean(activeCheckpoint?.id);
-  const canEdit = Boolean(onSaveEdit);
+  const canEdit = !isPlugin && Boolean(onSaveEdit);
   const canUserTriggerReply = isLast && isUser && Boolean(onGenerateSwipe);
   const showSwipeBar =
     !multiSelectActive &&
@@ -1028,13 +1041,13 @@ function ChatMessageCardInner({
           onClick={canInspectPortrait ? handleAvatarClick : undefined}
           onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
         >
-          <SafeImage portrait
+          {isPlugin ? <Icon name="images" size={28} /> : <SafeImage portrait
             src={avatarSrc}
             alt={senderLabel}
             loading={isLast ? 'eager' : 'lazy'}
             className="bb-chat-msg-card__avatar-img"
             fallback={<span>{avatarFallback}</span>}
-          />
+          />}
           {!isLast && (
             <span className="bb-chat-msg-card__avatar-num">#{msgNum}</span>
           )}
@@ -1059,15 +1072,16 @@ function ChatMessageCardInner({
               onClick={canInspectPortrait ? handleAvatarClick : undefined}
               onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
             >
-              <SafeImage portrait
+              {isPlugin ? <Icon name="images" size={20} /> : <SafeImage portrait
                 src={avatarSrc}
                 alt=""
                 loading={isLast ? 'eager' : 'lazy'}
                 className="bb-chat-msg-card__avatar-img"
                 fallback={<span>{avatarFallback}</span>}
-              />
+              />}
             </span>
             <h3 className="bb-chat-msg-card__sender">{senderLabel}</h3>
+            {isPlugin && <Badge>Plugin</Badge>}
             {(hasModelInfo || fallbackInfo || worldInfoInfo) && (
               <span className="bb-chat-msg-card__model-group">
                 {hasModelInfo && (
@@ -1372,7 +1386,7 @@ function ChatMessageCardInner({
                     !Array.isArray(message.attachments) ||
                     message.attachments.length === 0) && (
                     <MessageDecorator
-                      text={message.text}
+                      text={message.image || message.imageGenerating ? '' : message.text}
                       macroContext={macroContext}
                       reasoning={message.reasoning}
                       reasoningDurationMs={message.reasoningDurationMs}
@@ -1380,7 +1394,7 @@ function ChatMessageCardInner({
                       charName={charName}
                       isUser={isUser}
                       depth={depth}
-                      isStreaming={isStreaming}
+                      isStreaming={isStreaming && !message.imageGenerating && !message.image}
                       streamPhase={message.streamPhase || null}
                       streamStalled={Boolean(isStreaming && message.streamStalled)}
                       isRecapCompressed={
@@ -1393,6 +1407,10 @@ function ChatMessageCardInner({
                     />
                   )}
 
+                  <div className={message.image || message.imageGenerating ? 'bb-chat-msg-card__generated-image' : undefined}>
+                  {message.imageGenerating && !message.attachments?.length && <ImageGenerationFrame generating
+                    aspectRatio={message.imageAspectRatio} progress={message.imageProgress}
+                    limitHeight={imageSwipeOptions?.limitGeneratedImageHeight !== false} />}
                   {Array.isArray(message.attachments) && message.attachments.length > 0 && (
                     <div className="bb-chat-msg-card__attachments">
                       {message.attachments.map((att, attIdx) => {
@@ -1416,26 +1434,43 @@ function ChatMessageCardInner({
                           ) : null;
 
                         if (kind === 'image' && srcUrl) {
+                          const imageControls = message.image ? <ImageVariantControls
+                            index={message.image.swipeId} count={message.image.swipeCount}
+                            randomSeed={imageSwipeOptions?.randomSeedOnSwipe !== false}
+                            limitHeight={imageSwipeOptions?.limitGeneratedImageHeight !== false}
+                            optionsBusy={imageSwipeOptionsBusy}
+                            onHeightLimitChange={onToggleImageSwipeOption ? (value) => onToggleImageSwipeOption('limitGeneratedImageHeight', value) : undefined}
+                            disabled={controlsDisabled} seedDisabled={imageSwipeOptionsDisabled}
+                            onSeedChange={onToggleImageSwipeOption ? (value) => onToggleImageSwipeOption('randomSeedOnSwipe', value) : undefined}
+                            onSelect={onSwipe ? (index) => onSwipe({ ...message, imageSwipe: true }, index) : undefined}
+                            onGenerate={onGenerateSwipe ? () => onGenerateSwipe({ ...message, imageSwipe: true }) : undefined} /> : null;
+                          const imageButton = <button type="button" className="bb-chat-msg-card__image-frame"
+                            aria-label={`View ${att.name || att.title || 'image'}`} onClick={() => setLightboxIdx(attIdx)}>
+                            <img key={srcUrl} src={srcUrl} alt={att.name || att.title || 'Attached image'} loading="lazy"
+                              className="bb-chat-msg-card__image" />
+                          </button>;
                           return (
                             <div
-                              key={att.id || `${att.name}-${attIdx}`}
+                              key={message.image ? `generated-image-${currentSwipeVal}-${attIdx}` : att.id || `${att.name}-${attIdx}`}
                               className="bb-chat-msg-card__attachment-item bb-chat-msg-card__attachment-item--image"
                             >
-                              <Tooltip content={`Click to view ${att.name || att.title || 'image'}`}>
-                                <button
-                                  type="button"
-                                  className="bb-chat-msg-card__image-frame"
-                                  aria-label={`View ${att.name || att.title || 'image'}`}
-                                  onClick={() => setLightboxIdx(attIdx)}
-                                >
-                                  <img
-                                    src={srcUrl}
-                                    alt={att.name || att.title || 'Attached image'}
-                                    loading="lazy"
-                                    className="bb-chat-msg-card__image"
-                                  />
-                                </button>
-                              </Tooltip>
+                              {message.image ? <ImageGenerationFrame generating={Boolean(message.imageGenerating)}
+                                mediaKey={srcUrl}
+                                limitHeight={imageSwipeOptions?.limitGeneratedImageHeight !== false}
+                                progress={message.imageProgress}
+                                aspectRatio={att.width > 0 && att.height > 0 ? att.width / att.height : message.imageAspectRatio}
+                                leadingControls={<>
+                                  <ImageGenerationSettingsControl disabled={controlsDisabled || !renderImageGenerationSettings}>
+                                    {() => renderImageGenerationSettings?.()}
+                                  </ImageGenerationSettingsControl>
+                                  <ImageAspectRatioControl
+                                  value={imageSwipeOptions?.generationAspectRatio || 'auto'}
+                                  options={(imageSwipeOptions?.aspectRatioControl?.options || []).map((option) => ({ value: option.value, label: option.value }))}
+                                  disabled={controlsDisabled || imageSwipeOptionsDisabled || !imageSwipeOptions?.aspectRatioControl}
+                                  busy={imageSwipeOptionsBusy}
+                                  onChange={onToggleImageSwipeOption ? (value) => onToggleImageSwipeOption('generationAspectRatio', value) : undefined} /></>}
+                                controls={imageControls}>{imageButton}</ImageGenerationFrame>
+                                : <Tooltip content={`Click to view ${att.name || att.title || 'image'}`}>{imageButton}</Tooltip>}
                               {removeBtn}
                             </div>
                           );
@@ -1478,6 +1513,22 @@ function ChatMessageCardInner({
                       })}
                     </div>
                   )}
+                  </div>
+                  {message.image && <ImagePromptBox key={message.image.variantId} prompt={message.image.positivePrompt}
+                    disabled={controlsDisabled || Boolean(message.imageGenerating)}
+                    onSavePrompt={onSaveImagePrompt ? (prompt) => onSaveImagePrompt(message, prompt) : undefined} />}
+                  {message.image && Boolean(message.text || isStreaming) && <MessageDecorator
+                    text={message.text} macroContext={macroContext} userName={userName} charName={charName}
+                    isUser={false} depth={depth} isStreaming={isStreaming && !message.imageGenerating}
+                    streamPhase={message.streamPhase || null} streamStalled={Boolean(message.streamStalled)}
+                    isRecapCompressed={typeof recapCompressDepth === 'number' && depth >= recapCompressDepth}
+                    recapCompressDepth={recapCompressDepth}
+                    onSaveRecap={onSaveEdit ? handleQuickSaveRecap : undefined} />}
+                  {isPlugin && message.attachments?.length > 0 && (
+                    <ImagePromptBox key={message.plugin.variantId || message.plugin.messageId}
+                      prompt={message.plugin.positivePrompt} disabled={controlsDisabled}
+                      onSavePrompt={onSaveImagePrompt ? (prompt) => onSaveImagePrompt(message, prompt) : undefined} />
+                  )}
                 </div>
               </div>
 
@@ -1489,6 +1540,13 @@ function ChatMessageCardInner({
                     }`.trim()}
                   >
                     <div className="bb-chat-msg-card__swipes-left">
+                      {isPlugin && <>
+                        <IconToggleButton icon="seedRotation" variant="ghost" size="md"
+                          label="Random Seed on Swipe" active={imageSwipeOptions?.randomSeedOnSwipe !== false}
+                          disabled={controlsDisabled || imageSwipeOptionsDisabled}
+                          busy={imageSwipeOptionsBusy}
+                          onToggle={(value) => onToggleImageSwipeOption?.('randomSeedOnSwipe', value)} />
+                      </>}
                       {canUserTriggerReply && (
                         <Button
                           variant="b2"
@@ -1538,7 +1596,7 @@ function ChatMessageCardInner({
                       <div
                         className="bb-chat-msg-card__swipe-stepper"
                         role="group"
-                          aria-label={isUser ? 'User message variants' : 'Response variants'}
+                          aria-label={isPlugin ? 'Image variants' : isUser ? 'User message variants' : 'Response variants'}
                       >
                         <Button
                           variant="b2"
@@ -1701,6 +1759,12 @@ function areMessagesEquivalent(a, b) {
     a.userAvatarUrl === b.userAvatarUrl &&
     Boolean(a.userAvatarMissing) === Boolean(b.userAvatarMissing) &&
     a.attachments === b.attachments &&
+    a.plugin === b.plugin &&
+    a.imageReply === b.imageReply &&
+    a.image === b.image &&
+    Boolean(a.imageGenerating) === Boolean(b.imageGenerating) &&
+    a.imageAspectRatio === b.imageAspectRatio &&
+    a.imageProgress === b.imageProgress &&
     (a.checkpoint?.id || null) === (b.checkpoint?.id || null) &&
     (a.checkpoint?.label || '') === (b.checkpoint?.label || '')
   );
@@ -1710,6 +1774,12 @@ function areChatMessageCardPropsEqual(prev, next) {
   return (
     areMessagesEquivalent(prev.message, next.message) &&
     prev.chatScopeKey === next.chatScopeKey &&
+    prev.imageSwipeOptions === next.imageSwipeOptions &&
+    prev.renderImageGenerationSettings === next.renderImageGenerationSettings &&
+    prev.imageSwipeOptionsDisabled === next.imageSwipeOptionsDisabled &&
+    prev.imageSwipeOptionsBusy === next.imageSwipeOptionsBusy &&
+    prev.onSaveImagePrompt === next.onSaveImagePrompt &&
+    prev.onToggleImageSwipeOption === next.onToggleImageSwipeOption &&
     prev.depth === next.depth &&
     prev.isLast === next.isLast &&
     prev.renderContentSurface === next.renderContentSurface &&

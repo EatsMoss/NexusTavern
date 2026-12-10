@@ -27,6 +27,7 @@ export function RightTomeContent({
   savedChatTokens,
   stImporter,
   messageRecap,
+  comfyWorkspace,
   refusalCatcher,
   regexWorkspace,
   onNotifyToast,
@@ -76,7 +77,7 @@ export function RightTomeContent({
           characterWs={characterWs} personasWs={personasWs} apiHub={apiHub} presets={presets}
           chat={chat} promptTokenContext={promptTokenContext} savedChatTokens={savedChatTokens}
           stImporter={stImporter} messageRecap={messageRecap} refusalCatcher={refusalCatcher}
-          regexWorkspace={regexWorkspace} onNotifyToast={onNotifyToast}
+          regexWorkspace={regexWorkspace} comfyWorkspace={comfyWorkspace} onNotifyToast={onNotifyToast}
           activeExtensionId={controlledExtensionId} onChangeExtensionId={onChangeExtensionId}
         />
       )}

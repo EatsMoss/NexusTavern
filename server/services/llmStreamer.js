@@ -41,6 +41,13 @@ import {
   resolveRequestUrlForTarget,
 } from './llmProviderAdapters.js';
 import { finalizeAndPersistStreamResponse } from './llmResponsePersistence.js';
+import { applyApplicationToolPolicy } from '../../src/core/tools/settings.js';
+import { createComfyToolRuntime } from './comfyToolRuntime.js';
+import { createToolExecution, sumToolTurnUsage } from './toolExecution.js';
+import { createToolCallCollector } from '../../src/core/tools/stream.js';
+import { createToolTurnTransport } from './toolTurnTransport.js';
+import { streamComfyImageSwipe } from './comfySwipeGeneration.js';
+import { resolveComfyTextSwipeImages, applyComfyTextSwipeResults } from '../../src/core/comfyui/textSwipes.js';
 
 export { createInlineThinkSplitter };
 
@@ -54,6 +61,7 @@ async function executeSingleTargetAttempt({
   refusalRegexScripts,
   signal,
   onEvent,
+  toolRuntime,
 }) {
   const caps = resolveModelCapabilities({
     modelId: target.upstreamModelId,
@@ -63,7 +71,10 @@ async function executeSingleTargetAttempt({
   });
   const isCont = normalizedMode === 'continue';
 
+  const toolDefinitions = toolRuntime.registry.list();
   const payload = buildProviderRequestPayload(target, compiled, caps, isCont);
+  applyApplicationToolPolicy(payload, target.protocol, toolDefinitions, toolDefinitions.length > 0);
+  applyComfyTextSwipeResults(payload, target.protocol, toolRuntime.textSwipeImages);
 
   const wireMessages = extractWireMessagesForLog(target.protocol, payload);
   const wireSamplers = extractWireSamplersForLog(payload);
@@ -395,6 +406,16 @@ async function executeSingleTargetAttempt({
       ? String(compiled.samplers.continue_postfix ?? ' ')
       : '';
   let generatedReasoning = '';
+  toolRuntime.beginImage = ({ aspectRatio } = {}) => {
+    inlineSplitter.finish();
+    generatedText = '';
+    modelGeneratedText = '';
+    bufferedStreamDelta = '';
+    onEvent({ type: 'image_start', aspectRatio });
+    return { name: compiled.charName, reasoning: generatedReasoning,
+      index: normalizedMode === 'continue' || normalizedMode === 'swipe' ? resolvedIdx : undefined,
+      newReplySwipe: normalizedMode === 'swipe' };
+  };
   let checkedReasoningLineCount = 0;
   let finalizedReasoningCheck = false;
   let stoppedByUser = false;
@@ -575,19 +596,21 @@ async function executeSingleTargetAttempt({
     }
   };
 
-  const inlineSplitter = createInlineThinkSplitter({
+  let inlineSplitter = createInlineThinkSplitter({
     onReasoning: emitReasoning,
     onText: emitText,
   });
 
   let tokenUsage = null;
   try {
-    const outcome = await readUpstreamSseBody({
+    const collector = toolDefinitions.length ? createToolCallCollector(target.protocol) : null;
+    let outcome = await readUpstreamSseBody({
       res,
       protocol: target.protocol,
       signal: streamAbortCtrl.signal,
       emitReasoning,
       inlineSplitter,
+      onPayload: collector ? (event) => collector.push(event) : undefined,
       breakpointsInjected: Number(payload?._cacheBreakpointsCount) || 0,
       onModelDetected: (modelStr) => {
         if (!modelStr || modelStr === detectedRespondedModel) return;
@@ -600,6 +623,26 @@ async function executeSingleTargetAttempt({
         });
       },
     });
+    if (collector && !streamAbortCtrl.signal.aborted) {
+      const firstTurn = { ...collector.finish(), ...outcome };
+      const transport = createToolTurnTransport({ target, customHeaders: compiled.samplers.custom_include_headers,
+        emitReasoning, pushText: (text) => inlineSplitter.push(text),
+        onModelDetected: (model) => { detectedRespondedModel = model || detectedRespondedModel; } });
+      let first = true;
+      const execution = createToolExecution({ registry: toolRuntime.registry, handlers: toolRuntime.handlers, timeoutMs: 900000 });
+      const result = await execution.run({ protocol: target.protocol, payload, enabled: true, signal: streamAbortCtrl.signal,
+        requestTurn: async (options) => {
+          if (first) { first = false; return firstTurn; }
+          inlineSplitter.finish();
+          inlineSplitter = createInlineThinkSplitter({ onReasoning: emitReasoning, onText: emitText });
+          // Preserve non-enumerable provider transport settings across tool conversation clones.
+          for (const key of ['_upstreamStream', '_cacheBreakpointsCount']) {
+            if (Object.hasOwn(payload, key)) Object.defineProperty(options.payload, key, { value: payload[key], configurable: true });
+          }
+          return transport(options);
+        } });
+      outcome = { ...result.turn, tokenUsage: sumToolTurnUsage([...result.transcript.map((entry) => entry.turn), result.turn]) };
+    }
     if (outcome.respondedModel) {
       detectedRespondedModel = outcome.respondedModel;
     }
@@ -618,7 +661,7 @@ async function executeSingleTargetAttempt({
       };
     } else if (streamErr.name === 'AbortError' || signal?.aborted) {
       stoppedByUser = true;
-    } else if (!generatedText.trim()) {
+    } else if (toolDefinitions.length || !generatedText.trim()) {
       finalizePromptStatus('error');
       const check = await verifyConnectionOnlineStatus(target.connectionId).catch(() => null);
       if (check?.isOffline) {
@@ -701,6 +744,10 @@ async function executeSingleTargetAttempt({
     stoppedByUser,
     generatedText,
     generatedReasoning,
+    imageMessages: toolRuntime.imageMessages || [],
+    imageReply: toolRuntime.textSwipeImages?.length ? {
+      version: 1, messageIds: toolRuntime.textSwipeImages.map((image) => image.messageId),
+    } : null,
     genStartedIso,
     genFinishedIso,
     durationMs,
@@ -720,6 +767,7 @@ async function executeSingleTargetAttempt({
 }
 
 export async function streamChatGeneration({
+  requestId = '',
   characterAvatar = '',
   cardOverride = null,
   chatFileName = '',
@@ -728,12 +776,15 @@ export async function streamChatGeneration({
   personaAvatar = '',
   mode = 'reply',
   targetMessageIndex = null,
+  imageMessageId = null,
   connectionId = '',
   modelId = '',
   persist = true,
   signal = null,
   onEvent = () => {},
 } = {}) {
+  if (mode === 'image_swipe') return streamComfyImageSwipe({ requestId, characterAvatar, chatFileName,
+    imageMessageId, presetOverride, personaAvatar, connectionId, modelId, signal, onEvent, persist });
   const primaryTarget = resolveActiveGenerationTarget({ connectionId, modelId });
   const normalizedMode = ['reply', 'swipe', 'continue'].includes(mode) ? mode : 'reply';
 
@@ -743,6 +794,7 @@ export async function streamChatGeneration({
       : null;
 
   let baseContinueText = '';
+  let textSwipeImages = [];
   if (
     characterAvatar &&
     chatFileName &&
@@ -761,9 +813,11 @@ export async function streamChatGeneration({
         baseContinueText =
           sw && sw[sId] !== undefined ? String(sw[sId]) : String(targetMsg?.mes ?? '');
       }
+      if (normalizedMode === 'swipe') textSwipeImages = resolveComfyTextSwipeImages(parsed.messages, resolvedIdx);
     }
   }
 
+  const toolRuntime = await createComfyToolRuntime({ requestId, characterAvatar, chatFileName, mode: normalizedMode, persist, onEvent, textSwipeImages });
   let compiled = compileChatPrompt({
     characterAvatar,
     cardOverride,
@@ -775,6 +829,8 @@ export async function streamChatGeneration({
     generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
     historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
     targetModel: primaryTarget,
+    applicationToolDefinitions: toolRuntime.registry.list(),
+    imagePromptInstruction: toolRuntime.promptInstruction,
   });
 
   const refusalConfig = readRefusalCatcherConfig();
@@ -800,10 +856,12 @@ export async function streamChatGeneration({
       refusalRegexScripts,
       signal,
       onEvent,
+      toolRuntime,
     });
   } catch (primaryErr) {
     const canFallback =
       Boolean(primaryErr?.refusalDetected) &&
+      !toolRuntime.sideEffectsStarted &&
       !signal?.aborted &&
       Boolean(refusalConfig.enabled) &&
       Boolean(refusalConfig.fallbackEnabled) &&
@@ -888,9 +946,12 @@ export async function streamChatGeneration({
         generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
         historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
         targetModel: fallbackTarget,
+        applicationToolDefinitions: toolRuntime.registry.list(),
+        imagePromptInstruction: toolRuntime.promptInstruction,
       });
       attemptResult = await executeSingleTargetAttempt({
         target: fallbackTarget,
+        toolRuntime,
         compiled: fallbackCompiled,
         normalizedMode,
         resolvedIdx,

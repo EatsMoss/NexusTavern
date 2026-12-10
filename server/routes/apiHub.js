@@ -19,6 +19,7 @@ import {
 import { testAndFetchProviderModels } from '../services/modelFetcher.js';
 import { compileChatPrompt } from '../services/promptCompiler.js';
 import { streamChatGeneration } from '../services/llmStreamer.js';
+import { settleGenerationReview } from '../services/generationReview.js';
 import {
   createOrGetGenerationSession,
   getGenerationSession,
@@ -369,6 +370,13 @@ apiHubRouter.post('/stop', (req, res) => {
   const requestId = typeof req.body?.requestId === 'string' ? req.body.requestId.trim() : '';
   const stoppedCount = abortGenerationByRequestId(requestId);
   res.json({ ok: true, stoppedCount });
+});
+
+apiHubRouter.post('/image-review', (req, res) => {
+  try {
+    settleGenerationReview(req.body || {});
+    res.json({ ok: true });
+  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
 });
 
 /**

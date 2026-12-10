@@ -184,6 +184,10 @@
   pointer-events: none;
 }
 
+.bb-starred-dropdown-overlay[data-popover-owner] {
+  z-index: 9990;
+}
+
 .bb-starred-dropdown-popover {
   pointer-events: auto;
   position: fixed;

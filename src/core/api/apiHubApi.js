@@ -117,6 +117,8 @@ export async function compilePromptDryRun(payload = {}) {
   });
 }
 
+export const submitImageReview = (body, signal) => apiFetchJson('/api/hub/image-review', { method: 'POST', body, signal });
+
 export async function streamApiHubGeneration(payload = {}, { signal, onEvent } = {}) {
   const requestId =
     typeof payload?.requestId === 'string' && payload.requestId.trim()

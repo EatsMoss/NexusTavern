@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import { applyApplicationToolInstructions, buildImageToolSystemInstruction } from '../../src/core/tools/instructions.js';
 import { readUserMessageTemplate, wrapUserMessage } from '../../src/core/presets/userMessageTemplate.js';
+import { isComfyImageMessage, resolvePromptAttachments } from './promptAttachments.js';
 import path from 'node:path';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
 import { matchesCharacterConnection } from './characterIdentity.js';
@@ -7,7 +9,6 @@ import {
   resolveChatFilePath,
   readParsedJsonlChat,
   resolveChatPersonaState,
-  extractMessageAttachments,
   resolveStAssetDiskPath,
 } from './chatStore.js';
 import {
@@ -355,6 +356,8 @@ export function compileChatPrompt({
   generationType = '',
   historyEndExclusiveIndex = null,
   targetModel = null,
+  applicationToolDefinitions = [],
+  imagePromptInstruction = '',
 } = {}) {
   const t0 = performance.now();
   const settings = readUserSettings();
@@ -528,7 +531,7 @@ export function compileChatPrompt({
   const initialLocalVariables = new Map(initialMacroContext.variables);
   const initialGlobalVariables = new Map(initialMacroContext.globalVariables);
 
-  const nonSystemMessages = rawChatMessages.filter((m) => m && !m.is_system);
+  const nonSystemMessages = rawChatMessages.filter((m) => m && (!m.is_system || isComfyImageMessage(m)));
   const assistantIndices = [];
   nonSystemMessages.forEach((m, idx) => {
     if (!m.is_user) assistantIndices.push(idx);
@@ -558,9 +561,7 @@ export function compileChatPrompt({
         }
       }
 
-      const directAtts = Array.isArray(m.attachments)
-        ? m.attachments
-        : extractMessageAttachments(m);
+      const directAtts = resolvePromptAttachments(m);
       const imageAtts = [];
       const fileBlocks = [];
 
@@ -964,6 +965,8 @@ export function compileChatPrompt({
 
   // 8. Budget tokens & select tail of chatHistory, then splice @Depth injections
   const fixedTokens =
+    (applicationToolDefinitions.some((definition) => definition.name === 'generate_image')
+      ? estimateTokens(buildImageToolSystemInstruction(imagePromptInstruction)) : 0) +
     preHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
     postHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
     depthInjections.reduce((s, d) => s + estimateTokens(d.content), 0) +
@@ -1172,6 +1175,10 @@ export function compileChatPrompt({
     ...(seenChatHistoryMarker ? historyWithDepth : []),
     ...postHistoryMessages,
   ];
+  compiledMessages = applyApplicationToolInstructions(
+    { messages: compiledMessages }, applicationToolDefinitions, imagePromptInstruction, effectivePreHistory.length,
+  ).messages.map((message) => message.source === 'applicationToolInstructions'
+    ? { ...message, tokens: estimateTokens(message.content) } : message);
 
   const continuePrefill = Boolean(oaiData.continue_prefill ?? false);
   const continuePostfix =

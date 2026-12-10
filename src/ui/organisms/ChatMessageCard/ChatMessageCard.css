@@ -1,3 +1,25 @@
+.bb-chat-msg-card__generated-image {
+  position: relative;
+  margin-top: var(--bb-space-3);
+  margin-bottom: var(--bb-space-3);
+}
+
+.bb-chat-msg-card__generated-image .bb-chat-msg-card__attachments {
+  padding: 0;
+}
+
+.bb-chat-msg-card__generated-image .bb-chat-msg-card__image-frame {
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bb-chat-msg-card__generated-image .bb-chat-msg-card__image {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+}
 /* ==========================================================================
    NEXUSTAVERN UI-KIT — CHAT MESSAGE CARD ORGANISM (M3 SURFACE CONTAINER)
    ========================================================================== */

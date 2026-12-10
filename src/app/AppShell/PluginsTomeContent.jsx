@@ -17,6 +17,9 @@ const LazyRefusalCatcherManager = lazy(() =>
 const LazyRegexTomePanel = lazy(() =>
   import('@features/regex/RegexTomePanel.jsx').then((m) => ({ default: m.RegexTomePanel })),
 );
+const LazyComfyTomePanel = lazy(() =>
+  import('@features/comfyui/ComfyTomePanel.jsx').then((m) => ({ default: m.ComfyTomePanel })),
+);
 
 export function PluginsTomeContent({
   characterWs,
@@ -28,6 +31,7 @@ export function PluginsTomeContent({
   savedChatTokens,
   stImporter,
   messageRecap,
+  comfyWorkspace,
   refusalCatcher,
   regexWorkspace,
   onNotifyToast,
@@ -85,7 +89,9 @@ export function PluginsTomeContent({
             depth={activeExtensionId ? 1 : 0}
             fill={Boolean(activeExtensionId === 'regex')}
           >
-          {activeExtensionId === 'st-importer' ? (
+          {activeExtensionId === 'comfyui' ? (
+            <LazyComfyTomePanel workspace={comfyWorkspace} onBack={() => setActiveExtensionId(null)} />
+          ) : activeExtensionId === 'st-importer' ? (
             <LazyStImporterTomePanel
               onBack={() => setActiveExtensionId(null)}
               importer={stImporter}
@@ -203,6 +209,19 @@ export function PluginsTomeContent({
                   toggleChecked={Boolean(refusalCatcher?.enabled)}
                   onToggleChange={refusalCatcher?.handleToggleEnabled}
                   onClick={() => setActiveExtensionId('refusal')}
+                />
+              </SettingsGroup>
+
+              <SettingsGroup title="Image Generation">
+                <ModuleNavCard
+                  icon="images"
+                  title="ComfyUI"
+                  badge={comfyWorkspace?.connection ? 'Connected' : 'Not connected'}
+                  badgeTone={comfyWorkspace?.connection ? 'active' : 'neutral'}
+                  subtitle="Connect your ComfyUI server and import an original workflow PNG"
+                  toggleChecked={Boolean(comfyWorkspace?.config.enabled)}
+                  onToggleChange={comfyWorkspace?.ready && !comfyWorkspace?.busy ? comfyWorkspace.toggle : undefined}
+                  onClick={() => setActiveExtensionId('comfyui')}
                 />
               </SettingsGroup>
 

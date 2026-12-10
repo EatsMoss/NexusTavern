@@ -18,6 +18,7 @@ import { persistGlobalMacroVariables } from './macroVariablePersistence.js';
 import { readUserSettings } from './cardStore.js';
 import { resolveChatFilePath, readParsedJsonlChat } from './chatStore.js';
 import { buildMacroHistory } from '../../src/core/macros/macroHistory.js';
+import { resolveComfyReplyOutcome } from '../../src/core/comfyui/chatMessages.js';
 
 export async function persistGeneratedOutput({
   persist,
@@ -37,14 +38,17 @@ export async function persistGeneratedOutput({
   tokenUsage = null,
   worldInfoInfo = null,
   macroVariableChanges = null,
+  imageReply = null,
+  imageMessage = null,
 }) {
-  const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0;
+  const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0 || Boolean(imageMessage);
   if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
     return null;
   }
 
   const metaFields = {
     macroVariableChanges: macroVariableChanges?.local,
+    ...(imageReply ? { extra: { nexustavern: { imageReply } } } : {}),
     api: target.connectionName,
     model: target.modelName,
     reasoning: finalCleanReasoning,
@@ -61,6 +65,12 @@ export async function persistGeneratedOutput({
         : {}
       : { fallback_info: fallbackInfo || null }),
   };
+
+  if (imageMessage && !imageMessage.is_system) {
+    return patchChatMessage(characterAvatar, chatFileName, imageMessage.index, {
+      mes: finalCleanText, ...metaFields,
+    });
+  }
 
   if (normalizedMode === 'swipe' && resolvedIdx !== null) {
     return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
@@ -110,6 +120,7 @@ export async function finalizeAndPersistStreamResponse({
     streaming = null,
     wireSamplers = null,
     compiledSamplers = null,
+    imageMessages = [],
   } = attemptResult;
 
   const showThoughts =
@@ -158,7 +169,11 @@ export async function finalizeAndPersistStreamResponse({
     }
   }
 
-  if (!stoppedByUser && !finalCleanText.trim()) {
+  const imageOutcome = resolveComfyReplyOutcome(finalCleanText, finalCleanReasoning, imageMessages);
+  const { imageOnly } = imageOutcome;
+  finalCleanText = imageOutcome.text;
+  finalCleanReasoning = imageOutcome.reasoning;
+  if (!stoppedByUser && !finalCleanText.trim() && !imageOnly) {
     const emptyErr = new Error(formatEmptyResponseErrorMessage());
     emptyErr.emptyResponse = true;
     recordConsoleLog({
@@ -190,6 +205,8 @@ export async function finalizeAndPersistStreamResponse({
     tokenUsage,
     worldInfoInfo: compiled?.worldInfoInfo || null,
     macroVariableChanges: compiled?.macroVariableChanges,
+    imageReply: imageOutcome.imageReply || attemptResult.imageReply,
+    imageMessage: imageMessages.at(-1)?.message,
   });
   if (savedResult) await persistGlobalMacroVariables(compiled?.macroVariableChanges?.global);
   const savedChat = savedResult ? readParsedJsonlChat(resolveChatFilePath(characterAvatar, chatFileName).filePath) : null;
@@ -306,7 +323,7 @@ export async function finalizeAndPersistStreamResponse({
     ...savedMacroState,
     mode: normalizedMode,
     stopped: stoppedByUser,
-    text: normalizedMode === 'continue' ? `${baseContinueText}${finalCleanText}` : finalCleanText,
+    text: normalizedMode === 'continue' && !imageMessages.length ? `${baseContinueText}${finalCleanText}` : finalCleanText,
     appendedText: finalCleanText,
     reasoning: finalCleanReasoning,
     durationMs,
@@ -318,7 +335,8 @@ export async function finalizeAndPersistStreamResponse({
     fallbackInfo: fallbackInfo || null,
     tokenUsage: tokenUsage || null,
     worldInfoInfo: compiled?.worldInfoInfo || null,
-    totalMessages: savedResult?.totalMessages ?? null,
+    imageOnly,
+    totalMessages: savedResult?.totalMessages ?? imageMessages.at(-1)?.totalMessages ?? null,
     message: savedResult?.message ?? null,
     hub: getApiHubState(),
   };
