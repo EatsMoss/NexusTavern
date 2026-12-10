@@ -1,6 +1,7 @@
 /**
  * Streaming state machine that separates inline `<think>...</think>`,
- * `<thinking>...</thinking>`, or `<reasoning>...</reasoning>` blocks at the
+ * `<thinking>...</thinking>`, `<reasoning>...</reasoning>`, or
+ * `<Thinking_Block>...</Thinking_Block>` blocks at the
  * start of an LLM response into `onReasoning(delta)` vs `onText(delta)`
  * without losing partial tag chunks across network boundaries.
  */
@@ -13,6 +14,7 @@ export function createInlineThinkSplitter({ onReasoning, onText }) {
     { open: '<think>', close: '</think>' },
     { open: '<thinking>', close: '</thinking>' },
     { open: '<reasoning>', close: '</reasoning>' },
+    { open: '<thinking_block>', close: '</thinking_block>' },
   ];
 
   const flushInitAsBody = () => {
@@ -103,7 +105,7 @@ export function createInlineThinkSplitter({ onReasoning, onText }) {
 export function isSyntheticThinkPrefill(msg) {
   if (!msg || msg.role !== 'assistant' || msg.source === 'chatHistory') return false;
   const stripped = String(msg.content ?? '')
-    .replace(/<\/?(?:think|thinking|reasoning)[^>]*>/gi, '')
+    .replace(/<\/?(?:think|thinking|reasoning|thinking_block)[^>]*>/gi, '')
     .replace(/[\s\u2800]+/g, '');
   return stripped.length === 0;
 }

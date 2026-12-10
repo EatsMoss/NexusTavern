@@ -27,7 +27,7 @@ export function getTokenEstimateCacheStats() {
 }
 
 const REASONING_TAGS_RE =
-  /<(?:think|thinking|reasoning|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thought)>/gi;
+  /<(?:think|thinking|reasoning|thinking_block|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block|thought)>/gi;
 
 export function stripReasoningBlocksForTokens(rawText = '') {
   if (!rawText) return '';

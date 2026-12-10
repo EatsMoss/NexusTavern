@@ -137,7 +137,7 @@ export function formatShortChatDate(chat) {
 export function cleanChatPreview(raw = '') {
   if (!raw) return '';
   return String(raw)
-    .replace(/<(?:think|thinking|reasoning)>[\s\S]*?<\/(?:think|thinking|reasoning)>/gi, '')
+    .replace(/<(?:think|thinking|reasoning|thinking_block)>[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block)>/gi, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

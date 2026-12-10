@@ -19,7 +19,7 @@ export function estimateIntroTokens(text = '') {
 export function stripIntroPreview(text = '') {
   if (!text) return '';
   return String(text)
-    .replace(/<(?:think|thinking|reasoning)>[\s\S]*?<\/(?:think|thinking|reasoning)>/gi, '')
+    .replace(/<(?:think|thinking|reasoning|thinking_block)>[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block)>/gi, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/[*_`~#>]+/g, '')
     .replace(/\s+/g, ' ')

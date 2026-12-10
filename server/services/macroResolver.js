@@ -11,7 +11,7 @@ export function estimateTokens(text) {
 export function stripReasoningFromHistoryText(rawText = '') {
   if (!rawText) return '';
   return String(rawText)
-    .replace(/<(?:think|thinking|reasoning|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thought)>/gi, '')
+    .replace(/<(?:think|thinking|reasoning|thinking_block|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block|thought)>/gi, '')
     .trim();
 }
 

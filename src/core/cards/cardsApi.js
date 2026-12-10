@@ -13,7 +13,7 @@ function appendCacheVersion(url, lastModified) {
 }
 
 const CHAT_PREVIEW_REASONING_RE =
-  /<(?:think|thinking|reasoning|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thought)>/gi;
+  /<(?:think|thinking|reasoning|thinking_block|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block|thought)>/gi;
 
 function parseOptionalTimestampMs(raw) {
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {

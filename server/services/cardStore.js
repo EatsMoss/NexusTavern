@@ -280,7 +280,7 @@ export async function writeUserSettings(settings) {
 }
 
 const REASONING_BLOCKS_RE =
-  /<(?:think|thinking|reasoning|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thought)>/gi;
+  /<(?:think|thinking|reasoning|thinking_block|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block|thought)>/gi;
 
 function parseEmbeddedChatStampMs(raw = '') {
   const m = String(raw || '').match(

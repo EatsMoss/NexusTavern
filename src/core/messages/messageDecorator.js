@@ -17,8 +17,8 @@ import { resolveDisplayMacros } from '../macros/macroDisplay.js';
 
 export { startsWithDialogueOpenQuote, hasUnclosedDialogueQuote };
 
-const THINKING_REGEX = /<(?:think|thinking|reasoning)>([\s\S]*?)<\/(?:think|thinking|reasoning)>/gi;
-const OPEN_STREAM_THINKING_REGEX = /<(?:think|thinking|reasoning)\b[^>]*>([\s\S]*)$/i;
+const THINKING_REGEX = /<(?:think|thinking|reasoning|thinking_block)>([\s\S]*?)<\/(?:think|thinking|reasoning|thinking_block)>/gi;
+const OPEN_STREAM_THINKING_REGEX = /<(?:think|thinking|reasoning|thinking_block)\b[^>]*>([\s\S]*)$/i;
 
 const HTML_ESCAPE_MAP = {
   '&': '&amp;',
@@ -33,7 +33,7 @@ export function escapeHtml(value = '') {
 }
 
 /**
- * Extracts <think>…</think> blocks (plus an unclosed trailing <think>… stream
+ * Extracts supported inline reasoning blocks (plus an unclosed trailing block
  * when `isStreaming` is active) and merges them with explicit reasoning
  * metadata. Returns the reasoning text plus the remaining body.
  */
@@ -734,7 +734,7 @@ export function applyTextFormattingRules(
     }
 
     const protectedSplit = out.split(
-      /(```[\s\S]*?```|`[^`\n]+`|<(?:think|thinking|reasoning|recap|style|script)\b[\s\S]*?<\/(?:think|thinking|reasoning|recap|style|script)>)/gi,
+      /(```[\s\S]*?```|`[^`\n]+`|<(?:think|thinking|reasoning|thinking_block|recap|style|script)\b[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block|recap|style|script)>)/gi,
     );
     out = protectedSplit
       .map((chunk, idx) => {
