@@ -55,6 +55,7 @@ export function CharacterSheet({
   activeTab: controlledTab,
   onChangeTab,
   isExpanded = false,
+  editorLayout = false,
   compactMode = false,
   saving = false,
   busyPortrait = false,
@@ -162,11 +163,27 @@ export function CharacterSheet({
     resolvedSheetTab === 'notes' ||
     resolvedSheetTab === 'advanced';
 
+  const portraitGallery = (
+    <AvatarGalleryStrip
+      key={cardKey}
+      gallery={card.characterMeta?.avatarGallery || []}
+      activePortraitId={card.characterMeta?.activePortraitId || null}
+      defaultPortraitUrl={card.thumbnailUrl || card.avatarUrl || null}
+      fallbackInitials={card.initials || 'CH'}
+      cardName={card.name || 'Character'}
+      busy={busyPortrait}
+      onSelectPortrait={onSelectGalleryPortrait}
+      onUploadPortraits={onUploadGalleryPortraits}
+      onDeletePortrait={onDeleteGalleryPortrait}
+    />
+  );
+
   return (
     <div
       className={[
         'bb-character-sheet',
         isExpanded ? 'bb-character-sheet--expanded' : '',
+        editorLayout ? 'bb-definitions-editor' : '',
         isDirty ? 'has-dirty-bar' : '',
         activeCardTrack.phase !== 'none' ? `is-card-switch-${activeCardTrack.phase}` : '',
       ]
@@ -177,6 +194,8 @@ export function CharacterSheet({
         <CharacterSheetHeader
           card={card}
           isExpanded={isExpanded}
+          editorLayout={editorLayout}
+          portraitGallery={editorLayout ? portraitGallery : null}
           isAdvancedActive={compactMode && resolvedSheetTab === 'advanced'}
           busyPortrait={busyPortrait}
           onChangeName={(nextName) => onChangeCardField?.({ name: nextName })}
@@ -196,18 +215,7 @@ export function CharacterSheet({
           onDeleteCard={onDeleteCard}
         />
 
-        <AvatarGalleryStrip
-          key={cardKey}
-          gallery={card.characterMeta?.avatarGallery || []}
-          activePortraitId={card.characterMeta?.activePortraitId || null}
-          defaultPortraitUrl={card.thumbnailUrl || card.avatarUrl || null}
-          fallbackInitials={card.initials || 'CH'}
-          cardName={card.name || 'Character'}
-          busy={busyPortrait}
-          onSelectPortrait={onSelectGalleryPortrait}
-          onUploadPortraits={onUploadGalleryPortraits}
-          onDeletePortrait={onDeleteGalleryPortrait}
-        />
+        {!editorLayout && portraitGallery}
 
         <BookmarkRibbons
           variant="secondary"
@@ -307,6 +315,7 @@ export function CharacterSheet({
 
       {(isDirty || saving) && (
         <UnsavedChangesBar
+          className={editorLayout ? 'bb-definitions-editor__unsaved-bar' : ''}
           saving={saving}
           onDiscard={onDiscardChanges}
           onSave={onSaveCard}

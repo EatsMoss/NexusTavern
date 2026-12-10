@@ -55,6 +55,8 @@ export function computeCardTokenStats(card) {
 export function CharacterSheetHeader({
   card,
   isExpanded = false,
+  editorLayout = false,
+  portraitGallery,
   isAdvancedActive = false,
   busyPortrait = false,
   onChangeName,
@@ -168,8 +170,8 @@ export function CharacterSheetHeader({
     if (file && file.type.startsWith('image/')) onPickMainPortraitFile?.(file);
   };
 
-  return (
-    <header className="bb-cs-header">
+  const portrait = (
+    <>
       <input
         ref={portraitInputRef}
         type="file"
@@ -246,8 +248,9 @@ export function CharacterSheetHeader({
         </button>
       </Tooltip>
 
-      <div className="bb-cs-controls">
-        <div className="bb-cs-controls__top">
+    </>
+  );
+  const name = (
           <InlineEditableTitle
             value={card?.name || ''}
             onChange={onChangeName}
@@ -265,7 +268,7 @@ export function CharacterSheetHeader({
                   title={isPinned ? 'Pinned in Favorites (click to unpin)' : 'Pin character to Favorites'}
                   onClick={onTogglePin}
                 />
-                {onToggleExpand ? (
+                {onToggleExpand && !editorLayout ? (
                   <Button
                     variant="b2"
                     size="sm"
@@ -284,7 +287,8 @@ export function CharacterSheetHeader({
               </>
             }
           />
-
+  );
+  const subtitle = (
           <InlineEditableTitle
             value={card?.characterMeta?.subtitle ?? card?.subtitle ?? ''}
             onChange={onChangeSubtitle}
@@ -297,8 +301,8 @@ export function CharacterSheetHeader({
             editTooltip="Click to set character subtitle / tag (UI only, not sent to prompt)"
             className="bb-cs-subtitle"
           />
-        </div>
-
+  );
+  const toolbar = (
         <div className="bb-cs-toolbar">
           <div className="bb-cs-telemetry">
             <TokenCountChip tokens={tokenStats.total} label="Total card tokens" />
@@ -336,6 +340,38 @@ export function CharacterSheetHeader({
             </Button>}
           </div>
         </div>
+  );
+
+  if (editorLayout) {
+    return (
+      <>
+        <header className="bb-definitions-editor__header">
+          <div className="bb-definitions-editor__heading">
+            <Icon name="addressCard" size={22} />
+            <span>Character Definitions</span>
+          </div>
+          <Button variant="b2" size="sm" icon="close" aria-label="Close character definitions" onClick={onToggleExpand} />
+        </header>
+        <div className="bb-definitions-editor__portrait">
+          {portrait}
+          {portraitGallery}
+        </div>
+        <div className="bb-definitions-editor__name">{name}</div>
+        <div className="bb-definitions-editor__subtitle">
+          <span className="bb-caption-text">Subtitle / Tag (optional)</span>
+          {subtitle}
+        </div>
+        <div className="bb-definitions-editor__telemetry">{toolbar}</div>
+      </>
+    );
+  }
+
+  return (
+    <header className="bb-cs-header">
+      {portrait}
+      <div className="bb-cs-controls">
+        <div className="bb-cs-controls__top">{name}{subtitle}</div>
+        {toolbar}
       </div>
     </header>
   );

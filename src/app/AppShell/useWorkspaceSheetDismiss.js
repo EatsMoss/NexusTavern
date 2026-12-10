@@ -406,7 +406,7 @@ export function useWorkspaceSheetDismiss({
     if (sheetExpanded) {
       setSheetExpanded(false);
       setRightTab('selected');
-      scrollToChatBottom();
+      if (isMobile) scrollToChatBottom();
     }
   }, [
     createCharacterModalOpen,

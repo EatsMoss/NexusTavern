@@ -80,6 +80,7 @@ export function CenterWorkspaceSheets({
 }) {
   const { isMobile } = useViewport();
   const visibleEditingPrompt = useEditorModalPresence(resolvedEditingPrompt, !isMobile);
+  const visibleExpandedCharacter = useEditorModalPresence(sheetExpanded, !isMobile);
   const {
     createCharacterModalOpen,
     createCharacterModalMode,
@@ -394,14 +395,27 @@ export function CenterWorkspaceSheets({
     );
   }
 
-  if (sheetExpanded && (matchedActiveCardFull || hasActiveCharacter)) {
-    return (
-      <section className="bb-center-column__sheet" aria-label="Character sheet workspace">
-        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
-          <CharacterSheet {...characterSheetSharedProps} isExpanded />
+  let definitionsOverlay = null;
+  if (visibleExpandedCharacter && (matchedActiveCardFull || hasActiveCharacter)) {
+    const DefinitionsSurface = isMobile ? 'section' : EditorModal;
+    const definitionsWorkspace = (
+      <DefinitionsSurface
+        {...(isMobile
+          ? { className: 'bb-center-column__sheet', 'aria-label': 'Character sheet workspace' }
+          : { open: Boolean(sheetExpanded), title: 'Character definitions', onClose: requestCloseActiveWorkspaceSheet, widthStorageKey: 'definitions' })}
+      >
+        <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-definitions-modal-surface'}>
+          <CharacterSheet
+            {...characterSheetSharedProps}
+            isExpanded
+            editorLayout={!isMobile}
+            onToggleExpand={requestCloseActiveWorkspaceSheet}
+          />
         </div>
-      </section>
+      </DefinitionsSurface>
     );
+    if (isMobile) return definitionsWorkspace;
+    definitionsOverlay = definitionsWorkspace;
   }
 
   return (
@@ -581,6 +595,7 @@ export function CenterWorkspaceSheets({
     {promptOverlay}
     {createCharacterOverlay}
     {personaOverlay}
+    {definitionsOverlay}
     </>
   );
 }

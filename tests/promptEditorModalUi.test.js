@@ -145,7 +145,7 @@ test('desktop prompt modal overlays the mounted chat instead of replacing it', (
   assert.match(branch, /promptOverlay = promptWorkspace/);
   assert.doesNotMatch(branch, /return \(/);
   const chat = shell.slice(shell.indexOf('    <ChatViewport'));
-  assert.match(chat, /\/>\s*\{promptOverlay\}\s*\{createCharacterOverlay\}\s*\{personaOverlay\}\s*<\/>/);
+  assert.match(chat, /\/>\s*\{promptOverlay\}\s*\{createCharacterOverlay\}\s*\{personaOverlay\}\s*\{definitionsOverlay\}\s*<\/>/);
   const dismiss = read('src/app/AppShell/useWorkspaceSheetDismiss.js');
   const closePrompt = dismiss.slice(dismiss.indexOf('if (resolvedEditingPrompt) {'), dismiss.indexOf('if (resolvedEditingIntro) {'));
   assert.doesNotMatch(closePrompt, /scrollToChatBottom/);

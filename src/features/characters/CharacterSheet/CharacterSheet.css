@@ -2,6 +2,140 @@
    NEXUSTAVERN — CHARACTER SHEET (Step 4.2.6 M3 Selected Character View)
    ========================================================================== */
 
+.bb-definitions-modal-surface {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.bb-character-sheet.bb-definitions-editor {
+  display: grid;
+  grid-template-columns: calc(120px + 2 * var(--bb-space-4)) minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+  gap: 0;
+  overflow: hidden;
+}
+
+.bb-definitions-editor .bb-cs-top {
+  display: contents;
+}
+
+.bb-definitions-editor__header {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bb-space-3);
+  padding: var(--bb-space-4);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--bb-sheet-header-bg);
+}
+
+.bb-definitions-editor__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--bb-space-3);
+  font-family: var(--bb-font-heading);
+  font-size: calc(16px * var(--bb-font-scale, 1));
+  font-weight: 700;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-definitions-editor__portrait {
+  grid-column: 1;
+  grid-row: 2 / 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--bb-space-3);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--bb-space-4);
+  overflow-y: auto;
+}
+
+.bb-definitions-editor .bb-cs-portrait {
+  width: 120px;
+  min-width: 120px;
+  height: 180px;
+  flex: 0 0 auto;
+}
+
+.bb-definitions-editor__portrait .bb-cs-gallery {
+  width: 100%;
+  min-width: 0;
+}
+
+.bb-definitions-editor__portrait .bb-cs-gallery__head {
+  flex-wrap: wrap;
+}
+
+.bb-definitions-editor__portrait .bb-cs-gallery__strip {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.bb-definitions-editor__name {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  padding: var(--bb-space-4) var(--bb-space-4) var(--bb-space-3) 0;
+}
+
+.bb-definitions-editor .bb-cs-tabs {
+  grid-column: 2;
+  grid-row: 3;
+  min-width: 0;
+  margin-right: var(--bb-space-4);
+}
+
+.bb-definitions-editor > .bb-cs-body-wrap {
+  grid-column: 2;
+  grid-row: 4;
+  min-width: 0;
+  padding: var(--bb-space-3) var(--bb-space-4) var(--bb-space-3) 0;
+  box-sizing: border-box;
+}
+
+.bb-character-sheet.bb-definitions-editor.has-dirty-bar .bb-cs-body {
+  padding-bottom: 0;
+}
+
+.bb-definitions-editor__subtitle {
+  grid-column: 2;
+  grid-row: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bb-space-2);
+  padding: 0 var(--bb-space-4) var(--bb-space-4) 0;
+}
+
+.bb-definitions-editor__telemetry {
+  grid-column: 1 / -1;
+  grid-row: 6;
+  padding: var(--bb-space-3) var(--bb-space-4);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--bb-sheet-header-bg);
+}
+
+.bb-definitions-editor .bb-definitions-editor__unsaved-bar {
+  position: static;
+  grid-column: 1 / -1;
+  grid-row: 7;
+  border: 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 0;
+  padding: var(--bb-space-3) var(--bb-space-4);
+  background: var(--bb-sheet-header-bg);
+  box-shadow: none;
+}
+
 .bb-character-sheet {
   container-type: inline-size;
   position: relative;
