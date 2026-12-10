@@ -55,7 +55,6 @@ export function TopBar({
   timelinesOpen = false,
   onToggleTimelines,
   sheetExpanded = false,
-  promptEditorOpen = false,
   workspaceSheetOpen = false,
   onBackToChat,
   qrModalOpen = false,
@@ -90,7 +89,6 @@ export function TopBar({
   const isAlternateViewOpen =
     timelinesOpen ||
     sheetExpanded ||
-    promptEditorOpen ||
     workspaceSheetOpen;
   const { fullTitle, displayTitle } = formatTopBarChatTitle(chatTitle);
 

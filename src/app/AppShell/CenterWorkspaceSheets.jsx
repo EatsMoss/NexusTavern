@@ -1,7 +1,9 @@
 import React, { lazy, Suspense } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { resolveEffectiveUseSysprompt } from '@core/presets/promptCompilationRules.js';
-import { Button, ProgressIndicator, OverlayScrollArea } from '@ui/index.js';
+import { Button, ProgressIndicator, OverlayScrollArea, EditorModal } from '@ui/index.js';
+import { useViewport } from '@core/hooks/useViewport.js';
+import { useEditorModalPresence } from '@ui/organisms/EditorModal/useEditorModalPresence.js';
 import { ChatViewport } from '@features/chat/ChatViewport.jsx';
 import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterSheet.jsx';
 import { ComfyWorkflowFields } from '@features/comfyui/ComfyWorkflowFields.jsx';
@@ -76,6 +78,8 @@ export function CenterWorkspaceSheets({
   toolsWorkspace,
   bootSplashActive = false,
 }) {
+  const { isMobile } = useViewport();
+  const visibleEditingPrompt = useEditorModalPresence(resolvedEditingPrompt, !isMobile);
   const {
     createCharacterModalOpen,
     createCharacterModalMode,
@@ -255,10 +259,16 @@ export function CenterWorkspaceSheets({
     );
   }
 
-  if (resolvedEditingPrompt) {
-    return (
-      <section className="bb-center-column__sheet" aria-label="Prompt editor workspace">
-        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
+  let promptOverlay = null;
+  if (visibleEditingPrompt) {
+    const PromptSurface = isMobile ? 'section' : EditorModal;
+    const promptWorkspace = (
+      <PromptSurface
+        {...(isMobile
+          ? { className: 'bb-center-column__sheet', 'aria-label': 'Prompt editor workspace' }
+          : { open: Boolean(resolvedEditingPrompt), title: 'Prompt editor', onClose: requestCloseActiveWorkspaceSheet })}
+      >
+        <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-pm-modal-surface'}>
           <Suspense
             fallback={
               <ProgressIndicator
@@ -271,9 +281,9 @@ export function CenterWorkspaceSheets({
           >
             <LazyPromptEditorSheet
               ref={promptEditorSheetRef}
-              mode={resolvedEditingPrompt.mode}
-              target={resolvedEditingPrompt.target}
-              isInherited={resolvedEditingPrompt.isInherited}
+              mode={visibleEditingPrompt.mode}
+              target={visibleEditingPrompt.target}
+              isInherited={visibleEditingPrompt.isInherited}
               activeModelMeta={apiHub.activeModelMeta}
               connections={apiHub.apiHubState?.connections || EMPTY_ARRAY}
               customFamilies={apiHub.apiHubState?.customFamilies || EMPTY_ARRAY}
@@ -284,8 +294,10 @@ export function CenterWorkspaceSheets({
             />
           </Suspense>
         </div>
-      </section>
+      </PromptSurface>
     );
+    if (isMobile) return promptWorkspace;
+    promptOverlay = promptWorkspace;
   }
 
   if (resolvedEditingIntro && matchedActiveCardFull) {
@@ -375,6 +387,7 @@ export function CenterWorkspaceSheets({
   }
 
   return (
+    <>
     <ChatViewport
       renderImageGenerationSettings={comfyWorkspace?.connection && comfyWorkspace?.config.imported?.prompt
         ? () => <ComfyWorkflowFields key={`${comfyWorkspace.config.imported.importedAt}-${comfyWorkspace.connection.checkedAt}`}
@@ -547,5 +560,7 @@ export function CenterWorkspaceSheets({
           : null
       }
     />
+    {promptOverlay}
+    </>
   );
 }

@@ -13,6 +13,8 @@ export function Modal({
   open = false,
   onClose,
   title,
+  showHeader = true,
+  showCloseButton = true,
   subtitle,
   icon = 'window',
   tone,
@@ -22,6 +24,8 @@ export function Modal({
   height,
   zIndex,
   className = '',
+  overlayClassName = '',
+  closeDurationMs,
   bodyClassName = '',
   bodyScrollable = true,
   scrollWatchValue,
@@ -49,6 +53,7 @@ export function Modal({
     onClose,
     sheetRef: frameRef,
     enabled: isMobile,
+    closeDurationMs,
   });
 
   useMobileBackIntercept(Boolean(open && isMobile), () => {
@@ -98,7 +103,7 @@ export function Modal({
     <div
       className={`bb-modal-overlay ${isClosing ? 'is-closing' : ''} ${
         isDragging ? 'is-dragging' : ''
-      }`.trim()}
+      } ${overlayClassName}`.trim()}
       style={{
         zIndex: computedZIndex,
         '--bb-scrim-close-from': scrimProgress.toFixed(3),
@@ -122,6 +127,7 @@ export function Modal({
       }}
       role="dialog"
       aria-modal="true"
+      aria-label={typeof title === 'string' ? title : undefined}
     >
       <div
         ref={frameRef}
@@ -137,7 +143,7 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
         {...sheetTouchHandlers}
       >
-        <header className="bb-modal-header" {...dragZoneHandlers}>
+        {showHeader && <header className="bb-modal-header" {...dragZoneHandlers}>
           <div className="bb-modal-grabber" aria-hidden="true" />
           <div className="bb-modal-header__row">
             <div className="bb-modal-title-group">
@@ -170,17 +176,18 @@ export function Modal({
                   {headerActions}
                 </div>
               )}
-              <button
-                type="button"
-                aria-label="Close window"
-                className="bb-modal-close-btn"
-                onClick={onClose}
-              >
-                <Icon name="close" size={16} />
-              </button>
             </div>
           </div>
-        </header>
+        </header>}
+
+        {showCloseButton && <button
+          type="button"
+          aria-label="Close window"
+          className="bb-modal-close-btn"
+          onClick={onClose}
+        >
+          <Icon name="close" size={16} />
+        </button>}
 
         <OverlayScrollArea
           className="bb-modal-body-wrap"

@@ -912,7 +912,6 @@ export function AppShell({
         timelinesOpen={timelinesOpen}
         onToggleTimelines={chat.handleToggleTimelines}
         sheetExpanded={sheetExpanded}
-        promptEditorOpen={Boolean(resolvedEditingPrompt)}
         workspaceSheetOpen={Boolean(
           characterWs.resolvedEditingIntro ||
             worldsWs.editingLoreTarget ||

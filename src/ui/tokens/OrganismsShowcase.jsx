@@ -7,6 +7,7 @@ import {
   MarkdownEditor,
   PinnedLayout,
   Modal,
+  EditorModal,
   MergeBranchesModal,
   LegacyBranchBackups,
   ImageCropModal,
@@ -98,6 +99,7 @@ async function loadDemoDirectory(targetPath = '') {
 }
 
 export function OrganismsShowcase() {
+  const [promptModalOpen, setPromptModalOpen] = useState(false);
   const [mergeDemoOpen, setMergeDemoOpen] = useState(false);
   const [demoUserMessage, setDemoUserMessage] = useState(() => buildUserMessagePrompt());
   const [selectedModel, setSelectedModel] = useState('claude-3-7-sonnet');
@@ -308,18 +310,33 @@ export function OrganismsShowcase() {
           </FolderCard>
 
           <FolderCard
-            title="PromptEditorSheet (Central M3 Workspace Sheet)"
-            subtitle="Single-screen compact delivery controls + full-height MarkdownEditor + Apply/Discard bar"
+            title="PromptEditorSheet & EditorModal"
+            subtitle="Text on the left, collapsible 320px options on the right; text width stays unchanged"
             icon="edit"
           >
-            <div style={{ height: 520, display: 'flex', flexDirection: 'column' }}>
+            <Button variant="b2" icon="edit" onClick={() => setPromptModalOpen(true)}>
+              Open Prompt Editor Modal
+            </Button>
+            <EditorModal
+              open={promptModalOpen}
+              title="Prompt editor preview"
+              onClose={() => setPromptModalOpen(false)}
+            >
+              <PromptEditorSheet
+                mode="prompt"
+                target={demoPromptTarget}
+                onSavePrompt={setDemoPromptTarget}
+                onClose={() => setPromptModalOpen(false)}
+              />
+            </EditorModal>
+            {!promptModalOpen && <div style={{ height: 520, display: 'flex', flexDirection: 'column' }}>
               <PromptEditorSheet
                 mode="prompt"
                 target={demoPromptTarget}
                 onSavePrompt={setDemoPromptTarget}
                 onClose={() => {}}
               />
-            </div>
+            </div>}
           </FolderCard>
 
           <FolderCard

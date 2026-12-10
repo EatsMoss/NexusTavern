@@ -77,6 +77,8 @@
 }
 
 .bb-modal-header__row {
+  padding-right: 44px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -182,6 +184,10 @@
 }
 
 .bb-modal-close-btn {
+  position: absolute;
+  top: var(--bb-space-3);
+  right: max(var(--bb-space-4), var(--bb-safe-area-right, 0px));
+  z-index: 20;
   width: 32px;
   height: 32px;
   flex-shrink: 0;

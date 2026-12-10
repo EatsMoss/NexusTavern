@@ -1,4 +1,5 @@
 export { Icon } from './atoms/Icon/Icon.jsx';
+export { EditorModal } from './organisms/EditorModal/EditorModal.jsx';
 export { SectionHeading } from './molecules/SectionHeading/SectionHeading.jsx';
 export { Divider } from './atoms/Divider/Divider.jsx';
 export { TokenCountChip, CharacterCountChip } from './molecules/TokenCountChip/TokenCountChip.jsx';

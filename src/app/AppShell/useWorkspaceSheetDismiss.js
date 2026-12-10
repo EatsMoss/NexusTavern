@@ -387,7 +387,6 @@ export function useWorkspaceSheetDismiss({
     }
     if (resolvedEditingPrompt) {
       setEditingPromptSelection(null);
-      scrollToChatBottom();
       return;
     }
     if (resolvedEditingIntro) {

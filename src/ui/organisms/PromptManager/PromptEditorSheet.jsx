@@ -1,5 +1,6 @@
 import React, {
   useState,
+  useId,
   useEffect,
   useMemo,
   useRef,
@@ -8,16 +9,16 @@ import React, {
   useImperativeHandle,
 } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { TokenCountChip } from '../../molecules/TokenCountChip/TokenCountChip.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
-import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { EmojiPicker } from '../../molecules/EmojiPicker/EmojiPicker.jsx';
 import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
-import { FilterChipStrip } from '../../molecules/FilterChipStrip/FilterChipStrip.jsx';
+import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { PromptModelScopePicker } from '../../molecules/PromptModelScopePicker/PromptModelScopePicker.jsx';
 import { InlineEditableTitle } from '../../molecules/InlineEditableTitle/InlineEditableTitle.jsx';
 import { UnsavedChangesBar } from '../../molecules/UnsavedChangesBar/UnsavedChangesBar.jsx';
@@ -32,6 +33,7 @@ import {
   normalizePromptNameAndEmoji,
 } from './promptGroupsModel.js';
 import './PromptManager.css';
+import './PromptEditorSheet.css';
 
 const GENERATION_TRIGGERS = [
   { id: 'normal', label: 'Normal' },
@@ -40,6 +42,18 @@ const GENERATION_TRIGGERS = [
   { id: 'swipe', label: 'Swipe' },
   { id: 'quiet', label: 'Quiet' },
 ];
+
+const INHERITED_DELIVERY_HINT = 'Role & Position are inherited from the parent XML Group.';
+
+function InheritedControl({ inherited, children }) {
+  return (
+    <Tooltip content={INHERITED_DELIVERY_HINT} disabled={!inherited} delayMs={0}>
+      <div className="bb-pm-sheet__inherited-control" tabIndex={inherited ? 0 : undefined}>
+        {children}
+      </div>
+    </Tooltip>
+  );
+}
 
 function buildNormalizedDraft(mode, target) {
   if (!target) return null;
@@ -138,7 +152,7 @@ function serializePromptDraftSnapshot(mode, draft) {
 
 /**
  * PromptEditorSheet — Full-height M3 Sheet organism for editing a prompt block
- * or an XML prompt group in the central workspace column (matching Selected Character Expand).
+ * or an XML prompt group in a desktop dialog or mobile full-screen workspace.
  */
 export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
   {
@@ -157,6 +171,8 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
   ref,
 ) {
   const { isMobile } = useViewport();
+  const [optionsCollapsed, setOptionsCollapsed] = useState(false);
+  const optionsId = useId();
   const [draft, setDraft] = useState(() => buildNormalizedDraft(mode, target));
   const [baselineSnapshot, setBaselineSnapshot] = useState(() =>
     serializePromptDraftSnapshot(mode, buildNormalizedDraft(mode, target)),
@@ -343,16 +359,6 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
     });
   };
 
-  const handleToggleTrigger = (trigId) => {
-    setDraft((prev) => {
-      const list = Array.isArray(prev.injection_trigger) ? prev.injection_trigger : [];
-      const next = list.includes(trigId)
-        ? list.filter((x) => x !== trigId)
-        : [...list, trigId];
-      return { ...prev, injection_trigger: next };
-    });
-  };
-
   const tokenCount = mode === 'prompt' && !isMarker ? estimatePromptTokens(draft) : 0;
   const cleanXmlTag = mode === 'group' ? sanitizeXmlTagName(draft.xmlTag || draft.groupName) : '';
   const roleLabel =
@@ -364,6 +370,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
     <div
       className={[
         'bb-pm-sheet',
+        !isMobile && optionsCollapsed ? 'has-collapsed-options' : '',
         isDirty ? 'has-dirty-bar' : '',
         className,
       ]
@@ -474,15 +481,6 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                     Save
                   </Button>
                 )}
-                {!isMobile && onClose && (
-                  <Button
-                    variant="b2"
-                    size="sm"
-                    icon="close"
-                    title="Close prompt editor and return to chat"
-                    onClick={onClose}
-                  />
-                )}
               </div>
             </div>
           ) : (
@@ -524,15 +522,6 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                     >
                       Save
                     </Button>
-                  )}
-                  {!isMobile && onClose && (
-                    <Button
-                      variant="b2"
-                      size="sm"
-                      icon="close"
-                      title="Close prompt editor and return to chat"
-                      onClick={onClose}
-                    />
                   )}
                 </div>
               }
@@ -629,33 +618,53 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
             )}
           </div>
         </div>
+        {!isMobile && (
+          <div className="bb-pm-sheet__header-controls">
+          <Button
+            variant="b2"
+            size="sm"
+            icon="sliders"
+            className="bb-pm-sheet__options-toggle"
+            aria-expanded={!optionsCollapsed}
+            aria-controls={optionsId}
+            onClick={() => setOptionsCollapsed((collapsed) => !collapsed)}
+          >
+            {optionsCollapsed ? 'Show Options' : 'Hide Options'}
+          </Button>
+          {onClose && (
+            <Button
+              variant="b2"
+              size="sm"
+              icon="close"
+              aria-label="Close prompt editor"
+              title="Close prompt editor"
+              onClick={onClose}
+            />
+          )}
+          </div>
+        )}
       </header>
 
-      {/* 2. COMPACT TOP SETTINGS STRIP */}
+      <OverlayScrollArea
+        className="bb-pm-sheet__sidebar"
+        viewportClassName="bb-pm-sheet__sidebar-content"
+        disabled={isMobile || optionsCollapsed}
+        id={optionsId}
+        inert={!isMobile && optionsCollapsed ? true : undefined}
+        aria-hidden={!isMobile && optionsCollapsed ? true : undefined}
+      >
+
+      {/* 2. PROMPT OPTIONS */}
       {!isMarker && !isAssistantPrefill && !isUserMessage && (
         <section
           className={`bb-pm-sheet__settings ${isInherited ? 'is-inherited' : ''}`}
           aria-label="Prompt delivery settings"
         >
-          {isInherited && (
-            <div className="bb-pm-sheet__inherited-banner">
-              <Icon name="folder" size={13} />
-              <span>Role &amp; Position are inherited from the parent XML Group.</span>
-            </div>
-          )}
-
-          <div
-            className={`bb-pm-sheet__delivery-grid ${
-              isDepthInjection
-                ? isExtensionInject
-                  ? 'bb-pm-sheet__delivery-grid--ext-depth'
-                  : 'bb-pm-sheet__delivery-grid--depth'
-                : 'bb-pm-sheet__delivery-grid--compact'
-            }`}
-          >
+          <SettingsGroup title="Delivery" icon="send">
+            <SettingsCard title="Role">
+            <InheritedControl inherited={isInherited}>
             <Dropdown
-              size="sm"
-              label="Role"
+              placeholder="Select role"
               disabled={isInherited}
               searchable={false}
               allowStars={false}
@@ -676,10 +685,13 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                     ]
               }
             />
+            </InheritedControl>
+            </SettingsCard>
 
+            <SettingsCard title="Position">
+            <InheritedControl inherited={isInherited}>
             <Dropdown
-              size="sm"
-              label="Position"
+              placeholder="Select position"
               disabled={isInherited}
               searchable={false}
               allowStars={false}
@@ -706,13 +718,18 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                     ]
               }
             />
+            </InheritedControl>
+            </SettingsCard>
 
             {isDepthInjection && (
               <>
+                <SettingsCard title="Depth" description="0 = right after the latest chat message">
+                <InheritedControl inherited={isInherited}>
                 <Input
                   size="sm"
-                  label="Depth"
+                  aria-label="Depth"
                   type="number"
+                  min={0}
                   disabled={isInherited}
                   title="0 = right after the latest chat message"
                   value={String(draft.injection_depth ?? (isExtensionInject ? 0 : 4))}
@@ -723,10 +740,14 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                     }))
                   }
                 />
+                </InheritedControl>
+                </SettingsCard>
                 {!isExtensionInject && (
+                  <SettingsCard title="Order" description="Higher order is injected later at the same depth">
+                  <InheritedControl inherited={isInherited}>
                   <Input
                     size="sm"
-                    label="Order"
+                    aria-label="Order"
                     type="number"
                     disabled={isInherited}
                     title="Higher order is injected later at the same depth"
@@ -738,37 +759,34 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                       }))
                     }
                   />
+                  </InheritedControl>
+                  </SettingsCard>
                 )}
               </>
             )}
-          </div>
+          </SettingsGroup>
 
           {!isExtensionInject && mode === 'prompt' && (
-            <div className="bb-pm-sheet__triggers-row">
-              <Tooltip content="Leave all unselected to fire on every generation type">
-                <span className="bb-pm-sheet__micro-label">Triggers:</span>
-              </Tooltip>
-              <FilterChipStrip
-                role="group"
-                ariaLabel="Generation triggers"
-                fullWidth
-                className="bb-pm-sheet__trigger-strip"
-                onChange={handleToggleTrigger}
-                items={GENERATION_TRIGGERS.map((t) => ({
-                  id: t.id,
-                  label: t.label,
-                  active: (draft.injection_trigger || []).includes(t.id),
-                }))}
+            <SettingsGroup title="Generation" icon="sparkles">
+              <SettingsCard title="Triggers" description="Leave all unselected to fire on every generation type">
+              <Dropdown
+                multiple
+                label="Generation triggers"
+                placeholder="All generation types"
+                searchable={false}
+                allowStars={false}
+                value={draft.injection_trigger || []}
+                onChange={(injection_trigger) => setDraft((prev) => ({ ...prev, injection_trigger }))}
+                options={GENERATION_TRIGGERS.map((trigger) => ({ value: trigger.id, label: trigger.label }))}
+                renderMultipleLabel={(options) => options.map((option) => option.label).join(' + ')}
               />
-            </div>
+              </SettingsCard>
+            </SettingsGroup>
           )}
 
           {!isExtensionInject && (
-            <div className="bb-pm-sheet__rules-bar">
-              <div className="bb-pm-sheet__triggers">
-                <Tooltip content="Restrict this prompt or group to specific model families or exact model IDs">
-                  <span className="bb-pm-sheet__micro-label">Models:</span>
-                </Tooltip>
+            <SettingsGroup title="Scope & Overrides" icon="sliders">
+              <SettingsCard title="Models" description="Restrict to model families or exact model IDs">
                 <PromptModelScopePicker
                   value={draft.bb_model_filter}
                   onChange={(nextFilter) =>
@@ -781,31 +799,27 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                   connections={connections}
                   customFamilies={customFamilies}
                 />
-              </div>
+              </SettingsCard>
 
               {mode === 'prompt' && (
-                <Switch
-                  size="sm"
-                  inlineLabel="Lock Override"
-                  title="Forbid character cards from overriding this prompt block"
+                <SettingsCard
+                  title="Lock Override"
+                  description="Prevent character cards from overriding this prompt"
                   checked={Boolean(draft.forbid_overrides)}
-                  onChange={(val) =>
+                  onToggle={(val) =>
                     setDraft((prev) => ({ ...prev, forbid_overrides: val }))
                   }
                 />
               )}
-            </div>
+            </SettingsGroup>
           )}
         </section>
       )}
 
       {(isMarker || isAssistantPrefill) && (
         <section className="bb-pm-sheet__settings" aria-label="Prompt model scope">
-          <div className="bb-pm-sheet__rules-bar bb-pm-sheet__rules-bar--flush">
-            <div className="bb-pm-sheet__triggers">
-              <Tooltip content="Restrict this block to specific model families or exact model IDs">
-                <span className="bb-pm-sheet__micro-label">Models:</span>
-              </Tooltip>
+          <SettingsGroup title="Scope" icon="sliders">
+            <SettingsCard title="Models" description="Restrict to model families or exact model IDs">
               <PromptModelScopePicker
                 value={draft.bb_model_filter}
                 onChange={(nextFilter) =>
@@ -818,10 +832,12 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                 connections={connections}
                 customFamilies={customFamilies}
               />
-            </div>
-          </div>
+            </SettingsCard>
+          </SettingsGroup>
         </section>
       )}
+
+      </OverlayScrollArea>
 
       {/* 3. FULL-HEIGHT EDITOR WORKSPACE */}
       <div className="bb-pm-sheet__stage">
@@ -906,6 +922,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       {isDirty && (
         <UnsavedChangesBar
           ariaLabel="Unsaved prompt changes"
+          className="bb-pm-sheet__unsaved-bar"
           saveLabel="Apply"
           onDiscard={handleDiscard}
           onSave={handleApply}
