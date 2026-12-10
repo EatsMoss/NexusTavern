@@ -198,6 +198,7 @@ export function NavigationDrawer({
 
                     {badgeText && (
                       <span
+                        data-counter={/^\d+$/.test(badgeText) || undefined}
                         className={`bb-nav-drawer__badge ${
                           item.badgeTone ? `bb-nav-drawer__badge--${item.badgeTone}` : ''
                         }`.trim()}

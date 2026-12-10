@@ -163,6 +163,7 @@
 }
 
 .bb-char-row__chats-pill {
+  opacity: var(--bb-counter-chip-opacity);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -180,7 +181,7 @@
 }
 
 .bb-char-row__chats-pill.is-zero {
-  opacity: 0.62;
+  opacity: calc(0.62 * var(--bb-counter-chip-opacity));
 }
 
 .bb-char-row__action-slot {

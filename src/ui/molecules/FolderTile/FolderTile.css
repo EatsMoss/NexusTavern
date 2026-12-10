@@ -138,6 +138,7 @@
 }
 
 .bb-folder-tile__count {
+  opacity: var(--bb-counter-chip-opacity);
   position: absolute;
   top: 6px;
   left: 6px;

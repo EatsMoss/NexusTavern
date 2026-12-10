@@ -131,7 +131,7 @@ export function PinnedLayout({
     >
       <div className="bb-char-section-header">
         <SectionHeading title="Pinned" icon="pin">
-          <Badge variant="neutral" size="sm" mono>
+          <Badge counter variant="neutral" size="sm" mono>
             {pinnedItems.length + folders.length}
           </Badge>
         </SectionHeading>
@@ -218,7 +218,7 @@ export function PinnedLayout({
         <div ref={folderPopoverRef} className="bb-opened-folder-box">
           <div className="bb-char-section-header">
             <SectionHeading title={activeFolder.name} icon="folder">
-              <Badge variant="neutral" size="sm" mono>
+              <Badge counter variant="neutral" size="sm" mono>
                 {folderMembers.length}
               </Badge>
             </SectionHeading>
@@ -248,7 +248,7 @@ export function PinnedLayout({
 
       <div className="bb-char-section-header">
         <SectionHeading title="All Cards" icon="users">
-          <Badge variant="neutral" size="sm" mono>
+          <Badge counter variant="neutral" size="sm" mono>
             {filteredItems.length}
           </Badge>
         </SectionHeading>

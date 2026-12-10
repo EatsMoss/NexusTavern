@@ -26,7 +26,7 @@ it('places rename before the shared icon token chip using the Chats badge geomet
   assert.ok(topbar.indexOf('className="bb-top-rename-btn"') < topbar.indexOf('<TokenCountChip tokens={promptTokens}'));
   assert.match(topbar, /<TokenCountChip tokens=\{promptTokens\} variant="tonal"/);
   const css = read('src/ui/atoms/Badge/Badge.css');
-  assert.match(read('src/ui/molecules/TokenCountChip/TokenCountChip.jsx'), /<Badge size="sm" mono icon=\{icon\}/);
+  assert.match(read('src/ui/molecules/TokenCountChip/TokenCountChip.jsx'), /<Badge size="sm" mono counter icon=\{icon\}/);
   assert.match(css, /height: 22px;/);
   assert.match(css, /background: var\(--bb-btn-flat-bg, var\(--bb-sheet-well-bg\)\)/);
   assert.match(css, /color: var\(--md-sys-color-on-surface-variant, var\(--bb-ink-muted\)\)/);

@@ -262,7 +262,7 @@ export function StImporterManager({
         backLabel={backLabel}
         onBack={onBack}
         badge={
-          <Badge
+          <Badge counter
             variant={isRunning || totalDiscoveredItems !== null ? 'tonal' : 'neutral'}
             size="sm"
             mono
@@ -371,7 +371,7 @@ export function StImporterManager({
                         <span>{scanSummary.resolvedRoot}</span>
                       </span>
                     </Tooltip>
-                    <Badge variant="neutral" size="sm" mono>
+                    <Badge counter variant="neutral" size="sm" mono>
                       {formatNum(totalDiscoveredItems)} items
                     </Badge>
                   </div>
@@ -434,7 +434,7 @@ export function StImporterManager({
                           </span>
                         </Tooltip>
                       </div>
-                      <Badge
+                      <Badge counter
                         variant="neutral"
                         size="xs"
                         mono
@@ -542,14 +542,14 @@ export function StImporterManager({
                   </div>
 
                   <div className="bb-sti-report__metrics">
-                    <Badge variant="saved" size="sm" mono>
+                    <Badge counter variant="saved" size="sm" mono>
                       Imported: {formatNum(lastReport.totals?.imported)}
                     </Badge>
-                    <Badge variant="neutral" size="sm" mono>
+                    <Badge counter variant="neutral" size="sm" mono>
                       Skipped: {formatNum(lastReport.totals?.skipped)}
                     </Badge>
                     {Number(lastReport.totals?.errors) > 0 && (
-                      <Badge variant="danger" size="sm" mono>
+                      <Badge counter variant="danger" size="sm" mono>
                         Errors: {formatNum(lastReport.totals?.errors)}
                       </Badge>
                     )}

@@ -124,6 +124,7 @@
 }
 
 .bb-m3-multiselect-bar__badge {
+  opacity: var(--bb-counter-chip-opacity);
   display: inline-flex;
   align-items: center;
   justify-content: center;

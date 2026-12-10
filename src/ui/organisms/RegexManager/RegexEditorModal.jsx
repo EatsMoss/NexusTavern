@@ -391,7 +391,7 @@ export function RegexEditorModal({
             onOpenChange={setTestOpen}
             badge={
               Boolean(draft.findRegex?.trim()) && debugResult?.valid ? (
-                <Badge
+                <Badge counter
                   variant={debugResult.matchCount > 0 ? 'tonal' : 'neutral'}
                   size="sm"
                   mono

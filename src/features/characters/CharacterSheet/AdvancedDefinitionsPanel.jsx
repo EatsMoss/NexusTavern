@@ -193,7 +193,7 @@ export function AdvancedDefinitionsPanel({
           >
           {activeTab === 'personality' && (
             <div className="bb-adv-modal__stack">
-          <SettingsGroup title="Core Persona & Scenario" icon="addressCard" surface="plain">
+          <SettingsGroup surface="plain">
                 <div className="bb-adv-modal__editor-med">
                   <MarkdownEditor
                     label="Personality Summary"

@@ -40,7 +40,10 @@ test('section containers share the title without changing individual setting lab
   assert.match(folder, /<SectionHeading as="h3" title=\{title\} icon=\{icon\}/);
   assert.doesNotMatch(folderCss, /\.bb-m3-folder__title\s*\{|\.bb-m3-folder__icon\s*\{/);
   assert.match(expander, /sectionHeading = false/);
-  assert.match(samplers, /title="Samplers & Context"\s+sectionHeading\s+icon="sliders"/);
+  const samplersHeader = samplers.slice(samplers.indexOf('<SettingsExpander'), samplers.indexOf('{oaiData._nexus_has_proxy_password'));
+  assert.match(samplersHeader, /title="Samplers & Context"\s+defaultOpen=\{defaultOpen\}/);
+  assert.doesNotMatch(samplersHeader, /sectionHeading|\bicon=|\bdescription=/);
+  assert.match(samplersHeader, /<Badge counter variant="neutral" size="sm" mono>/);
 });
 
 test('library and character section headings preserve counts and semantic levels', async () => {

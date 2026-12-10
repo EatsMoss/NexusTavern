@@ -250,7 +250,7 @@ export function RemoteAccessModal({
               description={`Local server running at http://localhost:${serverPort}`}
               badge={
                 serverStatus.storage ? (
-                  <Badge variant="neutral" size="sm" mono>
+                  <Badge counter variant="neutral" size="sm" mono>
                     {serverStatus.storage.readyDirectories}/{serverStatus.storage.totalDirectories} folders ready
                   </Badge>
                 ) : null

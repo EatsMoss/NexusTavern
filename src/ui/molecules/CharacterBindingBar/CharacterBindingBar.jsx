@@ -178,7 +178,7 @@ export function CharacterBindingBar({
       paddedContent
       className={`bb-char-bind-bar ${className}`.trim()}
       badge={
-        <Badge
+        <Badge counter
           variant={linkedCharacters.length > 0 ? 'tonal' : 'neutral'}
           size="sm"
           mono

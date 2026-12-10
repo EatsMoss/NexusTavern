@@ -314,7 +314,7 @@ export function LinksBindingsTab({
           description="Auto-switch persona when opening this character"
           badge={
             connectedPersonas.length > 0 ? (
-              <Badge variant="tonal" size="sm" mono>
+              <Badge counter variant="tonal" size="sm" mono>
                 {connectedPersonas.length}
               </Badge>
             ) : null
@@ -482,7 +482,7 @@ export function LinksBindingsTab({
           }
           badge={
             loreEntriesCount > 0 ? (
-              <Badge variant="tonal" size="sm" mono>
+              <Badge counter variant="tonal" size="sm" mono>
                 {loreEntriesCount}
               </Badge>
             ) : null
@@ -527,7 +527,7 @@ export function LinksBindingsTab({
           description="Extra lorebooks linked in settings.json → charLore"
           badge={
             auxWorlds.length > 0 ? (
-              <Badge variant="neutral" size="sm" mono>
+              <Badge counter variant="neutral" size="sm" mono>
                 {auxWorlds.length}
               </Badge>
             ) : null

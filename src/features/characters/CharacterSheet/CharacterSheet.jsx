@@ -292,7 +292,6 @@ export function CharacterSheet({
               onPersistCardPatch={onPersistCardPatch}
               onUpdateCharacterMeta={linksProps?.onUpdateCharacterMeta}
               onUploadIntroPortrait={onUploadIntroPortrait}
-              onStartChatWithIntro={(introPayload) => onStartNewChat?.(introPayload)}
             />
           )}
 

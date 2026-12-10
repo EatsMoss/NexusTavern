@@ -37,7 +37,7 @@ export function DuplicateBranchesModal({
             : '100% identical branches (primary branch is kept)'
       }
       badge={
-        <Badge variant="tonal" size="sm" mono>
+        <Badge counter variant="tonal" size="sm" mono>
           {duplicateCount} {duplicateCount === 1 ? 'duplicate' : 'duplicates'}
         </Badge>
       }

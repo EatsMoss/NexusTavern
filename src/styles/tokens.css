@@ -277,6 +277,9 @@
   --bb-scrollbar-size: 10px;
   --bb-scrollbar-radius: 9999px;
 
+  /* Counter metadata retains 65% of its original opacity in every theme. */
+  --bb-counter-chip-opacity: 0.65;
+
   --bb-space-0: 0px;
   --bb-space-1: 4px;
   --bb-space-2: 8px;

@@ -362,7 +362,7 @@ export function PersonaPicker({
             <div className="bb-persona-picker__title-group">
               <Icon name="user" size={15} />
               <span className="bb-persona-picker__title">Personas</span>
-              <Badge size="sm" className="bb-persona-picker__count">
+              <Badge counter size="sm" className="bb-persona-picker__count">
                 {personas.length}
               </Badge>
             </div>

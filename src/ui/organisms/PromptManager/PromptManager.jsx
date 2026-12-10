@@ -710,7 +710,7 @@ export function PromptManager({
             <span className="bb-pm-col-empty" aria-hidden="true" />
             <span className="bb-pm-col-empty" aria-hidden="true" />
             <Tooltip content={`${entry.tokens || 0} estimated tokens injected by ${entry.extensionName}`}>
-              <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} className="bb-pm-tokens">{formatCompactTokens(entry.tokens)}</Badge>
+              <Badge counter size="sm" mono className="bb-pm-tokens">{formatCompactTokens(entry.tokens)}</Badge>
             </Tooltip>
             <span className="bb-pm-col-empty" aria-hidden="true" />
           </div>
@@ -857,7 +857,7 @@ export function PromptManager({
               <Tooltip
                 content={`Saved ~${chatHistorySavedTokens.toLocaleString('en-US')} tokens (-${chatHistorySavedPct}%) via Message Recap / Regex (${(node.tokens || 0).toLocaleString('en-US')} active vs ${chatHistoryRawTokens.toLocaleString('en-US')} raw)`}
               >
-                <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} variant="saved">-{formatCompactTokens(chatHistorySavedTokens)}</Badge>
+                <Badge counter size="sm" mono variant="saved">-{formatCompactTokens(chatHistorySavedTokens)}</Badge>
               </Tooltip>
             )}
             {!isChatHistory && renderRoleIndicator(p.marker, p.role)}
@@ -878,9 +878,10 @@ export function PromptManager({
           >
             {isChatHistory && chatHistorySavedTokens > 0 ? (
               <Tooltip
+                triggerClassName="bb-pm-tokens-raw-slot"
                 content={`Raw uncompressed chat tokens without regex/recap: ${chatHistoryRawTokens.toLocaleString('en-US')}`}
               >
-                <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} className="bb-pm-tokens-raw">{formatCompactTokens(chatHistoryRawTokens)}</Badge>
+                <Badge counter size="sm" mono className="bb-pm-tokens-raw">{formatCompactTokens(chatHistoryRawTokens)}</Badge>
               </Tooltip>
             ) : (
               <>
@@ -921,7 +922,7 @@ export function PromptManager({
                   : `${node.tokens || 0} estimated tokens`
               }
             >
-              <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} variant={isChatHistory && chatHistorySavedTokens > 0 ? 'saved' : 'neutral'}
+              <Badge counter size="sm" mono variant={isChatHistory && chatHistorySavedTokens > 0 ? 'saved' : 'neutral'}
                 className={`bb-pm-tokens ${
                   isChatHistory && chatHistorySavedTokens > 0 ? 'is-compressed' : ''
                 }`.trim()}
@@ -1180,7 +1181,7 @@ export function PromptManager({
                 </button>
               </Tooltip>
               <Tooltip content={`${node.tokens || 0} active group tokens`}>
-                <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} className="bb-pm-tokens">{formatCompactTokens(node.tokens)}</Badge>
+                <Badge counter size="sm" mono className="bb-pm-tokens">{formatCompactTokens(node.tokens)}</Badge>
               </Tooltip>
               <span className="bb-pm-switch-cell">
                 <Switch
@@ -1443,7 +1444,7 @@ export function PromptManager({
                 <span className="bb-pm-col-empty" aria-hidden="true" />
                 <span className="bb-pm-col-empty" aria-hidden="true" />
                 <Tooltip content={`${prefillEntry.tokens || 0} estimated prefill tokens`}>
-                  <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} className="bb-pm-tokens">{formatCompactTokens(prefillEntry.tokens)}</Badge>
+                  <Badge counter size="sm" mono className="bb-pm-tokens">{formatCompactTokens(prefillEntry.tokens)}</Badge>
                 </Tooltip>
                 <span className="bb-pm-switch-cell">
                   <Switch

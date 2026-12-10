@@ -199,6 +199,7 @@
 }
 
 .bb-reasoning-box__badge {
+  opacity: var(--bb-counter-chip-opacity);
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
@@ -273,6 +274,7 @@
 }
 
 .bb-reasoning-box--thinking .bb-reasoning-box__badge {
+  opacity: 1;
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   animation: bb-cot-pulse 1.5s ease-in-out infinite;

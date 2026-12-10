@@ -27,7 +27,7 @@ export function LoreEntryAdvancedExpander({ draft, onPatchDraft }) {
       icon="sliders"
       title="Advanced Trigger & Timed Rules"
       description="Probability, case/word overrides, recursion, sticky/cooldown & groups"
-      badge={adv.count > 0 ? <Badge size="xs" variant="tonal" mono>{adv.badge}</Badge> : null}
+      badge={adv.count > 0 ? <Badge counter size="xs" variant="tonal" mono>{adv.badge}</Badge> : null}
     >
       <div className="bb-lore-adv">
         <SettingsCard

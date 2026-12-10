@@ -32,8 +32,8 @@ export function MergeBranchesModal({ open = false, plan, busy = false, onClose, 
           {groups.map((group) => <section className="bb-merge-branches__group" key={group.targetFile}>
             <strong>{group.timelineTitle || group.targetTitle}</strong>
             <span className="bb-merge-branches__file">Target: {group.targetFile}</span>
-            <div><Badge variant="tonal" size="sm">{group.estimatedForkCount} forks</Badge>{' '}
-              <Badge variant="tonal" size="sm">{group.estimatedCheckpointCount} checkpoints</Badge></div>
+            <div><Badge counter variant="tonal" size="sm">{group.estimatedForkCount} forks</Badge>{' '}
+              <Badge counter variant="tonal" size="sm">{group.estimatedCheckpointCount} checkpoints</Badge></div>
             <span className="bb-merge-branches__file">Active path: {group.activeSourceFile}</span>
             {(group.absorbedBranches || []).map((branch) => <div key={branch.fileName} className="bb-merge-branches__file">
               {branch.displayTitle || branch.fileName} · {branch.messageCount} messages

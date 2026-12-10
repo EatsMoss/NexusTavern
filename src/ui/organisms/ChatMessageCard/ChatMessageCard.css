@@ -358,7 +358,7 @@
   font-size: calc(10.5px * var(--bb-font-scale, 1));
   font-weight: 700;
   line-height: 1;
-  opacity: 0.92;
+  opacity: calc(0.92 * var(--bb-counter-chip-opacity));
   cursor: default;
   outline: none;
   transition: opacity 130ms ease, background-color 130ms ease;
@@ -366,7 +366,7 @@
 
 .bb-chat-msg-card__lore-badge:hover,
 .bb-chat-msg-card__lore-badge:focus-visible {
-  opacity: 1;
+  opacity: var(--bb-counter-chip-opacity);
   background: color-mix(
     in srgb,
     var(--bb-cache-chip-ink, var(--md-sys-color-primary)) 24%,
@@ -497,7 +497,12 @@
 }
 
 .bb-chat-msg-card__pill--timer {
+  opacity: var(--bb-counter-chip-opacity);
   color: var(--md-sys-color-tertiary, var(--bb-ink-accent));
+}
+
+.bb-chat-msg-card__pill--tokens {
+  opacity: var(--bb-counter-chip-opacity);
 }
 
 .bb-chat-msg-card__actions {

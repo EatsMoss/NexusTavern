@@ -316,7 +316,7 @@ export function AppShellOverlays({
         title="Create Group Chat"
         badge={
           createGroupDialog ? (
-            <Badge variant="tonal" size="sm" mono>
+            <Badge counter variant="tonal" size="sm" mono>
               {(createGroupDialog.members || []).length} selected
             </Badge>
           ) : null

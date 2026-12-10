@@ -182,7 +182,7 @@ export function TypographyAndCssSection({
                 forceOpen={forceOpen}
                 badge={
                   customFontCount > 0 ? (
-                    <Badge variant="tonal" size="sm" mono>
+                    <Badge counter variant="tonal" size="sm" mono>
                       {customFontCount} added
                     </Badge>
                   ) : null

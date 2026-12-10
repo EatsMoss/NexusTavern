@@ -48,7 +48,6 @@ export function IntroCard({
   onRenameTitle,
   onEdit,
   onDuplicate,
-  onStartChat,
   onSetAsFirst,
   onDelete,
   onSelectPortraitUrl,
@@ -316,38 +315,9 @@ export function IntroCard({
               onEdit?.();
             }}
           >
-            {previewText || 'Empty greeting — click Edit to write an opening scene...'}
+            {previewText || 'Empty greeting — click to write an opening scene...'}
           </button>
         </Tooltip>
-
-        <footer className="bb-intro-card__footer" onClick={(e) => e.stopPropagation()}>
-          <div className="bb-intro-card__actions-left">
-            {onStartChat && (
-              <Button
-                variant="b1"
-                size="sm"
-                icon="chatPlus"
-                disabled={!previewText}
-                title="Start a new chat beginning with this greeting"
-                onClick={onStartChat}
-              >
-                Start Chat
-              </Button>
-            )}
-            {onEdit && (
-              <Button
-                variant="b2"
-                size="sm"
-                icon="edit"
-                title="Open greeting in editor modal"
-                onClick={onEdit}
-              >
-                Edit
-              </Button>
-            )}
-          </div>
-
-        </footer>
       </div>
 
       {pickerOpen &&

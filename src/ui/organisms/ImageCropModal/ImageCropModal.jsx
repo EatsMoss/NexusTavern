@@ -352,7 +352,7 @@ export function ImageCropModal({
       icon="crop"
       badge={
         totalSteps > 1 ? (
-          <Badge variant="tonal" size="sm" mono>
+          <Badge counter variant="tonal" size="sm" mono>
             {stepIndex + 1} / {totalSteps}
           </Badge>
         ) : null

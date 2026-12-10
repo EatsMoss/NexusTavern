@@ -103,7 +103,7 @@ describe('Prompt Manager compact layout', () => {
     assert.match(css, /\.bb-pm-group-header:focus-within \.bb-pm-act-btn/);
     assert.match(css, /@media \(hover: none\), \(pointer: coarse\)/);
     assert.match(css, /--bb-pm-action-size: 32px;/);
-    assert.match(css, /\.bb-pm-cols:has\(\.bb-pm-tokens-raw\)\s*\{\s*--bb-pm-copy-width: 44px;/);
+    assert.match(css, /\.bb-pm-cols:has\(\.bb-pm-tokens-raw\)\s*\{\s*grid-template-columns: max-content max-content 36px;/);
     assert.match(css, /\.bb-pm-group-tag-chip\s*\{\s*display: block;[^}]*text-overflow: ellipsis;/);
     for (const selector of ['.bb-pm-row', '.bb-pm-group-header']) {
       const block = css.slice(css.indexOf(`\n${selector} {`)).split('}')[0];

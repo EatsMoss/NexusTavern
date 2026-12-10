@@ -266,7 +266,7 @@ export function SystemSection({
               forceOpen={forceOpen}
               paddedContent
               badge={
-                <Badge variant="neutral" size="sm" mono>
+                <Badge counter variant="neutral" size="sm" mono>
                   {lanList.length} {lanList.length === 1 ? 'adapter' : 'adapters'}
                 </Badge>
               }
@@ -412,7 +412,7 @@ export function SystemSection({
                   title="SillyTavern-Compatible Data Directories"
                   description="Verified local user-data folders on disk"
                   badge={
-                    <Badge variant="tonal" size="sm" mono>
+                    <Badge counter variant="tonal" size="sm" mono>
                       {serverStatus.storage.readyDirectories}/{serverStatus.storage.totalDirectories} ready
                     </Badge>
                   }

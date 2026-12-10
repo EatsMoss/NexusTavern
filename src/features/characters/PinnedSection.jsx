@@ -205,7 +205,7 @@ export function PinnedSection({
       {showHeader && (
         <div className="bb-char-section-header" ref={resolvedHeaderRef}>
           <SectionHeading title="Starred" icon="star">
-            <Badge size="sm" mono>
+            <Badge counter size="sm" mono>
               {displayedEntries.length !== entries.length
                 ? `${displayedEntries.length} / ${entries.length}`
                 : `${entries.length}`}

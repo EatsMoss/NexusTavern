@@ -110,6 +110,7 @@
 }
 
 .bb-console-drawer__count {
+  opacity: var(--bb-counter-chip-opacity);
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-lowest));

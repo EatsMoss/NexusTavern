@@ -505,6 +505,10 @@
   flex-shrink: 0;
 }
 
+.bb-nav-drawer__badge[data-counter] {
+  opacity: var(--bb-counter-chip-opacity);
+}
+
 .bb-nav-drawer__item.is-active .bb-nav-drawer__badge,
 .bb-nav-drawer__badge--primary {
   background: var(--md-sys-color-primary);

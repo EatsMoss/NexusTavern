@@ -601,7 +601,7 @@ export function RegexManager({
         backLabel={backLabel}
         onBack={onBack}
         badge={
-          <Badge
+          <Badge counter
             variant={masterEnabled ? 'tonal' : 'neutral'}
             size="sm"
             mono
@@ -692,7 +692,7 @@ export function RegexManager({
                     />
                     <Icon name="folder" size={15} />
                     <span>{folder.name}</span>
-                    <Badge variant="neutral" size="xs" mono>
+                    <Badge counter variant="neutral" size="xs" mono>
                       {folder.items.length}
                     </Badge>
                   </div>

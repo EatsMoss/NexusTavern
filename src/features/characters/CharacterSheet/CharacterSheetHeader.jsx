@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import {
   Badge,
@@ -70,14 +71,13 @@ export function CharacterSheetHeader({
   onRefreshChatPortraits,
   onDeleteCard,
 }) {
+  const { layoutMode } = useViewport();
   const portraitInputRef = useRef(null);
   const replaceCardInputRef = useRef(null);
   const [dragOverPortrait, setDragOverPortrait] = useState(false);
 
   const tokenStats = useMemo(() => computeCardTokenStats(card), [card]);
   const isPinned = Boolean(card?.fav || card?.pinned);
-  const isHighPermanent = tokenStats.permanent >= 2000;
-  const specBadge = card?.spec === 'chara_card_v3' || card?.hasCcv3Chunk ? 'CCv3' : 'V2';
   const chatsCount = card?.chatStats?.chatsCount ?? card?.chatsCount ?? 0;
   const portraitSrc = card?.thumbnailUrl || card?.avatarUrl || null;
 
@@ -256,6 +256,15 @@ export function CharacterSheetHeader({
             editTooltip="Click to rename character"
             trailing={
               <>
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon={isPinned ? 'starFilled' : 'star'}
+                  active={isPinned}
+                  className={isPinned ? 'bb-cs-pin-btn--active' : ''}
+                  title={isPinned ? 'Pinned in Favorites (click to unpin)' : 'Pin character to Favorites'}
+                  onClick={onTogglePin}
+                />
                 {onToggleExpand ? (
                   <Button
                     variant="b2"
@@ -288,46 +297,18 @@ export function CharacterSheetHeader({
             editTooltip="Click to set character subtitle / tag (UI only, not sent to prompt)"
             className="bb-cs-subtitle"
           />
-
-          <div className="bb-cs-telemetry">
-            <TokenCountChip tokens={tokenStats.total} label="Total card tokens" />
-            <TokenCountChip tokens={tokenStats.permanent} icon={isHighPermanent ? 'warning' : 'pin'}
-              variant={isHighPermanent ? 'warning' : 'neutral'}
-              label={isHighPermanent ? 'High permanent token count (>2,000 tok)' : 'Permanent prompt tokens'} />
-            <Badge variant="tonal" size="sm" mono>
-              {specBadge}
-            </Badge>
-            <Badge variant="neutral" size="sm" mono>
-              {chatsCount} {chatsCount === 1 ? 'chat' : 'chats'}
-            </Badge>
-          </div>
         </div>
 
         <div className="bb-cs-toolbar">
-          <div className="bb-cs-toolbar__left">
-            <Button
-              variant="b1"
-              size="sm"
-              emphasis="tonal"
-              icon="chatPlus"
-              title="Start a new chat with this character"
-              onClick={() => onStartNewChat?.()}
-            >
-              New Chat
-            </Button>
-            <Button
-              variant="b2"
-              size="sm"
-              icon={isPinned ? 'starFilled' : 'star'}
-              active={isPinned}
-              className={isPinned ? 'bb-cs-pin-btn--active' : ''}
-              title={isPinned ? 'Pinned in Favorites (click to unpin)' : 'Pin character to Favorites'}
-              onClick={onTogglePin}
-            />
+          <div className="bb-cs-telemetry">
+            <TokenCountChip tokens={tokenStats.total} label="Total card tokens" />
+            <TokenCountChip tokens={tokenStats.permanent} icon="pin" label="Permanent prompt tokens" />
+            <Badge counter variant="neutral" size="sm" mono>
+              {chatsCount} {chatsCount === 1 ? 'chat' : 'chats'}
+            </Badge>
           </div>
-
-          {onOpenAdvanced && <div className="bb-cs-toolbar__right">
-            <Button
+          <div className="bb-cs-toolbar__right">
+            {onOpenAdvanced && <Button
               variant="b2"
               size="sm"
               icon="sliders"
@@ -342,8 +323,18 @@ export function CharacterSheetHeader({
               onClick={onOpenAdvanced}
             >
               Advanced
-            </Button>
-          </div>}
+            </Button>}
+            {layoutMode !== 'expanded-dual' && <Button
+              variant="b1"
+              size="sm"
+              emphasis="tonal"
+              icon="chatPlus"
+              title="Start a new chat with this character"
+              onClick={() => onStartNewChat?.()}
+            >
+              New Chat
+            </Button>}
+          </div>
         </div>
       </div>
     </header>

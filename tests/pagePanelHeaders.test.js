@@ -10,7 +10,7 @@ test('desktop page headers reuse the UI-kit header and semantic edge-to-edge div
   assert.match(header, /fullBleed && <Divider fullBleed/);
   assert.match(source('ui/atoms/Divider/Divider.jsx'), /<hr /);
   assert.match(css, /\.bb-panel-screen-header--page\s*\{[^}]*border-bottom: none;[^}]*animation: none;/);
-  assert.match(header, /count !== null && <Badge size="sm" mono/);
+  assert.match(header, /count !== null && <Badge counter size="sm" mono/);
   assert.match(source('ui/tokens/AtomsMoleculesShowcase.jsx'), /title="Characters"\s+count=\{24\}\s+variant="page"\s+fullBleed/);
 });
 
@@ -59,8 +59,8 @@ test('chats header shows icon counters for all chat files and timelines without 
   const chats = source('ui/organisms/TimelineBranchList/TimelineBranchList.jsx');
   assert.match(chats, /const totalChatFilesCount = Array\.isArray\(chats\) \? chats.length : 0;/);
   assert.match(chats, /const totalTimelines = forest.groups.length;/);
-  assert.match(chats, /<Badge size="sm" mono icon="comments"[^>]*>\s*\{totalChatFilesCount\}/);
-  assert.match(chats, /<Badge size="sm" mono icon="timeline"[^>]*>\s*\{totalTimelines\}/);
+  assert.match(chats, /<Badge counter size="sm" mono icon="comments"[^>]*>\s*\{totalChatFilesCount\}/);
+  assert.match(chats, /<Badge counter size="sm" mono icon="timeline"[^>]*>\s*\{totalTimelines\}/);
   assert.doesNotMatch(chats, /totalEndpoints|bb-tl-branch-list__subtitle|active branches/);
 });
 

@@ -81,7 +81,7 @@ function BookmarkRibbonTab({ tab, activeId, onChange, variant, hideOverflowCount
           )}
           {tab.label && <span className="bb-m3-tab__title">{tab.label}</span>}
           {showCount && (
-            <Badge
+            <Badge counter
               ref={countRef}
               variant="neutral"
               size="sm"

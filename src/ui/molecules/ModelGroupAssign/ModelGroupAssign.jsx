@@ -140,7 +140,7 @@ export function ModelGroupAssign({
                     <Icon name="layers" size={15} />
                     <span className="bb-model-assign__group-name">{group.label}</span>
                   </span>
-                  <Badge size="xs" mono>
+                  <Badge counter size="xs" mono>
                     {(group.members || []).length}
                   </Badge>
                   <Icon name="plus" size={15} />

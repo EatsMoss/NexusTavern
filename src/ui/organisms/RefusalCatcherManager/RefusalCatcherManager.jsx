@@ -137,7 +137,7 @@ export function RefusalCatcherManager({
         backLabel={backLabel}
         onBack={onBack}
         badge={
-          <Badge variant={enabled ? 'tonal' : 'neutral'} size="sm" mono>
+          <Badge counter variant={enabled ? 'tonal' : 'neutral'} size="sm" mono>
             {safePhrases.length}
           </Badge>
         }

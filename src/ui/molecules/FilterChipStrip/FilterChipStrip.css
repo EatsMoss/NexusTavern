@@ -110,6 +110,7 @@
 }
 
 .bb-filter-chip-strip__count {
+  opacity: var(--bb-counter-chip-opacity);
   display: inline-flex;
   align-items: center;
   justify-content: center;

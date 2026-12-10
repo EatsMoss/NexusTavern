@@ -251,7 +251,7 @@ export function ChatAndAiSection({
               title="Message Header Badges"
               description="Toggle telemetry pills displayed on chat message cards"
               badge={
-                <Badge variant="neutral" size="sm" mono>
+                <Badge counter variant="neutral" size="sm" mono>
                   {activeBadgeCount}/5
                 </Badge>
               }
@@ -374,7 +374,7 @@ export function ChatAndAiSection({
             defaultOpen={false}
             forceOpen={forceOpen}
             badge={
-              <Badge variant={activeHygieneCount > 0 ? 'tonal' : 'neutral'} size="sm" mono>
+              <Badge counter variant={activeHygieneCount > 0 ? 'tonal' : 'neutral'} size="sm" mono>
                 {activeHygieneCount}/4 active
               </Badge>
             }

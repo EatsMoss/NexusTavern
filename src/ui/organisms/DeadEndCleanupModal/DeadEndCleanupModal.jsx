@@ -98,7 +98,7 @@ export function DeadEndCleanupModal({
       }
       badge={
         filtered.length > 0 ? (
-          <Badge variant="tonal" size="sm" mono>
+          <Badge counter variant="tonal" size="sm" mono>
             {selectedFiles.length} / {filtered.length}
           </Badge>
         ) : null
@@ -206,7 +206,7 @@ export function DeadEndCleanupModal({
                                 {item.displayTitle}
                               </span>
                             </Tooltip>
-                            <Badge size="xs" variant="danger" mono>
+                            <Badge counter size="xs" variant="danger" mono>
                               +{item.newMessagesCount} new
                             </Badge>
                             <span className="bb-deadend-modal__meta">

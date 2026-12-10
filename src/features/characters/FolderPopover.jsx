@@ -426,7 +426,7 @@ export function FolderPopover({
             </span>
           </Tooltip>
         )}
-        <Badge variant="neutral" size="sm" mono>
+        <Badge counter variant="neutral" size="sm" mono>
           {members.length}
         </Badge>
         <Button

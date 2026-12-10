@@ -1168,7 +1168,6 @@ export function AtomsMoleculesShowcase() {
                   )
                 }
                 onEdit={() => setSelectedDemoIntroIdx(idx)}
-                onStartChat={() => setSelectedDemoIntroIdx(idx)}
                 onDuplicate={() =>
                   setDemoIntros((prev) => [
                     ...prev.slice(0, idx + 1),
@@ -1510,6 +1509,8 @@ export function AtomsMoleculesShowcase() {
           <TokenCountChip tokens={12480} variant="tonal" />
           <CharacterCountChip count={0} />
           <CharacterCountChip count={48000} />
+          <Badge counter mono icon="comments">12 chats</Badge>
+          <Badge counter mono muted>0 items</Badge>
           <span data-privacy-mode={demoPrivacyMode} data-privacy-snippets="all">
             <span data-snippet-kind="message" style={{ display: 'inline-block', borderRadius: 8, overflow: 'hidden', padding: '8px 12px' }}>
               Matte privacy preview
@@ -1949,9 +1950,9 @@ export function AtomsMoleculesShowcase() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <Badge variant="tonal" size="xs">Active XS</Badge>
-            <Badge variant="saved" size="xs" mono>-4.6k tok</Badge>
+          <Badge counter variant="saved" size="xs" mono>-4.6k tok</Badge>
             <Badge variant="warning" size="xs">Slow</Badge>
-            <Badge variant="danger" size="xs" mono>+2 new</Badge>
+          <Badge counter variant="danger" size="xs" mono>+2 new</Badge>
             <Badge variant="tonal" mono>0.6.0-beta</Badge>
             <Badge variant="neutral">Neutral Pill</Badge>
             <Badge variant="outlined" icon="tags">Outlined</Badge>

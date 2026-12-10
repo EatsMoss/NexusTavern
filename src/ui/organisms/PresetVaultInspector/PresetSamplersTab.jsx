@@ -136,12 +136,9 @@ export function PresetSamplersCard({
   return (
     <SettingsExpander
       title="Samplers & Context"
-      sectionHeading
-      icon="sliders"
-      description="Context window, response length & model parameters"
       defaultOpen={defaultOpen}
       badge={
-        <Badge variant="neutral" size="sm" mono>
+        <Badge counter variant="neutral" size="sm" mono>
           {summaryBadgeText}
         </Badge>
       }
@@ -513,7 +510,7 @@ export function PresetSamplersTab({
                 YAML Error
               </Badge>
             ) : additionalDiag.activeFields > 0 ? (
-              <Badge variant="tonal" size="sm" mono icon="check">
+              <Badge counter variant="tonal" size="sm" mono icon="check">
                 {additionalDiag.activeFields} active
               </Badge>
             ) : null

@@ -11,6 +11,7 @@ export function Badge({
   size = 'sm', // 'xs' | 'sm' | 'md'
   mono = false,
   muted = false,
+  counter = false,
   icon = null,
   iconSize,
   title,
@@ -32,6 +33,7 @@ export function Badge({
     sizeClass,
     mono ? 'bb-m3-badge--mono' : '',
     muted ? 'bb-m3-badge--muted' : '',
+    counter ? 'bb-m3-badge--counter' : '',
     className,
   ]
     .filter(Boolean)

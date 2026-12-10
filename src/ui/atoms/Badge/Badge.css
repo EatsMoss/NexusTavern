@@ -47,6 +47,14 @@
   opacity: 0.52;
 }
 
+.bb-m3-badge--counter {
+  opacity: var(--bb-counter-chip-opacity);
+}
+
+.bb-m3-badge--counter.bb-m3-badge--muted {
+  opacity: calc(0.52 * var(--bb-counter-chip-opacity));
+}
+
 .bb-m3-badge--tonal {
   background: var(--md-sys-color-primary-container);
   border-color: transparent;

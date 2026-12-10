@@ -51,7 +51,7 @@ export function PanelScreenHeader({
                 />
               )}
               <h3 className="bb-panel-screen-header__title">{title}</h3>
-              {count !== null && <Badge size="sm" mono title={`Total: ${count}`}>{count}</Badge>}
+              {count !== null && <Badge counter size="sm" mono title={`Total: ${count}`}>{count}</Badge>}
               {badge && <span className="bb-panel-screen-header__badge">{badge}</span>}
             </div>
             {subtitle && (

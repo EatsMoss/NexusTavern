@@ -298,7 +298,7 @@ export function CharacterGallery({
           <div className="bb-char-gallery__section-meta">
             {isSplitMode ? (
               <SectionHeading title={sectionLabel} icon={sectionIcon}>
-                <Badge size="sm" mono>{countReadout}</Badge>
+                <Badge counter size="sm" mono>{countReadout}</Badge>
               </SectionHeading>
             ) : (
               <span

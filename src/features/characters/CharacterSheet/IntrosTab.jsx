@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import {
+  Badge,
   Button,
   IntroCard,
   SettingsGroup,
@@ -68,7 +69,7 @@ export function resolveIntroEditorTargetData(card, selection) {
  * Manages `first_mes` + `alternate_greetings` + Spec v3 `group_only_greetings`,
  * drag-and-drop reordering (#1 automatically becomes `first_mes`),
  * per-intro portraits & titles in `.nexustavern/characters/<avatar>.json`,
- * central IntroEditorSheet selection, and 1-click "Start Chat with this Intro".
+ * and central IntroEditorSheet selection.
  */
 export function IntrosTab({
   card,
@@ -81,7 +82,6 @@ export function IntrosTab({
   onPersistCardPatch,
   onUpdateCharacterMeta,
   onUploadIntroPortrait,
-  onStartChatWithIntro,
 }) {
   const cardId = card?.avatar || card?.id || '';
 
@@ -305,10 +305,14 @@ export function IntrosTab({
   return (
     <div className="bb-cs-intros">
       <SettingsGroup
-        title={`Character Greetings (${standardTexts.length})`}
-        badge={<TokenCountChip tokens={avgTokens} prefix="~" label="Average greeting tokens" />}
+        title="Character Greetings"
+        badge={
+          <>
+            <Badge counter size="sm" mono title="Character greetings count">{standardTexts.length}</Badge>
+            <TokenCountChip tokens={avgTokens} prefix="~" label="Average greeting tokens" />
+          </>
+        }
         icon="comments"
-        description="#1 is default opening message"
         surface="plain"
         actions={
           <>
@@ -379,14 +383,6 @@ export function IntrosTab({
               onDuplicate={() => handleDuplicateIntro('standard', idx)}
               onSetAsFirst={() => reorderWithinKind('standard', idx, 0)}
               onDelete={() => handleDeleteIntro('standard', idx)}
-              onStartChat={() =>
-                onStartChatWithIntro?.({
-                  index: idx,
-                  text: txt,
-                  rawPortraitUrl: meta.rawPortraitUrl || null,
-                  portraitUrl: meta.portraitUrl || null,
-                })
-              }
               onSelectPortraitUrl={(rawUrl, dispUrl) =>
                 handleSelectPortraitUrl('standard', idx, rawUrl, dispUrl)
               }

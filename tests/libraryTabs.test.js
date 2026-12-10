@@ -6,8 +6,8 @@ describe('library secondary tabs', () => {
   it('reuses count badges in split Starred and All section headers without parentheses', () => {
     const pinned = readFileSync(new URL('../src/features/characters/PinnedSection.jsx', import.meta.url), 'utf8');
     const gallery = readFileSync(new URL('../src/features/characters/CharacterGallery.jsx', import.meta.url), 'utf8');
-    assert.match(pinned, /<Badge size="sm" mono>\s*\{displayedEntries.length !== entries.length/);
-    assert.match(gallery, /<Badge size="sm" mono>\{countReadout\}<\/Badge>/);
+    assert.match(pinned, /<Badge counter size="sm" mono>\s*\{displayedEntries.length !== entries.length/);
+    assert.match(gallery, /<Badge counter size="sm" mono>\{countReadout\}<\/Badge>/);
     assert.doesNotMatch(pinned, /bb-char-section-count/);
     assert.doesNotMatch(gallery, /bb-char-gallery__section-count/);
   });
@@ -44,7 +44,7 @@ describe('library secondary tabs', () => {
   it('uses muted capsule badges and smaller icons without changing tab height', () => {
     const component = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.css', import.meta.url), 'utf8');
-    assert.match(component, /<Badge\s+ref=\{countRef\}\s+variant="neutral"\s+size="sm"\s+mono/);
+    assert.match(component, /<Badge counter\s+ref=\{countRef\}\s+variant="neutral"\s+size="sm"\s+mono/);
     assert.match(component, /className=\{`bb-m3-tab__count/);
     assert.match(component, /size=\{variant === 'secondary' \? 16 : 18\}/);
     assert.match(css, /\.bb-m3-badge\.bb-m3-tab__count\s*\{[^}]*height: 22px;[^}]*background: color-mix\(in srgb, var\(--bb-sheet-well-bg, var\(--bb-page-input-bg\)\) 75%, var\(--md-sys-color-surface-bright\)\);[^}]*color: var\(--bb-ink-muted\);/);

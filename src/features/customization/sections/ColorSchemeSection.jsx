@@ -222,7 +222,7 @@ export function ColorSchemeSection({
               paddedContent
               badge={
                 overrideCount > 0 ? (
-                  <Badge variant="tonal" size="sm" mono>
+                  <Badge counter variant="tonal" size="sm" mono>
                     {overrideCount} custom
                   </Badge>
                 ) : null

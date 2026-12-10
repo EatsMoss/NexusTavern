@@ -169,7 +169,7 @@ export function CollapsibleTreeGroup({
             <div className="bb-tree-group__title-row">
               {titleSlot || <span className="bb-tree-group__title">{title}</span>}
               {count !== null && count !== undefined && (
-                <Badge size="xs" variant="tonal" mono>
+                <Badge counter size="xs" variant="tonal" mono>
                   {count}
                 </Badge>
               )}

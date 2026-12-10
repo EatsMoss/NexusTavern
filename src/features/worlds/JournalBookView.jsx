@@ -269,7 +269,7 @@ export function JournalBookView({
         <Divider fullBleed />
         <div className="bb-journal-book__entries-header">
           <SectionHeading as="h2" title="Lorebook Entries" icon="bookOpen">
-            <Badge size="sm" mono>
+            <Badge counter size="sm" mono>
               {isFiltered ? `${filteredEntries.length} / ${entries.length}` : entries.length}
             </Badge>
             <TokenCountChip tokens={enabledTokens} variant="tonal" label="Total enabled lorebook tokens (estimated)" />

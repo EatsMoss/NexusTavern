@@ -91,7 +91,7 @@ export function AvatarGalleryStrip({
             onClick={() => setCollapsed((v) => !v)}
           >
             <SectionHeading title="Character Portraits" icon="images" />
-            <Badge variant="neutral" size="sm" mono>
+            <Badge counter variant="neutral" size="sm" mono>
               {items.length}
             </Badge>
             <Icon

@@ -81,7 +81,7 @@ export function TimelineBranchList({
   onRenameTimeline,
   busyBulkAction = false,
 }) {
-  const { isMobile } = useViewport();
+  const { isMobile, layoutMode } = useViewport();
   const scrollRef = useRef(null);
   const importInputRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -662,7 +662,7 @@ export function TimelineBranchList({
           >
             {isMobile ? null : 'Tree'}
           </Button>
-          <Button
+          {layoutMode !== 'expanded-dual' && <Button
             variant="b1"
             size={isMobile ? 'md' : 'sm'}
             emphasis="filled"
@@ -673,7 +673,7 @@ export function TimelineBranchList({
             aria-label="New Chat"
           >
             {isMobile ? null : 'New Chat'}
-          </Button>
+          </Button>}
           <KebabMenu
             size={isMobile ? 'md' : 'sm'}
             title="Character chat actions"
@@ -711,10 +711,10 @@ export function TimelineBranchList({
           actions={pageActions}
           badge={
             <span className="bb-tl-branch-list__counts">
-              <Badge size="sm" mono icon="comments" title={`Chats: ${totalChatFilesCount}`} aria-label={`Chats: ${totalChatFilesCount}`}>
+              <Badge counter size="sm" mono icon="comments" title={`Chats: ${totalChatFilesCount}`} aria-label={`Chats: ${totalChatFilesCount}`}>
                 {totalChatFilesCount}
               </Badge>
-              <Badge size="sm" mono icon="timeline" title={`Timelines: ${totalTimelines}`} aria-label={`Timelines: ${totalTimelines}`}>
+              <Badge counter size="sm" mono icon="timeline" title={`Timelines: ${totalTimelines}`} aria-label={`Timelines: ${totalTimelines}`}>
                 {totalTimelines}
               </Badge>
             </span>
@@ -801,7 +801,7 @@ export function TimelineBranchList({
                   >
                     Clear Search
                   </Button>
-                ) : onCreateNewChat ? (
+                ) : onCreateNewChat && layoutMode !== 'expanded-dual' ? (
                   <Button
                     variant="b1"
                     size="sm"

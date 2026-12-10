@@ -82,6 +82,7 @@
 }
 
 .bb-pm-cache-chip {
+  opacity: var(--bb-counter-chip-opacity);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -435,6 +436,7 @@
 
 .bb-pm-badge.is-depth,
 .bb-pm-badge.is-saved {
+  opacity: var(--bb-counter-chip-opacity);
   border-color: transparent;
   background: var(--bb-cache-chip-bg);
   color: var(--bb-cache-chip-ink);
@@ -510,7 +512,7 @@
 }
 
 .bb-pm-cols:has(.bb-pm-tokens-raw) {
-  --bb-pm-copy-width: 44px;
+  grid-template-columns: max-content max-content 36px;
 }
 
 .bb-pm-cols:has(.bb-pm-act-btn:not(.is-danger)) {
@@ -555,10 +557,13 @@
   font-weight: 700;
 }
 
-.bb-pm-tokens-raw {
-  grid-column: 1 / 3;
+.bb-pm-tokens-raw-slot {
+  grid-column: 1;
   justify-self: end;
-  opacity: 0.62;
+}
+
+.bb-pm-tokens-raw {
+  opacity: calc(0.62 * var(--bb-counter-chip-opacity));
 }
 
 .bb-pm-tokens-raw .bb-m3-badge__label {

@@ -1129,7 +1129,7 @@ function ChatMessageCardInner({
               </span>
             )}
             {message.index === 0 && !isUser && totalSwipes > 1 && (
-              <Badge size="xs" mono className="bb-chat-msg-card__role-pill">
+              <Badge counter size="xs" mono className="bb-chat-msg-card__role-pill">
                 Intro {currentSwipeIdx + 1}/{totalSwipes}
               </Badge>
             )}

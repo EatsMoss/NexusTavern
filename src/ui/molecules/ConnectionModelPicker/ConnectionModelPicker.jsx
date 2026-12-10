@@ -244,7 +244,7 @@ function ModelRow({
           </Badge>
         )}
         {ctx && (
-          <Badge
+          <Badge counter
             size="xs"
             mono
             className="bb-conn-picker__badge"
@@ -1154,7 +1154,7 @@ export function ConnectionModelPicker({
                   <div className="bb-conn-picker__title-group">
                     <Icon name="plug" size={16} />
                     <span className="bb-conn-picker__header-title">Connections</span>
-                    <Badge size="sm" className="bb-conn-picker__count">
+                    <Badge counter size="sm" className="bb-conn-picker__count">
                       {connections.length}
                     </Badge>
                   </div>
@@ -1558,7 +1558,7 @@ export function ConnectionModelPicker({
                   <div className="bb-conn-picker__title-group">
                     <Icon name="sparkles" size={16} />
                     <span className="bb-conn-picker__header-title">Models</span>
-                    <Badge size="sm" className="bb-conn-picker__count">
+                    <Badge counter size="sm" className="bb-conn-picker__count">
                       {(activeConn.models || []).length}
                     </Badge>
                   </div>
@@ -2009,7 +2009,7 @@ export function ConnectionModelPicker({
                   <div className="bb-conn-picker__title-group">
                     <Icon name="layers" size={16} />
                     <span className="bb-conn-picker__header-title">Groups</span>
-                    <Badge size="sm" className="bb-conn-picker__count">
+                    <Badge counter size="sm" className="bb-conn-picker__count">
                       {(activeConn.modelGroups || []).length}
                     </Badge>
                   </div>
