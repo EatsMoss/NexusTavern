@@ -36,6 +36,7 @@ export function DescriptionTab({
         <div className="bb-cs-desc-editor-holder">
           <MarkdownEditor
             label="Character Description"
+            labelIcon="addressCard"
             headerActions={spoilerActions}
             fillHeight
             value={description}

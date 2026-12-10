@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
+import { SectionHeading } from '../SectionHeading/SectionHeading.jsx';
 
 export function SettingsExpander({
   icon = '',
@@ -15,6 +16,7 @@ export function SettingsExpander({
   forceOpen = false,
   disabled = false,
   paddedContent = false,
+  sectionHeading = false,
   children,
   className = '',
 }) {
@@ -63,7 +65,7 @@ export function SettingsExpander({
         className={`bb-settings-expander__header ${disabled ? 'is-disabled' : ''}`.trim()}
       >
         <div className="bb-settings-card__lead">
-          {icon && (
+          {icon && !sectionHeading && (
             <span className="bb-settings-card__icon" aria-hidden="true">
               <Icon name={icon} size={17} />
             </span>
@@ -71,7 +73,9 @@ export function SettingsExpander({
           <div className="bb-settings-card__copy">
             {(title || badge || tooltip) && (
               <div className="bb-settings-card__title-row">
-                {title && <span className="bb-settings-card__title">{title}</span>}
+                {title && (sectionHeading
+                  ? <SectionHeading title={title} icon={icon} />
+                  : <span className="bb-settings-card__title">{title}</span>)}
                 {badge}
                 {tooltip && (
                   <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>

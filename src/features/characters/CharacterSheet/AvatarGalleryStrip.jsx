@@ -1,5 +1,5 @@
 import React, { useRef, useState, useMemo } from 'react';
-import { Badge, Button, Icon, SafeImage, Tooltip } from '@ui/index.js';
+import { Badge, Button, Icon, SafeImage, SectionHeading, Tooltip } from '@ui/index.js';
 
 /**
  * AvatarGalleryStrip — Collapsible M3 character portrait strip, closed by default.
@@ -90,8 +90,7 @@ export function AvatarGalleryStrip({
             aria-expanded={!collapsed}
             onClick={() => setCollapsed((v) => !v)}
           >
-            <Icon name="images" size={14} className="bb-cs-gallery__head-icon" />
-            <span className="bb-cs-gallery__head-title">Character Portraits</span>
+            <SectionHeading title="Character Portraits" icon="images" />
             <Badge variant="neutral" size="sm" mono>
               {items.length}
             </Badge>

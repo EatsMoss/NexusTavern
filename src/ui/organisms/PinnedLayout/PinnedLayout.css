@@ -24,21 +24,6 @@
   border-bottom: 1px solid var(--bb-page-border-subtle);
 }
 
-.bb-pinned-layout .bb-char-section-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--bb-font-heading);
-  font-size: var(--bb-t3-size);
-  font-weight: 700;
-  color: var(--bb-ink-heading);
-}
-
-.bb-pinned-layout__title-icon {
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  flex-shrink: 0;
-}
-
 .bb-pinned-layout .bb-card-size-toolbar {
   display: inline-flex;
   flex-wrap: wrap;

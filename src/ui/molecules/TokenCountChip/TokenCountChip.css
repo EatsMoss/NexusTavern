@@ -1,23 +1,5 @@
-.bb-token-count-chip {
-  display: inline-flex;
-  align-items: center;
+.bb-token-count-chip,
+.bb-character-count-chip {
   flex-shrink: 0;
-  font-family: var(--bb-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: calc(12px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  color: var(--bb-ink-heading);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.bb-token-count-chip--tonal {
-  height: 22px;
-  padding: 0 8px 0 6px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid transparent;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  color: var(--bb-ink-muted);
-  font-size: calc(11px * var(--bb-font-scale, 1));
   cursor: default;
 }

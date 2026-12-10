@@ -17,6 +17,7 @@ import {
   ProgressIndicator,
   SafeImage,
   SearchInput,
+  SectionHeading,
   SettingsCard,
   SettingsGroup,
   Switch,
@@ -267,13 +268,12 @@ export function JournalBookView({
         />
         <Divider fullBleed />
         <div className="bb-journal-book__entries-header">
-          <h2 className="bb-journal-book__entries-title">
-            Lorebook Entries
+          <SectionHeading as="h2" title="Lorebook Entries" icon="bookOpen">
             <Badge size="sm" mono>
               {isFiltered ? `${filteredEntries.length} / ${entries.length}` : entries.length}
             </Badge>
-            <TokenCountChip tokens={enabledTokens} variant="tonal" />
-          </h2>
+            <TokenCountChip tokens={enabledTokens} variant="tonal" label="Total enabled lorebook tokens (estimated)" />
+          </SectionHeading>
           <div className="bb-journal-book__entries-actions">
             <IconToggleButton
               variant="ghost"

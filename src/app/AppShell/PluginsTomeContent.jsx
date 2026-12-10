@@ -145,7 +145,7 @@ export function PluginsTomeContent({
             />
           ) : (
             <div className="bb-tome-plugins-stack">
-              <SettingsGroup title="AI & Prompt Pipeline">
+              <SettingsGroup title="AI & Prompt Pipeline" icon="sparkles">
                 <ModuleNavCard
                   icon="regex"
                   title="Regex Studio"
@@ -212,7 +212,7 @@ export function PluginsTomeContent({
                 />
               </SettingsGroup>
 
-              <SettingsGroup title="Image Generation">
+              <SettingsGroup title="Image Generation" icon="images">
                 <ModuleNavCard
                   icon="images"
                   title="ComfyUI"
@@ -225,7 +225,7 @@ export function PluginsTomeContent({
                 />
               </SettingsGroup>
 
-              <SettingsGroup title="Data & Migration">
+              <SettingsGroup title="Data & Migration" icon="database">
                 <ModuleNavCard
                   icon="fileImport"
                   title="SillyTavern Importer"

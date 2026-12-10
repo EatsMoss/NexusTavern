@@ -165,6 +165,8 @@ export function useChatWorkspace({
   const [activeCheckpointId, setActiveCheckpointId] = useState('');
   const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
   const [messages, setMessages] = useState([]);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
 
   const loadedSessionRef = useRef({ cardId: null, chatFile: null });
   const chatWindowSeqRef = useRef(0);
@@ -2111,7 +2113,9 @@ export function useChatWorkspace({
 
   const handleSaveImagePrompt = useCallback(async (mes, positivePrompt) => {
     const image = mes.image || mes.plugin;
-    if (!image || !selectedCardId || !activeChatFile || isGenerating || loadingChat || swipeMutationBusyRef.current) return false;
+    const current = messagesRef.current.find((item) => (item.image || item.plugin)?.messageId === image?.messageId);
+    if (!image || !current
+      || !selectedCardId || !activeChatFile || loadingChat || swipeMutationBusyRef.current) return false;
     const reqSeq = ++chatWindowSeqRef.current;
     const chatFile = activeChatFile;
     swipeMutationBusyRef.current = true;
@@ -2120,14 +2124,17 @@ export function useChatWorkspace({
         messageId: image.messageId, variantId: image.variantId, positivePrompt });
       if (selectedCardIdRef.current === selectedCardId && chatWindowSeqRef.current === reqSeq) {
         setMessages((previous) => previous.map((item) =>
-          (item.image || item.plugin)?.messageId === image.messageId ? { ...mapServerMsgToUi(res.message), id: item.id } : item));
+          (item.image || item.plugin)?.messageId === image.messageId
+            && (item.image || item.plugin)?.variantId === (res.message.image || res.message.plugin)?.variantId
+            ? { ...item, ...(item.image ? { image: mapServerMsgToUi(res.message).image }
+              : { plugin: mapServerMsgToUi(res.message).plugin }) } : item));
       }
       return true;
     } catch (error) {
       pushToast({ variant: 'error', message: error.message || 'Failed to save image prompt.' });
       return false;
     } finally { swipeMutationBusyRef.current = false; }
-  }, [selectedCardId, activeChatFile, isGenerating, loadingChat, selectedCardIdRef, mapServerMsgToUi, pushToast]);
+  }, [selectedCardId, activeChatFile, loadingChat, selectedCardIdRef, mapServerMsgToUi, pushToast]);
 
   const handleSwipeMessage = useCallback(async (mes, nextSwipeId, options = {}) => {
     if (isGenerating || loadingChat || swipeMutationBusyRef.current) return;
@@ -2333,7 +2340,9 @@ export function useChatWorkspace({
     newReasoning,
     options = {},
   ) => {
-    if (isGenerating || loadingChat || swipeMutationBusyRef.current || !selectedCardId || !activeChatFile || mesIndex === null) return false;
+    const current = messagesRef.current.find((item) => item.index === mesIndex);
+    if (!current || current.isStreaming || current.imageGenerating || (isGenerating && asNewSwipe)
+      || loadingChat || swipeMutationBusyRef.current || !selectedCardId || !activeChatFile || mesIndex === null) return false;
     swipeMutationBusyRef.current = true;
     const reqSeq = ++chatWindowSeqRef.current;
     clearOlderPrefetch();

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import { saveComfyImagePrompt } from '../server/services/comfyImagePrompts.js';
-import { readComfySwipeContext, acquireComfySwipe, selectComfyImageVariant } from '../server/services/comfyImageSwipes.js';
+import { readComfySwipeContext, acquireComfySwipe, selectComfyImageVariant, saveComfyImageSwipe } from '../server/services/comfyImageSwipes.js';
 import { readParsedJsonlChat, writeParsedJsonlChat, invalidateChatFileCache } from '../server/services/chatJsonlCodec.js';
 import { createComfyRouter } from '../server/routes/comfyui.js';
 import { buildComfyGenerationSnapshot, MAX_FINAL_PROMPT_LENGTH } from '../src/core/comfyui/generation.js';
@@ -37,6 +37,8 @@ test('editing an image prompt persists only the selected variant and the next sw
     const after = readParsedJsonlChat(filePath).messages;
     const expected = structuredClone(before);
     expected[0].extra.nexustavern.plugin.variants[0].prompts = { ...variant.prompts, positive: request.positivePrompt };
+    expected[0].extra.nexustavern.plugin.variants[0].promptEditRevision = after[0].extra.nexustavern.plugin.variants[0].promptEditRevision;
+    assert.ok(expected[0].extra.nexustavern.plugin.variants[0].promptEditRevision);
     assert.deepEqual(after, expected);
     const context = readComfySwipeContext('fixture', 'chat.jsonl', 'image', dependencies);
     const definitions = { CLIPTextEncode: { input: { required: { text: ['STRING'] } } } };
@@ -49,7 +51,7 @@ test('editing an image prompt persists only the selected variant and the next sw
     await assert.rejects(saveComfyImagePrompt(request, dependencies), /selected image variant changed/);
     await selectComfyImageVariant('fixture', 'chat.jsonl', 'image', 0, dependencies);
     const release = acquireComfySwipe(context);
-    try { await assert.rejects(saveComfyImagePrompt(request, dependencies), /already generating/); }
+    try { assert.equal((await saveComfyImagePrompt(request, dependencies)).message.image.positivePrompt, request.positivePrompt); }
     finally { release(); }
     for (const positivePrompt of ['', '  ', null, 'x'.repeat(MAX_FINAL_PROMPT_LENGTH + 1)]) {
       await assert.rejects(saveComfyImagePrompt({ ...request, positivePrompt }, dependencies), /prompt/);
@@ -70,7 +72,39 @@ test('legacy image prompt edits preserve saved swipes without migration', async 
   assert.equal(result.message.plugin.positivePrompt, 'Edited');
   const expected = structuredClone(original);
   expected.swipe_info[1].extra.nexustavern.plugin.prompts = { ...plugin.prompts, positive: 'Edited' };
+  expected.swipe_info[1].extra.nexustavern.plugin.promptEditRevision = parsed.messages[0].swipe_info[1].extra.nexustavern.plugin.promptEditRevision;
   assert.deepEqual(parsed.messages[0], expected);
+});
+
+test('prompt edits during image generation carry to the new variant without changing its generation snapshot', async () => {
+  const original = { id: 'comfyui', messageId: 'image', variantId: 'first',
+    prompts: { positive: 'Original', negative: 'Keep' }, attachments: [{ url: '/first.png' }] };
+  let parsed = { header: {}, messages: [{ is_user: false, mes: 'Keep text',
+    extra: { reasoning: 'Keep reasoning', nexustavern: { plugin: { ...original, variants: [structuredClone(original)], activeVariant: 0 } } } }] };
+  const dependencies = { resolve: () => ({ filePath: 'generation-fixture', chatFolder: 'fixture' }), read: () => parsed,
+    write: async (_file, header, messages) => { parsed = { header, messages }; }, backup: async () => {} };
+  const context = readComfySwipeContext('fixture', 'chat.jsonl', 'image', dependencies);
+  const release = acquireComfySwipe(context);
+  const request = { messageId: 'image', variantId: 'first', positivePrompt: '  Edited while generating\n' };
+  const snapshot = { positive: { inputs: { text: 'Original' } } };
+  try {
+    await saveComfyImagePrompt(request, dependencies);
+    const generated = await saveComfyImageSwipe({ characterAvatar: 'fixture', chatFileName: 'chat.jsonl', context,
+      requestId: 'request', result: { jobId: 'job', promptId: 'prompt', prompts: { positive: 'Original', negative: 'Keep' },
+        snapshot, attachments: [{ url: '/new.png' }] } }, dependencies);
+    assert.equal(generated.message.image.positivePrompt, request.positivePrompt);
+    assert.equal(context.plugin.prompts.positive, 'Original');
+    const root = parsed.messages[0].extra.nexustavern.plugin;
+    assert.deepEqual(root.variants[1].snapshot, snapshot);
+    assert.equal(root.variants[1].generatedFromVariantId, 'first');
+    // A debounced edit for the old editor can arrive after the generated batch was saved.
+    const late = await saveComfyImagePrompt({ ...request, positivePrompt: 'Latest pending edit' }, dependencies);
+    assert.equal(late.message.image.positivePrompt, 'Latest pending edit');
+    assert.equal(root.variants[0].prompts.positive, request.positivePrompt);
+    assert.equal(parsed.messages[0].extra.nexustavern.plugin.variants[0].prompts.positive, 'Latest pending edit');
+    assert.equal(parsed.messages[0].mes, 'Keep text');
+    assert.equal(parsed.messages[0].extra.reasoning, 'Keep reasoning');
+  } finally { release(); }
 });
 
 test('image prompt API forwards only explicit edit fields and returns save failures', async () => {

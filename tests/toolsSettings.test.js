@@ -114,7 +114,7 @@ test('Tools UI follows shell composition, canonical controls and server-owned st
   assert.match(centerProps, /\btoolsWorkspace\s*,/, 'Tools state must reach the central workspace on initial render');
   assert.match(shell, /<CenterWorkspaceSheets \{\.\.\.centerSheetsSharedProps\}/);
   assert.match(sheets, /toolsEnabled=\{toolsWorkspace.config.enabled\}/);
-  assert.match(panel, /<SettingsGroup title="Generation">/);
+  assert.match(panel, /<SettingsGroup title="Generation" icon="images">/);
   assert.match(panel, /Image Prompt Instructions/);
   assert.match(panel, /Review Prompt Before Generation/);
   assert.match(panel, /control=\{<Switch bare checked=\{config.useFunctionTool === true\}/);

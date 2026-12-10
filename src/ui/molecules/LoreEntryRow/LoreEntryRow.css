@@ -251,14 +251,6 @@
   color: var(--md-sys-color-primary);
 }
 
-.bb-lore-row__tokens {
-  font-family: var(--bb-font-mono);
-  font-size: calc(11px * var(--bb-font-scale, 1));
-  font-variant-numeric: tabular-nums;
-  color: var(--bb-ink-muted);
-  white-space: nowrap;
-}
-
 @container (max-width: 380px) {
   .bb-lore-row {
     gap: 6px;

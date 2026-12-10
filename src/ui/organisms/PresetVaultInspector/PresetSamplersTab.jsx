@@ -136,6 +136,8 @@ export function PresetSamplersCard({
   return (
     <SettingsExpander
       title="Samplers & Context"
+      sectionHeading
+      icon="sliders"
       description="Context window, response length & model parameters"
       defaultOpen={defaultOpen}
       badge={

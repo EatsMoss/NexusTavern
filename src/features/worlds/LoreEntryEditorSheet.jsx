@@ -1,3 +1,4 @@
+import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import React, {
   useState,
   useEffect,
@@ -238,7 +239,7 @@ export const LoreEntryEditorSheet = forwardRef(function LoreEntryEditorSheet(
           <div className="bb-lore-sheet__submeta">
             <span>{target.bookName}</span>
             <span>·</span>
-            <span>~{tokens.toLocaleString()} tok</span>
+            <TokenCountChip tokens={tokens} prefix="~" label="Estimated lore entry tokens" />
             <span>·</span>
             <Badge size="xs" variant="neutral" mono>
               UID #{draft.uid}

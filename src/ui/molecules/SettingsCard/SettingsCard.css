@@ -28,30 +28,6 @@
   min-width: 0;
 }
 
-.bb-settings-group__label-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.bb-settings-group__icon {
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  opacity: 0.92;
-  flex-shrink: 0;
-}
-
-.bb-settings-group__label {
-  font-family: var(--bb-font-heading);
-  font-size: calc(12px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .bb-settings-group__desc {
   font-family: var(--bb-font-body);
   font-size: calc(11.5px * var(--bb-font-scale, 1));

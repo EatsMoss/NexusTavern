@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../../molecules/TokenCountChip/TokenCountChip.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Input } from '../../atoms/Input/Input.jsx';
@@ -578,11 +579,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               </>
             ) : isAssistantPrefill ? (
               <>
-                <Tooltip content="Estimated prefill tokens">
-                  <span className="bb-pm-sheet__telemetry-item">
-                    Tokens <strong>~{tokenCount.toLocaleString()}</strong>
-                  </span>
-                </Tooltip>
+                <TokenCountChip tokens={tokenCount} prefix="~" label="Estimated prefill tokens" />
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
                 <Badge variant="tonal" size="xs">
                   Assistant
@@ -593,11 +590,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               </>
             ) : isExtensionInject ? (
               <>
-                <Tooltip content="Estimated extension prompt tokens">
-                  <span className="bb-pm-sheet__telemetry-item">
-                    Tokens <strong>~{tokenCount.toLocaleString()}</strong>
-                  </span>
-                </Tooltip>
+                <TokenCountChip tokens={tokenCount} prefix="~" label="Estimated extension prompt tokens" />
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
                 <Badge variant="tonal" size="xs">
                   {draft.extensionName || 'Extension'}
@@ -615,11 +608,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               </>
             ) : (
               <>
-                <Tooltip content="Estimated prompt tokens">
-                  <span className="bb-pm-sheet__telemetry-item">
-                    Tokens <strong>~{tokenCount.toLocaleString()}</strong>
-                  </span>
-                </Tooltip>
+                <TokenCountChip tokens={tokenCount} prefix="~" label="Estimated prompt tokens" />
                 <span className="bb-pm-sheet__telemetry-dot">·</span>
                 <Badge variant="tonal" size="xs">
                   {roleLabel}

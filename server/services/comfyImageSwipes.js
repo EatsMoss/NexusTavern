@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { resolveComfyMessageImages } from '../../src/core/comfyui/messageImages.js';
 import { resolveChatFilePath, readParsedJsonlChat, writeParsedJsonlChat, toCompactClientMessage } from './chatJsonlCodec.js';
 import { ensureChatBackup, buildSillyTavernAttachmentExtra } from './chatAttachmentsAndBackups.js';
+import { withChatMutation } from './chatMutationQueue.js';
 
 const activeSwipes = new Set();
 
@@ -35,6 +36,13 @@ export function acquireComfySwipe(context) {
 
 export async function saveComfyImageSwipe({ characterAvatar, chatFileName, context, requestId, result, bindings },
   { resolve = resolveChatFilePath, read = readParsedJsonlChat, write = writeParsedJsonlChat, backup = ensureChatBackup } = {}) {
+  return withChatMutation(resolve(characterAvatar, chatFileName).filePath, () => saveComfyImageSwipeUnlocked(
+    { characterAvatar, chatFileName, context, requestId, result, bindings }, { resolve, read, write, backup },
+  ));
+}
+
+async function saveComfyImageSwipeUnlocked({ characterAvatar, chatFileName, context, requestId, result, bindings },
+  { resolve, read, write, backup }) {
   if (!result?.jobId || !result.promptId || !result.attachments?.length) throw new Error('An image variant requires a confirmed batch.');
   const existing = read(resolve(characterAvatar, chatFileName).filePath);
   const matchesJob = (plugin) => plugin?.id === 'comfyui' && (plugin.jobId === result.jobId
@@ -48,11 +56,15 @@ export async function saveComfyImageSwipe({ characterAvatar, chatFileName, conte
   await backup(current.filePath, current.chatFolder, false);
   const parsed = read(current.filePath);
   const message = structuredClone(parsed.messages[current.index]);
+  const prompts = current.plugin.promptEditRevision !== context.plugin.promptEditRevision
+    ? { ...result.prompts, positive: current.plugin.prompts.positive } : result.prompts;
+  const promptMetadata = { generatedFromVariantId: context.plugin.variantId,
+    ...(current.plugin.promptEditRevision ? { promptEditRevision: current.plugin.promptEditRevision } : {}) };
   if (current.inline) {
     const root = resolveComfyMessageImages(message);
     root.variants ||= [{ ...root, attachments: toCompactClientMessage(message, current.index).attachments }];
     root.variants.push({ version: 1, id: 'comfyui', messageId: context.messageId, variantId: randomUUID(),
-      requestId, jobId: result.jobId, promptId: result.promptId, prompts: result.prompts,
+      requestId, jobId: result.jobId, promptId: result.promptId, prompts, ...promptMetadata,
       snapshot: result.snapshot, bindings, attachments: result.attachments });
     root.activeVariant = root.variants.length - 1;
     Object.assign(message.extra, buildSillyTavernAttachmentExtra(result.attachments));
@@ -68,7 +80,7 @@ export async function saveComfyImageSwipe({ characterAvatar, chatFileName, conte
     message.swipe_info[0] = { send_date: message.send_date, extra: structuredClone(message.extra) };
   }
   const plugin = { version: 1, id: 'comfyui', messageId: context.messageId, variantId: randomUUID(),
-    requestId, jobId: result.jobId, promptId: result.promptId, prompts: result.prompts, snapshot: result.snapshot, bindings };
+    requestId, jobId: result.jobId, promptId: result.promptId, prompts, ...promptMetadata, snapshot: result.snapshot, bindings };
   const extra = { ...buildSillyTavernAttachmentExtra(result.attachments), nexustavern: { plugin } };
   message.swipes.push('');
   message.swipe_id = message.swipes.length - 1;

@@ -42,7 +42,7 @@ export function ComfyWorkflowFields({ workspace, generationOnly = false }) {
   }
   const promptKeys = new Set(['positive', 'negative'].map((role) => refKey(settings.bindings[role])).filter(Boolean));
   return <>
-    <SettingsGroup title={generationOnly ? undefined : 'Generation Settings'} surface={generationOnly ? 'plain' : 'container'}>
+    <SettingsGroup title={generationOnly ? undefined : 'Generation Settings'} icon="sliders" surface={generationOnly ? 'plain' : 'container'}>
       {parameters.map((field) => <React.Fragment key={field.key}>
         {renderField(field)}
         {field.inputName === 'megapixels' && dimensions.map((size) => <SettingsCard key={size.nodeId} title="Output size" description={`Width × Height · ${size.nodeId}`}
@@ -54,7 +54,7 @@ export function ComfyWorkflowFields({ workspace, generationOnly = false }) {
         {models.map(renderField)}
       </SettingsExpander>}
     </SettingsGroup>
-    {!generationOnly && <SettingsGroup title="Workflow Setup">
+    {!generationOnly && <SettingsGroup title="Workflow Setup" icon="fileCode">
       <SettingsExpander title="Bindings & Additional Settings" description="Prompt destinations and less common workflow options"
         defaultOpen={!settings.bindings.positive || !settings.bindings.seeds.length}>
       <SettingsCard title="Prompt destinations" description="The image's prompt text is not reused.">

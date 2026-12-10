@@ -156,7 +156,7 @@ export function RefusalCatcherManager({
 
       {enabled && (
         <div className="bb-rc-sheet__body">
-          <SettingsGroup title="Fallback Routing">
+      <SettingsGroup title="Fallback Routing" icon="refresh">
             <SettingsCard
               title="Auto-Switch Backup Model"
               description="Retry once with a backup connection & model when a refusal is caught"
@@ -194,7 +194,7 @@ export function RefusalCatcherManager({
             </SettingsCard>
           </SettingsGroup>
 
-          <SettingsGroup title="Banned Refusal Phrases" surface="plain">
+      <SettingsGroup title="Banned Refusal Phrases" icon="search" surface="plain">
             <form className="bb-rc-add-row" onSubmit={handleSubmitAdd}>
               <Input
                 value={draftPhrase}

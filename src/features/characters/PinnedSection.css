@@ -48,23 +48,6 @@
   flex-shrink: 0;
 }
 
-.bb-char-section-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  font-family: var(--bb-font-heading);
-  font-size: var(--bb-t3-size);
-  font-weight: 700;
-  color: var(--bb-ink-heading);
-}
-
-.bb-char-section-title__icon {
-  color: var(--md-sys-color-primary);
-  align-self: center;
-  flex-shrink: 0;
-}
-
 .bb-pinned-grid-wrap {
   position: relative;
   display: flex;

@@ -61,7 +61,7 @@ describe('lorebook page layout', () => {
     const tabs = page.slice(page.indexOf('<BookmarkRibbons'), page.indexOf('/>', page.indexOf('<BookmarkRibbons')));
     assert.doesNotMatch(tabs, /scrollable/);
     assert.doesNotMatch(page, /FilterChipStrip/);
-    assert.match(page, /Lorebook Entries\s+<Badge size="sm" mono>/);
+    assert.match(page, /<SectionHeading as="h2" title="Lorebook Entries" icon="bookOpen">\s+<Badge size="sm" mono>/);
     assert.match(page, /<IconToggleButton\s+variant="ghost"\s+icon="selectAll"/);
     assert.match(page, /onToggle=\{\(next\) => \{\s+setMultiSelect\(next\);\s+setSelectedUids\(\[\]\);/);
   });

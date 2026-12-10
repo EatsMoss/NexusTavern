@@ -13,10 +13,10 @@ test('ComfyUI uses canonical plugin containers and header controls', async () =>
   assert.match(panel, /<PanelScreenHeader/);
   assert.match(panel, /<Switch bare/);
   assert.match(panel, /badge={<Badge/);
-  assert.match(panel, /<SettingsGroup title="Connection" padded>/);
+  assert.match(panel, /<SettingsGroup title="Connection" icon="plug" padded>/);
   assert.match(panel, /<ComfyPrefixSettings workspace=\{workspace\}/);
-  assert.match(panel, /<SettingsGroup title="Workflow" surface="plain">/);
-  assert.match(fields, /<SettingsGroup title=\{generationOnly \? undefined : 'Generation Settings'\} surface=\{generationOnly \? 'plain' : 'container'\}/);
+  assert.match(panel, /<SettingsGroup title="Workflow" icon="fileCode" surface="plain">/);
+  assert.match(fields, /<SettingsGroup title=\{generationOnly \? undefined : 'Generation Settings'\} icon="sliders" surface=\{generationOnly \? 'plain' : 'container'\}/);
   assert.match(fields, /<SettingsExpander title="Models"/);
   assert.doesNotMatch(fields, /title="Prompts"|title="Positive Prompt"|title="Negative Prompt"|nodes\.map\(/);
   assert.match(fields, /<SettingsExpander/);

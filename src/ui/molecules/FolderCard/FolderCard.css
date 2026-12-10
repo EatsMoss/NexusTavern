@@ -41,7 +41,6 @@
   cursor: pointer;
 }
 
-.bb-m3-folder--collapsible > .bb-m3-folder__header:hover .bb-m3-folder__title,
 .bb-m3-folder--collapsible > .bb-m3-folder__header:hover .bb-m3-folder__chevron {
   color: var(--bb-ink-hover);
 }
@@ -55,23 +54,6 @@
 
 .bb-m3-folder__title-group > div {
   min-width: 0;
-}
-
-.bb-m3-folder__icon {
-  color: var(--bb-ink-accent);
-  flex-shrink: 0;
-}
-
-.bb-m3-folder__title {
-  font-family: var(--bb-font-heading);
-  font-size: calc(14.5px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: var(--bb-ink-heading);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 0.14s ease;
 }
 
 .bb-m3-folder__subtitle {
@@ -154,10 +136,3 @@
   padding-bottom: 2px;
   border-bottom: none;
 }
-
-.bb-m3-folder__body > .bb-m3-folder .bb-m3-folder__title {
-  font-size: calc(13.5px * var(--bb-font-scale, 1));
-}
-
-
-

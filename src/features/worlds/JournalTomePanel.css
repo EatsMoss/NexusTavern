@@ -71,13 +71,6 @@
   flex-shrink: 0;
 }
 
-.bb-journal-hub__lib-title {
-  font-family: var(--bb-font-heading);
-  font-size: calc(12.5px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  color: var(--bb-ink-heading);
-}
-
 .bb-journal-folder-empty-inline {
   padding: 8px 6px;
   font-size: calc(12px * var(--bb-font-scale, 1));
@@ -440,17 +433,6 @@
   justify-content: space-between;
   gap: var(--bb-space-2, 8px);
   padding: 2px 4px;
-}
-
-.bb-journal-book__entries-title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--bb-space-2, 8px);
-  margin: 0;
-  font-family: var(--bb-font-heading);
-  font-size: calc(12.5px * var(--bb-font-scale, 1));
-  font-weight: 700;
-  color: var(--bb-ink-heading);
 }
 
 .bb-journal-modal-footer {

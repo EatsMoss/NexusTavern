@@ -1,5 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../../molecules/TokenCountChip/TokenCountChip.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
@@ -115,14 +116,7 @@ export function MessageRecapManager({
         onBack={onBack}
         badge={
           resolved.enabled && savedNumber > 0 ? (
-            <Badge
-              variant="saved"
-              size="sm"
-              mono
-              title={`Saving ~${savedNumber.toLocaleString('en-US')} tokens in the active chat`}
-            >
-              -{savedNumber >= 1000 ? `${(savedNumber / 1000).toFixed(1)}k` : savedNumber} tok
-            </Badge>
+            <TokenCountChip tokens={savedNumber} prefix="-" variant="saved" label="Tokens saved in the active chat" />
           ) : (
             <Badge variant="neutral" size="sm" mono>
               {resolved.stripEnabled ? `Depth ≥ ${resolved.keepFullDepth}` : 'Prompts'}
@@ -146,7 +140,7 @@ export function MessageRecapManager({
         <div className="bb-mr-sheet__body">
           <RecapCompressionCard resolved={resolved} onPatchConfig={onPatchConfig} />
 
-          <SettingsGroup title="Recap Prompt Injection">
+      <SettingsGroup title="Recap Prompt Injection" icon="paragraph">
             <RecapPromptCard
               variant="opening"
               resolved={resolved}

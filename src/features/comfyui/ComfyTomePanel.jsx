@@ -23,13 +23,13 @@ export function ComfyTomePanel({ workspace, onBack }) {
       />
       {busy && <ProgressIndicator variant="linear" size="sm" overlay="top" ariaLabel="Checking ComfyUI" />}
       <div className="bb-comfy-panel__body">
-      <SettingsGroup title="Connection" padded>
+      <SettingsGroup title="Connection" icon="plug" padded>
         <form className="bb-comfy-panel__connection" onSubmit={(event) => { event.preventDefault(); workspace.connect(address); }}>
           <Input id="comfy-address" aria-label="ComfyUI server address" icon="plug" value={address} onChange={(event) => setAddress(event.target.value)} disabled={busy || !ready} placeholder="http://127.0.0.1:8188" />
           <Button type="submit" variant="b1" emphasis="tonal" icon="plug" disabled={busy || !ready}>Connect</Button>
         </form>
       </SettingsGroup>
-      <SettingsGroup title="Workflow" surface="plain">
+      <SettingsGroup title="Workflow" icon="fileCode" surface="plain">
         <FileImportField
           label={imported ? 'Replace' : 'Import'}
           icon="codeBranch"
@@ -44,7 +44,7 @@ export function ComfyTomePanel({ workspace, onBack }) {
         />
       </SettingsGroup>
       <ComfyPrefixSettings workspace={workspace} />
-      <SettingsGroup title="Generation">
+      <SettingsGroup title="Generation" icon="images">
         <SettingsCard title="Use Function Tool" description="Allow image requests in saved chats when global Tools is on. Requires a valid imported workflow."
           control={<Switch bare checked={config.useFunctionTool === true} disabled={busy || !ready}
             onChange={workspace.toggleFunctionTool} title="Use Function Tool" />} />

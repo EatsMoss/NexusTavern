@@ -481,7 +481,7 @@ export function WelcomeModal({
             </div>
           </div>
 
-          <SettingsGroup title="Choose How to Start">
+          <SettingsGroup title="Choose How to Start" icon="sparkles">
             <ModuleNavCard
               icon="fileImport"
               title="Transfer Data from SillyTavern"

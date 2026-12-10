@@ -212,17 +212,6 @@
   height: 100%;
 }
 
-.bb-persona-sheet__token-pill {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--bb-sheet-well-bg, #131318);
-  border: 1px solid var(--bb-page-border);
-  font-family: var(--bb-font-mono, monospace);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--bb-ink-muted);
-}
-
 /* 4. Connections Tab */
 .bb-persona-sheet__conns {
   display: flex;

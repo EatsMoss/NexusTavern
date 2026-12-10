@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
-import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { SectionHeading } from '@ui/molecules/SectionHeading/SectionHeading.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
@@ -130,13 +130,11 @@ export function PinnedLayout({
       style={{ '--bb-char-cols': cols, '--bb-char-aspect': aspect }}
     >
       <div className="bb-char-section-header">
-        <span className="bb-char-section-title">
-          <Icon name="pin" size={14} className="bb-pinned-layout__title-icon" />
-          <span>Pinned</span>
+        <SectionHeading title="Pinned" icon="pin">
           <Badge variant="neutral" size="sm" mono>
             {pinnedItems.length + folders.length}
           </Badge>
-        </span>
+        </SectionHeading>
         <div className="bb-card-size-toolbar">
           <ToggleGroup
             size="sm"
@@ -219,13 +217,11 @@ export function PinnedLayout({
       {activeFolder && (
         <div ref={folderPopoverRef} className="bb-opened-folder-box">
           <div className="bb-char-section-header">
-            <span className="bb-char-section-title">
-              <Icon name="folder" size={14} className="bb-pinned-layout__title-icon" />
-              <span>{activeFolder.name}</span>
+            <SectionHeading title={activeFolder.name} icon="folder">
               <Badge variant="neutral" size="sm" mono>
                 {folderMembers.length}
               </Badge>
-            </span>
+            </SectionHeading>
             <Button
               variant="b2"
               size="sm"
@@ -251,13 +247,11 @@ export function PinnedLayout({
       </Tooltip>
 
       <div className="bb-char-section-header">
-        <span className="bb-char-section-title">
-          <Icon name="users" size={14} className="bb-pinned-layout__title-icon" />
-          <span>All Cards</span>
+        <SectionHeading title="All Cards" icon="users">
           <Badge variant="neutral" size="sm" mono>
             {filteredItems.length}
           </Badge>
-        </span>
+        </SectionHeading>
       </div>
       <SearchInput
         value={query}

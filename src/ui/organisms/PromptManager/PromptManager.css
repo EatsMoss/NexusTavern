@@ -503,7 +503,7 @@
   --bb-pm-copy-width: 0px;
   --bb-pm-unlink-width: 0px;
   display: grid;
-  grid-template-columns: var(--bb-pm-copy-width) var(--bb-pm-unlink-width) 44px 36px;
+  grid-template-columns: var(--bb-pm-copy-width) var(--bb-pm-unlink-width) max-content 36px;
   column-gap: var(--bb-space-1, 4px);
   align-items: center;
   flex-shrink: 0;
@@ -547,16 +547,7 @@
 }
 
 .bb-pm-tokens {
-  width: 44px;
-  text-align: right;
-  font-family: var(--bb-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: calc(12px * var(--bb-font-scale, 1));
-  color: var(--bb-ink-muted);
-  line-height: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 44px;
 }
 
 .bb-pm-tokens.is-compressed {
@@ -567,15 +558,11 @@
 .bb-pm-tokens-raw {
   grid-column: 1 / 3;
   justify-self: end;
-  font-family: var(--bb-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: calc(11px * var(--bb-font-scale, 1));
-  color: var(--bb-ink-muted);
   opacity: 0.62;
+}
+
+.bb-pm-tokens-raw .bb-m3-badge__label {
   text-decoration: line-through;
-  line-height: 1;
-  white-space: nowrap;
-  padding-right: 2px;
 }
 
 .bb-pm-act-btn {
@@ -1434,7 +1421,7 @@
   }
 
   .bb-pm-tokens {
-    width: 42px;
+    min-width: 42px;
   }
 
   .bb-pm-tokens.is-header {

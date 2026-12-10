@@ -1,3 +1,4 @@
+import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import React, {
   useState,
   useEffect,
@@ -745,9 +746,6 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
           <MarkdownEditor
             label="Persona Description"
             fillHeight
-            headerActions={
-              <span className="bb-persona-sheet__token-pill">{`~${tokenCount} tokens`}</span>
-            }
             value={descDraft}
             onChange={setDescDraft}
             placeholder="Describe who you are in the story. Injected into the prompt by the Prompt Manager block. You can use {{user}} and {{char}} macros."
@@ -1040,9 +1038,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
               )}
             </>
           ) : (
-            <span className="bb-caption-text">
-              Est. persona tokens: <strong>~{tokenCount.toLocaleString()}</strong> tok
-            </span>
+            <TokenCountChip tokens={tokenCount} prefix="~" label="Estimated persona tokens" />
           )}
         </div>
 

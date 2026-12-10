@@ -1,3 +1,4 @@
+import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import React, {
   useState,
   useRef,
@@ -556,10 +557,10 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
           {statusMsg ? (
             <span className="bb-caption-text">{statusMsg}</span>
           ) : mode === 'create' ? (
-            <span className="bb-caption-text">
-              Est. card tokens: <strong>~{approxTotalTokens.toLocaleString()}</strong> tok ·{' '}
-              {avatarPngBase64 ? 'Saves as .png card' : 'Saves as .json card (until portrait uploaded)'}
-            </span>
+            <>
+              <TokenCountChip tokens={approxTotalTokens} prefix="~" label="Estimated card tokens" />
+              <span className="bb-caption-text">{avatarPngBase64 ? 'Saves as .png card' : 'Saves as .json card (until portrait uploaded)'}</span>
+            </>
           ) : (
             <span className="bb-caption-text">
               {importFiles.length > 0

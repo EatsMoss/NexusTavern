@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
+import { SectionHeading } from '../SectionHeading/SectionHeading.jsx';
 import './SettingsCard.css';
 
 export { SettingsExpander, SettingsSubRow } from './SettingsExpander.jsx';
@@ -14,6 +15,7 @@ export { SettingsExpander, SettingsSubRow } from './SettingsExpander.jsx';
  */
 export function SettingsGroup({
   title,
+  badge = null,
   description = '',
   icon = '',
   actions = null,
@@ -36,10 +38,7 @@ export function SettingsGroup({
       {(title || description || actions) && (
         <header className="bb-settings-group__head">
           <div className="bb-settings-group__title-block">
-            <div className="bb-settings-group__label-wrap">
-              {icon && <Icon name={icon} size={14} className="bb-settings-group__icon" />}
-              {title && <span className="bb-settings-group__label">{title}</span>}
-            </div>
+            {title && <SectionHeading title={title} icon={icon}>{badge}</SectionHeading>}
             {description && <span className="bb-settings-group__desc">{description}</span>}
           </div>
           {actions && <div className="bb-settings-group__actions">{actions}</div>}

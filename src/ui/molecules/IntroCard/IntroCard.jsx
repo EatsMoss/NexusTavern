@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../TokenCountChip/TokenCountChip.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
@@ -301,6 +302,7 @@ export function IntroCard({
           </div>
 
           <div className="bb-intro-card__head-right" onClick={(e) => e.stopPropagation()}>
+            <TokenCountChip tokens={tokens} prefix="~" label="Estimated greeting tokens" />
             <KebabMenu items={kebabItems} size="sm" align="right" title="Intro actions" />
           </div>
         </header>
@@ -345,17 +347,6 @@ export function IntroCard({
             )}
           </div>
 
-          <div className="bb-intro-card__actions-right">
-            <Badge
-              variant="neutral"
-              size="sm"
-              mono
-              title="Estimated greeting tokens"
-              className="bb-intro-card__tokens-badge"
-            >
-              ~{tokens.toLocaleString()} tok
-            </Badge>
-          </div>
         </footer>
       </div>
 

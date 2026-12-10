@@ -546,6 +546,7 @@ export function ChatViewport({
   // Cleared by that effect itself, because the anchor effect clears
   // `prependAnchorRef` before auto-scroll ever sees it.
   const skipAutoScrollRef = useRef(false);
+  const preserveImageReadingRef = useRef(false);
   // Tracks the current loaded-message count so a load can tell whether it
   // actually prepended anything. Kept in sync by the effect below, which runs
   // after React commits the new `messages` array.
@@ -683,7 +684,11 @@ export function ChatViewport({
   }, [cancelPendingAutoScroll, detachFromBottom, captureSwipeReadingAnchor, captureBranchSlideAnchor, resolvedStreamRef, chatMetaStats.hasMoreNewer]);
 
   const handleSwipeWithMotion = useCallback(async (message, nextId) => {
-    if (message.imageSwipe) return onSwipeMessage?.(message, nextId);
+    if (message.imageSwipe || message.plugin?.id === 'comfyui') {
+      preserveImageReadingRef.current = true;
+      captureSwipeReadingAnchor(message.index);
+      return onSwipeMessage?.(message, nextId);
+    }
     if (!message.isUser && !(message.index > 0)) return onSwipeMessage?.(message, nextId);
     if (swipeTransitionBusyRef.current) return;
     swipeTransitionBusyRef.current = true;
@@ -695,11 +700,15 @@ export function ChatViewport({
       swipeTransitionBusyRef.current = false;
       setBranchingAtIndex(null);
     }
-  }, [onSwipeMessage, createUserSwipeMotionOptions]);
+  }, [onSwipeMessage, createUserSwipeMotionOptions, captureSwipeReadingAnchor]);
 
   const handleGenerateSwipeWithMotion = useCallback(async (message) => {
     if (!onGenerateSwipe) return;
-    if (message.imageSwipe) return onGenerateSwipe(message);
+    if (message.imageSwipe || message.plugin?.id === 'comfyui') {
+      preserveImageReadingRef.current = true;
+      captureSwipeReadingAnchor(message.index);
+      return onGenerateSwipe(message);
+    }
     if (message.isUser || !(message.index > 0)) {
       return onGenerateSwipe(message);
     }
@@ -724,7 +733,7 @@ export function ChatViewport({
       swipeTransitionBusyRef.current = false;
       setBranchingAtIndex(null);
     }
-  }, [onGenerateSwipe, chatMetaStats.hasMoreNewer, cancelPendingAutoScroll, captureBranchSlideAnchor]);
+  }, [onGenerateSwipe, chatMetaStats.hasMoreNewer, cancelPendingAutoScroll, captureBranchSlideAnchor, captureSwipeReadingAnchor]);
 
   const handleSaveEditWithMotion = useCallback(async (index, text, asNewSwipe, reasoning, editorOptions = {}) => {
     const targetMessage = swipeMessagesRef.current.find((item) => item.index === index);
@@ -968,7 +977,7 @@ export function ChatViewport({
     );
 
     if (!programmaticScrollRef.current && !branchSlidingRef.current) {
-      if (distanceFromBottom <= AT_BOTTOM_THRESHOLD_PX) {
+      if (distanceFromBottom <= AT_BOTTOM_THRESHOLD_PX && !preserveImageReadingRef.current) {
         isPinnedToBottomRef.current = true;
         smoothJumpActiveRef.current = false;
       } else if (
@@ -1234,9 +1243,10 @@ export function ChatViewport({
       isFreshChat || returnedFromOverlay || userMessageAppended;
 
     if (forceSnapToBottom) {
+      preserveImageReadingRef.current = false;
       isPinnedToBottomRef.current = true;
       smoothJumpActiveRef.current = false;
-    } else if (generationJustStarted && autoScrollEnabled) {
+    } else if (generationJustStarted && autoScrollEnabled && !preserveImageReadingRef.current) {
       const distBeforeStart = Math.max(
         0,
         el.scrollHeight - el.scrollTop - el.clientHeight,
@@ -1404,6 +1414,7 @@ export function ChatViewport({
   ]);
 
   const scrollToLatest = useCallback(() => {
+    preserveImageReadingRef.current = false;
     isPinnedToBottomRef.current = true;
     smoothJumpActiveRef.current = true;
     if (wheelDetachStateRef.current) {
@@ -2221,6 +2232,8 @@ export function ChatViewport({
               isLast={isLast}
               renderContentSurface={renderMessageContentSurface}
               actionsDisabled={isGenerating || loadingChat}
+              editingDisabled={loadingChat || Boolean(normalizedMessage.isStreaming || normalizedMessage.imageGenerating)}
+              imagePromptDisabled={loadingChat}
               dimmed={!isLast}
               userName={personaName}
               userAvatarUrl={personaAvatarUrl}

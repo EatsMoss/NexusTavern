@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import {
   Badge,
   Button,
@@ -289,26 +290,10 @@ export function CharacterSheetHeader({
           />
 
           <div className="bb-cs-telemetry">
-            <Tooltip content="Total card tokens">
-              <span className="bb-cs-telemetry__item">
-                Total <strong>{tokenStats.total.toLocaleString()}</strong>
-              </span>
-            </Tooltip>
-            <span className="bb-cs-telemetry__dot">·</span>
-            <Tooltip
-              content={
-                isHighPermanent
-                  ? 'High permanent token count (>2,000 tok)'
-                  : 'Permanent prompt tokens'
-              }
-            >
-              <span
-                className={`bb-cs-telemetry__item ${isHighPermanent ? 'is-warning' : ''}`}
-              >
-                {isHighPermanent && <Icon name="warning" size={12} />}
-                Perm <strong>{tokenStats.permanent.toLocaleString()}</strong>
-              </span>
-            </Tooltip>
+            <TokenCountChip tokens={tokenStats.total} label="Total card tokens" />
+            <TokenCountChip tokens={tokenStats.permanent} icon={isHighPermanent ? 'warning' : 'pin'}
+              variant={isHighPermanent ? 'warning' : 'neutral'}
+              label={isHighPermanent ? 'High permanent token count (>2,000 tok)' : 'Permanent prompt tokens'} />
             <Badge variant="tonal" size="sm" mono>
               {specBadge}
             </Badge>

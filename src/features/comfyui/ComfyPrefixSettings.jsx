@@ -5,7 +5,7 @@ export function ComfyPrefixSettings({ workspace }) {
   const { config, ready, savePrefixes } = workspace;
   const prefixes = { positive: '', negative: '', ...config.prefixes };
   return (
-    <SettingsGroup title="Prompt Prefixes">
+    <SettingsGroup title="Prompt Prefixes" icon="paragraph">
       {['positive', 'negative'].map((role) => (
         <SettingsCard key={role} title={role === 'positive' ? 'Positive Prefix' : 'Negative Prefix'}
           description={role === 'positive' ? 'Style and details to prepend to generated prompts' : 'Exclusions to prepend to generated negative prompts'}>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { SectionHeading } from '../SectionHeading/SectionHeading.jsx';
 import './FolderCard.css';
 
 export function FolderCard({
@@ -36,9 +37,8 @@ export function FolderCard({
     >
       <header className="bb-m3-folder__header" onClick={handleHeaderClick}>
         <div className="bb-m3-folder__title-group">
-          {icon && <Icon name={icon} size={18} className="bb-m3-folder__icon" />}
           <div>
-            <h3 className="bb-m3-folder__title">{title}</h3>
+            <SectionHeading as="h3" title={title} icon={icon} />
             {subtitle && <div className="bb-m3-folder__subtitle">{subtitle}</div>}
           </div>
         </div>

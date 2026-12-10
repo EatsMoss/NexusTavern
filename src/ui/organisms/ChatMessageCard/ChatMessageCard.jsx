@@ -118,6 +118,8 @@ function ChatMessageCardInner({
   isLast = false,
   renderContentSurface = renderPlainContentSurface,
   actionsDisabled = false,
+  editingDisabled = actionsDisabled,
+  imagePromptDisabled = editingDisabled,
   swipeMotionEnabled = true,
   dimmed = false,
   userName = 'User',
@@ -160,6 +162,8 @@ function ChatMessageCardInner({
   const resolvedSubmitMode = submitShortcutMode || globalEnterMode || 'enter';
 
   const [isEditing, setIsEditing] = useState(false);
+  const [imagePromptOpen, setImagePromptOpen] = useState(false);
+  const imagePromptResizeRef = useRef('');
   const [isNewSwipeDraft, setIsNewSwipeDraft] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const savingEditRef = useRef(false);
@@ -443,7 +447,7 @@ function ChatMessageCardInner({
   }, [message?.text, message?.reasoning]);
 
   const handleToggleEdit = () => {
-    if (savingEditRef.current || actionsDisabled) return;
+    if (savingEditRef.current || editingDisabled || message?.isStreaming) return;
     if (isEditing) {
       handleCancelEdit();
     } else {
@@ -456,7 +460,8 @@ function ChatMessageCardInner({
 
   const handleCommitEdit = useCallback(
     async (asNewSwipe = false) => {
-      if (savingEditRef.current || actionsDisabled) return;
+      if (savingEditRef.current || editingDisabled || message?.isStreaming
+        || ((asNewSwipe || isNewSwipeDraft) && actionsDisabled)) return;
       savingEditRef.current = true;
       setSavingEdit(true);
       try {
@@ -473,7 +478,7 @@ function ChatMessageCardInner({
         setSavingEdit(false);
       }
     },
-    [onSaveEdit, message, draftText, draftReasoning, isNewSwipeDraft, actionsDisabled],
+    [onSaveEdit, message, draftText, draftReasoning, isNewSwipeDraft, actionsDisabled, editingDisabled],
   );
 
   const handleEditKeyDown = useCallback(
@@ -801,7 +806,10 @@ function ChatMessageCardInner({
       danger: true,
       onClick: () => onDelete(message.index),
     },
-  ].filter(Boolean);
+  ].filter(Boolean).map((item) => item.divider ? item : {
+    ...item,
+    disabled: item.id === 'edit' ? editingDisabled || isStreaming : controlsDisabled,
+  });
 
   const handleCardClick = (e) => {
     if (!multiSelectActive || isStreaming || !onToggleMultiSelect) return;
@@ -986,7 +994,7 @@ function ChatMessageCardInner({
   };
 
   const handleDoubleClickBody = (e) => {
-    if (isEditing || controlsDisabled || multiSelectActive || !onSaveEdit) return;
+    if (isEditing || editingDisabled || isStreaming || multiSelectActive || !onSaveEdit) return;
     if (
       typeof document === 'undefined' ||
       document.documentElement.getAttribute('data-click-to-edit') !== 'double-click'
@@ -1234,7 +1242,7 @@ function ChatMessageCardInner({
                   size="sm"
                   title={`${senderLabel} · Message #${msgNum}`}
                   subtitle={mobileSheetMetaSubtitle}
-                  disabled={controlsDisabled}
+                  disabled={editingDisabled || isStreaming}
                 />
               )}
             </div>
@@ -1290,7 +1298,7 @@ function ChatMessageCardInner({
                   size="sm"
                   emphasis="filled"
                   icon="check"
-                  disabled={savingEdit || actionsDisabled}
+                  disabled={savingEdit || editingDisabled || isStreaming || (isNewSwipeDraft && actionsDisabled)}
                   title={
                     resolvedSubmitMode === 'ctrl-enter'
                       ? 'Save changes (Ctrl+Enter)'
@@ -1403,7 +1411,7 @@ function ChatMessageCardInner({
                         depth >= recapCompressDepth
                       }
                       recapCompressDepth={recapCompressDepth}
-                      onSaveRecap={!isUser && onSaveEdit ? handleQuickSaveRecap : undefined}
+                      onSaveRecap={!isUser && onSaveEdit && !editingDisabled && !isStreaming ? handleQuickSaveRecap : undefined}
                     />
                   )}
 
@@ -1514,8 +1522,11 @@ function ChatMessageCardInner({
                     </div>
                   )}
                   </div>
-                  {message.image && <ImagePromptBox key={message.image.variantId} prompt={message.image.positivePrompt}
-                    disabled={controlsDisabled || Boolean(message.imageGenerating)}
+                  {message.image && <ImagePromptBox key={message.image.messageId} prompt={message.image.positivePrompt}
+                    variantId={message.image.variantId} generating={Boolean(message.imageGenerating)}
+                    open={imagePromptOpen} onOpenChange={setImagePromptOpen}
+                    resizeState={imagePromptResizeRef}
+                    disabled={imagePromptDisabled}
                     onSavePrompt={onSaveImagePrompt ? (prompt) => onSaveImagePrompt(message, prompt) : undefined} />}
                   {message.image && Boolean(message.text || isStreaming) && <MessageDecorator
                     text={message.text} macroContext={macroContext} userName={userName} charName={charName}
@@ -1523,10 +1534,13 @@ function ChatMessageCardInner({
                     streamPhase={message.streamPhase || null} streamStalled={Boolean(message.streamStalled)}
                     isRecapCompressed={typeof recapCompressDepth === 'number' && depth >= recapCompressDepth}
                     recapCompressDepth={recapCompressDepth}
-                    onSaveRecap={onSaveEdit ? handleQuickSaveRecap : undefined} />}
+                    onSaveRecap={onSaveEdit && !editingDisabled && !isStreaming ? handleQuickSaveRecap : undefined} />}
                   {isPlugin && message.attachments?.length > 0 && (
-                    <ImagePromptBox key={message.plugin.variantId || message.plugin.messageId}
-                      prompt={message.plugin.positivePrompt} disabled={controlsDisabled}
+                    <ImagePromptBox key={message.plugin.messageId}
+                      variantId={message.plugin.variantId} generating={Boolean(message.imageGenerating)}
+                      open={imagePromptOpen} onOpenChange={setImagePromptOpen}
+                      resizeState={imagePromptResizeRef}
+                      prompt={message.plugin.positivePrompt} disabled={imagePromptDisabled}
                       onSavePrompt={onSaveImagePrompt ? (prompt) => onSaveImagePrompt(message, prompt) : undefined} />
                   )}
                 </div>
@@ -1784,6 +1798,8 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.isLast === next.isLast &&
     prev.renderContentSurface === next.renderContentSurface &&
     prev.actionsDisabled === next.actionsDisabled &&
+    prev.editingDisabled === next.editingDisabled &&
+    prev.imagePromptDisabled === next.imagePromptDisabled &&
     prev.swipeMotionEnabled === next.swipeMotionEnabled &&
     prev.dimmed === next.dimmed &&
     prev.userName === next.userName &&

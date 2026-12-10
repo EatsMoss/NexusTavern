@@ -12,6 +12,7 @@ export function Badge({
   mono = false,
   muted = false,
   icon = null,
+  iconSize,
   title,
   tooltip,
   className = '',
@@ -43,7 +44,7 @@ export function Badge({
       {icon && (
         <span className="bb-m3-badge__icon" aria-hidden="true">
           {typeof icon === 'string' ? (
-            <Icon name={icon} size={size === 'md' ? 13 : size === 'xs' ? 10 : 11} />
+            <Icon name={icon} size={iconSize ?? (size === 'md' ? 13 : size === 'xs' ? 10 : 11)} />
           ) : (
             icon
           )}

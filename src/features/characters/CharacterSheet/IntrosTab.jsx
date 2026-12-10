@@ -3,6 +3,7 @@ import {
   Button,
   IntroCard,
   SettingsGroup,
+  TokenCountChip,
   SortableStack,
   estimateIntroTokens,
 } from '@ui/index.js';
@@ -305,7 +306,9 @@ export function IntrosTab({
     <div className="bb-cs-intros">
       <SettingsGroup
         title={`Character Greetings (${standardTexts.length})`}
-        description={`~${avgTokens.toLocaleString()} avg tok · #1 is default opening message`}
+        badge={<TokenCountChip tokens={avgTokens} prefix="~" label="Average greeting tokens" />}
+        icon="comments"
+        description="#1 is default opening message"
         surface="plain"
         actions={
           <>
@@ -399,6 +402,7 @@ export function IntrosTab({
       {groupTexts.length > 0 && (
         <SettingsGroup
           title={`Group-Only Greetings (${groupTexts.length})`}
+          icon="users"
           description="Spec v3 greetings triggered exclusively in group chats"
           surface="plain"
           actions={

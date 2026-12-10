@@ -159,6 +159,7 @@ export function RemoteAccessModal({
         <div className="bb-remote-modal">
           <SettingsGroup
             title="Connection Transport & QR Pairing"
+          icon="wifi"
             actions={
               <ToggleGroup
                 size="sm"
@@ -216,6 +217,7 @@ export function RemoteAccessModal({
 
           <SettingsGroup
             title="Connection & Security Settings"
+          icon="key"
             actions={
               <Badge variant="neutral" size="sm" mono>
                 Zero-Trust Vault

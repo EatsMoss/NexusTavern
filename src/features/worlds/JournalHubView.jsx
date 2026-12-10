@@ -8,6 +8,7 @@ import {
   LorebookRow,
   ModuleNavCard,
   SearchInput,
+  SectionHeading,
   PanelScreenHeader,
   KebabMenu,
 } from '@ui/index.js';
@@ -597,7 +598,7 @@ const startLibraryDrag = useCallback(
 
       <div className="bb-journal-hub__library">
         <div className="bb-journal-hub__lib-head">
-          <span className="bb-journal-hub__lib-title">All Lorebooks{isMobile ? ` (${worlds.length})` : ''}</span>
+          <SectionHeading icon="bookAtlas" title={`All Lorebooks${isMobile ? ` (${worlds.length})` : ''}`} />
           <div className="bb-journal-hub__lib-tools">
             <Button
               variant="b2"

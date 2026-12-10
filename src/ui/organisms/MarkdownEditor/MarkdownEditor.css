@@ -38,6 +38,7 @@
 
 .bb-md-editor-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -51,10 +52,24 @@
 }
 
 .bb-md-editor-counter {
-  font-family: var(--bb-font-mono);
-  font-size: calc(12px * var(--bb-font-scale, 1));
-  font-weight: 600;
-  color: var(--bb-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.bb-md-editor-head__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bb-md-editor-head__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .bb-md-editor-shell {

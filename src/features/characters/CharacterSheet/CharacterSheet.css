@@ -234,29 +234,6 @@
   line-height: 1.25;
 }
 
-.bb-cs-telemetry__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  white-space: nowrap;
-}
-
-.bb-cs-telemetry__item strong {
-  font-family: var(--bb-font-mono);
-  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.bb-cs-telemetry__item.is-warning,
-.bb-cs-telemetry__item.is-warning strong {
-  color: var(--md-sys-color-warning);
-}
-
-.bb-cs-telemetry__dot {
-  opacity: 0.5;
-}
-
 .bb-cs-toolbar {
   display: flex;
   align-items: center;
@@ -373,10 +350,6 @@
   color: var(--bb-ink-accent, var(--md-sys-color-primary));
   opacity: 0.92;
   flex-shrink: 0;
-}
-
-.bb-cs-gallery__head-title {
-  white-space: nowrap;
 }
 
 .bb-cs-gallery__chevron {

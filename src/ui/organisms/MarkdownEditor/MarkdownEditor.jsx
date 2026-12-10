@@ -1,6 +1,8 @@
 import React, { useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { SectionHeading } from '@ui/molecules/SectionHeading/SectionHeading.jsx';
+import { TokenCountChip, CharacterCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { EmojiPicker } from '@ui/molecules/EmojiPicker/EmojiPicker.jsx';
@@ -114,6 +116,7 @@ function ToolBtn({ tip, isMobile, children, ...btnProps }) {
 
 export function MarkdownEditor({
   label,
+  labelIcon = '',
   headerActions = null,
   value = '',
   onChange,
@@ -618,13 +621,16 @@ export function MarkdownEditor({
     >
       {(label || headerActions) && (
         <div className="bb-md-editor-head">
-          <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-            {label && <span className="bb-md-editor-label">{label}</span>}
+          <div className="bb-md-editor-head__meta">
+            {label && (labelIcon
+              ? <SectionHeading title={label} icon={labelIcon} />
+              : <span className="bb-md-editor-label">{label}</span>)}
             <span className="bb-md-editor-counter">
-              {strValue.length.toLocaleString()} chars • ~{approxTokens.toLocaleString()} tok
+              <CharacterCountChip count={strValue.length} />
+              <TokenCountChip tokens={approxTokens} prefix="~" />
             </span>
           </div>
-          {headerActions && <div style={{ display: 'inline-flex', gap: 5 }}>{headerActions}</div>}
+          {headerActions && <div className="bb-md-editor-head__actions">{headerActions}</div>}
         </div>
       )}
 

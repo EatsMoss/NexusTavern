@@ -8,7 +8,7 @@ import {
   M3_SPACING_STEPS,
   applyM3ThemeTokens,
 } from './themeTokens.js';
-import { SegmentedGroup, Button, Tooltip, SplashScreen, FileImportField, TypedValueField, SettingsGroup, SettingsCard, PromptReviewModal, ImageGenerationFrame, ChatMessageCard, ToastStack, useToastQueue } from '@ui/index.js';
+import { SegmentedGroup, Button, Tooltip, SplashScreen, FileImportField, TypedValueField, SettingsGroup, SettingsCard, SectionHeading, FolderCard, MarkdownEditor, PromptReviewModal, ImageGenerationFrame, ChatMessageCard, ToastStack, useToastQueue } from '@ui/index.js';
 import { PearlescentShader } from '@ui/atoms/PearlescentShader/PearlescentShader.jsx';
 import { AmbientStageLights } from '@ui/atoms/AmbientStageLights/AmbientStageLights.jsx';
 import { AtomsMoleculesShowcase } from './AtomsMoleculesShowcase.jsx';
@@ -343,6 +343,15 @@ export function TokenSandbox() {
               </div>
             </header>
             <AtomsMoleculesShowcase />
+            <SettingsGroup title="Section Headings" icon="font" surface="plain">
+              <SectionHeading title="Starred" icon="star" />
+              <SectionHeading title="All Lorebooks" icon="bookAtlas" />
+              <SettingsGroup title="Scope & Samplers" icon="sliders" />
+              <MarkdownEditor label="Character Description" labelIcon="addressCard" value={imagePrompt} onChange={setImagePrompt} />
+              <FolderCard title="Nested Section" icon="folder" collapsible={false} variant="flat">
+                <SectionHeading title="A long section title stays aligned in narrow panels without shrinking its icon" icon="bookOpen" />
+              </FolderCard>
+            </SettingsGroup>
             <TypedValueField
               id="sandbox-typed-value"
               label="Typed numeric value"

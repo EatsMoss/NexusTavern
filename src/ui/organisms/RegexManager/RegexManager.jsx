@@ -650,7 +650,7 @@ export function RegexManager({
         }}
       />
 
-      <SettingsGroup title="Regex Rules" surface="plain" className="bb-rx-rules"
+      <SettingsGroup title="Regex Rules" icon="regex" surface="plain" className="bb-rx-rules"
         actions={<>
           <IconToggleButton variant="ghost" size="sm" icon="folderPlus" active={false}
             label="New folder" tooltip="New folder"

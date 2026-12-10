@@ -43,6 +43,7 @@ import {
   buildSillyTavernAttachmentExtra,
 } from './chatAttachmentsAndBackups.js';
 import { syncChatCheckpointsHeader } from './chatMessageTimeline.js';
+import { withChatMutation } from './chatMutationQueue.js';
 
 export async function getOrSelectMessageSwipe(
   avatarOrFolder,
@@ -127,6 +128,11 @@ export async function getOrSelectMessageSwipe(
 }
 
 export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, isGroup = false) {
+  const resolved = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatMutation(resolved.filePath, () => appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGroup));
+}
+
+async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGroup) {
   const { chatFolder, filePath, card } = resolveChatFilePath(
     avatarOrFolder,
     fileName,
@@ -312,6 +318,15 @@ export async function patchChatMessage(
   patch = {},
   isGroup = false,
   { continuationStore = chatSwipeContinuationStore } = {},
+) {
+  const resolved = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatMutation(resolved.filePath, () => patchChatMessageUnlocked(
+    avatarOrFolder, fileName, messageIndex, patch, isGroup, { continuationStore },
+  ));
+}
+
+async function patchChatMessageUnlocked(
+  avatarOrFolder, fileName, messageIndex, patch, isGroup, { continuationStore },
 ) {
   const { chatFolder, filePath, card } = resolveChatFilePath(
     avatarOrFolder,

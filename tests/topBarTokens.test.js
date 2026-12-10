@@ -21,14 +21,15 @@ it('preserves Prompt Manager totals including history, extensions and enabled pr
   assert.equal(computeTotalPromptTokens(tree, context, { prompt: { enabled: true }, isModelFilteredOut: true, tokens: 100 }), computeTotalEnabledTreeTokens(tree, context));
 });
 
-it('places rename before the muted tonal token chip using Prompt Manager surface tokens', () => {
+it('places rename before the shared icon token chip using the Chats badge geometry', () => {
   const topbar = read('src/ui/organisms/TopBar/TopBar.jsx');
   assert.ok(topbar.indexOf('className="bb-top-rename-btn"') < topbar.indexOf('<TokenCountChip tokens={promptTokens}'));
   assert.match(topbar, /<TokenCountChip tokens=\{promptTokens\} variant="tonal"/);
-  const css = read('src/ui/molecules/TokenCountChip/TokenCountChip.css');
+  const css = read('src/ui/atoms/Badge/Badge.css');
+  assert.match(read('src/ui/molecules/TokenCountChip/TokenCountChip.jsx'), /<Badge size="sm" mono icon=\{icon\}/);
   assert.match(css, /height: 22px;/);
-  assert.match(css, /background: var\(--bb-sheet-well-bg, var\(--bb-page-input-bg\)\)/);
-  assert.match(css, /color: var\(--bb-ink-muted\)/);
+  assert.match(css, /background: var\(--bb-btn-flat-bg, var\(--bb-sheet-well-bg\)\)/);
+  assert.match(css, /color: var\(--md-sys-color-on-surface-variant, var\(--bb-ink-muted\)\)/);
   assert.match(css, /border-radius: var\(--md-sys-shape-corner-full/);
 });
 

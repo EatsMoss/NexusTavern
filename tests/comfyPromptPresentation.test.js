@@ -30,7 +30,7 @@ test('image cards expose only the final positive prompt of the selected variant 
   } finally { invalidateChatFileCache(filePath); await fs.rm(directory, { recursive: true, force: true }); }
 });
 
-test('image prompt reuses the recap editor with collapsed defaults and image-specific labels', async () => {
+test('image prompt reuses the collapsed recap shell with immediate editing and autosave', async () => {
   const read = (relative) => fs.readFile(new URL(`../${relative}`, import.meta.url), 'utf8');
   const [prompt, recap, kit, sandbox, card, composer, toggles] = await Promise.all([
     read('src/ui/molecules/ImagePromptBox/ImagePromptBox.jsx'), read('src/ui/molecules/MessageRecapBox/MessageRecapBox.jsx'),
@@ -38,12 +38,13 @@ test('image prompt reuses the recap editor with collapsed defaults and image-spe
     read('src/features/chat/ChatComposer.jsx'), read('src/ui/molecules/IconToggleGroup/IconToggleGroup.css'),
   ]);
   assert.match(prompt, /<MessageRecapBox/);
-  assert.match(prompt, /recapText=\{prompt\}/);
+  assert.match(prompt, /recapText=\{draft\}/);
   assert.match(prompt, /label="Image Prompt"/);
   assert.doesNotMatch(prompt, /defaultOpen|isCompressed|dangerouslySetInnerHTML/);
-  assert.match(prompt, /onSaveRecap=\{disabled \? undefined : onSavePrompt\}/);
-  assert.match(prompt, /editLabel="Edit Image Prompt"/);
-  assert.match(prompt, /saveLabel="Save Prompt"/);
+  assert.match(prompt, /<Textarea/);
+  assert.match(prompt, /createComfyAutosave/);
+  assert.match(prompt, /onBlur=\{handleBlur\}/);
+  assert.doesNotMatch(prompt, /onSaveRecap=|editLabel=|saveLabel=/);
   assert.match(recap, /defaultOpen = false/);
   assert.match(recap, /label = 'Scene Recap'/);
   assert.match(recap, /icon = 'scissors'/);
@@ -54,7 +55,8 @@ test('image prompt reuses the recap editor with collapsed defaults and image-spe
   assert.match(sandbox, /onSaveImagePrompt=/);
   assert.ok(card.indexOf('<ImagePromptBox') > card.indexOf('message.attachments.map'));
   assert.ok(card.indexOf('<ImagePromptBox') < card.indexOf('{showSwipeBar &&'));
-  assert.match(card, /key=\{message.plugin.variantId \|\| message.plugin.messageId\}/);
+  assert.match(card, /<ImagePromptBox key=\{message.plugin.messageId\}/);
+  assert.match(card, /variantId=\{message.plugin.variantId\}/);
   assert.match(card, /prompt=\{message.plugin.positivePrompt\}/);
   assert.match(card, /icon="seedRotation" variant="ghost" size="md"/);
   assert.doesNotMatch(card, /label="Regenerate Prompt on Swipe"/);

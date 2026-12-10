@@ -13,6 +13,7 @@ import {
   Icon,
   RuleBindingIndicators,
   TokenCountChip,
+  CharacterCountChip,
   Button,
   SegmentedGroup,
   Input,
@@ -1507,6 +1508,8 @@ export function AtomsMoleculesShowcase() {
           <PrivacyModeButton value={demoPrivacyMode} onChange={setDemoPrivacyMode} />
           <TokenCountChip tokens={12480} />
           <TokenCountChip tokens={12480} variant="tonal" />
+          <CharacterCountChip count={0} />
+          <CharacterCountChip count={48000} />
           <span data-privacy-mode={demoPrivacyMode} data-privacy-snippets="all">
             <span data-snippet-kind="message" style={{ display: 'inline-block', borderRadius: 8, overflow: 'hidden', padding: '8px 12px' }}>
               Matte privacy preview

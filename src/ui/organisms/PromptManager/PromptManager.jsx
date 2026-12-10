@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { USER_MESSAGE_PROMPT_ID, buildUserMessagePrompt, readUserMessageTemplate, writeUserMessageTemplate } from '@core/presets/userMessageTemplate.js';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Divider } from '../../atoms/Divider/Divider.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
@@ -709,9 +710,7 @@ export function PromptManager({
             <span className="bb-pm-col-empty" aria-hidden="true" />
             <span className="bb-pm-col-empty" aria-hidden="true" />
             <Tooltip content={`${entry.tokens || 0} estimated tokens injected by ${entry.extensionName}`}>
-              <span className="bb-pm-tokens">
-                {formatCompactTokens(entry.tokens)}
-              </span>
+              <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} className="bb-pm-tokens">{formatCompactTokens(entry.tokens)}</Badge>
             </Tooltip>
             <span className="bb-pm-col-empty" aria-hidden="true" />
           </div>
@@ -858,9 +857,7 @@ export function PromptManager({
               <Tooltip
                 content={`Saved ~${chatHistorySavedTokens.toLocaleString('en-US')} tokens (-${chatHistorySavedPct}%) via Message Recap / Regex (${(node.tokens || 0).toLocaleString('en-US')} active vs ${chatHistoryRawTokens.toLocaleString('en-US')} raw)`}
               >
-                <span className="bb-pm-badge is-saved">
-                  -{formatCompactTokens(chatHistorySavedTokens)} tok
-                </span>
+                <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} variant="saved">-{formatCompactTokens(chatHistorySavedTokens)}</Badge>
               </Tooltip>
             )}
             {!isChatHistory && renderRoleIndicator(p.marker, p.role)}
@@ -883,9 +880,7 @@ export function PromptManager({
               <Tooltip
                 content={`Raw uncompressed chat tokens without regex/recap: ${chatHistoryRawTokens.toLocaleString('en-US')}`}
               >
-                <span className="bb-pm-tokens-raw">
-                  {formatCompactTokens(chatHistoryRawTokens)}
-                </span>
+                <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} className="bb-pm-tokens-raw">{formatCompactTokens(chatHistoryRawTokens)}</Badge>
               </Tooltip>
             ) : (
               <>
@@ -926,13 +921,13 @@ export function PromptManager({
                   : `${node.tokens || 0} estimated tokens`
               }
             >
-              <span
+              <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} variant={isChatHistory && chatHistorySavedTokens > 0 ? 'saved' : 'neutral'}
                 className={`bb-pm-tokens ${
                   isChatHistory && chatHistorySavedTokens > 0 ? 'is-compressed' : ''
                 }`.trim()}
               >
                 {formatCompactTokens(node.tokens)}
-              </span>
+              </Badge>
             </Tooltip>
 
             {!isChatHistory ? (
@@ -1185,9 +1180,7 @@ export function PromptManager({
                 </button>
               </Tooltip>
               <Tooltip content={`${node.tokens || 0} active group tokens`}>
-                <span className="bb-pm-tokens">
-                  {formatCompactTokens(node.tokens)}
-                </span>
+                <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} className="bb-pm-tokens">{formatCompactTokens(node.tokens)}</Badge>
               </Tooltip>
               <span className="bb-pm-switch-cell">
                 <Switch
@@ -1300,7 +1293,7 @@ export function PromptManager({
               onToggle={handleToggleOrderLocked}
             />
 
-            <TokenCountChip tokens={totalEnabledTokens} />
+            <TokenCountChip tokens={totalEnabledTokens} label="Total enabled tokens (estimated)" />
             <span className="bb-pm-switch-cell">
               <Switch
                 bare
@@ -1450,9 +1443,7 @@ export function PromptManager({
                 <span className="bb-pm-col-empty" aria-hidden="true" />
                 <span className="bb-pm-col-empty" aria-hidden="true" />
                 <Tooltip content={`${prefillEntry.tokens || 0} estimated prefill tokens`}>
-                  <span className="bb-pm-tokens">
-                    {formatCompactTokens(prefillEntry.tokens)}
-                  </span>
+                  <Badge size="sm" mono icon="tokenStack" iconSize={11 * 1.15} className="bb-pm-tokens">{formatCompactTokens(prefillEntry.tokens)}</Badge>
                 </Tooltip>
                 <span className="bb-pm-switch-cell">
                   <Switch

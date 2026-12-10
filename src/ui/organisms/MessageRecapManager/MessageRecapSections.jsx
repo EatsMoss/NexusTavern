@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../../molecules/TokenCountChip/TokenCountChip.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { MacroTextarea } from '../../molecules/MacroAutocomplete/MacroTextField.jsx';
 import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
@@ -37,7 +37,7 @@ export function RecapCompressionCard({ resolved, onPatchConfig }) {
   const isRegexCustom = resolved.stripFindRegex !== DEFAULT_STRIP_FIND_REGEX;
 
   return (
-    <SettingsGroup title="History Compression">
+      <SettingsGroup title="History Compression" icon="comments">
       <SettingsCard
         title="Strip Full Story Blocks"
         description="Prompt-only AI output compression — chat messages stay untouched on screen"
@@ -128,9 +128,7 @@ export function RecapPromptCard({
       }
       defaultOpen={isOpening}
       badge={
-        <Badge variant="neutral" size="sm" mono>
-          ~{tokens} tok
-        </Badge>
+        <TokenCountChip tokens={tokens} prefix="~" label="Estimated recap prompt tokens" />
       }
       actions={
         isCustom ? (

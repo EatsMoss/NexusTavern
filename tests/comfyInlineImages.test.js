@@ -77,8 +77,8 @@ test('inline UI connects the shared frame and image controls without prompt rege
   assert.doesNotMatch(card, /Regenerate Prompt on Swipe/);
   assert.match(kit, /export \{ ImageVariantControls \}/);
   assert.match(sandbox, /image: \{ messageId: 'plugin-example'/);
-  assert.match(viewport, /if \(message.imageSwipe\) return onSwipeMessage/);
-  assert.match(viewport, /if \(message.imageSwipe\) return onGenerateSwipe/);
+  assert.match(viewport, /if \(message.imageSwipe \|\| message.plugin\?\.id === 'comfyui'\) \{\s+preserveImageReadingRef.current = true;\s+captureSwipeReadingAnchor\(message.index\);\s+return onSwipeMessage/);
+  assert.match(viewport, /if \(message.imageSwipe \|\| message.plugin\?\.id === 'comfyui'\) \{\s+preserveImageReadingRef.current = true;\s+captureSwipeReadingAnchor\(message.index\);\s+return onGenerateSwipe/);
   assert.match(streamer, /generatedText = '';\s*modelGeneratedText = '';\s*bufferedStreamDelta = '';/);
 });
 

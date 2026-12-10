@@ -48,26 +48,6 @@
   overflow: hidden;
 }
 
-.bb-char-gallery__section-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  font-family: var(--bb-font-heading);
-  font-size: var(--bb-t3-size);
-  font-weight: 700;
-  color: var(--bb-ink-heading);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.bb-char-gallery__section-title-icon {
-  color: var(--md-sys-color-primary);
-  align-self: center;
-  flex-shrink: 0;
-}
-
 .bb-char-gallery__section-subtitle {
   font-family: var(--bb-font-body);
   font-size: calc(11.5px * var(--bb-font-scale, 1));

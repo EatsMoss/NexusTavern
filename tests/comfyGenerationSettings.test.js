@@ -23,7 +23,7 @@ test('image settings gear precedes ratio and reuses the plugin generation fields
   assert.match(control, /appearance="picker"/);
   assert.match(kit, /export \{ ImageGenerationSettingsControl \}/);
   assert.match(sandbox, /renderImageGenerationSettings=\{\(\) => <SettingsGroup surface="plain"/);
-  assert.match(fields, /title=\{generationOnly \? undefined : 'Generation Settings'\} surface=\{generationOnly \? 'plain' : 'container'\}/);
+  assert.match(fields, /title=\{generationOnly \? undefined : 'Generation Settings'\} icon="sliders" surface=\{generationOnly \? 'plain' : 'container'\}/);
 });
 
 test('generation fields share immediate workflow state and synchronize controls without duplicate IDs', async () => {

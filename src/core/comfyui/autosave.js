@@ -29,6 +29,10 @@ export function createComfyAutosave(write, onStatus, delay = 0) {
         timer = setTimeout(() => { timer = null; void drain(); }, delay);
       } else void drain();
     },
+    flush() {
+      if (timer !== null) { clearTimeout(timer); timer = null; }
+      return drain();
+    },
     stop() { stopped = true; pending = null; if (timer !== null) clearTimeout(timer); },
   };
 }

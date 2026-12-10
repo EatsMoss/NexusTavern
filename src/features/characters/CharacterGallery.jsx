@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import {
   Button,
   Badge,
-  Icon,
+  SectionHeading,
   SortDisplayToolbar,
   CharacterCardTile,
   CharacterCardRow,
@@ -297,15 +297,9 @@ export function CharacterGallery({
         <div className="bb-char-gallery__section-header">
           <div className="bb-char-gallery__section-meta">
             {isSplitMode ? (
-              <span className="bb-char-gallery__section-title">
-                <Icon
-                  name={sectionIcon}
-                  size={13}
-                  className="bb-char-gallery__section-title-icon"
-                />
-                <span>{sectionLabel}</span>
+              <SectionHeading title={sectionLabel} icon={sectionIcon}>
                 <Badge size="sm" mono>{countReadout}</Badge>
-              </span>
+              </SectionHeading>
             ) : (
               <span
                 className={[

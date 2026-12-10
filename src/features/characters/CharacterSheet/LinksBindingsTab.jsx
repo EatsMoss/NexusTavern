@@ -217,6 +217,7 @@ export function LinksBindingsTab({
     <div className="bb-cs-links-tab">
       <SettingsGroup
         title="Character Tags"
+        icon="tags"
         actions={
           unimportedEmbeddedTags.length > 0 ? (
             <Button
@@ -306,7 +307,7 @@ export function LinksBindingsTab({
         </SettingsCard>
       </SettingsGroup>
 
-      <SettingsGroup title="Persona & Preset Bindings">
+      <SettingsGroup title="Persona & Preset Bindings" icon="link">
         <SettingsCard
           icon="user"
           title="Connected Personas"
@@ -470,7 +471,7 @@ export function LinksBindingsTab({
         </SettingsCard>
       </SettingsGroup>
 
-      <SettingsGroup title="Lorebooks & World Info">
+      <SettingsGroup title="Lorebooks & World Info" icon="bookAtlas">
         <SettingsCard
           icon="bookAtlas"
           title="Embedded Character Book"
@@ -590,7 +591,7 @@ export function LinksBindingsTab({
         </SettingsCard>
       </SettingsGroup>
 
-      <SettingsGroup title="Theme, Source & Media">
+      <SettingsGroup title="Theme, Source & Media" icon="palette">
         <SettingsCard
           icon="palette"
           title="Character Theme Preset"

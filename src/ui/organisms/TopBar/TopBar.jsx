@@ -191,7 +191,7 @@ export function TopBar({
                   onClick={onRenameChat}
                 />
               )}
-              {promptTokens !== null && <TokenCountChip tokens={promptTokens} variant="tonal" />}
+              {promptTokens !== null && <TokenCountChip tokens={promptTokens} variant="tonal" label="Total enabled prompt tokens (estimated)" />}
             </div>
           )}
         </div>

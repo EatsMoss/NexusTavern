@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../TokenCountChip/TokenCountChip.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Textarea } from '../../atoms/Input/Input.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
@@ -19,6 +20,8 @@ export function MessageRecapBox({
   isCompressed = false,
   compressedTooltip = 'Full <story> block is stripped at this depth — only this recap is sent in prompt context.',
   defaultOpen = false,
+  open,
+  onOpenChange,
   tokenContext = null,
   onSaveRecap,
   editLabel = 'Quick-edit scene recap',
@@ -27,9 +30,15 @@ export function MessageRecapBox({
   label = 'Scene Recap',
   icon = 'scissors',
   helpTooltip,
+  children,
   className = '',
 }) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const isOpen = open ?? internalOpen;
+  const setIsOpen = (nextOpen) => {
+    if (open === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const [isEditing, setIsEditing] = useState(false);
   const [draftRecap, setDraftRecap] = useState(recapText);
   const [saving, setSaving] = useState(false);
@@ -109,7 +118,7 @@ export function MessageRecapBox({
     if (isEditing) {
       handleCancelEdit();
     }
-    setIsOpen((prev) => !prev);
+    setIsOpen(!isOpen);
   };
 
   return (
@@ -143,9 +152,7 @@ export function MessageRecapBox({
             {isStreaming ? 'Writing recap…' : label}
           </span>
           {recapTokens > 0 && (
-            <Badge size="xs" mono className="bb-recap-box__chip">
-              ~{recapTokens} tok
-            </Badge>
+            <TokenCountChip tokens={recapTokens} prefix="~" label="Estimated recap tokens" />
           )}
           {isCompressed && !isStreaming && (
             <Badge
@@ -191,7 +198,7 @@ export function MessageRecapBox({
       </div>
 
       {effectiveOpen &&
-        (isEditing ? (
+        (children != null ? children : isEditing ? (
           <div className="bb-recap-box__editor">
             <Textarea
               rows={4}

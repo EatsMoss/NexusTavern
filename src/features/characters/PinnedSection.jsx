@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
-import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { SectionHeading } from '@ui/molecules/SectionHeading/SectionHeading.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { CharacterCardTile } from '@ui/molecules/CharacterCardTile/CharacterCardTile.jsx';
 import { FolderTile } from '@ui/molecules/FolderTile/FolderTile.jsx';
@@ -204,15 +204,13 @@ export function PinnedSection({
     >
       {showHeader && (
         <div className="bb-char-section-header" ref={resolvedHeaderRef}>
-          <span className="bb-char-section-title">
-            <Icon name="star" size={13} className="bb-char-section-title__icon" />
-            <span>Starred</span>
+          <SectionHeading title="Starred" icon="star">
             <Badge size="sm" mono>
               {displayedEntries.length !== entries.length
                 ? `${displayedEntries.length} / ${entries.length}`
                 : `${entries.length}`}
             </Badge>
-          </span>
+          </SectionHeading>
           {headerActions && (
             <div className="bb-char-section-header__actions">{headerActions}</div>
           )}

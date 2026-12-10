@@ -241,6 +241,7 @@ export function CharacterSheet({
             <div className="bb-cs-fill-tab">
               <MarkdownEditor
                 label="Creator's Notes"
+                labelIcon="paragraph"
                 headerActions={
                   <Badge variant="neutral" size="sm">
                     Not sent to AI prompt

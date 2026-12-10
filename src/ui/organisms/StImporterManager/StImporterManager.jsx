@@ -286,6 +286,7 @@ export function StImporterManager({
           <>
             <SettingsGroup
               title="SillyTavern Root Directory"
+        icon="folder"
               padded
               actions={
                 scanSummary?.activeProfile && profiles.length <= 1 ? (
@@ -379,6 +380,7 @@ export function StImporterManager({
 
               <SettingsGroup
                 title={`Categories (${selectedCount}/${ST_IMPORT_CATEGORIES.length})`}
+        icon="database"
                 actions={
                   <Button
                     variant="b2"
@@ -445,7 +447,7 @@ export function StImporterManager({
                 })}
               </SettingsGroup>
 
-              <SettingsGroup title="Conflict Policy">
+      <SettingsGroup title="Conflict Policy" icon="sliders">
                 <SettingsCard
                   title="Duplicate Handling"
                   description={
