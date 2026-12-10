@@ -3,6 +3,7 @@
    ========================================================================== */
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useViewport } from '@core/hooks/useViewport.js';
 
 const WORKSPACE_OUTSIDE_EXEMPT_SELECTOR = [
   '.bb-modal-overlay',
@@ -127,6 +128,7 @@ export function useWorkspaceSheetDismiss({
   workspaceGuardBridgeRef,
   scrollToChatBottom,
 }) {
+  const { isMobile } = useViewport();
   const [sheetDirtyMeta, setSheetDirtyMeta] = useState({
     createCharacter: {
       isDirty: false,
@@ -377,12 +379,12 @@ export function useWorkspaceSheetDismiss({
   const performCloseActiveWorkspaceSheet = useCallback(() => {
     if (createCharacterModalOpen) {
       setCreateCharacterModalOpen(false);
-      scrollToChatBottom();
+      if (isMobile) scrollToChatBottom();
       return;
     }
     if (personaModalOpen) {
       setPersonaModalOpen(false);
-      scrollToChatBottom();
+      if (isMobile) scrollToChatBottom();
       return;
     }
     if (resolvedEditingPrompt) {
@@ -408,6 +410,7 @@ export function useWorkspaceSheetDismiss({
     }
   }, [
     createCharacterModalOpen,
+    isMobile,
     setCreateCharacterModalOpen,
     personaModalOpen,
     setPersonaModalOpen,

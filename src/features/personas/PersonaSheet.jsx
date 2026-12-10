@@ -675,7 +675,8 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
         </div>
       )}
 
-      <div className="bb-persona-sheet__meta-card">
+      <div className="bb-persona-sheet__editor-layout">
+      <div className="bb-persona-sheet__portrait-panel">
         <Tooltip content="Upload portrait (click or drop an image)">
           <button
             type="button"
@@ -710,7 +711,8 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
             </span>
           </button>
         </Tooltip>
-
+      </div>
+      <div className="bb-persona-sheet__text-panel">
         <div className="bb-persona-sheet__top-fields">
           <Input
             size="sm"
@@ -719,15 +721,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
             placeholder="e.g. Aki"
             onChange={(e) => setNameDraft(e.target.value)}
           />
-          <Input
-            size="sm"
-            label="Subtitle / Tag (optional)"
-            value={titleDraft}
-            placeholder="e.g. Goblin, Mouse, Human"
-            onChange={(e) => setTitleDraft(e.target.value)}
-          />
         </div>
-      </div>
 
       <BookmarkRibbons
         variant="secondary"
@@ -948,6 +942,15 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
           </div>
         )}
       </ViewTransitionStage>
+        <Input
+          size="sm"
+          label="Subtitle / Tag (optional)"
+          value={titleDraft}
+          placeholder="e.g. Goblin, Mouse, Human"
+          onChange={(e) => setTitleDraft(e.target.value)}
+        />
+      </div>
+      </div>
       {feedback && (
         <div className={`bb-persona-sheet__banner ${feedback.type === 'error' ? 'is-error' : ''}`}>
           {feedback.text}

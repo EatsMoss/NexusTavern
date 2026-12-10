@@ -22,6 +22,7 @@ export function TomeResizeCurtain({
   onToggleLinked,
   placement = 'edge',
   orientation = 'vertical',
+  symmetric = false,
   label,
   onReset,
   onResizeStart,
@@ -147,7 +148,7 @@ export function TomeResizeCurtain({
 
       const { minWidth: minW, maxWidth: maxW, onChangeWidth: applyWidth } =
         latestPropsRef.current;
-      const nextW = resolveResizeSize({ startSize: startW, startX, startY, clientX: ev.clientX, clientY: ev.clientY, orientation, side, minSize: minW, maxSize: maxW });
+      const nextW = resolveResizeSize({ startSize: startW, startX, startY, clientX: ev.clientX, clientY: ev.clientY, orientation, side, symmetric, minSize: minW, maxSize: maxW });
       if (applyWidth) applyWidth(nextW);
       setTooltip({ x: ev.clientX, y: ev.clientY, widthPx: nextW });
     };

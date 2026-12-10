@@ -1,3 +1,11 @@
+.bb-create-char-modal-surface {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+}
+
 .bb-create-char-sheet {
   position: relative;
   display: flex;
@@ -65,15 +73,41 @@
   flex-shrink: 0;
 }
 
-.bb-create-char-sheet__meta-card {
+.bb-create-char-sheet__create-layout,
+.bb-create-char-sheet__text-panel {
   display: flex;
-  align-items: stretch;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--bb-space-3);
+}
+
+.bb-create-char-sheet__portrait-panel {
+  align-self: start;
   flex: 0 0 auto;
+}
+
+.bb-create-char-sheet__tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bb-space-2);
+  flex: 0 0 auto;
+}
+
+@media (min-width: 768px) {
+  .bb-create-char-sheet__create-layout {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: var(--bb-space-4);
+  }
+
+  .bb-create-char-sheet__create-layout .bb-create-char-sheet__portrait-box {
+    width: 120px;
+    height: 180px;
+    flex: 0 0 auto;
+    margin-inline: auto;
+  }
 }
 
 .bb-create-char-sheet__portrait-box {
@@ -139,32 +173,6 @@
   cursor: pointer;
 }
 
-.bb-create-char-sheet__top-fields {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.bb-create-char-sheet__name-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.bb-create-char-sheet__name-field {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.bb-create-char-sheet__spec-toggle {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex-shrink: 0;
-}
 .bb-create-char-sheet__tag-suggestions {
   display: flex;
   flex-wrap: wrap;
@@ -360,15 +368,32 @@
   flex-shrink: 0;
 }
 
+/* Editor dialogs use edge-to-edge tonal chrome with padded content regions. */
+.bb-create-char-modal-surface .bb-create-char-sheet {
+  gap: 0;
+}
+
+.bb-create-char-modal-surface .bb-create-char-sheet__header {
+  padding: var(--bb-space-4);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--bb-sheet-header-bg);
+}
+
+.bb-create-char-modal-surface .bb-create-char-sheet__create-layout,
+.bb-create-char-modal-surface .bb-create-char-sheet__import-stage {
+  padding: var(--bb-space-4);
+  box-sizing: border-box;
+}
+
+.bb-create-char-modal-surface .bb-create-char-sheet__footer {
+  padding: var(--bb-space-3) var(--bb-space-4);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--bb-sheet-header-bg);
+}
+
 @media (max-width: 580px) {
   .bb-create-char-sheet__header {
     gap: 8px;
-  }
-
-  .bb-create-char-sheet__meta-card {
-    gap: 10px;
-    padding: 8px 10px;
-    align-items: flex-start;
   }
 
   .bb-create-char-sheet__portrait-box {
@@ -377,9 +402,4 @@
     flex: 0 0 64px;
   }
 
-  .bb-create-char-sheet__name-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-  }
 }

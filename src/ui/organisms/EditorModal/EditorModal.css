@@ -5,12 +5,32 @@
   height: 85dvh;
   max-height: calc(var(--bb-visual-viewport-height, 100dvh) - 2 * var(--bb-space-4));
   border-radius: var(--md-sys-shape-corner-md, 16px);
-  background: var(--bb-sheet-bg);
+  background: var(--bb-editor-window-bg, var(--bb-sheet-bg));
+}
+
+/* Opaque page-depth windows with raised tonal controls, scoped to dark editors. */
+:root:not([data-theme='light']) .bb-modal-frame.bb-editor-modal {
+  --bb-editor-window-bg: var(--md-sys-color-background);
+  --bb-sheet-header-bg: var(--bb-editor-window-bg);
+  --bb-sheet-well-bg: var(--bb-editor-card-bg, var(--md-sys-color-surface-container-low));
+  --bb-list-card-bg: var(--bb-editor-card-bg, var(--md-sys-color-surface-container-low));
+  --bb-page-card-bg: var(--bb-editor-card-bg, var(--md-sys-color-surface-container-low));
+  --bb-page-input-bg: var(--bb-editor-card-bg, var(--md-sys-color-surface-container-low));
+  --bb-list-surface-bg: var(--bb-editor-card-bg, var(--md-sys-color-surface-container-low));
 }
 
 .bb-modal-body.bb-editor-modal__body {
   padding: 0;
   gap: 0;
+}
+
+/* Match Definitions Live Markdown surfaces without recoloring dialog chrome. */
+.bb-editor-modal .bb-md-editor-wrap {
+  --bb-sheet-well-bg: var(--bb-editor-markdown-well-bg, var(--md-sys-color-surface-container-lowest));
+  --bb-sheet-header-bg: var(--bb-editor-markdown-header-bg, var(--md-sys-color-surface));
+  --bb-sheet-bg: var(--bb-editor-markdown-sheet-bg, var(--md-sys-color-surface-container));
+  --bb-page-card-bg: var(--bb-editor-markdown-card-bg, var(--md-sys-color-surface-container));
+  --bb-page-input-bg: var(--bb-editor-markdown-input-bg, var(--md-sys-color-background));
 }
 
 .bb-editor-modal-overlay.is-closing {
@@ -22,6 +42,20 @@
 }
 
 @media (min-width: 768px) {
+  .bb-editor-modal .bb-tome-curtain {
+    display: flex;
+    top: var(--md-sys-shape-corner-md, 16px);
+    bottom: var(--md-sys-shape-corner-md, 16px);
+  }
+
+  .bb-editor-modal .bb-tome-curtain--left {
+    left: 0;
+  }
+
+  .bb-editor-modal .bb-tome-curtain--right {
+    right: 0;
+  }
+
   .bb-editor-modal:has(.bb-pm-sheet.has-collapsed-options) {
     width: calc(var(--bb-editor-expanded-width) - var(--bb-editor-options-width));
   }

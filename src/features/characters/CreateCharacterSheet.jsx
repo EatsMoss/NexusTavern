@@ -11,7 +11,6 @@ import React, {
 import {
   BookmarkRibbons,
   Button,
-  SegmentedGroup,
   Input,
   SettingsGroup,
   SettingsCard,
@@ -52,14 +51,13 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
   ref,
 ) {
   const { isMobile } = useViewport();
-  const [mode, setMode] = useState(initialMode === 'import' ? 'import' : 'create');
+  const mode = initialMode === 'import' ? 'import' : 'create';
   const [editorTab, setEditorTab] = useState('description');
   const [name, setName] = useState('');
   const [creatorNotes, setCreatorNotes] = useState('');
   const [description, setDescription] = useState('');
   const [firstMes, setFirstMes] = useState('');
   const [tagsText, setTagsText] = useState('');
-  const [specVersion, setSpecVersion] = useState('chara_card_v3');
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState('');
   const [avatarPngBase64, setAvatarPngBase64] = useState(null);
 
@@ -69,10 +67,6 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
 
   const portraitInputRef = useRef(null);
   const importInputRef = useRef(null);
-
-  useEffect(() => {
-    setMode(initialMode === 'import' ? 'import' : 'create');
-  }, [initialMode]);
 
   const approxTotalTokens = useMemo(() => {
     const combined = [name, description, firstMes].filter(Boolean).join('\n');
@@ -151,7 +145,7 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
         description,
         first_mes: firstMes,
         tags: parsedTags,
-        spec: specVersion,
+        spec: 'chara_card_v3',
       },
     });
     return true;
@@ -166,7 +160,6 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
     creatorNotes,
     description,
     firstMes,
-    specVersion,
     onCreateCharacter,
     onImportCharacterFiles,
   ]);
@@ -269,22 +262,13 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
               <div className="bb-create-char-sheet__subtitle">
                 {mode === 'import'
                   ? 'Import SillyTavern Character Card Spec V2 / V3 (.png & .json)'
-                  : 'SillyTavern-compatible V2 / CCv3 character card'}
+                  : 'SillyTavern-compatible CCv3 character card'}
               </div>
             )}
           </div>
         </div>
 
         <div className="bb-create-char-sheet__header-right">
-          <SegmentedGroup
-            size="sm"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'create', label: 'Create' },
-              { value: 'import', label: 'Import' },
-            ]}
-          />
           {isMobile ? (
             <Button
               variant="b1"
@@ -311,8 +295,8 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
       </header>
 
       {mode === 'create' ? (
-        <>
-          <div className="bb-create-char-sheet__meta-card">
+        <div className="bb-create-char-sheet__create-layout">
+          <div className="bb-create-char-sheet__portrait-panel">
             <Tooltip content="Click or drop an image to set the character portrait (2:3)">
               <div
                 className="bb-create-char-sheet__portrait-box"
@@ -369,55 +353,15 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
               </div>
             </Tooltip>
 
-            <div className="bb-create-char-sheet__top-fields">
-              <div className="bb-create-char-sheet__name-row">
-                <div className="bb-create-char-sheet__name-field">
-                  <Input
-                    size="sm"
-                    label="Character Name *"
-                    placeholder="e.g. Seraphina, Elowen Vane..."
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </div>
-                <div className="bb-create-char-sheet__spec-toggle">
-                  <span className="bb-caption-text">Card Spec</span>
-                  <SegmentedGroup
-                    size="sm"
-                    value={specVersion}
-                    onChange={setSpecVersion}
-                    options={[
-                      { value: 'chara_card_v3', label: 'CCv3' },
-                      { value: 'chara_card_v2', label: 'V2' },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              <Input
-                size="sm"
-                label="Tags (comma-separated)"
-                placeholder="fantasy, slow-burn, sci-fi"
-                value={tagsText}
-                onChange={(e) => setTagsText(e.target.value)}
-              />
-
-              {availableTags.length > 0 && (
-                <div className="bb-create-char-sheet__tag-suggestions">
-                  {availableTags.slice(0, 10).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className="bb-create-char-sheet__tag-pill"
-                      onClick={() => handleAddTagChipToInput(t.name)}
-                    >
-                      + {t.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
+          <div className="bb-create-char-sheet__text-panel">
+            <Input
+              size="sm"
+              label="Character Name *"
+              placeholder="e.g. Seraphina, Elowen Vane..."
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           <BookmarkRibbons
             variant="secondary"
             tabs={CREATE_EDITOR_TABS}
@@ -460,7 +404,31 @@ export const CreateCharacterSheet = forwardRef(function CreateCharacterSheet(
               />
             )}
           </div>
-        </>
+            <div className="bb-create-char-sheet__tags">
+              <Input
+                size="sm"
+                label="Tags (comma-separated)"
+                placeholder="fantasy, slow-burn, sci-fi"
+                value={tagsText}
+                onChange={(e) => setTagsText(e.target.value)}
+              />
+              {availableTags.length > 0 && (
+                <div className="bb-create-char-sheet__tag-suggestions">
+                  {availableTags.slice(0, 10).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className="bb-create-char-sheet__tag-pill"
+                      onClick={() => handleAddTagChipToInput(t.name)}
+                    >
+                      + {t.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="bb-create-char-sheet__import-stage">
           <div

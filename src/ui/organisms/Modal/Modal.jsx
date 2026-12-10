@@ -30,6 +30,7 @@ export function Modal({
   bodyScrollable = true,
   scrollWatchValue,
   footer,
+  frameActions = null,
   children,
 }) {
   const resolvedTone =
@@ -143,6 +144,7 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
         {...sheetTouchHandlers}
       >
+        {frameActions}
         {showHeader && <header className="bb-modal-header" {...dragZoneHandlers}>
           <div className="bb-modal-grabber" aria-hidden="true" />
           <div className="bb-modal-header__row">

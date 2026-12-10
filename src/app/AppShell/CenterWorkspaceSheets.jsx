@@ -100,6 +100,7 @@ export function CenterWorkspaceSheets({
     handleUploadIntroPortrait: onUploadIntroPortrait,
     hasActiveCharacter,
   } = characterWs;
+  const visibleCreateCharacter = useEditorModalPresence(createCharacterModalOpen, !isMobile);
   const {
     personaModalOpen,
     personaSheetRef,
@@ -115,6 +116,7 @@ export function CenterWorkspaceSheets({
     handleSelectPersona: onSelectPersona,
     handleConfirmReplacePersonaInChat: onConfirmReplacePersonaInChat,
   } = personasWs;
+  const visiblePersona = useEditorModalPresence(personaModalOpen, !isMobile);
   const {
     promptEditorSheetRef,
     handleSaveEditedPromptInDoc: defaultSaveEditedPromptInDoc,
@@ -186,10 +188,16 @@ export function CenterWorkspaceSheets({
     );
   }
 
-  if (createCharacterModalOpen) {
-    return (
-      <section className="bb-center-column__sheet" aria-label="Create character workspace">
-        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
+  let createCharacterOverlay = null;
+  if (visibleCreateCharacter) {
+    const CreateCharacterSurface = isMobile ? 'section' : EditorModal;
+    const createCharacterWorkspace = (
+      <CreateCharacterSurface
+        {...(isMobile
+          ? { className: 'bb-center-column__sheet', 'aria-label': 'Create character workspace' }
+          : { open: Boolean(createCharacterModalOpen), title: 'Create character', onClose: requestCloseActiveWorkspaceSheet, widthStorageKey: 'create-character' })}
+      >
+        <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-create-char-modal-surface'}>
           <Suspense
             fallback={
               <ProgressIndicator
@@ -213,14 +221,22 @@ export function CenterWorkspaceSheets({
             />
           </Suspense>
         </div>
-      </section>
+      </CreateCharacterSurface>
     );
+    if (isMobile) return createCharacterWorkspace;
+    createCharacterOverlay = createCharacterWorkspace;
   }
 
-  if (personaModalOpen) {
-    return (
-      <section className="bb-center-column__sheet" aria-label="Persona workspace">
-        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
+  let personaOverlay = null;
+  if (visiblePersona) {
+    const PersonaSurface = isMobile ? 'section' : EditorModal;
+    const personaWorkspace = (
+      <PersonaSurface
+        {...(isMobile
+          ? { className: 'bb-center-column__sheet', 'aria-label': 'Persona workspace' }
+          : { open: Boolean(personaModalOpen), title: 'Persona editor', onClose: requestCloseActiveWorkspaceSheet, widthStorageKey: 'personas' })}
+      >
+        <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-persona-modal-surface'}>
           <Suspense
             fallback={
               <ProgressIndicator
@@ -255,8 +271,10 @@ export function CenterWorkspaceSheets({
             />
           </Suspense>
         </div>
-      </section>
+      </PersonaSurface>
     );
+    if (isMobile) return personaWorkspace;
+    personaOverlay = personaWorkspace;
   }
 
   let promptOverlay = null;
@@ -266,7 +284,7 @@ export function CenterWorkspaceSheets({
       <PromptSurface
         {...(isMobile
           ? { className: 'bb-center-column__sheet', 'aria-label': 'Prompt editor workspace' }
-          : { open: Boolean(resolvedEditingPrompt), title: 'Prompt editor', onClose: requestCloseActiveWorkspaceSheet })}
+          : { open: Boolean(resolvedEditingPrompt), title: 'Prompt editor', onClose: requestCloseActiveWorkspaceSheet, widthStorageKey: 'prompts' })}
       >
         <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-pm-modal-surface'}>
           <Suspense
@@ -561,6 +579,8 @@ export function CenterWorkspaceSheets({
       }
     />
     {promptOverlay}
+    {createCharacterOverlay}
+    {personaOverlay}
     </>
   );
 }

@@ -1,7 +1,14 @@
 /* ==========================================================================
-   M3 PersonaSheet — Central Chat-Width Workspace Sheet (Matches CreateCharacterSheet
-   & Selected Character Expand Mode 1:1)
+   M3 PersonaSheet — Shared desktop editor dialog and mobile workspace
    ========================================================================== */
+
+.bb-persona-modal-surface {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+}
 
 .bb-persona-sheet {
   position: relative;
@@ -116,15 +123,19 @@
   flex-shrink: 0;
 }
 
-/* 2. Hero Card: 2:3 Portrait + Display Name + Subtitle */
-.bb-persona-sheet__meta-card {
+/* 2. Portrait and text editing regions */
+.bb-persona-sheet__editor-layout,
+.bb-persona-sheet__text-panel {
   display: flex;
-  align-items: stretch;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  flex-direction: column;
+  gap: var(--bb-space-3);
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.bb-persona-sheet__portrait-panel {
+  align-self: start;
   flex: 0 0 auto;
 }
 
@@ -195,7 +206,7 @@
 }
 
 .bb-persona-sheet__top-fields {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -516,15 +527,47 @@
   cursor: not-allowed;
 }
 
+.bb-persona-modal-surface .bb-persona-sheet {
+  gap: 0;
+}
+
+.bb-persona-modal-surface .bb-persona-sheet__header {
+  padding: var(--bb-space-4);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--bb-sheet-header-bg);
+}
+
+.bb-persona-modal-surface .bb-persona-sheet__switcher-bar {
+  padding: var(--bb-space-3) var(--bb-space-4) 0;
+}
+
+.bb-persona-modal-surface .bb-persona-sheet__editor-layout {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--bb-space-4);
+  padding: var(--bb-space-4);
+  box-sizing: border-box;
+}
+
+.bb-persona-modal-surface .bb-persona-sheet__portrait-box {
+  width: 120px;
+  height: 180px;
+  flex: 0 0 auto;
+}
+
+.bb-persona-modal-surface .bb-persona-sheet__banner {
+  margin: 0 var(--bb-space-4) var(--bb-space-3);
+}
+
+.bb-persona-modal-surface .bb-persona-sheet__footer {
+  padding: var(--bb-space-3) var(--bb-space-4);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--bb-sheet-header-bg);
+}
+
 @media (max-width: 640px) {
   .bb-persona-sheet__header {
     gap: 8px;
-  }
-
-  .bb-persona-sheet__meta-card {
-    gap: 10px;
-    padding: 8px 10px;
-    align-items: flex-start;
   }
 
   .bb-persona-sheet__portrait-box {
