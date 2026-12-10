@@ -259,12 +259,12 @@
 }
 
 .bb-m3-search .bb-m3-input {
-  height: var(--bb-search-height, 38px);
-  padding-left: 36px;
-  padding-right: 34px;
-  border-radius: var(--bb-search-radius, 9999px);
+  height: var(--bb-search-height);
+  padding-left: var(--bb-search-padding-start);
+  padding-right: var(--bb-search-padding-end);
+  border-radius: var(--bb-search-radius);
   background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  font-size: calc(13.5px * var(--bb-font-scale, 1));
+  font-size: var(--bb-search-font-size);
 }
 
 .bb-m3-search--sm .bb-m3-search__icon {

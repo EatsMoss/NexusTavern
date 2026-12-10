@@ -1284,7 +1284,7 @@ export function CharacterTome({
         <div className="bb-char-tome__search-bar">
           <div className="bb-char-tome__search-field">
             <SearchInput
-              size="sm"
+              size="md"
               value={gallery.query}
               onChange={(next) => {
                 gallery.setQuery(next);

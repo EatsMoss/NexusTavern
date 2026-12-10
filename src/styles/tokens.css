@@ -325,6 +325,9 @@
   --bb-control-height-md: 34px;
   --bb-control-height-lg: 40px;
   --bb-search-height: 38px;
+  --bb-search-font-size: calc(13.5px * var(--bb-font-scale));
+  --bb-search-padding-start: 36px;
+  --bb-search-padding-end: 34px;
   --bb-list-row-height: 42px;
   --bb-list-row-2line-height: 56px;
 

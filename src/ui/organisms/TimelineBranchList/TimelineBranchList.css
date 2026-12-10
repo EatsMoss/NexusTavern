@@ -40,22 +40,19 @@
   font-size: calc(12px * var(--bb-font-scale, 1));
   font-weight: 700;
   letter-spacing: 0.03em;
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.bb-tl-branch-list__subtitle {
-  font-family: var(--bb-font-body);
-  font-size: calc(11.5px * var(--bb-font-scale, 1));
-  line-height: 1.35;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.bb-tl-branch-list__counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
+.bb-tl-branch-list__title-actions,
 .bb-tl-branch-list__top-actions {
   display: flex;
   align-items: center;

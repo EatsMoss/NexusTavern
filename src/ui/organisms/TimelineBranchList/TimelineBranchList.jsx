@@ -3,6 +3,8 @@ import { buildTimelineForest, cleanChatPreview, formatShortChatDate } from '@cor
 import { useViewport } from '@core/hooks/useViewport.js';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
+import { Divider } from '../../atoms/Divider/Divider.jsx';
+import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { ScrollIndicator } from '../../atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
 import { SkeletonTimelineGroup } from '../../atoms/Skeleton/Skeleton.jsx';
@@ -548,10 +550,6 @@ export function TimelineBranchList({
   }, [deleteConfirm, onDeleteChatFiles, deleting, multiSelectActive, selectedFiles]);
 
   const totalTimelines = forest.groups.length;
-  const totalEndpoints = useMemo(
-    () => forest.groups.reduce((sum, g) => sum + g.totalLeafBranches, 0),
-    [forest.groups],
-  );
   const totalChatFilesCount = Array.isArray(chats) ? chats.length : 0;
 
   const handleConfirmDeleteAll = useCallback(async () => {
@@ -707,20 +705,24 @@ export function TimelineBranchList({
         }}
       />
       {!isMobile && (
-        <PanelScreenHeader title="Chats" count={totalChatFilesCount} variant="page" fullBleed actions={pageActions} />
+        <PanelScreenHeader
+          title="Chats"
+          variant="page"
+          actions={pageActions}
+          badge={
+            <span className="bb-tl-branch-list__counts">
+              <Badge size="sm" mono icon="comments" title={`Chats: ${totalChatFilesCount}`} aria-label={`Chats: ${totalChatFilesCount}`}>
+                {totalChatFilesCount}
+              </Badge>
+              <Badge size="sm" mono icon="timeline" title={`Timelines: ${totalTimelines}`} aria-label={`Timelines: ${totalTimelines}`}>
+                {totalTimelines}
+              </Badge>
+            </span>
+          }
+        />
       )}
       <div className="bb-tl-branch-list__header">
-        <div className="bb-tl-branch-list__title-row">
-          <div className="bb-tl-branch-list__title-info">
-            <span className="bb-tl-branch-list__char-name">{characterName}</span>
-            <span className="bb-tl-branch-list__subtitle">
-              {totalTimelines} {totalTimelines === 1 ? 'timeline' : 'timelines'} ·{' '}
-              {totalEndpoints} {totalEndpoints === 1 ? 'active branch' : 'active branches'}
-            </span>
-          </div>
-          {isMobile && pageActions}
-        </div>
-
+        <Divider fullBleed />
         <div className="bb-tl-branch-list__search-row">
           <SearchInput
             value={searchQuery}
@@ -728,21 +730,30 @@ export function TimelineBranchList({
             placeholder="Search timelines & branches..."
             size="md"
           />
-          {!isDemoCard && (allVisibleRowFiles.length > 0 || multiSelectActive) && (
-            <IconToggleButton
-              variant="ghost"
-              size={isMobile ? 'md' : 'sm'}
-              icon="selectAll"
-              active={multiSelectActive}
-              label={multiSelectActive ? 'Exit multi-select' : 'Select multiple'}
-              tooltip={
-                multiSelectActive
-                  ? 'Exit multi-select mode'
-                  : 'Select multiple branches'
-              }
-              onToggle={handleToggleMultiSelectMode}
-            />
-          )}
+        </div>
+        <Divider fullBleed />
+        <div className="bb-tl-branch-list__title-row">
+          <div className="bb-tl-branch-list__title-info">
+            <span className="bb-tl-branch-list__char-name">{characterName}</span>
+          </div>
+          <div className="bb-tl-branch-list__title-actions">
+            {!isDemoCard && (allVisibleRowFiles.length > 0 || multiSelectActive) && (
+              <IconToggleButton
+                variant="ghost"
+                size={isMobile ? 'md' : 'sm'}
+                icon="selectAll"
+                active={multiSelectActive}
+                label={multiSelectActive ? 'Exit multi-select' : 'Select multiple'}
+                tooltip={
+                  multiSelectActive
+                    ? 'Exit multi-select mode'
+                    : 'Select multiple branches'
+                }
+                onToggle={handleToggleMultiSelectMode}
+              />
+            )}
+            {isMobile && pageActions}
+          </div>
         </div>
       </div>
 

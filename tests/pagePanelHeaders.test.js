@@ -21,7 +21,7 @@ test('desktop page actions and counts reuse existing components without mobile r
   const prompts = source('ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx');
   assert.match(characters, /!isMobile && \(\s*<PanelScreenHeader title="Characters" count=\{cards\?\.length \|\| 0\} variant="page" fullBleed actions=\{primaryActions\}/);
   assert.match(characters, /isMobile && primaryActions/);
-  assert.match(chats, /!isMobile && \(\s*<PanelScreenHeader title="Chats" count=\{totalChatFilesCount\} variant="page" fullBleed actions=\{pageActions\}/);
+  assert.match(chats, /!isMobile && \(\s*<PanelScreenHeader\s+title="Chats"\s+variant="page"\s+actions=\{pageActions\}/);
   assert.match(chats, /isMobile && pageActions/);
   const chatActions = chats.slice(chats.indexOf('const pageActions ='), chats.indexOf('  return (', chats.indexOf('const pageActions =')));
   assert.equal((chatActions.match(/<Button/g) || []).length, 2);
@@ -43,6 +43,50 @@ test('desktop page actions and counts reuse existing components without mobile r
   assert.doesNotMatch(prompts, /label="Chat Completion Presets"|labelMeta=/);
   assert.match(characters, /id: 'export-all-characters'/);
   assert.match(worlds, /id: 'export-all-lorebooks'/);
+});
+
+test('chats search sits between edge-to-edge dividers above the character heading', () => {
+  const chats = source('ui/organisms/TimelineBranchList/TimelineBranchList.jsx');
+  const header = chats.slice(chats.indexOf('<div className="bb-tl-branch-list__header">'), chats.indexOf('<div className="bb-tl-branch-list__stage">'));
+  assert.ok(header.indexOf('<Divider fullBleed />') < header.indexOf('<SearchInput'));
+  assert.ok(header.indexOf('<SearchInput') < header.lastIndexOf('<Divider fullBleed />'));
+  assert.ok(header.lastIndexOf('<Divider fullBleed />') < header.indexOf('className="bb-tl-branch-list__char-name"'));
+  assert.equal((header.match(/<Divider/g) || []).length, 2);
+  assert.match(source('ui/organisms/TimelineBranchList/TimelineBranchList.css'), /\.bb-tl-branch-list__char-name\s*\{[^}]*color: var\(--bb-ink-heading, var\(--md-sys-color-on-surface\)\);/);
+});
+
+test('chats header shows icon counters for all chat files and timelines without the old summary', () => {
+  const chats = source('ui/organisms/TimelineBranchList/TimelineBranchList.jsx');
+  assert.match(chats, /const totalChatFilesCount = Array\.isArray\(chats\) \? chats.length : 0;/);
+  assert.match(chats, /const totalTimelines = forest.groups.length;/);
+  assert.match(chats, /<Badge size="sm" mono icon="comments"[^>]*>\s*\{totalChatFilesCount\}/);
+  assert.match(chats, /<Badge size="sm" mono icon="timeline"[^>]*>\s*\{totalTimelines\}/);
+  assert.doesNotMatch(chats, /totalEndpoints|bb-tl-branch-list__subtitle|active branches/);
+});
+
+test('multi-select sits to the right of the character name, not beside search', () => {
+  const chats = source('ui/organisms/TimelineBranchList/TimelineBranchList.jsx');
+  const searchStart = chats.indexOf('<div className="bb-tl-branch-list__search-row">');
+  const searchRow = chats.slice(searchStart, chats.indexOf('<Divider fullBleed />', searchStart));
+  assert.match(searchRow, /<SearchInput/);
+  assert.doesNotMatch(searchRow, /IconToggleButton/);
+  const titleRow = chats.slice(chats.indexOf('<div className="bb-tl-branch-list__title-row">'), chats.indexOf('<div className="bb-tl-branch-list__stage">'));
+  assert.match(titleRow, /bb-tl-branch-list__char-name[\s\S]*bb-tl-branch-list__title-actions[\s\S]*<IconToggleButton/);
+  assert.match(titleRow, /active=\{multiSelectActive\}/);
+  assert.match(titleRow, /onToggle=\{handleToggleMultiSelectMode\}/);
+  assert.match(titleRow, /allVisibleRowFiles.length > 0 \|\| multiSelectActive/);
+  assert.match(source('ui/organisms/TimelineBranchList/TimelineBranchList.css'), /\.bb-tl-branch-list__title-actions,[\s\S]*?flex-shrink: 0;/);
+});
+
+test('characters and chats share the standard token-driven search input', () => {
+  assert.match(source('features/characters/CharacterTome.jsx'), /<SearchInput\s+size="md"/);
+  assert.match(source('ui/organisms/TimelineBranchList/TimelineBranchList.jsx'), /<SearchInput[\s\S]*?size="md"/);
+  const css = source('ui/atoms/Input/Input.css');
+  const searchStyle = css.match(/\.bb-m3-search \.bb-m3-input\s*\{([^}]+)\}/)[1];
+  for (const token of ['height', 'radius', 'font-size', 'padding-start', 'padding-end']) {
+    assert.ok(searchStyle.includes(`var(--bb-search-${token})`));
+    assert.ok(source('styles/tokens.css').includes(`--bb-search-${token}:`));
+  }
 });
 
 test('all page headers begin at the same desktop panel inset, including split characters', () => {
