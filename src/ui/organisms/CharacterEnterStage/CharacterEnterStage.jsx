@@ -1,12 +1,9 @@
 import React, { forwardRef } from 'react';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
-import {
-  resolveCharacterTimelineDescriptor,
-  computePortraitFlightTransform,
-} from './characterEnterMath.js';
+import { computePortraitFlightTransform } from './characterEnterMath.js';
 import './CharacterEnterStage.css';
 
-export { resolveCharacterTimelineDescriptor, computePortraitFlightTransform };
+export { computePortraitFlightTransform };
 
 const RESTING_MOVER_STYLE = {
   transform: 'translate3d(0px, 0px, 0px) scale(1)',

@@ -30,7 +30,6 @@ describe('settings choice dropdowns', () => {
       'ChatAndAiSection.jsx': [
         'ai.enterToSend',
         "ai.characterEnterPortraitMode === 'fast' ? 'fast' : 'full'",
-        "ai.characterEnterBranchStyle === 'compact' ? 'compact' : 'map'",
         'ai.exampleMessagesBehavior',
         'cache.ttl',
       ],

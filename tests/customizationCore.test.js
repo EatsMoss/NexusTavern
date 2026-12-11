@@ -212,8 +212,8 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     assert.equal(cfg.chatAndAi.floatingChatAvatar, true);
     assert.equal(cfg.chatAndAi.characterEnterAnimationsEnabled, true);
     assert.equal(cfg.chatAndAi.characterEnterPortraitMode, 'full');
-    assert.equal(cfg.chatAndAi.characterEnterBranchNotify, true);
-    assert.equal(cfg.chatAndAi.characterEnterBranchStyle, 'map');
+    assert.equal('characterEnterBranchNotify' in cfg.chatAndAi, false);
+    assert.equal('characterEnterBranchStyle' in cfg.chatAndAi, false);
     assert.equal(BUILTIN_THEME_PRESETS[0].id, 'indigo-slate');
     assert.ok(BUILTIN_THEME_PRESETS.some((p) => p.id === 'bronze-tome'));
     assert.ok(BUILTIN_THEME_PRESETS.some((p) => p.id === 'crimson-eclipse'));
@@ -232,8 +232,8 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     assert.equal(customEnter.chatAndAi.floatingChatAvatar, false);
     assert.equal(customEnter.chatAndAi.characterEnterAnimationsEnabled, false);
     assert.equal(customEnter.chatAndAi.characterEnterPortraitMode, 'fast');
-    assert.equal(customEnter.chatAndAi.characterEnterBranchNotify, false);
-    assert.equal(customEnter.chatAndAi.characterEnterBranchStyle, 'compact');
+    assert.equal('characterEnterBranchNotify' in customEnter.chatAndAi, false);
+    assert.equal('characterEnterBranchStyle' in customEnter.chatAndAi, false);
   });
 
   await t.test('derives full Dark & Light M3 + 8-slot RP chat typography palettes automatically', () => {

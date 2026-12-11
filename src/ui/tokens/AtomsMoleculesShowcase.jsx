@@ -53,8 +53,6 @@ import {
   ToastStack,
   useToastQueue,
   BrandLogo,
-  BranchSplitVisual,
-  TimelineEnterVisual,
   CornerResizeHandle,
   ProgressIndicator,
   TypingDots,
@@ -1682,75 +1680,6 @@ export function AtomsMoleculesShowcase() {
             <Button
               variant="b1"
               size="sm"
-              icon="timeline"
-              onClick={() =>
-                pushSandboxToast({
-                  variant: 'info',
-                  visual: 'timeline-enter',
-                  timelineVariant: 'branch',
-                  pinTop: true,
-                  resetCount: true,
-                  dedupeKey: 'sandbox-timeline-enter',
-                  timelineChats: [
-                    { fileName: 'Moonlit Archive.jsonl', messageCount: 20 },
-                    {
-                      fileName: 'Moonlit Archive - Branch #1.jsonl',
-                      parentChat: 'Moonlit Archive.jsonl',
-                      messageCount: 14,
-                    },
-                    {
-                      fileName: 'Moonlit Archive - Branch #3.jsonl',
-                      parentChat: 'Moonlit Archive - Branch #1.jsonl',
-                      messageCount: 22,
-                    },
-                  ],
-                  activeChatFile: 'Moonlit Archive - Branch #3.jsonl',
-                  badge: 'Chat #2',
-                  title: 'Branch #3',
-                  message: 'Elowen Vane',
-                })
-              }
-            >
-              Trigger Character Enter
-            </Button>
-            <Button
-              variant="b1"
-              size="sm"
-              icon="codeBranch"
-              onClick={() =>
-                pushSandboxToast({
-                  variant: 'info',
-                  visual: 'branch-created',
-                  pinTop: true,
-                  timelineChats: [
-                    { fileName: 'Moonlit Archive.jsonl', messageCount: 20 },
-                    {
-                      fileName: 'Moonlit Archive - Branch #1.jsonl',
-                      parentChat: 'Moonlit Archive.jsonl',
-                      messageCount: 14,
-                    },
-                    {
-                      fileName: 'Moonlit Archive - Branch #2.jsonl',
-                      parentChat: 'Moonlit Archive.jsonl',
-                      messageCount: 9,
-                    },
-                    {
-                      fileName: 'Moonlit Archive - Branch #12.jsonl',
-                      parentChat: 'Moonlit Archive - Branch #1.jsonl',
-                      messageCount: 16,
-                    },
-                  ],
-                  activeChatFile: 'Moonlit Archive - Branch #12.jsonl',
-                  title: 'Branch #12 created',
-                  message: 'Switched to new branch',
-                })
-              }
-            >
-              Trigger Branch Event
-            </Button>
-            <Button
-              variant="b1"
-              size="sm"
               icon="check"
               onClick={() =>
                 pushSandboxToast({
@@ -1761,20 +1690,6 @@ export function AtomsMoleculesShowcase() {
             >
               Trigger Save Toast
             </Button>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <BranchSplitVisual replayKey={sandboxToasts.length} />
-            <span className="bb-caption-text">
-              <code>BranchSplitVisual</code> atom (88×54px tonal micro-viewport · 3-beat fork &amp; camera focus)
-            </span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-            <TimelineEnterVisual variant="main" replayKey={sandboxToasts.length} />
-            <TimelineEnterVisual variant="branch" replayKey={sandboxToasts.length} />
-            <TimelineEnterVisual variant="intro" replayKey={sandboxToasts.length} />
-            <span className="bb-caption-text">
-              <code>TimelineEnterVisual</code> atom (76×44px · <code>main</code> / <code>branch</code> / <code>intro</code> entry choreography)
-            </span>
           </div>
           <ToastStack toasts={sandboxToasts} onDismiss={dismissSandboxToast} inline />
         </div>

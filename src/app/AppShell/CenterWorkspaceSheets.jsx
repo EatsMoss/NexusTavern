@@ -69,8 +69,6 @@ export function CenterWorkspaceSheets({
   shaderStyle,
   shaderIntensity,
   lowGpu,
-  pushToast,
-  dismissToastByKey,
   consoleStream,
   consoleOpen,
   onChangeConsoleOpen,
@@ -525,7 +523,6 @@ export function CenterWorkspaceSheets({
       characterAvatarUrl={chat.chatCharacterAvatarUrl}
       heroCharacterAvatarUrl={chat.heroCharacterAvatarUrl}
       characterInitials={chat.chatDisplayCharacter.initials || 'CH'}
-      activeIntroIdx={characterWs.activeIntroIdx || 0}
       bootSplashActive={bootSplashActive}
       characterEnterToken={chat.characterEnterToken}
       completedCharacterEnterToken={chat.completedCharacterEnterToken}
@@ -543,8 +540,6 @@ export function CenterWorkspaceSheets({
       onDeleteMessage={chat.stableHandleDeleteMessage}
       onDeleteMessagesBatch={chat.stableHandleDeleteMessagesBatch}
       onManageCheckpoint={chat.stableHandleManageCheckpoint}
-      onNotify={pushToast}
-      onDismissToastByKey={dismissToastByKey}
       onSendMessage={chat.stableHandleSend}
       isGenerating={chat.isGenerating}
       onStopGeneration={chat.handleStopGeneration}

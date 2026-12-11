@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
-import { TimelineEnterVisual } from '@ui/atoms/TimelineEnterVisual/TimelineEnterVisual.jsx';
 import {
   DEFAULT_DURATION_BY_VARIANT,
   DEFAULT_ICON_BY_VARIANT,
@@ -23,10 +22,6 @@ export function Toast({
   id,
   variant = 'info',
   icon,
-  visual = '',
-  timelineVariant = 'main',
-  timelineChats = null,
-  activeChatFile = '',
   badge = '',
   title = '',
   message = '',
@@ -39,18 +34,11 @@ export function Toast({
   onAction,
   onDismiss,
 }) {
-  const isBranchVisual = visual === 'branch-created';
-  const isTimelineEnterVisual = visual === 'timeline-enter';
-  const hasTimelineStage = isBranchVisual || isTimelineEnterVisual;
   const resolvedVariant = DEFAULT_DURATION_BY_VARIANT[variant] ? variant : 'info';
   const effectiveDuration =
     Number.isFinite(Number(durationMs)) && Number(durationMs) > 0
       ? Number(durationMs)
-      : hasTimelineStage
-        ? isBranchVisual
-          ? 4400
-          : 3400
-        : DEFAULT_DURATION_BY_VARIANT[resolvedVariant];
+      : DEFAULT_DURATION_BY_VARIANT[resolvedVariant];
   const resolvedIcon = icon || DEFAULT_ICON_BY_VARIANT[resolvedVariant];
 
   const [hovered, setHovered] = useState(false);
@@ -157,8 +145,6 @@ export function Toast({
       className={[
         'bb-toast',
         `bb-toast--${resolvedVariant}`,
-        hasTimelineStage ? 'bb-toast--branch' : '',
-        isTimelineEnterVisual ? 'bb-toast--timeline-enter' : '',
         exiting ? 'is-exiting' : '',
       ]
         .filter(Boolean)
@@ -168,95 +154,40 @@ export function Toast({
       onClick={triggerExit}
       onKeyDown={handleToastKeyDown}
     >
-      {hasTimelineStage ? (
-        <>
-          <div className="bb-toast__branch-stage" aria-hidden="true">
-            <TimelineEnterVisual
-              frameless
-              spawnActiveBranch={isBranchVisual}
-              variant={isBranchVisual ? 'branch' : timelineVariant}
-              chats={timelineChats}
-              activeChatFile={activeChatFile}
-              replayKey={resetToken}
-            />
+      <span className="bb-toast__icon-wrap" aria-hidden="true">
+        <Icon name={resolvedIcon} size={15} />
+      </span>
+
+      <div
+        className={`bb-toast__content ${
+          !hasHeaderRow ? 'bb-toast__content--single' : ''
+        }`.trim()}
+      >
+        {hasHeaderRow && (
+          <div className="bb-toast__head">
+            {badge && <span className="bb-toast__badge">{badge}</span>}
+            {title && <span className="bb-toast__title">{title}</span>}
+            {count > 1 && <span className="bb-toast__repeat">×{count}</span>}
           </div>
+        )}
+        {message && <div className="bb-toast__message">{message}</div>}
+      </div>
 
-          <div className="bb-toast__branch-row">
-            <span className="bb-toast__icon-wrap" aria-hidden="true">
-              <Icon name={icon || (isBranchVisual ? 'codeBranch' : 'timeline')} size={15} />
-            </span>
-
-            <div
-              className={`bb-toast__content ${
-                !hasHeaderRow ? 'bb-toast__content--single' : ''
-              }`.trim()}
-            >
-              {hasHeaderRow && (
-                <div className="bb-toast__head">
-                  {badge && <span className="bb-toast__badge">{badge}</span>}
-                  {title && <span className="bb-toast__title">{title}</span>}
-                  {count > 1 && <span className="bb-toast__repeat">×{count}</span>}
-                </div>
-              )}
-              {message && <div className="bb-toast__message">{message}</div>}
-            </div>
-
-            {hasActionButton && (
-              <div className="bb-toast__actions">
-                <button
-                  type="button"
-                  className="bb-toast__action-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onAction();
-                    triggerExit();
-                  }}
-                >
-                  {actionIcon && <Icon name={actionIcon} size={13} />}
-                  <span>{actionLabel}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          <span className="bb-toast__icon-wrap" aria-hidden="true">
-            <Icon name={resolvedIcon} size={15} />
-          </span>
-
-          <div
-            className={`bb-toast__content ${
-              !hasHeaderRow ? 'bb-toast__content--single' : ''
-            }`.trim()}
+      {hasActionButton && (
+        <div className="bb-toast__actions">
+          <button
+            type="button"
+            className="bb-toast__action-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAction();
+              triggerExit();
+            }}
           >
-            {hasHeaderRow && (
-              <div className="bb-toast__head">
-                {badge && <span className="bb-toast__badge">{badge}</span>}
-                {title && <span className="bb-toast__title">{title}</span>}
-                {count > 1 && <span className="bb-toast__repeat">×{count}</span>}
-              </div>
-            )}
-            {message && <div className="bb-toast__message">{message}</div>}
-          </div>
-
-          {hasActionButton && (
-            <div className="bb-toast__actions">
-              <button
-                type="button"
-                className="bb-toast__action-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAction();
-                  triggerExit();
-                }}
-              >
-                {actionIcon && <Icon name={actionIcon} size={13} />}
-                <span>{actionLabel}</span>
-              </button>
-            </div>
-          )}
-        </>
+            {actionIcon && <Icon name={actionIcon} size={13} />}
+            <span>{actionLabel}</span>
+          </button>
+        </div>
       )}
 
       <div className="bb-toast__progress-track" aria-hidden="true">

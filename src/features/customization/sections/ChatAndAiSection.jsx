@@ -31,11 +31,6 @@ const PORTRAIT_ANIM_MODE_OPTIONS = [
   { value: 'fast', label: 'Simple & Fast' },
 ];
 
-const BRANCH_TOAST_STYLE_OPTIONS = [
-  { value: 'map', label: 'Timeline Map' },
-  { value: 'compact', label: 'Compact' },
-];
-
 export function ChatAndAiSection({
   customization,
   forceOpen = false,
@@ -310,8 +305,8 @@ export function ChatAndAiSection({
           )}
           {show('chat-character-enter') && (
             <SettingsExpander
-              title="Character Entry & Branch Notification"
-              description="Portrait reveal animation and active branch banner when opening a character or chat"
+              title="Character Entry Animation"
+              description="Portrait reveal animation when opening a character"
               checked={ai.characterEnterAnimationsEnabled !== false}
               onToggle={(characterEnterAnimationsEnabled) =>
                 patchAi({ characterEnterAnimationsEnabled })
@@ -335,32 +330,6 @@ export function ChatAndAiSection({
                   />
                 }
               />
-              <SettingsSubRow
-                title="Show Branch Notification on Chat Open"
-                description="Display which chat & branch you opened in the top notification stack"
-                checked={ai.characterEnterBranchNotify !== false}
-                onToggle={(characterEnterBranchNotify) =>
-                  patchAi({ characterEnterBranchNotify })
-                }
-              />
-              {ai.characterEnterBranchNotify !== false && (
-                <SettingsSubRow
-                  title="Branch Notification Style"
-                  description="Full interactive mini-map or a compact single-row notification"
-                  wrapNarrow
-                  control={
-                    <Dropdown
-                      searchable={false}
-                      allowStars={false}
-                      value={ai.characterEnterBranchStyle === 'compact' ? 'compact' : 'map'}
-                      onChange={(characterEnterBranchStyle) =>
-                        patchAi({ characterEnterBranchStyle })
-                      }
-                      options={BRANCH_TOAST_STYLE_OPTIONS}
-                    />
-                  }
-                />
-              )}
             </SettingsExpander>
           )}
         </SettingsGroup>

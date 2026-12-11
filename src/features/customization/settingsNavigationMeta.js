@@ -253,7 +253,7 @@ export const SETTINGS_SEARCH_INDEX = [
     key: 'chat-character-enter',
     screenId: 'chat-experience',
     keywords:
-      'character selection enter animation portrait flight fast simple branch notification timeline map compact toast',
+      'character selection enter animation portrait flight fast simple',
   },
   {
     key: 'chat-text-hygiene',

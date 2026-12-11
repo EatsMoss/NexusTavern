@@ -1158,18 +1158,6 @@ export function useChatWorkspace({
               fallbackMtimeIso: new Date().toISOString(),
             }),
           );
-          const parsedBranch = parseChatTitleAndBranch(branched.fileName);
-          pushToast({
-            variant: 'info',
-            visual: 'branch-created',
-            timelineChats: files,
-            activeChatFile: branched.fileName,
-            pinTop: true,
-            title: parsedBranch.branchLabel
-              ? `${parsedBranch.branchLabel} created`
-              : 'Branch created',
-            message: 'Switched to new branch',
-          });
         }
       } catch (err) {
         pushToast({

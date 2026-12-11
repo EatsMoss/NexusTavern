@@ -21,8 +21,6 @@ export {
   normalizeLogoFillProgress,
   computeVesselFillGeometry,
 } from './atoms/BrandLogo/brandLogoFillMath.js';
-export { BranchSplitVisual } from './atoms/BranchSplitVisual/BranchSplitVisual.jsx';
-export { TimelineEnterVisual } from './atoms/TimelineEnterVisual/TimelineEnterVisual.jsx';
 export { ProgressIndicator } from './atoms/ProgressIndicator/ProgressIndicator.jsx';
 export { TypingDots } from './atoms/TypingDots/TypingDots.jsx';
 export {
@@ -212,7 +210,6 @@ export {
 export { SplashScreen, APP_VERSION } from './organisms/SplashScreen/SplashScreen.jsx';
 export {
   CharacterEnterStage,
-  resolveCharacterTimelineDescriptor,
   computePortraitFlightTransform,
 } from './organisms/CharacterEnterStage/CharacterEnterStage.jsx';
 export { ConsoleToggleButton } from './organisms/ConsoleDrawer/ConsoleToggleButton.jsx';

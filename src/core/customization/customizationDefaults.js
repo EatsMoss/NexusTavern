@@ -473,8 +473,6 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
     // Character & Branch Entry Animations
     characterEnterAnimationsEnabled: true,
     characterEnterPortraitMode: 'full', // 'full' | 'fast'
-    characterEnterBranchNotify: true,
-    characterEnterBranchStyle: 'map', // 'map' | 'compact'
 
     // Reasoning / Chain-of-Thought Handling
     reasoningAutoParse: true,
@@ -662,10 +660,6 @@ function normalizeChatAndAiBlock(rawAi = {}, defAi) {
     characterEnterPortraitMode: ['full', 'fast'].includes(rawAi.characterEnterPortraitMode)
       ? rawAi.characterEnterPortraitMode
       : defAi.characterEnterPortraitMode,
-    characterEnterBranchNotify: pickBool('characterEnterBranchNotify'),
-    characterEnterBranchStyle: ['map', 'compact'].includes(rawAi.characterEnterBranchStyle)
-      ? rawAi.characterEnterBranchStyle
-      : defAi.characterEnterBranchStyle,
 
     reasoningAutoParse: pickBool('reasoningAutoParse'),
     reasoningAutoExpand: pickBool('reasoningAutoExpand'),

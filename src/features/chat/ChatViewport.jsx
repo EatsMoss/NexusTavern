@@ -23,7 +23,6 @@ import {
   EmojiPicker,
   FloatingPortraitCard,
   CharacterEnterStage,
-  resolveCharacterTimelineDescriptor,
 } from '@ui/index.js';
 import { toFullResPortraitUrl } from '@core/cards/cardsApi.js';
 import { buildMacroContext } from '@core/macros/macroContext.js';
@@ -76,10 +75,8 @@ function getCharacterEnterPrefsSnapshot() {
   const ai = getCustomizationRuntimeSnapshot()?.chatAndAi;
   const enabled = ai?.characterEnterAnimationsEnabled !== false ? '1' : '0';
   const portraitMode = ai?.characterEnterPortraitMode === 'fast' ? 'fast' : 'full';
-  const branchNotify = ai?.characterEnterBranchNotify !== false ? '1' : '0';
-  const branchStyle = ai?.characterEnterBranchStyle === 'compact' ? 'compact' : 'map';
   const enterToSend = ai?.enterToSend || 'enter';
-  return `${enabled}|${portraitMode}|${branchNotify}|${branchStyle}|${enterToSend}`;
+  return `${enabled}|${portraitMode}|${enterToSend}`;
 }
 
 export function ChatViewport({
@@ -160,7 +157,6 @@ export function ChatViewport({
   characterAvatarUrl = null,
   heroCharacterAvatarUrl = null,
   characterInitials = 'CH',
-  activeIntroIdx = 0,
   bootSplashActive = false,
   characterEnterToken = 0,
   completedCharacterEnterToken = 0,
@@ -178,8 +174,6 @@ export function ChatViewport({
   onDeleteMessage,
   onDeleteMessagesBatch,
   onManageCheckpoint,
-  onNotify,
-  onDismissToastByKey,
   onSendMessage,
   isGenerating = false,
   onStopGeneration,
@@ -251,8 +245,6 @@ export function ChatViewport({
   const [
     enterAnimsEnabledFlag,
     enterPortraitModePref,
-    enterBranchNotifyFlag,
-    enterBranchStylePref,
     globalEnterToSendMode,
   ] = enterPrefsRaw.split('|');
   const [composerEnterOverride, setComposerEnterOverride] = useState(null);
@@ -267,9 +259,6 @@ export function ChatViewport({
     });
   }, [globalEnterToSendMode]);
   const enterAnimationsEnabled = enterAnimsEnabledFlag === '1';
-  const enterBranchNotifyEnabled =
-    enterAnimationsEnabled && enterBranchNotifyFlag === '1';
-  const enterBranchCompact = enterBranchStylePref === 'compact';
   const internalStreamRef = useRef(null);
   const resolvedStreamRef = streamRef || internalStreamRef;
   const internalComposerRef = useRef(null);
@@ -388,7 +377,6 @@ export function ChatViewport({
     };
   }, [activeChatFile, switchingCharacter, resolvedStreamRef]);
 
-  const justBranchedFileRef = useRef('');
 
   const captureBranchSlideAnchor = useCallback((index) => {
     const anchorEl = resolvedStreamRef.current?.querySelector(`[data-msg-index="${index}"]`);
@@ -1800,39 +1788,6 @@ export function ChatViewport({
     }
   }, [timelinesOpen]);
 
-  const activeTimelineNode = useMemo(() => {
-    if (!activeChatFile || !resolvedTimelineForest || resolvedTimelineForest.byFile.size === 0) {
-      return null;
-    }
-    const direct = resolvedTimelineForest.byFile.get(activeChatFile);
-    if (direct) return direct;
-    const lower = activeChatFile.toLowerCase();
-    for (const node of resolvedTimelineForest.byFile.values()) {
-      if (node.fileName.toLowerCase() === lower) return node;
-    }
-    return null;
-  }, [activeChatFile, resolvedTimelineForest]);
-
-  const characterTimelineDescriptor = useMemo(
-    () =>
-      resolveCharacterTimelineDescriptor({
-        activeChatFile,
-        chats: allTimelineChats,
-        isBranchChild: Boolean(activeTimelineNode?.parentFile),
-        branchDepth: Number(activeTimelineNode?.depth) || 0,
-        activeIntroIdx,
-        loading: Boolean(switchingCharacter || loadingChat),
-      }),
-    [
-      activeChatFile,
-      allTimelineChats,
-      activeTimelineNode,
-      activeIntroIdx,
-      switchingCharacter,
-      loadingChat,
-    ],
-  );
-
   const {
     heroPortraitRef,
     enterStageOpen,
@@ -1856,145 +1811,6 @@ export function ChatViewport({
     animationsEnabled: enterAnimationsEnabled,
     portraitMode: enterPortraitModePref,
   });
-
-  const lastAnnouncedEnterTokenRef = useRef(0);
-  const characterEnterReady =
-    enterBranchNotifyEnabled &&
-    hasActiveCharacter &&
-    !isDemoCard &&
-    !bootSplashActive &&
-    !switchingCharacter &&
-    !loadingChat &&
-    !timelinesOpen &&
-    characterEnterToken > 0;
-
-  useEffect(() => {
-    if (!characterEnterReady) return;
-    if (lastAnnouncedEnterTokenRef.current === characterEnterToken) return;
-    lastAnnouncedEnterTokenRef.current = characterEnterToken;
-
-    onNotify?.({
-      variant: 'info',
-      visual: enterBranchCompact ? '' : 'timeline-enter',
-      icon: enterBranchCompact ? 'timeline' : undefined,
-      timelineVariant: characterTimelineDescriptor.variant,
-      timelineChats: allTimelineChats,
-      activeChatFile,
-      pinTop: true,
-      resetCount: true,
-      dedupeKey: 'character-enter-timeline',
-      badge: characterTimelineDescriptor.chatLabel,
-      title: characterTimelineDescriptor.branchLabel,
-      message: characterName || 'Character',
-      durationMs: enterBranchCompact ? 3400 : 4200,
-    });
-  }, [
-    characterEnterReady,
-    characterEnterToken,
-    onNotify,
-    enterBranchCompact,
-    characterTimelineDescriptor.variant,
-    characterTimelineDescriptor.chatLabel,
-    characterTimelineDescriptor.branchLabel,
-    allTimelineChats,
-    activeChatFile,
-    characterName,
-  ]);
-
-  const prevVisibleRef = useRef(false);
-  useEffect(() => {
-    const isVisible = Boolean(
-      hasActiveCharacter &&
-        !isDemoCard &&
-        !switchingCharacter &&
-        !loadingChat &&
-        !bootSplashActive &&
-        !timelinesOpen,
-    );
-    const wasVisible = prevVisibleRef.current;
-    prevVisibleRef.current = isVisible;
-    if (timelinesOpen && wasVisible) {
-      onDismissToastByKey?.('character-enter-timeline');
-    }
-  }, [
-    hasActiveCharacter,
-    isDemoCard,
-    switchingCharacter,
-    loadingChat,
-    bootSplashActive,
-    timelinesOpen,
-    onDismissToastByKey,
-  ]);
-  const onNotifyRef = useRef(onNotify);
-  onNotifyRef.current = onNotify;
-  const activeDescriptorRef = useRef(characterTimelineDescriptor);
-  activeDescriptorRef.current = characterTimelineDescriptor;
-  const activeTimelineChatsRef = useRef(allTimelineChats);
-  activeTimelineChatsRef.current = allTimelineChats;
-  const characterNameRef = useRef(characterName);
-  characterNameRef.current = characterName;
-
-  const prevChatSelectionRef = useRef({
-    file: activeChatFile,
-    cardSwitching: Boolean(switchingCharacter),
-  });
-  useEffect(() => {
-    const prev = prevChatSelectionRef.current;
-    prevChatSelectionRef.current = {
-      file: activeChatFile,
-      cardSwitching: Boolean(switchingCharacter),
-    };
-    if (
-      !enterBranchNotifyEnabled ||
-      !hasActiveCharacter ||
-      isDemoCard ||
-      switchingCharacter ||
-      loadingChat ||
-      bootSplashActive ||
-      timelinesOpen ||
-      enterStageOpen ||
-      prev.cardSwitching
-    ) {
-      return;
-    }
-    if (
-      activeChatFile &&
-      prev.file &&
-      activeChatFile !== prev.file &&
-      justBranchedFileRef.current !== activeChatFile
-    ) {
-      const desc = activeDescriptorRef.current;
-      onNotifyRef.current?.({
-        variant: 'info',
-        visual: enterBranchCompact ? '' : 'timeline-enter',
-        icon: enterBranchCompact ? 'timeline' : undefined,
-        timelineVariant: desc.variant,
-        timelineChats: activeTimelineChatsRef.current,
-        activeChatFile,
-        pinTop: true,
-        resetCount: true,
-        dedupeKey: 'character-enter-timeline',
-        badge: desc.chatLabel,
-        title: desc.branchLabel,
-        message: characterNameRef.current || 'Character',
-        durationMs: enterBranchCompact ? 3400 : 3600,
-      });
-    }
-    if (justBranchedFileRef.current === activeChatFile) {
-      justBranchedFileRef.current = '';
-    }
-  }, [
-    activeChatFile,
-    enterBranchNotifyEnabled,
-    enterBranchCompact,
-    hasActiveCharacter,
-    isDemoCard,
-    switchingCharacter,
-    loadingChat,
-    bootSplashActive,
-    timelinesOpen,
-    enterStageOpen,
-  ]);
 
   const {
     displayPersonaName,
