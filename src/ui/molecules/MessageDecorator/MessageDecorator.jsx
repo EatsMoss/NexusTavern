@@ -1,7 +1,5 @@
 import React, { useState, useMemo, useSyncExternalStore, memo } from 'react';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { TypingDots } from '../../atoms/TypingDots/TypingDots.jsx';
-import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import {
   extractThinkingAndCleanBody,
   extractRecapAndCleanBody,
@@ -504,6 +502,7 @@ export const MessageDecorator = memo(function MessageDecorator({
   isRecapCompressed = false,
   recapCompressDepth = null,
   onSaveRecap,
+  onSaveThink,
 }) {
   const flagsKey = useSyncExternalStore(
     subscribeCustomizationRuntime,
@@ -654,19 +653,13 @@ export const MessageDecorator = memo(function MessageDecorator({
     return extractLatestReasoningHeading(reasoningText) || 'Thinking...';
   }, [isActivelyThinking, reasoningText]);
 
-  const showCollapsedLiveHeading = isActivelyThinking && !effectiveReasoningOpen;
-
   const reasoningMetaLabel = useMemo(() => {
     if (!reasoningText) return '';
-    if (isActivelyThinking) {
-      return effectiveReasoningOpen ? 'Thinking...' : '';
-    }
     if (typeof reasoningDurationMs === 'number' && reasoningDurationMs > 0) {
       return `${(reasoningDurationMs / 1000).toFixed(1)}s`;
     }
-    const approxTokens = Math.max(4, Math.ceil(reasoningText.length / 3.8));
-    return `~${approxTokens} tok`;
-  }, [reasoningText, reasoningDurationMs, isActivelyThinking, effectiveReasoningOpen]);
+    return '';
+  }, [reasoningText, reasoningDurationMs]);
 
   const handleCopyCode = (codeContent, idx) => {
     if (navigator?.clipboard?.writeText) {
@@ -701,57 +694,24 @@ export const MessageDecorator = memo(function MessageDecorator({
   return (
     <div className={`bb-message-decorator ${isStreaming ? 'is-streaming' : ''}`.trim()}>
       {reasoningText && (
-        <div
-          className={[
-            'bb-reasoning-box',
-            effectiveReasoningOpen ? 'bb-reasoning-box--open' : '',
-            isActivelyThinking ? 'bb-reasoning-box--thinking' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
-          <button
-            type="button"
-            className="bb-reasoning-box__header"
-            onClick={() => setManualReasoningOpen(!effectiveReasoningOpen)}
-            aria-expanded={effectiveReasoningOpen}
-          >
-            <span className="bb-reasoning-box__title">
-              <Icon
-                name="lightbulb"
-                size={18}
-                className="bb-reasoning-box__icon"
-              />
-              {showCollapsedLiveHeading ? (
-                <span
-                  key={liveThinkingHeading}
-                  className="bb-reasoning-box__live-heading"
-                >
-                  {liveThinkingHeading}
-                </span>
-              ) : (
-                <span className="bb-reasoning-box__label">Chain of Thought</span>
-              )}
-              {reasoningMetaLabel && (
-                <span className="bb-reasoning-box__badge">{reasoningMetaLabel}</span>
-              )}
-            </span>
-            <Icon
-              name="chevronDown"
-              size={19}
-              className="bb-reasoning-box__chevron"
-            />
-          </button>
-          {effectiveReasoningOpen && (
-            <OverlayScrollArea
-              viewportClassName="bb-reasoning-box__body"
-              variant="compact"
-              watchValue={reasoningText}
-            >
-              {reasoningText}
-            </OverlayScrollArea>
-          )}
-        </div>
+        <MessageRecapBox
+          recapText={reasoningText}
+          editorText={extractThinkingAndCleanBody(text, reasoning).reasoningText}
+          isStreaming={isStreaming}
+          open={effectiveReasoningOpen}
+          onOpenChange={setManualReasoningOpen}
+          onSaveRecap={onSaveThink}
+          label="Think"
+          icon="lightbulb"
+          editLabel="Quick-edit Think"
+          saveLabel="Save Think"
+          editorPlaceholder="Thinking process…"
+          streamingLabel={liveThinkingHeading || 'Think'}
+          emptyLabel="Thinking…"
+          tokenLabel="Estimated thinking tokens"
+          metaLabel={reasoningMetaLabel}
+          helpTooltip="Model reasoning for this response. Edit it independently of the message body."
+        />
       )}
 
       {hasBodyContent && (

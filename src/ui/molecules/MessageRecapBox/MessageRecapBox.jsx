@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { TokenCountChip } from '../TokenCountChip/TokenCountChip.jsx';
@@ -10,12 +10,13 @@ import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
 import './MessageRecapBox.css';
 
 /**
- * MessageRecapBox — Native M3 Scene Recap molecule rendered on AI message cards.
- * Displays token footprint, live context-compression state (`Compressed`),
- * collapsible recap body, and quick surgical inline recap editing.
+ * MessageRecapBox — shared M3 Think and Scene Recap surface.
+ * Displays token footprint, optional metadata and compression state,
+ * a collapsible body, and an independent inline editor.
  */
 export function MessageRecapBox({
   recapText = '',
+  editorText = recapText,
   isStreaming = false,
   isCompressed = false,
   compressedTooltip = 'Full <story> block is stripped at this depth — only this recap is sent in prompt context.',
@@ -29,6 +30,10 @@ export function MessageRecapBox({
   editorPlaceholder = 'Concise past-tense English recap...',
   label = 'Scene Recap',
   icon = 'scissors',
+  streamingLabel = 'Writing recap…',
+  emptyLabel = 'Writing English recap…',
+  tokenLabel = 'Estimated recap tokens',
+  metaLabel,
   helpTooltip,
   children,
   className = '',
@@ -40,14 +45,15 @@ export function MessageRecapBox({
     onOpenChange?.(nextOpen);
   };
   const [isEditing, setIsEditing] = useState(false);
-  const [draftRecap, setDraftRecap] = useState(recapText);
+  const [draftRecap, setDraftRecap] = useState(editorText);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (!isEditing) {
-      setDraftRecap(recapText);
+      setDraftRecap(editorText);
     }
-  }, [recapText, isEditing]);
+  }, [editorText, isEditing]);
 
   const recapTokens = useMemo(
     () => estimateTextTokens(recapText, tokenContext),
@@ -60,18 +66,19 @@ export function MessageRecapBox({
   const handleStartEdit = (e) => {
     e.stopPropagation();
     if (!canEdit) return;
-    setDraftRecap(recapText);
+    setDraftRecap(editorText);
     setIsEditing(true);
     setIsOpen(true);
   };
 
   const handleCancelEdit = () => {
-    setDraftRecap(recapText);
+    setDraftRecap(editorText);
     setIsEditing(false);
   };
 
   const handleSaveEdit = async () => {
-    if (!onSaveRecap || saving) return;
+    if (!onSaveRecap || savingRef.current || isStreaming) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const ok = await onSaveRecap(draftRecap);
@@ -79,6 +86,7 @@ export function MessageRecapBox({
         setIsEditing(false);
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -149,11 +157,12 @@ export function MessageRecapBox({
         <span className="bb-recap-box__toggle">
           <Icon name={icon} size={18} className="bb-recap-box__icon" />
           <span className="bb-recap-box__label">
-            {isStreaming ? 'Writing recap…' : label}
+            {isStreaming ? streamingLabel : label}
           </span>
           {recapTokens > 0 && (
-            <TokenCountChip tokens={recapTokens} prefix="~" label="Estimated recap tokens" />
+            <TokenCountChip tokens={recapTokens} prefix="~" label={tokenLabel} />
           )}
+          {metaLabel && <Badge size="xs" variant="tonal" mono>{metaLabel}</Badge>}
           {isCompressed && !isStreaming && (
             <Badge
               size="xs"
@@ -236,7 +245,7 @@ export function MessageRecapBox({
             variant="compact"
             watchValue={recapText}
           >
-            {recapText || 'Writing English recap…'}
+            {recapText || emptyLabel}
           </OverlayScrollArea>
         ))}
     </div>

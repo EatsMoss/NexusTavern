@@ -212,6 +212,7 @@ export function AtomsMoleculesShowcase() {
   const [demoRecapText, setDemoRecapText] = useState(
     'Elowen met Aki in the rain-streaked observatory, lowered her lantern, and asked: "Did you bring the cipher_key or only excuses?"',
   );
+  const [demoThinkText, setDemoThinkText] = useState('Consider the scene and keep the character voice consistent.');
   const [demoYamlInclude, setDemoYamlInclude] = useState(
     'top_k: 40\nprovider:\n  allow_fallbacks: false',
   );
@@ -1193,8 +1194,8 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
-        title="MessageRecapBox (M3 Scene Memory & Context Recap Molecule)"
-        subtitle="Paired visually with Chain of Thought — displays recap token footprint, Compressed depth state & surgical inline recap editor"
+        title="MessageRecapBox (M3 Think & Scene Recap)"
+        subtitle="Shared collapsible surface and inline editor for Think and Recap, with token counts and optional metadata"
         icon="scissors"
         defaultOpen
       >
@@ -1208,6 +1209,28 @@ export function AtomsMoleculesShowcase() {
           />
           <MessageRecapBox
             recapText="Streaming draft recap in progress..."
+            isStreaming
+          />
+          <MessageRecapBox
+            recapText={demoThinkText}
+            label="Think"
+            icon="lightbulb"
+            editLabel="Quick-edit Think"
+            saveLabel="Save Think"
+            editorPlaceholder="Thinking process…"
+            tokenLabel="Estimated thinking tokens"
+            metaLabel="2.4s"
+            helpTooltip="Model reasoning for this response. Edit it independently of the message body."
+            defaultOpen
+            onSaveRecap={setDemoThinkText}
+          />
+          <MessageRecapBox
+            recapText="Considering the next scene…"
+            label="Think"
+            icon="lightbulb"
+            streamingLabel="Interpreting the scene"
+            tokenLabel="Estimated thinking tokens"
+            helpTooltip="Model reasoning for this response."
             isStreaming
           />
         </div>

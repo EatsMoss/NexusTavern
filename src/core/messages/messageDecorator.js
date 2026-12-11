@@ -20,6 +20,17 @@ export { startsWithDialogueOpenQuote, hasUnclosedDialogueQuote };
 const THINKING_REGEX = /<(?:think|thinking|reasoning|thinking_block)>([\s\S]*?)<\/(?:think|thinking|reasoning|thinking_block)>/gi;
 const OPEN_STREAM_THINKING_REGEX = /<(?:think|thinking|reasoning|thinking_block)\b[^>]*>([\s\S]*)$/i;
 
+export function stripThinkingBlocks(rawText = '') {
+  return String(rawText || '').replace(THINKING_REGEX, '');
+}
+
+export function prepareMessageBodyEdit(rawText = '', explicitReasoning = '', nextBody = '') {
+  return {
+    text: stripThinkingBlocks(nextBody),
+    reasoning: extractThinkingAndCleanBody(rawText, explicitReasoning).reasoningText,
+  };
+}
+
 const HTML_ESCAPE_MAP = {
   '&': '&amp;',
   '<': '&lt;',

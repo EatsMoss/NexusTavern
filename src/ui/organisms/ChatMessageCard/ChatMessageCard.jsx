@@ -11,7 +11,6 @@ import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
-import { Input } from '../../atoms/Input/Input.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ModelIcon } from '../../atoms/ModelIcon/ModelIcon.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
@@ -29,7 +28,7 @@ import {
   subscribeCustomizationRuntime,
 } from '@core/customization/customizationRuntimeStore.js';
 import { useViewport } from '@core/hooks/useViewport.js';
-import { replaceRecapBlockInRawText } from '@core/messages/messageDecorator.js';
+import { replaceRecapBlockInRawText, stripThinkingBlocks, prepareMessageBodyEdit } from '@core/messages/messageDecorator.js';
 import { AttachmentLightbox } from '../../molecules/AttachmentPreview/AttachmentPreview.jsx';
 import {
   formatFileSize,
@@ -173,8 +172,7 @@ function ChatMessageCardInner({
   const [movingMessage, setMovingMessage] = useState(false);
   const movingMessageRef = useRef(false);
   const savingEditRef = useRef(false);
-  const [draftText, setDraftText] = useState(message?.text || '');
-  const [draftReasoning, setDraftReasoning] = useState(message?.reasoning || '');
+  const [draftText, setDraftText] = useState(stripThinkingBlocks(message?.text));
   const [copied, setCopied] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState(-1);
   const touchStartRef = useRef(null);
@@ -411,10 +409,9 @@ function ChatMessageCardInner({
 
   useEffect(() => {
     if (!isEditing) {
-      setDraftText(message?.text || '');
-      setDraftReasoning(message?.reasoning || '');
+      setDraftText(stripThinkingBlocks(message?.text));
     }
-  }, [message?.text, message?.reasoning, isEditing]);
+  }, [message?.text, isEditing]);
 
   useEffect(() => {
     if (multiSelectActive && isEditing) {
@@ -439,21 +436,25 @@ function ChatMessageCardInner({
     return curSave(curMsg.index, updatedRawText, false, curMsg.reasoning || '');
   }, []);
 
+  const handleQuickSaveThink = useCallback(async (nextThinkText) => {
+    const { message: curMsg, onSaveEdit: curSave } = latestSaveRecapCtxRef.current;
+    if (!curSave || !curMsg || curMsg.isStreaming) return false;
+    return curSave(curMsg.index, stripThinkingBlocks(curMsg.text), false, nextThinkText);
+  }, []);
+
   const handleCancelEdit = useCallback(() => {
     if (savingEditRef.current || movingMessageRef.current) return;
-    setDraftText(message?.text || '');
-    setDraftReasoning(message?.reasoning || '');
+    setDraftText(stripThinkingBlocks(message?.text));
     setIsEditing(false);
     setIsNewSwipeDraft(false);
-  }, [message?.text, message?.reasoning]);
+  }, [message?.text]);
 
   const handleToggleEdit = () => {
     if (savingEditRef.current || movingMessageRef.current || editingDisabled || message?.isStreaming) return;
     if (isEditing) {
       handleCancelEdit();
     } else {
-      setDraftText(message?.text || '');
-      setDraftReasoning(message?.reasoning || '');
+      setDraftText(stripThinkingBlocks(message?.text));
       setIsNewSwipeDraft(false);
       setIsEditing(true);
     }
@@ -467,7 +468,8 @@ function ChatMessageCardInner({
       setSavingEdit(true);
       try {
         if (onSaveEdit && message) {
-          const ok = await onSaveEdit(message.index, draftText, asNewSwipe || isNewSwipeDraft, draftReasoning, {
+          const bodyEdit = prepareMessageBodyEdit(message.text, message.reasoning, draftText);
+          const ok = await onSaveEdit(message.index, bodyEdit.text, asNewSwipe || isNewSwipeDraft, isNewSwipeDraft ? '' : bodyEdit.reasoning, {
             onSaved: () => { setIsEditing(false); setIsNewSwipeDraft(false); },
           });
           if (ok === false) return;
@@ -479,7 +481,7 @@ function ChatMessageCardInner({
         setSavingEdit(false);
       }
     },
-    [onSaveEdit, message, draftText, draftReasoning, isNewSwipeDraft, actionsDisabled, editingDisabled],
+    [onSaveEdit, message, draftText, isNewSwipeDraft, actionsDisabled, editingDisabled],
   );
 
   const handleMoveMessage = async (direction) => {
@@ -606,7 +608,6 @@ function ChatMessageCardInner({
     if (controlsDisabled || savingEditRef.current) return;
     resetTouchDrag();
     setDraftText('');
-    setDraftReasoning('');
     setIsNewSwipeDraft(true);
     setIsEditing(true);
   };
@@ -1023,13 +1024,12 @@ function ChatMessageCardInner({
     }
     if (
       e.target.closest(
-        'button, a, input, textarea, summary, code, pre, .bb-kebab-menu, .bb-reasoning-box',
+        'button, a, input, textarea, summary, code, pre, .bb-kebab-menu, .bb-recap-box',
       )
     ) {
       return;
     }
-    setDraftText(message.text || '');
-    setDraftReasoning(message.reasoning || '');
+    setDraftText(stripThinkingBlocks(message.text));
     setIsEditing(true);
   };
 
@@ -1302,15 +1302,6 @@ function ChatMessageCardInner({
               onKeyDown={handleEditKeyDown}
               autoFocusEnd
             />
-            {(!isUser || draftReasoning) && (
-              <Input
-                label="Chain of Thought / Reasoning (optional)"
-                value={draftReasoning}
-                onChange={(e) => setDraftReasoning(e.target.value)}
-                onKeyDown={handleEditKeyDown}
-                placeholder="Optional thinking process..."
-              />
-            )}
             <div className="bb-chat-msg-card__editor-actions">
               <Button
                 variant="b1"
@@ -1454,6 +1445,7 @@ function ChatMessageCardInner({
                       }
                       recapCompressDepth={recapCompressDepth}
                       onSaveRecap={!isUser && onSaveEdit && !editingDisabled && !isStreaming ? handleQuickSaveRecap : undefined}
+                      onSaveThink={onSaveEdit && !editingDisabled && !isStreaming ? handleQuickSaveThink : undefined}
                     />
                   )}
 
