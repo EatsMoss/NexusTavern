@@ -581,7 +581,7 @@ function ChatMessageCardInner({
       : Boolean(onSwipe);
   const canCreateUserSwipe = isUser && Boolean(onSaveEdit);
   const canGenerateNextSwipe =
-    !isUser && canSwipe && (isPlugin || !isGreetingMsg) && Boolean(onGenerateSwipe);
+    !isUser && canSwipe && Boolean(onGenerateSwipe);
   const canAdvanceSwipe = canCreateUserSwipe || canGenerateNextSwipe;
   const handleNewUserSwipe = () => {
     if (controlsDisabled || savingEditRef.current) return;

@@ -7,6 +7,8 @@
  *    nested `<{{user}}>`, and `<post_history>`).
  */
 
+import { DEFAULT_NEW_CHAT_PROMPT } from '../../src/core/presets/promptUtilities.js';
+
 export const DEFAULT_ASSISTANT_PRESET_NAME = 'NexusTavern - Base Assistant';
 export const DEFAULT_RP_PRESET_NAME = 'NexusTavern - Base RP';
 
@@ -207,7 +209,7 @@ export function buildBaseAssistantPresetData() {
     maxTokens: 8192,
     impersonationPrompt:
       '[Draft the next user message concisely based on the conversation so far.]',
-    newChatPrompt: '',
+    newChatPrompt: DEFAULT_NEW_CHAT_PROMPT,
     newGroupChatPrompt: '[Group discussion participants: {{group}}]',
     continueNudgePrompt:
       '[Continue the previous response seamlessly from where it stopped without repeating any existing text: {{lastChatMessage}}]',
@@ -383,7 +385,7 @@ export function buildBaseRpPresetData() {
     maxTokens: 16384,
     impersonationPrompt:
       "[Write your next reply from the point of view of {{user}}, using the chat history so far as a guideline for {{user}}'s writing style. Write 1 reply only. Do not write as {{char}} or describe {{char}}'s actions.]",
-    newChatPrompt: '[Start]',
+    newChatPrompt: DEFAULT_NEW_CHAT_PROMPT,
     newGroupChatPrompt: '[Start a new group roleplay chat. Group members: {{group}}]',
     continueNudgePrompt:
       '[Continue the following message seamlessly without repeating any part of the original text. Vary pacing and beats, and use natural capitalization and punctuation as part of the same reply: {{lastChatMessage}}]',

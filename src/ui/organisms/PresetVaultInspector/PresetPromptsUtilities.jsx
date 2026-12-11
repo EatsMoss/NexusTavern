@@ -1,4 +1,5 @@
 import React from 'react';
+import { readNewChatPrompt } from '../../../core/presets/promptUtilities.js';
 import { MacroInput, MacroTextarea } from '../../molecules/MacroAutocomplete/MacroTextField.jsx';
 import {
   SettingsGroup,
@@ -60,7 +61,7 @@ export function PresetPromptsUtilities({ oaiData = {}, patchOaiField }) {
           <div className="bb-samplers-grid-2col">
             <MacroInput
               label="New Chat Prompt"
-              value={oaiData.new_chat_prompt || ''}
+              value={readNewChatPrompt(oaiData)}
               onValueChange={(value) => patchOaiField?.({ new_chat_prompt: value })}
             />
             <MacroInput

@@ -1770,6 +1770,7 @@ export function useChatWorkspace({
           );
           scrollToChatBottom();
         }
+        return created;
       } finally {
         creatingNewChatRef.current = false;
         if (chatWindowSeqRef.current === reqSeq) {
@@ -2855,14 +2856,26 @@ export function useChatWorkspace({
         return;
       }
 
-      if (mes.index === 0) return;
-
-      if (isRealCard && !activeChatFile) return;
+      let targetFile = activeChatFile;
+      if (isRealCard && !targetFile) {
+        if (mes.index !== 0) return;
+        try {
+          const created = await handleCreateNewChat({
+            index: mes.swipeId ?? activeIntroIdx,
+            text: mes.text,
+          });
+          targetFile = created?.fileName;
+          if (!targetFile) return;
+        } catch (err) {
+          setGenerationError(err?.message || 'Failed to create chat for intro generation');
+          return;
+        }
+      }
 
       await runChatGenerationStream({
         mode: mes.imageSwipe || mes.plugin?.id === 'comfyui' ? 'image_swipe' : 'swipe',
         imageMessageId: mes.image?.messageId || mes.plugin?.messageId,
-        targetFile: activeChatFile,
+        targetFile,
         targetMessageIndex: mes.index,
       });
     },
@@ -2872,6 +2885,9 @@ export function useChatWorkspace({
       loadingChat,
       selectedCardId,
       activeChatFile,
+      activeIntroIdx,
+      handleCreateNewChat,
+      setGenerationError,
       runChatGenerationStream,
     ],
   );

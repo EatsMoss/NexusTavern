@@ -28,6 +28,12 @@ function simulateNormalizedOrderedPrompts(presetData) {
   });
 }
 
+test('new assistant and RP presets use the canonical new chat prompt', () => {
+  for (const build of [buildBaseAssistantPresetData, buildBaseRpPresetData, buildEmptyRpPresetData]) {
+    assert.equal(build().new_chat_prompt, 'Start a new chat');
+  }
+});
+
 test('new RP presets preserve the canonical structure, settings and protected prompts with empty Main and Last', () => {
   const original = buildBaseRpPresetData();
   const empty = buildEmptyRpPresetData();

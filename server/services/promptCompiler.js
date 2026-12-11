@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { applyApplicationToolInstructions, buildImageToolSystemInstruction } from '../../src/core/tools/instructions.js';
 import { readUserMessageTemplate, wrapUserMessage } from '../../src/core/presets/userMessageTemplate.js';
+import { readNewChatPrompt } from '../../src/core/presets/promptUtilities.js';
 import { isComfyImageMessage, resolvePromptAttachments } from './promptAttachments.js';
 import path from 'node:path';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
@@ -972,7 +973,7 @@ export function compileChatPrompt({
     depthInjections.reduce((s, d) => s + estimateTokens(d.content), 0) +
     (recapOpeningBeforeHistory ? recapOpeningBeforeHistory.tokens : 0);
 
-  const newChatBanner = resolveMacros(String(oaiData.new_chat_prompt ?? '[Start a new Chat]'), macroCtx).trim();
+  const newChatBanner = resolveMacros(readNewChatPrompt(oaiData), macroCtx).trim();
   const newChatBannerTokens = newChatBanner ? estimateTokens(newChatBanner) : 0;
 
   let remainingHistoryBudget = Math.max(64, tokenBudget - fixedTokens - newChatBannerTokens);
