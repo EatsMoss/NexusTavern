@@ -456,10 +456,16 @@ export function useChatStreaming({
     }
     const activeReqId = genRequestIdRef.current;
     if (activeReqId) {
-      genRequestIdRef.current = '';
-      stopApiHubGeneration(activeReqId).catch(() => {});
+      // Stop the upstream request, but keep SSE open until the server saves
+      // the partial response and delivers its terminal done payload.
+      stopApiHubGeneration(activeReqId).catch((error) => {
+        if (genRequestIdRef.current === activeReqId) {
+          setGenerationNotice(`Could not stop generation: ${error.message}. Please try again.`);
+        }
+      });
+    } else if (genAbortRef.current) {
+      genAbortRef.current.abort();
     }
-    if (genAbortRef.current) genAbortRef.current.abort();
   }, []);
 
   const respondImageReview = useCallback(async (action, prompts) => {
