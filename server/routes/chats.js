@@ -644,6 +644,7 @@ chatsRouter.delete('/:avatar/messages/:index', async (req, res) => {
     const startMs = performance.now();
     const file = req.query.file || req.body?.file;
     const truncateTail = req.query.truncateTail === 'true' || Boolean(req.body?.truncateTail);
+    const isGroup = req.query.isGroup === 'true' || Boolean(req.body?.isGroup);
     if (!file) {
       return res.status(400).json({ ok: false, error: 'Target chat file is required' });
     }
@@ -651,7 +652,7 @@ chatsRouter.delete('/:avatar/messages/:index', async (req, res) => {
       req.params.avatar,
       file,
       Number(req.params.index),
-      { truncateTail },
+      { truncateTail, isGroup },
     );
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     recordConsoleLog({

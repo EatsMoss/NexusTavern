@@ -537,10 +537,12 @@ export async function deleteMessageFromChat(
   file,
   messageIndex,
   truncateTail = false,
+  isGroup = false,
 ) {
   const params = new URLSearchParams({
     file,
     truncateTail: truncateTail ? 'true' : 'false',
+    isGroup: String(isGroup),
   });
   const res = await apiFetchJson(
     `/api/chats/${encodeURIComponent(avatarOrFolder)}/messages/${messageIndex}?${params.toString()}`,

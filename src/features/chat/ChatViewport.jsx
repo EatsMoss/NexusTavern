@@ -55,6 +55,7 @@ import {
 import { useConsoleStream } from './useConsoleStream.js';
 import { useChatMessageTimeline } from './useChatMessageTimeline.js';
 import { useMessageStructureMotion } from './useMessageStructureMotion.js';
+import { useMessageDeletionMotion } from './useMessageDeletionMotion.jsx';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
@@ -546,11 +547,15 @@ export function ChatViewport({
     }
     autoScrollRafRef.current = { outer: 0, inner: 0 };
   }, []);
-  const { duplicateWithMotion, moveWithMotion } = useMessageStructureMotion({
+  const { duplicateWithMotion, moveWithMotion, captureDeletionCommit } = useMessageStructureMotion({
     trackRef: streamTrackRef, streamRef: resolvedStreamRef, messages,
     scopeKey: `${timelineAvatar}:${activeChatFile}`,
     onDuplicate: onDuplicateMessage, onMove: onMoveMessage,
     onBeforeStructureCommit: holdStructureReadingPosition,
+  });
+  const { animateDeletion } = useMessageDeletionMotion({
+    trackRef: streamTrackRef, streamRef: resolvedStreamRef, messages,
+    scopeKey: `${timelineAvatar}:${activeChatFile}`, onBeforeCommit: captureDeletionCommit,
   });
   const preserveImageReadingRef = useRef(false);
   // Tracks the current loaded-message count so a load can tell whether it
@@ -1665,10 +1670,10 @@ export function ChatViewport({
         return;
       }
       if (onDeleteMessage) {
-        onDeleteMessage(mIdx, false);
+        onDeleteMessage(mIdx, false, { onBeforeCommit: animateDeletion });
       }
     },
-    [onDeleteMessage],
+    [onDeleteMessage, animateDeletion],
   );
 
   const handleToggleMsgMultiSelect = useCallback((mIdx) => {
@@ -1706,15 +1711,18 @@ export function ChatViewport({
     ) {
       return;
     }
+    const indicesToDelete = [...msgDeleteConfirm];
     setDeletingMsgs(true);
+    setMsgDeleteConfirm(null);
     try {
       let ok = false;
       if (onDeleteMessagesBatch) {
-        ok = await onDeleteMessagesBatch(msgDeleteConfirm);
+        ok = await onDeleteMessagesBatch(indicesToDelete, { onBeforeCommit: animateDeletion });
       } else if (onDeleteMessage) {
-        const desc = [...msgDeleteConfirm].sort((a, b) => b - a);
+        const desc = indicesToDelete.sort((a, b) => b - a);
         for (const mIdx of desc) {
-          await onDeleteMessage(mIdx, false);
+          const deleted = await onDeleteMessage(mIdx, false, { onBeforeCommit: animateDeletion });
+          if (deleted === false) return;
         }
         ok = true;
       }
@@ -1730,6 +1738,7 @@ export function ChatViewport({
     onDeleteMessagesBatch,
     onDeleteMessage,
     handleExitMsgMultiSelect,
+    animateDeletion,
   ]);
 
   const [timelinesMounted, setTimelinesMounted] = useState(Boolean(timelinesOpen));

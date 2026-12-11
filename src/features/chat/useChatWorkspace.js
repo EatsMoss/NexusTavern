@@ -42,6 +42,7 @@ import {
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
 import { reconcileChatMessages } from '@core/chats/messageReconciliation.js';
 import { reconcileMovedMessages, reconcileDuplicatedMessages } from '@core/chats/messageStructure.js';
+import { reconcileDeletedMessages } from '@core/chats/messageDeletion.js';
 import { applyTextFormattingRules } from '@core/messages/messageDecorator.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
 import { revokeAttachmentDraft } from '@ui/index.js';
@@ -1945,13 +1946,14 @@ export function useChatWorkspace({
     dismissGenerationNotice();
   }, [generationNotice, pushToast, dismissGenerationNotice]);
 
-  const applySwipeContinuationWindow = useCallback((res, { preservePrefix = false, anchorIndex = null, movedFromIndex = null, duplicatedIndex = null } = {}) => {
+  const applySwipeContinuationWindow = useCallback((res, { preservePrefix = false, anchorIndex = null, movedFromIndex = null, duplicatedIndex = null, deletedIndices = null } = {}) => {
     if (!res?.continuationChanged || !Array.isArray(res.messages)) return false;
     clearOlderPrefetch();
     const mapped = res.messages.map(mapServerMsgToUi);
-    const structuralChange = movedFromIndex !== null || duplicatedIndex !== null;
+    const structuralChange = movedFromIndex !== null || duplicatedIndex !== null || deletedIndices !== null;
     setMessages((prev) => {
-      const reconciled = duplicatedIndex !== null ? reconcileDuplicatedMessages(prev, mapped, duplicatedIndex)
+      const reconciled = deletedIndices !== null ? reconcileDeletedMessages(prev, mapped, deletedIndices)
+        : duplicatedIndex !== null ? reconcileDuplicatedMessages(prev, mapped, duplicatedIndex)
         : movedFromIndex !== null ? reconcileMovedMessages(prev, mapped, movedFromIndex, res.targetMessageIndex)
           : reconcileChatMessages(prev, mapped);
       return preservePrefix ? [...prev.filter((item) => item.index < anchorIndex), ...reconciled] : reconciled;
@@ -1962,8 +1964,10 @@ export function useChatWorkspace({
       chatMetadata: res.chatMetadata || prev.chatMetadata,
       macroHistory: res.macroHistory || prev.macroHistory,
       globalMacroVariables: res.globalMacroVariables || prev.globalMacroVariables,
-      startIndex: preservePrefix || structuralChange ? Math.min(prev.startIndex, res.startIndex) : res.startIndex,
-      endIndex: structuralChange ? Math.max(prev.endIndex + (duplicatedIndex !== null ? 1 : 0), res.endIndex) : res.endIndex,
+      startIndex: deletedIndices !== null ? Math.min(res.startIndex, Math.max(0, prev.startIndex - deletedIndices.filter((index) => index < prev.startIndex).length))
+        : preservePrefix || structuralChange ? Math.min(prev.startIndex, res.startIndex) : res.startIndex,
+      endIndex: deletedIndices !== null ? Math.min(res.totalMessages, Math.max(prev.endIndex - deletedIndices.filter((index) => index < prev.endIndex).length, res.endIndex))
+        : structuralChange ? Math.max(prev.endIndex + (duplicatedIndex !== null ? 1 : 0), res.endIndex) : res.endIndex,
       hasMoreOlder: preservePrefix ? prev.hasMoreOlder : structuralChange ? prev.hasMoreOlder && Boolean(res.hasMoreOlder) : Boolean(res.hasMoreOlder),
       hasMoreNewer: structuralChange ? prev.hasMoreNewer && Boolean(res.hasMoreNewer) : Boolean(res.hasMoreNewer),
       olderCount: preservePrefix ? prev.olderCount : structuralChange ? Math.min(prev.olderCount, res.olderCount) : res.olderCount,
@@ -2253,55 +2257,84 @@ export function useChatWorkspace({
   }, [isGenerating, loadingChat, selectedCardId, activeChatFile, clearOlderPrefetch, groups,
     selectedCardIdRef, applySwipeContinuationWindow, syncLocalChatCheckpoints, pushToast]);
 
-  const handleDeleteMessage = useCallback(async (mesIndex, truncateTail = false) => {
-    if (!selectedCardId || !activeChatFile || mesIndex === undefined) return;
+  const commitMessageDeletion = useCallback(async (res, indices, options, reqSeq) => {
+    if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return false;
+    const previous = messagesRef.current;
+    const removed = new Set(indices);
+    const first = previous.find((message) => !removed.has(message.index));
+    const afterIndex = first ? first.index - indices.filter((index) => index < first.index).length : null;
+    const win = await fetchChatWindow(selectedCardId, { file: activeChatFile, afterIndex,
+      limit: Math.max(previous.length, getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20),
+      isGroup: groups.some((group) => group.id === selectedCardId) });
+    if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return false;
+    if (!win?.found) throw new Error('Message deleted, but the updated chat could not be loaded. Reopen the chat to refresh it.');
+    const ready = await options.onBeforeCommit?.(indices);
+    if (ready === false || selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return false;
+    applySwipeContinuationWindow({ ...win, continuationChanged: true }, { deletedIndices: indices });
+    syncLocalChatCheckpoints(activeChatFile, res.checkpoints, res);
+    setTimelineRefreshKey((key) => key + 1);
+    return true;
+  }, [selectedCardIdRef, selectedCardId, activeChatFile, groups, applySwipeContinuationWindow, syncLocalChatCheckpoints]);
+
+  const handleDeleteMessage = useCallback(async (mesIndex, truncateTail = false, options = {}) => {
+    if (!selectedCardId || !activeChatFile || mesIndex === undefined || isGenerating || loadingChat || swipeMutationBusyRef.current) return false;
+    swipeMutationBusyRef.current = true;
+    const reqSeq = ++chatWindowSeqRef.current;
+    clearOlderPrefetch();
     try {
       const res = await deleteMessageFromChat(
         selectedCardId,
         activeChatFile,
         mesIndex,
         truncateTail,
+        groups.some((group) => group.id === selectedCardId),
       );
       if (res?.ok) {
-        if (Array.isArray(res.checkpoints)) {
-          syncLocalChatCheckpoints(activeChatFile, res.checkpoints);
-        }
-        await openChatFileWindow(selectedCardId, activeChatFile, { force: true });
+        const indices = truncateTail
+          ? Array.from({ length: Number(res.deletedCount || 1) }, (_, offset) => mesIndex + offset) : [mesIndex];
+        if (!await commitMessageDeletion(res, indices, options, reqSeq)) return false;
         setChatMetaStats((prev) => ({
           ...prev,
           syncStatus: truncateTail
             ? `Truncated branch from msg #${mesIndex + 1} (${res.deletedCount || 1} removed, backup saved)`
             : `Deleted msg #${mesIndex + 1} (backup saved)`,
         }));
+        return true;
       }
+      return false;
     } catch (err) {
       pushToast({
         variant: 'error',
         message: err?.message || 'Failed to delete message',
       });
+      return false;
+    } finally {
+      swipeMutationBusyRef.current = false;
     }
-  }, [selectedCardId, activeChatFile, openChatFileWindow, syncLocalChatCheckpoints, pushToast]);
+  }, [selectedCardId, activeChatFile, isGenerating, loadingChat, groups, clearOlderPrefetch, commitMessageDeletion, pushToast]);
 
-  const handleDeleteMessagesBatch = async (messageIndices = []) => {
+  const handleDeleteMessagesBatch = async (messageIndices = [], options = {}) => {
     if (
       !selectedCardId ||
       !activeChatFile ||
       !Array.isArray(messageIndices) ||
-      messageIndices.length === 0
+      messageIndices.length === 0 || isGenerating || loadingChat || swipeMutationBusyRef.current
     ) {
       return false;
     }
+    swipeMutationBusyRef.current = true;
+    const reqSeq = ++chatWindowSeqRef.current;
+    clearOlderPrefetch();
     try {
       const res = await deleteMessagesFromChat(
         selectedCardId,
         activeChatFile,
         messageIndices,
+        groups.some((group) => group.id === selectedCardId),
       );
       if (res?.ok) {
-        if (Array.isArray(res.checkpoints)) {
-          syncLocalChatCheckpoints(activeChatFile, res.checkpoints);
-        }
-        await openChatFileWindow(selectedCardId, activeChatFile, { force: true });
+        const indices = [...new Set(messageIndices)].filter((index) => Number.isInteger(index) && index >= 0);
+        if (!await commitMessageDeletion(res, indices, options, reqSeq)) return false;
         const removed = Number(res.deletedCount || messageIndices.length);
         setChatMetaStats((prev) => ({
           ...prev,
@@ -2319,6 +2352,8 @@ export function useChatWorkspace({
         message: err?.message || 'Failed to delete selected messages',
       });
       return false;
+    } finally {
+      swipeMutationBusyRef.current = false;
     }
   };
 
@@ -3239,7 +3274,7 @@ export function useChatWorkspace({
     [],
   );
   const stableHandleDeleteMessage = useCallback(
-    (mIdx, truncate) => chatMsgHandlersRef.current.deleteMsg(mIdx, truncate),
+    (mIdx, truncate, options) => chatMsgHandlersRef.current.deleteMsg(mIdx, truncate, options),
     [],
   );
   const stableHandleDuplicateMessage = useCallback(
@@ -3251,7 +3286,7 @@ export function useChatWorkspace({
     [],
   );
   const stableHandleDeleteMessagesBatch = useCallback(
-    (indices) => chatMsgHandlersRef.current.deleteBatch(indices),
+    (indices, options) => chatMsgHandlersRef.current.deleteBatch(indices, options),
     [],
   );
   const stableHandleCreateBranchAtMessage = useCallback(

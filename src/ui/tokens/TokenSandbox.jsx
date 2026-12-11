@@ -12,6 +12,7 @@ import { SegmentedGroup, Button, Tooltip, SplashScreen, FileImportField, TypedVa
 import { PearlescentShader } from '@ui/atoms/PearlescentShader/PearlescentShader.jsx';
 import { AmbientStageLights } from '@ui/atoms/AmbientStageLights/AmbientStageLights.jsx';
 import { AtomsMoleculesShowcase } from './AtomsMoleculesShowcase.jsx';
+import { ExitMotionShowcase } from './ExitMotionShowcase.jsx';
 import { OrganismsShowcase } from './OrganismsShowcase.jsx';
 import './TokenSandbox.css';
 
@@ -343,6 +344,7 @@ export function TokenSandbox() {
               </div>
             </header>
             <AtomsMoleculesShowcase />
+            <ExitMotionShowcase />
             <SettingsGroup title="Section Headings" icon="font" surface="plain">
               <SectionHeading title="Starred" icon="star" />
               <SectionHeading title="All Lorebooks" icon="bookAtlas" />
