@@ -25,6 +25,8 @@ import {
   manageChatCheckpoint,
   selectChatCheckpoint,
   patchMessageInChat,
+  duplicateMessageInChat,
+  moveMessageInChat,
   deleteSwipeFromMessage,
   deleteMessageFromChat,
   deleteMessagesFromChat,
@@ -39,6 +41,7 @@ import {
 } from '@core/chats/timelineForest.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
 import { reconcileChatMessages } from '@core/chats/messageReconciliation.js';
+import { reconcileMovedMessages, reconcileDuplicatedMessages } from '@core/chats/messageStructure.js';
 import { applyTextFormattingRules } from '@core/messages/messageDecorator.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
 import { revokeAttachmentDraft } from '@ui/index.js';
@@ -1942,12 +1945,15 @@ export function useChatWorkspace({
     dismissGenerationNotice();
   }, [generationNotice, pushToast, dismissGenerationNotice]);
 
-  const applySwipeContinuationWindow = useCallback((res, { preservePrefix = false, anchorIndex = null } = {}) => {
+  const applySwipeContinuationWindow = useCallback((res, { preservePrefix = false, anchorIndex = null, movedFromIndex = null, duplicatedIndex = null } = {}) => {
     if (!res?.continuationChanged || !Array.isArray(res.messages)) return false;
     clearOlderPrefetch();
     const mapped = res.messages.map(mapServerMsgToUi);
+    const structuralChange = movedFromIndex !== null || duplicatedIndex !== null;
     setMessages((prev) => {
-      const reconciled = reconcileChatMessages(prev, mapped);
+      const reconciled = duplicatedIndex !== null ? reconcileDuplicatedMessages(prev, mapped, duplicatedIndex)
+        : movedFromIndex !== null ? reconcileMovedMessages(prev, mapped, movedFromIndex, res.targetMessageIndex)
+          : reconcileChatMessages(prev, mapped);
       return preservePrefix ? [...prev.filter((item) => item.index < anchorIndex), ...reconciled] : reconciled;
     });
     setChatMetaStats((prev) => ({
@@ -1956,13 +1962,13 @@ export function useChatWorkspace({
       chatMetadata: res.chatMetadata || prev.chatMetadata,
       macroHistory: res.macroHistory || prev.macroHistory,
       globalMacroVariables: res.globalMacroVariables || prev.globalMacroVariables,
-      startIndex: preservePrefix ? Math.min(prev.startIndex, res.startIndex) : res.startIndex,
-      endIndex: res.endIndex,
-      hasMoreOlder: preservePrefix ? prev.hasMoreOlder : Boolean(res.hasMoreOlder),
-      hasMoreNewer: Boolean(res.hasMoreNewer),
-      olderCount: preservePrefix ? prev.olderCount : res.olderCount,
-      olderHistoryTokens: preservePrefix ? prev.olderHistoryTokens : res.olderHistoryTokens,
-      olderHistoryRawTokens: preservePrefix ? prev.olderHistoryRawTokens : res.olderHistoryRawTokens,
+      startIndex: preservePrefix || structuralChange ? Math.min(prev.startIndex, res.startIndex) : res.startIndex,
+      endIndex: structuralChange ? Math.max(prev.endIndex + (duplicatedIndex !== null ? 1 : 0), res.endIndex) : res.endIndex,
+      hasMoreOlder: preservePrefix ? prev.hasMoreOlder : structuralChange ? prev.hasMoreOlder && Boolean(res.hasMoreOlder) : Boolean(res.hasMoreOlder),
+      hasMoreNewer: structuralChange ? prev.hasMoreNewer && Boolean(res.hasMoreNewer) : Boolean(res.hasMoreNewer),
+      olderCount: preservePrefix ? prev.olderCount : structuralChange ? Math.min(prev.olderCount, res.olderCount) : res.olderCount,
+      olderHistoryTokens: preservePrefix || structuralChange ? prev.olderHistoryTokens : res.olderHistoryTokens,
+      olderHistoryRawTokens: preservePrefix || structuralChange ? prev.olderHistoryRawTokens : res.olderHistoryRawTokens,
       fileSize: res.fileSize,
       hasUserMessages: Boolean(res.hasUserMessages),
       userMessageCount: res.userMessageCount,
@@ -2196,6 +2202,56 @@ export function useChatWorkspace({
     }
   }, [isGenerating, loadingChat, activeChatFile, selectedCardId, selectedCardIdRef, clearOlderPrefetch,
     mapServerMsgToUi, applySwipeContinuationWindow, activeCardFull, pushToast]);
+
+  const handleDuplicateMessage = useCallback(async (mesIndex, options = {}) => {
+    if (isGenerating || loadingChat || swipeMutationBusyRef.current || !selectedCardId || !activeChatFile) return false;
+    swipeMutationBusyRef.current = true;
+    const reqSeq = ++chatWindowSeqRef.current;
+    clearOlderPrefetch();
+    try {
+      const res = await duplicateMessageInChat(selectedCardId, activeChatFile, mesIndex, {
+        isGroup: groups.some((group) => group.id === selectedCardId),
+        limit: Math.max(messagesRef.current.length + 1, getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20),
+      });
+      if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return false;
+      options.onBeforeCommit?.(res);
+      applySwipeContinuationWindow({ ...res, continuationChanged: true }, { duplicatedIndex: res.targetMessageIndex });
+      syncLocalChatCheckpoints(activeChatFile, res.checkpoints, res);
+      setTimelineRefreshKey((key) => key + 1);
+      return true;
+    } catch (error) {
+      pushToast({ variant: 'error', message: error.message || 'Failed to duplicate message' });
+      return false;
+    } finally {
+      swipeMutationBusyRef.current = false;
+    }
+  }, [isGenerating, loadingChat, selectedCardId, activeChatFile, clearOlderPrefetch, groups,
+    selectedCardIdRef, applySwipeContinuationWindow, syncLocalChatCheckpoints, pushToast]);
+
+  const handleMoveMessage = useCallback(async (mesIndex, direction, options = {}) => {
+    if (isGenerating || loadingChat || swipeMutationBusyRef.current || !selectedCardId || !activeChatFile) return false;
+    swipeMutationBusyRef.current = true;
+    const reqSeq = ++chatWindowSeqRef.current;
+    clearOlderPrefetch();
+    try {
+      const res = await moveMessageInChat(selectedCardId, activeChatFile, mesIndex, direction, {
+        isGroup: groups.some((group) => group.id === selectedCardId),
+        limit: Math.max(messagesRef.current.length, getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20),
+      });
+      if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return false;
+      options.onBeforeCommit?.(res);
+      applySwipeContinuationWindow({ ...res, continuationChanged: true }, { movedFromIndex: mesIndex });
+      syncLocalChatCheckpoints(activeChatFile, res.checkpoints, res);
+      setTimelineRefreshKey((key) => key + 1);
+      return true;
+    } catch (error) {
+      pushToast({ variant: 'error', message: error.message || 'Failed to move message' });
+      return false;
+    } finally {
+      swipeMutationBusyRef.current = false;
+    }
+  }, [isGenerating, loadingChat, selectedCardId, activeChatFile, clearOlderPrefetch, groups,
+    selectedCardIdRef, applySwipeContinuationWindow, syncLocalChatCheckpoints, pushToast]);
 
   const handleDeleteMessage = useCallback(async (mesIndex, truncateTail = false) => {
     if (!selectedCardId || !activeChatFile || mesIndex === undefined) return;
@@ -3147,6 +3203,8 @@ export function useChatWorkspace({
     saveImagePrompt: handleSaveImagePrompt,
     removeAttachment: handleRemoveMessageAttachment,
     deleteMsg: handleDeleteMessage,
+    duplicateMsg: handleDuplicateMessage,
+    moveMsg: handleMoveMessage,
     deleteBatch: handleDeleteMessagesBatch,
     createBranch: handleCreateBranchAtMessage,
     manageCheckpoint: handleManageMessageCheckpoint,
@@ -3182,6 +3240,14 @@ export function useChatWorkspace({
   );
   const stableHandleDeleteMessage = useCallback(
     (mIdx, truncate) => chatMsgHandlersRef.current.deleteMsg(mIdx, truncate),
+    [],
+  );
+  const stableHandleDuplicateMessage = useCallback(
+    (index, options) => chatMsgHandlersRef.current.duplicateMsg(index, options),
+    [],
+  );
+  const stableHandleMoveMessage = useCallback(
+    (index, direction, options) => chatMsgHandlersRef.current.moveMsg(index, direction, options),
     [],
   );
   const stableHandleDeleteMessagesBatch = useCallback(
@@ -3550,6 +3616,8 @@ export function useChatWorkspace({
     stableHandleSaveImagePrompt,
     stableHandleRemoveMessageAttachment,
     stableHandleDeleteMessage,
+    stableHandleDuplicateMessage,
+    stableHandleMoveMessage,
     stableHandleDeleteMessagesBatch,
     stableHandleCreateBranchAtMessage,
     stableHandleManageCheckpoint,

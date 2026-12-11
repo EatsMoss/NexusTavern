@@ -32,6 +32,7 @@ import {
   importCharacterChats,
 } from '../services/chatStore.js';
 import { saveSession } from '../services/sessionStore.js';
+import { duplicateChatMessage, moveChatMessage } from '../services/chatMessageStructure.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
 
 export const chatsRouter = Router();
@@ -582,6 +583,28 @@ chatsRouter.delete('/:avatar/messages/:index/swipes/:swipeId', async (req, res) 
     );
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+chatsRouter.post('/:avatar/messages/:index/duplicate', async (req, res) => {
+  try {
+    const { file, isGroup = false, limit } = req.body || {};
+    if (!file) return res.status(400).json({ ok: false, error: 'Target chat file is required' });
+    const result = await duplicateChatMessage(req.params.avatar, file, req.params.index, { isGroup, limit });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+chatsRouter.post('/:avatar/messages/:index/move', async (req, res) => {
+  try {
+    const { file, direction, isGroup = false, limit } = req.body || {};
+    if (!file) return res.status(400).json({ ok: false, error: 'Target chat file is required' });
+    const result = await moveChatMessage(req.params.avatar, file, req.params.index, direction, { isGroup, limit });
+    res.json({ ok: true, ...result });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }

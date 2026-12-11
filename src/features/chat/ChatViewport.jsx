@@ -54,6 +54,7 @@ import {
 } from '@core/customization/chatEdgeFadeMath.js';
 import { useConsoleStream } from './useConsoleStream.js';
 import { useChatMessageTimeline } from './useChatMessageTimeline.js';
+import { useMessageStructureMotion } from './useMessageStructureMotion.js';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
@@ -172,6 +173,8 @@ export function ChatViewport({
   onSaveImagePrompt,
   onRemoveMessageAttachment,
   onDeleteMessage,
+  onDuplicateMessage,
+  onMoveMessage,
   onDeleteMessagesBatch,
   onManageCheckpoint,
   onSendMessage,
@@ -534,6 +537,21 @@ export function ChatViewport({
   // Cleared by that effect itself, because the anchor effect clears
   // `prependAnchorRef` before auto-scroll ever sees it.
   const skipAutoScrollRef = useRef(false);
+  const holdStructureReadingPosition = useCallback(() => {
+    skipAutoScrollRef.current = true;
+    isPinnedToBottomRef.current = false;
+    smoothJumpActiveRef.current = false;
+    for (const id of Object.values(autoScrollRafRef.current)) {
+      if (id) cancelAnimationFrame(id);
+    }
+    autoScrollRafRef.current = { outer: 0, inner: 0 };
+  }, []);
+  const { duplicateWithMotion, moveWithMotion } = useMessageStructureMotion({
+    trackRef: streamTrackRef, streamRef: resolvedStreamRef, messages,
+    scopeKey: `${timelineAvatar}:${activeChatFile}`,
+    onDuplicate: onDuplicateMessage, onMove: onMoveMessage,
+    onBeforeStructureCommit: holdStructureReadingPosition,
+  });
   const preserveImageReadingRef = useRef(false);
   // Tracks the current loaded-message count so a load can tell whether it
   // actually prepended anything. Kept in sync by the effect below, which runs
@@ -2064,6 +2082,10 @@ export function ChatViewport({
               onSaveImagePrompt={hasActions ? onSaveImagePrompt : undefined}
               onRemoveAttachment={onRemoveMessageAttachment}
               onDelete={hasActions && onDeleteMessage ? handleDeleteSingleMessage : undefined}
+              onDuplicate={hasActions && onDuplicateMessage ? duplicateWithMotion : undefined}
+              onMove={hasActions && onMoveMessage ? moveWithMotion : undefined}
+              canMoveUp={resolvedIdx > 1 || (resolvedIdx === 1 && messages.find((message) => message.index === 0)?.isUser)}
+              canMoveDown={(resolvedIdx > 0 || normalizedMessage.isUser) && resolvedIdx < Number(chatMetaStats.totalMessages || messages.length) - 1}
               onManageCheckpoint={!normalizedMessage.plugin ? onManageCheckpoint : undefined}
               onReturnToParentChat={
                 isLast && parentChatInfo && onSelectChatFile
@@ -2104,6 +2126,7 @@ export function ChatViewport({
               key={mes.id}
               ref={isLast ? undefined : registerSlotNode}
               data-msg-index={normalizedMessage.index}
+              data-message-id={mes.id}
               className={`${isLast ? 'bb-chat-viewport__slot--last' : 'bb-chat-viewport__slot'} ${branchAnimClass} ${
                 hideTargetPortrait ? 'is-portrait-flight-target-hidden' : ''
               }`.trim()}

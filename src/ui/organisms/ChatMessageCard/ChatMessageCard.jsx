@@ -135,6 +135,10 @@ function ChatMessageCardInner({
   onSaveEdit,
   onRemoveAttachment,
   onDelete,
+  onDuplicate,
+  onMove,
+  canMoveUp = false,
+  canMoveDown = false,
   onManageCheckpoint,
   onReturnToParentChat,
   parentChatLabel = '',
@@ -166,6 +170,8 @@ function ChatMessageCardInner({
   const imagePromptResizeRef = useRef('');
   const [isNewSwipeDraft, setIsNewSwipeDraft] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [movingMessage, setMovingMessage] = useState(false);
+  const movingMessageRef = useRef(false);
   const savingEditRef = useRef(false);
   const [draftText, setDraftText] = useState(message?.text || '');
   const [draftReasoning, setDraftReasoning] = useState(message?.reasoning || '');
@@ -434,7 +440,7 @@ function ChatMessageCardInner({
   }, []);
 
   const handleCancelEdit = useCallback(() => {
-    if (savingEditRef.current) return;
+    if (savingEditRef.current || movingMessageRef.current) return;
     setDraftText(message?.text || '');
     setDraftReasoning(message?.reasoning || '');
     setIsEditing(false);
@@ -442,7 +448,7 @@ function ChatMessageCardInner({
   }, [message?.text, message?.reasoning]);
 
   const handleToggleEdit = () => {
-    if (savingEditRef.current || editingDisabled || message?.isStreaming) return;
+    if (savingEditRef.current || movingMessageRef.current || editingDisabled || message?.isStreaming) return;
     if (isEditing) {
       handleCancelEdit();
     } else {
@@ -455,7 +461,7 @@ function ChatMessageCardInner({
 
   const handleCommitEdit = useCallback(
     async (asNewSwipe = false) => {
-      if (savingEditRef.current || editingDisabled || message?.isStreaming
+      if (savingEditRef.current || movingMessageRef.current || editingDisabled || message?.isStreaming
         || ((asNewSwipe || isNewSwipeDraft) && actionsDisabled)) return;
       savingEditRef.current = true;
       setSavingEdit(true);
@@ -475,6 +481,19 @@ function ChatMessageCardInner({
     },
     [onSaveEdit, message, draftText, draftReasoning, isNewSwipeDraft, actionsDisabled, editingDisabled],
   );
+
+  const handleMoveMessage = async (direction) => {
+    if (!onMove || movingMessageRef.current || savingEditRef.current || actionsDisabled
+      || editingDisabled || message?.isStreaming || isNewSwipeDraft) return;
+    movingMessageRef.current = true;
+    setMovingMessage(true);
+    try {
+      await onMove(message.index, direction);
+    } finally {
+      movingMessageRef.current = false;
+      setMovingMessage(false);
+    }
+  };
 
   const handleEditKeyDown = useCallback(
     (e) => {
@@ -735,6 +754,12 @@ function ChatMessageCardInner({
       icon: 'edit',
       label: isEditing ? 'Close Editor' : 'Edit Message',
       onClick: handleToggleEdit,
+    },
+    onDuplicate && {
+      id: 'duplicate',
+      icon: 'copy',
+      label: 'Duplicate Message',
+      onClick: () => onDuplicate(message.index),
     },
     canManageCheckpoint &&
       !hasCheckpoint && {
@@ -1184,6 +1209,25 @@ function ChatMessageCardInner({
           </div>
 
           <div className="bb-chat-msg-card__header-right">
+            {isEditing ? (
+              <div className="bb-chat-msg-card__actions">
+                <Button
+                  variant="b2"
+                  icon="arrowUp"
+                  title="Move message up"
+                  disabled={!onMove || !canMoveUp || movingMessage || savingEdit || actionsDisabled || editingDisabled || isNewSwipeDraft}
+                  onClick={() => handleMoveMessage('up')}
+                />
+                <Button
+                  variant="b2"
+                  icon="arrowDown"
+                  title="Move message down"
+                  disabled={!onMove || !canMoveDown || movingMessage || savingEdit || actionsDisabled || editingDisabled || isNewSwipeDraft}
+                  onClick={() => handleMoveMessage('down')}
+                />
+              </div>
+            ) : (
+              <>
             {telemetryCollapsed ? (
               <button
                 type="button"
@@ -1241,6 +1285,8 @@ function ChatMessageCardInner({
                 />
               )}
             </div>
+              </>
+            )}
           </div>
         </header>
 
@@ -1271,7 +1317,7 @@ function ChatMessageCardInner({
                 size="sm"
                 icon="close"
                 title="Cancel editing (Esc)"
-                disabled={savingEdit}
+                disabled={savingEdit || movingMessage}
                 onClick={handleCancelEdit}
               >
                 Cancel
@@ -1282,7 +1328,7 @@ function ChatMessageCardInner({
                     variant="b1"
                     size="sm"
                     icon="plus"
-                    disabled={savingEdit || actionsDisabled}
+                    disabled={savingEdit || movingMessage || actionsDisabled}
                     onClick={() => handleCommitEdit(true)}
                   >
                     Save Swipe
@@ -1293,7 +1339,7 @@ function ChatMessageCardInner({
                   size="sm"
                   emphasis="filled"
                   icon="check"
-                  disabled={savingEdit || editingDisabled || isStreaming || (isNewSwipeDraft && actionsDisabled)}
+                  disabled={savingEdit || movingMessage || editingDisabled || isStreaming || (isNewSwipeDraft && actionsDisabled)}
                   title={
                     resolvedSubmitMode === 'ctrl-enter'
                       ? 'Save changes (Ctrl+Enter)'
@@ -1815,6 +1861,10 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.onSaveEdit === next.onSaveEdit &&
     prev.onRemoveAttachment === next.onRemoveAttachment &&
     prev.onDelete === next.onDelete &&
+    prev.onDuplicate === next.onDuplicate &&
+    prev.onMove === next.onMove &&
+    prev.canMoveUp === next.canMoveUp &&
+    prev.canMoveDown === next.canMoveDown &&
     prev.onManageCheckpoint === next.onManageCheckpoint &&
     prev.onReturnToParentChat === next.onReturnToParentChat &&
     prev.onEnterMultiSelect === next.onEnterMultiSelect &&

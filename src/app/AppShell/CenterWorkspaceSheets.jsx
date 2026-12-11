@@ -538,6 +538,8 @@ export function CenterWorkspaceSheets({
       onSaveImagePrompt={chat.stableHandleSaveImagePrompt}
       onRemoveMessageAttachment={chat.stableHandleRemoveMessageAttachment}
       onDeleteMessage={chat.stableHandleDeleteMessage}
+      onDuplicateMessage={chat.stableHandleDuplicateMessage}
+      onMoveMessage={chat.stableHandleMoveMessage}
       onDeleteMessagesBatch={chat.stableHandleDeleteMessagesBatch}
       onManageCheckpoint={chat.stableHandleManageCheckpoint}
       onSendMessage={chat.stableHandleSend}

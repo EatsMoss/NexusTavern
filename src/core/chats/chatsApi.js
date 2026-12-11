@@ -447,6 +447,22 @@ export async function uploadChatAttachments(avatarOrFolder, attachments = []) {
   return res;
 }
 
+/** Insert an independent copy immediately after the displayed message. */
+export async function duplicateMessageInChat(avatar, file, index, options = {}) {
+  return normalizeChatWindowResponse(await apiFetchJson(
+    `/api/chats/${encodeURIComponent(avatar)}/messages/${index}/duplicate`,
+    { method: 'POST', body: { file, ...options } },
+  ));
+}
+
+/** Move a message one position in the active history. */
+export async function moveMessageInChat(avatar, file, index, direction, options = {}) {
+  return normalizeChatWindowResponse(await apiFetchJson(
+    `/api/chats/${encodeURIComponent(avatar)}/messages/${index}/move`,
+    { method: 'POST', body: { file, direction, ...options } },
+  ));
+}
+
 /**
  * Delta Sync: Appends a single message to the end of a `.jsonl` chat (`POST /api/chats/:avatar/messages`).
  */
