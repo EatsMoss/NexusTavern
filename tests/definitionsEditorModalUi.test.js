@@ -4,6 +4,15 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
+test('Definitions modal tabs fit their grid column with the shared right gutter', () => {
+  const css = read('src/features/characters/CharacterSheet/CharacterSheet.css');
+  const rule = css.match(/\.bb-definitions-editor > \.bb-cs-tabs\s*\{([^}]+)\}/)?.[1];
+  assert.ok(rule);
+  assert.match(rule, /width: auto;/);
+  assert.match(rule, /margin-right: var\(--bb-space-4\);/);
+  assert.match(rule, /min-width: 0;/);
+});
+
 test('Definitions expand reuses the resizable editor modal while preserving the mobile workspace', () => {
   const shell = read('src/app/AppShell/CenterWorkspaceSheets.jsx');
   const branch = shell.slice(shell.indexOf('let definitionsOverlay = null;'), shell.indexOf('    <ChatViewport'));

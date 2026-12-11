@@ -80,7 +80,7 @@ export function useComfyWorkspace({ enabled = true, onNotify } = {}) {
       if (controller.signal.aborted) return;
       setConfig(result.config);
       setReady(true);
-      if (result.config.imported || result.config.enabled) {
+      if (result.config.enabled) {
         await run((signal) => connectComfyServer(result.config.address, signal));
       }
     }).catch((err) => { if (!controller.signal.aborted) notify(`ComfyUI configuration failed: ${err.message}`, 'error'); });
