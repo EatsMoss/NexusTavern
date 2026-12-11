@@ -73,6 +73,7 @@ test('chat UI separates ordinary editing from generation and structural actions'
   assert.match(viewport, /editingDisabled=\{loadingChat \|\| Boolean\(normalizedMessage.isStreaming \|\| normalizedMessage.imageGenerating\)\}/);
   assert.match(card, /editingDisabled = actionsDisabled/);
   assert.match(card, /prev.editingDisabled === next.editingDisabled/);
+  assert.match(card, /icon=\{<Icon name="edit" size=\{16\} \/>\}\s+active=\{isEditing\}\s+disabled=\{editingDisabled \|\| isStreaming\}\s+title="Edit message"/);
   assert.match(card, /\(\(asNewSwipe \|\| isNewSwipeDraft\) && actionsDisabled\)/);
   assert.match(workspace, /current.isStreaming \|\| current.imageGenerating \|\| \(isGenerating && asNewSwipe\)/);
 });

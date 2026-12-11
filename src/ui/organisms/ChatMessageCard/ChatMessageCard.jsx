@@ -1713,7 +1713,7 @@ function ChatMessageCardInner({
                           className="bb-chat-msg-card__ctrl-btn"
                           icon={<Icon name="edit" size={16} />}
                           active={isEditing}
-                          disabled={controlsDisabled}
+                          disabled={editingDisabled || isStreaming}
                           title="Edit message"
                           aria-label="Edit message"
                           onClick={handleToggleEdit}
