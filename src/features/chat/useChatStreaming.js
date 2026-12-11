@@ -6,10 +6,13 @@ import {
   submitImageReview,
 } from '@core/api/apiHubApi.js';
 import { fetchCharacterChats } from '@core/chats/chatsApi.js';
+import { isStreamTabHidden, subscribeStreamVisibility } from '@core/chats/streamVisibility.js';
+import { prepareNotificationAudio } from '@core/customization/notificationAudio.js';
 import { insertComfyChatMessage, materializeComfyReply } from '@core/comfyui/chatMessages.js';
 import {
   getCustomizationRuntimeSnapshot,
   maybePlayCompletionChime,
+  maybePlayGenerationErrorChime,
 } from '@core/customization/customizationRuntimeStore.js';
 
 const STREAM_STALL_THRESHOLD_MS = 850;
@@ -422,6 +425,16 @@ export function useChatStreaming({
   const lastGenRequestRef = useRef(null);
 
   useEffect(() => {
+    const prepare = () => prepareNotificationAudio();
+    document.addEventListener('pointerdown', prepare, true);
+    document.addEventListener('keydown', prepare, true);
+    return () => {
+      document.removeEventListener('pointerdown', prepare, true);
+      document.removeEventListener('keydown', prepare, true);
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (genRequestIdRef.current) {
         stopApiHubGeneration(genRequestIdRef.current).catch(() => {});
@@ -491,6 +504,7 @@ export function useChatStreaming({
       overrideMessages = null,
       imageMessageId = null,
     } = {}) => {
+      prepareNotificationAudio();
       if (performance.now() - lastStoppedAtMsRef.current < 80) {
         return;
       }
@@ -517,6 +531,12 @@ export function useChatStreaming({
       const requestId = `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       genRequestIdRef.current = requestId;
       const abortCtrl = new AbortController();
+      let errorSoundPlayed = false;
+      const notifyGenerationError = () => {
+        if (errorSoundPlayed || abortCtrl.signal.aborted) return;
+        errorSoundPlayed = true;
+        maybePlayGenerationErrorChime(getCustomizationRuntimeSnapshot()?.chatAndAi);
+      };
       genAbortRef.current = abortCtrl;
       const tempStreamId = `stream-${Date.now()}`;
       let streamText = '';
@@ -585,7 +605,11 @@ export function useChatStreaming({
 
       const scheduleUiFlush = () => {
         if (mode === 'image_swipe') return;
-        if (genRafRef.current) return;
+        if (genRafRef.current) {
+          if (!isStreamTabHidden()) return;
+          cancelAnimationFrame(genRafRef.current);
+          genRafRef.current = null;
+        }
         const stepPacer = (nowMs) => {
           genRafRef.current = null;
           if (abortCtrl.signal.aborted || latestContextRef.current.selectedCardId !== streamCardId
@@ -600,7 +624,7 @@ export function useChatStreaming({
           lastFrameAtMs = now;
 
           const rtAi = getCustomizationRuntimeSnapshot()?.chatAndAi;
-          const smoothOn = rtAi?.smoothStreaming !== false;
+          const smoothOn = rtAi?.smoothStreaming !== false && !isStreamTabHidden();
           const bypassThinkSmooth = rtAi?.bypassSmoothingInThinking !== false;
 
           const remainingText = Math.max(0, streamText.length - displayedText.length);
@@ -712,9 +736,11 @@ export function useChatStreaming({
             }
           }
         };
-        genRafRef.current = requestAnimationFrame(stepPacer);
+        if (isStreamTabHidden()) stepPacer(performance.now());
+        else genRafRef.current = requestAnimationFrame(stepPacer);
       };
 
+      const unsubscribeVisibility = subscribeStreamVisibility(scheduleUiFlush);
       try {
         await streamApiHubGeneration(
           {
@@ -790,7 +816,10 @@ export function useChatStreaming({
                 streamPhase = 'generating';
                 streamStalled = false;
                 scheduleUiFlush();
-                if (['failed', 'timed_out', 'unavailable'].includes(evt.status)) setGenerationNotice(`ComfyUI: ${evt.status.replaceAll('_', ' ')}.`);
+                if (['failed', 'timed_out', 'unavailable'].includes(evt.status)) {
+                  setGenerationNotice(`ComfyUI: ${evt.status.replaceAll('_', ' ')}.`);
+                  notifyGenerationError();
+                }
               } else if (evt.type === 'phase') {
                 if (evt.phase && streamPhase !== 'streaming') {
                   streamPhase = evt.phase;
@@ -838,6 +867,7 @@ export function useChatStreaming({
                 clearStallTimer();
                 streamStalled = false;
                 streamErrorMsg = evt.error || 'Generation failed';
+                notifyGenerationError();
                 discardAttemptOutput = Boolean(evt.refusalDetected || evt.emptyResponse);
                 resolveDrainRef?.();
               } else if (evt.type === 'done') {
@@ -875,7 +905,9 @@ export function useChatStreaming({
           && latestContextRef.current.activeChatFile === targetFile) {
           if (!donePayloadRef.stopped && !abortCtrl.signal.aborted) {
             await drainCompletePromise;
-            maybePlayCompletionChime(getCustomizationRuntimeSnapshot()?.chatAndAi);
+            if (!errorSoundPlayed && !streamErrorMsg) {
+              maybePlayCompletionChime(getCustomizationRuntimeSnapshot()?.chatAndAi);
+            }
           }
           if (genRafRef.current) {
             cancelAnimationFrame(genRafRef.current);
@@ -908,6 +940,7 @@ export function useChatStreaming({
       } catch (err) {
         if (err?.name !== 'AbortError' && !abortCtrl.signal.aborted) {
           streamErrorMsg = err?.message || 'Connection error during generation';
+          notifyGenerationError();
           const activeConnId = apiHubState?.activeConnectionId || '';
           if (activeConnId) {
             try {
@@ -925,6 +958,7 @@ export function useChatStreaming({
           }
         }
       } finally {
+        unsubscribeVisibility();
         if (latestContextRef.current.selectedCardId === streamCardId
           && latestContextRef.current.activeChatFile === targetFile) {
           setMessages((previous) => previous.map((message) => message.imageGenerating

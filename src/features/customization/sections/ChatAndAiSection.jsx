@@ -1,5 +1,5 @@
 import React from 'react';
-import { maybePlayCompletionChime } from '@core/customization/customizationRuntimeStore.js';
+import { maybePlayCompletionChime, maybePlayGenerationErrorChime } from '@core/customization/customizationRuntimeStore.js';
 import {
   Icon,
   Badge,
@@ -51,7 +51,7 @@ export function ChatAndAiSection({
     show('chat-confirm-delete') ||
     show('chat-double-click-edit');
   const showAnyStreaming =
-    show('chat-auto-scroll') || show('chat-smooth-stream') || show('chat-chime');
+    show('chat-auto-scroll') || show('chat-smooth-stream') || show('chat-chime') || show('chat-error-chime');
   const showAnyCardDisplay =
     show('chat-badges') ||
     show('chat-hide-portraits') ||
@@ -205,7 +205,7 @@ export function ChatAndAiSection({
           {show('chat-chime') && (
             <SettingsExpander
               title="Completion Chime"
-              description="Soft two-note Web Audio chime when generation finishes"
+              description="Bright, harmonic two-tone bell when generation finishes"
               checked={Boolean(ai.playCompletionSound)}
               onToggle={(playCompletionSound) => patchAi({ playCompletionSound })}
               defaultOpen={Boolean(ai.playCompletionSound)}
@@ -235,6 +235,29 @@ export function ChatAndAiSection({
                 onToggle={(soundOnlyWhenUnfocused) => patchAi({ soundOnlyWhenUnfocused })}
               />
             </SettingsExpander>
+          )}
+          {show('chat-error-chime') && (
+            <SettingsCard
+              title="Error Chime"
+              description="Low two-note descending chime for generation errors, independent of Completion Chime and Background Tab Only"
+              checked={Boolean(ai.playErrorSound)}
+              onToggle={(playErrorSound) => patchAi({ playErrorSound })}
+              control={
+                ai.playErrorSound ? (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="volumeUp"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      maybePlayGenerationErrorChime({ playErrorSound: true });
+                    }}
+                  >
+                    Preview
+                  </Button>
+                ) : null
+              }
+            />
           )}
         </SettingsGroup>
       )}

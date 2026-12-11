@@ -5,6 +5,7 @@
  */
 
 import { DEFAULT_CUSTOMIZATION_CONFIG } from './customizationDefaults.js';
+import { COMPLETION_CHIME_NOTES, ERROR_CHIME_NOTES, playNotificationNotes } from './notificationAudio.js';
 
 let currentSnapshot = DEFAULT_CUSTOMIZATION_CONFIG;
 const listeners = new Set();
@@ -25,7 +26,7 @@ export function subscribeCustomizationRuntime(listener) {
 }
 
 /**
- * Plays a gentle two-note harmonic chime using the Web Audio API (zero external
+ * Plays a bright, harmonic two-tone bell using the Web Audio API (zero external
  * audio asset files). Respects `soundOnlyWhenUnfocused`.
  */
 export function maybePlayCompletionChime(chatAndAi) {
@@ -39,32 +40,10 @@ export function maybePlayCompletionChime(chatAndAi) {
     return;
   }
 
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
+  playNotificationNotes(COMPLETION_CHIME_NOTES);
+}
 
-    const playNote = (freq, startOffset, duration) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + startOffset);
-      gain.gain.setValueAtTime(0.0001, now + startOffset);
-      gain.gain.exponentialRampToValueAtTime(0.075, now + startOffset + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + startOffset);
-      osc.stop(now + startOffset + duration + 0.02);
-    };
-
-    playNote(587.33, 0, 0.22); // D5
-    playNote(880.0, 0.11, 0.34); // A5
-    setTimeout(() => {
-      ctx.close?.().catch(() => {});
-    }, 650);
-  } catch {
-    // Ignore autoplay restriction errors
-  }
+export function maybePlayGenerationErrorChime(chatAndAi) {
+  if (!chatAndAi?.playErrorSound || typeof window === 'undefined') return;
+  playNotificationNotes(ERROR_CHIME_NOTES);
 }

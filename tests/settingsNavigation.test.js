@@ -44,8 +44,11 @@ describe('settingsNavigationMeta — 5-screen M3 hub & granular search index', (
 
   it('filters individual settings precisely without pulling unrelated section neighbors', () => {
     const chime = matchSettingsQuery('chime');
-    assert.equal(chime.count, 1);
+    assert.equal(chime.count, 2);
     assert.equal(chime.keys.has('chat-chime'), true);
+    assert.equal(chime.keys.has('chat-error-chime'), true);
+    assert.deepEqual(Array.from(matchSettingsQuery('error chime').keys), ['chat-error-chime']);
+    assert.deepEqual(Array.from(matchSettingsQuery('completion chime').keys), ['chat-chime']);
     assert.equal(chime.keys.has('ai-reasoning'), false);
 
     const empty = matchSettingsQuery('   ');

@@ -497,6 +497,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
 
     // Audio Notification
     playCompletionSound: true,
+    playErrorSound: true,
     soundOnlyWhenUnfocused: true,
   },
 
@@ -682,6 +683,7 @@ function normalizeChatAndAiBlock(rawAi = {}, defAi) {
     },
 
     playCompletionSound: pickBool('playCompletionSound'),
+    playErrorSound: pickBool('playErrorSound'),
     soundOnlyWhenUnfocused: pickBool('soundOnlyWhenUnfocused'),
   };
 }

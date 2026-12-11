@@ -228,6 +228,11 @@ export const SETTINGS_SEARCH_INDEX = [
     keywords: 'completion chime sound audio notification preview background tab unfocused',
   },
   {
+    key: 'chat-error-chime',
+    screenId: 'chat-experience',
+    keywords: 'error chime sound audio generation failure notification preview',
+  },
+  {
     key: 'chat-badges',
     screenId: 'chat-experience',
     keywords:
