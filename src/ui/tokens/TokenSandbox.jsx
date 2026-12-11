@@ -348,6 +348,7 @@ export function TokenSandbox() {
               <SectionHeading title="All Lorebooks" icon="bookAtlas" />
               <SettingsGroup title="Scope & Samplers" icon="sliders" />
               <MarkdownEditor label="Character Description" labelIcon="addressCard" value={imagePrompt} onChange={setImagePrompt} />
+              <p className="bb-caption-text">Use Expand editor to edit this field in a resizable dialog. Changes update the field immediately.</p>
               <FolderCard title="Nested Section" icon="folder" collapsible={false} variant="flat">
                 <SectionHeading title="A long section title stays aligned in narrow panels without shrinking its icon" icon="bookOpen" />
               </FolderCard>

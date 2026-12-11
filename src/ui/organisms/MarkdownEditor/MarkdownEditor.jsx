@@ -1,6 +1,8 @@
 import React, { useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { EditorModal } from '../EditorModal/EditorModal.jsx';
+import { useEditorModalPresence } from '../EditorModal/useEditorModalPresence.js';
 import { SectionHeading } from '@ui/molecules/SectionHeading/SectionHeading.jsx';
 import { TokenCountChip, CharacterCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
@@ -114,7 +116,43 @@ function ToolBtn({ tip, isMobile, children, ...btnProps }) {
   );
 }
 
-export function MarkdownEditor({
+export function MarkdownEditor(props) {
+  const [expanded, setExpanded] = useState(false);
+  const [liveMode, setLiveMode] = useState(props.defaultLiveMd ?? true);
+  const retained = useEditorModalPresence(expanded);
+  const close = useCallback(() => setExpanded(false), []);
+
+  return (
+    <>
+      <MarkdownEditorField
+        {...props}
+        defaultLiveMd={liveMode}
+        expandedHidden={Boolean(retained)}
+        onExpand={() => setExpanded(true)}
+        onLiveModeChange={setLiveMode}
+      />
+      {retained && (
+        <EditorModal open={expanded} title="Edit Text" icon="edit" showHeader onClose={close} widthStorageKey="markdown-field">
+          <div className="bb-md-expanded">
+            <div className="bb-md-expanded__body">
+              <MarkdownEditorField
+                {...props}
+                className=""
+                fillHeight
+                defaultLiveMd={liveMode}
+                onLiveModeChange={setLiveMode}
+                onExpand={close}
+                expanded
+              />
+            </div>
+          </div>
+        </EditorModal>
+      )}
+    </>
+  );
+}
+
+function MarkdownEditorField({
   label,
   labelIcon = '',
   headerActions = null,
@@ -127,9 +165,14 @@ export function MarkdownEditor({
   autoFocusEnd = false,
   macroAutocomplete = true,
   className = '',
+  onExpand,
+  onLiveModeChange,
+  expanded = false,
+  expandedHidden = false,
 }) {
   const { isMobile } = useViewport();
-  const [liveMd, setLiveMd] = useState(defaultLiveMd);
+  const liveMd = defaultLiveMd;
+  const setLiveMd = (update) => onLiveModeChange?.(typeof update === 'function' ? update(liveMd) : update);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [headingOpen, setHeadingOpen] = useState(false);
   const [headingCoords, setHeadingCoords] = useState({ top: 0, left: 0, ready: false });
@@ -611,8 +654,11 @@ export function MarkdownEditor({
 
   return (
     <div
+      inert={expandedHidden || undefined}
+      aria-hidden={expandedHidden || undefined}
       className={[
         'bb-md-editor-wrap',
+        expandedHidden ? 'bb-md-editor-wrap--expanded-source' : '',
         fillHeight ? 'bb-md-editor-wrap--fill' : '',
         className,
       ]
@@ -818,6 +864,15 @@ export function MarkdownEditor({
           </div>
 
           <div className="bb-md-toolbar-right">
+            <ToolBtn
+              className="bb-md-tool-btn"
+              tip={expanded ? 'Close expanded editor' : 'Expand editor'}
+              isMobile={isMobile}
+              aria-haspopup={expanded ? undefined : 'dialog'}
+              onClick={onExpand}
+            >
+              <Icon name={expanded ? 'close' : 'expand'} size={15} />
+            </ToolBtn>
             <Tooltip
               content={
                 liveMd

@@ -39,3 +39,15 @@ test('creator, prompt options, inputs and markdown reuse the editor-scoped tonal
   assert.match(read('src/ui/organisms/MarkdownEditor/MarkdownEditor.css'), /background-color: var\(--bb-sheet-well-bg, var\(--bb-page-input-bg\)\)/);
   assert.match(read('src/ui/molecules/SettingsCard/SettingsCard.css'), /background: var\(--bb-list-card-bg, var\(--md-sys-color-surface-container-low\)\)/);
 });
+
+test('standard editor modal headers use the same surface token as the prompt editor header', () => {
+  const editor = read('src/ui/organisms/EditorModal/EditorModal.css');
+  const prompt = read('src/ui/organisms/PromptManager/PromptEditorSheet.css');
+  const editorHeader = editor.match(/\.bb-editor-modal > \.bb-modal-header\s*\{([^}]+)\}/)?.[1];
+  const promptHeader = prompt.match(/\.bb-pm-sheet \.bb-pm-sheet__header\s*\{([^}]+)\}/)?.[1];
+  assert.ok(editorHeader);
+  assert.ok(promptHeader);
+  for (const rule of [editorHeader, promptHeader]) {
+    assert.match(rule, /background: var\(--bb-sheet-header-bg\);/);
+  }
+});

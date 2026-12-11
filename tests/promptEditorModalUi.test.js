@@ -17,7 +17,8 @@ test('desktop prompt editor reuses the modal shell without changing mobile works
 
   const modal = read('src/ui/organisms/EditorModal/EditorModal.jsx');
   assert.match(modal, /<Modal/);
-  assert.match(modal, /showHeader=\{false\}/);
+  assert.match(modal, /showHeader = false/);
+  assert.match(modal, /showHeader=\{showHeader\}/);
   assert.match(modal, /bodyScrollable=\{false\}/);
   assert.match(read('src/ui/organisms/Modal/Modal.jsx'), /showHeader = true/);
 });
@@ -87,7 +88,9 @@ test('editor close button lives in the shared header controls without a floating
   assert.equal((modal.match(/className="bb-modal-close-btn"/g) || []).length, 1);
   assert.match(read('src/ui/organisms/Modal/Modal.css'), /\.bb-modal-close-btn\s*\{\s*position: absolute;\s*top: var\(--bb-space-3\);\s*right: max\(var\(--bb-space-4\), var\(--bb-safe-area-right, 0px\)\)/);
   assert.match(modal, /showCloseButton = true/);
-  assert.match(read('src/ui/organisms/EditorModal/EditorModal.jsx'), /showCloseButton=\{false\}/);
+  const editorModal = read('src/ui/organisms/EditorModal/EditorModal.jsx');
+  assert.match(editorModal, /showHeader = false/);
+  assert.match(editorModal, /showCloseButton=\{showHeader\}/);
   const prompt = read('src/ui/organisms/PromptManager/PromptEditorSheet.jsx');
   const header = prompt.slice(prompt.indexOf('<header'), prompt.indexOf('</header>'));
   assert.match(header, /className="bb-pm-sheet__header-controls"/);

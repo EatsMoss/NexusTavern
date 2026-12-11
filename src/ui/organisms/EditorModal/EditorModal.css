@@ -24,6 +24,10 @@
   gap: 0;
 }
 
+.bb-editor-modal > .bb-modal-header {
+  background: var(--bb-sheet-header-bg);
+}
+
 /* Match Definitions Live Markdown surfaces without recoloring dialog chrome. */
 .bb-editor-modal .bb-md-editor-wrap {
   --bb-sheet-well-bg: var(--bb-editor-markdown-well-bg, var(--md-sys-color-surface-container-lowest));

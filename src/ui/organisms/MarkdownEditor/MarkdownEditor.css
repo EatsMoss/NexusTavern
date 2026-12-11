@@ -9,6 +9,27 @@
   width: 100%;
 }
 
+.bb-md-editor-wrap--expanded-source {
+  visibility: hidden;
+}
+
+.bb-md-expanded {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.bb-md-expanded__body {
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--bb-space-4);
+}
+
 .bb-md-editor-wrap--fill {
   flex: 1 1 0%;
   min-height: 0;
