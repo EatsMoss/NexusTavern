@@ -513,6 +513,14 @@
 }
 
 /* --- Smooth Streaming Card Growth Sizer --- */
+.bb-chat-msg-card__stream-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
 .bb-chat-msg-card__stream-sizer {
   width: 100%;
   min-width: 0;

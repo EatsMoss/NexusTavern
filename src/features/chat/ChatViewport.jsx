@@ -988,7 +988,8 @@ export function ChatViewport({
     );
 
     if (!programmaticScrollRef.current && !branchSlidingRef.current) {
-      if (distanceFromBottom <= AT_BOTTOM_THRESHOLD_PX && !preserveImageReadingRef.current) {
+      if (distanceFromBottom <= AT_BOTTOM_THRESHOLD_PX && !preserveImageReadingRef.current &&
+          (isPinnedToBottomRef.current || currentTop > prevTop + 1)) {
         isPinnedToBottomRef.current = true;
         smoothJumpActiveRef.current = false;
       } else if (
@@ -1357,12 +1358,18 @@ export function ChatViewport({
       }
     };
 
+    const stageEl = streamEl.parentElement;
+    const handleScrollbarPointerDown = (event) => {
+      if (event.target?.closest?.('.bb-scroll-indicator')) detachFromBottom();
+    };
+    stageEl?.addEventListener('pointerdown', handleScrollbarPointerDown, true);
     streamEl.addEventListener('wheel', handleUserWheel, { passive: true });
     streamEl.addEventListener('touchstart', handleTouchStart, { passive: true });
     streamEl.addEventListener('touchmove', handleTouchMove, { passive: true });
     window.addEventListener('keydown', handleKeyScroll);
 
     return () => {
+      stageEl?.removeEventListener('pointerdown', handleScrollbarPointerDown, true);
       streamEl.removeEventListener('wheel', handleUserWheel);
       streamEl.removeEventListener('touchstart', handleTouchStart);
       streamEl.removeEventListener('touchmove', handleTouchMove);
@@ -1381,6 +1388,7 @@ export function ChatViewport({
 
     let activeFollow = Boolean(isGenerating);
     let settleTimer = null;
+    let followRaf = 0;
 
     if (!isGenerating && isPinnedToBottomRef.current) {
       activeFollow = true;
@@ -1388,6 +1396,22 @@ export function ChatViewport({
         activeFollow = false;
       }, 350);
     }
+
+    // Read the current animated layout before paint, rather than following
+    // a ResizeObserver notification one layout cycle behind the card growth.
+    const followAnimatedBottom = () => {
+      followRaf = 0;
+      if (!activeFollow) return;
+      const autoScrollEnabled =
+        getCustomizationRuntimeSnapshot()?.chatAndAi?.autoScrollOnStream !== false;
+      if (resolvedStreamRef.current === streamEl && isPinnedToBottomRef.current &&
+          autoScrollEnabled && !prependAnchorRef.current && !branchSlidingRef.current) {
+        const dist = streamEl.scrollHeight - streamEl.scrollTop - streamEl.clientHeight;
+        if (dist > 0.5) applyProgrammaticScrollToBottom(streamEl);
+      }
+      followRaf = requestAnimationFrame(followAnimatedBottom);
+    };
+    if (activeFollow) followRaf = requestAnimationFrame(followAnimatedBottom);
 
     const ro = new ResizeObserver(() => {
       if (prependAnchorRef.current || branchSlidingRef.current ||
@@ -1414,6 +1438,7 @@ export function ChatViewport({
 
     return () => {
       if (settleTimer) clearTimeout(settleTimer);
+      if (followRaf) cancelAnimationFrame(followRaf);
       ro.disconnect();
     };
   }, [

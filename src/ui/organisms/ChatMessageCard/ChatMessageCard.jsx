@@ -1355,6 +1355,7 @@ function ChatMessageCardInner({
             </div>
           </div>
         ) : (
+          <div className="bb-chat-msg-card__stream-layout">
           <div
             className={[
               'bb-chat-msg-card__stream-sizer',
@@ -1586,6 +1587,8 @@ function ChatMessageCardInner({
                   )}
                 </div>
               </div>
+            </div>
+          </div>
 
               {showSwipeBar && (
                 <footer className="bb-chat-msg-card__footer">
@@ -1769,7 +1772,6 @@ function ChatMessageCardInner({
                   </div>
                 </footer>
               )}
-            </div>
           </div>
         )}
         </div>, { isLast })}
