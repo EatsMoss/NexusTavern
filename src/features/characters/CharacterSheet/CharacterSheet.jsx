@@ -141,8 +141,8 @@ export function CharacterSheet({
     );
   }
 
-  const resolvedSheetTab = !compactMode && sheetTab === 'advanced' ? 'description' : sheetTab;
-
+  const resolvedSheetTab =
+    !compactMode && !editorLayout && sheetTab === 'advanced' ? 'description' : sheetTab;
   const tabs = compactMode
     ? [
         { id: 'description', label: 'Description' },
@@ -158,11 +158,11 @@ export function CharacterSheet({
         { id: 'links', label: 'Links' },
       ];
 
+  const isAdvancedView = resolvedSheetTab === 'advanced';
   const isFillTab =
     resolvedSheetTab === 'description' ||
     resolvedSheetTab === 'notes' ||
-    resolvedSheetTab === 'advanced';
-
+    isAdvancedView;
   const portraitGallery = (
     <AvatarGalleryStrip
       key={cardKey}
@@ -178,53 +178,68 @@ export function CharacterSheet({
     />
   );
 
+  const sheetHeader = (
+    <CharacterSheetHeader
+      card={card}
+      isExpanded={isExpanded}
+      editorLayout={editorLayout}
+      portraitGallery={editorLayout ? portraitGallery : null}
+      isAdvancedActive={(compactMode || editorLayout) && resolvedSheetTab === 'advanced'}
+      busyPortrait={busyPortrait}
+      onChangeName={(nextName) => onChangeCardField?.({ name: nextName })}
+      onChangeSubtitle={(nextSub) =>
+        linksProps?.onUpdateCharacterMeta?.({ subtitle: nextSub })
+      }
+      onTogglePin={onTogglePin}
+      onOpenAdvanced={editorLayout ? () => setSheetTab('advanced') : compactMode ? onOpenAdvanced : undefined}
+      onExitAdvanced={() => setSheetTab('description')}
+      onToggleExpand={onToggleExpand}
+      onStartNewChat={onStartNewChat}
+      onPickMainPortraitFile={onPickMainPortraitFile}
+      onPickReplaceCardFile={onPickReplaceCardFile}
+      onExportCard={onExportCard}
+      onDuplicateCard={onDuplicateCard}
+      onConvertToPersona={onConvertToPersona}
+      onRefreshChatPortraits={onRefreshChatPortraits}
+      onDeleteCard={onDeleteCard}
+    />
+  );
+
+  const sheetTabs = (
+    <BookmarkRibbons
+      variant="secondary"
+      tabs={tabs}
+      activeId={resolvedSheetTab}
+      onChange={setSheetTab}
+      className="bb-cs-tabs"
+    />
+  );
+
   return (
     <div
       className={[
         'bb-character-sheet',
         isExpanded ? 'bb-character-sheet--expanded' : '',
         editorLayout ? 'bb-definitions-editor' : '',
+        editorLayout && isAdvancedView ? 'is-advanced' : '',
         isDirty ? 'has-dirty-bar' : '',
         activeCardTrack.phase !== 'none' ? `is-card-switch-${activeCardTrack.phase}` : '',
       ]
         .filter(Boolean)
         .join(' ')}
     >
-      <div className="bb-cs-top">
-        <CharacterSheetHeader
-          card={card}
-          isExpanded={isExpanded}
-          editorLayout={editorLayout}
-          portraitGallery={editorLayout ? portraitGallery : null}
-          isAdvancedActive={compactMode && resolvedSheetTab === 'advanced'}
-          busyPortrait={busyPortrait}
-          onChangeName={(nextName) => onChangeCardField?.({ name: nextName })}
-          onChangeSubtitle={(nextSub) =>
-            linksProps?.onUpdateCharacterMeta?.({ subtitle: nextSub })
-          }
-          onTogglePin={onTogglePin}
-          onOpenAdvanced={compactMode ? onOpenAdvanced : undefined}
-          onToggleExpand={onToggleExpand}
-          onStartNewChat={onStartNewChat}
-          onPickMainPortraitFile={onPickMainPortraitFile}
-          onPickReplaceCardFile={onPickReplaceCardFile}
-          onExportCard={onExportCard}
-          onDuplicateCard={onDuplicateCard}
-          onConvertToPersona={onConvertToPersona}
-          onRefreshChatPortraits={onRefreshChatPortraits}
-          onDeleteCard={onDeleteCard}
-        />
-
-        {!editorLayout && portraitGallery}
-
-        <BookmarkRibbons
-          variant="secondary"
-          tabs={tabs}
-          activeId={resolvedSheetTab}
-          onChange={setSheetTab}
-          className="bb-cs-tabs"
-        />
-      </div>
+      {editorLayout ? (
+        <>
+          {sheetHeader}
+          {!isAdvancedView && sheetTabs}
+        </>
+      ) : (
+        <div className="bb-cs-top">
+          {sheetHeader}
+          {portraitGallery}
+          {sheetTabs}
+        </div>
+      )}
 
       <div className="bb-cs-body-wrap">
         <div
@@ -233,7 +248,8 @@ export function CharacterSheet({
         >
           <ViewTransitionStage
             viewKey={resolvedSheetTab}
-            mode="tab"
+            mode={editorLayout ? 'auto' : 'tab'}
+            depth={isAdvancedView ? 1 : 0}
             fill={isFillTab}
           >
           {resolvedSheetTab === 'description' && (
@@ -263,7 +279,7 @@ export function CharacterSheet({
             </div>
           )}
 
-          {resolvedSheetTab === 'advanced' && compactMode && (
+          {resolvedSheetTab === 'advanced' && (compactMode || editorLayout) && (
             <div className="bb-cs-fill-tab">
               <Suspense
                 fallback={

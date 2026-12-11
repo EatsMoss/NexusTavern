@@ -133,13 +133,13 @@ describe('workspace navigation', () => {
     assert.match(mobileCss, /\.bb-mobile-scroll-wrap\s*\{[^}]*background:\s*var\(--bb-tome-surface-bg, var\(--bb-page-bg\)\);/);
   });
 
-  it('routes Advanced independently of center expansion and removes the duplicate desktop action', () => {
+  it('routes Advanced independently in the right tome and locally inside the desktop editor', () => {
     const router = readFileSync(new URL('../src/app/AppShell/RightTomeContent.jsx', import.meta.url), 'utf8');
     const sheet = readFileSync(new URL('../src/features/characters/CharacterSheet/CharacterSheet.jsx', import.meta.url), 'utf8');
     const props = readFileSync(new URL('../src/app/AppShell/buildCharacterSheetSharedProps.js', import.meta.url), 'utf8');
     assert.match(router, /rightTab === 'advanced' &&/);
     assert.doesNotMatch(router, /sheetExpanded/);
-    assert.match(sheet, /onOpenAdvanced=\{compactMode \? onOpenAdvanced : undefined\}/);
+    assert.match(sheet, /onOpenAdvanced=\{editorLayout \? \(\) => setSheetTab\('advanced'\) : compactMode \? onOpenAdvanced : undefined\}/);
     assert.match(sheet, /onToggleExpand=\{onToggleExpand\}/);
     const openAdvanced = props.slice(props.indexOf('onOpenAdvanced:'), props.indexOf('onToggleExpand:'));
     assert.match(openAdvanced, /setRightTab\('advanced'\)/);

@@ -271,8 +271,10 @@ function ChatMessageCardInner({
     const innerEl = streamInnerRef.current;
     if (!innerEl) return undefined;
 
-    const measure = () => {
-      const nextH = Math.ceil(innerEl.getBoundingClientRect().height);
+    const measure = (entries = []) => {
+      const borderSize = entries[0]?.borderBoxSize;
+      const box = Array.isArray(borderSize) ? borderSize[0] : borderSize;
+      const nextH = Math.ceil(box?.blockSize ?? innerEl.getBoundingClientRect().height);
       if (nextH > 0) {
         setSizerHeight((prev) => (prev === nextH ? prev : nextH));
       }
@@ -280,16 +282,9 @@ function ChatMessageCardInner({
 
     measure();
     const ro = new ResizeObserver(measure);
-    ro.observe(innerEl);
+    ro.observe(innerEl, { box: 'border-box' });
     return () => ro.disconnect();
-  }, [
-    smoothResizeActive,
-    message?.text,
-    message?.reasoning,
-    message?.streamPhase,
-    message?.streamStalled,
-    isStreamingProp,
-  ]);
+  }, [smoothResizeActive]);
 
   useLayoutEffect(() => {
     if (!msgIdentity) return;

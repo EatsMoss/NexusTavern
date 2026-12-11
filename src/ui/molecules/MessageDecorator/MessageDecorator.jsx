@@ -175,7 +175,7 @@ function parseInlineCssToObject(styleStr = '') {
   return out;
 }
 
-function renderStreamingInlineContent(
+function buildStreamingInlineContent(
   content,
   keyScope = '',
   animateWords = true,
@@ -281,6 +281,25 @@ function renderStreamingInlineContent(
     }
     return wrapped;
   });
+}
+
+const StreamingInlineContent = memo(function StreamingInlineContent({
+  content, keyScope, animateWords, trailingNode, allowOpenTail, allowTrailingOpenQuote,
+}) {
+  return buildStreamingInlineContent(content, keyScope, animateWords, trailingNode, {
+    allowOpenTail, allowTrailingOpenQuote,
+  });
+});
+
+function renderStreamingInlineContent(content, keyScope = '', animateWords = true, trailingNode = null, tokenizeOptions) {
+  return <StreamingInlineContent
+    content={content}
+    keyScope={keyScope}
+    animateWords={animateWords}
+    trailingNode={trailingNode}
+    allowOpenTail={tokenizeOptions?.allowOpenTail}
+    allowTrailingOpenQuote={tokenizeOptions?.allowTrailingOpenQuote}
+  />;
 }
 
 function findLastVisibleTextNode(root) {

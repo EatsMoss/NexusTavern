@@ -319,8 +319,7 @@
 /* Zero-latency silky M3 word reveal during live streaming */
 .bb-stream-word {
   display: inline;
-  animation: bb-stream-word-in 320ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
-  will-change: opacity, filter;
+  animation: bb-stream-word-in 320ms cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
 }
 
 @keyframes bb-stream-word-in {
@@ -339,8 +338,7 @@
 }
 
 [data-gpu-mode='low'] .bb-stream-word {
-  animation: bb-stream-word-in-lite 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
-  will-change: opacity;
+  animation: bb-stream-word-in-lite 260ms cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
 }
 
 @keyframes bb-stream-word-in-lite {
