@@ -1428,8 +1428,9 @@ export async function readUpstreamSseBody({
   }
 
   if (!res.body || contentType.includes('application/json')) {
-    const fullJson = await res.json().catch(() => null);
-    if (fullJson) {
+    const fullJson = signal?.aborted ? null : await res.json().catch(() => null);
+    stoppedByUser = Boolean(signal?.aborted);
+    if (fullJson && !stoppedByUser) {
       const jsonModel = extractRespondedModelFromPayload(fullJson);
       if (jsonModel) notifyModel(jsonModel);
       ingestChunkUsage(usageAcc, fullJson);
