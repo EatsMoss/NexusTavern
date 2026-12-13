@@ -52,7 +52,7 @@ export async function persistGeneratedOutput({
     api: target.connectionName,
     model: target.modelName,
     reasoning: finalCleanReasoning,
-    ...(reasoningDurationMs ? { reasoning_duration: reasoningDurationMs } : {}),
+    ...(Number.isFinite(reasoningDurationMs) ? { reasoning_duration: reasoningDurationMs } : {}),
     gen_started: genStartedIso,
     gen_finished: genFinishedIso,
     time_spent: durationMs,

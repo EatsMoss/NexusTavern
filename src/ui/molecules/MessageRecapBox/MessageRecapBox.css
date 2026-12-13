@@ -137,12 +137,39 @@
 }
 
 .bb-recap-box__label {
+  min-width: 0;
   display: inline-block;
   line-height: 1.15;
   transform: translateY(0.5px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.bb-recap-box__live-heading {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+  animation: bb-recap-heading-enter var(--md-sys-motion-duration-medium, 250ms)
+    var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+@keyframes bb-recap-heading-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-recap-box__live-heading {
+    animation: none;
+  }
 }
 
 .bb-recap-box__chip.bb-m3-badge {

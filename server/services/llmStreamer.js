@@ -4,6 +4,7 @@ import {
   verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
 import { compileChatPrompt } from './promptCompiler.js';
+import { createReasoningClock } from '../../src/core/messages/reasoningClock.js';
 import {
   resolveChatFilePath,
   readParsedJsonlChat,
@@ -397,8 +398,7 @@ async function executeSingleTargetAttempt({
   const genStartedIso = new Date().toISOString();
   const genStartMs = performance.now();
   let firstChunkMs = null;
-  let reasoningStartMs = null;
-  let reasoningEndMs = null;
+  const reasoningClock = createReasoningClock();
   let generatedText = prefillPrefix;
   let modelGeneratedText = '';
   let continuePostfixPending =
@@ -408,6 +408,7 @@ async function executeSingleTargetAttempt({
   let generatedReasoning = '';
   toolRuntime.beginImage = ({ aspectRatio } = {}) => {
     inlineSplitter.finish();
+    reasoningClock.stop();
     generatedText = '';
     modelGeneratedText = '';
     bufferedStreamDelta = '';
@@ -509,8 +510,7 @@ async function executeSingleTargetAttempt({
     if (firstChunkMs === null) {
       firstChunkMs = Math.max(1, Math.round(performance.now() - connectStartMs));
     }
-    if (reasoningStartMs === null) reasoningStartMs = performance.now();
-    reasoningEndMs = performance.now();
+    reasoningClock.start();
     generatedReasoning += rDelta;
 
     if (refusalConfig.enabled) {
@@ -538,9 +538,7 @@ async function executeSingleTargetAttempt({
     if (firstChunkMs === null) {
       firstChunkMs = Math.max(1, Math.round(performance.now() - connectStartMs));
     }
-    if (reasoningStartMs !== null && reasoningEndMs === null) {
-      reasoningEndMs = performance.now();
-    }
+    reasoningClock.stop();
     if (!finalizedReasoningCheck && generatedReasoning && refusalConfig.enabled) {
       finalizedReasoningCheck = true;
       const headingHit = detectRefusalInReasoningHeadings(generatedReasoning, {
@@ -734,10 +732,8 @@ async function executeSingleTargetAttempt({
 
   const genFinishedIso = new Date().toISOString();
   const durationMs = Math.max(1, Math.round(performance.now() - genStartMs));
-  const reasoningDurationMs =
-    reasoningStartMs !== null
-      ? Math.max(1, Math.round((reasoningEndMs || performance.now()) - reasoningStartMs))
-      : null;
+  reasoningClock.stop();
+  const reasoningDurationMs = reasoningClock.durationMs;
 
   return {
     abortedBeforeStart: false,

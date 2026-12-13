@@ -37,6 +37,7 @@ test('hidden stream drains the actual pacer synchronously despite a pending anim
     const latestContextRef = { current: { selectedCardId: streamCardId, activeChatFile: targetFile } };
     let displayedText = '', displayedReasoning = '', lastFrameAtMs = 0, textBudgetCarry = 0;
     const streamText = 'Complete background response', streamReasoning = 'Complete reasoning';
+    const reasoningClock = { durationMs: 1500 };
     const receivedDone = true, getCustomizationRuntimeSnapshot = () => ({ chatAndAi: { smoothStreaming: true } });
     const clearStallTimer = () => {}, tempStreamId = 'temp', targetMessageIndex = null;
     const baseText = '', baseReasoning = '', streamPhase = 'streaming', streamStalled = false;
@@ -49,6 +50,7 @@ test('hidden stream drains the actual pacer synchronously despite a pending anim
   run(() => true, (value) => { frame = value; }, () => cancelled++, () => drained++);
   assert.equal(frame.streamText, 'Complete background response');
   assert.equal(frame.streamReasoning, 'Complete reasoning');
+  assert.equal(frame.reasoningDurationMs, 1500);
   assert.equal(cancelled, 1);
   assert.equal(drained, 1);
 });

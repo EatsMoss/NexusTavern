@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { createReasoningClock } from '@core/messages/reasoningClock.js';
 import {
   streamApiHubGeneration,
   stopApiHubGeneration,
@@ -46,6 +47,7 @@ function applyOptimisticStreamStart(setMessages, {
           tokens: 0,
           text: '',
           reasoning: '',
+          reasoningDurationMs: null,
           swipeId: 0,
           swipeCount: 1,
           api: streamApiName,
@@ -83,6 +85,7 @@ function applyOptimisticStreamStart(setMessages, {
         streamStalled: false,
         text: '',
         reasoning: '',
+        reasoningDurationMs: null,
         fallbackInfo: null,
         swipeId: m.swipeCount || 1,
         swipeCount: (m.swipeCount || 1) + 1,
@@ -184,7 +187,7 @@ function applyStreamDonePayload({
         ...(nextSwipes ? { swipes: nextSwipes, swipeCount: nextSwipes.length } : {}),
         reasoning: evt.reasoning || streamReasoning,
         durationMs: evt.durationMs || null,
-        reasoningDurationMs: evt.reasoningDurationMs || null,
+        reasoningDurationMs: evt.reasoningDurationMs ?? null,
         tokens: Math.max(1, Math.ceil(finalBody.length / 3.8)),
         api: evt.api || streamApiName,
         model: evt.model || streamModelName,
@@ -281,6 +284,7 @@ function flushStreamFrame({
   baseReasoning,
   streamText,
   streamReasoning,
+  reasoningDurationMs,
   streamPhase,
   streamStalled = false,
   streamApiName,
@@ -311,6 +315,7 @@ function flushStreamFrame({
               streamStalled,
               text: displayBody,
               reasoning: displayReasoning,
+              reasoningDurationMs,
               tokens: approxTok,
               api: streamApiName,
               model: streamModelName,
@@ -328,6 +333,7 @@ function flushStreamFrame({
             streamStalled,
             text: displayBody,
             reasoning: displayReasoning,
+            reasoningDurationMs,
             tokens: approxTok,
             api: streamApiName || m.api,
             model: streamModelName || m.model,
@@ -558,6 +564,18 @@ export function useChatStreaming({
       let streamFallbackInfo = null;
       let streamWorldInfoInfo = null;
       let receivedDone = false;
+      const reasoningClock = createReasoningClock();
+      let reasoningTimer = null;
+      const clearReasoningTimer = () => {
+        if (reasoningTimer !== null) {
+          clearInterval(reasoningTimer);
+          reasoningTimer = null;
+        }
+      };
+      const finishReasoning = () => {
+        reasoningClock.stop();
+        clearReasoningTimer();
+      };
       let donePayloadRef = null;
       let resolveDrainRef = null;
       const drainCompletePromise = new Promise((resolve) => {
@@ -572,6 +590,7 @@ export function useChatStreaming({
       abortCtrl.signal.addEventListener(
         'abort',
         () => {
+          finishReasoning();
           clearStallTimer();
           resolveDrainRef?.();
         },
@@ -681,6 +700,7 @@ export function useChatStreaming({
             baseReasoning,
             streamText: displayedText,
             streamReasoning: displayedReasoning,
+            reasoningDurationMs: reasoningClock.durationMs,
             streamPhase,
             streamStalled,
             streamApiName,
@@ -730,6 +750,7 @@ export function useChatStreaming({
                   baseReasoning,
                   streamText: displayedText,
                   streamReasoning: displayedReasoning,
+                  reasoningDurationMs: reasoningClock.durationMs,
                   streamPhase,
                   streamStalled: true,
                   streamApiName,
@@ -787,6 +808,7 @@ export function useChatStreaming({
               } else if (evt.type === 'image_review_closed') {
                 if (reviewRef.current?.reviewId === evt.reviewId) { reviewRef.current = null; setImageReview(null); }
               } else if (evt.type === 'image_start') {
+                finishReasoning();
                 if (latestContextRef.current.selectedCardId !== streamCardId
                   || latestContextRef.current.activeChatFile !== targetFile) return;
                 streamText = '';
@@ -838,6 +860,8 @@ export function useChatStreaming({
                 if (mode === 'continue' && typeof evt.baseText === 'string') baseText = evt.baseText;
                 scheduleUiFlush();
               } else if (evt.type === 'fallback_reset') {
+                clearReasoningTimer();
+                reasoningClock.reset();
                 clearStallTimer();
                 streamText = '';
                 displayedText = '';
@@ -864,12 +888,22 @@ export function useChatStreaming({
                     streamStalled = false;
                   }
                   lastDeltaAtMs = performance.now();
-                  if (evt.reasoningDelta) streamReasoning += evt.reasoningDelta;
-                  if (evt.textDelta) streamText += evt.textDelta;
+                  if (evt.reasoningDelta) {
+                    reasoningClock.start();
+                    streamReasoning += evt.reasoningDelta;
+                    if (reasoningTimer === null && !streamText) {
+                      reasoningTimer = setInterval(scheduleUiFlush, 100);
+                    }
+                  }
+                  if (evt.textDelta) {
+                    finishReasoning();
+                    streamText += evt.textDelta;
+                  }
                   streamPhase = 'streaming';
                   scheduleUiFlush();
                 }
               } else if (evt.type === 'error') {
+                finishReasoning();
                 clearStallTimer();
                 streamStalled = false;
                 streamErrorMsg = evt.error || 'Generation failed';
@@ -877,6 +911,7 @@ export function useChatStreaming({
                 discardAttemptOutput = Boolean(evt.refusalDetected || evt.emptyResponse);
                 resolveDrainRef?.();
               } else if (evt.type === 'done') {
+                finishReasoning();
                 clearStallTimer();
                 streamStalled = false;
                 receivedDone = true;
@@ -964,6 +999,7 @@ export function useChatStreaming({
           }
         }
       } finally {
+        finishReasoning();
         unsubscribeVisibility();
         if (latestContextRef.current.selectedCardId === streamCardId
           && latestContextRef.current.activeChatFile === targetFile) {

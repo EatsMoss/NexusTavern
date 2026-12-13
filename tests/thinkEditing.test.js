@@ -55,7 +55,7 @@ test('quick Think save changes only reasoning and migrates inline tags without c
 test('Think and Recap share the UI-kit editor while keeping raw Think separate from display transforms', () => {
   const decorator = source('../src/ui/molecules/MessageDecorator/MessageDecorator.jsx');
   const box = source('../src/ui/molecules/MessageRecapBox/MessageRecapBox.jsx');
-  assert.match(decorator, /<MessageRecapBox[\s\S]*?label="Think"/);
+  assert.match(decorator, /<MessageRecapBox[\s\S]*?label=\{isStreaming \? 'Think' : 'Reasoning finished'\}/);
   assert.match(decorator, /recapText=\{reasoningText\}/);
   assert.match(decorator, /editorText=\{extractThinkingAndCleanBody\(text, reasoning\)\.reasoningText\}/);
   assert.match(decorator, /streamingLabel=\{liveThinkingHeading/);
@@ -104,4 +104,19 @@ test('shared inline editor blocks duplicate saves and stays open when persistenc
   assert.equal(editing, false);
   const streamingSave = create(() => { throw new Error('Streaming cannot be edited'); }, savingRef, () => {}, () => {}, true);
   await streamingSave();
+});
+
+test('Think heading motion belongs to the shared UI kit and restarts only when its label changes', () => {
+  const box = source('../src/ui/molecules/MessageRecapBox/MessageRecapBox.jsx');
+  const css = source('../src/ui/molecules/MessageRecapBox/MessageRecapBox.css');
+  const decorator = source('../src/ui/molecules/MessageDecorator/MessageDecorator.jsx');
+  const showcase = source('../src/ui/tokens/AtomsMoleculesShowcase.jsx');
+  assert.match(box, /animateStreamingLabel = false/);
+  assert.match(box, /isStreaming && animateStreamingLabel/);
+  assert.match(box, /key=\{streamingLabel\} className="bb-recap-box__live-heading"/);
+  assert.match(decorator, /animateStreamingLabel=\{isActivelyThinking\}/);
+  assert.match(css, /animation: bb-recap-heading-enter var\(--md-sys-motion-duration-medium/);
+  assert.match(css, /translate3d\(0, 5px, 0\)/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?animation: none/);
+  assert.match(showcase, /streamingLabel="Interpreting the scene"\s+animateStreamingLabel/);
 });

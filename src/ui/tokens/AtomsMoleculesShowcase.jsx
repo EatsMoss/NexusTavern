@@ -1213,7 +1213,7 @@ export function AtomsMoleculesShowcase() {
           />
           <MessageRecapBox
             recapText={demoThinkText}
-            label="Think"
+            label="Reasoning finished"
             icon="lightbulb"
             editLabel="Quick-edit Think"
             saveLabel="Save Think"
@@ -1229,6 +1229,7 @@ export function AtomsMoleculesShowcase() {
             label="Think"
             icon="lightbulb"
             streamingLabel="Interpreting the scene"
+            animateStreamingLabel
             tokenLabel="Estimated thinking tokens"
             helpTooltip="Model reasoning for this response."
             isStreaming

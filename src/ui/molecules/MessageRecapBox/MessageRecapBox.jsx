@@ -31,6 +31,7 @@ export function MessageRecapBox({
   label = 'Scene Recap',
   icon = 'scissors',
   streamingLabel = 'Writing recap…',
+  animateStreamingLabel = false,
   emptyLabel = 'Writing English recap…',
   tokenLabel = 'Estimated recap tokens',
   metaLabel,
@@ -157,7 +158,11 @@ export function MessageRecapBox({
         <span className="bb-recap-box__toggle">
           <Icon name={icon} size={18} className="bb-recap-box__icon" />
           <span className="bb-recap-box__label">
-            {isStreaming ? streamingLabel : label}
+            {isStreaming && animateStreamingLabel ? (
+              <span key={streamingLabel} className="bb-recap-box__live-heading">
+                {streamingLabel}
+              </span>
+            ) : isStreaming ? streamingLabel : label}
           </span>
           {recapTokens > 0 && (
             <TokenCountChip tokens={recapTokens} prefix="~" label={tokenLabel} />

@@ -655,7 +655,7 @@ export const MessageDecorator = memo(function MessageDecorator({
 
   const reasoningMetaLabel = useMemo(() => {
     if (!reasoningText) return '';
-    if (typeof reasoningDurationMs === 'number' && reasoningDurationMs > 0) {
+    if (Number.isFinite(reasoningDurationMs) && reasoningDurationMs >= 0) {
       return `${(reasoningDurationMs / 1000).toFixed(1)}s`;
     }
     return '';
@@ -701,12 +701,13 @@ export const MessageDecorator = memo(function MessageDecorator({
           open={effectiveReasoningOpen}
           onOpenChange={setManualReasoningOpen}
           onSaveRecap={onSaveThink}
-          label="Think"
+          label={isStreaming ? 'Think' : 'Reasoning finished'}
           icon="lightbulb"
           editLabel="Quick-edit Think"
           saveLabel="Save Think"
           editorPlaceholder="Thinking process…"
-          streamingLabel={liveThinkingHeading || 'Think'}
+          streamingLabel={liveThinkingHeading || 'Reasoning finished'}
+          animateStreamingLabel={isActivelyThinking}
           emptyLabel="Thinking…"
           tokenLabel="Estimated thinking tokens"
           metaLabel={reasoningMetaLabel}
