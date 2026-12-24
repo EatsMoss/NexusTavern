@@ -3,9 +3,9 @@ setlocal EnableExtensions
 title NexusTavern (Dev Server + LAN Mode)
 cd /d "%~dp0"
 
-node -e "process.exit(parseInt(process.versions.node) < 22 ? 1 : 0)" 2>nul
+node -e "process.exit(parseInt(process.versions.node) < 24 ? 1 : 0)" 2>nul
 if errorlevel 1 (
-  echo [ERROR] NexusTavern requires Node.js 22 or newer in PATH.
+  echo [ERROR] NexusTavern requires Node.js 24 or newer in PATH.
   pause
   exit /b 1
 )
