@@ -7,14 +7,12 @@
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      nodejs = pkgs.nodejs-slim_22;
-      # Use npm 11 for strict script permissions with Node.js 22.
-      npm = pkgs.nodejs-slim_24.npm;
+      nodejs = pkgs.nodejs_24;
       manifest = builtins.fromJSON (builtins.readFile ./package.json);
     in
     {
       devShells.${system}.default = pkgs.mkShellNoCC {
-        packages = [ nodejs npm ];
+        packages = [ nodejs ];
       };
 
       packages.${system}.default = pkgs.buildNpmPackage {
@@ -38,7 +36,7 @@
 
         npmDeps = pkgs.importNpmLock { npmRoot = ./.; };
         npmConfigHook = pkgs.importNpmLock.npmConfigHook;
-        nativeBuildInputs = [ npm pkgs.makeWrapper ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
 
         # Keep data in the launch directory, outside the read-only store.
         postPatch = ''
