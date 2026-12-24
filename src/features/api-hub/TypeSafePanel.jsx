@@ -1,8 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Input, SettingsCard } from '@ui/index.js';
+import React, {
+  useCallback, useEffect, useLayoutEffect, useRef, useState,
+} from 'react';
+import {
+  Badge, Button, Icon, Input, SettingsCard, SettingsGroup,
+} from '@ui/index.js';
 import { typeSafeApi } from '@core/api/typeSafeApi.js';
 
-export function TypeSafePanel() {
+export function TypeSafePanel({ onFooter, onClose, skipLabel }) {
   const [saved, setSaved] = useState(null);
   const [draft, setDraft] = useState({
     baseURL: '', defaultModel: '', apiKey: '',
@@ -40,72 +44,93 @@ export function TypeSafePanel() {
   }, [request]);
 
   const storedKey = saved?.hasKey && saved.baseURL === draft.baseURL;
-  const canList = draft.baseURL.trim() && (storedKey || draft.apiKey.trim());
-  const ready = storedKey && !draft.apiKey &&
+  const canList = Boolean(draft.baseURL.trim()) &&
+    (storedKey || Boolean(draft.apiKey.trim()));
+  const unchanged = storedKey && !draft.apiKey &&
     draft.defaultModel === saved.defaultModel;
+  const canConnect = canList && Boolean(draft.defaultModel.trim()) && !unchanged;
+
+  const connect = useCallback((e) => {
+    e.preventDefault();
+    if (canConnect) {
+      request('Connecting', (signal) => typeSafeApi.save(draft, signal));
+    }
+  }, [canConnect, draft, request]);
+
+  useLayoutEffect(() => {
+    onFooter(
+      <div className="bb-api-modal__footer">
+        {saved?.baseURL && (
+          <Button variant="b1" emphasis="outlined" disabled={Boolean(busy)}
+            onClick={() => {
+              if (window.confirm('Remove the connection and key?')) {
+                request('Removing', typeSafeApi.remove);
+              }
+            }}>Remove</Button>
+        )}
+        <Button variant="b1" emphasis="outlined" disabled={Boolean(busy)}
+          onClick={onClose}>{skipLabel || 'Cancel'}</Button>
+        <Button variant="b1" emphasis="filled" type="submit"
+          form="typesafe-form" icon={busy ? 'refresh' : 'check'}
+          disabled={!canConnect || Boolean(busy)}>
+          {busy === 'Connecting' ? 'Connecting...' : 'Connect'}
+        </Button>
+      </div>
+    );
+  }, [busy, canConnect, onClose, onFooter, request, saved, skipLabel]);
 
   return (
-    <>
-      <fieldset className="bb-typesafe" disabled={Boolean(busy)}>
-        <SettingsCard title="System One connection">
-          <div className="bb-api-modal__form">
-            <Input id="ts-url" label="API root" type="url" size="sm"
-              hint="Enter the service root. The SDK adds the version and path."
-              autoComplete="off" spellCheck={false} value={draft.baseURL}
-              onChange={(e) => {
-                setDraft({
-                  baseURL: e.target.value, apiKey: '', defaultModel: '',
-                });
-                setModels([]);
-              }} />
-            <Input id="ts-key" label="API key" type="password" size="sm"
-              autoComplete="new-password" value={draft.apiKey}
-              placeholder={storedKey ? 'Saved · enter a replacement' : ''}
-              onChange={(e) => {
-                setDraft({ ...draft, apiKey: e.target.value });
-                setModels([]);
-              }} />
-            <Input id="ts-model" label="Model ID" size="sm"
-              list="ts-models" value={draft.defaultModel}
-              hint={models.length ? `${models.length} models available` : ''}
-              onChange={(e) => setDraft({
-                ...draft, defaultModel: e.target.value,
-              })} />
-            <datalist id="ts-models">
-              {models.map((name) => <option key={name} value={name} />)}
-            </datalist>
-            <div className="bb-api-modal__presets">
-              <Button size="sm" disabled={!canList} onClick={() => request(
-                'Listing models', (signal) => typeSafeApi.models(draft, signal),
-                (data) => setModels(data.models),
-              )}>List models</Button>
-              <Button size="sm" emphasis="filled"
-                disabled={!canList || !draft.defaultModel.trim() || ready}
-                onClick={() => request('Saving',
-                  (signal) => typeSafeApi.save(draft, signal),
-                )}>{ready ? 'Saved' : 'Save'}</Button>
-              {saved?.baseURL && (
-                <Button size="sm" emphasis="outlined" onClick={() => {
-                  if (window.confirm('Remove the connection and key?')) {
-                    request('Removing', typeSafeApi.remove);
-                  }
-                }}>Remove</Button>
-              )}
-            </div>
-          </div>
+    <form id="typesafe-form" className="bb-api-modal__form" onSubmit={connect}>
+      <SettingsGroup>
+        <SettingsCard title="Endpoint URL">
+          <Input type="url" size="sm" inputMode="url" autoCapitalize="none"
+            autoCorrect="off" autoComplete="off" spellCheck={false}
+            placeholder="https://api.typesafe.ai" value={draft.baseURL}
+            onChange={(e) => {
+              setDraft({
+                baseURL: e.target.value, apiKey: '', defaultModel: '',
+              });
+              setModels([]);
+            }} />
         </SettingsCard>
-      </fieldset>
-      {busy && <div role="status" className="bb-api-modal__presets">
-        {busy}…
-        {busy === 'Listing models' && (
-          <Button size="sm" onClick={() => pending.current?.abort()}>
-            Cancel
-          </Button>
-        )}
-      </div>}
-      {error && <div role="alert" className="bb-api-modal__banner is-error">
-        {error}
-      </div>}
-    </>
+        <SettingsCard title="API Key">
+          <Input type="password" size="sm" autoComplete="new-password"
+            placeholder={storedKey
+              ? 'Saved · paste a key to replace' : 'Paste key...'}
+            value={draft.apiKey} onChange={(e) => {
+              setDraft({ ...draft, apiKey: e.target.value });
+              setModels([]);
+            }} />
+        </SettingsCard>
+        <SettingsCard title="Model"
+          badge={models.length > 0 && (
+            <Badge variant="tonal" size="sm" mono>{models.length} models</Badge>
+          )}>
+          <div className="bb-api-modal__presets">
+            <button type="button" className="bb-api-modal__preset-chip"
+              disabled={!canList || Boolean(busy)}
+              onClick={() => request('Listing models',
+                (signal) => typeSafeApi.models(draft, signal),
+                (data) => setModels(data.models))}>
+              {busy === 'Listing models' ? 'Listing…' : 'List models'}
+            </button>
+          </div>
+          <Input size="sm" list="ts-models"
+            placeholder="List models or enter an ID" value={draft.defaultModel}
+            onChange={(e) => setDraft({
+              ...draft, defaultModel: e.target.value,
+            })} />
+          <datalist id="ts-models">
+            {models.map((name) => <option key={name} value={name} />)}
+          </datalist>
+        </SettingsCard>
+      </SettingsGroup>
+      {error && (
+        <div className="bb-api-modal__banner is-error" role="alert">
+          <Icon name="errorCircle" size={15} />
+          <span>{error}</span>
+        </div>
+      )}
+    </form>
   );
 }

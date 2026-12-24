@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Badge,
   Button,
@@ -15,9 +15,12 @@ import {
 import { TypeSafePanel } from './TypeSafePanel.jsx';
 import './ApiHubModal.css';
 
-const CONNECTION_TYPE_TABS = [
+const PROVIDER_TYPE_TABS = [
   { value: 'custom_endpoint', label: 'Custom Endpoint' },
   { value: 'official_api', label: 'Official API' },
+];
+const CONNECTION_TYPE_TABS = [
+  ...PROVIDER_TYPE_TABS,
   { value: 'typesafe', label: 'TypeSafe' },
 ];
 
@@ -89,6 +92,7 @@ export function ApiHubModal({
   onClose,
   onCreateCustomProvider,
   skipLabel = '',
+  setup = false,
 }) {
   const [connType, setConnType] = useState('custom_endpoint');
   const [baseUrl, setBaseUrl] = useState('');
@@ -99,6 +103,7 @@ export function ApiHubModal({
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState(null); // { type: 'error' | 'warn', text: string }
   const [unsavedPromptOpen, setUnsavedPromptOpen] = useState(false);
+  const [typeSafeFooter, setTypeSafeFooter] = useState(null);
 
   useEffect(() => {
     if (!open) {
@@ -134,6 +139,20 @@ export function ApiHubModal({
     [connType, normalizedUrlPreview, baseUrl, officialId],
   );
 
+  const isDirty = Boolean(
+    !banner &&
+      (baseUrl.trim() || keysText.trim() || customName.trim()),
+  );
+
+  const handleRequestClose = useCallback(() => {
+    if (busy) return;
+    if (isDirty) {
+      setUnsavedPromptOpen(true);
+      return;
+    }
+    onClose?.();
+  }, [busy, isDirty, onClose]);
+
   if (!open) return null;
 
   const endpointShortcuts = hubState?.presetsCatalog?.oaiPresets?.length
@@ -144,20 +163,6 @@ export function ApiHubModal({
   const canSubmit =
     !isTypeSafe && !busy &&
     (connType === 'official_api' ? parsedKeysCount > 0 : Boolean(baseUrl.trim()));
-
-  const isDirty = Boolean(
-    !banner &&
-      (baseUrl.trim() || keysText.trim() || customName.trim()),
-  );
-
-  const handleRequestClose = () => {
-    if (busy) return;
-    if (isDirty) {
-      setUnsavedPromptOpen(true);
-      return;
-    }
-    onClose?.();
-  };
 
   const handleConnect = async (e) => {
     e?.preventDefault?.();
@@ -200,7 +205,7 @@ export function ApiHubModal({
       icon="plug"
       width={460}
       className="bb-api-modal-frame"
-      footer={isTypeSafe ? null : (
+      footer={isTypeSafe ? typeSafeFooter : (
         <div className="bb-api-modal__footer">
           <Button
             variant="b1"
@@ -226,7 +231,7 @@ export function ApiHubModal({
         <div className="bb-api-modal__tabs">
           <SegmentedGroup
             fullWidth
-            options={CONNECTION_TYPE_TABS}
+            options={setup ? PROVIDER_TYPE_TABS : CONNECTION_TYPE_TABS}
             value={connType}
             onChange={(val) => {
               if (!busy) {
@@ -237,7 +242,10 @@ export function ApiHubModal({
           />
         </div>
 
-        {isTypeSafe ? <TypeSafePanel /> : (
+        {isTypeSafe ? (
+          <TypeSafePanel onFooter={setTypeSafeFooter}
+            onClose={handleRequestClose} skipLabel={skipLabel} />
+        ) : (
         <form className="bb-api-modal__form" onSubmit={handleConnect}>
         <SettingsGroup>
           {connType === 'official_api' ? (

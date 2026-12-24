@@ -129,6 +129,7 @@ export function AppShellOverlays({
             onClose={onCloseApiModal}
             onCreateCustomProvider={onCreateCustomHubConn}
             skipLabel={boot.onboardingSetupPending ? 'Skip' : ''}
+            setup={boot.onboardingSetupPending}
           />
         </Suspense>
       )}

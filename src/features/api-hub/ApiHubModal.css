@@ -24,14 +24,6 @@
   gap: 14px;
 }
 
-.bb-typesafe {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-
 .bb-api-modal__desc {
   font-size: calc(12px * var(--bb-font-scale, 1));
   line-height: 1.45;
@@ -72,6 +64,11 @@
   background: var(--md-sys-color-primary-container);
   border-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary-container);
+}
+
+.bb-api-modal__preset-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .bb-api-modal__url-preview {
