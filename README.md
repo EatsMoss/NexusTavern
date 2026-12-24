@@ -26,7 +26,7 @@
 
 ### Quick Start
 
-Requires **[Node.js LTS](https://nodejs.org/)** (v20 or newer). **Git is not required.**
+Requires **[Node.js LTS](https://nodejs.org/)** (v22 or newer). **Git is not required.**
 
 **One-Line Install & Launch — Windows (PowerShell, no Git needed):**
 ```powershell
@@ -76,7 +76,7 @@ npm test       # Fast Node.js unit test suite
 
 ### Быстрый запуск
 
-Требуется только **[Node.js LTS](https://nodejs.org/)** (версии 20 или новее). **Установленный Git не нужен.**
+Требуется только **[Node.js LTS](https://nodejs.org/)** (версии 22 или новее). **Установленный Git не нужен.**
 
 **Установка и запуск одной командой — Windows (PowerShell, без Git):**
 ```powershell

@@ -3,6 +3,13 @@ setlocal EnableExtensions
 title NexusTavern (Dev Server + LAN Mode)
 cd /d "%~dp0"
 
+node -e "process.exit(parseInt(process.versions.node) < 22 ? 1 : 0)" 2>nul
+if errorlevel 1 (
+  echo [ERROR] NexusTavern requires Node.js 22 or newer in PATH.
+  pause
+  exit /b 1
+)
+
 set "SERVER_PORT=%NEXUSTAVERN_SERVER_PORT%"
 if not defined SERVER_PORT set "SERVER_PORT=8088"
 set "CLIENT_PORT=%NEXUSTAVERN_CLIENT_PORT%"
