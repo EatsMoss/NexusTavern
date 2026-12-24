@@ -43,7 +43,7 @@ if exist "dist\.build-rev" (
 )
 
 :: 3. Install dependencies automatically on first launch
-if not exist "node_modules\@typesafe-ai\sdk\package.json" (
+if not exist "node_modules\" (
   echo Installing dependencies ^(first-time setup^)...
   call npm.cmd install --no-audit --no-fund
   if errorlevel 1 (
