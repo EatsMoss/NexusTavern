@@ -42,9 +42,9 @@ if exist "dist\.build-rev" (
   set /p SAVED_REV=<"dist\.build-rev"
 )
 
-:: 3. Install dependencies automatically on first launch
-if not exist "node_modules\" (
-  echo Installing dependencies ^(first-time setup^)...
+call npm.cmd ls --depth=0 >nul 2>&1
+if errorlevel 1 (
+  echo Synchronizing dependencies...
   call npm.cmd install --no-audit --no-fund
   if errorlevel 1 (
     echo.
