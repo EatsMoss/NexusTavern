@@ -4,6 +4,7 @@ import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.j
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 
 export const SECRETS_FILE_PATH = path.join(DEFAULT_USER_DIR, 'secrets.json');
+export const TYPESAFE_KEY_PREFIX = 'api_key_typesafe_';
 
 /**
  * Canonical SillyTavern secret keys stored in `data/default-user/secrets.json`.
@@ -97,7 +98,8 @@ export function getSecretsZeroTrustStatus() {
   });
 
   for (const [key, val] of Object.entries(rawSecrets)) {
-    if (knownKeys.has(key)) continue;
+    if (knownKeys.has(key) || key.startsWith(TYPESAFE_KEY_PREFIX) ||
+        key.startsWith('api_key_decision_')) continue;
     if (key === 'csrfSecret' || key === '_migrated') continue;
     const hasKey = typeof val === 'string' && val.trim().length > 0;
     providers.push({

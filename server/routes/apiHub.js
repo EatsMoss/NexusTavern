@@ -24,7 +24,10 @@ import {
 } from '../services/generationSessionHub.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
 
+import { decisionRouter } from './decisions.js';
+
 export const apiHubRouter = Router();
+apiHubRouter.use(decisionRouter());
 
 /**
  * GET /api/hub/state

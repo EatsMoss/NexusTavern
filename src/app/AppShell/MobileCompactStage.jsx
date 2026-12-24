@@ -57,14 +57,15 @@ export function useMobileCompactChrome({
     setMobilePersonaPickerOpen(true);
   }, [closeMobileDrawer]);
 
-  const handleOpenModelPicker = useCallback(() => {
+  const handleOpenModelPicker = useCallback((pane = 'model') => {
     closeMobileDrawer();
-    const conns = apiHub.apiHubState?.connections || EMPTY_ARRAY;
-    if (conns.length === 0) {
-      apiHub.setApiModalOpen(true);
-      return;
+    if (apiHub.apiHubState?.connections?.length) {
+      setMobileModelPickerPane(pane);
+    } else if (Object.keys(apiHub.apiHubState?.decisionModels || {}).length) {
+      setMobileModelPickerPane('provider');
+    } else {
+      apiHub.handleClickModelBadge();
     }
-    setMobileModelPickerPane('model');
   }, [closeMobileDrawer, apiHub]);
 
   const hasTopBar = Boolean(
@@ -109,7 +110,7 @@ export function useMobileCompactChrome({
       onClick: handleOpenPersonaPicker,
       secondaryLabel: apiHub.selectedModelLabel || 'Connect API Provider',
       secondaryDotTone: apiHub.selectedModelLabel ? 'ok' : '',
-      onSecondaryClick: handleOpenModelPicker,
+      onSecondaryClick: () => handleOpenModelPicker(),
     }),
     [
       personaName,
@@ -200,7 +201,7 @@ export function useMobileCompactChrome({
             label: 'API Vault & Models',
             icon: 'plug',
             active: false,
-            onClick: () => apiHub.setApiModalOpen(true),
+            onClick: () => handleOpenModelPicker('provider'),
           },
           {
             id: 'action-remote-qr',
@@ -239,7 +240,7 @@ export function useMobileCompactChrome({
       chatsCount,
       presets.isCurrentPresetDirty,
       stImporter?.job?.running,
-      apiHub,
+      handleOpenModelPicker,
       tunnelActive,
       onOpenQrModal,
       consoleOpen,
@@ -423,6 +424,7 @@ export function useMobileCompactChrome({
         openPane={mobileModelPickerPane}
         onOpenPaneChange={setMobileModelPickerPane}
         connections={apiHub.apiHubState?.connections || EMPTY_ARRAY}
+        decisionModels={apiHub.apiHubState?.decisionModels}
         customFamilies={apiHub.apiHubState?.customFamilies || EMPTY_ARRAY}
         activeConnectionId={
           apiHub.apiHubState?.activeConnectionId ||

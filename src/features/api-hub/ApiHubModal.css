@@ -42,7 +42,9 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  height: 28px;
+  min-height: 28px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0 11px;
   border-radius: 9999px;
   border: 1px solid var(--bb-page-border-subtle, transparent);
@@ -60,7 +62,8 @@
   color: var(--bb-ink-heading);
 }
 
-.bb-api-modal__preset-chip.is-active {
+
+.bb-api-modal__preset-chip:is(.is-active, [aria-pressed='true']) {
   background: var(--md-sys-color-primary-container);
   border-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary-container);
@@ -119,7 +122,7 @@
   }
 
   .bb-api-modal__preset-chip {
-    height: 34px;
+    min-height: 34px;
     padding: 0 13px;
     font-size: 13px;
   }

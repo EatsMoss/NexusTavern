@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { decisionProviders } from '@core/api/decisionContract.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
@@ -170,6 +171,7 @@ async function copyTextToClipboard(text) {
 
 export function ConnectionModelPicker({
   connections = [],
+  decisionModels = {},
   customFamilies = [],
   activeConnectionId = '',
   activeModelId = '',
@@ -387,16 +389,7 @@ export function ConnectionModelPicker({
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
 
-    if (openPane === 'provider' && onPingConnections) {
-      Promise.resolve(onPingConnections()).catch(() => null);
-    } else if (openPane === 'model' && activeConn?.id) {
-      if (typeof window !== 'undefined' && window.innerWidth > 640) {
-        requestAnimationFrame(() => searchRef.current?.focus());
-      }
-      if (onFetchTelemetry) {
-        Promise.resolve(onFetchTelemetry(activeConn.id)).catch(() => null);
-      }
-    } else if (openPane === 'model' && typeof window !== 'undefined' && window.innerWidth > 640) {
+    if (openPane === 'model' && window.innerWidth > 640) {
       requestAnimationFrame(() => searchRef.current?.focus());
     }
     return () => {
@@ -404,7 +397,16 @@ export function ConnectionModelPicker({
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [openPane, updatePosition]);
+  }, [openPane, updatePosition, isMobile, setOpenPane]);
+
+  useEffect(() => {
+    if (!activeConn?.id) return;
+    if (openPane === 'provider' && onPingConnections) {
+      Promise.resolve(onPingConnections()).catch(() => null);
+    } else if (openPane === 'model' && onFetchTelemetry) {
+      Promise.resolve(onFetchTelemetry(activeConn.id)).catch(() => null);
+    }
+  }, [openPane, activeConn?.id, onPingConnections, onFetchTelemetry]);
 
 
   const isRpProxyConn = useMemo(() => {
@@ -631,22 +633,15 @@ export function ConnectionModelPicker({
     }
   };
 
-  if (connections.length === 0) {
-    if (hideTrigger) return null;
-    return (
-      <div className={`bb-conn-picker ${className}`.trim()} ref={wrapRef}>
-        <Tooltip content="Add an RP Proxy, OpenAI-Compatible endpoint, or API key">
-          <button
-            type="button"
-            className="bb-conn-picker__empty-pill"
-            onClick={() => onOpenAddConnection?.()}
-          >
-            <Icon name="plus" size={14} />
-            <span>Connect Proxy / API</span>
-          </button>
-        </Tooltip>
-      </div>
-    );
+  const configuredDecisions = Object.keys(decisionProviders)
+    .filter((provider) => decisionModels?.[provider]);
+  const hasDecisions = configuredDecisions.length > 0;
+
+  if (!activeConn && !hasDecisions && hideTrigger) return null;
+
+  function openSettings(tab) {
+    setOpenPane(null);
+    onOpenAddConnection?.(tab);
   }
 
   const dotClass = getConnDotState(activeConn);
@@ -712,7 +707,21 @@ export function ConnectionModelPicker({
       ref={wrapRef}
       style={hideTrigger ? { display: 'none' } : undefined}
     >
-      {!hideTrigger && (
+      {!hideTrigger && !activeConn && (
+        <Tooltip content={hasDecisions
+          ? 'Manage connections'
+          : 'Add an RP Proxy, OpenAI-Compatible endpoint, or API key'}>
+          <button type="button" className="bb-conn-picker__empty-pill"
+            aria-expanded={hasDecisions ? openPane === 'provider' : undefined}
+            onClick={() => hasDecisions
+              ? setOpenPane(openPane ? null : 'provider')
+              : onOpenAddConnection?.()}>
+            <Icon name={hasDecisions ? 'plug' : 'plus'} size={14} />
+            <span>{hasDecisions ? 'Connections' : 'Connect Proxy / API'}</span>
+          </button>
+        </Tooltip>
+      )}
+      {!hideTrigger && activeConn && (
         <div className={`bb-conn-picker__capsule ${openPane ? 'is-open' : ''}`}>
           <button
             type="button"
@@ -789,9 +798,11 @@ export function ConnectionModelPicker({
                   <div className="bb-conn-picker__title-group">
                     <Icon name="plug" size={16} />
                     <span className="bb-conn-picker__header-title">Connections</span>
-                    <Badge size="sm" className="bb-conn-picker__count">
-                      {connections.length}
-                    </Badge>
+                    {!hasDecisions && (
+                      <Badge size="sm" className="bb-conn-picker__count">
+                        {connections.length}
+                      </Badge>
+                    )}
                   </div>
 
                   <div className="bb-conn-picker__header-actions">
@@ -814,10 +825,7 @@ export function ConnectionModelPicker({
                       emphasis="filled"
                       icon={<Icon name="plus" size={14} />}
                       className="bb-conn-picker__hdr-btn"
-                      onClick={() => {
-                        setOpenPane(null);
-                        onOpenAddConnection?.();
-                      }}
+                      onClick={() => openSettings()}
                     >
                       Add
                     </Button>
@@ -839,6 +847,45 @@ export function ConnectionModelPicker({
                 viewportClassName="bb-conn-picker__scroll"
                 variant="compact"
               >
+                {hasDecisions && (
+                  <>
+                    <div className="bb-conn-picker__sec-label">Decision providers</div>
+                    {configuredDecisions.map((provider) => (
+                      <div key={provider} className="bb-conn-picker__prov-card">
+                        <div className="bb-conn-picker__prov-row">
+                          <button type="button" className="bb-conn-picker__prov-main"
+                            onClick={() => openSettings(provider)}>
+                            <span className="bb-conn-picker__prov-icon">
+                              <Icon name="settings" size={18} />
+                            </span>
+                            <span className="bb-conn-picker__prov-info">
+                              <span className="bb-conn-picker__prov-title">
+                                {decisionProviders[provider].label}
+                              </span>
+                              <span className="bb-conn-picker__prov-sub">
+                                <span className="bb-conn-picker__seg-text">
+                                  {decisionModels[provider]}
+                                </span>
+                              </span>
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="bb-conn-picker__divider" />
+                    <div className="bb-conn-picker__sec-label">
+                      Chat providers
+                      <Badge size="sm" className="bb-conn-picker__count">
+                        {connections.length}
+                      </Badge>
+                    </div>
+                    {!activeConn && (
+                      <Button size="sm" icon="plus" onClick={() => openSettings()}>
+                        Connect Proxy / API
+                      </Button>
+                    )}
+                  </>
+                )}
                 {connections.map((conn) => {
                   const isSelected = conn.id === activeConn?.id;
                   const isKeysOpen = expandedKeysConnId === conn.id;

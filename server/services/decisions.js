@@ -1,0 +1,103 @@
+import { decisionProviders } from '../../src/core/api/decisionContract.js';
+import { readDecisionTarget } from './apiHubStore.js';
+import { recordConsoleLog } from './consoleLogger.js';
+import { decisionAdapters, normalizeAnswers } from './decisionAdapters.js';
+import { DecisionError, decisionInput, decisionQuestions } from './decisionInput.js';
+import {
+  buildHeadersForProtocol, CONNECT_TIMEOUT_MS, NON_STREAM_CONNECT_TIMEOUT_MS,
+} from './llmProviderAdapters.js';
+
+
+export { DecisionError };
+
+export function resolveTarget(draft, saved, discovery = false) {
+  const url = typeof draft?.baseURL === 'string' && URL.parse(draft.baseURL);
+  if (!url || !['https:', 'http:'].includes(url.protocol) ||
+      url.username || url.password || url.search || url.hash) {
+    throw new DecisionError('Use an HTTP(S) root without credentials, query or fragment.');
+  }
+  const baseURL = url.href;
+  const apiKey = (typeof draft.apiKey === 'string' && draft.apiKey.trim()) ||
+    (saved?.baseURL === baseURL && saved.apiKey);
+  if (!apiKey) throw new DecisionError('Enter a key for this endpoint.');
+
+  const defaultModel = typeof draft.defaultModel === 'string'
+    ? draft.defaultModel.trim() : '';
+  if (!discovery && !defaultModel) throw new DecisionError('Select a model.');
+  return { baseURL, apiKey, defaultModel };
+}
+
+async function request(provider, target, path, signal, payload) {
+  const headers = buildHeadersForProtocol(
+    { protocol: provider, connectionType: 'official_api' },
+    target.apiKey, { stream: false },
+  );
+  if (payload?.assets) headers['TypeSafe-Danger-Zone-Images'] = 'true';
+  const timeout = payload ? NON_STREAM_CONNECT_TIMEOUT_MS : CONNECT_TIMEOUT_MS;
+  const deadline = AbortSignal.timeout(timeout);
+  const url = new URL(target.baseURL);
+  if (!url.pathname.endsWith('/')) url.pathname += '/';
+  try {
+    const response = await fetch(new URL(path, url), {
+      method: payload ? 'POST' : 'GET', headers, redirect: 'error',
+      body: JSON.stringify(payload),
+      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+    });
+    if (response.ok) return await response.json();
+    await response.body?.cancel();
+    throw new DecisionError(`The decision server returned HTTP ${response.status}.`,
+      response.status === 429 ? 429 : 502);
+  } catch (err) {
+    signal?.throwIfAborted();
+    // Provider bodies and transport messages can contain credentials or input.
+    const failure = err instanceof DecisionError ? err : deadline.aborted
+      ? new DecisionError(`Decision request timed out after ${timeout} ms.`, 504)
+      : new DecisionError('Could not read the decision server response.', 502);
+    const scope = decisionProviders[provider].label;
+    const operation = !payload ? 'model discovery'
+      : provider === 'typesafe' ? 'SystemOne' : 'request';
+    recordConsoleLog({
+      category: 'error', level: 'error', scope,
+      title: `${scope} ${operation} failed`, summary: failure.message,
+      details: { status: failure.status, code: err.cause?.code },
+    });
+    throw failure;
+  }
+}
+
+export async function listModels(provider, target, signal) {
+  const adapter = decisionAdapters[provider];
+  const names = [];
+  let path = adapter.models;
+  do {
+    const page = await request(provider, target, path, signal);
+    names.push(...adapter.names(page));
+    path = provider === 'gemini' && page.nextPageToken
+      ? `${adapter.models}&pageToken=${encodeURIComponent(page.nextPageToken)}`
+      : null;
+  } while (path);
+  return names;
+}
+
+/**
+ * @param {import('../../src/core/api/decisionContract.js').DecisionRequest} body
+ * @param {AbortSignal} [signal]
+ * @param {typeof readDecisionTarget} [read]
+ * @returns {Promise<import('../../src/core/api/decisionContract.js').DecisionResult>}
+ */
+export async function decide(body, signal, read = readDecisionTarget) {
+  const provider = body?.provider;
+  if (typeof provider !== 'string' || !Object.hasOwn(decisionAdapters, provider)) {
+    throw new DecisionError('Select a decision provider.');
+  }
+  const saved = read(provider);
+  if (!saved) throw new DecisionError('Configure this decision provider first.');
+  const target = resolveTarget(saved);
+  const questions = decisionQuestions(provider, body.questions);
+  const input = decisionInput(provider, body.input);
+  const adapter = decisionAdapters[provider];
+  const { answers } = await request(provider, target, adapter.path, signal, {
+    model: target.defaultModel, ...adapter.encode(input, questions),
+  });
+  return { answers: normalizeAnswers(provider, answers) };
+}
