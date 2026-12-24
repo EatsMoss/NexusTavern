@@ -4,7 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=24",
+    "npm": ">=11.19.1"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "sharp": true,
+    "fsevents": false
   },
   "description": "NexusTavern RP AI Frontend & Clean Server Core (100% SillyTavern Data Compatible)",
   "scripts": {
