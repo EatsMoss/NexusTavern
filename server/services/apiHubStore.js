@@ -2,8 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { decisionProviders } from '../../src/core/api/decisionContract.js';
 import { readUserSettings, writeUserSettings, withUserSettingsLock } from './cardStore.js';
 import {
+  TYPESAFE_KEY_PREFIX,
   readRawSecretsServerOnly,
   maskSecretString,
   setSecretValue,
@@ -354,6 +356,7 @@ export function readApiHubStore() {
       activeModelId: String(parsed.activeModelId || ''),
       customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
       typeSafe: parsed.typeSafe ?? null,
+      decisionTargets: parsed.decisionTargets ?? {},
       connections: parsed.connections.map(normalizeStoredConnection).filter(Boolean),
     };
   } catch {
@@ -366,25 +369,41 @@ async function writeApiHubStore(storeObj) {
   await writeFileAtomic(API_HUB_FILE_PATH, JSON.stringify(storeObj, null, 2), 'utf8');
 }
 
-export function readTypeSafeTarget() {
-  const target = readApiHubStore().typeSafe;
+function decisionTarget(store, provider) {
+  if (!Object.hasOwn(decisionProviders, provider)) {
+    throw new Error('Invalid decision provider');
+  }
+  return provider === 'typesafe'
+    ? store.typeSafe : store.decisionTargets?.[provider];
+}
+
+export function readDecisionTarget(provider) {
+  const target = decisionTarget(readApiHubStore(), provider);
   if (!target) return null;
   const { baseURL, defaultModel, secretKey } = target;
   const apiKey = readRawSecretsServerOnly()[secretKey];
   return { baseURL, defaultModel, apiKey };
 }
 
-export async function saveTypeSafeTarget(target) {
+export async function saveDecisionTarget(provider, target) {
   const store = readApiHubStore();
-  const previous = store.typeSafe?.secretKey;
+  const previous = decisionTarget(store, provider)?.secretKey;
+  let next;
   if (target) {
-    // Bind a fresh secret to the target before replacing the old reference.
     const { baseURL, defaultModel, apiKey } = target;
-    const secretKey = `api_key_typesafe_${crypto.randomUUID()}`;
+    const prefix = provider === 'typesafe'
+      ? TYPESAFE_KEY_PREFIX : `api_key_decision_${provider}_`;
+    const secretKey = prefix + crypto.randomUUID();
     await setSecretValue(secretKey, apiKey);
-    store.typeSafe = { baseURL, defaultModel, secretKey };
+    next = { baseURL, defaultModel, secretKey };
+  }
+  if (provider === 'typesafe') {
+    if (next) store.typeSafe = next;
+    else delete store.typeSafe;
   } else {
-    delete store.typeSafe;
+    store.decisionTargets = { ...store.decisionTargets };
+    if (next) store.decisionTargets[provider] = next;
+    else delete store.decisionTargets[provider];
   }
   await writeApiHubStore(store);
   if (previous) await deleteSecretValue(previous);
@@ -884,6 +903,12 @@ export function getApiHubState() {
     activeModelId,
     activeModelName: activeModelObj?.name || activeModelId || 'Select Model',
     connections,
+    decisionModels: Object.fromEntries(
+      Object.keys(decisionProviders)
+        .map((provider) => [provider, decisionTarget(store, provider)])
+        .filter(([, target]) => target)
+        .map(([provider, target]) => [provider, target.defaultModel ?? '']),
+    ),
     providers: connections,
     quickGroups,
     customFamilies: Array.isArray(store.customFamilies) ? store.customFamilies : [],

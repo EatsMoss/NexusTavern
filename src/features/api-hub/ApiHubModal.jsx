@@ -12,7 +12,8 @@ import {
   SettingsGroup,
   SettingsCard,
 } from '@ui/index.js';
-import { TypeSafePanel } from './TypeSafePanel.jsx';
+import { DecisionPanel } from './DecisionPanel.jsx';
+import { decisionProviders } from '@core/api/decisionContract.js';
 import './ApiHubModal.css';
 
 const PROVIDER_TYPE_TABS = [
@@ -21,7 +22,7 @@ const PROVIDER_TYPE_TABS = [
 ];
 const CONNECTION_TYPE_TABS = [
   ...PROVIDER_TYPE_TABS,
-  { value: 'typesafe', label: 'TypeSafe' },
+  { value: 'decisions', label: 'Decisions' },
 ];
 
 const DEFAULT_ENDPOINT_SHORTCUTS = [
@@ -93,8 +94,12 @@ export function ApiHubModal({
   onCreateCustomProvider,
   skipLabel = '',
   setup = false,
+  initialTab = 'custom_endpoint',
+  onDecisionModel,
 }) {
+  const startTab = setup ? 'custom_endpoint' : initialTab;
   const [connType, setConnType] = useState('custom_endpoint');
+  const [decisionProvider, setDecisionProvider] = useState('typesafe');
   const [baseUrl, setBaseUrl] = useState('');
   const [officialId, setOfficialId] = useState('makersuite');
   const [keysText, setKeysText] = useState('');
@@ -103,14 +108,16 @@ export function ApiHubModal({
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState(null); // { type: 'error' | 'warn', text: string }
   const [unsavedPromptOpen, setUnsavedPromptOpen] = useState(false);
-  const [typeSafeFooter, setTypeSafeFooter] = useState(null);
+  const [decisionFooter, setDecisionFooter] = useState(null);
 
   useEffect(() => {
     if (!open) {
       setUnsavedPromptOpen(false);
       return;
     }
-    setConnType('custom_endpoint');
+    const isDecision = Object.hasOwn(decisionProviders, startTab);
+    setConnType(isDecision ? 'decisions' : startTab);
+    setDecisionProvider(isDecision ? startTab : 'typesafe');
     setBaseUrl('');
     setOfficialId('makersuite');
     setKeysText('');
@@ -118,7 +125,7 @@ export function ApiHubModal({
     setBusy(false);
     setBanner(null);
     setUnsavedPromptOpen(false);
-  }, [open]);
+  }, [open, startTab]);
 
   const parsedKeysCount = useMemo(
     () =>
@@ -159,9 +166,9 @@ export function ApiHubModal({
     ? hubState.presetsCatalog.oaiPresets
     : DEFAULT_ENDPOINT_SHORTCUTS;
 
-  const isTypeSafe = connType === 'typesafe';
+  const isDecision = connType === 'decisions';
   const canSubmit =
-    !isTypeSafe && !busy &&
+    !isDecision && !busy &&
     (connType === 'official_api' ? parsedKeysCount > 0 : Boolean(baseUrl.trim()));
 
   const handleConnect = async (e) => {
@@ -201,11 +208,11 @@ export function ApiHubModal({
     <Modal
       open={open}
       onClose={handleRequestClose}
-      title="Connect Proxy / API"
+      title={isDecision ? 'Decision Settings' : 'Connect Proxy / API'}
       icon="plug"
       width={460}
       className="bb-api-modal-frame"
-      footer={isTypeSafe ? typeSafeFooter : (
+      footer={isDecision ? decisionFooter : (
         <div className="bb-api-modal__footer">
           <Button
             variant="b1"
@@ -242,9 +249,10 @@ export function ApiHubModal({
           />
         </div>
 
-        {isTypeSafe ? (
-          <TypeSafePanel onFooter={setTypeSafeFooter}
-            onClose={handleRequestClose} skipLabel={skipLabel} />
+        {isDecision ? (
+          <DecisionPanel key={decisionProvider} provider={decisionProvider}
+            onProvider={setDecisionProvider} onFooter={setDecisionFooter}
+            onClose={handleRequestClose} onModel={onDecisionModel} />
         ) : (
         <form className="bb-api-modal__form" onSubmit={handleConnect}>
         <SettingsGroup>

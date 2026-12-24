@@ -50,9 +50,8 @@ export function PluginsTomeContent({
     handleFetchHubTelemetry: onFetchHubTelemetry,
     handleAddHubCustomFamily: onAddHubCustomFamily,
     handleDeleteHubCustomFamily: onDeleteHubCustomFamily,
-    setApiModalOpen,
+    handleClickModelBadge: onOpenAddConnection,
   } = apiHub;
-  const onOpenAddConnection = () => setApiModalOpen(true);
   const personaName = personasWs.activePersonaObj?.name || personasWs.personaName || 'User';
   const latestMessageText =
     chat.messages.length > 0

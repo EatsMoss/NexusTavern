@@ -43,11 +43,12 @@ function writeCachedApiHubState(state) {
  */
 export function useApiHubWorkspace({ onModelError } = {}) {
   const [apiHubState, setApiHubStateRaw] = useState(() => readCachedApiHubState());
-  const [apiModalOpen, setApiModalOpen] = useState(false);
+  const [apiModalTab, setApiModalTab] = useState(null);
 
   const setApiHubState = useCallback((nextVal) => {
     setApiHubStateRaw((prev) => {
       const resolved = typeof nextVal === 'function' ? nextVal(prev) : nextVal;
+      if (resolved === prev) return prev;
       if (resolved && Array.isArray(resolved.connections)) {
         writeCachedApiHubState(resolved);
       }
@@ -185,12 +186,19 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     [applyHubResponse],
   );
 
-  const handleClickModelBadge = useCallback(() => setApiModalOpen(true), []);
+  const handleClickModelBadge = useCallback((tab = 'custom_endpoint') => {
+    setApiModalTab(tab);
+  }, []);
 
-  const selectedModelLabel =
-    apiHubState?.activeModelName && apiHubState.activeModelName !== 'Select Model'
-      ? apiHubState.activeModelName
-      : 'Add Connection';
+  const setDecisionModel = useCallback((provider, model) => {
+    setApiHubState((hub) => {
+      if ((hub?.decisionModels?.[provider] ?? '') === model) return hub;
+      const decisionModels = { ...hub?.decisionModels };
+      if (model) decisionModels[provider] = model;
+      else delete decisionModels[provider];
+      return { ...hub, decisionModels };
+    });
+  }, [setApiHubState]);
 
   const activeModelMeta = useMemo(() => {
     const activeHubConnObj =
@@ -219,9 +227,11 @@ export function useApiHubWorkspace({ onModelError } = {}) {
   return {
     apiHubState,
     setApiHubState,
-    apiModalOpen,
-    setApiModalOpen,
-    selectedModelLabel,
+    apiModalTab,
+    setApiModalTab,
+    setDecisionModel,
+    selectedModelLabel: activeModelMeta?.modelId
+      ? activeModelMeta.modelName || activeModelMeta.modelId : '',
     activeModelMeta,
     applyHubResponse,
     handleSelectHubModel,

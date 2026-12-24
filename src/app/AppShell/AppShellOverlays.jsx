@@ -66,13 +66,13 @@ export function AppShellOverlays({
   const bootStageProgress = bootStage.progress;
   const onOpenCreatePersonaModal = personasWs.handleOpenCreatePersonaModal;
   const {
-    apiModalOpen,
+    apiModalTab,
     apiHubState,
     handleCreateCustomHubConn: onCreateCustomHubConn,
-    setApiModalOpen,
+    setApiModalTab,
   } = apiHub;
   const onCloseApiModal = () => {
-    setApiModalOpen(false);
+    setApiModalTab(null);
     if (boot.onboardingSetupPending) {
       boot.finishOnboardingSetup();
       onOpenCreatePersonaModal();
@@ -113,7 +113,7 @@ export function AppShellOverlays({
             onStartEmpty={() => {
               markOnboardingDismissed();
               boot.beginOnboardingSetup();
-              setApiModalOpen(true);
+              apiHub.handleClickModelBadge();
             }}
             onFocusTourStep={onFocusWelcomeTourStep}
             importer={stImporter}
@@ -121,11 +121,13 @@ export function AppShellOverlays({
         </Suspense>
       )}
 
-      {apiModalOpen && (
+      {apiModalTab && (
         <Suspense fallback={null}>
           <LazyApiHubModal
             open
             hubState={apiHubState}
+            initialTab={apiModalTab}
+            onDecisionModel={apiHub.setDecisionModel}
             onClose={onCloseApiModal}
             onCreateCustomProvider={onCreateCustomHubConn}
             skipLabel={boot.onboardingSetupPending ? 'Skip' : ''}

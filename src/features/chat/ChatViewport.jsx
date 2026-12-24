@@ -134,6 +134,7 @@ export function ChatViewport({
   modelLabel = 'No Model Selected',
   onClickModelBadge,
   hubConnections = [],
+  decisionModels,
   activeProviderId = '',
   activeModelId = '',
   activeModelName = '',
@@ -2144,6 +2145,7 @@ export function ChatViewport({
         onStopGeneration={onStopGeneration}
         modelLabel={modelLabel}
         hubConnections={hubConnections}
+        decisionModels={decisionModels}
         hubCustomFamilies={hubCustomFamilies}
         activeProviderId={activeProviderId}
         activeModelId={activeModelId}

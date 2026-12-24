@@ -1,5 +1,14 @@
 import { apiFetchJson, apiFetchSse } from '@core/api/apiClient.js';
 
+/**
+ * @param {import('./decisionContract.js').DecisionRequest} body
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import('./decisionContract.js').DecisionResult>}
+ */
+export function decide(body, signal) {
+  return apiFetchJson('/api/hub/decide', { method: 'POST', body, signal });
+}
+
 export async function fetchApiHubState() {
   return apiFetchJson('/api/hub/state');
 }
