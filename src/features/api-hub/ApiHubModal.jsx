@@ -12,11 +12,13 @@ import {
   SettingsGroup,
   SettingsCard,
 } from '@ui/index.js';
+import { TypeSafePanel } from './TypeSafePanel.jsx';
 import './ApiHubModal.css';
 
 const CONNECTION_TYPE_TABS = [
   { value: 'custom_endpoint', label: 'Custom Endpoint' },
   { value: 'official_api', label: 'Official API' },
+  { value: 'typesafe', label: 'TypeSafe' },
 ];
 
 const DEFAULT_ENDPOINT_SHORTCUTS = [
@@ -138,8 +140,9 @@ export function ApiHubModal({
     ? hubState.presetsCatalog.oaiPresets
     : DEFAULT_ENDPOINT_SHORTCUTS;
 
+  const isTypeSafe = connType === 'typesafe';
   const canSubmit =
-    !busy &&
+    !isTypeSafe && !busy &&
     (connType === 'official_api' ? parsedKeysCount > 0 : Boolean(baseUrl.trim()));
 
   const isDirty = Boolean(
@@ -197,7 +200,7 @@ export function ApiHubModal({
       icon="plug"
       width={460}
       className="bb-api-modal-frame"
-      footer={
+      footer={isTypeSafe ? null : (
         <div className="bb-api-modal__footer">
           <Button
             variant="b1"
@@ -217,21 +220,25 @@ export function ApiHubModal({
             {busy ? 'Connecting...' : 'Connect'}
           </Button>
         </div>
-      }
+      )}
     >
-      <form className="bb-api-modal__form" onSubmit={handleConnect}>
+      <div className="bb-api-modal__form">
         <div className="bb-api-modal__tabs">
           <SegmentedGroup
             fullWidth
             options={CONNECTION_TYPE_TABS}
             value={connType}
             onChange={(val) => {
-              setConnType(val);
-              setBanner(null);
+              if (!busy) {
+                setConnType(val);
+                setBanner(null);
+              }
             }}
           />
         </div>
 
+        {isTypeSafe ? <TypeSafePanel /> : (
+        <form className="bb-api-modal__form" onSubmit={handleConnect}>
         <SettingsGroup>
           {connType === 'official_api' ? (
             <SettingsCard title="Provider">
@@ -329,7 +336,9 @@ export function ApiHubModal({
             <span>{banner.text}</span>
           </div>
         )}
-      </form>
+        </form>
+        )}
+      </div>
     </Modal>
 
     <UnsavedChangesModal

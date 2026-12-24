@@ -19,6 +19,7 @@
     "preview": "vite preview --host 0.0.0.0 --open http://localhost:4173"
   },
   "dependencies": {
+    "@typesafe-ai/sdk": "0.7.0",
     "cors": "^2.8.5",
     "dompurify": "^3.4.17",
     "express": "^5.1.0",

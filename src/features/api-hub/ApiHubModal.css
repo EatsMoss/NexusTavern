@@ -24,6 +24,14 @@
   gap: 14px;
 }
 
+.bb-typesafe {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+
 .bb-api-modal__desc {
   font-size: calc(12px * var(--bb-font-scale, 1));
   line-height: 1.45;
@@ -105,6 +113,14 @@
 
 /* Smartphone M3 API Hub Modal & Short-Viewport Overrides */
 @media (max-width: 767px) {
+  .bb-api-modal__tabs .bb-m3-btn--b3 {
+    height: auto;
+    max-height: none;
+    white-space: normal;
+    line-height: 1.2;
+    padding: 6px 3px;
+  }
+
   .bb-api-modal__preset-chip {
     height: 34px;
     padding: 0 13px;

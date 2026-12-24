@@ -353,6 +353,7 @@ export function readApiHubStore() {
       activeConnectionId: String(parsed.activeConnectionId || ''),
       activeModelId: String(parsed.activeModelId || ''),
       customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
+      typeSafe: parsed.typeSafe ?? null,
       connections: parsed.connections.map(normalizeStoredConnection).filter(Boolean),
     };
   } catch {
@@ -363,6 +364,30 @@ export function readApiHubStore() {
 async function writeApiHubStore(storeObj) {
   ensureMetaDir();
   await writeFileAtomic(API_HUB_FILE_PATH, JSON.stringify(storeObj, null, 2), 'utf8');
+}
+
+export function readTypeSafeTarget() {
+  const target = readApiHubStore().typeSafe;
+  if (!target) return null;
+  const { baseURL, defaultModel, secretKey } = target;
+  const apiKey = readRawSecretsServerOnly()[secretKey];
+  return { baseURL, defaultModel, apiKey };
+}
+
+export async function saveTypeSafeTarget(target) {
+  const store = readApiHubStore();
+  const previous = store.typeSafe?.secretKey;
+  if (target) {
+    // Bind a fresh secret to the target before replacing the old reference.
+    const { baseURL, defaultModel, apiKey } = target;
+    const secretKey = `api_key_typesafe_${crypto.randomUUID()}`;
+    await setSecretValue(secretKey, apiKey);
+    store.typeSafe = { baseURL, defaultModel, secretKey };
+  } else {
+    delete store.typeSafe;
+  }
+  await writeApiHubStore(store);
+  if (previous) await deleteSecretValue(previous);
 }
 
 export function getConnectionRoutes(conn) {
