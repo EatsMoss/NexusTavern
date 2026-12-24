@@ -29,7 +29,7 @@
 
 .bb-m3-multiselect-bar__popover-wrap {
   pointer-events: auto;
-  border-radius: 14px;
+  border-radius: var(--bb-shape-radius-16);
   background: var(--md-sys-color-surface-container-high);
   border: 1px solid var(--bb-page-border-subtle);
   box-shadow: var(--md-sys-elevation-4, 0 8px 24px rgba(0, 0, 0, 0.38));
@@ -64,7 +64,7 @@
   flex-direction: column;
   gap: 0;
   padding: 5px 6px 6px;
-  border-radius: 14px;
+  border-radius: var(--bb-shape-radius-16);
   background: var(--md-sys-color-surface-container-high);
   border: 1px solid var(--bb-page-border-subtle);
   box-shadow: var(--md-sys-elevation-4, 0 8px 24px rgba(0, 0, 0, 0.38));
@@ -244,7 +244,7 @@
   gap: 3px;
   min-height: 42px;
   padding: 5px 3px;
-  border-radius: 10px;
+  border-radius: var(--bb-shape-radius-12);
   border: none;
   background: transparent;
   color: var(--bb-ink-main);
@@ -427,7 +427,7 @@
   gap: 7px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--bb-shape-radius-12);
   border: none;
   background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-heading);
@@ -463,7 +463,7 @@
   max-height: 164px;
   overflow-y: auto;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--bb-shape-radius-14);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
 }
@@ -520,7 +520,7 @@
   max-height: 210px;
   overflow-y: auto;
   padding: 0;
-  border-radius: 12px;
+  border-radius: var(--bb-shape-radius-14);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
 }

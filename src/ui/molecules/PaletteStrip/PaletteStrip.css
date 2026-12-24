@@ -107,7 +107,7 @@
   content: '';
   position: absolute;
   inset: 2px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   border: 1.5px solid #ffffff;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
   pointer-events: none;
@@ -216,7 +216,7 @@
   align-items: center;
   height: 16px;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--bb-shape-radius-6);
   font-family: var(--bb-font-body);
   font-size: 9.5px;
   font-weight: 700;

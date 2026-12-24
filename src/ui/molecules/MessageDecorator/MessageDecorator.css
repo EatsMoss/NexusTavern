@@ -144,7 +144,7 @@
 .bb-decorator-inline-code,
 .bb-decorator-body :not(pre) > code {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--bb-shape-radius-6);
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   background: var(--bb-chat-code-bg, var(--bb-page-input-bg, var(--md-sys-color-surface-container-highest)));
   font-family: var(--bb-font-mono);
@@ -160,7 +160,7 @@
   margin: 2px 0;
   padding: 6px 12px;
   border-left: 3px solid var(--md-sys-color-tertiary);
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--md-sys-shape-corner-xs) var(--md-sys-shape-corner-xs) 0;
   background: color-mix(in srgb, var(--md-sys-color-primary) 7%, transparent);
   color: var(--md-sys-color-on-surface-variant);
   font-style: italic;
@@ -298,7 +298,7 @@
   margin: 18px 0;
   padding: 10px 12px;
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-  border-radius: 6px;
+  border-radius: var(--md-sys-shape-corner-xs);
   background: var(--bb-chat-details-bg, var(--bb-page-input-bg, var(--md-sys-color-surface-container-lowest)));
   color: var(--bb-chat-details-text, inherit);
 }
@@ -431,7 +431,7 @@
 .bb-decorator-body img {
   max-width: 100%;
   height: auto;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
 }
 
 .bb-decorator-body input,
@@ -442,7 +442,7 @@
   color: var(--bb-ink-main, inherit);
   background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-lowest));
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-  border-radius: 4px;
+  border-radius: var(--bb-shape-radius-6);
   padding: 3px 7px;
 }
 

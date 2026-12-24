@@ -317,6 +317,7 @@ export function FloatingPortraitCard({
         .filter(Boolean)
         .join(' ')}
       style={{
+        '--bb-portrait-short-side': `${Math.min(box.width, box.height)}px`,
         width: `${box.width}px`,
         height: `${box.height}px`,
         transform: inline ? undefined : `translate3d(${box.x}px, ${box.y}px, 0)`,

@@ -108,7 +108,7 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--md-sys-shape-corner-xs);
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: transparent;
   overflow: hidden;
@@ -153,7 +153,7 @@
 .bb-color-field__pill--sm .bb-color-field__swatch-btn {
   width: 24px;
   height: 24px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
 }
 
 .bb-color-field__pill.is-full-width .bb-color-field__hex-input {

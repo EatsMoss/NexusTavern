@@ -115,7 +115,7 @@
   width: 84px;
   height: 126px;
   flex: 0 0 84px;
-  border-radius: var(--bb-control-radius, 8px);
+  border-radius: var(--bb-portrait-radius);
   border: 1px dashed var(--bb-page-border-mid);
   background: var(--md-sys-color-surface-container-lowest);
   overflow: hidden;
@@ -226,7 +226,7 @@
   justify-content: center;
   gap: 8px;
   padding: 32px 20px;
-  border-radius: 12px;
+  border-radius: var(--bb-shape-radius-14);
   border: 1.5px dashed var(--bb-page-border-mid);
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   color: var(--bb-ink-main);
@@ -261,7 +261,7 @@
   height: 100%;
   overflow-y: auto;
   padding: 0;
-  border-radius: 12px;
+  border-radius: var(--bb-shape-radius-14);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
   box-sizing: border-box;

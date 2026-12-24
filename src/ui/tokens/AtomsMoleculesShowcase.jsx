@@ -561,7 +561,7 @@ export function AtomsMoleculesShowcase() {
                 ref={scrollDemoRef}
                 variant="compact"
                 style={{
-                  borderRadius: 7,
+                  borderRadius: 'var(--bb-shape-radius-9)',
                   border: '1px solid var(--bb-page-border-mid)',
                   background: 'var(--bb-page-input-bg)',
                 }}
@@ -1534,7 +1534,7 @@ export function AtomsMoleculesShowcase() {
           <Badge counter mono icon="comments">12 chats</Badge>
           <Badge counter mono muted>0 items</Badge>
           <span data-privacy-mode={demoPrivacyMode} data-privacy-snippets="all">
-            <span data-snippet-kind="message" style={{ display: 'inline-block', borderRadius: 8, overflow: 'hidden', padding: '8px 12px' }}>
+            <span data-snippet-kind="message" style={{ display: 'inline-block', borderRadius: 'var(--bb-control-radius)', overflow: 'hidden', padding: '8px 12px' }}>
               Matte privacy preview
             </span>
           </span>
@@ -2277,7 +2277,7 @@ export function AtomsMoleculesShowcase() {
               <code
                 style={{
                   padding: '2px 6px',
-                  borderRadius: 4,
+                  borderRadius: 'var(--bb-shape-radius-6)',
                   border: '1px solid var(--bb-page-border-mid)',
                   fontFamily: 'var(--bb-font-mono)',
                   color: '#DCE2FF',

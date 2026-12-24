@@ -206,14 +206,11 @@ export function useCharacterEnterTransition({
           lastSlotEl?.querySelector?.('.bb-chat-msg-card__inline-avatar') || null;
 
         let targetEl = null;
-        let targetRadiusPx = 7;
 
         if (desktopAvatar && desktopAvatar.getBoundingClientRect().width > 0) {
           targetEl = desktopAvatar;
-          targetRadiusPx = 7;
         } else if (inlineAvatar && inlineAvatar.getBoundingClientRect().width > 0) {
           targetEl = inlineAvatar;
-          targetRadiusPx = 9;
         }
 
         const computed =
@@ -221,7 +218,6 @@ export function useCharacterEnterTransition({
             ? computePortraitFlightTransform(
                 srcEl.getBoundingClientRect(),
                 targetEl.getBoundingClientRect(),
-                { sourceRadiusPx: 12, targetRadiusPx },
               )
             : null;
 

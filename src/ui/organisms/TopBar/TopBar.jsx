@@ -115,7 +115,7 @@ export function TopBar({
       ? participants
       : [
           { id: 'character-fallback', name: fullTitle || 'Character', initials: 'CH' },
-          { id: 'persona-fallback', name: 'Persona', initials: 'ME' },
+          { id: 'persona-fallback', kind: 'persona', name: 'Persona', initials: 'ME' },
         ];
   const backButtonTooltip = fullTitle
     ? `Open chats & branches in Left Tome — ${fullTitle}`

@@ -667,6 +667,7 @@ export function AppShell({
       : []),
     {
       id: `persona-${personasWs.activePersonaAvatar || personasWs.personaName || 'user'}`,
+      kind: 'persona',
       name: personasWs.personaName || 'User',
       avatarUrl: personasWs.activePersonaAvatarUrl,
       initials: String(personasWs.personaName || 'ME').trim().slice(0, 2).toUpperCase() || 'ME',

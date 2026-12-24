@@ -602,7 +602,7 @@ export function decoratorStyles() {
 .bb-decorator-para-gap { display: block; height: 9px; }
 .bb-decorator-inline-code {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--bb-shape-radius-6);
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   background: var(--bb-chat-code-bg, var(--bb-page-input-bg, var(--md-sys-color-surface-container-lowest)));
   color: var(--bb-chat-code-text, inherit);
@@ -631,7 +631,7 @@ export function decoratorStyles() {
   margin: 2px 0;
   padding: 6px 12px;
   border-left: 3px solid var(--md-sys-color-tertiary, var(--bb-ink-accent));
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--md-sys-shape-corner-xs) var(--md-sys-shape-corner-xs) 0;
   background: color-mix(in srgb, var(--md-sys-color-primary) 7%, transparent);
   font-style: italic;
 }

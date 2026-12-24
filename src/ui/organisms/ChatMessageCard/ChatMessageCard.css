@@ -113,7 +113,7 @@
   position: relative;
   width: 80px;
   height: var(--bb-msg-avatar-height, 120px);
-  border-radius: var(--md-sys-shape-corner-xs, 7px);
+  border-radius: var(--bb-portrait-radius);
   border: none;
   background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
@@ -174,7 +174,7 @@
   bottom: 5px;
   z-index: 2;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--bb-shape-radius-6);
   background: var(--bb-portrait-overlay-bg);
   border: 1px solid var(--bb-portrait-overlay-border);
   backdrop-filter: blur(4px);
@@ -1004,7 +1004,7 @@
   display: none;
   width: 36px;
   height: 36px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  border-radius: var(--bb-avatar-radius);
   border: none;
   background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
@@ -1023,6 +1023,10 @@
   height: 100%;
   object-fit: cover;
   object-position: center 20%;
+}
+
+.bb-chat-msg-card--user .bb-chat-msg-card__inline-avatar {
+  border-radius: var(--md-sys-shape-corner-full);
 }
 
 /* ==========================================================================

@@ -214,7 +214,7 @@
   flex: 0 0 92px;
   padding: 0;
   margin: 0;
-  border-radius: var(--bb-control-radius, 8px);
+  border-radius: var(--bb-portrait-radius);
   border: 1px solid var(--bb-page-border-subtle, transparent);
   background: var(--md-sys-color-surface-container-lowest);
   overflow: hidden;

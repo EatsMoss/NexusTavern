@@ -81,7 +81,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--bb-shape-radius-14);
   font-size: calc(12.5px * var(--bb-font-scale, 1));
   line-height: 1.4;
   border: 1px solid var(--bb-page-border-subtle, transparent);

@@ -150,7 +150,7 @@ export function CenterWorkspaceSheets({
               gap: 12,
               padding: '8px 14px',
               marginBottom: 12,
-              borderRadius: 10,
+              borderRadius: 'var(--bb-shape-radius-12)',
               background: 'var(--md-sys-color-surface-container-high)',
               border: '1px solid var(--md-sys-color-outline-variant)',
             }}

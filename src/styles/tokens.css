@@ -254,21 +254,37 @@
   --bb-chat-window-backdrop-filter: none;
   --bb-workspace-panel-radius: var(--md-sys-shape-corner-md);
   --md-sys-shape-corner-none: 0px;
-  --md-sys-shape-corner-xs: 6px;
-  --md-sys-shape-corner-sm: 11px;
-  --md-sys-shape-corner-md: 16px;
-  --md-sys-shape-corner-lg: 20px;
-  --md-sys-shape-corner-xl: 28px;
+  --md-sys-shape-corner-xs: 8px;
+  --md-sys-shape-corner-sm: 13px;
+  --md-sys-shape-corner-md: 18px;
+  --md-sys-shape-corner-lg: 22px;
+  --md-sys-shape-corner-xl: 30px;
   --md-sys-shape-corner-full: 9999px;
 
+  /* Fine-grained corners for inset surfaces, syntax highlights and indicators. */
+  --bb-shape-radius-4: 4px;
+  --bb-shape-radius-5: 5px;
+  --bb-shape-radius-6: 6px;
+  --bb-shape-radius-7: 7px;
+  --bb-shape-radius-9: 9px;
+  --bb-shape-radius-12: 12px;
+  --bb-shape-radius-14: 14px;
+  --bb-shape-radius-16: 16px;
+
+  /* Equal circular corner radii: fifteen percent of the portrait's shorter side. */
+  --bb-portrait-corner-ratio: 0.15;
+  --bb-portrait-corner-percent: 15%;
+  --bb-portrait-radius: var(--bb-portrait-corner-percent) / calc(var(--bb-portrait-corner-percent) * 2 / 3);
+  --bb-avatar-radius: var(--bb-portrait-corner-percent);
+
   /* Control geometry: every clickable control shares one corner radius */
-  --bb-control-radius: 8px;
-  /* Portrait & folder gallery card geometry (concentric M3 shape pair: 11px outer - 4px pad = 7px cell) */
+  --bb-control-radius: 10px;
+  /* Portrait & folder gallery card geometry (concentric M3 shape pair: 13px outer - 4px pad = 9px cell) */
   --bb-char-card-radius: var(--md-sys-shape-corner-sm, 11px);
   --bb-char-folder-pad: 4px;
-  --bb-char-folder-cell-radius: 7px;
+  --bb-char-folder-cell-radius: 9px;
   /* Search fields use the M3 full corner shape, text fields stay rounded-rect */
-  --bb-input-radius: 8px;
+  --bb-input-radius: var(--bb-control-radius);
   --bb-search-radius: 9999px;
   /* Recessed wells (inputs, tracks) — flat, no inner highlight */
   --bb-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.10);

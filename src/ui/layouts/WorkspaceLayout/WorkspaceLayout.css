@@ -384,7 +384,7 @@
   align-items: center;
   gap: 3px;
   padding: 3px;
-  border-radius: 6px;
+  border-radius: var(--md-sys-shape-corner-xs);
   border: 1px solid var(--bb-page-border-mid);
   background: var(--bb-page-card-bg);
   box-shadow: var(--md-sys-elevation-1);
@@ -412,7 +412,7 @@
   display: flex;
   gap: 14px;
   padding: 14px 16px;
-  border-radius: 7px;
+  border-radius: var(--bb-shape-radius-9);
   background-color: var(--bb-page-card-bg);
   border: 1px solid var(--bb-page-border);
   transition: border-color 0.15s ease;
@@ -427,7 +427,7 @@
 .bb-mes-avatar {
   width: 48px;
   height: 72px;
-  border-radius: 5px;
+  border-radius: var(--bb-portrait-radius);
   background: linear-gradient(165deg, var(--bb-page-card-hover) 0%, var(--bb-page-input-bg) 100%);
   border: 1px solid var(--bb-page-border-mid);
   display: flex;
@@ -441,6 +441,7 @@
 }
 
 .bb-mes-avatar--last {
+  --bb-portrait-radius: var(--bb-portrait-corner-percent) / calc(var(--bb-portrait-corner-percent) * 64 / 94);
   width: 64px;
   height: 94px;
   border-color: var(--bb-accent-border);
@@ -519,7 +520,7 @@
   max-width: 784px;
   margin: 10px 18px 0;
   padding: 8px 12px;
-  border-radius: 7px;
+  border-radius: var(--bb-shape-radius-9);
   border: 1px solid var(--bb-page-border-mid);
   background-color: var(--bb-page-card-bg);
   display: flex;
@@ -549,14 +550,14 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--md-sys-shape-corner-xs);
   border: 1px dashed var(--bb-page-border-strong);
   background-color: var(--bb-page-input-bg);
 }
 
 .bb-mes-reasoning {
   padding: 6px 10px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   border-left: 2px solid var(--bb-accent-border);
   background: var(--bb-page-input-bg);
   font-family: var(--bb-font-mono);
@@ -579,7 +580,7 @@
   max-width: 784px;
   margin: 0 18px 14px;
   padding: 10px 12px;
-  border-radius: 7px;
+  border-radius: var(--bb-shape-radius-9);
   border: 1px solid var(--bb-page-border-mid);
   background-color: var(--bb-page-card-bg);
   display: flex;

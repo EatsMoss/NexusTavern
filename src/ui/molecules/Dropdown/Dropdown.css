@@ -529,7 +529,7 @@
   flex: 1;
   height: var(--bb-control-height-sm);
   padding: 0 6px;
-  border-radius: 3px;
+  border-radius: var(--bb-shape-radius-5);
   border: 1px solid var(--bb-accent-border);
   background: var(--bb-page-input-bg);
   color: var(--bb-ink-main);

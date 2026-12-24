@@ -281,6 +281,7 @@ const TimelineNodeCard = memo(function TimelineNodeCard({
               },
               {
                 id: `persona-${node.fileName}`,
+                kind: 'persona',
                 name: resolvedPersonaName,
                 avatarUrl: resolvedPersonaAvatar,
                 initials: resolvedPersonaInitials,

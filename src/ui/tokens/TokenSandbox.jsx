@@ -273,7 +273,7 @@ export function TokenSandbox() {
                     style={{
                       width: step.px,
                       height: 18,
-                      borderRadius: 2,
+                      borderRadius: 'var(--bb-shape-radius-4)',
                       background: 'var(--md-sys-color-primary)',
                     }}
                   />

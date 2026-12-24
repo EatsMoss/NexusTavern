@@ -138,7 +138,7 @@
 .bb-cust-portrait-dot {
   width: 22px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: var(--bb-avatar-radius);
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline));
   cursor: pointer;
   transition: transform 120ms ease, border-color 120ms ease;
@@ -169,7 +169,7 @@
 
 .bb-cust-sample-code {
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--bb-shape-radius-6);
   border: 1px solid var(--bb-page-border-mid);
   font-family: var(--bb-font-mono);
   font-size: 0.92em;
@@ -178,7 +178,7 @@
 .bb-cust-sample-codeblock {
   margin: 0;
   padding: 7px 10px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   border: 1px solid var(--bb-page-border-mid);
   font-family: var(--bb-font-mono);
   font-size: 0.88em;
@@ -186,7 +186,7 @@
 
 .bb-cust-sample-details {
   padding: 6px 10px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   border: 1px solid var(--bb-page-border-mid);
 }
 

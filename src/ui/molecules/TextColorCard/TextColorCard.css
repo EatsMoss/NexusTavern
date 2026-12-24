@@ -150,7 +150,7 @@
   align-items: center;
   min-height: 44px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--md-sys-shape-corner-xs);
   border: none;
   background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
   font-family: var(--bb-font-body);

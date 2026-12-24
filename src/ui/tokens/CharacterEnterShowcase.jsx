@@ -99,21 +99,17 @@ export function CharacterEnterShowcase() {
     const desktopAvatar = wrapEl.querySelector('.bb-chat-msg-card__avatar');
     const inlineAvatar = wrapEl.querySelector('.bb-chat-msg-card__inline-avatar');
     let targetEl = null;
-    let targetRadius = 7;
 
     if (desktopAvatar && desktopAvatar.getBoundingClientRect().width > 0) {
       targetEl = desktopAvatar;
-      targetRadius = 7;
     } else if (inlineAvatar && inlineAvatar.getBoundingClientRect().width > 0) {
       targetEl = inlineAvatar;
-      targetRadius = 9;
     }
 
     const computed = targetEl
       ? computePortraitFlightTransform(
           srcEl.getBoundingClientRect(),
           targetEl.getBoundingClientRect(),
-          { sourceRadiusPx: 12, targetRadiusPx: targetRadius },
         )
       : null;
 

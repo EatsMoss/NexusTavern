@@ -218,6 +218,7 @@ function TimelineChatLeafRow({
       },
       {
         id: `persona-${branch.fileName}`,
+        kind: 'persona',
         name: cardPersonaName,
         avatarUrl: cardPersonaAvatar,
         initials: cardPersonaInitials,

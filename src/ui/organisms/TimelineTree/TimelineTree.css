@@ -277,7 +277,7 @@
   top: 6px;
   bottom: 6px;
   width: 3px;
-  border-radius: 0 2px 2px 0;
+  border-radius: 0 var(--bb-shape-radius-4) var(--bb-shape-radius-4) 0;
   background: var(--bb-tl-family-color, var(--bb-accent-color, var(--md-sys-color-primary)));
 }
 
@@ -291,7 +291,7 @@
   width: 84px;
   height: 126px;
   flex: 0 0 84px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  border-radius: var(--bb-portrait-radius);
   overflow: hidden;
   background-color: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   display: flex;
@@ -356,7 +356,7 @@
 
 .bb-tl-node__branch-pill {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   font-family: var(--bb-font-mono);
   font-size: var(--bb-caption-size);
   font-weight: 600;
@@ -373,7 +373,7 @@
 
 .bb-tl-node__root-pill {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   font-family: var(--bb-font-mono);
   font-size: var(--bb-caption-size);
   font-weight: 600;
@@ -386,7 +386,7 @@
 
 .bb-tl-node__active-dot {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   font-family: var(--bb-font-mono);
   font-size: var(--bb-caption-size);
   font-weight: 700;
@@ -527,7 +527,7 @@
 
 .bb-tl-preview-footer__status {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   font-family: var(--bb-font-mono);
   font-size: var(--bb-caption-size);
   font-weight: 600;

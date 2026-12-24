@@ -57,7 +57,11 @@
 
 @media (max-width: 767px) {
   .bb-avatar-stack__item {
-    border-radius: var(--md-sys-shape-corner-xs, 6px);
+    border-radius: var(--bb-avatar-radius);
+  }
+
+  .bb-avatar-stack__item.is-persona {
+    border-radius: var(--md-sys-shape-corner-full);
   }
 
   .bb-avatar-stack__item.is-under {

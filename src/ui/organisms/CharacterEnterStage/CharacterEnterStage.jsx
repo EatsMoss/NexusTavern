@@ -7,7 +7,7 @@ export { computePortraitFlightTransform };
 
 const RESTING_MOVER_STYLE = {
   transform: 'translate3d(0px, 0px, 0px) scale(1)',
-  borderRadius: '12px',
+  borderRadius: 'var(--bb-portrait-radius)',
 };
 
 export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
@@ -41,13 +41,13 @@ export const CharacterEnterStage = forwardRef(function CharacterEnterStage(
   const moverStyle = isFlying
     ? {
         transform: flight.toTransform,
-        borderRadius: flight.toBorderRadius || '12px',
+        borderRadius: flight.toBorderRadius || 'var(--bb-portrait-radius)',
         clipPath: flight.needsAspectCrop ? flight.toClipPath : undefined,
       }
     : isArming
       ? {
           transform: flight.fromTransform,
-          borderRadius: flight.fromBorderRadius || '12px',
+          borderRadius: flight.fromBorderRadius || 'var(--bb-portrait-radius)',
           clipPath: flight.needsAspectCrop ? flight.fromClipPath : undefined,
         }
       : RESTING_MOVER_STYLE;

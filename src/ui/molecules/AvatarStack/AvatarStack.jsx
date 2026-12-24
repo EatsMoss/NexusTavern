@@ -45,7 +45,7 @@ function AvatarStackItem({
 
   const itemNode = (
     <span
-      className={`bb-avatar-stack__item ${index > 0 ? 'is-under' : 'is-lead'}`}
+      className={`bb-avatar-stack__item ${index > 0 ? 'is-under' : 'is-lead'}${item.kind === 'persona' ? ' is-persona' : ''}`}
       style={style}
     >
       {showImage ? (

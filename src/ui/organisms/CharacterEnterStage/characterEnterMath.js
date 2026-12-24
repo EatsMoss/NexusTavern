@@ -16,8 +16,8 @@ export function computePortraitFlightTransform(
   sourceRect,
   targetRect,
   {
-    sourceRadiusPx = 12,
-    targetRadiusPx = 7,
+    sourceRadiusPx = Math.min(sourceRect?.width, sourceRect?.height) * 0.15,
+    targetRadiusPx = Math.min(targetRect?.width, targetRect?.height) * 0.15,
     focalX = 0.5,
     focalY = 0.2,
   } = {},

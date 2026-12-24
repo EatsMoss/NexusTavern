@@ -28,7 +28,7 @@ export function ExitMotionShowcase() {
     <SettingsGroup title="M3 Exit Motion" surface="plain">
       <p className="bb-caption-text">A short fade with a subtle 4 px upward exit. Reduced motion skips animation.</p>
       <div style={{ margin: '24px 0', minHeight: 100 }}>
-        {!removed && <div ref={targetRef} style={{ padding: 24, borderRadius: 20,
+        {!removed && <div ref={targetRef} style={{ padding: 24, borderRadius: 'var(--md-sys-shape-corner-lg)',
           background: 'var(--bb-sheet-bg)', color: 'var(--md-sys-color-on-surface)' }}>
           <strong>A fading memory</strong>
           <p>The lantern light faded gently into the night.</p>
