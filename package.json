@@ -3,6 +3,9 @@
   "version": "0.5.0-beta.1",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "description": "NexusTavern RP AI Frontend & Clean Server Core (100% SillyTavern Data Compatible)",
   "scripts": {
     "dev": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node --watch-path=server server/index.js\" \"vite\"",
