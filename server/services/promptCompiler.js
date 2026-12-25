@@ -26,6 +26,10 @@ import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readMessageRecapConfig } from './recapStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
 import {
+  normalizePendingEphemeralPrompts,
+  readEphemeralPrompts,
+} from './ephemeralPrompts.js';
+import {
   applyRegexPipeline,
   REGEX_PLACEMENT,
 } from '../../src/core/regex/regexEngine.js';
@@ -356,6 +360,7 @@ export function compileChatPrompt({
   generationType = '',
   historyEndExclusiveIndex = null,
   targetModel = null,
+  ephemeralPrompts,
 } = {}) {
   const t0 = performance.now();
   const settings = readUserSettings();
@@ -938,6 +943,18 @@ export function compileChatPrompt({
     }
   }
 
+  const ephemeralInjections = [
+    ...readEphemeralPrompts(chatMeta),
+    ...normalizePendingEphemeralPrompts(ephemeralPrompts),
+  ].map(({ role, depth, content }) => ({
+    role,
+    content,
+    name: 'Ephemeral Prompt',
+    source: 'ephemeralPrompt',
+    injection_depth: -depth - 1,
+    injection_order: 110,
+  }));
+
   const recapStripScript = buildRecapSyntheticRegexScript(recapConfig);
   const historyRegexScripts = recapStripScript
     ? [recapStripScript, ...activeRegexScripts]
@@ -947,7 +964,8 @@ export function compileChatPrompt({
   const fixedTokens =
     preHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
     postHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
-    depthInjections.reduce((s, d) => s + estimateTokens(d.content), 0) +
+    [...depthInjections, ...ephemeralInjections]
+      .reduce((s, d) => s + estimateTokens(d.content), 0) +
     (recapOpeningBeforeHistory ? recapOpeningBeforeHistory.tokens : 0);
 
   const newChatBanner = resolveMacros(String(oaiData.new_chat_prompt ?? '[Start a new Chat]'), macroCtx).trim();
@@ -1074,8 +1092,16 @@ export function compileChatPrompt({
       ? preHistoryMessages.filter((m) => m.source !== 'dialogueExamples')
       : preHistoryMessages;
 
+  const ephemeralDepthLimit = seenChatHistoryMarker ? historySegment.length : 0;
+  for (const injection of ephemeralInjections) {
+    depthInjections.push({
+      ...injection,
+      injection_depth: Math.min(injection.injection_depth, ephemeralDepthLimit),
+    });
+  }
+
   // Sort @Depth injections: deepest first; same depth sorted by ascending order
-  const sortedDepth = [...depthInjections].sort((a, b) => {
+  const sortedDepth = depthInjections.sort((a, b) => {
     const da = Number(a.injection_depth ?? 4);
     const db = Number(b.injection_depth ?? 4);
     if (db !== da) return db - da;
@@ -1141,7 +1167,9 @@ export function compileChatPrompt({
 
   let compiledMessages = [
     ...effectivePreHistory,
-    ...(seenChatHistoryMarker ? historyWithDepth : []),
+    ...(seenChatHistoryMarker
+      ? historyWithDepth
+      : historyWithDepth.filter((m) => m.source === 'ephemeralPrompt')),
     ...postHistoryMessages,
   ];
 
@@ -1208,7 +1236,7 @@ export function compileChatPrompt({
     .toLowerCase();
   const effectiveUseSysprompt = resolveEffectiveUseSysprompt(oaiData, activeModelContext);
 
-  return {
+  return Object.defineProperty({
     elapsedMs: Number((performance.now() - t0).toFixed(2)),
     providerId: hubState.activeProviderId,
     providerName: hubState.activeProviderName,
@@ -1286,6 +1314,6 @@ export function compileChatPrompt({
           }
         : null,
     messages: compiledMessages,
-  };
+  }, 'macroCtx', { value: macroCtx });
 }
 

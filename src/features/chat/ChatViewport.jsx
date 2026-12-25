@@ -55,6 +55,9 @@ import {
   CHAT_EDGE_TOP_FADE_PX,
   computeCardEdgeMaskCss,
 } from '@core/customization/chatEdgeFadeMath.js';
+import {
+  refreshEphemeralPrompts,
+} from './ephemeral-prompts/ephemeralPromptsStore.js';
 import { useConsoleStream } from './useConsoleStream.js';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
@@ -163,8 +166,8 @@ export function ChatViewport({
   shaderIntensity = 0.78,
   lowGpu = false,
   onSwipeMessage,
-  onGenerateSwipe,
-  onContinueMessage,
+  onGenerateSwipe: generateSwipe,
+  onContinueMessage: continueMessage,
   onDeleteSwipe,
   onSaveEditedMessage,
   onRemoveMessageAttachment,
@@ -173,7 +176,7 @@ export function ChatViewport({
   onCreateBranch,
   onNotify,
   onDismissToastByKey,
-  onSendMessage,
+  onSendMessage: sendMessage,
   isGenerating = false,
   onStopGeneration,
   consoleStream = null,
@@ -195,6 +198,42 @@ export function ChatViewport({
   onOpenImportCharacter,
 }) {
   const { isMobile } = useViewport();
+  const characterAvatar =
+    !isDemoCard && hasActiveCharacter && !switchingCharacter
+      ? activeCharacter?.id || ''
+      : '';
+  const promptChatRef = useRef(null);
+
+  useEffect(() => {
+    const previous = promptChatRef.current;
+    promptChatRef.current = { characterAvatar, activeChatFile, chatMetaStats };
+
+    // The workspace changes these stats after writes, not after stream tokens.
+    if (
+      characterAvatar && activeChatFile &&
+      previous?.characterAvatar === characterAvatar &&
+      previous.activeChatFile === activeChatFile &&
+      previous.chatMetaStats !== chatMetaStats
+    ) {
+      refreshEphemeralPrompts(characterAvatar, activeChatFile);
+    }
+  }, [characterAvatar, activeChatFile, chatMetaStats]);
+
+  const [onSendMessage, onGenerateSwipe, onContinueMessage] = useMemo(
+    () => [sendMessage, generateSwipe, continueMessage].map((handler) => {
+      if (!handler) return handler;
+
+      return async (...args) => {
+        try {
+          return await handler(...args);
+        } finally {
+          refreshEphemeralPrompts(characterAvatar, activeChatFile);
+        }
+      };
+    }),
+    [sendMessage, generateSwipe, continueMessage, characterAvatar, activeChatFile],
+  );
+
   const enterPrefsRaw = useSyncExternalStore(
     subscribeCustomizationRuntime,
     getCharacterEnterPrefsSnapshot,
@@ -2125,6 +2164,8 @@ export function ChatViewport({
         isGenerating={isGenerating}
         switchingCharacter={switchingCharacter}
         loadingChat={loadingChat}
+        characterAvatar={characterAvatar}
+        chatFileName={activeChatFile}
         characterName={characterName}
         isMobile={isMobile}
         enterModeOverride={composerEnterOverride}
