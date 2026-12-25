@@ -9,6 +9,8 @@ import React, {
   forwardRef,
   memo,
 } from 'react';
+import { flushSync } from 'react-dom';
+import { attachComposerTypeToFocus } from './composerTypeToFocus.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { MacroAutocomplete } from '@ui/molecules/MacroAutocomplete/MacroAutocomplete.jsx';
 import { useMacroTextControl } from '@ui/molecules/MacroAutocomplete/useMacroTextControl.js';
@@ -340,20 +342,38 @@ export const ChatComposer = memo(
       ],
     );
 
-    const handleTextareaChange = (e) => {
-      macroAdapter.recordChange(e);
-      const val = e.target.value;
+    const recordTextareaChange = macroAdapter.recordChange;
+    const commitTextareaChange = useCallback((ta) => {
+      recordTextareaChange({ currentTarget: ta });
+      const val = ta.value;
       composerSelectionRef.current = {
-        start: e.target.selectionStart ?? val.length,
-        end: e.target.selectionEnd ?? val.length,
+        start: ta.selectionStart ?? val.length,
+        end: ta.selectionEnd ?? val.length,
       };
+      draftMsgRef.current = val;
       setDraftMsg(val);
-      const ta = textareaRef.current;
-      if (ta) {
-        ta.style.height = 'auto';
-        ta.style.height = `${Math.min(160, ta.scrollHeight)}px`;
-      }
-    };
+      syncTextareaHeight();
+    }, [recordTextareaChange, syncTextareaHeight]);
+
+    const handleTextareaChange = (e) => commitTextareaChange(e.currentTarget);
+
+    useEffect(() => {
+      if (!hasActiveCharacter || switchingCharacter || loadingChat) return undefined;
+      const textarea = textareaRef.current;
+      if (!textarea) return undefined;
+      return attachComposerTypeToFocus({
+        textarea,
+        getSelection: () => composerSelectionRef.current || {
+          start: draftMsgRef.current.length,
+          end: draftMsgRef.current.length,
+        },
+        onChange: (element) => {
+          const { selectionStart, selectionEnd } = element;
+          flushSync(() => commitTextareaChange(element));
+          element.setSelectionRange(selectionStart, selectionEnd);
+        },
+      });
+    }, [hasActiveCharacter, switchingCharacter, loadingChat, commitTextareaChange]);
 
     const handleFileInputChange = (e) => {
       const files = e.target.files;
