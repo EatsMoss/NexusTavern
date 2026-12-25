@@ -61,10 +61,8 @@ export function useMobileCompactChrome({
     closeMobileDrawer();
     if (apiHub.apiHubState?.connections?.length) {
       setMobileModelPickerPane(pane);
-    } else if (Object.keys(apiHub.apiHubState?.decisionModels || {}).length) {
-      setMobileModelPickerPane('provider');
     } else {
-      apiHub.handleClickModelBadge();
+      setMobileModelPickerPane('provider');
     }
   }, [closeMobileDrawer, apiHub]);
 
@@ -424,7 +422,10 @@ export function useMobileCompactChrome({
         openPane={mobileModelPickerPane}
         onOpenPaneChange={setMobileModelPickerPane}
         connections={apiHub.apiHubState?.connections || EMPTY_ARRAY}
-        decisionModels={apiHub.apiHubState?.decisionModels}
+        showDecisionConnections
+        decisionConnections={apiHub.apiHubState?.decisionConnections}
+        activeDecisionConnectionId={apiHub.apiHubState?.activeDecisionConnectionId}
+        onSelectDecisionConnection={apiHub.handleSelectDecisionConnection}
         customFamilies={apiHub.apiHubState?.customFamilies || EMPTY_ARRAY}
         activeConnectionId={
           apiHub.apiHubState?.activeConnectionId ||

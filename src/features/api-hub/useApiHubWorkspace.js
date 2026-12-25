@@ -12,6 +12,7 @@ import {
   addApiHubCustomFamily,
   deleteApiHubCustomFamily,
 } from '@core/api/apiHubApi.js';
+import { decisionApi } from '@core/api/decisionApi.js';
 
 const API_HUB_CACHE_KEY = 'nexustavern_api_hub_cache_v1';
 
@@ -44,6 +45,7 @@ function writeCachedApiHubState(state) {
 export function useApiHubWorkspace({ onModelError } = {}) {
   const [apiHubState, setApiHubStateRaw] = useState(() => readCachedApiHubState());
   const [apiModalTab, setApiModalTab] = useState(null);
+  const [decisionConnectionId, setDecisionConnectionId] = useState('');
 
   const setApiHubState = useCallback((nextVal) => {
     setApiHubStateRaw((prev) => {
@@ -59,11 +61,13 @@ export function useApiHubWorkspace({ onModelError } = {}) {
   const applyHubResponse = useCallback(
     (res) => {
       if (!res) return;
-      if (res.hub) {
-        setApiHubState(res.hub);
-      } else {
-        setApiHubState(res);
-      }
+      const next = res.hub || res;
+      setApiHubState((hub) => ({
+        ...next,
+        decisionConnections: next.decisionConnections ?? hub?.decisionConnections,
+        activeDecisionConnectionId:
+          next.activeDecisionConnectionId ?? hub?.activeDecisionConnectionId,
+      }));
     },
     [setApiHubState],
   );
@@ -186,19 +190,23 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     [applyHubResponse],
   );
 
-  const handleClickModelBadge = useCallback((tab = 'custom_endpoint') => {
+  const handleClickModelBadge = useCallback((tab = 'custom_endpoint', id = '') => {
+    setDecisionConnectionId(tab === 'decisions' ? id : '');
     setApiModalTab(tab);
   }, []);
 
-  const setDecisionModel = useCallback((provider, model) => {
-    setApiHubState((hub) => {
-      if ((hub?.decisionModels?.[provider] ?? '') === model) return hub;
-      const decisionModels = { ...hub?.decisionModels };
-      if (model) decisionModels[provider] = model;
-      else delete decisionModels[provider];
-      return { ...hub, decisionModels };
-    });
+  const setDecisionState = useCallback((state) => {
+    setApiHubState((hub) => ({
+      ...hub,
+      decisionConnections: state.decisionConnections,
+      activeDecisionConnectionId: state.activeDecisionConnectionId,
+    }));
   }, [setApiHubState]);
+
+  const handleSelectDecisionConnection = useCallback(async (id) => {
+    const state = await decisionApi.select(id);
+    setDecisionState(state);
+  }, [setDecisionState]);
 
   const activeModelMeta = useMemo(() => {
     const activeHubConnObj =
@@ -229,7 +237,9 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     setApiHubState,
     apiModalTab,
     setApiModalTab,
-    setDecisionModel,
+    decisionConnectionId,
+    setDecisionState,
+    handleSelectDecisionConnection,
     selectedModelLabel: activeModelMeta?.modelId
       ? activeModelMeta.modelName || activeModelMeta.modelId : '',
     activeModelMeta,

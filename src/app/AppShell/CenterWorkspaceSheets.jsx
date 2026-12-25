@@ -441,7 +441,9 @@ export function CenterWorkspaceSheets({
       onClickPersonaBadge={personasWs.handleClickPersonaBadge}
       modelLabel={apiHub.selectedModelLabel}
       hubConnections={apiHub.apiHubState?.connections || EMPTY_ARRAY}
-      decisionModels={apiHub.apiHubState?.decisionModels}
+      decisionConnections={apiHub.apiHubState?.decisionConnections}
+      activeDecisionConnectionId={apiHub.apiHubState?.activeDecisionConnectionId}
+      onSelectDecisionConnection={apiHub.handleSelectDecisionConnection}
       activeProviderId={
         apiHub.apiHubState?.activeConnectionId ||
         apiHub.apiHubState?.activeProviderId ||

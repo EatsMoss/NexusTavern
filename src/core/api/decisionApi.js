@@ -1,18 +1,21 @@
 import { apiFetchJson } from './apiClient.js';
 
-const paths = {
-  typesafe: '/api/typesafe',
-  gemini: '/api/hub/decisions/gemini',
-  openai: '/api/hub/decisions/openai',
-};
+const root = '/api/hub/decisions';
+const connections = `${root}/connections`;
+const connection = (id) => `${connections}/${encodeURIComponent(id)}`;
 
 export const decisionApi = {
-  status: (provider, signal) =>
-    apiFetchJson(`${paths[provider]}/status`, { signal }),
-  save: (provider, body, signal) =>
-    apiFetchJson(`${paths[provider]}/config`, { method: 'PUT', body, signal }),
-  remove: (provider, signal) =>
-    apiFetchJson(`${paths[provider]}/config`, { method: 'DELETE', signal }),
-  models: (provider, body, signal) =>
-    apiFetchJson(`${paths[provider]}/models`, { method: 'POST', body, signal }),
+  status: (id, signal) => apiFetchJson(connection(id), { signal }),
+  save: (id, body, signal) => apiFetchJson(id ? connection(id) : connections, {
+    method: id ? 'PUT' : 'POST', body, signal,
+  }),
+  remove: (id, signal) => apiFetchJson(connection(id), {
+    method: 'DELETE', signal,
+  }),
+  models: (id, draft, signal) => apiFetchJson(`${root}/models`, {
+    method: 'POST', body: { ...draft, connectionId: id || undefined }, signal,
+  }),
+  select: (connectionId) => apiFetchJson(`${root}/select`, {
+    method: 'POST', body: { connectionId },
+  }),
 };

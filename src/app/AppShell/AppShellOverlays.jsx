@@ -127,7 +127,8 @@ export function AppShellOverlays({
             open
             hubState={apiHubState}
             initialTab={apiModalTab}
-            onDecisionModel={apiHub.setDecisionModel}
+            decisionConnectionId={apiHub.decisionConnectionId}
+            onDecisionState={apiHub.setDecisionState}
             onClose={onCloseApiModal}
             onCreateCustomProvider={onCreateCustomHubConn}
             skipLabel={boot.onboardingSetupPending ? 'Skip' : ''}
