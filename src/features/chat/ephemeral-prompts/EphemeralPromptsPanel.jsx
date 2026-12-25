@@ -1,193 +1,60 @@
-import React, { useId, useState } from 'react';
-import {
-  Button,
-  Dropdown,
-  Input,
-
-  ProgressIndicator,
-
-  Textarea,
-} from '@ui/index.js';
+import React, { useState } from 'react';
+import { Button, ProgressIndicator } from '@ui/index.js';
 import { EphemeralPromptList } from './EphemeralPromptList.jsx';
 import {
-  refreshEphemeralPrompts,
-  writeEphemeralPrompt,
-} from './ephemeralPromptsStore.js';
+  emptyPrompt, promptError, PromptFields,
+} from '@ui/molecules/PromptFields/PromptFields.jsx';
 
-
-const roles = [
-  { value: 'system', label: 'System' },
-  { value: 'user', label: 'User' },
-  { value: 'assistant', label: 'Assistant' },
-];
-const newDraft = { id: null, role: 'system', depth: '-1', ttl: '2', content: '' };
-
-export function EphemeralPromptsPanel({ characterAvatar, chatFileName, state }) {
+export function EphemeralPromptsPanel({ state }) {
   const { prompts, loading, saving, error } = state;
   const [draft, setDraft] = useState(null);
   const [actionError, setActionError] = useState('');
-  const fieldId = useId();
-  const editMode = draft?.id != null;
-  const current = editMode ? prompts.find((prompt) => prompt.id === draft.id) : null;
-  const ttlValue = draft?.ttl ?? String(current?.ttl ?? '');
   const unavailable = loading || saving || Boolean(error);
-  const expired = editMode && !current;
+  const current = draft?.id && prompts.find(({ id }) => id === draft.id);
+  const expired = draft?.id != null && !current;
+  // Follow the live TTL until the user explicitly changes it.
+  const ttl = draft?.ttl ?? current?.ttl ?? '';
 
-  function change(field, value) {
-    setDraft((previous) => ({ ...previous, [field]: value }));
-  }
-
-  function reset() {
-    setDraft(null);
+  function edit(next) {
     setActionError('');
+    setDraft(next);
   }
 
-  function edit(prompt) {
+  async function write(method, id, prompt) {
+    if (unavailable) return;
     setActionError('');
-    setDraft({
-      id: prompt.id,
-      role: prompt.role,
-      depth: String(prompt.depth),
-      ttl: null,
-      content: prompt.content,
-    });
+    try {
+      await state.write({ method, id, prompt });
+      setDraft(null);
+    } catch (err) {
+      const verb = method === 'DELETE' ? 'remove' : 'save';
+      setActionError(err?.message || `Could not ${verb} the prompt.`);
+    }
   }
 
-  async function save(event) {
+  function save(event) {
     event.preventDefault();
     if (unavailable || expired) return;
-
-    const { content, role } = draft;
-    const depth = Number(draft.depth);
-    const ttl = Number(ttlValue);
-    if (!Number.isSafeInteger(depth) || depth >= 0) {
-      setActionError('Enter a negative whole number for depth.');
-      return;
-    }
-    if (!Number.isSafeInteger(ttl) || ttl <= 0) {
-      setActionError('Enter a positive whole number for TTL.');
-      return;
-    }
-    if (!content.trim()) {
-      setActionError('Enter prompt content.');
-      return;
-    }
-
-    setActionError('');
-    try {
-      await writeEphemeralPrompt(characterAvatar, chatFileName, {
-        method: editMode ? 'PUT' : 'POST',
-        id: draft.id,
-        prompt: { role, depth, ttl, content },
-      });
-      reset();
-    } catch (err) {
-      setActionError(err?.message || 'Could not save the prompt.');
-    }
-  }
-
-  async function remove(id) {
-    if (unavailable) return;
-
-    setActionError('');
-    try {
-      await writeEphemeralPrompt(characterAvatar, chatFileName, {
-        method: 'DELETE',
-        id,
-      });
-
-    } catch (err) {
-      setActionError(err?.message || 'Could not remove the prompt.');
-    }
+    const { id, role, depth, content } = draft;
+    const problem = promptError({ depth, ttl });
+    if (problem) return setActionError(problem);
+    if (!content.trim()) return setActionError('Enter prompt content.');
+    return write(id ? 'PUT' : 'POST', id, { role, depth, ttl, content });
   }
 
   return (
     <div className="bb-ephemeral-prompts__panel">
       {actionError && <p role="alert">{actionError}</p>}
       {error && (
-          <div>
-            <p role="alert">{error}</p>
-            <Button
-              size="sm"
-              onClick={() => refreshEphemeralPrompts(characterAvatar, chatFileName)}
-            >
-              Retry
-            </Button>
-          </div>
+        <div>
+          <p role="alert">{error}</p>
+          <Button size="sm" onClick={state.refresh}>Retry</Button>
+        </div>
       )}
-      {!draft ? (
-        <>
-          <Button size="sm" disabled={unavailable} onClick={() => {
-            setActionError('');
-            setDraft(newDraft);
-          }}>
-            Add prompt
-          </Button>
-          {loading && (
-            <ProgressIndicator variant="linear" size="sm" ariaLabel="Load prompts" />
-          )}
-          <EphemeralPromptList
-            prompts={prompts}
-            actions={(prompt) => (
-              <div className="bb-ephemeral-prompts__actions">
-                <Button size="sm" icon="edit" disabled={unavailable}
-                  onClick={() => edit(prompt)}>
-                  Edit
-                </Button>
-                <Button size="sm" variant="b4" icon="trash" disabled={unavailable}
-                  onClick={() => remove(prompt.id)}>
-                  Delete
-                </Button>
-              </div>
-            )}
-          />
-        </>
-      ) : (
+      {draft ? (
         <form className="bb-ephemeral-prompts__form" onSubmit={save}>
-          <Dropdown
-            label="Role"
-            options={roles}
-            value={draft.role}
-            onChange={(role) => change('role', role)}
-            searchable={false}
-            allowStars={false}
-            disabled={saving}
-          />
-          <div className="bb-ephemeral-prompts__fields">
-            <Input
-              id={`${fieldId}-depth`}
-              label="Depth"
-              hint="-1 is the bottom."
-              type="number"
-              step={1}
-              max={-1}
-              required
-              disabled={saving}
-              value={draft.depth}
-              onChange={(event) => change('depth', event.target.value)}
-            />
-            <Input
-              id={`${fieldId}-ttl`}
-              label="TTL (messages)"
-              type="number"
-              step={1}
-              min={1}
-              required
-              disabled={saving}
-              value={ttlValue}
-              onChange={(event) => change('ttl', event.target.value)}
-            />
-          </div>
-          <Textarea
-            id={`${fieldId}-content`}
-            label="Prompt content"
-            rows={2}
-            required
-            disabled={saving}
-            value={draft.content}
-            onChange={(event) => change('content', event.target.value)}
-          />
-
+          <PromptFields prompt={{ ...draft, ttl }} disabled={saving}
+            onChange={(patch) => setDraft({ ...draft, ...patch })} />
           {expired && !loading && !error && (
             <p role="status">This prompt is no longer active.</p>
           )}
@@ -195,11 +62,27 @@ export function EphemeralPromptsPanel({ characterAvatar, chatFileName, state }) 
             <Button type="submit" size="sm" disabled={unavailable || expired}>
               Save prompt
             </Button>
-            <Button type="button" size="sm" variant="b2" disabled={saving} onClick={reset}>
-              Cancel
-            </Button>
+            <Button type="button" size="sm" variant="b2" disabled={saving}
+              onClick={() => edit(null)}>Cancel</Button>
           </div>
         </form>
+      ) : (
+        <>
+          <Button size="sm" disabled={unavailable} onClick={() => edit(emptyPrompt)}>
+            Add prompt
+          </Button>
+          {loading && (
+            <ProgressIndicator variant="linear" size="sm" ariaLabel="Load prompts" />
+          )}
+          <EphemeralPromptList prompts={prompts} actions={(prompt) => (
+            <div className="bb-ephemeral-prompts__actions">
+              <Button size="sm" icon="edit" disabled={unavailable}
+                onClick={() => edit({ ...prompt, ttl: null })}>Edit</Button>
+              <Button size="sm" variant="b4" icon="trash" disabled={unavailable}
+                onClick={() => write('DELETE', prompt.id)}>Delete</Button>
+            </div>
+          )} />
+        </>
       )}
     </div>
   );

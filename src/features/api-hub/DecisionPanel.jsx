@@ -9,9 +9,9 @@ const emptyDraft = {
   provider: 'typesafe', name: '', baseURL: '', apiKey: '', defaultModel: '',
 };
 
-export function DecisionPanel({
-  connectionId, onFooter, onClose, onDecisionState,
-}) {
+const providers = Object.entries(decisionProviders).map(([value, { label }]) => ({ value, label }));
+
+export function DecisionPanel({ connectionId, onFooter, onClose, onDecisionState }) {
   const [saved, setSaved] = useState(null);
   const [draft, setDraft] = useState(emptyDraft);
   const [models, setModels] = useState(null);
@@ -23,7 +23,6 @@ export function DecisionPanel({
   useLayoutEffect(() => {
     callbacks.current = { onClose, onDecisionState };
   }, [onClose, onDecisionState]);
-
 
   const ready = !connectionId || Boolean(saved);
   const storedKey = saved?.hasKey && saved.baseURL === draft.baseURL;
@@ -38,19 +37,20 @@ export function DecisionPanel({
   const request = useCallback(async (label, action, complete) => {
     if (pending.current) return;
     const controller = new AbortController();
+    const { signal } = controller;
     pending.current = controller;
     setBusy(label);
     setError('');
     try {
-      const result = await action(controller.signal);
-      if (!controller.signal.aborted) complete(result);
+      const result = await action(signal);
+      if (!signal.aborted) complete(result);
     } catch (err) {
-      if (!controller.signal.aborted) {
+      if (!signal.aborted) {
         setError(err.message || (label === 'Loading' ? 'Failed to load connection.'
           : `Failed: ${label.toLowerCase()}.`));
       }
     } finally {
-      if (pending.current === controller && !controller.signal.aborted) {
+      if (pending.current === controller) {
         pending.current = null;
         setBusy('');
       }
@@ -117,48 +117,42 @@ export function DecisionPanel({
     setError('');
   }
 
+  function field(name, label) {
+    return {
+      size: 'sm', 'aria-label': `Decision ${label}`, value: draft[name],
+      disabled: !ready || Boolean(busy),
+      onChange: ({ target }) => {
+        const next = { ...draft, [name]: target.value };
+        if (name === 'baseURL') changeTarget({ ...next, apiKey: '' });
+        else if (name === 'apiKey') changeTarget(next);
+        else setDraft(next);
+      },
+    };
+  }
+
   return (
     <form id="decision-form" className="bb-api-modal__form" onSubmit={save}>
       <SettingsGroup description="Decision settings only. Chat uses a separate provider.">
         <SettingsCard title="Provider">
-          <Dropdown
-            options={Object.entries(decisionProviders).map(([value, item]) => ({
-              value, label: item.label,
-            }))}
-            value={draft.provider}
-            disabled={Boolean(connectionId) || Boolean(busy)}
+          <Dropdown options={providers} value={draft.provider}
+            disabled={Boolean(connectionId || busy)} searchable={false} allowStars={false}
             onChange={(provider) => {
               if (provider !== draft.provider) {
                 changeTarget({ ...emptyDraft, name: draft.name, provider });
               }
-            }}
-            searchable={false}
-            allowStars={false}
-          />
+            }} />
         </SettingsCard>
         <SettingsCard title="Name (Optional)">
-          <Input size="sm" aria-label="Decision connection name"
-            disabled={!ready || Boolean(busy)} value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <Input {...field('name', 'connection name')} />
         </SettingsCard>
         <SettingsCard title="Endpoint URL">
-          <Input type="url" size="sm" aria-label="Decision endpoint URL"
-            disabled={!ready || Boolean(busy)} inputMode="url"
+          <Input {...field('baseURL', 'endpoint URL')} type="url" inputMode="url"
             autoCapitalize="none" autoCorrect="off" autoComplete="off"
-            spellCheck={false}
-            placeholder="Enter the API base URL"
-            value={draft.baseURL}
-            onChange={(e) => changeTarget({
-              ...draft, baseURL: e.target.value, apiKey: '',
-            })} />
+            spellCheck={false} placeholder="Enter the API base URL" />
         </SettingsCard>
         <SettingsCard title="API Key">
-          <Input type="password" size="sm" aria-label="Decision API key"
-            disabled={!ready || Boolean(busy)} autoComplete="new-password"
-            placeholder={storedKey
-              ? 'Saved · paste a key to replace' : 'Paste key...'}
-            value={draft.apiKey}
-            onChange={(e) => changeTarget({ ...draft, apiKey: e.target.value })} />
+          <Input {...field('apiKey', 'API key')} type="password" autoComplete="new-password"
+            placeholder={storedKey ? 'Saved · paste a key to replace' : 'Paste key...'} />
         </SettingsCard>
         <SettingsCard title="Decision model"
           badge={unchanged && <Badge variant="tonal" size="sm">Saved</Badge>}
@@ -173,10 +167,7 @@ export function DecisionPanel({
               {busy === 'Listing models' ? 'Listing…' : 'List models'}
             </button>
           }>
-          <Input size="sm" disabled={!ready || Boolean(busy)}
-            aria-label="Decision model" placeholder="List models or enter an ID"
-            value={draft.defaultModel}
-            onChange={(e) => setDraft({ ...draft, defaultModel: e.target.value })} />
+          <Input {...field('defaultModel', 'model')} placeholder="List models or enter an ID" />
           <div className="bb-api-modal__presets" aria-live="polite">
             {models?.length === 0 && <span>No models found.</span>}
             {models?.map((name) => (

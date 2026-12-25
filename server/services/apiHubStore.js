@@ -422,12 +422,9 @@ async function writeApiHubStore(storeObj, decisionEdit = false) {
 
 function decisionState(store) {
   return {
-    decisionConnections: (store.decisionConnections || []).map((target) => ({
-      id: target.id,
-      provider: target.provider,
-      name: target.name,
-      defaultModel: target.defaultModel || '',
-    })),
+    decisionConnections: (store.decisionConnections || []).map(
+      ({ id, provider, name, defaultModel }) => ({ id, provider, name, defaultModel: defaultModel || '' }),
+    ),
     activeDecisionConnectionId: store.activeDecisionConnectionId || '',
   };
 }
@@ -459,26 +456,23 @@ export async function saveDecisionTarget(id, target) {
     if (id !== null && index < 0) throw new Error('Decision connection not found');
     if (id === null && !target) throw new Error('Missing decision target');
     const previous = connections[index];
+    let secretKey;
     if (target) {
-      if (!Object.hasOwn(decisionProviders, target.provider)) {
+      const { provider, name, baseURL, defaultModel, apiKey } = target;
+      if (!Object.hasOwn(decisionProviders, provider)) {
         throw new Error('Invalid decision provider');
       }
-      if (previous && previous.provider !== target.provider) {
+      if (previous && previous.provider !== provider) {
         throw new Error('Decision provider cannot change');
       }
-      const provider = target.provider;
       const prefix = provider === 'typesafe'
         ? TYPESAFE_KEY_PREFIX : `api_key_decision_${provider}_`;
-      const secretKey = prefix + crypto.randomUUID();
-      await setSecretValue(secretKey, target.apiKey);
+      secretKey = prefix + crypto.randomUUID();
       const next = {
-        id: previous?.id || crypto.randomUUID(),
-        provider,
-        name: String(target.name || '').trim() || decisionProviders[provider].label,
-        baseURL: target.baseURL,
-        defaultModel: target.defaultModel,
-        secretKey,
+        id: previous?.id || crypto.randomUUID(), provider, baseURL, defaultModel, secretKey,
+        name: String(name || '').trim() || decisionProviders[provider].label,
       };
+      await setSecretValue(secretKey, apiKey);
       if (previous) connections[index] = next;
       else {
         connections.push(next);
@@ -494,22 +488,16 @@ export async function saveDecisionTarget(id, target) {
     try {
       await writeApiHubStore(store, true);
     } catch (error) {
-      if (target) {
-        const added = previous ? connections[index] : connections.at(-1);
-        await deleteSecretValue(added.secretKey);
-      }
+      if (secretKey) await deleteSecretValue(secretKey);
       throw error;
     }
     const current = readApiHubStore();
-    const secretInUse = current.decisionConnections?.some(
-      (connection) => connection.secretKey === previous?.secretKey,
-    ) || current.connections?.some((connection) => connection.keys?.some(
-      (key) => key.secretKey === previous?.secretKey,
-    ));
-    if (previous?.secretKey && !secretInUse) {
+    const usesKey = (entry) => entry.secretKey === previous?.secretKey;
+    if (previous?.secretKey && !current.decisionConnections?.some(usesKey) &&
+        !current.connections?.some(({ keys }) => keys?.some(usesKey))) {
       await deleteSecretValue(previous.secretKey);
     }
-    return getDecisionState();
+    return decisionState(current);
   });
 }
 

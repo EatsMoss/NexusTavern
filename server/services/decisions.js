@@ -9,17 +9,13 @@ import {
 
 export { DecisionError };
 
-function checkProviderMatch(provider, requested = provider) {
-  if (requested !== provider) {
-    throw new DecisionError('The connection uses a different provider.');
-  }
-}
-
-export function checkProvider(provider, requested) {
+export function checkProvider(provider, requested = provider) {
   if (typeof provider !== 'string' || !Object.hasOwn(decisionProviders, provider)) {
     throw new DecisionError('Select a decision provider.');
   }
-  checkProviderMatch(provider, requested);
+  if (requested !== provider) {
+    throw new DecisionError('The connection uses a different provider.');
+  }
 }
 
 export function byProvider(provider) {
@@ -35,7 +31,7 @@ export function byProvider(provider) {
 export function byId(id, provider) {
   const saved = readDecisionTarget(id);
   if (!saved) throw new DecisionError('Decision connection not found.', 404);
-  checkProviderMatch(saved.provider, provider);
+  checkProvider(saved.provider, provider);
   return saved;
 }
 

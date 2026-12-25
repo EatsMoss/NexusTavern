@@ -62,32 +62,24 @@ function DecisionTreeStatus({ icon, onBack, error, retry }) {
   );
 }
 
-function DecisionTreeView({ connections, onOpenAddConnection, onBack }) {
+function DecisionTreeView(props) {
   const [config, setConfig] = useState(null);
-  const [loadError, setLoadError] = useState('');
-  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState('');
 
   useEffect(() => {
+    if (error) return;
     const controller = new AbortController();
     const { signal } = controller;
-
-    async function load() {
-      try {
-        // Mobile Back can close the view while a write is still in progress.
-        if (pendingTreeSave) await pendingTreeSave.catch(() => {});
-        if (signal.aborted) return;
-        const nextConfig = await fetchDecisionTree({ signal });
-        if (!signal.aborted) setConfig(nextConfig);
-      } catch (error) {
-        if (!signal.aborted) {
-          setLoadError(error?.message || 'Could not load the decision tree.');
-        }
-      }
-    }
-
-    void load();
+    // Mobile Back can close the view before a write completes.
+    Promise.resolve(pendingTreeSave).catch(() => {}).then(async () => {
+      if (signal.aborted) return;
+      const tree = await fetchDecisionTree({ signal });
+      if (!signal.aborted) setConfig(tree);
+    }).catch((err) => {
+      if (!signal.aborted) setError(err?.message || 'Could not load the decision tree.');
+    });
     return () => controller.abort();
-  }, [attempt]);
+  }, [error]);
 
   async function save(nextConfig) {
     if (pendingTreeSave) throw new Error('A decision tree save is in progress.');
@@ -99,24 +91,9 @@ function DecisionTreeView({ connections, onOpenAddConnection, onBack }) {
     }
   }
 
-  if (config) {
-    return (
-      <LazyDecisionTreePanel
-        config={config}
-        onSave={save}
-        connections={connections}
-        onOpenAddConnection={onOpenAddConnection}
-        onBack={onBack}
-      />
-    );
-  }
-
-  return (
-    <DecisionTreeStatus icon="codeBranch" onBack={onBack} error={loadError}
-      retry={() => {
-        setLoadError('');
-        setAttempt((value) => value + 1);
-      }} />
+  return config ? <LazyDecisionTreePanel {...props} config={config} onSave={save} /> : (
+    <DecisionTreeStatus icon="codeBranch" onBack={props.onBack} error={error}
+      retry={() => setError('')} />
   );
 }
 
