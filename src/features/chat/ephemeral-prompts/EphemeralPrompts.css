@@ -49,7 +49,10 @@
 }
 
 .bb-ephemeral-prompts__tab {
-  min-width: 0;
+  flex: none;
+  width: var(--bb-chat-column-width);
+  max-width: var(--bb-chat-column-max);
+  margin: 0 var(--bb-chat-column-gutter) 4px;
 }
 
 .bb-ephemeral-prompts__summary {
@@ -74,10 +77,12 @@
   transform: rotate(90deg);
 }
 
-.bb-ephemeral-prompts__tab .bb-ephemeral-prompts__list {
-  max-height: min(12rem, 28dvh);
+.bb-ephemeral-prompts__panel {
+  max-height: min(22rem, 40dvh);
+  border-radius: var(--md-sys-shape-corner-sm, 8px);
   margin-block-start: 4px;
-  padding-inline: 6px;
+  padding: 6px;
+  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: 0.8125rem;

@@ -26,10 +26,6 @@ const LazyDecisionTreePanel = lazy(() =>
     default: m.DecisionTreePanel,
   })),
 );
-const LazyEphemeralPromptsPanel = lazy(() =>
-  import('@features/chat/ephemeral-prompts/EphemeralPromptsPanel.jsx')
-    .then((m) => ({ default: m.EphemeralPromptsPanel })),
-);
 
 const DECISION_TREE_PATH = '/api/decision-tree';
 let pendingTreeSave;
@@ -47,6 +43,23 @@ async function fetchDecisionTree(options) {
     throw new Error('The server did not return a decision tree.');
   }
   return config;
+}
+
+function DecisionTreeStatus({ icon, onBack, error, retry }) {
+  return (
+    <div className="bb-tome-plugins-stack">
+      <PanelScreenHeader title="Decision Tree" icon={icon}
+        backLabel="Back to Plugins" onBack={onBack} />
+      {error ? (
+        <SettingsGroup title="Decision tree unavailable" padded>
+          <p role="alert">{error}</p>
+          <Button size="sm" onClick={retry}>Retry</Button>
+        </SettingsGroup>
+      ) : (
+        <ProgressIndicator variant="linear" size="sm" ariaLabel="Load decision tree" />
+      )}
+    </div>
+  );
 }
 
 function DecisionTreeView({ connections, onOpenAddConnection, onBack }) {
@@ -99,27 +112,11 @@ function DecisionTreeView({ connections, onOpenAddConnection, onBack }) {
   }
 
   return (
-    <div className="bb-tome-plugins-stack">
-      <PanelScreenHeader
-        title="Decision Tree"
-        icon="codeBranch"
-        backLabel="Back to Plugins"
-        onBack={onBack}
-      />
-      {loadError ? (
-        <SettingsGroup title="Decision tree unavailable" padded>
-          <p role="alert">{loadError}</p>
-          <Button size="sm" onClick={() => {
-            setLoadError('');
-            setAttempt((value) => value + 1);
-          }}>
-            Retry
-          </Button>
-        </SettingsGroup>
-      ) : (
-        <ProgressIndicator variant="linear" size="sm" ariaLabel="Load decision tree" />
-      )}
-    </div>
+    <DecisionTreeStatus icon="codeBranch" onBack={onBack} error={loadError}
+      retry={() => {
+        setLoadError('');
+        setAttempt((value) => value + 1);
+      }} />
   );
 }
 
@@ -143,10 +140,7 @@ export function PluginsTomeContent({
   const activeExtensionId =
     controlledExtensionId !== undefined ? controlledExtensionId : uncontrolledExtensionId;
   const setActiveExtensionId = onChangeExtensionId || setUncontrolledExtensionId;
-  const { activeCharacter, hasActiveCharacter, selectedCardId } = characterWs;
-  const { activeChatFile, committedChatCardId } = chat;
-  const isSelectedChat = hasActiveCharacter && Boolean(committedChatCardId) &&
-    committedChatCardId === selectedCardId;
+  const { activeCharacter, hasActiveCharacter } = characterWs;
   const { activePresets } = presets;
   const {
     apiHubState,
@@ -184,24 +178,11 @@ export function PluginsTomeContent({
 
   const recapEnabled = Boolean(messageRecap?.config?.enabled);
   const savedNum = Math.max(0, Math.round(Number(savedChatTokens) || 0));
-  const pendingExtension = activeExtensionId === 'decision-tree'
-    ? 'Decision Tree'
-    : activeExtensionId === 'ephemeral-prompts' ? 'Ephemeral Prompts' : '';
+
   return (
         <Suspense
-          fallback={pendingExtension ? (
-            <div className="bb-tome-plugins-stack">
-              <PanelScreenHeader
-                title={pendingExtension}
-                backLabel="Back to Plugins"
-                onBack={() => setActiveExtensionId(null)}
-              />
-              <ProgressIndicator
-                variant="linear"
-                size="sm"
-                ariaLabel={`Load ${pendingExtension.toLowerCase()}`}
-              />
-            </div>
+          fallback={activeExtensionId === 'decision-tree' ? (
+            <DecisionTreeStatus onBack={() => setActiveExtensionId(null)} />
           ) : (
             <ProgressIndicator
               variant="linear"
@@ -261,12 +242,7 @@ export function PluginsTomeContent({
               onOpenAddConnection={onOpenAddConnection}
               onBack={() => setActiveExtensionId(null)}
             />
-          ) : activeExtensionId === 'ephemeral-prompts' ? (
-            <LazyEphemeralPromptsPanel
-              characterAvatar={isSelectedChat ? committedChatCardId : undefined}
-              chatFileName={isSelectedChat ? activeChatFile : undefined}
-              onBack={() => setActiveExtensionId(null)}
-            />
+
           ) : activeExtensionId === 'regex' ? (
             <LazyRegexTomePanel
               onBack={() => setActiveExtensionId(null)}
@@ -353,12 +329,7 @@ export function PluginsTomeContent({
                   onClick={() => setActiveExtensionId('decision-tree')}
                 />
 
-                <ModuleNavCard
-                  icon="timer"
-                  title="Ephemeral Prompts"
-                  subtitle="Manage temporary prompt injections for the active chat"
-                  onClick={() => setActiveExtensionId('ephemeral-prompts')}
-                />
+
               </SettingsGroup>
 
               <SettingsGroup title="Data & Migration">

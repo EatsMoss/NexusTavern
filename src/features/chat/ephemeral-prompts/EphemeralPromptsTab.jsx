@@ -1,6 +1,6 @@
 import React from 'react';
 import { Icon } from '@ui/index.js';
-import { EphemeralPromptList } from './EphemeralPromptList.jsx';
+import { EphemeralPromptsPanel } from './EphemeralPromptsPanel.jsx';
 import {
   ephemeralPromptsKey,
   useEphemeralPrompts,
@@ -8,8 +8,7 @@ import {
 import './EphemeralPrompts.css';
 
 export function EphemeralPromptsTab({ characterAvatar, chatFileName }) {
-  const { prompts } = useEphemeralPrompts(characterAvatar, chatFileName);
-  if (!prompts.length) return null;
+  const state = useEphemeralPrompts(characterAvatar, chatFileName);
 
   return (
     <details
@@ -18,9 +17,13 @@ export function EphemeralPromptsTab({ characterAvatar, chatFileName }) {
     >
       <summary className="bb-ephemeral-prompts__summary">
         <Icon name="chevronRight" size={14} />
-        Ephemeral prompts ({prompts.length})
+        Ephemeral prompts ({state.prompts.length})
       </summary>
-      <EphemeralPromptList prompts={prompts} />
+      <EphemeralPromptsPanel
+        characterAvatar={characterAvatar}
+        chatFileName={chatFileName}
+        state={state}
+      />
     </details>
   );
 }
