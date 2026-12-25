@@ -1,10 +1,7 @@
 export const decisionProviders = {
-  typesafe: { label: 'TypeSafe', placeholder: 'https://api.typesafe.ai' },
-  gemini: {
-    label: 'Gemini Decisions',
-    placeholder: 'https://generativelanguage.googleapis.com',
-  },
-  openai: { label: 'OpenAI Decisions', placeholder: 'https://api.openai.com' },
+  typesafe: { label: 'TypeSafe' },
+  gemini: { label: 'Gemini Decisions' },
+  openai: { label: 'OpenAI Decisions' },
 };
 
 /**

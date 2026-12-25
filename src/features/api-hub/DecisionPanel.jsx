@@ -157,7 +157,7 @@ export function DecisionPanel({
             disabled={!ready || Boolean(busy)} inputMode="url"
             autoCapitalize="none" autoCorrect="off" autoComplete="off"
             spellCheck={false}
-            placeholder={decisionProviders[draft.provider]?.placeholder}
+            placeholder="Enter the API base URL"
             value={draft.baseURL}
             onChange={(e) => changeTarget({
               ...draft, baseURL: e.target.value, apiKey: '',
