@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   Badge, Button, Dropdown, Icon, Input, SettingsCard, SettingsGroup,
 } from '@ui/index.js';
@@ -24,37 +24,6 @@ export function DecisionPanel({
     callbacks.current = { onClose, onDecisionState };
   }, [onClose, onDecisionState]);
 
-  useLayoutEffect(() => {
-    if (!connectionId) return undefined;
-    const controller = new AbortController();
-    pending.current = controller;
-    decisionApi.status(connectionId, controller.signal).then((data) => {
-      if (controller.signal.aborted) return;
-      if (data.id !== connectionId || !decisionProviders[data.provider]) {
-        throw new Error('Invalid decision connection status.');
-      }
-      setSaved(data);
-      setDraft({
-        provider: data.provider,
-        name: data.name || '',
-        baseURL: data.baseURL || '',
-        apiKey: '',
-        defaultModel: data.defaultModel || '',
-      });
-    }).catch((err) => {
-      if (!controller.signal.aborted) {
-        setError(err.message || 'Failed to load connection.');
-      }
-    }).finally(() => {
-      if (pending.current === controller && !controller.signal.aborted) {
-        pending.current = null;
-        setBusy('');
-      }
-    });
-    return () => controller.abort();
-  }, [connectionId]);
-
-  useLayoutEffect(() => () => pending.current?.abort(), []);
 
   const ready = !connectionId || Boolean(saved);
   const storedKey = saved?.hasKey && saved.baseURL === draft.baseURL;
@@ -66,7 +35,7 @@ export function DecisionPanel({
   const canSave = !busy && canList && Boolean(draft.defaultModel.trim()) &&
     !unchanged;
 
-  async function request(label, action, complete) {
+  const request = useCallback(async (label, action, complete) => {
     if (pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
@@ -77,7 +46,8 @@ export function DecisionPanel({
       if (!controller.signal.aborted) complete(result);
     } catch (err) {
       if (!controller.signal.aborted) {
-        setError(err.message || `Failed: ${label.toLowerCase()}.`);
+        setError(err.message || (label === 'Loading' ? 'Failed to load connection.'
+          : `Failed: ${label.toLowerCase()}.`));
       }
     } finally {
       if (pending.current === controller && !controller.signal.aborted) {
@@ -85,7 +55,26 @@ export function DecisionPanel({
         setBusy('');
       }
     }
-  }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (connectionId) {
+      void request('Loading', (signal) => decisionApi.status(connectionId, signal),
+        (data) => {
+          if (data.id !== connectionId || !decisionProviders[data.provider]) {
+            throw new Error('Invalid decision connection status.');
+          }
+          const { provider, name, baseURL, defaultModel } = data;
+          setSaved(data);
+          setDraft({ provider, name: name || '', baseURL: baseURL || '',
+            defaultModel: defaultModel || '', apiKey: '' });
+        });
+    }
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [connectionId, request]);
 
   function finish(state) {
     callbacks.current.onDecisionState?.(state);
@@ -120,7 +109,7 @@ export function DecisionPanel({
         </Button>
       </div>,
     );
-  }, [busy, canSave, connectionId, draft, onClose, onFooter, saved, unchanged]);
+  }, [busy, canSave, connectionId, onClose, onFooter, request, saved, unchanged]);
 
   function changeTarget(next) {
     setDraft(next);

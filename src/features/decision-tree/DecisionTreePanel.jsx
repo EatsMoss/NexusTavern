@@ -37,8 +37,7 @@ function makeId(prefix) {
 }
 
 function newOption(index, type = 'choice') {
-  const label = type === 'score' ? `Level ${index}` : `Option ${index + 1}`;
-  return { id: makeId('option'), label, actions: [] };
+  return { id: makeId('option'), label: optionLabel(type, index), actions: [] };
 }
 
 function newQuestion() {
@@ -59,68 +58,66 @@ function newAction(type = 'noop', key = makeId('action')) {
   return { key, type };
 }
 
-function prepareActions(actions) {
-  return actions.map((action) => ({
-    ...action,
-    key: makeId('action'),
-    ...(action.type === 'node' ? { node: prepareNode(action.node) } : {}),
-    ...(action.type === 'inject' ? { ttl: action.ttl ?? 2 } : {}),
-  }));
+function optionLabel(type, index) {
+  return type === 'score' ? `Level ${index}` : `Option ${index + 1}`;
+}
+
+function mapNode(node, mapAction, checkQuestion, path = 'Root') {
+  return {
+    ...node,
+    questions: node.questions.map((question, index) => {
+      const location = `${path} › Question ${index + 1}`;
+      checkQuestion?.(question, location);
+      const actionsAt = (actions, branch) => actions.map((action, i) => {
+        const at = `${location} › ${branch} › Action ${i + 1}`;
+        const next = mapAction(action, at);
+        return next.type === 'node'
+          ? { ...next, node: mapNode(next.node, mapAction, checkQuestion, at) }
+          : next;
+      });
+      return {
+        ...question,
+        options: question.options.map((option, i) => ({
+          ...option,
+          actions: actionsAt(option.actions, optionLabel(question.type, i)),
+        })),
+        then: actionsAt(question.then, 'Then'),
+        else: actionsAt(question.else, 'Else'),
+      };
+    }),
+  };
 }
 
 function prepareNode(node) {
-  return {
-    ...node,
-    questions: node.questions.map((question) => ({
-      ...question,
-      options: question.options.map((option) => ({
-        ...option, actions: prepareActions(option.actions),
-      })),
-      then: prepareActions(question.then),
-      else: prepareActions(question.else),
-    })),
-  };
+  return mapNode(node, (action) => ({
+    ...action, key: makeId('action'),
+    ...(action.type === 'inject' && { ttl: action.ttl ?? 2 }),
+  }));
 }
 
 function prepareConfig({ enabled, root }) {
   return { enabled, root: prepareNode(root) };
 }
 
-function serializeActions(actions, branch) {
-  return actions.map(({ type, node, role, depth, content, ttl }, index) => {
-    const path = `${branch} › Action ${index + 1}`;
-    if (type === 'node') return { type, node: serializeNode(node, path) };
-    if (type !== 'inject') return { type };
-    if (!Number.isInteger(depth) || depth >= 0) {
-      throw new Error(`${path}: Depth requires a negative integer.`);
-    }
-    if (!Number.isInteger(ttl) || ttl < 1) {
-      throw new Error(`${path}: TTL requires a positive integer.`);
-    }
-    return { type, role, depth, content, ttl };
-  });
+function serializeAction({ type, node, role, depth, content, ttl }, at) {
+  if (type === 'node') return { type, node };
+  if (type !== 'inject') return { type };
+  if (!Number.isInteger(depth) || depth >= 0) {
+    throw new Error(`${at}: Depth requires a negative integer.`);
+  }
+  if (!Number.isInteger(ttl) || ttl < 1) {
+    throw new Error(`${at}: TTL requires a positive integer.`);
+  }
+  return { type, role, depth, content, ttl };
 }
 
-function serializeNode({ connectionId, state, instructions, questions }, path) {
-  return {
-    connectionId, state, instructions,
-    questions: questions.map((question, index) => {
-      const { id, type, instructions, options, mode, threshold } = question;
-      const location = `${path} › Question ${index + 1}`;
-      if (!Number.isFinite(threshold)) {
-        throw new Error(`${location}: Threshold requires a number.`);
-      }
-      return {
-        id, type, instructions, mode, threshold,
-        options: options.map(({ id, label, actions }, i) => {
-          const branch = type === 'score' ? `Level ${i}` : `Option ${i + 1}`;
-          return { id, label, actions: serializeActions(actions, `${location} › ${branch}`) };
-        }),
-        then: serializeActions(question.then, `${location} › Then`),
-        else: serializeActions(question.else, `${location} › Else`),
-      };
-    }),
-  };
+function serializeConfig({ enabled, root }) {
+  const serialized = mapNode(root, serializeAction, ({ threshold }, at) => {
+    if (!Number.isFinite(threshold)) {
+      throw new Error(`${at}: Threshold requires a number.`);
+    }
+  });
+  return { enabled, root: serialized };
 }
 
 function move(items, from, to) {
@@ -147,6 +144,17 @@ function entryControls(items, index, onChange) {
     onMove: (to) => onChange(move(items, index, to)),
     onRemove: () => onChange(items.filter((_, i) => i !== index)),
   };
+}
+
+function bindFields(fields, onChange) {
+  return (name) => ({
+    value: fields[name],
+    onChange: (value) => onChange({ ...fields, [name]: value }),
+  });
+}
+
+function AddButton(props) {
+  return <Button size="sm" emphasis="outlined" icon="plus" {...props} />;
 }
 
 function TextField({ multiline = false, onChange, ...props }) {
@@ -241,19 +249,16 @@ function ActionList({ label, actions, onChange, onOpenChild }) {
     <div className="bb-decision-tree__branch">
       <div className="bb-decision-tree__row">
         <strong>{label}</strong>
-        <Button
-          size="sm"
-          emphasis="outlined"
-          icon="plus"
+        <AddButton
           aria-label={`Add action to ${label.toLowerCase()}`}
           onClick={() => onChange([...actions, newAction()])}
         >
           Add action
-        </Button>
+        </AddButton>
       </div>
       {actions.map((action, index) => {
         const update = (next) => onChange(replaceAt(actions, [index], next));
-        const patch = (fields) => update({ ...action, ...fields });
+        const bind = bindFields(action, update);
         return (
           <div className="bb-decision-tree__action" key={action.key}>
             <EntryHeader
@@ -270,37 +275,24 @@ function ActionList({ label, actions, onChange, onOpenChild }) {
             />
             {action.type === 'inject' && (
               <>
-                <SelectField
-                  label="Role"
-                  options={ROLES}
-                  value={action.role}
-                  onChange={(role) => patch({ role })}
-                />
+                <SelectField label="Role" options={ROLES} {...bind('role')} />
                 <div className="bb-decision-tree__numbers">
                   <NumberField
                     label="Depth"
                     hint="−1 after the last message."
                     max={-1}
                     step={1}
-                    value={action.depth}
-                    onChange={(depth) => patch({ depth })}
+                    {...bind('depth')}
                   />
                   <NumberField
                     label="TTL"
                     hint="Positive integer. Default: 2."
                     min={1}
                     step={1}
-                    value={action.ttl}
-                    onChange={(ttl) => patch({ ttl })}
+                    {...bind('ttl')}
                   />
                 </div>
-                <TextField
-                  multiline
-                  label="Content"
-                  rows={3}
-                  value={action.content}
-                  onChange={(content) => patch({ content })}
-                />
+                <TextField multiline label="Content" rows={3} {...bind('content')} />
               </>
             )}
             {action.type === 'node' && (
@@ -323,9 +315,21 @@ function QuestionEditor({ question, onChange, onOpenChild, ...controls }) {
   const [expanded, setExpanded] = useState(true);
   const { type, mode, options } = question;
   const patch = (fields) => onChange({ ...question, ...fields });
+  const bind = bindFields(question, onChange);
   const byThreshold = type === 'noul' || (type === 'score' && mode === 'threshold');
   const optionName = type === 'score' ? 'Level' : 'Option';
   const label = `Question ${controls.index + 1}`;
+
+  function branchActions(path, label, childLabel = label) {
+    return {
+      label,
+      actions: path.reduce((value, key) => value[key], question),
+      onChange: (actions) => onChange(replaceAt(question, path, actions)),
+      onOpenChild: (index) => onOpenChild(
+        [...path, index, 'node'], `${childLabel} › Action ${index + 1}`,
+      ),
+    };
+  }
 
   function selectType(nextType) {
     if (nextType === type) return;
@@ -357,8 +361,7 @@ function QuestionEditor({ question, onChange, onOpenChild, ...controls }) {
           multiline
           label="Question instructions"
           rows={2}
-          value={question.instructions}
-          onChange={(instructions) => patch({ instructions })}
+          {...bind('instructions')}
         />
         {type === 'score' && (
           <SelectField
@@ -377,45 +380,32 @@ function QuestionEditor({ question, onChange, onOpenChild, ...controls }) {
             </p>
             {options.map((option, index) => {
               const optionPath = ['options', index];
-              const number = type === 'score' ? index : index + 1;
+              const title = optionLabel(type, index);
+              const bindOption = bindFields(option, (next) =>
+                onChange(replaceAt(question, optionPath, next)));
               return (
                 <div className="bb-decision-tree__option" key={option.id}>
                   <EntryHeader
-                    label={`${optionName} ${number}`}
+                    label={title}
                     {...entryControls(options, index, (options) => patch({ options }))}
                   />
                   <TextField
                     label={`${optionName} label`}
-                    value={option.label}
-                    onChange={(label) => onChange(replaceAt(
-                      question, [...optionPath, 'label'], label,
-                    ))}
+                    {...bindOption('label')}
                   />
                   {!byThreshold && (
-                    <ActionList
-                      label={`${optionName} ${number} actions`}
-                      actions={option.actions}
-                      onChange={(actions) => onChange(replaceAt(
-                        question, [...optionPath, 'actions'], actions,
-                      ))}
-                      onOpenChild={(index) => onOpenChild([
-                        ...optionPath, 'actions', index, 'node',
-                      ], `${optionName} ${number} › Action ${index + 1}`)}
-                    />
+                    <ActionList {...branchActions(
+                      [...optionPath, 'actions'], `${title} actions`, title,
+                    )} />
                   )}
                 </div>
               );
             })}
-            <Button
-              size="sm"
-              emphasis="outlined"
-              icon="plus"
-              onClick={() => patch({
-                              options: [...options, newOption(options.length, type)],
-                            })}
-            >
+            <AddButton onClick={() => patch({
+              options: [...options, newOption(options.length, type)],
+            })}>
               Add {optionName.toLowerCase()}
-            </Button>
+            </AddButton>
           </div>
         )}
         {byThreshold && (
@@ -424,23 +414,11 @@ function QuestionEditor({ question, onChange, onOpenChild, ...controls }) {
               label="Threshold"
               hint="Then applies when the answer is at or above this value."
               step="any"
-              value={question.threshold}
-              onChange={(threshold) => patch({ threshold })}
+              {...bind('threshold')}
             />
-            {['then', 'else'].map((branch) => {
-              const label = branch === 'then' ? 'Then' : 'Else';
-              return (
-                <ActionList
-                  key={branch}
-                  label={label}
-                  actions={question[branch]}
-                  onChange={(actions) => patch({ [branch]: actions })}
-                  onOpenChild={(index) => onOpenChild(
-                    [branch, index, 'node'], `${label} › Action ${index + 1}`,
-                  )}
-                />
-              );
-            })}
+            {Object.entries({ then: 'Then', else: 'Else' }).map(([key, label]) => (
+              <ActionList key={key} {...branchActions([key], label)} />
+            ))}
           </>
         )}
       </div>
@@ -461,8 +439,8 @@ function NodeEditor({ node, connections, onChange, onOpenChild, saving, title })
         .filter(Boolean).join(' · '),
     })),
   ];
-  const patch = (fields) => onChange({ ...node, ...fields });
-  const updateQuestions = (questions) => patch({ questions });
+  const bind = bindFields(node, onChange);
+  const updateQuestions = bind('questions').onChange;
 
   function reorderQuestions(from, to) {
     updateQuestions(move(questions, from, to));
@@ -476,8 +454,7 @@ function NodeEditor({ node, connections, onChange, onOpenChild, saving, title })
           <SelectField
             label="Decision connection"
             options={connectionOptions}
-            value={connectionId}
-            onChange={(connectionId) => patch({ connectionId })}
+            {...bind('connectionId')}
           />
           {missing && (
             <p className="bb-decision-tree__notice">
@@ -488,15 +465,13 @@ function NodeEditor({ node, connections, onChange, onOpenChild, saving, title })
             multiline
             label="State"
             rows={3}
-            value={node.state}
-            onChange={(state) => patch({ state })}
+            {...bind('state')}
           />
           <TextField
             multiline
             label="Node instructions"
             rows={3}
-            value={node.instructions}
-            onChange={(instructions) => patch({ instructions })}
+            {...bind('instructions')}
           />
           <p className="bb-decision-tree__hint">{MACRO_HINT}</p>
         </div>
@@ -526,14 +501,9 @@ function NodeEditor({ node, connections, onChange, onOpenChild, saving, title })
             )}
           />
           <span className="bb-decision-tree__sr-only" role="status">{moveStatus}</span>
-          <Button
-            size="sm"
-            emphasis="outlined"
-            icon="plus"
-            onClick={() => updateQuestions([...questions, newQuestion()])}
-          >
+          <AddButton onClick={() => updateQuestions([...questions, newQuestion()])}>
             Add question
-          </Button>
+          </AddButton>
         </div>
       </SettingsGroup>
     </>
@@ -571,8 +541,7 @@ export function DecisionTreePanel({
     setError('');
     setSaving(true);
     try {
-      const next = { enabled: draft.enabled, root: serializeNode(draft.root, 'Root') };
-      await onSave(next);
+      await onSave(serializeConfig(draft));
       setCommitted({ source, tree: draft });
       setDraft(null);
     } catch (failure) {

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import * as fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
+import { isolateServer, listen } from './serverFixture.js';
 import { defaultDecisionTree } from '../src/core/decisionTree.js';
 import { runDecisionTree } from '../server/services/decisionTree.js';
 import { subscribeConsoleLogs } from '../server/services/consoleLogger.js';
@@ -200,37 +198,14 @@ test('preserve cancellation before and during a decision', async (t) => {
 });
 
 async function mountRouter(t) {
-  const root = fileURLToPath(new URL('../', import.meta.url));
-  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'nt-decision-tree-'));
-  let server;
-  t.after(async () => {
-    if (server) {
-      await new Promise((resolve) => {
-        server.close(resolve);
-        server.closeAllConnections();
-      });
-    }
-    await fs.rm(temp, { recursive: true, force: true });
-  });
-  await Promise.all([
-    fs.cp(path.join(root, 'server'), path.join(temp, 'server'), {
-      recursive: true,
-    }),
-    fs.copyFile(path.join(root, 'package.json'), path.join(temp, 'package.json')),
-    ...['src', 'node_modules'].map((name) => fs.symlink(
-      path.join(root, name), path.join(temp, name), 'junction',
-    )),
-  ]);
-  const load = (file) => import(pathToFileURL(path.join(temp, 'server', file)));
+  const { temp, load } = await isolateServer(t);
   const [{ decisionTreeRouter }, { readDecisionTree }] = await Promise.all([
     load('routes/decisionTree.js'), load('services/decisionTree.js'),
   ]);
   const app = express();
   app.use(express.json());
   app.use('/api/decision-tree', decisionTreeRouter);
-  server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const url = `http://127.0.0.1:${server.address().port}/api/decision-tree`;
+  const url = `${await listen(app, t)}/api/decision-tree`;
   const file = path.join(temp, 'data/default-user/.nexustavern',
     'decision-tree.json');
   const put = (config) => fetch(url, {

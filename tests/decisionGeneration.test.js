@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import * as fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
+import { isolateServer, listen } from './serverFixture.js';
 import { defaultDecisionTree } from '../src/core/decisionTree.js';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+
 const chatRoute = '/chat/completions';
 const decisionRoute = '/decision/v1/systemone';
 const modelId = 'local-chat';
@@ -24,28 +22,9 @@ const injected = {
 };
 
 async function fixture(t) {
-  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'nt-decision-generation-'));
-  let server;
-  t.after(async () => {
-    if (server) {
-      await new Promise((resolve) => {
-        server.close(resolve);
-        server.closeAllConnections();
-      });
-    }
-    await fs.rm(temp, { recursive: true, force: true });
-  });
+  const { temp, load } = await isolateServer(t);
   const chatDir = path.join(temp, 'data', 'default-user', 'chats', 'Guide');
-  await Promise.all([
-    fs.cp(path.join(root, 'server'), path.join(temp, 'server'), {
-      recursive: true,
-    }),
-    fs.copyFile(path.join(root, 'package.json'), path.join(temp, 'package.json')),
-    fs.mkdir(chatDir, { recursive: true }),
-    ...['src', 'node_modules'].map((name) => fs.symlink(
-      path.join(root, name), path.join(temp, name), 'dir',
-    )),
-  ]);
+  await fs.mkdir(chatDir, { recursive: true });
 
   const config = defaultDecisionTree();
   const [question] = config.root.questions;
@@ -68,9 +47,7 @@ async function fixture(t) {
     }
     return res.sendStatus(404);
   });
-  server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  const origin = await listen(app, t);
   const fetch = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', (input, options) => {
     const url = new URL(input instanceof Request ? input.url : input);
@@ -78,7 +55,7 @@ async function fixture(t) {
     return fetch(input, options);
   });
 
-  const load = (file) => import(pathToFileURL(path.join(temp, 'server', file)));
+
   const [{ streamChatGeneration }, { saveDecisionTree }, store] =
     await Promise.all([
       load('services/llmStreamer.js'),

@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import * as fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
-
-const root = fileURLToPath(new URL('..', import.meta.url));
+import { isolateServer, listen } from './serverFixture.js';
 const route = '/api/ephemeral-prompts';
 const characterAvatar = 'Guide.png';
 const first = { name: 'User', is_user: true, mes: 'First message' };
@@ -25,16 +21,7 @@ const preset = {
 };
 
 async function fixture(t) {
-  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'nt-ephemeral-prompts-'));
-  t.after(() => fs.rm(temp, { recursive: true, force: true }));
-  await Promise.all([
-    fs.cp(path.join(root, 'server'), path.join(temp, 'server'), { recursive: true }),
-    fs.copyFile(path.join(root, 'package.json'), path.join(temp, 'package.json')),
-    ...['src', 'node_modules'].map((name) => fs.symlink(
-      path.join(root, name), path.join(temp, name), 'dir',
-    )),
-  ]);
-  const load = (file) => import(pathToFileURL(path.join(temp, 'server', file)));
+  const { temp, load } = await isolateServer(t);
   const [{ ephemeralPromptsRouter }, compiler, chats, persistence] =
     await Promise.all([
       load('routes/ephemeralPrompts.js'),
@@ -46,13 +33,7 @@ async function fixture(t) {
   const app = express();
   app.use(express.json());
   app.use(route, ephemeralPromptsRouter);
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => new Promise((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
-    server.closeAllConnections();
-  }));
-  const url = `http://127.0.0.1:${server.address().port}${route}`;
+  const url = `${await listen(app, t)}${route}`;
   const chatDir = path.join(temp, 'data', 'default-user', 'chats', 'Guide');
   await fs.mkdir(chatDir, { recursive: true });
 

@@ -57,15 +57,11 @@ export async function persistGeneratedOutput({
       : { fallback_info: fallbackInfo || null }),
   };
 
-  if (normalizedMode === 'swipe' && resolvedIdx !== null) {
+  const swipe = normalizedMode === 'swipe';
+  const continuation = normalizedMode === 'continue';
+  if ((swipe || continuation) && resolvedIdx !== null) {
     return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
-      addSwipeText: finalCleanText,
-      ...metaFields,
-    }, false, { ephemeralPrompts });
-  }
-  if (normalizedMode === 'continue' && resolvedIdx !== null) {
-    return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
-      appendToActiveSwipe: finalCleanText,
+      [swipe ? 'addSwipeText' : 'appendToActiveSwipe']: finalCleanText,
       ...metaFields,
     }, false, { ephemeralPrompts });
   }
@@ -76,7 +72,7 @@ export async function persistGeneratedOutput({
     ...metaFields,
   }, false, {
     ephemeralPrompts,
-    ageEphemeralPrompts: normalizedMode !== 'swipe' && normalizedMode !== 'continue',
+    ageEphemeralPrompts: !swipe && !continuation,
   });
 }
 
@@ -110,23 +106,15 @@ export function cleanStreamResponse({
   }
 
   if (activeRegexScripts.length > 0) {
+    const apply = (text, placement) => applyRegexPipeline(text, activeRegexScripts, {
+      placement, isPermanent: true, depth: 0,
+      charName: compiled.charName, userName: compiled.userName,
+    });
     if (finalCleanText && normalizedMode !== 'continue') {
-      finalCleanText = applyRegexPipeline(finalCleanText, activeRegexScripts, {
-        placement: REGEX_PLACEMENT.AI_OUTPUT,
-        isPermanent: true,
-        depth: 0,
-        charName: compiled.charName,
-        userName: compiled.userName,
-      });
+      finalCleanText = apply(finalCleanText, REGEX_PLACEMENT.AI_OUTPUT);
     }
     if (finalCleanReasoning) {
-      finalCleanReasoning = applyRegexPipeline(finalCleanReasoning, activeRegexScripts, {
-        placement: REGEX_PLACEMENT.REASONING,
-        isPermanent: true,
-        depth: 0,
-        charName: compiled.charName,
-        userName: compiled.userName,
-      });
+      finalCleanReasoning = apply(finalCleanReasoning, REGEX_PLACEMENT.REASONING);
     }
   }
 

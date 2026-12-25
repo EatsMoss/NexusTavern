@@ -30,10 +30,7 @@ function handleError(err, _req, res, _next) {
 }
 
 function settings(body, saved, provider = saved?.provider ?? body?.provider) {
-  checkProvider(provider);
-  if (body?.provider !== undefined && body.provider !== provider) {
-    throw new DecisionError('The connection uses a different provider.');
-  }
+  checkProvider(provider, body?.provider);
   return {
     provider, name: body?.name ?? saved?.name,
     ...resolveTarget(body, saved),
@@ -41,10 +38,7 @@ function settings(body, saved, provider = saved?.provider ?? body?.provider) {
 }
 
 async function discover(body, saved, provider, res) {
-  checkProvider(provider);
-  if (body?.provider !== undefined && body.provider !== provider) {
-    throw new DecisionError('The connection uses a different provider.');
-  }
+  checkProvider(provider, body?.provider);
   const target = resolveTarget(body, saved, true);
   const models = await listModels(provider, target, cancellation(res));
   res.json({ models });
