@@ -78,7 +78,9 @@ export const ChatComposer = memo(
       onStopGeneration,
       modelLabel = 'No Model Selected',
       hubConnections = [],
-      decisionModels,
+      decisionConnections,
+      activeDecisionConnectionId,
+      onSelectDecisionConnection,
       hubCustomFamilies = [],
       activeProviderId = '',
       activeModelId = '',
@@ -687,7 +689,10 @@ export const ChatComposer = memo(
             <div className="bb-chat-viewport__composer-chips-left">
               <ConnectionModelPicker
                 connections={hubConnections}
-                decisionModels={decisionModels}
+                showDecisionConnections
+                decisionConnections={decisionConnections}
+                activeDecisionConnectionId={activeDecisionConnectionId}
+                onSelectDecisionConnection={onSelectDecisionConnection}
                 customFamilies={hubCustomFamilies}
                 activeConnectionId={activeProviderId}
                 activeModelId={activeModelId}

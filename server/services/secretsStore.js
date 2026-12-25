@@ -124,37 +124,49 @@ export function getSecretsZeroTrustStatus() {
 /**
  * Sets or updates a single secret key in `secrets.json`.
  */
+let secretEdits = Promise.resolve();
+
+function editSecrets(edit) {
+  const result = secretEdits.then(edit);
+  secretEdits = result.catch(() => {});
+  return result;
+}
+
 export async function setSecretValue(secretKey, rawValue) {
-  const cleanKey = String(secretKey || '').trim();
-  if (!cleanKey || cleanKey === '__proto__' || cleanKey === 'constructor') {
-    throw new Error('Invalid secret key name');
-  }
+  return editSecrets(async () => {
+    const cleanKey = String(secretKey || '').trim();
+    if (!cleanKey || cleanKey === '__proto__' || cleanKey === 'constructor') {
+      throw new Error('Invalid secret key name');
+    }
 
-  const secrets = readRawSecretsServerOnly();
-  const cleanVal = typeof rawValue === 'string' ? rawValue.trim() : '';
+    const secrets = readRawSecretsServerOnly();
+    const cleanVal = typeof rawValue === 'string' ? rawValue.trim() : '';
 
-  if (!cleanVal) {
-    delete secrets[cleanKey];
-  } else {
-    secrets[cleanKey] = cleanVal;
-  }
+    if (!cleanVal) {
+      delete secrets[cleanKey];
+    } else {
+      secrets[cleanKey] = cleanVal;
+    }
 
-  await writeRawSecretsServerOnly(secrets);
-  return getSecretsZeroTrustStatus();
+    await writeRawSecretsServerOnly(secrets);
+    return getSecretsZeroTrustStatus();
+  });
 }
 
 /**
  * Deletes a secret key from `secrets.json`.
  */
 export async function deleteSecretValue(secretKey) {
-  const cleanKey = String(secretKey || '').trim();
-  if (!cleanKey) {
-    throw new Error('Missing secret key name');
-  }
-  const secrets = readRawSecretsServerOnly();
-  delete secrets[cleanKey];
-  await writeRawSecretsServerOnly(secrets);
-  return getSecretsZeroTrustStatus();
+  return editSecrets(async () => {
+    const cleanKey = String(secretKey || '').trim();
+    if (!cleanKey) {
+      throw new Error('Missing secret key name');
+    }
+    const secrets = readRawSecretsServerOnly();
+    delete secrets[cleanKey];
+    await writeRawSecretsServerOnly(secrets);
+    return getSecretsZeroTrustStatus();
+  });
 }
 
 /**

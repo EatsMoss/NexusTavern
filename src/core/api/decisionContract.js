@@ -16,7 +16,8 @@ export const decisionProviders = {
  * @typedef {{type: 'noul', instructions: string} |
  *   {type: 'choice', criteria: Record<string, string>, instructions?: string} |
  *   {type: 'score', criteria: string[], instructions?: string}} Question
- * @typedef {{provider: DecisionProvider, input: string | DecisionBlock[],
+ * @typedef {{provider?: DecisionProvider, connectionId?: string,
+ *   input: string | DecisionBlock[],
  *   questions: Record<string, Question>}} DecisionRequest
  * @typedef {{type: 'noul' | 'score', value: number} |
  *   {type: 'choice', value: string} | {type: 'refusal', value: null}} Answer

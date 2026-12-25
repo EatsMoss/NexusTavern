@@ -95,11 +95,12 @@ export function ApiHubModal({
   skipLabel = '',
   setup = false,
   initialTab = 'custom_endpoint',
-  onDecisionModel,
+  decisionConnectionId = '',
+  onDecisionState,
 }) {
   const startTab = setup ? 'custom_endpoint' : initialTab;
   const [connType, setConnType] = useState('custom_endpoint');
-  const [decisionProvider, setDecisionProvider] = useState('typesafe');
+
   const [baseUrl, setBaseUrl] = useState('');
   const [officialId, setOfficialId] = useState('makersuite');
   const [keysText, setKeysText] = useState('');
@@ -117,7 +118,7 @@ export function ApiHubModal({
     }
     const isDecision = Object.hasOwn(decisionProviders, startTab);
     setConnType(isDecision ? 'decisions' : startTab);
-    setDecisionProvider(isDecision ? startTab : 'typesafe');
+
     setBaseUrl('');
     setOfficialId('makersuite');
     setKeysText('');
@@ -235,7 +236,7 @@ export function ApiHubModal({
       )}
     >
       <div className="bb-api-modal__form">
-        <div className="bb-api-modal__tabs">
+        {!(isDecision && decisionConnectionId) && <div className="bb-api-modal__tabs">
           <SegmentedGroup
             fullWidth
             options={setup ? PROVIDER_TYPE_TABS : CONNECTION_TYPE_TABS}
@@ -247,12 +248,12 @@ export function ApiHubModal({
               }
             }}
           />
-        </div>
+        </div>}
 
         {isDecision ? (
-          <DecisionPanel key={decisionProvider} provider={decisionProvider}
-            onProvider={setDecisionProvider} onFooter={setDecisionFooter}
-            onClose={handleRequestClose} onModel={onDecisionModel} />
+          <DecisionPanel key={decisionConnectionId || 'new'}
+            connectionId={decisionConnectionId} onFooter={setDecisionFooter}
+            onClose={onClose} onDecisionState={onDecisionState} />
         ) : (
         <form className="bb-api-modal__form" onSubmit={handleConnect}>
         <SettingsGroup>
