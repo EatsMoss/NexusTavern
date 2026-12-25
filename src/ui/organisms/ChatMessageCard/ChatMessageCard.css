@@ -708,12 +708,11 @@
   -webkit-tap-highlight-color: transparent;
   transition:
     background-color 120ms ease,
-    color 120ms ease,
-    transform 100ms cubic-bezier(0.2, 0, 0, 1);
+    color 120ms ease;
 }
 
+/* Keep the hit target stationary when a press starts near its edge. */
 .bb-chat-msg-card__ctrl-btn.bb-m3-btn--b2.bb-m3-btn--icon-only:active:not(:disabled) {
-  transform: scale(0.91);
   background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }

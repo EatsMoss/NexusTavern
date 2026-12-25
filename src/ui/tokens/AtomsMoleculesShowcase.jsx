@@ -288,32 +288,24 @@ export function AtomsMoleculesShowcase() {
     idx: 0,
     key: 0,
     active: false,
-    collapsing: false,
   });
   const personaDemoTimerRef = useRef(null);
-  const personaDemoCollapseRef = useRef(null);
   useEffect(
     () => () => {
       if (personaDemoTimerRef.current) clearTimeout(personaDemoTimerRef.current);
-      if (personaDemoCollapseRef.current) clearTimeout(personaDemoCollapseRef.current);
     },
     [],
   );
   const triggerPersonaDemoSwitch = () => {
     if (personaDemoTimerRef.current) clearTimeout(personaDemoTimerRef.current);
-    if (personaDemoCollapseRef.current) clearTimeout(personaDemoCollapseRef.current);
     setPersonaDemoStep((prev) => ({
       idx: prev.idx === 0 ? 1 : 0,
       key: prev.key + 1,
       active: true,
-      collapsing: false,
     }));
     personaDemoTimerRef.current = setTimeout(() => {
-      setPersonaDemoStep((prev) => ({ ...prev, collapsing: true }));
-      personaDemoCollapseRef.current = setTimeout(() => {
-        setPersonaDemoStep((prev) => ({ ...prev, active: false, collapsing: false }));
-      }, 320);
-    }, 2850);
+      setPersonaDemoStep((prev) => ({ ...prev, active: false }));
+    }, 300);
   };
   const {
     toasts: sandboxToasts,
@@ -1437,8 +1429,8 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
-        title="PersonaChip (M3 Inline Composer Persona Switch Capsule)"
-        subtitle="Expands inline inside SendForm ('Switched to <Name> [Old -> New]') and smoothly collapses back"
+        title="PersonaChip (M3 Quick Persona Switch)"
+        subtitle="Short 300ms name and avatar crossfade without capsule expansion"
         icon="users"
         defaultOpen
       >
@@ -1454,7 +1446,6 @@ export function AtomsMoleculesShowcase() {
               personaDemoStep.active
                 ? {
                     active: true,
-                    collapsing: personaDemoStep.collapsing,
                     key: personaDemoStep.key,
                     fromName: personaDemoStep.idx === 0 ? 'Seraphina Vale' : 'Alden Thorne',
                     fromAvatarUrl:
