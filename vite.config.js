@@ -21,10 +21,10 @@ export default defineConfig({
     },
   },
   server: {
-    host: '0.0.0.0',
+    host: process.env.NEXUSTAVERN_HOST || '0.0.0.0',
     port: CLIENT_PORT,
     strictPort: true,
-    allowedHosts: true,
+    allowedHosts: process.env.NEXUSTAVERN_HOST ? [] : true,
     open: `http://localhost:${CLIENT_PORT}`,
     watch: {
       ignored: ['**/data/**', '**/dist/**'],
