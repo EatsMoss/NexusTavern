@@ -4,6 +4,9 @@ import {
   verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
 import { compileChatPrompt } from './promptCompiler.js';
+import { readDecisionTree, runDecisionTree } from './decisionTree.js';
+import { decide } from './decisions.js';
+
 import {
   resolveChatFilePath,
   readParsedJsonlChat,
@@ -40,9 +43,16 @@ import {
   readUpstreamSseBody,
   resolveRequestUrlForTarget,
 } from './llmProviderAdapters.js';
-import { finalizeAndPersistStreamResponse } from './llmResponsePersistence.js';
+import {
+  cleanStreamResponse,
+  finalizeAndPersistStreamResponse,
+} from './llmResponsePersistence.js';
 
 export { createInlineThinkSplitter };
+
+function warnDecision(title) {
+  recordConsoleLog({ category: 'error', level: 'warn', scope: 'Decision Tree', title });
+}
 
 async function executeSingleTargetAttempt({
   target,
@@ -396,6 +406,7 @@ async function executeSingleTargetAttempt({
   let checkedReasoningLineCount = 0;
   let finalizedReasoningCheck = false;
   let stoppedByUser = false;
+  let incomplete = false;
   let notifiedGeneratingPhase = false;
   let caughtRefusal = null;
   let rpBypassConfirmed = false;
@@ -614,7 +625,7 @@ async function executeSingleTargetAttempt({
         matchedFilter: streamErr.filterBlock,
         rawError: streamErr.message || '',
       };
-    } else if (streamErr.name === 'AbortError' || signal?.aborted) {
+    } else if (streamErr?.name === 'AbortError' || signal?.aborted) {
       stoppedByUser = true;
     } else if (!generatedText.trim()) {
       finalizePromptStatus('error');
@@ -630,6 +641,8 @@ async function executeSingleTargetAttempt({
         throw offlineErr;
       }
       throw streamErr;
+    } else {
+      incomplete = true;
     }
   } finally {
     clearGateTimer();
@@ -638,6 +651,7 @@ async function executeSingleTargetAttempt({
     if (signal) signal.removeEventListener('abort', forwardExternalAbort);
   }
 
+  stoppedByUser ||= Boolean(signal?.aborted && !caughtRefusal);
   if (!caughtRefusal && !stoppedByUser && refusalConfig.enabled && generatedReasoning) {
     caughtRefusal = detectRefusalInReasoningHeadings(generatedReasoning, {
       startLineIndex: Math.max(0, checkedReasoningLineCount - 1),
@@ -684,7 +698,7 @@ async function executeSingleTargetAttempt({
     flushGateBufferNow();
   }
 
-  const finalStatusKey = stoppedByUser ? 'stopped' : 'finished';
+  const finalStatusKey = stoppedByUser ? 'stopped' : incomplete ? 'error' : 'finished';
   finalizePromptStatus(finalStatusKey);
 
   const genFinishedIso = new Date().toISOString();
@@ -697,6 +711,8 @@ async function executeSingleTargetAttempt({
   return {
     abortedBeforeStart: false,
     stoppedByUser,
+    incomplete,
+    hasModelText: Boolean(modelGeneratedText.trim()),
     generatedText,
     generatedReasoning,
     genStartedIso,
@@ -762,7 +778,7 @@ export async function streamChatGeneration({
     }
   }
 
-  const compiled = compileChatPrompt({
+  const compile = (targetModel, ephemeralPrompts) => compileChatPrompt({
     characterAvatar,
     cardOverride,
     chatFileName,
@@ -772,25 +788,22 @@ export async function streamChatGeneration({
     continueMode: normalizedMode === 'continue',
     generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
     historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
-    targetModel: primaryTarget,
+    targetModel,
+    ephemeralPrompts,
   });
 
-  const refusalConfig = readRefusalCatcherConfig();
   let activeTarget = primaryTarget;
+  let activeCompiled = compile(activeTarget);
+  const refusalConfig = readRefusalCatcherConfig();
+  const attempt = (target, compiled) => executeSingleTargetAttempt({
+    target, compiled, normalizedMode, resolvedIdx, baseContinueText,
+    refusalConfig, signal, onEvent,
+  });
   let fallbackInfo = null;
   let attemptResult;
 
   try {
-    attemptResult = await executeSingleTargetAttempt({
-      target: primaryTarget,
-      compiled,
-      normalizedMode,
-      resolvedIdx,
-      baseContinueText,
-      refusalConfig,
-      signal,
-      onEvent,
-    });
+    attemptResult = await attempt(activeTarget, activeCompiled);
   } catch (primaryErr) {
     const canFallback =
       Boolean(primaryErr?.refusalDetected) &&
@@ -867,29 +880,10 @@ export async function streamChatGeneration({
     });
 
     try {
-      const fallbackCompiled = compileChatPrompt({
-        characterAvatar,
-        cardOverride,
-        chatFileName,
-        messagesOverride,
-        presetOverride,
-        personaAvatar,
-        continueMode: normalizedMode === 'continue',
-        generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
-        historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
-        targetModel: fallbackTarget,
-      });
-      attemptResult = await executeSingleTargetAttempt({
-        target: fallbackTarget,
-        compiled: fallbackCompiled,
-        normalizedMode,
-        resolvedIdx,
-        baseContinueText,
-        refusalConfig,
-        signal,
-        onEvent,
-      });
+      const fallbackCompiled = compile(fallbackTarget);
+      attemptResult = await attempt(fallbackTarget, fallbackCompiled);
       activeTarget = fallbackTarget;
+      activeCompiled = fallbackCompiled;
       fallbackInfo = pendingFallbackInfo;
     } catch (fallbackErr) {
       if (fallbackErr?.refusalDetected) {
@@ -930,19 +924,100 @@ export async function streamChatGeneration({
     return attemptResult.abortedPayload;
   }
 
+  const isComplete = (result) => !signal?.aborted && !result.abortedBeforeStart &&
+    !result.stoppedByUser && !result.incomplete && result.hasModelText;
+  const clean = (result, compiled) => cleanStreamResponse({
+    attemptResult: result, characterAvatar, cardOverride, presetOverride,
+    compiled, normalizedMode,
+  });
+  let cleanedResponse = clean(attemptResult, activeCompiled);
+  let ephemeralPrompts;
+  if (persist && characterAvatar && chatFileName && isComplete(attemptResult) &&
+    cleanedResponse.finalCleanText.trim()) {
+    const lastMessage = baseContinueText + cleanedResponse.finalCleanText;
+    let decision;
+    try {
+      decision = await runDecisionTree({
+        config: readDecisionTree(),
+        context: { ...activeCompiled.macroCtx, lastMessage, lastCharMessage: lastMessage },
+        signal,
+        decide,
+      });
+    } catch (error) {
+      if (!signal?.aborted && error?.name !== 'AbortError') {
+        warnDecision('Decision tree failed. Keep the original response.');
+      }
+    }
+
+    ephemeralPrompts = decision?.prompts;
+
+    if (decision?.regenerate && !signal?.aborted) {
+      onEvent({ type: 'decision_reset' });
+      let replaced = false;
+      try {
+        signal?.throwIfAborted();
+        const retryCompiled = compile(activeTarget, ephemeralPrompts);
+        const retryResult = await attempt(activeTarget, retryCompiled);
+        if (isComplete(retryResult)) {
+          const retryCleaned = clean(retryResult, retryCompiled);
+          if (retryCleaned.finalCleanText.trim()) {
+            attemptResult = retryResult;
+            activeCompiled = retryCompiled;
+            cleanedResponse = retryCleaned;
+            replaced = true;
+          }
+        }
+      } catch {
+        // The original candidate stays valid if the replacement request fails.
+      }
+
+      if (!replaced) {
+        if (!signal?.aborted) {
+          warnDecision('Regeneration did not complete. Keep the original response.');
+        }
+        onEvent({ type: 'decision_reset' });
+        if (activeCompiled.samplers.stream !== false) {
+          onEvent({
+            type: 'delta',
+            textDelta: cleanedResponse.finalCleanText,
+            ...(activeCompiled.samplers.show_thoughts !== false && {
+              reasoningDelta: cleanedResponse.finalCleanReasoning,
+            }),
+          });
+        }
+      }
+    }
+  }
+
+  if (signal?.aborted) {
+    ephemeralPrompts = undefined;
+    if (!attemptResult.stoppedByUser) {
+      attemptResult = {
+        ...attemptResult,
+        stoppedByUser: true,
+        streaming: resolveStreamingLogState({
+          ...attemptResult.streaming,
+          status: 'stopped',
+        }),
+      };
+    }
+  }
+
   const donePayload = await finalizeAndPersistStreamResponse({
     attemptResult,
     characterAvatar,
     cardOverride,
     chatFileName,
     presetOverride,
-    compiled,
+    compiled: activeCompiled,
     normalizedMode,
     resolvedIdx,
     baseContinueText,
     persist,
     activeTarget,
     fallbackInfo,
+    ephemeralPrompts,
+    cleanedResponse,
   });
 
   onEvent(donePayload);

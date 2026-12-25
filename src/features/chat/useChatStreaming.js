@@ -674,7 +674,9 @@ export function useChatStreaming({
                 if (evt.worldInfoInfo) streamWorldInfoInfo = evt.worldInfoInfo;
                 if (mode === 'continue' && typeof evt.baseText === 'string') baseText = evt.baseText;
                 scheduleUiFlush();
-              } else if (evt.type === 'fallback_reset') {
+              } else if (
+                evt.type === 'fallback_reset' || evt.type === 'decision_reset'
+              ) {
                 clearStallTimer();
                 streamText = '';
                 displayedText = '';
@@ -683,16 +685,18 @@ export function useChatStreaming({
                 textBudgetCarry = 0;
                 streamPhase = 'waiting';
                 streamStalled = false;
-                streamApiName = evt.toApi || streamApiName;
-                streamModelName = evt.toModel || streamModelName;
-                streamFallbackInfo = evt.fallbackInfo || {
-                  fromApi: evt.fromApi || '',
-                  fromModel: evt.fromModel || '',
-                  toApi: evt.toApi || '',
-                  toModel: evt.toModel || '',
-                  reason: 'Model refusal detected',
-                  error: 'Primary model refused generation',
-                };
+                if (evt.type === 'fallback_reset') {
+                  streamApiName = evt.toApi || streamApiName;
+                  streamModelName = evt.toModel || streamModelName;
+                  streamFallbackInfo = evt.fallbackInfo || {
+                    fromApi: evt.fromApi || '',
+                    fromModel: evt.fromModel || '',
+                    toApi: evt.toApi || '',
+                    toModel: evt.toModel || '',
+                    reason: 'Model refusal detected',
+                    error: 'Primary model refused generation',
+                  };
+                }
                 scheduleUiFlush();
               } else if (evt.type === 'delta') {
                 if (evt.reasoningDelta || evt.textDelta) {

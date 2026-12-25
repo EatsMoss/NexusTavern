@@ -32,6 +32,7 @@ export async function persistGeneratedOutput({
   fallbackInfo = null,
   tokenUsage = null,
   worldInfoInfo = null,
+  ephemeralPrompts,
 }) {
   const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0;
   if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
@@ -60,65 +61,43 @@ export async function persistGeneratedOutput({
     return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
       addSwipeText: finalCleanText,
       ...metaFields,
-    });
+    }, false, { ephemeralPrompts });
   }
   if (normalizedMode === 'continue' && resolvedIdx !== null) {
     return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
       appendToActiveSwipe: finalCleanText,
       ...metaFields,
-    });
+    }, false, { ephemeralPrompts });
   }
   return appendChatMessage(characterAvatar, chatFileName, {
     name: charName,
     is_user: false,
     mes: finalCleanText,
     ...metaFields,
+  }, false, {
+    ephemeralPrompts,
+    ageEphemeralPrompts: normalizedMode !== 'swipe' && normalizedMode !== 'continue',
   });
 }
 
-export async function finalizeAndPersistStreamResponse({
+export function cleanStreamResponse({
   attemptResult,
   characterAvatar,
   cardOverride,
-  chatFileName,
   presetOverride,
   compiled,
   normalizedMode,
-  resolvedIdx,
-  baseContinueText,
-  persist,
-  activeTarget,
-  fallbackInfo,
 }) {
-  const {
-    stoppedByUser,
-    generatedText,
-    generatedReasoning,
-    genStartedIso,
-    genFinishedIso,
-    durationMs,
-    ttftMs,
-    reasoningDurationMs,
-    tokenUsage = null,
-    requestedModel = activeTarget.upstreamModelId || activeTarget.modelName || activeTarget.modelId || '',
-    respondedModel = null,
-    streaming = null,
-    wireSamplers = null,
-    compiledSamplers = null,
-  } = attemptResult;
-
-  const rawCleanText =
-    normalizedMode === 'continue' ? generatedText : generatedText.replace(/^\s*\r?\n/, '');
-  const rawCleanReasoning = generatedReasoning.trim();
+  const { stoppedByUser, generatedText, generatedReasoning } = attemptResult;
+  let finalCleanText = normalizedMode === 'continue'
+    ? generatedText : generatedText.replace(/^\s*\r?\n/, '');
+  let finalCleanReasoning = generatedReasoning.trim();
 
   const activeRegexScripts = resolveActiveRegexScriptsServer({
     cardAvatar: characterAvatar,
     card: cardOverride || null,
     oaiData: presetOverride?.data || null,
   });
-
-  let finalCleanText = rawCleanText;
-  let finalCleanReasoning = rawCleanReasoning;
 
   const aiCfg = readCustomizationConfig().chatAndAi;
   if (finalCleanText && normalizedMode !== 'continue' && !stoppedByUser) {
@@ -151,6 +130,47 @@ export async function finalizeAndPersistStreamResponse({
     }
   }
 
+  return { finalCleanText, finalCleanReasoning };
+}
+
+export async function finalizeAndPersistStreamResponse({
+  attemptResult,
+  characterAvatar,
+  cardOverride,
+  chatFileName,
+  presetOverride,
+  compiled,
+  normalizedMode,
+  resolvedIdx,
+  baseContinueText,
+  persist,
+  activeTarget,
+  fallbackInfo,
+  ephemeralPrompts,
+  cleanedResponse,
+}) {
+  const {
+    stoppedByUser,
+    incomplete,
+    genStartedIso,
+    genFinishedIso,
+    durationMs,
+    ttftMs,
+    reasoningDurationMs,
+    tokenUsage = null,
+    requestedModel =
+      activeTarget.upstreamModelId || activeTarget.modelName || activeTarget.modelId || '',
+    respondedModel = null,
+    streaming = null,
+    wireSamplers = null,
+    compiledSamplers = null,
+  } = attemptResult;
+  const { finalCleanText, finalCleanReasoning } = cleanedResponse
+    ?? cleanStreamResponse({
+      attemptResult, characterAvatar, cardOverride, presetOverride,
+      compiled, normalizedMode,
+    });
+
   if (!stoppedByUser && !finalCleanText.trim()) {
     const emptyErr = new Error(formatEmptyResponseErrorMessage());
     emptyErr.emptyResponse = true;
@@ -182,6 +202,7 @@ export async function finalizeAndPersistStreamResponse({
     fallbackInfo,
     tokenUsage,
     worldInfoInfo: compiled?.worldInfoInfo || null,
+    ephemeralPrompts,
   });
 
   const responseTokens = estimateTokens(finalCleanText);
@@ -227,11 +248,14 @@ export async function finalizeAndPersistStreamResponse({
         ? 'STREAM: OFF (SSE)'
         : 'STREAM: OFF (NO-SSE)';
 
+  const outputStatus = stoppedByUser ? 'stopped' : incomplete ? 'incomplete' : 'completed';
+  const outputLabel = stoppedByUser ? 'Stopped' : incomplete ? 'Incomplete' : 'Completed';
   recordConsoleLog({
     category: 'output',
-    level: stoppedByUser ? 'warn' : 'success',
+    level: stoppedByUser || incomplete ? 'warn' : 'success',
     scope: 'LLM Output',
-    title: `${stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
+    title: `${outputLabel} ${normalizedMode.toUpperCase()} from ` +
+      `${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
     summary: `~${outputTokens} tok in ${(durationMs / 1000).toFixed(2)}s${
       tokensPerSec ? ` (${tokensPerSec} tok/s)` : ''
     }${
@@ -246,7 +270,10 @@ export async function finalizeAndPersistStreamResponse({
           : ''
     }${chatFileName ? ` • Saved to "${chatFileName}"` : ''}`,
     badges: [
-      { label: stoppedByUser ? 'STOPPED' : 'OK', tone: stoppedByUser ? 'warn' : 'ok' },
+      {
+        label: stoppedByUser ? 'STOPPED' : incomplete ? 'INCOMPLETE' : 'OK',
+        tone: stoppedByUser || incomplete ? 'warn' : 'ok',
+      },
       { label: resolvedStreamBadgeLabel, tone: resolvedStreaming.modeKey === 'on' ? 'ok' : 'warn' },
       ...(resolvedRespondedModel && resolvedRespondedModel !== resolvedRequestedModel
         ? [{ label: `ACTUAL: ${resolvedRespondedModel}`, tone: 'accent' }]
@@ -261,7 +288,7 @@ export async function finalizeAndPersistStreamResponse({
           : []),
     ],
     details: {
-      status: stoppedByUser ? 'stopped' : 'completed',
+      status: outputStatus,
       connectionName: activeTarget.connectionName,
       modelName: activeTarget.modelName,
       modelId: activeTarget.upstreamModelId,
@@ -290,6 +317,7 @@ export async function finalizeAndPersistStreamResponse({
     type: 'done',
     mode: normalizedMode,
     stopped: stoppedByUser,
+    ...(incomplete && { incomplete: true }),
     text: normalizedMode === 'continue' ? `${baseContinueText}${finalCleanText}` : finalCleanText,
     appendedText: finalCleanText,
     reasoning: finalCleanReasoning,

@@ -8,6 +8,10 @@ import {
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
 import {
+  updateEphemeralPromptHeader,
+  withChatFileMutation,
+} from './ephemeralPrompts.js';
+import {
   applyRegexPipeline,
   REGEX_PLACEMENT,
 } from '../../src/core/regex/regexEngine.js';
@@ -41,11 +45,15 @@ export async function getOrSelectMessageSwipe(
   options = {},
 ) {
   const { persistSelection = true, isGroup = false } = options;
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
+  const chat = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatFileMutation(chat.filePath, () =>
+    selectMessageSwipe(chat, fileName, messageIndex, swipeId, persistSelection),
   );
+}
+
+async function selectMessageSwipe(
+  { chatFolder, filePath }, fileName, messageIndex, swipeId, persistSelection,
+) {
   const parsed = readParsedJsonlChat(filePath);
   if (!parsed) {
     throw new Error('Chat file not found');
@@ -56,7 +64,7 @@ export async function getOrSelectMessageSwipe(
     throw new Error(`Message index ${messageIndex} out of range`);
   }
 
-  const targetMsg = parsed.messages[idx];
+  const targetMsg = { ...parsed.messages[idx] };
   const swipes =
     Array.isArray(targetMsg.swipes) && targetMsg.swipes.length > 0
       ? targetMsg.swipes
@@ -77,7 +85,9 @@ export async function getOrSelectMessageSwipe(
 
   if (persistSelection) {
     ensureChatBackup(filePath, chatFolder, false);
-    await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
+    const messages = parsed.messages.slice();
+    messages[idx] = targetMsg;
+    await writeParsedJsonlChat(filePath, parsed.header, messages);
   }
 
   return {
@@ -87,17 +97,24 @@ export async function getOrSelectMessageSwipe(
   };
 }
 
-export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, isGroup = false) {
-  const { chatFolder, filePath, card } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
+export async function appendChatMessage(
+  avatarOrFolder, fileName, payload = {}, isGroup = false, options = {},
+) {
+  const chat = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatFileMutation(chat.filePath, () =>
+    appendResolvedMessage(chat, fileName, payload, isGroup, options),
   );
+}
 
-  let parsed = readParsedJsonlChat(filePath);
+async function appendResolvedMessage(
+  { chatFolder, filePath, card }, fileName, payload, isGroup,
+  { ephemeralPrompts, ageEphemeralPrompts = true },
+) {
+  const parsed = readParsedJsonlChat(filePath);
+  let header = parsed?.header;
   if (!parsed) {
     const settings = readUserSettings();
-    const header = {
+    header = {
       chat_metadata: {
         note_prompt: '',
         note_interval: 1,
@@ -110,18 +127,22 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
       user_name: settings.username || 'User',
       character_name: card?.name || chatFolder,
     };
-    parsed = await writeParsedJsonlChat(filePath, header, []);
-  } else {
-    ensureChatBackup(filePath, chatFolder, false);
   }
 
   const isUser = payload.is_user !== undefined ? Boolean(payload.is_user) : true;
   const isSystem = Boolean(payload.is_system);
+  const promptHeader = updateEphemeralPromptHeader(header, ephemeralPrompts, {
+    age: !isSystem && ageEphemeralPrompts,
+  });
+  let headerDirty = !parsed || promptHeader !== header;
+  header = promptHeader;
+
+  if (parsed) ensureChatBackup(filePath, chatFolder, false);
   let text = String(payload.mes ?? payload.text ?? '');
   const sendDate = payload.send_date || formatSillyTavernSendDate();
   const senderName =
     payload.name ||
-    (isUser ? parsed.header?.user_name || 'User' : card?.name || chatFolder);
+    (isUser ? header?.user_name || 'User' : card?.name || chatFolder);
 
   // Run permanent (non-ephemeral) USER_INPUT regex scripts & text hygiene rules when appending a user message
   if (isUser && !isSystem && text) {
@@ -215,47 +236,46 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
     newMsg.force_avatar = payload.force_avatar;
   }
 
-  let headerDirty = false;
   if (isUser) {
-    if (!parsed.header) {
-      parsed.header = {
+    if (!header) {
+      header = {
         chat_metadata: {},
         user_name: senderName,
         character_name: card?.name || chatFolder,
       };
       headerDirty = true;
-    } else if (parsed.header.user_name !== senderName) {
-      parsed.header.user_name = senderName;
+    } else if (header.user_name !== senderName) {
+      header = { ...header, user_name: senderName };
       headerDirty = true;
     }
     const personaFile = payload.force_avatar
       ? extractPersonaFileFromForceAvatar(payload.force_avatar)
       : '';
-    if (personaFile) {
-      if (!parsed.header.chat_metadata) parsed.header.chat_metadata = {};
-      if (parsed.header.chat_metadata.persona !== personaFile) {
-        parsed.header.chat_metadata.persona = personaFile;
-        headerDirty = true;
-      }
+    if (personaFile && header.chat_metadata?.persona !== personaFile) {
+      header = {
+        ...header,
+        chat_metadata: { ...header.chat_metadata, persona: personaFile },
+      };
+      headerDirty = true;
     }
   }
 
-  parsed.messages.push(newMsg);
+  const newIndex = parsed?.messages.length ?? 0;
   if (headerDirty) {
-    await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
+    await writeParsedJsonlChat(filePath, header, [...(parsed?.messages || []), newMsg]);
   } else {
     fs.appendFileSync(filePath, `${JSON.stringify(newMsg)}\n`, 'utf8');
     const st = fs.statSync(filePath);
+    parsed.messages.push(newMsg);
     parsed.mtimeMs = st.mtimeMs;
     parsed.size = st.size;
   }
   invalidateChatSummaryFileCache(filePath);
 
-  const newIndex = parsed.messages.length - 1;
   return {
     chatFolder,
     fileName,
-    totalMessages: parsed.messages.length,
+    totalMessages: newIndex + 1,
     message: toCompactClientMessage(newMsg, newIndex),
   };
 }
@@ -266,12 +286,17 @@ export async function patchChatMessage(
   messageIndex,
   patch = {},
   isGroup = false,
+  { ephemeralPrompts } = {},
 ) {
-  const { chatFolder, filePath, card } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
+  const chat = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatFileMutation(chat.filePath, () =>
+    patchResolvedMessage(chat, fileName, messageIndex, patch, isGroup, ephemeralPrompts),
   );
+}
+
+async function patchResolvedMessage(
+  { chatFolder, filePath, card }, fileName, messageIndex, patch, isGroup, pending,
+) {
   const parsed = readParsedJsonlChat(filePath);
   if (!parsed) {
     throw new Error('Chat file not found');
@@ -282,8 +307,9 @@ export async function patchChatMessage(
     throw new Error(`Message index ${messageIndex} out of range`);
   }
 
+  const header = updateEphemeralPromptHeader(parsed.header, pending);
   const backupFile = ensureChatBackup(filePath, chatFolder, false);
-  const msg = parsed.messages[idx];
+  const msg = structuredClone(parsed.messages[idx]);
 
   const ensureSwipeInfoAt = (sIdx, swText) => {
     if (!Array.isArray(msg.swipe_info)) msg.swipe_info = [];
@@ -523,7 +549,9 @@ export async function patchChatMessage(
     msg.name = String(patch.name);
   }
 
-  await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
+  const messages = parsed.messages.slice();
+  messages[idx] = msg;
+  await writeParsedJsonlChat(filePath, header, messages);
   invalidateChatSummaryFileCache(filePath);
 
   return {
@@ -542,7 +570,13 @@ export async function deleteMessageSwipe(
   swipeId,
   isGroup = false,
 ) {
-  const { chatFolder, filePath } = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  const chat = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatFileMutation(chat.filePath, () =>
+    deleteResolvedSwipe(chat, fileName, messageIndex, swipeId),
+  );
+}
+
+async function deleteResolvedSwipe({ chatFolder, filePath }, fileName, messageIndex, swipeId) {
   const parsed = readParsedJsonlChat(filePath);
   if (!parsed) {
     throw new Error('Chat file not found');
@@ -599,11 +633,15 @@ export async function deleteChatMessage(
   options = {},
 ) {
   const { truncateTail = false, isGroup = false } = options;
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
+  const chat = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatFileMutation(chat.filePath, () =>
+    deleteResolvedMessage(chat, fileName, messageIndex, truncateTail),
   );
+}
+
+async function deleteResolvedMessage(
+  { chatFolder, filePath }, fileName, messageIndex, truncateTail,
+) {
   const parsed = readParsedJsonlChat(filePath);
   if (!parsed) {
     throw new Error('Chat file not found');
@@ -639,11 +677,13 @@ export async function deleteChatMessagesBatch(
   options = {},
 ) {
   const { isGroup = false } = options;
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
+  const chat = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatFileMutation(chat.filePath, () =>
+    deleteResolvedMessages(chat, fileName, messageIndices),
   );
+}
+
+async function deleteResolvedMessages({ chatFolder, filePath }, fileName, messageIndices) {
   const parsed = readParsedJsonlChat(filePath);
   if (!parsed) {
     throw new Error('Chat file not found');
@@ -969,20 +1009,21 @@ export async function patchChatMetadata(
   metadataPatch = {},
   isGroup = false,
 ) {
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
+  const chat = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatFileMutation(chat.filePath, () =>
+    patchResolvedMetadata(chat, fileName, metadataPatch),
   );
+}
+
+async function patchResolvedMetadata({ chatFolder, filePath }, fileName, metadataPatch) {
   const parsed = readParsedJsonlChat(filePath);
   if (!parsed) {
     throw new Error('Chat file not found');
   }
 
-  const nextChatMeta = {
-    ...(parsed.header?.chat_metadata || {}),
-    ...(metadataPatch || {}),
-  };
+  // Only prompt operations can replace the prompt list or its remaining TTLs.
+  const { ephemeralPrompts: _reserved, ...patch } = metadataPatch || {};
+  const nextChatMeta = { ...parsed.header?.chat_metadata, ...patch };
   Object.keys(nextChatMeta).forEach((k) => {
     if (nextChatMeta[k] === null) delete nextChatMeta[k];
   });
@@ -1025,11 +1066,16 @@ export async function replacePersonaInChat(
     safePersonaAvatar.replace(/\.(png|jpg|jpeg|webp)$/i, '') ||
     'User';
 
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
-  );
+  const chat = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatFileMutation(chat.filePath, () => replaceResolvedPersona(
+    chat, avatarOrFolder, fileName, isGroup, safePersonaAvatar, resolvedPersonaName,
+  ));
+}
+
+async function replaceResolvedPersona(
+  { chatFolder, filePath }, avatarOrFolder, fileName, isGroup,
+  safePersonaAvatar, resolvedPersonaName,
+) {
   const parsed = readParsedJsonlChat(filePath);
   if (!parsed) {
     throw new Error('Chat file not found');
