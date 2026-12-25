@@ -169,6 +169,21 @@ async function copyTextToClipboard(text) {
   }
 }
 
+function ConnectionChoice({ icon, dot, title, children, ...buttonProps }) {
+  return (
+    <button type="button" className="bb-conn-picker__prov-main" {...buttonProps}>
+      <span className="bb-conn-picker__prov-icon">
+        <Icon name={icon} size={18} />
+        {dot && <span className={`bb-conn-picker__prov-dot ${dot}`} />}
+      </span>
+      <span className="bb-conn-picker__prov-info">
+        <span className="bb-conn-picker__prov-title">{title}</span>
+        <span className="bb-conn-picker__prov-sub">{children}</span>
+      </span>
+    </button>
+  );
+}
+
 export function ConnectionModelPicker({
   connections = [],
   decisionConnections = [],
@@ -865,24 +880,16 @@ export function ConnectionModelPicker({
                         conn.id === activeDecisionConnectionId ? 'is-selected' : ''
                       }`}>
                         <div className="bb-conn-picker__prov-row">
-                          <button type="button" className="bb-conn-picker__prov-main"
+                          <ConnectionChoice
+                            icon="globe" title={conn.name}
                             aria-pressed={conn.id === activeDecisionConnectionId}
                             disabled={Boolean(busyConnId)}
                             onClick={() => runConnAction(conn.id, () =>
-                              onSelectDecisionConnection(conn.id))}>
-                            <span className="bb-conn-picker__prov-icon">
-                              <Icon name="globe" size={18} />
-                            </span>
-                            <span className="bb-conn-picker__prov-info">
-                              <span className="bb-conn-picker__prov-title">
-                                {conn.name}
-                              </span>
-                              <span className="bb-conn-picker__prov-sub">
-                                {decisionProviders[conn.provider]?.label || conn.provider}
-                                {' · '}{conn.defaultModel || 'No model selected'}
-                              </span>
-                            </span>
-                          </button>
+                              onSelectDecisionConnection(conn.id))}
+                          >
+                            {decisionProviders[conn.provider]?.label || conn.provider}
+                            {' · '}{conn.defaultModel || 'No model selected'}
+                          </ConnectionChoice>
                           <button type="button"
                             className="bb-conn-picker__action-btn"
                             aria-label={`Edit ${conn.name}`}
@@ -922,55 +929,37 @@ export function ConnectionModelPicker({
                       }`}
                     >
                       <div className="bb-conn-picker__prov-row">
-                        <button
-                          type="button"
-                          className="bb-conn-picker__prov-main"
+                        <ConnectionChoice
+                          icon={conn.type === 'official_api' ? 'sparkles' : 'globe'}
+                          dot={connDot}
                           onClick={() => {
                             onSelectConnection?.(conn.id, null);
                             setOpenPane(null);
                           }}
+                          title={<>
+                            <span className="bb-conn-picker__seg-text">{conn.name}</span>
+                            {conn.deadKeysCount > 0 && (
+                              <span className="bb-conn-picker__dead-pill">
+                                {conn.aliveKeysCount === 0
+                                  ? 'DEAD' : `${conn.deadKeysCount} DEAD`}
+                              </span>
+                            )}
+                          </>}
                         >
-                          <span className="bb-conn-picker__prov-icon">
-                            <Icon
-                              name={conn.type === 'official_api' ? 'sparkles' : 'globe'}
-                              size={18}
-                            />
-                            <span className={`bb-conn-picker__prov-dot ${connDot}`} />
-                          </span>
-
-                          <span className="bb-conn-picker__prov-info">
-                            <span className="bb-conn-picker__prov-title">
-                              <span className="bb-conn-picker__seg-text">{conn.name}</span>
-                              {conn.deadKeysCount > 0 && (
-                                <span className="bb-conn-picker__dead-pill">
-                                  {conn.aliveKeysCount === 0
-                                    ? 'DEAD'
-                                    : `${conn.deadKeysCount} DEAD`}
-                                </span>
-                              )}
+                          <span>{formatConnTypeLabel(conn.type)}</span>
+                          {conn.health?.state === 'online' ? (
+                            <span className="bb-conn-picker__health-online">
+                              &bull; Online
+                              {conn.health.latencyMs ? ` ${conn.health.latencyMs}ms` : ''}
                             </span>
-                            <span className="bb-conn-picker__prov-sub">
-                              <span>{formatConnTypeLabel(conn.type)}</span>
-                              {conn.health?.state === 'online' ? (
-                                <span className="bb-conn-picker__health-online">
-                                  &bull; Online
-                                  {conn.health.latencyMs ? ` ${conn.health.latencyMs}ms` : ''}
-                                </span>
-                              ) : conn.health?.state === 'offline' ? (
-                                <span className="bb-conn-picker__health-offline">
-                                  &bull; Offline
-                                </span>
-                              ) : !isSelected && conn.sameModelMatchId ? (
-                                <span className="bb-conn-picker__same-model-tag">
-                                  &bull; Same model
-                                </span>
-                              ) : (
-                                <span>&bull; {(conn.models || []).length} models</span>
-                              )}
-                            </span>
-                          </span>
-                        </button>
-
+                          ) : conn.health?.state === 'offline' ? (
+                            <span className="bb-conn-picker__health-offline">&bull; Offline</span>
+                          ) : !isSelected && conn.sameModelMatchId ? (
+                            <span className="bb-conn-picker__same-model-tag">&bull; Same model</span>
+                          ) : (
+                            <span>&bull; {(conn.models || []).length} models</span>
+                          )}
+                        </ConnectionChoice>
 
                         <div className="bb-conn-picker__prov-actions">
                           {conn.hasKey && (

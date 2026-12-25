@@ -2,12 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import * as fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+import { isolateServer, listen } from './serverFixture.js';
 const questions = {
   red: { type: 'noul', instructions: 'Is the cup red?' },
   material: { type: 'choice', criteria: { wood: 'Wood', glass: 'Glass' } },
@@ -26,27 +23,8 @@ const paths = {
 };
 const connections = '/hub/decisions/connections';
 
-async function listen(app, t) {
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => new Promise((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
-    server.closeAllConnections();
-  }));
-  return `http://127.0.0.1:${server.address().port}`;
-}
-
 async function fixture(t, { failure, legacy, secrets } = {}) {
-  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'nt-decisions-'));
-  t.after(() => fs.rm(temp, { recursive: true, force: true }));
-  await fs.cp(path.join(root, 'server'), path.join(temp, 'server'), {
-    recursive: true,
-  });
-  await Promise.all(['src', 'node_modules'].map((name) => fs.symlink(
-    path.join(root, name), path.join(temp, name), 'dir',
-  )));
-  await fs.copyFile(path.join(root, 'package.json'),
-    path.join(temp, 'package.json'));
+  const { temp, load } = await isolateServer(t);
   const user = path.join(temp, 'data', 'default-user');
   const meta = path.join(user, '.nexustavern');
   await fs.mkdir(meta, { recursive: true });
@@ -54,7 +32,7 @@ async function fixture(t, { failure, legacy, secrets } = {}) {
   const secretsPath = path.join(user, 'secrets.json');
   if (legacy) await fs.writeFile(storePath, JSON.stringify(legacy));
   if (secrets) await fs.writeFile(secretsPath, JSON.stringify(secrets));
-  const load = (file) => import(pathToFileURL(path.join(temp, 'server', file)));
+
   const [{ decisionRouter, decisionSettings }, serviceModule, logger, store] =
     await Promise.all([
       load('routes/decisions.js'),

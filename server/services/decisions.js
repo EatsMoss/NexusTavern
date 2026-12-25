@@ -7,13 +7,19 @@ import {
   buildHeadersForProtocol, CONNECT_TIMEOUT_MS, NON_STREAM_CONNECT_TIMEOUT_MS,
 } from './llmProviderAdapters.js';
 
-
 export { DecisionError };
 
-export function checkProvider(provider) {
+function checkProviderMatch(provider, requested = provider) {
+  if (requested !== provider) {
+    throw new DecisionError('The connection uses a different provider.');
+  }
+}
+
+export function checkProvider(provider, requested) {
   if (typeof provider !== 'string' || !Object.hasOwn(decisionProviders, provider)) {
     throw new DecisionError('Select a decision provider.');
   }
+  checkProviderMatch(provider, requested);
 }
 
 export function byProvider(provider) {
@@ -29,9 +35,7 @@ export function byProvider(provider) {
 export function byId(id, provider) {
   const saved = readDecisionTarget(id);
   if (!saved) throw new DecisionError('Decision connection not found.', 404);
-  if (provider !== undefined && saved.provider !== provider) {
-    throw new DecisionError('The connection uses a different provider.');
-  }
+  checkProviderMatch(saved.provider, provider);
   return saved;
 }
 
@@ -107,7 +111,6 @@ export async function listModels(provider, target, signal) {
 /**
  * @param {import('../../src/core/api/decisionContract.js').DecisionRequest} body
  * @param {AbortSignal} [signal]
-
  * @returns {Promise<import('../../src/core/api/decisionContract.js').DecisionResult>}
  */
 export async function decide(body, signal) {
