@@ -98,7 +98,7 @@ export async function listModels(provider, target, signal) {
     const page = await request(provider, target, path, signal);
     names.push(...adapter.names(page));
     path = provider === 'gemini' && page.nextPageToken
-      ? `${adapter.models}&pageToken=${encodeURIComponent(page.nextPageToken)}`
+      ? `${adapter.models}?${new URLSearchParams({ pageToken: page.nextPageToken })}`
       : null;
   } while (path);
   return names;
@@ -118,8 +118,8 @@ export async function decide(body, signal) {
   if (!saved) throw new DecisionError('Select a decision connection first.');
   const { provider } = saved;
   const target = resolveTarget(saved);
-  const questions = decisionQuestions(provider, body?.questions);
-  const input = decisionInput(provider, body.input);
+  const questions = decisionQuestions(body?.questions);
+  const input = await decisionInput(provider, body.input);
   const adapter = decisionAdapters[provider];
   const { answers } = await request(provider, target, adapter.path, signal, {
     model: target.defaultModel, ...adapter.encode(input, questions),

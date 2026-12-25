@@ -1,3 +1,5 @@
+import { fileTypeFromBuffer } from 'file-type';
+
 export class DecisionError extends Error {
   constructor(message, status = 400) {
     super(message);
@@ -9,13 +11,10 @@ const text = (value) => typeof value === 'string' && value.trim().length > 0;
 const record = (value) => value !== null && typeof value === 'object' &&
   !Array.isArray(value);
 
-export function decisionQuestions(provider, questions) {
+export function decisionQuestions(questions) {
   const entries = record(questions) ? Object.entries(questions) : [];
   if (!entries.length) throw new DecisionError('Supply at least one question.');
-  if ((provider === 'openai' && entries.length > 400) ||
-      (provider === 'gemini' && entries.length > 1000)) {
-    throw new DecisionError('Too many questions for this provider.');
-  }
+
   return Object.fromEntries(entries.map(([name, question]) => {
     if (!text(name) || !record(question)) {
       throw new DecisionError('Supply named questions.');
@@ -33,42 +32,31 @@ export function decisionQuestions(provider, questions) {
       throw new DecisionError('Use noul, choice or score with matching criteria.');
     }
     const values = Object.values(criteria);
-    const max = score && provider !== 'gemini' ? 10 : 255;
-    if (values.length < 2 || values.length > max || !values.every(text) ||
+    if (!values.length || !values.every(text) ||
         (choice && !Object.keys(criteria).every(text))) {
-      throw new DecisionError(`Supply 2 to ${max} nonempty criteria.`);
+      throw new DecisionError('Supply nonempty criteria.');
     }
     return [name, { type, instructions, criteria }];
   }));
 }
 
-function matchesMedia(type, mime, bytes) {
-  const starts = (prefix) => bytes.subarray(0, prefix.length).equals(prefix);
-  const tag = (offset) => bytes.toString('latin1', offset, offset + 4);
-  if (type === 'image') {
-    return (mime === 'image/jpeg' && starts(Buffer.from('ffd8ff', 'hex'))) ||
-      (mime === 'image/png' && starts(Buffer.from('89504e470d0a1a0a', 'hex')));
+const mediaTypes = {
+  image: ['image/jpeg', 'image/png'],
+  document: ['application/pdf'],
+  video: ['video/mp4', 'video/webm', 'video/quicktime'],
+  audio: ['audio/mp4', 'audio/webm', 'audio/wav', 'audio/ogg', 'audio/flac',
+    'audio/mpeg', 'audio/mp3'],
+};
+
+async function matchesMedia(type, mime, bytes) {
+  if (!Object.hasOwn(mediaTypes, type) || !mediaTypes[type].includes(mime)) {
+    return false;
   }
-  if (type === 'document') {
-    return mime === 'application/pdf' && starts(Buffer.from('%PDF-'));
-  }
-  if (type !== 'audio' && type !== 'video') return false;
-  if (mime === `${type}/mp4`) return tag(4) === 'ftyp';
-  if (mime === `${type}/webm`) return starts(Buffer.from('1a45dfa3', 'hex'));
-  if (type === 'video') return mime === 'video/quicktime' && tag(4) === 'ftyp';
-  switch (mime) {
-    case 'audio/wav': return tag(0) === 'RIFF' && tag(8) === 'WAVE';
-    case 'audio/ogg': return tag(0) === 'OggS';
-    case 'audio/flac': return tag(0) === 'fLaC';
-    case 'audio/mp3':
-    case 'audio/mpeg':
-      return starts(Buffer.from('ID3')) ||
-        (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
-    default: return false;
-  }
+  const detected = await fileTypeFromBuffer(bytes).catch(() => undefined);
+  return detected?.mime === (mime === 'audio/mp3' ? 'audio/mpeg' : mime);
 }
 
-export function decisionInput(provider, input) {
+export async function decisionInput(provider, input) {
   if (text(input)) return input;
   if (!Array.isArray(input) || !input.length) {
     throw new DecisionError('Supply text or an ordered list of input blocks.');
@@ -80,11 +68,12 @@ export function decisionInput(provider, input) {
     if (type === 'json' && provider !== 'gemini' && block.value !== undefined) {
       continue;
     }
-    if ((provider !== 'gemini' && type !== 'image') || !text(data)) {
+    if (!text(type) || (provider !== 'gemini' && type !== 'image') || !text(data)) {
       throw new DecisionError('Unsupported input for this decision provider.');
     }
     const bytes = Buffer.from(data, 'base64');
-    if (bytes.toString('base64') !== data || !matchesMedia(type, mimeType, bytes)) {
+    if (bytes.toString('base64') !== data ||
+        !await matchesMedia(type, mimeType, bytes)) {
       throw new DecisionError('Check the media type and inline base64 data.');
     }
   }

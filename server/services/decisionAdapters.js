@@ -61,15 +61,13 @@ export const decisionAdapters = {
     names: ({ models }) => models.map(({ name }) => name),
   },
   gemini: {
-    path: 'v1beta/decisions', models: 'v1beta/models?pageSize=1000',
+    path: 'v1beta/decisions', models: 'v1beta/models',
     encode: gemini,
-    names: ({ models }) => models.map(({ name }) => name.replace(/^models\//, ''))
-      .filter((id) => id.startsWith('gemini-decision-')),
+    names: ({ models }) => models.map(({ name }) => name.replace(/^models\//, '')),
   },
   openai: {
     path: 'v1/decisions', models: 'v1/models', encode: openAi,
-    names: ({ data }) => data.map(({ id }) => id)
-      .filter((id) => id === 'gpt-6-luna' || id.startsWith('gpt-6-luna-')),
+    names: ({ data }) => data.map(({ id }) => id),
   },
 };
 

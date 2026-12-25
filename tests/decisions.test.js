@@ -13,7 +13,11 @@ const questions = {
   material: { type: 'choice', criteria: { wood: 'Wood', glass: 'Glass' } },
   wear: { type: 'score', criteria: ['New', 'Used'] },
 };
-const image = { type: 'image', mimeType: 'image/png', data: 'iVBORw0KGgo=' };
+const image = {
+  type: 'image', mimeType: 'image/png',
+  data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk' +
+    '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+};
 const input = [{ type: 'text', text: 'Private description' }, image];
 const paths = {
   typesafe: '/typesafe',
@@ -340,12 +344,53 @@ test('cancel the saved upstream request on abort', { timeout: 5000 }, async (t) 
   await closed;
 });
 
+test('list arbitrary model IDs and follow provider pagination', async (t) => {
+  const { send } = await fixture(t);
+  const service = express();
+  const queries = [];
+  const token = 'next+page&key=value';
+  service.get('/v1beta/models', (req, res) => {
+    queries.push({ ...req.query });
+    res.json(queries.length === 1
+      ? { models: [{ name: 'models/alpha' }], nextPageToken: token }
+      : { models: [{ name: 'models/beta' }] });
+  });
+  service.get('/v1/models', (_req, res) => res.json({ data: [{ id: 'local' }] }));
+  const baseURL = await listen(service, t);
+  for (const [provider, models] of [
+    ['gemini', ['alpha', 'beta']], ['openai', ['local']],
+  ]) {
+    const result = await send('/hub/decisions/models', {
+      provider, baseURL, apiKey: 'test',
+    });
+    assert.deepEqual(await result.json(), { models });
+  }
+  assert.deepEqual(queries, [{}, { pageToken: token }]);
+});
+
+test('forward questions and criteria without provider count caps', async (t) => {
+  const { calls, create, send } = await fixture(t);
+  const criteria = Array.from({ length: 11 }, (_, i) => String(i));
+  const batch = {
+    score: { type: 'score', criteria },
+    ...Object.fromEntries(Array.from({ length: 400 }, (_, i) =>
+      [`item${i}`, questions.red])),
+  };
+  const { id } = await create('openai', 'Local');
+  const result = await send('/hub/decide', {
+    connectionId: id, input: 'test', questions: batch,
+  });
+  assert.equal(result.status, 200);
+  assert.equal(calls[0].body.questions.length, Object.keys(batch).length);
+  assert.equal(calls[0].body.questions[0].levels.length, criteria.length);
+});
+
 test('preserve media order and reject unsupported blocks before I/O', async (t) => {
   const { calls, create, send } = await fixture(t);
   const json = { type: 'json', value: { color: 'red' } };
   const media = [
     { type: 'audio', mimeType: 'audio/wav', data: 'UklGRgAAAABXQVZF' },
-    { type: 'video', mimeType: 'video/mp4', data: 'AAAAGGZ0eXA=' },
+    { type: 'video', mimeType: 'video/mp4', data: 'AAAAGGZ0eXBpc29tAAAAAGlzb21tcDQy' },
     { type: 'document', mimeType: 'application/pdf', data: 'JVBERi0=' },
   ];
   for (const provider of Object.keys(paths)) {
@@ -389,6 +434,7 @@ test('reject invalid settings and requests before network access', async (t) => 
     { provider: 'constructor' }, { input: [] },
     { input: [{ type: 'image', uri: 'https://example.org' }] },
     { input: [{ ...image, mimeType: 'image/jpeg' }] },
+    { input: [{ ...image, data: 'bm90IGFuIGltYWdl', name: 'photo.png' }] },
     { input: [{ type: 'document', mimeType: 'application/pdf', data: 'JVBERi0=' }] },
   ]) {
     const response = await send('/hub/decide', {
