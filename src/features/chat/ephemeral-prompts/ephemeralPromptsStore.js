@@ -2,16 +2,10 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { apiFetchJson } from '@core/api/apiClient.js';
 
 const endpoint = '/api/ephemeral-prompts';
-const emptyPrompts = [];
-const initialSnapshot = {
-  prompts: emptyPrompts,
-  loading: true,
-  saving: false,
-  error: '',
-};
+const initialSnapshot = { prompts: [], loading: true, saving: false, error: '' };
 const stores = new Map();
 
-export function ephemeralPromptsKey(characterAvatar, chatFileName) {
+function ephemeralPromptsKey(characterAvatar, chatFileName) {
   return JSON.stringify([characterAvatar, chatFileName]);
 }
 
@@ -26,7 +20,7 @@ function createStore(characterAvatar, chatFileName, onIdle) {
   const chat = { characterAvatar, chatFileName };
   const query = new URLSearchParams(chat);
   const listeners = new Set();
-  let snapshot = initialSnapshot;
+  let snapshot = { ...initialSnapshot, refresh, write };
   let read = null;
   let refreshPending = false;
 
@@ -35,37 +29,33 @@ function createStore(characterAvatar, chatFileName, onIdle) {
     listeners.forEach((listener) => listener());
   }
 
-  async function refresh(join = false) {
+  async function refresh() {
+    if (!listeners.size) return;
     if (snapshot.saving) {
-      if (!join) refreshPending = true;
+      refreshPending = true;
       return;
     }
-    if (!listeners.size || (join && read)) return;
 
     read?.abort();
     const request = new AbortController();
     read = request;
     publish({ loading: true, error: '' });
 
-    let prompts = emptyPrompts;
-    let error = '';
+    let result;
     try {
-      const data = await apiFetchJson(`${endpoint}?${query}`, {
-        signal: request.signal,
-      });
-      prompts = activePrompts(data);
+      const data = await apiFetchJson(`${endpoint}?${query}`, { signal: request.signal });
+      result = { prompts: activePrompts(data) };
     } catch (err) {
-      error = err?.message || 'Could not load ephemeral prompts.';
+      result = { prompts: [], error: err?.message || 'Could not load ephemeral prompts.' };
     }
-
     if (read !== request) return;
     read = null;
-    publish({ prompts, error, loading: false });
+    publish({ ...result, loading: false });
   }
 
   function subscribe(listener) {
     listeners.add(listener);
-    void refresh(true);
+    if (!read && !snapshot.saving) void refresh();
 
     return () => {
       listeners.delete(listener);
@@ -78,40 +68,34 @@ function createStore(characterAvatar, chatFileName, onIdle) {
   }
 
   async function write({ method, id, prompt }) {
-    if (snapshot.loading || snapshot.saving || snapshot.error) {
+    if (!listeners.size || snapshot.loading || snapshot.saving || snapshot.error) {
       throw new Error('Wait for the prompt list to update.');
     }
 
     const path = id == null ? endpoint : `${endpoint}/${encodeURIComponent(id)}`;
     publish({ saving: true });
 
+    let prompts;
     try {
       const data = method === 'DELETE'
         ? await apiFetchJson(`${path}?${query}`, { method })
         : await apiFetchJson(path, { method, body: { ...chat, prompt } });
-      const prompts = activePrompts(data);
-      if (!refreshPending) publish({ prompts });
-    } catch (error) {
-      refreshPending = true;
-      throw error;
+      prompts = activePrompts(data);
     } finally {
-      const reload = refreshPending;
+      const reload = refreshPending || !prompts;
       refreshPending = false;
-      publish({ saving: false, loading: reload });
+      publish({ saving: false, loading: reload, ...(!reload && { prompts }) });
       if (!listeners.size) onIdle();
       else if (reload) void refresh();
     }
   }
 
-  return { characterAvatar, getSnapshot: () => snapshot, subscribe, refresh, write };
+  return { characterAvatar, getSnapshot: () => snapshot, subscribe, refresh };
 }
 
 export function useEphemeralPrompts(characterAvatar, chatFileName) {
   const key = ephemeralPromptsKey(characterAvatar, chatFileName);
-  const getSnapshot = useCallback(
-    () => stores.get(key)?.getSnapshot() ?? initialSnapshot,
-    [key],
-  );
+  const getSnapshot = () => stores.get(key)?.getSnapshot() ?? initialSnapshot;
   const subscribe = useCallback((listener) => {
     let store = stores.get(key);
     if (!store) {
@@ -121,7 +105,8 @@ export function useEphemeralPrompts(characterAvatar, chatFileName) {
     return store.subscribe(listener);
   }, [key, characterAvatar, chatFileName]);
 
-  return useSyncExternalStore(subscribe, getSnapshot);
+  const state = useSyncExternalStore(subscribe, getSnapshot);
+  return { key, state };
 }
 
 export function refreshEphemeralPrompts(characterAvatar, chatFileName) {
@@ -135,10 +120,4 @@ export function refreshEphemeralPrompts(characterAvatar, chatFileName) {
   for (const store of stores.values()) {
     if (store.characterAvatar === characterAvatar) void store.refresh();
   }
-}
-
-export async function writeEphemeralPrompt(characterAvatar, chatFileName, action) {
-  const store = stores.get(ephemeralPromptsKey(characterAvatar, chatFileName));
-  if (!store) throw new Error('Open a chat to change its prompts.');
-  await store.write(action);
 }

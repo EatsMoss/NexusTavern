@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import * as fs from 'node:fs/promises';
-import path from 'node:path';
 import test from 'node:test';
-import express from 'express';
 import { isolateServer, listen } from './serverFixture.js';
 import { defaultDecisionTree } from '../src/core/decisionTree.js';
-
 
 const chatRoute = '/chat/completions';
 const decisionRoute = '/decision/v1/systemone';
@@ -22,17 +18,13 @@ const injected = {
 };
 
 async function fixture(t) {
-  const { temp, load } = await isolateServer(t);
-  const chatDir = path.join(temp, 'data', 'default-user', 'chats', 'Guide');
-  await fs.mkdir(chatDir, { recursive: true });
+  const { chat, load } = await isolateServer(t);
 
   const config = defaultDecisionTree();
   const [question] = config.root.questions;
   question.then = [{ type: 'inject', ...injected }, { type: 'regenerate' }];
   const calls = [];
-  const app = express();
-  app.use(express.json());
-  app.use((req, res) => {
+  function respond(req, res) {
     calls.push({ path: req.path, body: req.body });
     const count = calls.filter((call) => call.path === req.path).length;
     if (req.method === 'POST' && req.path === chatRoute) {
@@ -46,8 +38,8 @@ async function fixture(t) {
       return res.json({ answers: { [question.id]: { type: 'noul', noul: 1 } } });
     }
     return res.sendStatus(404);
-  });
-  const origin = await listen(app, t);
+  }
+  const origin = await listen(t, { '/': respond });
   const fetch = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', (input, options) => {
     const url = new URL(input instanceof Request ? input.url : input);
@@ -55,13 +47,9 @@ async function fixture(t) {
     return fetch(input, options);
   });
 
-
-  const [{ streamChatGeneration }, { saveDecisionTree }, store] =
-    await Promise.all([
-      load('services/llmStreamer.js'),
-      load('services/decisionTree.js'),
-      load('services/apiHubStore.js'),
-    ]);
+  const [{ streamChatGeneration }, { saveDecisionTree }, store] = await load(
+    'services/llmStreamer.js', 'services/decisionTree.js', 'services/apiHubStore.js',
+  );
   await store.createHubConnection({ type: 'oai_proxy', baseUrl: origin });
   await store.saveDecisionTarget(null, {
     provider: 'typesafe', baseURL: `${origin}/decision`,
@@ -71,19 +59,13 @@ async function fixture(t) {
   return async (name, { enabled, persist = true }) => {
     calls.length = 0;
     await saveDecisionTree({ ...config, enabled });
-    const chatFileName = `${name}.jsonl`;
-    const file = path.join(chatDir, chatFileName);
-    const header = {
-      chat_metadata: { ephemeralPrompts: [existing] },
-      user_name: 'User', character_name: 'Guide',
-    };
-    const baseline = `${[header, user].map((row) => JSON.stringify(row))
-      .join('\n')}\n`;
-    await fs.writeFile(file, baseline);
+    const { key, baseline, read } = await chat(
+      `${name}.jsonl`, { ephemeralPrompts: [existing] }, [user],
+    );
 
     const events = [];
     const done = await streamChatGeneration({
-      characterAvatar: 'Guide.png', chatFileName, modelId, persist,
+      ...key, modelId, persist,
       cardOverride: { name: 'Guide' },
       presetOverride: {
         data: { squash_system_messages: false },
@@ -92,8 +74,7 @@ async function fixture(t) {
       signal: t.signal,
       onEvent: (event) => events.push(event),
     });
-    return { done, events, baseline, calls: [...calls],
-      saved: await fs.readFile(file, 'utf8') };
+    return { done, events, baseline, calls: [...calls], saved: await read() };
   };
 }
 

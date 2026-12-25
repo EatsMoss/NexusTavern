@@ -3,10 +3,9 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
-import express from 'express';
-import { isolateServer, listen } from './serverFixture.js';
+import { isolateServer, mountApi } from './serverFixture.js';
+
 const route = '/api/ephemeral-prompts';
-const characterAvatar = 'Guide.png';
 const first = { name: 'User', is_user: true, mes: 'First message' };
 const last = { name: 'Guide', is_user: false, mes: 'Last message' };
 const historyMarker = { identifier: 'chatHistory', enabled: true, marker: true };
@@ -21,46 +20,22 @@ const preset = {
 };
 
 async function fixture(t) {
-  const { temp, load } = await isolateServer(t);
-  const [{ ephemeralPromptsRouter }, compiler, chats, persistence] =
-    await Promise.all([
-      load('routes/ephemeralPrompts.js'),
-      load('services/promptCompiler.js'),
-      load('services/chatStore.js'),
-      load('services/llmResponsePersistence.js'),
-    ]);
+  const server = await isolateServer(t);
+  const [{ ephemeralPromptsRouter }, compiler, chats, persistence] = await server.load(
+    'routes/ephemeralPrompts.js', 'services/promptCompiler.js',
+    'services/chatStore.js', 'services/llmResponsePersistence.js',
+  );
+  const send = await mountApi(t, { [route]: ephemeralPromptsRouter });
 
-  const app = express();
-  app.use(express.json());
-  app.use(route, ephemeralPromptsRouter);
-  const url = `${await listen(app, t)}${route}`;
-  const chatDir = path.join(temp, 'data', 'default-user', 'chats', 'Guide');
-  await fs.mkdir(chatDir, { recursive: true });
-
-  async function chat(chatFileName, chatMetadata = {}, messages = [first, last]) {
-    const filePath = path.join(chatDir, chatFileName);
-    const header = {
-      chat_metadata: chatMetadata, user_name: 'User', character_name: 'Guide',
-    };
-    await fs.writeFile(filePath, [header, ...messages].map((m) =>
-      JSON.stringify(m),
-    ).join('\n') + '\n');
-
-    const key = { characterAvatar, chatFileName };
-    const read = async () => (await fs.readFile(filePath, 'utf8'))
-      .trimEnd().split('\n').map((line) => JSON.parse(line));
-    const request = async (method, { id, prompt, keyOverride = {} } = {}) => {
+  async function chat(name, metadata = {}) {
+    const { key, read: raw } = await server.chat(name, metadata, [first, last]);
+    const read = async () => (await raw()).trimEnd().split('\n').map(JSON.parse);
+    const request = (method, { id, prompt, keyOverride } = {}, status) => {
       const target = { ...key, ...keyOverride };
-      const isQuery = method === 'GET' || method === 'DELETE';
-      const endpoint = `${url}${id ? `/${encodeURIComponent(id)}` : ''}`;
-      const response = isQuery
-        ? await fetch(`${endpoint}?${new URLSearchParams(target)}`, { method })
-        : await fetch(endpoint, {
-            method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...target, prompt }),
-          });
-      return { status: response.status, body: await response.json() };
+      const endpoint = id ? `${route}/${encodeURIComponent(id)}` : route;
+      return method === 'GET' || method === 'DELETE'
+        ? send(method, `${endpoint}?${new URLSearchParams(target)}`, undefined, status)
+        : send(method, endpoint, { ...target, prompt }, status);
     };
     const compile = (options = {}) => compiler.compileChatPrompt({
       ...key,
@@ -72,7 +47,7 @@ async function fixture(t) {
     return { key, request, read, compile };
   }
 
-  return { chat, chatDir, ...chats, ...persistence };
+  return { chat, chatDir: server.chatDir, ...chats, ...persistence };
 }
 
 function pending(content, options = {}) {
@@ -88,50 +63,38 @@ test('Ephemeral prompt contracts', { timeout: 30_000 }, async (t) => {
 
   await t.test('CRUD preserves order and chat rows and validates input', async () => {
     const { request, read } = await api.chat('crud.jsonl', { note_prompt: 'Note' });
-    assert.deepEqual(await request('GET'), { status: 200, body: { prompts: [] } });
+    assert.deepEqual(await request('GET'), { prompts: [] });
 
     const original = pending('Temporary direction', { role: 'user' });
     const created = await request('POST', { prompt: original });
-    assert.equal(created.status, 200);
-    assert.equal(created.body.prompts.length, 1);
-    const [{ id }] = created.body.prompts;
+    const [{ id }] = created.prompts;
     assert.match(id, /^[a-f\d-]{36}$/);
     const saved = { id, ...original, ttl: 2 };
-    assert.deepEqual(created.body, { prompts: [saved] });
+    assert.deepEqual(created, { prompts: [saved] });
 
     const second = pending('Second direction', { role: 'assistant', ttl: 5 });
     const added = await request('POST', { prompt: second });
-    assert.equal(added.status, 200);
-    const secondSaved = { id: added.body.prompts[1].id, ...second };
+    const secondSaved = { id: added.prompts[1].id, ...second };
     assert.notEqual(secondSaved.id, id);
-    assert.deepEqual(added.body, { prompts: [saved, secondSaved] });
+    assert.deepEqual(added, { prompts: [saved, secondSaved] });
 
     const replacement = pending('Replacement', { depth: -20, ttl: 3 });
     const expected = [{ id, ...replacement }, secondSaved];
-    assert.deepEqual(await request('PUT', { id, prompt: replacement }), {
-      status: 200, body: { prompts: expected },
-    });
-    assert.deepEqual(await request('GET'), { status: 200, body: { prompts: expected } });
+    assert.deepEqual(await request('PUT', { id, prompt: replacement }), { prompts: expected });
+    assert.deepEqual(await request('GET'), { prompts: expected });
 
     for (const invalid of [
       { role: 'tool' }, { depth: 0 }, { depth: -1.5 }, { content: ' ' },
       { ttl: 0 }, { ttl: -1 }, { ttl: 1.5 }, { ttl: '2' }, { ttl: null },
       { ttl: Number.MAX_SAFE_INTEGER + 1 },
     ]) {
-      const response = await request('POST', { prompt: { ...original, ...invalid } });
-      assert.equal(response.status, 400, JSON.stringify(invalid));
+      await request('POST', { prompt: { ...original, ...invalid } }, 400);
     }
-    assert.equal((await request('DELETE', { id: 'invalid' })).status, 400);
-    assert.equal((await request('DELETE', { id: randomUUID() })).status, 404);
-    assert.equal((await request('GET', {
-      keyOverride: { chatFileName: 'missing.jsonl' },
-    })).status, 404);
-    assert.equal((await request('GET', {
-      keyOverride: { chatFileName: '../crud.jsonl' },
-    })).status, 400);
-    assert.deepEqual(await request('DELETE', { id }), {
-      status: 200, body: { prompts: [secondSaved] },
-    });
+    await request('DELETE', { id: 'invalid' }, 400);
+    await request('DELETE', { id: randomUUID() }, 404);
+    await request('GET', { keyOverride: { chatFileName: 'missing.jsonl' } }, 404);
+    await request('GET', { keyOverride: { chatFileName: '../crud.jsonl' } }, 400);
+    assert.deepEqual(await request('DELETE', { id }), { prompts: [secondSaved] });
     const [header, ...messages] = await read();
     assert.deepEqual(header.chat_metadata, {
       note_prompt: 'Note', ephemeralPrompts: [secondSaved],
@@ -142,13 +105,13 @@ test('Ephemeral prompt contracts', { timeout: 30_000 }, async (t) => {
   await t.test('Require complete filenames for existing regular chat files', async () => {
     const name = 'Guide - Branch #2.JSONL';
     const { request } = await api.chat(name);
-    assert.equal((await request('GET')).status, 200);
+    await request('GET');
     for (const chatFileName of ['Guide - Branch #2', 'other\\' + name, `other/${name}`]) {
-      assert.equal((await request('GET', { keyOverride: { chatFileName } })).status, 400);
+      await request('GET', { keyOverride: { chatFileName } }, 400);
     }
     const chatFileName = 'not-a-file.jsonl';
     await fs.mkdir(path.join(api.chatDir, chatFileName));
-    assert.equal((await request('GET', { keyOverride: { chatFileName } })).status, 404);
+    await request('GET', { keyOverride: { chatFileName } }, 404);
   });
 
   await t.test('Compile stored and pending prompts literally at their chat depth', async () => {
@@ -192,7 +155,7 @@ test('Ephemeral prompt contracts', { timeout: 30_000 }, async (t) => {
       ephemeralPrompts: [limit, expired, missingTtl],
     });
     const args = [key.characterAvatar, key.chatFileName];
-    assert.deepEqual((await request('GET')).body, { prompts: [limit] });
+    assert.deepEqual(await request('GET'), { prompts: [limit] });
     const baseline = await read();
     await assert.rejects(api.appendChatMessage(...args, { mes: 'Rejected' }, false, {
       ephemeralPrompts: [pending('Bad TTL', { ttl: 0 })],
@@ -246,7 +209,7 @@ test('Ephemeral prompt contracts', { timeout: 30_000 }, async (t) => {
     assert.equal((await finish('reply', 'Saved reply', additions)).totalMessages, 3);
     const [, , , assistant] = await read();
     assert.equal(assistant.mes, 'Saved reply');
-    const state = async () => (await request('GET')).body.prompts;
+    const state = async () => (await request('GET')).prompts;
     const [created] = await state();
     assert.ok(created.id);
     assert.notEqual(created.id, existing[0].id);

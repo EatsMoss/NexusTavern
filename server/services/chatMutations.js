@@ -50,12 +50,13 @@ function requireChat(filePath) {
   return chat;
 }
 
-function requireMessageIndex(messages, messageIndex) {
-  const index = Number(messageIndex);
-  if (!Number.isInteger(index) || index < 0 || index >= messages.length) {
+function requireMessage(filePath, messageIndex) {
+  const parsed = requireChat(filePath);
+  const idx = Number(messageIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
     throw new Error(`Message index ${messageIndex} out of range`);
   }
-  return index;
+  return { parsed, idx };
 }
 
 export async function getOrSelectMessageSwipe(
@@ -73,9 +74,7 @@ export async function getOrSelectMessageSwipe(
 async function selectMessageSwipe(
   { chatFolder, filePath, fileName }, messageIndex, swipeId, persistSelection,
 ) {
-  const parsed = requireChat(filePath);
-  const idx = requireMessageIndex(parsed.messages, messageIndex);
-
+  const { parsed, idx } = requireMessage(filePath, messageIndex);
   const targetMsg = { ...parsed.messages[idx] };
   const swipes =
     Array.isArray(targetMsg.swipes) && targetMsg.swipes.length > 0
@@ -97,8 +96,7 @@ async function selectMessageSwipe(
 
   if (persistSelection) {
     ensureChatBackup(filePath, chatFolder, false);
-    const messages = parsed.messages.slice();
-    messages[idx] = targetMsg;
+    const messages = parsed.messages.with(idx, targetMsg);
     await writeParsedJsonlChat(filePath, parsed.header, messages);
   }
 
@@ -300,9 +298,7 @@ export async function patchChatMessage(
 async function patchResolvedMessage(
   { chatFolder, filePath, fileName, card, isGroup }, messageIndex, patch, pending,
 ) {
-  const parsed = requireChat(filePath);
-  const idx = requireMessageIndex(parsed.messages, messageIndex);
-
+  const { parsed, idx } = requireMessage(filePath, messageIndex);
   const header = updateEphemeralPromptHeader(parsed.header, pending);
   const backupFile = ensureChatBackup(filePath, chatFolder, false);
   const msg = structuredClone(parsed.messages[idx]);
@@ -545,9 +541,7 @@ async function patchResolvedMessage(
     msg.name = String(patch.name);
   }
 
-  const messages = parsed.messages.slice();
-  messages[idx] = msg;
-  await writeParsedJsonlChat(filePath, header, messages);
+  await writeParsedJsonlChat(filePath, header, parsed.messages.with(idx, msg));
   invalidateChatSummaryFileCache(filePath);
 
   return {
@@ -573,9 +567,7 @@ export async function deleteMessageSwipe(
 async function deleteResolvedSwipe(
   { chatFolder, filePath, fileName }, messageIndex, swipeId,
 ) {
-  const parsed = requireChat(filePath);
-  const idx = requireMessageIndex(parsed.messages, messageIndex);
-
+  const { parsed, idx } = requireMessage(filePath, messageIndex);
   const msg = parsed.messages[idx];
   if (!Array.isArray(msg.swipes) || msg.swipes.length <= 1) {
     throw new Error('Cannot delete the only swipe of a message');
@@ -629,9 +621,7 @@ export async function deleteChatMessage(
 async function deleteResolvedMessage(
   { chatFolder, filePath, fileName }, messageIndex, truncateTail,
 ) {
-  const parsed = requireChat(filePath);
-  const idx = requireMessageIndex(parsed.messages, messageIndex);
-
+  const { parsed, idx } = requireMessage(filePath, messageIndex);
   const backupFile = ensureChatBackup(filePath, chatFolder, true);
   if (truncateTail) {
     parsed.messages.splice(idx);

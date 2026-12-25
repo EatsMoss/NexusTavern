@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { lstatSync } from 'node:fs';
 import {
-  invalidateChatSummaryFileCache,
-  readParsedJsonlChat,
-  resolveChatFilePath,
-  writeParsedJsonlChat,
+  invalidateChatSummaryFileCache, readParsedJsonlChat,
+  resolveChatFilePath, writeParsedJsonlChat,
 } from './chatJsonlCodec.js';
 
 const ROLES = new Set(['system', 'user', 'assistant']);
@@ -58,39 +56,30 @@ export function readEphemeralPrompts(chatMetadata) {
   const stored = chatMetadata?.ephemeralPrompts;
   if (!Array.isArray(stored)) return [];
 
-  const prompts = [];
-  const seen = new Set();
+  const prompts = new Map();
   for (const prompt of stored) {
     if (!isPromptId(prompt?.id) || !isValidTtl(prompt.ttl)) continue;
     const id = prompt.id.toLowerCase();
-    if (seen.has(id)) continue;
+    if (prompts.has(id)) continue;
     try {
-      prompts.push({ id, ...promptFields(prompt) });
-      seen.add(id);
+      prompts.set(id, { id, ...promptFields(prompt) });
     } catch (error) {
       if (!(error instanceof EphemeralPromptError)) throw error;
     }
   }
-  return prompts;
+  return [...prompts.values()];
 }
 
-function headerWithPrompts(header, prompts) {
-  return {
-    ...header,
-    chat_metadata: { ...header?.chat_metadata, ephemeralPrompts: prompts },
-  };
+function headerWithPrompts(header, ephemeralPrompts) {
+  return { ...header, chat_metadata: { ...header?.chat_metadata, ephemeralPrompts } };
 }
 
 export function updateEphemeralPromptHeader(header, pending, { age = false } = {}) {
   const additions = normalizePendingEphemeralPrompts(pending);
-  if (!age && additions.length === 0) return header;
-
   const metadata = header?.chat_metadata;
   const stored = metadata?.ephemeralPrompts;
-  if (additions.length === 0 &&
-      (stored === undefined || (Array.isArray(stored) && stored.length === 0))) {
-    return header;
-  }
+  const empty = stored === undefined || (Array.isArray(stored) && !stored.length);
+  if (!additions.length && (!age || empty)) return header;
 
   const active = readEphemeralPrompts(metadata);
   const retained = age
@@ -159,23 +148,21 @@ export function createChatEphemeralPrompt(chat) {
   return mutatePrompts(chat, (prompts) => [...prompts, { id: randomUUID(), ...fields }]);
 }
 
-function modifyPrompt(chat, id, update) {
+function modifyPrompt(chat, id, replacement) {
   if (!isPromptId(id)) throw new EphemeralPromptError('Invalid prompt ID');
   const key = id.toLowerCase();
   return mutatePrompts(chat, (prompts) => {
     const index = prompts.findIndex((prompt) => prompt.id === key);
     if (index === -1) throw new EphemeralPromptError('Prompt not found', 404);
-    return update(prompts, index);
+    return replacement ? prompts.with(index, { id: key, ...replacement })
+      : prompts.toSpliced(index, 1);
   });
 }
 
 export function replaceChatEphemeralPrompt(chat, id) {
-  const fields = promptFields(chat.prompt);
-  return modifyPrompt(chat, id, (prompts, index) => prompts.map((prompt, i) =>
-    i === index ? { id: prompt.id, ...fields } : prompt,
-  ));
+  return modifyPrompt(chat, id, promptFields(chat.prompt));
 }
 
 export function deleteChatEphemeralPrompt(chat, id) {
-  return modifyPrompt(chat, id, (prompts, index) => prompts.filter((_, i) => i !== index));
+  return modifyPrompt(chat, id);
 }

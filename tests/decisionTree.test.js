@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
-import express from 'express';
-import { isolateServer, listen } from './serverFixture.js';
+import { isolateServer, mountApi } from './serverFixture.js';
 import { defaultDecisionTree } from '../src/core/decisionTree.js';
 import { runDecisionTree } from '../server/services/decisionTree.js';
 import { subscribeConsoleLogs } from '../server/services/consoleLogger.js';
@@ -197,29 +196,15 @@ test('preserve cancellation before and during a decision', async (t) => {
   assert.deepEqual(warnings, []);
 });
 
-async function mountRouter(t) {
-  const { temp, load } = await isolateServer(t);
-  const [{ decisionTreeRouter }, { readDecisionTree }] = await Promise.all([
-    load('routes/decisionTree.js'), load('services/decisionTree.js'),
-  ]);
-  const app = express();
-  app.use(express.json());
-  app.use('/api/decision-tree', decisionTreeRouter);
-  const url = `${await listen(app, t)}/api/decision-tree`;
-  const file = path.join(temp, 'data/default-user/.nexustavern',
-    'decision-tree.json');
-  const put = (config) => fetch(url, {
-    method: 'PUT', body: JSON.stringify(config),
-    headers: { 'Content-Type': 'application/json' },
-  });
-  return { file, readDecisionTree, get: () => fetch(url), put };
-}
-
 test('serve, validate, and replace the global configuration', async (t) => {
-  const { file, readDecisionTree, get, put } = await mountRouter(t);
-  const initial = await get();
-  assert.equal(initial.status, 200);
-  assert.deepEqual(await initial.json(), defaultDecisionTree());
+  const { temp, load } = await isolateServer(t);
+  const [{ decisionTreeRouter }, { readDecisionTree }] = await load(
+    'routes/decisionTree.js', 'services/decisionTree.js',
+  );
+  const route = '/api/decision-tree';
+  const send = await mountApi(t, { [route]: decisionTreeRouter });
+  const file = path.join(temp, 'data/default-user/.nexustavern/decision-tree.json');
+  assert.deepEqual(await send('GET', route), defaultDecisionTree());
   await assert.rejects(fs.access(file), { code: 'ENOENT' });
 
   const updated = enabled(node('Updated', [question('check', {
@@ -229,11 +214,9 @@ test('serve, validate, and replace the global configuration', async (t) => {
   })]));
   const expected = structuredClone(updated);
   expected.root.questions[0].then[0].node.questions[0].then[0].ttl = 2;
-  const saved = await put(updated);
-  assert.equal(saved.status, 200);
-  assert.deepEqual(await saved.json(), expected);
+  assert.deepEqual(await send('PUT', route, updated), expected);
   assert.deepEqual(readDecisionTree(), expected);
-  assert.deepEqual(await (await get()).json(), expected);
+  assert.deepEqual(await send('GET', route), expected);
   const before = await fs.readFile(file, 'utf8');
 
   const invalid = [
@@ -244,9 +227,8 @@ test('serve, validate, and replace the global configuration', async (t) => {
     enabled(node('Invalid child', [question('bad', { then: [branch(null)] })])),
   ];
   for (const config of invalid) {
-    const response = await put(config);
-    assert.equal(response.status, 400);
-    assert.equal(typeof (await response.json()).error, 'string');
+    const response = await send('PUT', route, config, 400);
+    assert.equal(typeof response.error, 'string');
     assert.equal(await fs.readFile(file, 'utf8'), before);
   }
 
@@ -256,13 +238,9 @@ test('serve, validate, and replace the global configuration', async (t) => {
   const readStored = async () => JSON.parse(await fs.readFile(file, 'utf8'));
   const findByState = (configs, state) =>
     configs.find(({ root }) => root.state === state);
-  const writes = replacements.map(async (config) => {
-    const response = await put(config);
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), config);
-  });
+  const writes = replacements.map((config) => send('PUT', route, config));
   const observed = await readStored();
-  await Promise.all(writes);
+  assert.deepEqual(await Promise.all(writes), replacements);
   assert.deepEqual(observed,
     findByState([expected, ...replacements], observed.root.state));
   const stored = await readStored();

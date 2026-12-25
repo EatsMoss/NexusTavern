@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
-import express from 'express';
-import { isolateServer, listen } from './serverFixture.js';
+import { Router } from 'express';
+import { isolateServer, listen, mountApi } from './serverFixture.js';
+
 const questions = {
   red: { type: 'noul', instructions: 'Is the cup red?' },
   material: { type: 'choice', criteria: { wood: 'Wood', glass: 'Glass' } },
@@ -17,15 +18,16 @@ const image = {
 };
 const input = [{ type: 'text', text: 'Private description' }, image];
 const paths = {
-  typesafe: '/typesafe',
-  gemini: '/hub/decisions/gemini',
-  openai: '/hub/decisions/openai',
+  typesafe: '/typesafe', gemini: '/hub/decisions/gemini', openai: '/hub/decisions/openai',
 };
 const connections = '/hub/decisions/connections';
+const models = '/hub/decisions/models';
+const select = '/hub/decisions/select';
+const readJson = async (file) => JSON.parse(await fs.readFile(file, 'utf8'));
 
-async function fixture(t, { failure, legacy, secrets } = {}) {
+async function fixture(t, { failure, legacy, secrets, routes } = {}) {
   const { temp, load } = await isolateServer(t);
-  const user = path.join(temp, 'data', 'default-user');
+  const user = path.join(temp, 'data/default-user');
   const meta = path.join(user, '.nexustavern');
   await fs.mkdir(meta, { recursive: true });
   const storePath = path.join(meta, 'api-hub.json');
@@ -33,234 +35,169 @@ async function fixture(t, { failure, legacy, secrets } = {}) {
   if (legacy) await fs.writeFile(storePath, JSON.stringify(legacy));
   if (secrets) await fs.writeFile(secretsPath, JSON.stringify(secrets));
 
-  const [{ decisionRouter, decisionSettings }, serviceModule, logger, store] =
-    await Promise.all([
-      load('routes/decisions.js'),
-      load('services/decisions.js'),
-      load('services/consoleLogger.js'),
-      load('services/apiHubStore.js'),
-    ]);
-
+  const [api, service, logger, store] = await load(
+    'routes/decisions.js', 'services/decisions.js',
+    'services/consoleLogger.js', 'services/apiHubStore.js',
+  );
   const calls = [];
-  const service = express();
-  service.use(express.json());
-  service.use((req, res) => {
-    calls.push({ method: req.method, path: req.path, headers: req.headers,
-      body: req.body });
-    if (failure) return res.status(failure).send(req.headers.authorization);
+  function upstream({ method, path, headers, body }, res) {
+    calls.push({ method, path, headers, body });
+    if (failure) return res.status(failure).send(headers.authorization);
     res.json({ models: [], data: [], answers: [] });
-  });
-  const baseURL = `${await listen(service, t)}/root`;
+  }
+  const origin = await listen(t, routes ? { '/root': routes } : { '/': upstream });
+  const baseURL = `${origin}/root`;
   const config = { baseURL, apiKey: 'test-token', defaultModel: 'local-test' };
-  const app = express();
-  app.use(express.json());
-  app.use('/typesafe', decisionSettings('typesafe'));
-  app.use('/hub', decisionRouter());
-  const url = await listen(app, t);
-  const send = (route, body, method = 'POST') => fetch(url + route, {
-    method,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    headers: { 'Content-Type': 'application/json' },
+  const send = await mountApi(t, {
+    '/typesafe': api.decisionSettings('typesafe'), '/hub': api.decisionRouter(),
   });
-  const create = async (provider, name, overrides = {}) => {
-    const response = await send(connections, {
-      provider, name, ...config, ...overrides,
-    });
-    assert.equal(response.status, 200);
-    const state = await response.json();
+  const submit = (body, status) => send('POST', '/hub/decide', { input, questions, ...body }, status);
+  async function create(provider, name, overrides) {
+    const state = await send('POST', connections, { provider, name, ...config, ...overrides });
     const connection = state.decisionConnections.find((item) => item.name === name);
     assert.ok(connection);
     return { id: connection.id, state };
-  };
-  return { calls, config, send, create, store, storePath, secretsPath,
-    decide: serviceModule.decide, subscribe: logger.subscribeConsoleLogs };
+  }
+  return { calls, config, send, create, submit, store, storePath, secretsPath,
+    decide: service.decide, subscribe: logger.subscribeConsoleLogs };
 }
 
 for (const [provider, route] of Object.entries(paths)) {
   test(`${provider}: legacy settings retain their status format`, async (t) => {
     const { calls, config, send } = await fixture(t);
     const { baseURL, apiKey, defaultModel } = config;
-    assert.equal((await send(`${route}/models`, { baseURL, apiKey })).status, 200);
+    await send('POST', `${route}/models`, { baseURL, apiKey });
     assert.equal(calls[0].method, 'GET');
-    assert.equal(calls[0].path, provider === 'gemini'
-      ? '/root/v1beta/models' : '/root/v1/models');
+    assert.equal(calls[0].path, provider === 'gemini' ? '/root/v1beta/models' : '/root/v1/models');
     const status = { baseURL, defaultModel, hasKey: true };
-    const saved = await send(`${route}/config`, config, 'PUT');
-    assert.deepEqual(await saved.json(), status);
-    const current = await send(`${route}/status`, undefined, 'GET');
-    assert.deepEqual(await current.json(), status);
-    const deleted = await send(`${route}/config`, undefined, 'DELETE');
-    assert.deepEqual(await deleted.json(), {
+    assert.deepEqual(await send('PUT', `${route}/config`, config), status);
+    assert.deepEqual(await send('GET', `${route}/status`), status);
+    assert.deepEqual(await send('DELETE', `${route}/config`), {
       baseURL: '', defaultModel: '', hasKey: false,
     });
   });
 
   test(`${provider}: use only the saved target for outbound requests`, async (t) => {
-    const { calls, create, send } = await fixture(t);
-    const { id } = await create(provider, provider, {
-      apiKey: `secret-${provider}`, defaultModel: provider,
-    });
-    const response = await send('/hub/decide', {
-      connectionId: id, provider, input, questions, model: 'override',
-      apiKey: 'override', baseURL: 'http://invalid.invalid',
-    });
-    assert.equal(response.status, 200);
+    const { calls, create, submit } = await fixture(t);
+    const apiKey = `secret-${provider}`;
+    const { id } = await create(provider, provider, { apiKey, defaultModel: provider });
+    await submit({ connectionId: id, provider, model: 'override',
+      apiKey: 'override', baseURL: 'http://invalid.invalid' });
     assert.equal(calls.length, 1);
-    const [{ method, path: target, headers, body }] = calls;
+    const [{ method, path, headers, body }] = calls;
     assert.equal(method, 'POST');
     assert.equal(body.model, provider);
-    if (provider === 'gemini') {
-      assert.equal(headers['x-goog-api-key'], 'secret-gemini');
-      assert.equal(headers.authorization, undefined);
-      assert.equal(target, '/root/v1beta/decisions');
+    const gemini = provider === 'gemini';
+    assert.equal(headers['x-goog-api-key'], gemini ? apiKey : undefined);
+    assert.equal(headers.authorization, gemini ? undefined : `Bearer ${apiKey}`);
+    if (provider !== 'openai') assert.deepEqual(body.questions, questions);
+    if (gemini) {
+      assert.equal(path, '/root/v1beta/decisions');
       assert.deepEqual(body.input, [input[0], {
         type: 'image', mime_type: image.mimeType, data: image.data,
       }]);
-      assert.deepEqual(body.questions, questions);
+    } else if (provider === 'typesafe') {
+      assert.equal(path, '/root/v1/systemone');
+      assert.equal(headers['typesafe-danger-zone-images'], 'true');
+      assert.equal(body.state[0], input[0].text);
+      assert.equal(body.assets[body.state[1]].data_base64, image.data);
     } else {
-      assert.equal(headers.authorization, `Bearer secret-${provider}`);
-      assert.equal(headers['x-goog-api-key'], undefined);
-      if (provider === 'typesafe') {
-        assert.equal(target, '/root/v1/systemone');
-        assert.equal(headers['typesafe-danger-zone-images'], 'true');
-        assert.equal(body.state[0], input[0].text);
-        assert.equal(body.assets[body.state[1]].data_base64, image.data);
-        assert.deepEqual(body.questions, questions);
-      } else {
-        assert.equal(target, '/root/v1/decisions');
-        assert.equal(body.input[0].content[1].image_url,
-          `data:image/png;base64,${image.data}`);
-        assert.equal(body.questions[0].type, 'predicate');
-        assert.equal(body.questions[1].choices[0].value, 'wood');
-        assert.equal(body.questions[2].levels[1].description, 'Used');
-      }
+      assert.equal(path, '/root/v1/decisions');
+      assert.equal(body.input[0].content[1].image_url, `data:image/png;base64,${image.data}`);
+      assert.equal(body.questions[0].type, 'predicate');
+      assert.equal(body.questions[1].choices[0].value, 'wood');
+      assert.equal(body.questions[2].levels[1].description, 'Used');
     }
   });
 }
 
 test('isolate duplicate connections, selection, credentials, and chat state', async (t) => {
-  const { calls, config, create, send, store, secretsPath } = await fixture(t);
+  const { calls, config, create, send, submit, store, secretsPath } = await fixture(t);
   const chat = await store.createHubConnection({
     type: 'custom_endpoint', name: 'Chat', baseUrl: config.baseURL,
     apiKey: 'chat-secret', autoFetch: false,
   });
   const before = store.readApiHubStore();
-  const first = await create('typesafe', 'First', {
-    apiKey: 'first-secret', defaultModel: 'first-model',
-  });
-  const second = await create('typesafe', 'Second', {
-    apiKey: 'second-secret', defaultModel: 'second-model',
-  });
+  const credentials = (name) => ({ apiKey: `${name}-secret`, defaultModel: `${name}-model` });
+  const first = await create('typesafe', 'First', credentials('first'));
+  const second = await create('typesafe', 'Second', credentials('second'));
   assert.notEqual(first.id, second.id);
   assert.equal(first.state.activeDecisionConnectionId, first.id);
   assert.equal(second.state.activeDecisionConnectionId, first.id);
   assert.equal(second.state.decisionConnections.length, 2);
-  assert.ok(!JSON.stringify(second.state).includes('secret'));
-  const selected = await send('/hub/decisions/select', {
-    connectionId: second.id,
-  });
-  assert.equal(selected.status, 200);
-  assert.equal((await selected.json()).activeDecisionConnectionId, second.id);
-  const current = await send(`${connections}/${second.id}`, undefined, 'GET');
-  assert.equal(current.status, 200);
-  const status = await current.json();
+  assert.doesNotMatch(JSON.stringify(second.state), /secret/);
+  const selected = await send('POST', select, { connectionId: second.id });
+  assert.equal(selected.activeDecisionConnectionId, second.id);
+  const status = await send('GET', `${connections}/${second.id}`);
   assert.equal(status.hasKey, true);
-  assert.ok(!JSON.stringify(status).includes('second-secret'));
-  const submit = (body = {}) => send('/hub/decide', {
-    input, questions, ...body,
+  assert.doesNotMatch(JSON.stringify(status), /second-secret/);
+
+  async function checkTarget(name, connectionId) {
+    await submit({ connectionId });
+    const { headers, body } = calls.at(-1);
+    assert.equal(headers.authorization, `Bearer ${name}-secret`);
+    assert.equal(body.model, `${name}-model`);
+  }
+  await checkTarget('second');
+  await checkTarget('first', first.id);
+  for (const apiKey of [undefined, 'discovery-secret']) {
+    await send('POST', models, {
+      connectionId: first.id, provider: 'typesafe', baseURL: config.baseURL, apiKey,
+    });
+    assert.equal(calls.at(-1).headers.authorization, `Bearer ${apiKey ?? 'first-secret'}`);
+  }
+  await checkTarget('first', first.id);
+
+  const updated = await send('PUT', `${connections}/${first.id}`, {
+    provider: 'typesafe', name: 'Renamed', ...config, ...credentials('replacement'),
   });
-  assert.equal((await submit()).status, 200);
-  assert.equal(calls.at(-1).headers.authorization, 'Bearer second-secret');
-  assert.equal(calls.at(-1).body.model, 'second-model');
-  assert.equal((await submit({ connectionId: first.id })).status, 200);
-  assert.equal(calls.at(-1).headers.authorization, 'Bearer first-secret');
-  assert.equal(calls.at(-1).body.model, 'first-model');
-  const discovery = await send('/hub/decisions/models', {
-    connectionId: first.id, provider: 'typesafe', baseURL: config.baseURL,
-  });
-  assert.equal(discovery.status, 200);
-  assert.equal(calls.at(-1).headers.authorization, 'Bearer first-secret');
-  const override = await send('/hub/decisions/models', {
-    connectionId: first.id, provider: 'typesafe', baseURL: config.baseURL,
-    apiKey: 'discovery-secret',
-  });
-  assert.equal(override.status, 200);
-  assert.equal(calls.at(-1).headers.authorization, 'Bearer discovery-secret');
-  assert.equal((await submit({ connectionId: first.id })).status, 200);
-  assert.equal(calls.at(-1).headers.authorization, 'Bearer first-secret');
-  const updated = await send(`${connections}/${first.id}`, {
-    provider: 'typesafe', name: 'Renamed', ...config,
-    apiKey: 'replacement-secret', defaultModel: 'replacement-model',
-  }, 'PUT');
-  assert.equal(updated.status, 200);
-  const updatedState = await updated.json();
-  assert.equal(updatedState.activeDecisionConnectionId, second.id);
-  assert.equal(updatedState.decisionConnections.find((item) => item.id === first.id).name,
-    'Renamed');
-  const rawSecrets = JSON.parse(await fs.readFile(secretsPath, 'utf8'));
-  assert.ok(!Object.values(rawSecrets).includes('first-secret'));
-  assert.ok(Object.values(rawSecrets).includes('second-secret'));
-  assert.equal((await submit({ connectionId: first.id })).status, 200);
-  assert.equal(calls.at(-1).headers.authorization, 'Bearer replacement-secret');
-  const removed = await send(`${connections}/${second.id}`, undefined, 'DELETE');
-  assert.equal(removed.status, 200);
-  const remaining = await removed.json();
+  assert.equal(updated.activeDecisionConnectionId, second.id);
+  assert.equal(updated.decisionConnections.find(({ id }) => id === first.id).name, 'Renamed');
+  const rawSecrets = Object.values(await readJson(secretsPath));
+  assert.ok(!rawSecrets.includes('first-secret'));
+  assert.ok(rawSecrets.includes('second-secret'));
+  await checkTarget('replacement', first.id);
+  const remaining = await send('DELETE', `${connections}/${second.id}`);
   assert.equal(remaining.activeDecisionConnectionId, '');
-  assert.deepEqual(remaining.decisionConnections.map((item) => item.id), [first.id]);
-  const afterSecrets = JSON.parse(await fs.readFile(secretsPath, 'utf8'));
-  assert.ok(!Object.values(afterSecrets).includes('second-secret'));
-  assert.ok(Object.values(afterSecrets).includes('replacement-secret'));
-  assert.ok(Object.values(afterSecrets).includes('chat-secret'));
+  assert.deepEqual(remaining.decisionConnections.map(({ id }) => id), [first.id]);
+  const afterSecrets = Object.values(await readJson(secretsPath));
+  assert.ok(!afterSecrets.includes('second-secret'));
+  assert.ok(afterSecrets.includes('replacement-secret'));
+  assert.ok(afterSecrets.includes('chat-secret'));
+
   const after = store.readApiHubStore();
   assert.equal(after.activeConnectionId, before.activeConnectionId);
   assert.equal(after.activeModelId, before.activeModelId);
   assert.deepEqual(after.connections, before.connections);
   assert.ok(after.connections.some((item) => item.id === chat.createdId));
   await store.updateHubConnection(chat.createdId, { name: 'Renamed Chat' });
-  const afterChatEdit = store.readApiHubStore();
-  assert.deepEqual(afterChatEdit.decisionConnections, after.decisionConnections);
-  assert.equal(afterChatEdit.activeDecisionConnectionId,
-    after.activeDecisionConnectionId);
+  const edited = store.readApiHubStore();
+  assert.deepEqual(edited.decisionConnections, after.decisionConnections);
+  assert.equal(edited.activeDecisionConnectionId, after.activeDecisionConnectionId);
 });
 
 test('reject ambiguous legacy access, unknown IDs, and provider mismatches', async (t) => {
-  const { calls, config, create, send } = await fixture(t);
-  const first = await create('typesafe', 'First');
+  const { calls, config, create, send, submit } = await fixture(t);
+  const { id } = await create('typesafe', 'First');
   await create('typesafe', 'Second', { apiKey: 'second-secret' });
-  for (const [route, body, method] of [
-    ['/typesafe/status', undefined, 'GET'],
-    ['/typesafe/config', config, 'PUT'],
-    ['/typesafe/config', undefined, 'DELETE'],
-    ['/typesafe/models', config, 'POST'],
-    ['/hub/decide', { provider: 'typesafe', input, questions }, 'POST'],
-  ]) {
-    assert.equal((await send(route, body, method)).status, 409, route);
-  }
-  for (const [route, body, method] of [
-    [`${connections}/missing`, undefined, 'GET'],
-    [`${connections}/missing`, config, 'PUT'],
-    [`${connections}/missing`, undefined, 'DELETE'],
-    ['/hub/decisions/select', { connectionId: 'missing' }, 'POST'],
-    ['/hub/decisions/models', {
-      connectionId: 'missing', provider: 'typesafe', ...config,
-    }, 'POST'],
-    ['/hub/decide', { connectionId: 'missing', input, questions }, 'POST'],
-  ]) {
-    assert.equal((await send(route, body, method)).status, 404, route);
-  }
-  for (const [route, body, method] of [
-    [`${connections}/${first.id}`, {
-      ...config, provider: 'openai', name: 'First',
-    }, 'PUT'],
-    ['/hub/decisions/models', {
-      ...config, connectionId: first.id, provider: 'openai',
-    }, 'POST'],
-    ['/hub/decide', {
-      connectionId: first.id, provider: 'openai', input, questions,
-    }, 'POST'],
-  ]) {
-    assert.equal((await send(route, body, method)).status, 400, route);
-  }
+  const missing = { connectionId: 'missing' };
+  const mismatch = { connectionId: id, provider: 'openai' };
+  for (const [status, method, route, body] of [
+    [409, 'GET', '/typesafe/status'],
+    [409, 'PUT', '/typesafe/config', config],
+    [409, 'DELETE', '/typesafe/config'],
+    [409, 'POST', '/typesafe/models', config],
+    [404, 'GET', `${connections}/missing`],
+    [404, 'PUT', `${connections}/missing`, config],
+    [404, 'DELETE', `${connections}/missing`],
+    [404, 'POST', select, missing],
+    [404, 'POST', models, { ...missing, provider: 'typesafe', ...config }],
+    [400, 'PUT', `${connections}/${id}`, { ...config, provider: 'openai', name: 'First' }],
+    [400, 'POST', models, { ...config, ...mismatch }],
+  ]) await send(method, route, body, status);
+  await submit({ provider: 'typesafe' }, 409);
+  await submit(missing, 404);
+  await submit(mismatch, 400);
   assert.deepEqual(calls, []);
 });
 
@@ -277,43 +214,36 @@ test('migrate legacy targets and retain their credentials and chat state', async
     } },
   };
   const { send, store, storePath } = await fixture(t, {
-    legacy,
-    secrets: { api_key_typesafe_old: 'old-secret',
-      api_key_decision_openai_old: 'openai-secret' },
+    legacy, secrets: { api_key_typesafe_old: 'old-secret', api_key_decision_openai_old: 'openai-secret' },
   });
   const migrated = store.readApiHubStore();
-  assert.equal(migrated.activeConnectionId, 'chat');
-  assert.equal(migrated.activeModelId, 'chat-model');
   assert.equal(migrated.decisionConnections.length, 2);
   assert.equal(migrated.activeDecisionConnectionId, '');
   const target = migrated.decisionConnections.find((item) => item.provider === 'typesafe');
   assert.deepEqual(store.readDecisionTarget(target.id), {
     id: target.id, provider: 'typesafe', name: target.name,
-    baseURL: 'https://decision.example/', apiKey: 'old-secret',
-    defaultModel: 'old-model',
+    baseURL: 'https://decision.example/', apiKey: 'old-secret', defaultModel: 'old-model',
   });
-  assert.equal(store.readApiHubStore().decisionConnections[0].id,
-    migrated.decisionConnections[0].id);
-  const selected = await send('/hub/decisions/select', { connectionId: target.id });
-  assert.equal(selected.status, 200);
-  const persisted = JSON.parse(await fs.readFile(storePath, 'utf8'));
-  assert.equal(persisted.activeConnectionId, 'chat');
-  assert.equal(persisted.activeModelId, 'chat-model');
+  assert.equal(store.readApiHubStore().decisionConnections[0].id, migrated.decisionConnections[0].id);
+  await send('POST', select, { connectionId: target.id });
+  const persisted = await readJson(storePath);
+  for (const state of [migrated, persisted]) {
+    assert.equal(state.activeConnectionId, 'chat');
+    assert.equal(state.activeModelId, 'chat-model');
+  }
   assert.equal(persisted.activeDecisionConnectionId, target.id);
   assert.equal(persisted.typeSafe, undefined);
   assert.equal(persisted.decisionTargets, undefined);
-  assert.ok(!JSON.stringify(persisted).includes('old-secret'));
+  assert.doesNotMatch(JSON.stringify(persisted), /old-secret/);
 });
 
 test('cancel the saved upstream request on abort', { timeout: 5000 }, async (t) => {
-  const { create, decide } = await fixture(t);
-  const service = express();
   const started = Promise.withResolvers();
-  service.post('/v1/systemone', (_req, res) => {
+  const routes = Router().post('/v1/systemone', (_req, res) => {
     started.resolve({ closed: once(res, 'close') });
   });
-  const baseURL = await listen(service, t);
-  const { id } = await create('typesafe', 'Abort', { baseURL });
+  const { create, decide } = await fixture(t, { routes });
+  const { id } = await create('typesafe', 'Abort');
   const controller = new AbortController();
   const result = decide({ connectionId: id, input, questions }, controller.signal);
   const { closed } = await started.promise;
@@ -323,48 +253,39 @@ test('cancel the saved upstream request on abort', { timeout: 5000 }, async (t) 
 });
 
 test('list arbitrary model IDs and follow provider pagination', async (t) => {
-  const { send } = await fixture(t);
-  const service = express();
   const queries = [];
   const token = 'next+page&key=value';
-  service.get('/v1beta/models', (req, res) => {
+  const routes = Router();
+  routes.get('/v1beta/models', (req, res) => {
     queries.push({ ...req.query });
     res.json(queries.length === 1
       ? { models: [{ name: 'models/alpha' }], nextPageToken: token }
       : { models: [{ name: 'models/beta' }] });
   });
-  service.get('/v1/models', (_req, res) => res.json({ data: [{ id: 'local' }] }));
-  const baseURL = await listen(service, t);
-  for (const [provider, models] of [
-    ['gemini', ['alpha', 'beta']], ['openai', ['local']],
-  ]) {
-    const result = await send('/hub/decisions/models', {
-      provider, baseURL, apiKey: 'test',
-    });
-    assert.deepEqual(await result.json(), { models });
+  routes.get('/v1/models', (_req, res) => res.json({ data: [{ id: 'local' }] }));
+  const { send, config: { baseURL } } = await fixture(t, { routes });
+  for (const [provider, expected] of [['gemini', ['alpha', 'beta']], ['openai', ['local']]]) {
+    const result = await send('POST', models, { provider, baseURL, apiKey: 'test' });
+    assert.deepEqual(result, { models: expected });
   }
   assert.deepEqual(queries, [{}, { pageToken: token }]);
 });
 
 test('forward questions and criteria without provider count caps', async (t) => {
-  const { calls, create, send } = await fixture(t);
+  const { calls, create, submit } = await fixture(t);
   const criteria = Array.from({ length: 11 }, (_, i) => String(i));
   const batch = {
     score: { type: 'score', criteria },
-    ...Object.fromEntries(Array.from({ length: 400 }, (_, i) =>
-      [`item${i}`, questions.red])),
+    ...Object.fromEntries(Array.from({ length: 400 }, (_, i) => [`item${i}`, questions.red])),
   };
   const { id } = await create('openai', 'Local');
-  const result = await send('/hub/decide', {
-    connectionId: id, input: 'test', questions: batch,
-  });
-  assert.equal(result.status, 200);
+  await submit({ connectionId: id, input: 'test', questions: batch });
   assert.equal(calls[0].body.questions.length, Object.keys(batch).length);
   assert.equal(calls[0].body.questions[0].levels.length, criteria.length);
 });
 
 test('preserve media order and reject unsupported blocks before I/O', async (t) => {
-  const { calls, create, send } = await fixture(t);
+  const { calls, create, submit } = await fixture(t);
   const json = { type: 'json', value: { color: 'red' } };
   const media = [
     { type: 'audio', mimeType: 'audio/wav', data: 'UklGRgAAAABXQVZF' },
@@ -374,39 +295,32 @@ test('preserve media order and reject unsupported blocks before I/O', async (t) 
   for (const provider of Object.keys(paths)) {
     const { id } = await create(provider, provider);
     const gemini = provider === 'gemini';
-    const submit = (blocks) => send('/hub/decide', {
-      connectionId: id, questions, input: [input[0], ...blocks],
-    });
-    assert.equal((await submit(gemini ? [json] : media)).status, 400);
-    assert.equal((await submit(gemini ? media : [json])).status, 200);
+    const blocks = (items) => ({ connectionId: id, input: [input[0], ...items] });
+    await submit(blocks(gemini ? [json] : media), 400);
+    await submit(blocks(gemini ? media : [json]));
   }
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[0].body.state, [input[0].text, json.value]);
   assert.equal(calls[0].headers['typesafe-danger-zone-images'], undefined);
-  assert.deepEqual(calls[1].body.input.slice(1), media.map((block) => ({
-    type: block.type, mime_type: block.mimeType, data: block.data,
+  assert.deepEqual(calls[1].body.input.slice(1), media.map(({ type, mimeType, data }) => ({
+    type, mime_type: mimeType, data,
   })));
-  assert.deepEqual(calls[2].body.input[0].content[1], {
-    type: 'input_json', data: json.value,
-  });
+  assert.deepEqual(calls[2].body.input[0].content[1], { type: 'input_json', data: json.value });
 });
 
 test('reject invalid settings and requests before network access', async (t) => {
-  const { calls, config, create, send } = await fixture(t);
-  assert.equal((await send('/hub/decide', { input, questions })).status, 400);
+  const { calls, config, create, send, submit } = await fixture(t);
+  await submit({}, 400);
   for (const patch of [
     { baseURL: '' }, { baseURL: 'file:///tmp' }, { apiKey: '' },
     { defaultModel: ' ' }, { baseURL: `${config.baseURL}?key=x` },
   ]) {
-    const res = await send(connections, {
-      provider: 'typesafe', name: 'Invalid', ...config, ...patch,
-    });
-    assert.equal(res.status, 400);
+    await send('POST', connections, { provider: 'typesafe', name: 'Invalid', ...config, ...patch }, 400);
   }
   const { id } = await create('typesafe', 'Valid');
-  assert.equal((await send('/hub/decisions/models', {
+  await send('POST', models, {
     connectionId: id, provider: 'typesafe', baseURL: `${config.baseURL}/other`,
-  })).status, 400);
+  }, 400);
   for (const patch of [
     { questions: {} }, { questions: { cup: { type: 'box' } } },
     { provider: 'constructor' }, { input: [] },
@@ -414,28 +328,19 @@ test('reject invalid settings and requests before network access', async (t) => 
     { input: [{ ...image, mimeType: 'image/jpeg' }] },
     { input: [{ ...image, data: 'bm90IGFuIGltYWdl', name: 'photo.png' }] },
     { input: [{ type: 'document', mimeType: 'application/pdf', data: 'JVBERi0=' }] },
-  ]) {
-    const response = await send('/hub/decide', {
-      connectionId: id, input, questions, ...patch,
-    });
-    assert.equal(response.status, 400);
-  }
+  ]) await submit({ connectionId: id, ...patch }, 400);
   assert.deepEqual(calls, []);
 });
 
 test('log failures once without credentials or private input', async (t) => {
-  const { calls, config, create, send, subscribe } = await fixture(t, {
-    failure: 401,
-  });
+  const { calls, config, create, send, submit, subscribe } = await fixture(t, { failure: 401 });
   const entries = [];
   t.after(subscribe(({ entry }) => {
     if (entry?.scope === 'TypeSafe') entries.push(entry);
   }));
   const { id } = await create('typesafe', 'Logging');
-  await send('/hub/decisions/models', {
-    connectionId: id, provider: 'typesafe', baseURL: config.baseURL,
-  });
-  await send('/hub/decide', { connectionId: id, input, questions });
+  await send('POST', models, { connectionId: id, provider: 'typesafe', baseURL: config.baseURL }, 502);
+  await submit({ connectionId: id }, 502);
   assert.equal(calls.length, 2);
   assert.equal(entries.length, 2);
   assert.match(entries[0].title, /model discovery/i);

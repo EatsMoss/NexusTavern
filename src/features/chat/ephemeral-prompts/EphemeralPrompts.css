@@ -6,15 +6,7 @@
   min-width: 0;
 }
 
-.bb-ephemeral-prompts__panel p {
-  margin: 0;
-}
-
-.bb-ephemeral-prompts__fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
+.bb-ephemeral-prompts__panel p { margin: 0; }
 
 .bb-ephemeral-prompts__list {
   margin: 0;
@@ -43,7 +35,6 @@
 }
 
 .bb-ephemeral-prompts__content {
-  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -69,13 +60,8 @@
   cursor: pointer;
 }
 
-.bb-ephemeral-prompts__summary::-webkit-details-marker {
-  display: none;
-}
-
-.bb-ephemeral-prompts__tab[open] .bb-ephemeral-prompts__summary svg {
-  transform: rotate(90deg);
-}
+.bb-ephemeral-prompts__summary::-webkit-details-marker { display: none; }
+.bb-ephemeral-prompts__tab[open] .bb-ephemeral-prompts__summary svg { transform: rotate(90deg); }
 
 .bb-ephemeral-prompts__panel {
   max-height: min(22rem, 40dvh);
@@ -89,7 +75,5 @@
 }
 
 @media (pointer: coarse) {
-  .bb-ephemeral-prompts__summary {
-    min-height: 32px;
-  }
+  .bb-ephemeral-prompts__summary { min-height: 32px; }
 }

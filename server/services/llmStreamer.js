@@ -4,7 +4,7 @@ import {
   verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
 import { compileChatPrompt } from './promptCompiler.js';
-import { readDecisionTree, runDecisionTree } from './decisionTree.js';
+import { readDecisionTree, runDecisionTree, warnDecision } from './decisionTree.js';
 import { decide } from './decisions.js';
 
 import {
@@ -50,9 +50,6 @@ import {
 
 export { createInlineThinkSplitter };
 
-function warnDecision(title) {
-  recordConsoleLog({ category: 'error', level: 'warn', scope: 'Decision Tree', title });
-}
 
 async function executeSingleTargetAttempt({
   target,
@@ -931,76 +928,58 @@ export async function streamChatGeneration({
     compiled, normalizedMode,
   });
   let cleanedResponse = clean(attemptResult, activeCompiled);
-  let ephemeralPrompts;
+  let decision;
   if (persist && characterAvatar && chatFileName && isComplete(attemptResult) &&
-    cleanedResponse.finalCleanText.trim()) {
+      cleanedResponse.finalCleanText.trim()) {
     const lastMessage = baseContinueText + cleanedResponse.finalCleanText;
-    let decision;
     try {
       decision = await runDecisionTree({
-        config: readDecisionTree(),
+        config: readDecisionTree(), signal, decide,
         context: { ...activeCompiled.macroCtx, lastMessage, lastCharMessage: lastMessage },
-        signal,
-        decide,
       });
     } catch (error) {
       if (!signal?.aborted && error?.name !== 'AbortError') {
         warnDecision('Decision tree failed. Keep the original response.');
       }
     }
+  }
 
-    ephemeralPrompts = decision?.prompts;
-
-    if (decision?.regenerate && !signal?.aborted) {
-      onEvent({ type: 'decision_reset' });
-      let replaced = false;
-      try {
-        signal?.throwIfAborted();
-        const retryCompiled = compile(activeTarget, ephemeralPrompts);
-        const retryResult = await attempt(activeTarget, retryCompiled);
-        if (isComplete(retryResult)) {
-          const retryCleaned = clean(retryResult, retryCompiled);
-          if (retryCleaned.finalCleanText.trim()) {
-            attemptResult = retryResult;
-            activeCompiled = retryCompiled;
-            cleanedResponse = retryCleaned;
-            replaced = true;
-          }
-        }
-      } catch {
-        // The original candidate stays valid if the replacement request fails.
+  if (decision?.regenerate && !signal?.aborted) {
+    onEvent({ type: 'decision_reset' });
+    const original = attemptResult;
+    try {
+      signal?.throwIfAborted();
+      const compiled = compile(activeTarget, decision.prompts);
+      const retry = await attempt(activeTarget, compiled);
+      const cleaned = isComplete(retry) && clean(retry, compiled);
+      if (cleaned && cleaned.finalCleanText.trim()) {
+        attemptResult = retry;
+        activeCompiled = compiled;
+        cleanedResponse = cleaned;
       }
-
-      if (!replaced) {
-        if (!signal?.aborted) {
-          warnDecision('Regeneration did not complete. Keep the original response.');
-        }
-        onEvent({ type: 'decision_reset' });
-        if (activeCompiled.samplers.stream !== false) {
-          onEvent({
-            type: 'delta',
-            textDelta: cleanedResponse.finalCleanText,
-            ...(activeCompiled.samplers.show_thoughts !== false && {
-              reasoningDelta: cleanedResponse.finalCleanReasoning,
-            }),
-          });
-        }
+    } catch {
+      // Restore the original candidate on a failed or interrupted retry.
+    }
+    if (attemptResult === original) {
+      if (!signal?.aborted) {
+        warnDecision('Regeneration did not complete. Keep the original response.');
+      }
+      onEvent({ type: 'decision_reset' });
+      const { stream, show_thoughts } = activeCompiled.samplers;
+      if (stream !== false) {
+        onEvent({
+          type: 'delta', textDelta: cleanedResponse.finalCleanText,
+          ...(show_thoughts !== false && { reasoningDelta: cleanedResponse.finalCleanReasoning }),
+        });
       }
     }
   }
 
-  if (signal?.aborted) {
-    ephemeralPrompts = undefined;
-    if (!attemptResult.stoppedByUser) {
-      attemptResult = {
-        ...attemptResult,
-        stoppedByUser: true,
-        streaming: resolveStreamingLogState({
-          ...attemptResult.streaming,
-          status: 'stopped',
-        }),
-      };
-    }
+  if (signal?.aborted && !attemptResult.stoppedByUser) {
+    attemptResult = {
+      ...attemptResult, stoppedByUser: true,
+      streaming: resolveStreamingLogState({ ...attemptResult.streaming, status: 'stopped' }),
+    };
   }
 
   const donePayload = await finalizeAndPersistStreamResponse({
@@ -1016,7 +995,7 @@ export async function streamChatGeneration({
     persist,
     activeTarget,
     fallbackInfo,
-    ephemeralPrompts,
+    ephemeralPrompts: signal?.aborted ? undefined : decision?.prompts,
     cleanedResponse,
   });
 
