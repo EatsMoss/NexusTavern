@@ -14,9 +14,7 @@ import {
   subscribeCustomizationRuntime,
   getCustomizationRuntimeSnapshot,
 } from '@core/customization/customizationRuntimeStore.js';
-import {
-  EphemeralPromptsTab,
-} from './ephemeral-prompts/EphemeralPromptsTab.jsx';
+
 import {
   Icon,
   Button,
@@ -59,8 +57,7 @@ export const ChatComposer = memo(
       isGenerating = false,
       switchingCharacter = false,
       loadingChat = false,
-      characterAvatar = '',
-      chatFileName = '',
+
       characterName = 'Character',
       isMobile = false,
       enterModeOverride: controlledEnterModeOverride,
@@ -526,12 +523,7 @@ export const ChatComposer = memo(
           </div>
         )}
         <AttachmentTray items={pendingAttachments} onRemove={handleRemoveAttachment} />
-        {!loadingChat && characterAvatar && chatFileName && (
-          <EphemeralPromptsTab
-            characterAvatar={characterAvatar}
-            chatFileName={chatFileName}
-          />
-        )}
+
         <div className="bb-chat-viewport__composer-row">
           <Button
             type="button"

@@ -3,19 +3,17 @@ import {
   Button,
   Dropdown,
   Input,
-  PanelScreenHeader,
+
   ProgressIndicator,
-  SettingsGroup,
+
   Textarea,
 } from '@ui/index.js';
 import { EphemeralPromptList } from './EphemeralPromptList.jsx';
 import {
-  ephemeralPromptsKey,
   refreshEphemeralPrompts,
-  useEphemeralPrompts,
   writeEphemeralPrompt,
 } from './ephemeralPromptsStore.js';
-import './EphemeralPrompts.css';
+
 
 const roles = [
   { value: 'system', label: 'System' },
@@ -24,17 +22,14 @@ const roles = [
 ];
 const newDraft = { id: null, role: 'system', depth: '-1', ttl: '2', content: '' };
 
-function EphemeralPromptsEditor({ characterAvatar, chatFileName }) {
-  const { prompts, loading, saving, error } = useEphemeralPrompts(
-    characterAvatar,
-    chatFileName,
-  );
-  const [draft, setDraft] = useState(newDraft);
+export function EphemeralPromptsPanel({ characterAvatar, chatFileName, state }) {
+  const { prompts, loading, saving, error } = state;
+  const [draft, setDraft] = useState(null);
   const [actionError, setActionError] = useState('');
   const fieldId = useId();
-  const editMode = draft.id !== null;
+  const editMode = draft?.id != null;
   const current = editMode ? prompts.find((prompt) => prompt.id === draft.id) : null;
-  const ttlValue = draft.ttl ?? String(current?.ttl ?? '');
+  const ttlValue = draft?.ttl ?? String(current?.ttl ?? '');
   const unavailable = loading || saving || Boolean(error);
   const expired = editMode && !current;
 
@@ -43,7 +38,7 @@ function EphemeralPromptsEditor({ characterAvatar, chatFileName }) {
   }
 
   function reset() {
-    setDraft(newDraft);
+    setDraft(null);
     setActionError('');
   }
 
@@ -100,16 +95,16 @@ function EphemeralPromptsEditor({ characterAvatar, chatFileName }) {
         method: 'DELETE',
         id,
       });
-      if (id === draft.id) reset();
+
     } catch (err) {
       setActionError(err?.message || 'Could not remove the prompt.');
     }
   }
 
   return (
-    <>
-      <SettingsGroup title="Active prompts" padded>
-        {error ? (
+    <div className="bb-ephemeral-prompts__panel">
+      {actionError && <p role="alert">{actionError}</p>}
+      {error && (
           <div>
             <p role="alert">{error}</p>
             <Button
@@ -119,7 +114,18 @@ function EphemeralPromptsEditor({ characterAvatar, chatFileName }) {
               Retry
             </Button>
           </div>
-        ) : prompts.length ? (
+      )}
+      {!draft ? (
+        <>
+          <Button size="sm" disabled={unavailable} onClick={() => {
+            setActionError('');
+            setDraft(newDraft);
+          }}>
+            Add prompt
+          </Button>
+          {loading && (
+            <ProgressIndicator variant="linear" size="sm" ariaLabel="Load prompts" />
+          )}
           <EphemeralPromptList
             prompts={prompts}
             actions={(prompt) => (
@@ -130,19 +136,13 @@ function EphemeralPromptsEditor({ characterAvatar, chatFileName }) {
                 </Button>
                 <Button size="sm" variant="b4" icon="trash" disabled={unavailable}
                   onClick={() => remove(prompt.id)}>
-                  Remove
+                  Delete
                 </Button>
               </div>
             )}
           />
-        ) : loading ? (
-          <ProgressIndicator variant="linear" size="sm" ariaLabel="Load prompts" />
-        ) : (
-          <p>No active prompts.</p>
-        )}
-      </SettingsGroup>
-
-      <SettingsGroup title={editMode ? 'Edit prompt' : 'Add a prompt'} padded>
+        </>
+      ) : (
         <form className="bb-ephemeral-prompts__form" onSubmit={save}>
           <Dropdown
             label="Role"
@@ -181,51 +181,25 @@ function EphemeralPromptsEditor({ characterAvatar, chatFileName }) {
           <Textarea
             id={`${fieldId}-content`}
             label="Prompt content"
-            rows={4}
+            rows={2}
             required
             disabled={saving}
             value={draft.content}
             onChange={(event) => change('content', event.target.value)}
           />
-          {actionError && <p role="alert">{actionError}</p>}
+
           {expired && !loading && !error && (
             <p role="status">This prompt is no longer active.</p>
           )}
           <div className="bb-ephemeral-prompts__actions">
             <Button type="submit" size="sm" disabled={unavailable || expired}>
-              {editMode ? 'Save prompt' : 'Add prompt'}
+              Save prompt
             </Button>
-            {editMode && (
-              <Button size="sm" variant="b2" disabled={saving} onClick={reset}>
-                Cancel
-              </Button>
-            )}
+            <Button type="button" size="sm" variant="b2" disabled={saving} onClick={reset}>
+              Cancel
+            </Button>
           </div>
         </form>
-      </SettingsGroup>
-    </>
-  );
-}
-
-export function EphemeralPromptsPanel({ characterAvatar, chatFileName, onBack }) {
-  return (
-    <div className="bb-ephemeral-prompts__panel">
-      <PanelScreenHeader
-        title="Ephemeral prompts"
-        subtitle="Each new saved user or assistant message subtracts 1 from TTL."
-        backLabel="Back to Plugins"
-        onBack={onBack}
-      />
-      {characterAvatar && chatFileName ? (
-        <EphemeralPromptsEditor
-          key={ephemeralPromptsKey(characterAvatar, chatFileName)}
-          characterAvatar={characterAvatar}
-          chatFileName={chatFileName}
-        />
-      ) : (
-        <SettingsGroup padded>
-          <p>Open a saved chat to manage its prompts.</p>
-        </SettingsGroup>
       )}
     </div>
   );

@@ -62,6 +62,7 @@ import { useConsoleStream } from './useConsoleStream.js';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
+import { EphemeralPromptsTab } from './ephemeral-prompts/EphemeralPromptsTab.jsx';
 import './ChatViewport.css';
 
 const LazyTimelineTree = lazy(() =>
@@ -2158,14 +2159,18 @@ export function ChatViewport({
         />
       </div>
 
+      {!loadingChat && characterAvatar && activeChatFile && (
+        <EphemeralPromptsTab
+          characterAvatar={characterAvatar}
+          chatFileName={activeChatFile}
+        />
+      )}
       <ChatComposer
         ref={resolvedComposerRef}
         hasActiveCharacter={hasActiveCharacter}
         isGenerating={isGenerating}
         switchingCharacter={switchingCharacter}
         loadingChat={loadingChat}
-        characterAvatar={characterAvatar}
-        chatFileName={activeChatFile}
         characterName={characterName}
         isMobile={isMobile}
         enterModeOverride={composerEnterOverride}
