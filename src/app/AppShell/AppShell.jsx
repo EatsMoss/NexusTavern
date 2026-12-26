@@ -60,11 +60,6 @@ const LEFT_TABS = [
   { id: 'usersettings', label: 'Settings', icon: 'settings' },
 ];
 
-const RIGHT_TABS = [
-  { id: 'selected', label: 'Definitions', icon: 'bookOpen' },
-  { id: 'advanced', label: 'Advanced', icon: 'sliders' },
-];
-
 const TOME_WIDTH_STORAGE_KEY = 'bookbound_panel_widths_v1';
 
 function sanitizeStoredTomeWidth(width) {
@@ -170,6 +165,7 @@ export function AppShell({
   const [activeSheetTab, setActiveSheetTab] = useState(
     () => initialUi.activeSheetTab || 'description',
   );
+  const [activeSheetScreen, setActiveSheetScreen] = useState('definitions');
   const [sheetExpanded, setSheetExpanded] = useState(() => Boolean(initialUi.sheetExpanded));
 
   // Central workspace sheet refs & cross-domain bridges
@@ -322,6 +318,10 @@ export function AppShell({
     scrollToChatBottom,
     pushToast,
   });
+
+  useEffect(() => {
+    setActiveSheetScreen('definitions');
+  }, [characterWs.selectedCardId]);
 
   loadCardsAndPersonasRef.current = characterWs.loadCardsAndPersonas;
 
@@ -776,8 +776,8 @@ export function AppShell({
     requestCloseActiveWorkspaceSheet: sheetDismiss.requestCloseActiveWorkspaceSheet,
     timelinesOpen,
     onCloseTimelines: chat.handleBackToChat,
-    activeSheetTab,
-    setActiveSheetTab,
+    activeSheetScreen,
+    setActiveSheetScreen,
     sheetExpanded,
     setSheetExpanded,
     runWithWorkspaceUnsavedGuard,
@@ -798,6 +798,8 @@ export function AppShell({
     customization,
     activeSheetTab,
     setActiveSheetTab,
+    activeSheetScreen,
+    setActiveSheetScreen,
     sheetExpanded,
     setSheetExpanded,
     setRightOpen,
@@ -1097,10 +1099,8 @@ export function AppShell({
       rightOpen={rightOpen}
       rightWidth={effectiveRightWidth}
       onChangeRightWidth={setRightWidth}
-      rightTabs={RIGHT_TABS}
       rightTab={rightTab}
-      onChangeRightTab={setRightTab}
-      rightScrollDisabled={rightTab === 'selected' || rightTab === 'advanced'}
+      rightScrollDisabled={rightTab === 'selected'}
       rightContent={rightTomeContent}
       onCloseDrawers={closeDrawers}
       mobileTopBar={mobileTopBarNode}

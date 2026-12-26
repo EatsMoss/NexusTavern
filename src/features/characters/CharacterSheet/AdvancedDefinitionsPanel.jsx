@@ -33,11 +33,11 @@ export function AdvancedDefinitionsPanel({
   card = null,
   isDirty = false,
   saving = false,
-  embedded = false,
   onChangeCardField,
   onSaveCard,
   onDiscardChanges,
-  onCollapseExpand,
+  onBack,
+  headerActions = null,
 }) {
   const [activeTab, setActiveTab] = useState('personality');
   const [embeddedTagDraft, setEmbeddedTagDraft] = useState('');
@@ -157,20 +157,17 @@ export function AdvancedDefinitionsPanel({
   const isFillExamples = activeTab === 'examples';
   return (
     <div
-      className={`bb-adv-panel ${embedded ? 'bb-adv-panel--embedded' : ''} ${
-        !embedded && (isDirty || saving) ? 'has-dirty-bar' : ''
-      }`.trim()}
+      className={`bb-adv-panel ${isDirty || saving ? 'has-dirty-bar' : ''}`.trim()}
     >
       <div className="bb-adv-panel__top">
-        {!embedded && (
-          <PanelScreenHeader
-            title="Advanced Definitions"
-            icon="sliders"
-            subtitle="Persona, example dialogues, prompt overrides & attribution"
-            backLabel="Back to Character Sheet"
-            onBack={onCollapseExpand}
-          />
-        )}
+        <PanelScreenHeader
+          title="Advanced Definitions"
+          icon="sliders"
+          subtitle="Persona, example dialogues, prompt overrides & attribution"
+          backLabel="Back to Character Definitions"
+          onBack={onBack}
+          actions={headerActions}
+        />
 
         <BookmarkRibbons
           variant="secondary"
@@ -493,7 +490,7 @@ export function AdvancedDefinitionsPanel({
         )}
       </div>
 
-      {!embedded && (isDirty || saving) && (
+      {(isDirty || saving) && (
         <UnsavedChangesBar
           label="Unsaved"
           saving={saving}

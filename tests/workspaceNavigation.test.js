@@ -133,25 +133,26 @@ describe('workspace navigation', () => {
     assert.match(mobileCss, /\.bb-mobile-scroll-wrap\s*\{[^}]*background:\s*var\(--bb-tome-surface-bg, var\(--bb-page-bg\)\);/);
   });
 
-  it('routes Advanced independently in the right tome and locally inside the desktop editor', () => {
+  it('routes Advanced as a nested character screen in every layout', () => {
     const router = readFileSync(new URL('../src/app/AppShell/RightTomeContent.jsx', import.meta.url), 'utf8');
     const sheet = readFileSync(new URL('../src/features/characters/CharacterSheet/CharacterSheet.jsx', import.meta.url), 'utf8');
     const props = readFileSync(new URL('../src/app/AppShell/buildCharacterSheetSharedProps.js', import.meta.url), 'utf8');
-    assert.match(router, /rightTab === 'advanced' &&/);
+    assert.doesNotMatch(router, /rightTab === 'advanced'|LazyAdvancedDefinitionsPanel/);
     assert.doesNotMatch(router, /sheetExpanded/);
-    assert.match(sheet, /onOpenAdvanced=\{editorLayout \? \(\) => setSheetTab\('advanced'\) : compactMode \? onOpenAdvanced : undefined\}/);
+    assert.match(sheet, /onOpenAdvanced=\{\(\) => setSheetScreen\('advanced'\)\}/);
+    assert.match(sheet, /onBack=\{\(\) => setSheetScreen\('definitions'\)\}/);
     assert.match(sheet, /onToggleExpand=\{onToggleExpand\}/);
-    const openAdvanced = props.slice(props.indexOf('onOpenAdvanced:'), props.indexOf('onToggleExpand:'));
-    assert.match(openAdvanced, /setRightTab\('advanced'\)/);
-    assert.doesNotMatch(openAdvanced, /setSheetExpanded/);
+    assert.match(props, /activeScreen: activeSheetScreen/);
+    assert.match(props, /onChangeScreen: setActiveSheetScreen/);
+    assert.doesNotMatch(props, /setRightTab\('advanced'\)/);
   });
-  it('shows Worlds in the left navigation and removes Journal from right tabs', () => {
+  it('shows Worlds in the left navigation without a Definitions / Advanced switcher', () => {
     const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
-    const leftTabs = shell.slice(shell.indexOf('const LEFT_TABS'), shell.indexOf('const RIGHT_TABS'));
-    const rightTabs = shell.slice(shell.indexOf('const RIGHT_TABS'), shell.indexOf('const TOME_WIDTH_STORAGE_KEY'));
+    const leftTabs = shell.slice(shell.indexOf('const LEFT_TABS'), shell.indexOf('const TOME_WIDTH_STORAGE_KEY'));
     assert.match(leftTabs, /id: 'worldinfo', label: 'Worlds'/);
-    assert.doesNotMatch(rightTabs, /worldinfo|Journal/);
-    assert.match(rightTabs, /id: 'selected', label: 'Definitions'[\s\S]*id: 'advanced', label: 'Advanced'/);
+    assert.doesNotMatch(shell, /RIGHT_TABS|rightTabs=|onChangeRightTab=/);
+    const layout = readFileSync(new URL('../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.jsx', import.meta.url), 'utf8');
+    assert.match(layout, /rightTabs.length > 1 && \(\s*<BookmarkRibbons/);
   });
   it('groups Plugins and Settings below the primary destinations', () => {
     const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
@@ -184,7 +185,7 @@ describe('workspace navigation', () => {
       assert.deepEqual(normalizeWorkspacePages({ leftTab, rightTab: 'selected' }), { leftTab, rightTab: 'selected' });
       assert.equal(sanitizeUiState({ leftTab }).leftTab, leftTab);
     }
-    assert.equal(sanitizeUiState({ rightTab: 'advanced' }).rightTab, 'advanced');
+    assert.equal(sanitizeUiState({ rightTab: 'advanced' }).rightTab, 'selected');
     assert.deepEqual(normalizeWorkspacePages({ leftTab: 'invalid', rightTab: 'invalid' }), {
       leftTab: 'chats', rightTab: 'selected',
     });

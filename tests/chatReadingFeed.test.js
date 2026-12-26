@@ -273,10 +273,10 @@ test('reasoning parse and auto-expand settings still govern the shared Think blo
   }
 });
 
-test('Classic pearlescence retains the committed frame and disables decorative layers without hiding content', () => {
+test('Classic pearlescence keeps the message background and frame when decorative layers are disabled', () => {
   const css = read('ui/atoms/PearlescentShader/PearlescentShader.css');
   const surface = rule(css, '.bb-pearl-shader--last-message');
-  assert.match(surface, /background-color: transparent/);
+  assert.match(surface, /background-color: var\(--bb-mes-card-bg, var\(--bb-page-card-bg\)\)/);
   assert.match(surface, /border: 1px solid/);
   assert.match(surface, /box-shadow: var\(--bb-inset-shadow\)/);
   assert.match(surface, /border-radius: var\(--bb-control-radius\)/);
@@ -284,7 +284,7 @@ test('Classic pearlescence retains the committed frame and disables decorative l
   assert.match(decoration, /opacity: var\(--bb-mes-bg-opacity/);
   assert.doesNotMatch(decoration, /mask-image:|mask-composite:/);
   assert.match(surface, /--bb-mes-backdrop-filter/);
-  assert.match(rule(css, '.bb-pearl-shader--last-message.bb-pearl-shader--off'), /background-color: transparent/);
+  assert.match(rule(css, '.bb-pearl-shader--last-message.bb-pearl-shader--off'), /background-color: var\(--bb-mes-card-bg, var\(--bb-page-card-bg\)\)/);
   for (const props of [{ shaderStyle: 'off' }, { intensity: 0 }]) {
     const markup = render(PearlescentShader, { ...props, children: 'Answer' });
     assert.match(markup, /bb-pearl-shader--off/);
@@ -299,6 +299,21 @@ test('Classic pearlescence retains the committed frame and disables decorative l
   const shader = read('ui/atoms/PearlescentShader/PearlescentShader.jsx');
   assert.match(shader, /alpha: true,\s*premultipliedAlpha: false/);
   assert.match(shader, /gl_FragColor = vec4\(iridescent \+ crest \* u_pearlC, clamp\(caustic \* mask, 0\.0, 1\.0\)\)/);
+});
+
+test('boxed last messages delegate their background only to the live-tail shader shell', () => {
+  const css = read('ui/organisms/ChatMessageCard/ChatMessageCardBoxed.css');
+  const card = rule(css, '.bb-chat-msg-card--classic.bb-chat-msg-card--boxed');
+  assert.match(card, /background: var\(--bb-mes-card-bg, var\(--bb-page-card-bg\)\)/);
+  assert.match(card, /backdrop-filter: var\(--bb-mes-backdrop-filter, none\)/);
+  const tail = rule(css, '.bb-pearl-shader--last-message .bb-chat-msg-card--classic.bb-chat-msg-card--boxed.bb-chat-msg-card--last');
+  assert.match(tail, /background: transparent/);
+  assert.match(tail, /border-color: transparent/);
+  assert.match(tail, /backdrop-filter: none/);
+  const selectedTail = rule(css, '.bb-pearl-shader--last-message .bb-chat-msg-card--boxed.bb-chat-msg-card--last.bb-chat-msg-card--selected');
+  assert.match(selectedTail, /background: color-mix\([^;]*transparent\)/);
+  assert.doesNotMatch(css, /^\.bb-chat-msg-card--classic\.bb-chat-msg-card--boxed\.bb-chat-msg-card--last\s*\{/m);
+  assert.doesNotMatch(css, /^\.bb-chat-msg-card--boxed\.bb-chat-msg-card--last\.bb-chat-msg-card--selected\s*\{/m);
 });
 
 test('reading rhythm keeps typography and author hierarchy with compact inter-message spacing', () => {

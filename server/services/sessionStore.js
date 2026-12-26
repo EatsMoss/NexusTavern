@@ -11,7 +11,7 @@ import { normalizeWorkspacePages } from '../../src/core/session/workspaceNavigat
  *   `data/default-user/.nexustavern/session.json`
  */
 
-const VALID_SHEET_TABS = new Set(['description', 'intros', 'links']);
+const VALID_SHEET_TABS = new Set(['description', 'intros', 'notes', 'links']);
 const VALID_AI_SUB_TABS = new Set(['prompts', 'samplers']);
 const VALID_PRESET_DRAFT_CATEGORIES = new Set(['openai', 'textgen']);
 

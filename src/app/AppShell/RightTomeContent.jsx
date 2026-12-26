@@ -1,15 +1,10 @@
-import React, { lazy, Suspense } from 'react';
-import { ProgressIndicator, ViewTransitionStage } from '@ui/index.js';
+import React from 'react';
+import { ViewTransitionStage } from '@ui/index.js';
 import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterSheet.jsx';
 import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
 
-const LazyAdvancedDefinitionsPanel = lazy(() =>
-  import('@features/characters/CharacterSheet/AdvancedDefinitionsPanel.jsx').then((m) => ({
-    default: m.AdvancedDefinitionsPanel,
-  })),
-);
 /**
  * Character and prompts router; shared mobile routes retain their existing destinations.
  */
@@ -34,38 +29,10 @@ export function RightTomeContent({
   activeExtensionId: controlledExtensionId,
   onChangeExtensionId,
 }) {
-  const {
-    matchedActiveCardFull,
-    isActiveCardDirty,
-    cardSaving,
-    handleSaveCardToPng: onSaveCardToPng,
-    handleDiscardCardChanges: onDiscardCardChanges,
-  } = characterWs;
   return (
-    <ViewTransitionStage viewKey={rightTab} mode="tab" fill={rightTab === 'selected' || rightTab === 'advanced'}>
+    <ViewTransitionStage viewKey={rightTab} mode="tab" fill={rightTab === 'selected'}>
       {rightTab === 'selected' && (
         <CharacterSheet {...characterSheetSharedProps} isExpanded={false} />
-      )}
-      {rightTab === 'advanced' && (
-        <Suspense
-          fallback={
-            <ProgressIndicator
-              variant="linear"
-              size="sm"
-              overlay="top"
-              ariaLabel="Loading advanced definitions"
-            />
-          }
-        >
-          <LazyAdvancedDefinitionsPanel
-            card={characterSheetSharedProps.card || matchedActiveCardFull}
-            isDirty={isActiveCardDirty}
-            saving={cardSaving}
-            onChangeCardField={characterSheetSharedProps.onChangeCardField}
-            onSaveCard={onSaveCardToPng}
-            onDiscardChanges={onDiscardCardChanges}
-          />
-        </Suspense>
       )}
 
       {rightTab === 'aiconfig' && (

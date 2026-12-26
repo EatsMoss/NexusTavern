@@ -253,7 +253,7 @@ describe('viewportMath — M3 Window Size Classes & visualViewport keyboard dete
       'close-timelines',
     );
     assert.equal(
-      resolveMobileBackAction({ mobileTab: 'card', activeSheetTab: 'advanced' }),
+      resolveMobileBackAction({ mobileTab: 'card', activeSheetScreen: 'advanced' }),
       'exit-card-advanced',
     );
     assert.equal(

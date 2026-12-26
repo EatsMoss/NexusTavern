@@ -2,6 +2,7 @@ import React, { useState, useRef, useMemo, useEffect, lazy, Suspense } from 'rea
 import {
   Badge,
   BookmarkRibbons,
+  Button,
   EmptyState,
   MarkdownEditor,
   ProgressIndicator,
@@ -54,9 +55,10 @@ export function CharacterSheet({
   onOpenIntroEditor,
   activeTab: controlledTab,
   onChangeTab,
+  activeScreen: controlledScreen,
+  onChangeScreen,
   isExpanded = false,
   editorLayout = false,
-  compactMode = false,
   saving = false,
   busyPortrait = false,
   onChangeCardField,
@@ -65,7 +67,6 @@ export function CharacterSheet({
   onDiscardChanges,
   onToggleSpoilerBlur,
   onTogglePin,
-  onOpenAdvanced,
   onToggleExpand,
   onStartNewChat,
   onPickMainPortraitFile,
@@ -82,8 +83,12 @@ export function CharacterSheet({
   linksProps = {},
 }) {
   const [uncontrolledTab, setUncontrolledTab] = useState('description');
+  const [uncontrolledScreen, setUncontrolledScreen] = useState('definitions');
   const sheetTab = controlledTab ?? uncontrolledTab;
   const setSheetTab = onChangeTab ?? setUncontrolledTab;
+  const sheetScreen = controlledScreen ?? uncontrolledScreen;
+  const setSheetScreen = onChangeScreen ?? setUncontrolledScreen;
+  const isAdvancedView = sheetScreen === 'advanced';
   const bodyScrollRef = useRef(null);
 
   const currentSnapshot = useMemo(() => serializeCardEditableSnapshot(card), [card]);
@@ -126,6 +131,7 @@ export function CharacterSheet({
   }
 
   useEffect(() => {
+    setUncontrolledScreen('definitions');
     if (bodyScrollRef.current) {
       bodyScrollRef.current.scrollTop = 0;
     }
@@ -141,28 +147,16 @@ export function CharacterSheet({
     );
   }
 
-  const resolvedSheetTab =
-    !compactMode && !editorLayout && sheetTab === 'advanced' ? 'description' : sheetTab;
-  const tabs = compactMode
-    ? [
-        { id: 'description', label: 'Description' },
-        { id: 'intros', label: 'Intros' },
-        { id: 'advanced', label: 'Advanced' },
-        { id: 'notes', label: 'Notes' },
-        { id: 'links', label: 'Links' },
-      ]
-    : [
-        { id: 'description', label: 'Description' },
-        { id: 'intros', label: 'Intros' },
-        { id: 'notes', label: 'Notes' },
-        { id: 'links', label: 'Links' },
-      ];
-
-  const isAdvancedView = resolvedSheetTab === 'advanced';
+  const tabs = [
+    { id: 'description', label: 'Description' },
+    { id: 'intros', label: 'Intros' },
+    { id: 'notes', label: 'Notes' },
+    { id: 'links', label: 'Links' },
+  ];
+  const resolvedSheetTab = tabs.some((tab) => tab.id === sheetTab) ? sheetTab : 'description';
   const isFillTab =
     resolvedSheetTab === 'description' ||
-    resolvedSheetTab === 'notes' ||
-    isAdvancedView;
+    resolvedSheetTab === 'notes';
   const portraitGallery = (
     <AvatarGalleryStrip
       key={cardKey}
@@ -184,15 +178,13 @@ export function CharacterSheet({
       isExpanded={isExpanded}
       editorLayout={editorLayout}
       portraitGallery={editorLayout ? portraitGallery : null}
-      isAdvancedActive={(compactMode || editorLayout) && resolvedSheetTab === 'advanced'}
       busyPortrait={busyPortrait}
       onChangeName={(nextName) => onChangeCardField?.({ name: nextName })}
       onChangeSubtitle={(nextSub) =>
         linksProps?.onUpdateCharacterMeta?.({ subtitle: nextSub })
       }
       onTogglePin={onTogglePin}
-      onOpenAdvanced={editorLayout ? () => setSheetTab('advanced') : compactMode ? onOpenAdvanced : undefined}
-      onExitAdvanced={() => setSheetTab('description')}
+      onOpenAdvanced={() => setSheetScreen('advanced')}
       onToggleExpand={onToggleExpand}
       onStartNewChat={onStartNewChat}
       onPickMainPortraitFile={onPickMainPortraitFile}
@@ -216,127 +208,138 @@ export function CharacterSheet({
   );
 
   return (
-    <div
-      className={[
-        'bb-character-sheet',
-        isExpanded ? 'bb-character-sheet--expanded' : '',
-        editorLayout ? 'bb-definitions-editor' : '',
-        editorLayout && isAdvancedView ? 'is-advanced' : '',
-        isDirty ? 'has-dirty-bar' : '',
-        activeCardTrack.phase !== 'none' ? `is-card-switch-${activeCardTrack.phase}` : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
-      {editorLayout ? (
-        <>
-          {sheetHeader}
-          {!isAdvancedView && sheetTabs}
-        </>
-      ) : (
-        <div className="bb-cs-top">
-          {sheetHeader}
-          {portraitGallery}
-          {sheetTabs}
-        </div>
-      )}
+    <ViewTransitionStage viewKey={sheetScreen} depth={isAdvancedView ? 1 : 0} mode="auto" fill>
+      <div
+        hidden={isAdvancedView}
+        className={[
+          'bb-character-sheet',
+          isExpanded ? 'bb-character-sheet--expanded' : '',
+          editorLayout ? 'bb-definitions-editor' : '',
+          isDirty ? 'has-dirty-bar' : '',
+          activeCardTrack.phase !== 'none' ? `is-card-switch-${activeCardTrack.phase}` : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {editorLayout ? (
+          <>
+            {sheetHeader}
+            {sheetTabs}
+          </>
+        ) : (
+          <div className="bb-cs-top">
+            {sheetHeader}
+            {portraitGallery}
+            {sheetTabs}
+          </div>
+        )}
 
-      <div className="bb-cs-body-wrap">
-        <div
-          className={`bb-cs-body bb-scrollbar--hidden ${isFillTab ? 'is-fill-mode' : ''}`}
-          ref={bodyScrollRef}
-        >
-          <ViewTransitionStage
-            viewKey={resolvedSheetTab}
-            mode={editorLayout ? 'auto' : 'tab'}
-            depth={isAdvancedView ? 1 : 0}
-            fill={isFillTab}
+        <div className="bb-cs-body-wrap">
+          <div
+            className={`bb-cs-body bb-scrollbar--hidden ${isFillTab ? 'is-fill-mode' : ''}`}
+            ref={bodyScrollRef}
           >
-          {resolvedSheetTab === 'description' && (
-            <DescriptionTab
-              description={card.description || ''}
-              spoilerBlur={Boolean(card.characterMeta?.spoilerBlur)}
-              onChangeDescription={(val) => onChangeCardField?.({ description: val })}
-              onToggleSpoilerBlur={onToggleSpoilerBlur}
-            />
-          )}
-
-          {resolvedSheetTab === 'notes' && (
-            <div className="bb-cs-fill-tab">
-              <MarkdownEditor
-                label="Creator's Notes"
-                labelIcon="paragraph"
-                headerActions={
-                  <Badge variant="neutral" size="sm">
-                    Not sent to AI prompt
-                  </Badge>
-                }
-                fillHeight
-                value={card.creator_notes || ''}
-                onChange={(val) => onChangeCardField?.({ creator_notes: val })}
-                placeholder="Author commentary, recommended presets, lorebook triggers, or character usage notes (never sent to the AI prompt)..."
+            <ViewTransitionStage
+              viewKey={resolvedSheetTab}
+              mode="tab"
+              fill={isFillTab}
+            >
+            {resolvedSheetTab === 'description' && (
+              <DescriptionTab
+                description={card.description || ''}
+                spoilerBlur={Boolean(card.characterMeta?.spoilerBlur)}
+                onChangeDescription={(val) => onChangeCardField?.({ description: val })}
+                onToggleSpoilerBlur={onToggleSpoilerBlur}
               />
-            </div>
-          )}
+            )}
 
-          {resolvedSheetTab === 'advanced' && (compactMode || editorLayout) && (
-            <div className="bb-cs-fill-tab">
-              <Suspense
-                fallback={
-                  <ProgressIndicator
-                    variant="linear"
-                    size="sm"
-                    overlay="top"
-                    ariaLabel="Loading advanced definitions"
-                  />
-                }
-              >
-                <LazyAdvancedDefinitionsPanel
-                  embedded
-                  card={card}
-                  isDirty={isDirty}
-                  saving={saving}
-                  onChangeCardField={onChangeCardField}
-                  onSaveCard={onSaveCard}
-                  onDiscardChanges={onDiscardChanges}
+            {resolvedSheetTab === 'notes' && (
+              <div className="bb-cs-fill-tab">
+                <MarkdownEditor
+                  label="Creator's Notes"
+                  labelIcon="paragraph"
+                  headerActions={
+                    <Badge variant="neutral" size="sm">
+                      Not sent to AI prompt
+                    </Badge>
+                  }
+                  fillHeight
+                  value={card.creator_notes || ''}
+                  onChange={(val) => onChangeCardField?.({ creator_notes: val })}
+                  placeholder="Author commentary, recommended presets, lorebook triggers, or character usage notes (never sent to the AI prompt)..."
                 />
-              </Suspense>
-            </div>
-          )}
+              </div>
+            )}
 
-          {resolvedSheetTab === 'intros' && (
-            <IntrosTab
-              card={card}
-              activeIntroIdx={activeIntroIdx}
-              busyPortrait={busyPortrait}
-              editingIntroTarget={editingIntroTarget}
-              onOpenIntroEditor={onOpenIntroEditor}
-              onChangeIntroIdx={onChangeIntroIdx}
-              onChangeCardField={onChangeCardField}
-              onPersistCardPatch={onPersistCardPatch}
-              onUpdateCharacterMeta={linksProps?.onUpdateCharacterMeta}
-              onUploadIntroPortrait={onUploadIntroPortrait}
-            />
-          )}
+            {resolvedSheetTab === 'intros' && (
+              <IntrosTab
+                card={card}
+                activeIntroIdx={activeIntroIdx}
+                busyPortrait={busyPortrait}
+                editingIntroTarget={editingIntroTarget}
+                onOpenIntroEditor={onOpenIntroEditor}
+                onChangeIntroIdx={onChangeIntroIdx}
+                onChangeCardField={onChangeCardField}
+                onPersistCardPatch={onPersistCardPatch}
+                onUpdateCharacterMeta={linksProps?.onUpdateCharacterMeta}
+                onUploadIntroPortrait={onUploadIntroPortrait}
+              />
+            )}
 
-          {resolvedSheetTab === 'links' && (
-            <LinksBindingsTab card={card} {...linksProps} />
+            {resolvedSheetTab === 'links' && (
+              <LinksBindingsTab card={card} {...linksProps} />
+            )}
+            </ViewTransitionStage>
+          </div>
+          {!isFillTab && (
+            <ScrollIndicator scrollRef={bodyScrollRef} className="bb-scroll-indicator--panel" />
           )}
-          </ViewTransitionStage>
         </div>
-        {!isFillTab && (
-          <ScrollIndicator scrollRef={bodyScrollRef} className="bb-scroll-indicator--panel" />
+
+        {(isDirty || saving) && (
+          <UnsavedChangesBar
+            className={editorLayout ? 'bb-definitions-editor__unsaved-bar' : ''}
+            saving={saving}
+            onDiscard={onDiscardChanges}
+            onSave={onSaveCard}
+          />
         )}
       </div>
-
-      {(isDirty || saving) && (
-        <UnsavedChangesBar
-          className={editorLayout ? 'bb-definitions-editor__unsaved-bar' : ''}
-          saving={saving}
-          onDiscard={onDiscardChanges}
-          onSave={onSaveCard}
-        />
+      {isAdvancedView && (
+        <div className="bb-character-sheet">
+          <Suspense
+            fallback={
+              <ProgressIndicator
+                variant="linear"
+                size="sm"
+                overlay="top"
+                ariaLabel="Loading advanced definitions"
+              />
+            }
+          >
+            <LazyAdvancedDefinitionsPanel
+              key={cardKey}
+              card={card}
+              isDirty={isDirty}
+              saving={saving}
+              onBack={() => setSheetScreen('definitions')}
+              headerActions={editorLayout ? (
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon="close"
+                  title="Close character definitions"
+                  aria-label="Close character definitions"
+                  onClick={onToggleExpand}
+                />
+              ) : null}
+              onChangeCardField={onChangeCardField}
+              onSaveCard={onSaveCard}
+              onDiscardChanges={onDiscardChanges}
+            />
+          </Suspense>
+        </div>
       )}
-    </div>
+    </ViewTransitionStage>
   );
 }

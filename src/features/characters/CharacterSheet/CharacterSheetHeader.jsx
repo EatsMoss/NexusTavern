@@ -57,13 +57,11 @@ export function CharacterSheetHeader({
   isExpanded = false,
   editorLayout = false,
   portraitGallery,
-  isAdvancedActive = false,
   busyPortrait = false,
   onChangeName,
   onChangeSubtitle,
   onTogglePin,
   onOpenAdvanced,
-  onExitAdvanced,
   onToggleExpand,
   onStartNewChat,
   onPickMainPortraitFile,
@@ -325,18 +323,10 @@ export function CharacterSheetHeader({
           variant="b2"
           size="sm"
           icon="sliders"
-          active={isExpanded || isAdvancedActive}
-          title={
-            isAdvancedActive
-              ? 'Return to Character Description'
-              : isExpanded
-                ? 'Focus Advanced Definitions in Right Tome'
-                : 'Open Advanced Definitions'
-          }
+          title="Advanced Settings"
+          aria-label="Advanced Settings"
           onClick={onOpenAdvanced}
-        >
-          Advanced
-        </Button>}
+        />}
         {layoutMode !== 'expanded-dual' && <Button
           variant="b1"
           size="sm"
@@ -357,22 +347,12 @@ export function CharacterSheetHeader({
       <>
         <header className="bb-definitions-editor__header">
           <div className="bb-definitions-editor__heading">
-            {isAdvancedActive && (
-              <Button
-                variant="b2"
-                size="sm"
-                icon="arrowLeft"
-                title="Back to Character Definitions"
-                aria-label="Back to Character Definitions"
-                onClick={onExitAdvanced}
-              />
-            )}
             <span className="bb-definitions-editor__icon-badge" aria-hidden="true">
-              <Icon name={isAdvancedActive ? 'sliders' : 'addressCard'} size={20} />
+              <Icon name="addressCard" size={20} />
             </span>
             <div className="bb-definitions-editor__titles">
               <span className="bb-definitions-editor__title">
-                {isAdvancedActive ? 'Advanced Definitions' : 'Character Definitions'}
+                Character Definitions
               </span>
               {meta}
             </div>
@@ -383,12 +363,10 @@ export function CharacterSheetHeader({
               variant="b2"
               size="sm"
               icon="sliders"
-              active={isAdvancedActive}
-              title="Open Advanced Definitions"
+              title="Advanced Settings"
+              aria-label="Advanced Settings"
               onClick={onOpenAdvanced}
-            >
-              Advanced
-            </Button>
+            />
             <Button
               variant="b1"
               size="sm"
@@ -417,19 +395,15 @@ export function CharacterSheetHeader({
           </div>
         </header>
 
-        {!isAdvancedActive && (
-          <>
-            <aside className="bb-definitions-editor__aside">
-              {portrait}
-            </aside>
+        <aside className="bb-definitions-editor__aside">
+          {portrait}
+        </aside>
 
-            <div className="bb-definitions-editor__identity">
-              {name}
-              {subtitle}
-              {portraitGallery}
-            </div>
-          </>
-        )}
+        <div className="bb-definitions-editor__identity">
+          {name}
+          {subtitle}
+          {portraitGallery}
+        </div>
       </>
     );
   }

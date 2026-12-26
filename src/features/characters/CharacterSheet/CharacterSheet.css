@@ -157,22 +157,6 @@
   box-shadow: none;
 }
 
-/* Advanced drill-in screen reuses the same dialog with a single full-width column. */
-.bb-character-sheet.bb-definitions-editor.is-advanced {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-}
-
-.bb-definitions-editor.is-advanced > .bb-cs-body-wrap {
-  grid-column: 1;
-  grid-row: 2;
-  padding: var(--bb-space-4);
-}
-
-.bb-definitions-editor.is-advanced .bb-definitions-editor__unsaved-bar {
-  grid-row: 3;
-}
-
 .bb-character-sheet {
   container-type: inline-size;
   position: relative;
@@ -182,6 +166,10 @@
   min-height: 0;
   height: 100%;
   flex: 1 1 auto;
+}
+
+.bb-character-sheet[hidden] {
+  display: none;
 }
 
 .bb-cs-top {
@@ -1098,10 +1086,6 @@
   min-height: 0;
   height: 100%;
   flex: 1 1 auto;
-}
-
-.bb-adv-panel--embedded {
-  padding-top: 2px;
 }
 
 .bb-adv-panel.has-dirty-bar .bb-cs-body {

@@ -16,7 +16,9 @@
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.bb-chat-msg-card--classic.bb-chat-msg-card--boxed.bb-chat-msg-card--last {
+/* Only the live tail delegates its fill to the shader shell. History and
+   standalone cards retain the standard background, even when marked last. */
+.bb-pearl-shader--last-message .bb-chat-msg-card--classic.bb-chat-msg-card--boxed.bb-chat-msg-card--last {
   border-color: transparent;
   background: transparent;
   backdrop-filter: none;
@@ -38,7 +40,7 @@
   box-shadow: 0 0 0 1px var(--bb-accent-border, var(--md-sys-color-primary)), var(--md-sys-elevation-2);
 }
 
-.bb-chat-msg-card--boxed.bb-chat-msg-card--last.bb-chat-msg-card--selected {
+.bb-pearl-shader--last-message .bb-chat-msg-card--boxed.bb-chat-msg-card--last.bb-chat-msg-card--selected {
   background: color-mix(in srgb, var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 18%, transparent);
 }
 

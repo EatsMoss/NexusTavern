@@ -18,6 +18,8 @@ export function buildCharacterSheetSharedProps({
   customization = null,
   activeSheetTab,
   setActiveSheetTab,
+  activeSheetScreen,
+  setActiveSheetScreen,
   sheetExpanded,
   setSheetExpanded,
   setRightOpen,
@@ -40,7 +42,6 @@ export function buildCharacterSheetSharedProps({
 
   return {
     card: resolvedSheetCard,
-    compactMode: isCompact,
     loading: false,
     cleanSnapshot: characterWs.cleanCardSnapshot,
     activeIntroIdx: characterWs.activeIntroIdx,
@@ -49,6 +50,8 @@ export function buildCharacterSheetSharedProps({
     onOpenIntroEditor: characterWs.handleOpenIntroEditor,
     activeTab: activeSheetTab,
     onChangeTab: setActiveSheetTab,
+    activeScreen: activeSheetScreen,
+    onChangeScreen: setActiveSheetScreen,
     saving: characterWs.cardSaving,
     busyPortrait: characterWs.busyPortrait,
     onChangeCardField: (patch) =>
@@ -58,28 +61,6 @@ export function buildCharacterSheetSharedProps({
     onDiscardChanges: characterWs.handleDiscardCardChanges,
     onToggleSpoilerBlur: characterWs.handleToggleSpoilerBlur,
     onTogglePin: characterWs.handleToggleActiveCardPin,
-    onOpenAdvanced: () => {
-      if (isCompact) {
-        setActiveSheetTab((prev) => (prev === 'advanced' ? 'description' : 'advanced'));
-        return;
-      }
-      const guardKind =
-        activeWorkspaceSheetKind && activeWorkspaceSheetKind !== 'expandedCharacter'
-          ? activeWorkspaceSheetKind
-          : null;
-      runWithWorkspaceUnsavedGuard(
-        () => {
-          setTimelinesOpen(false);
-          presets.setEditingPromptSelection(null);
-          characterWs.setEditingIntroTarget(null);
-          characterWs.setCreateCharacterModalOpen(false);
-          personasWs.setPersonaModalOpen(false);
-          setRightOpen(true);
-          setRightTab('advanced');
-        },
-        { targetKind: guardKind },
-      );
-    },
     onToggleExpand: isCompact
       ? null
       : () => {

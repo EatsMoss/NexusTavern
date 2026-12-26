@@ -214,11 +214,13 @@ function WorkspaceLayoutContent({
             />
           )}
 
-          <BookmarkRibbons
-            tabs={rightTabs}
-            activeId={rightTab}
-            onChange={onChangeRightTab}
-          />
+          {rightTabs.length > 1 && (
+            <BookmarkRibbons
+              tabs={rightTabs}
+              activeId={rightTab}
+              onChange={onChangeRightTab}
+            />
+          )}
 
           <OverlayScrollArea
             className="bb-tome__body-wrap"
