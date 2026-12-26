@@ -148,6 +148,15 @@ export function DecisionPanel({
 
   return (
     <form id="decision-form" className="bb-api-modal__form" onSubmit={save}>
+      {ready && isChat && (
+        <div className="bb-api-modal__banner" role="note">
+          <Icon name="info" size={15} />
+          <span>
+            <strong>Warning:</strong> Chat models are a workaround for decisions.
+            They can return incorrect results even with a valid tool call.
+          </span>
+        </div>
+      )}
       <SettingsGroup description={isChat
         ? 'Use a chat model that supports tool calls. Each decision can incur a charge.'
         : 'Decision settings only. Chat uses a separate provider.'}>

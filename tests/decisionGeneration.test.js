@@ -25,7 +25,7 @@ async function fixture(t, useChat = false) {
   let scores;
 
   function respond(req, res) {
-    calls.push({ path: req.path, body: req.body });
+    calls.push({ path: req.path, body: req.body, session: req.get('x-session') });
     if (req.path === chatRoute && req.body.tools) {
       const call = { type: 'function', function: {
         name: 'submit_decisions', arguments: JSON.stringify({ q1: scores.shift() }),
@@ -95,7 +95,8 @@ async function fixture(t, useChat = false) {
       ...key, modelId, persist, mode,
       cardOverride: { name: 'Guide' },
       presetOverride: {
-        data: { squash_system_messages: false },
+        data: { squash_system_messages: false,
+          custom_include_headers: 'X-Session: live-override' },
         orderedPrompts: [{ identifier: 'chatHistory', enabled: true, marker: true }],
       },
       signal: AbortSignal.any([t.signal, controller.signal]),
@@ -117,26 +118,29 @@ function deltaText(events) {
 
 test('use the selected generation model without sending chat history', async (t) => {
   const run = await fixture(t, true);
-  const { done, calls, saved, logs } = await run('tool', { enabled: true });
-  assert.deepEqual(logs.map(({ category }) => category), [
-    'prompt', 'output', 'prompt', 'output',
-  ]);
-  assert.equal(logs[2].details.decision.state, replacement);
-  assert.deepEqual(Object.values(logs[3].details.decision.answers), [
-    { type: 'noul', value: 0 },
-  ]);
-  assert.equal(logs[0].details.decision.state, candidate);
-  assert.equal(logs[0].details.requestedModel, modelId);
-  assert.deepEqual(Object.values(logs[1].details.decision.answers), [
-    { type: 'noul', value: 1 },
-  ]);
-  assert.deepEqual(calls.map(({ path }) => path), Array(4).fill(chatRoute));
-  const { body } = calls[1];
-  assert.equal(body.model, modelId);
-  assert.equal(body.stream, false);
-  assert.deepEqual(body.messages, [
-    { role: 'user', content: [{ type: 'text', text: candidate }] },
-  ]);
+  const answers = [1, 1, 0];
+  const { done, calls, saved, logs } = await run('tool', { before: [], answers });
+  assert.deepEqual(calls.map(c => c.session), Array(5).fill('live-override'));
+  assert.ok(calls.every(c => c.path === chatRoute));
+  assert.doesNotMatch(JSON.stringify(logs), /live-override/);
+  assert.equal(logs.length, 6);
+  for (const [i, text] of [user.mes, candidate, replacement].entries()) {
+    const [request, output] = logs.slice(i * 2);
+    assert.equal(request.category, 'prompt');
+    assert.equal(request.details.requestedModel, modelId);
+    assert.equal(request.details.decision.state, text);
+    assert.equal(output.category, 'output');
+    const values = Object.values(output.details.decision.answers);
+    assert.deepEqual(values, [{ type: 'noul', value: answers[i] }]);
+    const { body } = calls[i * 2];
+    assert.equal(body.model, modelId);
+    assert.equal(body.stream, false);
+    const content = [{ type: 'text', text }];
+    const [system, ...messages] = body.messages;
+    assert.equal(system.role, 'system');
+    assert.match(system.content, /submit_decisions/);
+    assert.deepEqual(messages, [{ role: 'user', content }]);
+  }
   assert.equal(done.text, replacement);
   assert.ok(!saved.includes('submit_decisions'));
 });
@@ -169,6 +173,7 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
         chatRoute, decisionRoute, chatRoute, decisionRoute,
       ]);
       const [first, decision, retry] = calls.map(({ body }) => body);
+      assert.equal(calls[1].session, undefined);
       assert.equal(decision.state, candidate);
       assert.deepEqual([first.model, retry.model], [modelId, modelId]);
       const hasInjection = ({ messages }) => messages.some(({ role, content }) =>
