@@ -35,6 +35,8 @@ import {
 } from './llmReasoningParser.js';
 import {
   buildProviderRequestPayload,
+  readToolArguments,
+  NON_STREAM_CONNECT_TIMEOUT_MS,
   isGeminiFlexPayload,
   openUpstreamStreamWithFailover,
   readUpstreamSseBody,
@@ -44,7 +46,7 @@ import { finalizeAndPersistStreamResponse } from './llmResponsePersistence.js';
 
 export { createInlineThinkSplitter };
 
-async function executeSingleTargetAttempt({
+export async function executeSingleTargetAttempt({
   target,
   compiled,
   normalizedMode,
@@ -63,6 +65,21 @@ async function executeSingleTargetAttempt({
   const isCont = normalizedMode === 'continue';
 
   const payload = buildProviderRequestPayload(target, compiled, caps, isCont);
+  const open = (abort) => openUpstreamStreamWithFailover(
+    target, payload, abort, compiled.samplers.custom_include_headers,
+  );
+
+  // Tool calls return structured data, not a chat transcript.
+  if (compiled.tool) {
+    const deadline = AbortSignal.timeout(NON_STREAM_CONNECT_TIMEOUT_MS);
+    const abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    const { res, onExternalAbort } = await open(abort);
+    try {
+      return readToolArguments(target.protocol, await res.json(), compiled.tool.name);
+    } finally {
+      abort.removeEventListener('abort', onExternalAbort);
+    }
+  }
 
   const wireMessages = extractWireMessagesForLog(target.protocol, payload);
   const wireSamplers = extractWireSamplersForLog(payload);
@@ -285,12 +302,7 @@ async function executeSingleTargetAttempt({
   let res;
   let onExternalAbort;
   try {
-    const opened = await openUpstreamStreamWithFailover(
-      target,
-      payload,
-      streamAbortCtrl.signal,
-      compiled.samplers.custom_include_headers,
-    );
+    const opened = await open(streamAbortCtrl.signal);
     res = opened.res;
     onExternalAbort = opened.onExternalAbort;
     if (payload?._flexFallbackReason) {
@@ -396,6 +408,7 @@ async function executeSingleTargetAttempt({
   let checkedReasoningLineCount = 0;
   let finalizedReasoningCheck = false;
   let stoppedByUser = false;
+  let incomplete = false;
   let notifiedGeneratingPhase = false;
   let caughtRefusal = null;
   let rpBypassConfirmed = false;
@@ -614,7 +627,7 @@ async function executeSingleTargetAttempt({
         matchedFilter: streamErr.filterBlock,
         rawError: streamErr.message || '',
       };
-    } else if (streamErr.name === 'AbortError' || signal?.aborted) {
+    } else if (streamErr?.name === 'AbortError' || signal?.aborted) {
       stoppedByUser = true;
     } else if (!generatedText.trim()) {
       finalizePromptStatus('error');
@@ -630,6 +643,8 @@ async function executeSingleTargetAttempt({
         throw offlineErr;
       }
       throw streamErr;
+    } else {
+      incomplete = true;
     }
   } finally {
     clearGateTimer();
@@ -638,6 +653,7 @@ async function executeSingleTargetAttempt({
     if (signal) signal.removeEventListener('abort', forwardExternalAbort);
   }
 
+  stoppedByUser ||= Boolean(signal?.aborted && !caughtRefusal);
   if (!caughtRefusal && !stoppedByUser && refusalConfig.enabled && generatedReasoning) {
     caughtRefusal = detectRefusalInReasoningHeadings(generatedReasoning, {
       startLineIndex: Math.max(0, checkedReasoningLineCount - 1),
@@ -684,7 +700,7 @@ async function executeSingleTargetAttempt({
     flushGateBufferNow();
   }
 
-  const finalStatusKey = stoppedByUser ? 'stopped' : 'finished';
+  const finalStatusKey = stoppedByUser ? 'stopped' : incomplete ? 'error' : 'finished';
   finalizePromptStatus(finalStatusKey);
 
   const genFinishedIso = new Date().toISOString();
@@ -697,6 +713,7 @@ async function executeSingleTargetAttempt({
   return {
     abortedBeforeStart: false,
     stoppedByUser,
+    incomplete,
     generatedText,
     generatedReasoning,
     genStartedIso,
@@ -762,7 +779,7 @@ export async function streamChatGeneration({
     }
   }
 
-  const compiled = compileChatPrompt({
+  const compile = (targetModel) => compileChatPrompt({
     characterAvatar,
     cardOverride,
     chatFileName,
@@ -772,25 +789,21 @@ export async function streamChatGeneration({
     continueMode: normalizedMode === 'continue',
     generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
     historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
-    targetModel: primaryTarget,
+    targetModel,
   });
 
-  const refusalConfig = readRefusalCatcherConfig();
   let activeTarget = primaryTarget;
+  let activeCompiled = compile(activeTarget);
+  const refusalConfig = readRefusalCatcherConfig();
+  const attempt = (target, compiled) => executeSingleTargetAttempt({
+    target, compiled, normalizedMode, resolvedIdx, baseContinueText,
+    refusalConfig, signal, onEvent,
+  });
   let fallbackInfo = null;
   let attemptResult;
 
   try {
-    attemptResult = await executeSingleTargetAttempt({
-      target: primaryTarget,
-      compiled,
-      normalizedMode,
-      resolvedIdx,
-      baseContinueText,
-      refusalConfig,
-      signal,
-      onEvent,
-    });
+    attemptResult = await attempt(activeTarget, activeCompiled);
   } catch (primaryErr) {
     const canFallback =
       Boolean(primaryErr?.refusalDetected) &&
@@ -867,29 +880,10 @@ export async function streamChatGeneration({
     });
 
     try {
-      const fallbackCompiled = compileChatPrompt({
-        characterAvatar,
-        cardOverride,
-        chatFileName,
-        messagesOverride,
-        presetOverride,
-        personaAvatar,
-        continueMode: normalizedMode === 'continue',
-        generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
-        historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
-        targetModel: fallbackTarget,
-      });
-      attemptResult = await executeSingleTargetAttempt({
-        target: fallbackTarget,
-        compiled: fallbackCompiled,
-        normalizedMode,
-        resolvedIdx,
-        baseContinueText,
-        refusalConfig,
-        signal,
-        onEvent,
-      });
+      const fallbackCompiled = compile(fallbackTarget);
+      attemptResult = await attempt(fallbackTarget, fallbackCompiled);
       activeTarget = fallbackTarget;
+      activeCompiled = fallbackCompiled;
       fallbackInfo = pendingFallbackInfo;
     } catch (fallbackErr) {
       if (fallbackErr?.refusalDetected) {
@@ -936,7 +930,7 @@ export async function streamChatGeneration({
     cardOverride,
     chatFileName,
     presetOverride,
-    compiled,
+    compiled: activeCompiled,
     normalizedMode,
     resolvedIdx,
     baseContinueText,

@@ -12,11 +12,16 @@ import {
   SettingsGroup,
   SettingsCard,
 } from '@ui/index.js';
+import { DecisionPanel } from './DecisionPanel.jsx';
 import './ApiHubModal.css';
 
-const CONNECTION_TYPE_TABS = [
+const PROVIDER_TYPE_TABS = [
   { value: 'custom_endpoint', label: 'Custom Endpoint' },
   { value: 'official_api', label: 'Official API' },
+];
+const CONNECTION_TYPE_TABS = [
+  ...PROVIDER_TYPE_TABS,
+  { value: 'decisions', label: 'Decisions' },
 ];
 
 const DEFAULT_ENDPOINT_SHORTCUTS = [
@@ -87,8 +92,13 @@ export function ApiHubModal({
   onClose,
   onCreateCustomProvider,
   skipLabel = '',
+  setup = false,
+  initialTab = 'custom_endpoint',
+  decisionConnectionId = '',
+  onDecisionState,
 }) {
-  const [connType, setConnType] = useState('custom_endpoint');
+  const startTab = setup ? 'custom_endpoint' : initialTab;
+  const [connType, setConnType] = useState(startTab);
   const [baseUrl, setBaseUrl] = useState('');
   const [officialId, setOfficialId] = useState('makersuite');
   const [keysText, setKeysText] = useState('');
@@ -97,13 +107,14 @@ export function ApiHubModal({
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState(null); // { type: 'error' | 'warn', text: string }
   const [unsavedPromptOpen, setUnsavedPromptOpen] = useState(false);
+  const [decisionFooter, setDecisionFooter] = useState(null);
 
   useEffect(() => {
     if (!open) {
       setUnsavedPromptOpen(false);
       return;
     }
-    setConnType('custom_endpoint');
+    setConnType(startTab);
     setBaseUrl('');
     setOfficialId('makersuite');
     setKeysText('');
@@ -111,7 +122,7 @@ export function ApiHubModal({
     setBusy(false);
     setBanner(null);
     setUnsavedPromptOpen(false);
-  }, [open]);
+  }, [open, startTab]);
 
   const parsedKeysCount = useMemo(
     () =>
@@ -138,6 +149,7 @@ export function ApiHubModal({
     ? hubState.presetsCatalog.oaiPresets
     : DEFAULT_ENDPOINT_SHORTCUTS;
 
+  const isDecision = connType === 'decisions';
   const canSubmit =
     !busy &&
     (connType === 'official_api' ? parsedKeysCount > 0 : Boolean(baseUrl.trim()));
@@ -193,11 +205,11 @@ export function ApiHubModal({
     <Modal
       open={open}
       onClose={handleRequestClose}
-      title="Connect Proxy / API"
+      title={isDecision ? 'Decision Settings' : 'Connect Proxy / API'}
       icon="plug"
       width={460}
       className="bb-api-modal-frame"
-      footer={
+      footer={isDecision ? decisionFooter : (
         <div className="bb-api-modal__footer">
           <Button
             variant="b1"
@@ -217,21 +229,30 @@ export function ApiHubModal({
             {busy ? 'Connecting...' : 'Connect'}
           </Button>
         </div>
-      }
+      )}
     >
-      <form className="bb-api-modal__form" onSubmit={handleConnect}>
-        <div className="bb-api-modal__tabs">
+      <div className="bb-api-modal__form">
+        {!(isDecision && decisionConnectionId) && <div className="bb-api-modal__tabs">
           <SegmentedGroup
             fullWidth
-            options={CONNECTION_TYPE_TABS}
+            options={setup ? PROVIDER_TYPE_TABS : CONNECTION_TYPE_TABS}
             value={connType}
             onChange={(val) => {
-              setConnType(val);
-              setBanner(null);
+              if (!busy) {
+                setConnType(val);
+                setBanner(null);
+              }
             }}
           />
-        </div>
+        </div>}
 
+        {isDecision ? (
+          <DecisionPanel key={decisionConnectionId || 'new'}
+            hubState={hubState}
+            connectionId={decisionConnectionId} onFooter={setDecisionFooter}
+            onClose={onClose} onDecisionState={onDecisionState} />
+        ) : (
+        <form className="bb-api-modal__form" onSubmit={handleConnect}>
         <SettingsGroup>
           {connType === 'official_api' ? (
             <SettingsCard title="Provider">
@@ -329,7 +350,9 @@ export function ApiHubModal({
             <span>{banner.text}</span>
           </div>
         )}
-      </form>
+        </form>
+        )}
+      </div>
     </Modal>
 
     <UnsavedChangesModal

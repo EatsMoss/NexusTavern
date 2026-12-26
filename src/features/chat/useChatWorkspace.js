@@ -37,6 +37,7 @@ import { applyTextFormattingRules } from '@core/messages/messageDecorator.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
 import { revokeAttachmentDraft } from '@ui/index.js';
 import { useChatStreaming } from './useChatStreaming.js';
+import { chatPrompts } from './ephemeral-prompts/ephemeralPromptsStore.js';
 
 /**
  * Domain workspace controller for `.jsonl` chat windows, tail-first pagination,
@@ -60,6 +61,7 @@ export function useChatWorkspace({
   handleDeleteCard,
   setCardSaveStatus,
   personaName,
+  personaDescription,
   activePersonaAvatar,
   sessionPersonaHintRef,
   syncSessionPersona,
@@ -1821,6 +1823,8 @@ export function useChatWorkspace({
     selectedCardId,
     activeChatFile,
     activeCharacterName: activeCharacter?.name || 'Character',
+    personaName,
+    personaDescription,
     activeCardFull,
     activePersonaAvatar,
     messages,
@@ -2369,6 +2373,7 @@ export function useChatWorkspace({
 
         if (targetFile) {
           let appendedTotalMessages = null;
+          let overrideMessages;
           if (hasPayload) {
             let savedAttachments = [];
             if (attachmentsSnapshot.length > 0) {
@@ -2396,7 +2401,9 @@ export function useChatWorkspace({
             attachmentsSnapshot.forEach((item) => revokeAttachmentDraft(item));
 
             if (appended?.message) {
+              chatPrompts(selectedCardId, targetFile).advance();
               const newUi = mapServerMsgToUi(appended.message);
+              overrideMessages = [...messages, newUi];
               appendedTotalMessages =
                 appended.totalMessages || Number(newUi.index || 0) + 1;
               setMessages((prev) => [...prev, newUi]);
@@ -2440,6 +2447,7 @@ export function useChatWorkspace({
           await runChatGenerationStream({
             mode: shouldContinueLastAi ? 'continue' : 'reply',
             targetFile,
+            overrideMessages,
             ...(shouldContinueLastAi ? { targetMessageIndex: tailMsg.index } : {}),
           });
           return { ok: true };

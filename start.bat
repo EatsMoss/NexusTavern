@@ -9,10 +9,10 @@ echo ==================================================
 echo.
 
 :: 1. Verify Node.js & npm are installed
-where node >nul 2>&1
+node -e "process.exit(parseInt(process.versions.node) < 24 ? 1 : 0)" 2>nul
 if errorlevel 1 (
-  echo [ERROR] Node.js is not installed or not added to PATH.
-  echo Please install Node.js LTS ^(v20 or newer^) from:
+  echo [ERROR] NexusTavern requires Node.js 24 or newer in PATH.
+  echo Please install Node.js LTS from:
   echo   https://nodejs.org/
   echo.
   pause
@@ -42,9 +42,9 @@ if exist "dist\.build-rev" (
   set /p SAVED_REV=<"dist\.build-rev"
 )
 
-:: 3. Install dependencies automatically on first launch
-if not exist "node_modules\" (
-  echo Installing dependencies ^(first-time setup^)...
+call npm.cmd ls --depth=0 >nul 2>&1
+if errorlevel 1 (
+  echo Synchronizing dependencies...
   call npm.cmd install --no-audit --no-fund
   if errorlevel 1 (
     echo.

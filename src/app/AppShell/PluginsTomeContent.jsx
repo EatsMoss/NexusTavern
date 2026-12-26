@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useState, useMemo } from 'react';
 import { SettingsGroup, ModuleNavCard, ProgressIndicator, ViewTransitionStage } from '@ui/index.js';
+import { DecisionsTomeContent } from './DecisionsTomeContent.jsx';
 
 const LazyStImporterTomePanel = lazy(() =>
   import('@features/st-importer/StImporterTomePanel.jsx').then((m) => ({
@@ -50,9 +51,8 @@ export function PluginsTomeContent({
     handleFetchHubTelemetry: onFetchHubTelemetry,
     handleAddHubCustomFamily: onAddHubCustomFamily,
     handleDeleteHubCustomFamily: onDeleteHubCustomFamily,
-    setApiModalOpen,
+    handleClickModelBadge: onOpenAddConnection,
   } = apiHub;
-  const onOpenAddConnection = () => setApiModalOpen(true);
   const personaName = personasWs.activePersonaObj?.name || personasWs.personaName || 'User';
   const latestMessageText =
     chat.messages.length > 0
@@ -132,6 +132,12 @@ export function PluginsTomeContent({
               onDeleteCustomFamily={onDeleteHubCustomFamily}
               onOpenAddConnection={onOpenAddConnection}
             />
+          ) : activeExtensionId === 'decision-tree' ? (
+            <DecisionsTomeContent
+              connections={apiHubState?.decisionConnections}
+              onOpenAddConnection={onOpenAddConnection}
+              onBack={() => setActiveExtensionId(null)}
+            />
           ) : activeExtensionId === 'regex' ? (
             <LazyRegexTomePanel
               onBack={() => setActiveExtensionId(null)}
@@ -209,6 +215,13 @@ export function PluginsTomeContent({
                   toggleChecked={Boolean(refusalCatcher?.enabled)}
                   onToggleChange={refusalCatcher?.handleToggleEnabled}
                   onClick={() => setActiveExtensionId('refusal')}
+                />
+
+                <ModuleNavCard
+                  icon="codeBranch"
+                  title="Decision Tree"
+                  subtitle="Evaluate replies and run actions for each branch"
+                  onClick={() => setActiveExtensionId('decision-tree')}
                 />
               </SettingsGroup>
 

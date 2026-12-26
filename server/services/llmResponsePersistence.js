@@ -34,7 +34,7 @@ export async function persistGeneratedOutput({
   worldInfoInfo = null,
 }) {
   const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0;
-  if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
+  if (!characterAvatar || !chatFileName || !hasAnyOutput) {
     return null;
   }
 
@@ -56,24 +56,16 @@ export async function persistGeneratedOutput({
       : { fallback_info: fallbackInfo || null }),
   };
 
-  if (normalizedMode === 'swipe' && resolvedIdx !== null) {
-    return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
-      addSwipeText: finalCleanText,
-      ...metaFields,
-    });
-  }
-  if (normalizedMode === 'continue' && resolvedIdx !== null) {
-    return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
-      appendToActiveSwipe: finalCleanText,
-      ...metaFields,
-    });
-  }
-  return appendChatMessage(characterAvatar, chatFileName, {
-    name: charName,
-    is_user: false,
-    mes: finalCleanText,
-    ...metaFields,
-  });
+  const index = normalizedMode === 'reply' ? null : resolvedIdx;
+  const field = normalizedMode === 'swipe' ? 'addSwipeText' : 'appendToActiveSwipe';
+  const payload = index == null
+    ? { name: charName, is_user: false, mes: finalCleanText, ...metaFields }
+    : { [field]: finalCleanText, ...metaFields };
+
+  if (!persist) return { pending: { index, payload } };
+  return index == null
+    ? appendChatMessage(characterAvatar, chatFileName, payload)
+    : patchChatMessage(characterAvatar, chatFileName, index, payload);
 }
 
 export async function finalizeAndPersistStreamResponse({
@@ -92,6 +84,7 @@ export async function finalizeAndPersistStreamResponse({
 }) {
   const {
     stoppedByUser,
+    incomplete,
     generatedText,
     generatedReasoning,
     genStartedIso,
@@ -227,11 +220,14 @@ export async function finalizeAndPersistStreamResponse({
         ? 'STREAM: OFF (SSE)'
         : 'STREAM: OFF (NO-SSE)';
 
+  const outputStatus = stoppedByUser ? 'stopped' : incomplete ? 'incomplete' : 'completed';
+  const outputLabel = stoppedByUser ? 'Stopped' : incomplete ? 'Incomplete' : 'Completed';
   recordConsoleLog({
     category: 'output',
-    level: stoppedByUser ? 'warn' : 'success',
+    level: stoppedByUser || incomplete ? 'warn' : 'success',
     scope: 'LLM Output',
-    title: `${stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
+    title: `${outputLabel} ${normalizedMode.toUpperCase()} from ` +
+      `${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
     summary: `~${outputTokens} tok in ${(durationMs / 1000).toFixed(2)}s${
       tokensPerSec ? ` (${tokensPerSec} tok/s)` : ''
     }${
@@ -244,9 +240,12 @@ export async function finalizeAndPersistStreamResponse({
         : cacheWriteTok > 0
           ? ` • Cache write ${cacheWriteTok.toLocaleString('en-US')} tok`
           : ''
-    }${chatFileName ? ` • Saved to "${chatFileName}"` : ''}`,
+    }${savedResult?.message ? ` • Saved to "${chatFileName}"` : ''}`,
     badges: [
-      { label: stoppedByUser ? 'STOPPED' : 'OK', tone: stoppedByUser ? 'warn' : 'ok' },
+      {
+        label: stoppedByUser ? 'STOPPED' : incomplete ? 'INCOMPLETE' : 'OK',
+        tone: stoppedByUser || incomplete ? 'warn' : 'ok',
+      },
       { label: resolvedStreamBadgeLabel, tone: resolvedStreaming.modeKey === 'on' ? 'ok' : 'warn' },
       ...(resolvedRespondedModel && resolvedRespondedModel !== resolvedRequestedModel
         ? [{ label: `ACTUAL: ${resolvedRespondedModel}`, tone: 'accent' }]
@@ -261,7 +260,7 @@ export async function finalizeAndPersistStreamResponse({
           : []),
     ],
     details: {
-      status: stoppedByUser ? 'stopped' : 'completed',
+      status: outputStatus,
       connectionName: activeTarget.connectionName,
       modelName: activeTarget.modelName,
       modelId: activeTarget.upstreamModelId,
@@ -281,7 +280,7 @@ export async function finalizeAndPersistStreamResponse({
       tokenUsage: tokenUsage || null,
       reasoning: finalCleanReasoning,
       response: finalCleanText,
-      savedFile: chatFileName || null,
+      savedFile: savedResult?.message ? chatFileName : null,
       fallbackInfo: fallbackInfo || null,
     },
   });
@@ -290,6 +289,8 @@ export async function finalizeAndPersistStreamResponse({
     type: 'done',
     mode: normalizedMode,
     stopped: stoppedByUser,
+    ...(incomplete && { incomplete: true }),
+    ...(savedResult?.pending && { pending: savedResult.pending }),
     text: normalizedMode === 'continue' ? `${baseContinueText}${finalCleanText}` : finalCleanText,
     appendedText: finalCleanText,
     reasoning: finalCleanReasoning,

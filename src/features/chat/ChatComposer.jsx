@@ -14,6 +14,7 @@ import {
   subscribeCustomizationRuntime,
   getCustomizationRuntimeSnapshot,
 } from '@core/customization/customizationRuntimeStore.js';
+
 import {
   Icon,
   Button,
@@ -56,6 +57,7 @@ export const ChatComposer = memo(
       isGenerating = false,
       switchingCharacter = false,
       loadingChat = false,
+
       characterName = 'Character',
       isMobile = false,
       enterModeOverride: controlledEnterModeOverride,
@@ -78,6 +80,9 @@ export const ChatComposer = memo(
       onStopGeneration,
       modelLabel = 'No Model Selected',
       hubConnections = [],
+      decisionConnections,
+      activeDecisionConnectionId,
+      onSelectDecisionConnection,
       hubCustomFamilies = [],
       activeProviderId = '',
       activeModelId = '',
@@ -518,6 +523,7 @@ export const ChatComposer = memo(
           </div>
         )}
         <AttachmentTray items={pendingAttachments} onRemove={handleRemoveAttachment} />
+
         <div className="bb-chat-viewport__composer-row">
           <Button
             type="button"
@@ -686,6 +692,10 @@ export const ChatComposer = memo(
             <div className="bb-chat-viewport__composer-chips-left">
               <ConnectionModelPicker
                 connections={hubConnections}
+                showDecisionConnections
+                decisionConnections={decisionConnections}
+                activeDecisionConnectionId={activeDecisionConnectionId}
+                onSelectDecisionConnection={onSelectDecisionConnection}
                 customFamilies={hubCustomFamilies}
                 activeConnectionId={activeProviderId}
                 activeModelId={activeModelId}

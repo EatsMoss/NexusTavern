@@ -55,11 +55,18 @@ import {
   CHAT_EDGE_TOP_FADE_PX,
   computeCardEdgeMaskCss,
 } from '@core/customization/chatEdgeFadeMath.js';
+import { useEphemeralPrompts } from './ephemeral-prompts/ephemeralPromptsStore.js';
+import {
+  EphemeralPromptsTab, InlinePrompts,
+} from './ephemeral-prompts/EphemeralPromptsPanel.jsx';
 import { useConsoleStream } from './useConsoleStream.js';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
+
 import './ChatViewport.css';
+
+const EMPTY_CHAT_STATS = {};
 
 const LazyTimelineTree = lazy(() =>
   import('@ui/organisms/TimelineTree/TimelineTree.jsx').then((m) => ({
@@ -105,7 +112,7 @@ export function ChatViewport({
   onRenameTimeline,
   busyBulkAction = false,
   activeChatFile = '',
-  chatMetaStats = {},
+  chatMetaStats = EMPTY_CHAT_STATS,
   loadingChat = false,
   loadingOlderMessages = false,
   onLoadOlderMessages,
@@ -134,6 +141,9 @@ export function ChatViewport({
   modelLabel = 'No Model Selected',
   onClickModelBadge,
   hubConnections = [],
+  decisionConnections,
+  activeDecisionConnectionId,
+  onSelectDecisionConnection,
   activeProviderId = '',
   activeModelId = '',
   activeModelName = '',
@@ -192,6 +202,14 @@ export function ChatViewport({
   onOpenImportCharacter,
 }) {
   const { isMobile } = useViewport();
+  const characterAvatar =
+    !isDemoCard && hasActiveCharacter && !switchingCharacter
+      ? activeCharacter?.id || ''
+      : '';
+  const { key: promptKey, state: promptState, rows, end } = useEphemeralPrompts(
+    characterAvatar, activeChatFile, messages,
+  );
+
   const enterPrefsRaw = useSyncExternalStore(
     subscribeCustomizationRuntime,
     getCharacterEnterPrefsSnapshot,
@@ -2028,9 +2046,8 @@ export function ChatViewport({
               ? 'bb-chat-viewport__slot--branch-exit'
               : '';
 
-          return isLast ? (
+          const slot = isLast ? (
             <div
-              key={mes.id}
               data-msg-index={normalizedMessage.index}
               className={`bb-chat-viewport__slot--last ${branchAnimClass} ${
                 hideTargetPortrait ? 'is-portrait-flight-target-hidden' : ''
@@ -2049,7 +2066,6 @@ export function ChatViewport({
             </div>
           ) : (
             <div
-              key={mes.id}
               ref={registerSlotNode}
               data-msg-index={normalizedMessage.index}
               className={`bb-chat-viewport__slot ${branchAnimClass}`.trim()}
@@ -2057,8 +2073,15 @@ export function ChatViewport({
               {cardElement}
             </div>
           );
+          return (
+            <React.Fragment key={mes.id}>
+              <InlinePrompts rows={rows.get(resolvedIdx)} />
+              {slot}
+            </React.Fragment>
+          );
         })
         )}
+        <InlinePrompts rows={rows.get(end)} />
         </div>
         </div>
 
@@ -2116,6 +2139,9 @@ export function ChatViewport({
         />
       </div>
 
+      {!loadingChat && characterAvatar && activeChatFile && (
+        <EphemeralPromptsTab key={promptKey} state={promptState} />
+      )}
       <ChatComposer
         ref={resolvedComposerRef}
         hasActiveCharacter={hasActiveCharacter}
@@ -2144,6 +2170,9 @@ export function ChatViewport({
         onStopGeneration={onStopGeneration}
         modelLabel={modelLabel}
         hubConnections={hubConnections}
+        decisionConnections={decisionConnections}
+        activeDecisionConnectionId={activeDecisionConnectionId}
+        onSelectDecisionConnection={onSelectDecisionConnection}
         hubCustomFamilies={hubCustomFamilies}
         activeProviderId={activeProviderId}
         activeModelId={activeModelId}

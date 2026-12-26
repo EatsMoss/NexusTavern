@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import {
+  lockFile, safeWriteFileAtomic as writeFileAtomic,
+} from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import {
+  decisionRecords, decisionState,
+} from '../../src/core/api/decisionContract.js';
 import { readUserSettings, writeUserSettings, withUserSettingsLock } from './cardStore.js';
 import {
   readRawSecretsServerOnly,
@@ -353,6 +358,7 @@ export function readApiHubStore() {
       activeConnectionId: String(parsed.activeConnectionId || ''),
       activeModelId: String(parsed.activeModelId || ''),
       customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
+      ...decisionRecords(parsed),
       connections: parsed.connections.map(normalizeStoredConnection).filter(Boolean),
     };
   } catch {
@@ -360,9 +366,18 @@ export function readApiHubStore() {
   }
 }
 
-async function writeApiHubStore(storeObj) {
-  ensureMetaDir();
-  await writeFileAtomic(API_HUB_FILE_PATH, JSON.stringify(storeObj, null, 2), 'utf8');
+export async function updateApiHubStore(change) {
+  using _lock = await lockFile(API_HUB_FILE_PATH);
+  const current = readApiHubStore();
+  const next = { ...current, ...await change(current) };
+  await writeFileAtomic(API_HUB_FILE_PATH, JSON.stringify(next, null, 2), 'utf8');
+  return next;
+}
+
+function writeApiHubStore(storeObj) {
+  return updateApiHubStore((current) => ({
+    ...storeObj, ...decisionRecords(current),
+  }));
 }
 
 export function getConnectionRoutes(conn) {
@@ -859,6 +874,7 @@ export function getApiHubState() {
     activeModelId,
     activeModelName: activeModelObj?.name || activeModelId || 'Select Model',
     connections,
+    ...decisionState(store),
     providers: connections,
     quickGroups,
     customFamilies: Array.isArray(store.customFamilies) ? store.customFamilies : [],

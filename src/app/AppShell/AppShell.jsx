@@ -409,6 +409,7 @@ export function AppShell({
     handleDeleteCard: characterWs.handleDeleteCard,
     setCardSaveStatus: characterWs.setCardSaveStatus,
     personaName: personasWs.personaName,
+    personaDescription: personasWs.activePersonaObj?.description,
     activePersonaAvatar: personasWs.activePersonaAvatar,
     sessionPersonaHintRef: personasWs.sessionPersonaHintRef,
     syncSessionPersona: personasWs.syncSessionPersona,

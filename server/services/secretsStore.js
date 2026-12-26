@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import {
+  lockFile, safeWriteFileAtomic as writeFileAtomic,
+} from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 
 export const SECRETS_FILE_PATH = path.join(DEFAULT_USER_DIR, 'secrets.json');
+export const TYPESAFE_KEY_PREFIX = 'api_key_typesafe_';
 
 /**
  * Canonical SillyTavern secret keys stored in `data/default-user/secrets.json`.
@@ -97,7 +100,8 @@ export function getSecretsZeroTrustStatus() {
   });
 
   for (const [key, val] of Object.entries(rawSecrets)) {
-    if (knownKeys.has(key)) continue;
+    if (knownKeys.has(key) || key.startsWith(TYPESAFE_KEY_PREFIX) ||
+        key.startsWith('api_key_decision_')) continue;
     if (key === 'csrfSecret' || key === '_migrated') continue;
     const hasKey = typeof val === 'string' && val.trim().length > 0;
     providers.push({
@@ -128,6 +132,7 @@ export async function setSecretValue(secretKey, rawValue) {
     throw new Error('Invalid secret key name');
   }
 
+  using _lock = await lockFile(SECRETS_FILE_PATH);
   const secrets = readRawSecretsServerOnly();
   const cleanVal = typeof rawValue === 'string' ? rawValue.trim() : '';
 
@@ -149,6 +154,7 @@ export async function deleteSecretValue(secretKey) {
   if (!cleanKey) {
     throw new Error('Missing secret key name');
   }
+  using _lock = await lockFile(SECRETS_FILE_PATH);
   const secrets = readRawSecretsServerOnly();
   delete secrets[cleanKey];
   await writeRawSecretsServerOnly(secrets);

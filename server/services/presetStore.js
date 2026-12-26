@@ -14,10 +14,29 @@ import {
   serializePromptModelFilterForStorage,
 } from '../../src/core/presets/promptModelFilter.js';
 import { DEFAULT_RP_PRESET_NAME } from '../defaults/defaultPresets.js';
+import { readSession } from './sessionStore.js';
 
 export const BACKUPS_DIR = path.join(DEFAULT_USER_DIR, 'backups');
 export const NEXUSTAVERN_META_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
 export const PRESETS_META_FILE = path.join(NEXUSTAVERN_META_DIR, 'presets-meta.json');
+
+export function resolveChatPreset(override) {
+  const { activePresets } = getConnectionAndPresetSettings();
+  const activePresetName = activePresets.openai || 'Default';
+  const disk = getPresetByName('openai', activePresetName);
+  const additions = override?.orderedPrompts?.length && !override.data &&
+    override.orderedPrompts.every((p) => p.identifier === 'ephemeralPrompt');
+  const draft = override && !additions ? null : readSession()?.presetDraft;
+  const matches = draft?.category === 'openai' && draft.presetName === activePresetName;
+  const live = override && !additions ? override : matches ? draft : null;
+  const oaiData = { ...disk?.data, ...live?.data };
+  const orderedPrompts = Array.isArray(live?.orderedPrompts)
+    ? live.orderedPrompts : disk?.orderedPrompts?.length
+      ? disk.orderedPrompts
+      : ST_DEFAULT_SYSTEM_PROMPTS.map(p => ({ ...p, enabled: true }));
+  return { activePresetName, oaiData, orderedPrompts: additions
+    ? orderedPrompts.concat(override.orderedPrompts) : orderedPrompts };
+}
 
 /**
  * Canonical SillyTavern default system prompts & markers (`chatCompletionDefaultPrompts`).

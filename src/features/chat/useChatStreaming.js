@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  streamApiHubGeneration,
   stopApiHubGeneration,
   fetchConnectionTelemetry,
 } from '@core/api/apiHubApi.js';
 import { fetchCharacterChats } from '@core/chats/chatsApi.js';
+import { generateChat } from './decisionGeneration.js';
 import {
   getCustomizationRuntimeSnapshot,
   maybePlayCompletionChime,
@@ -35,6 +35,7 @@ function applyOptimisticStreamStart(setMessages, {
           sender: activeCharacterName || 'Character',
           isUser: false,
           isStreaming: true,
+          streamMode: mode,
           streamPhase: 'waiting',
           streamStalled: false,
           time: 'Now',
@@ -59,11 +60,15 @@ function applyOptimisticStreamStart(setMessages, {
       if (!isTarget) return m;
       if (mode === 'continue') {
         onCaptureContinueBase(m.text || '', m.reasoning || '');
-        return { ...m, isStreaming: true, streamPhase: 'waiting', streamStalled: false };
+        return {
+          ...m, isStreaming: true, streamMode: mode,
+          streamPhase: 'waiting', streamStalled: false,
+        };
       }
       return {
         ...m,
         isStreaming: true,
+        streamMode: mode,
         streamPhase: 'waiting',
         streamStalled: false,
         text: '',
@@ -364,6 +369,8 @@ export function useChatStreaming({
   activeCharacterName,
   activeCardFull,
   activePersonaAvatar = '',
+  personaName,
+  personaDescription,
   messages,
   activeOpenaiDoc,
   apiHubState,
@@ -474,6 +481,8 @@ export function useChatStreaming({
       let streamWorldInfoInfo = null;
       let receivedDone = false;
       let donePayloadRef = null;
+      const history = overrideMessages || messages;
+      const card = activeCardFull ?? {};
       let resolveDrainRef = null;
       const drainCompletePromise = new Promise((resolve) => {
         resolveDrainRef = resolve;
@@ -642,7 +651,7 @@ export function useChatStreaming({
       };
 
       try {
-        await streamApiHubGeneration(
+        await generateChat(
           {
             requestId,
             characterAvatar: isRealCard ? selectedCardId : '',
@@ -660,6 +669,19 @@ export function useChatStreaming({
           },
           {
             signal: abortCtrl.signal,
+            onRequest: (id) => { genRequestIdRef.current = id; },
+            context: {
+              charName: card.nickname || card.name || activeCharacterName,
+              userName: personaName, personaDescription,
+              charDescription: card.description, charPersonality: card.personality,
+              charScenario: card.scenario, mesExamplesRaw: card.mes_example,
+              charSystemPrompt: card.system_prompt,
+              charPostHistory: card.post_history_instructions,
+              modelId: apiHubState?.activeModelId,
+              lastMessage: history.at(-1)?.text,
+              lastUserMessage: history.findLast((m) => m.isUser)?.text,
+              lastCharMessage: history.findLast((m) => !m.isUser)?.text,
+            },
             onEvent: (evt) => {
               if (!evt || typeof evt !== 'object') return;
               if (evt.hub) setApiHubState(evt.hub);
@@ -674,7 +696,9 @@ export function useChatStreaming({
                 if (evt.worldInfoInfo) streamWorldInfoInfo = evt.worldInfoInfo;
                 if (mode === 'continue' && typeof evt.baseText === 'string') baseText = evt.baseText;
                 scheduleUiFlush();
-              } else if (evt.type === 'fallback_reset') {
+              } else if (
+                evt.type === 'fallback_reset' || evt.type === 'decision_reset'
+              ) {
                 clearStallTimer();
                 streamText = '';
                 displayedText = '';
@@ -683,16 +707,18 @@ export function useChatStreaming({
                 textBudgetCarry = 0;
                 streamPhase = 'waiting';
                 streamStalled = false;
-                streamApiName = evt.toApi || streamApiName;
-                streamModelName = evt.toModel || streamModelName;
-                streamFallbackInfo = evt.fallbackInfo || {
-                  fromApi: evt.fromApi || '',
-                  fromModel: evt.fromModel || '',
-                  toApi: evt.toApi || '',
-                  toModel: evt.toModel || '',
-                  reason: 'Model refusal detected',
-                  error: 'Primary model refused generation',
-                };
+                if (evt.type === 'fallback_reset') {
+                  streamApiName = evt.toApi || streamApiName;
+                  streamModelName = evt.toModel || streamModelName;
+                  streamFallbackInfo = evt.fallbackInfo || {
+                    fromApi: evt.fromApi || '',
+                    fromModel: evt.fromModel || '',
+                    toApi: evt.toApi || '',
+                    toModel: evt.toModel || '',
+                    reason: 'Model refusal detected',
+                    error: 'Primary model refused generation',
+                  };
+                }
                 scheduleUiFlush();
               } else if (evt.type === 'delta') {
                 if (evt.reasoningDelta || evt.textDelta) {
@@ -799,8 +825,10 @@ export function useChatStreaming({
           cancelAnimationFrame(genRafRef.current);
           genRafRef.current = null;
         }
-        if (genRequestIdRef.current === requestId) genRequestIdRef.current = '';
-        if (genAbortRef.current === abortCtrl) genAbortRef.current = null;
+        if (genAbortRef.current === abortCtrl) {
+          genRequestIdRef.current = '';
+          genAbortRef.current = null;
+        }
         if (activeStreamCardRef.current === streamCardId) activeStreamCardRef.current = '';
         setIsGenerating(false);
         if (latestContextRef.current.selectedCardId === streamCardId) {
@@ -833,6 +861,8 @@ export function useChatStreaming({
       activeCharacterName,
       activeCardFull,
       activePersonaAvatar,
+      personaName,
+      personaDescription,
       messages,
       activeOpenaiDoc,
       apiHubState,
