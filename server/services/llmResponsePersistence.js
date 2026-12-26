@@ -32,10 +32,9 @@ export async function persistGeneratedOutput({
   fallbackInfo = null,
   tokenUsage = null,
   worldInfoInfo = null,
-  ephemeralPrompts,
 }) {
   const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0;
-  if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
+  if (!characterAvatar || !chatFileName || !hasAnyOutput) {
     return null;
   }
 
@@ -57,68 +56,16 @@ export async function persistGeneratedOutput({
       : { fallback_info: fallbackInfo || null }),
   };
 
-  const swipe = normalizedMode === 'swipe';
-  const continuation = normalizedMode === 'continue';
-  if ((swipe || continuation) && resolvedIdx !== null) {
-    return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
-      [swipe ? 'addSwipeText' : 'appendToActiveSwipe']: finalCleanText,
-      ...metaFields,
-    }, false, { ephemeralPrompts });
-  }
-  return appendChatMessage(characterAvatar, chatFileName, {
-    name: charName,
-    is_user: false,
-    mes: finalCleanText,
-    ...metaFields,
-  }, false, {
-    ephemeralPrompts,
-    ageEphemeralPrompts: !swipe && !continuation,
-  });
-}
+  const index = normalizedMode === 'reply' ? null : resolvedIdx;
+  const field = normalizedMode === 'swipe' ? 'addSwipeText' : 'appendToActiveSwipe';
+  const payload = index == null
+    ? { name: charName, is_user: false, mes: finalCleanText, ...metaFields }
+    : { [field]: finalCleanText, ...metaFields };
 
-export function cleanStreamResponse({
-  attemptResult,
-  characterAvatar,
-  cardOverride,
-  presetOverride,
-  compiled,
-  normalizedMode,
-}) {
-  const { stoppedByUser, generatedText, generatedReasoning } = attemptResult;
-  let finalCleanText = normalizedMode === 'continue'
-    ? generatedText : generatedText.replace(/^\s*\r?\n/, '');
-  let finalCleanReasoning = generatedReasoning.trim();
-
-  const activeRegexScripts = resolveActiveRegexScriptsServer({
-    cardAvatar: characterAvatar,
-    card: cardOverride || null,
-    oaiData: presetOverride?.data || null,
-  });
-
-  const aiCfg = readCustomizationConfig().chatAndAi;
-  if (finalCleanText && normalizedMode !== 'continue' && !stoppedByUser) {
-    finalCleanText = applyTextFormattingRules(finalCleanText, {
-      trimSpaces: aiCfg.trimSpaces,
-      collapseNewlines: aiCfg.collapseNewlines,
-      autoFixMarkdown: aiCfg.autoFixMarkdown,
-      trimIncompleteSentences: aiCfg.trimIncompleteSentences,
-    });
-  }
-
-  if (activeRegexScripts.length > 0) {
-    const apply = (text, placement) => applyRegexPipeline(text, activeRegexScripts, {
-      placement, isPermanent: true, depth: 0,
-      charName: compiled.charName, userName: compiled.userName,
-    });
-    if (finalCleanText && normalizedMode !== 'continue') {
-      finalCleanText = apply(finalCleanText, REGEX_PLACEMENT.AI_OUTPUT);
-    }
-    if (finalCleanReasoning) {
-      finalCleanReasoning = apply(finalCleanReasoning, REGEX_PLACEMENT.REASONING);
-    }
-  }
-
-  return { finalCleanText, finalCleanReasoning };
+  if (!persist) return { pending: { index, payload } };
+  return index == null
+    ? appendChatMessage(characterAvatar, chatFileName, payload)
+    : patchChatMessage(characterAvatar, chatFileName, index, payload);
 }
 
 export async function finalizeAndPersistStreamResponse({
@@ -134,30 +81,68 @@ export async function finalizeAndPersistStreamResponse({
   persist,
   activeTarget,
   fallbackInfo,
-  ephemeralPrompts,
-  cleanedResponse,
 }) {
   const {
     stoppedByUser,
     incomplete,
+    generatedText,
+    generatedReasoning,
     genStartedIso,
     genFinishedIso,
     durationMs,
     ttftMs,
     reasoningDurationMs,
     tokenUsage = null,
-    requestedModel =
-      activeTarget.upstreamModelId || activeTarget.modelName || activeTarget.modelId || '',
+    requestedModel = activeTarget.upstreamModelId || activeTarget.modelName || activeTarget.modelId || '',
     respondedModel = null,
     streaming = null,
     wireSamplers = null,
     compiledSamplers = null,
   } = attemptResult;
-  const { finalCleanText, finalCleanReasoning } = cleanedResponse
-    ?? cleanStreamResponse({
-      attemptResult, characterAvatar, cardOverride, presetOverride,
-      compiled, normalizedMode,
+
+  const rawCleanText =
+    normalizedMode === 'continue' ? generatedText : generatedText.replace(/^\s*\r?\n/, '');
+  const rawCleanReasoning = generatedReasoning.trim();
+
+  const activeRegexScripts = resolveActiveRegexScriptsServer({
+    cardAvatar: characterAvatar,
+    card: cardOverride || null,
+    oaiData: presetOverride?.data || null,
+  });
+
+  let finalCleanText = rawCleanText;
+  let finalCleanReasoning = rawCleanReasoning;
+
+  const aiCfg = readCustomizationConfig().chatAndAi;
+  if (finalCleanText && normalizedMode !== 'continue' && !stoppedByUser) {
+    finalCleanText = applyTextFormattingRules(finalCleanText, {
+      trimSpaces: aiCfg.trimSpaces,
+      collapseNewlines: aiCfg.collapseNewlines,
+      autoFixMarkdown: aiCfg.autoFixMarkdown,
+      trimIncompleteSentences: aiCfg.trimIncompleteSentences,
     });
+  }
+
+  if (activeRegexScripts.length > 0) {
+    if (finalCleanText && normalizedMode !== 'continue') {
+      finalCleanText = applyRegexPipeline(finalCleanText, activeRegexScripts, {
+        placement: REGEX_PLACEMENT.AI_OUTPUT,
+        isPermanent: true,
+        depth: 0,
+        charName: compiled.charName,
+        userName: compiled.userName,
+      });
+    }
+    if (finalCleanReasoning) {
+      finalCleanReasoning = applyRegexPipeline(finalCleanReasoning, activeRegexScripts, {
+        placement: REGEX_PLACEMENT.REASONING,
+        isPermanent: true,
+        depth: 0,
+        charName: compiled.charName,
+        userName: compiled.userName,
+      });
+    }
+  }
 
   if (!stoppedByUser && !finalCleanText.trim()) {
     const emptyErr = new Error(formatEmptyResponseErrorMessage());
@@ -190,7 +175,6 @@ export async function finalizeAndPersistStreamResponse({
     fallbackInfo,
     tokenUsage,
     worldInfoInfo: compiled?.worldInfoInfo || null,
-    ephemeralPrompts,
   });
 
   const responseTokens = estimateTokens(finalCleanText);
@@ -256,7 +240,7 @@ export async function finalizeAndPersistStreamResponse({
         : cacheWriteTok > 0
           ? ` • Cache write ${cacheWriteTok.toLocaleString('en-US')} tok`
           : ''
-    }${chatFileName ? ` • Saved to "${chatFileName}"` : ''}`,
+    }${savedResult?.message ? ` • Saved to "${chatFileName}"` : ''}`,
     badges: [
       {
         label: stoppedByUser ? 'STOPPED' : incomplete ? 'INCOMPLETE' : 'OK',
@@ -296,7 +280,7 @@ export async function finalizeAndPersistStreamResponse({
       tokenUsage: tokenUsage || null,
       reasoning: finalCleanReasoning,
       response: finalCleanText,
-      savedFile: chatFileName || null,
+      savedFile: savedResult?.message ? chatFileName : null,
       fallbackInfo: fallbackInfo || null,
     },
   });
@@ -306,6 +290,7 @@ export async function finalizeAndPersistStreamResponse({
     mode: normalizedMode,
     stopped: stoppedByUser,
     ...(incomplete && { incomplete: true }),
+    ...(savedResult?.pending && { pending: savedResult.pending }),
     text: normalizedMode === 'continue' ? `${baseContinueText}${finalCleanText}` : finalCleanText,
     appendedText: finalCleanText,
     reasoning: finalCleanReasoning,

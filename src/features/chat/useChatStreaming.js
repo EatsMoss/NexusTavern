@@ -1,13 +1,10 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  streamApiHubGeneration,
   stopApiHubGeneration,
   fetchConnectionTelemetry,
 } from '@core/api/apiHubApi.js';
 import { fetchCharacterChats } from '@core/chats/chatsApi.js';
-import {
-  advanceEphemeralPrompts, previewEphemeralPrompts,
-} from './ephemeral-prompts/ephemeralPromptsStore.js';
+import { generateChat } from './decisionGeneration.js';
 import {
   getCustomizationRuntimeSnapshot,
   maybePlayCompletionChime,
@@ -105,9 +102,6 @@ function applyStreamDonePayload({
   openChatFileWindow,
 }) {
   if (evt.message) {
-    if (mode === 'reply') {
-      advanceEphemeralPrompts(selectedCardId, targetFile, evt.expiredPrompts);
-    }
     const committedUi = mapServerMsgToUi(evt.message);
     setMessages((prev) =>
       prev.map((m, idx) => {
@@ -375,6 +369,8 @@ export function useChatStreaming({
   activeCharacterName,
   activeCardFull,
   activePersonaAvatar = '',
+  personaName,
+  personaDescription,
   messages,
   activeOpenaiDoc,
   apiHubState,
@@ -485,9 +481,8 @@ export function useChatStreaming({
       let streamWorldInfoInfo = null;
       let receivedDone = false;
       let donePayloadRef = null;
-      const preview = (event) => previewEphemeralPrompts(
-        streamCardId, targetFile, requestId, event,
-      );
+      const history = overrideMessages || messages;
+      const card = activeCardFull ?? {};
       let resolveDrainRef = null;
       const drainCompletePromise = new Promise((resolve) => {
         resolveDrainRef = resolve;
@@ -656,7 +651,7 @@ export function useChatStreaming({
       };
 
       try {
-        await streamApiHubGeneration(
+        await generateChat(
           {
             requestId,
             characterAvatar: isRealCard ? selectedCardId : '',
@@ -674,12 +669,23 @@ export function useChatStreaming({
           },
           {
             signal: abortCtrl.signal,
+            onRequest: (id) => { genRequestIdRef.current = id; },
+            context: {
+              charName: card.nickname || card.name || activeCharacterName,
+              userName: personaName, personaDescription,
+              charDescription: card.description, charPersonality: card.personality,
+              charScenario: card.scenario, mesExamplesRaw: card.mes_example,
+              charSystemPrompt: card.system_prompt,
+              charPostHistory: card.post_history_instructions,
+              modelId: apiHubState?.activeModelId,
+              lastMessage: history.at(-1)?.text,
+              lastUserMessage: history.findLast((m) => m.isUser)?.text,
+              lastCharMessage: history.findLast((m) => !m.isUser)?.text,
+            },
             onEvent: (evt) => {
               if (!evt || typeof evt !== 'object') return;
               if (evt.hub) setApiHubState(evt.hub);
-              if (evt.type === 'decision_prompt') {
-                if (!abortCtrl.signal.aborted) preview(evt);
-              } else if (evt.type === 'phase') {
+              if (evt.type === 'phase') {
                 if (evt.phase && streamPhase !== 'streaming') {
                   streamPhase = evt.phase;
                   scheduleUiFlush();
@@ -814,14 +820,15 @@ export function useChatStreaming({
           }
         }
       } finally {
-        preview(abortCtrl.signal.aborted ? null : donePayloadRef);
         clearStallTimer();
         if (genRafRef.current) {
           cancelAnimationFrame(genRafRef.current);
           genRafRef.current = null;
         }
-        if (genRequestIdRef.current === requestId) genRequestIdRef.current = '';
-        if (genAbortRef.current === abortCtrl) genAbortRef.current = null;
+        if (genAbortRef.current === abortCtrl) {
+          genRequestIdRef.current = '';
+          genAbortRef.current = null;
+        }
         if (activeStreamCardRef.current === streamCardId) activeStreamCardRef.current = '';
         setIsGenerating(false);
         if (latestContextRef.current.selectedCardId === streamCardId) {
@@ -854,6 +861,8 @@ export function useChatStreaming({
       activeCharacterName,
       activeCardFull,
       activePersonaAvatar,
+      personaName,
+      personaDescription,
       messages,
       activeOpenaiDoc,
       apiHubState,

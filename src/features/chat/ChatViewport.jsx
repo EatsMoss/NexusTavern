@@ -207,7 +207,7 @@ export function ChatViewport({
       ? activeCharacter?.id || ''
       : '';
   const { key: promptKey, state: promptState, rows, end } = useEphemeralPrompts(
-    characterAvatar, activeChatFile, messages, chatMetaStats,
+    characterAvatar, activeChatFile, messages,
   );
 
   const enterPrefsRaw = useSyncExternalStore(

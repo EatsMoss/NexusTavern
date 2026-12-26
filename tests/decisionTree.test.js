@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
-import * as fs from 'node:fs/promises';
-import path from 'node:path';
 import test from 'node:test';
-import { isolateServer, mountApi } from './serverFixture.js';
 import { defaultDecisionTree } from '../src/core/api/decisionContract.js';
-import { runDecisionTree } from '../server/services/decisionTree.js';
-import { subscribeConsoleLogs } from '../server/services/consoleLogger.js';
+import { runDecisionTree } from '../src/core/chats/decisionTree.js';
 
 const skipped = { prompts: [], regenerate: false };
 const noop = { type: 'noop' };
@@ -169,7 +165,7 @@ test('only the first triggering action controls YOLO across nodes', async () => 
 
 test('skip unavailable decisions and sanitize warnings', async (t) => {
   const warnings = [];
-  t.after(subscribeConsoleLogs((event) => warnings.push(event.entry)));
+  t.mock.method(console, 'warn', (warning) => warnings.push(warning));
   const child = node('private-state', [question('private-id')], {
     connectionId: 'private-connection',
   });
@@ -191,14 +187,13 @@ test('skip unavailable decisions and sanitize warnings', async (t) => {
   assert.deepEqual(calls, ['Root', child.state]);
   assert.deepEqual(result, { regenerate: false, prompts: [prompt('retained')] });
   assert.ok(warnings.length > 0);
-  assert.ok(warnings.every(({ level }) => level === 'warn'));
   assert.doesNotMatch(JSON.stringify(warnings), /private-/);
 });
 
 test('preserve cancellation before and during a decision', async (t) => {
   const config = enabled(node('Root', [question('first')]));
   const warnings = [];
-  t.after(subscribeConsoleLogs((event) => warnings.push(event.entry)));
+  t.mock.method(console, 'warn', (warning) => warnings.push(warning));
   const reason = new Error('stop generation');
   const abort = new AbortController();
   abort.abort(reason);
@@ -219,86 +214,4 @@ test('preserve cancellation before and during a decision', async (t) => {
     }), rejectsWithReason);
   }
   assert.deepEqual(warnings, []);
-});
-
-test('serve, validate, and replace the global configuration', async (t) => {
-  const { temp, load } = await isolateServer(t);
-  const [{ decisionsRouter }] = await load('routes/decisions.js');
-  const prefix = '/api/decisions-plugin';
-  const route = `${prefix}/tree`;
-  const send = await mountApi(t, { [prefix]: decisionsRouter });
-  const get = () => send('GET', route);
-  const put = (config, status) => send('PUT', route, config, status);
-  const file = path.join(temp, 'data/default-user/.nexustavern/decision-tree.json');
-  assert.deepEqual(await get(), defaultDecisionTree());
-  await assert.rejects(fs.access(file), { code: 'ENOENT' });
-
-  const updated = enabled(node('Updated', [question('check', {
-    else: [
-      inject('Before first', { depth: 0, ttl: 2 }),
-      inject('After first', { depth: 1, ttl: 2 }),
-    ],
-    then: [branch(node('Nested', [
-      question('child', {
-        then: [inject('extra'), { ...regenerate, yolo: true }],
-        else: [regenerate, { ...regenerate, yolo: false }],
-      }),
-    ]))],
-  })]));
-  const expected = structuredClone(updated);
-  expected.root.questions[0].then[0].node.questions[0].then[0].ttl = 1;
-  assert.deepEqual(await put(updated), expected);
-  const config = await get();
-  assert.deepEqual(config, expected);
-  const result = await runDecisionTree({
-    config, decide: () => ({ answers: { check: noul(0) } }),
-  });
-  assert.deepEqual(result.prompts, [
-    prompt('Before first', { depth: 0, ttl: 2 }),
-    prompt('After first', { depth: 1, ttl: 2 }),
-  ]);
-  const before = await fs.readFile(file, 'utf8');
-
-  const withAction = (action) => enabled(node('Invalid', [
-    question('bad', { then: [action] }),
-  ]));
-  const invalid = [
-    { ...updated, before: null },
-    { ...updated, before: updated },
-    { ...updated, before: { ...defaultDecisionTree('before'), before: updated } },
-    { enabled: true }, { ...updated, extra: true }, { ...updated, yolo: true },
-    ...[{ ...noop, yolo: true }, { ...regenerate, yolo: 'true' },
-      { ...regenerate, yolo: null }, inject('x', { yolo: false })].map(withAction),
-    ...[{ depth: 0.5 }, { depth: '' }, { ttl: 0 }, { role: 'tool' }]
-      .map((fields) => withAction(inject('x', fields))),
-    enabled(node('Duplicate', [question('same'), question('same')])),
-    withAction(branch(null)),
-  ];
-  for (const config of invalid) {
-    const response = await put(config, 400);
-    assert.equal(typeof response.error, 'string');
-    assert.equal(await fs.readFile(file, 'utf8'), before);
-  }
-
-  const replacements = ['First', 'Second'].map((state) => ({
-    ...expected, root: { ...expected.root, state },
-  }));
-  const readStored = async () => JSON.parse(await fs.readFile(file, 'utf8'));
-  const findByState = (configs, state) =>
-    configs.find(({ root }) => root.state === state);
-  const writes = replacements.map((config) => put(config));
-  const observed = await readStored();
-  assert.deepEqual(await Promise.all(writes), replacements);
-  assert.deepEqual(observed,
-    findByState([expected, ...replacements], observed.root.state));
-  const stored = await readStored();
-  assert.deepEqual(stored, findByState(replacements, stored.root.state));
-  assert.deepEqual(await get(), stored);
-
-  const both = { ...stored, before: defaultDecisionTree('before') };
-  assert.deepEqual(await put(both), both);
-  assert.deepEqual(await get(), both);
-
-  await fs.writeFile(file, 'not JSON');
-  assert.deepEqual(await get(), defaultDecisionTree());
 });

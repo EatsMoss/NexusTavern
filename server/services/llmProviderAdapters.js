@@ -847,6 +847,39 @@ export function applyPromptCachingBreakpoints(payload, target, promptCaching) {
   return payload;
 }
 
+function toolParts(protocol, blocks) {
+  return blocks.map(({ type, text, value, mimeType, data }) => {
+    if (type === 'text' || type === 'json') {
+      const content = type === 'json' ? JSON.stringify(value) : text;
+      return protocol === 'gemini' ? { text: content } : { type: 'text', text: content };
+    }
+    if (protocol === 'gemini') return { inlineData: { mimeType, data } };
+    const format = protocol === 'anthropic'
+      ? formatAnthropicTurnContent : formatOpenAiTurnContent;
+    return format('', [{ mimeType, base64Data: data }])[0];
+  });
+}
+
+export function readToolArguments(protocol, result, name) {
+  if (protocol === 'gemini') {
+    const [candidate] = result.candidates;
+    const calls = candidate.content.parts.filter((part) => part.functionCall);
+    if (calls.length === 1 && calls[0].functionCall.name === name) {
+      return calls[0].functionCall.args;
+    }
+  } else if (protocol === 'anthropic') {
+    const calls = result.content.filter((part) => part.type === 'tool_use');
+    if (calls.length === 1 && calls[0].name === name) return calls[0].input;
+  } else {
+    const calls = result.choices[0].message.tool_calls;
+    if (calls?.length === 1 && calls[0].type === 'function' &&
+        calls[0].function.name === name) {
+      return JSON.parse(calls[0].function.arguments);
+    }
+  }
+  throw new Error('Expected a single tool call.');
+}
+
 export function buildProviderRequestPayload(target, compiled, caps, continueMode = false) {
   const payload =
     target.protocol === 'anthropic'
@@ -854,6 +887,29 @@ export function buildProviderRequestPayload(target, compiled, caps, continueMode
       : target.protocol === 'gemini'
         ? buildGeminiPayload(target, compiled, caps, continueMode)
         : buildOpenAiPayload(target, compiled, caps, continueMode);
+
+  if (compiled.tool) {
+    const { name, description, parameters } = compiled.tool;
+    const blocks = compiled.messages.at(-1).blocks;
+    if (target.protocol === 'gemini') {
+      if (blocks) payload.contents.at(-1).parts = toolParts('gemini', blocks);
+      payload.tools = [{ functionDeclarations: [
+        { name, description, parametersJsonSchema: parameters },
+      ] }];
+      payload.toolConfig = { functionCallingConfig: {
+        mode: 'ANY', allowedFunctionNames: [name],
+      } };
+    } else {
+      if (blocks) payload.messages.at(-1).content = toolParts(target.protocol, blocks);
+      if (target.protocol === 'anthropic') {
+        payload.tools = [{ name, description, input_schema: parameters }];
+        payload.tool_choice = { type: 'tool', name, disable_parallel_tool_use: true };
+      } else {
+        payload.tools = [{ type: 'function', function: compiled.tool }];
+        payload.tool_choice = { type: 'function', function: { name } };
+      }
+    }
+  }
 
   const upstreamStream = resolveUpstreamStreamEnabled(compiled?.samplers);
   Object.defineProperty(payload, '_upstreamStream', {

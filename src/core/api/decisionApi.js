@@ -28,16 +28,4 @@ export const decisionApi = {
     method: 'POST', body: { connectionId },
   }),
   decide,
-  async tree(options) {
-    const config = await apiFetchJson(`${root}/tree`, options);
-    const valid = (tree) => typeof tree?.enabled === 'boolean' &&
-      typeof tree.root?.connectionId === 'string' &&
-      typeof tree.root.state === 'string' &&
-      typeof tree.root.instructions === 'string' &&
-      Array.isArray(tree.root.questions);
-    if (!valid(config) || (config.before !== undefined && !valid(config.before))) {
-      throw new Error('The server did not return a decision tree.');
-    }
-    return config;
-  },
 };

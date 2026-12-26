@@ -1,14 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import {
   getApiHubState,
   resolveActiveGenerationTarget,
   verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
-import { prepareChatPrompt, finalizeChatPrompt } from './promptCompiler.js';
-import { regenerationLimit } from '../../src/core/api/decisionContract.js';
-import { advancePromptTurn } from '../../src/core/chats/ephemeralPrompts.js';
-import { readDecisionTree, runDecisionTree, warnDecision } from './decisionTree.js';
-import { decide } from './decisions.js';
+import { compileChatPrompt } from './promptCompiler.js';
 import {
   resolveChatFilePath,
   readParsedJsonlChat,
@@ -40,19 +35,18 @@ import {
 } from './llmReasoningParser.js';
 import {
   buildProviderRequestPayload,
+  readToolArguments,
+  NON_STREAM_CONNECT_TIMEOUT_MS,
   isGeminiFlexPayload,
   openUpstreamStreamWithFailover,
   readUpstreamSseBody,
   resolveRequestUrlForTarget,
 } from './llmProviderAdapters.js';
-import {
-  cleanStreamResponse,
-  finalizeAndPersistStreamResponse,
-} from './llmResponsePersistence.js';
+import { finalizeAndPersistStreamResponse } from './llmResponsePersistence.js';
 
 export { createInlineThinkSplitter };
 
-async function executeSingleTargetAttempt({
+export async function executeSingleTargetAttempt({
   target,
   compiled,
   normalizedMode,
@@ -71,6 +65,21 @@ async function executeSingleTargetAttempt({
   const isCont = normalizedMode === 'continue';
 
   const payload = buildProviderRequestPayload(target, compiled, caps, isCont);
+  const open = (abort) => openUpstreamStreamWithFailover(
+    target, payload, abort, compiled.samplers.custom_include_headers,
+  );
+
+  // Tool calls return structured data, not a chat transcript.
+  if (compiled.tool) {
+    const deadline = AbortSignal.timeout(NON_STREAM_CONNECT_TIMEOUT_MS);
+    const abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    const { res, onExternalAbort } = await open(abort);
+    try {
+      return readToolArguments(target.protocol, await res.json(), compiled.tool.name);
+    } finally {
+      abort.removeEventListener('abort', onExternalAbort);
+    }
+  }
 
   const wireMessages = extractWireMessagesForLog(target.protocol, payload);
   const wireSamplers = extractWireSamplersForLog(payload);
@@ -293,12 +302,7 @@ async function executeSingleTargetAttempt({
   let res;
   let onExternalAbort;
   try {
-    const opened = await openUpstreamStreamWithFailover(
-      target,
-      payload,
-      streamAbortCtrl.signal,
-      compiled.samplers.custom_include_headers,
-    );
+    const opened = await open(streamAbortCtrl.signal);
     res = opened.res;
     onExternalAbort = opened.onExternalAbort;
     if (payload?._flexFallbackReason) {
@@ -710,7 +714,6 @@ async function executeSingleTargetAttempt({
     abortedBeforeStart: false,
     stoppedByUser,
     incomplete,
-    hasModelText: Boolean(modelGeneratedText.trim()),
     generatedText,
     generatedReasoning,
     genStartedIso,
@@ -776,7 +779,7 @@ export async function streamChatGeneration({
     }
   }
 
-  const prepare = (targetModel) => prepareChatPrompt({
+  const compile = (targetModel) => compileChatPrompt({
     characterAvatar,
     cardOverride,
     chatFileName,
@@ -789,42 +792,8 @@ export async function streamChatGeneration({
     targetModel,
   });
 
-  let injections = new Map();
-  async function evaluate(config, context) {
-    const next = new Map(injections);
-    const decision = await runDecisionTree({
-      config, context, signal,
-      decide: (body, signal) => decide(body, signal, primaryTarget, headers),
-      onPrompt: ({ role, depth, content, ttl }) => {
-        const key = JSON.stringify([role, depth, content, ttl]);
-        if (next.has(key)) return;
-        const prompt = { id: randomUUID(), role, depth, content, ttl };
-        next.set(key, prompt);
-        onEvent({ type: 'decision_prompt', prompt });
-      },
-    });
-    injections = next;
-    return decision;
-  }
-
-  const canDecide = persist && characterAvatar && chatFileName;
   let activeTarget = primaryTarget;
-  const prepared = prepare(activeTarget);
-  const headers = String(prepared.oaiData.custom_include_headers || '');
-  if (canDecide && normalizedMode === 'reply') {
-    const { before } = readDecisionTree();
-    if (before?.enabled) {
-      try {
-        await evaluate(before, prepared.macroCtx);
-      } catch (error) {
-        if (signal?.aborted || error?.name === 'AbortError') throw error;
-        warnDecision('Before reply decision failed. Continue generation.');
-      }
-      signal?.throwIfAborted();
-    }
-  }
-  const compile = (input) => finalizeChatPrompt(input, [...injections.values()]);
-  let activeCompiled = compile(prepared);
+  let activeCompiled = compile(activeTarget);
   const refusalConfig = readRefusalCatcherConfig();
   const attempt = (target, compiled) => executeSingleTargetAttempt({
     target, compiled, normalizedMode, resolvedIdx, baseContinueText,
@@ -911,7 +880,7 @@ export async function streamChatGeneration({
     });
 
     try {
-      const fallbackCompiled = compile(prepare(fallbackTarget));
+      const fallbackCompiled = compile(fallbackTarget);
       attemptResult = await attempt(fallbackTarget, fallbackCompiled);
       activeTarget = fallbackTarget;
       activeCompiled = fallbackCompiled;
@@ -955,80 +924,7 @@ export async function streamChatGeneration({
     return attemptResult.abortedPayload;
   }
 
-  const isComplete = (result) => !signal?.aborted && !result.abortedBeforeStart &&
-    !result.stoppedByUser && !result.incomplete && result.hasModelText;
-  const clean = (result, compiled) => cleanStreamResponse({
-    attemptResult: result, characterAvatar, cardOverride, presetOverride,
-    compiled, normalizedMode,
-  });
-  let cleanedResponse = clean(attemptResult, activeCompiled);
-  let usedInReply = injections.size;
-  let retries = 0;
-  while (canDecide && isComplete(attemptResult) &&
-      cleanedResponse.finalCleanText.trim()) {
-    const lastMessage = baseContinueText + cleanedResponse.finalCleanText;
-    let decision;
-    try {
-      decision = await evaluate(readDecisionTree(), {
-        ...activeCompiled.macroCtx, lastMessage, lastCharMessage: lastMessage,
-      });
-    } catch (error) {
-      if (!signal?.aborted && error?.name !== 'AbortError') {
-        warnDecision('Decision tree failed. Keep the last complete response.');
-      }
-      break;
-    }
-
-    if (!decision.regenerate || signal?.aborted) break;
-    if (!decision.yolo && retries >= regenerationLimit) break;
-
-    retries += 1;
-    onEvent({ type: 'decision_reset' });
-    try {
-      signal?.throwIfAborted();
-      const compiled = compile(prepare(activeTarget));
-      const retry = await attempt(activeTarget, compiled);
-      const cleaned = isComplete(retry) && clean(retry, compiled);
-      if (cleaned && cleaned.finalCleanText.trim()) {
-        attemptResult = retry;
-        activeCompiled = compiled;
-        cleanedResponse = cleaned;
-        if (normalizedMode === 'reply') usedInReply = injections.size;
-        continue;
-      }
-    } catch {
-      // Discard partial output and restore the last complete reply below.
-    }
-    if (!signal?.aborted) {
-      warnDecision('Regeneration failed. Keep the last complete response.');
-    }
-    onEvent({ type: 'decision_reset' });
-    const { stream, show_thoughts } = activeCompiled.samplers;
-    if (stream !== false) {
-      onEvent({
-        type: 'delta', textDelta: cleanedResponse.finalCleanText,
-        ...(show_thoughts !== false && {
-          reasoningDelta: cleanedResponse.finalCleanReasoning,
-        }),
-      });
-    }
-    break;
-  }
-
-  if (signal?.aborted && !attemptResult.stoppedByUser) {
-    attemptResult = {
-      ...attemptResult, stoppedByUser: true,
-      streaming: resolveStreamingLogState({ ...attemptResult.streaming, status: 'stopped' }),
-    };
-  }
-
-  // The final evaluation appends unused prompts after the saved reply's inputs.
-  const pending = signal?.aborted ? [] : [...injections.values()];
-  const { prompts, expiredPrompts } = advancePromptTurn({
-    prompts: pending.slice(0, usedInReply),
-  });
-
-  const saved = await finalizeAndPersistStreamResponse({
+  const donePayload = await finalizeAndPersistStreamResponse({
     attemptResult,
     characterAvatar,
     cardOverride,
@@ -1041,12 +937,8 @@ export async function streamChatGeneration({
     persist,
     activeTarget,
     fallbackInfo,
-    ephemeralPrompts: prompts.concat(pending.slice(usedInReply)),
-    cleanedResponse,
   });
 
-  const donePayload = saved.message && expiredPrompts.length
-    ? { ...saved, expiredPrompts } : saved;
   onEvent(donePayload);
   return donePayload;
 }

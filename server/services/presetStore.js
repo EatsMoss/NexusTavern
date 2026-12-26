@@ -24,15 +24,18 @@ export function resolveChatPreset(override) {
   const { activePresets } = getConnectionAndPresetSettings();
   const activePresetName = activePresets.openai || 'Default';
   const disk = getPresetByName('openai', activePresetName);
-  const draft = override ? null : readSession()?.presetDraft;
+  const additions = override?.orderedPrompts?.length && !override.data &&
+    override.orderedPrompts.every((p) => p.identifier === 'ephemeralPrompt');
+  const draft = override && !additions ? null : readSession()?.presetDraft;
   const matches = draft?.category === 'openai' && draft.presetName === activePresetName;
-  const live = override || (matches ? draft : null);
+  const live = override && !additions ? override : matches ? draft : null;
   const oaiData = { ...disk?.data, ...live?.data };
   const orderedPrompts = Array.isArray(live?.orderedPrompts)
     ? live.orderedPrompts : disk?.orderedPrompts?.length
       ? disk.orderedPrompts
       : ST_DEFAULT_SYSTEM_PROMPTS.map(p => ({ ...p, enabled: true }));
-  return { activePresetName, oaiData, orderedPrompts };
+  return { activePresetName, oaiData, orderedPrompts: additions
+    ? orderedPrompts.concat(override.orderedPrompts) : orderedPrompts };
 }
 
 /**

@@ -3,13 +3,13 @@ import {
 } from '../../src/core/api/decisionContract.js';
 import { readDecisionTarget } from './decisionsStore.js';
 import {
-  chatDecisionSettings, chatDecisionTarget, chatModels, decideWithChat,
+  chatDecisionTarget, chatModels, decideWithChat,
 } from './chatDecisions.js';
 import {
   recordConsoleLog, resolveStreamingLogState, updateConsoleLog,
 } from './consoleLogger.js';
 import {
-  decisionAdapters, decisionInput, decisionQuestions, normalizeAnswers,
+  decisionAdapters, normalizeAnswers,
 } from './decisionAdapters.js';
 import {
   buildHeadersForProtocol, CONNECT_TIMEOUT_MS, NON_STREAM_CONNECT_TIMEOUT_MS,
@@ -21,7 +21,12 @@ export function resolveTarget(draft, saved, discovery = false) {
   checkProvider(provider, draft?.provider);
   const name = draft?.name ?? saved?.name;
   if (provider === 'chat') {
-    return { provider, name, ...chatDecisionSettings(draft, saved, discovery) };
+    const chatConnectionId = draft.chatConnectionId ?? saved?.chatConnectionId ?? '';
+    const defaultModel = draft.defaultModel ?? saved?.defaultModel ?? '';
+    if (!discovery && Boolean(chatConnectionId) !== Boolean(defaultModel)) {
+      throw new DecisionError('Select both a chat connection and a model.');
+    }
+    return { provider, name, chatConnectionId, defaultModel };
   }
   const url = typeof draft?.baseURL === 'string' && URL.parse(draft.baseURL);
   if (!url || !['https:', 'http:'].includes(url.protocol) ||
@@ -135,17 +140,15 @@ function logState(input) {
 /**
  * @param {import('../../src/core/api/decisionContract.js').DecisionRequest} body
  * @param {AbortSignal} [signal]
- * @param {ReturnType<typeof import('./apiHubStore.js').resolveActiveGenerationTarget>} [chatTarget]
  * @returns {Promise<import('../../src/core/api/decisionContract.js').DecisionResult>}
  */
-export async function decide(body, signal, chatTarget, headers) {
+export async function decide(body, signal) {
   const saved = readDecisionTarget(body?.connectionId, body?.provider);
   const { provider } = saved;
-  const questions = decisionQuestions(body?.questions);
-  const input = await decisionInput(provider, body.input);
+  const { questions, input, selection, headers } = body;
   signal?.throwIfAborted();
   const chat = provider === 'chat';
-  const target = chat ? chatDecisionTarget(saved, chatTarget) : resolveTarget(saved);
+  const target = chat ? chatDecisionTarget(saved, selection) : resolveTarget(saved);
   const requestedModel = chat ? target.upstreamModelId : target.defaultModel;
   const connectionName = chat ? target.connectionName : saved.name;
   const protocol = chat ? target.protocol : provider;

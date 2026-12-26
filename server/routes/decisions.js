@@ -4,7 +4,6 @@ import { decide, listModels, resolveTarget } from '../services/decisions.js';
 import {
   readDecisionTarget, saveDecisionTarget, selectDecisionConnection,
 } from '../services/decisionsStore.js';
-import { readDecisionTree, saveDecisionTree } from '../services/decisionTree.js';
 
 export const decisionsRouter = Router();
 
@@ -47,10 +46,6 @@ decisionsRouter.post('/select', async (req, res) => {
 decisionsRouter.post('/decide', async (req, res) => {
   res.json(await decide(req.body, cancellation(res)));
 });
-
-decisionsRouter.route('/tree')
-  .get((_req, res) => res.json(readDecisionTree()))
-  .put(async (req, res) => res.json(await saveDecisionTree(req.body)));
 
 decisionsRouter.use((error, _req, res, _next) => {
   if (res.destroyed) return;
