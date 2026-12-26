@@ -438,6 +438,9 @@ export function readDecisionTarget(id) {
     .find((connection) => connection.id === id);
   if (!target) return null;
   const { provider, name, baseURL, defaultModel, secretKey } = target;
+  if (provider === 'chat') {
+    return { id, provider, name, chatConnectionId: target.chatConnectionId, defaultModel };
+  }
   const apiKey = readRawSecretsServerOnly()[secretKey] || '';
   return { id, provider, name, baseURL, apiKey, defaultModel };
 }
@@ -465,14 +468,19 @@ export async function saveDecisionTarget(id, target) {
       if (previous && previous.provider !== provider) {
         throw new Error('Decision provider cannot change');
       }
-      const prefix = provider === 'typesafe'
-        ? TYPESAFE_KEY_PREFIX : `api_key_decision_${provider}_`;
-      secretKey = prefix + crypto.randomUUID();
+      if (provider !== 'chat') {
+        const prefix = provider === 'typesafe'
+          ? TYPESAFE_KEY_PREFIX : `api_key_decision_${provider}_`;
+        secretKey = prefix + crypto.randomUUID();
+        await setSecretValue(secretKey, apiKey);
+      }
       const next = {
-        id: previous?.id || crypto.randomUUID(), provider, baseURL, defaultModel, secretKey,
+        id: previous?.id || crypto.randomUUID(), provider, defaultModel,
         name: String(name || '').trim() || decisionProviders[provider].label,
+        ...(provider === 'chat'
+          ? { chatConnectionId: target.chatConnectionId }
+          : { baseURL, secretKey }),
       };
-      await setSecretValue(secretKey, apiKey);
       if (previous) connections[index] = next;
       else {
         connections.push(next);

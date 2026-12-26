@@ -17,7 +17,7 @@ const injected = {
   role: 'system', depth: -1, content: 'Describe the gate opening', ttl: 4,
 };
 
-async function fixture(t) {
+async function fixture(t, useChat = false) {
   const { chat, load } = await isolateServer(t);
 
   const config = defaultDecisionTree();
@@ -26,7 +26,13 @@ async function fixture(t) {
   const calls = [];
   function respond(req, res) {
     calls.push({ path: req.path, body: req.body });
-    const count = calls.filter((call) => call.path === req.path).length;
+    if (req.path === chatRoute && req.body.tools) {
+      const call = { type: 'function', function: {
+        name: 'submit_decisions', arguments: JSON.stringify({ q1: 1 }),
+      } };
+      return res.json({ choices: [{ message: { tool_calls: [call] } }] });
+    }
+    const count = calls.filter((call) => call.path === req.path && !call.body.tools).length;
     if (req.method === 'POST' && req.path === chatRoute) {
       const content = [candidate, replacement][count - 1];
       if (!content) return res.sendStatus(400);
@@ -51,7 +57,7 @@ async function fixture(t) {
     'services/llmStreamer.js', 'services/decisionTree.js', 'services/apiHubStore.js',
   );
   await store.createHubConnection({ type: 'oai_proxy', baseUrl: origin });
-  await store.saveDecisionTarget(null, {
+  await store.saveDecisionTarget(null, useChat ? { provider: 'chat' } : {
     provider: 'typesafe', baseURL: `${origin}/decision`,
     defaultModel: 'local-decision', apiKey: 'test-token',
   });
@@ -82,6 +88,20 @@ function deltaText(events) {
   return events.filter(({ type }) => type === 'delta')
     .map(({ textDelta }) => textDelta).join('');
 }
+
+test('use the selected generation model without sending chat history', async (t) => {
+  const run = await fixture(t, true);
+  const { done, calls, saved } = await run('tool', { enabled: true });
+  assert.deepEqual(calls.map(({ path }) => path), [chatRoute, chatRoute, chatRoute]);
+  const { body } = calls[1];
+  assert.equal(body.model, modelId);
+  assert.equal(body.stream, false);
+  assert.deepEqual(body.messages, [
+    { role: 'user', content: [{ type: 'text', text: candidate }] },
+  ]);
+  assert.equal(done.text, replacement);
+  assert.ok(!saved.includes('submit_decisions'));
+});
 
 test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
   const run = await fixture(t);

@@ -934,7 +934,8 @@ export async function streamChatGeneration({
     const lastMessage = baseContinueText + cleanedResponse.finalCleanText;
     try {
       decision = await runDecisionTree({
-        config: readDecisionTree(), signal, decide,
+        config: readDecisionTree(), signal,
+        decide: (body, signal) => decide(body, signal, primaryTarget),
         context: { ...activeCompiled.macroCtx, lastMessage, lastCharMessage: lastMessage },
       });
     } catch (error) {
