@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import {
+  lockFile, safeWriteFileAtomic as writeFileAtomic,
+} from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 
 export const SECRETS_FILE_PATH = path.join(DEFAULT_USER_DIR, 'secrets.json');
@@ -124,49 +126,39 @@ export function getSecretsZeroTrustStatus() {
 /**
  * Sets or updates a single secret key in `secrets.json`.
  */
-let secretEdits = Promise.resolve();
-
-function editSecrets(edit) {
-  const result = secretEdits.then(edit);
-  secretEdits = result.catch(() => {});
-  return result;
-}
-
 export async function setSecretValue(secretKey, rawValue) {
-  return editSecrets(async () => {
-    const cleanKey = String(secretKey || '').trim();
-    if (!cleanKey || cleanKey === '__proto__' || cleanKey === 'constructor') {
-      throw new Error('Invalid secret key name');
-    }
+  const cleanKey = String(secretKey || '').trim();
+  if (!cleanKey || cleanKey === '__proto__' || cleanKey === 'constructor') {
+    throw new Error('Invalid secret key name');
+  }
 
-    const secrets = readRawSecretsServerOnly();
-    const cleanVal = typeof rawValue === 'string' ? rawValue.trim() : '';
+  using _lock = await lockFile(SECRETS_FILE_PATH);
+  const secrets = readRawSecretsServerOnly();
+  const cleanVal = typeof rawValue === 'string' ? rawValue.trim() : '';
 
-    if (!cleanVal) {
-      delete secrets[cleanKey];
-    } else {
-      secrets[cleanKey] = cleanVal;
-    }
+  if (!cleanVal) {
+    delete secrets[cleanKey];
+  } else {
+    secrets[cleanKey] = cleanVal;
+  }
 
-    await writeRawSecretsServerOnly(secrets);
-    return getSecretsZeroTrustStatus();
-  });
+  await writeRawSecretsServerOnly(secrets);
+  return getSecretsZeroTrustStatus();
 }
 
 /**
  * Deletes a secret key from `secrets.json`.
  */
 export async function deleteSecretValue(secretKey) {
-  return editSecrets(async () => {
-    const cleanKey = String(secretKey || '').trim();
-    if (!cleanKey) {
-      throw new Error('Missing secret key name');
-    }
-    const secrets = readRawSecretsServerOnly();
-    delete secrets[cleanKey];
-    await writeRawSecretsServerOnly(secrets);
-    return getSecretsZeroTrustStatus();
-  });
+  const cleanKey = String(secretKey || '').trim();
+  if (!cleanKey) {
+    throw new Error('Missing secret key name');
+  }
+  using _lock = await lockFile(SECRETS_FILE_PATH);
+  const secrets = readRawSecretsServerOnly();
+  delete secrets[cleanKey];
+  await writeRawSecretsServerOnly(secrets);
+  return getSecretsZeroTrustStatus();
 }
 
 /**

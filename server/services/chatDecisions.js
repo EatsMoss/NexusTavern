@@ -2,7 +2,7 @@ import {
   buildConnectionModelsList, readApiHubStore, resolveActiveGenerationTarget,
   resolveGenerationTargetFromConnection,
 } from './apiHubStore.js';
-import { DecisionError } from './decisionInput.js';
+import { DecisionError } from '../../src/core/api/decisionContract.js';
 import { resolveChatPreset } from './presetStore.js';
 import {
   formatAnthropicTurnContent, formatOpenAiTurnContent,

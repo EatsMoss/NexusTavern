@@ -5,6 +5,67 @@ export const decisionProviders = {
   openai: { label: 'OpenAI Decisions' },
 };
 
+export class DecisionError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function checkProvider(provider, requested = provider) {
+  if (typeof provider !== 'string' || !Object.hasOwn(decisionProviders, provider)) {
+    throw new DecisionError('Select a decision provider.');
+  }
+  if (requested !== provider) {
+    throw new DecisionError('The connection uses a different provider.');
+  }
+}
+
+export function decisionRecords(store) {
+  return {
+    decisionConnections: Array.isArray(store.decisionConnections)
+      ? store.decisionConnections : [],
+    activeDecisionConnectionId: String(store.activeDecisionConnectionId || ''),
+  };
+}
+
+export function decisionState(store) {
+  const { decisionConnections, activeDecisionConnectionId } = decisionRecords(store);
+  return {
+    decisionConnections: decisionConnections.map(
+      ({ id, provider, name, defaultModel = '' }) => ({ id, provider, name, defaultModel }),
+    ),
+    activeDecisionConnectionId,
+  };
+}
+
+export const regenerationLimit = 3;
+export const defaultDecisionTtl = 1;
+
+export function defaultDecisionTree(phase = 'after') {
+  const before = phase === 'before';
+  return {
+    enabled: false,
+    root: {
+      connectionId: '',
+      state: before ? '{{lastUserMessage}}' : '{{lastMessage}}',
+      instructions: '',
+      questions: [{
+        id: before ? 'request' : 'refusal',
+        type: 'noul',
+        instructions: before
+          ? 'Does the user ask a question?'
+          : 'Does the assistant refuse to answer the request?',
+        options: [],
+        mode: 'threshold',
+        threshold: 0.5,
+        then: [{ type: before ? 'noop' : 'regenerate' }],
+        else: [{ type: 'noop' }],
+      }],
+    },
+  };
+}
+
 function decisionMessages({ state, questions }) {
   const text = typeof state === 'string' ? state : state.map((block) => {
     if (block.type === 'text') return block.text;

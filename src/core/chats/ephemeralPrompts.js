@@ -1,4 +1,8 @@
-import { promptGap } from '../../../core/chats/promptDepth.js';
+// Number gaps from the start at 0 or from the end at -1.
+export function promptGap(depth, length) {
+  const gap = depth < 0 ? length + depth + 1 : depth;
+  return Math.max(0, Math.min(gap, length));
+}
 
 export function promptRows({ prompts, preview }, end, mode) {
   const count = mode === 'reply' || mode === 'swipe' ? Math.max(0, end - 1) : end;

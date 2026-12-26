@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { isolateServer, listen } from './serverFixture.js';
-import { defaultDecisionTree } from '../src/core/decisionTree.js';
+import { defaultDecisionTree } from '../src/core/api/decisionContract.js';
 
 const chatRoute = '/chat/completions';
 const decisionRoute = '/decision/v1/systemone';
@@ -55,12 +55,12 @@ async function fixture(t, useChat = false) {
     return fetch(input, options);
   });
 
-  const [{ streamChatGeneration }, { saveDecisionTree }, store, logger] = await load(
-    'services/llmStreamer.js', 'services/decisionTree.js',
-    'services/apiHubStore.js', 'services/consoleLogger.js',
+  const [streamer, tree, hub, decisions, logger] = await load(
+    'services/llmStreamer.js', 'services/decisionTree.js', 'services/apiHubStore.js',
+    'services/decisionsStore.js', 'services/consoleLogger.js',
   );
-  await store.createHubConnection({ type: 'oai_proxy', baseUrl: origin });
-  await store.saveDecisionTarget(null, useChat ? { provider: 'chat' } : {
+  await hub.createHubConnection({ type: 'oai_proxy', baseUrl: origin });
+  await decisions.saveDecisionTarget(null, useChat ? { provider: 'chat' } : {
     provider: 'typesafe', baseURL: `${origin}/decision`,
     defaultModel: 'local-decision', apiKey: 'test-token',
   });
@@ -81,7 +81,7 @@ async function fixture(t, useChat = false) {
     const [question] = config.root.questions;
     question.then = [{ type: 'inject', ...injected }, ...extra, retry];
     question.else = otherwise;
-    await saveDecisionTree({ ...config, enabled });
+    await tree.saveDecisionTree({ ...config, enabled });
     const assistant = { name: 'Guide', is_user: false, mes: 'The gate.' };
     const history = mode === 'reply' ? [user] : [user, assistant];
     const { key, baseline, read } = await chat(
@@ -91,7 +91,7 @@ async function fixture(t, useChat = false) {
     const events = [];
     const controller = new AbortController();
     const { latestSeq } = logger.getConsoleLogsSnapshot();
-    const done = await streamChatGeneration({
+    const done = await streamer.streamChatGeneration({
       ...key, modelId, persist, mode,
       cardOverride: { name: 'Guide' },
       presetOverride: {
@@ -111,9 +111,17 @@ async function fixture(t, useChat = false) {
   };
 }
 
+const callPaths = (calls) => calls.map(({ path }) => path);
+const eventsOf = (events, kind) => events.filter(({ type }) => type === kind);
+const messagesText = ({ messages }) => messages.map(({ content }) => content);
+const readChat = (saved) => {
+  const [header, ...messages] = saved.trimEnd().split('\n').map(JSON.parse);
+  return { messages, prompts: header.chat_metadata.ephemeralPrompts };
+};
+const promptPairs = (prompts) => prompts.map(({ content, ttl }) => [content, ttl]);
+
 function deltaText(events) {
-  return events.filter(({ type }) => type === 'delta')
-    .map(({ textDelta }) => textDelta).join('');
+  return eventsOf(events, 'delta').map(({ textDelta }) => textDelta).join('');
 }
 
 test('use the selected generation model without sending chat history', async (t) => {
@@ -155,7 +163,7 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
       const { done, events, calls, baseline, saved, logs } =
         await run(name, { enabled, persist });
       assert.deepEqual(logs, []);
-      assert.deepEqual(calls.map((call) => call.path), [chatRoute]);
+      assert.deepEqual(callPaths(calls), [chatRoute]);
       assert.equal(done.text, candidate);
       assert.ok(events.every(({ type }) => type !== 'decision_reset'));
       if (!persist) assert.equal(saved, baseline);
@@ -164,12 +172,11 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
 
   await t.test('Replace the candidate once and save only the final reply',
     async () => {
-      const { done, events, calls, saved, logs } =
-        await run('replace', { enabled: true });
+      const { done, events, calls, saved, logs } = await run('replace', {});
       assert.equal(logs.length, 4);
       assert.equal(logs[0].details.decision.state, candidate);
       assert.equal(logs[2].details.decision.state, replacement);
-      assert.deepEqual(calls.map((call) => call.path), [
+      assert.deepEqual(callPaths(calls), [
         chatRoute, decisionRoute, chatRoute, decisionRoute,
       ]);
       const [first, decision, retry] = calls.map(({ body }) => body);
@@ -181,22 +188,20 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
       assert.equal(hasInjection(first), false);
       assert.equal(hasInjection(retry), true);
 
-      assert.equal(events.filter(({ type }) => type === 'decision_reset').length, 1);
+      assert.equal(eventsOf(events, 'decision_reset').length, 1);
       const reset = events.findIndex(({ type }) => type === 'decision_reset');
       assert.equal(deltaText(events.slice(0, reset)), candidate);
       assert.equal(deltaText(events.slice(reset + 1)), replacement);
-      assert.deepEqual(events.filter(({ type }) => type === 'done')
-        .map(({ text }) => text), [replacement]);
+      assert.deepEqual(eventsOf(events, 'done').map(({ text }) => text), [replacement]);
       assert.equal(events.at(-1).type, 'done');
       assert.equal(done.text, replacement);
 
-      const [header, ...messages] = saved.trimEnd().split('\n').map(JSON.parse);
+      const { messages, prompts } = readChat(saved);
       assert.deepEqual(messages.map(({ is_user, mes }) => [is_user, mes]), [
         [true, user.mes], [false, replacement],
       ]);
       assert.ok(!saved.includes(candidate));
-      const prompts = header.chat_metadata.ephemeralPrompts;
-      assert.deepEqual(prompts.map(({ content, ttl }) => [content, ttl]), [
+      assert.deepEqual(promptPairs(prompts), [
         [existing.content, existing.ttl - 1], [injected.content, injected.ttl - 1],
       ]);
     });
@@ -212,24 +217,23 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
         }],
         extra: [injectOnce],
       });
-      assert.deepEqual(calls.map(({ path }) => path), enabled
+      assert.deepEqual(callPaths(calls), enabled
         ? [decisionRoute, chatRoute, decisionRoute, chatRoute, decisionRoute]
         : [decisionRoute, chatRoute]);
       assert.equal(calls[0].body.state, user.mes);
       const instruction = `Request: ${user.mes}`;
       for (const { body } of calls.filter(({ path }) => path === chatRoute)) {
-        const texts = body.messages.map(({ content }) => content);
+        const texts = messagesText(body);
         assert.equal(texts.filter((text) => text === once.content).length, 1);
         assert.ok(texts.includes(instruction));
       }
       const first = events.findIndex(({ type }) => type === 'start');
-      const previews = events.filter(({ type }) => type === 'decision_prompt');
+      const previews = eventsOf(events, 'decision_prompt');
       assert.ok(events.indexOf(previews[0]) < first);
       assert.equal(previews.length, enabled ? 3 : 2);
       assert.deepEqual(done.expiredPrompts, [previews[0].prompt]);
       assert.ok(!saved.includes(once.content));
-      const [header] = saved.trimEnd().split('\n').map(JSON.parse);
-      const prompts = header.chat_metadata.ephemeralPrompts;
+      const { prompts } = readChat(saved);
       assert.equal(prompts.find((p) => p.content === instruction).ttl, 1);
     });
   }
@@ -238,7 +242,7 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
     const { calls, done, saved } = await run('before-failure', {
       enabled: false, answers: [null], before: [injectOnce],
     });
-    assert.deepEqual(calls.map(({ path }) => path), [decisionRoute, chatRoute]);
+    assert.deepEqual(callPaths(calls), [decisionRoute, chatRoute]);
     assert.equal(done.text, candidate);
     assert.ok(!saved.includes(once.content));
   });
@@ -251,10 +255,10 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
       otherwise: [{ ...injectOnce, content: 'For later.' }],
     });
     for (const index of [2, 4]) {
-      const texts = calls[index].body.messages.map(({ content }) => content);
+      const texts = messagesText(calls[index].body);
       assert.equal(texts.filter((text) => text === once.content).length, 1);
     }
-    const previews = events.filter(({ type }) => type === 'decision_prompt');
+    const previews = eventsOf(events, 'decision_prompt');
     assert.deepEqual(previews.map(({ prompt }) => prompt.content), [
       injected.content, once.content, 'Mention brass.', 'For later.',
     ]);
@@ -266,9 +270,7 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
     assert.deepEqual(prompt, { ...once, id: prompt.id, ttl: 1 });
     assert.deepEqual(events.at(-1).expiredPrompts, [prompt]);
     assert.ok(!saved.includes(once.content));
-    const [header] = saved.trimEnd().split('\n').map(JSON.parse);
-    assert.deepEqual(header.chat_metadata.ephemeralPrompts
-      .map(({ content, ttl }) => [content, ttl]), [
+    assert.deepEqual(promptPairs(readChat(saved).prompts), [
       [existing.content, 2], [injected.content, 3],
       ['Mention brass.', 1], ['For later.', 1],
     ]);
@@ -282,10 +284,9 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
       assert.equal(calls[0].path, chatRoute);
       assert.equal(done.appendedText.trimStart(), replacement);
       assert.equal(done.expiredPrompts, undefined);
-      const [header, ...messages] = saved.trimEnd().split('\n').map(JSON.parse);
+      const { messages, prompts } = readChat(saved);
       assert.equal(messages.length, 2);
-      assert.deepEqual(header.chat_metadata.ephemeralPrompts
-        .map(({ ttl }) => ttl), [existing.ttl, injected.ttl, 1]);
+      assert.deepEqual(prompts.map(({ ttl }) => ttl), [existing.ttl, injected.ttl, 1]);
     });
   }
 
@@ -295,9 +296,8 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
     });
     assert.equal(done.text, candidate);
     assert.equal(done.expiredPrompts, undefined);
-    const [header] = saved.trimEnd().split('\n').map(JSON.parse);
-    assert.deepEqual(header.chat_metadata.ephemeralPrompts
-      .map(({ ttl }) => ttl), [existing.ttl - 1, injected.ttl, 1]);
+    assert.deepEqual(readChat(saved).prompts.map(({ ttl }) => ttl),
+      [existing.ttl - 1, injected.ttl, 1]);
   });
 
   const yolo = { type: 'regenerate', yolo: true };
@@ -315,26 +315,23 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
         extra: [{ type: 'inject', ...injected, content: 'Avoid {{lastMessage}}' }],
       });
       assert.equal(done.text, candidates.at(-1));
-      assert.deepEqual(calls.map(({ path }) => path),
-        candidates.flatMap(() => [chatRoute, decisionRoute]));
+      assert.deepEqual(callPaths(calls), candidates.flatMap(() => [chatRoute, decisionRoute]));
       assert.deepEqual(logs.map(({ category }) => category),
         candidates.flatMap(() => ['prompt', 'output']));
       assert.deepEqual(logs.filter(({ category }) => category === 'prompt')
         .map(({ details }) => details.decision.state), candidates);
-      assert.equal(events.filter(({ type }) => type === 'decision_reset').length,
-        candidates.length - 1);
+      assert.equal(eventsOf(events, 'decision_reset').length, candidates.length - 1);
       for (const [i, reply] of candidates.entries()) {
         assert.equal(calls[i * 2 + 1].body.state, reply);
-        const texts = calls[i * 2].body.messages.map(({ content }) => content);
+        const texts = messagesText(calls[i * 2].body);
         assert.equal(texts.filter((s) => s === injected.content).length, i ? 1 : 0);
         for (const prior of candidates.slice(0, i)) {
           assert.ok(texts.includes(`Avoid ${prior}`));
         }
       }
-      const [header, ...messages] = saved.trimEnd().split('\n').map(JSON.parse);
+      const { messages, prompts } = readChat(saved);
       assert.deepEqual(messages.map(({ mes }) => mes), [user.mes, done.text]);
-      assert.deepEqual(header.chat_metadata.ephemeralPrompts
-        .map(({ content, ttl }) => [content, ttl]), [
+      assert.deepEqual(promptPairs(prompts), [
         [existing.content, existing.ttl - 1], [injected.content, injected.ttl - 1],
         ...candidates.filter((_, i) => answers[i])
           .map((reply) => [
@@ -358,9 +355,9 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
       assert.equal(done.stopped, cancel);
       const reset = events.findLastIndex(({ type }) => type === 'decision_reset');
       assert.equal(deltaText(events.slice(reset + 1)), replacement);
-      const [header, ...messages] = saved.trimEnd().split('\n').map(JSON.parse);
+      const { messages, prompts } = readChat(saved);
       assert.deepEqual(messages.map(({ mes }) => mes), [user.mes, replacement]);
-      assert.deepEqual(header.chat_metadata.ephemeralPrompts.map(({ ttl }) => ttl),
+      assert.deepEqual(prompts.map(({ ttl }) => ttl),
         cancel ? [existing.ttl - 1] : [existing.ttl - 1, injected.ttl - 1]);
     });
   }

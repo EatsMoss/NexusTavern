@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import writeFileAtomic from 'write-file-atomic';
+import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import {
-  defaultDecisionTree, defaultDecisionTtl,
-} from '../../src/core/decisionTree.js';
+  DecisionError, defaultDecisionTree, defaultDecisionTtl,
+} from '../../src/core/api/decisionContract.js';
 import { NEXUSTAVERN_DIR } from '../utils/paths.js';
 import { recordConsoleLog } from './consoleLogger.js';
 import { resolveMacros } from './macroResolver.js';
@@ -16,10 +16,8 @@ const hasText = (value) => isString(value) && value.trim().length > 0;
 const isRecord = (value) => value !== null && typeof value === 'object' &&
   !Array.isArray(value);
 
-export class DecisionTreeConfigError extends Error {}
-
 function check(valid, at) {
-  if (!valid) throw new DecisionTreeConfigError(`Invalid decision tree: ${at}.`);
+  if (!valid) throw new DecisionError(`Invalid decision tree: ${at}.`);
 }
 
 function checkFields(value, at, required, optional = []) {
@@ -132,7 +130,7 @@ export async function saveDecisionTree(value) {
     json = JSON.stringify(config, null, 2);
   } catch (error) {
     if (error instanceof RangeError) {
-      throw new DecisionTreeConfigError('Decision tree nesting is too deep.');
+      throw new DecisionError('Decision tree nesting is too deep.');
     }
     throw error;
   }

@@ -1,11 +1,69 @@
 import React, { useState } from 'react';
-import { Button, ProgressIndicator } from '@ui/index.js';
-import { EphemeralPromptList } from './EphemeralPromptList.jsx';
+import { Badge, Button, Icon, ProgressIndicator } from '@ui/index.js';
 import {
   emptyPrompt, promptError, PromptFields,
 } from '@ui/molecules/PromptFields/PromptFields.jsx';
 
-export function EphemeralPromptsPanel({ state }) {
+import './EphemeralPrompts.css';
+
+const turns = (ttl) => `${ttl} ${ttl === 1 ? 'turn' : 'turns'}`;
+
+export function InlinePrompts({ rows }) {
+  if (!rows) return null;
+  return (
+    <div className="bb-inline-prompts">
+      {rows.map(({ id, role, content, ttl }) => (
+        <details key={id}>
+          <summary>
+            <strong>{role}</strong>
+            <span>{turns(ttl)}</span>
+            <span dir="auto">{content}</span>
+          </summary>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+function EphemeralPromptList({ prompts, actions, expired }) {
+  if (!prompts.length) return null;
+  return (
+    <ul className="bb-ephemeral-prompts__list" data-expired={expired}
+      aria-label={expired ? 'Expired prompts' : 'Active prompts'}>
+      {prompts.map((prompt) => (
+        <li key={prompt.id} className="bb-ephemeral-prompts__item">
+          <div className="bb-ephemeral-prompts__meta">
+            <Badge size="sm" variant="tonal">{prompt.role}</Badge>
+            <span>Depth {prompt.depth}</span>
+            {expired ? <strong>Expired</strong> : <span>{turns(prompt.ttl)} left</span>}
+          </div>
+          <p className="bb-ephemeral-prompts__content">{prompt.content}</p>
+          {actions?.(prompt)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function EphemeralPromptsTab({ state }) {
+  const expired = state.expiredPrompts.length;
+  return (
+    <details className="bb-ephemeral-prompts__tab">
+      <summary className="bb-ephemeral-prompts__summary">
+        <Icon name="chevronRight" size={14} />
+        Ephemeral prompts
+        <Badge size="sm" variant="tonal">
+          {state.prompts.length + (state.preview?.prompts.length ?? 0)}
+          <span className="bb-ephemeral-prompts__unit"> active</span>
+        </Badge>
+        {expired > 0 && <span>{expired} expired</span>}
+      </summary>
+      <EphemeralPromptsPanel state={state} />
+    </details>
+  );
+}
+
+function EphemeralPromptsPanel({ state }) {
   const { prompts, preview, loading, saving, error } = state;
   const [draft, setDraft] = useState(null);
   const [actionError, setActionError] = useState('');

@@ -12,13 +12,12 @@ const emptyDraft = {
 const providers = Object.entries(decisionProviders).map(([value, { label }]) => ({ value, label }));
 
 export function DecisionPanel({
-  connectionId, hubState, initialProvider, onFooter, onClose, onDecisionState,
+  connectionId, hubState, onFooter, onClose, onDecisionState,
 }) {
   const [saved, setSaved] = useState(null);
   const [draft, setDraft] = useState(() => ({
     ...emptyDraft,
-    provider: Object.hasOwn(decisionProviders, initialProvider)
-      ? initialProvider : hubState?.activeConnectionId ? 'chat' : 'typesafe',
+    provider: hubState?.activeConnectionId ? 'chat' : 'typesafe',
   }));
   const [models, setModels] = useState(null);
   const [busy, setBusy] = useState(connectionId ? 'Loading' : '');
@@ -40,10 +39,9 @@ export function DecisionPanel({
   const storedKey = saved?.hasKey && saved.baseURL === draft.baseURL;
   const canList = ready && Boolean(draft.baseURL.trim()) &&
     (storedKey || Boolean(draft.apiKey.trim()));
-  const unchanged = saved && !draft.apiKey &&
-    draft.name === (saved.name || '') && draft.baseURL === (saved.baseURL || '') &&
-    draft.chatConnectionId === (saved.chatConnectionId || '') &&
-    draft.defaultModel === (saved.defaultModel || '');
+  const unchanged = saved && Object.keys(emptyDraft).every(
+    (key) => draft[key] === (saved[key] ?? ''),
+  );
   const canSave = ready && !busy && !unchanged && (isChat
     ? validChat : canList && Boolean(draft.defaultModel.trim()));
 
@@ -74,14 +72,13 @@ export function DecisionPanel({
     if (connectionId) {
       void request('Loading', (signal) => decisionApi.status(connectionId, signal),
         (data) => {
-          if (data.id !== connectionId || !decisionProviders[data.provider]) {
+          if (data?.id !== connectionId || !Object.hasOwn(decisionProviders, data.provider)) {
             throw new Error('Invalid decision connection status.');
           }
           const { provider, name, baseURL, defaultModel, chatConnectionId } = data;
           setSaved(data);
-          setDraft({ provider, name: name || '', baseURL: baseURL || '',
-            chatConnectionId: chatConnectionId || '',
-            defaultModel: defaultModel || '', apiKey: '' });
+          setDraft({ ...emptyDraft, provider, name, defaultModel,
+            ...(provider === 'chat' ? { chatConnectionId } : { baseURL }) });
         });
     }
     return () => {
@@ -100,7 +97,7 @@ export function DecisionPanel({
     if (!canSave) return;
     const { provider, name, defaultModel, chatConnectionId, baseURL, apiKey } = draft;
     const target = isChat ? { chatConnectionId } : { baseURL, apiKey };
-    request('Saving', (signal) => decisionApi.save(connectionId || '',
+    request('Saving', (signal) => decisionApi.save(connectionId,
       { provider, name, defaultModel, ...target }, signal), finish);
   }
 
@@ -218,7 +215,7 @@ export function DecisionPanel({
               disabled={!canList || Boolean(busy)} onClick={() => {
                 setModels(null);
                 request('Listing models', (signal) =>
-                  decisionApi.models(connectionId || '', draft, signal),
+                  decisionApi.models(connectionId, draft, signal),
                 (result) => setModels(result.models));
               }}>
               {busy === 'Listing models' ? 'Listing…' : 'List models'}

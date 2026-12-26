@@ -1,8 +1,8 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { apiFetchJson } from '@core/api/apiClient.js';
 import {
-  advancePromptTurn, refreshPromptList, updatePromptPreview,
-} from './promptVisibility.js';
+  advancePromptTurn, promptRows, refreshPromptList, updatePromptPreview,
+} from '@core/chats/ephemeralPrompts.js';
 
 const endpoint = '/api/ephemeral-prompts';
 const initialSnapshot = {
@@ -60,7 +60,7 @@ function createStore(characterAvatar, chatFileName, onIdle) {
 
   function subscribe(listener) {
     listeners.add(listener);
-    if (!read && !snapshot.saving) void refresh();
+
 
     return () => {
       listeners.delete(listener);
@@ -102,17 +102,15 @@ function createStore(characterAvatar, chatFileName, onIdle) {
   function preview(requestId, event) {
     const next = updatePromptPreview(snapshot.preview, requestId, event);
     if (next !== snapshot.preview) publish({ preview: next });
+    // Interrupted streams and edits can finish without a new message count.
+    if (event?.type !== 'decision_prompt' && !event?.totalMessages) void refresh();
   }
 
   function advance(expiredPrompts) {
     publish(advancePromptTurn(snapshot, expiredPrompts));
-    void refresh();
   }
 
-  return {
-    characterAvatar, getSnapshot: () => snapshot, subscribe, refresh, advance,
-    preview,
-  };
+  return { getSnapshot: () => snapshot, subscribe, refresh, advance, preview };
 }
 
 export function previewEphemeralPrompts(
@@ -129,7 +127,7 @@ export function advanceEphemeralPrompts(
   stores.get(key)?.advance(expiredPrompts);
 }
 
-export function useEphemeralPrompts(characterAvatar, chatFileName) {
+export function useEphemeralPrompts(characterAvatar, chatFileName, messages, stats) {
   const key = ephemeralPromptsKey(characterAvatar, chatFileName);
   const getSnapshot = () => stores.get(key)?.getSnapshot() ?? initialSnapshot;
   const subscribe = useCallback((listener) => {
@@ -143,18 +141,12 @@ export function useEphemeralPrompts(characterAvatar, chatFileName) {
   }, [key, characterAvatar, chatFileName]);
 
   const state = useSyncExternalStore(subscribe, getSnapshot);
-  return { key, state };
-}
+  // Chat saves change the stats. Stream tokens only change the messages.
+  useEffect(() => { void stores.get(key)?.refresh(); }, [key, stats]);
 
-export function refreshEphemeralPrompts(characterAvatar, chatFileName) {
-  if (!characterAvatar) return;
-  if (chatFileName) {
-    void stores.get(ephemeralPromptsKey(characterAvatar, chatFileName))?.refresh();
-    return;
-  }
-
-  // A generation call can create the chat before it saves the first message.
-  for (const store of stores.values()) {
-    if (store.characterAvatar === characterAvatar) void store.refresh();
-  }
+  const tail = messages.at(-1);
+  const end = tail?.index == null ? messages.length : tail.index + 1;
+  const mode = tail?.isStreaming ? tail.streamMode : null;
+  const rows = useMemo(() => promptRows(state, end, mode), [state, end, mode]);
+  return { key, state, rows, end };
 }

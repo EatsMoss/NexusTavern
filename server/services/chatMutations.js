@@ -7,10 +7,8 @@ import {
 } from './cardStore.js';
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
-import {
-  updateEphemeralPromptHeader,
-  withChatFileMutation,
-} from './ephemeralPrompts.js';
+import { lockFile } from '../utils/safeWriteFile.js';
+import { updateEphemeralPromptHeader } from './ephemeralPrompts.js';
 import {
   applyRegexPipeline,
   REGEX_PLACEMENT,
@@ -37,28 +35,6 @@ import {
   buildSillyTavernAttachmentExtra,
 } from './chatAttachmentsAndBackups.js';
 
-function mutateChat(operation, avatarOrFolder, fileName, isGroup, ...args) {
-  const chat = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
-  return withChatFileMutation(chat.filePath, () =>
-    operation({ ...chat, avatarOrFolder, fileName, isGroup }, ...args),
-  );
-}
-
-function requireChat(filePath) {
-  const chat = readParsedJsonlChat(filePath);
-  if (!chat) throw new Error('Chat file not found');
-  return chat;
-}
-
-function requireMessage(filePath, messageIndex) {
-  const parsed = requireChat(filePath);
-  const idx = Number(messageIndex);
-  if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
-    throw new Error(`Message index ${messageIndex} out of range`);
-  }
-  return { parsed, idx };
-}
-
 export async function getOrSelectMessageSwipe(
   avatarOrFolder,
   fileName,
@@ -67,14 +43,22 @@ export async function getOrSelectMessageSwipe(
   options = {},
 ) {
   const { persistSelection = true, isGroup = false } = options;
-  return mutateChat(selectMessageSwipe, avatarOrFolder, fileName, isGroup,
-    messageIndex, swipeId, persistSelection);
-}
+  const { chatFolder, filePath } = resolveChatFilePath(
+    avatarOrFolder,
+    fileName,
+    isGroup,
+  );
+  using _lock = await lockFile(filePath);
+  const parsed = readParsedJsonlChat(filePath);
+  if (!parsed) {
+    throw new Error('Chat file not found');
+  }
 
-async function selectMessageSwipe(
-  { chatFolder, filePath, fileName }, messageIndex, swipeId, persistSelection,
-) {
-  const { parsed, idx } = requireMessage(filePath, messageIndex);
+  const idx = Number(messageIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
+    throw new Error(`Message index ${messageIndex} out of range`);
+  }
+
   const targetMsg = { ...parsed.messages[idx] };
   const swipes =
     Array.isArray(targetMsg.swipes) && targetMsg.swipes.length > 0
@@ -107,17 +91,15 @@ async function selectMessageSwipe(
   };
 }
 
-export async function appendChatMessage(
-  avatarOrFolder, fileName, payload = {}, isGroup = false, options = {},
-) {
-  return mutateChat(appendResolvedMessage, avatarOrFolder, fileName, isGroup,
-    payload, options);
-}
+export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, isGroup = false, options = {}) {
+  const { chatFolder, filePath, card } = resolveChatFilePath(
+    avatarOrFolder,
+    fileName,
+    isGroup,
+  );
 
-async function appendResolvedMessage(
-  { chatFolder, filePath, fileName, card, isGroup }, payload,
-  { ephemeralPrompts, ageEphemeralPrompts = true },
-) {
+  using _lock = await lockFile(filePath);
+  const { ephemeralPrompts, ageEphemeralPrompts = true } = options;
   const parsed = readParsedJsonlChat(filePath);
   let header = parsed?.header;
   if (!parsed) {
@@ -291,15 +273,23 @@ export async function patchChatMessage(
   isGroup = false,
   { ephemeralPrompts } = {},
 ) {
-  return mutateChat(patchResolvedMessage, avatarOrFolder, fileName, isGroup,
-    messageIndex, patch, ephemeralPrompts);
-}
+  const { chatFolder, filePath, card } = resolveChatFilePath(
+    avatarOrFolder,
+    fileName,
+    isGroup,
+  );
+  using _lock = await lockFile(filePath);
+  const parsed = readParsedJsonlChat(filePath);
+  if (!parsed) {
+    throw new Error('Chat file not found');
+  }
 
-async function patchResolvedMessage(
-  { chatFolder, filePath, fileName, card, isGroup }, messageIndex, patch, pending,
-) {
-  const { parsed, idx } = requireMessage(filePath, messageIndex);
-  const header = updateEphemeralPromptHeader(parsed.header, pending);
+  const idx = Number(messageIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
+    throw new Error(`Message index ${messageIndex} out of range`);
+  }
+
+  const header = updateEphemeralPromptHeader(parsed.header, ephemeralPrompts);
   const backupFile = ensureChatBackup(filePath, chatFolder, false);
   const msg = structuredClone(parsed.messages[idx]);
 
@@ -560,14 +550,18 @@ export async function deleteMessageSwipe(
   swipeId,
   isGroup = false,
 ) {
-  return mutateChat(deleteResolvedSwipe, avatarOrFolder, fileName, isGroup,
-    messageIndex, swipeId);
-}
+  const { chatFolder, filePath } = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  using _lock = await lockFile(filePath);
+  const parsed = readParsedJsonlChat(filePath);
+  if (!parsed) {
+    throw new Error('Chat file not found');
+  }
 
-async function deleteResolvedSwipe(
-  { chatFolder, filePath, fileName }, messageIndex, swipeId,
-) {
-  const { parsed, idx } = requireMessage(filePath, messageIndex);
+  const idx = Number(messageIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
+    throw new Error(`Message index ${messageIndex} out of range`);
+  }
+
   const msg = parsed.messages[idx];
   if (!Array.isArray(msg.swipes) || msg.swipes.length <= 1) {
     throw new Error('Cannot delete the only swipe of a message');
@@ -614,14 +608,22 @@ export async function deleteChatMessage(
   options = {},
 ) {
   const { truncateTail = false, isGroup = false } = options;
-  return mutateChat(deleteResolvedMessage, avatarOrFolder, fileName, isGroup,
-    messageIndex, truncateTail);
-}
+  const { chatFolder, filePath } = resolveChatFilePath(
+    avatarOrFolder,
+    fileName,
+    isGroup,
+  );
+  using _lock = await lockFile(filePath);
+  const parsed = readParsedJsonlChat(filePath);
+  if (!parsed) {
+    throw new Error('Chat file not found');
+  }
 
-async function deleteResolvedMessage(
-  { chatFolder, filePath, fileName }, messageIndex, truncateTail,
-) {
-  const { parsed, idx } = requireMessage(filePath, messageIndex);
+  const idx = Number(messageIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
+    throw new Error(`Message index ${messageIndex} out of range`);
+  }
+
   const backupFile = ensureChatBackup(filePath, chatFolder, true);
   if (truncateTail) {
     parsed.messages.splice(idx);
@@ -647,14 +649,16 @@ export async function deleteChatMessagesBatch(
   options = {},
 ) {
   const { isGroup = false } = options;
-  return mutateChat(deleteResolvedMessages, avatarOrFolder, fileName, isGroup,
-    messageIndices);
-}
-
-async function deleteResolvedMessages(
-  { chatFolder, filePath, fileName }, messageIndices,
-) {
-  const parsed = requireChat(filePath);
+  const { chatFolder, filePath } = resolveChatFilePath(
+    avatarOrFolder,
+    fileName,
+    isGroup,
+  );
+  using _lock = await lockFile(filePath);
+  const parsed = readParsedJsonlChat(filePath);
+  if (!parsed) {
+    throw new Error('Chat file not found');
+  }
 
   const rawList = Array.isArray(messageIndices) ? messageIndices : [];
   const validSet = new Set();
@@ -976,14 +980,16 @@ export async function patchChatMetadata(
   metadataPatch = {},
   isGroup = false,
 ) {
-  return mutateChat(patchResolvedMetadata, avatarOrFolder, fileName, isGroup,
-    metadataPatch);
-}
-
-async function patchResolvedMetadata(
-  { chatFolder, filePath, fileName }, metadataPatch,
-) {
-  const parsed = requireChat(filePath);
+  const { chatFolder, filePath } = resolveChatFilePath(
+    avatarOrFolder,
+    fileName,
+    isGroup,
+  );
+  using _lock = await lockFile(filePath);
+  const parsed = readParsedJsonlChat(filePath);
+  if (!parsed) {
+    throw new Error('Chat file not found');
+  }
 
   // Only prompt operations can replace the prompt list or its remaining TTLs.
   const { ephemeralPrompts: _reserved, ...patch } = metadataPatch || {};
@@ -1030,15 +1036,16 @@ export async function replacePersonaInChat(
     safePersonaAvatar.replace(/\.(png|jpg|jpeg|webp)$/i, '') ||
     'User';
 
-  return mutateChat(replaceResolvedPersona, avatarOrFolder, fileName, isGroup,
-    safePersonaAvatar, resolvedPersonaName);
-}
-
-async function replaceResolvedPersona(
-  { chatFolder, filePath, fileName, avatarOrFolder, isGroup },
-  safePersonaAvatar, resolvedPersonaName,
-) {
-  const parsed = requireChat(filePath);
+  const { chatFolder, filePath } = resolveChatFilePath(
+    avatarOrFolder,
+    fileName,
+    isGroup,
+  );
+  using _lock = await lockFile(filePath);
+  const parsed = readParsedJsonlChat(filePath);
+  if (!parsed) {
+    throw new Error('Chat file not found');
+  }
 
   ensureChatBackup(filePath, chatFolder, true);
 

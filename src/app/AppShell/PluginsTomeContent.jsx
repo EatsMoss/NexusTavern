@@ -1,9 +1,6 @@
-import React, { lazy, Suspense, useEffect, useState, useMemo } from 'react';
-import { apiFetchJson } from '@core/api/apiClient.js';
-import {
-  Button, ModuleNavCard, PanelScreenHeader, ProgressIndicator, SettingsGroup,
-  ViewTransitionStage,
-} from '@ui/index.js';
+import React, { lazy, Suspense, useState, useMemo } from 'react';
+import { SettingsGroup, ModuleNavCard, ProgressIndicator, ViewTransitionStage } from '@ui/index.js';
+import { DecisionsTomeContent } from './DecisionsTomeContent.jsx';
 
 const LazyStImporterTomePanel = lazy(() =>
   import('@features/st-importer/StImporterTomePanel.jsx').then((m) => ({
@@ -21,79 +18,6 @@ const LazyRefusalCatcherManager = lazy(() =>
 const LazyRegexTomePanel = lazy(() =>
   import('@features/regex/RegexTomePanel.jsx').then((m) => ({ default: m.RegexTomePanel })),
 );
-const LazyDecisionTreePanel = lazy(() =>
-  import('@features/decision-tree/DecisionTreePanel.jsx').then((m) => ({
-    default: m.DecisionTreePanel,
-  })),
-);
-
-const DECISION_TREE_PATH = '/api/decision-tree';
-let pendingTreeSave;
-
-async function fetchDecisionTree(options) {
-  const config = await apiFetchJson(DECISION_TREE_PATH, options);
-  const valid = (tree) => typeof tree?.enabled === 'boolean' &&
-    typeof tree.root?.connectionId === 'string' &&
-    typeof tree.root.state === 'string' &&
-    typeof tree.root.instructions === 'string' &&
-    Array.isArray(tree.root.questions);
-  if (!valid(config) || (config.before !== undefined && !valid(config.before))) {
-    throw new Error('The server did not return a decision tree.');
-  }
-  return config;
-}
-
-function DecisionTreeStatus({ icon, onBack, error, retry }) {
-  return (
-    <div className="bb-tome-plugins-stack">
-      <PanelScreenHeader title="Decision Tree" icon={icon}
-        backLabel="Back to Plugins" onBack={onBack} />
-      {error ? (
-        <SettingsGroup title="Decision tree unavailable" padded>
-          <p role="alert">{error}</p>
-          <Button size="sm" onClick={retry}>Retry</Button>
-        </SettingsGroup>
-      ) : (
-        <ProgressIndicator variant="linear" size="sm" ariaLabel="Load decision tree" />
-      )}
-    </div>
-  );
-}
-
-function DecisionTreeView(props) {
-  const [config, setConfig] = useState(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (error) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    // Mobile Back can close the view before a write completes.
-    Promise.resolve(pendingTreeSave).catch(() => {}).then(async () => {
-      if (signal.aborted) return;
-      const tree = await fetchDecisionTree({ signal });
-      if (!signal.aborted) setConfig(tree);
-    }).catch((err) => {
-      if (!signal.aborted) setError(err?.message || 'Could not load the decision tree.');
-    });
-    return () => controller.abort();
-  }, [error]);
-
-  async function save(nextConfig) {
-    if (pendingTreeSave) throw new Error('A decision tree save is in progress.');
-    pendingTreeSave = fetchDecisionTree({ method: 'PUT', body: nextConfig });
-    try {
-      setConfig(await pendingTreeSave);
-    } finally {
-      pendingTreeSave = undefined;
-    }
-  }
-
-  return config ? <LazyDecisionTreePanel {...props} config={config} onSave={save} /> : (
-    <DecisionTreeStatus icon="codeBranch" onBack={props.onBack} error={error}
-      retry={() => setError('')} />
-  );
-}
 
 export function PluginsTomeContent({
   characterWs,
@@ -153,19 +77,16 @@ export function PluginsTomeContent({
 
   const recapEnabled = Boolean(messageRecap?.config?.enabled);
   const savedNum = Math.max(0, Math.round(Number(savedChatTokens) || 0));
-
   return (
         <Suspense
-          fallback={activeExtensionId === 'decision-tree' ? (
-            <DecisionTreeStatus onBack={() => setActiveExtensionId(null)} />
-          ) : (
+          fallback={
             <ProgressIndicator
               variant="linear"
               size="sm"
               overlay="top"
               ariaLabel="Loading extensions"
             />
-          )}
+          }
         >
           <ViewTransitionStage
             viewKey={activeExtensionId || 'hub'}
@@ -212,12 +133,11 @@ export function PluginsTomeContent({
               onOpenAddConnection={onOpenAddConnection}
             />
           ) : activeExtensionId === 'decision-tree' ? (
-            <DecisionTreeView
+            <DecisionsTomeContent
               connections={apiHubState?.decisionConnections}
               onOpenAddConnection={onOpenAddConnection}
               onBack={() => setActiveExtensionId(null)}
             />
-
           ) : activeExtensionId === 'regex' ? (
             <LazyRegexTomePanel
               onBack={() => setActiveExtensionId(null)}
@@ -303,8 +223,6 @@ export function PluginsTomeContent({
                   subtitle="Evaluate replies and run actions for each branch"
                   onClick={() => setActiveExtensionId('decision-tree')}
                 />
-
-
               </SettingsGroup>
 
               <SettingsGroup title="Data & Migration">

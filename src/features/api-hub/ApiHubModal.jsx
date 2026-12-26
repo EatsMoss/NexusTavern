@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Badge,
   Button,
@@ -13,7 +13,6 @@ import {
   SettingsCard,
 } from '@ui/index.js';
 import { DecisionPanel } from './DecisionPanel.jsx';
-import { decisionProviders } from '@core/api/decisionContract.js';
 import './ApiHubModal.css';
 
 const PROVIDER_TYPE_TABS = [
@@ -99,8 +98,7 @@ export function ApiHubModal({
   onDecisionState,
 }) {
   const startTab = setup ? 'custom_endpoint' : initialTab;
-  const [connType, setConnType] = useState('custom_endpoint');
-
+  const [connType, setConnType] = useState(startTab);
   const [baseUrl, setBaseUrl] = useState('');
   const [officialId, setOfficialId] = useState('makersuite');
   const [keysText, setKeysText] = useState('');
@@ -116,9 +114,7 @@ export function ApiHubModal({
       setUnsavedPromptOpen(false);
       return;
     }
-    const isDecision = Object.hasOwn(decisionProviders, startTab);
-    setConnType(isDecision ? 'decisions' : startTab);
-
+    setConnType(startTab);
     setBaseUrl('');
     setOfficialId('makersuite');
     setKeysText('');
@@ -147,20 +143,6 @@ export function ApiHubModal({
     [connType, normalizedUrlPreview, baseUrl, officialId],
   );
 
-  const isDirty = Boolean(
-    !banner &&
-      (baseUrl.trim() || keysText.trim() || customName.trim()),
-  );
-
-  const handleRequestClose = useCallback(() => {
-    if (busy) return;
-    if (isDirty) {
-      setUnsavedPromptOpen(true);
-      return;
-    }
-    onClose?.();
-  }, [busy, isDirty, onClose]);
-
   if (!open) return null;
 
   const endpointShortcuts = hubState?.presetsCatalog?.oaiPresets?.length
@@ -169,8 +151,22 @@ export function ApiHubModal({
 
   const isDecision = connType === 'decisions';
   const canSubmit =
-    !isDecision && !busy &&
+    !busy &&
     (connType === 'official_api' ? parsedKeysCount > 0 : Boolean(baseUrl.trim()));
+
+  const isDirty = Boolean(
+    !banner &&
+      (baseUrl.trim() || keysText.trim() || customName.trim()),
+  );
+
+  const handleRequestClose = () => {
+    if (busy) return;
+    if (isDirty) {
+      setUnsavedPromptOpen(true);
+      return;
+    }
+    onClose?.();
+  };
 
   const handleConnect = async (e) => {
     e?.preventDefault?.();
@@ -252,7 +248,7 @@ export function ApiHubModal({
 
         {isDecision ? (
           <DecisionPanel key={decisionConnectionId || 'new'}
-            hubState={hubState} initialProvider={startTab}
+            hubState={hubState}
             connectionId={decisionConnectionId} onFooter={setDecisionFooter}
             onClose={onClose} onDecisionState={onDecisionState} />
         ) : (

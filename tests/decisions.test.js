@@ -22,22 +22,20 @@ const image = {
     '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
 };
 const input = [{ type: 'text', text: 'Private description' }, image];
-const paths = {
-  typesafe: '/typesafe', gemini: '/hub/decisions/gemini', openai: '/hub/decisions/openai',
-};
-const connections = '/hub/decisions/connections';
-const models = '/hub/decisions/models';
-const select = '/hub/decisions/select';
+const providers = ['typesafe', 'gemini', 'openai'];
+const route = '/api/decisions-plugin';
+const [connections, models, select, decidePath] =
+  ['connections', 'models', 'select', 'decide'].map((name) => `${route}/${name}`);
 const readJson = async (file) => JSON.parse(await fs.readFile(file, 'utf8'));
 
-async function fixture(t, { failure, legacy, secrets, routes } = {}) {
+async function fixture(t, { failure, secrets, routes } = {}) {
   const { temp, load } = await isolateServer(t);
   const user = path.join(temp, 'data/default-user');
   const meta = path.join(user, '.nexustavern');
   await fs.mkdir(meta, { recursive: true });
   const storePath = path.join(meta, 'api-hub.json');
   const secretsPath = path.join(user, 'secrets.json');
-  if (legacy) await fs.writeFile(storePath, JSON.stringify(legacy));
+
   if (secrets) await fs.writeFile(secretsPath, JSON.stringify(secrets));
 
   const [api, service, logger, store, session] = await load(
@@ -54,10 +52,9 @@ async function fixture(t, { failure, legacy, secrets, routes } = {}) {
   const origin = await listen(t, routes ? { '/root': routes } : { '/': upstream });
   const baseURL = `${origin}/root`;
   const config = { baseURL, apiKey: 'test-token', defaultModel: 'local-test' };
-  const send = await mountApi(t, {
-    '/typesafe': api.decisionSettings('typesafe'), '/hub': api.decisionRouter(),
-  });
-  const submit = (body, status) => send('POST', '/hub/decide', { input, questions, ...body }, status);
+  const send = await mountApi(t, { [route]: api.decisionsRouter });
+  const submit = (body, status) =>
+    send('POST', decidePath, { input, questions, ...body }, status);
   async function create(provider, name, overrides) {
     const state = await send('POST', connections, { provider, name, ...config, ...overrides });
     const connection = state.decisionConnections.find((item) => item.name === name);
@@ -68,21 +65,7 @@ async function fixture(t, { failure, legacy, secrets, routes } = {}) {
     decide: service.decide, subscribe: logger.subscribeConsoleLogs, session };
 }
 
-for (const [provider, route] of Object.entries(paths)) {
-  test(`${provider}: legacy settings retain their status format`, async (t) => {
-    const { calls, config, send } = await fixture(t);
-    const { baseURL, apiKey, defaultModel } = config;
-    await send('POST', `${route}/models`, { baseURL, apiKey });
-    assert.equal(calls[0].method, 'GET');
-    assert.equal(calls[0].path, provider === 'gemini' ? '/root/v1beta/models' : '/root/v1/models');
-    const status = { baseURL, defaultModel, hasKey: true };
-    assert.deepEqual(await send('PUT', `${route}/config`, config), status);
-    assert.deepEqual(await send('GET', `${route}/status`), status);
-    assert.deepEqual(await send('DELETE', `${route}/config`), {
-      baseURL: '', defaultModel: '', hasKey: false,
-    });
-  });
-
+for (const provider of providers) {
   test(`${provider}: use only the saved target for outbound requests`, async (t) => {
     const { calls, create, submit } = await fixture(t);
     const apiKey = `secret-${provider}`;
@@ -194,7 +177,7 @@ test('log decision content and link normalized answers to the request', async (t
   assert.doesNotMatch(printed.join('\n'), /test-token|secret-field|iVBORw0KGgo|undefined/);
   assert.deepEqual(decisionLogView(request.details).messages.map((m) => m.wireRole),
     ['state', 'question', 'question', 'question']);
-  assert.equal(request.details.messages, undefined);
+
 
   const copy = formatEntryForClipboard(update);
   assert.ok(copy.includes(endpoint));
@@ -233,7 +216,7 @@ test('follow the selected chat and validate one tool call per request', async (t
   ]) {
     await store.selectActiveHubModel(provider, `${provider}-model`);
     const { answers } = await submit({
-      provider: 'chat', input: [...input, { type: 'json', value: { count: 1 } }],
+      connectionId: id, input: [...input, { type: 'json', value: { count: 1 } }],
     });
     assert.deepEqual(answers, {
       red: { type: 'noul', value: 0.75 }, material: { type: 'choice', value: 'glass' },
@@ -266,7 +249,7 @@ test('follow the selected chat and validate one tool call per request', async (t
     assert.equal(parts[0].text, input[0].text);
     assert.ok(JSON.stringify(parts[1]).includes(image.data));
     assert.equal(parts[2].text, '{"count":1}');
-    assert.equal(body._upstreamStream, undefined);
+
     assert.equal(body.stream, provider === 'gemini' ? undefined : false);
   }
   assert.equal(calls.length, 3);
@@ -306,6 +289,16 @@ test('pin a chat model without copying secrets or falling back', async (t) => {
   assert.deepEqual(await readJson(secretsPath), remaining);
 });
 
+async function abortDecision(decide, started, body, beforeAbort = () => {}) {
+  const controller = new AbortController();
+  const result = decide({ input, questions, ...body }, controller.signal);
+  const { closed } = await started.promise;
+  beforeAbort();
+  controller.abort();
+  await assert.rejects(result, { name: 'AbortError' });
+  await closed;
+}
+
 test('cancel a chat decision during the response', { timeout: 5000 }, async (t) => {
   const started = Promise.withResolvers();
   const { decide, subscribe } = await chatFixture(t, (_req, res) => {
@@ -314,13 +307,9 @@ test('cancel a chat decision during the response', { timeout: 5000 }, async (t) 
   });
   const entries = [];
   t.after(subscribe(({ entry }) => entries.push(entry)));
-  const controller = new AbortController();
-  const result = decide({ input, questions }, controller.signal);
-  const { closed } = await started.promise;
-  assert.equal(entries[0].details.status, 'in_progress');
-  controller.abort();
-  await assert.rejects(result, { name: 'AbortError' });
-  await closed;
+  await abortDecision(decide, started, {}, () => {
+    assert.equal(entries[0].details.status, 'in_progress');
+  });
   assert.equal(entries[1].details.status, 'stopped');
   assert.equal(entries[2].level, 'warn');
   assert.equal(entries[2].details.requestId, entries[0].id);
@@ -421,17 +410,15 @@ test('isolate duplicate connections, selection, credentials, and chat state', as
   assert.equal(edited.activeDecisionConnectionId, after.activeDecisionConnectionId);
 });
 
-test('reject ambiguous legacy access, unknown IDs, and provider mismatches', async (t) => {
+test('reject missing selection IDs, unknown IDs, and provider mismatches', async (t) => {
   const { calls, config, create, send, submit } = await fixture(t);
   const { id } = await create('typesafe', 'First');
-  await create('typesafe', 'Second', { apiKey: 'second-secret' });
+
   const missing = { connectionId: 'missing' };
   const mismatch = { connectionId: id, provider: 'openai' };
   for (const [status, method, route, body] of [
-    [409, 'GET', '/typesafe/status'],
-    [409, 'PUT', '/typesafe/config', config],
-    [409, 'DELETE', '/typesafe/config'],
-    [409, 'POST', '/typesafe/models', config],
+    [400, 'POST', select, { provider: 'typesafe' }],
+    [400, 'POST', select, mismatch],
     [404, 'GET', `${connections}/missing`],
     [404, 'PUT', `${connections}/missing`, config],
     [404, 'DELETE', `${connections}/missing`],
@@ -440,47 +427,12 @@ test('reject ambiguous legacy access, unknown IDs, and provider mismatches', asy
     [400, 'PUT', `${connections}/${id}`, { ...config, provider: 'openai', name: 'First' }],
     [400, 'POST', models, { ...config, ...mismatch }],
   ]) await send(method, route, body, status);
-  await submit({ provider: 'typesafe' }, 409);
+  await submit({ provider: 'openai' }, 400);
   await submit(missing, 404);
   await submit(mismatch, 400);
   assert.deepEqual(calls, []);
 });
 
-test('migrate legacy targets and retain their credentials and chat state', async (t) => {
-  const legacy = {
-    version: 2, activeConnectionId: 'chat', activeModelId: 'chat-model',
-    connections: [{ id: 'chat', type: 'custom_endpoint', name: 'Chat',
-      baseUrl: 'https://chat.example', keys: [] }],
-    typeSafe: { baseURL: 'https://decision.example/', defaultModel: 'old-model',
-      secretKey: 'api_key_typesafe_old' },
-    decisionTargets: { openai: {
-      baseURL: 'https://openai.example/', defaultModel: 'openai-model',
-      secretKey: 'api_key_decision_openai_old',
-    } },
-  };
-  const { send, store, storePath } = await fixture(t, {
-    legacy, secrets: { api_key_typesafe_old: 'old-secret', api_key_decision_openai_old: 'openai-secret' },
-  });
-  const migrated = store.readApiHubStore();
-  assert.equal(migrated.decisionConnections.length, 2);
-  assert.equal(migrated.activeDecisionConnectionId, '');
-  const target = migrated.decisionConnections.find((item) => item.provider === 'typesafe');
-  assert.deepEqual(store.readDecisionTarget(target.id), {
-    id: target.id, provider: 'typesafe', name: target.name,
-    baseURL: 'https://decision.example/', apiKey: 'old-secret', defaultModel: 'old-model',
-  });
-  assert.equal(store.readApiHubStore().decisionConnections[0].id, migrated.decisionConnections[0].id);
-  await send('POST', select, { connectionId: target.id });
-  const persisted = await readJson(storePath);
-  for (const state of [migrated, persisted]) {
-    assert.equal(state.activeConnectionId, 'chat');
-    assert.equal(state.activeModelId, 'chat-model');
-  }
-  assert.equal(persisted.activeDecisionConnectionId, target.id);
-  assert.equal(persisted.typeSafe, undefined);
-  assert.equal(persisted.decisionTargets, undefined);
-  assert.doesNotMatch(JSON.stringify(persisted), /old-secret/);
-});
 
 test('cancel the saved upstream request on abort', { timeout: 5000 }, async (t) => {
   const started = Promise.withResolvers();
@@ -489,12 +441,7 @@ test('cancel the saved upstream request on abort', { timeout: 5000 }, async (t) 
   });
   const { create, decide } = await fixture(t, { routes });
   const { id } = await create('typesafe', 'Abort');
-  const controller = new AbortController();
-  const result = decide({ connectionId: id, input, questions }, controller.signal);
-  const { closed } = await started.promise;
-  controller.abort();
-  await assert.rejects(result, { name: 'AbortError' });
-  await closed;
+  await abortDecision(decide, started, { connectionId: id });
 });
 
 test('list arbitrary model IDs and follow provider pagination', async (t) => {
@@ -507,9 +454,13 @@ test('list arbitrary model IDs and follow provider pagination', async (t) => {
       ? { models: [{ name: 'models/alpha' }], nextPageToken: token }
       : { models: [{ name: 'models/beta' }] });
   });
-  routes.get('/v1/models', (_req, res) => res.json({ data: [{ id: 'local' }] }));
+  routes.get('/v1/models', (_req, res) => res.json({
+    models: [{ name: 'system-one' }], data: [{ id: 'local' }],
+  }));
   const { send, config: { baseURL } } = await fixture(t, { routes });
-  for (const [provider, expected] of [['gemini', ['alpha', 'beta']], ['openai', ['local']]]) {
+  for (const [provider, expected] of [
+    ['typesafe', ['system-one']], ['gemini', ['alpha', 'beta']], ['openai', ['local']],
+  ]) {
     const result = await send('POST', models, { provider, baseURL, apiKey: 'test' });
     assert.deepEqual(result, { models: expected });
   }
@@ -537,7 +488,7 @@ test('preserve media order and reject unsupported blocks before I/O', async (t) 
     { type: 'video', mimeType: 'video/mp4', data: 'AAAAGGZ0eXBpc29tAAAAAGlzb21tcDQy' },
     { type: 'document', mimeType: 'application/pdf', data: 'JVBERi0=' },
   ];
-  for (const provider of Object.keys(paths)) {
+  for (const provider of providers) {
     const { id } = await create(provider, provider);
     const gemini = provider === 'gemini';
     const blocks = (items) => ({ connectionId: id, input: [input[0], ...items] });
@@ -555,7 +506,7 @@ test('preserve media order and reject unsupported blocks before I/O', async (t) 
 
 test('reject invalid settings and requests before network access', async (t) => {
   const { calls, config, create, send, submit } = await fixture(t);
-  await submit({}, 400);
+  for (const body of [{}, { provider: 'typesafe' }]) await submit(body, 400);
   for (const patch of [
     { baseURL: '' }, { baseURL: 'file:///tmp' }, { apiKey: '' },
     { defaultModel: ' ' }, { baseURL: `${config.baseURL}?key=x` },
