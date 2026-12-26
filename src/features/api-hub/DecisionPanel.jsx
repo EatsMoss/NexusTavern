@@ -193,10 +193,10 @@ export function DecisionPanel({
               onChange={(defaultModel) => changeTarget({ ...draft, defaultModel })} />
           </SettingsCard>
         )}
-        {!isChat && <SettingsCard title="Endpoint URL">
-          <Input {...field('baseURL', 'endpoint URL')} type="url" inputMode="url"
-            autoCapitalize="none" autoCorrect="off" autoComplete="off"
-            spellCheck={false} placeholder="Enter the API base URL" />
+        {!isChat && <SettingsCard title="API base URL">
+          <Input {...field('baseURL', 'API base URL')} type="url" inputMode="url"
+            autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off"
+            hint={draft.provider === 'typesafe' ? 'Omit /v1/systemone.' : 'Omit the version and operation path.'} />
         </SettingsCard>}
         {!isChat && <SettingsCard title="API Key">
           <Input {...field('apiKey', 'API key')} type="password" autoComplete="new-password"
