@@ -15,7 +15,6 @@ export function promptRows({ prompts, preview }, end, mode) {
   return rows;
 }
 
-// Advance immediately: two saved messages can precede the next server read.
 export function advancePromptTurn({ prompts }, expiredInjections = []) {
   return {
     expiredPrompts: prompts.filter(({ ttl }) => ttl === 1)
@@ -25,27 +24,12 @@ export function advancePromptTurn({ prompts }, expiredInjections = []) {
   };
 }
 
-export function updatePromptPreview(preview, requestId, event) {
-  if (event?.type === 'decision_prompt') {
-    const prior = preview?.requestId === requestId ? preview.prompts : [];
-    return { requestId, prompts: [...prior, event.prompt] };
-  }
-  if (preview?.requestId !== requestId) return preview;
-  if (!event?.message || event.stopped) return null;
-
-  // Keep survivors visible until the server returns their saved IDs and TTLs.
-  const expired = new Set(event.expiredPrompts?.map(({ id }) => id));
-  const prompts = preview.prompts.filter(({ id }) => !expired.has(id));
-  return prompts.length ? { prompts } : null;
-}
-
-export function refreshPromptList({ expiredPrompts, preview }, prompts, deletedId) {
-  const visible = deletedId ? prompts.filter(({ id }) => id !== deletedId) : prompts;
-  const active = new Set(visible.map(({ id }) => id));
-  return {
-    prompts: visible,
-    ...(preview && !preview.requestId && { preview: null }),
-    expiredPrompts: expiredPrompts.filter(({ id }) =>
-      id !== deletedId && !active.has(id)),
-  };
+export function injectPrompts(preset, prompts) {
+  if (!prompts.length) return preset;
+  const entries = prompts.map(({ role, content, depth }) => ({
+    identifier: 'ephemeralPrompt', name: 'Ephemeral Prompt', enabled: true,
+    role, content, injection_position: 1, injection_order: 111,
+    injection_depth: depth,
+  }));
+  return { ...preset, orderedPrompts: [...(preset?.orderedPrompts ?? []), ...entries] };
 }

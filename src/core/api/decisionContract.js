@@ -128,6 +128,7 @@ export function decisionModelLabel({ provider, defaultModel }) {
  *   {type: 'choice', criteria: Record<string, string>, instructions?: string} |
  *   {type: 'score', criteria: string[], instructions?: string}} Question
  * @typedef {{provider?: DecisionProvider, connectionId?: string,
+ *   headers?: string, selection?: {connectionId?: string, modelId?: string},
  *   input: string | DecisionBlock[],
  *   questions: Record<string, Question>}} DecisionRequest
  * @typedef {{type: 'noul' | 'score', value: number} |

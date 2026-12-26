@@ -22,10 +22,6 @@ import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readMessageRecapConfig } from './recapStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
 import {
-  normalizePendingEphemeralPrompts,
-  readEphemeralPrompts,
-} from './ephemeralPrompts.js';
-import {
   applyRegexPipeline,
   REGEX_PLACEMENT,
 } from '../../src/core/regex/regexEngine.js';
@@ -343,11 +339,7 @@ function applyOverrideWithOriginal(presetPromptText, cardOverrideText, forbidOve
 /**
  * Compiles the complete 1-on-1 Chat Completion prompt array for LLM inference & Live Dry-Run inspection.
  */
-export function compileChatPrompt(options = {}) {
-  return finalizeChatPrompt(prepareChatPrompt(options), options.ephemeralPrompts);
-}
-
-export function prepareChatPrompt({
+export function compileChatPrompt({
   characterAvatar = '',
   cardOverride = null,
   chatFileName = '',
@@ -593,27 +585,6 @@ export function prepareChatPrompt({
     newExampleChatPrompt: oaiData.new_example_chat_prompt ?? '[Example Chat]',
   };
 
-  return {
-    macroCtx, settings, card, persona, chatHeader, normalizedHistoryAll,
-    hubState, activeModelContext, activePresetName, oaiData, orderedPrompts,
-    aiCfg, recapConfig, generationType, continueMode, maxContext, maxTokens,
-    tokenBudget, preparationMs: performance.now() - t0,
-  };
-}
-
-export function finalizeChatPrompt({
-  macroCtx, settings, card, persona, chatHeader, normalizedHistoryAll,
-  hubState, activeModelContext, activePresetName, oaiData, orderedPrompts,
-  aiCfg, recapConfig, generationType, continueMode, maxContext, maxTokens,
-  tokenBudget, preparationMs,
-}, ephemeralPrompts) {
-  const t0 = performance.now() - preparationMs;
-  const {
-    charName, userName, charDescription: resolvedCharDesc,
-    charPersonality: resolvedCharPers, charScenario: resolvedCharScen,
-    personaDescription: resolvedPersonaDesc,
-  } = macroCtx;
-
   // 5. Scan World Info across active Lorebooks (Embedded / Character / Chat / Persona / Global)
   const effectiveGenerationType = generationType || (continueMode ? 'continue' : 'normal');
   const worldInfo = scanWorldInfoForPrompt({
@@ -720,7 +691,7 @@ export function finalizeChatPrompt({
         identifier: p.identifier,
         name: label || p.name || p.identifier,
         role: resolvedRole,
-        content: trimmed,
+        content: source === 'ephemeralPrompt' ? content : trimmed,
         injection_depth: Number(p.injection_depth ?? 4),
         injection_order: Number(p.injection_order ?? 100),
         source: source || 'promptManagerDepth',
@@ -819,6 +790,12 @@ export function finalizeChatPrompt({
           });
         }
       }
+      continue;
+    }
+
+    if (id === 'ephemeralPrompt') {
+      pushRelativeOrDepth(p, bucket, { role: itemRole, content: p.content,
+        label: p.name, source: id });
       continue;
     }
 
@@ -942,18 +919,6 @@ export function finalizeChatPrompt({
     }
   }
 
-  const ephemeralInjections = [
-    ...readEphemeralPrompts(chatMeta),
-    ...normalizePendingEphemeralPrompts(ephemeralPrompts),
-  ].map(({ role, depth, content }) => ({
-    role,
-    content,
-    name: 'Ephemeral Prompt',
-    source: 'ephemeralPrompt',
-    depth,
-    injection_order: 110,
-  }));
-
   const recapStripScript = buildRecapSyntheticRegexScript(recapConfig);
   const historyRegexScripts = recapStripScript
     ? [recapStripScript, ...activeRegexScripts]
@@ -963,8 +928,7 @@ export function finalizeChatPrompt({
   const fixedTokens =
     preHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
     postHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
-    [...depthInjections, ...ephemeralInjections]
-      .reduce((s, d) => s + estimateTokens(d.content), 0) +
+    depthInjections.reduce((s, d) => s + estimateTokens(d.content), 0) +
     (recapOpeningBeforeHistory ? recapOpeningBeforeHistory.tokens : 0);
 
   const newChatBanner = resolveMacros(String(oaiData.new_chat_prompt ?? '[Start a new Chat]'), macroCtx).trim();
@@ -1092,15 +1056,14 @@ export function finalizeChatPrompt({
       : preHistoryMessages;
 
   const historyLength = seenChatHistoryMarker ? historySegment.length : 0;
-  for (const { depth, ...injection } of ephemeralInjections) {
-    depthInjections.push({
-      ...injection,
-      injection_depth: historyLength - promptGap(depth, historyLength),
-    });
+  for (const entry of depthInjections) {
+    if (entry.source === 'ephemeralPrompt') {
+      entry.injection_depth = historyLength - promptGap(entry.injection_depth, historyLength);
+    }
   }
 
   // Sort @Depth injections: deepest first; same depth sorted by ascending order
-  const sortedDepth = depthInjections.sort((a, b) => {
+  const sortedDepth = [...depthInjections].sort((a, b) => {
     const da = Number(a.injection_depth ?? 4);
     const db = Number(b.injection_depth ?? 4);
     if (db !== da) return db - da;
@@ -1235,7 +1198,7 @@ export function finalizeChatPrompt({
     .toLowerCase();
   const effectiveUseSysprompt = resolveEffectiveUseSysprompt(oaiData, activeModelContext);
 
-  return Object.defineProperty({
+  return {
     elapsedMs: Number((performance.now() - t0).toFixed(2)),
     providerId: hubState.activeProviderId,
     providerName: hubState.activeProviderName,
@@ -1313,6 +1276,6 @@ export function finalizeChatPrompt({
           }
         : null,
     messages: compiledMessages,
-  }, 'macroCtx', { value: macroCtx });
+  };
 }
 
