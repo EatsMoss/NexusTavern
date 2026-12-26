@@ -1,11 +1,16 @@
 import { decisionProviders } from '../../src/core/api/decisionContract.js';
 import { getDecisionState, readDecisionTarget } from './apiHubStore.js';
-import { chatDecisionSettings, chatModels, decideWithChat } from './chatDecisions.js';
-import { recordConsoleLog } from './consoleLogger.js';
+import {
+  chatDecisionSettings, chatDecisionTarget, chatModels, decideWithChat,
+} from './chatDecisions.js';
+import {
+  recordConsoleLog, resolveStreamingLogState, updateConsoleLog,
+} from './consoleLogger.js';
 import { decisionAdapters, normalizeAnswers } from './decisionAdapters.js';
 import { DecisionError, decisionInput, decisionQuestions } from './decisionInput.js';
 import {
   buildHeadersForProtocol, CONNECT_TIMEOUT_MS, NON_STREAM_CONNECT_TIMEOUT_MS,
+  resolveRequestUrlForTarget,
 } from './llmProviderAdapters.js';
 
 export { DecisionError };
@@ -56,6 +61,31 @@ export function resolveTarget(draft, saved, discovery = false) {
   return { baseURL, apiKey, defaultModel };
 }
 
+function decisionUrl(target, path) {
+  const url = new URL(target.baseURL);
+  if (!url.pathname.endsWith('/')) url.pathname += '/';
+  return new URL(path, url);
+}
+
+function logEndpoint(provider, target) {
+  if (provider !== 'chat') {
+    return decisionUrl(target, decisionAdapters[provider].path).href;
+  }
+  const url = URL.parse(resolveRequestUrlForTarget(target, {
+    _upstreamStream: false,
+  }));
+  return url ? url.origin + url.pathname : '';
+}
+
+function logStatus(status, label) {
+  const streaming = resolveStreamingLogState({
+    clientStream: false, upstreamStream: false, status,
+  });
+  return { status, streaming: {
+    ...streaming, statusText: `decision request ${label.toLowerCase()}`,
+  } };
+}
+
 async function request(provider, target, path, signal, payload) {
   const headers = buildHeadersForProtocol(
     { protocol: provider, connectionType: 'official_api' },
@@ -64,10 +94,8 @@ async function request(provider, target, path, signal, payload) {
   if (payload?.assets) headers['TypeSafe-Danger-Zone-Images'] = 'true';
   const timeout = payload ? NON_STREAM_CONNECT_TIMEOUT_MS : CONNECT_TIMEOUT_MS;
   const deadline = AbortSignal.timeout(timeout);
-  const url = new URL(target.baseURL);
-  if (!url.pathname.endsWith('/')) url.pathname += '/';
   try {
-    const response = await fetch(new URL(path, url), {
+    const response = await fetch(decisionUrl(target, path), {
       method: payload ? 'POST' : 'GET', headers, redirect: 'error',
       body: JSON.stringify(payload),
       signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
@@ -82,12 +110,11 @@ async function request(provider, target, path, signal, payload) {
     const failure = err instanceof DecisionError ? err : deadline.aborted
       ? new DecisionError(`Decision request timed out after ${timeout} ms.`, 504)
       : new DecisionError('Could not read the decision server response.', 502);
+    if (payload) throw failure;
     const scope = decisionProviders[provider].label;
-    const operation = !payload ? 'model discovery'
-      : provider === 'typesafe' ? 'SystemOne' : 'request';
     recordConsoleLog({
       category: 'error', level: 'error', scope,
-      title: `${scope} ${operation} failed`, summary: failure.message,
+      title: `${scope} model discovery failed`, summary: failure.message,
       details: { status: failure.status, code: err.cause?.code },
     });
     throw failure;
@@ -109,6 +136,23 @@ export async function listModels(provider, target, signal) {
   return names;
 }
 
+async function nativeDecision(provider, target, input, questions, signal) {
+  const adapter = decisionAdapters[provider];
+  const { answers } = await request(provider, target, adapter.path, signal, {
+    model: target.defaultModel, ...adapter.encode(input, questions),
+  });
+  return { answers: normalizeAnswers(provider, answers) };
+}
+
+function logState(input) {
+  if (typeof input === 'string') return input;
+  return input.map(({ type, text, value, mimeType }) => {
+    if (type === 'text') return { type, text };
+    if (type === 'json') return { type, value };
+    return { type, mimeType };
+  });
+}
+
 /**
  * @param {import('../../src/core/api/decisionContract.js').DecisionRequest} body
  * @param {AbortSignal} [signal]
@@ -124,13 +168,67 @@ export async function decide(body, signal, chatTarget) {
   const { provider } = saved;
   const questions = decisionQuestions(body?.questions);
   const input = await decisionInput(provider, body.input);
-  if (provider === 'chat') {
-    return decideWithChat(saved, chatTarget, input, questions, signal);
-  }
-  const target = resolveTarget(saved);
-  const adapter = decisionAdapters[provider];
-  const { answers } = await request(provider, target, adapter.path, signal, {
-    model: target.defaultModel, ...adapter.encode(input, questions),
+  signal?.throwIfAborted();
+  const chat = provider === 'chat';
+  const target = chat ? chatDecisionTarget(saved, chatTarget) : resolveTarget(saved);
+  const requestedModel = chat ? target.upstreamModelId : target.defaultModel;
+  const connectionName = chat ? target.connectionName : saved.name;
+  const protocol = chat ? target.protocol : provider;
+  const route = `${connectionName} → ${requestedModel}`;
+  const count = Object.keys(questions).length;
+  const details = {
+    mode: 'decision', provider, protocol, requestedModel, connectionName,
+    decisionConnection: saved.name, endpoint: logEndpoint(provider, target),
+  };
+  const badges = [{ label: protocol.toUpperCase(), tone: 'neutral' }];
+  const entry = recordConsoleLog({
+    category: 'prompt', scope: 'Decision Request',
+    title: `Evaluating DECISION via ${route}`,
+    summary: `${count} question${count === 1 ? '' : 's'}` +
+      (chat ? ` via ${saved.name}` : ''),
+    badges: [...badges, { label: 'IN PROGRESS', tone: 'accent' }],
+    details: {
+      ...details, ...logStatus('in_progress', 'IN PROGRESS'),
+      decision: { state: logState(input), questions },
+    },
   });
-  return { answers: normalizeAnswers(provider, answers) };
+  const start = performance.now();
+  const finish = (status, label, tone) => {
+    const durationMs = Math.round(performance.now() - start);
+    const final = { ...logStatus(status, label), durationMs, requestId: entry.id };
+    const timed = [...badges, { label: `${durationMs} ms` }];
+    updateConsoleLog(entry.id, {
+      badges: [...timed, { label, tone }], detailsPatch: final,
+    });
+    return { badges: timed, details: { ...details, ...final } };
+  };
+
+  let result;
+  try {
+    result = chat ? await decideWithChat(target, input, questions, signal)
+      : await nativeDecision(provider, target, input, questions, signal);
+  } catch (error) {
+    const stopped = signal?.aborted || error?.name === 'AbortError';
+    const scope = decisionProviders[provider].label;
+    const operation = provider === 'typesafe' ? 'SystemOne' : 'decision';
+    recordConsoleLog(stopped ? {
+      category: 'output', level: 'warn', scope: 'Decision Output',
+      title: `Stopped DECISION from ${route}`, summary: 'Decision stopped.',
+      ...finish('stopped', 'STOPPED', 'warn'),
+    } : {
+      category: 'error', level: 'error', scope,
+      title: `${scope} ${operation} failed: ${route}`,
+      summary: error instanceof DecisionError ? error.message : 'Decision failed.',
+      ...finish('error', 'FAILED', 'danger'),
+    });
+    throw error;
+  }
+
+  const completed = finish('finished', 'FINISHED', 'ok');
+  recordConsoleLog({
+    category: 'output', level: 'success', scope: 'Decision Output',
+    title: `Completed DECISION from ${route}`, badges: completed.badges,
+    details: { ...completed.details, decision: result },
+  });
+  return result;
 }

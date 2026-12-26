@@ -56,8 +56,10 @@ import {
   computeCardEdgeMaskCss,
 } from '@core/customization/chatEdgeFadeMath.js';
 import {
-  refreshEphemeralPrompts,
+  refreshEphemeralPrompts, useEphemeralPrompts,
 } from './ephemeral-prompts/ephemeralPromptsStore.js';
+import { InlinePrompts } from './ephemeral-prompts/EphemeralPromptList.jsx';
+import { promptRows } from './ephemeral-prompts/promptVisibility.js';
 import { useConsoleStream } from './useConsoleStream.js';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
@@ -204,6 +206,14 @@ export function ChatViewport({
       ? activeCharacter?.id || ''
       : '';
   const promptChatRef = useRef(null);
+  const { key: promptKey, state: promptState } = useEphemeralPrompts(
+    characterAvatar, activeChatFile,
+  );
+  const tail = messages.at(-1);
+  const end = tail?.index == null ? messages.length : tail.index + 1;
+  const streamMode = tail?.isStreaming ? tail.streamMode : null;
+  const rows = useMemo(() => promptRows(promptState, end, streamMode),
+    [promptState, end, streamMode]);
 
   useEffect(() => {
     const previous = promptChatRef.current;
@@ -2071,9 +2081,8 @@ export function ChatViewport({
               ? 'bb-chat-viewport__slot--branch-exit'
               : '';
 
-          return isLast ? (
+          const slot = isLast ? (
             <div
-              key={mes.id}
               data-msg-index={normalizedMessage.index}
               className={`bb-chat-viewport__slot--last ${branchAnimClass} ${
                 hideTargetPortrait ? 'is-portrait-flight-target-hidden' : ''
@@ -2092,7 +2101,6 @@ export function ChatViewport({
             </div>
           ) : (
             <div
-              key={mes.id}
               ref={registerSlotNode}
               data-msg-index={normalizedMessage.index}
               className={`bb-chat-viewport__slot ${branchAnimClass}`.trim()}
@@ -2100,8 +2108,15 @@ export function ChatViewport({
               {cardElement}
             </div>
           );
+          return (
+            <React.Fragment key={mes.id}>
+              {rows.has(resolvedIdx) && <InlinePrompts rows={rows.get(resolvedIdx)} />}
+              {slot}
+            </React.Fragment>
+          );
         })
         )}
+        <InlinePrompts rows={rows.get(end)} />
         </div>
         </div>
 
@@ -2160,10 +2175,7 @@ export function ChatViewport({
       </div>
 
       {!loadingChat && characterAvatar && activeChatFile && (
-        <EphemeralPromptsTab
-          characterAvatar={characterAvatar}
-          chatFileName={activeChatFile}
-        />
+        <EphemeralPromptsTab key={promptKey} state={promptState} />
       )}
       <ChatComposer
         ref={resolvedComposerRef}

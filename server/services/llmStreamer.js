@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import {
   getApiHubState,
   resolveActiveGenerationTarget,
   verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
-import { compileChatPrompt } from './promptCompiler.js';
+import { prepareChatPrompt, finalizeChatPrompt } from './promptCompiler.js';
+import { regenerationLimit } from '../../src/core/decisionTree.js';
 import { readDecisionTree, runDecisionTree, warnDecision } from './decisionTree.js';
 import { decide } from './decisions.js';
 
@@ -775,7 +777,7 @@ export async function streamChatGeneration({
     }
   }
 
-  const compile = (targetModel, ephemeralPrompts) => compileChatPrompt({
+  const prepare = (targetModel) => prepareChatPrompt({
     characterAvatar,
     cardOverride,
     chatFileName,
@@ -786,11 +788,43 @@ export async function streamChatGeneration({
     generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
     historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
     targetModel,
-    ephemeralPrompts,
   });
 
+  let injections = new Map();
+  async function evaluate(config, context) {
+    const next = new Map(injections);
+    const decision = await runDecisionTree({
+      config, context, signal,
+      decide: (body, signal) => decide(body, signal, primaryTarget),
+      onPrompt: ({ role, depth, content, ttl }) => {
+        const key = JSON.stringify([role, depth, content, ttl]);
+        if (next.has(key)) return;
+        const prompt = { id: randomUUID(), role, depth, content, ttl };
+        next.set(key, prompt);
+        onEvent({ type: 'decision_prompt', prompt });
+      },
+    });
+    injections = next;
+    return decision;
+  }
+
+  const canDecide = persist && characterAvatar && chatFileName;
   let activeTarget = primaryTarget;
-  let activeCompiled = compile(activeTarget);
+  const prepared = prepare(activeTarget);
+  if (canDecide && normalizedMode === 'reply') {
+    const { before } = readDecisionTree();
+    if (before?.enabled) {
+      try {
+        await evaluate(before, prepared.macroCtx);
+      } catch (error) {
+        if (signal?.aborted || error?.name === 'AbortError') throw error;
+        warnDecision('Before reply decision failed. Continue generation.');
+      }
+      signal?.throwIfAborted();
+    }
+  }
+  const compile = (input) => finalizeChatPrompt(input, [...injections.values()]);
+  let activeCompiled = compile(prepared);
   const refusalConfig = readRefusalCatcherConfig();
   const attempt = (target, compiled) => executeSingleTargetAttempt({
     target, compiled, normalizedMode, resolvedIdx, baseContinueText,
@@ -877,7 +911,7 @@ export async function streamChatGeneration({
     });
 
     try {
-      const fallbackCompiled = compile(fallbackTarget);
+      const fallbackCompiled = compile(prepare(fallbackTarget));
       attemptResult = await attempt(fallbackTarget, fallbackCompiled);
       activeTarget = fallbackTarget;
       activeCompiled = fallbackCompiled;
@@ -928,52 +962,57 @@ export async function streamChatGeneration({
     compiled, normalizedMode,
   });
   let cleanedResponse = clean(attemptResult, activeCompiled);
-  let decision;
-  if (persist && characterAvatar && chatFileName && isComplete(attemptResult) &&
+  let usedInReply = new Set(injections.keys());
+  let retries = 0;
+  while (canDecide && isComplete(attemptResult) &&
       cleanedResponse.finalCleanText.trim()) {
     const lastMessage = baseContinueText + cleanedResponse.finalCleanText;
+    let decision;
     try {
-      decision = await runDecisionTree({
-        config: readDecisionTree(), signal,
-        decide: (body, signal) => decide(body, signal, primaryTarget),
-        context: { ...activeCompiled.macroCtx, lastMessage, lastCharMessage: lastMessage },
+      decision = await evaluate(readDecisionTree(), {
+        ...activeCompiled.macroCtx, lastMessage, lastCharMessage: lastMessage,
       });
     } catch (error) {
       if (!signal?.aborted && error?.name !== 'AbortError') {
-        warnDecision('Decision tree failed. Keep the original response.');
+        warnDecision('Decision tree failed. Keep the last complete response.');
       }
+      break;
     }
-  }
 
-  if (decision?.regenerate && !signal?.aborted) {
+    if (!decision.regenerate || signal?.aborted) break;
+    if (!decision.yolo && retries >= regenerationLimit) break;
+
+    retries += 1;
     onEvent({ type: 'decision_reset' });
-    const original = attemptResult;
     try {
       signal?.throwIfAborted();
-      const compiled = compile(activeTarget, decision.prompts);
+      const compiled = compile(prepare(activeTarget));
       const retry = await attempt(activeTarget, compiled);
       const cleaned = isComplete(retry) && clean(retry, compiled);
       if (cleaned && cleaned.finalCleanText.trim()) {
         attemptResult = retry;
         activeCompiled = compiled;
         cleanedResponse = cleaned;
+        if (normalizedMode === 'reply') usedInReply = new Set(injections.keys());
+        continue;
       }
     } catch {
-      // Restore the original candidate on a failed or interrupted retry.
+      // Discard partial output and restore the last complete reply below.
     }
-    if (attemptResult === original) {
-      if (!signal?.aborted) {
-        warnDecision('Regeneration did not complete. Keep the original response.');
-      }
-      onEvent({ type: 'decision_reset' });
-      const { stream, show_thoughts } = activeCompiled.samplers;
-      if (stream !== false) {
-        onEvent({
-          type: 'delta', textDelta: cleanedResponse.finalCleanText,
-          ...(show_thoughts !== false && { reasoningDelta: cleanedResponse.finalCleanReasoning }),
-        });
-      }
+    if (!signal?.aborted) {
+      warnDecision('Regeneration failed. Keep the last complete response.');
     }
+    onEvent({ type: 'decision_reset' });
+    const { stream, show_thoughts } = activeCompiled.samplers;
+    if (stream !== false) {
+      onEvent({
+        type: 'delta', textDelta: cleanedResponse.finalCleanText,
+        ...(show_thoughts !== false && {
+          reasoningDelta: cleanedResponse.finalCleanReasoning,
+        }),
+      });
+    }
+    break;
   }
 
   if (signal?.aborted && !attemptResult.stoppedByUser) {
@@ -983,7 +1022,21 @@ export async function streamChatGeneration({
     };
   }
 
-  const donePayload = await finalizeAndPersistStreamResponse({
+  // Count the saved reply once. Its final evaluation can add unused prompts.
+  if (signal?.aborted) injections.clear();
+  const ephemeralPrompts = [];
+  const expiredPrompts = [];
+  for (const [key, prompt] of injections) {
+    if (!usedInReply.has(key)) {
+      ephemeralPrompts.push(prompt);
+    } else if (prompt.ttl === 1) {
+      expiredPrompts.push(prompt);
+    } else {
+      ephemeralPrompts.push({ ...prompt, ttl: prompt.ttl - 1 });
+    }
+  }
+
+  const saved = await finalizeAndPersistStreamResponse({
     attemptResult,
     characterAvatar,
     cardOverride,
@@ -996,10 +1049,12 @@ export async function streamChatGeneration({
     persist,
     activeTarget,
     fallbackInfo,
-    ephemeralPrompts: signal?.aborted ? undefined : decision?.prompts,
+    ephemeralPrompts,
     cleanedResponse,
   });
 
+  const donePayload = saved.message && expiredPrompts.length
+    ? { ...saved, expiredPrompts } : saved;
   onEvent(donePayload);
   return donePayload;
 }

@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { defaultDecisionTtl } from '@core/decisionTree.js';
 import { Input, Textarea } from '@ui/atoms/Input/Input.jsx';
 import { Dropdown } from '@ui/molecules/Dropdown/Dropdown.jsx';
 import './PromptFields.css';
@@ -9,9 +10,7 @@ const roles = ['System', 'User', 'Assistant'].map((label) => ({
 export const emptyPrompt = { role: 'system', depth: -1, ttl: 2, content: '' };
 
 export function promptError({ depth, ttl }) {
-  if (!Number.isSafeInteger(depth) || depth >= 0) {
-    return 'Depth requires a negative integer.';
-  }
+  if (!Number.isSafeInteger(depth)) return 'Enter a whole number for depth.';
   if (!Number.isSafeInteger(ttl) || ttl < 1) {
     return 'TTL requires a positive integer.';
   }
@@ -19,12 +18,11 @@ export function promptError({ depth, ttl }) {
 
 export function PromptFields({ prompt, onChange, disabled, template = false }) {
   const id = useId();
-  const number = (name, bounds) => ({
-    id: `${id}-${name}`, type: 'number', step: 1, ...bounds, disabled,
+  const number = (name, min) => ({
+    id: `${id}-${name}`, type: 'number', step: 1, min, disabled,
     required: !template, value: prompt[name],
     'aria-invalid': !Number.isSafeInteger(prompt[name]) ||
-      prompt[name] < (bounds.min ?? -Infinity) ||
-      prompt[name] > (bounds.max ?? Infinity) || undefined,
+      prompt[name] < (min ?? -Infinity) || undefined,
     onChange: ({ target }) => onChange({
       [name]: target.value ? target.valueAsNumber : '',
     }),
@@ -36,11 +34,13 @@ export function PromptFields({ prompt, onChange, disabled, template = false }) {
         searchable={false} allowStars={false} disabled={disabled}
         onChange={(role) => onChange({ role })} />
       <div className="bb-prompt-fields">
-        <Input label="Depth" hint="−1 after the last message."
-          {...number('depth', { max: -1 })} />
+        <Input label="Depth" {...number('depth')}
+          hint="0 before the first message, 1 after it. −1 after the last, −2 before it." />
         <Input label={template ? 'TTL' : 'TTL (messages)'}
-          {...number('ttl', { min: 1 })}
-          hint={template ? 'Positive integer. Default: 2.' : undefined} />
+          {...number('ttl', 1)}
+          hint={template
+            ? `Positive integer. Default: ${defaultDecisionTtl}.`
+            : undefined} />
       </div>
       <Textarea id={`${id}-content`} label={template ? 'Content' : 'Prompt content'}
         rows={template ? 3 : 2} required={!template} disabled={disabled}

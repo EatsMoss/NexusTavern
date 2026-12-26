@@ -6,6 +6,9 @@ import {
 } from '@core/api/apiHubApi.js';
 import { fetchCharacterChats } from '@core/chats/chatsApi.js';
 import {
+  advanceEphemeralPrompts, previewEphemeralPrompts,
+} from './ephemeral-prompts/ephemeralPromptsStore.js';
+import {
   getCustomizationRuntimeSnapshot,
   maybePlayCompletionChime,
 } from '@core/customization/customizationRuntimeStore.js';
@@ -35,6 +38,7 @@ function applyOptimisticStreamStart(setMessages, {
           sender: activeCharacterName || 'Character',
           isUser: false,
           isStreaming: true,
+          streamMode: mode,
           streamPhase: 'waiting',
           streamStalled: false,
           time: 'Now',
@@ -59,11 +63,15 @@ function applyOptimisticStreamStart(setMessages, {
       if (!isTarget) return m;
       if (mode === 'continue') {
         onCaptureContinueBase(m.text || '', m.reasoning || '');
-        return { ...m, isStreaming: true, streamPhase: 'waiting', streamStalled: false };
+        return {
+          ...m, isStreaming: true, streamMode: mode,
+          streamPhase: 'waiting', streamStalled: false,
+        };
       }
       return {
         ...m,
         isStreaming: true,
+        streamMode: mode,
         streamPhase: 'waiting',
         streamStalled: false,
         text: '',
@@ -97,6 +105,9 @@ function applyStreamDonePayload({
   openChatFileWindow,
 }) {
   if (evt.message) {
+    if (mode === 'reply') {
+      advanceEphemeralPrompts(selectedCardId, targetFile, evt.expiredPrompts);
+    }
     const committedUi = mapServerMsgToUi(evt.message);
     setMessages((prev) =>
       prev.map((m, idx) => {
@@ -474,6 +485,9 @@ export function useChatStreaming({
       let streamWorldInfoInfo = null;
       let receivedDone = false;
       let donePayloadRef = null;
+      const preview = (event) => previewEphemeralPrompts(
+        streamCardId, targetFile, requestId, event,
+      );
       let resolveDrainRef = null;
       const drainCompletePromise = new Promise((resolve) => {
         resolveDrainRef = resolve;
@@ -663,7 +677,9 @@ export function useChatStreaming({
             onEvent: (evt) => {
               if (!evt || typeof evt !== 'object') return;
               if (evt.hub) setApiHubState(evt.hub);
-              if (evt.type === 'phase') {
+              if (evt.type === 'decision_prompt') {
+                if (!abortCtrl.signal.aborted) preview(evt);
+              } else if (evt.type === 'phase') {
                 if (evt.phase && streamPhase !== 'streaming') {
                   streamPhase = evt.phase;
                   scheduleUiFlush();
@@ -798,6 +814,7 @@ export function useChatStreaming({
           }
         }
       } finally {
+        preview(abortCtrl.signal.aborted ? null : donePayloadRef);
         clearStallTimer();
         if (genRafRef.current) {
           cancelAnimationFrame(genRafRef.current);

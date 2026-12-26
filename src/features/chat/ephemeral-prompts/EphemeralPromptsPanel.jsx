@@ -6,10 +6,11 @@ import {
 } from '@ui/molecules/PromptFields/PromptFields.jsx';
 
 export function EphemeralPromptsPanel({ state }) {
-  const { prompts, loading, saving, error } = state;
+  const { prompts, preview, loading, saving, error } = state;
   const [draft, setDraft] = useState(null);
   const [actionError, setActionError] = useState('');
   const unavailable = loading || saving || Boolean(error);
+  const empty = !prompts.length && !preview && !state.expiredPrompts.length;
   const current = draft?.id && prompts.find(({ id }) => id === draft.id);
   const expired = draft?.id != null && !current;
   // Follow the live TTL until the user explicitly changes it.
@@ -53,7 +54,7 @@ export function EphemeralPromptsPanel({ state }) {
       )}
       {draft ? (
         <form className="bb-ephemeral-prompts__form" onSubmit={save}>
-          <PromptFields prompt={{ ...draft, ttl }} disabled={saving}
+          <PromptFields prompt={{ ...draft, ttl }} disabled={saving || expired}
             onChange={(patch) => setDraft({ ...draft, ...patch })} />
           {expired && !loading && !error && (
             <p role="status">This prompt is no longer active.</p>
@@ -68,22 +69,28 @@ export function EphemeralPromptsPanel({ state }) {
         </form>
       ) : (
         <>
-          <Button size="sm" disabled={unavailable} onClick={() => edit(emptyPrompt)}>
-            Add prompt
-          </Button>
+          <div className="bb-ephemeral-prompts__add">
+            <Button size="sm" variant="b2" icon="plus" aria-label="Add prompt"
+              disabled={unavailable} onClick={() => edit(emptyPrompt)}>Add</Button>
+          </div>
+          {!loading && !error && empty && (
+            <p className="bb-ephemeral-prompts__empty">No active prompts.</p>
+          )}
           {loading && (
             <ProgressIndicator variant="linear" size="sm" ariaLabel="Load prompts" />
           )}
           <EphemeralPromptList prompts={prompts} actions={(prompt) => (
             <div className="bb-ephemeral-prompts__actions">
-              <Button size="sm" icon="edit" disabled={unavailable}
-                onClick={() => edit({ ...prompt, ttl: null })}>Edit</Button>
-              <Button size="sm" variant="b4" icon="trash" disabled={unavailable}
-                onClick={() => write('DELETE', prompt.id)}>Delete</Button>
+              <Button size="sm" variant="b2" icon="edit" title="Edit prompt"
+                disabled={unavailable} onClick={() => edit({ ...prompt, ttl: null })} />
+              <Button size="sm" variant="b2" icon="trash" title="Delete prompt"
+                disabled={unavailable} onClick={() => write('DELETE', prompt.id)} />
             </div>
           )} />
         </>
       )}
+      {preview && <EphemeralPromptList prompts={preview.prompts} />}
+      {!draft && <EphemeralPromptList prompts={state.expiredPrompts} expired />}
     </div>
   );
 }

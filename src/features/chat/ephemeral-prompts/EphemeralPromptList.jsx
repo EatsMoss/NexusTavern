@@ -1,17 +1,38 @@
 import React from 'react';
 
-export function EphemeralPromptList({ prompts, actions }) {
+export function InlinePrompts({ rows }) {
+  if (!rows) return null;
   return (
-    <ul className="bb-ephemeral-prompts__list" aria-label="Active prompts">
+    <div className="bb-inline-prompts">
+      {rows.map(({ id, role, content, ttl }) => (
+        <details key={id}>
+          <summary>
+            <strong>{role}</strong>
+            <span>{ttl} {ttl === 1 ? 'turn' : 'turns'}</span>
+            <span dir="auto">{content}</span>
+          </summary>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+export function EphemeralPromptList({ prompts, actions, expired = false }) {
+  if (!prompts.length) return null;
+  return (
+    <ul className="bb-ephemeral-prompts__list" data-expired={expired || undefined}
+      aria-label={expired ? 'Expired prompts' : 'Active prompts'}>
       {prompts.map((prompt) => (
         <li key={prompt.id} className="bb-ephemeral-prompts__item">
           <div className="bb-ephemeral-prompts__meta">
-            <strong>{prompt.role}</strong>
+            <strong className="bb-ephemeral-prompts__role">{prompt.role}</strong>
             <span>Depth {prompt.depth}</span>
-            <span>TTL {prompt.ttl}</span>
+            {expired ? <strong>Expired</strong> : (
+              <span>{prompt.ttl} {prompt.ttl === 1 ? 'turn' : 'turns'} left</span>
+            )}
           </div>
           <p className="bb-ephemeral-prompts__content">{prompt.content}</p>
-          {actions?.(prompt)}
+          {!expired && actions?.(prompt)}
         </li>
       ))}
     </ul>

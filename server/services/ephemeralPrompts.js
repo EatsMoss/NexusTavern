@@ -33,8 +33,8 @@ function promptFields(prompt) {
   if (!ROLES.has(role)) {
     throw new EphemeralPromptError('Prompt role must be system, user, or assistant');
   }
-  if (!Number.isSafeInteger(depth) || depth >= 0) {
-    throw new EphemeralPromptError('Prompt depth must be a negative integer');
+  if (!Number.isSafeInteger(depth)) {
+    throw new EphemeralPromptError('Prompt depth must be an integer');
   }
   if (typeof content !== 'string' || !content.trim()) {
     throw new EphemeralPromptError('Prompt content must be a non-empty string');

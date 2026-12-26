@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { promptGap } from '../../src/core/chats/promptDepth.js';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
 import {
   resolveChatFilePath,
@@ -347,7 +348,11 @@ function applyOverrideWithOriginal(presetPromptText, cardOverrideText, forbidOve
 /**
  * Compiles the complete 1-on-1 Chat Completion prompt array for LLM inference & Live Dry-Run inspection.
  */
-export function compileChatPrompt({
+export function compileChatPrompt(options = {}) {
+  return finalizeChatPrompt(prepareChatPrompt(options), options.ephemeralPrompts);
+}
+
+export function prepareChatPrompt({
   characterAvatar = '',
   cardOverride = null,
   chatFileName = '',
@@ -360,7 +365,6 @@ export function compileChatPrompt({
   generationType = '',
   historyEndExclusiveIndex = null,
   targetModel = null,
-  ephemeralPrompts,
 } = {}) {
   const t0 = performance.now();
   const settings = readUserSettings();
@@ -614,6 +618,27 @@ export function compileChatPrompt({
     personaDescription: resolvedPersonaDesc,
     newExampleChatPrompt: oaiData.new_example_chat_prompt ?? '[Example Chat]',
   };
+
+  return {
+    macroCtx, settings, card, persona, chatHeader, normalizedHistoryAll,
+    hubState, activeModelContext, activePresetName, oaiData, orderedPrompts,
+    aiCfg, recapConfig, generationType, continueMode, maxContext, maxTokens,
+    tokenBudget, preparationMs: performance.now() - t0,
+  };
+}
+
+export function finalizeChatPrompt({
+  macroCtx, settings, card, persona, chatHeader, normalizedHistoryAll,
+  hubState, activeModelContext, activePresetName, oaiData, orderedPrompts,
+  aiCfg, recapConfig, generationType, continueMode, maxContext, maxTokens,
+  tokenBudget, preparationMs,
+}, ephemeralPrompts) {
+  const t0 = performance.now() - preparationMs;
+  const {
+    charName, userName, charDescription: resolvedCharDesc,
+    charPersonality: resolvedCharPers, charScenario: resolvedCharScen,
+    personaDescription: resolvedPersonaDesc,
+  } = macroCtx;
 
   // 5. Scan World Info across active Lorebooks (Embedded / Character / Chat / Persona / Global)
   const effectiveGenerationType = generationType || (continueMode ? 'continue' : 'normal');
@@ -951,7 +976,7 @@ export function compileChatPrompt({
     content,
     name: 'Ephemeral Prompt',
     source: 'ephemeralPrompt',
-    injection_depth: -depth - 1,
+    depth,
     injection_order: 110,
   }));
 
@@ -1092,11 +1117,11 @@ export function compileChatPrompt({
       ? preHistoryMessages.filter((m) => m.source !== 'dialogueExamples')
       : preHistoryMessages;
 
-  const ephemeralDepthLimit = seenChatHistoryMarker ? historySegment.length : 0;
-  for (const injection of ephemeralInjections) {
+  const historyLength = seenChatHistoryMarker ? historySegment.length : 0;
+  for (const { depth, ...injection } of ephemeralInjections) {
     depthInjections.push({
       ...injection,
-      injection_depth: Math.min(injection.injection_depth, ephemeralDepthLimit),
+      injection_depth: historyLength - promptGap(depth, historyLength),
     });
   }
 

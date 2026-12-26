@@ -37,6 +37,9 @@ import { applyTextFormattingRules } from '@core/messages/messageDecorator.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
 import { revokeAttachmentDraft } from '@ui/index.js';
 import { useChatStreaming } from './useChatStreaming.js';
+import {
+  advanceEphemeralPrompts,
+} from './ephemeral-prompts/ephemeralPromptsStore.js';
 
 /**
  * Domain workspace controller for `.jsonl` chat windows, tail-first pagination,
@@ -2396,6 +2399,7 @@ export function useChatWorkspace({
             attachmentsSnapshot.forEach((item) => revokeAttachmentDraft(item));
 
             if (appended?.message) {
+              advanceEphemeralPrompts(selectedCardId, targetFile);
               const newUi = mapServerMsgToUi(appended.message);
               appendedTotalMessages =
                 appended.totalMessages || Number(newUi.index || 0) + 1;

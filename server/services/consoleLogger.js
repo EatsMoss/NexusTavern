@@ -1,3 +1,4 @@
+import { decisionLogView } from '../../src/core/api/decisionContract.js';
 import { estimateTokens } from './macroResolver.js';
 
 const MAX_LOG_ENTRIES = 250;
@@ -401,10 +402,12 @@ function formatExecutionFooterLines(d = {}, { fallbackStatusText = '' } = {}) {
     for (const [k, v] of samplerEntries) {
       lines.push(`    ${ANSI.dim}${k}:${ANSI.reset} ${formatSamplerLineValue(v)}`);
     }
-  } else {
+  } else if (d.mode !== 'decision') {
     lines.push(`  ${ANSI.dim}Samplers:${ANSI.reset} (none)`);
   }
-  lines.push(`  ${ANSI.dim}System Prompt:${ANSI.reset} ${systemPromptLabel}`);
+  if (d.mode !== 'decision') {
+    lines.push(`  ${ANSI.dim}System Prompt:${ANSI.reset} ${systemPromptLabel}`);
+  }
   lines.push(`  ${ANSI.dim}Streaming:${ANSI.reset} ${streamingLabel}`);
   if (statusText) {
     lines.push('');
@@ -457,26 +460,33 @@ function printEntryToWindowsConsole(entry) {
       ? ` ${ANSI.dim}[${entry.badges.map((b) => b.label).join(' • ')}]${ANSI.reset}`
       : '';
 
-  if (entry.category === 'prompt' && entry.details) {
-    const d = entry.details;
-    const lines = [
-      divider,
-      `${ANSI.gray}[${timeStr}]${ANSI.reset} ${color}${ANSI.bold}[${tag}]${ANSI.reset} ${ANSI.bold}${entry.title}${ANSI.reset}${badgeText}`,
-      `  ${ANSI.dim}Endpoint:${ANSI.reset} POST ${d.endpoint || '(resolved upstream)'} (${d.protocol || 'openai'})`,
-      `  ${ANSI.dim}Context :${ANSI.reset} Character="${d.character || 'Character'}" • Persona="${d.user || 'User'}" • Preset="${d.presetName || 'Default'}"`,
-    ];
+  const decision = entry.details?.mode === 'decision';
+  const d = decision ? decisionLogView(entry.details) : entry.details;
+  const label = decision && entry.category === 'prompt' ? 'DECISION' : tag;
+  const header = `${ANSI.gray}[${timeStr}]${ANSI.reset} ` +
+    `${color}${ANSI.bold}[${label}]${ANSI.reset} ` +
+    `${ANSI.bold}${entry.title}${ANSI.reset}${badgeText}`;
 
+  if (entry.category === 'prompt' && d) {
     const msgs = Array.isArray(d.messages) ? d.messages : [];
-    lines.push(
-      `  ${ANSI.cyan}${ANSI.bold}Compiled Prompt Messages (${msgs.length} turns • ~${d.totalTokens || 0} tokens):${ANSI.reset}`,
-    );
+    const context = decision ? `Connection="${d.decisionConnection}"`
+      : `Character="${d.character || 'Character'}" • Persona="${d.user || 'User'}"` +
+        ` • Preset="${d.presetName || 'Default'}"`;
+    const heading = decision ? `Decision Input (${entry.summary})`
+      : `Compiled Prompt Messages (${msgs.length} turns • ~${d.totalTokens || 0} tokens)`;
+    const lines = [
+      divider, header,
+      `  ${ANSI.dim}Endpoint:${ANSI.reset} POST ${d.endpoint || '(resolved upstream)'} (${d.protocol || 'openai'})`,
+      `  ${ANSI.dim}Context :${ANSI.reset} ${context}`,
+      `  ${ANSI.cyan}${ANSI.bold}${heading}:${ANSI.reset}`,
+    ];
     for (const m of msgs) {
       const roleLabel = String(m.wireRole || m.role || 'user').toUpperCase();
-      const nameSuffix = m.name ? ` (${m.name})` : '';
+      const nameSuffix = m.name ? (decision ? ` ${m.name}` : ` (${m.name})`) : '';
       const imgSuffix = m.images > 0 ? `, ${m.images} image(s)` : '';
-      lines.push(
-        `  ${ANSI.yellow}┌── #${m.index} [${roleLabel}${nameSuffix}] (~${m.tokens} tok, ${m.chars} chars${imgSuffix})${ANSI.reset}`,
-      );
+      const tokens = m.tokens == null ? '' : `~${m.tokens} tok, `;
+      lines.push(`  ${ANSI.yellow}┌── #${m.index} [${roleLabel}${nameSuffix}] ` +
+        `(${tokens}${m.chars} chars${imgSuffix})${ANSI.reset}`);
       lines.push(indentMultiline(m.content || '(empty)', `  ${ANSI.gray}│${ANSI.reset} `));
     }
     lines.push(
@@ -489,15 +499,14 @@ function printEntryToWindowsConsole(entry) {
     return;
   }
 
-  if (entry.category === 'output' && entry.details) {
-    const d = entry.details;
+  if (entry.category === 'output' && d) {
+    const result = decision ? Object.keys(d.decision?.answers ?? {}).length : 0;
+    const output = decision ? `Answers=${result}` : `Output=~${d.outputTokens ?? 0} tok`;
     const lines = [
-      divider,
-      `${ANSI.gray}[${timeStr}]${ANSI.reset} ${color}${ANSI.bold}[${tag}]${ANSI.reset} ${ANSI.bold}${entry.title}${ANSI.reset}${badgeText}`,
+      divider, header,
       `  ${ANSI.dim}Metrics :${ANSI.reset} Status=${d.status || 'completed'} • Duration=${d.durationMs ?? 0}ms${
         d.ttftMs ? ` • TTFT=${d.ttftMs}ms` : ''
-      } • Output=~${d.outputTokens ?? 0} tok${
-        d.tokensPerSec ? ` (${d.tokensPerSec} tok/s)` : ''
+      } • ${output}${d.tokensPerSec ? ` (${d.tokensPerSec} tok/s)` : ''
       }${d.savedFile ? ` • File="${d.savedFile}"` : ''}`,
     ];
     if (d.fallbackInfo) {
@@ -513,10 +522,11 @@ function printEntryToWindowsConsole(entry) {
       );
       lines.push(indentMultiline(d.reasoning, `  ${ANSI.gray}│${ANSI.reset} `));
     }
-    lines.push(
-      `  ${ANSI.green}${ANSI.bold}┌── [ASSISTANT RESPONSE] (~${d.responseTokens || estimateTokens(d.response || '')} tok)${ANSI.reset}`,
-    );
-    lines.push(indentMultiline(d.response || '(empty)', `  ${ANSI.gray}│${ANSI.reset} `));
+    const heading = decision ? '[DECISION ANSWERS]'
+      : `[ASSISTANT RESPONSE] (~${d.responseTokens || estimateTokens(d.response || '')} tok)`;
+    lines.push(`  ${ANSI.green}${ANSI.bold}┌── ${heading}${ANSI.reset}`);
+    const body = d.response || (decision && entry.summary) || '(empty)';
+    lines.push(indentMultiline(body, `  ${ANSI.gray}│${ANSI.reset} `));
     lines.push(
       ...formatExecutionFooterLines(d, {
         fallbackStatusText:
@@ -531,10 +541,7 @@ function printEntryToWindowsConsole(entry) {
   }
 
   if ((entry.category === 'error' || entry.level === 'error') && entry.details) {
-    const lines = [
-      divider,
-      `${ANSI.gray}[${timeStr}]${ANSI.reset} ${ANSI.red}${ANSI.bold}[ERROR]${ANSI.reset} ${ANSI.bold}${entry.title}${ANSI.reset}${badgeText}`,
-    ];
+    const lines = [divider, header];
     if (entry.summary) {
       lines.push(`  ${ANSI.red}${entry.summary}${ANSI.reset}`);
     }
