@@ -130,21 +130,17 @@
   justify-content: center;
   min-width: 22px;
   height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-muted);
   font-family: var(--bb-font-mono);
   font-variant-numeric: tabular-nums;
   font-size: calc(11px * var(--bb-font-scale, 1));
   font-weight: 700;
   line-height: 1;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: color 120ms ease;
 }
 
 .bb-m3-multiselect-bar__badge.has-items {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  color: var(--md-sys-color-primary);
 }
 
 .bb-m3-multiselect-bar__label {

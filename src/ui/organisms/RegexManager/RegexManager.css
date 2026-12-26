@@ -325,9 +325,8 @@
 
 .bb-rx-debug-card-preview {
   padding: 10px 12px;
-  border-radius: var(--bb-control-radius, 8px);
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
-  border: 1px solid var(--bb-page-border, var(--md-sys-color-outline-variant));
+  background: transparent;
+  border: none;
   max-height: 200px;
   overflow-y: auto;
 }

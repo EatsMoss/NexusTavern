@@ -117,7 +117,7 @@ void main() {
   // Mode: 0 = last-message, 1 = splash, 2 = shimmer-loader (no circular center halo!)
   float mask = u_intensity;
   if (u_mode < 0.5) {
-    // Organic asymmetric veil across the message card (anchored in card-width space)
+    // Organic asymmetric veil across the answer (anchored in reading-width space)
     float driftPatch = smoothstep(0.15, 0.95, fbm(p * 0.4 + vec2(-t * 0.25, t * 0.18)));
     mask = (0.35 + 0.65 * driftPatch) * u_intensity;
   } else if (u_mode < 1.5) {
@@ -134,7 +134,13 @@ void main() {
   float crest = pow(max(0.0, caustic * ribbon), 3.2) * 0.22 * u_intensity;
   col += crest * u_pearlC;
 
-  gl_FragColor = vec4(col, 1.0);
+  // Message shaders are translucent decoration; their shell controls the card fill.
+  // Splash and loader variants retain their solid background.
+  if (u_mode < 0.5) {
+    gl_FragColor = vec4(iridescent + crest * u_pearlC, clamp(caustic * mask, 0.0, 1.0));
+  } else {
+    gl_FragColor = vec4(col, 1.0);
+  }
 }
 `;
 
@@ -207,7 +213,8 @@ export function PearlescentShader({
     if (!canvas || !container) return undefined;
 
     const gl = canvas.getContext('webgl', {
-      alpha: false,
+      alpha: true,
+      premultipliedAlpha: false,
       antialias: false,
       depth: false,
       stencil: false,
@@ -456,7 +463,7 @@ export function PearlescentShader({
       ]
         .filter(Boolean)
         .join(' ')}
-      style={style}
+      style={{ '--bb-pearl-intensity': intensity, ...style }}
     >
       {showShader ? (
         <canvas ref={canvasRef} className="bb-pearl-shader__canvas" aria-hidden="true" />

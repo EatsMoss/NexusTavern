@@ -23,7 +23,6 @@ export function LayoutAndSurfacesSection({
   const surfaces = resolveWorkspaceSurfaceSettings(config);
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showAnyColumn =
-    show('stage-chat-layout') ||
     show('stage-column-width') ||
     show('stage-message-glass') ||
     (!lowGpu && show('stage-edge-fade'));
@@ -33,25 +32,7 @@ export function LayoutAndSurfacesSection({
   return (
     <>
       {showAnyColumn && (
-        <SettingsGroup title="Reading Column & Message Glass" icon="layers">
-          {show('stage-chat-layout') && (
-            <SettingsSubRow
-              title="Chat Layout"
-              description="Classic keeps portraits inside cards; Overlapping Portraits centers cards with portraits over the edge"
-              control={
-                <Dropdown
-                  searchable={false}
-                  allowStars={false}
-                  value={config.chatLayout}
-                  onChange={(chatLayout) => updateConfig({ chatLayout })}
-                  options={[
-                    { value: 'classic', label: 'Classic' },
-                    { value: 'overlapping', label: 'Overlapping Portraits' },
-                  ]}
-                />
-              }
-            />
-          )}
+        <SettingsGroup title="Reading Column & Reply Effect" icon="layers">
           {show('stage-column-width') && (
             <Slider
               variant="row"
@@ -70,8 +51,8 @@ export function LayoutAndSurfacesSection({
             <>
               <Slider
                 variant="row"
-                label="Message Card Opacity"
-                description="Applies to all chat messages and the latest reply surface"
+                label="Latest Reply Effect Opacity"
+                description="Opacity of message cards and the pearlescent latest-reply effect"
                 value={config.mesBgOpacity}
                 min={0}
                 max={100}
@@ -82,8 +63,8 @@ export function LayoutAndSurfacesSection({
               {!lowGpu && config.mesBgOpacity < 100 && (
                 <Slider
                   variant="row"
-                  label="Message Backdrop Blur"
-                  description="Frosted glass blur behind translucent message cards & latest reply"
+                  label="Latest Reply Backdrop Blur"
+                  description="Softens the backdrop behind the translucent latest-message card"
                   value={config.mesBackdropBlur}
                   min={0}
                   max={32}
@@ -151,7 +132,7 @@ export function LayoutAndSurfacesSection({
               <Slider
                 variant="row"
                 label="Chat Window Opacity"
-                description="Only the chat window fill; messages keep their own opacity setting"
+                description="Only the chat window fill; the latest reply effect keeps its own opacity setting"
                 value={surfaces.chatOpacity}
                 min={0}
                 max={100}
@@ -234,7 +215,7 @@ export function LayoutAndSurfacesSection({
               description={
                 lowGpu
                   ? 'Paused while Low-GPU Mode is active'
-                  : 'Iridescent WebGL glow behind the latest AI reply'
+                  : 'Iridescent WebGL glow across the complete latest-message card'
               }
               checked={config.shaderStyle !== 'off'}
               onToggle={(on) => updateConfig({ shaderStyle: on ? 'caustics' : 'off' })}

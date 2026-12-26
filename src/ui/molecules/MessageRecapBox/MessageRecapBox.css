@@ -293,11 +293,109 @@
   gap: 6px;
 }
 
+/* Reading-feed disclosures are secondary text, not nested message cards.
+   Keep the shared boxed presentation for image prompts and other consumers. */
+.bb-recap-box.bb-recap-box--reading,
+.bb-recap-box.bb-recap-box--reading:is(.bb-recap-box--open, .bb-recap-box--streaming, :hover) {
+  width: fit-content;
+  align-self: flex-start;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.bb-recap-box.bb-recap-box--reading.bb-recap-box--open {
+  width: 100%;
+  align-self: stretch;
+}
+
+.bb-recap-box--reading .bb-recap-box__bar {
+  min-height: var(--bb-msg-disclosure-height, var(--bb-control-height-md));
+  gap: var(--bb-space-2);
+  padding: calc(var(--bb-space-1) / 2) 0;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+}
+
+.bb-recap-box--reading .bb-recap-box__toggle {
+  flex-wrap: wrap;
+  gap: var(--bb-space-1);
+  font-size: var(--bb-label-size);
+  font-weight: 500;
+}
+
+.bb-recap-box--reading .bb-recap-box__icon {
+  color: inherit;
+}
+
+.bb-recap-box__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bb-space-1);
+  font-family: var(--bb-font-mono);
+  font-size: var(--bb-caption-size);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.bb-recap-box__meta::before {
+  content: '\00b7';
+}
+
+.bb-recap-box--reading .bb-recap-box__bar:hover {
+  background: transparent;
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+}
+
+.bb-recap-box--reading .bb-recap-box__bar:focus-visible {
+  box-shadow: none;
+  outline: 1px solid var(--bb-accent-border, var(--md-sys-color-primary));
+  outline-offset: -1px;
+}
+
+.bb-recap-box--reading .bb-recap-box__body {
+  padding: var(--bb-msg-disclosure-body-padding, var(--bb-space-2)) var(--bb-space-3);
+  border-top: none;
+  border-inline-start: 2px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  font-size: var(--bb-label-size);
+  line-height: 1.6;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
+}
+
+.bb-recap-box--reading .bb-recap-box__editor {
+  padding: var(--bb-space-2) 0;
+  border-top: none;
+}
+
+/* Explicit chat-preview widths apply equally to Think and recap, not image prompts. */
+.bb-recap-box[data-collapsed-width='fit-content']:not(.bb-recap-box--open) {
+  width: fit-content;
+  align-self: flex-start;
+}
+
+.bb-recap-box[data-collapsed-width='full-width']:not(.bb-recap-box--open),
+.bb-recap-box[data-collapsed-width].bb-recap-box--open {
+  width: 100%;
+  align-self: stretch;
+}
+
 @media (max-width: 767px) {
   .bb-recap-box__bar {
     min-height: 44px;
     gap: 10px;
     padding: 7px 14px;
+  }
+
+  .bb-recap-box--reading .bb-recap-box__bar {
+    min-height: var(--bb-touch-target-min);
+    padding: var(--bb-space-1) 0;
+  }
+
+  .bb-recap-box--reading .bb-recap-box__toggle,
+  .bb-recap-box--reading .bb-recap-box__body {
+    font-size: var(--bb-body-size);
   }
 
   .bb-recap-box__toggle {

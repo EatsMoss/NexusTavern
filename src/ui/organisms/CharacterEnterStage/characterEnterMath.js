@@ -11,13 +11,15 @@ function roundMetric(value) {
  * - When target has a different aspect ratio (mobile `2:3 -> 1:1`), uniform cover scaling is
  *   paired with an exact `20% / 80%` vertical/horizontal `clip-path` inset so the portrait
  *   never stretches or shifts its focal point on arrival.
+ * - Circular header avatars use half the target's shorter side as the landing radius.
  */
 export function computePortraitFlightTransform(
   sourceRect,
   targetRect,
   {
     sourceRadiusPx = Math.min(sourceRect?.width, sourceRect?.height) * 0.15,
-    targetRadiusPx = Math.min(targetRect?.width, targetRect?.height) * 0.15,
+    targetIsCircular = false,
+    targetRadiusPx = Math.min(targetRect?.width, targetRect?.height) * (targetIsCircular ? 0.5 : 0.15),
     focalX = 0.5,
     focalY = 0.2,
   } = {},

@@ -22,12 +22,15 @@ import { ImageVariantControls } from '../../molecules/ImageVariantControls/Image
 import { ImageAspectRatioControl } from '../../molecules/ImageAspectRatioControl/ImageAspectRatioControl.jsx';
 import { ImageGenerationSettingsControl } from '../../molecules/ImageGenerationSettingsControl/ImageGenerationSettingsControl.jsx';
 import { MessageDecorator } from '../../molecules/MessageDecorator/MessageDecorator.jsx';
+import { MessageMetadataButton } from '../../molecules/MessageMetadataButton/MessageMetadataButton.jsx';
 import { shouldSubmitMessageEditOnKeyDown } from '@core/chats/messageMultiSelectMath.js';
+import { CHAT_PORTRAIT_SCALE, normalizeChatPortraitScale } from '@core/chats/chatPortraitPresentation.js';
 import {
   getCustomizationRuntimeSnapshot,
   subscribeCustomizationRuntime,
 } from '@core/customization/customizationRuntimeStore.js';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { formatMessageTimestamp } from '@core/messages/messageTimestamp.js';
 import { replaceRecapBlockInRawText, stripThinkingBlocks, prepareMessageBodyEdit } from '@core/messages/messageDecorator.js';
 import { AttachmentLightbox } from '../../molecules/AttachmentPreview/AttachmentPreview.jsx';
 import {
@@ -39,56 +42,15 @@ import {
 import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor.jsx';
 import './ChatMessageCard.css';
 import './ChatMessageCardClassic.css';
+import './ChatMessageCardBoxed.css';
+import './ChatMessageCardControls.css';
+import './ChatMessageCardPortraits.css';
 
-const TELEMETRY_STORAGE_KEY = 'nexustavern_msg_telemetry_collapsed_v1';
-const telemetryListeners = new Set();
 const renderPlainContentSurface = (content) => content;
 
-function readTelemetryCollapsed() {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(TELEMETRY_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-let cachedTelemetryCollapsed = readTelemetryCollapsed();
-
-function subscribeTelemetryCollapsed(listener) {
-  telemetryListeners.add(listener);
-  const handleStorage = (e) => {
-    if (e.key === TELEMETRY_STORAGE_KEY) {
-      cachedTelemetryCollapsed = readTelemetryCollapsed();
-      listener();
-    }
-  };
-  if (typeof window !== 'undefined') {
-    window.addEventListener('storage', handleStorage);
-  }
-  return () => {
-    telemetryListeners.delete(listener);
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('storage', handleStorage);
-    }
-  };
-}
-
-function getTelemetryCollapsedSnapshot() {
-  return cachedTelemetryCollapsed;
-}
-
-function toggleTelemetryCollapsed() {
-  const next = !cachedTelemetryCollapsed;
-  cachedTelemetryCollapsed = next;
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(TELEMETRY_STORAGE_KEY, next ? '1' : '0');
-    } catch {
-      // Ignore storage quota errors
-    }
-  }
-  telemetryListeners.forEach((fn) => fn());
+function getMessageMetadataPrefsSnapshot() {
+  const ai = getCustomizationRuntimeSnapshot()?.chatAndAi;
+  return `${ai?.showMessageTokens !== false ? '1' : '0'}|${ai?.showMessageTimer !== false ? '1' : '0'}`;
 }
 
 function formatTimerBadge(durationMs, tokens) {
@@ -115,6 +77,8 @@ function ChatMessageCardInner({
   chatScopeKey = '',
   depth = 0,
   isLast = false,
+  portraitScale = CHAT_PORTRAIT_SCALE.defaultValue,
+  renderMessageSurface = renderPlainContentSurface,
   renderContentSurface = renderPlainContentSurface,
   actionsDisabled = false,
   editingDisabled = actionsDisabled,
@@ -150,13 +114,16 @@ function ChatMessageCardInner({
   submitShortcutMode = null,
 }) {
   const { isMobile } = useViewport();
-  const chatLayout = useSyncExternalStore(
+  const metadataPrefs = useSyncExternalStore(
     subscribeCustomizationRuntime,
-    () => getCustomizationRuntimeSnapshot()?.chatLayout || 'classic',
-    () => 'classic',
+    getMessageMetadataPrefsSnapshot,
+    getMessageMetadataPrefsSnapshot,
   );
-  const isClassicLayout = chatLayout === 'classic';
-  const renderInnerSurface = isClassicLayout ? renderPlainContentSurface : renderContentSurface;
+  const [showMetadataTokens, showMetadataTimer] = metadataPrefs.split('|');
+  const renderAnswerSurface = useCallback(
+    (content) => renderContentSurface(content, { isLast }),
+    [renderContentSurface, isLast],
+  );
   const globalEnterMode = useSyncExternalStore(
     subscribeCustomizationRuntime,
     () => getCustomizationRuntimeSnapshot()?.chatAndAi?.enterToSend || 'enter',
@@ -185,6 +152,7 @@ function ChatMessageCardInner({
   const [sizerAnimate, setSizerAnimate] = useState(false);
   const wasStreamingRef = useRef(isStreamingProp);
   const streamInnerRef = useRef(null);
+  const streamLayoutRef = useRef(null);
 
   // Swipe stage state — animates only MessageDecorator; portrait, header & footer stay stationary
   const swipeStageRef = useRef(null);
@@ -420,12 +388,6 @@ function ChatMessageCardInner({
     }
   }, [multiSelectActive, isEditing]);
 
-  const telemetryCollapsed = useSyncExternalStore(
-    subscribeTelemetryCollapsed,
-    getTelemetryCollapsedSnapshot,
-    () => false,
-  );
-
   const latestSaveRecapCtxRef = useRef({ message, onSaveEdit });
   latestSaveRecapCtxRef.current = { message, onSaveEdit };
 
@@ -536,6 +498,7 @@ function ChatMessageCardInner({
 
   const isUser = Boolean(message.isUser);
   const isPlugin = message.plugin?.id === 'comfyui';
+  const resolvedPortraitScale = normalizeChatPortraitScale(portraitScale);
   const isStreaming = Boolean(message.isStreaming);
   const controlsDisabled = isStreaming || Boolean(actionsDisabled);
   const isDimmed = dimmed && !isLast;
@@ -622,13 +585,6 @@ function ChatMessageCardInner({
   const hasCheckpoint = Boolean(activeCheckpoint?.id);
   const canEdit = !isPlugin && Boolean(onSaveEdit);
   const canUserTriggerReply = isLast && isUser && Boolean(onGenerateSwipe);
-  const showSwipeBar =
-    !multiSelectActive &&
-    (canSwipe ||
-      canReturnToParentChat ||
-      canManageCheckpoint ||
-      canEdit ||
-      canUserTriggerReply);
 
   const timerLabel = formatTimerBadge(message.durationMs, message.tokens);
   const hasModelInfo = !isUser && Boolean(message.model || message.api);
@@ -733,15 +689,60 @@ function ChatMessageCardInner({
     setTimeout(() => setCopied(false), 1400);
   };
 
+  const messageTimestamp = formatMessageTimestamp(message.time);
+  const metadataTooltip = (
+    <div className="bb-m3-tooltip-detail">
+      <div className="bb-m3-tooltip-detail__head">Message #{msgNum}</div>
+      {messageTimestamp.fullLabel && (
+        <div className="bb-m3-tooltip-detail__row">
+          <span className="bb-m3-tooltip-detail__label">Sent</span>
+          <span className="bb-m3-tooltip-detail__value">{messageTimestamp.fullLabel}</span>
+        </div>
+      )}
+      {showMetadataTokens === '1' && (
+        <div className="bb-m3-tooltip-detail__row">
+          <span className="bb-m3-tooltip-detail__label">Tokens</span>
+          <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">{message.tokens || 0}</span>
+        </div>
+      )}
+      {showMetadataTimer === '1' && !isStreaming && timerLabel && (
+        <div className="bb-m3-tooltip-detail__row">
+          <span className="bb-m3-tooltip-detail__label">Speed</span>
+          <span className="bb-m3-tooltip-detail__value bb-m3-tooltip-detail__value--mono">{timerLabel}</span>
+        </div>
+      )}
+      {hasModelInfo && (
+        <div className="bb-m3-tooltip-detail__row">
+          <span className="bb-m3-tooltip-detail__label">Model</span>
+          <span className="bb-m3-tooltip-detail__value bb-chat-msg-card__metadata-model">
+            <ModelIcon model={message.model} api={message.api} size={15} />
+            <span>{modelTooltipText}</span>
+          </span>
+        </div>
+      )}
+    </div>
+  );
   const mobileSheetMetaSubtitle = [
     `#${msgNum}`,
-    !isStreaming && message?.time ? message.time : null,
-    `${message?.tokens || 0} tok`,
-    !isStreaming && timerLabel ? timerLabel : null,
-    hasModelInfo ? modelTooltipText : null,
+    !isStreaming && messageTimestamp.label ? messageTimestamp.label : null,
   ]
     .filter(Boolean)
     .join(' · ');
+
+  const messageMetadata = !isEditing && !isStreaming && messageTimestamp.label ? (
+    <div className="bb-chat-msg-card__metadata">
+      <MessageMetadataButton
+        timestamp={messageTimestamp}
+        messageNumber={msgNum}
+        tokens={message.tokens}
+        durationLabel={formatTimerBadge(message.durationMs)}
+        tooltip={metadataTooltip}
+        cycleDisplay
+        className="bb-chat-msg-card__telemetry"
+        timeClassName="bb-chat-msg-card__pill bb-chat-msg-card__pill--time"
+      />
+    </div>
+  ) : null;
 
   const kebabItems = [
     {
@@ -1033,12 +1034,37 @@ function ChatMessageCardInner({
     setIsEditing(true);
   };
 
+  const inlineAvatar = (
+    <span
+      className={[
+        'bb-chat-msg-card__inline-avatar',
+        canInspectPortrait ? 'bb-chat-msg-card__inline-avatar--interactive' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      role={canInspectPortrait ? 'button' : undefined}
+      tabIndex={canInspectPortrait ? 0 : undefined}
+      aria-label={canInspectPortrait ? `Open ${senderLabel} portrait` : undefined}
+      aria-hidden={canInspectPortrait ? undefined : 'true'}
+      onClick={canInspectPortrait ? handleAvatarClick : undefined}
+      onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
+    >
+      {isPlugin ? <Icon name="images" size={20} /> : <SafeImage portrait
+        src={avatarSrc}
+        alt=""
+        loading={isLast ? 'eager' : 'lazy'}
+        className="bb-chat-msg-card__avatar-img"
+        fallback={<span>{avatarFallback}</span>}
+      />}
+    </span>
+  );
   const cardElement = (
     <article
       className={[
         'bb-chat-msg-card',
-        isClassicLayout ? 'bb-chat-msg-card--classic' : 'bb-chat-msg-card--overlapping',
+        'bb-chat-msg-card--classic',
         isUser ? 'bb-chat-msg-card--user' : 'bb-chat-msg-card--ai',
+        'bb-chat-msg-card--boxed',
         isLast ? 'bb-chat-msg-card--last' : '',
         isDimmed && !multiSelected ? 'bb-chat-msg-card--dimmed' : '',
         isEditing ? 'bb-chat-msg-card--editing' : '',
@@ -1048,6 +1074,8 @@ function ChatMessageCardInner({
         .filter(Boolean)
         .join(' ')}
       data-message-index={message.index}
+      data-portrait-scale={resolvedPortraitScale}
+      style={{ '--bb-msg-portrait-scale': resolvedPortraitScale / 100 }}
       onClick={multiSelectActive ? handleCardClick : undefined}
       onDoubleClick={handleDoubleClickBody}
       onTouchStart={handleTouchStart}
@@ -1083,113 +1111,79 @@ function ChatMessageCardInner({
       </div>
 
       <div className="bb-chat-msg-card__surface">
-        {renderInnerSurface(<div className="bb-chat-msg-card__content">
+        <div className="bb-chat-msg-card__content">
         <header className="bb-chat-msg-card__header">
           <div className="bb-chat-msg-card__sender-wrap">
-            <span
-              className={[
-                'bb-chat-msg-card__inline-avatar',
-                canInspectPortrait ? 'bb-chat-msg-card__inline-avatar--interactive' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              role={canInspectPortrait ? 'button' : undefined}
-              tabIndex={canInspectPortrait ? 0 : undefined}
-              aria-label={canInspectPortrait ? `Open ${senderLabel} portrait` : undefined}
-              aria-hidden={canInspectPortrait ? undefined : 'true'}
-              onClick={canInspectPortrait ? handleAvatarClick : undefined}
-              onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
-            >
-              {isPlugin ? <Icon name="images" size={20} /> : <SafeImage portrait
-                src={avatarSrc}
-                alt=""
-                loading={isLast ? 'eager' : 'lazy'}
-                className="bb-chat-msg-card__avatar-img"
-                fallback={<span>{avatarFallback}</span>}
-              />}
-            </span>
-            <h3 className="bb-chat-msg-card__sender">{senderLabel}</h3>
-            {isPlugin && <Badge>Plugin</Badge>}
-            {(hasModelInfo || fallbackInfo || worldInfoInfo) && (
-              <span className="bb-chat-msg-card__model-group">
-                {hasModelInfo && (
-                  <Tooltip content={modelTooltipText} mono>
-                    <span
-                      className="bb-chat-msg-card__model-badge"
-                      tabIndex={0}
-                      aria-label={`Model: ${modelTooltipText}`}
-                    >
-                      <ModelIcon model={message.model} api={message.api} size={15} />
-                    </span>
-                  </Tooltip>
-                )}
-                {worldInfoInfo && (
-                  <Tooltip content={worldInfoTooltipNode} rich>
-                    <span
-                      className="bb-chat-msg-card__lore-badge"
-                      tabIndex={0}
-                      aria-label={`Lorebook entries injected: ${worldInfoInfo.count}`}
-                    >
-                      <Icon name="bookAtlas" size={12} />
-                      <span>{worldInfoInfo.count}</span>
-                    </span>
-                  </Tooltip>
-                )}
-                {fallbackInfo && (
-                  <Tooltip content={fallbackTooltipNode} rich>
-                    <span
-                      className="bb-chat-msg-card__fallback-badge"
-                      tabIndex={0}
-                      aria-label={`Fallback redirect: ${fallbackFromLabel} to ${fallbackToLabel}. ${fallbackInfo.reason || ''} (${fallbackInfo.error || ''})`}
-                    >
-                      <Icon name="shuffle" size={13} />
-                    </span>
-                  </Tooltip>
-                )}
-              </span>
-            )}
-            {message.index === 0 && !isUser && totalSwipes > 1 && (
-              <Badge counter size="xs" mono className="bb-chat-msg-card__role-pill">
-                Intro {currentSwipeIdx + 1}/{totalSwipes}
-              </Badge>
-            )}
-            {hasCheckpoint && (
-              <Badge
-                size="xs"
-                variant="tonal"
-                icon="flag"
-                className={[
-                  'bb-chat-msg-card__checkpoint-badge',
-                  canManageCheckpoint && !controlsDisabled ? 'is-interactive' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                tooltip={
-                  canManageCheckpoint && !controlsDisabled
-                    ? `Checkpoint: ${activeCheckpoint.label} (Click to rename)`
-                    : `Checkpoint: ${activeCheckpoint.label}`
-                }
-                role={canManageCheckpoint && !controlsDisabled ? 'button' : undefined}
-                tabIndex={canManageCheckpoint && !controlsDisabled ? 0 : undefined}
-                onClick={
-                  canManageCheckpoint && !controlsDisabled
-                    ? (e) => {
-                        e.stopPropagation();
-                        onManageCheckpoint({
-                          action: 'open-rename',
-                          messageIndex: message.index,
-                          swipeId: currentSwipeIdx,
-                          checkpoint: activeCheckpoint,
-                          defaultLabel: `Checkpoint #${msgNum}`,
-                        });
-                      }
-                    : undefined
-                }
-                onKeyDown={
-                  canManageCheckpoint && !controlsDisabled
-                    ? (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
+            {inlineAvatar}
+            <div className="bb-chat-msg-card__author-line">
+              <h3 className="bb-chat-msg-card__sender" title={senderLabel}>
+                {senderLabel}
+              </h3>
+              {isLast && hasModelInfo && (
+                <Tooltip content={modelTooltipText} mono>
+                  <span
+                    className="bb-chat-msg-card__model-badge"
+                    tabIndex={0}
+                    aria-label={`Model: ${modelTooltipText}`}
+                  >
+                    <ModelIcon model={message.model} api={message.api} size={15} />
+                  </span>
+                </Tooltip>
+              )}
+              {isPlugin && <Badge>Plugin</Badge>}
+              {(fallbackInfo || worldInfoInfo) && (
+                <span className="bb-chat-msg-card__model-group">
+                  {worldInfoInfo && (
+                    <Tooltip content={worldInfoTooltipNode} rich>
+                      <span
+                        className="bb-chat-msg-card__lore-badge"
+                        tabIndex={0}
+                        aria-label={`Lorebook entries injected: ${worldInfoInfo.count}`}
+                      >
+                        <Icon name="bookAtlas" size={12} />
+                        <span>{worldInfoInfo.count}</span>
+                      </span>
+                    </Tooltip>
+                  )}
+                  {fallbackInfo && (
+                    <Tooltip content={fallbackTooltipNode} rich>
+                      <span
+                        className="bb-chat-msg-card__fallback-badge"
+                        tabIndex={0}
+                        aria-label={`Fallback redirect: ${fallbackFromLabel} to ${fallbackToLabel}. ${fallbackInfo.reason || ''} (${fallbackInfo.error || ''})`}
+                      >
+                        <Icon name="shuffle" size={13} />
+                      </span>
+                    </Tooltip>
+                  )}
+                </span>
+              )}
+              {message.index === 0 && !isUser && totalSwipes > 1 && (
+                <Badge counter size="xs" mono className="bb-chat-msg-card__role-pill">
+                  Intro {currentSwipeIdx + 1}/{totalSwipes}
+                </Badge>
+              )}
+              {hasCheckpoint && (
+                <Badge
+                  size="xs"
+                  variant="tonal"
+                  icon="flag"
+                  className={[
+                    'bb-chat-msg-card__checkpoint-badge',
+                    canManageCheckpoint && !controlsDisabled ? 'is-interactive' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  tooltip={
+                    canManageCheckpoint && !controlsDisabled
+                      ? `Checkpoint: ${activeCheckpoint.label} (Click to rename)`
+                      : `Checkpoint: ${activeCheckpoint.label}`
+                  }
+                  role={canManageCheckpoint && !controlsDisabled ? 'button' : undefined}
+                  tabIndex={canManageCheckpoint && !controlsDisabled ? 0 : undefined}
+                  onClick={
+                    canManageCheckpoint && !controlsDisabled
+                      ? (e) => {
                           e.stopPropagation();
                           onManageCheckpoint({
                             action: 'open-rename',
@@ -1199,95 +1193,68 @@ function ChatMessageCardInner({
                             defaultLabel: `Checkpoint #${msgNum}`,
                           });
                         }
-                      }
-                    : undefined
-                }
-              >
-                {activeCheckpoint.label}
-              </Badge>
-            )}
-          </div>
-
-          <div className="bb-chat-msg-card__header-right">
-            {isEditing ? (
-              <div className="bb-chat-msg-card__actions">
-                <Button
-                  variant="b2"
-                  icon="arrowUp"
-                  title="Move message up"
-                  disabled={!onMove || !canMoveUp || movingMessage || savingEdit || actionsDisabled || editingDisabled || isNewSwipeDraft}
-                  onClick={() => handleMoveMessage('up')}
-                />
-                <Button
-                  variant="b2"
-                  icon="arrowDown"
-                  title="Move message down"
-                  disabled={!onMove || !canMoveDown || movingMessage || savingEdit || actionsDisabled || editingDisabled || isNewSwipeDraft}
-                  onClick={() => handleMoveMessage('down')}
-                />
-              </div>
-            ) : (
-              <>
-            {telemetryCollapsed ? (
-              <button
-                type="button"
-                className="bb-chat-msg-card__telemetry-dot-btn"
-                aria-expanded="false"
-                aria-label="Expand message metadata"
-                onClick={toggleTelemetryCollapsed}
-              >
-                <span className="bb-chat-msg-card__telemetry-dot" aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="bb-chat-msg-card__telemetry"
-                aria-expanded="true"
-                aria-label="Collapse message metadata"
-                onClick={toggleTelemetryCollapsed}
-              >
-                {!isStreaming && message.time && (
-                  <span className="bb-chat-msg-card__pill bb-chat-msg-card__pill--time">
-                    {message.time}
-                  </span>
-                )}
-                <span className="bb-chat-msg-card__pill bb-chat-msg-card__pill--tokens">
-                  {message.tokens || 0} tok
-                </span>
-                {timerLabel && !isStreaming && (
-                  <span className="bb-chat-msg-card__pill bb-chat-msg-card__pill--timer">
-                    {timerLabel}
-                  </span>
-                )}
-              </button>
-            )}
-
-            <div className="bb-chat-msg-card__actions">
-              {multiSelectActive ? (
-                <Checkbox
-                  checked={multiSelected}
-                  disabled={controlsDisabled}
-                  size="md"
-                  aria-label={`Select message #${msgNum}`}
-                  onChange={(_, evt) =>
-                    onToggleMultiSelect?.(message.index, {
-                      shiftKey: Boolean(evt?.shiftKey),
-                    })
+                      : undefined
                   }
-                />
-              ) : (
-                <KebabMenu
-                  items={kebabItems}
-                  size="sm"
-                  title={`${senderLabel} · Message #${msgNum}`}
-                  subtitle={mobileSheetMetaSubtitle}
-                  disabled={editingDisabled || isStreaming}
-                />
+                  onKeyDown={
+                    canManageCheckpoint && !controlsDisabled
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onManageCheckpoint({
+                              action: 'open-rename',
+                              messageIndex: message.index,
+                              swipeId: currentSwipeIdx,
+                              checkpoint: activeCheckpoint,
+                              defaultLabel: `Checkpoint #${msgNum}`,
+                            });
+                          }
+                        }
+                      : undefined
+                  }
+                >
+                  {activeCheckpoint.label}
+                </Badge>
               )}
             </div>
-              </>
-            )}
           </div>
+          {messageMetadata}
+          {multiSelectActive && (
+            <div className="bb-chat-msg-card__header-right">
+              {isEditing ? (
+                <div className="bb-chat-msg-card__actions">
+                  <Button
+                    variant="b2"
+                    icon="arrowUp"
+                    title="Move message up"
+                    disabled={!onMove || !canMoveUp || movingMessage || savingEdit || actionsDisabled || editingDisabled || isNewSwipeDraft}
+                    onClick={() => handleMoveMessage('up')}
+                  />
+                  <Button
+                    variant="b2"
+                    icon="arrowDown"
+                    title="Move message down"
+                    disabled={!onMove || !canMoveDown || movingMessage || savingEdit || actionsDisabled || editingDisabled || isNewSwipeDraft}
+                    onClick={() => handleMoveMessage('down')}
+                  />
+                </div>
+              ) : (
+                <div className="bb-chat-msg-card__actions">
+                  <Checkbox
+                    checked={multiSelected}
+                    disabled={controlsDisabled}
+                    size="md"
+                    aria-label={`Select message #${msgNum}`}
+                    onChange={(_, evt) =>
+                      onToggleMultiSelect?.(message.index, {
+                        shiftKey: Boolean(evt?.shiftKey),
+                      })
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </header>
 
         {isEditing ? (
@@ -1346,7 +1313,7 @@ function ChatMessageCardInner({
             </div>
           </div>
         ) : (
-          <div className="bb-chat-msg-card__stream-layout">
+          <div ref={streamLayoutRef} className="bb-chat-msg-card__stream-layout">
           <div
             className={[
               'bb-chat-msg-card__stream-sizer',
@@ -1389,6 +1356,8 @@ function ChatMessageCardInner({
                     aria-hidden="true"
                   >
                     <MessageDecorator
+                      disclosureVariant="boxed"
+                      disclosureWidth="full-width"
                       text={swipeTransition.outgoing.text}
                       macroContext={macroContext}
                       reasoning={swipeTransition.outgoing.reasoning}
@@ -1427,7 +1396,10 @@ function ChatMessageCardInner({
                     !Array.isArray(message.attachments) ||
                     message.attachments.length === 0) && (
                     <MessageDecorator
+                      disclosureVariant="boxed"
+                      disclosureWidth="full-width"
                       text={message.image || message.imageGenerating ? '' : message.text}
+                      renderBodySurface={renderAnswerSurface}
                       macroContext={macroContext}
                       reasoning={message.reasoning}
                       reasoningDurationMs={message.reasoningDurationMs}
@@ -1563,7 +1535,10 @@ function ChatMessageCardInner({
                     disabled={imagePromptDisabled}
                     onSavePrompt={onSaveImagePrompt ? (prompt) => onSaveImagePrompt(message, prompt) : undefined} />}
                   {message.image && Boolean(message.text || isStreaming) && <MessageDecorator
+                    disclosureVariant="boxed"
+                    disclosureWidth="full-width"
                     text={message.text} macroContext={macroContext} userName={userName} charName={charName}
+                    renderBodySurface={renderAnswerSurface}
                     isUser={false} depth={depth} isStreaming={isStreaming && !message.imageGenerating}
                     streamPhase={message.streamPhase || null} streamStalled={Boolean(message.streamStalled)}
                     isRecapCompressed={typeof recapCompressDepth === 'number' && depth >= recapCompressDepth}
@@ -1581,192 +1556,201 @@ function ChatMessageCardInner({
               </div>
             </div>
           </div>
-
-              {showSwipeBar && (
-                <footer className="bb-chat-msg-card__footer">
-                  <div
-                    className={`bb-chat-msg-card__swipes ${
-                      canSwipe ? 'has-stepper' : 'no-stepper'
-                    }`.trim()}
-                  >
-                    <div className="bb-chat-msg-card__swipes-left">
-                      {isPlugin && <>
-                        <IconToggleButton icon="seedRotation" variant="ghost" size="md"
-                          label="Random Seed on Swipe" active={imageSwipeOptions?.randomSeedOnSwipe !== false}
-                          disabled={controlsDisabled || imageSwipeOptionsDisabled}
-                          busy={imageSwipeOptionsBusy}
-                          onToggle={(value) => onToggleImageSwipeOption?.('randomSeedOnSwipe', value)} />
-                      </>}
-                      {canUserTriggerReply && (
-                        <Button
-                          variant="b2"
-                          size="md"
-                          className="bb-chat-msg-card__ctrl-btn is-generate-next"
-                          icon={<Icon name="sparkles" size={16} />}
-                          disabled={controlsDisabled}
-                          title={`Generate ${charName}'s reply`}
-                          aria-label={`Generate ${charName}'s reply`}
-                          onClick={() => onGenerateSwipe(message)}
-                        />
-                      )}
-
-                      {canSwipe && onContinue && (
-                        <Button
-                          variant="b2"
-                          size="md"
-                          className="bb-chat-msg-card__ctrl-btn"
-                          icon={<Icon name="continueArrow" size={17} />}
-                          disabled={controlsDisabled}
-                          title="Continue message"
-                          aria-label="Continue message"
-                          onClick={() => onContinue(message)}
-                        />
-                      )}
-
-                      {canReturnToParentChat && (
-                        <Button
-                          variant="b2"
-                          size="md"
-                          className="bb-chat-msg-card__ctrl-btn"
-                          icon={<Icon name="undo" size={17} />}
-                          disabled={controlsDisabled}
-                          title={returnToParentTitle}
-                          aria-label={returnToParentTitle}
-                          onClick={() => onReturnToParentChat()}
-                        />
-                      )}
-                    </div>
-
-                    {canSwipe &&
-                      Boolean(
-                        canUserTriggerReply || (canSwipe && onContinue) || canReturnToParentChat,
-                      ) && <span className="bb-chat-msg-card__ctrl-sep" aria-hidden="true" />}
-
-                    {canSwipe && (
-                      <div
-                        className="bb-chat-msg-card__swipe-stepper"
-                        role="group"
-                          aria-label={isPlugin ? 'Image variants' : isUser ? 'User message variants' : 'Response variants'}
-                      >
-                        <Button
-                          variant="b2"
-                          size="md"
-                          className="bb-chat-msg-card__ctrl-btn"
-                          icon={<Icon name="chevronLeft" size={18} />}
-                          disabled={controlsDisabled || currentSwipeIdx <= 0}
-                          title="Previous swipe (←)"
-                          aria-label="Previous swipe"
-                          onClick={() => {
-                            if (onSwipe) {
-                              triggerSwipeHaptic();
-                              onSwipe(message, currentSwipeIdx - 1);
-                            }
-                          }}
-                        />
-
-                        <span className="bb-chat-msg-card__swipe-count">
-                          {currentSwipeIdx + 1} / {totalSwipes}
-                        </span>
-
-                        <Button
-                          variant="b2"
-                          size="md"
-                          className={`bb-chat-msg-card__ctrl-btn ${
-                            isAtLastSwipe && canGenerateNextSwipe ? 'is-generate-next' : ''
-                          }`.trim()}
-                          icon={<Icon name="chevronRight" size={18} />}
-                          disabled={controlsDisabled || (isAtLastSwipe && !canAdvanceSwipe)}
-                          title={
-                            isAtLastSwipe && canAdvanceSwipe
-                              ? canCreateUserSwipe ? 'Create new swipe (→)' : 'Generate new swipe (→)'
-                              : 'Next swipe (→)'
-                          }
-                          aria-label={
-                            isAtLastSwipe && canAdvanceSwipe
-                              ? canCreateUserSwipe ? 'Create new swipe' : 'Generate new swipe'
-                              : 'Next swipe'
-                          }
-                          onClick={() => {
-                            triggerSwipeHaptic();
-                            if (isAtLastSwipe && canCreateUserSwipe) {
-                              handleNewUserSwipe();
-                            } else if (isAtLastSwipe && canGenerateNextSwipe) {
-                              onGenerateSwipe(message);
-                            } else if (onSwipe) {
-                              onSwipe(message, currentSwipeIdx + 1);
-                            }
-                          }}
-                        />
-                      </div>
-                    )}
-
-                    {(canSwipe
-                      ? Boolean(canManageCheckpoint || canEdit)
-                      : Boolean(
-                          (canUserTriggerReply || canReturnToParentChat) &&
-                            (canManageCheckpoint || canEdit),
-                        )) && <span className="bb-chat-msg-card__ctrl-sep" aria-hidden="true" />}
-
-                    <div className="bb-chat-msg-card__swipes-right">
-                      {canManageCheckpoint && (
-                        <Button
-                          variant="b2"
-                          size="md"
-                          className="bb-chat-msg-card__ctrl-btn"
-                          icon={<Icon name={hasCheckpoint ? 'flag' : 'flagOutline'} size={16} />}
-                          active={hasCheckpoint}
-                          disabled={controlsDisabled}
-                          title={
-                            hasCheckpoint
-                              ? `Checkpoint "${activeCheckpoint.label}" (Click to edit or remove)`
-                              : 'Set checkpoint on this message'
-                          }
-                          aria-label={
-                            hasCheckpoint
-                              ? `Edit checkpoint ${activeCheckpoint.label}`
-                              : 'Set checkpoint on this message'
-                          }
-                          onClick={() =>
-                            onManageCheckpoint(
-                              hasCheckpoint
-                                ? {
-                                    action: 'open-rename',
-                                    messageIndex: message.index,
-                                    swipeId: currentSwipeIdx,
-                                    checkpoint: activeCheckpoint,
-                                    defaultLabel: `Checkpoint #${msgNum}`,
-                                  }
-                                : {
-                                    action: 'set',
-                                    messageIndex: message.index,
-                                    swipeId: currentSwipeIdx,
-                                    defaultLabel: `Checkpoint #${msgNum}`,
-                                  },
-                            )
-                          }
-                        />
-                      )}
-
-                      {canEdit && (
-                        <Button
-                          variant="b2"
-                          size="md"
-                          className="bb-chat-msg-card__ctrl-btn"
-                          icon={<Icon name="edit" size={16} />}
-                          active={isEditing}
-                          disabled={editingDisabled || isStreaming}
-                          title="Edit message"
-                          aria-label="Edit message"
-                          onClick={handleToggleEdit}
-                        />
-                      )}
-                    </div>
-                  </div>
-                </footer>
-              )}
           </div>
         )}
-        </div>, { isLast })}
+
+        {!isEditing && (
+          <footer className="bb-chat-msg-card__footer">
+            {!multiSelectActive && (
+            <div
+              className={`bb-chat-msg-card__swipes ${
+                canSwipe ? 'has-stepper' : 'no-stepper'
+              }`.trim()}
+            >
+              <div className="bb-chat-msg-card__variants">
+              {canSwipe && (
+                <div
+                  className="bb-chat-msg-card__swipe-stepper"
+                  role="group"
+                    aria-label={isPlugin ? 'Image variants' : isUser ? 'User message variants' : 'Response variants'}
+                >
+                  <Button
+                    variant="b2"
+                    size="md"
+                    className="bb-chat-msg-card__ctrl-btn"
+                    icon={<Icon name="chevronLeft" size={18} />}
+                    disabled={controlsDisabled || currentSwipeIdx <= 0}
+                    title="Previous swipe (←)"
+                    aria-label="Previous swipe"
+                    onClick={() => {
+                      if (onSwipe) {
+                        triggerSwipeHaptic();
+                        onSwipe(message, currentSwipeIdx - 1);
+                      }
+                    }}
+                  />
+
+                  <span className="bb-chat-msg-card__swipe-count">
+                    {currentSwipeIdx + 1} / {totalSwipes}
+                  </span>
+
+                  <Button
+                    variant="b2"
+                    size="md"
+                    className={`bb-chat-msg-card__ctrl-btn ${
+                      isAtLastSwipe && canGenerateNextSwipe ? 'is-generate-next' : ''
+                    }`.trim()}
+                    icon={<Icon name="chevronRight" size={18} />}
+                    disabled={controlsDisabled || (isAtLastSwipe && !canAdvanceSwipe)}
+                    title={
+                      isAtLastSwipe && canAdvanceSwipe
+                        ? canCreateUserSwipe ? 'Create new swipe (→)' : 'Generate new swipe (→)'
+                        : 'Next swipe (→)'
+                    }
+                    aria-label={
+                      isAtLastSwipe && canAdvanceSwipe
+                        ? canCreateUserSwipe ? 'Create new swipe' : 'Generate new swipe'
+                        : 'Next swipe'
+                    }
+                    onClick={() => {
+                      triggerSwipeHaptic();
+                      if (isAtLastSwipe && canCreateUserSwipe) {
+                        handleNewUserSwipe();
+                      } else if (isAtLastSwipe && canGenerateNextSwipe) {
+                        onGenerateSwipe(message);
+                      } else if (onSwipe) {
+                        onSwipe(message, currentSwipeIdx + 1);
+                      }
+                    }}
+                  />
+                </div>
+              )}
+
+              </div>
+
+              {(canSwipe
+                ? Boolean(canManageCheckpoint || canEdit)
+                : Boolean(
+                    (canUserTriggerReply || canReturnToParentChat) &&
+                      (canManageCheckpoint || canEdit),
+                  )) && <span className="bb-chat-msg-card__ctrl-sep" aria-hidden="true" />}
+
+              <div className="bb-chat-msg-card__controls">
+                <div className="bb-chat-msg-card__swipes-left">
+                  {isPlugin && (
+                    <IconToggleButton icon="seedRotation" variant="ghost" size="md"
+                      label="Random Seed on Swipe" active={imageSwipeOptions?.randomSeedOnSwipe !== false}
+                      disabled={controlsDisabled || imageSwipeOptionsDisabled}
+                      busy={imageSwipeOptionsBusy}
+                      onToggle={(value) => onToggleImageSwipeOption?.('randomSeedOnSwipe', value)} />
+                  )}
+                  {canUserTriggerReply && (
+                    <Button
+                      variant="b2"
+                      size="md"
+                      className="bb-chat-msg-card__ctrl-btn is-generate-next"
+                      icon={<Icon name="sparkles" size={16} />}
+                      disabled={controlsDisabled}
+                      title={`Generate ${charName}'s reply`}
+                      aria-label={`Generate ${charName}'s reply`}
+                      onClick={() => onGenerateSwipe(message)}
+                    />
+                  )}
+                  {canSwipe && onContinue && (
+                    <Button
+                      variant="b2"
+                      size="md"
+                      className="bb-chat-msg-card__ctrl-btn"
+                      icon={<Icon name="continueArrow" size={17} />}
+                      disabled={controlsDisabled}
+                      title="Continue message"
+                      aria-label="Continue message"
+                      onClick={() => onContinue(message)}
+                    />
+                  )}
+                  {canReturnToParentChat && (
+                    <Button
+                      variant="b2"
+                      size="md"
+                      className="bb-chat-msg-card__ctrl-btn"
+                      icon={<Icon name="undo" size={17} />}
+                      disabled={controlsDisabled}
+                      title={returnToParentTitle}
+                      aria-label={returnToParentTitle}
+                      onClick={() => onReturnToParentChat()}
+                    />
+                  )}
+                </div>
+                {Boolean(isPlugin || canUserTriggerReply || (canSwipe && onContinue) || canReturnToParentChat) && (
+                  <span className="bb-chat-msg-card__ctrl-sep" aria-hidden="true" />
+                )}
+                <div className="bb-chat-msg-card__swipes-right">
+                {canManageCheckpoint && (
+                  <Button
+                    variant="b2"
+                    size="md"
+                    className="bb-chat-msg-card__ctrl-btn"
+                    icon={<Icon name={hasCheckpoint ? 'flag' : 'flagOutline'} size={16} />}
+                    active={hasCheckpoint}
+                    disabled={controlsDisabled}
+                    title={
+                      hasCheckpoint
+                        ? `Checkpoint "${activeCheckpoint.label}" (Click to edit or remove)`
+                        : 'Set checkpoint on this message'
+                    }
+                    aria-label={
+                      hasCheckpoint
+                        ? `Edit checkpoint ${activeCheckpoint.label}`
+                        : 'Set checkpoint on this message'
+                    }
+                    onClick={() =>
+                      onManageCheckpoint(
+                        hasCheckpoint
+                          ? {
+                              action: 'open-rename',
+                              messageIndex: message.index,
+                              swipeId: currentSwipeIdx,
+                              checkpoint: activeCheckpoint,
+                              defaultLabel: `Checkpoint #${msgNum}`,
+                            }
+                          : {
+                              action: 'set',
+                              messageIndex: message.index,
+                              swipeId: currentSwipeIdx,
+                              defaultLabel: `Checkpoint #${msgNum}`,
+                            },
+                      )
+                    }
+                  />
+                )}
+
+                {canEdit && (
+                  <Button
+                    variant="b2"
+                    size="md"
+                    className="bb-chat-msg-card__ctrl-btn"
+                    icon={<Icon name="edit" size={16} />}
+                    active={isEditing}
+                    disabled={editingDisabled || isStreaming}
+                    title="Edit message"
+                    aria-label="Edit message"
+                    onClick={handleToggleEdit}
+                  />
+                )}
+                <KebabMenu
+                  items={kebabItems}
+                  size="sm"
+                  title={`${senderLabel} · Message #${msgNum}`}
+                  subtitle={mobileSheetMetaSubtitle}
+                  disabled={editingDisabled || isStreaming}
+                />
+                </div>
+              </div>
+            </div>
+            )}
+          </footer>
+        )}
+        </div>
       </div>
 
       {Array.isArray(message?.attachments) && message.attachments.length > 0 && (
@@ -1779,7 +1763,7 @@ function ChatMessageCardInner({
       )}
     </article>
   );
-  return isClassicLayout ? renderContentSurface(cardElement, { isLast }) : cardElement;
+  return renderMessageSurface(cardElement, { isLast });
 }
 
 function areMessagesEquivalent(a, b) {
@@ -1831,6 +1815,8 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.onToggleImageSwipeOption === next.onToggleImageSwipeOption &&
     prev.depth === next.depth &&
     prev.isLast === next.isLast &&
+    prev.portraitScale === next.portraitScale &&
+    prev.renderMessageSurface === next.renderMessageSurface &&
     prev.renderContentSurface === next.renderContentSurface &&
     prev.actionsDisabled === next.actionsDisabled &&
     prev.editingDisabled === next.editingDisabled &&

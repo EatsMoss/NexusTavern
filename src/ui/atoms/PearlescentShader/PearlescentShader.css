@@ -55,8 +55,13 @@
   opacity: var(--bb-mes-bg-opacity, 1);
 }
 
-[data-theme='light'] .bb-pearl-shader--last-message {
-  box-shadow: var(--bb-inset-shadow);
+.bb-pearl-shader--last-message > .bb-pearl-shader__fallback {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--bb-shader-pearl-a) calc(var(--bb-pearl-intensity, 0.55) * 100%), transparent),
+    color-mix(in srgb, var(--bb-shader-pearl-b) calc(var(--bb-pearl-intensity, 0.55) * 100%), transparent),
+    color-mix(in srgb, var(--bb-shader-pearl-c) calc(var(--bb-pearl-intensity, 0.55) * 100%), transparent)
+  );
 }
 
 .bb-pearl-shader--splash {
@@ -74,7 +79,7 @@
 }
 
 .bb-pearl-shader--last-message.bb-pearl-shader--off {
-  background-color: var(--bb-mes-card-bg, var(--bb-shader-base, var(--bb-page-card-bg)));
+  background-color: transparent;
 }
 
 .bb-pearl-shader--loader {

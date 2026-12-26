@@ -28,7 +28,7 @@ test('counter badges reduce opacity by 35% through one shared theme-independent 
   assert.match(showcase, /<Badge counter mono muted>0 items/);
 });
 
-test('custom counter pills use the same opacity token and preserve their existing muted states', async () => {
+test('custom counter metadata uses the same opacity token and preserves existing muted states', async () => {
   const counters = [
     ['src/ui/atoms/TagChip/TagChip.css', 'bb-tag-chip__count'],
     ['src/ui/molecules/CharacterCardRow/CharacterCardRow.css', 'bb-char-row__chats-pill'],
@@ -37,14 +37,53 @@ test('custom counter pills use the same opacity token and preserve their existin
     ['src/ui/molecules/FolderTile/FolderTile.css', 'bb-folder-tile__count'],
     ['src/ui/organisms/ConsoleDrawer/ConsoleDrawer.css', 'bb-console-drawer__count'],
     ['src/ui/organisms/MultiSelectBar/MultiSelectBar.css', 'bb-m3-multiselect-bar__badge'],
-    ['src/ui/organisms/ChatMessageCard/ChatMessageCard.css', 'bb-chat-msg-card__pill--tokens'],
-    ['src/ui/organisms/ChatMessageCard/ChatMessageCard.css', 'bb-chat-msg-card__pill--timer'],
   ];
   await Promise.all(counters.map(async ([path, selector]) => {
     assert.match(await read(path), new RegExp(`\\.${selector}\\s*\\{[^}]*opacity: var\\(--bb-counter-chip-opacity\\);`), path);
   }));
   assert.match(await read('src/ui/molecules/CharacterCardRow/CharacterCardRow.css'), /\.bb-char-row__chats-pill\.is-zero\s*\{\s*opacity: calc\(0\.62 \* var\(--bb-counter-chip-opacity\)\);/);
   assert.match(await read('src/ui/organisms/ChatMessageCard/ChatMessageCard.css'), /\.bb-chat-msg-card__lore-badge\s*\{[^}]*opacity: calc\(0\.92 \* var\(--bb-counter-chip-opacity\)\);/);
+});
+
+test('counter badges remove their capsule globally without affecting status and version pills', async () => {
+  const css = await read('src/ui/atoms/Badge/Badge.css');
+  assert.match(css, /\.bb-m3-badge\.bb-m3-badge--counter\s*\{\s*padding: 0;\s*border: none;\s*border-radius: 0;\s*background: transparent;/);
+  assert.match(css, /\.bb-m3-badge\s*\{[^}]*border-radius: var\(--md-sys-shape-corner-full, 9999px\);[^}]*background: var\(--bb-btn-flat-bg, var\(--bb-sheet-well-bg\)\);/);
+  assert.match(css, /\.bb-m3-badge--tonal\s*\{\s*background: var\(--md-sys-color-primary-container\);/);
+  assert.match(await read('src/ui/tokens/AtomsMoleculesShowcase.jsx'), /<Badge counter variant="tonal" mono title="Counter metadata has no capsule">42/);
+});
+
+test('custom counters have no nested capsule surfaces, including active and hover states', async () => {
+  const counters = [
+    ['src/ui/atoms/TagChip/TagChip.css', 'bb-tag-chip__count'],
+    ['src/ui/molecules/BookmarkRibbons/BookmarkRibbons.css', 'bb-m3-badge.bb-m3-tab__count'],
+    ['src/ui/molecules/CharacterBindingBar/CharacterBindingBar.css', 'bb-char-bind-bar__count'],
+    ['src/ui/molecules/CharacterBindingBar/CharacterBindingBar.css', 'bb-char-link-btn__more'],
+    ['src/ui/molecules/CharacterCardRow/CharacterCardRow.css', 'bb-char-row__chats-pill'],
+    ['src/ui/molecules/Dropdown/Dropdown.css', 'bb-custom-select-trigger-count'],
+    ['src/ui/molecules/Dropdown/Dropdown.css', 'bb-dropdown-label-meta'],
+    ['src/ui/molecules/FilterChipStrip/FilterChipStrip.css', 'bb-filter-chip-strip__count'],
+    ['src/ui/molecules/FolderTile/FolderTile.css', 'bb-folder-tile__count'],
+    ['src/ui/molecules/TagPicker/TagPicker.css', 'bb-tag-picker__badge'],
+    ['src/ui/molecules/Toast/Toast.css', 'bb-toast__repeat'],
+    ['src/ui/organisms/ConsoleDrawer/ConsoleDrawer.css', 'bb-console-drawer__count'],
+    ['src/ui/organisms/MultiSelectBar/MultiSelectBar.css', 'bb-m3-multiselect-bar__badge'],
+    ['src/ui/organisms/ChatMessageCard/ChatMessageCard.css', 'bb-chat-msg-card__lore-badge'],
+    ['src/ui/organisms/PromptManager/PromptManager.css', 'bb-pm-cache-chip'],
+  ];
+  await Promise.all(counters.map(async ([path, selector]) => {
+    const css = await read(path);
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([ , selectors]) => selectors.includes(`.${selector}`));
+    assert.ok(rules.length > 0, path);
+    for (const [, , declarations] of rules) {
+      assert.doesNotMatch(declarations, /(?:background(?:-color)?|border-radius|box-shadow|backdrop-filter)\s*:/, `${path}: ${selector}`);
+    }
+  }));
+  const navigation = await read('src/ui/organisms/NavigationDrawer/NavigationDrawer.css');
+  assert.match(navigation, /\.bb-nav-drawer__item \.bb-nav-drawer__badge\[data-counter\]\s*\{[^}]*padding: 0;[^}]*border-radius: 0;[^}]*background: transparent;[^}]*color: inherit;/);
+  const promptManager = await read('src/ui/organisms/PromptManager/PromptManager.css');
+  assert.match(promptManager, /\.bb-pm-badge\.is-depth,\s*\.bb-pm-badge\.is-saved\s*\{[^}]*padding: 0;[^}]*border: none;[^}]*border-radius: 0;[^}]*background: transparent;/);
+  assert.doesNotMatch(await read('src/ui/organisms/ChatMessageCard/ChatMessageCard.css'), /\.bb-chat-msg-card__role-pill\.bb-m3-badge\s*\{[^}]*background:/);
 });
 
 test('token stack glyph uses two circular layers and counter icon sizing leaves other badges unchanged', async () => {

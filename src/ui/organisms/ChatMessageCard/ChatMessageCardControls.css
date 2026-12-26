@@ -1,0 +1,21 @@
+/* One right-aligned toolbar retains the original action / stepper / action order. */
+.bb-chat-msg-card__variants {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  order: 1;
+}
+
+.bb-chat-msg-card__variants:empty {
+  display: none;
+}
+
+.bb-chat-msg-card__controls {
+  display: contents;
+}
+
+.bb-chat-msg-card__swipes > .bb-chat-msg-card__ctrl-sep,
+.bb-chat-msg-card__swipes-right {
+  order: 2;
+}

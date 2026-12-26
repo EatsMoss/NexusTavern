@@ -82,11 +82,6 @@ export const SETTINGS_SEARCH_INDEX = [
 
   // 2. Stage, Layout & Fonts
   {
-    key: 'stage-chat-layout',
-    screenId: 'stage-layout-fonts',
-    keywords: 'appearance chat layout classic overlapping portraits avatar message cards centered design style',
-  },
-  {
     key: 'stage-column-width',
     screenId: 'stage-layout-fonts',
     keywords: 'chat reading column max width messages composer top bar pixels',
@@ -94,7 +89,7 @@ export const SETTINGS_SEARCH_INDEX = [
   {
     key: 'stage-message-glass',
     screenId: 'stage-layout-fonts',
-    keywords: 'message card glass opacity translucency frosted backdrop blur',
+    keywords: 'message card glass latest reply effect pearlescent opacity translucency frosted backdrop blur',
   },
   {
     key: 'stage-edge-fade',
@@ -236,12 +231,17 @@ export const SETTINGS_SEARCH_INDEX = [
     key: 'chat-badges',
     screenId: 'chat-experience',
     keywords:
-      'message card telemetry badges visibility generation timer speed timestamps clock provider model icons sequential ids hashtag token count',
+      'message card header metadata tooltip hover touch telemetry badges visibility generation timer speed timestamps clock provider model icons sequential ids hashtag token count',
   },
   {
     key: 'chat-hide-portraits',
     screenId: 'chat-experience',
     keywords: 'hide chat portraits avatars novel mode pure prose',
+  },
+  {
+    key: 'chat-portrait-scale',
+    screenId: 'chat-experience',
+    keywords: 'chat portrait size scale character persona avatar percentage framing 2:3',
   },
   {
     key: 'chat-floating-avatar',

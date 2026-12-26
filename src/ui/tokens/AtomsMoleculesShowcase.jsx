@@ -207,6 +207,8 @@ export function AtomsMoleculesShowcase() {
     },
   ]);
   const [demoSelectedBgTile, setDemoSelectedBgTile] = useState('tavern');
+  const [demoDisclosureVariant, setDemoDisclosureVariant] = useState('reading');
+  const [demoDisclosureWidth, setDemoDisclosureWidth] = useState('fit-content');
   const [demoBgGradient, setDemoBgGradient] = useState(() => ({
     ...DEFAULT_BACKDROP_GRADIENT,
     enabled: true,
@@ -1224,12 +1226,18 @@ export function AtomsMoleculesShowcase() {
 
       <FolderCard
         title="MessageRecapBox (M3 Think & Scene Recap)"
-        subtitle="Shared collapsible surface and inline editor for Think and Recap, with token counts and optional metadata"
+        subtitle="Think and Scene Recap share collapsed widths and expand to full width; image prompts keep their boxed defaults"
         icon="scissors"
         defaultOpen
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
+        <ToggleGroup title="Disclosure presentation" value={demoDisclosureVariant} onChange={setDemoDisclosureVariant}
+          options={[{ value: 'reading', label: 'Reading' }, { value: 'boxed', label: 'Boxed' }]} />
+        <ToggleGroup title="Reasoning and recap width" value={demoDisclosureWidth} onChange={setDemoDisclosureWidth}
+          options={[{ value: 'full-width', label: 'Full width' }, { value: 'fit-content', label: 'Fit content' }]} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--bb-space-3)', maxWidth: 560 }}>
           <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
             recapText={demoRecapText}
             isCompressed
             defaultOpen
@@ -1237,10 +1245,20 @@ export function AtomsMoleculesShowcase() {
             onSaveRecap={(next) => setDemoRecapText(next)}
           />
           <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
             recapText="Streaming draft recap in progress..."
             isStreaming
           />
           <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
+            recapText={demoRecapText}
+            onSaveRecap={setDemoRecapText}
+          />
+          <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
             recapText={demoThinkText}
             label="Reasoning finished"
             icon="lightbulb"
@@ -1254,6 +1272,8 @@ export function AtomsMoleculesShowcase() {
             onSaveRecap={setDemoThinkText}
           />
           <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
             recapText="Considering the next scene…"
             label="Think"
             icon="lightbulb"
@@ -1262,6 +1282,21 @@ export function AtomsMoleculesShowcase() {
             tokenLabel="Estimated thinking tokens"
             helpTooltip="Model reasoning for this response."
             isStreaming
+          />
+          <MessageRecapBox
+            recapText={demoThinkText}
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
+            label="Reasoning finished"
+            icon="lightbulb"
+            metaLabel="2.4s"
+            helpTooltip="Model reasoning for this response."
+          />
+          <MessageRecapBox
+            recapText="Soft evening light, a quiet library, warm indigo tones."
+            label="Image Prompt"
+            icon="images"
+            helpTooltip="The boxed variant retains its token count and help when collapsed."
           />
         </div>
       </FolderCard>

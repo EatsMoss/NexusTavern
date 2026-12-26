@@ -423,6 +423,17 @@ export function TimelineTree({
     h: 800,
   }));
   const isCompactPreview = isMobile || viewportSize.w < TIMELINE_COMPACT_PREVIEW_MAX_W;
+  const renderPreviewAnswerSurface = useCallback((content, { isLast }) => (
+    <PearlescentShader
+      variant={isLast ? 'last-message' : 'message'}
+      shaderStyle={shaderStyle}
+      intensity={isLast ? shaderIntensity : 0}
+      speed={0.283}
+      lowGpu={lowGpu}
+    >
+      {content}
+    </PearlescentShader>
+  ), [shaderStyle, shaderIntensity, lowGpu]);
   const isCompactPreviewRef = useRef(isCompactPreview);
   isCompactPreviewRef.current = isCompactPreview;
   const [isPanning, setIsPanning] = useState(false);
@@ -1909,33 +1920,26 @@ export function TimelineTree({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bb-tl-preview-anchor__slot">
-              <PearlescentShader
-                variant="last-message"
-                shaderStyle={shaderStyle}
-                intensity={shaderIntensity}
-                speed={0.283}
-                lowGpu={lowGpu}
+              <div
+                ref={previewScrollRef}
+                className="bb-tl-preview-anchor__scroll bb-scrollbar--hidden"
               >
-                <div
-                  ref={previewScrollRef}
-                  className="bb-tl-preview-anchor__scroll bb-scrollbar--hidden"
-                >
-                  <ChatMessageCard
-                    message={previewMessage}
-                    isLast={true}
-                    dimmed={false}
-                    userName={selectedNode.personaName || defaultPersonaName}
-                    userAvatarUrl={
-                      selectedNode.personaAvatarMissing
-                        ? null
-                        : selectedNode.personaAvatarUrl || defaultPersonaAvatarUrl
-                    }
-                    charName={characterName}
-                    charAvatarUrl={characterAvatarUrl}
-                    charInitials={characterInitials}
-                  />
-                </div>
-              </PearlescentShader>
+                <ChatMessageCard
+                  message={previewMessage}
+                  renderContentSurface={renderPreviewAnswerSurface}
+                  isLast={true}
+                  dimmed={false}
+                  userName={selectedNode.personaName || defaultPersonaName}
+                  userAvatarUrl={
+                    selectedNode.personaAvatarMissing
+                      ? null
+                      : selectedNode.personaAvatarUrl || defaultPersonaAvatarUrl
+                  }
+                  charName={characterName}
+                  charAvatarUrl={characterAvatarUrl}
+                  charInitials={characterInitials}
+                />
+              </div>
               <ScrollIndicator
                 scrollRef={previewScrollRef}
                 className="bb-scroll-indicator--panel bb-scroll-indicator--tl-preview"
@@ -2321,28 +2325,21 @@ export function TimelineTree({
         >
           {selectedNode && previewMessage ? (
             <div className="bb-tl-sheet-preview__card">
-              <PearlescentShader
-                variant="last-message"
-                shaderStyle={shaderStyle}
-                intensity={shaderIntensity}
-                speed={0.283}
-                lowGpu={lowGpu}
-              >
-                <ChatMessageCard
-                  message={previewMessage}
-                  isLast={true}
-                  dimmed={false}
-                  userName={selectedNode.personaName || defaultPersonaName}
-                  userAvatarUrl={
-                    selectedNode.personaAvatarMissing
-                      ? null
-                      : selectedNode.personaAvatarUrl || defaultPersonaAvatarUrl
-                  }
-                  charName={characterName}
-                  charAvatarUrl={characterAvatarUrl}
-                  charInitials={characterInitials}
-                />
-              </PearlescentShader>
+              <ChatMessageCard
+                message={previewMessage}
+                renderContentSurface={renderPreviewAnswerSurface}
+                isLast={true}
+                dimmed={false}
+                userName={selectedNode.personaName || defaultPersonaName}
+                userAvatarUrl={
+                  selectedNode.personaAvatarMissing
+                    ? null
+                    : selectedNode.personaAvatarUrl || defaultPersonaAvatarUrl
+                }
+                charName={characterName}
+                charAvatarUrl={characterAvatarUrl}
+                charInitials={characterInitials}
+              />
             </div>
           ) : (
             <div className="bb-tl-sheet-preview__empty">

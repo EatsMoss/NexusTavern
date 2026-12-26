@@ -435,7 +435,7 @@ export function RegexEditorModal({
                   size="sm"
                   onClick={() => setRawPreview((v) => !v)}
                 >
-                  {rawPreview ? 'Card View' : 'Raw Text'}
+                  {rawPreview ? 'Reading View' : 'Raw Text'}
                 </Button>
               }
             >

@@ -1368,7 +1368,7 @@ export function CharacterTome({
                   id: 'characters',
                   label: 'All',
                   icon: 'gridView',
-                  count: isMobile ? (Array.isArray(visibleCards) ? visibleCards.length : cards?.length || 0) : undefined,
+                  count: Array.isArray(visibleCards) ? visibleCards.length : cards?.length || 0,
                 },
                 !isSplitMode && {
                   id: 'pinned',

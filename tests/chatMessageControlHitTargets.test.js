@@ -10,9 +10,13 @@ const classicStyles = fs.readFileSync(
   new URL('../src/ui/organisms/ChatMessageCard/ChatMessageCardClassic.css', import.meta.url),
   'utf8',
 );
+const controlsStyles = fs.readFileSync(
+  new URL('../src/ui/organisms/ChatMessageCard/ChatMessageCardControls.css', import.meta.url),
+  'utf8',
+);
 
-it('keeps message control hit targets stationary throughout a press in both layouts', () => {
-  const controlRules = [...`${styles}\n${classicStyles}`.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+it('keeps message control hit targets stationary throughout a press in all layouts', () => {
+  const controlRules = [...`${styles}\n${classicStyles}\n${controlsStyles}`.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, selector]) => selector.includes('.bb-chat-msg-card__ctrl-btn'));
 
   assert.ok(controlRules.length > 0, 'Message control styles must be covered');
@@ -35,4 +39,12 @@ it('preserves token-based M3 pressed feedback without resizing message controls'
   assert.match(pressedRule[1], /background:\s*var\(--bb-btn-flat-hover-bg,/);
   assert.match(pressedRule[1], /color:\s*var\(--bb-ink-heading,/);
   assert.doesNotMatch(pressedRule[1], /(?:width|height|padding|margin|inset|border-width)\s*:/);
+});
+
+it('keeps standard controls inline and visible for history and latest messages', () => {
+  assert.doesNotMatch(`${styles}\n${controlsStyles}`, /data-controls-placement|history-popup|data-controls-size|:not\(:hover\):not\(:focus-within\)/);
+  const footer = styles.match(/\.bb-chat-msg-card__footer\s*\{([^}]*)\}/)[1];
+  assert.match(footer, /display: flex/);
+  assert.match(footer, /flex-wrap: wrap/);
+  assert.doesNotMatch(footer, /position: absolute|transform:|opacity:|visibility:/);
 });

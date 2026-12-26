@@ -7,12 +7,14 @@ import { Textarea } from '../../atoms/Input/Input.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
+import { normalizeMessageDisclosureWidth } from '@core/messages/messageDisclosurePresentation.js';
 import './MessageRecapBox.css';
 
 /**
  * MessageRecapBox — shared M3 Think and Scene Recap surface.
  * Displays token footprint, optional metadata and compression state,
  * a collapsible body, and an independent inline editor.
+ * The reading variant keeps token counts and help inside the expanded state.
  */
 export function MessageRecapBox({
   recapText = '',
@@ -37,6 +39,8 @@ export function MessageRecapBox({
   metaLabel,
   helpTooltip,
   children,
+  variant = 'boxed',
+  disclosureWidth = null,
   className = '',
 }) {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
@@ -63,6 +67,8 @@ export function MessageRecapBox({
 
   const canEdit = Boolean(onSaveRecap) && !isStreaming;
   const effectiveOpen = isOpen || isEditing;
+  const isReading = variant === 'reading';
+  const showDetails = !isReading || effectiveOpen;
 
   const handleStartEdit = (e) => {
     e.stopPropagation();
@@ -134,12 +140,14 @@ export function MessageRecapBox({
     <div
       className={[
         'bb-recap-box',
+        isReading ? 'bb-recap-box--reading' : '',
         effectiveOpen ? 'bb-recap-box--open' : '',
         isStreaming ? 'bb-recap-box--streaming' : '',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
+      data-collapsed-width={normalizeMessageDisclosureWidth(disclosureWidth) || undefined}
       onClick={(e) => e.stopPropagation()}
     >
       <div
@@ -147,8 +155,10 @@ export function MessageRecapBox({
         role="button"
         tabIndex={0}
         aria-expanded={effectiveOpen}
+        aria-label={isStreaming ? streamingLabel : label}
         onClick={toggleOpen}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             toggleOpen();
@@ -164,10 +174,16 @@ export function MessageRecapBox({
               </span>
             ) : isStreaming ? streamingLabel : label}
           </span>
-          {recapTokens > 0 && (
+          {showDetails && recapTokens > 0 && (
             <TokenCountChip tokens={recapTokens} prefix="~" label={tokenLabel} />
           )}
-          {metaLabel && <Badge size="xs" variant="tonal" mono>{metaLabel}</Badge>}
+          {metaLabel && (
+            isReading ? (
+              <span className="bb-recap-box__meta">{metaLabel}</span>
+            ) : (
+              <Badge size="xs" variant="tonal" mono>{metaLabel}</Badge>
+            )
+          )}
           {isCompressed && !isStreaming && (
             <Badge
               size="xs"
@@ -178,15 +194,18 @@ export function MessageRecapBox({
               Compressed
             </Badge>
           )}
-          <Tooltip content={helpTooltip ?? barTooltipContent} rich placement="top" delayMs={80}>
-            <span
-              className="bb-recap-box__help"
-              aria-label={`What is ${label}?`}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Icon name="helpCircle" size={17} />
-            </span>
-          </Tooltip>
+          {showDetails && (
+            <Tooltip content={helpTooltip ?? barTooltipContent} rich placement="top" delayMs={80}>
+              <span
+                className="bb-recap-box__help"
+                tabIndex={0}
+                aria-label={`What is ${label}?`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Icon name="helpCircle" size={17} />
+              </span>
+            </Tooltip>
+          )}
         </span>
 
         <div className="bb-recap-box__actions">

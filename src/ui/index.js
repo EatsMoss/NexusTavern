@@ -3,6 +3,7 @@ export { animateExit } from './atoms/ViewTransitionStage/exitMotion.js';
 export { EditorModal } from './organisms/EditorModal/EditorModal.jsx';
 export { SectionHeading } from './molecules/SectionHeading/SectionHeading.jsx';
 export { Divider } from './atoms/Divider/Divider.jsx';
+export { DateSeparator } from './atoms/DateSeparator/DateSeparator.jsx';
 export { TokenCountChip, CharacterCountChip } from './molecules/TokenCountChip/TokenCountChip.jsx';
 export { buildPromptTree, computeTotalPromptTokens } from './organisms/PromptManager/promptGroupsModel.js';
 export { PrivacyMaskFilter } from './atoms/PrivacyMaskFilter/PrivacyMaskFilter.jsx';
@@ -83,6 +84,7 @@ export { FolderCard } from './molecules/FolderCard/FolderCard.jsx';
 export { Dropdown } from './molecules/Dropdown/Dropdown.jsx';
 export { KebabMenu } from './molecules/KebabMenu/KebabMenu.jsx';
 export { MessageDecorator } from './molecules/MessageDecorator/MessageDecorator.jsx';
+export { MessageMetadataButton } from './molecules/MessageMetadataButton/MessageMetadataButton.jsx';
 export { MessageRecapBox } from './molecules/MessageRecapBox/MessageRecapBox.jsx';
 export { ToggleGroup } from './molecules/ToggleGroup/ToggleGroup.jsx';
 export {

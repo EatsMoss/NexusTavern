@@ -54,7 +54,7 @@ test('image prompt reuses the collapsed recap shell with immediate editing and a
   assert.match(sandbox, /positivePrompt: imagePrompt/);
   assert.match(sandbox, /onSaveImagePrompt=/);
   assert.ok(card.indexOf('<ImagePromptBox') > card.indexOf('message.attachments.map'));
-  assert.ok(card.indexOf('<ImagePromptBox') < card.indexOf('{showSwipeBar &&'));
+  assert.ok(card.indexOf('<ImagePromptBox') < card.indexOf('<footer className="bb-chat-msg-card__footer"'));
   assert.match(card, /<ImagePromptBox key=\{message.plugin.messageId\}/);
   assert.match(card, /variantId=\{message.plugin.variantId\}/);
   assert.match(card, /prompt=\{message.plugin.positivePrompt\}/);

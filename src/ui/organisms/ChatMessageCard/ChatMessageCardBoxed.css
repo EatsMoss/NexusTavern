@@ -1,0 +1,139 @@
+/* Boxed presentation matches the committed Classic design with shared message behavior. */
+.bb-chat-msg-card--classic.bb-chat-msg-card--boxed {
+  --bb-msg-block-gap: var(--bb-space-1);
+  --bb-msg-paragraph-gap: 9px;
+  --bb-msg-line-height: 1.45;
+  --bb-msg-body-size: var(--bb-body-size);
+  min-height: calc(var(--bb-msg-avatar-height, 120px) + 26px);
+  padding: 13px var(--bb-space-6);
+  gap: var(--bb-space-3);
+  border-radius: var(--md-sys-shape-corner-xs);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-mes-card-bg, var(--bb-page-card-bg));
+  backdrop-filter: var(--bb-mes-backdrop-filter, none);
+  -webkit-backdrop-filter: var(--bb-mes-backdrop-filter, none);
+  box-shadow: var(--md-sys-elevation-1);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.bb-chat-msg-card--classic.bb-chat-msg-card--boxed.bb-chat-msg-card--last {
+  border-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.bb-chat-msg-card--boxed .bb-chat-msg-card__content::before {
+  display: none;
+}
+
+.bb-chat-msg-card--boxed.bb-chat-msg-card--selectable:hover {
+  border-color: var(--bb-page-border-strong, var(--md-sys-color-outline));
+}
+
+.bb-chat-msg-card--boxed.bb-chat-msg-card--selected,
+.bb-chat-msg-card--boxed.bb-chat-msg-card--selected:hover {
+  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+  background: color-mix(in srgb, var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 28%, var(--bb-page-card-bg));
+  box-shadow: 0 0 0 1px var(--bb-accent-border, var(--md-sys-color-primary)), var(--md-sys-elevation-2);
+}
+
+.bb-chat-msg-card--boxed.bb-chat-msg-card--last.bb-chat-msg-card--selected {
+  background: color-mix(in srgb, var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 18%, transparent);
+}
+
+/* The author and metadata share a text row independent of portrait height. */
+.bb-chat-msg-card--boxed .bb-chat-msg-card__header {
+  --bb-msg-author-row-height: max(var(--bb-space-6), 1cap);
+  font-family: var(--bb-font-heading);
+  font-size: var(--bb-title-size, 16px);
+  font-weight: 700;
+  align-items: flex-start;
+}
+
+.bb-chat-msg-card--boxed .bb-chat-msg-card__sender-wrap {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+
+.bb-chat-msg-card--boxed .bb-chat-msg-card__author-line {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: inherit;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--bb-msg-author-row-height);
+}
+
+.bb-chat-msg-card--boxed .bb-chat-msg-card__sender {
+  font-family: var(--bb-font-heading);
+  font-size: var(--bb-title-size, 16px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+  /* Keep horizontal ellipsis without clipping accents above the cap edge. */
+  overflow: clip visible;
+}
+
+/* Move the portrait to the centered capital edge, not the name to the portrait.
+   cap uses the author font metrics and is independent of portrait scale. */
+.bb-chat-msg-card--boxed .bb-chat-msg-card__avatar-rail {
+  font-family: var(--bb-font-heading);
+  font-size: var(--bb-title-size, 16px);
+  font-weight: 700;
+  margin-block-start: max(0px, calc((max(var(--bb-space-6), 1cap) - 1cap) / 2));
+}
+
+.bb-chat-msg-card--boxed .bb-message-decorator {
+  gap: var(--bb-space-2);
+}
+
+.bb-chat-msg-card--boxed .bb-decorator-body {
+  padding: 0 0 var(--bb-space-2);
+}
+
+.bb-chat-msg-card--boxed .bb-chat-msg-card__footer {
+  margin-top: calc(var(--bb-space-2) - var(--bb-msg-block-gap));
+}
+
+.bb-chat-msg-card--boxed .bb-chat-msg-card__footer .bb-m3-btn__icon > .bb-icon {
+  width: var(--bb-space-4);
+  height: var(--bb-space-4);
+}
+
+.bb-chat-msg-card--boxed .bb-chat-msg-card__header > .bb-chat-msg-card__metadata {
+  flex: 0 1 auto;
+  margin-inline-start: auto;
+  min-height: var(--bb-msg-author-row-height);
+  font-weight: 400;
+}
+
+.bb-chat-msg-card--boxed .bb-chat-msg-card__metadata .bb-chat-msg-card__telemetry {
+  justify-content: flex-end;
+  text-align: end;
+}
+
+@media (max-width: 767px) {
+  .bb-chat-msg-card--classic.bb-chat-msg-card--boxed {
+    min-height: 0;
+    padding: 11px 13px;
+    gap: var(--bb-space-2);
+  }
+
+  .bb-chat-msg-card--boxed .bb-chat-msg-card__header,
+  .bb-chat-msg-card--boxed .bb-chat-msg-card__sender {
+    font-size: var(--bb-body-size);
+  }
+
+  .bb-chat-msg-card--boxed .bb-chat-msg-card__inline-avatar {
+    font-size: var(--bb-body-size);
+    margin-block-start: max(0px, calc((max(var(--bb-space-6), 1cap) - 1cap) / 2));
+  }
+
+  .bb-chat-msg-card--boxed .bb-chat-msg-card__inline-avatar > span {
+    font-size: 12px;
+  }
+}

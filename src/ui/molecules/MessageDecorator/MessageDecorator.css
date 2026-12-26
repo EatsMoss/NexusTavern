@@ -5,7 +5,12 @@
 .bb-message-decorator {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--bb-msg-disclosure-gap, var(--bb-msg-block-gap, var(--bb-space-3)));
+  width: 100%;
+  min-width: 0;
+}
+
+.bb-message-decorator__answer {
   width: 100%;
   min-width: 0;
 }
@@ -18,15 +23,15 @@
   font-style: normal;
 }
 
-/* --- 2. Rich Narrative & RP Paragraphs (ST + BookboundUI book density) --- */
+/* --- Rich narrative follows the reading rhythm supplied by the message feed. --- */
 .bb-decorator-body {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 12px 0 8px;
+  gap: var(--bb-msg-paragraph-gap, 0.8em);
+  padding: var(--bb-space-1) 0;
   font-family: var(--bb-font-body);
-  font-size: var(--bb-body-size, 14px);
-  line-height: 1.45;
+  font-size: var(--bb-msg-body-size, var(--bb-body-size, 14px));
+  line-height: var(--bb-msg-line-height, 1.65);
   color: var(--bb-chat-text-color, var(--bb-ink-main, var(--md-sys-color-on-surface)));
   word-break: break-word;
 }
@@ -38,7 +43,7 @@
 
 .bb-decorator-para-gap {
   display: block;
-  height: 9px;
+  height: var(--bb-msg-paragraph-gap, 0.8em);
 }
 
 /* Zero-latency silky M3 word reveal during live streaming */
@@ -287,7 +292,7 @@
 }
 
 .bb-decorator-rich p {
-  margin: 0 0 9px 0;
+  margin: 0 0 var(--bb-msg-paragraph-gap, 0.8em);
 }
 
 .bb-decorator-rich p:last-child {
@@ -305,6 +310,14 @@
 
 .bb-decorator-body details + details {
   margin-top: 10px;
+}
+
+.bb-decorator-body details.bb-decorator-details--first {
+  margin-top: 0;
+}
+
+.bb-decorator-body details.bb-decorator-details--last {
+  margin-bottom: 0;
 }
 
 .bb-decorator-body details > summary {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { CHAT_PORTRAIT_SCALE } from '@core/chats/chatPortraitPresentation.js';
 import { maybePlayCompletionChime, maybePlayGenerationErrorChime } from '@core/customization/customizationRuntimeStore.js';
 import {
   Icon,
@@ -55,6 +56,7 @@ export function ChatAndAiSection({
   const showAnyCardDisplay =
     show('chat-badges') ||
     show('chat-hide-portraits') ||
+    show('chat-portrait-scale') ||
     show('chat-floating-avatar') ||
     show('chat-mobile-swipes') ||
     show('chat-character-enter');
@@ -65,21 +67,21 @@ export function ChatAndAiSection({
       label: 'Timer & Speed',
       icon: 'timer',
       active: Boolean(ai.showMessageTimer),
-      title: 'Show generation duration and tokens/sec in message header',
+      title: 'Include generation duration and tokens/sec in message metadata tooltips',
     },
     {
       id: 'showMessageTimestamps',
       label: 'Timestamps',
       icon: 'clock',
       active: Boolean(ai.showMessageTimestamps),
-      title: 'Show send date and time on each card',
+      title: 'Show send time after the author and message counter; hover for full metadata',
     },
     {
       id: 'showModelIcons',
       label: 'Model Icon',
       icon: 'robot',
       active: Boolean(ai.showModelIcons),
-      title: 'Show model family emblem next to speaker name',
+      title: 'Show the model emblem after the latest message author; history keeps it in timestamp metadata',
     },
     {
       id: 'showMessageIds',
@@ -93,7 +95,7 @@ export function ChatAndAiSection({
       label: 'Tokens',
       icon: 'code',
       active: Boolean(ai.showMessageTokens),
-      title: 'Display estimated token count badge on every card',
+      title: 'Include estimated token counts in message metadata tooltips',
     },
   ];
   const activeBadgeCount = badgeChipItems.filter((b) => b.active).length;
@@ -266,8 +268,8 @@ export function ChatAndAiSection({
         <SettingsGroup title="Message Cards, Portraits & Touch" icon="comments">
           {show('chat-badges') && (
             <SettingsCard
-              title="Message Header Badges"
-              description="Toggle telemetry pills displayed on chat message cards"
+              title="Message Metadata & Badges"
+              description="Show send time in the header; full metadata appears on hover or touch"
               badge={
                 <Badge counter variant="neutral" size="sm" mono>
                   {activeBadgeCount}/5
@@ -294,7 +296,7 @@ export function ChatAndAiSection({
             >
               <FilterChipStrip
                 role="group"
-                ariaLabel="Message header telemetry badges"
+                ariaLabel="Message metadata and speaker badges"
                 fullWidth={false}
                 wrap
                 items={badgeChipItems}
@@ -305,15 +307,26 @@ export function ChatAndAiSection({
           {show('chat-hide-portraits') && (
             <SettingsCard
               title="Hide Chat Portraits"
-              description="Pure prose novel mode without side portraits in chat"
+              description="Pure prose novel mode without portraits in chat"
               checked={Boolean(ai.hideChatAvatars)}
               onToggle={(hideChatAvatars) => patchAi({ hideChatAvatars })}
+            />
+          )}
+          {show('chat-portrait-scale') && (
+            <Slider
+              variant="row"
+              label="Chat Portrait Size"
+              description="Size of character and persona portraits in all chat messages; portraits keep their 2:3 framing"
+              value={config.chatPortraitScale}
+              {...CHAT_PORTRAIT_SCALE}
+              unit="%"
+              onChange={(chatPortraitScale) => updateConfig({ chatPortraitScale })}
             />
           )}
           {show('chat-floating-avatar') && (
             <SettingsCard
               title="Floating Avatar Animation"
-              description="Gentle idle floating motion on the latest message portrait"
+              description="Gentle idle floating motion on the latest side portrait"
               checked={ai.floatingChatAvatar !== false}
               onToggle={(floatingChatAvatar) => patchAi({ floatingChatAvatar })}
             />

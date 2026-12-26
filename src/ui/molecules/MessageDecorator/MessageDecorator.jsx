@@ -7,6 +7,7 @@ import {
   replaceDisplayMacros,
   decorateInlineText,
   decorateTextNodesInHtml,
+  markMessageDetailsEdges,
   tokenizeStreamingInline,
   startsWithDialogueOpenQuote,
   hasUnclosedDialogueQuote,
@@ -25,7 +26,10 @@ import {
   getCustomizationRuntimeSnapshot,
 } from '@core/customization/customizationRuntimeStore.js';
 import { MessageRecapBox } from '../MessageRecapBox/MessageRecapBox.jsx';
+import { normalizeMessageDisclosureWidth } from '@core/messages/messageDisclosurePresentation.js';
 import './MessageDecorator.css';
+
+const renderPlainBodySurface = (content) => content;
 
 function getDecoratorFlagsSnapshot() {
   const ai = getCustomizationRuntimeSnapshot()?.chatAndAi;
@@ -340,6 +344,7 @@ function renderStreamingSanitizedHtml(sanitizedHtml = '', appendTailDots = false
   if (typeof document === 'undefined' || !sanitizedHtml) return null;
   const root = document.createElement('div');
   root.innerHTML = sanitizedHtml;
+  markMessageDetailsEdges(root);
   const targetDotsTextNode = appendTailDots ? findLastVisibleTextNode(root) : null;
 
   const findLastMeaningfulIdx = (nodes) => {
@@ -503,6 +508,9 @@ export const MessageDecorator = memo(function MessageDecorator({
   recapCompressDepth = null,
   onSaveRecap,
   onSaveThink,
+  renderBodySurface = renderPlainBodySurface,
+  disclosureVariant = 'reading',
+  disclosureWidth = null,
 }) {
   const flagsKey = useSyncExternalStore(
     subscribeCustomizationRuntime,
@@ -514,6 +522,7 @@ export const MessageDecorator = memo(function MessageDecorator({
   const reasoningAutoParse = fParse === '1';
   const reasoningAutoExpand = fExpand === '1';
   const smoothStreaming = fSmooth === '1';
+  const resolvedDisclosureWidth = normalizeMessageDisclosureWidth(disclosureWidth);
 
   const [manualReasoningOpen, setManualReasoningOpen] = useState(null);
   const [copiedCodeIdx, setCopiedCodeIdx] = useState(null);
@@ -691,196 +700,215 @@ export const MessageDecorator = memo(function MessageDecorator({
     }
   }
 
+  const reasoningElement = reasoningText ? (
+    <MessageRecapBox
+      key="reasoning"
+      variant={disclosureVariant}
+      disclosureWidth={resolvedDisclosureWidth}
+      className="bb-message-decorator__reasoning"
+      recapText={reasoningText}
+      editorText={extractThinkingAndCleanBody(text, reasoning).reasoningText}
+      isStreaming={isStreaming}
+      open={effectiveReasoningOpen}
+      onOpenChange={setManualReasoningOpen}
+      onSaveRecap={onSaveThink}
+      label={isStreaming ? 'Think' : 'Reasoning finished'}
+      icon="lightbulb"
+      editLabel="Quick-edit Think"
+      saveLabel="Save Think"
+      editorPlaceholder="Thinking process…"
+      streamingLabel={liveThinkingHeading || 'Reasoning finished'}
+      animateStreamingLabel={isActivelyThinking}
+      emptyLabel="Thinking…"
+      tokenLabel="Estimated thinking tokens"
+      metaLabel={reasoningMetaLabel}
+      helpTooltip="Model reasoning for this response. Edit it independently of the message body."
+    />
+  ) : null;
   return (
     <div className={`bb-message-decorator ${isStreaming ? 'is-streaming' : ''}`.trim()}>
-      {reasoningText && (
-        <MessageRecapBox
-          recapText={reasoningText}
-          editorText={extractThinkingAndCleanBody(text, reasoning).reasoningText}
-          isStreaming={isStreaming}
-          open={effectiveReasoningOpen}
-          onOpenChange={setManualReasoningOpen}
-          onSaveRecap={onSaveThink}
-          label={isStreaming ? 'Think' : 'Reasoning finished'}
-          icon="lightbulb"
-          editLabel="Quick-edit Think"
-          saveLabel="Save Think"
-          editorPlaceholder="Thinking process…"
-          streamingLabel={liveThinkingHeading || 'Reasoning finished'}
-          animateStreamingLabel={isActivelyThinking}
-          emptyLabel="Thinking…"
-          tokenLabel="Estimated thinking tokens"
-          metaLabel={reasoningMetaLabel}
-          helpTooltip="Model reasoning for this response. Edit it independently of the message body."
-        />
-      )}
+      {reasoningElement}
 
-      {hasBodyContent && (
-        <div className="bb-decorator-body">
-          {hasRichStreamingNodes ? (
-            <div
-              className="bb-decorator-rich"
-              onErrorCapture={(e) => {
-                const target = e.target;
-                if (target && target.tagName === 'IMG' && !target.dataset.bbFallbackApplied) {
-                  target.dataset.bbFallbackApplied = '1';
-                  const label = String(target.getAttribute('alt') || '').trim();
-                  const placeholder = document.createElement('span');
-                  placeholder.className = 'bb-decorator-img-fallback';
-                  placeholder.textContent = label || 'Image unavailable';
-                  target.replaceWith(placeholder);
+      {(hasBodyContent || showLoadingIndicator) && renderBodySurface(
+        <div className="bb-message-decorator__answer">
+          {hasBodyContent && (
+            <div className="bb-decorator-body">
+              {hasRichStreamingNodes ? (
+                <div
+                  className="bb-decorator-rich"
+                  onErrorCapture={(e) => {
+                    const target = e.target;
+                    if (target && target.tagName === 'IMG' && !target.dataset.bbFallbackApplied) {
+                      target.dataset.bbFallbackApplied = '1';
+                      const label = String(target.getAttribute('alt') || '').trim();
+                      const placeholder = document.createElement('span');
+                      placeholder.className = 'bb-decorator-img-fallback';
+                      placeholder.textContent = label || 'Image unavailable';
+                      target.replaceWith(placeholder);
+                    }
+                  }}
+                >
+                  {streamingHtmlNodes}
+                </div>
+              ) : htmlBody ? (
+                <div
+                  className="bb-decorator-rich"
+                  onErrorCapture={(e) => {
+                    const target = e.target;
+                    if (target && target.tagName === 'IMG' && !target.dataset.bbFallbackApplied) {
+                      target.dataset.bbFallbackApplied = '1';
+                      const label = String(target.getAttribute('alt') || '').trim();
+                      const placeholder = document.createElement('span');
+                      placeholder.className = 'bb-decorator-img-fallback';
+                      placeholder.textContent = label || 'Image unavailable';
+                      target.replaceWith(placeholder);
+                    }
+                  }}
+                  dangerouslySetInnerHTML={{ __html: htmlBody }}
+                />
+              ) : null}
+
+              {blocks.map((block, idx) => {
+                const showBlockTailDots = showStallIndicator && idx === lastTextBlockIdx;
+                const tailDotsEl = showBlockTailDots ? (
+                  <TypingDots inline className="bb-decorator-stall-dots" />
+                ) : null;
+
+                if (block.type === 'hr') {
+                  return <hr key={`b-${idx}`} className="bb-decorator-hr" />;
                 }
-              }}
-            >
-              {streamingHtmlNodes}
-            </div>
-          ) : htmlBody ? (
-            <div
-              className="bb-decorator-rich"
-              onErrorCapture={(e) => {
-                const target = e.target;
-                if (target && target.tagName === 'IMG' && !target.dataset.bbFallbackApplied) {
-                  target.dataset.bbFallbackApplied = '1';
-                  const label = String(target.getAttribute('alt') || '').trim();
-                  const placeholder = document.createElement('span');
-                  placeholder.className = 'bb-decorator-img-fallback';
-                  placeholder.textContent = label || 'Image unavailable';
-                  target.replaceWith(placeholder);
-                }
-              }}
-              dangerouslySetInnerHTML={{ __html: htmlBody }}
-            />
-          ) : null}
 
-          {blocks.map((block, idx) => {
-            const showBlockTailDots = showStallIndicator && idx === lastTextBlockIdx;
-            const tailDotsEl = showBlockTailDots ? (
-              <TypingDots inline className="bb-decorator-stall-dots" />
-            ) : null;
-
-            if (block.type === 'hr') {
-              return <hr key={`b-${idx}`} className="bb-decorator-hr" />;
-            }
-
-            if (block.type === 'table') {
-              return (
-                <div key={`b-${idx}`} className="bb-decorator-table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        {block.headers.map((hCell, hIdx) => (
-                          <th
-                            key={`th-${hIdx}`}
-                            dangerouslySetInnerHTML={{ __html: decorateInlineText(hCell) }}
-                          />
-                        ))}
-                      </tr>
-                    </thead>
-                    {block.rows.length > 0 && (
-                      <tbody>
-                        {block.rows.map((rCells, rIdx) => (
-                          <tr key={`tr-${rIdx}`}>
-                            {rCells.map((cText, cIdx) => (
-                              <td
-                                key={`td-${cIdx}`}
-                                dangerouslySetInnerHTML={{ __html: decorateInlineText(cText) }}
+                if (block.type === 'table') {
+                  return (
+                    <div key={`b-${idx}`} className="bb-decorator-table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            {block.headers.map((hCell, hIdx) => (
+                              <th
+                                key={`th-${hIdx}`}
+                                dangerouslySetInnerHTML={{ __html: decorateInlineText(hCell) }}
                               />
                             ))}
                           </tr>
-                        ))}
-                      </tbody>
-                    )}
-                  </table>
-                </div>
-              );
-            }
+                        </thead>
+                        {block.rows.length > 0 && (
+                          <tbody>
+                            {block.rows.map((rCells, rIdx) => (
+                              <tr key={`tr-${rIdx}`}>
+                                {rCells.map((cText, cIdx) => (
+                                  <td
+                                    key={`td-${cIdx}`}
+                                    dangerouslySetInnerHTML={{ __html: decorateInlineText(cText) }}
+                                  />
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        )}
+                      </table>
+                    </div>
+                  );
+                }
 
-            if (block.type === 'blockquote') {
-              return isStreaming ? (
-                <blockquote key={`b-${idx}`} className="bb-decorator-blockquote">
-                  {renderStreamingInlineContent(
-                    block.content,
-                    `b-${idx}`,
-                    smoothStreaming,
-                    tailDotsEl,
-                  )}
-                </blockquote>
-              ) : (
-                <blockquote
-                  key={`b-${idx}`}
-                  className="bb-decorator-blockquote"
-                  dangerouslySetInnerHTML={{ __html: decorateInlineText(block.content) }}
-                />
-              );
-            }
+                if (block.type === 'blockquote') {
+                  return isStreaming ? (
+                    <blockquote key={`b-${idx}`} className="bb-decorator-blockquote">
+                      {renderStreamingInlineContent(
+                        block.content,
+                        `b-${idx}`,
+                        smoothStreaming,
+                        tailDotsEl,
+                      )}
+                    </blockquote>
+                  ) : (
+                    <blockquote
+                      key={`b-${idx}`}
+                      className="bb-decorator-blockquote"
+                      dangerouslySetInnerHTML={{ __html: decorateInlineText(block.content) }}
+                    />
+                  );
+                }
 
-            if (block.type === 'code') {
-              const codeText = showBlockTailDots
-                ? String(block.content || '').replace(/[ \t\r\n]+$/, '')
-                : block.content;
-              return (
-                <div key={`b-${idx}`} className="bb-decorator-codeblock">
-                  <div className="bb-decorator-codeblock__bar">
-                    <span>{block.lang}</span>
-                    <button
-                      type="button"
-                      className="bb-decorator-codeblock__copy"
-                      onClick={() => handleCopyCode(block.content, idx)}
+                if (block.type === 'code') {
+                  const codeText = showBlockTailDots
+                    ? String(block.content || '').replace(/[ \t\r\n]+$/, '')
+                    : block.content;
+                  return (
+                    <div key={`b-${idx}`} className="bb-decorator-codeblock">
+                      <div className="bb-decorator-codeblock__bar">
+                        <span>{block.lang}</span>
+                        <button
+                          type="button"
+                          className="bb-decorator-codeblock__copy"
+                          onClick={() => handleCopyCode(block.content, idx)}
+                        >
+                          {copiedCodeIdx === idx ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                      <pre className="bb-decorator-codeblock__pre">
+                        <code>
+                          {codeText}
+                          {tailDotsEl}
+                        </code>
+                      </pre>
+                    </div>
+                  );
+                }
+
+                const currentParaIdx = paraCounter++;
+                if (isStreaming) {
+                  const isActiveStreamTailBlock = idx === lastTextBlockIdx;
+                  return (
+                    <p
+                      key={`b-${idx}`}
+                      className="bb-decorator-p bb-decorator-p--streaming"
+                      data-para-index={currentParaIdx}
                     >
-                      {copiedCodeIdx === idx ? 'Copied' : 'Copy'}
-                    </button>
-                  </div>
-                  <pre className="bb-decorator-codeblock__pre">
-                    <code>
-                      {codeText}
-                      {tailDotsEl}
-                    </code>
-                  </pre>
-                </div>
-              );
-            }
+                      {renderStreamingInlineContent(
+                        block.content,
+                        `b-${idx}`,
+                        smoothStreaming,
+                        tailDotsEl,
+                        {
+                          allowOpenTail: isActiveStreamTailBlock,
+                          allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
+                        },
+                      )}
+                    </p>
+                  );
+                }
 
-            const currentParaIdx = paraCounter++;
-            if (isStreaming) {
-              const isActiveStreamTailBlock = idx === lastTextBlockIdx;
-              return (
-                <p
-                  key={`b-${idx}`}
-                  className="bb-decorator-p bb-decorator-p--streaming"
-                  data-para-index={currentParaIdx}
-                >
-                  {renderStreamingInlineContent(
-                    block.content,
-                    `b-${idx}`,
-                    smoothStreaming,
-                    tailDotsEl,
-                    {
-                      allowOpenTail: isActiveStreamTailBlock,
-                      allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
-                    },
-                  )}
-                </p>
-              );
-            }
+                return (
+                  <p
+                    key={`b-${idx}`}
+                    className="bb-decorator-p"
+                    data-para-index={currentParaIdx}
+                    dangerouslySetInnerHTML={{
+                      __html: decorateInlineText(block.content, {
+                        allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
+                      }),
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
 
-            return (
-              <p
-                key={`b-${idx}`}
-                className="bb-decorator-p"
-                data-para-index={currentParaIdx}
-                dangerouslySetInnerHTML={{
-                  __html: decorateInlineText(block.content, {
-                    allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
-                  }),
-                }}
-              />
-            );
-          })}
-        </div>
+          {showLoadingIndicator && (
+            <TypingDots
+              className="bb-decorator-waiting"
+              label={loadingStatusLabel}
+            />
+          )}
+        </div>,
       )}
 
       {!isUser && (recapText || isRecapStreaming) && (
         <MessageRecapBox
+          className="bb-message-decorator__recap"
+          variant={resolvedDisclosureWidth ? disclosureVariant : 'boxed'}
+          disclosureWidth={resolvedDisclosureWidth}
           recapText={recapText}
           isStreaming={isRecapStreaming}
           isCompressed={Boolean(isRecapCompressed)}
@@ -891,13 +919,6 @@ export const MessageDecorator = memo(function MessageDecorator({
           }
           tokenContext={{ charName, userName }}
           onSaveRecap={onSaveRecap}
-        />
-      )}
-
-      {showLoadingIndicator && (
-        <TypingDots
-          className="bb-decorator-waiting"
-          label={loadingStatusLabel}
         />
       )}
     </div>

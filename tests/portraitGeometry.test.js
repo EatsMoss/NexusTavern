@@ -92,8 +92,9 @@ it('uses full circular geometry for persona picker portraits and switch previews
     const block = css.slice(css.indexOf(`${selector} {`)).split('}')[0];
     assert.ok(block.includes('border-radius: var(--md-sys-shape-corner-full);'));
   }
-  assert.match(read('src/ui/organisms/ChatMessageCard/ChatMessageCard.css'),
-    /\.bb-chat-msg-card--user \.bb-chat-msg-card__inline-avatar\s*\{\s*border-radius: var\(--md-sys-shape-corner-full\);/);
+  const chat = read('src/ui/organisms/ChatMessageCard/ChatMessageCard.css');
+  assert.match(chat.slice(chat.indexOf('/* Inline 2:3')), /\.bb-chat-msg-card__inline-avatar\s*\{[^}]*border-radius: var\(--bb-portrait-radius\)/);
+  assert.doesNotMatch(chat, /\.bb-chat-msg-card--user \.bb-chat-msg-card__inline-avatar/);
 });
 
 it('marks persona participants explicitly so mobile avatar stacks preserve character shapes', () => {

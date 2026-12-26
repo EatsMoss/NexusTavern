@@ -43,12 +43,31 @@ it('keeps the message card mounted when swipe continuations change its last-mess
   const slots = viewport.slice(viewport.indexOf('const isBranchAnchor ='), viewport.indexOf('<ScrollIndicator'));
   assert.doesNotMatch(slots, /return isLast \?/);
   assert.equal((slots.match(/\{cardElement\}/g) || []).length, 1);
-  assert.match(viewport, /variant=\{isLast \? 'last-message' : 'message'\}/);
-  assert.match(viewport, /intensity=\{isLast \? shaderIntensity : 0\}/);
-  assert.match(viewport, /renderContentSurface=\{renderMessageContentSurface\}/);
+  assert.match(viewport, /const isLatest = isLast && !chatMetaStats.hasMoreNewer/);
+  assert.match(viewport, /variant=\{isLatest \? 'last-message' : 'message'\}/);
+  assert.match(viewport, /intensity=\{isLatest \? shaderIntensity : 0\}/);
+  assert.match(viewport, /renderMessageSurface=\{renderMessageSurface\}/);
   assert.match(slots, /ref=\{isLast \? undefined : registerSlotNode\}/);
   const shaderStyles = fs.readFileSync(new URL('../src/ui/atoms/PearlescentShader/PearlescentShader.css', import.meta.url), 'utf8');
   assert.match(shaderStyles, /\.bb-pearl-shader--message > \.bb-pearl-shader__content\s*\{\s*display: contents;/);
+});
+
+it('anchors message content rather than a date separator that moves during prepend', () => {
+  const start = viewport.indexOf('function getMessageReadingOffset(');
+  const end = viewport.indexOf('export function ChatViewport(', start);
+  const offset = vm.runInNewContext(`${viewport.slice(start, end)}\ngetMessageReadingOffset;`);
+  const message = { getBoundingClientRect: () => ({ top: 140 }) };
+  const slot = { offsetTop: 50, querySelector: () => message };
+  const track = { getBoundingClientRect: () => ({ top: 50 }) };
+  assert.equal(offset(slot, track), 90, 'The initial day separator sits above the message');
+  message.getBoundingClientRect = () => ({ top: 4200 });
+  assert.equal(offset(slot, track), 4150, 'Removing the leading separator is included in the content delta');
+  assert.equal(offset(null, track), null);
+  assert.equal(offset({ offsetTop: 80, querySelector: () => null }, track), 80);
+  assert.match(viewport, /anchorPrevOffsetTop: getMessageReadingOffset\(firstSlotEl, trackEl\)/);
+  assert.match(viewport, /const anchorNextOffsetTop = getMessageReadingOffset\(anchorSlotEl, trackEl\)/);
+  assert.match(viewport, /swipeReadingAnchorRef.current = \{ index, top: message\?\.getBoundingClientRect\(\).top/);
+  assert.match(viewport, /const delta = message && anchor.top !== undefined \? message.getBoundingClientRect\(\).top - anchor.top/);
 });
 
 it('rerenders memoized user swipe controls when actions lock or unlock', () => {

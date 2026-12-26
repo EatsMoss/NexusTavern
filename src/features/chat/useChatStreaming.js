@@ -43,7 +43,7 @@ function applyOptimisticStreamStart(setMessages, {
           isStreaming: true,
           streamPhase: 'waiting',
           streamStalled: false,
-          time: 'Now',
+          time: new Date().toISOString(),
           tokens: 0,
           text: '',
           reasoning: '',
@@ -304,7 +304,7 @@ function flushStreamFrame({
   setMessages((prev) => {
     const current = mode === 'reply' ? materializeComfyReply(prev, {
       id: tempStreamId, text: displayBody, sender: activeCharacterName || 'Character',
-      isUser: false, isStreaming: true, time: 'Now', swipeId: 0, swipeCount: 1,
+      isUser: false, isStreaming: true, time: new Date().toISOString(), swipeId: 0, swipeCount: 1,
     }) : prev;
     return current.map((m, idx) => {
       if (mode === 'reply') {

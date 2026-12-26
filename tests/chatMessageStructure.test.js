@@ -108,7 +108,8 @@ test('moving preserves React identities including a neighbor outside the loaded 
 
 test('editing replaces header metadata and kebab with shared M3 move buttons', async () => {
   const card = await fs.readFile(new URL('../src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx', import.meta.url), 'utf8');
-  assert.match(card, /isEditing \? \([\s\S]*?icon="arrowUp"[\s\S]*?icon="arrowDown"[\s\S]*?\) : \([\s\S]*?telemetryCollapsed/);
+  assert.match(card, /isEditing \? \([\s\S]*?icon="arrowUp"[\s\S]*?icon="arrowDown"[\s\S]*?\) : \([\s\S]*?Select message/);
+  assert.match(card, /!isEditing && \(\s*<footer/);
   assert.match(card, /prev.onMove === next.onMove/);
   assert.match(card, /prev.canMoveUp === next.canMoveUp/);
   assert.match(card, /movingMessageRef.current \|\| editingDisabled/);

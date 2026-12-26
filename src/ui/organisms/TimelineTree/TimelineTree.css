@@ -481,13 +481,7 @@
 .bb-tl-preview-anchor__slot {
   position: relative;
   width: 100%;
-  border-radius: var(--md-sys-shape-corner-xs, 7px);
-  overflow: hidden;
-  box-shadow: var(--md-sys-elevation-1);
-}
-
-[data-theme='light'] .bb-tl-preview-anchor__slot {
-  box-shadow: var(--md-sys-elevation-1);
+  overflow: visible;
 }
 
 .bb-tl-preview-anchor__scroll {
@@ -577,9 +571,7 @@
 }
 
 .bb-tl-sheet-preview__card {
-  border-radius: var(--md-sys-shape-corner-sm, 11px);
-  overflow: hidden;
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  border: none;
 }
 
 .bb-tl-sheet-preview__empty {

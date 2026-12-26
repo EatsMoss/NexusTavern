@@ -84,10 +84,12 @@ test('animated bottom following runs before paint and respects reader detachment
 
 test('stream footer follows the animated body height instead of the natural text height', async () => {
   const css = await fs.readFile(new URL('../src/ui/organisms/ChatMessageCard/ChatMessageCard.css', import.meta.url), 'utf8');
-  assert.match(css, /\.bb-chat-msg-card__stream-layout\s*\{[^}]*display: flex;[^}]*flex-direction: column;[^}]*gap: 6px;/s);
-  const layout = card.slice(card.indexOf('<div className="bb-chat-msg-card__stream-layout">'), card.indexOf('</footer>'));
+  assert.match(css, /\.bb-chat-msg-card__stream-layout\s*\{[^}]*display: flex;[^}]*flex-direction: column;[^}]*gap: var\(--bb-space-3\);/s);
+  const layout = card.slice(card.indexOf('<div ref={streamLayoutRef} className="bb-chat-msg-card__stream-layout">'), card.indexOf('</footer>'));
   assert.match(layout, /smoothResizeActive && sizerHeight !== null\s*\? \{ height: `\$\{sizerHeight\}px` \}/);
-  assert.match(layout, /<\/div>\s*<\/div>\s*<\/div>\s*<\/div>\s*\{showSwipeBar && \(\s*<footer/);
+  assert.match(layout, /<\/div>\s*<\/div>\s*<\/div>\s*<\/div>\s*<\/div>\s*\)\}\s*\{!isEditing && \(\s*<footer/);
+  assert.doesNotMatch(layout.slice(layout.indexOf('<footer')), /bb-chat-msg-card__metadata|<time\b/);
+  assert.doesNotMatch(card, /useMessageControlsLayout|--bb-msg-controls-lift/);
   assert.match(css, /\.bb-chat-msg-card__stream-sizer\.is-animating\s*\{\s*transition: height 175ms/);
 });
 

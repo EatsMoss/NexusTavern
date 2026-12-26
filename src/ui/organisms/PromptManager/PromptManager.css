@@ -87,10 +87,6 @@
   align-items: center;
   gap: 3px;
   height: 22px;
-  padding: 0 8px 0 6px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  border: 1px solid transparent;
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   color: var(--bb-ink-muted);
   font-family: var(--bb-font-mono);
   font-variant-numeric: tabular-nums;
@@ -100,7 +96,7 @@
   white-space: nowrap;
   cursor: default;
   outline: none;
-  transition: background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+  transition: color 0.14s ease, opacity 0.14s ease;
 }
 
 .bb-pm-cache-chip__icon {
@@ -108,25 +104,10 @@
 }
 
 .bb-pm-cache-chip.is-hit {
-  background: var(--bb-cache-chip-bg);
   color: var(--bb-cache-chip-ink);
 }
 
 .bb-pm-cache-chip.is-write {
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-primary) 22%,
-    transparent
-  );
-  color: var(--md-sys-color-on-primary-container, var(--bb-ink-heading));
-}
-
-[data-theme='light'] .bb-pm-cache-chip.is-write {
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-primary) 16%,
-    transparent
-  );
   color: var(--md-sys-color-primary);
 }
 
@@ -437,8 +418,10 @@
 .bb-pm-badge.is-depth,
 .bb-pm-badge.is-saved {
   opacity: var(--bb-counter-chip-opacity);
-  border-color: transparent;
-  background: var(--bb-cache-chip-bg);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: var(--bb-cache-chip-ink);
 }
 

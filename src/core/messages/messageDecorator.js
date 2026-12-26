@@ -434,6 +434,26 @@ export function tokenizeStreamingInline(
   }));
 }
 
+/** Marks only disclosures at the message edges, including those inside HTML wrappers. */
+export function markMessageDetailsEdges(root) {
+  const findEdgeDetails = (container, fromEnd) => {
+    const nodes = Array.from(container.childNodes || []);
+    if (fromEnd) nodes.reverse();
+    for (const node of nodes) {
+      if (node.nodeType === 3) {
+        if ((node.data || '').trim()) return null;
+        continue;
+      }
+      if (node.nodeType !== 1 || node.tagName === 'STYLE') continue;
+      if (node.tagName === 'DETAILS') return node;
+      return findEdgeDetails(node, fromEnd);
+    }
+    return null;
+  };
+  findEdgeDetails(root, false)?.classList.add('bb-decorator-details--first');
+  findEdgeDetails(root, true)?.classList.add('bb-decorator-details--last');
+}
+
 /**
  * Decorates the TEXT NODES of an arbitrary HTML string, leaving every tag
  * untouched. Walks the DOM so nested card structures survive intact while
@@ -497,6 +517,7 @@ export function decorateTextNodesInHtml(html = '') {
     node.replaceWith(...wrapper.childNodes);
   }
 
+  markMessageDetailsEdges(root);
   return root.innerHTML;
 }
 

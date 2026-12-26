@@ -53,6 +53,39 @@ describe('characterEnterMath — distortion-free FLIP geometry', () => {
     assert.ok(Math.abs(landedVisibleCenterY - (targetRect.top + targetRect.height / 2)) < 0.05);
   });
 
+  test('lands full portraits in circular header avatars without stretching or changing the focal point', () => {
+    for (const sourceRect of [
+      { left: 500, top: 240, width: 132, height: 198 },
+      { left: 140, top: 200, width: 112, height: 168 },
+    ]) {
+      const targetRect = { left: 20, top: 480, width: 36, height: 36 };
+      const flight = computePortraitFlightTransform(sourceRect, targetRect, { targetIsCircular: true });
+      const scale = Math.max(targetRect.width / sourceRect.width, targetRect.height / sourceRect.height);
+      assert.ok(flight.needsAspectCrop);
+      assert.ok(Math.abs(parseFloat(flight.toBorderRadius) * scale - 18) < 0.001);
+      assert.ok(Math.abs((sourceRect.height - flight.insetTop - flight.insetBottom) * scale - 36) < 0.001);
+      assert.match(flight.toClipPath, new RegExp(`round ${parseFloat(flight.toBorderRadius)}px\\)`));
+      const visibleOffsetY = (flight.insetTop - flight.insetBottom) / 2;
+      const landedY = sourceRect.top + sourceRect.height / 2 + flight.dy + visibleOffsetY * scale;
+      assert.ok(Math.abs(landedY - (targetRect.top + 18)) < 0.001);
+      const square = computePortraitFlightTransform(sourceRect, targetRect);
+      assert.ok(Math.abs(parseFloat(square.toBorderRadius) * scale - 5.4) < 0.001);
+      for (const key of ['dx', 'dy', 'scale', 'insetTop', 'insetBottom', 'insetLeft', 'insetRight']) {
+        assert.equal(flight[key], square[key], `Circular corners do not change ${key}`);
+      }
+    }
+  });
+
+  test('explicit landing radii still take precedence over circular defaults', () => {
+    const flight = computePortraitFlightTransform(
+      { left: 0, top: 0, width: 132, height: 198 },
+      { left: 20, top: 480, width: 36, height: 36 },
+      { targetIsCircular: true, targetRadiusPx: 9 },
+    );
+    assert.equal(flight.toBorderRadius, '33px');
+    assert.equal(computePortraitFlightTransform(null, null, { targetIsCircular: true }), null);
+  });
+
   test('keeps pinTop priority notifications anchored above standard notifications without overlapping', async () => {
     const { orderAndTrimToasts, enqueueToastItem } = await import(
       '../src/ui/molecules/Toast/toastUtils.js'

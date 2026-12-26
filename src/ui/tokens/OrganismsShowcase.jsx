@@ -16,7 +16,9 @@ import {
   RemoteAccessModal,
   TopBar,
   ChatMessageCard,
+  PearlescentShader,
   ConsoleToggleButton,
+  Slider,
 } from '@ui/index.js';
 import { WelcomeModal } from '../organisms/WelcomeModal/WelcomeModal.jsx';
 import { PromptEditorSheet } from '../organisms/PromptManager/PromptEditorSheet.jsx';
@@ -30,6 +32,7 @@ import { MessageTimelineShowcase } from './MessageTimelineShowcase.jsx';
 import { DEFAULT_BANNED_PHRASES } from '@core/refusal/refusalEngine.js';
 import { normalizeRecapConfig } from '@core/recap/recapEngine.js';
 import { buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
+import { CHAT_PORTRAIT_SCALE } from '@core/chats/chatPortraitPresentation.js';
 
 const MODEL_OPTIONS = [
   { value: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Extended Thinking)', meta: '200k' },
@@ -87,6 +90,10 @@ const INITIAL_CARDS = [
   { id: 'c8', name: 'Cassian', initials: 'CS', pinned: false, folderId: null, badge: 'v2', tags: ['modern'] },
 ];
 
+const demoMessageDate = new Date();
+demoMessageDate.setHours(21, 42, 0, 0);
+const DEMO_MESSAGE_TIMESTAMP = demoMessageDate.toISOString();
+
 async function loadDemoDirectory(targetPath = '') {
   const currentPath = targetPath.startsWith('/home') ? targetPath : '/home';
   return {
@@ -96,6 +103,14 @@ async function loadDemoDirectory(targetPath = '') {
       ? [{ name: 'SillyTavern', path: '/home/SillyTavern' }]
       : [],
   };
+}
+
+function renderDemoMessageSurface(content, { isLast }) {
+  return (
+    <PearlescentShader variant={isLast ? 'last-message' : 'message'} intensity={isLast ? 0.34 : 0} speed={0.28}>
+      {content}
+    </PearlescentShader>
+  );
 }
 
 export function OrganismsShowcase() {
@@ -118,6 +133,10 @@ export function OrganismsShowcase() {
   const [qrDemoOpen, setQrDemoOpen] = useState(false);
   const [demoSwipeId, setDemoSwipeId] = useState(1);
   const [demoSwipeCount, setDemoSwipeCount] = useState(3);
+  const [demoPortraitScale, setDemoPortraitScale] = useState(CHAT_PORTRAIT_SCALE.defaultValue);
+  const [demoReasoning, setDemoReasoning] = useState(
+    'Analyzing {{user}}\'s question about the Astral Seal. Elowen should remain guarded while hinting at the cipher inside the archive.',
+  );
   const [userSwipeDemo, setUserSwipeDemo] = useState({
     texts: ['I open the archive door.', 'I wait outside the archive.'],
     active: 0,
@@ -356,19 +375,30 @@ export function OrganismsShowcase() {
 
           <FolderCard
             title="ChatMessageCard & MessageDecorator"
-            subtitle="Chat Layout in Settings selects Classic or Overlapping Portraits; both share the same message controls"
+            subtitle="Classic cards with 2:3 portraits, full-width Think and recap, and always-visible inline controls"
             icon="sparkles"
           >
+            <Slider variant="flat" label="Message portrait scale" unit="%" {...CHAT_PORTRAIT_SCALE}
+              value={demoPortraitScale} onChange={setDemoPortraitScale} />
+            <ChatMessageCard
+              charName="Elowen Vane" charInitials="EV" dimmed
+              portraitScale={demoPortraitScale}
+              message={{ index: 10, sender: 'Elowen Vane', isUser: false, reasoning: 'Consider the quiet archive.', text: 'The archive doors open onto a quiet reading room.<recap>The archive opened.</recap>' }}
+              onSaveEdit={() => true}
+              onManageCheckpoint={() => {}}
+            />
             <ChatMessageCard
               userName="Alden"
               charName="Elowen Vane"
               charInitials="EV"
+              portraitScale={demoPortraitScale}
+              renderMessageSurface={renderDemoMessageSurface}
               isLast
               message={{
                 index: 11,
                 sender: 'Elowen Vane',
                 isUser: false,
-                time: '21:42',
+                time: DEMO_MESSAGE_TIMESTAMP,
                 tokens: 184,
                 durationMs: 3800,
                 reasoningDurationMs: 2100,
@@ -385,8 +415,7 @@ export function OrganismsShowcase() {
                 },
                 swipeId: demoSwipeId,
                 swipeCount: demoSwipeCount,
-                reasoning:
-                  'Analyzing {{user}}\'s question about the Astral Seal. Elowen should remain guarded while hinting at the cipher inside the archive.',
+                reasoning: demoReasoning,
                 text: mdText,
               }}
               onSwipe={(_, nextIdx) => setDemoSwipeId(nextIdx)}
@@ -407,13 +436,18 @@ export function OrganismsShowcase() {
               onManageCheckpoint={() => {}}
               onReturnToParentChat={() => {}}
               parentChatLabel="Root Chat"
-              onSaveEdit={(_, nextText) => setMdText(nextText)}
+              onSaveEdit={(_, nextText, __, nextReasoning) => {
+                setMdText(nextText);
+                if (nextReasoning !== undefined) setDemoReasoning(nextReasoning);
+                return true;
+              }}
             />
           </FolderCard>
 
           <FolderCard title="User Message Swipes" subtitle="Existing variants, empty new-swipe editor and Save Swipe / Save Delta" icon="comments">
             <ChatMessageCard
               userName="Alden"
+              portraitScale={demoPortraitScale}
               message={{
                 id: 'user-swipe-demo', index: 10, sender: 'Alden', isUser: true,
                 text: userSwipeDemo.texts[userSwipeDemo.active],

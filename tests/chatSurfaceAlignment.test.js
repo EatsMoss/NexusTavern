@@ -23,26 +23,42 @@ describe('centered chat surface alignment', () => {
     assert.match(rule(narrow, '.bb-topbar__center'), /margin: 0 auto/);
   });
 
-  it('extends only the portrait side beyond the centered slot', () => {
-    const card = rule(read('ui/organisms/ChatMessageCard/ChatMessageCard.css'), '.bb-chat-msg-card');
-    assert.match(card, /width: calc\(100% \+ var\(--bb-msg-portrait-exposed-width, 60px\)\)/);
-    assert.match(card, /margin-inline-start: calc\(-1 \* var\(--bb-msg-portrait-exposed-width, 60px\)\)/);
-    // The full row starts one exposed portrait width left of the slot. The
-    // surface starts after that exposed width, so its edges equal the slot's.
-    for (const slotWidth of [220, 360, 690, 1220]) {
-      const exposed = 60;
-      const rowLeft = -exposed;
-      const rowWidth = slotWidth + exposed;
-      assert.equal(rowLeft + exposed, 0);
-      assert.equal(rowLeft + rowWidth, slotWidth);
-    }
+  it('increases only the composer corner radius by four pixels at every viewport', () => {
+    const viewport = read('features/chat/ChatViewport.css');
+    assert.match(rule(viewport, '.bb-chat-viewport__composer'), /border-radius: calc\(var\(--md-sys-shape-corner-sm, 11px\) \+ 4px\);/);
+    assert.equal((viewport.match(/border-radius: calc\(var\(--md-sys-shape-corner-sm, 11px\) \+ 4px\);/g) || []).length, 1);
+    const mobile = viewport.slice(viewport.lastIndexOf('@media (max-width: 767px)'));
+    assert.doesNotMatch(rule(mobile, '.bb-chat-viewport__composer'), /border-radius:/);
   });
 
-  it('reserves portrait clearance in narrow layouts and releases it on mobile or when hidden', () => {
+  it('keeps the entire Classic card inside the centered slot', () => {
+    const card = rule(read('ui/organisms/ChatMessageCard/ChatMessageCard.css'), '.bb-chat-msg-card');
+    assert.match(card, /width: 100%/);
+    assert.doesNotMatch(card, /portrait-exposed-width|margin-inline-start:/);
+    const classic = read('ui/organisms/ChatMessageCard/ChatMessageCardClassic.css');
+    assert.match(rule(classic, '.bb-chat-msg-card--classic .bb-chat-msg-card__surface'), /margin-inline-start: 0/);
+  });
+
+  it('uses compact gaps consistently for all message slots and day separators', () => {
+    const viewport = read('features/chat/ChatViewport.css');
+    const stream = rule(viewport, '.bb-chat-viewport__stream');
+    assert.match(stream, /--bb-chat-feed-gap: var\(--bb-space-3\)/);
+    assert.match(stream, /gap: var\(--bb-chat-feed-gap\)/);
+    assert.match(rule(viewport, '.bb-chat-viewport__track'), /gap: var\(--bb-chat-feed-gap\)/);
+    const mobile = viewport.slice(viewport.indexOf('@media (max-width: 767px)'));
+    assert.match(rule(mobile, '.bb-chat-viewport__stream'), /--bb-chat-feed-gap: var\(--bb-space-2\)/);
+    assert.match(rule(viewport, '.bb-chat-viewport__day-separator'), /margin-block-end: var\(--bb-chat-feed-gap/);
+    for (const selector of ['.bb-chat-viewport__slot', '.bb-chat-viewport__slot--last']) {
+      assert.doesNotMatch(rule(viewport, selector), /\b(?:margin|padding|gap)(?:-[\w-]+)?:/);
+    }
     const tokens = read('styles/tokens.css');
-    assert.match(tokens, /--bb-chat-surface-width: min\([\s\S]*?var\(--bb-msg-portrait-exposed-width\) \* 2/);
-    assert.match(tokens, /calc\(var\(--bb-chat-column-max\) - var\(--bb-msg-portrait-exposed-width\)\)/);
-    assert.match(tokens.slice(tokens.indexOf('@media (max-width: 767px)')), /--bb-msg-portrait-exposed-width: 0px/);
-    assert.match(tokens, /\[data-hide-chat-avatars='true'\]\s*\{\s*--bb-msg-portrait-exposed-width: 0px/);
+    assert.match(tokens, /--bb-space-3: 12px/);
+    assert.match(tokens, /--bb-space-2: 8px/);
+  });
+
+  it('uses the same centered width at every viewport without an exposed portrait gutter', () => {
+    const tokens = read('styles/tokens.css');
+    assert.match(tokens, /--bb-chat-surface-width: min\(var\(--bb-chat-column-width\), var\(--bb-chat-column-max\)\)/);
+    assert.doesNotMatch(tokens, /--bb-msg-portrait-exposed-width|data-chat-layout/);
   });
 });

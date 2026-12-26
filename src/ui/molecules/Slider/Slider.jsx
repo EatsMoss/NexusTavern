@@ -242,6 +242,7 @@ export function Slider({
           value={sliderClampedVal}
           disabled={disabled}
           aria-label={ariaLabel || label || 'Slider value'}
+          aria-valuetext={unit ? `${formatSliderNumber(sliderClampedVal, precision)}${unit}` : undefined}
           onChange={(e) => clampSliderAndEmit(e.target.value)}
           onWheel={(e) => {
             if (typeof document !== 'undefined' && document.activeElement === e.currentTarget) {
@@ -336,6 +337,8 @@ export function Slider({
           step={step}
           value={sliderClampedVal}
           disabled={disabled}
+          aria-label={ariaLabel || label || 'Slider value'}
+          aria-valuetext={unit ? `${formatSliderNumber(sliderClampedVal, precision)}${unit}` : undefined}
           onChange={(e) => clampSliderAndEmit(e.target.value)}
           onWheel={(e) => {
             if (typeof document !== 'undefined' && document.activeElement === e.currentTarget) {

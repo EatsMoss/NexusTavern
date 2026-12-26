@@ -220,6 +220,7 @@
 
 /* Content-sized secondary navigation leaves room for adjacent library actions. */
 .bb-m3-tabs.bb-m3-tabs--compact {
+  gap: var(--bb-space-1);
   background: transparent;
   border: none;
   border-radius: 0;
@@ -263,9 +264,8 @@
   color: inherit;
 }
 
-/* Keep labels and counters measurable so widening restores them without oscillation. */
-.bb-m3-tabs--compact.bb-m3-tabs--icon-only .bb-m3-tab--with-icon .bb-m3-tab__title,
-.bb-m3-tabs--compact.bb-m3-tabs--icon-only .bb-m3-tab--with-icon .bb-m3-tab__count {
+/* Keep labels measurable so widening restores them; counters remain in the flex row. */
+.bb-m3-tabs--compact.bb-m3-tabs--icon-only .bb-m3-tab--with-icon .bb-m3-tab__title {
   position: absolute;
   visibility: hidden;
   pointer-events: none;

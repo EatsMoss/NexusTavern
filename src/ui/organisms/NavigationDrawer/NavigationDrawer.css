@@ -505,10 +505,6 @@
   flex-shrink: 0;
 }
 
-.bb-nav-drawer__badge[data-counter] {
-  opacity: var(--bb-counter-chip-opacity);
-}
-
 .bb-nav-drawer__item.is-active .bb-nav-drawer__badge,
 .bb-nav-drawer__badge--primary {
   background: var(--md-sys-color-primary);
@@ -519,6 +515,14 @@
 .bb-nav-drawer__badge--saved {
   background: var(--md-sys-color-success-container, #1f502d);
   color: var(--md-sys-color-on-success-container, #abeeb9);
+}
+
+.bb-nav-drawer__item .bb-nav-drawer__badge[data-counter] {
+  opacity: var(--bb-counter-chip-opacity);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
 }
 
 .bb-nav-drawer__dot {

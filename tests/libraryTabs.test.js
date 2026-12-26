@@ -32,7 +32,7 @@ describe('library secondary tabs', () => {
   it('supports optional counts and drop highlighting without altering plain secondary tabs', () => {
     const component = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx', import.meta.url), 'utf8');
     const css = readFileSync(new URL('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.css', import.meta.url), 'utf8');
-    assert.match(component, /typeof tab.count === 'number' && tab.count > 0/);
+    assert.match(component, /Number\.isFinite\(tab.count\) && \(compact \? tab.count >= 0 : tab.count > 0\)/);
     assert.match(component, /\{showCount &&/);
     assert.match(component, /tab\.dataAttrs/);
     assert.match(component, /tab\.highlighted/);

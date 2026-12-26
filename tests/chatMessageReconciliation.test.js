@@ -64,6 +64,9 @@ it('retains memo invalidation for depth, editor shortcuts, controls and streamin
   const props = { message: { id: 'msg-1', index: 1, text: 'Hi' }, depth: 1, actionsDisabled: false };
   assert.equal(equal(props, { ...props }), true);
   for (const changed of [{ depth: 2 }, { actionsDisabled: true }, { submitShortcutMode: 'ctrl-enter' },
+    { isLast: true }, { renderMessageSurface: (content) => content },
+    { portraitScale: 50 }, { portraitScale: 85 },
+    { renderContentSurface: (content) => content }, { charAvatarUrl: '/updated.png' },
     { message: { ...props.message, isStreaming: true } }, { onSaveEdit: () => {} }]) {
     assert.equal(equal(props, { ...props, ...changed }), false);
   }

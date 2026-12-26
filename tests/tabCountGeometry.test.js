@@ -26,7 +26,8 @@ describe('library tab counter visibility', () => {
     const sandbox = readFileSync(new URL('../src/ui/tokens/AtomsMoleculesShowcase.jsx', import.meta.url), 'utf8');
     assert.match(tabs, /hideOverflowCounts = false/);
     assert.match(tabs, /hideOverflowCounts && variant === 'secondary'/);
-    assert.match(tabs, /aria-hidden=\{countHidden \|\| labelsHidden \|\| undefined\}/);
+    assert.match(tabs, /hideOverflowCounts && variant === 'secondary' && !compact/);
+    assert.match(tabs, /aria-hidden=\{countHidden \|\| undefined\}/);
     assert.match(css, /\.bb-m3-tab__count--hidden\s*\{\s*visibility: hidden;/);
     assert.match(library, /ariaLabel="Library view"\s+hideOverflowCounts/);
     assert.match(sandbox, /ariaLabel="Library tabs demo"\s+hideOverflowCounts/);

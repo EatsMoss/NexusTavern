@@ -17,9 +17,9 @@ import './BookmarkRibbons.css';
  * Tabs may carry `disabled` and `disabledReason`; a disabled tab stays visible
  * but cannot be activated, and `title` explains why it is unavailable.
  * Optional counts, highlight state and data attributes support library tabs and drop targets.
- * `hideOverflowCounts` hides each secondary-tab counter when it cannot fit completely.
+ * `hideOverflowCounts` hides non-compact secondary-tab counters when they cannot fit completely.
  * `compact` fits secondary tabs to their content for an inline library toolbar.
- * Compact tabs collapse to icons when the complete labelled row cannot fit.
+ * Compact tabs collapse labels when the complete row cannot fit, retaining counters.
  */
 export function BookmarkRibbons({
   tabs = [],
@@ -49,16 +49,17 @@ export function BookmarkRibbons({
           activeId={activeId}
           onChange={onChange}
           variant={variant}
+          compact={compact && variant === 'secondary'}
           labelsHidden={labelsHidden && Boolean(tab.icon)}
-          hideOverflowCounts={hideOverflowCounts && variant === 'secondary'}
+          hideOverflowCounts={hideOverflowCounts && variant === 'secondary' && !compact}
         />
       ))}
     </Container>
   );
 }
 
-function BookmarkRibbonTab({ tab, activeId, onChange, variant, hideOverflowCounts, labelsHidden }) {
-  const showCount = typeof tab.count === 'number' && tab.count > 0;
+function BookmarkRibbonTab({ tab, activeId, onChange, variant, compact, hideOverflowCounts, labelsHidden }) {
+  const showCount = Number.isFinite(tab.count) && (compact ? tab.count >= 0 : tab.count > 0);
   const { tabRef, countRef, countHidden } = useTabCountVisibility(hideOverflowCounts, showCount);
   const isActive = tab.id === activeId;
   const isDisabled = Boolean(tab.disabled);
@@ -94,7 +95,7 @@ function BookmarkRibbonTab({ tab, activeId, onChange, variant, hideOverflowCount
               variant="neutral"
               size="sm"
               mono
-              aria-hidden={countHidden || labelsHidden || undefined}
+              aria-hidden={countHidden || undefined}
               className={`bb-m3-tab__count${countHidden ? ' bb-m3-tab__count--hidden' : ''}`}
             >
               {tab.count}

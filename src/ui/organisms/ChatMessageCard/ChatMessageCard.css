@@ -21,97 +21,78 @@
   border-radius: 0;
 }
 /* ==========================================================================
-   NEXUSTAVERN UI-KIT — CHAT MESSAGE CARD ORGANISM (M3 SURFACE CONTAINER)
+   NEXUSTAVERN UI-KIT — CHAT MESSAGE ORGANISM
    ========================================================================== */
 
 .bb-chat-msg-card {
   --bb-msg-avatar-height: 120px;
+  --bb-msg-block-gap: var(--bb-space-4);
+  --bb-msg-paragraph-gap: 0.8em;
+  --bb-msg-line-height: 1.65;
+  --bb-msg-body-size: calc(var(--bb-body-size, 14px) * 1.07);
   position: relative;
   box-sizing: border-box;
-  width: calc(100% + var(--bb-msg-portrait-exposed-width, 60px));
-  margin-inline-start: calc(-1 * var(--bb-msg-portrait-exposed-width, 60px));
-  min-height: calc(var(--bb-msg-avatar-height, 120px) + 26px);
+  width: 100%;
+  min-height: calc(var(--bb-msg-avatar-height, 120px) + 16px);
   display: flex;
   flex-direction: row;
   align-items: flex-start;
   gap: var(--bb-msg-portrait-gap, 12px);
 }
 
-/* Reserve the overlapping portrait's width before all message content. */
+/* The portrait stays in normal flow beside the message content. */
 .bb-chat-msg-card__content {
   box-sizing: border-box;
-  min-height: calc(var(--bb-msg-avatar-height, 120px) + 26px);
-  padding: 13px 24px;
-  padding-inline-start: calc(24px + var(--bb-msg-portrait-overlap, 20px));
-  border-radius: var(--md-sys-shape-corner-xs, 7px);
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
-  background: var(--bb-mes-card-bg, var(--bb-page-card-bg, var(--md-sys-color-surface-container)));
-  backdrop-filter: var(--bb-mes-backdrop-filter, none);
-  -webkit-backdrop-filter: var(--bb-mes-backdrop-filter, none);
-  box-shadow: var(--md-sys-elevation-1);
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-
-.bb-chat-msg-card--last .bb-chat-msg-card__content {
-  border-color: transparent;
+  min-height: calc(var(--bb-msg-avatar-height, 120px) + 16px);
+  padding: 8px 24px;
+  position: relative;
+  border: none;
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
 }
 
 .bb-chat-msg-card--selectable {
   cursor: pointer;
 }
 
-.bb-chat-msg-card--selectable:hover .bb-chat-msg-card__content {
-  border-color: var(--bb-page-border-strong, var(--md-sys-color-outline));
+.bb-chat-msg-card--selectable .bb-chat-msg-card__content::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--bb-space-3);
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  pointer-events: none;
+  transition: background-color var(--md-sys-motion-duration-short, 150ms);
 }
 
-.bb-chat-msg-card--selected .bb-chat-msg-card__content,
-.bb-chat-msg-card--selected:hover .bb-chat-msg-card__content {
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
-  background: color-mix(
-    in srgb,
-    var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 28%,
-    var(--bb-page-card-bg, var(--md-sys-color-surface-container))
-  );
-  box-shadow:
-    0 0 0 1px var(--bb-accent-border, var(--md-sys-color-primary)),
-    var(--md-sys-elevation-2);
+.bb-chat-msg-card--selectable:hover .bb-chat-msg-card__content::before {
+  background: var(--bb-page-border-strong, var(--md-sys-color-outline));
 }
 
-.bb-chat-msg-card--last.bb-chat-msg-card--selected .bb-chat-msg-card__content,
-.bb-chat-msg-card--last.bb-chat-msg-card--selected:hover .bb-chat-msg-card__content {
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
-  background: color-mix(
-    in srgb,
-    var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 18%,
-    transparent
-  );
+.bb-chat-msg-card--selected .bb-chat-msg-card__content::before,
+.bb-chat-msg-card--selected:hover .bb-chat-msg-card__content::before {
+  background: var(--bb-accent-border, var(--md-sys-color-primary));
 }
 
-/* --- Overlapping Sticky Avatar Rail & Portrait (2:3 format) --- */
+/* --- Sticky Avatar Rail & Portrait (2:3 format) --- */
 .bb-chat-msg-card__avatar-rail {
   position: sticky;
   top: var(--bb-msg-avatar-sticky-top, 24px);
   align-self: flex-start;
-  width: 80px;
+  width: var(--bb-msg-portrait-width, 80px);
   height: var(--bb-msg-avatar-height, 120px);
-  margin-block: 13px;
+  margin-block: 8px;
   flex-shrink: 0;
   z-index: 2;
 }
 
-/* Match the 75% scaled visual height (+2px top shift) so dimmed portraits glide
-   all the way down to the card's bottom padding instead of stopping 28px early */
-.bb-chat-msg-card--dimmed .bb-chat-msg-card__avatar-rail {
-  height: calc(var(--bb-msg-avatar-height, 120px) * 0.75 + 2px);
-}
-
 .bb-chat-msg-card__avatar {
   position: relative;
-  width: 80px;
+  width: var(--bb-msg-portrait-width, 80px);
   height: var(--bb-msg-avatar-height, 120px);
   border-radius: var(--bb-portrait-radius);
   border: none;
@@ -188,19 +169,9 @@
   pointer-events: none;
 }
 
-/*
- * Previous portraits stay opaque at reduced brightness and 75% scale, so the
- * card never shows through the overlap. The flow footprint (80x120) is unchanged.
- *
- * `transform-origin: top right` keeps the scaled-down box anchored by its right
- * edge, preserving the overlap while the shrunken avatar stays aligned instead of
- * sinking towards the middle of its original 120px slot. The extra 2px matches
- * the half-leading of the sender line inside the 28px header.
- */
+/* History dimming never changes portrait size or its sticky footprint. */
 .bb-chat-msg-card--dimmed .bb-chat-msg-card__avatar {
   filter: brightness(var(--bb-msg-portrait-dim-brightness, 0.5));
-  transform-origin: top right;
-  transform: translateY(2px) scale(0.75);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -226,7 +197,6 @@
 .bb-chat-msg-card__surface {
   flex: 1 1 auto;
   min-width: 0;
-  margin-inline-start: calc(-1 * (var(--bb-msg-portrait-gap, 12px) + var(--bb-msg-portrait-overlap, 20px)));
 }
 
 .bb-chat-msg-card__content {
@@ -234,29 +204,32 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--bb-msg-block-gap);
 }
 
-/* --- Header (Sender + Telemetry Pills + Action Toolbar) --- */
+/* --- Quiet author line; metadata and actions remain independently interactive. --- */
 .bb-chat-msg-card__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  height: var(--bb-control-height-sm);
+  flex-wrap: wrap;
+  gap: var(--bb-space-1) var(--bb-space-2);
   min-height: var(--bb-control-height-sm);
-  max-height: var(--bb-control-height-sm);
 }
 
 .bb-chat-msg-card__sender-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--bb-space-1) var(--bb-space-2);
   min-width: 0;
+  max-width: 100%;
 }
 
 .bb-chat-msg-card__checkpoint-badge {
   max-width: 180px;
+  min-width: 0;
   flex-shrink: 1;
 }
 
@@ -281,10 +254,13 @@
 }
 
 .bb-chat-msg-card__sender {
-  font-family: var(--bb-font-heading);
-  font-size: var(--bb-headline-size, 20px);
-  font-weight: 700;
-  line-height: 1.2;
+  font-family: var(--bb-font-body);
+  font-size: var(--bb-body-size);
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
   white-space: nowrap;
   overflow: hidden;
@@ -296,6 +272,13 @@
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
+}
+
+.bb-chat-msg-card__metadata-model {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bb-space-1);
+  min-width: 0;
 }
 
 .bb-chat-msg-card__model-badge {
@@ -350,10 +333,7 @@
   align-items: center;
   gap: 3px;
   height: 20px;
-  padding: 0 6px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
   color: var(--bb-cache-chip-ink, var(--md-sys-color-on-primary-container));
-  background: var(--bb-cache-chip-bg, color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent));
   font-family: var(--bb-font-mono);
   font-size: calc(10.5px * var(--bb-font-scale, 1));
   font-weight: 700;
@@ -361,24 +341,12 @@
   opacity: calc(0.92 * var(--bb-counter-chip-opacity));
   cursor: default;
   outline: none;
-  transition: opacity 130ms ease, background-color 130ms ease;
+  transition: opacity 130ms ease;
 }
 
 .bb-chat-msg-card__lore-badge:hover,
 .bb-chat-msg-card__lore-badge:focus-visible {
   opacity: var(--bb-counter-chip-opacity);
-  background: color-mix(
-    in srgb,
-    var(--bb-cache-chip-ink, var(--md-sys-color-primary)) 24%,
-    transparent
-  );
-}
-
-.bb-chat-msg-card__role-pill.bb-m3-badge {
-  height: 18px;
-  padding: 0 6px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
 }
 
 .bb-chat-msg-card__header-right {
@@ -386,10 +354,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  height: var(--bb-control-height-sm);
+  flex-wrap: wrap;
   min-height: var(--bb-control-height-sm);
-  max-height: var(--bb-control-height-sm);
-  gap: 6px;
+  max-width: 100%;
+  margin-inline-start: auto;
+  gap: var(--bb-space-1);
   flex-shrink: 0;
 }
 
@@ -397,10 +366,11 @@
   appearance: none;
   display: inline-flex;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 0;
-  height: 24px;
-  padding: 0 7px;
+  flex-wrap: wrap;
+  gap: var(--bb-space-1) 0;
+  min-height: var(--bb-space-6);
+  max-width: 100%;
+  padding: 0;
   margin: 0;
   border: none;
   border-radius: var(--md-sys-shape-corner-full, 9999px);
@@ -421,54 +391,6 @@
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }
 
-.bb-chat-msg-card__telemetry:hover .bb-chat-msg-card__pill--timer,
-.bb-chat-msg-card__telemetry:focus-visible .bb-chat-msg-card__pill--timer {
-  color: var(--bb-accent-bright, var(--md-sys-color-tertiary));
-}
-
-.bb-chat-msg-card__telemetry-dot-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  margin: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 130ms ease;
-}
-
-.bb-chat-msg-card__telemetry-dot-btn:hover,
-.bb-chat-msg-card__telemetry-dot-btn:focus-visible {
-  background: color-mix(in srgb, var(--bb-ink-main, var(--md-sys-color-on-surface)) 8%, transparent);
-}
-
-.bb-chat-msg-card__telemetry-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: color-mix(
-    in srgb,
-    var(--bb-ink-muted, var(--md-sys-color-on-surface-muted)) 48%,
-    var(--bb-page-input-bg, transparent)
-  );
-  border: 1.5px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
-  box-sizing: border-box;
-  transition: transform 130ms ease, background-color 130ms ease, border-color 130ms ease;
-}
-
-.bb-chat-msg-card__telemetry-dot-btn:hover .bb-chat-msg-card__telemetry-dot,
-.bb-chat-msg-card__telemetry-dot-btn:focus-visible .bb-chat-msg-card__telemetry-dot {
-  transform: scale(1.16);
-  background: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-  border-color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-}
-
 .bb-chat-msg-card__pill {
   display: inline-flex;
   align-items: center;
@@ -483,28 +405,6 @@
   transition: color 130ms ease;
 }
 
-/* Automatic subtle dot separator only between visible telemetry items */
-.bb-chat-msg-card__pill + .bb-chat-msg-card__pill::before {
-  content: '·';
-  margin: 0 5px;
-  opacity: 0.45;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-}
-
-[data-hide-msg-timestamps='true'] .bb-chat-msg-card__pill--time + .bb-chat-msg-card__pill--tokens::before,
-[data-hide-msg-timestamps='true'][data-hide-msg-tokens='true'] .bb-chat-msg-card__pill--tokens + .bb-chat-msg-card__pill--timer::before {
-  display: none;
-}
-
-.bb-chat-msg-card__pill--timer {
-  opacity: var(--bb-counter-chip-opacity);
-  color: var(--md-sys-color-tertiary, var(--bb-ink-accent));
-}
-
-.bb-chat-msg-card__pill--tokens {
-  opacity: var(--bb-counter-chip-opacity);
-}
-
 .bb-chat-msg-card__actions {
   display: inline-flex;
   align-items: center;
@@ -512,11 +412,11 @@
   gap: 2px;
 }
 
-/* --- Smooth Streaming Card Growth Sizer --- */
+/* --- Smooth Streaming Answer Growth Sizer --- */
 .bb-chat-msg-card__stream-layout {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--bb-space-3);
   width: 100%;
   min-width: 0;
 }
@@ -538,7 +438,7 @@
 .bb-chat-msg-card__stream-inner {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--bb-msg-block-gap);
   width: 100%;
   min-width: 0;
 }
@@ -658,30 +558,57 @@
   }
 }
 
-/* --- Footer: Lazy Swipes & Message Controls --- */
+/* Always-visible controls stay in the card, outside the animated swipe pane. */
 .bb-chat-msg-card__footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   width: 100%;
-  margin-top: 4px;
-  padding-top: 4px;
+  min-width: 0;
+  margin-top: calc(var(--bb-space-2) - var(--bb-msg-block-gap));
+  pointer-events: none;
+  padding-top: 0;
   border-top: none;
+}
+
+.bb-chat-msg-card__footer:empty {
+  display: none;
+}
+
+.bb-chat-msg-card__metadata {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bb-chat-msg-card__metadata .bb-chat-msg-card__telemetry {
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: start;
 }
 
 .bb-chat-msg-card__swipes {
   display: inline-flex;
+  pointer-events: auto;
   align-items: center;
   justify-content: flex-end;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
   min-width: 0;
+  max-width: 100%;
 }
 
 .bb-chat-msg-card__swipes-left,
 .bb-chat-msg-card__swipes-right {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 4px;
   min-width: 0;
 }
@@ -974,9 +901,7 @@
 }
 
 /* --- Zero-rerender Message Card Visibility Flags (Settings -> Chat & AI) --- */
-[data-hide-msg-timer='true'] .bb-chat-msg-card__pill--timer,
-[data-hide-msg-timestamps='true'] .bb-chat-msg-card__pill--time,
-[data-hide-msg-tokens='true'] .bb-chat-msg-card__pill--tokens,
+[data-hide-msg-timestamps='true'] .bb-chat-msg-card__telemetry,
 [data-hide-model-icons='true'] .bb-chat-msg-card__model-badge,
 [data-hide-msg-ids='true'] .bb-chat-msg-card__avatar-num,
 [data-hide-chat-avatars='true'] .bb-chat-msg-card__avatar-rail,
@@ -998,12 +923,12 @@
   padding-inline-start: 24px;
 }
 
-/* Inline Rounded-Square Header Portrait (Persona-style 1:1 framing, hidden on wide desktop) */
+/* Inline 2:3 header portrait, hidden on wide desktop. */
 .bb-chat-msg-card__inline-avatar {
   display: none;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--bb-avatar-radius);
+  width: var(--bb-msg-inline-portrait-width, 36px);
+  height: calc(var(--bb-msg-inline-portrait-width, 36px) * 1.5);
+  border-radius: var(--bb-portrait-radius);
   border: none;
   background: var(--bb-page-panel-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
@@ -1024,26 +949,21 @@
   object-position: center 20%;
 }
 
-.bb-chat-msg-card--user .bb-chat-msg-card__inline-avatar {
-  border-radius: var(--md-sys-shape-corner-full);
-}
-
 /* ==========================================================================
-   STEP A4 — COMPACT SMARTPHONE MESSAGE CARD REFLOW (100% Reading Width)
-   Moves portrait into header as a Persona-framed rounded square (`36x36px`,
-   `object-position: center 20%`), trims horizontal padding (+55% reading line
-   width), condenses telemetry tap-chip, and enlarges footer touch targets (`40px`).
+   SMARTPHONE MESSAGE CARDS
+   Moves the 2:3 portrait into the header and preserves standard touch targets.
    ========================================================================== */
 @media (max-width: 767px) {
   .bb-chat-msg-card {
     --bb-msg-avatar-height: 96px;
+    --bb-msg-block-gap: var(--bb-space-3);
     min-height: 0;
     gap: 8px;
   }
 
   .bb-chat-msg-card__content {
     min-height: 0;
-    padding: 11px 13px;
+    padding: 8px 0;
   }
 
   .bb-chat-msg-card__surface {
@@ -1051,7 +971,7 @@
   }
 
   [data-hide-chat-avatars='true'] .bb-chat-msg-card__content {
-    padding-inline-start: 13px;
+    padding-inline-start: 0;
   }
 
   .bb-chat-msg-card__avatar-rail,
@@ -1068,53 +988,33 @@
   }
 
   .bb-chat-msg-card__header {
-    height: auto;
     min-height: 36px;
-    max-height: none;
-    gap: 6px;
   }
 
   .bb-chat-msg-card__sender-wrap {
-    gap: 8px;
-    flex: 1 1 auto;
+    gap: var(--bb-space-2);
   }
 
   .bb-chat-msg-card__sender {
-    font-size: calc(16px * var(--bb-font-scale, 1));
+    font-size: var(--bb-body-size);
   }
 
-  /* Keep header telemetry ultra-compact (`tok · t/s`); full `#ID + timestamp + model`
-     lives inside the message `⋮` BottomSheet subtitle */
+  /* Time follows the author and counter on mobile as well as desktop. */
   .bb-chat-msg-card__pill--time {
-    display: none;
-  }
-
-  .bb-chat-msg-card__pill--time + .bb-chat-msg-card__pill--tokens::before {
-    display: none;
+    display: inline-flex;
   }
 
   .bb-chat-msg-card__actions {
     height: 34px;
   }
 
-  /* Thumb-friendly M3 swipe stepper & balanced 3-zone mobile utility controls */
+  /* Wrap control groups without shrinking hit targets. */
   .bb-chat-msg-card__footer {
-    padding-top: 6px;
-    margin-top: 4px;
+    padding-top: 0;
   }
 
   .bb-chat-msg-card__swipes {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 6px;
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .bb-chat-msg-card__swipes.no-stepper {
-    display: flex;
-    justify-content: space-between;
+    gap: 4px;
   }
 
   .bb-chat-msg-card__swipes-left,
@@ -1123,26 +1023,11 @@
     gap: 2px;
   }
 
-  .bb-chat-msg-card__swipes-left:empty,
-  .bb-chat-msg-card__swipes-right:empty {
-    display: inline-flex;
-  }
-
-  .bb-chat-msg-card__swipes-left {
-    justify-self: start;
-  }
-
-  .bb-chat-msg-card__swipes-right {
-    justify-self: end;
-    margin-left: auto;
-  }
-
   .bb-chat-msg-card__ctrl-sep {
     display: none;
   }
 
   .bb-chat-msg-card__swipe-stepper {
-    justify-self: center;
     gap: 2px;
   }
 
@@ -1159,8 +1044,4 @@
     padding: 0 6px;
     font-size: calc(12.5px * var(--bb-font-scale, 1));
   }
-}
-
-[data-always-expand-actions='true'] .bb-chat-msg-card__telemetry-dot-btn {
-  display: none;
 }

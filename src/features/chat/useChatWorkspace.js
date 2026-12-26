@@ -3208,7 +3208,7 @@ export function useChatWorkspace({
         name: personaName,
         isUser: true,
         is_user: true,
-        time: 'Now',
+        time: new Date().toISOString(),
         tokens: Math.max(8, Math.ceil(formattedDemoText.length / 4)),
         text: formattedDemoText,
         mes: formattedDemoText,

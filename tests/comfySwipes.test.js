@@ -190,7 +190,7 @@ test('swipe options default On, persist offline and reject non-boolean API updat
   } finally { await new Promise((resolve) => server.close(resolve)); await fs.rm(directory, { recursive: true, force: true }); }
 });
 
-test('message toggles use the existing M3 icon toggle and appear before swipe arrows with shell wiring', async () => {
+test('message toggles use the existing M3 icon toggle in the combined controls group with shell wiring', async () => {
   const read = (relative) => fs.readFile(new URL(`../${relative}`, import.meta.url), 'utf8');
   const [card, shell, center, icons] = await Promise.all([
     read('src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx'), read('src/app/AppShell/AppShell.jsx'),
@@ -198,7 +198,11 @@ test('message toggles use the existing M3 icon toggle and appear before swipe ar
   ]);
   assert.match(card, /<IconToggleButton icon="seedRotation" variant="ghost"/);
   assert.doesNotMatch(card, /label="Regenerate Prompt on Swipe"/);
-  assert.ok(card.indexOf('icon="seedRotation"') < card.indexOf('aria-label="Previous swipe"'));
+  const controls = card.slice(card.indexOf('className="bb-chat-msg-card__controls"'), card.indexOf('</footer>'));
+  assert.match(controls, /icon="seedRotation"/);
+  const controlsCss = await read('src/ui/organisms/ChatMessageCard/ChatMessageCardControls.css');
+  assert.match(controlsCss, /\.bb-chat-msg-card__controls\s*\{\s*display: contents/);
+  assert.match(controlsCss, /\.bb-chat-msg-card__variants\s*\{[^}]*order: 1/);
   assert.match(shell, /toolsWorkspace,\s*comfyWorkspace,/);
   assert.match(center, /onToggleImageSwipeOption={comfyWorkspace\?\.toggleSwipeOption}/);
   assert.match(icons, /seedRotation:/); assert.match(icons, /textRotation:/);

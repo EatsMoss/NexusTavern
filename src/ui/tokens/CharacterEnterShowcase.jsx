@@ -29,6 +29,14 @@ const PERSONA_SWITCH_MODES = [
   { value: 'unchanged', label: 'Same Persona' },
 ];
 
+function renderDemoMessageSurface(content, { isLast }) {
+  return (
+    <PearlescentShader variant={isLast ? 'last-message' : 'message'} intensity={isLast ? 0.34 : 0} speed={0.28}>
+      {content}
+    </PearlescentShader>
+  );
+}
+
 export function CharacterEnterShowcase() {
   const [lastSpeaker, setLastSpeaker] = useState('character');
   const [personaSwitchMode, setPersonaSwitchMode] = useState('changed');
@@ -110,6 +118,9 @@ export function CharacterEnterShowcase() {
       ? computePortraitFlightTransform(
           srcEl.getBoundingClientRect(),
           targetEl.getBoundingClientRect(),
+          {
+            targetIsCircular: targetEl === inlineAvatar && Boolean(targetEl.closest('.bb-chat-msg-card--header')),
+          },
         )
       : null;
 
@@ -268,17 +279,16 @@ export function CharacterEnterShowcase() {
               className={hideTargetPortrait ? 'bb-demo-hide-target-avatar' : ''}
               style={{ width: '100%', maxWidth: 740, margin: '0 auto' }}
             >
-              <PearlescentShader variant="last-message" intensity={0.34} speed={0.28}>
-                <ChatMessageCard
-                  message={demoMessage}
-                  isLast
-                  userName="Aiden"
-                  userAvatarUrl={DEMO_PERSONA_PORTRAIT}
-                  charName="Elowen Vane"
-                  charAvatarUrl={DEMO_CHAR_PORTRAIT}
-                  charInitials="EV"
-                />
-              </PearlescentShader>
+              <ChatMessageCard
+                message={demoMessage}
+                renderMessageSurface={renderDemoMessageSurface}
+                isLast
+                userName="Aiden"
+                userAvatarUrl={DEMO_PERSONA_PORTRAIT}
+                charName="Elowen Vane"
+                charAvatarUrl={DEMO_CHAR_PORTRAIT}
+                charInitials="EV"
+              />
             </div>
 
             <CharacterEnterStage

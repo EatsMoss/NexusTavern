@@ -218,6 +218,9 @@ export function useCharacterEnterTransition({
             ? computePortraitFlightTransform(
                 srcEl.getBoundingClientRect(),
                 targetEl.getBoundingClientRect(),
+                {
+                  targetIsCircular: targetEl === inlineAvatar && Boolean(targetEl.closest('.bb-chat-msg-card--header')),
+                },
               )
             : null;
 

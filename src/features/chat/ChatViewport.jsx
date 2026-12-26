@@ -19,6 +19,7 @@ import {
   Modal,
   PearlescentShader,
   ChatMessageCard,
+  DateSeparator,
   ScrollIndicator,
   EmojiPicker,
   FloatingPortraitCard,
@@ -27,6 +28,8 @@ import {
 import { toFullResPortraitUrl } from '@core/cards/cardsApi.js';
 import { buildMacroContext } from '@core/macros/macroContext.js';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { useLocalDay } from '@core/hooks/useLocalDay.js';
+import { buildMessageDaySeparators } from '@core/messages/messageTimestamp.js';
 import {
   createStreamWheelDetachState,
   shouldDetachStreamOnWheel,
@@ -59,6 +62,8 @@ import { useMessageDeletionMotion } from './useMessageDeletionMotion.jsx';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
+import { ChatScrollDate } from './ChatScrollDate.jsx';
+import { useChatPortraitScale } from './useChatPortraitScale.js';
 import './ChatViewport.css';
 
 const LazyTimelineTree = lazy(() =>
@@ -79,6 +84,14 @@ function getCharacterEnterPrefsSnapshot() {
   const portraitMode = ai?.characterEnterPortraitMode === 'fast' ? 'fast' : 'full';
   const enterToSend = ai?.enterToSend || 'enter';
   return `${enabled}|${portraitMode}|${enterToSend}`;
+}
+
+function getMessageReadingOffset(slot, track) {
+  if (!slot) return null;
+  const message = slot.querySelector('.bb-chat-msg-card');
+  return message && track
+    ? message.getBoundingClientRect().top - track.getBoundingClientRect().top
+    : slot.offsetTop;
 }
 
 export function ChatViewport({
@@ -207,6 +220,11 @@ export function ChatViewport({
   onOpenImportCharacter,
 }) {
   const { isMobile } = useViewport();
+  const localDay = useLocalDay();
+  const messageDaySeparators = useMemo(
+    () => buildMessageDaySeparators(messages, new Date(localDay)),
+    [messages, localDay],
+  );
   const messageTimelineState = useChatMessageTimeline({
     open: timelinesOpen,
     avatar: isDemoCard ? '' : timelineAvatar,
@@ -265,6 +283,7 @@ export function ChatViewport({
   const enterAnimationsEnabled = enterAnimsEnabledFlag === '1';
   const internalStreamRef = useRef(null);
   const resolvedStreamRef = streamRef || internalStreamRef;
+  const portraitScale = useChatPortraitScale(resolvedStreamRef);
   const internalComposerRef = useRef(null);
   const resolvedComposerRef = composerRef || internalComposerRef;
   const streamTrackRef = useRef(null);
@@ -622,7 +641,8 @@ export function ChatViewport({
     const slot = el?.querySelector(`[data-msg-index="${index}"]`);
     if (!el) return;
     detachFromBottom();
-    swipeReadingAnchorRef.current = { index, top: slot?.getBoundingClientRect().top, scrollTop: el.scrollTop };
+    const message = slot?.querySelector('.bb-chat-msg-card') || slot;
+    swipeReadingAnchorRef.current = { index, top: message?.getBoundingClientRect().top, scrollTop: el.scrollTop };
     skipAutoScrollRef.current = true;
   }, [resolvedStreamRef, detachFromBottom]);
 
@@ -850,7 +870,7 @@ export function ChatViewport({
     const anchorMsgIndex = firstSlotEl?.getAttribute('data-msg-index') ?? null;
     prependAnchorRef.current = {
       anchorMsgIndex,
-      anchorPrevOffsetTop: firstSlotEl ? firstSlotEl.offsetTop : null,
+      anchorPrevOffsetTop: getMessageReadingOffset(firstSlotEl, trackEl),
       prevScrollHeight: el.scrollHeight,
     };
     skipAutoScrollRef.current = true;
@@ -1038,7 +1058,7 @@ export function ChatViewport({
         escapedIdx !== null
           ? (trackEl || el).querySelector(`[data-msg-index="${escapedIdx}"]`)
           : null;
-      const anchorNextOffsetTop = anchorSlotEl ? anchorSlotEl.offsetTop : null;
+      const anchorNextOffsetTop = getMessageReadingOffset(anchorSlotEl, trackEl);
 
       const nextScrollTop = computeAnchoredPrependScrollTop({
         liveScrollTop: el.scrollTop,
@@ -1139,7 +1159,8 @@ export function ChatViewport({
       const anchor = swipeReadingAnchorRef.current;
       swipeReadingAnchorRef.current = null;
       const slot = el.querySelector(`[data-msg-index="${anchor.index}"]`);
-      const delta = slot && anchor.top !== undefined ? slot.getBoundingClientRect().top - anchor.top : 0;
+      const message = slot?.querySelector('.bb-chat-msg-card') || slot;
+      const delta = message && anchor.top !== undefined ? message.getBoundingClientRect().top - anchor.top : 0;
       programmaticScrollRef.current = true;
       el.scrollTop = slot ? el.scrollTop + delta : anchor.scrollTop;
       lastScrollTopRef.current = el.scrollTop;
@@ -1899,18 +1920,19 @@ export function ChatViewport({
     enterStageOpen &&
     (enterStagePhase === 'entering' || enterStagePhase === 'arming');
 
-  const renderMessageContentSurface = useCallback((content, { isLast }) => (
-    <PearlescentShader
-      variant={isLast ? 'last-message' : 'message'}
+  const renderMessageSurface = useCallback((content, { isLast }) => {
+    const isLatest = isLast && !chatMetaStats.hasMoreNewer;
+    return <PearlescentShader
+      variant={isLatest ? 'last-message' : 'message'}
       shaderStyle={shaderStyle}
-      intensity={isLast ? shaderIntensity : 0}
+      intensity={isLatest ? shaderIntensity : 0}
       speed={0.283}
       paused={Boolean(timelinesOpen)}
       lowGpu={lowGpu}
     >
       {content}
-    </PearlescentShader>
-  ), [shaderStyle, shaderIntensity, timelinesOpen, lowGpu]);
+    </PearlescentShader>;
+  }, [shaderStyle, shaderIntensity, timelinesOpen, lowGpu, chatMetaStats.hasMoreNewer]);
 
   return (
     <section
@@ -2098,7 +2120,8 @@ export function ChatViewport({
               chatScopeKey={activeChatFile || characterName || 'demo'}
               depth={messageDepth}
               isLast={isLast}
-              renderContentSurface={renderMessageContentSurface}
+              portraitScale={portraitScale}
+              renderMessageSurface={renderMessageSurface}
               actionsDisabled={isGenerating || loadingChat}
               editingDisabled={loadingChat || Boolean(normalizedMessage.isStreaming || normalizedMessage.imageGenerating)}
               imagePromptDisabled={loadingChat}
@@ -2165,6 +2188,9 @@ export function ChatViewport({
                 hideTargetPortrait ? 'is-portrait-flight-target-hidden' : ''
               }`.trim()}
             >
+              {messageDaySeparators[idx] && (
+                <DateSeparator {...messageDaySeparators[idx]} className="bb-chat-viewport__day-separator" />
+              )}
               {cardElement}
             </div>
           );
@@ -2173,6 +2199,18 @@ export function ChatViewport({
         </div>
         </div>
 
+        <ChatScrollDate
+          scrollRef={resolvedStreamRef}
+          trackRef={streamTrackRef}
+          messages={messages}
+          localDay={localDay}
+          scopeKey={`${timelineAvatar}:${activeChatFile}`}
+          enabled={!loadingChat && !switchingCharacter && !timelinesOpen && !isEnterStageConcealingStream}
+          hasMoreNewer={Boolean(chatMetaStats.hasMoreNewer)}
+          programmaticScrollRef={programmaticScrollRef}
+          branchSlidingRef={branchSlidingRef}
+          smoothJumpActiveRef={smoothJumpActiveRef}
+        />
         <ScrollIndicator scrollRef={resolvedStreamRef} />
 
         {showJumpBottom && !msgMultiSelectActive && (

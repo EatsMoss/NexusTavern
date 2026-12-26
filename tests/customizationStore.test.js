@@ -28,8 +28,8 @@ test('customization store preserves long Custom CSS through saving, loading and 
       import { NEXUSTAVERN_CUSTOMIZATION_FILE } from './server/utils/paths.js';
 
       const customCss = '/*' + 'x'.repeat(1_000_000) + '*/\\n:root { --css-limit-test: 1; }';
-      const saved = await writeCustomizationConfig({ customCss, customCssEnabled: true, chatLayout: 'overlapping' });
-      assert.equal(readCustomizationConfig().chatLayout, 'overlapping');
+      const saved = await writeCustomizationConfig({ customCss, customCssEnabled: true, chatPortraitScale: 70 });
+      assert.equal(readCustomizationConfig().chatPortraitScale, 70);
       assert.equal(saved.customCss, customCss);
       assert.equal(readCustomizationConfig().customCss, customCss);
       assert.equal(JSON.parse(fs.readFileSync(NEXUSTAVERN_CUSTOMIZATION_FILE, 'utf8')).customCss, customCss);
@@ -38,7 +38,7 @@ test('customization store preserves long Custom CSS through saving, loading and 
       await writeCustomizationConfig({ customCss: '' });
       const imported = await importCustomizationWorkspaceBackup(backup);
       assert.equal(imported.config.customCss, customCss);
-      assert.equal(imported.config.chatLayout, 'overlapping');
+      assert.equal(imported.config.chatPortraitScale, 70);
       assert.equal(imported.config.customCssEnabled, true);
       assert.equal(readCustomizationConfig().customCss, customCss);
 
