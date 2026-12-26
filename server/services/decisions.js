@@ -1,5 +1,6 @@
 import { decisionProviders } from '../../src/core/api/decisionContract.js';
 import { getDecisionState, readDecisionTarget } from './apiHubStore.js';
+import { chatDecisionSettings, chatModels, decideWithChat } from './chatDecisions.js';
 import { recordConsoleLog } from './consoleLogger.js';
 import { decisionAdapters, normalizeAnswers } from './decisionAdapters.js';
 import { DecisionError, decisionInput, decisionQuestions } from './decisionInput.js';
@@ -36,6 +37,9 @@ export function byId(id, provider) {
 }
 
 export function resolveTarget(draft, saved, discovery = false) {
+  if ((saved?.provider ?? draft?.provider) === 'chat') {
+    return chatDecisionSettings(draft, saved, discovery);
+  }
   const url = typeof draft?.baseURL === 'string' && URL.parse(draft.baseURL);
   if (!url || !['https:', 'http:'].includes(url.protocol) ||
       url.username || url.password || url.search || url.hash) {
@@ -91,6 +95,7 @@ async function request(provider, target, path, signal, payload) {
 }
 
 export async function listModels(provider, target, signal) {
+  if (provider === 'chat') return chatModels(target.chatConnectionId);
   const adapter = decisionAdapters[provider];
   const names = [];
   let path = adapter.models;
@@ -107,18 +112,22 @@ export async function listModels(provider, target, signal) {
 /**
  * @param {import('../../src/core/api/decisionContract.js').DecisionRequest} body
  * @param {AbortSignal} [signal]
+ * @param {ReturnType<typeof import('./apiHubStore.js').resolveActiveGenerationTarget>} [chatTarget]
  * @returns {Promise<import('../../src/core/api/decisionContract.js').DecisionResult>}
  */
-export async function decide(body, signal) {
+export async function decide(body, signal, chatTarget) {
   const saved = body?.connectionId !== undefined
     ? byId(body.connectionId, body.provider)
     : body?.provider !== undefined ? byProvider(body.provider)
       : readDecisionTarget(getDecisionState().activeDecisionConnectionId);
   if (!saved) throw new DecisionError('Select a decision connection first.');
   const { provider } = saved;
-  const target = resolveTarget(saved);
   const questions = decisionQuestions(body?.questions);
   const input = await decisionInput(provider, body.input);
+  if (provider === 'chat') {
+    return decideWithChat(saved, chatTarget, input, questions, signal);
+  }
+  const target = resolveTarget(saved);
   const adapter = decisionAdapters[provider];
   const { answers } = await request(provider, target, adapter.path, signal, {
     model: target.defaultModel, ...adapter.encode(input, questions),

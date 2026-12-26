@@ -1,6 +1,6 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { defaultDecisionTree } from '@core/decisionTree.js';
-import { decisionProviders } from '@core/api/decisionContract.js';
+import { decisionModelLabel, decisionProviders } from '@core/api/decisionContract.js';
 import {
   emptyPrompt, promptError, PromptFields,
 } from '@ui/molecules/PromptFields/PromptFields.jsx';
@@ -65,7 +65,7 @@ function mapTree({ enabled, root }, transform) {
     });
     return { ...node, questions };
   }
-  return { enabled, root: visit(root, 'Root') };
+  return { enabled, root: visit(root, 'Decision Tree') };
 }
 
 function prepare(config) {
@@ -233,14 +233,15 @@ function QuestionEditor({ items, index, update, reorder, open }) {
       <EntryHeader label={label} items={items} index={index} update={update}
         reorder={reorder} disclosure={{ id, expanded, toggle }} />
       <div id={id} hidden={!expanded} className="bb-decision-tree__fields">
-        <Select label="Question type" labels={questions} value={type} onChange={selectType} />
-        <Text rows={2} label="Question instructions" {...bind('instructions')} />
+        <Select label="Question type" labels={questions} value={type}
+          onChange={selectType} />
+        <Text rows={2} label="Question text" {...bind('instructions')} />
         {type === 'score' && (
           <Select label="Branch mode" labels={modes} value={mode}
             onChange={(mode) => patch({ mode, threshold: cutoff })} />
         )}
         {type !== 'noul' && (
-          <div className="bb-decision-tree__options">
+          <div className="bb-decision-tree__fields">
             <p className="bb-decision-tree__hint">
               {type === 'score' ? 'Score levels start at 0.' : 'Each choice uses its option ID.'}
             </p>
@@ -263,8 +264,8 @@ function QuestionEditor({ items, index, update, reorder, open }) {
         )}
         {byThreshold && (
           <>
-            <Input id={`${id}-threshold`} type="number" step="any" label="Threshold"
-              hint="Then applies when the answer is at or above this value."
+            <Input id={`${id}-threshold`} type="number" step="any" size="sm"
+              label="Threshold" hint="At or above: Then. Below: Else."
               value={threshold} aria-invalid={!Number.isFinite(threshold) || undefined}
               onChange={({ target }) => patch({
                 threshold: target.value ? target.valueAsNumber : '',
@@ -277,17 +278,17 @@ function QuestionEditor({ items, index, update, reorder, open }) {
   );
 }
 
-function NodeEditor({ node, connections, onChange, open, saving, title }) {
+function NodeEditor({ node, connections, onChange, open, saving, onOpenAddConnection }) {
   const [moveStatus, setMoveStatus] = useState('');
   const { connectionId, questions: items } = node;
   const missing = connectionId && !connections.some(({ id }) => id === connectionId);
   const options = [
-    { value: '', label: 'Use active decision connection' },
+    { value: '', label: connections.length ? 'Use active connection' : 'No connections' },
     ...(missing ? [{ value: connectionId, label: `Missing: ${connectionId}` }] : []),
     ...connections.map(({ id, name, provider, defaultModel }) => ({
       value: id,
-      label: [name || id, decisionProviders[provider]?.label || provider, defaultModel]
-        .filter(Boolean).join(' · '),
+      label: [name || id, decisionProviders[provider]?.label || provider,
+        decisionModelLabel({ provider, defaultModel })].filter(Boolean).join(' · '),
     })),
   ];
   const bind = bindFields(node, onChange);
@@ -299,39 +300,37 @@ function NodeEditor({ node, connections, onChange, open, saving, title }) {
   }
 
   return (
-    <>
-      <SettingsGroup title={title} surface="plain">
-        <div className="bb-decision-tree__fields">
-          <Select label="Decision connection" options={options} {...bind('connectionId')} />
-          {missing && (
-            <p className="bb-decision-tree__notice">
-              This node skips execution until its fixed connection is available.
-            </p>
-          )}
-          <Text rows={3} label="State" {...bind('state')} />
-          <Text rows={3} label="Node instructions" {...bind('instructions')} />
-          <p className="bb-decision-tree__hint">
-            State, instructions, and injected content accept server macros such as {'{{lastMessage}}'}.
-          </p>
-        </div>
+    <SettingsGroup padded>
+      <Select label="Decision connection" options={options} {...bind('connectionId')}
+        disabled={!connections.length && !missing}
+        hint={missing && 'This decision skips execution until the connection is available.'}
+        triggerAction={!connections.length && (
+          <AddButton onClick={() => onOpenAddConnection('decisions')}>
+            Add connection
+          </AddButton>
+        )} />
+
+      <Text rows={2} label="State" {...bind('state')} />
+      <Text rows={2} label="Shared question prefix" {...bind('instructions')}
+        hint="Use macros such as {{lastMessage}} in any text field." />
+      <SettingsGroup title="Questions" surface="plain" actions={
+        <AddButton onClick={() => update([...items, newQuestion()])}>
+          Add question
+        </AddButton>
+      }>
+        <SortableStack items={items} getKey={(item) => item.id} onReorder={reorder}
+          ignoreDragSelector="*" disabled={saving}
+          renderItem={(item, index, { isGhost }) => isGhost ? (
+            <div className="bb-decision-tree__question" aria-hidden="true">
+              Question {index + 1}: {questions[item.type]}
+            </div>
+          ) : (
+            <QuestionEditor items={items} index={index} update={update}
+              reorder={reorder} open={open} />
+          )} />
+        <span className="bb-decision-tree__sr-only" role="status">{moveStatus}</span>
       </SettingsGroup>
-      <SettingsGroup title="Questions" description="Run questions in list order." surface="plain">
-        <div className="bb-decision-tree__fields">
-          <SortableStack items={items} getKey={(item) => item.id} onReorder={reorder}
-            ignoreDragSelector="*" disabled={saving}
-            renderItem={(item, index, { isGhost }) => isGhost ? (
-              <div className="bb-decision-tree__question" aria-hidden="true">
-                Question {index + 1}: {questions[item.type]}
-              </div>
-            ) : (
-              <QuestionEditor items={items} index={index} update={update}
-                reorder={reorder} open={open} />
-            )} />
-          <span className="bb-decision-tree__sr-only" role="status">{moveStatus}</span>
-          <AddButton onClick={() => update([...items, newQuestion()])}>Add question</AddButton>
-        </div>
-      </SettingsGroup>
-    </>
+    </SettingsGroup>
   );
 }
 
@@ -393,16 +392,8 @@ export function DecisionTreePanel({
           )} />
       </div>
       <fieldset className="bb-decision-tree__body" disabled={saving}>
-        {!connections.length && (
-          <div className="bb-decision-tree__notice bb-decision-tree__row">
-            <span>Add a decision connection to run the tree. You can edit it now.</span>
-            <Button size="sm" icon="plus" onClick={() => onOpenAddConnection('decisions')}>
-              Add connection
-            </Button>
-          </div>
-        )}
         <NodeEditor key={JSON.stringify(nodePath)} node={node ?? tree.root}
-          title={inChild ? `Child node ${trail.length}` : 'Root node'}
+          onOpenAddConnection={onOpenAddConnection}
           connections={connections} saving={saving}
           onChange={(next) => edit({ ...tree, root: replaceAt(tree.root, nodePath, next) })}
           open={(path, label) => navigate([...(inChild ? trail : []), { path, label }])} />

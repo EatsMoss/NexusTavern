@@ -1,5 +1,5 @@
 .bb-decision-tree {
-  --tree-gap: var(--bb-space-2, 8px);
+  --tree-gap: 6px;
   --tree-line: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   --tree-muted: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
@@ -10,7 +10,6 @@
 .bb-decision-tree,
 .bb-decision-tree__body,
 .bb-decision-tree__fields:not([hidden]),
-.bb-decision-tree__options,
 .bb-decision-tree__branch,
 .bb-decision-tree__option,
 .bb-decision-tree__action,
@@ -21,16 +20,19 @@
   gap: var(--tree-gap);
 }
 
-.bb-decision-tree, .bb-decision-tree__body { gap: var(--bb-space-3, 12px); }
 .bb-decision-tree__body { border: 0; padding: 0; margin: 0; }
-.bb-decision-tree__fields[hidden] { display: none; }
+.bb-decision-tree .bb-settings-group--padded > .bb-settings-group__stack {
+  padding: 8px 14px;
+  gap: var(--tree-gap);
+}
+.bb-decision-tree .bb-m3-textarea { min-height: 0; padding: 6px 12px; }
+.bb-decision-tree .bb-dropdown-trigger-row { flex-wrap: wrap; }
+.bb-decision-tree .bb-dropdown-trigger-row > button { flex-basis: 9rem; }
 
-.bb-decision-tree__row,
-.bb-decision-tree__title,
-.bb-decision-tree__controls {
+.bb-decision-tree__row, .bb-decision-tree__title, .bb-decision-tree__controls {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 4px 8px;
   min-inline-size: 0;
 }
 
@@ -39,9 +41,8 @@
   cursor: grab;
   display: inline-grid;
   place-items: center;
-  inline-size: 24px;
+  flex: 0 0 24px;
   min-block-size: 32px;
-  flex-shrink: 0;
   touch-action: none;
   color: var(--tree-muted);
 }
@@ -54,17 +55,26 @@
 .bb-decision-tree__question,
 .bb-decision-tree__option,
 .bb-decision-tree__action,
-.bb-decision-tree__notice,
 .bb-decision-tree__error {
   border: var(--tree-line);
   border-radius: var(--md-sys-shape-corner-sm, 11px);
-  padding: var(--tree-gap);
+  padding: var(--tree-gap) clamp(8px, 3cqi, 12px);
   overflow-wrap: anywhere;
   background: var(--md-sys-color-surface-container);
 }
 
-.bb-decision-tree__question {
-  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+.bb-decision-tree__question { background: var(--md-sys-color-surface-container-high); }
+
+@container (min-width: 320px) {
+  .bb-decision-tree__question .bb-dropdown-wrap,
+  .bb-decision-tree__fields > .bb-m3-field:has(input),
+  .bb-decision-tree__option > .bb-m3-field {
+    display: grid;
+    grid-template-columns: min(38%, 9rem) minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+  }
+  .bb-decision-tree__fields .bb-m3-field__hint { grid-column: 1 / -1; }
 }
 
 .bb-decision-tree__branch {
@@ -75,7 +85,6 @@
 .bb-decision-tree .bb-prompt-fields { align-items: start; }
 
 .bb-decision-tree__hint,
-.bb-decision-tree__notice,
 .bb-decision-tree__error {
   margin: 0;
   font-size: var(--bb-caption-size, 12px);

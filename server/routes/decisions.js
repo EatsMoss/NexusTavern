@@ -8,6 +8,10 @@ import {
 } from '../services/decisions.js';
 
 function status(target) {
+  if (target?.provider === 'chat') {
+    const { chatConnectionId, defaultModel } = target;
+    return { chatConnectionId, defaultModel };
+  }
   return {
     baseURL: target?.baseURL ?? '',
     defaultModel: target?.defaultModel ?? '',

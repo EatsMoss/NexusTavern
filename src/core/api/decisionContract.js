@@ -1,8 +1,13 @@
 export const decisionProviders = {
+  chat: { label: 'Chat model (tool call)' },
   typesafe: { label: 'TypeSafe' },
   gemini: { label: 'Gemini Decisions' },
   openai: { label: 'OpenAI Decisions' },
 };
+
+export function decisionModelLabel({ provider, defaultModel }) {
+  return defaultModel || (provider === 'chat' ? 'Selected chat model' : '');
+}
 
 /**
  * @typedef {keyof typeof decisionProviders} DecisionProvider

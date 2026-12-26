@@ -252,6 +252,7 @@ export function ApiHubModal({
 
         {isDecision ? (
           <DecisionPanel key={decisionConnectionId || 'new'}
+            hubState={hubState} initialProvider={startTab}
             connectionId={decisionConnectionId} onFooter={setDecisionFooter}
             onClose={onClose} onDecisionState={onDecisionState} />
         ) : (

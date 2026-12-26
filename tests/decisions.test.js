@@ -111,6 +111,152 @@ for (const [provider, route] of Object.entries(paths)) {
   });
 }
 
+const values = { q1: 0.75, q2: 'glass', q3: 0 };
+const toolName = 'submit_decisions';
+const toolCall = (args) => ({
+  type: 'function', function: { name: toolName, arguments: JSON.stringify(args) },
+});
+const completion = (...calls) => ({
+  choices: [{ message: { tool_calls: calls } }],
+});
+
+async function chatFixture(t, respond) {
+  const routes = Router().use(respond);
+  const env = await fixture(t, { routes, secrets: { chatKey: 'chat-secret' } });
+  const chats = ['openai', 'anthropic', 'gemini'].map((protocol) => ({
+    id: protocol, type: 'custom_endpoint', name: protocol, endpointMode: 'direct',
+    baseUrl: env.config.baseURL, keys: [{ id: 'key', secretKey: 'chatKey' }],
+    catalogModels: [{ id: `${protocol}-model`, protocol }],
+  }));
+  await fs.writeFile(env.storePath, JSON.stringify({
+    version: 2, connections: chats,
+    activeConnectionId: 'openai', activeModelId: 'openai-model',
+  }));
+  const state = await env.send('POST', connections, { provider: 'chat' });
+  return { ...env, id: state.activeDecisionConnectionId };
+}
+
+test('follow the selected chat and validate one tool call per request', async (t) => {
+  const calls = [];
+  const { send, submit, store, secretsPath, id } = await chatFixture(t, (req, res) => {
+    calls.push({ path: req.path, headers: req.headers, body: req.body });
+    if (req.body.contents) {
+      const parts = [{ functionCall: { name: toolName, args: values } }];
+      return res.json({ candidates: [{ content: { parts } }] });
+    }
+    if (req.body.model === 'anthropic-model') {
+      return res.json({ content: [
+        { type: 'tool_use', name: toolName, input: values },
+      ] });
+    }
+    res.json(completion(toolCall(values)));
+  });
+  const status = await send('GET', `${connections}/${id}`);
+  assert.equal(status.chatConnectionId, '');
+  assert.equal(status.defaultModel, '');
+  assert.deepEqual(await readJson(secretsPath), { chatKey: 'chat-secret' });
+  for (const [provider, path] of [
+    ['openai', '/chat/completions'], ['anthropic', '/v1/messages'],
+    ['gemini', '/v1beta/models/gemini-model:generateContent'],
+  ]) {
+    await store.selectActiveHubModel(provider, `${provider}-model`);
+    const { answers } = await submit({
+      provider: 'chat', input: [...input, { type: 'json', value: { count: 1 } }],
+    });
+    assert.deepEqual(answers, {
+      red: { type: 'noul', value: 0.75 }, material: { type: 'choice', value: 'glass' },
+      wear: { type: 'score', value: 0 },
+    });
+    const call = calls.at(-1);
+    assert.equal(call.path, path);
+    assert.equal(call.headers.authorization, 'Bearer chat-secret');
+    const { body } = call;
+    const [tool] = body.tools;
+    const schema = tool.function?.parameters ?? tool.input_schema ??
+      tool.functionDeclarations?.[0].parametersJsonSchema;
+    assert.deepEqual(schema.required, Object.keys(values));
+    assert.deepEqual(schema.properties.q2.enum, ['wood', 'glass']);
+    assert.match(schema.properties.q1.description, /Is the cup red/);
+    assert.deepEqual(body.tool_choice?.function?.name ?? body.tool_choice?.name ??
+      body.toolConfig.functionCallingConfig.allowedFunctionNames[0], toolName);
+    const parts = body.messages?.[0].content ?? body.contents[0].parts;
+    assert.equal(parts[0].text, input[0].text);
+    assert.ok(JSON.stringify(parts[1]).includes(image.data));
+    assert.equal(parts[2].text, '{"count":1}');
+    assert.equal(body._upstreamStream, undefined);
+    assert.equal(body.stream, provider === 'gemini' ? undefined : false);
+  }
+  assert.equal(calls.length, 3);
+});
+
+test('pin a chat model without copying secrets or falling back', async (t) => {
+  const calls = [];
+  const { id, store, send, submit, secretsPath, storePath } = await chatFixture(t,
+    (req, res) => {
+      calls.push(req.body.model);
+      res.json(completion(toolCall(values)));
+    });
+  const path = `${connections}/${id}`;
+  const fixed = { chatConnectionId: 'openai', defaultModel: 'openai-model' };
+  await send('PUT', path, { ...fixed, defaultModel: 'missing' }, 400);
+  await send('PUT', path, { ...fixed, chatConnectionId: '' }, 400);
+  await send('PUT', path, { ...fixed, apiKey: 'ignore', baseURL: 'https://invalid.invalid' });
+  assert.deepEqual(await send('POST', models, { connectionId: id, ...fixed }),
+    { models: [fixed.defaultModel] });
+  const [saved] = (await readJson(storePath)).decisionConnections;
+  assert.deepEqual(saved, { id, provider: 'chat', name: 'Chat model (tool call)', ...fixed });
+  await store.selectActiveHubModel('anthropic', 'anthropic-model');
+  const before = await readJson(secretsPath);
+  await send('PUT', path, { name: 'Pinned' });
+  await submit({ connectionId: id, chatConnectionId: 'gemini' });
+  assert.deepEqual(await readJson(secretsPath), before);
+  assert.equal(store.readApiHubStore().activeConnectionId, 'anthropic');
+  await store.saveFetchedConnectionCatalog('openai', [{ id: 'another-model' }]);
+  await submit({ connectionId: id }, 400);
+  await store.deleteHubConnection('openai');
+  await submit({ connectionId: id }, 400);
+  assert.deepEqual(calls, ['openai-model']);
+  assert.equal((await send('GET', path)).chatConnectionId, 'openai');
+  const remaining = await readJson(secretsPath);
+  await send('PUT', path, { chatConnectionId: '', defaultModel: '' });
+  await send('DELETE', path);
+  assert.deepEqual(await readJson(secretsPath), remaining);
+});
+
+test('cancel a chat decision during the response', { timeout: 5000 }, async (t) => {
+  const started = Promise.withResolvers();
+  const { decide } = await chatFixture(t, (_req, res) => {
+    res.type('json').write('{');
+    started.resolve({ closed: once(res, 'close') });
+  });
+  const controller = new AbortController();
+  const result = decide({ input, questions }, controller.signal);
+  const { closed } = await started.promise;
+  controller.abort();
+  await assert.rejects(result, { name: 'AbortError' });
+  await closed;
+});
+
+test('reject incomplete, ambiguous, or invalid chat decisions', async (t) => {
+  let response;
+  const { submit } = await chatFixture(t, (_req, res) => res.json(response));
+  for (const invalid of [
+    { choices: [{ message: { content: JSON.stringify(values) } }] },
+    completion(toolCall(values), toolCall(values)),
+    completion({ ...toolCall(values), type: 'other' }),
+    completion({ type: 'function', function: { name: 'other', arguments: '{}' } }),
+    completion({ type: 'function', function: { name: toolName, arguments: 'private text' } }),
+    ...[{ q1: 1.1 }, { q2: 'other' }, { q3: 0.5 }, { q3: 2 }, { q3: '0' },
+      { q3: undefined }, { extra: true }].map((patch) =>
+      completion(toolCall({ ...values, ...patch }))),
+  ]) {
+    response = invalid;
+    const result = await submit({}, 502);
+    assert.ok(result.error);
+    assert.doesNotMatch(result.error, /private text|chat-secret/);
+  }
+});
+
 test('isolate duplicate connections, selection, credentials, and chat state', async (t) => {
   const { calls, config, create, send, submit, store, secretsPath } = await fixture(t);
   const chat = await store.createHubConnection({

@@ -6,14 +6,20 @@ import { decisionApi } from '@core/api/decisionApi.js';
 import { decisionProviders } from '@core/api/decisionContract.js';
 
 const emptyDraft = {
-  provider: 'typesafe', name: '', baseURL: '', apiKey: '', defaultModel: '',
+  name: '', baseURL: '', apiKey: '', defaultModel: '', chatConnectionId: '',
 };
 
 const providers = Object.entries(decisionProviders).map(([value, { label }]) => ({ value, label }));
 
-export function DecisionPanel({ connectionId, onFooter, onClose, onDecisionState }) {
+export function DecisionPanel({
+  connectionId, hubState, initialProvider, onFooter, onClose, onDecisionState,
+}) {
   const [saved, setSaved] = useState(null);
-  const [draft, setDraft] = useState(emptyDraft);
+  const [draft, setDraft] = useState(() => ({
+    ...emptyDraft,
+    provider: Object.hasOwn(decisionProviders, initialProvider)
+      ? initialProvider : hubState?.activeConnectionId ? 'chat' : 'typesafe',
+  }));
   const [models, setModels] = useState(null);
   const [busy, setBusy] = useState(connectionId ? 'Loading' : '');
   const [error, setError] = useState('');
@@ -25,14 +31,21 @@ export function DecisionPanel({ connectionId, onFooter, onClose, onDecisionState
   }, [onClose, onDecisionState]);
 
   const ready = !connectionId || Boolean(saved);
+  const isChat = draft.provider === 'chat';
+  const chats = hubState?.connections ?? [];
+  const fixed = chats.find(({ id }) => id === draft.chatConnectionId);
+  const chatModels = fixed?.models ?? [];
+  const validChat = !draft.chatConnectionId ||
+    chatModels.some(({ id }) => id === draft.defaultModel);
   const storedKey = saved?.hasKey && saved.baseURL === draft.baseURL;
   const canList = ready && Boolean(draft.baseURL.trim()) &&
     (storedKey || Boolean(draft.apiKey.trim()));
   const unchanged = saved && !draft.apiKey &&
-    draft.name === (saved.name || '') && draft.baseURL === saved.baseURL &&
+    draft.name === (saved.name || '') && draft.baseURL === (saved.baseURL || '') &&
+    draft.chatConnectionId === (saved.chatConnectionId || '') &&
     draft.defaultModel === (saved.defaultModel || '');
-  const canSave = !busy && canList && Boolean(draft.defaultModel.trim()) &&
-    !unchanged;
+  const canSave = ready && !busy && !unchanged && (isChat
+    ? validChat : canList && Boolean(draft.defaultModel.trim()));
 
   const request = useCallback(async (label, action, complete) => {
     if (pending.current) return;
@@ -64,9 +77,10 @@ export function DecisionPanel({ connectionId, onFooter, onClose, onDecisionState
           if (data.id !== connectionId || !decisionProviders[data.provider]) {
             throw new Error('Invalid decision connection status.');
           }
-          const { provider, name, baseURL, defaultModel } = data;
+          const { provider, name, baseURL, defaultModel, chatConnectionId } = data;
           setSaved(data);
           setDraft({ provider, name: name || '', baseURL: baseURL || '',
+            chatConnectionId: chatConnectionId || '',
             defaultModel: defaultModel || '', apiKey: '' });
         });
     }
@@ -84,8 +98,10 @@ export function DecisionPanel({ connectionId, onFooter, onClose, onDecisionState
   function save(event) {
     event.preventDefault();
     if (!canSave) return;
-    request('Saving', (signal) =>
-      decisionApi.save(connectionId || '', draft, signal), finish);
+    const { provider, name, defaultModel, chatConnectionId, baseURL, apiKey } = draft;
+    const target = isChat ? { chatConnectionId } : { baseURL, apiKey };
+    request('Saving', (signal) => decisionApi.save(connectionId || '',
+      { provider, name, defaultModel, ...target }, signal), finish);
   }
 
   useLayoutEffect(() => {
@@ -94,7 +110,7 @@ export function DecisionPanel({ connectionId, onFooter, onClose, onDecisionState
         {saved && (
           <Button variant="b1" emphasis="outlined" disabled={Boolean(busy)}
             onClick={() => {
-              if (window.confirm('Remove this decision connection and key?')) {
+              if (window.confirm('Remove this decision connection?')) {
                 request('Removing', (signal) =>
                   decisionApi.remove(connectionId, signal), finish);
               }
@@ -132,7 +148,9 @@ export function DecisionPanel({ connectionId, onFooter, onClose, onDecisionState
 
   return (
     <form id="decision-form" className="bb-api-modal__form" onSubmit={save}>
-      <SettingsGroup description="Decision settings only. Chat uses a separate provider.">
+      <SettingsGroup description={isChat
+        ? 'Use a chat model that supports tool calls. Each decision can incur a charge.'
+        : 'Decision settings only. Chat uses a separate provider.'}>
         <SettingsCard title="Provider">
           <Dropdown options={providers} value={draft.provider}
             disabled={Boolean(connectionId || busy)} searchable={false} allowStars={false}
@@ -145,16 +163,46 @@ export function DecisionPanel({ connectionId, onFooter, onClose, onDecisionState
         <SettingsCard title="Name (Optional)">
           <Input {...field('name', 'connection name')} />
         </SettingsCard>
-        <SettingsCard title="Endpoint URL">
+        {isChat && (
+          <SettingsCard title="Chat connection">
+            <Dropdown allowStars={false} disabled={!ready || Boolean(busy)}
+              value={draft.chatConnectionId} options={[
+                { value: '', label: 'Use selected chat model' },
+                ...chats.map(({ id, name }) => ({ value: id, label: name || id })),
+              ]}
+              placeholder="Missing chat connection"
+              hint={!draft.chatConnectionId
+                ? [hubState?.activeProviderName, hubState?.activeModelName]
+                  .filter(Boolean).join(' · ') || 'Select a chat model in API Hub.'
+                : !fixed ? 'Select another chat connection.' : undefined}
+              onChange={(id) => {
+                if (id === draft.chatConnectionId) return;
+                const chat = chats.find((item) => item.id === id);
+                changeTarget({ ...draft, chatConnectionId: id,
+                  defaultModel: chat?.fallbackModelId || '' });
+              }} />
+          </SettingsCard>
+        )}
+        {isChat && fixed && (
+          <SettingsCard title="Fixed model">
+            <Dropdown allowStars={false} value={draft.defaultModel}
+              disabled={Boolean(busy) || !chatModels.length}
+              options={chatModels.map(({ id, name }) => ({ value: id, label: name || id }))}
+              placeholder={draft.defaultModel ? 'Missing model' : 'Select a model'}
+              hint={!chatModels.length ? 'Add a model to this chat connection.' : undefined}
+              onChange={(defaultModel) => changeTarget({ ...draft, defaultModel })} />
+          </SettingsCard>
+        )}
+        {!isChat && <SettingsCard title="Endpoint URL">
           <Input {...field('baseURL', 'endpoint URL')} type="url" inputMode="url"
             autoCapitalize="none" autoCorrect="off" autoComplete="off"
             spellCheck={false} placeholder="Enter the API base URL" />
-        </SettingsCard>
-        <SettingsCard title="API Key">
+        </SettingsCard>}
+        {!isChat && <SettingsCard title="API Key">
           <Input {...field('apiKey', 'API key')} type="password" autoComplete="new-password"
             placeholder={storedKey ? 'Saved · paste a key to replace' : 'Paste key...'} />
-        </SettingsCard>
-        <SettingsCard title="Decision model"
+        </SettingsCard>}
+        {!isChat && <SettingsCard title="Decision model"
           badge={unchanged && <Badge variant="tonal" size="sm">Saved</Badge>}
           control={
             <button type="button" className="bb-api-modal__preset-chip"
@@ -179,7 +227,7 @@ export function DecisionPanel({ connectionId, onFooter, onClose, onDecisionState
               </button>
             ))}
           </div>
-        </SettingsCard>
+        </SettingsCard>}
       </SettingsGroup>
       {error && (
         <div className="bb-api-modal__banner is-error" role="alert">

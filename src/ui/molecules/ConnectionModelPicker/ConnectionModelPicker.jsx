@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
-import { decisionProviders } from '@core/api/decisionContract.js';
+import { decisionModelLabel, decisionProviders } from '@core/api/decisionContract.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
@@ -888,7 +888,7 @@ export function ConnectionModelPicker({
                               onSelectDecisionConnection(conn.id))}
                           >
                             {decisionProviders[conn.provider]?.label || conn.provider}
-                            {' · '}{conn.defaultModel || 'No model selected'}
+                            {' · '}{decisionModelLabel(conn) || 'No model selected'}
                           </ConnectionChoice>
                           <button type="button"
                             className="bb-conn-picker__action-btn"
