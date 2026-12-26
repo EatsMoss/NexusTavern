@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { decisionLogView } from '@core/api/decisionContract.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import {
@@ -49,6 +50,7 @@ function PromptDetailsView({ details }) {
   const [expandedTurns, setExpandedTurns] = useState(() => new Set());
   const [expandAllTurns, setExpandAllTurns] = useState(false);
 
+  const decision = details.mode === 'decision';
   const wireMessages = Array.isArray(details?.messages) ? details.messages : [];
   const compiledBlocks = Array.isArray(details?.compiledBlocks) ? details.compiledBlocks : [];
   const samplerPairs = buildConsoleSamplerPairs(details);
@@ -85,9 +87,15 @@ function PromptDetailsView({ details }) {
         <div className="bb-console-kv">
           <span className="bb-console-kv__key">Context</span>
           <span className="bb-console-kv__val">
-            <strong>{details.character || 'Character'}</strong> ↔{' '}
-            <strong>{details.user || 'User'}</strong> • Preset:{' '}
-            <span className="bb-console-inline-code">{details.presetName || 'Default'}</span>
+            {decision ? <strong>{details.decisionConnection}</strong> : (
+              <>
+                <strong>{details.character || 'Character'}</strong> ↔{' '}
+                <strong>{details.user || 'User'}</strong> • Preset:{' '}
+                <span className="bb-console-inline-code">
+                  {details.presetName || 'Default'}
+                </span>
+              </>
+            )}
           </span>
         </div>
         <div className="bb-console-kv">
@@ -148,7 +156,7 @@ function PromptDetailsView({ details }) {
             className={`bb-console-subtab ${activeTab === 'turns' ? 'is-active' : ''}`}
             onClick={() => setActiveTab('turns')}
           >
-            Wire Messages ({wireMessages.length})
+            {decision ? 'Decision input' : 'Wire Messages'} ({wireMessages.length})
           </button>
           {compiledBlocks.length > 0 && (
             <button
@@ -180,7 +188,7 @@ function PromptDetailsView({ details }) {
             className="bb-console-link-btn"
             onClick={handleToggleAllTurns}
           >
-            {expandAllTurns ? 'Collapse all turns' : 'Expand all turns'}
+            {expandAllTurns ? 'Collapse all' : 'Expand all'}
           </button>
         )}
       </div>
@@ -223,7 +231,7 @@ function PromptDetailsView({ details }) {
                   </span>
                   <span className="bb-console-turn__stats">
                     {m.images > 0 && <span>{m.images} img • </span>}
-                    ~{m.tokens} tok • {m.chars} chars
+                    {m.tokens != null && `~${m.tokens} tok • `}{m.chars} chars
                   </span>
                 </button>
                 <pre
@@ -267,6 +275,8 @@ function PromptDetailsView({ details }) {
 
 function OutputDetailsView({ details }) {
   const [showThoughts, setShowThoughts] = useState(true);
+  const decision = details.mode === 'decision';
+  const answers = decision ? Object.keys(details.decision?.answers ?? {}).length : 0;
   const tu = details.tokenUsage && typeof details.tokenUsage === 'object' ? details.tokenUsage : null;
   const cachedTok = Number(tu?.cachedTokens) || 0;
   const writeTok = Number(tu?.cacheWriteTokens) || 0;
@@ -336,8 +346,12 @@ function OutputDetailsView({ details }) {
           <span className="bb-console-sampler-chip__v">{details.durationMs ?? 0}ms</span>
         </span>
         <span className="bb-console-sampler-chip">
-          <span className="bb-console-sampler-chip__k">Output:</span>
-          <span className="bb-console-sampler-chip__v">~{details.outputTokens ?? 0} tok</span>
+          <span className="bb-console-sampler-chip__k">
+            {decision ? 'Answers:' : 'Output:'}
+          </span>
+          <span className="bb-console-sampler-chip__v">
+            {decision ? answers : `~${details.outputTokens ?? 0} tok`}
+          </span>
         </span>
         {details.tokensPerSec != null && (
           <span className="bb-console-sampler-chip">
@@ -419,12 +433,14 @@ function OutputDetailsView({ details }) {
         <div className="bb-console-turn__head is-static">
           <span className="bb-console-turn__head-left">
             <span className="bb-console-role-pill bb-console-role-pill--assistant">
-              ASSISTANT RESPONSE
+              {decision ? 'DECISION ANSWERS' : 'ASSISTANT RESPONSE'}
             </span>
           </span>
-          <span className="bb-console-turn__stats">
-            ~{details.responseTokens ?? details.outputTokens ?? 0} tok
-          </span>
+          {!decision && (
+            <span className="bb-console-turn__stats">
+              ~{details.responseTokens ?? details.outputTokens ?? 0} tok
+            </span>
+          )}
         </div>
         <pre className="bb-console-pre">{details.response || '(empty response)'}</pre>
       </div>
@@ -437,7 +453,8 @@ export const ConsoleEntryCard = React.memo(function ConsoleEntryCard({
   defaultExpanded = null,
 }) {
   const catMeta = resolveEntryCategoryMeta(entry);
-  const hasRichDetails = Boolean(
+  const isDecision = entry.details?.mode === 'decision';
+  const hasRichDetails = isDecision ? Boolean(entry.details.decision) : Boolean(
     entry.category === 'prompt' ||
       entry.category === 'output' ||
       entry.details?.errorBody ||
@@ -517,12 +534,12 @@ export const ConsoleEntryCard = React.memo(function ConsoleEntryCard({
         <div className="bb-console-entry__summary">{entry.summary}</div>
       )}
 
-      {expanded && entry.category === 'prompt' && entry.details && (
-        <PromptDetailsView details={entry.details} />
+      {expanded && hasRichDetails && entry.category === 'prompt' && entry.details && (
+        <PromptDetailsView details={isDecision ? decisionLogView(entry.details) : entry.details} />
       )}
 
-      {expanded && entry.category === 'output' && entry.details && (
-        <OutputDetailsView details={entry.details} />
+      {expanded && hasRichDetails && entry.category === 'output' && entry.details && (
+        <OutputDetailsView details={isDecision ? decisionLogView(entry.details) : entry.details} />
       )}
 
       {expanded &&

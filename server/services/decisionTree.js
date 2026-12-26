@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import writeFileAtomic from 'write-file-atomic';
-import { defaultDecisionTree } from '../../src/core/decisionTree.js';
+import {
+  defaultDecisionTree, defaultDecisionTtl,
+} from '../../src/core/decisionTree.js';
 import { NEXUSTAVERN_DIR } from '../utils/paths.js';
 import { recordConsoleLog } from './consoleLogger.js';
 import { resolveMacros } from './macroResolver.js';
 
 const file = path.join(NEXUSTAVERN_DIR, 'decision-tree.json');
-const defaultTtl = 2;
+
 const isString = (value) => typeof value === 'string';
 const hasText = (value) => isString(value) && value.trim().length > 0;
 const isRecord = (value) => value !== null && typeof value === 'object' &&
@@ -26,24 +28,31 @@ function checkFields(value, at, required, optional = []) {
       optional.includes(key)), at);
 }
 
-function normalizeActions(actions, at) {
+function normalizeActions(actions, at, before) {
   check(Array.isArray(actions), at);
   return actions.map((action, index) => {
     const item = `${at}[${index}]`;
     const type = action?.type;
     if (type === 'node') {
       checkFields(action, item, ['type', 'node']);
-      return { type, node: normalizeNode(action.node, `${item}.node`) };
+      return { type, node: normalizeNode(action.node, `${item}.node`, before) };
     }
-    if (type === 'noop' || type === 'regenerate') {
+    if (type === 'regenerate') {
+      check(!before, `${item}.type (regenerate requires a reply)`);
+      checkFields(action, item, ['type'], ['yolo']);
+      if (!Object.hasOwn(action, 'yolo')) return { type };
+      check(typeof action.yolo === 'boolean', `${item}.yolo`);
+      return { type, yolo: action.yolo };
+    }
+    if (type === 'noop') {
       checkFields(action, item, ['type']);
       return { type };
     }
     check(type === 'inject', `${item}.type`);
     checkFields(action, item, ['type', 'role', 'depth', 'content'], ['ttl']);
-    const { role, depth, content, ttl = defaultTtl } = action;
+    const { role, depth, content, ttl = defaultDecisionTtl } = action;
     check(['system', 'user', 'assistant'].includes(role), `${item}.role`);
-    check(Number.isSafeInteger(depth) && depth < 0, `${item}.depth`);
+    check(Number.isSafeInteger(depth), `${item}.depth`);
     check(isString(content), `${item}.content`);
     check(Number.isSafeInteger(ttl) && ttl > 0, `${item}.ttl`);
     return { type, role, depth, content, ttl };
@@ -62,7 +71,7 @@ function namedItems(items, at, normalize, allowEmpty = true) {
   });
 }
 
-function normalizeQuestion(question, at) {
+function normalizeQuestion(question, at, before) {
   checkFields(question, at, [
     'id', 'type', 'instructions', 'options', 'mode', 'threshold', 'then', 'else',
   ]);
@@ -74,28 +83,37 @@ function normalizeQuestion(question, at) {
   const options = namedItems(question.options, `${at}.options`, (option, item) => {
     checkFields(option, item, ['id', 'label', 'actions']);
     check(hasText(option.label), `${item}.label`);
-    return { ...option, actions: normalizeActions(option.actions, `${item}.actions`) };
+    const actions = normalizeActions(option.actions, `${item}.actions`, before);
+    return { ...option, actions };
   }, type === 'noul');
   return {
     ...question, options,
-    then: normalizeActions(question.then, `${at}.then`),
-    else: normalizeActions(question.else, `${at}.else`),
+    then: normalizeActions(question.then, `${at}.then`, before),
+    else: normalizeActions(question.else, `${at}.else`, before),
   };
 }
 
-function normalizeNode(node, at) {
+function normalizeNode(node, at, before) {
   checkFields(node, at, ['connectionId', 'state', 'instructions', 'questions']);
   for (const key of ['connectionId', 'state', 'instructions']) {
     check(isString(node[key]), `${at}.${key}`);
   }
-  const questions = namedItems(node.questions, `${at}.questions`, normalizeQuestion);
+  const questions = namedItems(node.questions, `${at}.questions`,
+    (question, path) => normalizeQuestion(question, path, before));
   return { ...node, questions };
 }
 
-function normalizeConfig(config) {
-  checkFields(config, 'config', ['enabled', 'root']);
-  check(typeof config.enabled === 'boolean', 'enabled');
-  return { enabled: config.enabled, root: normalizeNode(config.root, 'root') };
+function normalizeConfig(config, before = false) {
+  const at = before ? 'before' : 'config';
+  checkFields(config, at, ['enabled', 'root'], before ? [] : ['before']);
+  check(typeof config.enabled === 'boolean', `${at}.enabled`);
+  return {
+    enabled: config.enabled,
+    root: normalizeNode(config.root, `${at}.root`, before),
+    ...(Object.hasOwn(config, 'before') && {
+      before: normalizeConfig(config.before, true),
+    }),
+  };
 }
 
 export function readDecisionTree() {
@@ -171,7 +189,9 @@ export function warnDecision(title) {
   recordConsoleLog({ category: 'error', level: 'warn', scope: 'Decision Tree', title });
 }
 
-export async function runDecisionTree({ config, context, signal, decide }) {
+export async function runDecisionTree({
+  config, context, signal, decide, onPrompt,
+}) {
   signal?.throwIfAborted();
   const prompts = [];
   if (!config?.enabled) return { prompts, regenerate: false };
@@ -182,7 +202,7 @@ export async function runDecisionTree({ config, context, signal, decide }) {
     signal?.throwIfAborted();
     if (!node?.questions?.length) {
       warnDecision('Decision node skipped: missing node or questions.');
-      return false;
+      return null;
     }
 
     let answers;
@@ -190,7 +210,7 @@ export async function runDecisionTree({ config, context, signal, decide }) {
       const input = render(node.state);
       if (!hasText(input)) {
         warnDecision('Decision node skipped: empty input.');
-        return false;
+        return null;
       }
       const prefix = render(node.instructions);
       const questions = Object.fromEntries(node.questions.map((question) =>
@@ -205,7 +225,7 @@ export async function runDecisionTree({ config, context, signal, decide }) {
       signal?.throwIfAborted();
       if (error?.name === 'AbortError') throw error;
       warnDecision('Decision node skipped: decision failed.');
-      return false;
+      return null;
     }
 
     for (const question of node.questions) {
@@ -217,20 +237,27 @@ export async function runDecisionTree({ config, context, signal, decide }) {
       }
       for (const action of actions) {
         signal?.throwIfAborted();
-        if (action.type === 'regenerate') return true;
-        if (action.type === 'node' && await visit(action.node)) return true;
+        if (action.type === 'regenerate') return action;
+        if (action.type === 'node') {
+          const trigger = await visit(action.node);
+          if (trigger) return trigger;
+        }
         if (action.type === 'inject') {
           const content = render(action.content);
           if (!content.trim()) continue;
-          const { role, depth, ttl = defaultTtl } = action;
-          prompts.push({ role, depth, content, ttl });
+          const { role, depth, ttl = defaultDecisionTtl } = action;
+          const prompt = { role, depth, content, ttl };
+          prompts.push(prompt);
+          onPrompt?.(prompt);
         }
       }
     }
-    return false;
+    return null;
   }
 
-  const regenerate = await visit(config.root);
+  const trigger = await visit(config.root);
   signal?.throwIfAborted();
-  return { prompts, regenerate };
+  return {
+    prompts, regenerate: Boolean(trigger), ...(trigger?.yolo && { yolo: true }),
+  };
 }

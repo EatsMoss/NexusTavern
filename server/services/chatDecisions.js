@@ -163,13 +163,21 @@ function answersFor(questions, args) {
   }));
 }
 
-export async function decideWithChat(saved, selected, input, questions, signal) {
+export function chatDecisionTarget(saved, selected) {
+  try {
+    return targetFor(saved, selected);
+  } catch (error) {
+    if (error instanceof DecisionError) throw error;
+    throw new DecisionError('Could not resolve the chat model.', 502);
+  }
+}
+
+export async function decideWithChat(target, input, questions, signal) {
   const deadline = AbortSignal.timeout(NON_STREAM_CONNECT_TIMEOUT_MS);
   const abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const entries = Object.entries(questions);
   try {
     abort.throwIfAborted();
-    const target = targetFor(saved, selected);
     const payload = requestFor(target, input, entries);
     const { res, onExternalAbort } = await openUpstreamStreamWithFailover(
       target, payload, abort,

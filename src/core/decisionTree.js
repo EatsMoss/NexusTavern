@@ -1,18 +1,24 @@
-export function defaultDecisionTree() {
+export const regenerationLimit = 3;
+export const defaultDecisionTtl = 1;
+
+export function defaultDecisionTree(phase = 'after') {
+  const before = phase === 'before';
   return {
     enabled: false,
     root: {
       connectionId: '',
-      state: '{{lastMessage}}',
+      state: before ? '{{lastUserMessage}}' : '{{lastMessage}}',
       instructions: '',
       questions: [{
-        id: 'refusal',
+        id: before ? 'request' : 'refusal',
         type: 'noul',
-        instructions: 'Does the assistant refuse to answer the request?',
+        instructions: before
+          ? 'Does the user ask a question?'
+          : 'Does the assistant refuse to answer the request?',
         options: [],
         mode: 'threshold',
         threshold: 0.5,
-        then: [{ type: 'regenerate' }],
+        then: [{ type: before ? 'noop' : 'regenerate' }],
         else: [{ type: 'noop' }],
       }],
     },

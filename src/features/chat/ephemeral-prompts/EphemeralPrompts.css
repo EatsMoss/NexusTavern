@@ -1,26 +1,55 @@
-.bb-ephemeral-prompts__panel,
-.bb-ephemeral-prompts__form,
-.bb-ephemeral-prompts__list {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
+.bb-inline-prompts {
+  box-sizing: border-box;
+  width: var(--bb-chat-column-width);
+  max-width: var(--bb-chat-column-max);
+  margin-block: -4px;
+  padding-inline: 8px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
-.bb-ephemeral-prompts__panel p { margin: 0; }
-
-.bb-ephemeral-prompts__list {
-  margin: 0;
-  padding: 0;
+.bb-inline-prompts summary {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 8px;
+  cursor: pointer;
   list-style: none;
 }
 
-.bb-ephemeral-prompts__item {
-  display: grid;
-  gap: 4px;
-  padding: 6px 0;
-  border-block-start: 1px solid var(--md-sys-color-outline-variant);
+.bb-inline-prompts summary::-webkit-details-marker { display: none; }
+.bb-inline-prompts strong { text-transform: capitalize; }
+.bb-inline-prompts summary span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bb-inline-prompts details[open] summary span:last-child {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
+.bb-ephemeral-prompts__tab {
+  --prompt-border: var(--bb-field-border-idle, var(--bb-page-border-subtle));
+  --prompt-muted: var(--md-sys-color-on-surface-variant);
+  --prompt-target: 32px;
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--bb-chat-column-width);
+  max-width: var(--bb-chat-column-max);
+  margin: 0 var(--bb-chat-column-gutter) 6px;
+  color: var(--md-sys-color-on-surface);
+  font-size: 0.8125rem;
+}
+
+.bb-ephemeral-prompts__tab[open] {
+  border: 1px solid var(--prompt-border);
+  border-radius: var(--md-sys-shape-corner-sm, 11px);
+  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
+}
+
+.bb-ephemeral-prompts__summary,
 .bb-ephemeral-prompts__meta,
 .bb-ephemeral-prompts__actions {
   display: flex;
@@ -29,51 +58,104 @@
   gap: 4px 8px;
 }
 
-.bb-ephemeral-prompts__meta {
-  font-size: 0.75rem;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.bb-ephemeral-prompts__content {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.bb-ephemeral-prompts__tab {
-  flex: none;
-  width: var(--bb-chat-column-width);
-  max-width: var(--bb-chat-column-max);
-  margin: 0 var(--bb-chat-column-gutter) 4px;
-}
-
 .bb-ephemeral-prompts__summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 24px;
-  padding-inline: 6px;
-  border-radius: var(--md-sys-shape-corner-sm, 8px);
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface);
-  font-size: 0.75rem;
+  width: fit-content;
+  min-height: var(--prompt-target);
+  padding-inline: 8px;
+  font-weight: 500;
   list-style: none;
   cursor: pointer;
 }
 
 .bb-ephemeral-prompts__summary::-webkit-details-marker { display: none; }
-.bb-ephemeral-prompts__tab[open] .bb-ephemeral-prompts__summary svg { transform: rotate(90deg); }
+.bb-ephemeral-prompts__summary:hover svg {
+  border-radius: 50%;
+  background: var(--md-sys-color-surface-container-highest);
+  box-shadow: 0 0 0 5px var(--md-sys-color-surface-container-highest);
+}
+.bb-ephemeral-prompts__tab[open] .bb-ephemeral-prompts__summary {
+  width: auto;
+  padding: 2px 5rem 2px 8px;
+}
+.bb-ephemeral-prompts__tab[open] .bb-ephemeral-prompts__summary svg {
+  transform: rotate(90deg);
+}
+.bb-ephemeral-prompts__summary span,
+.bb-ephemeral-prompts__empty,
+.bb-ephemeral-prompts__list[data-expired],
+.bb-ephemeral-prompts__meta {
+  color: var(--prompt-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.bb-ephemeral-prompts__count,
+.bb-ephemeral-prompts__role {
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: var(--md-sys-color-surface-container-highest);
+}
+.bb-ephemeral-prompts__tab:not([open]) .bb-ephemeral-prompts__unit { display: none; }
+.bb-ephemeral-prompts__add {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 6px;
+  display: grid;
+  min-height: var(--prompt-target);
+}
 
 .bb-ephemeral-prompts__panel {
   max-height: min(22rem, 40dvh);
-  border-radius: var(--md-sys-shape-corner-sm, 8px);
-  margin-block-start: 4px;
-  padding: 6px;
-  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
   overflow-y: auto;
   overscroll-behavior: contain;
-  font-size: 0.8125rem;
+  border-block-start: 1px solid var(--prompt-border);
+}
+.bb-ephemeral-prompts__panel p { margin: 0; }
+.bb-ephemeral-prompts__form,
+.bb-ephemeral-prompts__panel > div:not(.bb-ephemeral-prompts__add),
+.bb-ephemeral-prompts__panel > p {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.bb-ephemeral-prompts__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bb-ephemeral-prompts__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 12px;
+}
+.bb-ephemeral-prompts__item + .bb-ephemeral-prompts__item,
+.bb-ephemeral-prompts__list + .bb-ephemeral-prompts__list {
+  border-block-start: 1px solid var(--prompt-border);
+}
+.bb-ephemeral-prompts__role { text-transform: capitalize; }
+.bb-ephemeral-prompts__list:not([data-expired]) .bb-ephemeral-prompts__role {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.bb-ephemeral-prompts__content {
+  grid-column: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.bb-ephemeral-prompts__item .bb-ephemeral-prompts__actions {
+  grid-area: 1 / 2 / 3 / 3;
+  gap: 2px;
+}
+.bb-ephemeral-prompts__item .bb-m3-btn {
+  min-inline-size: var(--prompt-target);
+  min-block-size: var(--prompt-target);
+}
+.bb-ephemeral-prompts__item .bb-m3-btn[aria-label='Delete prompt']:hover {
+  color: var(--md-sys-color-error);
 }
 
 @media (pointer: coarse) {
-  .bb-ephemeral-prompts__summary { min-height: 32px; }
+  .bb-ephemeral-prompts__tab { --prompt-target: 44px; }
 }

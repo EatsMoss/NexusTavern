@@ -1,21 +1,27 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
-import { defaultDecisionTree } from '@core/decisionTree.js';
+import {
+  defaultDecisionTree, defaultDecisionTtl, regenerationLimit,
+} from '@core/decisionTree.js';
 import { decisionModelLabel, decisionProviders } from '@core/api/decisionContract.js';
 import {
   emptyPrompt, promptError, PromptFields,
 } from '@ui/molecules/PromptFields/PromptFields.jsx';
 import {
   Button, Dropdown, Icon, Input, PanelScreenHeader, SettingsGroup,
-  SortableStack, Switch, Textarea, UnsavedChangesBar,
+  SegmentedGroup, SortableStack, Switch, Textarea, UnsavedChangesBar,
 } from '@ui/index.js';
 import './DecisionTreePanel.css';
 
 const questions = { choice: 'Choice', score: 'Score', noul: 'Noul' };
 const modes = { options: 'Actions per level', threshold: 'Threshold' };
-const actions = {
-  noop: 'No operation', regenerate: 'Regenerate',
-  inject: 'Inject message', node: 'Run child node',
+const phases = [
+  { value: 'before', label: 'Before reply' },
+  { value: 'after', label: 'After reply' },
+];
+const beforeActions = {
+  noop: 'No operation', inject: 'Inject message', node: 'Run child node',
 };
+const actions = { ...beforeActions, regenerate: 'Regenerate' };
 const branches = { then: 'Then', else: 'Else' };
 const optionLabel = (type, i) => type === 'score' ? `Level ${i}` : `Option ${i + 1}`;
 
@@ -36,9 +42,12 @@ function newQuestion() {
   };
 }
 
-function newAction(type = 'noop', key = makeId('action')) {
-  if (type === 'node') return { key, type, node: prepare(defaultDecisionTree()).root };
-  return type === 'inject' ? { key, type, ...emptyPrompt } : { key, type };
+function newAction(type = 'noop', key = makeId('action'), phase) {
+  if (type === 'node') {
+    return { key, type, node: prepare(defaultDecisionTree(phase)).root };
+  }
+  return type === 'inject'
+    ? { key, type, ...emptyPrompt, ttl: defaultDecisionTtl } : { key, type };
 }
 
 // Action keys belong to the editor, not to the saved tree.
@@ -71,12 +80,13 @@ function mapTree({ enabled, root }, transform) {
 function prepare(config) {
   return mapTree(config, (action) => ({
     ...action, key: makeId('action'),
-    ...(action.type === 'inject' && { ttl: action.ttl ?? emptyPrompt.ttl }),
+    ...(action.type === 'inject' && { ttl: action.ttl ?? defaultDecisionTtl }),
   }));
 }
 
-function serialize({ type, node, role, depth, content, ttl }, at) {
+function serialize({ type, node, role, depth, content, ttl, yolo }, at) {
   if (type === 'node') return { type, node };
+  if (type === 'regenerate' && yolo) return { type, yolo };
   if (type !== 'inject') return { type };
   const error = promptError({ depth, ttl });
   if (error) throw new Error(`${at}: ${error}`);
@@ -119,7 +129,9 @@ function move(items, from, to) {
   return next;
 }
 
-function EntryHeader({ label, items, index, update, reorder, disclosure }) {
+function EntryHeader({
+  label, items, index, update, reorder, disclosure, children,
+}) {
   const name = label.toLowerCase();
   const button = { size: 'sm', variant: 'b2' };
   const expanded = disclosure?.expanded;
@@ -137,6 +149,7 @@ function EntryHeader({ label, items, index, update, reorder, disclosure }) {
             aria-expanded={expanded} aria-controls={disclosure.id}
             onClick={() => disclosure.toggle(!expanded)}>{label}</Button>
         ) : <strong>{label}</strong>}
+        {children}
       </div>
       <div className="bb-decision-tree__controls">
         {items.length > 1 && [-1, 1].map((offset) => {
@@ -160,7 +173,7 @@ function EntryHeader({ label, items, index, update, reorder, disclosure }) {
   );
 }
 
-function ActionList({ label, items, update, open }) {
+function ActionList({ label, items, update, open, phase }) {
   return (
     <div className="bb-decision-tree__branch">
       <div className="bb-decision-tree__row">
@@ -172,11 +185,19 @@ function ActionList({ label, items, update, open }) {
         const replace = (next) => update(replaceAt(items, [index], next));
         return (
           <div className="bb-decision-tree__action" key={action.key}>
-            <EntryHeader label={`Action ${index + 1}`} items={items}
-              index={index} update={update} />
-            <Select label="Action type" labels={actions} value={action.type}
+            <EntryHeader label={`Action ${index + 1}`} items={items} index={index}
+              update={(next) => update(next.length ? next : [newAction()])}>
+              {action.type === 'regenerate' && (
+                <Switch size="sm" inlineLabel="YOLO"
+                  title="YOLO: ignore the retry limit for this action only"
+                  checked={action.yolo ?? false}
+                  onChange={(yolo) => replace({ ...action, yolo })} />
+              )}
+            </EntryHeader>
+            <Select label="Action type" value={action.type}
+              labels={phase === 'before' ? beforeActions : actions}
               onChange={(type) => {
-                if (type !== action.type) replace(newAction(type, action.key));
+                if (type !== action.type) replace(newAction(type, action.key, phase));
               }} />
             {action.type === 'inject' && (
               <PromptFields template prompt={action}
@@ -188,7 +209,11 @@ function ActionList({ label, items, update, open }) {
               </Button>
             )}
             {action.type === 'regenerate' && (
-              <p className="bb-decision-tree__hint">Regenerate ends the entire tree.</p>
+              <p className="bb-decision-tree__hint">
+                {action.yolo
+                  ? 'No retry limit while this action triggers.'
+                  : `Recheck each reply. Limit: ${regenerationLimit} retries per generation.`}
+              </p>
             )}
           </div>
         );
@@ -197,7 +222,7 @@ function ActionList({ label, items, update, open }) {
   );
 }
 
-function QuestionEditor({ items, index, update, reorder, open }) {
+function QuestionEditor({ items, index, update, reorder, open, phase }) {
   const id = useId();
   const [expanded, toggle] = useState(true);
   const question = items[index];
@@ -212,7 +237,7 @@ function QuestionEditor({ items, index, update, reorder, open }) {
 
   function branch(path, title, caption = title) {
     return (
-      <ActionList key={path[0]} label={caption}
+      <ActionList key={path[0]} label={caption} phase={phase}
         items={path.reduce((value, key) => value[key], question)}
         update={(next) => replace(replaceAt(question, path, next))}
         open={(i) => open(['questions', index, ...path, i, 'node'],
@@ -278,7 +303,9 @@ function QuestionEditor({ items, index, update, reorder, open }) {
   );
 }
 
-function NodeEditor({ node, connections, onChange, open, saving, onOpenAddConnection }) {
+function NodeEditor({
+  node, connections, onChange, open, saving, onOpenAddConnection, phase,
+}) {
   const [moveStatus, setMoveStatus] = useState('');
   const { connectionId, questions: items } = node;
   const missing = connectionId && !connections.some(({ id }) => id === connectionId);
@@ -326,7 +353,7 @@ function NodeEditor({ node, connections, onChange, open, saving, onOpenAddConnec
             </div>
           ) : (
             <QuestionEditor items={items} index={index} update={update}
-              reorder={reorder} open={open} />
+              reorder={reorder} open={open} phase={phase} />
           )} />
         <span className="bb-decision-tree__sr-only" role="status">{moveStatus}</span>
       </SettingsGroup>
@@ -337,13 +364,18 @@ function NodeEditor({ node, connections, onChange, open, saving, onOpenAddConnec
 export function DecisionTreePanel({
   config, onSave, connections = [], onOpenAddConnection, onBack,
 }) {
-  const source = useMemo(() => prepare(config ?? defaultDecisionTree()), [config]);
+  const source = useMemo(() => ({
+    after: prepare(config ?? defaultDecisionTree()),
+    before: prepare(config?.before ?? defaultDecisionTree('before')),
+  }), [config]);
+  const [phase, setPhase] = useState('after');
   const [draft, setDraft] = useState(null);
   const [trail, setTrail] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const heading = useRef(null);
-  const tree = draft ?? source;
+  const trees = draft ?? source;
+  const tree = trees[phase];
   const path = trail.flatMap((step) => step.path);
   const node = path.reduce((value, key) => value?.[key], tree.root);
   const inChild = Boolean(trail.length && node);
@@ -355,7 +387,7 @@ export function DecisionTreePanel({
   }
 
   function edit(next) {
-    setDraft(next);
+    setDraft(next ? { ...trees, [phase]: next } : null);
     setError('');
   }
 
@@ -364,7 +396,10 @@ export function DecisionTreePanel({
     setError('');
     setSaving(true);
     try {
-      await onSave(mapTree(draft, serialize));
+      await onSave({
+        ...mapTree(draft.after, serialize),
+        before: mapTree(draft.before, serialize),
+      });
       setDraft(null);
     } catch (failure) {
       setError(failure?.message || 'The decision tree did not save.');
@@ -383,23 +418,31 @@ export function DecisionTreePanel({
     <section className="bb-decision-tree">
       <div ref={heading} tabIndex={-1}>
         <PanelScreenHeader title="Decision Tree" icon="codeBranch"
-          subtitle={inChild ? trail.at(-1).label : 'Evaluate complete replies'}
+          subtitle={inChild ? trail.at(-1).label : phase === 'before'
+            ? 'Evaluate the request before generation' : 'Evaluate complete replies'}
           backLabel={inChild ? 'Back to parent node' : 'Back to Plugins'}
           onBack={inChild || onBack ? back : undefined}
           actions={(
-            <Switch bare title="Enable decision tree" checked={tree.enabled}
+            <Switch bare title={`Enable ${phase} reply`} checked={tree.enabled}
               disabled={saving} onChange={(enabled) => edit({ ...tree, enabled })} />
           )} />
       </div>
       <fieldset className="bb-decision-tree__body" disabled={saving}>
-        <NodeEditor key={JSON.stringify(nodePath)} node={node ?? tree.root}
+        {!inChild && (
+          <SegmentedGroup fullWidth options={phases} value={phase}
+            onChange={setPhase} />
+        )}
+        <NodeEditor key={JSON.stringify([phase, ...nodePath])} phase={phase}
+          node={node ?? tree.root}
           onOpenAddConnection={onOpenAddConnection}
           connections={connections} saving={saving}
           onChange={(next) => edit({ ...tree, root: replaceAt(tree.root, nodePath, next) })}
           open={(path, label) => navigate([...(inChild ? trail : []), { path, label }])} />
         {!inChild && (
           <Button size="sm" variant="b2" icon="refresh"
-            onClick={() => edit(prepare(defaultDecisionTree()))}>Reset to defaults</Button>
+            onClick={() => edit(prepare(defaultDecisionTree(phase)))}>
+            Reset to defaults
+          </Button>
         )}
       </fieldset>
       {draft && (

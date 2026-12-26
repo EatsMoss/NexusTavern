@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { Router } from 'express';
+import { decisionLogView } from '../src/core/api/decisionContract.js';
+import {
+  formatEntryForClipboard, matchesConsoleQuery,
+} from '../src/ui/organisms/ConsoleDrawer/consoleFormatters.js';
 import { isolateServer, listen, mountApi } from './serverFixture.js';
 
 const questions = {
@@ -136,9 +141,71 @@ async function chatFixture(t, respond) {
   return { ...env, id: state.activeDecisionConnectionId };
 }
 
+test('log decision content and link normalized answers to the request', async (t) => {
+  const routes = Router().post('/v1/systemone', (_req, res) => res.json({
+    answers: {
+      red: { type: 'noul', noul: 0.8 },
+      material: { type: 'choice', choice: 'glass', confidence: 0.9 },
+      wear: { type: 'score', score: 0 },
+    },
+  }));
+  const { create, submit, subscribe, config } = await fixture(t, { routes });
+  const { id } = await create('typesafe', 'Review');
+  const terminal = t.mock.method(console, 'log', () => {});
+  const events = [];
+  t.after(subscribe((event) => events.push(event)));
+  const json = { type: 'json', value: { count: 1, apiKey: 'secret-field' } };
+  const result = await submit({ connectionId: id, input: [...input, json] });
+
+  assert.deepEqual(events.map(({ type }) => type), ['entry', 'update', 'entry']);
+  const [request, update, output] = events.map(({ entry }) => entry);
+  assert.equal(request.category, 'prompt');
+  assert.equal(request.details.status, 'in_progress');
+  assert.equal(request.details.connectionName, 'Review');
+  assert.equal(request.details.requestedModel, 'local-test');
+  assert.equal(update.id, request.id);
+  assert.equal(update.details.status, 'finished');
+  assert.equal(output.category, 'output');
+  assert.equal(output.details.requestId, request.id);
+  assert.ok(output.details.durationMs >= 0);
+  assert.deepEqual(output.details.decision, result);
+  assert.ok(matchesConsoleQuery(request, 'is the cup red'));
+  assert.ok(matchesConsoleQuery(output, 'glass'));
+
+  const printed = terminal.mock.calls.map(({ arguments: [line] }) =>
+    stripVTControlCharacters(line));
+  const prompt = printed.find((line) => line.includes('[DECISION]'));
+  const response = printed.find((line) => line.includes('[OUTPUT]'));
+  const endpoint = `Endpoint: POST ${config.baseURL}/v1/systemone (typesafe)`;
+  assert.ok(prompt.includes(endpoint));
+  assert.match(prompt, /┌── #0 \[STATE\].*\n {2}│ Private description/);
+  assert.match(prompt, /┌── #1 \[QUESTION red \(noul\)\].*\n {2}│ Is the cup red/);
+  assert.match(prompt, /Requested model: local-test/);
+  assert.match(prompt, /Responded model: \(pending\.\.\.\)/);
+  assert.match(response, /Metrics : Status=finished • Duration=\d+ms • Answers=3/);
+  assert.match(response, /┌── \[DECISION ANSWERS\]\n {2}│ red \(noul\): 0.8/);
+  assert.match(response, /material \(choice\): glass\n {2}│ {3}Confidence: 0.9/);
+  assert.match(response, /wear \(score\): 0/);
+  assert.doesNotMatch(printed.join('\n'), /test-token|secret-field|iVBORw0KGgo|undefined/);
+  assert.deepEqual(decisionLogView(request.details).messages.map((m) => m.wireRole),
+    ['state', 'question', 'question', 'question']);
+  assert.equal(request.details.messages, undefined);
+
+  const copy = formatEntryForClipboard(update);
+  assert.ok(copy.includes(endpoint));
+  assert.match(copy, /decision request finished/);
+  assert.match(copy, /State\nPrivate description\n\[image\/png\]/);
+  assert.match(copy, /"count": 1/);
+  assert.match(copy, /Questions\nred \(noul\)\nIs the cup red/);
+  assert.ok(copy.includes('Criteria:\n  wood: Wood\n  glass: Glass'));
+  assert.ok(copy.includes('0: New\n  1: Used'));
+  assert.match(formatEntryForClipboard(output), /Answers\n[\s\S]*"confidence": 0.9/);
+  assert.doesNotMatch(JSON.stringify(events), /test-token|secret-field|iVBORw0KGgo/);
+});
+
 test('follow the selected chat and validate one tool call per request', async (t) => {
   const calls = [];
-  const { send, submit, store, secretsPath, id } = await chatFixture(t, (req, res) => {
+  const { send, submit, store, secretsPath, id, subscribe } = await chatFixture(t, (req, res) => {
     calls.push({ path: req.path, headers: req.headers, body: req.body });
     if (req.body.contents) {
       const parts = [{ functionCall: { name: toolName, args: values } }];
@@ -151,6 +218,10 @@ test('follow the selected chat and validate one tool call per request', async (t
     }
     res.json(completion(toolCall(values)));
   });
+  const logs = [];
+  t.after(subscribe(({ entry }) => {
+    if (entry.details?.mode === 'decision') logs.push(entry);
+  }));
   const status = await send('GET', `${connections}/${id}`);
   assert.equal(status.chatConnectionId, '');
   assert.equal(status.defaultModel, '');
@@ -167,6 +238,12 @@ test('follow the selected chat and validate one tool call per request', async (t
       red: { type: 'noul', value: 0.75 }, material: { type: 'choice', value: 'glass' },
       wear: { type: 'score', value: 0 },
     });
+    const [request, update, output] = logs.slice(-3);
+    assert.equal(request.details.protocol, provider);
+    assert.equal(request.details.requestedModel, `${provider}-model`);
+    assert.equal(update.details.status, 'finished');
+    assert.deepEqual(output.details.decision.answers, answers);
+    assert.doesNotMatch(JSON.stringify(logs), /chat-secret|iVBORw0KGgo/);
     const call = calls.at(-1);
     assert.equal(call.path, path);
     assert.equal(call.headers.authorization, 'Bearer chat-secret');
@@ -225,21 +302,29 @@ test('pin a chat model without copying secrets or falling back', async (t) => {
 
 test('cancel a chat decision during the response', { timeout: 5000 }, async (t) => {
   const started = Promise.withResolvers();
-  const { decide } = await chatFixture(t, (_req, res) => {
+  const { decide, subscribe } = await chatFixture(t, (_req, res) => {
     res.type('json').write('{');
     started.resolve({ closed: once(res, 'close') });
   });
+  const entries = [];
+  t.after(subscribe(({ entry }) => entries.push(entry)));
   const controller = new AbortController();
   const result = decide({ input, questions }, controller.signal);
   const { closed } = await started.promise;
+  assert.equal(entries[0].details.status, 'in_progress');
   controller.abort();
   await assert.rejects(result, { name: 'AbortError' });
   await closed;
+  assert.equal(entries[1].details.status, 'stopped');
+  assert.equal(entries[2].level, 'warn');
+  assert.equal(entries[2].details.requestId, entries[0].id);
 });
 
 test('reject incomplete, ambiguous, or invalid chat decisions', async (t) => {
   let response;
-  const { submit } = await chatFixture(t, (_req, res) => res.json(response));
+  const { submit, subscribe } = await chatFixture(t, (_req, res) => res.json(response));
+  const entries = [];
+  t.after(subscribe(({ entry }) => entries.push(entry)));
   for (const invalid of [
     { choices: [{ message: { content: JSON.stringify(values) } }] },
     completion(toolCall(values), toolCall(values)),
@@ -254,6 +339,11 @@ test('reject incomplete, ambiguous, or invalid chat decisions', async (t) => {
     const result = await submit({}, 502);
     assert.ok(result.error);
     assert.doesNotMatch(result.error, /private text|chat-secret/);
+    const [request, update, failure] = entries.splice(0);
+    assert.equal(update.details.status, 'error');
+    assert.equal(failure.category, 'error');
+    assert.equal(failure.details.requestId, request.id);
+    assert.doesNotMatch(JSON.stringify(failure), /private text|chat-secret/);
   }
 });
 

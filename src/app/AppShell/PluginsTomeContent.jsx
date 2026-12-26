@@ -32,14 +32,12 @@ let pendingTreeSave;
 
 async function fetchDecisionTree(options) {
   const config = await apiFetchJson(DECISION_TREE_PATH, options);
-  const root = config?.root;
-  if (
-    typeof config?.enabled !== 'boolean' ||
-    typeof root?.connectionId !== 'string' ||
-    typeof root.state !== 'string' ||
-    typeof root.instructions !== 'string' ||
-    !Array.isArray(root.questions)
-  ) {
+  const valid = (tree) => typeof tree?.enabled === 'boolean' &&
+    typeof tree.root?.connectionId === 'string' &&
+    typeof tree.root.state === 'string' &&
+    typeof tree.root.instructions === 'string' &&
+    Array.isArray(tree.root.questions);
+  if (!valid(config) || (config.before !== undefined && !valid(config.before))) {
     throw new Error('The server did not return a decision tree.');
   }
   return config;

@@ -1,8 +1,13 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { apiFetchJson } from '@core/api/apiClient.js';
+import {
+  advancePromptTurn, refreshPromptList, updatePromptPreview,
+} from './promptVisibility.js';
 
 const endpoint = '/api/ephemeral-prompts';
-const initialSnapshot = { prompts: [], loading: true, saving: false, error: '' };
+const initialSnapshot = {
+  prompts: [], expiredPrompts: [], loading: true, saving: false, error: '',
+};
 const stores = new Map();
 
 function ephemeralPromptsKey(characterAvatar, chatFileName) {
@@ -44,9 +49,9 @@ function createStore(characterAvatar, chatFileName, onIdle) {
     let result;
     try {
       const data = await apiFetchJson(`${endpoint}?${query}`, { signal: request.signal });
-      result = { prompts: activePrompts(data) };
+      result = refreshPromptList(snapshot, activePrompts(data));
     } catch (err) {
-      result = { prompts: [], error: err?.message || 'Could not load ephemeral prompts.' };
+      result = { error: err?.message || 'Could not load ephemeral prompts.' };
     }
     if (read !== request) return;
     read = null;
@@ -84,19 +89,51 @@ function createStore(characterAvatar, chatFileName, onIdle) {
     } finally {
       const reload = refreshPending || !prompts;
       refreshPending = false;
-      publish({ saving: false, loading: reload, ...(!reload && { prompts }) });
+      const deletedId = method === 'DELETE' && prompts ? id : undefined;
+      const next = refreshPromptList(
+        snapshot, reload ? snapshot.prompts : prompts, deletedId,
+      );
+      publish({ saving: false, loading: reload, ...next });
       if (!listeners.size) onIdle();
       else if (reload) void refresh();
     }
   }
 
-  return { characterAvatar, getSnapshot: () => snapshot, subscribe, refresh };
+  function preview(requestId, event) {
+    const next = updatePromptPreview(snapshot.preview, requestId, event);
+    if (next !== snapshot.preview) publish({ preview: next });
+  }
+
+  function advance(expiredPrompts) {
+    publish(advancePromptTurn(snapshot, expiredPrompts));
+    void refresh();
+  }
+
+  return {
+    characterAvatar, getSnapshot: () => snapshot, subscribe, refresh, advance,
+    preview,
+  };
+}
+
+export function previewEphemeralPrompts(
+  characterAvatar, chatFileName, requestId, event,
+) {
+  const key = ephemeralPromptsKey(characterAvatar, chatFileName);
+  stores.get(key)?.preview(requestId, event);
+}
+
+export function advanceEphemeralPrompts(
+  characterAvatar, chatFileName, expiredPrompts,
+) {
+  const key = ephemeralPromptsKey(characterAvatar, chatFileName);
+  stores.get(key)?.advance(expiredPrompts);
 }
 
 export function useEphemeralPrompts(characterAvatar, chatFileName) {
   const key = ephemeralPromptsKey(characterAvatar, chatFileName);
   const getSnapshot = () => stores.get(key)?.getSnapshot() ?? initialSnapshot;
   const subscribe = useCallback((listener) => {
+    if (!characterAvatar || !chatFileName) return () => {};
     let store = stores.get(key);
     if (!store) {
       store = createStore(characterAvatar, chatFileName, () => stores.delete(key));
