@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { defaultDecisionTtl } from '@core/decisionTree.js';
+import { defaultDecisionTtl } from '@core/api/decisionContract.js';
 import { Input, Textarea } from '@ui/atoms/Input/Input.jsx';
 import { Dropdown } from '@ui/molecules/Dropdown/Dropdown.jsx';
 import './PromptFields.css';

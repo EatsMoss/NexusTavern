@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstatSync } from 'node:fs';
+import { lockFile } from '../utils/safeWriteFile.js';
+import { advancePromptTurn } from '../../src/core/chats/ephemeralPrompts.js';
 import {
   invalidateChatSummaryFileCache, readParsedJsonlChat,
   resolveChatFilePath, writeParsedJsonlChat,
@@ -7,7 +9,7 @@ import {
 
 const ROLES = new Set(['system', 'user', 'assistant']);
 const ID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
-const chatMutations = new Map();
+
 
 export class EphemeralPromptError extends Error {
   constructor(message, status = 400) {
@@ -82,25 +84,11 @@ export function updateEphemeralPromptHeader(header, pending, { age = false } = {
   if (!additions.length && (!age || empty)) return header;
 
   const active = readEphemeralPrompts(metadata);
-  const retained = age
-    ? active.filter(({ ttl }) => ttl > 1).map((p) => ({ ...p, ttl: p.ttl - 1 }))
-    : active;
+  const retained = age ? advancePromptTurn({ prompts: active }).prompts : active;
   const created = additions.map((prompt) => ({ id: randomUUID(), ...prompt }));
   return headerWithPrompts(header, [...retained, ...created]);
 }
 
-// Queue the read and write together so adjacent saves use the latest TTLs.
-export async function withChatFileMutation(filePath, operation) {
-  const key = process.platform === 'win32' ? filePath.toLowerCase() : filePath;
-  const run = (chatMutations.get(key) || Promise.resolve()).then(operation);
-  const settled = run.catch(() => {});
-  chatMutations.set(key, settled);
-  try {
-    return await run;
-  } finally {
-    if (chatMutations.get(key) === settled) chatMutations.delete(key);
-  }
-}
 
 function isFileComponent(value) {
   return typeof value === 'string' && value.trim() === value &&
@@ -132,15 +120,14 @@ export function listChatEphemeralPrompts({ characterAvatar, chatFileName }) {
   return { prompts: readEphemeralPrompts(chat.header?.chat_metadata) };
 }
 
-function mutatePrompts({ characterAvatar, chatFileName }, change) {
+async function mutatePrompts({ characterAvatar, chatFileName }, change) {
   const filePath = resolvePromptFile(characterAvatar, chatFileName);
-  return withChatFileMutation(filePath, async () => {
-    const { header, messages } = readPromptChat(filePath);
-    const prompts = change(readEphemeralPrompts(header?.chat_metadata));
-    await writeParsedJsonlChat(filePath, headerWithPrompts(header, prompts), messages);
-    invalidateChatSummaryFileCache(filePath);
-    return { prompts };
-  });
+  using _lock = await lockFile(filePath);
+  const { header, messages } = readPromptChat(filePath);
+  const prompts = change(readEphemeralPrompts(header?.chat_metadata));
+  await writeParsedJsonlChat(filePath, headerWithPrompts(header, prompts), messages);
+  invalidateChatSummaryFileCache(filePath);
+  return { prompts };
 }
 
 export function createChatEphemeralPrompt(chat) {

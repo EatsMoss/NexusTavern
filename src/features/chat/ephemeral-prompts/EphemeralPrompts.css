@@ -90,12 +90,7 @@
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
-.bb-ephemeral-prompts__count,
-.bb-ephemeral-prompts__role {
-  padding: 2px 7px;
-  border-radius: 10px;
-  background: var(--md-sys-color-surface-container-highest);
-}
+
 .bb-ephemeral-prompts__tab:not([open]) .bb-ephemeral-prompts__unit { display: none; }
 .bb-ephemeral-prompts__add {
   position: absolute;
@@ -135,11 +130,7 @@
 .bb-ephemeral-prompts__list + .bb-ephemeral-prompts__list {
   border-block-start: 1px solid var(--prompt-border);
 }
-.bb-ephemeral-prompts__role { text-transform: capitalize; }
-.bb-ephemeral-prompts__list:not([data-expired]) .bb-ephemeral-prompts__role {
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-}
+
 .bb-ephemeral-prompts__content {
   grid-column: 1;
   white-space: pre-wrap;

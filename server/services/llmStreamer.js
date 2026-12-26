@@ -5,10 +5,10 @@ import {
   verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
 import { prepareChatPrompt, finalizeChatPrompt } from './promptCompiler.js';
-import { regenerationLimit } from '../../src/core/decisionTree.js';
+import { regenerationLimit } from '../../src/core/api/decisionContract.js';
+import { advancePromptTurn } from '../../src/core/chats/ephemeralPrompts.js';
 import { readDecisionTree, runDecisionTree, warnDecision } from './decisionTree.js';
 import { decide } from './decisions.js';
-
 import {
   resolveChatFilePath,
   readParsedJsonlChat,
@@ -51,7 +51,6 @@ import {
 } from './llmResponsePersistence.js';
 
 export { createInlineThinkSplitter };
-
 
 async function executeSingleTargetAttempt({
   target,
@@ -963,7 +962,7 @@ export async function streamChatGeneration({
     compiled, normalizedMode,
   });
   let cleanedResponse = clean(attemptResult, activeCompiled);
-  let usedInReply = new Set(injections.keys());
+  let usedInReply = injections.size;
   let retries = 0;
   while (canDecide && isComplete(attemptResult) &&
       cleanedResponse.finalCleanText.trim()) {
@@ -994,7 +993,7 @@ export async function streamChatGeneration({
         attemptResult = retry;
         activeCompiled = compiled;
         cleanedResponse = cleaned;
-        if (normalizedMode === 'reply') usedInReply = new Set(injections.keys());
+        if (normalizedMode === 'reply') usedInReply = injections.size;
         continue;
       }
     } catch {
@@ -1023,19 +1022,11 @@ export async function streamChatGeneration({
     };
   }
 
-  // Count the saved reply once. Its final evaluation can add unused prompts.
-  if (signal?.aborted) injections.clear();
-  const ephemeralPrompts = [];
-  const expiredPrompts = [];
-  for (const [key, prompt] of injections) {
-    if (!usedInReply.has(key)) {
-      ephemeralPrompts.push(prompt);
-    } else if (prompt.ttl === 1) {
-      expiredPrompts.push(prompt);
-    } else {
-      ephemeralPrompts.push({ ...prompt, ttl: prompt.ttl - 1 });
-    }
-  }
+  // The final evaluation appends unused prompts after the saved reply's inputs.
+  const pending = signal?.aborted ? [] : [...injections.values()];
+  const { prompts, expiredPrompts } = advancePromptTurn({
+    prompts: pending.slice(0, usedInReply),
+  });
 
   const saved = await finalizeAndPersistStreamResponse({
     attemptResult,
@@ -1050,7 +1041,7 @@ export async function streamChatGeneration({
     persist,
     activeTarget,
     fallbackInfo,
-    ephemeralPrompts,
+    ephemeralPrompts: prompts.concat(pending.slice(usedInReply)),
     cleanedResponse,
   });
 

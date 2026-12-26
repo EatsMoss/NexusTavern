@@ -3,6 +3,22 @@ import path from 'node:path';
 import writeFileAtomic from 'write-file-atomic';
 
 const perFileQueues = new Map();
+const mutations = new Map();
+
+// Keep read-modify-write locks separate from the nested atomic write queue.
+export async function lockFile(filePath) {
+  const key = path.resolve(filePath).toLowerCase();
+  const previous = mutations.get(key);
+  const { promise, resolve } = Promise.withResolvers();
+  mutations.set(key, promise);
+  await previous;
+  return {
+    [Symbol.dispose]() {
+      if (mutations.get(key) === promise) mutations.delete(key);
+      resolve();
+    },
+  };
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));

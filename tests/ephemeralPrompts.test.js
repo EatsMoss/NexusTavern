@@ -6,7 +6,7 @@ import test from 'node:test';
 import { isolateServer, mountApi } from './serverFixture.js';
 import {
   advancePromptTurn, promptRows, refreshPromptList, updatePromptPreview,
-} from '../src/features/chat/ephemeral-prompts/promptVisibility.js';
+} from '../src/core/chats/ephemeralPrompts.js';
 
 const route = '/api/ephemeral-prompts';
 const first = { name: 'User', is_user: true, mes: 'First message' };

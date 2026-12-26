@@ -1,49 +1,27 @@
-import { decisionProviders } from '../../src/core/api/decisionContract.js';
-import { getDecisionState, readDecisionTarget } from './apiHubStore.js';
+import {
+  checkProvider, DecisionError, decisionProviders,
+} from '../../src/core/api/decisionContract.js';
+import { readDecisionTarget } from './decisionsStore.js';
 import {
   chatDecisionSettings, chatDecisionTarget, chatModels, decideWithChat,
 } from './chatDecisions.js';
 import {
   recordConsoleLog, resolveStreamingLogState, updateConsoleLog,
 } from './consoleLogger.js';
-import { decisionAdapters, normalizeAnswers } from './decisionAdapters.js';
-import { DecisionError, decisionInput, decisionQuestions } from './decisionInput.js';
+import {
+  decisionAdapters, decisionInput, decisionQuestions, normalizeAnswers,
+} from './decisionAdapters.js';
 import {
   buildHeadersForProtocol, CONNECT_TIMEOUT_MS, NON_STREAM_CONNECT_TIMEOUT_MS,
   resolveRequestUrlForTarget,
 } from './llmProviderAdapters.js';
 
-export { DecisionError };
-
-export function checkProvider(provider, requested = provider) {
-  if (typeof provider !== 'string' || !Object.hasOwn(decisionProviders, provider)) {
-    throw new DecisionError('Select a decision provider.');
-  }
-  if (requested !== provider) {
-    throw new DecisionError('The connection uses a different provider.');
-  }
-}
-
-export function byProvider(provider) {
-  checkProvider(provider);
-  const matches = getDecisionState().decisionConnections
-    .filter((item) => item.provider === provider);
-  if (matches.length > 1) {
-    throw new DecisionError('Specify a decision connection ID.', 409);
-  }
-  return matches.length ? readDecisionTarget(matches[0].id) : null;
-}
-
-export function byId(id, provider) {
-  const saved = readDecisionTarget(id);
-  if (!saved) throw new DecisionError('Decision connection not found.', 404);
-  checkProvider(saved.provider, provider);
-  return saved;
-}
-
 export function resolveTarget(draft, saved, discovery = false) {
-  if ((saved?.provider ?? draft?.provider) === 'chat') {
-    return chatDecisionSettings(draft, saved, discovery);
+  const provider = saved?.provider ?? draft?.provider;
+  checkProvider(provider, draft?.provider);
+  const name = draft?.name ?? saved?.name;
+  if (provider === 'chat') {
+    return { provider, name, ...chatDecisionSettings(draft, saved, discovery) };
   }
   const url = typeof draft?.baseURL === 'string' && URL.parse(draft.baseURL);
   if (!url || !['https:', 'http:'].includes(url.protocol) ||
@@ -58,7 +36,7 @@ export function resolveTarget(draft, saved, discovery = false) {
   const defaultModel = typeof draft.defaultModel === 'string'
     ? draft.defaultModel.trim() : '';
   if (!discovery && !defaultModel) throw new DecisionError('Select a model.');
-  return { baseURL, apiKey, defaultModel };
+  return { provider, name, baseURL, apiKey, defaultModel };
 }
 
 function decisionUrl(target, path) {
@@ -121,7 +99,8 @@ async function request(provider, target, path, signal, payload) {
   }
 }
 
-export async function listModels(provider, target, signal) {
+export async function listModels(target, signal) {
+  const { provider } = target;
   if (provider === 'chat') return chatModels(target.chatConnectionId);
   const adapter = decisionAdapters[provider];
   const names = [];
@@ -160,11 +139,7 @@ function logState(input) {
  * @returns {Promise<import('../../src/core/api/decisionContract.js').DecisionResult>}
  */
 export async function decide(body, signal, chatTarget, headers) {
-  const saved = body?.connectionId !== undefined
-    ? byId(body.connectionId, body.provider)
-    : body?.provider !== undefined ? byProvider(body.provider)
-      : readDecisionTarget(getDecisionState().activeDecisionConnectionId);
-  if (!saved) throw new DecisionError('Select a decision connection first.');
+  const saved = readDecisionTarget(body?.connectionId, body?.provider);
   const { provider } = saved;
   const questions = decisionQuestions(body?.questions);
   const input = await decisionInput(provider, body.input);

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { promptGap } from '../../src/core/chats/promptDepth.js';
+import { promptGap } from '../../src/core/chats/ephemeralPrompts.js';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
 import {
   resolveChatFilePath,

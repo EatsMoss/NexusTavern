@@ -1,8 +1,8 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import {
-  defaultDecisionTree, defaultDecisionTtl, regenerationLimit,
-} from '@core/decisionTree.js';
-import { decisionModelLabel, decisionProviders } from '@core/api/decisionContract.js';
+  decisionModelLabel, decisionProviders, defaultDecisionTree, defaultDecisionTtl,
+  regenerationLimit,
+} from '@core/api/decisionContract.js';
 import {
   emptyPrompt, promptError, PromptFields,
 } from '@ui/molecules/PromptFields/PromptFields.jsx';

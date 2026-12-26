@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
-import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import {
+  lockFile, safeWriteFileAtomic as writeFileAtomic,
+} from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
-import { decisionProviders } from '../../src/core/api/decisionContract.js';
+import {
+  decisionRecords, decisionState,
+} from '../../src/core/api/decisionContract.js';
 import { readUserSettings, writeUserSettings, withUserSettingsLock } from './cardStore.js';
 import {
-  TYPESAFE_KEY_PREFIX,
   readRawSecretsServerOnly,
   maskSecretString,
   setSecretValue,
@@ -343,10 +345,7 @@ export function readApiHubStore() {
       return buildInitialOrMigratedV2Store(null);
     }
     if (Number(parsed.version) < 2 || !Array.isArray(parsed.connections)) {
-      const migrated = {
-        ...buildInitialOrMigratedV2Store(parsed),
-        ...normalizeDecisionStore(parsed),
-      };
+      const migrated = buildInitialOrMigratedV2Store(parsed);
       try {
         fs.writeFileSync(API_HUB_FILE_PATH, JSON.stringify(migrated, null, 2), 'utf8');
       } catch {
@@ -359,7 +358,7 @@ export function readApiHubStore() {
       activeConnectionId: String(parsed.activeConnectionId || ''),
       activeModelId: String(parsed.activeModelId || ''),
       customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
-      ...normalizeDecisionStore(parsed),
+      ...decisionRecords(parsed),
       connections: parsed.connections.map(normalizeStoredConnection).filter(Boolean),
     };
   } catch {
@@ -367,158 +366,18 @@ export function readApiHubStore() {
   }
 }
 
-function normalizeDecisionStore(store) {
-  if (Array.isArray(store.decisionConnections)) {
-    return {
-      decisionConnections: store.decisionConnections,
-      activeDecisionConnectionId: String(store.activeDecisionConnectionId || ''),
-    };
-  }
-
-  const legacy = Object.entries(store.decisionTargets || {});
-  if (store.typeSafe) legacy.unshift(['typesafe', store.typeSafe]);
-  const decisionConnections = legacy
-    .filter(([provider, target]) =>
-      Object.hasOwn(decisionProviders, provider) && target &&
-      typeof target === 'object')
-    .map(([provider, target], index) => ({
-      id: `legacy_${crypto.createHash('sha256')
-        .update(JSON.stringify([provider, index, target.secretKey || '']))
-        .digest('hex').slice(0, 24)}`,
-      provider,
-      name: target.name || decisionProviders[provider].label,
-      baseURL: target.baseURL,
-      defaultModel: target.defaultModel,
-      secretKey: target.secretKey,
-    }));
-  return {
-    decisionConnections,
-    activeDecisionConnectionId: decisionConnections.length === 1
-      ? decisionConnections[0].id : '',
-  };
+export async function updateApiHubStore(change) {
+  using _lock = await lockFile(API_HUB_FILE_PATH);
+  const current = readApiHubStore();
+  const next = { ...current, ...await change(current) };
+  await writeFileAtomic(API_HUB_FILE_PATH, JSON.stringify(next, null, 2), 'utf8');
+  return next;
 }
 
-let storeWrites = Promise.resolve();
-let decisionEdits = Promise.resolve();
-
-async function writeApiHubStore(storeObj, decisionEdit = false) {
-  const write = storeWrites.then(async () => {
-    ensureMetaDir();
-    const current = readApiHubStore();
-    const decisions = decisionEdit ? storeObj : current;
-    const chat = decisionEdit ? current : storeObj;
-    const next = {
-      ...chat,
-      decisionConnections: decisions.decisionConnections || [],
-      activeDecisionConnectionId: decisions.activeDecisionConnectionId || '',
-    };
-    delete next.typeSafe;
-    delete next.decisionTargets;
-    await writeFileAtomic(API_HUB_FILE_PATH, JSON.stringify(next, null, 2), 'utf8');
-  });
-  storeWrites = write.catch(() => {});
-  return write;
-}
-
-function decisionState(store) {
-  return {
-    decisionConnections: (store.decisionConnections || []).map(
-      ({ id, provider, name, defaultModel }) => ({ id, provider, name, defaultModel: defaultModel || '' }),
-    ),
-    activeDecisionConnectionId: store.activeDecisionConnectionId || '',
-  };
-}
-
-export function getDecisionState() {
-  return decisionState(readApiHubStore());
-}
-
-export function readDecisionTarget(id) {
-  const target = (readApiHubStore().decisionConnections || [])
-    .find((connection) => connection.id === id);
-  if (!target) return null;
-  const { provider, name, baseURL, defaultModel, secretKey } = target;
-  if (provider === 'chat') {
-    return { id, provider, name, chatConnectionId: target.chatConnectionId, defaultModel };
-  }
-  const apiKey = readRawSecretsServerOnly()[secretKey] || '';
-  return { id, provider, name, baseURL, apiKey, defaultModel };
-}
-
-function editDecisions(edit) {
-  const result = decisionEdits.then(edit);
-  decisionEdits = result.catch(() => {});
-  return result;
-}
-
-export async function saveDecisionTarget(id, target) {
-  return editDecisions(async () => {
-    const store = readApiHubStore();
-    const connections = store.decisionConnections || [];
-    const index = id === null ? -1 : connections.findIndex((c) => c.id === id);
-    if (id !== null && index < 0) throw new Error('Decision connection not found');
-    if (id === null && !target) throw new Error('Missing decision target');
-    const previous = connections[index];
-    let secretKey;
-    if (target) {
-      const { provider, name, baseURL, defaultModel, apiKey } = target;
-      if (!Object.hasOwn(decisionProviders, provider)) {
-        throw new Error('Invalid decision provider');
-      }
-      if (previous && previous.provider !== provider) {
-        throw new Error('Decision provider cannot change');
-      }
-      if (provider !== 'chat') {
-        const prefix = provider === 'typesafe'
-          ? TYPESAFE_KEY_PREFIX : `api_key_decision_${provider}_`;
-        secretKey = prefix + crypto.randomUUID();
-        await setSecretValue(secretKey, apiKey);
-      }
-      const next = {
-        id: previous?.id || crypto.randomUUID(), provider, defaultModel,
-        name: String(name || '').trim() || decisionProviders[provider].label,
-        ...(provider === 'chat'
-          ? { chatConnectionId: target.chatConnectionId }
-          : { baseURL, secretKey }),
-      };
-      if (previous) connections[index] = next;
-      else {
-        connections.push(next);
-        if (connections.length === 1) store.activeDecisionConnectionId = next.id;
-      }
-    } else {
-      connections.splice(index, 1);
-      if (store.activeDecisionConnectionId === id) {
-        store.activeDecisionConnectionId = '';
-      }
-    }
-    store.decisionConnections = connections;
-    try {
-      await writeApiHubStore(store, true);
-    } catch (error) {
-      if (secretKey) await deleteSecretValue(secretKey);
-      throw error;
-    }
-    const current = readApiHubStore();
-    const usesKey = (entry) => entry.secretKey === previous?.secretKey;
-    if (previous?.secretKey && !current.decisionConnections?.some(usesKey) &&
-        !current.connections?.some(({ keys }) => keys?.some(usesKey))) {
-      await deleteSecretValue(previous.secretKey);
-    }
-    return decisionState(current);
-  });
-}
-
-export async function selectDecisionConnection(id) {
-  return editDecisions(async () => {
-    const store = readApiHubStore();
-    if (!store.decisionConnections?.some((connection) => connection.id === id)) {
-      throw new Error('Decision connection not found');
-    }
-    store.activeDecisionConnectionId = id;
-    await writeApiHubStore(store, true);
-    return getDecisionState();
-  });
+function writeApiHubStore(storeObj) {
+  return updateApiHubStore((current) => ({
+    ...storeObj, ...decisionRecords(current),
+  }));
 }
 
 export function getConnectionRoutes(conn) {

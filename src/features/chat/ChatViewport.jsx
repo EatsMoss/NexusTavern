@@ -55,17 +55,18 @@ import {
   CHAT_EDGE_TOP_FADE_PX,
   computeCardEdgeMaskCss,
 } from '@core/customization/chatEdgeFadeMath.js';
+import { useEphemeralPrompts } from './ephemeral-prompts/ephemeralPromptsStore.js';
 import {
-  refreshEphemeralPrompts, useEphemeralPrompts,
-} from './ephemeral-prompts/ephemeralPromptsStore.js';
-import { InlinePrompts } from './ephemeral-prompts/EphemeralPromptList.jsx';
-import { promptRows } from './ephemeral-prompts/promptVisibility.js';
+  EphemeralPromptsTab, InlinePrompts,
+} from './ephemeral-prompts/EphemeralPromptsPanel.jsx';
 import { useConsoleStream } from './useConsoleStream.js';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
-import { EphemeralPromptsTab } from './ephemeral-prompts/EphemeralPromptsTab.jsx';
+
 import './ChatViewport.css';
+
+const EMPTY_CHAT_STATS = {};
 
 const LazyTimelineTree = lazy(() =>
   import('@ui/organisms/TimelineTree/TimelineTree.jsx').then((m) => ({
@@ -111,7 +112,7 @@ export function ChatViewport({
   onRenameTimeline,
   busyBulkAction = false,
   activeChatFile = '',
-  chatMetaStats = {},
+  chatMetaStats = EMPTY_CHAT_STATS,
   loadingChat = false,
   loadingOlderMessages = false,
   onLoadOlderMessages,
@@ -169,8 +170,8 @@ export function ChatViewport({
   shaderIntensity = 0.78,
   lowGpu = false,
   onSwipeMessage,
-  onGenerateSwipe: generateSwipe,
-  onContinueMessage: continueMessage,
+  onGenerateSwipe,
+  onContinueMessage,
   onDeleteSwipe,
   onSaveEditedMessage,
   onRemoveMessageAttachment,
@@ -179,7 +180,7 @@ export function ChatViewport({
   onCreateBranch,
   onNotify,
   onDismissToastByKey,
-  onSendMessage: sendMessage,
+  onSendMessage,
   isGenerating = false,
   onStopGeneration,
   consoleStream = null,
@@ -205,44 +206,8 @@ export function ChatViewport({
     !isDemoCard && hasActiveCharacter && !switchingCharacter
       ? activeCharacter?.id || ''
       : '';
-  const promptChatRef = useRef(null);
-  const { key: promptKey, state: promptState } = useEphemeralPrompts(
-    characterAvatar, activeChatFile,
-  );
-  const tail = messages.at(-1);
-  const end = tail?.index == null ? messages.length : tail.index + 1;
-  const streamMode = tail?.isStreaming ? tail.streamMode : null;
-  const rows = useMemo(() => promptRows(promptState, end, streamMode),
-    [promptState, end, streamMode]);
-
-  useEffect(() => {
-    const previous = promptChatRef.current;
-    promptChatRef.current = { characterAvatar, activeChatFile, chatMetaStats };
-
-    // The workspace changes these stats after writes, not after stream tokens.
-    if (
-      characterAvatar && activeChatFile &&
-      previous?.characterAvatar === characterAvatar &&
-      previous.activeChatFile === activeChatFile &&
-      previous.chatMetaStats !== chatMetaStats
-    ) {
-      refreshEphemeralPrompts(characterAvatar, activeChatFile);
-    }
-  }, [characterAvatar, activeChatFile, chatMetaStats]);
-
-  const [onSendMessage, onGenerateSwipe, onContinueMessage] = useMemo(
-    () => [sendMessage, generateSwipe, continueMessage].map((handler) => {
-      if (!handler) return handler;
-
-      return async (...args) => {
-        try {
-          return await handler(...args);
-        } finally {
-          refreshEphemeralPrompts(characterAvatar, activeChatFile);
-        }
-      };
-    }),
-    [sendMessage, generateSwipe, continueMessage, characterAvatar, activeChatFile],
+  const { key: promptKey, state: promptState, rows, end } = useEphemeralPrompts(
+    characterAvatar, activeChatFile, messages, chatMetaStats,
   );
 
   const enterPrefsRaw = useSyncExternalStore(
@@ -2110,7 +2075,7 @@ export function ChatViewport({
           );
           return (
             <React.Fragment key={mes.id}>
-              {rows.has(resolvedIdx) && <InlinePrompts rows={rows.get(resolvedIdx)} />}
+              <InlinePrompts rows={rows.get(resolvedIdx)} />
               {slot}
             </React.Fragment>
           );
