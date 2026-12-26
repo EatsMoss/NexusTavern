@@ -40,9 +40,10 @@ async function fixture(t, { failure, legacy, secrets, routes } = {}) {
   if (legacy) await fs.writeFile(storePath, JSON.stringify(legacy));
   if (secrets) await fs.writeFile(secretsPath, JSON.stringify(secrets));
 
-  const [api, service, logger, store] = await load(
+  const [api, service, logger, store, session] = await load(
     'routes/decisions.js', 'services/decisions.js',
     'services/consoleLogger.js', 'services/apiHubStore.js',
+    'services/sessionStore.js',
   );
   const calls = [];
   function upstream({ method, path, headers, body }, res) {
@@ -64,7 +65,7 @@ async function fixture(t, { failure, legacy, secrets, routes } = {}) {
     return { id: connection.id, state };
   }
   return { calls, config, send, create, submit, store, storePath, secretsPath,
-    decide: service.decide, subscribe: logger.subscribeConsoleLogs };
+    decide: service.decide, subscribe: logger.subscribeConsoleLogs, session };
 }
 
 for (const [provider, route] of Object.entries(paths)) {
@@ -137,6 +138,10 @@ async function chatFixture(t, respond) {
     version: 2, connections: chats,
     activeConnectionId: 'openai', activeModelId: 'openai-model',
   }));
+  await env.session.saveSession({ presetDraft: {
+    category: 'openai', presetName: 'Default',
+    data: { custom_include_headers: 'X-Test-Header: private-draft' },
+  } });
   const state = await env.send('POST', connections, { provider: 'chat' });
   return { ...env, id: state.activeDecisionConnectionId };
 }
@@ -205,19 +210,15 @@ test('log decision content and link normalized answers to the request', async (t
 
 test('follow the selected chat and validate one tool call per request', async (t) => {
   const calls = [];
-  const { send, submit, store, secretsPath, id, subscribe } = await chatFixture(t, (req, res) => {
-    calls.push({ path: req.path, headers: req.headers, body: req.body });
-    if (req.body.contents) {
-      const parts = [{ functionCall: { name: toolName, args: values } }];
-      return res.json({ candidates: [{ content: { parts } }] });
-    }
-    if (req.body.model === 'anthropic-model') {
-      return res.json({ content: [
-        { type: 'tool_use', name: toolName, input: values },
-      ] });
-    }
+  const parts = [{ functionCall: { name: toolName, args: values } }];
+  const content = [{ type: 'tool_use', name: toolName, input: values }];
+  const env = await chatFixture(t, ({ path, headers, body }, res) => {
+    calls.push({ path, headers, body });
+    if (body.contents) return res.json({ candidates: [{ content: { parts } }] });
+    if (body.model === 'anthropic-model') return res.json({ content });
     res.json(completion(toolCall(values)));
   });
+  const { send, submit, store, secretsPath, id, subscribe } = env;
   const logs = [];
   t.after(subscribe(({ entry }) => {
     if (entry.details?.mode === 'decision') logs.push(entry);
@@ -243,10 +244,11 @@ test('follow the selected chat and validate one tool call per request', async (t
     assert.equal(request.details.requestedModel, `${provider}-model`);
     assert.equal(update.details.status, 'finished');
     assert.deepEqual(output.details.decision.answers, answers);
-    assert.doesNotMatch(JSON.stringify(logs), /chat-secret|iVBORw0KGgo/);
+    assert.doesNotMatch(JSON.stringify(logs), /chat-secret|iVBORw0KGgo|private-draft/);
     const call = calls.at(-1);
     assert.equal(call.path, path);
     assert.equal(call.headers.authorization, 'Bearer chat-secret');
+    assert.equal(call.headers['x-test-header'], 'private-draft');
     const { body } = call;
     const [tool] = body.tools;
     const schema = tool.function?.parameters ?? tool.input_schema ??
@@ -256,7 +258,11 @@ test('follow the selected chat and validate one tool call per request', async (t
     assert.match(schema.properties.q1.description, /Is the cup red/);
     assert.deepEqual(body.tool_choice?.function?.name ?? body.tool_choice?.name ??
       body.toolConfig.functionCallingConfig.allowedFunctionNames[0], toolName);
-    const parts = body.messages?.[0].content ?? body.contents[0].parts;
+    const system = provider === 'gemini' ? body.systemInstruction.parts[0].text
+      : provider === 'anthropic' ? body.system : body.messages[0].content;
+    assert.match(system, /call submit_decisions exactly once/i);
+    assert.match(system, /do not send a text reply/i);
+    const parts = body.messages?.at(-1).content ?? body.contents[0].parts;
     assert.equal(parts[0].text, input[0].text);
     assert.ok(JSON.stringify(parts[1]).includes(image.data));
     assert.equal(parts[2].text, '{"count":1}');
@@ -270,7 +276,7 @@ test('pin a chat model without copying secrets or falling back', async (t) => {
   const calls = [];
   const { id, store, send, submit, secretsPath, storePath } = await chatFixture(t,
     (req, res) => {
-      calls.push(req.body.model);
+      calls.push([req.body.model, req.headers['x-test-header']]);
       res.json(completion(toolCall(values)));
     });
   const path = `${connections}/${id}`;
@@ -292,7 +298,7 @@ test('pin a chat model without copying secrets or falling back', async (t) => {
   await submit({ connectionId: id }, 400);
   await store.deleteHubConnection('openai');
   await submit({ connectionId: id }, 400);
-  assert.deepEqual(calls, ['openai-model']);
+  assert.deepEqual(calls, [['openai-model', 'private-draft']]);
   assert.equal((await send('GET', path)).chatConnectionId, 'openai');
   const remaining = await readJson(secretsPath);
   await send('PUT', path, { chatConnectionId: '', defaultModel: '' });
@@ -322,10 +328,13 @@ test('cancel a chat decision during the response', { timeout: 5000 }, async (t) 
 
 test('reject incomplete, ambiguous, or invalid chat decisions', async (t) => {
   let response;
-  const { submit, subscribe } = await chatFixture(t, (_req, res) => res.json(response));
+  const { submit, subscribe } = await chatFixture(t, (req, res) =>
+    response || req.method !== 'POST' ? res.json(response ?? {})
+      : res.status(400).send(req.get('x-test-header')));
   const entries = [];
   t.after(subscribe(({ entry }) => entries.push(entry)));
   for (const invalid of [
+    null,
     { choices: [{ message: { content: JSON.stringify(values) } }] },
     completion(toolCall(values), toolCall(values)),
     completion({ ...toolCall(values), type: 'other' }),
@@ -337,13 +346,13 @@ test('reject incomplete, ambiguous, or invalid chat decisions', async (t) => {
   ]) {
     response = invalid;
     const result = await submit({}, 502);
-    assert.ok(result.error);
-    assert.doesNotMatch(result.error, /private text|chat-secret/);
+    assert.match(result.error, invalid ? /response/i : /HTTP 400/);
     const [request, update, failure] = entries.splice(0);
     assert.equal(update.details.status, 'error');
     assert.equal(failure.category, 'error');
     assert.equal(failure.details.requestId, request.id);
-    assert.doesNotMatch(JSON.stringify(failure), /private text|chat-secret/);
+    assert.doesNotMatch(JSON.stringify({ result, failure }),
+      /private text|chat-secret|private-draft/);
   }
 });
 

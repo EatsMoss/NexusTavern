@@ -11,7 +11,9 @@
 
 .bb-inline-prompts summary {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, max-content);
+  justify-content: center;
+  text-align: center;
   gap: 8px;
   cursor: pointer;
   list-style: none;

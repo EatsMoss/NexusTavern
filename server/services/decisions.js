@@ -159,7 +159,7 @@ function logState(input) {
  * @param {ReturnType<typeof import('./apiHubStore.js').resolveActiveGenerationTarget>} [chatTarget]
  * @returns {Promise<import('../../src/core/api/decisionContract.js').DecisionResult>}
  */
-export async function decide(body, signal, chatTarget) {
+export async function decide(body, signal, chatTarget, headers) {
   const saved = body?.connectionId !== undefined
     ? byId(body.connectionId, body.provider)
     : body?.provider !== undefined ? byProvider(body.provider)
@@ -205,7 +205,7 @@ export async function decide(body, signal, chatTarget) {
 
   let result;
   try {
-    result = chat ? await decideWithChat(target, input, questions, signal)
+    result = chat ? await decideWithChat(target, input, questions, signal, headers)
       : await nativeDecision(provider, target, input, questions, signal);
   } catch (error) {
     const stopped = signal?.aborted || error?.name === 'AbortError';

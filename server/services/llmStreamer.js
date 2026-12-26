@@ -795,7 +795,7 @@ export async function streamChatGeneration({
     const next = new Map(injections);
     const decision = await runDecisionTree({
       config, context, signal,
-      decide: (body, signal) => decide(body, signal, primaryTarget),
+      decide: (body, signal) => decide(body, signal, primaryTarget, headers),
       onPrompt: ({ role, depth, content, ttl }) => {
         const key = JSON.stringify([role, depth, content, ttl]);
         if (next.has(key)) return;
@@ -811,6 +811,7 @@ export async function streamChatGeneration({
   const canDecide = persist && characterAvatar && chatFileName;
   let activeTarget = primaryTarget;
   const prepared = prepare(activeTarget);
+  const headers = String(prepared.oaiData.custom_include_headers || '');
   if (canDecide && normalizedMode === 'reply') {
     const { before } = readDecisionTree();
     if (before?.enabled) {

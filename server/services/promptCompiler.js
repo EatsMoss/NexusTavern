@@ -9,13 +9,8 @@ import {
   extractMessageAttachments,
   resolveStAssetDiskPath,
 } from './chatStore.js';
-import {
-  getPresetByName,
-  getConnectionAndPresetSettings,
-  ST_DEFAULT_SYSTEM_PROMPTS,
-} from './presetStore.js';
+import { resolveChatPreset } from './presetStore.js';
 import { getApiHubState } from './apiHubStore.js';
-import { readSession } from './sessionStore.js';
 import {
   estimateTokens,
   resolveMacros,
@@ -399,7 +394,7 @@ export function prepareChatPrompt({
     protocol: targetModel?.protocol || activeModelObj?.protocol || 'openai',
     customFamilies: Array.isArray(hubState.customFamilies) ? hubState.customFamilies : [],
   };
-  const presetSettings = getConnectionAndPresetSettings();
+
   const recapConfig = recapOverride
     ? normalizeRecapConfig(recapOverride)
     : readMessageRecapConfig();
@@ -476,29 +471,8 @@ export function prepareChatPrompt({
   const charName = String(card.nickname || card.name || 'Character').trim();
   const userName = persona.userName;
 
-  const activePresetName = presetSettings.activePresets?.openai || 'Default';
-  const diskPreset = getPresetByName('openai', activePresetName);
-  const sessionDraft =
-    !presetOverride
-      ? (() => {
-          const draft = readSession()?.presetDraft;
-          return draft &&
-            draft.category === 'openai' &&
-            draft.presetName === activePresetName
-            ? draft
-            : null;
-        })()
-      : null;
-  const effectiveOverride = presetOverride || sessionDraft;
-  const oaiData = {
-    ...(diskPreset?.data || {}),
-    ...(effectiveOverride?.data || {}),
-  };
-  const orderedPrompts = Array.isArray(effectiveOverride?.orderedPrompts)
-    ? effectiveOverride.orderedPrompts
-    : Array.isArray(diskPreset?.orderedPrompts) && diskPreset.orderedPrompts.length > 0
-      ? diskPreset.orderedPrompts
-      : ST_DEFAULT_SYSTEM_PROMPTS.map((p) => ({ ...p, enabled: true }));
+  const { activePresetName, oaiData, orderedPrompts } =
+    resolveChatPreset(presetOverride);
 
   const maxContext = Math.min(
     2000000,
