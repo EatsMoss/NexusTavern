@@ -152,8 +152,8 @@ export function DecisionPanel({
         <div className="bb-api-modal__banner" role="note">
           <Icon name="info" size={15} />
           <span>
-            <strong>Warning:</strong> Chat models are a workaround for decisions.
-            They can return incorrect results even with a valid tool call.
+            <strong>Dedicated decision models</strong> are usually faster than
+            chat models. They may also give more accurate answers.
           </span>
         </div>
       )}
