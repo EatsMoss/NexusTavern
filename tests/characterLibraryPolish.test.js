@@ -19,10 +19,14 @@ test('folder cards have no removal button while pointer drag extraction remains 
   assert.doesNotMatch(read('features/characters/PinnedSection.css'), /bb-folder-member-remove/);
 });
 
-test('character library switchers use XS on desktop without shrinking mobile controls', () => {
+test('library view options use the canonical settings controls and retain mobile toolbar targets', () => {
   const toolbar = read('ui/molecules/LibraryViewToolbar/LibraryViewToolbar.jsx');
-  assert.match(toolbar, /const toggleSize = isMobile \? 'sm' : 'xs'/);
-  assert.equal((toolbar.match(/size=\{toggleSize\}/g) || []).length, 2);
+  assert.equal((toolbar.match(/<ToggleGroup\s+size="sm"/g) || []).length, 3);
+  assert.match(toolbar, /<SettingsGroup surface="plain">/);
+  assert.match(toolbar, /checked=\{splitView\}\s+onToggle=\{onSplitViewChange\}/);
+  const css = read('ui/molecules/LibraryViewToolbar/LibraryViewToolbar.css');
+  assert.doesNotMatch(css.slice(css.indexOf('.bb-library-view-options {')), /min-height:|font-size:/);
+  assert.match(css, /\.bb-library-view-toolbar__actions \.bb-icon-toggle-btn\s*\{[^}]*min-height: var\(--bb-touch-target-min\)/);
   assert.match(read('ui/molecules/SortDisplayToolbar/SortDisplayToolbar.jsx'), /size=\{isMobile \? 'sm' : 'xs'\}/);
 });
 

@@ -157,6 +157,7 @@ export function PopoverSheet({
         active={!ghostTrigger && (open || activeIndicator)}
         disabled={disabled}
         title={title}
+        aria-label={title}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={[

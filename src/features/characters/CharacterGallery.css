@@ -23,54 +23,26 @@
   gap: 6px;
 }
 
+.bb-char-gallery__chrome:empty {
+  display: none;
+}
+
 .bb-char-gallery__section-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   min-height: 28px;
   padding: 0 2px;
 }
 
-.bb-char-gallery__header-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: 1 1 0%;
-  min-width: 0;
-}
-
-.bb-char-gallery__section-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-}
-
 .bb-char-gallery__section-subtitle {
   font-family: var(--bb-font-body);
-  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  font-size: var(--bb-label-size);
   font-weight: 500;
-  color: var(--bb-ink-muted);
+  color: var(--md-sys-color-on-surface-variant);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.bb-char-gallery__section-subtitle--filtered {
-  font-weight: 600;
-  color: var(--bb-ink-main);
-}
-
-@media (max-width: 640px) {
-  .bb-char-gallery__section-header {
-    flex-wrap: wrap;
-  }
-
-  .bb-char-gallery__header-actions {
-    flex-basis: 100%;
-  }
 }
 
 .bb-char-gallery__stage {

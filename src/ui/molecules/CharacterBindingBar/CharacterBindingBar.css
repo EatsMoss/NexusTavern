@@ -84,13 +84,9 @@
   bottom: -4px;
   min-width: 14px;
   height: 14px;
-  padding: 0 3px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--md-sys-color-surface-container-highest);
-  border: 1px solid var(--md-sys-color-outline-variant);
   color: var(--md-sys-color-on-surface);
   font-family: var(--bb-font-mono);
   font-size: 9px;
@@ -104,9 +100,6 @@
   justify-content: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 6px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface-variant);
   font-family: var(--bb-font-mono);
   font-size: 10.5px;

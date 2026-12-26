@@ -121,6 +121,25 @@ export function AtomsMoleculesShowcase() {
   const [demoLibraryMultiSelect, setDemoLibraryMultiSelect] = useState(false);
   const [demoLibraryLayout, setDemoLibraryLayout] = useState('grid');
   const [demoSortCriterion, setDemoSortCriterion] = useState('messages');
+  const demoLibrarySortOptions = [
+    {
+      id: 'messages', label: 'Recent',
+      icon: demoSortCriterion === 'messages-asc' ? 'arrowUp' : 'arrowDown',
+      active: demoSortCriterion === 'messages' || demoSortCriterion === 'messages-asc',
+      onClick: () => setDemoSortCriterion((prev) => prev === 'messages' ? 'messages-asc' : 'messages'),
+    },
+    {
+      id: 'added', label: 'Addition',
+      icon: demoSortCriterion === 'added-asc' ? 'arrowUp' : 'arrowDown',
+      active: demoSortCriterion === 'added' || demoSortCriterion === 'added-asc',
+      onClick: () => setDemoSortCriterion((prev) => prev === 'added' ? 'added-asc' : 'added'),
+    },
+    {
+      id: 'alphabetical', label: demoSortCriterion === 'za' ? 'Z–A' : 'A–Z',
+      active: demoSortCriterion === 'az' || demoSortCriterion === 'za',
+      onClick: () => setDemoSortCriterion((prev) => prev === 'az' ? 'za' : 'az'),
+    },
+  ];
   const [demoPrivacyMode, setDemoPrivacyMode] = useState('off');
   const [leftTab, setLeftTab] = useState('chats');
   const [rightTab, setRightTab] = useState('selected');
@@ -846,6 +865,24 @@ export function AtomsMoleculesShowcase() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--bb-space-2)', alignItems: 'center' }}>
             <div style={{ width: '100%' }}>
               <LibraryViewToolbar
+                navigation={
+                  <BookmarkRibbons
+                    variant="secondary"
+                    compact
+                    scrollable
+                    hideOverflowCounts
+                    ariaLabel="Inline library tabs demo"
+                    fadeBg="var(--bb-sheet-bg)"
+                    tabs={[
+                      { id: 'characters', label: 'All', icon: 'gridView' },
+                      { id: 'pinned', label: 'Starred', icon: 'star', count: 12 },
+                      { id: 'groups', label: 'Groups', icon: 'users', count: 4 },
+                      { id: 'tags', label: 'Tags', icon: 'tags', count: 8 },
+                    ]}
+                    activeId={viewMode}
+                    onChange={setViewMode}
+                  />
+                }
                 cardSizePreset={demoLibrarySize}
                 onCardSizeChange={setDemoLibrarySize}
                 privacyMode={demoPrivacyMode}
@@ -853,17 +890,17 @@ export function AtomsMoleculesShowcase() {
                 splitView={demoLibrarySplit}
                 onSplitViewChange={setDemoLibrarySplit}
                 canSplitView
+                layoutMode={demoLibraryLayout}
+                onLayoutChange={setDemoLibraryLayout}
+                sortOptions={demoLibrarySortOptions}
                 multiSelectActive={demoLibraryMultiSelect}
                 onMultiSelectChange={setDemoLibraryMultiSelect}
               />
+              <p className="bb-caption-text">Library view stays icon-only; tabs collapse when labels cannot fit. Open the sheet to preview settings rows and controls.</p>
               <SortDisplayToolbar
                 layoutMode={demoLibraryLayout}
                 onLayoutChange={setDemoLibraryLayout}
-                options={[
-                  { id: 'messages', label: 'Recent', icon: 'arrowDown', active: demoSortCriterion === 'messages', onClick: () => setDemoSortCriterion('messages') },
-                  { id: 'added', label: 'Addition', icon: 'arrowUp', active: demoSortCriterion === 'added', onClick: () => setDemoSortCriterion('added') },
-                  { id: 'alphabetical', label: 'A–Z', active: demoSortCriterion === 'alphabetical', onClick: () => setDemoSortCriterion('alphabetical') },
-                ]}
+                options={demoLibrarySortOptions}
               />
             </div>
             <span className="bb-t3-heading">ToggleGroup</span>
@@ -1520,6 +1557,7 @@ export function AtomsMoleculesShowcase() {
           <PrivacyModeButton value={demoPrivacyMode} onChange={setDemoPrivacyMode} />
           <TokenCountChip tokens={12480} />
           <TokenCountChip tokens={12480} variant="tonal" />
+          <Badge counter variant="tonal" mono title="Counter metadata has no capsule">42</Badge>
           <CharacterCountChip count={0} />
           <CharacterCountChip count={48000} />
           <Badge counter mono icon="comments">12 chats</Badge>
@@ -1880,9 +1918,9 @@ export function AtomsMoleculesShowcase() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <Badge variant="tonal" size="xs">Active XS</Badge>
-          <Badge counter variant="saved" size="xs" mono>-4.6k tok</Badge>
+            <Badge counter variant="saved" size="xs" mono>-4.6k tok</Badge>
             <Badge variant="warning" size="xs">Slow</Badge>
-          <Badge counter variant="danger" size="xs" mono>+2 new</Badge>
+            <Badge counter variant="danger" size="xs" mono>+2 new</Badge>
             <Badge variant="tonal" mono>0.6.0-beta</Badge>
             <Badge variant="neutral">Neutral Pill</Badge>
             <Badge variant="outlined" icon="tags">Outlined</Badge>

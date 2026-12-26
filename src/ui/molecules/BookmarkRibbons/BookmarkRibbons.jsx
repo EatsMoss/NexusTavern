@@ -4,10 +4,11 @@ import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { ChipScrollStrip } from '@ui/molecules/ChipScrollStrip/ChipScrollStrip.jsx';
 import { useTabCountVisibility } from './useTabCountVisibility.js';
+import { useCompactTabLabels } from './useCompactTabLabels.js';
 import './BookmarkRibbons.css';
 
 /**
- * BookmarkRibbons — Modern M3 Primary & Secondary Tabs with Bottom Active Underline
+ * BookmarkRibbons — M3 tabs with an underline or compact active capsule.
  *
  * `variant`:
  *  - `'primary'` (default): Tome top navigation tabs (icon + title).
@@ -17,6 +18,8 @@ import './BookmarkRibbons.css';
  * but cannot be activated, and `title` explains why it is unavailable.
  * Optional counts, highlight state and data attributes support library tabs and drop targets.
  * `hideOverflowCounts` hides each secondary-tab counter when it cannot fit completely.
+ * `compact` fits secondary tabs to their content for an inline library toolbar.
+ * Compact tabs collapse to icons when the complete labelled row cannot fit.
  */
 export function BookmarkRibbons({
   tabs = [],
@@ -25,15 +28,18 @@ export function BookmarkRibbons({
   variant = 'primary',
   scrollable = false,
   hideOverflowCounts = false,
+  compact = false,
+  fadeBg = 'var(--bb-sheet-bg, var(--md-sys-color-surface-container))',
   ariaLabel,
   className = '',
 }) {
   const variantClass = variant === 'secondary' ? 'bb-m3-tabs--secondary' : '';
+  const { containerRef, labelsHidden } = useCompactTabLabels(compact && variant === 'secondary');
   const Container = scrollable ? ChipScrollStrip : 'nav';
-  const tabsClassName = `bb-m3-tabs ${variantClass} ${scrollable ? 'bb-m3-tabs--scrollable' : ''} ${className}`.trim();
+  const tabsClassName = `bb-m3-tabs ${variantClass} ${scrollable ? 'bb-m3-tabs--scrollable' : ''} ${compact && variant === 'secondary' ? 'bb-m3-tabs--compact' : ''} ${labelsHidden ? 'bb-m3-tabs--icon-only' : ''} ${className}`.trim();
   const containerProps = scrollable
-    ? { trackClassName: tabsClassName, role: 'tablist', ariaLabel, fadeBg: 'var(--bb-sheet-bg, var(--md-sys-color-surface-container))' }
-    : { className: tabsClassName, role: 'tablist', 'aria-label': ariaLabel };
+    ? { containerRef, trackClassName: tabsClassName, role: 'tablist', ariaLabel, fadeBg }
+    : { ref: containerRef, className: tabsClassName, role: 'tablist', 'aria-label': ariaLabel };
   return (
     <Container {...containerProps}>
       {tabs.map((tab) => (
@@ -43,6 +49,7 @@ export function BookmarkRibbons({
           activeId={activeId}
           onChange={onChange}
           variant={variant}
+          labelsHidden={labelsHidden && Boolean(tab.icon)}
           hideOverflowCounts={hideOverflowCounts && variant === 'secondary'}
         />
       ))}
@@ -50,12 +57,12 @@ export function BookmarkRibbons({
   );
 }
 
-function BookmarkRibbonTab({ tab, activeId, onChange, variant, hideOverflowCounts }) {
+function BookmarkRibbonTab({ tab, activeId, onChange, variant, hideOverflowCounts, labelsHidden }) {
   const showCount = typeof tab.count === 'number' && tab.count > 0;
   const { tabRef, countRef, countHidden } = useTabCountVisibility(hideOverflowCounts, showCount);
   const isActive = tab.id === activeId;
   const isDisabled = Boolean(tab.disabled);
-  const tipContent = isDisabled ? tab.disabledReason : tab.title;
+  const tipContent = isDisabled ? tab.disabledReason || tab.label : tab.title || (labelsHidden ? tab.label : undefined);
   const tabButton = (
     <Tooltip content={tipContent}>
       <button
@@ -63,6 +70,7 @@ function BookmarkRibbonTab({ tab, activeId, onChange, variant, hideOverflowCount
         type="button"
         role="tab"
         aria-selected={isActive}
+        aria-label={labelsHidden ? tab.label : undefined}
         aria-disabled={isDisabled || undefined}
         tabIndex={isDisabled ? -1 : undefined}
         {...(tab.dataAttrs || {})}
@@ -86,7 +94,7 @@ function BookmarkRibbonTab({ tab, activeId, onChange, variant, hideOverflowCount
               variant="neutral"
               size="sm"
               mono
-              aria-hidden={countHidden || undefined}
+              aria-hidden={countHidden || labelsHidden || undefined}
               className={`bb-m3-tab__count${countHidden ? ' bb-m3-tab__count--hidden' : ''}`}
             >
               {tab.count}

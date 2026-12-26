@@ -4,7 +4,7 @@ import { Tooltip } from '../Tooltip/Tooltip.jsx';
 import './Badge.css';
 
 /**
- * Material You (M3) capsule badge atom for version pills, status chips and compact metadata.
+ * M3 capsule badges for statuses and versions; counters use plain compact metadata.
  */
 export function Badge({
   variant = 'neutral', // 'neutral' | 'tonal' | 'saved' | 'warning' | 'danger' | 'outlined'

@@ -61,9 +61,6 @@
 
 .bb-tag-chip__count {
   opacity: var(--bb-counter-chip-opacity);
-  padding: 0 5px;
-  border-radius: 999px;
-  background-color: var(--bb-page-card-bg);
   color: var(--bb-ink-muted);
   font-family: var(--bb-font-mono);
   font-size: var(--bb-caption-size);

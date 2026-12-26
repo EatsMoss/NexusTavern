@@ -58,7 +58,8 @@ describe('character split windows', () => {
     const css = source('features/characters/CharacterTome.css');
     assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\) \.bb-char-tome--split-windows\s*\{\s*gap:\s*0;\s*padding-top:\s*0;/);
     assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\) \.bb-char-tome--split-windows \.bb-char-tome__top-chrome,[\s\S]*?\.bb-char-tome__pinned,[\s\S]*?\.bb-char-tome__all-wrap\s*\{\s*background-color:\s*transparent;\s*border-radius:\s*0;/);
-    assert.match(source('features/characters/CharacterTome.jsx'), /<LibraryViewToolbar[\s\S]*?\/>\s*<Divider fullBleed \/>/);
+    assert.match(source('features/characters/CharacterTome.jsx'), /<LibraryViewToolbar[\s\S]*?onSplitViewChange=\{gallery.setSplitView\}/);
+    assert.match(source('features/characters/CharacterTome.jsx'), /<Divider fullBleed \/>\s*<\/div>\s*<div className=\{isSplitMode/);
     assert.match(css, /--bb-divider-inset: 12px;/);
     assert.match(css, /\.bb-app-shell:not\(\.bb-app-shell--compact\) \.bb-char-tome--split-windows \.bb-tome-curtain--horizontal::after\s*\{[^}]*height:\s*1px;[^}]*background-color:\s*var\(--md-sys-color-outline-variant\);[^}]*pointer-events:\s*none;/);
     const curtainCss = source('ui/molecules/TomeResizeCurtain/TomeResizeCurtain.css');

@@ -489,7 +489,8 @@ describe('connection model picker', () => {
   it('fades model filters into the themed sheet surface without hardcoded strip colors', () => {
     const tabs = readSource('../src/ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx');
     const stripCss = readSource('../src/ui/molecules/ChipScrollStrip/ChipScrollStrip.css');
-    assert.match(tabs, /fadeBg: 'var\(--bb-sheet-bg, var\(--md-sys-color-surface-container\)\)'/);
+    assert.match(tabs, /fadeBg = 'var\(--bb-sheet-bg, var\(--md-sys-color-surface-container\)\)'/);
+    assert.match(tabs, /trackClassName: tabsClassName, role: 'tablist', ariaLabel, fadeBg/);
     assert.doesNotMatch(stripCss, /#[\da-f]{3,8}\b|rgba?\(/i);
     assert.equal((stripCss.match(/color-mix\(in srgb, var\(--bb-chip-strip-fade-bg\) 0%, transparent\)/g) || []).length, 2);
     assert.match(stripCss, /box-shadow: var\(--md-sys-elevation-2\)/);

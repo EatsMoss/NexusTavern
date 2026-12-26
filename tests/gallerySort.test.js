@@ -52,7 +52,8 @@ test('sort/display toolbar uses measured overflow, kebab actions and icon-only d
   assert.match(toolbar, /value: 'grid', icon: 'gridView', title: 'Cards grid'/);
   assert.doesNotMatch(toolbar, /label: 'Cards'|label: 'List'/);
   const gallery = read('features/characters/CharacterGallery.jsx');
-  assert.match(gallery, /<SortDisplayToolbar/);
+  assert.doesNotMatch(gallery, /<SortDisplayToolbar/);
+  assert.match(read('features/characters/CharacterTome.jsx'), /sortOptions=\{isPinnedMode \? \[\] : characterSortOptions\(gallery.sortMode, gallery.setSortMode\)\}/);
   assert.doesNotMatch(gallery, /PopoverSheet|View & Sort|CharacterGalleryHeaderActions/);
   assert.doesNotMatch(read('features/characters/CharacterTome.jsx'), /CharacterGalleryHeaderActions/);
   assert.match(read('ui/tokens/AtomsMoleculesShowcase.jsx'), /<SortDisplayToolbar/);

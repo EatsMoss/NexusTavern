@@ -1,15 +1,50 @@
 .bb-library-view-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: var(--bb-space-1);
   min-width: 0;
+  flex-shrink: 0;
 }
 
-.bb-library-view-toolbar__density,
 .bb-library-view-toolbar__actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--bb-space-1);
   flex-shrink: 0;
+}
+
+.bb-library-view-toolbar--with-navigation {
+  width: 100%;
+}
+
+.bb-library-view-toolbar__navigation {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .bb-library-view-toolbar__view-trigger.bb-m3-btn,
+  .bb-library-view-toolbar__actions .bb-icon-toggle-btn {
+    width: var(--bb-touch-target-min);
+    min-width: var(--bb-touch-target-min);
+    height: var(--bb-touch-target-min);
+    min-height: var(--bb-touch-target-min);
+    max-height: var(--bb-touch-target-min);
+  }
+}
+
+.bb-library-view-options {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--bb-space-1);
+}
+
+.bb-library-view-options__toggle {
+  display: flex;
+}
+
+.bb-library-view-options__toggle .bb-toggle-group__item {
+  flex: 1 1 0;
+  min-width: 0;
 }

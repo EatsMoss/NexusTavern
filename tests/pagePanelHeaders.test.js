@@ -20,7 +20,7 @@ test('desktop page actions and counts reuse existing components without mobile r
   const worlds = source('features/worlds/JournalHubView.jsx');
   const prompts = source('ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx');
   assert.match(characters, /!isMobile && \(\s*<PanelScreenHeader title="Characters" count=\{cards\?\.length \|\| 0\} variant="page" fullBleed actions=\{primaryActions\}/);
-  assert.match(characters, /isMobile && primaryActions/);
+  assert.match(characters, /isMobile && <div className="bb-char-tome__create-actions">\{primaryActions\}/);
   assert.match(chats, /!isMobile && \(\s*<PanelScreenHeader\s+title="Chats"\s+variant="page"\s+actions=\{pageActions\}/);
   assert.match(chats, /isMobile && pageActions/);
   const chatActions = chats.slice(chats.indexOf('const pageActions ='), chats.indexOf('  return (', chats.indexOf('const pageActions =')));

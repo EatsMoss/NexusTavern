@@ -1,6 +1,6 @@
 /* ==========================================================================
    NEXUSTAVERN UI — M3 CAPSULE BADGE ATOM
-   Reusable Material You (M3) pill badge for version tags, counts & metadata
+   Material You pills for status/version tags and plain counter metadata
    ========================================================================== */
 
 .bb-m3-badge {
@@ -49,6 +49,14 @@
 
 .bb-m3-badge--counter {
   opacity: var(--bb-counter-chip-opacity);
+}
+
+/* Counters are plain metadata in every size and tone; other badges stay capsules. */
+.bb-m3-badge.bb-m3-badge--counter {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
 .bb-m3-badge--counter.bb-m3-badge--muted {

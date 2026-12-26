@@ -168,9 +168,6 @@
   align-items: center;
   gap: 4px;
   height: 21px;
-  padding: 0 7px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   border: none;
   color: var(--bb-ink-muted);
   font-family: var(--bb-font-mono);

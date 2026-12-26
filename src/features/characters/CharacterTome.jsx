@@ -35,6 +35,7 @@ import { CharacterGallery } from './CharacterGallery.jsx';
 import { sortCards, countCardsByTag, filterPinnedEntries, TAG_MODES } from './tagFilters.js';
 import { usePinnedSplit } from './usePinnedSplit.js';
 import { computeGalleryColumns, resolveGalleryGridGap } from './galleryDensity.js';
+import { characterSortOptions } from './gallerySort.js';
 import './CharacterTome.css';
 
 const REORDER_DWELL_MS = 45;
@@ -370,6 +371,7 @@ export function CharacterTome({
   const [dragState, setDragState] = useState(null);
   const [openAllTagId, setOpenAllTagId] = useState(null);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
+  const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const [newTagBarOpen, setNewTagBarOpen] = useState(false);
   const [newTagDraft, setNewTagDraft] = useState('');
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
@@ -829,6 +831,7 @@ export function CharacterTome({
         const popoverBox = popoverRef.current?.getBoundingClientRect() || null;
         const pinTabEl = tomeRef.current?.querySelector('[data-bb-pin-drop-tab="true"]');
         const pinTabBox = pinTabEl?.getBoundingClientRect() || null;
+        const pinTabViewportBox = pinTabEl?.closest('[role="tablist"]')?.getBoundingClientRect() || pinTabBox;
 
         // 1. Dragging from inside an open folder popover:
         //    As soon as the pointer leaves the folder bounds, close the folder immediately
@@ -876,6 +879,8 @@ export function CharacterTome({
             meta.sourceOrigin === 'all-tag' ||
             meta.sourceOrigin === 'folder-popover') &&
           pinTabBox &&
+          ev.clientX >= pinTabViewportBox.left &&
+          ev.clientX <= pinTabViewportBox.right &&
           ev.clientX >= pinTabBox.left - 6 &&
           ev.clientX <= pinTabBox.right + 6 &&
           ev.clientY >= pinTabBox.top - 6 &&
@@ -1148,7 +1153,7 @@ export function CharacterTome({
       dragState={dragState}
       gridStyle={gridStyle}
       headerRef={pinnedHeaderRef}
-      anchorHeaderRef={isSplitMode ? topChromeRef : allChromeRef}
+      anchorHeaderRef={topChromeRef}
       gridRef={pinnedGridRef}
       popoverRef={popoverRef}
       popoverGridRef={popoverGridRef}
@@ -1307,7 +1312,10 @@ export function CharacterTome({
                     compact
                     inline
                     open={tagPickerOpen}
-                    onOpenChange={setTagPickerOpen}
+                    onOpenChange={(open) => {
+                      setTagPickerOpen(open);
+                      if (open) setViewOptionsOpen(false);
+                    }}
                     tags={pickerTags}
                     chipState={gallery.chipState}
                     selectedIds={gallery.activeChipIds}
@@ -1323,7 +1331,7 @@ export function CharacterTome({
             />
           </div>
 
-          {isMobile && primaryActions}
+          {isMobile && <div className="bb-char-tome__create-actions">{primaryActions}</div>}
 
           {onDropImportFiles && (
             <input
@@ -1340,38 +1348,65 @@ export function CharacterTome({
           )}
         </div>
 
-        <BookmarkRibbons
-          variant="secondary"
-          ariaLabel="Library view"
-          hideOverflowCounts
-          activeId={gallery.entityFilter}
-          onChange={(nextId) => {
-            setTagPickerOpen(false);
-            gallery.setEntityFilter(nextId);
+        <LibraryViewToolbar
+          navigation={
+            <BookmarkRibbons
+              variant="secondary"
+              ariaLabel="Library view"
+              hideOverflowCounts
+              compact
+              scrollable
+              fadeBg="var(--bb-tome-surface-bg, var(--md-sys-color-background))"
+              activeId={gallery.entityFilter}
+              onChange={(nextId) => {
+                setTagPickerOpen(false);
+                setViewOptionsOpen(false);
+                gallery.setEntityFilter(nextId);
+              }}
+              tabs={[
+                {
+                  id: 'characters',
+                  label: 'All',
+                  icon: 'gridView',
+                  count: isMobile ? (Array.isArray(visibleCards) ? visibleCards.length : cards?.length || 0) : undefined,
+                },
+                !isSplitMode && {
+                  id: 'pinned',
+                  label: 'Starred',
+                  icon: 'star',
+                  count: filteredPinnedEntries.length,
+                  highlighted: pinnedDropHovered,
+                  dataAttrs: { 'data-bb-pin-drop-tab': 'true' },
+                },
+                {
+                  id: 'groups',
+                  label: 'Groups',
+                  icon: 'users',
+                  count: Array.isArray(visibleGroups) ? visibleGroups.length : groups?.length || 0,
+                },
+                { id: 'tags', label: 'Tags', icon: 'tags', count: matchingTagsCount },
+              ].filter(Boolean)}
+            />
+          }
+          viewOpen={viewOptionsOpen}
+          onViewOpenChange={(open) => {
+            setViewOptionsOpen(open);
+            if (open) setTagPickerOpen(false);
           }}
-          tabs={[
-            {
-              id: 'characters',
-              label: 'All',
-              icon: 'gridView',
-              count: isMobile ? (Array.isArray(visibleCards) ? visibleCards.length : cards?.length || 0) : undefined,
-            },
-            !isSplitMode && {
-              id: 'pinned',
-              label: 'Starred',
-              icon: 'star',
-              count: filteredPinnedEntries.length,
-              highlighted: pinnedDropHovered,
-              dataAttrs: { 'data-bb-pin-drop-tab': 'true' },
-            },
-            {
-              id: 'groups',
-              label: 'Groups',
-              icon: 'users',
-              count: Array.isArray(visibleGroups) ? visibleGroups.length : groups?.length || 0,
-            },
-            { id: 'tags', label: 'Tags', icon: 'tags', count: matchingTagsCount },
-          ].filter(Boolean)}
+          cardSizePreset={gallery.cardSizePreset}
+          onCardSizeChange={gallery.setCardSizePreset}
+          layoutMode={gallery.layoutMode}
+          onLayoutChange={gallery.setLayoutMode}
+          showDisplay={gallery.entityFilter === 'characters' || gallery.entityFilter === 'groups'}
+          sortOptions={isPinnedMode ? [] : characterSortOptions(gallery.sortMode, gallery.setSortMode)}
+          sortHint={isPinnedMode ? 'Starred items use your custom order. Drag to arrange them.' : ''}
+          privacyMode={privacyMode}
+          onPrivacyChange={setPrivacyMode}
+          splitView={isSplitMode}
+          onSplitViewChange={gallery.setSplitView}
+          canSplitView={canSplitView}
+          multiSelectActive={multiSelectActive}
+          onMultiSelectChange={gallery.entityFilter !== 'tags' ? onToggleMultiSelectMode : undefined}
         />
 
         {gallery.entityFilter === 'tags' && newTagBarOpen && onCreateTag && (
@@ -1430,18 +1465,6 @@ export function CharacterTome({
             </Button>
           </div>
         )}
-        <Divider fullBleed />
-        <LibraryViewToolbar
-          cardSizePreset={gallery.cardSizePreset}
-          onCardSizeChange={gallery.setCardSizePreset}
-          privacyMode={privacyMode}
-          onPrivacyChange={setPrivacyMode}
-          splitView={isSplitMode}
-          onSplitViewChange={gallery.setSplitView}
-          canSplitView={canSplitView}
-          multiSelectActive={multiSelectActive}
-          onMultiSelectChange={gallery.entityFilter !== 'tags' ? onToggleMultiSelectMode : undefined}
-        />
         <Divider fullBleed />
       </div>
 
@@ -1524,7 +1547,7 @@ export function CharacterTome({
               activeFolder={activeAllTagFolder}
               triggerKey={activeAllTagFolder ? `all:tag:${activeAllTagFolder.tagId}` : ''}
               anchorSectionRef={allWrapRef}
-              anchorHeaderRef={allChromeRef}
+              anchorHeaderRef={isSplitMode ? allChromeRef : topChromeRef}
               popoverRef={popoverRef}
               popoverGridRef={popoverGridRef}
               gridStyle={gridStyle}

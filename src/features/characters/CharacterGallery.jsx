@@ -3,7 +3,6 @@ import {
   Button,
   Badge,
   SectionHeading,
-  SortDisplayToolbar,
   CharacterCardTile,
   CharacterCardRow,
   FolderTile,
@@ -22,24 +21,13 @@ import {
   normalizeCharacterSortMode,
 } from './tagFilters.js';
 import './CharacterGallery.css';
-import { characterSortOptions } from './gallerySort.js';
-
-function resolveSortSubtitleLabel(sortMode) {
-  const mode = normalizeCharacterSortMode(sortMode);
-  if (mode === 'added') return 'Recently added';
-  if (mode === 'added-asc') return 'Oldest additions';
-  if (mode === 'messages-asc') return 'Oldest chats';
-  if (mode === 'az') return 'Alphabetical (A–Z)';
-  if (mode === 'za') return 'Alphabetical (Z–A)';
-  return 'Latest messages';
-}
 
 /**
  * NexusTavern — character gallery section (All / Groups / Tags / Pinned).
  *
- * Top workspace search & category chips live at the top of `CharacterTome`.
- * This component renders the section header (with `Cards / List` and `Recent / A–Z`
- * toggles) and the virtualized 2:3 card grid or compact list.
+ * Search, category navigation and view options live in `CharacterTome`.
+ * This component renders split section titles, filtered result counts and the
+ * virtualized 2:3 card grid or compact list.
  */
 export function CharacterGallery({
   cards = [],
@@ -285,46 +273,23 @@ export function CharacterGallery({
   const countReadout =
     totalShown !== baseCount ? `${totalShown} / ${baseCount}` : `${baseCount}`;
   const isFilteredSubset = totalShown !== baseCount;
-  const unifiedSubtitle = isFilteredSubset
-    ? `Showing ${totalShown} of ${baseCount}`
-    : isPinnedMode
-      ? 'Custom order · drag to arrange'
-      : resolveSortSubtitleLabel(sortMode);
 
   return (
     <div className="bb-char-gallery" data-privacy-snippets={entityFilter === 'characters' ? 'all' : undefined}>
       <div className="bb-char-gallery__chrome" ref={chromeRef}>
-        <div className="bb-char-gallery__section-header">
-          <div className="bb-char-gallery__section-meta">
+        {(isSplitMode || isFilteredSubset) && (
+          <div className="bb-char-gallery__section-header">
             {isSplitMode ? (
               <SectionHeading title={sectionLabel} icon={sectionIcon}>
                 <Badge counter size="sm" mono>{countReadout}</Badge>
               </SectionHeading>
             ) : (
-              <span
-                className={[
-                  'bb-char-gallery__section-subtitle',
-                  isFilteredSubset ? 'bb-char-gallery__section-subtitle--filtered' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              >
-                {unifiedSubtitle}
+              <span className="bb-char-gallery__section-subtitle" role="status">
+                Showing {totalShown} of {baseCount}
               </span>
             )}
           </div>
-
-          {!isPinnedMode && (
-            <div className="bb-char-gallery__header-actions">
-              <SortDisplayToolbar
-                options={characterSortOptions(sortMode, gallery.setSortMode)}
-                layoutMode={isListMode ? 'list' : 'grid'}
-                onLayoutChange={gallery.setLayoutMode}
-                showDisplay={supportsListMode}
-              />
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
       <ViewTransitionStage

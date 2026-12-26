@@ -31,9 +31,6 @@
   justify-content: center;
   min-width: 19px;
   height: 18px;
-  padding: 0 6px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface-variant);
   font-family: var(--bb-font-mono);
   font-size: 10.5px;
@@ -152,10 +149,7 @@
   justify-content: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 6px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: var(--md-sys-color-primary-container, rgba(160, 175, 255, 0.18));
-  color: var(--md-sys-color-on-primary-container, var(--bb-ink-heading));
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
   font-family: var(--bb-font-body);
   font-size: 11px;
   font-weight: 700;
