@@ -15,7 +15,7 @@ const question = (id, fields = {}) => ({
   mode: 'threshold', threshold: 0.5, then: [], else: [], ...fields,
 });
 const node = (state, questions, fields = {}) => ({
-  connectionId: '', state, instructions: '', questions, ...fields,
+  connectionId: '', state, questions, ...fields,
 });
 const enabled = (root) => ({ enabled: true, root });
 const noul = (value) => ({ type: 'noul', value });
@@ -70,7 +70,8 @@ test('batch each node and visit branches in order', async () => {
   })]);
   const config = enabled(node('{{char}}|{{lastMessage}}|{{lastUserMessage}}', [
     question('intent', {
-      type: 'choice', instructions: 'Read {{getvar::node}}.', mode: 'options',
+      type: 'choice', mode: 'options',
+      instructions: '{{setvar::node::value}}Read {{getvar::node}} for {{user}}.',
       options: [
         { id: 'skip', label: 'Skip', actions: [regenerate] },
         { id: 'follow', label: 'Follow {{char}}', actions: [
@@ -86,9 +87,7 @@ test('batch each node and visit branches in order', async () => {
       then: [inject('threshold', { role: 'user' })], else: [regenerate],
     }),
     question('flag', { then: [regenerate], else: [inject('below')] }),
-  ], {
-    connectionId: 'saved', instructions: '{{setvar::node::value}}For {{user}}.',
-  }));
+  ], { connectionId: 'saved' }));
   const signal = new AbortController().signal;
   const calls = [];
   const result = await runDecisionTree({ config, context, signal,
@@ -106,11 +105,11 @@ test('batch each node and visit branches in order', async () => {
   });
   assert.deepEqual(calls, [{
     connectionId: 'saved', input: `Kit|${message}|{{user}}`, questions: {
-      intent: { type: 'choice', instructions: 'For Jo.\n\nRead value.',
+      intent: { type: 'choice', instructions: 'Read value for Jo.',
         criteria: { skip: 'Skip', follow: 'Follow Kit' } },
-      quality: { type: 'score', instructions: 'For Jo.\n\nEvaluate.',
+      quality: { type: 'score', instructions: 'Evaluate.',
         criteria: ['Low', 'Medium', 'High'] },
-      flag: { type: 'noul', instructions: 'For Jo.\n\nEvaluate.' },
+      flag: { type: 'noul', instructions: 'Evaluate.' },
     },
   }, { input: 'Child of Kit', questions: {
     level: { type: 'score', criteria: ['Low', 'High'] },
@@ -163,9 +162,9 @@ test('only the first triggering action controls YOLO across nodes', async () => 
   }
 });
 
-test('skip unavailable decisions and sanitize warnings', async (t) => {
+test('skip unavailable decisions and sanitize warnings', async () => {
   const warnings = [];
-  t.mock.method(console, 'warn', (warning) => warnings.push(warning));
+  const onWarning = (message) => warnings.push(message);
   const child = node('private-state', [question('private-id')], {
     connectionId: 'private-connection',
   });
@@ -177,7 +176,7 @@ test('skip unavailable decisions and sanitize warnings', async (t) => {
     question('last', { then: [inject('retained')] }),
   ]));
   const calls = [];
-  const result = await runDecisionTree({ config, decide: ({ input }) => {
+  const result = await runDecisionTree({ config, onWarning, decide: ({ input }) => {
     calls.push(input);
     if (input === child.state) throw new Error('private-credential');
     return { answers: {
@@ -186,7 +185,9 @@ test('skip unavailable decisions and sanitize warnings', async (t) => {
   } });
   assert.deepEqual(calls, ['Root', child.state]);
   assert.deepEqual(result, { regenerate: false, prompts: [prompt('retained')] });
-  assert.ok(warnings.length > 0);
+  for (const reason of [/questions/, /State/, /connection/, /no usable/, /declined/]) {
+    assert.ok(warnings.some((message) => reason.test(message)), String(reason));
+  }
   assert.doesNotMatch(JSON.stringify(warnings), /private-/);
 });
 

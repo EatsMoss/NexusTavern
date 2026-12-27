@@ -38,15 +38,14 @@ function templateFor(context) {
   };
 }
 
-function decisionQuestion(question, prefix, render) {
+function decisionQuestion(question, render) {
   const { type, options } = question;
-  const instructions = [prefix, render(question.instructions)]
-    .filter(hasText).join('\n\n');
+  const instructions = render(question.instructions);
   if (type === 'noul') return { type, instructions };
   const criteria = type === 'choice'
     ? Object.fromEntries(options.map(({ id, label }) => [id, render(label)]))
     : options.map(({ label }) => render(label));
-  return { type, ...(instructions && { instructions }), criteria };
+  return { type, ...(hasText(instructions) && { instructions }), criteria };
 }
 
 function actionsFor(question, answer) {
@@ -62,7 +61,7 @@ function actionsFor(question, answer) {
 }
 
 export async function runDecisionTree({
-  config, context, signal, decide, onPrompt,
+  config, context, signal, decide, onPrompt, onWarning = console.warn,
 }) {
   signal?.throwIfAborted();
   const prompts = [];
@@ -73,7 +72,7 @@ export async function runDecisionTree({
   async function visit(node) {
     signal?.throwIfAborted();
     if (!node?.questions?.length) {
-      console.warn('Decision node skipped: missing node or questions.');
+      onWarning('Decision skipped. Check the node and its questions.');
       return null;
     }
 
@@ -81,22 +80,24 @@ export async function runDecisionTree({
     try {
       const input = render(node.state);
       if (!hasText(input)) {
-        console.warn('Decision node skipped: empty input.');
+        onWarning('Decision skipped. The State field produced no text.');
         return null;
       }
-      const prefix = render(node.instructions);
       const questions = Object.fromEntries(node.questions.map((question) =>
-        [question.id, decisionQuestion(question, prefix, render)]));
+        [question.id, decisionQuestion(question, render)]));
       const result = await decide({
         ...(node.connectionId && { connectionId: node.connectionId }),
         input, questions,
       }, signal);
       signal?.throwIfAborted();
-      answers = result.answers;
+      answers = result?.answers ?? {};
     } catch (error) {
       signal?.throwIfAborted();
       if (error?.name === 'AbortError') throw error;
-      console.warn('Decision node skipped: decision failed.');
+      // The decision route sanitizes HTTP errors. Local errors can contain input.
+      const reason = Number.isInteger(error?.status)
+        ? error.message : 'Check the decision settings and connection.';
+      onWarning(`Decision skipped. ${reason}`);
       return null;
     }
 
@@ -104,7 +105,9 @@ export async function runDecisionTree({
       const answer = Object.hasOwn(answers, question.id) && answers[question.id];
       const actions = actionsFor(question, answer);
       if (!actions) {
-        console.warn('Decision question skipped: no applicable answer.');
+        onWarning(answer?.type === 'refusal'
+          ? 'Decision skipped. The model declined a question.'
+          : 'Decision skipped. The model gave no usable answer.');
         continue;
       }
       for (const action of actions) {
@@ -116,7 +119,10 @@ export async function runDecisionTree({
         }
         if (action.type === 'inject') {
           const content = render(action.content);
-          if (!content.trim()) continue;
+          if (!content.trim()) {
+            onWarning('Decision skipped an empty prompt. Check its text and macros.');
+            continue;
+          }
           const { role, depth, ttl = defaultDecisionTtl } = action;
           const prompt = { role, depth, content, ttl };
           prompts.push(prompt);

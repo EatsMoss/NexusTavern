@@ -135,6 +135,7 @@ export function PluginsTomeContent({
           ) : activeExtensionId === 'decision-tree' ? (
             <DecisionsTomeContent
               connections={apiHubState?.decisionConnections}
+              activeConnectionId={apiHubState?.activeDecisionConnectionId}
               onOpenAddConnection={onOpenAddConnection}
               onBack={() => setActiveExtensionId(null)}
             />

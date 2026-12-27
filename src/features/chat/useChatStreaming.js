@@ -685,7 +685,9 @@ export function useChatStreaming({
             onEvent: (evt) => {
               if (!evt || typeof evt !== 'object') return;
               if (evt.hub) setApiHubState(evt.hub);
-              if (evt.type === 'phase') {
+              if (evt.type === 'decision_warning') {
+                setGenerationNotice((text) => text ? `${text}\n${evt.message}` : evt.message);
+              } else if (evt.type === 'phase') {
                 if (evt.phase && streamPhase !== 'streaming') {
                   streamPhase = evt.phase;
                   scheduleUiFlush();

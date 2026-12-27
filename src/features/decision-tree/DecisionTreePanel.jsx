@@ -72,7 +72,7 @@ function mapTree({ enabled, root }, transform) {
         then: list(question.then, 'Then'), else: list(question.else, 'Else'),
       };
     });
-    return { ...node, questions };
+    return { connectionId: node.connectionId, state: node.state, questions };
   }
   return { enabled, root: visit(root, 'Decision Tree') };
 }
@@ -260,7 +260,7 @@ function QuestionEditor({ items, index, update, reorder, open, phase }) {
       <div id={id} hidden={!expanded} className="bb-decision-tree__fields">
         <Select label="Question type" labels={questions} value={type}
           onChange={selectType} />
-        <Text rows={2} label="Question text" {...bind('instructions')} />
+        <Text rows={2} label="Question" {...bind('instructions')} />
         {type === 'score' && (
           <Select label="Branch mode" labels={modes} value={mode}
             onChange={(mode) => patch({ mode, threshold: cutoff })} />
@@ -304,11 +304,14 @@ function QuestionEditor({ items, index, update, reorder, open, phase }) {
 }
 
 function NodeEditor({
-  node, connections, onChange, open, saving, onOpenAddConnection, phase,
+  node, connections, activeConnectionId, onChange, open, saving,
+  onOpenAddConnection, phase,
 }) {
   const [moveStatus, setMoveStatus] = useState('');
   const { connectionId, questions: items } = node;
-  const missing = connectionId && !connections.some(({ id }) => id === connectionId);
+  const available = connections.some(({ id }) =>
+    id === (connectionId || activeConnectionId));
+  const missing = connectionId && !available;
   const options = [
     { value: '', label: connections.length ? 'Use active connection' : 'No connections' },
     ...(missing ? [{ value: connectionId, label: `Missing: ${connectionId}` }] : []),
@@ -330,15 +333,21 @@ function NodeEditor({
     <SettingsGroup padded>
       <Select label="Decision connection" options={options} {...bind('connectionId')}
         disabled={!connections.length && !missing}
-        hint={missing && 'This decision skips execution until the connection is available.'}
+
         triggerAction={!connections.length && (
           <AddButton onClick={() => onOpenAddConnection('decisions')}>
             Add connection
           </AddButton>
         )} />
 
-      <Text rows={2} label="State" {...bind('state')} />
-      <Text rows={2} label="Shared question prefix" {...bind('instructions')}
+      {!available && (
+        <p className="bb-decision-tree__error" role="alert">
+          {connections.length
+            ? 'Select a decision connection to run this node.'
+            : 'Add a decision connection to run this node.'}
+        </p>
+      )}
+      <Text rows={2} label="State" {...bind('state')}
         hint="Use macros such as {{lastMessage}} in any text field." />
       <SettingsGroup title="Questions" surface="plain" actions={
         <AddButton onClick={() => update([...items, newQuestion()])}>
@@ -362,7 +371,7 @@ function NodeEditor({
 }
 
 export function DecisionTreePanel({
-  config, onSave, connections = [], onOpenAddConnection, onBack,
+  config, onSave, connections = [], activeConnectionId, onOpenAddConnection, onBack,
 }) {
   const source = useMemo(() => ({
     after: prepare(config ?? defaultDecisionTree()),
@@ -421,19 +430,20 @@ export function DecisionTreePanel({
           subtitle={inChild ? trail.at(-1).label : phase === 'before'
             ? 'Evaluate the request before generation' : 'Evaluate complete replies'}
           backLabel={inChild ? 'Back to parent node' : 'Back to Plugins'}
-          onBack={inChild || onBack ? back : undefined}
-          actions={(
-            <Switch bare title={`Enable ${phase} reply`} checked={tree.enabled}
-              disabled={saving} onChange={(enabled) => edit({ ...tree, enabled })} />
-          )} />
+          onBack={inChild || onBack ? back : undefined} />
       </div>
       <fieldset className="bb-decision-tree__body" disabled={saving}>
         {!inChild && (
-          <SegmentedGroup fullWidth options={phases} value={phase}
-            onChange={setPhase} />
+          <>
+            <SegmentedGroup fullWidth options={phases} value={phase}
+              onChange={setPhase} />
+            <Switch label={`Run decisions ${phase} each reply`}
+              checked={tree.enabled} disabled={saving}
+              onChange={(enabled) => edit({ ...tree, enabled })} />
+          </>
         )}
         <NodeEditor key={JSON.stringify([phase, ...nodePath])} phase={phase}
-          node={node ?? tree.root}
+          node={node ?? tree.root} activeConnectionId={activeConnectionId}
           onOpenAddConnection={onOpenAddConnection}
           connections={connections} saving={saving}
           onChange={(next) => edit({ ...tree, root: replaceAt(tree.root, nodePath, next) })}

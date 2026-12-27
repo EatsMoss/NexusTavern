@@ -49,7 +49,6 @@ export function defaultDecisionTree(phase = 'after') {
     root: {
       connectionId: '',
       state: before ? '{{lastUserMessage}}' : '{{lastMessage}}',
-      instructions: '',
       questions: [{
         id: before ? 'request' : 'refusal',
         type: 'noul',

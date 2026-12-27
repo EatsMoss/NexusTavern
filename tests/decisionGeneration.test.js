@@ -19,7 +19,7 @@ const injected = {
   role: 'system', depth: -1, content: 'Describe the gate opening', ttl: 4,
 };
 
-async function fixture(t, useChat = false) {
+async function fixture(t, provider = 'typesafe') {
   const { chat, load } = await isolateServer(t);
 
   const calls = [];
@@ -68,10 +68,12 @@ async function fixture(t, useChat = false) {
   });
 
   await hub.createHubConnection({ type: 'oai_proxy', baseUrl: origin });
-  await decisions.saveDecisionTarget(null, useChat ? { provider: 'chat' } : {
-    provider: 'typesafe', baseURL: `${origin}/decision`,
-    defaultModel: 'local-decision', apiKey: 'test-token',
-  });
+  if (provider) {
+    await decisions.saveDecisionTarget(null, provider === 'chat' ? { provider } : {
+      provider, baseURL: `${origin}/decision`,
+      defaultModel: 'local-decision', apiKey: 'test-token',
+    });
+  }
 
   return async (name, {
     enabled = true, persist = true, candidates = [candidate, replacement],
@@ -149,7 +151,7 @@ function deltaText(events) {
 }
 
 test('use the selected generation model without sending chat history', async (t) => {
-  const run = await fixture(t, true);
+  const run = await fixture(t, 'chat');
   const answers = [1, 1, 0];
   const { done, calls, saved, logs } = await run('tool', { before: [], answers });
   assert.deepEqual(calls.map(c => c.session), Array(5).fill('live-override'));
@@ -176,6 +178,17 @@ test('use the selected generation model without sending chat history', async (t)
   assert.ok(!saved.includes('submit_decisions'));
 });
 
+test('Warn once and save the reply without a decision connection', async (t) => {
+  const run = await fixture(t, null);
+  const { events, messages } = await run('no-connection', { before: [] });
+  const warnings = eventsOf(events, 'decision_warning');
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0].message, /select a decision connection/i);
+  const start = events.findIndex(({ type }) => type === 'start');
+  assert.ok(events.indexOf(warnings[0]) < start);
+  assert.deepEqual(messages.map(({ mes }) => mes), [user.mes, candidate]);
+});
+
 test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
   const run = await fixture(t);
 
@@ -188,7 +201,8 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
       assert.deepEqual(logs, []);
       assert.deepEqual(callPaths(calls), [chatRoute]);
       assert.equal(done.text, candidate);
-      assert.ok(events.every(({ type }) => type !== 'decision_reset'));
+      assert.deepEqual(eventsOf(events, 'decision_warning'), []);
+      assert.deepEqual(eventsOf(events, 'decision_reset'), []);
       if (!persist) assert.equal(saved, baseline);
     });
   }
@@ -260,10 +274,11 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
   }
 
   await t.test('Continue after a failed pre-reply decision', async () => {
-    const { calls, done, saved } = await run('before-failure', {
+    const { calls, done, saved, events } = await run('before-failure', {
       enabled: false, answers: [null], before: [injectOnce],
     });
     assert.deepEqual(callPaths(calls), [decisionRoute, chatRoute]);
+    assert.match(eventsOf(events, 'decision_warning')[0].message, /HTTP 400/);
     assert.equal(done.text, candidate);
     assert.ok(!saved.includes(once.content));
   });
@@ -372,6 +387,9 @@ test('Decisions during chat generation', { timeout: 30_000 }, async (t) => {
       assert.equal(logs.length, 4);
       assert.equal(done.text, replacement);
       assert.equal(done.stopped, cancel);
+      const warnings = eventsOf(events, 'decision_warning');
+      if (cancel) assert.deepEqual(warnings, []);
+      else assert.match(warnings[0].message, /retry failed/i);
       const reset = events.findLastIndex(({ type }) => type === 'decision_reset');
       assert.equal(deltaText(events.slice(reset + 1)), replacement);
       assert.deepEqual(messages.map(({ mes }) => mes), [user.mes, replacement]);

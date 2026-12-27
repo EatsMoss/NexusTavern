@@ -28,9 +28,16 @@ export async function generateChat(request, {
   const headers = presetOverride?.data?.custom_include_headers;
   const selection = { connectionId: request.connectionId, modelId: request.modelId };
 
+  const warnings = new Set();
+  function warn(message) {
+    if (signal.aborted || warnings.has(message)) return;
+    warnings.add(message);
+    onEvent({ type: 'decision_warning', message });
+  }
+
   function evaluate(config, macros) {
     return runDecisionTree({
-      config, context: macros, signal,
+      config, context: macros, signal, onWarning: warn,
       decide: (body) => decisionApi.decide({ ...body, headers, selection }, signal),
       onPrompt(prompt) {
         const key = JSON.stringify(prompt);
@@ -78,23 +85,26 @@ export async function generateChat(request, {
         decision = await evaluate(tree, {
           ...context, lastMessage: reply.text, lastCharMessage: reply.text,
         });
-      } catch {
-        if (!signal.aborted) console.warn('Decision failed. Keep the completed reply.');
+      } catch (error) {
+        if (error?.name !== 'AbortError') warn('Decision failed. Kept the reply.');
         break;
       }
-      if (!decision.regenerate || (!decision.yolo && retry >= regenerationLimit)) break;
-      onEvent({ type: 'decision_reset' });
-      try {
-        const next = await attempt(retry + 1);
-        if (next?.type === 'done' && !next.stopped && !next.incomplete &&
-            !signal.aborted && next.text?.trim()) {
-          reply = next;
-          if (mode === 'reply') used = pending.size;
-          continue;
-        }
-      } catch {
-        // Restore the last complete reply if the retry fails or stops.
+      if (!decision.regenerate) break;
+      if (!decision.yolo && retry >= regenerationLimit) {
+        warn('Decision retry limit reached. Kept the last reply.');
+        break;
       }
+      onEvent({ type: 'decision_reset' });
+      const next = await attempt(retry + 1).catch((error) => ({
+        stopped: error?.name === 'AbortError',
+      }));
+      if (next?.type === 'done' && !next.stopped && !next.incomplete &&
+          !signal.aborted && next.text?.trim()) {
+        reply = next;
+        if (mode === 'reply') used = pending.size;
+        continue;
+      }
+      if (!next?.stopped) warn('Decision retry failed. Restored the last reply.');
       onEvent({ type: 'decision_reset' });
       onEvent({ type: 'delta', textDelta: reply.appendedText });
       break;
