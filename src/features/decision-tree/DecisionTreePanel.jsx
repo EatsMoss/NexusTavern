@@ -271,7 +271,9 @@ function QuestionEditor({ items, index, update, reorder, open, phase }) {
         {type !== 'noul' && (
           <div className="bb-decision-tree__fields">
             <p className="bb-decision-tree__hint">
-              {type === 'score' ? 'Score levels start at 0.' : 'Each choice uses its option ID.'}
+              {type === 'score'
+                ? 'Describe when to assign each score. Scores start at 0.'
+                : 'Each choice uses its option ID.'}
             </p>
             {options.map((option, i) => {
               const title = optionLabel(type, i);
@@ -279,7 +281,7 @@ function QuestionEditor({ items, index, update, reorder, open, phase }) {
               return (
                 <div className="bb-decision-tree__option" key={option.id}>
                   <EntryHeader label={title} items={options} index={i} update={update} />
-                  <Text label={`${optionName} label`} value={option.label}
+                  <Text label={`${optionName} description`} value={option.label}
                     onChange={(label) => update(replaceAt(options, [i, 'label'], label))} />
                   {!byThreshold && branch(['options', i, 'actions'], title, `${title} actions`)}
                 </div>
@@ -430,8 +432,7 @@ export function DecisionTreePanel({
     <section className="bb-decision-tree">
       <div ref={heading} tabIndex={-1}>
         <PanelScreenHeader title="Decision Tree" icon="codeBranch"
-          subtitle={inChild ? trail.at(-1).label : phase === 'before'
-            ? 'Evaluate the request before generation' : 'Evaluate complete replies'}
+          subtitle={inChild ? trail.at(-1).label : undefined}
           backLabel={inChild ? 'Back to parent node' : 'Back to Plugins'}
           onBack={inChild || onBack ? back : undefined} />
       </div>

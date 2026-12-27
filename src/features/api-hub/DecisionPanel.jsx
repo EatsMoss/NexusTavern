@@ -142,10 +142,7 @@ export function DecisionPanel({
       {ready && isChat && (
         <div className="bb-api-modal__banner is-warning" role="alert">
           <Icon name="warning" size={15} />
-          <span>
-            <strong>The chat model must support tool calls.</strong>{' '}
-            Your provider may charge for each decision.
-          </span>
+          <strong>The chat model must support tool calls.</strong>
         </div>
       )}
       <SettingsGroup description={isChat
