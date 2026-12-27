@@ -1,13 +1,13 @@
 export const decisionProviders = {
-  chat: { label: 'Chat model (tool call)' },
+  chat: { label: 'Chat model' },
   typesafe: { label: 'TypeSafe' },
   gemini: { label: 'Gemini Decisions' },
   openai: { label: 'OpenAI Decisions' },
 };
 
 export class DecisionError extends Error {
-  constructor(message, status = 400) {
-    super(message);
+  constructor(message, status = 400, options) {
+    super(message, options);
     this.status = status;
   }
 }
@@ -21,16 +21,8 @@ export function checkProvider(provider, requested = provider) {
   }
 }
 
-export function decisionRecords(store) {
-  return {
-    decisionConnections: Array.isArray(store.decisionConnections)
-      ? store.decisionConnections : [],
-    activeDecisionConnectionId: String(store.activeDecisionConnectionId || ''),
-  };
-}
-
-export function decisionState(store) {
-  const { decisionConnections, activeDecisionConnectionId } = decisionRecords(store);
+// Exclude endpoints and secret references from the client snapshot.
+export function decisionState({ decisionConnections = [], activeDecisionConnectionId = '' }) {
   return {
     decisionConnections: decisionConnections.map(
       ({ id, provider, name, defaultModel = '' }) => ({ id, provider, name, defaultModel }),
@@ -91,7 +83,7 @@ function decisionMessages({ state, questions }) {
 
 // Derive display fields from sanitized entries, never from the wire payload.
 export function decisionLogView(details) {
-  const { decision } = details;
+  const decision = details?.decision;
   if (!decision) return details;
   if (!decision.answers) return { ...details, messages: decisionMessages(decision) };
   const response = Object.entries(decision.answers).map(([id, answer]) => {

@@ -535,11 +535,11 @@ export const ConsoleEntryCard = React.memo(function ConsoleEntryCard({
       )}
 
       {expanded && hasRichDetails && entry.category === 'prompt' && entry.details && (
-        <PromptDetailsView details={isDecision ? decisionLogView(entry.details) : entry.details} />
+        <PromptDetailsView details={decisionLogView(entry.details)} />
       )}
 
       {expanded && hasRichDetails && entry.category === 'output' && entry.details && (
-        <OutputDetailsView details={isDecision ? decisionLogView(entry.details) : entry.details} />
+        <OutputDetailsView details={decisionLogView(entry.details)} />
       )}
 
       {expanded &&

@@ -289,7 +289,7 @@ export async function finalizeAndPersistStreamResponse({
     type: 'done',
     mode: normalizedMode,
     stopped: stoppedByUser,
-    ...(incomplete && { incomplete: true }),
+    ...(incomplete && { incomplete: true, error: incomplete }),
     ...(savedResult?.pending && { pending: savedResult.pending }),
     text: normalizedMode === 'continue' ? `${baseContinueText}${finalCleanText}` : finalCleanText,
     appendedText: finalCleanText,

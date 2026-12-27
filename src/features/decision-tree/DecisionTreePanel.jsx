@@ -23,6 +23,8 @@ const beforeActions = {
 };
 const actions = { ...beforeActions, regenerate: 'Regenerate' };
 const branches = { then: 'Then', else: 'Else' };
+const usesThreshold = ({ type, mode }) =>
+  type === 'noul' || (type === 'score' && mode === 'threshold');
 const optionLabel = (type, i) => type === 'score' ? `Level ${i}` : `Option ${i + 1}`;
 
 function makeId(prefix) {
@@ -55,7 +57,8 @@ function mapTree({ enabled, root }, transform) {
   function visit(node, path) {
     const questions = node.questions.map((question, i) => {
       const at = `${path} › Question ${i + 1}`;
-      if (!Number.isFinite(question.threshold)) {
+      if (transform === serialize && usesThreshold(question) &&
+          !Number.isFinite(question.threshold)) {
         throw new Error(`${at}: Threshold requires a number.`);
       }
       const list = (items, label) => items.map((item, j) => {
@@ -230,7 +233,7 @@ function QuestionEditor({ items, index, update, reorder, open, phase }) {
   const replace = (next) => update(replaceAt(items, [index], next));
   const patch = (fields) => replace({ ...question, ...fields });
   const bind = bindFields(question, replace);
-  const byThreshold = type === 'noul' || (type === 'score' && mode === 'threshold');
+  const byThreshold = usesThreshold(question);
   const optionName = type === 'score' ? 'Level' : 'Option';
   const label = `Question ${index + 1}`;
   const cutoff = threshold === '' ? 0.5 : threshold;
@@ -411,7 +414,7 @@ export function DecisionTreePanel({
       });
       setDraft(null);
     } catch (failure) {
-      setError(failure?.message || 'The decision tree did not save.');
+      setError(failure.message);
     } finally {
       setSaving(false);
     }

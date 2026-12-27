@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  lockFile, safeWriteFileAtomic as writeFileAtomic,
+  lockFile, readJsonStore, safeWriteFileAtomic as writeFileAtomic,
 } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 
@@ -54,16 +54,7 @@ export function maskSecretString(raw) {
  * MUST NEVER be exposed directly to client responses.
  */
 export function readRawSecretsServerOnly() {
-  if (!fs.existsSync(SECRETS_FILE_PATH)) {
-    return {};
-  }
-  try {
-    const raw = fs.readFileSync(SECRETS_FILE_PATH, 'utf8');
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
+  return readJsonStore(SECRETS_FILE_PATH) ?? {};
 }
 
 /**

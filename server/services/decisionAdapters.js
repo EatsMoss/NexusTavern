@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
+import { DecisionError } from '../../src/core/api/decisionContract.js';
 
-function systemOne(input, questions) {
-  if (typeof input === 'string') return { state: input, questions };
+export function systemOne({ input, questions }) {
+  const path = 'v1/systemone';
+  if (typeof input === 'string') return { path, body: { state: input, questions } };
+
+  // SystemOne replaces asset IDs in the state with the corresponding images.
   const assets = {};
   const state = input.map((block) => {
     if (block.type === 'text') return block.text;
     if (block.type === 'json') return block.value;
-    // SystemOne substitutes each asset key wherever it occurs in the input.
     const key = randomUUID();
     assets[key] = {
       type: 'image', format: block.mimeType === 'image/png' ? 'png' : 'jpg',
@@ -14,17 +17,17 @@ function systemOne(input, questions) {
     };
     return key;
   });
-  return Object.keys(assets).length
-    ? { state, questions, assets } : { state, questions };
+  const body = { state, questions };
+  if (Object.keys(assets).length) body.assets = assets;
+  return { path, body };
 }
 
-function gemini(input, questions) {
-  if (typeof input === 'string') return { input, questions };
-  return {
-    input: input.map(({ type, text, mimeType, data }) => type === 'text'
-      ? { type, text } : { type, mime_type: mimeType, data }),
-    questions,
-  };
+export function gemini({ input, questions }) {
+  const blocks = typeof input === 'string' ? input : input.map(
+    ({ type, text, mimeType, data }) => type === 'text'
+      ? { type, text } : { type, mime_type: mimeType, data },
+  );
+  return { path: 'v1beta/decisions', body: { input: blocks, questions } };
 }
 
 function openAiQuestion([name, { type, instructions, criteria }]) {
@@ -39,7 +42,7 @@ function openAiQuestion([name, { type, instructions, criteria }]) {
   return { name, type, instructions, levels };
 }
 
-function openAi(input, questions) {
+export function openAi({ input, questions }) {
   const blocks = typeof input === 'string' ? [{ type: 'text', text: input }] : input;
   const content = blocks.map((block) => {
     if (block.type === 'text') return { type: 'input_text', text: block.text };
@@ -50,28 +53,20 @@ function openAi(input, questions) {
     };
   });
   return {
-    input: [{ role: 'user', content }],
-    questions: Object.entries(questions).map(openAiQuestion),
+    path: 'v1/decisions',
+    body: {
+      input: [{ role: 'user', content }],
+      questions: Object.entries(questions).map(openAiQuestion),
+    },
   };
 }
 
-export const decisionAdapters = {
-  typesafe: {
-    path: 'v1/systemone', models: 'v1/models', encode: systemOne,
-    names: ({ models }) => models.map(({ name }) => name),
-  },
-  gemini: {
-    path: 'v1beta/decisions', models: 'v1beta/models',
-    encode: gemini,
-    names: ({ models }) => models.map(({ name }) => name.replace(/^models\//, '')),
-  },
-  openai: {
-    path: 'v1/decisions', models: 'v1/models', encode: openAi,
-    names: ({ data }) => data.map(({ id }) => id),
-  },
-};
-
+// OpenAI returns named rows. Other providers key answers by question ID.
 export function normalizeAnswers(provider, answers) {
+  if (!answers || typeof answers !== 'object' ||
+      (provider === 'openai' && !Array.isArray(answers))) {
+    throw new DecisionError('Expected answers in the provider response.', 502);
+  }
   const entries = provider === 'openai'
     ? answers.map((answer) => [answer.name, answer]) : Object.entries(answers);
   return Object.fromEntries(entries.map(([name, answer]) => {

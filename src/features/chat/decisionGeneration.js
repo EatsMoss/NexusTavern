@@ -53,6 +53,7 @@ export async function generateChat(request, {
     const id = retry ? `${requestId}:${retry}` : requestId;
     if (retry) onRequest?.(id);
     const prompts = manual.concat([...pending.values()]);
+    // Hold the terminal event until the tree accepts or replaces the reply.
     let result;
     await streamApiHubGeneration({
       ...request, requestId: id, persist: !tree.enabled,
@@ -72,10 +73,8 @@ export async function generateChat(request, {
   try {
     if (mode === 'reply' && tree.before?.enabled) await evaluate(tree.before, context);
     let reply = await attempt(0);
-    if (!reply || reply.type === 'error') {
-      if (reply) onEvent(reply);
-      return;
-    }
+    if (!reply) return;
+    if (reply.type === 'error') return onEvent(reply);
     if (mode === 'reply') used = pending.size;
 
     for (let retry = 0; tree.enabled && !reply.incomplete && !reply.stopped; retry++) {
@@ -86,7 +85,9 @@ export async function generateChat(request, {
           ...context, lastMessage: reply.text, lastCharMessage: reply.text,
         });
       } catch (error) {
-        if (error?.name !== 'AbortError') warn('Decision failed. Kept the reply.');
+        if (error.name !== 'AbortError') {
+          warn(`Decision failed (${error.name}). Kept the reply.`);
+        }
         break;
       }
       if (!decision.regenerate) break;
@@ -96,7 +97,7 @@ export async function generateChat(request, {
       }
       onEvent({ type: 'decision_reset' });
       const next = await attempt(retry + 1).catch((error) => ({
-        stopped: error?.name === 'AbortError',
+        stopped: error.name === 'AbortError', error: error.message,
       }));
       if (next?.type === 'done' && !next.stopped && !next.incomplete &&
           !signal.aborted && next.text?.trim()) {
@@ -104,7 +105,10 @@ export async function generateChat(request, {
         if (mode === 'reply') used = pending.size;
         continue;
       }
-      if (!next?.stopped) warn('Decision retry failed. Restored the last reply.');
+      if (!next?.stopped) {
+        const reason = next?.error || (next?.incomplete ? 'Incomplete reply' : 'Empty reply');
+        warn(`Decision retry failed: ${reason}. Restored the last reply.`);
+      }
       onEvent({ type: 'decision_reset' });
       onEvent({ type: 'delta', textDelta: reply.appendedText });
       break;

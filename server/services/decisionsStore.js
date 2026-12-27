@@ -52,12 +52,13 @@ export async function saveDecisionTarget(id, target) {
       }
 
       const { provider, name, defaultModel, chatConnectionId, baseURL } = target;
-      checkProvider(provider);
+      // Publish the new key before its reference. Keep the old key until commit.
       if (provider !== 'chat') {
         const prefix = provider === 'typesafe'
           ? TYPESAFE_KEY_PREFIX : `api_key_decision_${provider}_`;
-        secretKey = prefix + randomUUID();
-        await setSecretValue(secretKey, target.apiKey);
+        const key = prefix + randomUUID();
+        await setSecretValue(key, target.apiKey);
+        secretKey = key;
       }
       const next = {
         id: id ?? randomUUID(), provider, defaultModel,
@@ -71,7 +72,14 @@ export async function saveDecisionTarget(id, target) {
       };
     });
   } catch (error) {
-    if (secretKey) await deleteSecretValue(secretKey);
+    if (secretKey) {
+      try {
+        await deleteSecretValue(secretKey);
+      } catch (cleanup) {
+        // Keep the failed save first, even when the rollback also fails.
+        throw new AggregateError([error, cleanup], error.message, { cause: cleanup });
+      }
+    }
     throw error;
   }
 

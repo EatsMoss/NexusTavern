@@ -1,4 +1,5 @@
 import { executeWithConnectionKeyFailover } from './apiHubStore.js';
+import { DecisionError } from '../../src/core/api/decisionContract.js';
 import { isSyntheticThinkPrefill } from './llmReasoningParser.js';
 import {
   DEFAULT_GEMINI_SAFETY_SETTINGS,
@@ -862,22 +863,26 @@ function toolParts(protocol, blocks) {
 
 export function readToolArguments(protocol, result, name) {
   if (protocol === 'gemini') {
-    const [candidate] = result.candidates;
-    const calls = candidate.content.parts.filter((part) => part.functionCall);
+    const parts = result?.candidates?.[0]?.content?.parts ?? [];
+    const calls = parts.filter((part) => part.functionCall);
     if (calls.length === 1 && calls[0].functionCall.name === name) {
       return calls[0].functionCall.args;
     }
   } else if (protocol === 'anthropic') {
-    const calls = result.content.filter((part) => part.type === 'tool_use');
+    const calls = result?.content?.filter((part) => part.type === 'tool_use') ?? [];
     if (calls.length === 1 && calls[0].name === name) return calls[0].input;
   } else {
-    const calls = result.choices[0].message.tool_calls;
+    const calls = result?.choices?.[0]?.message?.tool_calls;
     if (calls?.length === 1 && calls[0].type === 'function' &&
-        calls[0].function.name === name) {
-      return JSON.parse(calls[0].function.arguments);
+        calls[0].function?.name === name) {
+      try {
+        return JSON.parse(calls[0].function.arguments);
+      } catch (cause) {
+        throw new DecisionError('Invalid JSON in tool response arguments.', 502, { cause });
+      }
     }
   }
-  throw new Error('Expected a single tool call.');
+  throw new DecisionError(`Expected one ${name} call in the response.`, 502);
 }
 
 export function buildProviderRequestPayload(target, compiled, caps, continueMode = false) {

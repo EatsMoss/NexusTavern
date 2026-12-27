@@ -8,8 +8,9 @@ export function readDecisionTree() {
   try {
     const tree = JSON.parse(localStorage.getItem(storageKey));
     if (tree?.root?.questions) return tree;
-  } catch {
-    // Storage can be unavailable in private windows.
+  } catch (error) {
+    // Parser messages can quote private text from the saved tree.
+    console.warn(`Cannot load the saved decision tree: ${error.name}.`);
   }
   return defaultDecisionTree();
 }
@@ -63,7 +64,6 @@ function actionsFor(question, answer) {
 export async function runDecisionTree({
   config, context, signal, decide, onPrompt, onWarning = console.warn,
 }) {
-  signal?.throwIfAborted();
   const prompts = [];
   if (!config?.enabled) return { prompts, regenerate: false };
 
@@ -90,13 +90,13 @@ export async function runDecisionTree({
         input, questions,
       }, signal);
       signal?.throwIfAborted();
-      answers = result?.answers ?? {};
+      answers = result.answers;
     } catch (error) {
       signal?.throwIfAborted();
       if (error?.name === 'AbortError') throw error;
       // The decision route sanitizes HTTP errors. Local errors can contain input.
-      const reason = Number.isInteger(error?.status)
-        ? error.message : 'Check the decision settings and connection.';
+      const reason = Number.isInteger(error.status)
+        ? error.message : `${error.name}: Check the decision connection.`;
       onWarning(`Decision skipped. ${reason}`);
       return null;
     }
@@ -134,7 +134,6 @@ export async function runDecisionTree({
   }
 
   const trigger = await visit(config.root);
-  signal?.throwIfAborted();
   return {
     prompts, regenerate: Boolean(trigger), ...(trigger?.yolo && { yolo: true }),
   };

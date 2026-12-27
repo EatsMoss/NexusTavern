@@ -270,7 +270,7 @@ test('pin a chat model without copying secrets or falling back', async (t) => {
   assert.deepEqual(await send('POST', models, { connectionId: id, ...fixed }),
     { models: [fixed.defaultModel] });
   const [saved] = (await readJson(storePath)).decisionConnections;
-  assert.deepEqual(saved, { id, provider: 'chat', name: 'Chat model (tool call)', ...fixed });
+  assert.deepEqual(saved, { id, provider: 'chat', name: 'Chat model', ...fixed });
   await store.selectActiveHubModel('anthropic', 'anthropic-model');
   const before = await readJson(secretsPath);
   await send('PUT', path, { name: 'Pinned' });
@@ -322,23 +322,30 @@ test('reject incomplete, ambiguous, or invalid chat decisions', async (t) => {
       : res.status(400).send(req.get('x-test-header')));
   const entries = [];
   t.after(subscribe(({ entry }) => entries.push(entry)));
-  for (const invalid of [
-    null,
-    { choices: [{ message: { content: JSON.stringify(values) } }] },
-    completion(toolCall(values), toolCall(values)),
-    completion({ ...toolCall(values), type: 'other' }),
-    completion({ type: 'function', function: { name: 'other', arguments: '{}' } }),
-    completion({ type: 'function', function: { name: toolName, arguments: 'private text' } }),
+  const oneCall = /one submit_decisions call/;
+  const tool = (name, args) => completion({ type: 'function',
+    function: { name, arguments: args } });
+  for (const [invalid, reason] of [
+    [null, /HTTP 400/],
+    [{ choices: [{ message: { content: JSON.stringify(values) } }] }, oneCall],
+    [completion(toolCall(values), toolCall(values)), oneCall],
+    [completion({ ...toolCall(values), type: 'other' }), oneCall],
+    [tool('other', '{}'), oneCall],
+    [tool(toolName, 'private text'), /Invalid JSON/],
+    [tool(toolName, 'null'), /argument object/],
     ...[{ q1: 1.1 }, { q2: 'other' }, { q3: 0.5 }, { q3: 2 }, { q3: '0' },
-      { q3: undefined }, { extra: true }].map((patch) =>
-      completion(toolCall({ ...values, ...patch }))),
+      { q3: undefined }, { extra: true }].map((patch) => [
+      completion(toolCall({ ...values, ...patch })), Object.keys(patch)[0],
+    ]),
   ]) {
     response = invalid;
     const result = await submit({}, 502);
-    assert.match(result.error, invalid ? /response/i : /HTTP 400/);
+    if (typeof reason === 'string') assert.ok(result.error.includes(reason));
+    else assert.match(result.error, reason);
     const [request, update, failure] = entries.splice(0);
     assert.equal(update.details.status, 'error');
     assert.equal(failure.category, 'error');
+    assert.equal(failure.summary, result.error);
     assert.equal(failure.details.requestId, request.id);
     assert.doesNotMatch(JSON.stringify({ result, failure }),
       /private text|chat-secret|private-draft/);
@@ -518,6 +525,47 @@ test('reject invalid settings and requests before network access', async (t) => 
   }, 400);
   await submit({ connectionId: id, provider: 'constructor' }, 400);
   assert.deepEqual(calls, []);
+});
+
+test('keep overlapping chat and decision edits', async (t) => {
+  const { store, create } = await fixture(t);
+  const { id } = await create('typesafe', 'First');
+  const second = await create('gemini', 'Second');
+  const selection = store.updateApiHubStore(() => ({
+    activeDecisionConnectionId: second.id,
+  }));
+  // Capture the chat snapshot before the queued selection reaches disk.
+  const family = store.addCustomModelFamily({ label: 'Example' });
+  await Promise.all([selection, family]);
+  const saved = store.readApiHubStore();
+  assert.equal(saved.activeDecisionConnectionId, second.id);
+  assert.equal(saved.decisionConnections[0].id, id);
+  assert.equal(saved.customFamilies.length, 1);
+});
+
+test('report corrupt stores without replacement or disclosure', async (t) => {
+  const { storePath, secretsPath, create, send, config } = await fixture(t);
+  await create('typesafe', 'First');
+  for (const file of [secretsPath, storePath]) {
+    const raw = 'private-credential';
+    await fs.writeFile(file, raw);
+    const result = await send('POST', connections, { provider: 'gemini', ...config }, 500);
+    assert.equal(result.error, `${path.basename(file)}: Invalid JSON.`);
+    assert.equal(await fs.readFile(file, 'utf8'), raw);
+  }
+});
+
+test('distinguish invalid provider JSON from missing answers', async (t) => {
+  let content = 'private text';
+  const { create, submit, decide } = await fixture(t, {
+    routes: (_req, res) => res.send(content),
+  });
+  await create('typesafe', 'First');
+  await assert.rejects(decide({ input, questions }), SyntaxError);
+  const invalid = await submit({}, 502);
+  assert.equal(invalid.error, 'Invalid JSON in the provider response.');
+  content = '{}';
+  assert.match((await submit({}, 502)).error, /Expected answers/);
 });
 
 test('log failures once without credentials or private input', async (t) => {

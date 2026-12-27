@@ -419,11 +419,13 @@ export function ConnectionModelPicker({
 
   useEffect(() => {
     if (!activeConn?.id) return;
-    if (openPane === 'provider' && onPingConnections) {
-      Promise.resolve(onPingConnections()).catch(() => null);
-    } else if (openPane === 'model' && onFetchTelemetry) {
-      Promise.resolve(onFetchTelemetry(activeConn.id)).catch(() => null);
-    }
+    let active = true;
+    const refresh = openPane === 'provider' ? onPingConnections?.()
+      : openPane === 'model' ? onFetchTelemetry?.(activeConn.id) : null;
+    Promise.resolve(refresh).catch((error) => {
+      if (active) setFeedback({ type: 'error', text: error.message });
+    });
+    return () => { active = false; };
   }, [openPane, activeConn?.id, onPingConnections, onFetchTelemetry]);
 
 

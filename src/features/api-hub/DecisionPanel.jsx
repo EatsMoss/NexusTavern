@@ -15,10 +15,7 @@ export function DecisionPanel({
   connectionId, hubState, onFooter, onClose, onDecisionState,
 }) {
   const [saved, setSaved] = useState(null);
-  const [draft, setDraft] = useState(() => ({
-    ...emptyDraft,
-    provider: hubState?.activeConnectionId ? 'chat' : 'typesafe',
-  }));
+  const [draft, setDraft] = useState({ ...emptyDraft, provider: 'typesafe' });
   const [models, setModels] = useState(null);
   const [busy, setBusy] = useState(connectionId ? 'Loading' : '');
   const [error, setError] = useState('');
@@ -56,10 +53,7 @@ export function DecisionPanel({
       const result = await action(signal);
       if (!signal.aborted) complete(result);
     } catch (err) {
-      if (!signal.aborted) {
-        setError(err.message || (label === 'Loading' ? 'Failed to load connection.'
-          : `Failed: ${label.toLowerCase()}.`));
-      }
+      if (!signal.aborted) setError(err.message);
     } finally {
       if (pending.current === controller) {
         pending.current = null;
@@ -72,8 +66,8 @@ export function DecisionPanel({
     if (connectionId) {
       void request('Loading', (signal) => decisionApi.status(connectionId, signal),
         (data) => {
-          if (data?.id !== connectionId || !Object.hasOwn(decisionProviders, data.provider)) {
-            throw new Error('Invalid decision connection status.');
+          if (data?.id !== connectionId) {
+            throw new Error('The server returned a different connection ID.');
           }
           const { provider, name, baseURL, defaultModel, chatConnectionId } = data;
           setSaved(data);
@@ -146,16 +140,16 @@ export function DecisionPanel({
   return (
     <form id="decision-form" className="bb-api-modal__form" onSubmit={save}>
       {ready && isChat && (
-        <div className="bb-api-modal__banner" role="note">
-          <Icon name="info" size={15} />
+        <div className="bb-api-modal__banner is-warning" role="alert">
+          <Icon name="warning" size={15} />
           <span>
-            <strong>Dedicated decision models</strong> are usually faster than
-            chat models. They may also give more accurate answers.
+            <strong>The chat model must support tool calls.</strong>{' '}
+            Your provider may charge for each decision.
           </span>
         </div>
       )}
       <SettingsGroup description={isChat
-        ? 'Use a chat model that supports tool calls. Each decision can incur a charge.'
+        ? 'Dedicated decision models are usually faster and may give more accurate answers.'
         : 'Decision settings only. Chat uses a separate provider.'}>
         <SettingsCard title="Provider">
           <Dropdown options={providers} value={draft.provider}

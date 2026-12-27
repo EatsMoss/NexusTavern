@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { DecisionError } from '../../src/core/api/decisionContract.js';
-import { decide, listModels, resolveTarget } from '../services/decisions.js';
+import {
+  decide, decisionFailure, listModels, resolveTarget,
+} from '../services/decisions.js';
 import {
   readDecisionTarget, saveDecisionTarget, selectDecisionConnection,
 } from '../services/decisionsStore.js';
@@ -15,7 +16,7 @@ function cancellation(res) {
 
 async function save(req, res) {
   const id = req.params.id ?? null;
-  const saved = id && readDecisionTarget(id);
+  const saved = id && readDecisionTarget(id, req.body?.provider);
   res.json(await saveDecisionTarget(id, resolveTarget(req.body, saved)));
 }
 
@@ -33,7 +34,7 @@ decisionsRouter.route('/connections/:id')
 
 decisionsRouter.post('/models', async (req, res) => {
   const id = req.body?.connectionId;
-  const saved = id === undefined ? null : readDecisionTarget(id);
+  const saved = id === undefined ? null : readDecisionTarget(id, req.body.provider);
   const target = resolveTarget(req.body, saved, true);
   res.json({ models: await listModels(target, cancellation(res)) });
 });
@@ -49,8 +50,6 @@ decisionsRouter.post('/decide', async (req, res) => {
 
 decisionsRouter.use((error, _req, res, _next) => {
   if (res.destroyed) return;
-  if (error instanceof DecisionError) {
-    return res.status(error.status).json({ error: error.message });
-  }
-  res.status(500).json({ error: 'Decision settings unavailable.' });
+  const { status, message } = decisionFailure(error);
+  res.status(status).json({ error: message });
 });
