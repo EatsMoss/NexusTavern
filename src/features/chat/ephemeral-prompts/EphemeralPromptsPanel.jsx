@@ -6,7 +6,7 @@ import {
 
 import './EphemeralPrompts.css';
 
-const turns = (ttl) => `${ttl} ${ttl === 1 ? 'turn' : 'turns'}`;
+const lifetime = (ttl) => `${ttl} ${ttl === 1 ? 'message' : 'messages'} left`;
 
 export function InlinePrompts({ rows }) {
   if (!rows) return null;
@@ -16,7 +16,7 @@ export function InlinePrompts({ rows }) {
         <details key={id}>
           <summary>
             <strong>{role}</strong>
-            <span>{turns(ttl)}</span>
+            <span>{lifetime(ttl)}</span>
             <span dir="auto">{content}</span>
           </summary>
         </details>
@@ -35,7 +35,7 @@ function EphemeralPromptList({ prompts, actions, expired }) {
           <div className="bb-ephemeral-prompts__meta">
             <Badge size="sm" variant="tonal">{prompt.role}</Badge>
             <span>Depth {prompt.depth}</span>
-            {expired ? <strong>Expired</strong> : <span>{turns(prompt.ttl)} left</span>}
+            {expired ? <strong>Expired</strong> : <span>{lifetime(prompt.ttl)}</span>}
           </div>
           <p className="bb-ephemeral-prompts__content">{prompt.content}</p>
           {actions?.(prompt)}
@@ -78,7 +78,6 @@ function EphemeralPromptsPanel({ state }) {
     setActionError('');
     setDraft(next);
   }
-
 
   function save(event) {
     event.preventDefault();

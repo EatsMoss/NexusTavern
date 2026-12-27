@@ -36,11 +36,10 @@ export function PromptFields({ prompt, onChange, disabled, template = false }) {
       <div className="bb-prompt-fields">
         <Input label="Depth" {...number('depth')}
           hint="0 before the first message, 1 after it. −1 after the last, −2 before it." />
-        <Input label={template ? 'TTL' : 'TTL (messages)'}
-          {...number('ttl', 1)}
+        <Input label="TTL (messages)" {...number('ttl', 1)}
           hint={template
-            ? `Positive integer. Default: ${defaultDecisionTtl}.`
-            : undefined} />
+            ? `Default: ${defaultDecisionTtl}. Each new message counts.`
+            : 'Your message counts. Use 2 to include the next reply.'} />
       </div>
       <Textarea id={`${id}-content`} label={template ? 'Content' : 'Prompt content'}
         rows={template ? 3 : 2} required={!template} disabled={disabled}

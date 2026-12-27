@@ -62,12 +62,16 @@ test('batch each node and visit branches in order', async () => {
     lastMessage: message, lastCharMessage: message, lastUserMessage: '{{user}}',
     charName: 'Kit', userName: 'Jo', variables,
   };
-  const child = node('Child of {{char}}', [question('level', {
-    type: 'score', mode: 'options', instructions: '', options: [
-      { id: 'low', label: 'Low', actions: [inject('zero')] },
-      { id: 'high', label: 'High', actions: [regenerate] },
-    ],
-  })]);
+  const levels = ['Low', 'Medium', 'High'].map((label, i) => ({
+    id: label, label, actions: [inject(`level ${i}`)],
+  }));
+  const scores = {
+    exact: { type: 'score', value: 0 },
+    rounded: { type: 'score', value: 1.0097 },
+    roundUp: { type: 'score', value: 0.8, probabilities: [0.6, 0, 0.4] },
+  };
+  const child = node('Child of {{char}}', Object.keys(scores).map((id) =>
+    question(id, { type: 'score', mode: 'options', instructions: '', options: levels })));
   const config = enabled(node('{{char}}|{{lastMessage}}|{{lastUserMessage}}', [
     question('intent', {
       type: 'choice', mode: 'options',
@@ -82,8 +86,7 @@ test('batch each node and visit branches in order', async () => {
       ],
     }),
     question('quality', {
-      type: 'score', threshold: 2, options: ['Low', 'Medium', 'High'].map((label) =>
-        ({ id: label, label, actions: [regenerate] })),
+      type: 'score', threshold: 1.005, options: levels,
       then: [inject('threshold', { role: 'user' })], else: [regenerate],
     }),
     question('flag', { then: [regenerate], else: [inject('below')] }),
@@ -96,11 +99,11 @@ test('batch each node and visit branches in order', async () => {
       calls.push(request);
       if (request.connectionId === 'saved') {
         return { answers: {
-          flag: noul(0.49), quality: { type: 'score', value: 2 },
+          flag: noul(0.49), quality: { type: 'score', value: 1.0097 },
           intent: { type: 'choice', value: 'follow' },
         } };
       }
-      return { answers: { level: { type: 'score', value: 0 } } };
+      return { answers: scores };
     },
   });
   assert.deepEqual(calls, [{
@@ -111,11 +114,11 @@ test('batch each node and visit branches in order', async () => {
         criteria: ['Low', 'Medium', 'High'] },
       flag: { type: 'noul', instructions: 'Evaluate.' },
     },
-  }, { input: 'Child of Kit', questions: {
-    level: { type: 'score', criteria: ['Low', 'High'] },
-  } }]);
+  }, { input: 'Child of Kit', questions: Object.fromEntries(Object.keys(scores)
+    .map((id) => [id, { type: 'score', criteria: ['Low', 'Medium', 'High'] }])) }]);
   assert.deepEqual(result, { regenerate: false, prompts: [
-    prompt(`${message} -> Kit`), prompt('zero'),
+    prompt(`${message} -> Kit`),
+    prompt('level 0'), prompt('level 1'), prompt('level 1'),
     prompt('after child', { role: 'assistant', depth: -3, ttl: 4 }),
     prompt('threshold', { role: 'user' }), prompt('below'),
   ] });

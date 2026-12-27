@@ -52,13 +52,13 @@ function decisionQuestion(question, render) {
 function actionsFor(question, answer) {
   if (!answer || answer.type === 'refusal') return undefined;
   const { value } = answer;
-  if (question.type === 'choice') {
-    return question.options.find(({ id }) => id === value)?.actions;
+  const { type, mode, options } = question;
+  if (type === 'choice') return options.find(({ id }) => id === value)?.actions;
+  if (type !== 'score' || mode !== 'options') {
+    return value >= question.threshold ? question.then : question.else;
   }
-  if (question.type === 'score' && question.mode === 'options') {
-    return question.options[value]?.actions;
-  }
-  return value >= question.threshold ? question.then : question.else;
+  if (!Number.isFinite(value) || value < 0 || value > options.length - 1) return;
+  return options[Math.round(value)].actions;
 }
 
 export async function runDecisionTree({
@@ -134,7 +134,5 @@ export async function runDecisionTree({
   }
   // A regenerate action ends the entire traversal, even in a child node.
   const trigger = await visit(config.root);
-  return {
-    prompts, regenerate: Boolean(trigger), ...(trigger?.yolo && { yolo: true }),
-  };
+  return { prompts, regenerate: !!trigger, ...(trigger?.yolo && { yolo: true }) };
 }
