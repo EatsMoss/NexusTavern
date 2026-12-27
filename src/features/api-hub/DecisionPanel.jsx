@@ -21,7 +21,7 @@ export function DecisionPanel({
   const [error, setError] = useState('');
   const pending = useRef(null);
   const callbacks = useRef({ onClose, onDecisionState });
-
+  // Async requests need the callbacks from the latest React render.
   useLayoutEffect(() => {
     callbacks.current = { onClose, onDecisionState };
   }, [onClose, onDecisionState]);
@@ -41,7 +41,7 @@ export function DecisionPanel({
   );
   const canSave = ready && !busy && !unchanged && (isChat
     ? validChat : canList && Boolean(draft.defaultModel.trim()));
-
+  // The ref blocks a second request before React renders the busy state.
   const request = useCallback(async (label, action, complete) => {
     if (pending.current) return;
     const controller = new AbortController();
@@ -94,7 +94,7 @@ export function DecisionPanel({
     request('Saving', (signal) => decisionApi.save(connectionId,
       { provider, name, defaultModel, ...target }, signal), finish);
   }
-
+  // The modal renders the footer outside the form. The form ID links Save.
   useLayoutEffect(() => {
     onFooter(
       <div className="bb-api-modal__footer">

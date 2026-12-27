@@ -23,7 +23,7 @@ function templateFor(context) {
   const variables = new Map(context?.variables instanceof Map ? context.variables : []);
   const macroContext = { ...context, variables };
   const literals = new Map();
-  // Restore message text after the resolver completes all expansion passes.
+  // Keep macros inside chat messages literal across all expansion passes.
   for (const key of ['lastMessage', 'lastUserMessage', 'lastCharMessage']) {
     if (!macroContext[key]) continue;
     const token = `\u0000${literals.size}\u0000`;
@@ -68,7 +68,7 @@ export async function runDecisionTree({
   if (!config?.enabled) return { prompts, regenerate: false };
 
   const render = templateFor(context);
-
+  // Each node sends one request for all its questions. Actions run locally.
   async function visit(node) {
     signal?.throwIfAborted();
     if (!node?.questions?.length) {
@@ -100,7 +100,7 @@ export async function runDecisionTree({
       onWarning(`Decision skipped. ${reason}`);
       return null;
     }
-
+    // Follow editor order, regardless of the order of the answer keys.
     for (const question of node.questions) {
       const answer = Object.hasOwn(answers, question.id) && answers[question.id];
       const actions = actionsFor(question, answer);
@@ -132,7 +132,7 @@ export async function runDecisionTree({
     }
     return null;
   }
-
+  // A regenerate action ends the entire traversal, even in a child node.
   const trigger = await visit(config.root);
   return {
     prompts, regenerate: Boolean(trigger), ...(trigger?.yolo && { yolo: true }),

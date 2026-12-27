@@ -3,11 +3,11 @@ import { advancePromptTurn, promptRows } from '@core/chats/ephemeralPrompts.js';
 
 const chats = new Map();
 let nextId = 0;
-
+// The viewport and generation code share one in-memory store per chat.
 export function chatPrompts(avatar, file) {
   const key = JSON.stringify([avatar, file]);
   if (chats.has(key)) return chats.get(key);
-
+  // React compares snapshots by reference. Only updates replace state.
   const listeners = new Set();
   let state = { prompts: [], expiredPrompts: [], preview: null };
   function update(patch) {
@@ -41,8 +41,8 @@ export function chatPrompts(avatar, file) {
         update({ prompts: state.prompts.concat(pending), preview: null });
         return;
       }
-
-      // Edits and additions during generation apply to the next request.
+      // Edits replace prompt objects. Only unchanged objects lose a turn.
+      // The first `used` previews went into the accepted reply.
       const current = state.prompts.filter((p) => manual.includes(p));
       const later = state.prompts.filter((p) => !manual.includes(p));
       const turn = advancePromptTurn({ prompts: current.concat(pending.slice(0, used)) });

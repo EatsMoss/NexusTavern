@@ -52,7 +52,7 @@ function newAction(type = 'noop', key = makeId('action'), phase) {
     ? { key, type, ...emptyPrompt, ttl: defaultDecisionTtl } : { key, type };
 }
 
-// Action keys belong to the editor, not to the saved tree.
+// React uses keys to track actions across reorders. Omit them on save.
 function mapTree({ enabled, root }, transform) {
   function visit(node, path) {
     const questions = node.questions.map((question, i) => {
@@ -95,7 +95,7 @@ function serialize({ type, node, role, depth, content, ttl, yolo }, at) {
   if (error) throw new Error(`${at}: ${error}`);
   return { type, role, depth, content, ttl };
 }
-
+// Copy each ancestor so React sees a new root after a nested edit.
 function replaceAt(value, [key, ...path], replacement) {
   if (key === undefined) return replacement;
   const copy = Array.isArray(value) ? [...value] : { ...value };

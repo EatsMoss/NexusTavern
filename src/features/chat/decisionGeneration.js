@@ -5,7 +5,7 @@ import { appendMessageToChat, patchMessageInChat } from '@core/chats/chatsApi.js
 import { readDecisionTree, runDecisionTree } from '@core/chats/decisionTree.js';
 import { injectPrompts } from '@core/chats/ephemeralPrompts.js';
 import { chatPrompts } from './ephemeral-prompts/ephemeralPromptsStore.js';
-
+// With after-reply decisions, the server returns a pending write per attempt.
 async function saveReply({ characterAvatar, chatFileName }, reply) {
   const { pending, ...done } = reply;
   if (!pending) return done;
@@ -48,12 +48,12 @@ export async function generateChat(request, {
       },
     });
   }
-
+  // Stop targets the current attempt. Prompt previews use the original ID.
   async function attempt(retry) {
     const id = retry ? `${requestId}:${retry}` : requestId;
     if (retry) onRequest?.(id);
     const prompts = manual.concat([...pending.values()]);
-    // Hold the terminal event until the tree accepts or replaces the reply.
+    // Forward live text, but send the UI only one final event across retries.
     let result;
     await streamApiHubGeneration({
       ...request, requestId: id, persist: !tree.enabled,
@@ -76,7 +76,7 @@ export async function generateChat(request, {
     if (!reply) return;
     if (reply.type === 'error') return onEvent(reply);
     if (mode === 'reply') used = pending.size;
-
+    // Keep the previous reply until a retry produces a complete replacement.
     for (let retry = 0; tree.enabled && !reply.incomplete && !reply.stopped; retry++) {
       if (signal.aborted || !reply.text?.trim()) break;
       let decision;

@@ -7,7 +7,7 @@ import {
 } from '../services/decisionsStore.js';
 
 export const decisionsRouter = Router();
-
+// Stop provider work if the client disconnects before the response ends.
 function cancellation(res) {
   const controller = new AbortController();
   res.once('close', () => controller.abort());
@@ -47,7 +47,7 @@ decisionsRouter.post('/select', async (req, res) => {
 decisionsRouter.post('/decide', async (req, res) => {
   res.json(await decide(req.body, cancellation(res)));
 });
-
+// Express 5 routes rejected promises to handlers with four parameters.
 decisionsRouter.use((error, _req, res, _next) => {
   if (res.destroyed) return;
   const { status, message } = decisionFailure(error);

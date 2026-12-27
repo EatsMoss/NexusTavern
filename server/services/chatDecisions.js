@@ -6,7 +6,6 @@ import { DecisionError } from '../../src/core/api/decisionContract.js';
 import { resolveChatPreset } from './presetStore.js';
 import { executeSingleTargetAttempt } from './llmStreamer.js';
 
-
 function catalog(id) {
   const store = readApiHubStore();
   const connection = store.connections.find((item) =>
@@ -41,7 +40,7 @@ function field(id, { type, instructions, criteria }) {
 
 export async function decideWithChat(target, input, questions, signal, headers) {
   const entries = Object.entries(questions);
-  // Keep arbitrary question IDs out of provider schema names.
+  // Map q1, q2, etc. back to tree IDs by position, not response order.
   const properties = Object.fromEntries(entries.map(([id, question], index) =>
     [`q${index + 1}`, field(id, question)]));
   const required = Object.keys(properties);
@@ -62,7 +61,7 @@ export async function decideWithChat(target, input, questions, signal, headers) 
       custom_include_headers: headers ?? resolveChatPreset().oaiData.custom_include_headers,
     },
   };
-
+  // The tool flag selects structured arguments instead of streamed text.
   const args = await executeSingleTargetAttempt({ target, compiled, signal });
   // Some providers ignore schema constraints. Never echo private answer values.
   if (!args || typeof args !== 'object' || Array.isArray(args)) {
