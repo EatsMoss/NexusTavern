@@ -371,7 +371,8 @@ export function readApiHubStore({ strict = false } = {}) {
   }
 }
 
-// Serialize the read and merge. Atomic replacement alone allows stale writes.
+// An atomic write alone lets a stale chat save overwrite a decision edit.
+// `using` keeps the lock across awaits and releases it on return or error.
 export async function updateApiHubStore(change, options) {
   using _lock = await lockFile(API_HUB_FILE_PATH);
   const current = readApiHubStore(options);

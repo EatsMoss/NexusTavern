@@ -1,6 +1,5 @@
 import { formatDecisionDetails } from '../../../core/api/decisionContract.js';
 
-
 export const CONSOLE_FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'prompt', label: 'Prompts' },
@@ -101,6 +100,7 @@ export function matchesConsoleQuery(entry, rawQuery = '') {
   return haystacks.some((item) => item && String(item).toLowerCase().includes(q));
 }
 
+// Prefer wire values over compiled settings, even under Gemini aliases.
 export function buildConsoleSamplerPairs(details = {}) {
   const wireSamplers =
     details?.wireSamplers && typeof details.wireSamplers === 'object'

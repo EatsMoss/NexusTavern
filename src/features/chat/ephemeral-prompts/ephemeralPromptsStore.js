@@ -41,10 +41,10 @@ export function chatPrompts(avatar, file) {
         update({ prompts: state.prompts.concat(pending), preview: null });
         return;
       }
-      // Edits replace prompt objects. Only unchanged objects lose a turn.
-      // The first `used` previews went into the accepted reply.
+      // `includes` checks object identity, so edits keep their full lifetime.
       const current = state.prompts.filter((p) => manual.includes(p));
       const later = state.prompts.filter((p) => !manual.includes(p));
+      // Only the first `used` previews contributed to this reply.
       const turn = advancePromptTurn({ prompts: current.concat(pending.slice(0, used)) });
       update({ ...turn, prompts: turn.prompts.concat(later, pending.slice(used)), preview: null });
     },
