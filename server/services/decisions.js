@@ -1,7 +1,7 @@
 import {
   checkProvider, DecisionError, decisionProviders,
 } from '../../src/core/api/decisionContract.js';
-import { StoreError } from '../utils/safeWriteFile.js';
+
 import { readDecisionTarget } from './decisionsStore.js';
 import {
   chatDecisionTarget, chatModels, decideWithChat,
@@ -51,7 +51,7 @@ export function resolveTarget(draft = {}, saved, discovery = false) {
 // Keep raw exceptions for callers. Provider bodies and parser messages can
 // contain private input, so expose only local diagnostics and transport codes.
 export function decisionFailure(error) {
-  if (error instanceof DecisionError || error instanceof StoreError) return error;
+  if (error instanceof DecisionError) return error;
   if (error instanceof AggregateError && error.errors.length) {
     return decisionFailure(error.errors[0]);
   }

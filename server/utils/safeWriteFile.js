@@ -5,28 +5,6 @@ import writeFileAtomic from 'write-file-atomic';
 const perFileQueues = new Map();
 const mutations = new Map();
 
-export class StoreError extends Error {
-  constructor(message, status = 400, options) {
-    super(message, options);
-    this.status = status;
-  }
-}
-
-// Only a missing store permits initialization. A parser error can quote secrets.
-export function readJsonStore(file) {
-  let data;
-  try {
-    data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch (cause) {
-    if (cause.code === 'ENOENT') return undefined;
-    const reason = cause instanceof SyntaxError ? 'Invalid JSON' : cause.code;
-    throw new StoreError(`${path.basename(file)}: ${reason}.`, 500, { cause });
-  }
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new StoreError(`Expected an object in ${path.basename(file)}.`, 500);
-  }
-  return data;
-}
 
 // Keep read-modify-write locks separate from the nested atomic write queue.
 export async function lockFile(filePath) {

@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  lockFile, readJsonStore, StoreError, safeWriteFileAtomic as writeFileAtomic,
+  lockFile, safeWriteFileAtomic as writeFileAtomic,
 } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
-import { decisionState } from '../../src/core/api/decisionContract.js';
+import { decisionState, DecisionError } from '../../src/core/api/decisionContract.js';
 import { readUserSettings, writeUserSettings, withUserSettingsLock } from './cardStore.js';
 import {
   readRawSecretsServerOnly,
@@ -46,7 +46,9 @@ export const NEXUSTAVERN_META_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
 export const API_HUB_FILE_PATH = path.join(NEXUSTAVERN_META_DIR, 'api-hub.json');
 
 function ensureMetaDir() {
-  fs.mkdirSync(NEXUSTAVERN_META_DIR, { recursive: true });
+  if (!fs.existsSync(NEXUSTAVERN_META_DIR)) {
+    fs.mkdirSync(NEXUSTAVERN_META_DIR, { recursive: true });
+  }
 }
 
 function makeShortId(prefix = 'id') {
@@ -323,34 +325,56 @@ export function normalizeStoredConnection(rawConn) {
   };
 }
 
-export function readApiHubStore() {
+export function readApiHubStore({ strict = false } = {}) {
   ensureMetaDir();
-  const parsed = readJsonStore(API_HUB_FILE_PATH);
-  const legacy = parsed?.version == null
-    ? parsed?.customProviders || parsed?.providers : Number(parsed.version) < 2;
-  if (!parsed || legacy) {
-    const store = buildInitialOrMigratedV2Store(parsed);
-    fs.writeFileSync(API_HUB_FILE_PATH, JSON.stringify(store, null, 2), 'utf8');
-    return store;
+  if (!fs.existsSync(API_HUB_FILE_PATH)) {
+    const initial = buildInitialOrMigratedV2Store(null);
+    try {
+      fs.writeFileSync(API_HUB_FILE_PATH, JSON.stringify(initial, null, 2), 'utf8');
+    } catch {
+      // ignore
+    }
+    return initial;
   }
-  const { decisionConnections = [], activeDecisionConnectionId = '' } = parsed;
-  if (!Array.isArray(parsed.connections) || !Array.isArray(decisionConnections)) {
-    throw new StoreError('Invalid connection list in api-hub.json.', 500);
+
+  try {
+    const parsed = JSON.parse(fs.readFileSync(API_HUB_FILE_PATH, 'utf8'));
+    if (strict && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+        (Number(parsed.version) >= 2 && !Array.isArray(parsed.connections)) ||
+        (parsed.decisionConnections !== undefined && !Array.isArray(parsed.decisionConnections)))) {
+      throw new TypeError('Invalid connection store.');
+    }
+    if (!parsed || typeof parsed !== 'object') {
+      return buildInitialOrMigratedV2Store(null);
+    }
+    if (Number(parsed.version) < 2 || !Array.isArray(parsed.connections)) {
+      const migrated = buildInitialOrMigratedV2Store(parsed);
+      try {
+        fs.writeFileSync(API_HUB_FILE_PATH, JSON.stringify(migrated, null, 2), 'utf8');
+      } catch {
+        // ignore
+      }
+      return migrated;
+    }
+    return {
+      version: 2,
+      activeConnectionId: String(parsed.activeConnectionId || ''),
+      activeModelId: String(parsed.activeModelId || ''),
+      customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
+      decisionConnections: Array.isArray(parsed.decisionConnections) ? parsed.decisionConnections : [],
+      activeDecisionConnectionId: String(parsed.activeDecisionConnectionId || ''),
+      connections: parsed.connections.map(normalizeStoredConnection).filter(Boolean),
+    };
+  } catch (cause) {
+    if (strict) throw DecisionError.store('api-hub.json', cause);
+    return buildInitialOrMigratedV2Store(null);
   }
-  return {
-    version: 2,
-    activeConnectionId: String(parsed.activeConnectionId || ''),
-    activeModelId: String(parsed.activeModelId || ''),
-    customFamilies: Array.isArray(parsed.customFamilies) ? parsed.customFamilies : [],
-    decisionConnections, activeDecisionConnectionId,
-    connections: parsed.connections.map(normalizeStoredConnection).filter(Boolean),
-  };
 }
 
 // Serialize the read and merge. Atomic replacement alone allows stale writes.
-export async function updateApiHubStore(change) {
+export async function updateApiHubStore(change, options) {
   using _lock = await lockFile(API_HUB_FILE_PATH);
-  const current = readApiHubStore();
+  const current = readApiHubStore(options);
   const next = { ...current, ...await change(current) };
   await writeFileAtomic(API_HUB_FILE_PATH, JSON.stringify(next, null, 2), 'utf8');
   return next;
@@ -602,8 +626,8 @@ export async function executeWithConnectionKeyFailover(connectionId, executorFn,
   if (candidates.length === 0) {
     const totalKeys = Array.isArray(conn.keys) ? conn.keys.length : 0;
     if (totalKeys > 0) {
-      throw new StoreError(
-        `All ${totalKeys} keys on "${conn.name}" are invalid or out of quota. Add a new key.`,
+      throw new Error(
+        `All ${totalKeys} key(s) on "${conn.name}" are marked dead (invalid or out of quota). Replace or add a fresh key.`,
       );
     }
     if (conn.type !== 'official_api' && !options.requireKey) {
@@ -635,7 +659,7 @@ export async function executeWithConnectionKeyFailover(connectionId, executorFn,
         throw err;
       }
     }
-    throw new StoreError(`No API/Proxy key configured for "${conn.name}". Add a key first.`);
+    throw new Error(`No API/Proxy key configured for "${conn.name}". Add a key first.`);
   }
 
   let lastError = null;
@@ -744,7 +768,7 @@ export function getApiHubState() {
   const store = readApiHubStore();
   const rawSecrets = readRawSecretsServerOnly();
 
-  const rawConnections = store.connections;
+  const rawConnections = Array.isArray(store.connections) ? store.connections : [];
   const activeConnRaw =
     rawConnections.find((c) => c.id === store.activeConnectionId) || rawConnections[0] || null;
 
@@ -1448,6 +1472,22 @@ export async function refreshSingleConnectionTelemetry(connectionId) {
   return getApiHubState();
 }
 
+export async function verifyConnectionOnlineStatus(connectionId) {
+  if (!connectionId) return null;
+  const store = readApiHubStore();
+  const conn = (store.connections || []).find((c) => c.id === connectionId);
+  if (!conn) return null;
+
+  const rawSecrets = readRawSecretsServerOnly();
+  const candidates = getOrderedCandidateKeys(conn, rawSecrets);
+  const activeKey = candidates[0]?.rawKey || '';
+  const telemetry = await probeSingleConnectionTelemetry(conn, activeKey);
+  return {
+    connection: conn,
+    telemetry,
+    isOffline: telemetry?.state === 'offline',
+  };
+}
 
 /**
  * Resolves the exact inference endpoint URL, wire protocol (`openai` | `anthropic` | `gemini`),
@@ -1455,15 +1495,20 @@ export async function refreshSingleConnectionTelemetry(connectionId) {
  */
 export function resolveActiveGenerationTarget({ connectionId = '', modelId = '' } = {}) {
   const store = readApiHubStore();
-  const rawConnections = store.connections;
+  const rawConnections = Array.isArray(store.connections) ? store.connections : [];
   if (rawConnections.length === 0) {
-    throw new StoreError('No API connections configured. Open API Hub to connect a provider or RP proxy.');
+    throw new Error('No API connections configured. Open API Hub to connect a provider or RP proxy.');
   }
 
   const conn =
     (connectionId && rawConnections.find((c) => c.id === connectionId)) ||
     rawConnections.find((c) => c.id === store.activeConnectionId) ||
-    rawConnections[0];
+    rawConnections[0] ||
+    null;
+
+  if (!conn) {
+    throw new Error('Active API connection not found.');
+  }
 
   const allModels = buildConnectionModelsList(conn);
   const targetModelId = String(
@@ -1485,7 +1530,7 @@ export function resolveGenerationTargetFromConnection(
 ) {
   const targetModelId = String(targetModelIdRaw || '').trim();
   if (!targetModelId) {
-    throw new StoreError(`No model selected for "${conn.name}". Select a model in the composer bar.`);
+    throw new Error(`No model selected for "${conn.name}". Select a model in the composer bar.`);
   }
 
   const catalogEntry =
@@ -1511,7 +1556,7 @@ export function resolveGenerationTargetFromConnection(
       .trim()
       .replace(/\/+$/, '');
     if (!rawBase) {
-      throw new StoreError(`Official provider "${conn.name}" has no endpoint URL.`);
+      throw new Error(`Official provider "${conn.name}" has no endpoint URL.`);
     }
 
     if (protocol === 'anthropic') {
@@ -1531,7 +1576,7 @@ export function resolveGenerationTargetFromConnection(
   } else if (endpointMode === 'rp_proxy') {
     const base = normalizeRpProxyBaseUrl(conn.baseUrl);
     if (!base) {
-      throw new StoreError(`Endpoint "${conn.name}" has an empty Base URL.`);
+      throw new Error(`Endpoint "${conn.name}" has an empty Base URL.`);
     }
     const routes = getConnectionRoutes(conn);
     routeId =
@@ -1559,7 +1604,7 @@ export function resolveGenerationTargetFromConnection(
     protocol = catalogEntry?.protocol || 'openai';
     const cleanBase = normalizeOaiBaseUrl(conn.baseUrl);
     if (!cleanBase) {
-      throw new StoreError(`Connection "${conn.name}" has an empty Base URL.`);
+      throw new Error(`Connection "${conn.name}" has an empty Base URL.`);
     }
     if (protocol === 'anthropic') {
       endpointUrl = cleanBase.endsWith('/messages')

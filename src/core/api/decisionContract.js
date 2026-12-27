@@ -10,6 +10,13 @@ export class DecisionError extends Error {
     super(message, options);
     this.status = status;
   }
+
+  // Parser messages can contain credentials. Keep the original cause private.
+  static store(file, cause) {
+    const reason = cause instanceof SyntaxError ? 'Invalid JSON'
+      : cause.code || 'Invalid store format';
+    return new DecisionError(`${file}: ${reason}.`, 500, { cause });
+  }
 }
 
 export function checkProvider(provider, requested = provider) {

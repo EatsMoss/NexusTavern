@@ -7,6 +7,10 @@ import {
   deleteSecretValue, readRawSecretsServerOnly, setSecretValue, TYPESAFE_KEY_PREFIX,
 } from './secretsStore.js';
 
+// A decision save must never replace unreadable chat data with an empty store.
+const strictRead = { strict: true };
+const secretWrite = { ...strictRead, skipStatus: true };
+
 function connection(store, id, provider) {
   if (!id) throw new DecisionError('Select a decision connection first.');
   const saved = store.decisionConnections?.find((item) => item.id === id);
@@ -16,7 +20,7 @@ function connection(store, id, provider) {
 }
 
 export function readDecisionTarget(id, provider) {
-  const store = readApiHubStore();
+  const store = readApiHubStore(strictRead);
   const selected = id === undefined ? store.activeDecisionConnectionId : id;
   const saved = connection(store, selected, provider);
   const target = {
@@ -26,14 +30,14 @@ export function readDecisionTarget(id, provider) {
   if (saved.provider === 'chat') {
     return { ...target, chatConnectionId: saved.chatConnectionId ?? '' };
   }
-  const apiKey = readRawSecretsServerOnly()[saved.secretKey] || '';
+  const apiKey = readRawSecretsServerOnly(strictRead)[saved.secretKey] || '';
   return { ...target, baseURL: saved.baseURL, apiKey };
 }
 
 export async function selectDecisionConnection(id, provider) {
   return decisionState(await updateApiHubStore((store) => ({
     activeDecisionConnectionId: connection(store, id, provider).id,
-  })));
+  }), strictRead));
 }
 
 export async function saveDecisionTarget(id, target) {
@@ -57,7 +61,7 @@ export async function saveDecisionTarget(id, target) {
         const prefix = provider === 'typesafe'
           ? TYPESAFE_KEY_PREFIX : `api_key_decision_${provider}_`;
         const key = prefix + randomUUID();
-        await setSecretValue(key, target.apiKey);
+        await setSecretValue(key, target.apiKey, secretWrite);
         secretKey = key;
       }
       const next = {
@@ -70,11 +74,11 @@ export async function saveDecisionTarget(id, target) {
           : [...records, next],
         activeDecisionConnectionId: records.length ? active : next.id,
       };
-    });
+    }, strictRead);
   } catch (error) {
     if (secretKey) {
       try {
-        await deleteSecretValue(secretKey);
+        await deleteSecretValue(secretKey, secretWrite);
       } catch (cleanup) {
         // Keep the failed save first, even when the rollback also fails.
         throw new AggregateError([error, cleanup], error.message, { cause: cleanup });
@@ -86,7 +90,7 @@ export async function saveDecisionTarget(id, target) {
   const usesKey = (item) => item.secretKey === previousKey;
   if (previousKey && !current.decisionConnections.some(usesKey) &&
       !current.connections.some(({ keys }) => keys?.some(usesKey))) {
-    await deleteSecretValue(previousKey);
+    await deleteSecretValue(previousKey, secretWrite);
   }
   return decisionState(current);
 }

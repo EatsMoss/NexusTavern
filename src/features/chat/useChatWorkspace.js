@@ -503,7 +503,7 @@ export function useChatWorkspace({
             chatListRes?.defaultChatFile ||
             files[0].fileName;
 
-          const opened = await openChatFileWindow(selectedCardId, targetFileName, {
+          let opened = await openChatFileWindow(selectedCardId, targetFileName, {
             force: true,
             onBeforeCommit: commitCardAndChatList,
           });
@@ -516,8 +516,13 @@ export function useChatWorkspace({
                 files.filter((f) => f.fileName !== targetFileName),
                 { rememberedFile: '', cardChat: full.chat || '' },
               ) || files[0]?.fileName;
-            if (fallbackFileName) {
-              await openChatFileWindow(selectedCardId, fallbackFileName, {
+            if (fallbackFileName && fallbackFileName !== targetFileName) {
+              opened = await openChatFileWindow(selectedCardId, fallbackFileName, {
+                force: true,
+                onBeforeCommit: commitCardAndChatList,
+              });
+            } else if (fallbackFileName) {
+              opened = await openChatFileWindow(selectedCardId, fallbackFileName, {
                 force: true,
                 onBeforeCommit: commitCardAndChatList,
               });

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { StoreError } from '../utils/safeWriteFile.js';
+
 import {
   getApiHubState,
   createHubConnection,
@@ -333,8 +333,7 @@ apiHubRouter.post('/generate', async (req, res) => {
         matchedPhrase: err?.matchedPhrase || '',
         proxyOffline: Boolean(err?.proxyOffline),
         connectionName: err?.connectionName || '',
-        // A second read of a broken store would prevent error delivery.
-        hub: err instanceof StoreError ? undefined : getApiHubState(),
+        hub: getApiHubState(),
       });
     }
   } finally {

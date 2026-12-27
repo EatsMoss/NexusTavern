@@ -1,6 +1,5 @@
 import { decisionLogView } from '../../src/core/api/decisionContract.js';
-import { consoleFooter } from '../../src/core/api/consoleLog.js';
-export { buildSamplerEntriesForLog } from '../../src/core/api/consoleLog.js';
+
 import { estimateTokens } from './macroResolver.js';
 
 const MAX_LOG_ENTRIES = 250;
@@ -295,6 +294,130 @@ export function resolveStreamingLogState({
 }
 
 
+function formatSamplerLineValue(val) {
+  if (val === null || val === undefined) return 'null';
+  if (typeof val === 'object') return JSON.stringify(val);
+  return String(val);
+}
+
+export function buildSamplerEntriesForLog(wireSamplers = {}, compiledSamplers = null) {
+  const seen = new Set();
+  const entries = [];
+  const pushEntry = (key, val) => {
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    entries.push([key, val]);
+  };
+
+  if (wireSamplers && typeof wireSamplers === 'object') {
+    for (const [k, v] of Object.entries(wireSamplers)) {
+      if (k === 'model' || k === 'stream' || k === 'safetySettings' || k === 'safety_settings') {
+        continue;
+      }
+      pushEntry(k, v);
+    }
+  }
+
+  if (compiledSamplers && typeof compiledSamplers === 'object') {
+    const fallbackKeys = [
+      'max_context',
+      'max_tokens',
+      'temperature',
+      'top_p',
+      'top_k',
+      'min_p',
+      'top_a',
+      'frequency_penalty',
+      'presence_penalty',
+      'repetition_penalty',
+      'seed',
+      'reasoning_effort',
+      'verbosity',
+      'show_thoughts',
+      'enable_web_search',
+    ];
+    for (const k of fallbackKeys) {
+      if (compiledSamplers[k] === undefined) continue;
+      // Map Gemini camelCase keys if already present
+      if (
+        (k === 'max_tokens' && seen.has('maxOutputTokens')) ||
+        (k === 'top_p' && seen.has('topP')) ||
+        (k === 'top_k' && seen.has('topK'))
+      ) {
+        continue;
+      }
+      pushEntry(k, compiledSamplers[k]);
+    }
+  }
+
+  return entries;
+}
+
+function resolveUseSyspromptFlagForLog(d = {}) {
+  const compiledSamplers = d.compiledSamplers && typeof d.compiledSamplers === 'object'
+    ? d.compiledSamplers
+    : null;
+  if (compiledSamplers && typeof compiledSamplers.use_sysprompt === 'boolean') {
+    return compiledSamplers.use_sysprompt;
+  }
+  const hasNativeSys =
+    d.rawPayload &&
+    typeof d.rawPayload === 'object' &&
+    (Boolean(d.rawPayload.system) ||
+      Boolean(d.rawPayload.systemInstruction) ||
+      (Array.isArray(d.rawPayload.messages) &&
+        d.rawPayload.messages.some((m) => m?.role === 'system')));
+  if (d.rawPayload) return hasNativeSys;
+  return null;
+}
+
+function formatExecutionFooterLines(d = {}, { fallbackStatusText = '' } = {}) {
+  const requestedModel = d.requestedModel || d.modelId || d.modelName || '(unknown)';
+  const respondedModel =
+    d.respondedModel ||
+    (d.streaming?.status === 'in_progress'
+      ? '(pending...)'
+      : '(not reported by provider)');
+  const streamingInfo = d.streaming && typeof d.streaming === 'object' ? d.streaming : {};
+  const streamingLabel =
+    streamingInfo.modeLabel ||
+    (d.wireSamplers?.stream === false ? 'Off (No SSE)' : 'On (SSE)');
+  const useSyspromptFlag = resolveUseSyspromptFlagForLog(d);
+  const systemPromptLabel =
+    useSyspromptFlag === true
+      ? 'On (Native API system)'
+      : useSyspromptFlag === false
+        ? 'Off (Converted to user)'
+        : '(unknown)';
+  const statusText =
+    streamingInfo.statusText ||
+    fallbackStatusText ||
+    '';
+
+  const samplerEntries = buildSamplerEntriesForLog(d.wireSamplers, d.compiledSamplers);
+  const lines = [
+    `  ${ANSI.dim}Requested model:${ANSI.reset} ${requestedModel}`,
+    `  ${ANSI.dim}Responded model:${ANSI.reset} ${respondedModel}`,
+  ];
+  if (samplerEntries.length > 0) {
+    lines.push(`  ${ANSI.dim}Samplers:${ANSI.reset}`);
+    for (const [k, v] of samplerEntries) {
+      lines.push(`    ${ANSI.dim}${k}:${ANSI.reset} ${formatSamplerLineValue(v)}`);
+    }
+  } else if (d.mode !== 'decision') {
+    lines.push(`  ${ANSI.dim}Samplers:${ANSI.reset} (none)`);
+  }
+  if (d.mode !== 'decision') {
+    lines.push(`  ${ANSI.dim}System Prompt:${ANSI.reset} ${systemPromptLabel}`);
+  }
+  lines.push(`  ${ANSI.dim}Streaming:${ANSI.reset} ${streamingLabel}`);
+  if (statusText) {
+    lines.push('');
+    lines.push(`  ${ANSI.cyan}${ANSI.bold}${statusText}${ANSI.reset}`);
+  }
+  return lines;
+}
+
 function formatClockTime(isoString) {
   const d = new Date(isoString);
   const hh = String(d.getHours()).padStart(2, '0');
@@ -330,22 +453,6 @@ function indentMultiline(text = '', prefix = '  │ ') {
     .join('\n');
 }
 
-function formatBadges(badges) {
-  return badges.filter((badge) => badge?.label).map(({ label, tone }) => ({
-    label: String(label), tone: tone || 'neutral',
-  }));
-}
-
-function notifySubscribers(event) {
-  // A disconnected console must not interrupt delivery to other clients.
-  for (const listener of subscribers) {
-    try {
-      listener(event);
-    } catch (error) {
-      console.warn('Console subscriber failed:', error.name);
-    }
-  }
-}
 
 function printEntryToWindowsConsole(entry) {
   const timeStr = formatClockTime(entry.timestamp);
@@ -357,7 +464,7 @@ function printEntryToWindowsConsole(entry) {
       : '';
 
   const decision = entry.details?.mode === 'decision';
-  const d = decisionLogView(entry.details);
+  const d = decision ? decisionLogView(entry.details) : entry.details;
   const label = decision && entry.category === 'prompt' ? 'DECISION' : tag;
   const header = `${ANSI.gray}[${timeStr}]${ANSI.reset} ` +
     `${color}${ANSI.bold}[${label}]${ANSI.reset} ` +
@@ -385,7 +492,11 @@ function printEntryToWindowsConsole(entry) {
         `(${tokens}${m.chars} chars${imgSuffix})${ANSI.reset}`);
       lines.push(indentMultiline(m.content || '(empty)', `  ${ANSI.gray}│${ANSI.reset} `));
     }
-    lines.push(...consoleFooter(d, 'streaming request in progress...', ANSI));
+    lines.push(
+      ...formatExecutionFooterLines(d, {
+        fallbackStatusText: 'streaming request in progress...',
+      }),
+    );
     lines.push(divider);
     console.log(lines.join('\n'));
     return;
@@ -419,8 +530,14 @@ function printEntryToWindowsConsole(entry) {
     lines.push(`  ${ANSI.green}${ANSI.bold}┌── ${heading}${ANSI.reset}`);
     const body = d.response || (decision && entry.summary) || '(empty)';
     lines.push(indentMultiline(body, `  ${ANSI.gray}│${ANSI.reset} `));
-    const status = d.status === 'stopped' ? 'stopped' : 'finished';
-    lines.push(...consoleFooter(d, `streaming request ${status}`, ANSI));
+    lines.push(
+      ...formatExecutionFooterLines(d, {
+        fallbackStatusText:
+          d.status === 'stopped'
+            ? 'streaming request stopped'
+            : 'streaming request finished',
+      }),
+    );
     lines.push(divider);
     console.log(lines.join('\n'));
     return;
@@ -474,7 +591,14 @@ export function recordConsoleLog({
     scope: String(scope || 'System'),
     title: String(title || 'Event'),
     summary: String(summary || ''),
-    badges: Array.isArray(badges) ? formatBadges(badges) : [],
+    badges: Array.isArray(badges)
+      ? badges
+          .filter((b) => b && b.label)
+          .map((b) => ({
+            label: String(b.label),
+            tone: b.tone || 'neutral',
+          }))
+      : [],
     details: details ? sanitizePayloadForLog(details) : null,
   };
 
@@ -486,11 +610,18 @@ export function recordConsoleLog({
   if (!silentTerminal) {
     try {
       printEntryToWindowsConsole(entry);
-    } catch (error) {
-      console.warn('Console output failed:', error.name, error.code);
+    } catch {
+      // Never break request handling because of terminal encoding edge cases
     }
   }
-  notifySubscribers({ type: 'entry', entry });
+
+  for (const listener of subscribers) {
+    try {
+      listener({ type: 'entry', entry });
+    } catch {
+      // ignore stale subscriber errors
+    }
+  }
 
   return entry;
 }
@@ -522,13 +653,28 @@ export function updateConsoleLog(
     ...(title !== undefined ? { title: String(title) } : {}),
     ...(summary !== undefined ? { summary: String(summary) } : {}),
     ...(level !== undefined ? { level } : {}),
-    badges: Array.isArray(badges) ? formatBadges(badges) : prev.badges,
+    ...(Array.isArray(badges)
+      ? {
+          badges: badges
+            .filter((b) => b && b.label)
+            .map((b) => ({
+              label: String(b.label),
+              tone: b.tone || 'neutral',
+            })),
+        }
+      : {}),
     details: nextDetails,
   };
 
   logBuffer[idx] = nextEntry;
 
-  notifySubscribers({ type: 'update', entry: nextEntry });
+  for (const listener of subscribers) {
+    try {
+      listener({ type: 'update', entry: nextEntry });
+    } catch {
+      // ignore stale subscriber errors
+    }
+  }
 
   return nextEntry;
 }
@@ -548,7 +694,13 @@ export function getConsoleLogsSnapshot({ afterSeq = 0, bootId = '' } = {}) {
 export function clearConsoleLogs() {
   logBuffer.length = 0;
   const clearedAt = new Date().toISOString();
-  notifySubscribers({ type: 'clear', clearedAt });
+  for (const listener of subscribers) {
+    try {
+      listener({ type: 'clear', clearedAt });
+    } catch {
+      // ignore
+    }
+  }
   return { clearedAt, latestSeq: nextSeq - 1 };
 }
 

@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  lockFile, readJsonStore, safeWriteFileAtomic as writeFileAtomic,
+  lockFile, safeWriteFileAtomic as writeFileAtomic,
 } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { DecisionError } from '../../src/core/api/decisionContract.js';
 
 export const SECRETS_FILE_PATH = path.join(DEFAULT_USER_DIR, 'secrets.json');
 export const TYPESAFE_KEY_PREFIX = 'api_key_typesafe_';
@@ -53,8 +54,21 @@ export function maskSecretString(raw) {
  * Internal server-only reader for `secrets.json`.
  * MUST NEVER be exposed directly to client responses.
  */
-export function readRawSecretsServerOnly() {
-  return readJsonStore(SECRETS_FILE_PATH) ?? {};
+export function readRawSecretsServerOnly({ strict = false } = {}) {
+  if (!fs.existsSync(SECRETS_FILE_PATH)) {
+    return {};
+  }
+  try {
+    const raw = fs.readFileSync(SECRETS_FILE_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (strict && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))) {
+      throw new TypeError('Expected an object in secrets.json.');
+    }
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (cause) {
+    if (strict) throw DecisionError.store('secrets.json', cause);
+    return {};
+  }
 }
 
 /**
@@ -117,14 +131,14 @@ export function getSecretsZeroTrustStatus() {
 /**
  * Sets or updates a single secret key in `secrets.json`.
  */
-export async function setSecretValue(secretKey, rawValue) {
+export async function setSecretValue(secretKey, rawValue, options) {
   const cleanKey = String(secretKey || '').trim();
   if (!cleanKey || cleanKey === '__proto__' || cleanKey === 'constructor') {
     throw new Error('Invalid secret key name');
   }
 
   using _lock = await lockFile(SECRETS_FILE_PATH);
-  const secrets = readRawSecretsServerOnly();
+  const secrets = readRawSecretsServerOnly(options);
   const cleanVal = typeof rawValue === 'string' ? rawValue.trim() : '';
 
   if (!cleanVal) {
@@ -134,22 +148,22 @@ export async function setSecretValue(secretKey, rawValue) {
   }
 
   await writeRawSecretsServerOnly(secrets);
-  return getSecretsZeroTrustStatus();
+  if (!options?.skipStatus) return getSecretsZeroTrustStatus();
 }
 
 /**
  * Deletes a secret key from `secrets.json`.
  */
-export async function deleteSecretValue(secretKey) {
+export async function deleteSecretValue(secretKey, options) {
   const cleanKey = String(secretKey || '').trim();
   if (!cleanKey) {
     throw new Error('Missing secret key name');
   }
   using _lock = await lockFile(SECRETS_FILE_PATH);
-  const secrets = readRawSecretsServerOnly();
+  const secrets = readRawSecretsServerOnly(options);
   delete secrets[cleanKey];
   await writeRawSecretsServerOnly(secrets);
-  return getSecretsZeroTrustStatus();
+  if (!options?.skipStatus) return getSecretsZeroTrustStatus();
 }
 
 /**

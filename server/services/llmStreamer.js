@@ -1,6 +1,7 @@
 import {
   getApiHubState,
   resolveActiveGenerationTarget,
+  verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
 import { compileChatPrompt } from './promptCompiler.js';
 import {
@@ -636,16 +637,20 @@ export async function executeSingleTargetAttempt({
       stoppedByUser = true;
     } else if (!generatedText.trim()) {
       finalizePromptStatus('error');
+      const check = await verifyConnectionOnlineStatus(target.connectionId).catch(() => null);
+      if (check?.isOffline) {
+        const offlineErr = new Error(
+          `${target.connectionName}: Proxy is unavailable, please try again later.`,
+        );
+        offlineErr.proxyOffline = true;
+        offlineErr.connectionId = target.connectionId;
+        offlineErr.connectionName = target.connectionName;
+        offlineErr.cause = streamErr;
+        throw offlineErr;
+      }
       throw streamErr;
     } else {
-      // Keep partial output, but retain the transport failure for the caller.
-      incomplete = streamErr.httpStatus ? `HTTP ${streamErr.httpStatus}`
-        : streamErr.cause?.code || streamErr.code || streamErr.name;
-      recordConsoleLog({
-        category: 'error', level: 'error', scope: 'LLM Output',
-        title: `Interrupted response from ${target.connectionName}`,
-        summary: incomplete, details: { requestId: promptLogEntry.id },
-      });
+      incomplete = true;
     }
   } finally {
     clearGateTimer();
