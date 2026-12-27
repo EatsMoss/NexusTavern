@@ -8,6 +8,11 @@ import {
   resolveEffectiveThemeConfig,
 } from '@core/customization/customizationDefaults.js';
 import {
+  DEFAULT_STREAMING_TIMEOUT_SETTINGS,
+  STREAMING_TIMEOUT_LIMITS,
+  normalizeStreamingTimeoutSettings,
+} from '@core/customization/streamingTimeoutSettings.js';
+import {
   buildDerivedTavernPalette,
   resolveEffectiveAmbientLightColors,
   resolveEffectiveChatTextColors,
@@ -42,6 +47,66 @@ import {
 } from '@core/messages/messageDecorator.js';
 
 test('customizationCore — Indigo Slate default, automatic palette engine & RP apostrophes/formatting', async (t) => {
+  await t.test('adds streaming timeout defaults to new and older customization configs', () => {
+    const defaults = {
+      streamingInitialWaitSeconds: 15,
+      streamingRetryCountdownSeconds: 5,
+      streamingMaxRetries: 3,
+      streamingInactivityTimeoutSeconds: 240,
+    };
+    assert.deepEqual(DEFAULT_STREAMING_TIMEOUT_SETTINGS, defaults);
+    assert.deepEqual(STREAMING_TIMEOUT_LIMITS, {
+      streamingInitialWaitSeconds: { min: 1, max: 600 },
+      streamingRetryCountdownSeconds: { min: 1, max: 60 },
+      streamingMaxRetries: { min: 0, max: 10 },
+      streamingInactivityTimeoutSeconds: { min: 1, max: 3600 },
+    });
+    for (const raw of [undefined, {}, { chatAndAi: null }, { chatAndAi: { smoothStreaming: false } }]) {
+      const ai = normalizeCustomizationConfig(raw).chatAndAi;
+      for (const [field, value] of Object.entries(defaults)) {
+        assert.equal(DEFAULT_CUSTOMIZATION_CONFIG.chatAndAi[field], value);
+        assert.equal(ai[field], value);
+      }
+    }
+    assert.equal(normalizeCustomizationConfig({ chatAndAi: { smoothStreaming: false } }).chatAndAi.smoothStreaming, false);
+  });
+
+  await t.test('normalizes streaming timeouts to bounded whole numbers without coercing empty or malformed values', () => {
+    for (const [field, { min, max }] of Object.entries(STREAMING_TIMEOUT_LIMITS)) {
+      const cases = [
+        [min, min], [max, max], [-20, min], [max + 100, max],
+        [3.4, 3], [3.5, 4], [' 6 ', 6], ['6.8', 7],
+        [0, min], ['0', min], [Number.MAX_VALUE, max], [-Number.MAX_VALUE, min],
+      ];
+      for (const [raw, expected] of cases) {
+        assert.equal(normalizeCustomizationConfig({ chatAndAi: { [field]: raw } }).chatAndAi[field], expected);
+      }
+      for (const raw of [undefined, null, '', '   ', 'invalid', 'NaN', 'Infinity', true, false, [], [6], {}, NaN, Infinity, -Infinity]) {
+        assert.equal(normalizeCustomizationConfig({ chatAndAi: { [field]: raw } }).chatAndAi[field], DEFAULT_STREAMING_TIMEOUT_SETTINGS[field]);
+      }
+    }
+    for (const raw of [undefined, null, false, 'invalid']) {
+      assert.deepEqual(normalizeStreamingTimeoutSettings(raw), DEFAULT_STREAMING_TIMEOUT_SETTINGS);
+    }
+  });
+
+  await t.test('preserves retry disablement, timeout values and unrelated chat settings through JSON round trips', () => {
+    const values = {
+      streamingInitialWaitSeconds: 31,
+      streamingRetryCountdownSeconds: 9,
+      streamingMaxRetries: 0,
+      streamingInactivityTimeoutSeconds: 480,
+    };
+    const config = normalizeCustomizationConfig({
+      chatAndAi: { ...values, enterToSend: 'ctrl-enter', promptCaching: { enabled: false } },
+    });
+    const restored = normalizeCustomizationConfig(JSON.parse(JSON.stringify(config)));
+    for (const [field, value] of Object.entries(values)) assert.equal(restored.chatAndAi[field], value);
+    assert.equal(restored.chatAndAi.enterToSend, 'ctrl-enter');
+    assert.equal(restored.chatAndAi.promptCaching.enabled, false);
+    assert.deepEqual(normalizeCustomizationConfig(restored), restored);
+  });
+
   await t.test('preserves Custom CSS beyond 60,000 characters through normalization and JSON round trips', () => {
     const finalRule = '*/\n:root { --css-limit-test: "🌸"; }';
     for (const length of [59_999, 60_000, 60_001, 250_000, 1_000_000]) {

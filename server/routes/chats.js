@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   listCharacterChats,
@@ -42,7 +44,8 @@ chatsRouter.get('/groups/list', (_req, res) => {
     const groups = listGroupChats();
     res.json({ ok: true, count: groups.length, groups });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -51,7 +54,8 @@ chatsRouter.get('/backups/list', (_req, res) => {
     const backups = listChatBackups();
     res.json({ ok: true, count: backups.length, backups });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -66,7 +70,8 @@ chatsRouter.get('/:avatar', (req, res) => {
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -84,7 +89,8 @@ chatsRouter.get('/:avatar/messages', (req, res) => {
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...windowData });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -95,7 +101,8 @@ chatsRouter.get('/:avatar/message-timeline', async (req, res) => {
     });
     res.json({ ok: true, ...timeline });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -109,7 +116,8 @@ chatsRouter.post('/:avatar/message-timeline/select', async (req, res) => {
     });
     res.json({ ok: true, ...window });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -155,7 +163,8 @@ chatsRouter.post('/:avatar/checkpoints', async (req, res) => {
     });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -173,7 +182,8 @@ chatsRouter.post('/:avatar/checkpoints/select', async (req, res) => {
     });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -187,7 +197,8 @@ chatsRouter.get('/:avatar/token-summary', (req, res) => {
     });
     res.json({ ok: true, ...summary });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -211,7 +222,8 @@ chatsRouter.post('/:avatar/new', async (req, res) => {
     });
     res.json({ ok: true, elapsedMs, ...windowData });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -236,7 +248,8 @@ chatsRouter.post('/:avatar/branch', async (req, res) => {
     });
     res.json({ ok: true, elapsedMs, ...windowData });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -263,7 +276,8 @@ chatsRouter.post('/:avatar/deduplicate', async (req, res) => {
     }
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -298,7 +312,8 @@ chatsRouter.post('/:avatar/dead-ends', async (req, res) => {
     }
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -343,7 +358,8 @@ chatsRouter.post('/:avatar/merge-legacy-branches', async (req, res) => {
     }
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -352,7 +368,8 @@ chatsRouter.get('/:avatar/legacy-backups', (req, res) => {
     const backups = listLegacyBranchBackups(req.params.avatar);
     res.json({ ok: true, ...backups });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -372,7 +389,8 @@ chatsRouter.post('/:avatar/legacy-backups/:batchId/restore', async (req, res) =>
     });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -388,7 +406,8 @@ chatsRouter.delete('/:avatar/legacy-backups/:batchId', async (req, res) => {
     });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -404,7 +423,8 @@ chatsRouter.delete('/:avatar/legacy-backups', async (req, res) => {
     });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -416,7 +436,8 @@ chatsRouter.delete('/:avatar/all', async (req, res) => {
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -433,7 +454,8 @@ chatsRouter.post('/:avatar/export-zip', (req, res) => {
       zipBase64: zip.buffer.toString('base64'),
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -452,7 +474,8 @@ chatsRouter.post('/:avatar/import', async (req, res) => {
       totalChats: listed.totalChats ?? 0,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -479,7 +502,8 @@ chatsRouter.delete('/:avatar', async (req, res) => {
     });
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -494,7 +518,8 @@ chatsRouter.post('/:avatar/attachments', async (req, res) => {
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, attachments });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -516,7 +541,8 @@ chatsRouter.post('/:avatar/messages', async (req, res) => {
     });
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -537,7 +563,8 @@ chatsRouter.post('/:avatar/messages/:index/swipe', async (req, res) => {
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -564,7 +591,8 @@ chatsRouter.patch('/:avatar/messages/:index', async (req, res) => {
     });
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -584,7 +612,8 @@ chatsRouter.delete('/:avatar/messages/:index/swipes/:swipeId', async (req, res) 
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -595,7 +624,8 @@ chatsRouter.post('/:avatar/messages/:index/duplicate', async (req, res) => {
     const result = await duplicateChatMessage(req.params.avatar, file, req.params.index, { isGroup, limit });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -606,7 +636,8 @@ chatsRouter.post('/:avatar/messages/:index/move', async (req, res) => {
     const result = await moveChatMessage(req.params.avatar, file, req.params.index, direction, { isGroup, limit });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -635,7 +666,8 @@ chatsRouter.post('/:avatar/messages/delete-batch', async (req, res) => {
     });
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -664,7 +696,8 @@ chatsRouter.delete('/:avatar/messages/:index', async (req, res) => {
     });
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -682,7 +715,8 @@ chatsRouter.patch('/:avatar/metadata', async (req, res) => {
     );
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -703,6 +737,7 @@ chatsRouter.post('/:avatar/replace-persona', async (req, res) => {
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     res.json({ ok: true, elapsedMs, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

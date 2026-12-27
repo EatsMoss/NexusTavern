@@ -27,6 +27,7 @@ import {
 } from '@core/customization/customizationRuntimeStore.js';
 import { MessageRecapBox } from '../MessageRecapBox/MessageRecapBox.jsx';
 import { normalizeMessageDisclosureWidth } from '@core/messages/messageDisclosurePresentation.js';
+import { formatStreamingStatus } from '@core/chats/streamingStatus.js';
 import './MessageDecorator.css';
 
 const renderPlainBodySurface = (content) => content;
@@ -504,6 +505,7 @@ export const MessageDecorator = memo(function MessageDecorator({
   isStreaming = false,
   streamPhase = null,
   streamStalled = false,
+  streamStatus = null,
   isRecapCompressed = false,
   recapCompressDepth = null,
   onSaveRecap,
@@ -681,14 +683,15 @@ export const MessageDecorator = memo(function MessageDecorator({
   let paraCounter = 0;
   const hasBodyContent =
     blocks.length > 0 || Boolean(htmlBody) || hasRichStreamingNodes;
+  const serverStatusLabel = formatStreamingStatus(streamStatus);
   const showLoadingIndicator = Boolean(
     isStreaming &&
-      (streamPhase === 'waiting' ||
+      (serverStatusLabel || streamPhase === 'waiting' ||
         streamPhase === 'generating' ||
         (!streamPhase && !reasoningText && !hasBodyContent)),
   );
-  const loadingStatusLabel =
-    streamPhase === 'generating' ? 'Generating response…' : 'Waiting for response…';
+  const loadingStatusLabel = serverStatusLabel
+    || (streamPhase === 'generating' ? 'Generating response…' : 'Waiting for response…');
   const showStallIndicator = Boolean(
     isStreaming && streamStalled && !showLoadingIndicator && hasBodyContent,
   );
@@ -896,10 +899,13 @@ export const MessageDecorator = memo(function MessageDecorator({
           )}
 
           {showLoadingIndicator && (
-            <TypingDots
-              className="bb-decorator-waiting"
-              label={loadingStatusLabel}
-            />
+            serverStatusLabel ? (
+              <div className="bb-decorator-server-status">
+                <TypingDots label={loadingStatusLabel} />
+              </div>
+            ) : (
+              <TypingDots className="bb-decorator-waiting" label={loadingStatusLabel} />
+            )
           )}
         </div>,
       )}

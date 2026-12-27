@@ -25,7 +25,7 @@ test('server clears primary world with an explicit extension override rather tha
   const section = route.slice(route.indexOf("charactersRouter.put('/:avatar/lore-bindings'"), route.indexOf("charactersRouter.post('/:avatar/import-embedded-lore'"));
   assert.match(section, /extensions: \{ world: cleanPrimary \}/);
   assert.doesNotMatch(section, /delete nextExtensions.world/);
-  const store = read('server/services/cardStore.js');
+  const store = read('server/services/characterCardFiles.js');
   assert.match(store, /extensions: \{\s*\.\.\.\(current.extensions \|\| \{\}\),\s*\.\.\.\(cardUpdates.extensions \|\| \{\}\)/);
   const current = { world: 'Old World', custom: 42 };
   assert.deepEqual({ ...current, world: '' }, { world: '', custom: 42 });
@@ -43,10 +43,10 @@ test('links has explicit primary/chat unlink controls and prevents overlapping a
   assert.match(page, /title="Unlink primary lorebook"[\s\S]*onChangePrimaryWorld\?\.\(''\)/);
   assert.match(page, /title="Unlink chat lorebook"[\s\S]*onChangeChatWorld\?\.\(''\)/);
   assert.match(page, /onRemove=\{busyAction \? undefined : \(\) => onRemoveAuxWorld/);
-  const workspace = read('src/features/characters/useCharacterWorkspace.js');
+  const workspace = read('src/features/characters/useCharacterBindings.js');
   assert.match(workspace, /setCleanCardSnapshot\(serializeCardEditableSnapshot\(clean\)\)/);
   assert.match(workspace, /selectedCardIdRef.current !== savedCard.avatar/);
-  const extraction = workspace.slice(workspace.indexOf('const handleImportEmbeddedLoreOnActiveCard'), workspace.indexOf('const handleSelectCard'));
+  const extraction = workspace.slice(workspace.indexOf('const handleImportEmbeddedLoreOnActiveCard'), workspace.indexOf('return {', workspace.indexOf('const handleImportEmbeddedLoreOnActiveCard')));
   assert.match(extraction, /applySavedLoreBindings\(res.card\)/);
   assert.doesNotMatch(extraction, /commitLoadedActiveCard\(res.card\)/);
 });
@@ -75,8 +75,8 @@ test('links callbacks refresh world binding displays after each mutation', async
 });
 
 test('chat lore display changes only after successful metadata persistence', () => {
-  const workspace = read('src/features/chat/useChatWorkspace.js');
-  const handler = workspace.slice(workspace.indexOf('const handleChangeActiveChatWorld'), workspace.indexOf('const handleLoadOlderMessages'));
+  const workspace = read('src/features/chat/useChatTimelines.js');
+  const handler = workspace.slice(workspace.indexOf('const handleChangeActiveChatWorld'), workspace.indexOf('const handleSelectTimelineMessage'));
   assert.ok(handler.indexOf('await updateChatMetadata') < handler.indexOf('setActiveChatWorld(clean)'));
   assert.match(handler, /world_info: clean \|\| null/);
 });

@@ -18,7 +18,7 @@ import {
   finalizeUsageAccumulator,
 } from '../server/services/llmProviderAdapters.js';
 import { resolveModelCapabilities } from '../server/services/modelCapabilities.js';
-import { resolvePromptCacheStatus } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+import { resolvePromptCacheStatus } from '../src/core/presets/promptGroupsModel.js';
 
 test('promptCaching — Anthropic & OpenRouter Claude ephemeral breakpoint injection', async (t) => {
   const defaultCacheCfg = {

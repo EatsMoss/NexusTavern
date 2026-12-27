@@ -12,7 +12,7 @@ echo.
 where node >nul 2>&1
 if errorlevel 1 (
   echo [ERROR] Node.js is not installed or not added to PATH.
-  echo Please install Node.js LTS ^(v20 or newer^) from:
+  echo Please install Node.js 24 LTS ^(v24.24.0 or newer in the 24.x line^) from:
   echo   https://nodejs.org/
   echo.
   pause
@@ -27,6 +27,8 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+
+node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major !== 24 || minor < 24) console.warn('[WARNING] Supported runtime: Node.js 24 LTS, v24.24.0 or newer. Other versions are not validated.')"
 
 :: 2. Detect git revision so `git pull` automatically rebuilds the frontend
 set "CURRENT_REV="

@@ -1,6 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { safeWriteFileAtomic } from '../utils/safeWriteFile.js';
+import { withFileMutation } from '../utils/fileMutation.js';
+import { backupFileSync } from '../utils/fileBackup.js';
+import { StoredDataError } from '../utils/storedJson.js';
 import { NEXUSTAVERN_DIR } from '../utils/paths.js';
 import { normalizeComfyAddress } from '../../src/core/comfyui/workflow.js';
 
@@ -46,7 +49,7 @@ export function createComfyJobStore(directory = path.join(NEXUSTAVERN_DIR, 'comf
       return record;
     } catch (error) {
       if (error.code === 'ENOENT') return null;
-      throw error;
+      throw new StoredDataError('ComfyUI checkpoint JSON');
     }
   }
   async function write(value) {
@@ -72,5 +75,8 @@ export function createComfyJobStore(directory = path.join(NEXUSTAVERN_DIR, 'comf
     }
     return records;
   }
-  return { read, write, list, remove: (jobId) => fs.rm(filename(jobId), { force: true }) };
+  return { read, write, list, remove: (jobId) => withFileMutation(filename(jobId), async () => {
+    backupFileSync(filename(jobId), { force: true });
+    await fs.rm(filename(jobId), { force: true });
+  }) };
 }

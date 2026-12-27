@@ -258,7 +258,7 @@ test('review UI is exported, showcased, shell-wired and uses canonical controls 
   assert.match(kit, /export \{ PromptReviewModal \}/); assert.match(sandbox, /<PromptReviewModal/);
   assert.match(shell, /key=\{chat.imageReview.reviewId\}/);
   const returned = workspace.slice(workspace.lastIndexOf('return {'));
-  assert.match(returned, /imageReview,/); assert.match(returned, /respondImageReview,/);
+  assert.match(returned, /imageReview: generation.imageReview,/); assert.match(returned, /respondImageReview: generation.respondImageReview,/);
   assert.match(stream, /pending.cardId !== selectedCardId \|\| pending.chatFile !== activeChatFile/);
   assert.match(streamer, /!toolRuntime.sideEffectsStarted/);
 });

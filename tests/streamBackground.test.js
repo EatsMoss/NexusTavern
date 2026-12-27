@@ -40,7 +40,7 @@ test('hidden stream drains the actual pacer synchronously despite a pending anim
     const reasoningClock = { durationMs: 1500 };
     const receivedDone = true, getCustomizationRuntimeSnapshot = () => ({ chatAndAi: { smoothStreaming: true } });
     const clearStallTimer = () => {}, tempStreamId = 'temp', targetMessageIndex = null;
-    const baseText = '', baseReasoning = '', streamPhase = 'streaming', streamStalled = false;
+    const baseText = '', baseReasoning = '', streamPhase = 'streaming', streamStalled = false, streamStatus = null;
     const streamApiName = '', streamModelName = '', streamFallbackInfo = null, streamWorldInfoInfo = null;
     const activeCharacterName = '', setMessages = () => {};
     const requestAnimationFrame = () => { throw new Error('Hidden stream must not wait for a frame'); };

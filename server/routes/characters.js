@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   listCharacterCards,
@@ -76,7 +78,8 @@ charactersRouter.get('/', async (_req, res) => {
       characters,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -97,7 +100,8 @@ charactersRouter.post('/', async (req, res) => {
     });
     res.json({ ok: true, card, ...tagData });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -125,7 +129,8 @@ charactersRouter.post('/import', async (req, res) => {
       ...tagData,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -138,7 +143,8 @@ charactersRouter.get('/tags', (_req, res) => {
     const data = listTags();
     res.json({ ok: true, ...data });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -151,7 +157,8 @@ charactersRouter.get('/worlds/list', (_req, res) => {
     const worlds = listAvailableWorlds();
     res.json({ ok: true, count: worlds.length, worlds });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -164,7 +171,8 @@ charactersRouter.post('/tags', async (req, res) => {
     const data = await createTag(req.body || {});
     res.json({ ok: true, ...data });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -177,7 +185,8 @@ charactersRouter.patch('/tags/:tagId', async (req, res) => {
     const data = await renameTag(req.params.tagId, req.body?.name);
     res.json({ ok: true, ...data });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -190,7 +199,8 @@ charactersRouter.delete('/tags/:tagId', async (req, res) => {
     const data = await deleteTag(req.params.tagId);
     res.json({ ok: true, ...data });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -204,7 +214,8 @@ charactersRouter.post('/tags/bulk', async (req, res) => {
     const data = await bulkSetCardTags(avatars, tagId, mode);
     res.json({ ok: true, ...data });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -217,7 +228,8 @@ charactersRouter.get('/groups', (_req, res) => {
     const groups = listGroups();
     res.json({ ok: true, count: groups.length, groups });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -231,7 +243,8 @@ charactersRouter.post('/groups', async (req, res) => {
     const groups = listGroups();
     res.json({ ok: true, group, groups });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -247,7 +260,8 @@ charactersRouter.get('/groups/:groupId', (req, res) => {
     }
     res.json({ ok: true, group });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -261,7 +275,8 @@ charactersRouter.patch('/groups/:groupId', async (req, res) => {
     const groups = listGroups();
     res.json({ ok: true, group, groups });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -276,7 +291,7 @@ charactersRouter.post('/bulk/delete', async (req, res) => {
     const deleteChats = req.body?.deleteChats !== false;
 
     const cardResult = await deleteCharacterCards(avatars, { deleteChats });
-    const groupResult = deleteGroups(groupIds, { deleteChats });
+    const groupResult = await deleteGroups(groupIds, { deleteChats });
     if (deleteChats) {
       invalidateChatStoreCaches();
     }
@@ -301,7 +316,8 @@ charactersRouter.post('/bulk/delete', async (req, res) => {
       count: cardResult.count + groupResult.count,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -324,7 +340,8 @@ charactersRouter.post('/bulk/export-zip', (req, res) => {
       zipBase64: zip.buffer.toString('base64'),
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -340,7 +357,8 @@ charactersRouter.get('/:avatar', (req, res) => {
     }
     res.json({ ok: true, card });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -360,7 +378,8 @@ charactersRouter.put('/:avatar', async (req, res) => {
     });
     res.json({ ok: true, card: updatedCard });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -379,7 +398,8 @@ charactersRouter.get('/:avatar/export', (req, res) => {
     );
     res.send(file.buffer);
   } catch (err) {
-    res.status(404).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 404 });
   }
 });
 
@@ -396,7 +416,8 @@ charactersRouter.post('/:avatar/duplicate', async (req, res) => {
     }
     res.json({ ok: true, card });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -409,7 +430,8 @@ charactersRouter.put('/:avatar/tags', async (req, res) => {
     const data = await setCardTags(req.params.avatar, req.body?.tagIds || []);
     res.json({ ok: true, ...data });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -423,7 +445,8 @@ charactersRouter.post('/:avatar/tags/import-embedded', async (req, res) => {
     const tagData = listTags();
     res.json({ ok: true, card, ...tagData });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -439,7 +462,8 @@ charactersRouter.post('/:avatar/avatar', async (req, res) => {
     );
     res.json({ ok: true, card });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -455,7 +479,8 @@ charactersRouter.post('/:avatar/replace', async (req, res) => {
     );
     res.json({ ok: true, card });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -468,7 +493,8 @@ charactersRouter.get('/:avatar/meta', (req, res) => {
     const characterMeta = readCharacterMeta(req.params.avatar);
     res.json({ ok: true, characterMeta });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -481,7 +507,8 @@ charactersRouter.put('/:avatar/meta', async (req, res) => {
     const characterMeta = await saveCharacterMeta(req.params.avatar, req.body || {});
     res.json({ ok: true, characterMeta });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -499,7 +526,8 @@ charactersRouter.post('/:avatar/portraits', async (req, res) => {
     );
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -515,7 +543,8 @@ charactersRouter.post('/:avatar/portraits/:portraitId/apply', async (req, res) =
     );
     res.json({ ok: true, card });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -528,7 +557,8 @@ charactersRouter.post('/:avatar/convert-to-persona', async (req, res) => {
     const data = await convertCharacterCardToPersona(req.params.avatar);
     res.json({ ok: true, ...data });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -555,7 +585,8 @@ charactersRouter.put('/:avatar/lore-bindings', async (req, res) => {
     }
     res.json({ ok: true, card });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -568,7 +599,8 @@ charactersRouter.post('/:avatar/import-embedded-lore', async (req, res) => {
     const data = await extractEmbeddedLorebookToWorld(req.params.avatar);
     res.json({ ok: true, ...data });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -595,7 +627,8 @@ charactersRouter.delete('/:avatar/portraits/:portraitId', async (req, res) => {
       card,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -632,7 +665,8 @@ charactersRouter.delete('/:avatar', async (req, res) => {
 
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -656,7 +690,8 @@ thumbnailsRouter.get('/portrait/:slug/:filename', async (req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=604800');
     res.sendFile(thumbPath);
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -673,6 +708,7 @@ thumbnailsRouter.get('/:type/:filename', async (req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=604800');
     res.sendFile(thumbPath);
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });

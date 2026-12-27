@@ -67,7 +67,7 @@ test('chat UI separates ordinary editing from generation and structural actions'
   const [viewport, card, workspace] = await Promise.all([
     read('src/features/chat/ChatViewport.jsx'),
     read('src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx'),
-    read('src/features/chat/useChatWorkspace.js'),
+    read('src/features/chat/useChatMessageMutations.js'),
   ]);
   assert.match(viewport, /actionsDisabled=\{isGenerating \|\| loadingChat\}/);
   assert.match(viewport, /editingDisabled=\{loadingChat \|\| Boolean\(normalizedMessage.isStreaming \|\| normalizedMessage.imageGenerating\)\}/);

@@ -1,3 +1,7 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { errorPayload } from '../../src/core/api/apiErrors.js';
+import { redactSecretsForLog } from '../../src/core/security/logSecrets.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   getApiHubState,
@@ -41,7 +45,8 @@ apiHubRouter.get('/state', (_req, res) => {
     const state = getApiHubState();
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -49,7 +54,8 @@ apiHubRouter.patch('/settings', async (req, res) => {
   try {
     res.json({ ok: true, ...await updateApiHubSettings(req.body) });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -95,7 +101,8 @@ apiHubRouter.post('/select', async (req, res) => {
     });
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -134,7 +141,8 @@ async function handleCreateConnection(req, res) {
 
     return res.json({ ok: true, createdId, hub: initialHub, ...initialHub });
   } catch (err) {
-    return res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    return respondHttpError(err, res, { fallbackStatus: 400 });
   }
 }
 
@@ -180,7 +188,8 @@ async function handlePatchConnection(req, res) {
       ...state,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 }
 
@@ -196,7 +205,8 @@ async function handleDeleteConnection(req, res) {
     const state = await deleteHubConnection(req.params.id);
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 }
 
@@ -240,9 +250,10 @@ async function handleFetchModels(req, res) {
       ...result.hub,
     });
   } catch (err) {
+    if (respondStoredDataError(err, res)) return;
     // Always include updated `hub` so newly marked `dead` keys immediately reflect in UI!
     const latestHub = getApiHubState();
-    res.status(400).json({ ok: false, error: err.message, hub: latestHub });
+    respondHttpError(err, res, { fallbackStatus: 400, extra: { hub: latestHub } });
   }
 }
 
@@ -262,7 +273,8 @@ apiHubRouter.post('/connections/:id/reveal-key', (req, res) => {
     const rawKey = revealConnectionKeyForCopy(req.params.id, req.body?.keyId || '');
     res.json({ ok: true, apiKey: rawKey });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -275,7 +287,8 @@ apiHubRouter.post('/ping', async (_req, res) => {
     const state = await pingAllHubConnections();
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -288,7 +301,8 @@ apiHubRouter.post('/connections/:id/telemetry', async (req, res) => {
     const state = await refreshSingleConnectionTelemetry(req.params.id);
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -301,7 +315,8 @@ apiHubRouter.post('/custom-families', async (req, res) => {
     const state = await addCustomModelFamily(req.body || {});
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -310,7 +325,8 @@ apiHubRouter.delete('/custom-families/:id', async (req, res) => {
     const state = await removeCustomModelFamily(req.params.id);
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -327,7 +343,8 @@ apiHubRouter.post('/connections/:id/groups', async (req, res) => {
     const state = await createHubModelGroup(req.params.id, req.body || {});
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -336,7 +353,8 @@ apiHubRouter.patch('/connections/:id/groups/:groupId', async (req, res) => {
     const state = await updateHubModelGroup(req.params.id, req.params.groupId, req.body || {});
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -345,7 +363,8 @@ apiHubRouter.delete('/connections/:id/groups/:groupId', async (req, res) => {
     const state = await deleteHubModelGroup(req.params.id, req.params.groupId);
     res.json({ ok: true, ...state });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -357,7 +376,8 @@ apiHubRouter.post('/dry-run', (req, res) => {
     const compiled = compileChatPrompt(req.body || {});
     res.json({ ok: true, ...compiled });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -376,7 +396,8 @@ apiHubRouter.post('/image-review', (req, res) => {
   try {
     settleGenerationReview(req.body || {});
     res.json({ ok: true });
-  } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+  } catch (error) {
+    if (respondStoredDataError(error, res)) return; respondHttpError(error, res, { fallbackStatus: 400 }); }
 });
 
 /**
@@ -396,17 +417,23 @@ apiHubRouter.post('/generate', async (req, res) => {
   if (!isNew) return;
 
   try {
-    await streamChatGeneration({
+    session.work = streamChatGeneration({
       ...(req.body || {}),
       requestId,
       signal: session.abortCtrl.signal,
       onEvent: (evt) => pushGenerationEvent(session, evt),
     });
+    await session.work;
   } catch (err) {
     if (!session.abortCtrl.signal.aborted && err?.name !== 'AbortError') {
+      if (err?.code === 'STORED_DATA_INVALID') {
+        pushGenerationEvent(session, { type: 'error', ...errorPayload(409, { code: err.code, error: err.message, line: err.line }) });
+        return;
+      }
       pushGenerationEvent(session, {
         type: 'error',
-        error: err?.message || 'Generation failed',
+        ...errorPayload(500, { code: 'GENERATION_FAILED', error: redactSecretsForLog(err?.message || 'Generation failed') }),
+        ...(err?.streamingTimeout ? { streamingTimeout: err.streamingTimeout } : {}),
         refusalDetected: Boolean(err?.refusalDetected),
         allModelsRefused: Boolean(err?.allModelsRefused),
         emptyResponse: Boolean(err?.emptyResponse),

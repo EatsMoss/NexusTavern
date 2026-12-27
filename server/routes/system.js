@@ -1,6 +1,9 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
+import { APP_VERSION } from '../../src/core/appVersion.js';
 import { getLanAddresses } from '../utils/network.js';
 import {
   isLocalHostRequest,
@@ -34,10 +37,11 @@ export const systemRouter = Router();
 
 async function buildLanPayloadList(isLocalHost, serverPort, clientPort) {
   const rawList = getLanAddresses();
+  const devLanEnabled = process.env.npm_lifecycle_event === 'dev:lan';
   return Promise.all(
     rawList.map(async (item) => {
       const serverUrl = `http://${item.address}:${serverPort}`;
-      const devUrl = `http://${item.address}:${clientPort}`;
+      const devUrl = devLanEnabled ? `http://${item.address}:${clientPort}` : null;
       if (!isLocalHost) {
         return {
           ...item,
@@ -46,10 +50,10 @@ async function buildLanPayloadList(isLocalHost, serverPort, clientPort) {
         };
       }
       const authorizedServerUrl = buildPairingUrl(serverUrl);
-      const authorizedDevUrl = buildPairingUrl(devUrl);
+      const authorizedDevUrl = devUrl ? buildPairingUrl(devUrl) : null;
       const [serverQrSvg, devQrSvg] = await Promise.all([
         generateQrSvg(authorizedServerUrl),
-        generateQrSvg(authorizedDevUrl),
+        authorizedDevUrl ? generateQrSvg(authorizedDevUrl) : null,
       ]);
       return {
         ...item,
@@ -75,10 +79,11 @@ systemRouter.get('/status', async (req, res) => {
   res.json({
     ok: true,
     app: 'NexusTavern',
-    version: '0.1.0',
+    version: APP_VERSION,
     timestamp: new Date().toISOString(),
     serverPort,
     clientPort,
+    devLanEnabled: process.env.npm_lifecycle_event === 'dev:lan',
     hasDistBuild,
     isLocalHost,
     security: {
@@ -111,19 +116,19 @@ systemRouter.post('/tunnel/start', async (req, res) => {
   }
   try {
     const serverPort = Number(process.env.NEXUSTAVERN_SERVER_PORT) || 8088;
-    const clientPort = Number(process.env.NEXUSTAVERN_CLIENT_PORT) || 5173;
     const requestedPort = Number(req.body?.targetPort);
-    const allowedPorts = new Set([serverPort, clientPort]);
-
-    // Default internet SSH tunnels to `serverPort` (8088) serving compressed `dist/` bundles
-    // instead of unbundled Vite Dev Server (`5173`), which stalls mobile browsers with ~400 ESM requests.
-    let effectivePort = allowedPorts.has(requestedPort) ? requestedPort : serverPort;
-
-    if (effectivePort === serverPort) {
-      const distReady = await ensureFreshDistBuild();
-      if (!distReady && !fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
-        effectivePort = clientPort;
-      }
+    if (requestedPort && requestedPort !== serverPort) {
+      return res.status(400).json({ ok: false, error: 'Internet tunnels can only target the standalone server.' });
+    }
+    // Never fall back to exposing Vite if the standalone frontend cannot be built.
+    const effectivePort = serverPort;
+    const distReady = await ensureFreshDistBuild();
+    if (req.shutdownSignal?.aborted) {
+      return res.status(503).json({ ok: false });
+    }
+    if (req.operationSignal?.aborted) return;
+    if (!distReady && !fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
+      return res.status(503).json({ ok: false, error: 'Build the standalone frontend before starting an internet tunnel.' });
     }
 
     const rotate = Boolean(req.body?.rotateToken);
@@ -159,6 +164,7 @@ systemRouter.post('/tunnel/start', async (req, res) => {
     });
     res.json({ ok: true, tunnel: status });
   } catch (err) {
+    if (respondStoredDataError(err, res)) return;
     recordConsoleLog({
       category: 'error',
       level: 'error',
@@ -166,7 +172,7 @@ systemRouter.post('/tunnel/start', async (req, res) => {
       title: 'Failed to start SSH Tunnel',
       summary: err.message,
     });
-    res.status(500).json({ ok: false, error: err.message });
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -189,7 +195,8 @@ systemRouter.post('/auth/rotate', async (req, res) => {
     });
     res.json({ ok: true, tunnel, lanAddresses });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -207,7 +214,8 @@ systemRouter.post('/tunnel/stop', async (req, res) => {
     });
     res.json({ ok: true, tunnel: status });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -221,7 +229,8 @@ systemRouter.get('/session', (_req, res) => {
     const session = readSession();
     res.json({ ok: true, session });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -242,7 +251,8 @@ systemRouter.put('/session', async (req, res) => {
     const session = await saveSession(patch);
     res.json({ ok: true, session });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -341,6 +351,8 @@ function handleLogsSseStream(req, res) {
   const cleanup = () => {
     clearInterval(heartbeat);
     unsubscribe();
+    req.off('aborted', cleanup);
+    res.off('close', cleanup);
   };
 
   req.on('aborted', cleanup);

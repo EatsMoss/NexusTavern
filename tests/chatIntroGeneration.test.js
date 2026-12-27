@@ -12,7 +12,7 @@ import { writeParsedJsonlChat, readParsedJsonlChat, invalidateChatFileCache } fr
 import { getOrSelectMessageSwipe } from '../server/services/chatMutations.js';
 import { BACKUPS_DIR, clearChatBackupTimestamp } from '../server/services/chatAttachmentsAndBackups.js';
 
-const workspace = readFileSync(new URL('../src/features/chat/useChatWorkspace.js', import.meta.url), 'utf8');
+const workspace = readFileSync(new URL('../src/features/chat/useChatComposerActions.js', import.meta.url), 'utf8');
 const card = readFileSync(new URL('../src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx', import.meta.url), 'utf8');
 
 test('new chat prompt defaults only when missing and preserves saved empty or custom values', () => {

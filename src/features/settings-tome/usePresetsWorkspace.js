@@ -41,7 +41,7 @@ import {
   resolvePromptEditorTarget,
   applyEditedPromptToOrdered,
   applyEditedGroupToOrdered,
-} from '@ui/index.js';
+} from '@core/presets/promptGroupsModel.js';
 
 function computeDocWithEditedPrompt(prev, updatedPrompt) {
   if (!prev || !updatedPrompt) return prev;

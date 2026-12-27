@@ -31,7 +31,7 @@ import {
   sanitizeXmlTagName,
   estimatePromptTokens,
   normalizePromptNameAndEmoji,
-} from './promptGroupsModel.js';
+} from '@core/presets/promptGroupsModel.js';
 import './PromptManager.css';
 import './PromptEditorSheet.css';
 

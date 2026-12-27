@@ -409,15 +409,11 @@ export function compileChatPrompt({
   let rawChatMessages = [];
 
   if (characterAvatar && chatFileName) {
-    try {
-      const resolved = resolveChatFilePath(characterAvatar, chatFileName, false);
-      const parsedChat = readParsedJsonlChat(resolved.filePath);
-      if (parsedChat) {
-        chatHeader = parsedChat.header || { chat_metadata: {} };
-        rawChatMessages = Array.isArray(parsedChat.messages) ? parsedChat.messages : [];
-      }
-    } catch {
-      // Fallback to messagesOverride or greeting
+    const resolved = resolveChatFilePath(characterAvatar, chatFileName, false);
+    const parsedChat = readParsedJsonlChat(resolved.filePath);
+    if (parsedChat) {
+      chatHeader = parsedChat.header || { chat_metadata: {} };
+      rawChatMessages = Array.isArray(parsedChat.messages) ? parsedChat.messages : [];
     }
   }
 

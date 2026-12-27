@@ -1409,6 +1409,7 @@ function ChatMessageCardInner({
                       depth={depth}
                       isStreaming={isStreaming && !message.imageGenerating && !message.image}
                       streamPhase={message.streamPhase || null}
+                      streamStatus={isStreaming ? message.streamStatus : null}
                       streamStalled={Boolean(isStreaming && message.streamStalled)}
                       isRecapCompressed={
                         !isUser &&
@@ -1541,6 +1542,7 @@ function ChatMessageCardInner({
                     renderBodySurface={renderAnswerSurface}
                     isUser={false} depth={depth} isStreaming={isStreaming && !message.imageGenerating}
                     streamPhase={message.streamPhase || null} streamStalled={Boolean(message.streamStalled)}
+                    streamStatus={isStreaming ? message.streamStatus : null}
                     isRecapCompressed={typeof recapCompressDepth === 'number' && depth >= recapCompressDepth}
                     recapCompressDepth={recapCompressDepth}
                     onSaveRecap={onSaveEdit && !editingDisabled && !isStreaming ? handleQuickSaveRecap : undefined} />}

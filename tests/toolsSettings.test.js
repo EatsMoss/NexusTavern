@@ -30,7 +30,7 @@ test('global Tools defaults off, persists independently and rejects malformed up
     }
     assert.equal((await put({ enabled: false })).status, 200);
     assert.equal((await store.read()).enabled, false);
-    assert.deepEqual(await fs.readdir(directory), ['tools.json']);
+    assert.deepEqual((await fs.readdir(directory)).sort(), ['.backups', 'tools.json']);
     await fs.writeFile(path.join(directory, 'tools.json'), '{broken');
     await assert.rejects(store.read(), /Failed to read/);
   } finally { await new Promise((resolve) => server.close(resolve)); await fs.rm(directory, { recursive: true, force: true }); }
@@ -100,7 +100,7 @@ test('Tools UI follows shell composition, canonical controls and server-owned st
     read('src/features/chat/ChatComposer.jsx'), read('src/features/chat/ChatViewport.jsx'),
     read('src/app/AppShell/AppShell.jsx'), read('src/app/AppShell/CenterWorkspaceSheets.jsx'),
     read('src/features/comfyui/ComfyTomePanel.jsx'), read('src/features/tools/useToolsWorkspace.js'),
-    read('server/index.js'), read('server/services/llmStreamer.js'),
+    read('server/app.js'), read('server/services/llmStreamer.js'),
   ]);
   assert.match(composer, /id: 'tools',\s*icon: 'wrench'/);
   assert.match(composer, /disabled: toolsDisabled,\s*busy: toolsBusy/);

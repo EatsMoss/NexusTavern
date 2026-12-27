@@ -1,3 +1,4 @@
+import { buildPromptTree, buildAssistantPrefillPrompt, computeTotalPromptTokens, resolvePromptEditorTarget, buildExtensionPromptConfigPatch } from '@core/presets/promptGroupsModel.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
@@ -7,11 +8,6 @@ import { readCachedCustomization } from '@core/customization/customizationApi.js
 import { useSessionBoot } from '@core/session/useSessionBoot.js';
 import {
   TopBar,
-  buildPromptTree,
-  buildAssistantPrefillPrompt,
-  computeTotalPromptTokens,
-  resolvePromptEditorTarget,
-  buildExtensionPromptConfigPatch,
   ToastStack,
   useToastQueue,
   WorkspaceLayout,
@@ -49,6 +45,7 @@ import { CenterWorkspaceSheets } from './CenterWorkspaceSheets.jsx';
 import { AppShellOverlays } from './AppShellOverlays.jsx';
 import { useMobileNavigation } from './useMobileNavigation.js';
 import { useMobileCompactChrome } from './MobileCompactStage.jsx';
+import { WorkspaceErrorBoundary } from '@ui/organisms/WorkspaceErrorBoundary/WorkspaceErrorBoundary.jsx';
 
 const LEFT_TABS = [
   { id: 'characters', label: 'Chars', icon: 'addressCard' },
@@ -929,7 +926,7 @@ export function AppShell({
         onCreateNewChat={chat.handleCreateNewChat}
       />
 
-      <CenterWorkspaceSheets {...centerSheetsSharedProps} />
+      <WorkspaceErrorBoundary label="Chat and editors" resetKey={`${characterWs.selectedCardId}:${chat.activeChatFile}`}><CenterWorkspaceSheets {...centerSheetsSharedProps} /></WorkspaceErrorBoundary>
     </>
   );
 
@@ -1095,19 +1092,19 @@ export function AppShell({
         leftTab === 'worldinfo' ||
         leftTab === 'usersettings'
       }
-      leftContent={leftTomeContent}
+      leftContent={<WorkspaceErrorBoundary label="Library and settings" resetKey={leftTab}>{leftTomeContent}</WorkspaceErrorBoundary>}
       rightOpen={rightOpen}
       rightWidth={effectiveRightWidth}
       onChangeRightWidth={setRightWidth}
       rightTab={rightTab}
       rightScrollDisabled={rightTab === 'selected'}
-      rightContent={rightTomeContent}
+      rightContent={<WorkspaceErrorBoundary label="Character editor" resetKey={`${rightTab}:${characterWs.selectedCardId}`}>{rightTomeContent}</WorkspaceErrorBoundary>}
       onCloseDrawers={closeDrawers}
       mobileTopBar={mobileTopBarNode}
-      mobileDrawer={mobileDrawerNode}
-      overlays={overlaysContent}
+      mobileDrawer={<WorkspaceErrorBoundary label="Navigation">{mobileDrawerNode}</WorkspaceErrorBoundary>}
+      overlays={<WorkspaceErrorBoundary label="Dialogs">{overlaysContent}</WorkspaceErrorBoundary>}
     >
-      {isCompactLayout ? mobileStageNode : centerContent}
+      {isCompactLayout ? <WorkspaceErrorBoundary label="Mobile workspace" resetKey={`${mobileNav.mobileTab}:${characterWs.selectedCardId}`}>{mobileStageNode}</WorkspaceErrorBoundary> : centerContent}
     </WorkspaceLayout>
   );
 }

@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   PRESET_CATEGORIES,
@@ -31,7 +33,8 @@ presetsRouter.post('/openai/create', async (req, res) => {
     const preset = await createEmptyRpPresetByName(req.body?.name);
     res.json({ ok: true, preset });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -42,7 +45,8 @@ presetsRouter.post('/:category/export-zip', (req, res) => {
     res.json({ ok: true, fileName: archive.fileName, count: archive.count,
       zipBase64: archive.buffer.toString('base64') });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -66,7 +70,8 @@ presetsRouter.get('/overview', (_req, res) => {
       secrets: secretsState,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -102,7 +107,8 @@ presetsRouter.patch('/settings', async (req, res) => {
       ...updated,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -118,7 +124,8 @@ presetsRouter.get('/secrets/status', (_req, res) => {
       ...status,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -136,7 +143,8 @@ presetsRouter.put('/secrets/:key', async (req, res) => {
       ...status,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -152,7 +160,8 @@ presetsRouter.delete('/secrets/:key', async (req, res) => {
       ...status,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -168,7 +177,8 @@ presetsRouter.get('/:category', (req, res) => {
       ...data,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -187,7 +197,8 @@ presetsRouter.get('/:category/:name', (req, res) => {
       preset,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -216,7 +227,8 @@ presetsRouter.put('/:category/:name', async (req, res) => {
       preset: saved,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -234,7 +246,8 @@ presetsRouter.patch('/:category/meta', async (req, res) => {
       presets: listing.presets,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -251,7 +264,8 @@ presetsRouter.post('/:category/bulk-delete', async (req, res) => {
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -272,7 +286,8 @@ presetsRouter.post('/:category/import', async (req, res) => {
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -296,7 +311,8 @@ presetsRouter.get('/:category/:name/export', (req, res) => {
       ...exported,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -317,7 +333,8 @@ presetsRouter.post('/:category/:name/rename', async (req, res) => {
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -338,7 +355,8 @@ presetsRouter.post('/:category/:name/duplicate', async (req, res) => {
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -346,14 +364,15 @@ presetsRouter.post('/:category/:name/duplicate', async (req, res) => {
  * DELETE /api/presets/:category/:name
  * Deletes a preset file after backing it up to `backups/`.
  */
-presetsRouter.delete('/:category/:name', (req, res) => {
+presetsRouter.delete('/:category/:name', async (req, res) => {
   try {
-    const result = deletePresetByName(req.params.category, req.params.name);
+    const result = await deletePresetByName(req.params.category, req.params.name);
     res.json({
       ok: true,
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

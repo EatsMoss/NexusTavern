@@ -9,7 +9,7 @@ import {
   evaluateCharacterPresetAutoSwitch,
   resolveCharacterPresetSwitchAction,
 } from '../src/core/presets/presetDraftHelpers.js';
-import { applyEditedPromptToOrdered } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+import { applyEditedPromptToOrdered } from '../src/core/presets/promptGroupsModel.js';
 import { resolveActivePresetFromList } from '../server/services/presetStore.js';
 
 test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert semantics', async (t) => {

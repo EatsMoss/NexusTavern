@@ -1,4 +1,5 @@
 import { executeWithConnectionKeyFailover } from './apiHubStore.js';
+import { annotateUpstreamRequestBusy } from './upstreamRetryPolicy.js';
 import {
   DEFAULT_GEMINI_SAFETY_SETTINGS,
   applyAdditionalBodyParameters,
@@ -924,11 +925,12 @@ export function parseProtocolSseDataPayload(protocol, json, emitNativeReasoning,
         ? json.error
         : json.error.message || JSON.stringify(json.error);
     const err = new Error(msg);
+    err.bodyJson = json;
     const filterHit = detectGeminiFilterRefusal({ error: json.error, message: msg });
     if (filterHit) {
       err.filterBlock = filterHit.matchedFilter;
     }
-    throw err;
+    throw annotateUpstreamRequestBusy(err);
   }
 
   const inBandErr = extractInBandProxyError({ parsedJson: json });
@@ -936,7 +938,7 @@ export function parseProtocolSseDataPayload(protocol, json, emitNativeReasoning,
     const err = new Error(inBandErr.message);
     err.httpStatus = inBandErr.status;
     err.bodyJson = inBandErr.bodyJson;
-    throw err;
+    throw annotateUpstreamRequestBusy(err);
   }
 
   if (protocol === 'anthropic') {
@@ -1042,6 +1044,7 @@ export async function openUpstreamStreamWithFailover(
   payload,
   signal,
   customIncludeHeadersRaw = '',
+  { serverManagedTimeout = false } = {},
 ) {
   const initiallyRequestedFlex = target?.protocol === 'gemini' && isGeminiFlexPayload(payload);
   if (initiallyRequestedFlex && payload && typeof payload === 'object') {
@@ -1080,7 +1083,8 @@ export async function openUpstreamStreamWithFailover(
           : CONNECT_TIMEOUT_MS;
 
       const connectCtrl = new AbortController();
-      const timeoutId = setTimeout(() => connectCtrl.abort(), effectiveConnectTimeoutMs);
+      const timeoutId = serverManagedTimeout ? null
+        : setTimeout(() => connectCtrl.abort(), effectiveConnectTimeoutMs);
       const onExternalAbort = () => connectCtrl.abort();
       if (signal) signal.addEventListener('abort', onExternalAbort, { once: true });
 
@@ -1105,8 +1109,9 @@ export async function openUpstreamStreamWithFailover(
           Boolean(String(proxyErrHeader).trim()) || Number(proxyStatusHeader) >= 400;
 
         if (!res.ok || hasInBandProxyErrorHeader) {
-          if (signal) signal.removeEventListener('abort', onExternalAbort);
           const errText = await res.text().catch(() => '');
+          if (signal) signal.removeEventListener('abort', onExternalAbort);
+          signal?.throwIfAborted();
           let bodyJson = null;
           try {
             bodyJson = errText ? JSON.parse(errText) : null;
@@ -1136,6 +1141,14 @@ export async function openUpstreamStreamWithFailover(
             bodyJson?.message ||
             errText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240) ||
             `HTTP ${effectiveStatus}`;
+
+          const err = new Error(`${target.connectionName} (${effectiveStatus}): ${cleanMsg}`);
+          err.httpStatus = effectiveStatus;
+          err.bodyJson = bodyJson;
+          annotateUpstreamRequestBusy(err, res.headers?.get?.('retry-after'));
+          // An active-request conflict must reach the session retry controller,
+          // not trigger a second request through Flex or key failover.
+          if (err.upstreamRequestBusy) throw err;
 
           if (activeIsFlex && effectiveStatus === 503 && flex503RetriesUsed < 1) {
             flex503RetriesUsed += 1;
@@ -1171,9 +1184,6 @@ export async function openUpstreamStreamWithFailover(
             continue;
           }
 
-          const err = new Error(`${target.connectionName} (${effectiveStatus}): ${cleanMsg}`);
-          err.httpStatus = effectiveStatus;
-          err.bodyJson = bodyJson;
           const filterHit = detectGeminiFilterRefusal({
             ...(bodyJson && typeof bodyJson === 'object' ? bodyJson : {}),
             httpErrorMessage: cleanMsg,
@@ -1188,6 +1198,7 @@ export async function openUpstreamStreamWithFailover(
         return { res, onExternalAbort };
       } catch (err) {
         clearTimeout(timeoutId);
+        connectCtrl.abort();
         if (signal) signal.removeEventListener('abort', onExternalAbort);
         if (err.name === 'AbortError' && !signal?.aborted) {
           const tErr = new Error(
@@ -1198,6 +1209,7 @@ export async function openUpstreamStreamWithFailover(
           tErr.httpStatus = 0;
           throw tErr;
         }
+        if (signal?.aborted) throw new DOMException('Upstream request cancelled', 'AbortError');
         throw err;
       }
     }
@@ -1385,6 +1397,18 @@ export function extractRespondedModelFromPayload(json) {
   return '';
 }
 
+export function hasProviderToolProgress(protocol, json) {
+  if (protocol === 'anthropic') {
+    return json.content_block?.type === 'tool_use' || json.delta?.type === 'input_json_delta'
+      || Boolean(json.content?.some((block) => block.type === 'tool_use'));
+  }
+  if (protocol === 'gemini') {
+    return Boolean(json.candidates?.[0]?.content?.parts?.some((part) => part.functionCall));
+  }
+  const choice = json.choices?.[0];
+  return Boolean((choice?.delta || choice?.message)?.tool_calls?.length);
+}
+
 export async function readUpstreamSseBody({
   res,
   protocol,
@@ -1394,6 +1418,7 @@ export async function readUpstreamSseBody({
   breakpointsInjected = 0,
   onModelDetected = null,
   onPayload = null,
+  onProgress = null,
 }) {
   let stoppedByUser = false;
   const usageAcc = createUsageAccumulator(protocol);
@@ -1427,6 +1452,24 @@ export async function readUpstreamSseBody({
     notifyModel(respondedModel);
   }
 
+  const parseOutput = (json) => {
+    if (signal?.aborted) return;
+    try {
+      parseProtocolSseDataPayload(protocol, json, (reasoning) => {
+        onProgress?.('reasoning');
+        emitReasoning(reasoning);
+      }, (raw) => {
+        onProgress?.('text');
+        inlineSplitter.push(raw);
+      });
+    } catch (error) {
+      throw annotateUpstreamRequestBusy(error, res.headers?.get?.('retry-after'));
+    }
+    // A function call is not text, but retrying it could duplicate a side effect.
+    if (onPayload && hasProviderToolProgress(protocol, json)) onProgress?.('tool');
+    if (!signal?.aborted) onPayload?.(json);
+  };
+
   if (!res.body || contentType.includes('application/json')) {
     const fullJson = signal?.aborted ? null : await res.json().catch(() => null);
     stoppedByUser = Boolean(signal?.aborted);
@@ -1434,10 +1477,7 @@ export async function readUpstreamSseBody({
       const jsonModel = extractRespondedModelFromPayload(fullJson);
       if (jsonModel) notifyModel(jsonModel);
       ingestChunkUsage(usageAcc, fullJson);
-      parseProtocolSseDataPayload(protocol, fullJson, emitReasoning, (raw) =>
-        inlineSplitter.push(raw),
-      );
-      onPayload?.(fullJson);
+      parseOutput(fullJson);
     }
     return {
       stoppedByUser,
@@ -1449,15 +1489,22 @@ export async function readUpstreamSseBody({
   const reader = res.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let lineBuf = '';
+  let reachedDone = false;
+  let cancellation = null;
+  const cancelReader = () => {
+    cancellation ??= reader.cancel().catch(() => {});
+    return cancellation;
+  };
 
   const cancelReaderOnAbort = () => {
     stoppedByUser = true;
-    reader.cancel().catch(() => {});
+    void cancelReader();
   };
   if (signal) {
     if (signal.aborted) {
       stoppedByUser = true;
-      await reader.cancel().catch(() => {});
+      await cancelReader();
+      reader.releaseLock();
       return {
         stoppedByUser,
         tokenUsage: finalizeUsageAccumulator(usageAcc, breakpointsInjected),
@@ -1471,21 +1518,23 @@ export async function readUpstreamSseBody({
     while (true) {
       if (signal?.aborted) {
         stoppedByUser = true;
-        await reader.cancel().catch(() => {});
+        await cancelReader();
         break;
       }
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done || signal?.aborted) break;
 
       lineBuf += decoder.decode(value, { stream: true });
       const lines = lineBuf.split(/\r?\n/);
       lineBuf = lines.pop() ?? '';
 
       for (const rawLine of lines) {
+        if (signal?.aborted) break;
         const line = rawLine.trim();
         if (!line || line.startsWith(':') || !line.startsWith('data:')) continue;
         const dataStr = line.slice(5).trim();
-        if (!dataStr || dataStr === '[DONE]') continue;
+        if (dataStr === '[DONE]') { reachedDone = true; break; }
+        if (!dataStr) continue;
         let parsedChunk = null;
         try {
           parsedChunk = JSON.parse(dataStr);
@@ -1497,21 +1546,21 @@ export async function readUpstreamSseBody({
           const chunkModel = extractRespondedModelFromPayload(parsedChunk);
           if (chunkModel) notifyModel(chunkModel);
           ingestChunkUsage(usageAcc, parsedChunk);
-          parseProtocolSseDataPayload(protocol, parsedChunk, emitReasoning, (raw) =>
-            inlineSplitter.push(raw),
-          );
-          onPayload?.(parsedChunk);
+          parseOutput(parsedChunk);
         }
       }
+      if (reachedDone) break;
     }
   } finally {
+    await cancelReader();
+    reader.releaseLock();
     if (signal) {
       signal.removeEventListener('abort', cancelReaderOnAbort);
     }
   }
 
   const tail = lineBuf.trim();
-  if (tail.startsWith('data:')) {
+  if (!reachedDone && !signal?.aborted && tail.startsWith('data:')) {
     const dataStr = tail.slice(5).trim();
     if (dataStr && dataStr !== '[DONE]') {
       let parsedTail;
@@ -1524,10 +1573,7 @@ export async function readUpstreamSseBody({
         const tailModel = extractRespondedModelFromPayload(parsedTail);
         if (tailModel) notifyModel(tailModel);
         ingestChunkUsage(usageAcc, parsedTail);
-        parseProtocolSseDataPayload(protocol, parsedTail, emitReasoning, (raw) =>
-          inlineSplitter.push(raw),
-        );
-        onPayload?.(parsedTail);
+        parseOutput(parsedTail);
       }
     }
   }

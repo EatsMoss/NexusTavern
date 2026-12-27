@@ -13,7 +13,7 @@ import {
 import {
   buildPromptTree,
   flattenPromptTree,
-} from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+} from '../src/core/presets/promptGroupsModel.js';
 import {
   compileChatPrompt,
   applyPromptPostProcessing,

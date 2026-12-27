@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const viewport = fs.readFileSync(new URL('../src/features/chat/ChatViewport.jsx', import.meta.url), 'utf8');
-const workspace = fs.readFileSync(new URL('../src/features/chat/useChatWorkspace.js', import.meta.url), 'utf8');
+const workspace = ['useChatMessageMutations.js', 'useChatAttachments.js', 'useChatWindow.js'].map((file) => fs.readFileSync(new URL(`../src/features/chat/${file}`, import.meta.url), 'utf8')).join('\n');
 const styles = fs.readFileSync(new URL('../src/features/chat/ChatViewport.css', import.meta.url), 'utf8');
 const messageCard = fs.readFileSync(new URL('../src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx', import.meta.url), 'utf8');
 
@@ -204,7 +204,7 @@ it('keeps offscreen continuation slots virtualized and save callbacks stable acr
 
 it('runs continuation requests in parallel with exit motion and avoids full-chat loadingChat rerenders on swipes', () => {
   const select = workspace.slice(workspace.indexOf('const handleSwipeMessage'), workspace.indexOf('const handleDeleteMessage'));
-  const save = workspace.slice(workspace.indexOf('const handleSaveEditedMessage'), workspace.indexOf('const handleManageMessageCheckpoint'));
+  const save = workspace.slice(workspace.indexOf('const handleSaveEditedMessage'), workspace.indexOf('const handleDeleteSwipe'));
   for (const handler of [select, save]) {
     assert.match(handler, /const \[res\] = await Promise\.all\(/);
     assert.match(handler, /options\.onStart\?\.\(\)/);
@@ -217,7 +217,7 @@ it('runs continuation requests in parallel with exit motion and avoids full-chat
 });
 
 it('restores the reading anchor and fetches continuation pages forward without a bottom jump', () => {
-  const apply = workspace.slice(workspace.indexOf('const applySwipeContinuationWindow'), workspace.indexOf('const handleLoadNewerMessages'));
+  const apply = workspace.slice(workspace.indexOf('const applySwipeContinuationWindow'), workspace.indexOf('const handleSwipeMessage'));
   assert.doesNotMatch(apply, /scrollToChatBottom/);
   assert.match(apply, /prev\.filter\(\(item\) => item\.index < anchorIndex\)/);
   assert.match(workspace, /afterIndex: endIndex/);
@@ -225,7 +225,7 @@ it('restores the reading anchor and fetches continuation pages forward without a
 });
 
 it('starts a reply only after successfully committing a new user continuation and settling its motion', () => {
-  const save = workspace.slice(workspace.indexOf('const handleSaveEditedMessage'), workspace.indexOf('const handleManageMessageCheckpoint'));
+  const save = workspace.slice(workspace.indexOf('const handleSaveEditedMessage'), workspace.indexOf('const handleDeleteSwipe'));
   assert.match(save, /if \(res\.continuationChanged\)\s*\{\s*await options\.onAfterCommit\?\.\(\)/);
   assert.match(save, /runChatGenerationStream\(\{ mode: 'reply', targetFile: activeChatFile/);
   const select = workspace.slice(workspace.indexOf('const handleSwipeMessage'), workspace.indexOf('const handleDeleteMessage'));

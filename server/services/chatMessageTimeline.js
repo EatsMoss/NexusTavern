@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { resourceNotFound } from '../utils/httpErrors.js';
+import { withChatMutation } from './chatMutationQueue.js';
 import { buildChatMessageTimeline } from '../../src/core/chats/chatMessageTimeline.js';
 import { getChatMessageTimelinePath } from '../../src/core/chats/chatMessageTimelineLayout.js';
 import {
@@ -139,7 +141,7 @@ export async function getChatMessageTimeline(avatarOrFolder, file, {
 } = {}) {
   const { fileName, filePath } = resolveChatFilePath(avatarOrFolder, file, isGroup);
   const parsed = readParsedJsonlChat(filePath);
-  if (!parsed) throw new Error(`Chat "${fileName}" not found`);
+  if (!parsed) throw resourceNotFound();
   const timeline = await buildChatMessageTimeline(parsed.messages, {
     loadContinuation: (reference) => continuationStore.load(reference),
     projectMessage: toCompactClientMessage,
@@ -154,32 +156,34 @@ export async function getChatMessageTimeline(avatarOrFolder, file, {
 
 /** Select an existing graph path with one atomic chat commit and return a window containing the target message. */
 export async function selectChatMessageTimelineNode(avatarOrFolder, file, nodeId, options = {}) {
-  const isGroup = Boolean(options.isGroup);
-  const continuationStore = options.continuationStore || chatSwipeContinuationStore;
-  const graph = await getChatMessageTimeline(avatarOrFolder, file, { ...options, continuationStore, isGroup });
-  if (options.revision !== graph.revision) {
-    throw new Error('Timeline has changed. Reopen it before selecting a continuation.');
-  }
-  const path = getChatMessageTimelinePath(graph, nodeId);
-  const targetMessageIndex = path.at(-1)?.index ?? 0;
-  const { fileName, filePath, chatFolder } = resolveChatFilePath(avatarOrFolder, file, isGroup);
-  const parsed = readParsedJsonlChat(filePath);
-  const messages = structuredClone(parsed.messages);
-  const changedPath = await applyTimelinePathSelection(messages, path, { continuationStore });
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, file, options.isGroup || false).filePath, async () => {
+    const isGroup = Boolean(options.isGroup);
+    const continuationStore = options.continuationStore || chatSwipeContinuationStore;
+    const graph = await getChatMessageTimeline(avatarOrFolder, file, { ...options, continuationStore, isGroup });
+    if (options.revision !== graph.revision) {
+      throw new Error('Timeline has changed. Reopen it before selecting a continuation.');
+    }
+    const path = getChatMessageTimelinePath(graph, nodeId);
+    const targetMessageIndex = path.at(-1)?.index ?? 0;
+    const { fileName, filePath, chatFolder } = resolveChatFilePath(avatarOrFolder, file, isGroup);
+    const parsed = readParsedJsonlChat(filePath);
+    const messages = structuredClone(parsed.messages);
+    const changedPath = await applyTimelinePathSelection(messages, path, { continuationStore });
 
-  if (changedPath) {
-    await ensureChatBackup(filePath, chatFolder, false);
-    const current = readParsedJsonlChat(filePath);
-    const revision = crypto.createHash('sha256').update(JSON.stringify(current.messages)).digest('hex');
-    if (revision !== graph.revision) throw new Error('Chat changed while selecting a continuation');
-    const synced = await syncChatCheckpointsHeader(parsed.header, messages, { continuationStore });
-    await writeParsedJsonlChat(filePath, synced.header, messages);
-    invalidateChatSummaryFileCache(filePath);
-  }
+    if (changedPath) {
+      await ensureChatBackup(filePath, chatFolder, false);
+      const current = readParsedJsonlChat(filePath);
+      const revision = crypto.createHash('sha256').update(JSON.stringify(current.messages)).digest('hex');
+      if (revision !== graph.revision) throw new Error('Chat changed while selecting a continuation');
+      const synced = await syncChatCheckpointsHeader(parsed.header, messages, { continuationStore });
+      await writeParsedJsonlChat(filePath, synced.header, messages);
+      invalidateChatSummaryFileCache(filePath);
+    }
 
-  return buildAnchoredChatWindow(avatarOrFolder, fileName, messages.length, targetMessageIndex, {
-    limit: options.limit,
-    isGroup,
+    return buildAnchoredChatWindow(avatarOrFolder, fileName, messages.length, targetMessageIndex, {
+      limit: options.limit,
+      isGroup,
+    });
   });
 }
 
@@ -246,182 +250,186 @@ async function mutateSwipeAlongTimelinePath(
 }
 
 export async function manageChatCheckpoint(avatarOrFolder, file, options = {}) {
-  const {
-    action = 'set',
-    messageIndex = null,
-    swipeId = null,
-    nodeId = null,
-    checkpointId = null,
-    label = '',
-    kind = 'manual',
-    limit = 20,
-    isGroup = false,
-    continuationStore = chatSwipeContinuationStore,
-  } = options;
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, file, options.isGroup || false).filePath, async () => {
+    const {
+      action = 'set',
+      messageIndex = null,
+      swipeId = null,
+      nodeId = null,
+      checkpointId = null,
+      label = '',
+      kind = 'manual',
+      limit = 20,
+      isGroup = false,
+      continuationStore = chatSwipeContinuationStore,
+    } = options;
 
-  if (!['set', 'rename', 'remove'].includes(action)) {
-    throw new Error(`Unsupported checkpoint action "${action}"`);
-  }
+    if (!['set', 'rename', 'remove'].includes(action)) {
+      throw new Error(`Unsupported checkpoint action "${action}"`);
+    }
 
-  const { fileName, filePath, chatFolder } = resolveChatFilePath(avatarOrFolder, file, isGroup);
-  const parsed = readParsedJsonlChat(filePath);
-  if (!parsed) throw new Error(`Chat "${fileName}" not found`);
-  const messages = structuredClone(parsed.messages);
+    const { fileName, filePath, chatFolder } = resolveChatFilePath(avatarOrFolder, file, isGroup);
+    const parsed = readParsedJsonlChat(filePath);
+    if (!parsed) throw new Error(`Chat "${fileName}" not found`);
+    const messages = structuredClone(parsed.messages);
 
-  let targetPath;
-  if (nodeId) {
-    const graph = await buildChatMessageTimeline(messages, {
-      loadContinuation: (ref) => continuationStore.load(ref),
-      projectMessage: toCompactClientMessage,
-    });
-    targetPath = getChatMessageTimelinePath(graph, nodeId);
-  } else if (checkpointId) {
-    let indexList = normalizeCheckpointsIndex(
-      parsed.header?.chat_metadata?.nexustavern_checkpoints,
-    );
-    let found = indexList.find((cp) => cp.id === checkpointId);
-    if (!found) {
-      indexList = await collectChatCheckpointsIndex(messages, {
+    let targetPath;
+    if (nodeId) {
+      const graph = await buildChatMessageTimeline(messages, {
         loadContinuation: (ref) => continuationStore.load(ref),
+        projectMessage: toCompactClientMessage,
       });
-      found = indexList.find((cp) => cp.id === checkpointId);
-    }
-    if (!found) throw new Error('Checkpoint not found');
-    targetPath = found.path;
-  } else {
-    const idx = Number(messageIndex);
-    if (!Number.isInteger(idx) || idx < 0 || idx >= messages.length) {
-      throw new Error(`Message index ${messageIndex} out of range`);
-    }
-    const resolvedSwipeId =
-      swipeId === null || swipeId === undefined ? getActiveSwipeId(messages[idx]) : Number(swipeId);
-    targetPath = [{ index: idx, swipeId: resolvedSwipeId }];
-  }
-
-  await ensureChatBackup(filePath, chatFolder, false);
-
-  const checkpoint = await mutateSwipeAlongTimelinePath(
-    messages,
-    0,
-    targetPath,
-    (targetMsg, targetSwipeId, targetIdx) => {
-      const existing = readSwipeCheckpoint(targetMsg, targetSwipeId);
-      if (action === 'remove') {
-        writeSwipeCheckpoint(targetMsg, targetSwipeId, null);
-        return null;
-      }
-      if (action === 'rename') {
-        if (!existing) throw new Error('No checkpoint exists on this message swipe');
-        const nextLabel = String(label || '').trim();
-        if (!nextLabel) throw new Error('Checkpoint name cannot be empty');
-        return writeSwipeCheckpoint(targetMsg, targetSwipeId, {
-          ...existing,
-          label: nextLabel,
+      targetPath = getChatMessageTimelinePath(graph, nodeId);
+    } else if (checkpointId) {
+      let indexList = normalizeCheckpointsIndex(
+        parsed.header?.chat_metadata?.nexustavern_checkpoints,
+      );
+      let found = indexList.find((cp) => cp.id === checkpointId);
+      if (!found) {
+        indexList = await collectChatCheckpointsIndex(messages, {
+          loadContinuation: (ref) => continuationStore.load(ref),
         });
+        found = indexList.find((cp) => cp.id === checkpointId);
       }
-      const nextRecord = createCheckpointRecord({
-        id: existing?.id || '',
-        label,
-        kind: existing?.kind || kind,
-        createdAt: existing?.createdAt || Date.now(),
-        fallbackLabel: `Checkpoint #${targetIdx + 1}`,
-      });
-      return writeSwipeCheckpoint(targetMsg, targetSwipeId, nextRecord);
-    },
-    continuationStore,
-  );
+      if (!found) throw new Error('Checkpoint not found');
+      targetPath = found.path;
+    } else {
+      const idx = Number(messageIndex);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= messages.length) {
+        throw new Error(`Message index ${messageIndex} out of range`);
+      }
+      const resolvedSwipeId =
+        swipeId === null || swipeId === undefined ? getActiveSwipeId(messages[idx]) : Number(swipeId);
+      targetPath = [{ index: idx, swipeId: resolvedSwipeId }];
+    }
 
-  const synced = await syncChatCheckpointsHeader(parsed.header, messages, {
-    continuationStore,
-    force: true,
+    await ensureChatBackup(filePath, chatFolder, false);
+
+    const checkpoint = await mutateSwipeAlongTimelinePath(
+      messages,
+      0,
+      targetPath,
+      (targetMsg, targetSwipeId, targetIdx) => {
+        const existing = readSwipeCheckpoint(targetMsg, targetSwipeId);
+        if (action === 'remove') {
+          writeSwipeCheckpoint(targetMsg, targetSwipeId, null);
+          return null;
+        }
+        if (action === 'rename') {
+          if (!existing) throw new Error('No checkpoint exists on this message swipe');
+          const nextLabel = String(label || '').trim();
+          if (!nextLabel) throw new Error('Checkpoint name cannot be empty');
+          return writeSwipeCheckpoint(targetMsg, targetSwipeId, {
+            ...existing,
+            label: nextLabel,
+          });
+        }
+        const nextRecord = createCheckpointRecord({
+          id: existing?.id || '',
+          label,
+          kind: existing?.kind || kind,
+          createdAt: existing?.createdAt || Date.now(),
+          fallbackLabel: `Checkpoint #${targetIdx + 1}`,
+        });
+        return writeSwipeCheckpoint(targetMsg, targetSwipeId, nextRecord);
+      },
+      continuationStore,
+    );
+
+    const synced = await syncChatCheckpointsHeader(parsed.header, messages, {
+      continuationStore,
+      force: true,
+    });
+    await writeParsedJsonlChat(filePath, synced.header, messages);
+    invalidateChatSummaryFileCache(filePath);
+
+    const windowData = getChatWindow(avatarOrFolder, {
+      fileName,
+      limit,
+      isGroup,
+    });
+
+    return {
+      checkpoint,
+      checkpoints: synced.checkpoints,
+      ...windowData,
+    };
   });
-  await writeParsedJsonlChat(filePath, synced.header, messages);
-  invalidateChatSummaryFileCache(filePath);
-
-  const windowData = getChatWindow(avatarOrFolder, {
-    fileName,
-    limit,
-    isGroup,
-  });
-
-  return {
-    checkpoint,
-    checkpoints: synced.checkpoints,
-    ...windowData,
-  };
 }
 
 
 export async function selectChatCheckpoint(avatarOrFolder, file, checkpointId, options = {}) {
-  const isGroup = Boolean(options.isGroup);
-  const continuationStore = options.continuationStore || chatSwipeContinuationStore;
-  const cleanId = typeof checkpointId === 'string' ? checkpointId.trim() : '';
-  if (!cleanId) throw new Error('Checkpoint ID is required');
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, file, options.isGroup || false).filePath, async () => {
+    const isGroup = Boolean(options.isGroup);
+    const continuationStore = options.continuationStore || chatSwipeContinuationStore;
+    const cleanId = typeof checkpointId === 'string' ? checkpointId.trim() : '';
+    if (!cleanId) throw new Error('Checkpoint ID is required');
 
-  const { fileName, filePath, chatFolder } = resolveChatFilePath(avatarOrFolder, file, isGroup);
-  const parsed = readParsedJsonlChat(filePath);
-  if (!parsed) throw new Error(`Chat "${fileName}" not found`);
+    const { fileName, filePath, chatFolder } = resolveChatFilePath(avatarOrFolder, file, isGroup);
+    const parsed = readParsedJsonlChat(filePath);
+    if (!parsed) throw new Error(`Chat "${fileName}" not found`);
 
-  let indexList = normalizeCheckpointsIndex(
-    parsed.header?.chat_metadata?.nexustavern_checkpoints,
-  );
-  let targetEntry = indexList.find((cp) => cp.id === cleanId) || null;
-  let needsFreshScan = !targetEntry;
+    let indexList = normalizeCheckpointsIndex(
+      parsed.header?.chat_metadata?.nexustavern_checkpoints,
+    );
+    let targetEntry = indexList.find((cp) => cp.id === cleanId) || null;
+    let needsFreshScan = !targetEntry;
 
-  let messages = structuredClone(parsed.messages);
-  let changedPath = false;
+    let messages = structuredClone(parsed.messages);
+    let changedPath = false;
 
-  if (targetEntry) {
-    try {
+    if (targetEntry) {
+      try {
+        changedPath = await applyTimelinePathSelection(messages, targetEntry.path, {
+          continuationStore,
+        });
+        const landedMsg = messages[targetEntry.messageIndex];
+        const landedCp = readSwipeCheckpoint(landedMsg, targetEntry.swipeId);
+        if (!landedCp || landedCp.id !== cleanId) {
+          needsFreshScan = true;
+        }
+      } catch {
+        needsFreshScan = true;
+      }
+    }
+
+    if (needsFreshScan) {
+      messages = structuredClone(parsed.messages);
+      indexList = await collectChatCheckpointsIndex(messages, {
+        loadContinuation: (ref) => continuationStore.load(ref),
+      });
+      targetEntry = indexList.find((cp) => cp.id === cleanId) || null;
+      if (!targetEntry) throw new Error('Checkpoint is no longer available in this chat');
       changedPath = await applyTimelinePathSelection(messages, targetEntry.path, {
         continuationStore,
       });
-      const landedMsg = messages[targetEntry.messageIndex];
-      const landedCp = readSwipeCheckpoint(landedMsg, targetEntry.swipeId);
-      if (!landedCp || landedCp.id !== cleanId) {
-        needsFreshScan = true;
-      }
-    } catch {
-      needsFreshScan = true;
     }
-  }
 
-  if (needsFreshScan) {
-    messages = structuredClone(parsed.messages);
-    indexList = await collectChatCheckpointsIndex(messages, {
-      loadContinuation: (ref) => continuationStore.load(ref),
-    });
-    targetEntry = indexList.find((cp) => cp.id === cleanId) || null;
-    if (!targetEntry) throw new Error('Checkpoint is no longer available in this chat');
-    changedPath = await applyTimelinePathSelection(messages, targetEntry.path, {
+    const synced = await syncChatCheckpointsHeader(parsed.header, messages, {
       continuationStore,
+      force: true,
     });
-  }
 
-  const synced = await syncChatCheckpointsHeader(parsed.header, messages, {
-    continuationStore,
-    force: true,
+    if (changedPath || needsFreshScan) {
+      await ensureChatBackup(filePath, chatFolder, false);
+      await writeParsedJsonlChat(filePath, synced.header, messages);
+      invalidateChatSummaryFileCache(filePath);
+    }
+
+    const resolvedCheckpoint =
+      synced.checkpoints.find((cp) => cp.id === cleanId) || targetEntry;
+    const windowData = buildAnchoredChatWindow(
+      avatarOrFolder,
+      fileName,
+      messages.length,
+      resolvedCheckpoint.messageIndex,
+      { limit: options.limit, isGroup },
+    );
+
+    return {
+      ...windowData,
+      checkpoint: resolvedCheckpoint,
+      checkpoints: synced.checkpoints,
+    };
   });
-
-  if (changedPath || needsFreshScan) {
-    await ensureChatBackup(filePath, chatFolder, false);
-    await writeParsedJsonlChat(filePath, synced.header, messages);
-    invalidateChatSummaryFileCache(filePath);
-  }
-
-  const resolvedCheckpoint =
-    synced.checkpoints.find((cp) => cp.id === cleanId) || targetEntry;
-  const windowData = buildAnchoredChatWindow(
-    avatarOrFolder,
-    fileName,
-    messages.length,
-    resolvedCheckpoint.messageIndex,
-    { limit: options.limit, isGroup },
-  );
-
-  return {
-    ...windowData,
-    checkpoint: resolvedCheckpoint,
-    checkpoints: synced.checkpoints,
-  };
 }

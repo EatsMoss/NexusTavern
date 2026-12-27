@@ -9,6 +9,34 @@ import {
 } from '../src/features/customization/settingsNavigationMeta.js';
 
 describe('settingsNavigationMeta — 5-screen M3 hub & granular search index', () => {
+  it('finds the streaming timeout group and each setting independently in Chat Experience', () => {
+    const keys = [
+      'chat-stream-initial-wait',
+      'chat-stream-retry-countdown',
+      'chat-stream-max-retries',
+      'chat-stream-inactivity-timeout',
+    ];
+    for (const query of ['timeout settings', 'streaming timeouts & retries']) {
+      const result = matchSettingsQuery(query);
+      assert.deepEqual(Array.from(result.keys), keys);
+      assert.deepEqual(Array.from(result.screenIds), ['chat-experience']);
+      assert.equal(result.count, 4);
+    }
+    for (const [query, key] of [
+      ['initial wait', keys[0]], ['first token', keys[0]],
+      ['retry countdown', keys[1]], ['maximum retries', keys[2]],
+      ['disable automatic', keys[2]], ['stream inactivity timeout', keys[3]],
+      ['preserve partial', keys[3]],
+    ]) {
+      assert.deepEqual(Array.from(matchSettingsQuery(query).keys), [key]);
+    }
+    for (const key of keys) {
+      assert.equal(getSettingsKeysForScreen('chat-experience').has(key), true);
+      assert.equal(getSettingsKeysForScreen('ai-context-reasoning').has(key), false);
+    }
+    assert.match(SETTINGS_SCREEN_META['chat-experience'].subtitle, /streaming timeouts & retries/);
+  });
+
   it('finds frame opacity independently of window content and background effects', () => {
     for (const query of ['workspace frame', 'frame opacity', 'outer borders', 'desktop gaps']) {
       const matches = matchSettingsQuery(query);

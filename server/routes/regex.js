@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   getRegexWorkspaceState, saveGlobalRegexScripts, setGlobalRegexMasterEnabled,
@@ -11,7 +13,8 @@ regexRouter.get('/', (req, res) => {
   try {
     res.json({ ok: true, ...getRegexWorkspaceState() });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -25,7 +28,8 @@ regexRouter.patch('/master', async (req, res) => {
       title: `Regex master switch turned ${masterEnabled ? 'ON' : 'OFF'}` });
     return res.json({ ok: true, masterEnabled });
   } catch (err) {
-    return res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    return respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -39,7 +43,8 @@ regexRouter.put('/scripts', async (req, res) => {
       title: `Updated Regex scripts (${saved.length} total)` });
     return res.json({ ok: true, scripts: saved });
   } catch (err) {
-    return res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    return respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -51,7 +56,8 @@ regexRouter.put('/folders', async (req, res) => {
     const foldersMeta = await saveScopeFoldersMeta('global', { folders, assignments });
     return res.json({ ok: true, foldersMeta: { global: foldersMeta.global } });
   } catch (err) {
-    return res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    return respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -62,6 +68,7 @@ regexRouter.patch('/bindings', async (req, res) => {
     const bindings = await toggleStoredRegexBinding(scriptId, type, target);
     return res.json({ ok: true, bindings });
   } catch (err) {
-    return res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    return respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

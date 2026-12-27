@@ -115,7 +115,7 @@ describe('lorebook page layout', () => {
   it('connects the reusable binding picker to arbitrary character bindings', () => {
     const panel = read('src/features/worlds/JournalTomePanel.jsx');
     const shell = read('src/app/AppShell/JournalTomeContent.jsx');
-    const workspace = read('src/features/characters/useCharacterWorkspace.js');
+    const workspace = read('src/features/characters/useCharacterBindings.js');
     assert.match(panel, /availableCharacters=\{cards\}/);
     assert.match(panel, /onToggleBindCharacter\?\.\(avatar, selectedBookName, true\)/);
     assert.match(panel, /onToggleBindCharacter\?\.\(avatar, selectedBookName, false\)/);

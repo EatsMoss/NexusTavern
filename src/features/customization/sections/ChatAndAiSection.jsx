@@ -2,6 +2,10 @@ import React from 'react';
 import { CHAT_PORTRAIT_SCALE } from '@core/chats/chatPortraitPresentation.js';
 import { maybePlayCompletionChime, maybePlayGenerationErrorChime } from '@core/customization/customizationRuntimeStore.js';
 import {
+  DEFAULT_STREAMING_TIMEOUT_SETTINGS,
+  STREAMING_TIMEOUT_LIMITS,
+} from '@core/customization/streamingTimeoutSettings.js';
+import {
   Icon,
   Badge,
   Button,
@@ -32,6 +36,37 @@ const PORTRAIT_ANIM_MODE_OPTIONS = [
   { value: 'fast', label: 'Simple & Fast' },
 ];
 
+const STREAMING_TIMEOUT_CONTROLS = [
+  {
+    key: 'chat-stream-initial-wait',
+    field: 'streamingInitialWaitSeconds',
+    label: 'Initial Wait',
+    hint: 'Wait for the first text or reasoning before starting the retry countdown.',
+    unit: 's',
+  },
+  {
+    key: 'chat-stream-retry-countdown',
+    field: 'streamingRetryCountdownSeconds',
+    label: 'Retry Countdown',
+    hint: 'Keep waiting before cancelling the stalled request. Arriving text or reasoning cancels the retry. After cancellation, wait 5s for the proxy to release the request on every retry, unless the proxy requests a longer delay.',
+    unit: 's',
+  },
+  {
+    key: 'chat-stream-max-retries',
+    field: 'streamingMaxRetries',
+    label: 'Maximum Retries',
+    hint: 'Retries after the initial request: 3 allows up to 4 requests. 0 disables retries, not timeouts.',
+    unit: '',
+  },
+  {
+    key: 'chat-stream-inactivity-timeout',
+    field: 'streamingInactivityTimeoutSeconds',
+    label: 'Stream Inactivity Timeout',
+    hint: 'Maximum pause after text or reasoning starts. Keep partial output; never automatically regenerate.',
+    unit: 's',
+  },
+];
+
 export function ChatAndAiSection({
   customization,
   forceOpen = false,
@@ -53,6 +88,7 @@ export function ChatAndAiSection({
     show('chat-double-click-edit');
   const showAnyStreaming =
     show('chat-auto-scroll') || show('chat-smooth-stream') || show('chat-chime') || show('chat-error-chime');
+  const showAnyTimeouts = STREAMING_TIMEOUT_CONTROLS.some(({ key }) => show(key));
   const showAnyCardDisplay =
     show('chat-badges') ||
     show('chat-hide-portraits') ||
@@ -261,6 +297,30 @@ export function ChatAndAiSection({
               }
             />
           )}
+        </SettingsGroup>
+      )}
+
+      {showAnyTimeouts && (
+        <SettingsGroup
+          title="Streaming Timeouts & Retries"
+          icon="clock"
+          description="Hidden reasoning counts as progress; heartbeats do not. Tool execution and manual confirmation are excluded from model-wait timing."
+        >
+          {STREAMING_TIMEOUT_CONTROLS.filter(({ key }) => show(key)).map(({ key, field, label, hint, unit }) => (
+            <Slider
+              key={key}
+              variant="row"
+              label={label}
+              hint={hint}
+              value={ai[field]}
+              min={STREAMING_TIMEOUT_LIMITS[field].min}
+              max={STREAMING_TIMEOUT_LIMITS[field].max}
+              step={1}
+              unit={unit}
+              defaultValue={DEFAULT_STREAMING_TIMEOUT_SETTINGS[field]}
+              onChange={(value) => patchAi({ [field]: value })}
+            />
+          ))}
         </SettingsGroup>
       )}
 

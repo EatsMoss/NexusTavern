@@ -5,7 +5,6 @@ export { SectionHeading } from './molecules/SectionHeading/SectionHeading.jsx';
 export { Divider } from './atoms/Divider/Divider.jsx';
 export { DateSeparator } from './atoms/DateSeparator/DateSeparator.jsx';
 export { TokenCountChip, CharacterCountChip } from './molecules/TokenCountChip/TokenCountChip.jsx';
-export { buildPromptTree, computeTotalPromptTokens } from './organisms/PromptManager/promptGroupsModel.js';
 export { PrivacyMaskFilter } from './atoms/PrivacyMaskFilter/PrivacyMaskFilter.jsx';
 export { NavigationRail } from './organisms/NavigationRail/NavigationRail.jsx';
 export { WorkspacePanel } from './molecules/WorkspacePanel/WorkspacePanel.jsx';
@@ -109,7 +108,6 @@ export { IntroCard, estimateIntroTokens, stripIntroPreview } from './molecules/I
 export { SortableStack } from './molecules/SortableStack/SortableStack.jsx';
 export {
   ConnectionModelPicker,
-  formatContextBadge,
 } from './molecules/ConnectionModelPicker/ConnectionModelPicker.jsx';
 export { PromptModelScopePicker } from './molecules/PromptModelScopePicker/PromptModelScopePicker.jsx';
 export { ModelGroupAssign } from './molecules/ModelGroupAssign/ModelGroupAssign.jsx';
@@ -198,18 +196,6 @@ export { MergeBranchesModal } from './organisms/MergeBranchesModal/MergeBranches
 export { LegacyBranchBackups } from './organisms/LegacyBranchBackups/LegacyBranchBackups.jsx';
 export { DeadEndCleanupModal } from './organisms/DeadEndCleanupModal/DeadEndCleanupModal.jsx';
 export { ChatRenameModal } from './organisms/ChatRenameModal/ChatRenameModal.jsx';
-export {
-  ASSISTANT_PREFILL_PROMPT_ID,
-  MESSAGE_RECAP_OPENING_PROMPT_ID,
-  MESSAGE_RECAP_CLOSING_PROMPT_ID,
-  buildAssistantPrefillPrompt,
-  buildExtensionInjectedPrompts,
-  buildExtensionPromptConfigPatch,
-  resolvePromptEditorTarget,
-  resolvePromptCacheStatus,
-  applyEditedPromptToOrdered,
-  applyEditedGroupToOrdered,
-} from './organisms/PromptManager/promptGroupsModel.js';
 export { SplashScreen, APP_VERSION } from './organisms/SplashScreen/SplashScreen.jsx';
 export {
   CharacterEnterStage,
@@ -224,3 +210,5 @@ export { RuleBindingIndicators } from './molecules/RuleBindingIndicators/RuleBin
 
 
 
+
+export { formatContextBadge } from '@core/api-hub/connectionPickerModel.js';

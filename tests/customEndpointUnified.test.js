@@ -21,7 +21,7 @@ import {
 } from '../server/services/llmProviderAdapters.js';
 import { resolveModelCapabilities as resolveServerCaps } from '../server/services/modelCapabilities.js';
 import { resolveModelCapabilities as resolveClientCaps } from '../src/core/models/modelCapabilities.js';
-import { resolvePromptCacheStatus } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+import { resolvePromptCacheStatus } from '../src/core/presets/promptGroupsModel.js';
 
 function makeMockFetch(routesMap) {
   return async (url) => {

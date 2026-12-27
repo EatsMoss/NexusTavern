@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { reconcileChatMessages } from '../src/core/chats/messageReconciliation.js';
 
-const workspace = fs.readFileSync(new URL('../src/features/chat/useChatWorkspace.js', import.meta.url), 'utf8');
+const workspace = ['useChatMessageMutations.js', 'useChatAttachments.js', 'useChatWindow.js'].map((file) => fs.readFileSync(new URL(`../src/features/chat/${file}`, import.meta.url), 'utf8')).join('\n');
 const card = fs.readFileSync(new URL('../src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx', import.meta.url), 'utf8');
 
 it('reuses unchanged API message objects but never changed content, metadata or identity', () => {

@@ -113,7 +113,12 @@ export async function selectChatCheckpoint(
   );
 }
 
-/** Tail-First paginated messages for the active chat path. */
+/**
+ * Tail-first paginated messages for the active chat path.
+ * @param {string} avatarOrFolder Native card or group storage identity.
+ * @param {Object} [options] Filename and exclusive older/newer index bounds.
+ * @returns {Promise<import('@core/contracts/workspaceData.js').ChatWindow>} Committed native message window.
+ */
 export async function fetchChatWindow(avatarOrFolder, options = {}) {
   const { file = null, beforeIndex = null, afterIndex = null, limit = 20, isGroup = false } = options;
   const params = new URLSearchParams();

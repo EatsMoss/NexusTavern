@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import { exportAllWorldBooksZip } from '../services/worldExport.js';
 import { readUserSettings } from '../services/cardStore.js';
@@ -36,7 +38,8 @@ worldsRouter.post('/export-zip', (_req, res) => {
       zipBase64: archive.buffer.toString('base64'),
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -47,7 +50,8 @@ worldsRouter.get('/', (_req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, worlds, scanSettings });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -63,7 +67,8 @@ worldsRouter.post('/', async (req, res) => {
     });
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -73,7 +78,8 @@ worldsRouter.put('/settings', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, scanSettings, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -92,7 +98,8 @@ worldsRouter.post('/import', async (req, res) => {
     });
     res.json({ ok: true, imported, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -102,7 +109,8 @@ worldsRouter.post('/transfer-entries', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, ...result, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -112,7 +120,8 @@ worldsRouter.post('/library-folders', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, ...result, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -123,7 +132,8 @@ worldsRouter.post('/reorder-library', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, ...result, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -132,7 +142,8 @@ worldsRouter.get('/:name', (req, res) => {
     const book = getWorldBookByName(req.params.name);
     res.json({ ok: true, book });
   } catch (err) {
-    res.status(404).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 404 });
   }
 });
 
@@ -142,7 +153,8 @@ worldsRouter.put('/:name', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -152,7 +164,8 @@ worldsRouter.patch('/:name/organization', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -162,7 +175,8 @@ worldsRouter.post('/:name/rename', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -172,7 +186,8 @@ worldsRouter.post('/:name/duplicate', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -182,6 +197,7 @@ worldsRouter.delete('/:name', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, ...out, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

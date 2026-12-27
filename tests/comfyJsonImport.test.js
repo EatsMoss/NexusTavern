@@ -44,11 +44,12 @@ test('client uploads API JSON and PNG through the same endpoint and preserves ca
     requests.push({ url, options, body: JSON.parse(options.body) });
     return Response.json({ ok: true });
   });
-  const signal = new AbortController().signal;
+  const controller = new AbortController();
+  const signal = controller.signal;
   const json = new File([JSON.stringify(prompt)], 'workflow.JSON', { type: 'application/json' });
   assert.deepEqual(await importComfyFile(json, signal), { ok: true });
   assert.equal(requests[0].url, '/api/comfyui/import');
-  assert.equal(requests[0].options.signal, signal);
+  assert.equal(requests[0].options.signal.aborted, false);
   assert.deepEqual(JSON.parse(requests[0].body.jsonText), prompt);
   assert.equal(requests[0].body.filename, 'workflow.JSON');
   assert.equal(requests[0].body.pngBase64, undefined);
@@ -59,4 +60,7 @@ test('client uploads API JSON and PNG through the same endpoint and preserves ca
   await assert.rejects(importComfyFile(new File(['{}'], 'image.jpg')), /original PNG/);
   await assert.rejects(importComfyFile({ name: 'huge.json', size: COMFY_METADATA_LIMIT + 1 }), /8 MB/);
   assert.equal(requests.length, 2);
+  controller.abort();
+  assert.equal(requests[0].options.signal.aborted, true);
+  assert.equal(requests[1].options.signal.aborted, true);
 });

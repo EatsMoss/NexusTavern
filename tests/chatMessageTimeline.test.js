@@ -172,10 +172,10 @@ it('serves only the requested chat over HTTP without changing JSONL or loading s
   assert.deepEqual(graph.nodes.map((node) => node.message.mes), ['Requested intro', 'Requested reply']);
   assert.equal(await fs.readFile(filePath, 'utf8'), before);
   const missing = await fetch(`${base}?file=missing.jsonl`);
-  assert.equal(missing.status, 500);
+  assert.equal(missing.status, 404);
   assert.match((await missing.json()).error, /not found/);
   const invalid = await fetch(base);
-  assert.equal(invalid.status, 500);
+  assert.equal(invalid.status, 400);
   assert.match((await invalid.json()).error, /Invalid.*filename/);
   const selected = await fetch(`${base}/select`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

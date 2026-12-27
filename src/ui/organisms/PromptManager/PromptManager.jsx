@@ -29,7 +29,7 @@ import {
   createNewXmlGroupPair,
   resolvePromptCacheStatus,
   resolvePromptItemId,
-} from './promptGroupsModel.js';
+} from '@core/presets/promptGroupsModel.js';
 import { useSortableTreeDrag } from '../../molecules/SortableTree/useSortableTreeDrag.js';
 import { computeVerticalSlotDisplacement, computeDropIndicatorBox } from '../../molecules/SortableTree/sortableTreeMath.js';
 import './PromptManager.css';

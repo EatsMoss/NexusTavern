@@ -19,5 +19,5 @@ test('definitions retains explicit save/discard controls and persisted link acti
   assert.match(sheet, /<UnsavedChangesBar/);
   assert.match(sheet, /onSave=\{onSaveCard\}/);
   assert.match(sheet, /onDiscard=\{onDiscardChanges\}/);
-  assert.match(read('src/features/characters/useCharacterWorkspace.js'), /await updateCharacterLoreBindings/);
+  assert.match(read('src/features/characters/useCharacterBindings.js'), /await updateCharacterLoreBindings/);
 });

@@ -60,7 +60,7 @@ it('propagates copy errors, removes partial files and permits a retry without th
       return fs.copyFile(source, destination, flags);
     },
   } });
-  await assert.rejects(store.ensure(filePath, 'Character'), /Failed to create chat backup.*Access denied/);
+  await assert.rejects(store.ensure(filePath, 'Character'), (error) => /Failed to create chat backup/.test(error.message) && error.cause.code === 'EACCES');
   assert.deepEqual(await fs.readdir(directory), []);
   fail = false;
   assert.ok(await store.ensure(filePath, 'Character'));
@@ -102,6 +102,44 @@ it('retains a completed copy when optional rotation fails', async (t) => {
   } });
   const name = await store.ensure(filePath, 'Character');
   assert.equal(await fs.readFile(path.join(directory, name), 'utf8'), await fs.readFile(filePath, 'utf8'));
+});
+
+it('rejects a silently incomplete safety copy and allows the next attempt', async (t) => {
+  const { filePath, directory } = await fixture(t);
+  let fail = true;
+  const store = createChatBackupStore({ directory, io: {
+    ...fs,
+    async copyFile(source, destination, flags) {
+      if (fail) return fs.writeFile(destination, 'Truncated');
+      return fs.copyFile(source, destination, flags);
+    },
+  } });
+  await assert.rejects(store.ensure(filePath, 'Character'), (error) => /verification/.test(error.cause.message));
+  assert.deepEqual(await fs.readdir(directory), []);
+  fail = false;
+  assert.ok(await store.ensure(filePath, 'Character'));
+});
+
+it('a forced snapshot is not swallowed by a pending throttled request', async (t) => {
+  const { filePath, directory } = await fixture(t);
+  const store = createChatBackupStore({ directory });
+  await store.ensure(filePath, 'Character');
+  const throttled = store.ensure(filePath, 'Character');
+  const forced = store.ensure(filePath, 'Character', true);
+  assert.notEqual(throttled, forced);
+  assert.equal(await throttled, null);
+  assert.ok(await forced);
+});
+
+it('rotates each chat independently even when their folders sanitize to the same prefix', async (t) => {
+  const { root, filePath, directory } = await fixture(t);
+  const other = path.join(root, 'other.jsonl');
+  await fs.writeFile(other, 'Other original chat');
+  const store = createChatBackupStore({ directory });
+  const kept = await store.ensure(other, 'Character', true);
+  for (let index = 0; index < 12; index++) await store.ensure(filePath, 'Character', true);
+  assert.equal(await fs.readFile(path.join(directory, kept), 'utf8'), 'Other original chat');
+  assert.equal((await fs.readdir(directory)).length, 11);
 });
 
 it('bounds the pending queue and processes backups serially without blocking the event loop', async (t) => {

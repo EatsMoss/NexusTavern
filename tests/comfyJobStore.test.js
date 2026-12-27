@@ -39,7 +39,7 @@ test('job storage rejects unsafe identifiers, malformed checkpoints and mismatch
     assert.throws(() => store.remove('../escape'));
     const value = record();
     await fs.writeFile(path.join(directory, `${value.jobId}.json`), JSON.stringify({ ...value, jobId: value.clientId }));
-    await assert.rejects(store.list(), /does not match/);
+    await assert.rejects(store.list(), { code: 'STORED_DATA_INVALID', status: 409 });
     await fs.writeFile(path.join(directory, `${value.jobId}.json`), '{');
     await assert.rejects(store.read(value.jobId));
   } finally { await fs.rm(directory, { recursive: true, force: true }); }

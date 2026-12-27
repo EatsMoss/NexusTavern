@@ -32,10 +32,11 @@ export function App() {
     setStatus(nextData);
   }, []);
 
-  const fetchServerStatus = useCallback(async () => {
+  const fetchServerStatus = useCallback(async (signal) => {
     try {
       initMobileE2EEKeyFromUrl();
-      const data = await apiFetchJson('/api/system/status');
+      const data = await apiFetchJson('/api/system/status', { signal: signal instanceof AbortSignal ? signal : undefined });
+      if (signal?.aborted) return false;
       applyNextStatus(data);
       return true;
     } catch (_err) {
@@ -48,6 +49,8 @@ export function App() {
     let cancelled = false;
     let timer = null;
     let consecutiveFailures = 0;
+    const controller = new AbortController();
+    let polling = false;
 
     const scheduleNext = (delayMs) => {
       if (cancelled) return;
@@ -56,12 +59,15 @@ export function App() {
     };
 
     const pollOnce = async () => {
-      if (cancelled) return;
+      if (cancelled || polling) return;
+      if (timer) { clearTimeout(timer); timer = null; }
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         scheduleNext(STATUS_POLL_INTERVAL_MS);
         return;
       }
-      const ok = await fetchServerStatus();
+      polling = true;
+      const ok = await fetchServerStatus(controller.signal);
+      polling = false;
       if (cancelled) return;
       if (ok) {
         consecutiveFailures = 0;
@@ -95,6 +101,7 @@ export function App() {
 
     return () => {
       cancelled = true;
+      controller.abort();
       if (timer) clearTimeout(timer);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleWakeUp);

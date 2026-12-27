@@ -43,6 +43,7 @@ function applyOptimisticStreamStart(setMessages, {
           isStreaming: true,
           streamPhase: 'waiting',
           streamStalled: false,
+          streamStatus: null,
           time: new Date().toISOString(),
           tokens: 0,
           text: '',
@@ -70,7 +71,7 @@ function applyOptimisticStreamStart(setMessages, {
       if (!isTarget) return m;
       if (mode === 'continue') {
         onCaptureContinueBase(m.text || '', m.reasoning || '');
-        return { ...m, isStreaming: true, streamPhase: 'waiting', streamStalled: false };
+        return { ...m, isStreaming: true, streamPhase: 'waiting', streamStalled: false, streamStatus: null };
       }
       return {
         ...m,
@@ -83,6 +84,7 @@ function applyOptimisticStreamStart(setMessages, {
         isStreaming: true,
         streamPhase: 'waiting',
         streamStalled: false,
+        streamStatus: null,
         text: '',
         reasoning: '',
         reasoningDurationMs: null,
@@ -145,7 +147,7 @@ function applyStreamDonePayload({
         endIndex: evt.totalMessages,
         hasMoreNewer: false,
         elapsedMs: evt.durationMs || 0,
-        syncStatus: `${evt.stopped ? 'Stopped & saved' : 'Generated'} via ${evt.model || 'LLM'} (${evt.durationMs || 0} ms)`,
+        syncStatus: `${evt.streamingTimeout ? 'Timed out & saved' : evt.stopped ? 'Stopped & saved' : 'Generated'} via ${evt.model || 'LLM'} (${evt.durationMs || 0} ms)`,
       }));
     }
     return;
@@ -183,6 +185,7 @@ function applyStreamDonePayload({
         isStreaming: false,
         streamPhase: null,
         streamStalled: false,
+        streamStatus: null,
         text: finalBody,
         ...(nextSwipes ? { swipes: nextSwipes, swipeCount: nextSwipes.length } : {}),
         reasoning: evt.reasoning || streamReasoning,
@@ -287,6 +290,7 @@ function flushStreamFrame({
   reasoningDurationMs,
   streamPhase,
   streamStalled = false,
+  streamStatus = null,
   streamApiName,
   streamModelName,
   streamFallbackInfo = null,
@@ -313,6 +317,7 @@ function flushStreamFrame({
               ...m,
               streamPhase,
               streamStalled,
+              streamStatus,
               text: displayBody,
               reasoning: displayReasoning,
               reasoningDurationMs,
@@ -331,6 +336,7 @@ function flushStreamFrame({
             ...m,
             streamPhase,
             streamStalled,
+            streamStatus,
             text: displayBody,
             reasoning: displayReasoning,
             reasoningDurationMs,
@@ -365,13 +371,13 @@ async function recoverPostStreamState({
 }) {
   if (streamErrorMsg) {
     setGenerationError(streamErrorMsg);
-    if (isRealCard && targetFile) {
+    if (!receivedDone && isRealCard && targetFile) {
       await openChatFileWindow(selectedCardId, targetFile, { force: true });
-    } else if (mode === 'reply' && (discardAttemptOutput || !streamText.trim())) {
+    } else if (!receivedDone && mode === 'reply' && (discardAttemptOutput || !streamText.trim())) {
       setMessages((prev) => prev.filter((m) => m.id !== tempStreamId || m.image));
-    } else if (discardAttemptOutput && Array.isArray(preStreamSnapshot)) {
+    } else if (!receivedDone && discardAttemptOutput && Array.isArray(preStreamSnapshot)) {
       setMessages(preStreamSnapshot);
-    } else {
+    } else if (!receivedDone) {
       setMessages((prev) =>
         prev.map((m) => ({ ...m, isStreaming: false, streamPhase: null, streamStalled: false })),
       );
@@ -423,6 +429,7 @@ export function useChatStreaming({
   const genAbortRef = useRef(null);
   const genRequestIdRef = useRef('');
   const activeStreamCardRef = useRef('');
+  const activeStreamChatRef = useRef('');
   const latestContextRef = useRef({ selectedCardId, activeChatFile });
   latestContextRef.current = { selectedCardId, activeChatFile };
   const lastStoppedAtMsRef = useRef(0);
@@ -495,16 +502,15 @@ export function useChatStreaming({
     }
   }, [selectedCardId, activeChatFile]);
 
-  // Automatically abort any active stream when switching to a different character
+  // Stop upstream work on any chat/character change, including clearing the selection.
   useEffect(() => {
     if (
       activeStreamCardRef.current &&
-      selectedCardId &&
-      activeStreamCardRef.current !== selectedCardId
+      (activeStreamCardRef.current !== selectedCardId || activeStreamChatRef.current !== activeChatFile)
     ) {
       stopGeneration();
     }
-  }, [selectedCardId, stopGeneration]);
+  }, [selectedCardId, activeChatFile, stopGeneration]);
 
   const dismissGenerationError = useCallback(() => setGenerationError(''), []);
   const dismissGenerationNotice = useCallback(() => setGenerationNotice(''), []);
@@ -520,11 +526,7 @@ export function useChatStreaming({
       if (performance.now() - lastStoppedAtMsRef.current < 80) {
         return;
       }
-      if (mode === 'image_swipe' && genRequestIdRef.current) return;
-      if (genRequestIdRef.current) {
-        stopApiHubGeneration(genRequestIdRef.current).catch(() => {});
-        genRequestIdRef.current = '';
-      }
+      if (genRequestIdRef.current) return;
       if (genAbortRef.current) genAbortRef.current.abort();
       if (genStallTimerRef.current) {
         clearTimeout(genStallTimerRef.current);
@@ -533,13 +535,14 @@ export function useChatStreaming({
       const isRealCard = Boolean(
         selectedCardId && !/^(?:c\d+|c_\d+)$/.test(String(selectedCardId)),
       );
-      lastGenRequestRef.current = { mode, targetFile, targetMessageIndex, overrideMessages };
+      lastGenRequestRef.current = { mode, targetFile, targetMessageIndex, overrideMessages, cardId: selectedCardId };
       setGenerationError('');
       setGenerationNotice('');
       setIsGenerating(true);
 
       const streamCardId = selectedCardId;
       activeStreamCardRef.current = streamCardId || '';
+      activeStreamChatRef.current = targetFile || '';
       const requestId = `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       genRequestIdRef.current = requestId;
       const abortCtrl = new AbortController();
@@ -559,6 +562,7 @@ export function useChatStreaming({
       let baseReasoning = '';
       let streamPhase = 'waiting';
       let streamStalled = false;
+      let streamStatus = null;
       let streamApiName = apiHubState?.activeProviderName || null;
       let streamModelName = apiHubState?.activeModelName || null;
       let streamFallbackInfo = null;
@@ -703,6 +707,7 @@ export function useChatStreaming({
             reasoningDurationMs: reasoningClock.durationMs,
             streamPhase,
             streamStalled,
+            streamStatus,
             streamApiName,
             streamModelName,
             streamFallbackInfo,
@@ -753,6 +758,7 @@ export function useChatStreaming({
                   reasoningDurationMs: reasoningClock.durationMs,
                   streamPhase,
                   streamStalled: true,
+                  streamStatus,
                   streamApiName,
                   streamModelName,
                   streamFallbackInfo,
@@ -790,6 +796,8 @@ export function useChatStreaming({
             signal: abortCtrl.signal,
             onEvent: (evt) => {
               if (!evt || typeof evt !== 'object') return;
+              if (abortCtrl.signal.aborted || genRequestIdRef.current !== requestId ||
+                latestContextRef.current.selectedCardId !== streamCardId || latestContextRef.current.activeChatFile !== targetFile) return;
               if (evt.hub) setApiHubState(evt.hub);
               if (evt.type === 'image_review') {
                 if (latestContextRef.current.selectedCardId !== streamCardId || latestContextRef.current.activeChatFile !== targetFile) {
@@ -848,6 +856,14 @@ export function useChatStreaming({
                   setGenerationNotice(`ComfyUI: ${evt.status.replaceAll('_', ' ')}.`);
                   notifyGenerationError();
                 }
+              } else if (evt.type === 'stream_status') {
+                streamStatus = evt;
+                clearStallTimer();
+                streamStalled = false;
+                if (['retry_countdown', 'retry_cancelling', 'retry_wait', 'retrying', 'waiting'].includes(evt.phase)) streamPhase = 'waiting';
+                else if (evt.phase === 'tool_execution') streamPhase = 'generating';
+                else if (streamPhase !== 'streaming') streamPhase = 'generating';
+                scheduleUiFlush();
               } else if (evt.type === 'phase') {
                 if (evt.phase && streamPhase !== 'streaming') {
                   streamPhase = evt.phase;
@@ -870,6 +886,7 @@ export function useChatStreaming({
                 textBudgetCarry = 0;
                 streamPhase = 'waiting';
                 streamStalled = false;
+                streamStatus = null;
                 streamApiName = evt.toApi || streamApiName;
                 streamModelName = evt.toModel || streamModelName;
                 streamFallbackInfo = evt.fallbackInfo || {
@@ -916,6 +933,11 @@ export function useChatStreaming({
                 streamStalled = false;
                 receivedDone = true;
                 donePayloadRef = evt;
+                streamStatus = null;
+                if (evt.streamingTimeout) {
+                  streamErrorMsg = evt.error || 'Model output timed out. Partial output has been retained.';
+                  notifyGenerationError();
+                }
                 if (mode === 'image_swipe') { resolveDrainRef?.(); return; }
                 if (evt.fallbackInfo) {
                   streamFallbackInfo = evt.fallbackInfo;
@@ -1014,7 +1036,7 @@ export function useChatStreaming({
         }
         if (genRequestIdRef.current === requestId) genRequestIdRef.current = '';
         if (genAbortRef.current === abortCtrl) genAbortRef.current = null;
-        if (activeStreamCardRef.current === streamCardId) activeStreamCardRef.current = '';
+        if (activeStreamCardRef.current === streamCardId) { activeStreamCardRef.current = ''; activeStreamChatRef.current = ''; }
         setIsGenerating(false);
         if (latestContextRef.current.selectedCardId === streamCardId
           && latestContextRef.current.activeChatFile === targetFile) {
@@ -1060,9 +1082,11 @@ export function useChatStreaming({
   );
 
   const retryLastGeneration = useCallback(() => {
-    if (!lastGenRequestRef.current || isGenerating) return;
+    if (!lastGenRequestRef.current || isGenerating
+      || lastGenRequestRef.current.cardId !== selectedCardId
+      || lastGenRequestRef.current.targetFile !== activeChatFile) return;
     startGenerationStream(lastGenRequestRef.current);
-  }, [isGenerating, startGenerationStream]);
+  }, [isGenerating, selectedCardId, activeChatFile, startGenerationStream]);
 
   return {
     imageReview,

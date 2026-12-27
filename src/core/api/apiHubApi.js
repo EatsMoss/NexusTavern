@@ -156,7 +156,8 @@ export async function streamApiHubGeneration(payload = {}, { signal, onEvent } =
         onEvent: handleEvent,
       });
 
-      if (reachedTerminal || signal?.aborted) {
+      if (signal?.aborted) throw signal.reason;
+      if (reachedTerminal) {
         return;
       }
 
@@ -175,7 +176,6 @@ export async function streamApiHubGeneration(payload = {}, { signal, onEvent } =
         throw err;
       }
       if (!isInitial && err?.status === 404) {
-        if (lastSeq > 0) return;
         throw err;
       }
 
@@ -183,9 +183,16 @@ export async function streamApiHubGeneration(payload = {}, { signal, onEvent } =
       if (stalledErrors > 4) {
         throw err;
       }
-      await new Promise((resolve) => setTimeout(resolve, 250 * stalledErrors));
+      await new Promise((resolve, reject) => {
+        const onAbort = () => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); reject(signal.reason); };
+        const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, 250 * stalledErrors);
+        if (signal?.aborted) onAbort();
+        else signal?.addEventListener('abort', onAbort, { once: true });
+      });
     }
   }
+  if (signal?.aborted) throw signal.reason;
+  if (!reachedTerminal) throw new Error('Generation stream interrupted before completion');
 }
 
 export async function stopApiHubGeneration(requestId = '') {

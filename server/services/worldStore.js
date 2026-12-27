@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import { readStoredJson } from '../utils/storedJson.js';
+import { withFileMutation } from '../utils/fileMutation.js';
 import { WORLDS_DIR } from './worldBindingsStore.js';
 import { readUserSettings, listCharacterWorldRefsSync } from './cardStore.js';
 import {
@@ -96,21 +98,21 @@ export function listWorldsDetailed() {
   const out = [];
   for (const entry of files) {
     const fullPath = path.join(WORLDS_DIR, entry.name);
-    let entriesCount = 0;
+    let entriesCount;
     let activeCount = 0;
     let constantCount = 0;
     let totalTokens = 0;
-    let libraryFolder = '';
-    let libraryOrder = null;
-    let libraryFolderOrder = null;
-    let coverImage = '';
-    let sectionsCount = 0;
-    let foldersCount = 0;
-    let mtimeMs = 0;
-    try {
+    let libraryFolder;
+    let libraryOrder;
+    let libraryFolderOrder;
+    let coverImage;
+    let sectionsCount;
+    let foldersCount;
+    let mtimeMs;
+    {
       const stat = fs.statSync(fullPath);
       mtimeMs = stat.mtimeMs;
-      const raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      const raw = readStoredJson(fullPath);
       const parsed = parseWorldBookDocument(raw);
       entriesCount = parsed.entries.length;
       const org = extractWorldBookOrganization(
@@ -130,8 +132,6 @@ export function listWorldsDetailed() {
           totalTokens += estimateLoreTokens(it.content);
         }
       }
-    } catch {
-      // keep zero counts for unreadable JSON
     }
     const name = entry.name.replace(/\.json$/i, '');
     const boundSet = boundAvatarsByWorldLower.get(name.toLowerCase());
@@ -166,7 +166,7 @@ export function getWorldBookByName(worldName) {
   if (!fs.existsSync(filePath)) {
     throw new Error(`Lorebook not found: ${name}`);
   }
-  const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  const raw = readStoredJson(filePath);
   const parsed = parseWorldBookDocument(raw);
   const organization = extractWorldBookOrganization(
     parsed.rawBookExtra,
@@ -190,6 +190,7 @@ export async function createWorldBookFile({
   libraryFolderOrder = null,
   coverImage = '',
 } = {}) {
+  return withFileMutation(WORLDS_DIR, async () => {
   fs.mkdirSync(WORLDS_DIR, { recursive: true });
   const baseName = sanitizeWorldName(name) || 'New Lorebook';
   let finalName = baseName;
@@ -218,44 +219,45 @@ export async function createWorldBookFile({
   const fullPath = path.join(WORLDS_DIR, `${finalName}.json`);
   await writeFileAtomic(fullPath, JSON.stringify(serialized, null, 2), 'utf8');
   return getWorldBookByName(finalName);
+  });
 }
 
 export async function saveWorldBookFile(worldName, { entries = [], rawBookExtra } = {}) {
-  fs.mkdirSync(WORLDS_DIR, { recursive: true });
-  const { name, filePath } = resolveWorldFilePath(worldName);
+  return withFileMutation(resolveWorldFilePath(worldName).filePath, async () => {
+    fs.mkdirSync(WORLDS_DIR, { recursive: true });
+    const { name, filePath } = resolveWorldFilePath(worldName);
 
-  let preservedExtra = rawBookExtra;
-  if (preservedExtra === undefined && fs.existsSync(filePath)) {
-    try {
-      const existing = parseWorldBookDocument(JSON.parse(fs.readFileSync(filePath, 'utf8')));
+    let preservedExtra = rawBookExtra;
+    if (preservedExtra === undefined && fs.existsSync(filePath)) {
+      const existing = parseWorldBookDocument(readStoredJson(filePath));
       preservedExtra = existing.rawBookExtra;
-    } catch {
-      preservedExtra = {};
     }
-  }
 
-  const normalizedEntries = (Array.isArray(entries) ? entries : []).map((e, idx) =>
-    normalizeLoreEntry(e, idx),
-  );
-  const cleanedExtra = mergeWorldBookOrganizationIntoExtra(
-    preservedExtra || {},
-    {},
-    normalizedEntries.map((e) => e.uid),
-  );
-  const serialized = serializeWorldBookDocument(normalizedEntries, cleanedExtra);
-  await writeFileAtomic(filePath, JSON.stringify(serialized, null, 2), 'utf8');
-  return getWorldBookByName(name);
+    const normalizedEntries = (Array.isArray(entries) ? entries : []).map((e, idx) =>
+      normalizeLoreEntry(e, idx),
+    );
+    const cleanedExtra = mergeWorldBookOrganizationIntoExtra(
+      preservedExtra || {},
+      {},
+      normalizedEntries.map((e) => e.uid),
+    );
+    const serialized = serializeWorldBookDocument(normalizedEntries, cleanedExtra);
+    await writeFileAtomic(filePath, JSON.stringify(serialized, null, 2), 'utf8');
+    return getWorldBookByName(name);
+  });
 }
 
 export async function patchWorldBookOrganizationFile(worldName, orgPatch = {}) {
-  const existing = getWorldBookByName(worldName);
-  const nextExtra = mergeWorldBookOrganizationIntoExtra(
-    existing.rawBookExtra,
-    orgPatch,
-    existing.entries.map((e) => e.uid),
-  );
-  return saveWorldBookFile(existing.name, {
-    entries: existing.entries,
-    rawBookExtra: nextExtra,
+  return withFileMutation(resolveWorldFilePath(worldName).filePath, async () => {
+    const existing = getWorldBookByName(worldName);
+    const nextExtra = mergeWorldBookOrganizationIntoExtra(
+      existing.rawBookExtra,
+      orgPatch,
+      existing.entries.map((e) => e.uid),
+    );
+    return saveWorldBookFile(existing.name, {
+      entries: existing.entries,
+      rawBookExtra: nextExtra,
+    });
   });
 }

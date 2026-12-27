@@ -23,6 +23,17 @@
   font-style: normal;
 }
 
+.bb-decorator-server-status {
+  display: flex;
+  align-items: center;
+  gap: var(--bb-space-2);
+  padding: var(--bb-space-2) 0;
+  min-width: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--bb-label-size, 12px);
+  overflow-wrap: anywhere;
+}
+
 /* --- Rich narrative follows the reading rhythm supplied by the message feed. --- */
 .bb-decorator-body {
   display: flex;

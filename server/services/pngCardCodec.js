@@ -1,15 +1,25 @@
 import { extractPngChunks, encodePngChunks, decodeTextChunk, createTextChunk } from './pngCodec.js';
+import { StoredDataError } from '../utils/storedJson.js';
 export { crc32, isPngBuffer, extractPngChunks, encodePngChunks, decodeTextChunk, createTextChunk } from './pngCodec.js';
 
 function decodeBase64Json(base64Str) {
   try {
     const clean = String(base64Str || '').trim();
     const jsonText = Buffer.from(clean, 'base64').toString('utf8');
-    return JSON.parse(jsonText);
+    const value = JSON.parse(jsonText);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
+    return value;
   } catch {
-    return null;
+    throw new StoredDataError('PNG character metadata');
   }
 }
+
+const CARD_FIELDS = new Set(['name', 'description', 'personality', 'scenario', 'first_mes', 'mes_example',
+  'creator_notes', 'creatorcomment', 'system_prompt', 'post_history_instructions', 'alternate_greetings',
+  'character_book', 'tags', 'creator', 'character_version', 'extensions', 'fav', 'talkativeness', 'chat',
+  'create_date', 'spec', 'spec_version', 'group_only_greetings', 'nickname', 'data', 'avatar', 'rawCardExtra',
+  'fileSize', 'lastModified', 'hasCharaChunk', 'hasCcv3Chunk', 'characterMeta', 'chatStats', 'worldInfo', 'embeddedTags']);
+const extraCardFields = (value) => Object.fromEntries(Object.entries(value).filter(([key]) => !CARD_FIELDS.has(key)));
 
 /**
  * Normalizes a V1 / V2 / V3 raw character object into a unified structure
@@ -95,6 +105,7 @@ export function normalizeCardData(rawCard, filename = '') {
   );
 
   return {
+    rawCardExtra: root.rawCardExtra || { root: extraCardFields(root), data: extraCardFields(data) },
     avatar: filename,
     name,
     description,
@@ -135,6 +146,7 @@ export function serializeCardPayload(card, targetSpec = 'v2') {
   const isV3 = targetSpec === 'v3';
 
   const dataBlock = {
+    ...normalized.rawCardExtra.data,
     name: normalized.name,
     description: normalized.description,
     personality: normalized.personality,
@@ -164,6 +176,7 @@ export function serializeCardPayload(card, targetSpec = 'v2') {
   }
 
   return {
+    ...normalized.rawCardExtra.root,
     name: normalized.name,
     description: normalized.description,
     personality: normalized.personality,

@@ -7,7 +7,7 @@ import {
   writeUserMessageTemplate,
   wrapUserMessage,
 } from '../src/core/presets/userMessageTemplate.js';
-import { resolvePromptEditorTarget } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+import { resolvePromptEditorTarget } from '../src/core/presets/promptGroupsModel.js';
 import { compileChatPrompt } from '../server/services/promptCompiler.js';
 
 test('user message template preserves unrelated preset extensions and whitespace', () => {

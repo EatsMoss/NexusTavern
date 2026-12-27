@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { NEXUSTAVERN_DIR } from '../utils/paths.js';
-import { safeWriteFileAtomic } from '../utils/safeWriteFile.js';
+import { safeWriteFileAtomic, restoreStoredFileAtomic } from '../utils/safeWriteFile.js';
 
 const REFERENCE_PATTERN = /^[a-f0-9]{64}$/;
 export const MAX_CONTINUATION_CACHE_ENTRIES = 24;
@@ -83,7 +83,9 @@ export function createChatSwipeContinuationStore({
           saveStats.reused += 1;
         } else {
           await fs.mkdir(directory, { recursive: true });
-          await writeFile(filePath, serialized, 'utf8');
+          // Content-addressed snapshots can be rebuilt exactly; preserve damaged bytes first.
+          if (existing !== undefined && writeFile === safeWriteFileAtomic) await restoreStoredFileAtomic(filePath, serialized);
+          else await writeFile(filePath, serialized, 'utf8');
           saveStats.writes += 1;
         }
         remember(reference, serialized);

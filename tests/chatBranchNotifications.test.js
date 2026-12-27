@@ -12,7 +12,7 @@ test('chat entry retains portrait transitions without branch notifications', () 
 });
 
 test('branch creation retains the operation and error notification without success banners', () => {
-  const workspace = readSource('../src/features/chat/useChatWorkspace.js');
+  const workspace = readSource('../src/features/chat/useChatLibraryActions.js');
   assert.match(workspace, /await branchCharacterChat\(selectedCardId, fileName\)/);
   assert.match(workspace, /setActiveChatFile\(branched\.fileName\)/);
   assert.match(workspace, /Failed to create chat branch/);

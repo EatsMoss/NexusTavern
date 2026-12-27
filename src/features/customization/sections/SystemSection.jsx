@@ -37,7 +37,7 @@ function resolvePreferredLanUrls(lanItem, serverStatus) {
   if (!lanItem) return { displayUrl: '', copyUrl: '' };
   const currentPort = typeof window !== 'undefined' ? String(window.location.port || '') : '';
   const isDev = currentPort && Number(currentPort) === Number(serverStatus?.clientPort);
-  if (isDev && lanItem.devUrl) {
+  if (isDev && serverStatus?.devLanEnabled && lanItem.devUrl) {
     return {
       displayUrl: lanItem.devUrl,
       copyUrl: lanItem.authorizedDevUrl || lanItem.devUrl,
@@ -141,7 +141,7 @@ export function SystemSection({
               {onOpenQrModal && (
                 <SettingsCard
                   title="QR Pairing & Remote Access Hub"
-                  description="Scan a QR code to pair smartphones over local Wi-Fi or encrypted SSH tunnel"
+                  description="Pair smartphones over local Wi-Fi or an internet tunnel"
                   control={
                     <Button
                       variant="b1"
@@ -157,8 +157,8 @@ export function SystemSection({
               )}
 
               <SettingsExpander
-                title="Mobile E2EE Internet Tunnel"
-            description="AES-256-GCM zero-trust remote access via Cloudflare HTTP/2 or SSH fallback"
+                title="Mobile Internet Tunnel"
+            description="Remote access via Cloudflare, Serveo or localhost.run"
             defaultOpen={tunnelActive}
             forceOpen={forceOpen}
             paddedContent
@@ -166,7 +166,7 @@ export function SystemSection({
               <Badge
                 variant={tunnelActive ? 'tonal' : 'neutral'}
                 size="sm"
-                icon={tunnelActive ? 'chatLock' : 'globe'}
+                icon="globe"
               >
                 {tunnelActive
                   ? `Active · ${
@@ -184,7 +184,7 @@ export function SystemSection({
                 <ProgressIndicator
                   variant="linear"
                   size="sm"
-                  ariaLabel="Updating encrypted mobile tunnel"
+                  ariaLabel="Updating mobile internet tunnel"
                 />
               )}
 

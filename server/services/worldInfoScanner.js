@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { readStoredJson } from '../utils/storedJson.js';
 import { WORLDS_DIR, resolveCharacterAuxWorlds } from './worldBindingsStore.js';
 import { resolveMacros, estimateTokens } from './macroResolver.js';
 import {
@@ -17,13 +18,9 @@ function loadParsedWorldBook(worldName, sourceTag = 'world') {
   if (!clean) return null;
   const filePath = path.join(WORLDS_DIR, `${path.basename(clean)}.json`);
   if (!fs.existsSync(filePath)) return null;
-  try {
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    const parsed = parseWorldBookDocument(raw);
-    return { name: clean, source: sourceTag, entries: parsed.entries };
-  } catch {
-    return null;
-  }
+  const raw = readStoredJson(filePath);
+  const parsed = parseWorldBookDocument(raw);
+  return { name: clean, source: sourceTag, entries: parsed.entries };
 }
 
 export function collectActiveWorldBooksForContext({

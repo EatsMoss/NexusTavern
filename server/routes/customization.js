@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   readCustomizationConfig,
@@ -34,7 +36,8 @@ customizationRouter.get('/', (_req, res) => {
       backgrounds,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -44,7 +47,8 @@ customizationRouter.put('/', async (req, res) => {
     const config = await writeCustomizationConfig(incoming || {});
     res.json({ ok: true, config });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -55,7 +59,8 @@ customizationRouter.post('/presets', async (req, res) => {
     const customPresets = listCustomThemePresets();
     res.json({ ok: true, preset: saved, customPresets });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -65,7 +70,8 @@ customizationRouter.delete('/presets/:id', async (req, res) => {
     const customPresets = listCustomThemePresets();
     res.json({ ok: true, removed, customPresets });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -75,7 +81,8 @@ customizationRouter.post('/fonts', async (req, res) => {
     const fontEntry = await saveUploadedFont({ fileName, dataUrl, family });
     res.json({ ok: true, font: fontEntry });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -84,7 +91,8 @@ customizationRouter.delete('/fonts/:id', async (req, res) => {
     const removed = await removeUploadedFont(req.params.id);
     res.json({ ok: true, removed });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -100,7 +108,8 @@ customizationRouter.post('/backup/import', async (req, res) => {
     });
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -109,7 +118,8 @@ customizationRouter.get('/backgrounds', (_req, res) => {
     const backgrounds = listBackgroundFiles();
     res.json({ ok: true, backgrounds });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -123,7 +133,8 @@ customizationRouter.post('/backgrounds', async (req, res) => {
     const result = await saveUploadedBackgrounds(rawItems);
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -143,7 +154,8 @@ customizationRouter.patch('/backgrounds/:fileName', async (req, res) => {
       backgrounds,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -154,6 +166,7 @@ customizationRouter.delete('/backgrounds/:fileName', async (req, res) => {
     const backgrounds = listBackgroundFiles();
     res.json({ ok: true, removed, config, backgrounds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

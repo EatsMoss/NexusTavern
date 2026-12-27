@@ -1,6 +1,6 @@
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
 import { USER_MESSAGE_PROMPT_ID, buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
-import { formatCompactTokens } from '../../molecules/TokenCountChip/tokenCountMath.js';
+import { formatCompactTokens } from '@core/utils/tokenFormat.js';
 import {
   normalizeRecapConfig,
   DEFAULT_OPENING_PROMPT,

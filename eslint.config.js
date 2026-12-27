@@ -91,6 +91,8 @@ export default [
       'dist/**',
       'build/**',
       'release/**',
+      'test-results/**',
+      'playwright-report/**',
       'data/**',
     ],
   },
@@ -217,6 +219,10 @@ export default [
               group: ['@app/*', '@features/*', '@ui/*', '**/src/app/**', '**/src/features/**', '**/src/ui/**'],
               message: 'Server modules cannot import client UI, feature, or app layers.',
             },
+            {
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**', '**/src/core/api/**', '!**/src/core/api/apiErrors.js'],
+              message: 'Server modules may use pure API error contracts, not browser HTTP adapters or React.',
+            },
           ],
         },
       ],
@@ -224,6 +230,12 @@ export default [
   },
 
   // Tests & Root Tooling (Node.js ESM)
+  {
+    files: ['tests/browser/**/*.jsx'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } }, globals: { ...globals.browser } },
+    plugins: { 'local-jsx': jsxUsesVarsPlugin },
+    rules: { 'local-jsx/jsx-uses-vars': 'error' },
+  },
   {
     files: ['tests/**/*.js', '*.config.js'],
     languageOptions: {

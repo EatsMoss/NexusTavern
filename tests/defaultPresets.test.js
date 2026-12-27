@@ -11,7 +11,7 @@ import { ST_DEFAULT_SYSTEM_PROMPTS } from '../server/services/presetStore.js';
 import {
   UNDELETABLE_SYSTEM_PROMPT_IDS,
   buildPromptTree,
-} from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+} from '../src/core/presets/promptGroupsModel.js';
 import { resolveEffectiveOrderedPrompts } from '../src/core/presets/promptCompilationRules.js';
 
 function simulateNormalizedOrderedPrompts(presetData) {

@@ -5,7 +5,9 @@ import { fetchConnectionModelsLive } from '../src/core/api/apiHubApi.js';
 import { refreshDeadConnectionKeys, getOrderedCandidateKeys } from '../server/services/apiHubStore.js';
 
 const readSource = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const picker = readSource('../src/ui/molecules/ConnectionModelPicker/ConnectionModelPicker.jsx');
+const pickerUi = readSource('../src/ui/molecules/ConnectionModelPicker/ConnectionModelPicker.jsx');
+// Preserve source invariants at their new owner; behavioral model tests cover the results.
+const picker = `${pickerUi}\n${readSource('../src/core/api-hub/connectionPickerModel.js')}`;
 
 describe('connection model picker', () => {
   it('positions both desktop panes before paint without waiting for passive effects', () => {

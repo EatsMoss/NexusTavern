@@ -107,6 +107,8 @@ export async function finalizeAndPersistStreamResponse({
 }) {
   const {
     stoppedByUser,
+    streamingTimeout = null,
+    timeoutMessage = '',
     generatedText,
     generatedReasoning,
     genStartedIso,
@@ -139,7 +141,7 @@ export async function finalizeAndPersistStreamResponse({
   let finalCleanReasoning = rawCleanReasoning;
 
   const aiCfg = readCustomizationConfig().chatAndAi;
-  if (finalCleanText && normalizedMode !== 'continue' && !stoppedByUser) {
+  if (finalCleanText && normalizedMode !== 'continue' && !stoppedByUser && !streamingTimeout) {
     finalCleanText = applyTextFormattingRules(finalCleanText, {
       trimSpaces: aiCfg.trimSpaces,
       collapseNewlines: aiCfg.collapseNewlines,
@@ -173,7 +175,7 @@ export async function finalizeAndPersistStreamResponse({
   const { imageOnly } = imageOutcome;
   finalCleanText = imageOutcome.text;
   finalCleanReasoning = imageOutcome.reasoning;
-  if (!stoppedByUser && !finalCleanText.trim() && !imageOnly) {
+  if (!stoppedByUser && !streamingTimeout && !finalCleanText.trim() && !imageOnly) {
     const emptyErr = new Error(formatEmptyResponseErrorMessage());
     emptyErr.emptyResponse = true;
     recordConsoleLog({
@@ -261,9 +263,9 @@ export async function finalizeAndPersistStreamResponse({
 
   recordConsoleLog({
     category: 'output',
-    level: stoppedByUser ? 'warn' : 'success',
+    level: streamingTimeout || stoppedByUser ? 'warn' : 'success',
     scope: 'LLM Output',
-    title: `${stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
+    title: `${streamingTimeout ? 'Timed out' : stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
     summary: `~${outputTokens} tok in ${(durationMs / 1000).toFixed(2)}s${
       tokensPerSec ? ` (${tokensPerSec} tok/s)` : ''
     }${
@@ -278,7 +280,7 @@ export async function finalizeAndPersistStreamResponse({
           : ''
     }${chatFileName ? ` • Saved to "${chatFileName}"` : ''}`,
     badges: [
-      { label: stoppedByUser ? 'STOPPED' : 'OK', tone: stoppedByUser ? 'warn' : 'ok' },
+      { label: streamingTimeout ? 'TIMEOUT' : stoppedByUser ? 'STOPPED' : 'OK', tone: streamingTimeout || stoppedByUser ? 'warn' : 'ok' },
       { label: resolvedStreamBadgeLabel, tone: resolvedStreaming.modeKey === 'on' ? 'ok' : 'warn' },
       ...(resolvedRespondedModel && resolvedRespondedModel !== resolvedRequestedModel
         ? [{ label: `ACTUAL: ${resolvedRespondedModel}`, tone: 'accent' }]
@@ -293,7 +295,8 @@ export async function finalizeAndPersistStreamResponse({
           : []),
     ],
     details: {
-      status: stoppedByUser ? 'stopped' : 'completed',
+      status: streamingTimeout ? 'timed_out' : stoppedByUser ? 'stopped' : 'completed',
+      streamingTimeout,
       connectionName: activeTarget.connectionName,
       modelName: activeTarget.modelName,
       modelId: activeTarget.upstreamModelId,
@@ -323,6 +326,7 @@ export async function finalizeAndPersistStreamResponse({
     ...savedMacroState,
     mode: normalizedMode,
     stopped: stoppedByUser,
+    ...(streamingTimeout ? { streamingTimeout, error: timeoutMessage } : {}),
     text: normalizedMode === 'continue' && !imageMessages.length ? `${baseContinueText}${finalCleanText}` : finalCleanText,
     appendedText: finalCleanText,
     reasoning: finalCleanReasoning,

@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import { isLocalHostRequest } from '../utils/auth.js';
 import {
@@ -58,7 +60,8 @@ stImportRouter.post('/directories', ensureHostOnly, async (req, res) => {
     const directory = await listLocalDirectories(req.body?.path ?? '');
     res.json({ ok: true, directory });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -71,7 +74,8 @@ stImportRouter.delete('/state', ensureHostOnly, async (_req, res) => {
     const persisted = await clearImporterPersistedState();
     res.json({ ok: true, persisted });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -90,7 +94,7 @@ stImportRouter.post('/browse', ensureHostOnly, async (req, res) => {
   try {
     const initialPath = String(req.body?.initialPath || '');
     const result = await browseStDirectoryDialog(initialPath, {
-      signal: abortController.signal,
+      signal: AbortSignal.any([abortController.signal, ...(req.shutdownSignal ? [req.shutdownSignal] : []), ...(req.operationSignal ? [req.operationSignal] : [])]),
     });
     if (!res.writableEnded) {
       res.json({
@@ -99,8 +103,9 @@ stImportRouter.post('/browse', ensureHostOnly, async (req, res) => {
       });
     }
   } catch (err) {
+    if (respondStoredDataError(err, res)) return;
     if (!res.writableEnded) {
-      res.status(500).json({ ok: false, error: err.message });
+      respondHttpError(err, res, { fallbackStatus: 500 });
     }
   }
 });
@@ -119,7 +124,8 @@ stImportRouter.post('/scan', ensureHostOnly, async (req, res) => {
       scan,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -148,7 +154,8 @@ stImportRouter.post('/start', ensureHostOnly, (req, res) => {
       job,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 

@@ -22,7 +22,7 @@ export const SETTINGS_SCREEN_META = {
   'chat-experience': {
     id: 'chat-experience',
     title: 'Chat Experience',
-    subtitle: 'Input shortcuts, live streaming, chime, message badges & text hygiene',
+    subtitle: 'Input shortcuts, streaming timeouts & retries, chime, badges & text hygiene',
     icon: 'comments',
   },
   'ai-context-reasoning': {
@@ -226,6 +226,26 @@ export const SETTINGS_SEARCH_INDEX = [
     key: 'chat-error-chime',
     screenId: 'chat-experience',
     keywords: 'error chime sound audio generation failure notification preview',
+  },
+  {
+    key: 'chat-stream-initial-wait',
+    screenId: 'chat-experience',
+    keywords: 'streaming timeouts & retries timeout settings initial wait first token text reasoning response delay seconds',
+  },
+  {
+    key: 'chat-stream-retry-countdown',
+    screenId: 'chat-experience',
+    keywords: 'streaming timeouts & retries timeout settings retry countdown delay seconds cancel progress',
+  },
+  {
+    key: 'chat-stream-max-retries',
+    screenId: 'chat-experience',
+    keywords: 'streaming timeouts & retries timeout settings maximum max retries retry attempts limit zero disable automatic requests',
+  },
+  {
+    key: 'chat-stream-inactivity-timeout',
+    screenId: 'chat-experience',
+    keywords: 'streaming timeouts & retries timeout settings stream inactivity idle stalled pause partial output preserve seconds',
   },
   {
     key: 'chat-badges',

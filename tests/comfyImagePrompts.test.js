@@ -129,12 +129,12 @@ test('image prompt API forwards only explicit edit fields and returns save failu
 test('image prompt editing is wired separately from text editing and uses stable message and variant identifiers', async () => {
   const read = (file) => fs.readFile(new URL(`../${file}`, import.meta.url), 'utf8');
   const [workspace, center, viewport, card] = await Promise.all([
-    read('src/features/chat/useChatWorkspace.js'), read('src/app/AppShell/CenterWorkspaceSheets.jsx'),
+    read('src/features/chat/useChatAttachments.js'), read('src/app/AppShell/CenterWorkspaceSheets.jsx'),
     read('src/features/chat/ChatViewport.jsx'), read('src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx'),
   ]);
   assert.match(workspace, /messageId: image.messageId, variantId: image.variantId, positivePrompt/);
   assert.match(workspace, /selectedCardIdRef.current === selectedCardId && chatWindowSeqRef.current === reqSeq/);
-  assert.match(workspace, /stableHandleSaveImagePrompt/);
+  assert.match(await read('src/features/chat/useChatStableCommands.js'), /stableHandleSaveImagePrompt/);
   assert.match(center, /onSaveImagePrompt=\{chat.stableHandleSaveImagePrompt\}/);
   assert.match(viewport, /onSaveImagePrompt=\{hasActions \? onSaveImagePrompt : undefined\}/);
   assert.match(card, /onSavePrompt=\{onSaveImagePrompt \? \(prompt\) => onSaveImagePrompt\(message, prompt\) : undefined\}/);

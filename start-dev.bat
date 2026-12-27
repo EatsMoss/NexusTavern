@@ -1,7 +1,15 @@
 @echo off
 setlocal EnableExtensions
-title NexusTavern (Dev Server + LAN Mode)
+title NexusTavern (Local Development)
 cd /d "%~dp0"
+
+where node >nul 2>&1
+if errorlevel 1 (
+  echo [ERROR] Install Node.js 24 LTS ^(v24.24.0 or newer in the 24.x line^) from https://nodejs.org/
+  pause
+  exit /b 1
+)
+node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major !== 24 || minor < 24) console.warn('[WARNING] Supported runtime: Node.js 24 LTS, v24.24.0 or newer. Other versions are not validated.')"
 
 set "SERVER_PORT=%NEXUSTAVERN_SERVER_PORT%"
 if not defined SERVER_PORT set "SERVER_PORT=8088"
@@ -21,7 +29,10 @@ if errorlevel 1 (
   exit /b 1
 )
 
-call npm.cmd run dev
+:: LAN development is opt-in: start-dev.bat --lan
+set "DEV_SCRIPT=dev"
+if /I "%~1"=="--lan" set "DEV_SCRIPT=dev:lan"
+call npm.cmd run %DEV_SCRIPT%
 if errorlevel 1 (
   echo.
   echo [ERROR] NexusTavern dev environment exited with an error. See details above.

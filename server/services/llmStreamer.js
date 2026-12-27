@@ -49,10 +49,43 @@ import { createToolCallCollector } from '../../src/core/tools/stream.js';
 import { createToolTurnTransport } from './toolTurnTransport.js';
 import { streamComfyImageSwipe } from './comfySwipeGeneration.js';
 import { resolveComfyTextSwipeImages, applyComfyTextSwipeResults } from '../../src/core/comfyui/textSwipes.js';
+import { readCustomizationConfig } from './customizationStore.js';
+import { runWithStreamingRetries } from './streamingWaitController.js';
 
 export { createInlineThinkSplitter };
 
-async function executeSingleTargetAttempt({
+function stoppedBeforeStartResult({ target, normalizedMode, baseContinueText }, {
+  requestedModel = target.upstreamModelId || target.modelId,
+  respondedModel = null,
+  durationMs = 1,
+} = {}) {
+  return {
+    abortedBeforeStart: true,
+    abortedPayload: {
+      type: 'done', mode: normalizedMode, stopped: true,
+      text: normalizedMode === 'continue' ? baseContinueText : '',
+      appendedText: '', reasoning: '', durationMs, reasoningDurationMs: null,
+      api: target.connectionName, model: target.modelName, requestedModel,
+      respondedModel, totalMessages: null, message: null, hub: getApiHubState(),
+    },
+  };
+}
+
+export async function executeSingleTargetAttempt(options) {
+  // A deliberately non-streaming provider request retains its existing long wait.
+  if (options.compiled.samplers.stream === false && options.compiled.samplers.upstream_non_streaming === true) {
+    return executeTargetStream(options);
+  }
+  const result = await runWithStreamingRetries({
+    settings: options.streamingSettings,
+    signal: options.signal,
+    onEvent: options.onEvent,
+    run: ({ signal, wait }) => executeTargetStream({ ...options, signal, wait }),
+  });
+  return result?.stoppedBeforeRetry ? stoppedBeforeStartResult(options) : result;
+}
+
+async function executeTargetStream({
   target,
   compiled,
   normalizedMode,
@@ -63,6 +96,7 @@ async function executeSingleTargetAttempt({
   signal,
   onEvent,
   toolRuntime,
+  wait = null,
 }) {
   const caps = resolveModelCapabilities({
     modelId: target.upstreamModelId,
@@ -304,6 +338,7 @@ async function executeSingleTargetAttempt({
       payload,
       streamAbortCtrl.signal,
       compiled.samplers.custom_include_headers,
+      { serverManagedTimeout: Boolean(wait) },
     );
     res = opened.res;
     onExternalAbort = opened.onExternalAbort;
@@ -329,6 +364,10 @@ async function executeSingleTargetAttempt({
     }
   } catch (err) {
     if (signal) signal.removeEventListener('abort', forwardExternalAbort);
+    if (wait?.error && !wait.stoppedByUser) {
+      finalizePromptStatus('error');
+      throw wait.error;
+    }
     if (err?.name === 'AbortError' || signal?.aborted) {
       const waitMs = Math.max(1, Math.round(performance.now() - connectStartMs));
       finalizePromptStatus('stopped');
@@ -363,26 +402,10 @@ async function executeSingleTargetAttempt({
           response: '',
         },
       });
-      return {
-        abortedBeforeStart: true,
-        abortedPayload: {
-          type: 'done',
-          mode: normalizedMode,
-          stopped: true,
-          text: normalizedMode === 'continue' ? baseContinueText : '',
-          appendedText: '',
-          reasoning: '',
-          durationMs: Math.max(1, Math.round(performance.now() - connectStartMs)),
-          reasoningDurationMs: null,
-          api: target.connectionName,
-          model: target.modelName,
-          requestedModel,
-          respondedModel: detectedRespondedModel || null,
-          totalMessages: null,
-          message: null,
-          hub: getApiHubState(),
-        },
-      };
+      return stoppedBeforeStartResult({ target, normalizedMode, baseContinueText }, {
+        requestedModel, respondedModel: detectedRespondedModel || null,
+        durationMs: Math.max(1, Math.round(performance.now() - connectStartMs)),
+      });
     }
     finalizePromptStatus('error');
     if (err?.filterBlock && refusalConfig.enabled) {
@@ -501,9 +524,7 @@ async function executeSingleTargetAttempt({
     notifyGeneratingPhaseOnce();
   }
 
-  if (prefillPrefix && clientStreamEnabled && gateReleased) {
-    onEvent({ type: 'delta', textDelta: prefillPrefix });
-  }
+  let prefillEmitted = false;
 
   const emitReasoning = (rDelta) => {
     if (!rDelta || caughtRefusal) return;
@@ -535,6 +556,10 @@ async function executeSingleTargetAttempt({
 
   const emitText = (tDelta) => {
     if (!tDelta || caughtRefusal) return;
+    if (!prefillEmitted && prefillPrefix && clientStreamEnabled && gateReleased) {
+      prefillEmitted = true;
+      onEvent({ type: 'delta', textDelta: prefillPrefix });
+    }
     if (firstChunkMs === null) {
       firstChunkMs = Math.max(1, Math.round(performance.now() - connectStartMs));
     }
@@ -608,6 +633,7 @@ async function executeSingleTargetAttempt({
       signal: streamAbortCtrl.signal,
       emitReasoning,
       inlineSplitter,
+      onProgress: (kind) => wait?.progress(kind),
       onPayload: collector ? (event) => collector.push(event) : undefined,
       breakpointsInjected: Number(payload?._cacheBreakpointsCount) || 0,
       onModelDetected: (modelStr) => {
@@ -623,8 +649,10 @@ async function executeSingleTargetAttempt({
     });
     if (collector && !streamAbortCtrl.signal.aborted) {
       const firstTurn = { ...collector.finish(), ...outcome };
+      if (firstTurn.calls.length) wait?.pause();
       const transport = createToolTurnTransport({ target, customHeaders: compiled.samplers.custom_include_headers,
         emitReasoning, pushText: (text) => inlineSplitter.push(text),
+        wait,
         onModelDetected: (model) => { detectedRespondedModel = model || detectedRespondedModel; } });
       let first = true;
       const execution = createToolExecution({ registry: toolRuntime.registry, handlers: toolRuntime.handlers, timeoutMs: 900000 });
@@ -657,8 +685,14 @@ async function executeSingleTargetAttempt({
         matchedFilter: streamErr.filterBlock,
         rawError: streamErr.message || '',
       };
+    } else if (wait?.error) {
+      // The retry controller distinguishes a timeout from Stop and keeps partial output.
+      stoppedByUser = true;
     } else if (streamErr.name === 'AbortError' || signal?.aborted) {
       stoppedByUser = true;
+    } else if (streamErr?.upstreamRequestBusy && !modelGeneratedText && !generatedReasoning) {
+      finalizePromptStatus('error');
+      throw streamErr;
     } else if (toolDefinitions.length || !generatedText.trim()) {
       finalizePromptStatus('error');
       const check = await verifyConnectionOnlineStatus(target.connectionId).catch(() => null);
@@ -723,11 +757,11 @@ async function executeSingleTargetAttempt({
     throw refusalErr;
   }
 
-  if (clientStreamEnabled && !gateReleased && bufferedStreamDelta) {
+  if (clientStreamEnabled && !gateReleased && bufferedStreamDelta && (!wait?.error || modelGeneratedText)) {
     flushGateBufferNow();
   }
 
-  const finalStatusKey = stoppedByUser ? 'stopped' : 'finished';
+  const finalStatusKey = wait?.error && !wait.stoppedByUser ? 'error' : stoppedByUser ? 'stopped' : 'finished';
   finalizePromptStatus(finalStatusKey);
 
   const genFinishedIso = new Date().toISOString();
@@ -830,6 +864,7 @@ export async function streamChatGeneration({
   });
 
   const refusalConfig = readRefusalCatcherConfig();
+  const streamingSettings = readCustomizationConfig().chatAndAi;
   const refusalRegexScripts = refusalConfig.enabled
     ? resolveActiveRegexScriptsServer({
         cardAvatar: characterAvatar,
@@ -853,6 +888,7 @@ export async function streamChatGeneration({
       signal,
       onEvent,
       toolRuntime,
+      streamingSettings,
     });
   } catch (primaryErr) {
     const canFallback =
@@ -948,6 +984,7 @@ export async function streamChatGeneration({
       attemptResult = await executeSingleTargetAttempt({
         target: fallbackTarget,
         toolRuntime,
+        streamingSettings,
         compiled: fallbackCompiled,
         normalizedMode,
         resolvedIdx,

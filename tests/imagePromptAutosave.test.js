@@ -111,12 +111,12 @@ test('image prompt editing remains enabled during generation without overwriting
   const [viewport, card, workspace] = await Promise.all([
     read('src/features/chat/ChatViewport.jsx'),
     read('src/ui/organisms/ChatMessageCard/ChatMessageCard.jsx'),
-    read('src/features/chat/useChatWorkspace.js'),
+    read('src/features/chat/useChatAttachments.js'),
   ]);
   assert.match(viewport, /imagePromptDisabled=\{loadingChat\}/);
   assert.equal((card.match(/disabled=\{imagePromptDisabled\}/g) || []).length, 2);
   assert.match(card, /prev.imagePromptDisabled === next.imagePromptDisabled/);
-  const save = workspace.slice(workspace.indexOf('const handleSaveImagePrompt'), workspace.indexOf('const handleSwipeMessage'));
+  const save = workspace.slice(workspace.indexOf('const handleSaveImagePrompt'), workspace.indexOf('const handleRemoveMessageAttachment'));
   assert.doesNotMatch(save, /current.isStreaming|current.imageGenerating|\.\.\.mapServerMsgToUi\(res.message\)/);
   assert.match(save, /\{ \.\.\.item,/);
 });

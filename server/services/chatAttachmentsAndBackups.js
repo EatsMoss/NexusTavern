@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { validateJsonlText } from '../utils/storedJson.js';
+import { withFileMutation, withFileMutations } from '../utils/fileMutation.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
@@ -84,6 +86,7 @@ export async function saveChatAttachments(avatarOrFolder, rawAttachments = [], {
   const cleanFolder =
     String(chatFolder || 'default').replace(/[<>:"/\\|?*]/g, '_').trim() || 'default';
   const charImgDir = path.join(USER_IMAGES_DIR, cleanFolder);
+  return withFileMutations([charImgDir, USER_FILES_DIR], async () => {
   if (!fs.existsSync(charImgDir)) {
     fs.mkdirSync(charImgDir, { recursive: true });
   }
@@ -137,6 +140,7 @@ export async function saveChatAttachments(avatarOrFolder, rawAttachments = [], {
   }
 
   return saved;
+  });
 }
 
 export function buildSillyTavernAttachmentExtra(attachments = []) {
@@ -284,6 +288,7 @@ export function normalizeImportedChatPayload(
     }
   }
 
+  validateJsonlText(text);
   const parsedLines = [];
   for (const line of text.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -345,6 +350,7 @@ function buildSafeUniqueChatFileName(dirPath, rawFileName, fallbackPrefix = 'Cha
  * into a character's chat folder (`data/default-user/chats/<chatFolder>/`).
  */
 export async function importCharacterChats(avatarOrFolder, rawItems = []) {
+  return withFileMutation(resolveCharacterChatDir(avatarOrFolder).dirPath, async () => {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw new Error('No chat files provided for import');
   }
@@ -444,6 +450,7 @@ export async function importCharacterChats(avatarOrFolder, rawItems = []) {
     skippedCount: errors.length,
     errors,
   };
+  });
 }
 
 

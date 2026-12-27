@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { withFileMutation } from '../utils/fileMutation.js';
+import { readStoredJson } from '../utils/storedJson.js';
 import { findCharacterLoreBinding, matchesCharacterStorageName } from './characterIdentity.js';
 import {
   loadCharacterCardByFilename,
@@ -24,14 +26,14 @@ export function listAvailableWorlds() {
     const fullPath = path.join(WORLDS_DIR, entry.name);
     let entriesCount = 0;
     try {
-      const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      const parsed = readStoredJson(fullPath);
       if (parsed?.entries && typeof parsed.entries === 'object') {
         entriesCount = Array.isArray(parsed.entries)
           ? parsed.entries.length
           : Object.keys(parsed.entries).length;
       }
-    } catch {
-      // ignore unreadable world file
+    } catch (error) {
+      if (error.code === 'STORED_DATA_INVALID') throw error;
     }
     const name = entry.name.replace(/\.json$/i, '');
     worlds.push({ name, fileName: entry.name, entriesCount });
@@ -90,6 +92,7 @@ export async function updateCharacterAuxWorlds(avatarFilename, extraBooks = []) 
 }
 
 export async function extractEmbeddedLorebookToWorld(avatarFilename) {
+  return withFileMutation(WORLDS_DIR, () => withFileMutation(path.join(DEFAULT_USER_DIR, 'characters', path.basename(avatarFilename)), async () => {
   const safeAvatar = path.basename(String(avatarFilename || ''));
   const card = loadCharacterCardByFilename(safeAvatar);
   if (!card) throw new Error(`Character card not found: ${safeAvatar}`);
@@ -157,4 +160,5 @@ export async function extractEmbeddedLorebookToWorld(avatarFilename) {
     card: updatedCard,
     worlds: listAvailableWorlds(),
   };
+  }));
 }

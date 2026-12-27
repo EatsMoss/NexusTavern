@@ -1,3 +1,6 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { invalidRequest } from '../utils/httpErrors.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import { createComfyStore } from '../services/comfyStore.js';
 import { importComfyPng } from '../services/comfyPngImport.js';
@@ -17,17 +20,20 @@ export function createComfyRouter({ store = createComfyStore(), connect = connec
     try {
       const { characterAvatar, chatFileName, messageId, variantId, positivePrompt } = req.body || {};
       res.json({ ok: true, ...await saveImagePrompt({ characterAvatar, chatFileName, messageId, variantId, positivePrompt }) });
-    } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+    } catch (error) {
+    if (respondStoredDataError(error, res)) return; respondHttpError(error, res, { fallbackStatus: 400 }); }
   });
   router.post('/image-variant', async (req, res) => {
     try {
       const { characterAvatar, chatFileName, messageId, variantIndex } = req.body || {};
       res.json({ ok: true, ...await selectComfyImageVariant(characterAvatar, chatFileName, messageId, variantIndex) });
-    } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+    } catch (error) {
+    if (respondStoredDataError(error, res)) return; respondHttpError(error, res, { fallbackStatus: 400 }); }
   });
   router.get('/', async (_req, res) => {
     try { res.json({ ok: true, config: await store.read() }); }
-    catch (error) { res.status(500).json({ ok: false, error: error.message }); }
+    catch (error) {
+    if (respondStoredDataError(error, res)) return; respondHttpError(error, res, { fallbackStatus: 500 }); }
   });
   router.put('/', async (req, res) => {
     try {
@@ -60,7 +66,8 @@ export function createComfyRouter({ store = createComfyStore(), connect = connec
         patch.reviewPromptBeforeGeneration = req.body.reviewPromptBeforeGeneration;
       }
       res.json({ ok: true, config: await store.update(patch) });
-    } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+    } catch (error) {
+    if (respondStoredDataError(error, res)) return; respondHttpError(error, res, { fallbackStatus: 400 }); }
   });
   router.post('/connect', async (req, res) => {
     try {
@@ -69,14 +76,18 @@ export function createComfyRouter({ store = createComfyStore(), connect = connec
       const config = await store.update({ address: connection.address,
         aspectRatioControl: describeComfyAspectRatio(current.imported, connection.definitions || {}) });
       res.json({ ok: true, config, connection });
-    } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+    } catch (error) {
+    if (respondStoredDataError(error, res)) return; respondHttpError(error, res, { fallbackStatus: 400 }); }
   });
   router.post('/import', async (req, res) => {
     try {
       if (req.body?.jsonText !== undefined && req.body?.pngBase64 !== undefined) throw new Error('Upload exactly one PNG or JSON file.');
       let imported;
       if (req.body?.jsonText !== undefined) {
-        imported = { ...parseComfyApiJson(req.body.jsonText),
+        let parsed;
+        try { parsed = parseComfyApiJson(req.body.jsonText); }
+        catch (error) { throw invalidRequest(error.message); }
+        imported = { ...parsed,
           filename: String(req.body.filename || 'workflow.json').split(/[\\/]/).pop().slice(0, 200),
           importedAt: new Date().toISOString() };
       } else {
@@ -91,7 +102,8 @@ export function createComfyRouter({ store = createComfyStore(), connect = connec
       const config = await store.update({ imported, workflowSettings: resolveComfySettings(imported, null),
         generationAspectRatio: 'auto', aspectRatioControl: describeComfyAspectRatio(imported, connection.definitions || {}) });
       res.json({ ok: true, config, connection });
-    } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+    } catch (error) {
+    if (respondStoredDataError(error, res)) return; respondHttpError(error, res, { fallbackStatus: 400 }); }
   });
   router.put('/workflow', async (req, res) => {
     try {
@@ -102,7 +114,8 @@ export function createComfyRouter({ store = createComfyStore(), connect = connec
       const config = await store.updateWorkflow(current.imported.importedAt, workflowSettings,
         describeComfyAspectRatio(current.imported, connection.definitions || {}));
       res.json({ ok: true, config });
-    } catch (error) { res.status(400).json({ ok: false, error: error.message }); }
+    } catch (error) {
+    if (respondStoredDataError(error, res)) return; respondHttpError(error, res, { fallbackStatus: 400 }); }
   });
   return router;
 }

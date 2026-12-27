@@ -13,6 +13,10 @@ import {
   sanitizeBackgroundFileName,
 } from './stageBackdropMath.js';
 import { CHAT_PORTRAIT_SCALE, normalizeChatPortraitScale } from '../chats/chatPortraitPresentation.js';
+import {
+  DEFAULT_STREAMING_TIMEOUT_SETTINGS,
+  normalizeStreamingTimeoutSettings,
+} from './streamingTimeoutSettings.js';
 
 export const DEFAULT_THEME_PRESET_ID = 'indigo-slate';
 
@@ -452,6 +456,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
     autoScrollOnStream: true,
     smoothStreaming: true,
     bypassSmoothingInThinking: true,
+    ...DEFAULT_STREAMING_TIMEOUT_SETTINGS,
 
     // Message Card Badges & Visibility
     showMessageTimer: true,
@@ -641,6 +646,7 @@ function normalizeChatAndAiBlock(rawAi = {}, defAi) {
     autoScrollOnStream: pickBool('autoScrollOnStream'),
     smoothStreaming: pickBool('smoothStreaming'),
     bypassSmoothingInThinking: pickBool('bypassSmoothingInThinking'),
+    ...normalizeStreamingTimeoutSettings(rawAi),
 
     showMessageTimer: pickBool('showMessageTimer'),
     showMessageTimestamps: pickBool('showMessageTimestamps'),

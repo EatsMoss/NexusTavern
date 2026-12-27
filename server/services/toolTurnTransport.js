@@ -3,21 +3,25 @@ import { openUpstreamStreamWithFailover, readUpstreamSseBody } from './llmProvid
 
 export function createToolTurnTransport({ target, customHeaders,
   openStream = openUpstreamStreamWithFailover, emitReasoning = () => {},
-  pushText = () => {}, onModelDetected = null } = {}) {
+  pushText = () => {}, onModelDetected = null, wait = null } = {}) {
   return async function requestTurn({ protocol, payload, signal }) {
     if (protocol !== target.protocol) throw new Error('Tool transport protocol mismatch');
     signal?.throwIfAborted();
     const collector = createToolCallCollector(protocol);
-    const opened = await openStream(target, payload, signal, customHeaders);
+    wait?.resume();
+    let opened;
     try {
+      opened = await openStream(target, payload, signal, customHeaders, { serverManagedTimeout: Boolean(wait) });
       const metadata = await readUpstreamSseBody({ res: opened.res, protocol, signal,
         emitReasoning, inlineSplitter: { push: pushText }, onModelDetected,
+        onProgress: (kind) => wait?.progress(kind),
         breakpointsInjected: payload._cacheBreakpointsCount || 0,
         onPayload: (event) => collector.push(event) });
       signal?.throwIfAborted();
       return { ...collector.finish(), ...metadata };
     } finally {
-      if (signal && opened.onExternalAbort) signal.removeEventListener('abort', opened.onExternalAbort);
+      wait?.pause();
+      if (signal && opened?.onExternalAbort) signal.removeEventListener('abort', opened.onExternalAbort);
     }
   };
 }

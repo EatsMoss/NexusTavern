@@ -56,8 +56,8 @@ test('visibility is checked before exit motion, and scope and scroll changes cle
   assert.match(hook, /useLayoutEffect/);
   assert.match(hook, /!animation.effect\?\.target\?\.isConnected/);
   assert.match(hook, /if \(!ok \|\| scopeRef.current !== scopeKey\)/);
-  const workspace = await fs.readFile(new URL('../src/features/chat/useChatWorkspace.js', import.meta.url), 'utf8');
-  const deletion = workspace.slice(workspace.indexOf('const commitMessageDeletion'), workspace.indexOf('const handleRemoveMessageAttachment'));
+  const workspace = await fs.readFile(new URL('../src/features/chat/useChatMessageMutations.js', import.meta.url), 'utf8');
+  const deletion = workspace.slice(workspace.indexOf('const commitMessageDeletion'), workspace.indexOf('const handleSaveEditedMessage'));
   assert.doesNotMatch(deletion, /openChatFileWindow|setLoadingChat/);
   assert.match(deletion, /await options.onBeforeCommit\?\.\(indices\)/);
   assert.match(deletion, /chatWindowSeqRef.current !== reqSeq/);

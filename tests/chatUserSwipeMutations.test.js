@@ -137,7 +137,8 @@ it('aborts chat mutations on backup failure without changing disk or cached hist
     () => deleteCharacterChatFiles(folder, [fileName]),
   ];
   for (const operation of operations) {
-    await assert.rejects(operation(), /Failed to create chat backup.*Backup permission denied/);
+    await assert.rejects(operation(), (error) => /Failed to create chat backup/.test(error.message)
+      && error.cause?.code === 'EACCES' && !error.message.includes('Backup permission denied'));
     assert.equal(await fs.readFile(filePath, 'utf8'), original);
     assert.deepEqual(readParsedJsonlChat(filePath), cached);
   }

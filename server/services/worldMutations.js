@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import { withFileMutation, withFileMutations } from '../utils/fileMutation.js';
+import { backupFileSync } from '../utils/fileBackup.js';
+import { DEFAULT_USER_DIR } from '../utils/paths.js';
 import { WORLDS_DIR } from './worldBindingsStore.js';
 import {
   readUserSettings,
@@ -23,6 +26,7 @@ import {
 } from './worldStore.js';
 
 export async function renameWorldBookFile(oldName, newRawName) {
+  return withFileMutations([path.join(DEFAULT_USER_DIR, 'settings.json'), resolveWorldFilePath(oldName).filePath, resolveWorldFilePath(newRawName).filePath], async () => {
   const src = resolveWorldFilePath(oldName);
   if (!fs.existsSync(src.filePath)) {
     throw new Error(`Lorebook not found: ${src.name}`);
@@ -33,6 +37,10 @@ export async function renameWorldBookFile(oldName, newRawName) {
   }
 
   if (src.filePath !== dst.filePath) {
+    getWorldBookByName(src.name);
+    readUserSettings();
+    backupFileSync(path.join(DEFAULT_USER_DIR, 'settings.json'), { force: true });
+    backupFileSync(src.filePath, { force: true });
     const content = fs.readFileSync(src.filePath);
     await writeFileAtomic(dst.filePath, content);
     fs.rmSync(src.filePath, { force: true });
@@ -77,9 +85,11 @@ export async function renameWorldBookFile(oldName, newRawName) {
   });
 
   return getWorldBookByName(dst.name);
+  });
 }
 
 export async function duplicateWorldBookFile(sourceName, customName = '') {
+  return withFileMutation(WORLDS_DIR, async () => {
   const src = getWorldBookByName(sourceName);
   const desiredBase = sanitizeWorldName(customName) || `${src.name} Copy`;
   let finalName = desiredBase;
@@ -96,14 +106,16 @@ export async function duplicateWorldBookFile(sourceName, customName = '') {
     'utf8',
   );
   return getWorldBookByName(finalName);
+  });
 }
 
 export async function deleteWorldBookFile(worldName) {
+  return withFileMutations([path.join(DEFAULT_USER_DIR, 'settings.json'), resolveWorldFilePath(worldName).filePath], async () => {
   const { name, filePath } = resolveWorldFilePath(worldName);
   if (!fs.existsSync(filePath)) {
     throw new Error(`Lorebook not found: ${name}`);
   }
-  fs.rmSync(filePath, { force: true });
+  backupFileSync(filePath, { force: true });
 
   await withUserSettingsLock(async () => {
     const settings = readUserSettings();
@@ -136,11 +148,14 @@ export async function deleteWorldBookFile(worldName) {
     if (changed) await writeUserSettings(settings);
   });
 
+  fs.rmSync(filePath, { force: true });
   return { deleted: name };
+  });
 }
 
 
 export async function importWorldBookPayloads(items = [], { overwrite = false } = {}) {
+  return withFileMutation(WORLDS_DIR, async () => {
   fs.mkdirSync(WORLDS_DIR, { recursive: true });
   const imported = [];
 
@@ -179,6 +194,7 @@ export async function importWorldBookPayloads(items = [], { overwrite = false } 
   }
 
   return imported;
+  });
 }
 
 export async function transferEntriesBetweenWorldFiles({
@@ -187,6 +203,7 @@ export async function transferEntriesBetweenWorldFiles({
   entryUids = [],
   mode = 'copy',
 } = {}) {
+  return withFileMutations([resolveWorldFilePath(sourceWorld).filePath, resolveWorldFilePath(targetWorld).filePath], async () => {
   const srcBook = getWorldBookByName(sourceWorld);
   const dstBook = getWorldBookByName(targetWorld);
   if (srcBook.name === dstBook.name) {
@@ -209,6 +226,9 @@ export async function transferEntriesBetweenWorldFiles({
     );
   });
 
+  // A required backup failure on either participant cancels before the first write.
+  backupFileSync(resolveWorldFilePath(dstBook.name).filePath, { force: true });
+  if (mode === 'move') backupFileSync(resolveWorldFilePath(srcBook.name).filePath, { force: true });
   const savedDst = await saveWorldBookFile(dstBook.name, {
     entries: [...dstBook.entries, ...appended],
     rawBookExtra: dstBook.rawBookExtra,
@@ -228,6 +248,7 @@ export async function transferEntriesBetweenWorldFiles({
     sourceBook: savedSrc,
     targetBook: savedDst,
   };
+  });
 }
 
 export async function saveWorldScanSettingsPatch(patch = {}) {
@@ -330,8 +351,8 @@ export async function applyWorldLibraryReorderUpdates(updates = []) {
     try {
       await patchWorldBookOrganizationFile(targetName, patch);
       updatedCount += 1;
-    } catch {
-      // ignore missing/deleted book race during batch reorder
+    } catch (error) {
+      if (fs.existsSync(resolveWorldFilePath(targetName).filePath)) throw error;
     }
   }
 

@@ -106,7 +106,7 @@ export function SettingsHubView({
           icon="comments"
           title="Chat Experience"
           badge={`${sendShortcutLabel} · ${visibleBadgeCount}/5`}
-          subtitle="Input shortcuts, live streaming, chime, message badges & text hygiene"
+          subtitle="Input shortcuts, streaming timeouts & retries, chime, badges & text hygiene"
           onClick={() => onSelectScreen('chat-experience')}
         />
 

@@ -2,46 +2,38 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { readStoredJson, StoredDataError } from '../utils/storedJson.js';
+import { withFileMutation } from '../utils/fileMutation.js';
 import {
   readUserSettings,
   writeUserSettings,
   withUserSettingsLock,
   getFullCharacterCard,
   saveCharacterCard,
+  CHARACTERS_DIR,
 } from './cardStore.js';
 import {
   getPresetByName,
   savePresetByName,
   getConnectionAndPresetSettings,
+  resolvePresetFilePath,
 } from './presetStore.js';
 import { normalizeRegexScript } from '../../src/core/regex/regexEngine.js';
 import { normalizeRegexBinding, resolveBoundRegexScripts, toggleRegexBinding } from '../../src/core/regex/regexBindings.js';
 
 export const REGEX_META_FILE = path.join(DEFAULT_USER_DIR, '.nexustavern', 'regex-meta.json');
 
-let metaWriteChain = Promise.resolve();
-
 function withRegexMetaLock(task) {
-  const run = metaWriteChain.then(task, task);
-  metaWriteChain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
+  return withFileMutation(REGEX_META_FILE, task);
 }
 
 export function readRegexMeta() {
   if (!fs.existsSync(REGEX_META_FILE)) {
     return { scopes: {} };
   }
-  try {
-    const parsed = JSON.parse(fs.readFileSync(REGEX_META_FILE, 'utf8'));
-    return parsed && typeof parsed === 'object' && parsed.scopes
-      ? parsed
-      : { scopes: {} };
-  } catch {
-    return { scopes: {} };
-  }
+  const parsed = readStoredJson(REGEX_META_FILE);
+  if (Number(parsed.version) > 2) throw new StoredDataError('unsupported regex metadata version');
+  return { ...parsed, scopes: parsed.scopes || {} };
 }
 
 export async function writeRegexMeta(meta) {
@@ -57,7 +49,7 @@ function sanitizeScriptArray(rawList) {
   if (!Array.isArray(rawList)) return [];
   return rawList
     .filter((item) => item && typeof item === 'object')
-    .map((item) => normalizeRegexScript(item));
+    .map((item) => ({ ...item, ...normalizeRegexScript(item) }));
 }
 
 export function readGlobalRegexFromSettings(settingsObj = null) {
@@ -152,6 +144,7 @@ export async function setGlobalRegexMasterEnabled(masterEnabled) {
 }
 
 export async function saveCardRegexScripts(cardAvatar, scripts = []) {
+  return withFileMutation(path.join(CHARACTERS_DIR, path.basename(String(cardAvatar || ''))), async () => {
   if (!cardAvatar) {
     throw new Error('Active character card is required to save card-scoped regex scripts');
   }
@@ -170,6 +163,7 @@ export async function saveCardRegexScripts(cardAvatar, scripts = []) {
     scripts: normalized,
     card: updatedCard,
   };
+  });
 }
 
 export async function savePresetRegexScripts(presetName, scripts = []) {
@@ -178,6 +172,7 @@ export async function savePresetRegexScripts(presetName, scripts = []) {
   if (!targetName) {
     throw new Error('Active Chat Completion preset is required to save preset-scoped regex scripts');
   }
+  return withFileMutation(resolvePresetFilePath('openai', targetName), async () => {
   const existing = getPresetByName('openai', targetName);
   const existingExt = existing?.data?.extensions || {};
   const normalized = sanitizeScriptArray(scripts);
@@ -194,6 +189,7 @@ export async function savePresetRegexScripts(presetName, scripts = []) {
     scripts: normalized,
     preset: savedPreset,
   };
+  });
 }
 
 export async function saveScopeFoldersMeta(scopeKey, { folders = [], assignments = {} } = {}) {

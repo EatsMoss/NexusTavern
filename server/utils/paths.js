@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveUserDataDirectory, isTestProcess } from './dataRoot.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const ROOT_DIR = path.resolve(__dirname, '../..');
-export const DATA_ROOT_DIR = path.join(ROOT_DIR, 'data');
-export const DEFAULT_USER_DIR = path.join(DATA_ROOT_DIR, 'default-user');
+export const DEFAULT_USER_DIR = resolveUserDataDirectory(ROOT_DIR);
+export const DATA_ROOT_DIR = path.dirname(DEFAULT_USER_DIR);
 export const DIST_DIR = path.join(ROOT_DIR, 'dist');
 
 /**
@@ -171,3 +172,6 @@ export function countFilesInUserDir(subDir, extensions = null) {
     return 0;
   }
 }
+
+// Direct `node --test file` is isolated even without the optional alias preload.
+if (isTestProcess) ensureUserDirectories();

@@ -3,6 +3,8 @@ import path from 'node:path';
 import { resolveComfyMessageImages } from '../../src/core/comfyui/messageImages.js';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { parseJsonlRecords, StoredDataError } from '../utils/storedJson.js';
+import { invalidRequest } from '../utils/httpErrors.js';
 import {
   CHATS_DIR,
   USER_AVATARS_DIR,
@@ -155,7 +157,7 @@ export function resolveCharacterChatDir(avatarOrFolder) {
 export function resolveChatFilePath(avatarOrFolder, fileName, isGroup = false) {
   const safeFile = path.basename(String(fileName || '').trim());
   if (!safeFile || !safeFile.toLowerCase().endsWith('.jsonl')) {
-    throw new Error('Invalid .jsonl chat filename');
+    throw invalidRequest('Invalid .jsonl chat filename');
   }
 
   if (isGroup) {
@@ -186,11 +188,13 @@ export function readParsedJsonlChat(filePath) {
   const cacheKey = normalizeChatCacheKey(filePath);
   const cached = getLruEntry(parsedChatCache, cacheKey);
   if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-    return cached;
+    return structuredClone(cached);
   }
 
-  const rawText = fs.readFileSync(filePath, 'utf8');
-  const lines = rawText.split(/\r?\n/);
+  let rawText;
+  try { rawText = fs.readFileSync(filePath, 'utf8'); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw new StoredDataError('JSONL'); }
+  const records = parseJsonlRecords(rawText);
 
   let header = {
     chat_metadata: {},
@@ -199,24 +203,16 @@ export function readParsedJsonlChat(filePath) {
   };
   const messages = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
-    if (!trimmed) continue;
-
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (
-        messages.length === 0 &&
-        i === 0 &&
-        (parsed.chat_metadata !== undefined ||
-          (parsed.user_name !== undefined && parsed.mes === undefined))
-      ) {
-        header = parsed;
-      } else {
-        messages.push(parsed);
-      }
-    } catch {
-      // Skip malformed line without crashing entire chat
+  for (const { index, value: parsed } of records) {
+    if (
+      messages.length === 0 &&
+      index === 0 &&
+      (parsed.chat_metadata !== undefined ||
+        (parsed.user_name !== undefined && parsed.mes === undefined))
+    ) {
+      header = parsed;
+    } else {
+      messages.push(parsed);
     }
   }
 
@@ -227,7 +223,7 @@ export function readParsedJsonlChat(filePath) {
     messages,
   };
   setLruEntry(parsedChatCache, cacheKey, entry, MAX_PARSED_CHAT_CACHE_ENTRIES);
-  return entry;
+  return structuredClone(entry);
 }
 
 export async function writeParsedJsonlChat(filePath, header, messages) {

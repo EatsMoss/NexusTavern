@@ -145,6 +145,15 @@ describe('messageHtml & messageDecorator — CSS sandbox, sanitization & tag ext
     );
   });
 
+  it('message links and images cannot override the no-referrer policy', () => {
+    const clean = sanitizeMessageHtml('<img src="/user-data/file?auth=synthetic" referrerpolicy="unsafe-url"><a href="https://example.test" referrerpolicy="origin">Lore</a>');
+    assert.equal(clean.includes('unsafe-url'), false);
+    assert.equal(clean.includes('referrerpolicy="origin"'), false);
+    assert.equal((clean.match(/referrerpolicy="no-referrer"/g) || []).length, 2);
+    assert.ok(clean.includes('/user-data/file?auth=synthetic'));
+    assert.ok(clean.includes('rel="noopener noreferrer"'));
+  });
+
   it('decorates inline RP tokens and strips transparent XML wrappers outside code spans', () => {
     const decorated = decorateInlineText('*quiet sigh* "Watch out!" **BANG** `0x2A`');
     assert.match(decorated, /<em class="bb-decorator-thought">quiet sigh<\/em>/);

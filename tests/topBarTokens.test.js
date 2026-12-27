@@ -1,7 +1,7 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildPromptTree, buildAssistantPrefillPrompt, computeTotalPromptTokens, computeTotalEnabledTreeTokens } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+import { buildPromptTree, buildAssistantPrefillPrompt, computeTotalPromptTokens, computeTotalEnabledTreeTokens } from '../src/core/presets/promptGroupsModel.js';
 import { formatCompactTokens } from '../src/ui/molecules/TokenCountChip/tokenCountMath.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import {
   Badge,
   Icon,
@@ -11,9 +11,7 @@ import {
   SettingsGroup,
   SettingsCard,
   Modal,
-  ImageCropModal,
   UnsavedChangesModal,
-  RemoteAccessModal,
   DuplicateBranchesModal,
   MergeBranchesModal,
   DeadEndCleanupModal,
@@ -30,6 +28,13 @@ const LazyWelcomeModal = lazy(() =>
 
 const LazyApiHubModal = lazy(() =>
   import('@features/api-hub/ApiHubModal.jsx').then((m) => ({ default: m.ApiHubModal })),
+);
+
+const LazyRemoteAccessModal = lazy(() =>
+  import('@ui/organisms/RemoteAccessModal/RemoteAccessModal.jsx').then((m) => ({ default: m.RemoteAccessModal })),
+);
+const LazyImageCropModal = lazy(() =>
+  import('@ui/organisms/ImageCropModal/ImageCropModal.jsx').then((m) => ({ default: m.ImageCropModal })),
 );
 
 /**
@@ -56,6 +61,11 @@ export function AppShellOverlays({
   onRotatePairingKeyWithToast,
   onNotifyToast,
 }) {
+  // Load on first use, then retain modal state and its existing close animation.
+  const [remoteAccessLoaded, setRemoteAccessLoaded] = useState(false);
+  const [imageCropLoaded, setImageCropLoaded] = useState(false);
+  if (qrModalOpen && !remoteAccessLoaded) setRemoteAccessLoaded(true);
+  if (characterWs.portraitCropModalProps?.open && !imageCropLoaded) setImageCropLoaded(true);
   const {
     welcomeModalOpen,
     bootSplashOpen,
@@ -134,7 +144,7 @@ export function AppShellOverlays({
         </Suspense>
       )}
 
-      <RemoteAccessModal
+      {remoteAccessLoaded && <Suspense fallback={null}><LazyRemoteAccessModal
         open={qrModalOpen}
         onClose={onCloseQrModal}
         serverStatus={serverStatus}
@@ -144,7 +154,7 @@ export function AppShellOverlays({
         onRotateKey={onRotatePairingKeyWithToast}
         onRefreshStatus={onRefreshStatus}
         onNotify={onNotifyToast}
-      />
+      /></Suspense>}
 
       {/* Rename Card / Tag / Folder Modal */}
       <Modal
@@ -620,7 +630,9 @@ export function AppShellOverlays({
         onSave={onSaveWorkspaceGuard}
       />
 
-      <ImageCropModal {...(characterWs.portraitCropModalProps || {})} />
+      {imageCropLoaded && <Suspense fallback={null}>
+        <LazyImageCropModal {...(characterWs.portraitCropModalProps || {})} />
+      </Suspense>}
 
       <DuplicateBranchesModal
         open={Boolean(chat?.duplicatePlanDialog)}
