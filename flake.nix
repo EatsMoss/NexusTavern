@@ -18,7 +18,7 @@
             exit 1
           fi
 
-          export NEXUSTAVERN_HOST=127.0.0.1
+          export NEXUSTAVERN_HOST=0.0.0.0
           export NEXUSTAVERN_AUTO_RECLAIM_PORT=0
           npm install --include=dev --prefer-offline --no-save --no-audit --no-fund
           exec npm run dev
@@ -78,7 +78,7 @@
           cp -r dist server src node_modules package.json "$app/"
           makeWrapper ${nodejs}/bin/node "$out/bin/nexus-tavern" \
             --add-flags "$app/server/index.js" \
-            --set-default NEXUSTAVERN_HOST 127.0.0.1
+            --set-default NEXUSTAVERN_HOST 0.0.0.0
           runHook postInstall
         '';
 
