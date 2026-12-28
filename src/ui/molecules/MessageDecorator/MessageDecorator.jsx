@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useSyncExternalStore, memo } from 'react';
+import { usePluginDisplayText } from '../../../core/hooks/usePluginDisplayText.js';
 import { TypingDots } from '../../atoms/TypingDots/TypingDots.jsx';
 import {
   extractThinkingAndCleanBody,
@@ -513,7 +514,9 @@ export const MessageDecorator = memo(function MessageDecorator({
   renderBodySurface = renderPlainBodySurface,
   disclosureVariant = 'reading',
   disclosureWidth = null,
+  displayTransform = null,
 }) {
+  const displayText = usePluginDisplayText(text, displayTransform, isUser, depth, isStreaming);
   const flagsKey = useSyncExternalStore(
     subscribeCustomizationRuntime,
     getDecoratorFlagsSnapshot,
@@ -534,7 +537,7 @@ export const MessageDecorator = memo(function MessageDecorator({
 
   const { reasoningText, recapText, isRecapStreaming, blocks, htmlBody, streamingHtmlNodes } =
     useMemo(() => {
-      const macroResolved = replaceDisplayMacros(text, userName, charName, macroContext || {});
+      const macroResolved = replaceDisplayMacros(displayText, userName, charName, macroContext || {});
       const extracted = reasoningAutoParse
         ? extractThinkingAndCleanBody(macroResolved, reasoning, { isStreaming })
         : {
@@ -630,7 +633,7 @@ export const MessageDecorator = memo(function MessageDecorator({
         streamingHtmlNodes: null,
       };
     }, [
-      text,
+      displayText,
       reasoning,
       userName,
       charName,

@@ -3,7 +3,10 @@ import {
   resolveActiveGenerationTarget,
   verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
-import { compileChatPrompt } from './promptCompiler.js';
+import { prepareChatPrompt, capturePromptTarget } from './promptPreparation.js';
+import { pluginContributions } from './pluginContributions.js';
+import { createToolRegistry } from '../../src/core/tools/registry.js';
+import { toolsStore } from './toolsStore.js';
 import { createReasoningClock } from '../../src/core/messages/reasoningClock.js';
 import {
   resolveChatFilePath,
@@ -51,6 +54,7 @@ import { streamComfyImageSwipe } from './comfySwipeGeneration.js';
 import { resolveComfyTextSwipeImages, applyComfyTextSwipeResults } from '../../src/core/comfyui/textSwipes.js';
 import { readCustomizationConfig } from './customizationStore.js';
 import { runWithStreamingRetries } from './streamingWaitController.js';
+import { observePluginChatGeneration } from './pluginGenerationEvents.js';
 
 export { createInlineThinkSplitter };
 
@@ -107,6 +111,7 @@ async function executeTargetStream({
   const isCont = normalizedMode === 'continue';
 
   const toolDefinitions = toolRuntime.registry.list();
+  for (const { name } of toolDefinitions) await toolRuntime.authorize?.(name);
   const payload = buildProviderRequestPayload(target, compiled, caps, isCont);
   applyApplicationToolPolicy(payload, target.protocol, toolDefinitions, toolDefinitions.length > 0);
   applyComfyTextSwipeResults(payload, target.protocol, toolRuntime.textSwipeImages);
@@ -216,6 +221,8 @@ async function executeTargetStream({
       presetName: compiled.presetName || 'Default',
       totalTokens: wireTotalTokens,
       promptStats: compiled.stats || null,
+      pluginTrace: compiled.pluginTrace || [],
+      pluginContributions: compiled.pluginContributions || [],
       wireSamplers,
       compiledSamplers: compiled.samplers,
       compiledBlocks,
@@ -655,7 +662,8 @@ async function executeTargetStream({
         wait,
         onModelDetected: (model) => { detectedRespondedModel = model || detectedRespondedModel; } });
       let first = true;
-      const execution = createToolExecution({ registry: toolRuntime.registry, handlers: toolRuntime.handlers, timeoutMs: 900000 });
+      const execution = createToolExecution({ registry: toolRuntime.registry, handlers: toolRuntime.handlers,
+        authorize: toolRuntime.authorize, timeoutMs: 900000 });
       const result = await execution.run({ protocol: target.protocol, payload, enabled: true, signal: streamAbortCtrl.signal,
         requestTurn: async (options) => {
           if (first) { first = false; return firstTurn; }
@@ -796,7 +804,11 @@ async function executeTargetStream({
   };
 }
 
-export async function streamChatGeneration({
+export function streamChatGeneration(options = {}) {
+  return observePluginChatGeneration(options, streamChatGenerationInternal);
+}
+
+async function streamChatGenerationInternal({
   requestId = '',
   characterAvatar = '',
   cardOverride = null,
@@ -848,7 +860,23 @@ export async function streamChatGeneration({
   }
 
   const toolRuntime = await createComfyToolRuntime({ requestId, characterAvatar, chatFileName, mode: normalizedMode, persist, onEvent, textSwipeImages });
-  let compiled = compileChatPrompt({
+  const additionalTools = pluginContributions.createToolRuntime({ enabled: (await toolsStore.read()).enabled,
+    executionId: requestId, target: { cardId: characterAvatar, chatFile: chatFileName },
+    signal, assertCurrent: capturePromptTarget({ characterAvatar, chatFileName, messagesOverride }),
+    markSideEffect: () => { toolRuntime.sideEffectsStarted = true; } });
+  const existingRegistry = toolRuntime.registry;
+  const definitions = [...existingRegistry.list(), ...additionalTools.registry.list()];
+  toolRuntime.registry = createToolRegistry(definitions.map((definition) => ({ ...definition,
+    validateArguments: (args) => (additionalTools.handlers.has(definition.name) ? additionalTools.registry : existingRegistry)
+      .validateCall({ id: 'validation', name: definition.name, arguments: args }).arguments })));
+  toolRuntime.handlers = new Map([...toolRuntime.handlers, ...additionalTools.handlers]);
+  toolRuntime.authorize = async (name) => {
+    if (additionalTools.handlers.has(name)) {
+      if (!(await toolsStore.read()).enabled) throw new Error('Application tools are disabled');
+      additionalTools.authorize(name);
+    }
+  };
+  let compiled = await prepareChatPrompt({
     characterAvatar,
     cardOverride,
     chatFileName,
@@ -861,7 +889,7 @@ export async function streamChatGeneration({
     targetModel: primaryTarget,
     applicationToolDefinitions: toolRuntime.registry.list(),
     imagePromptInstruction: toolRuntime.promptInstruction,
-  });
+  }, { signal });
 
   const refusalConfig = readRefusalCatcherConfig();
   const streamingSettings = readCustomizationConfig().chatAndAi;
@@ -967,7 +995,7 @@ export async function streamChatGeneration({
     });
 
     try {
-      const fallbackCompiled = compileChatPrompt({
+      const fallbackCompiled = await prepareChatPrompt({
         characterAvatar,
         cardOverride,
         chatFileName,
@@ -980,7 +1008,7 @@ export async function streamChatGeneration({
         targetModel: fallbackTarget,
         applicationToolDefinitions: toolRuntime.registry.list(),
         imagePromptInstruction: toolRuntime.promptInstruction,
-      });
+      }, { signal });
       attemptResult = await executeSingleTargetAttempt({
         target: fallbackTarget,
         toolRuntime,

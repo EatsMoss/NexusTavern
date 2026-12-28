@@ -193,28 +193,6 @@
   color: var(--md-sys-color-tertiary, var(--md-sys-color-primary));
 }
 
-.bb-recap-box__help {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
-  opacity: 0.78;
-  flex-shrink: 0;
-  transition: color 120ms ease, opacity 120ms ease;
-}
-
-.bb-recap-box__help svg {
-  width: 14px;
-  height: 14px;
-}
-
-.bb-recap-box__help:hover {
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
-  opacity: 1;
-}
 
 .bb-recap-box__actions {
   display: inline-flex;

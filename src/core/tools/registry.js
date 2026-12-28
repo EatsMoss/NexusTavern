@@ -1,4 +1,5 @@
 const TOOL_NAME = /^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/;
+const encoder = new TextEncoder();
 
 export function createToolRegistry(definitions = []) {
   const tools = new Map();
@@ -22,7 +23,9 @@ export function createToolRegistry(definitions = []) {
       if (typeof call.id !== 'string' || !call.id.trim() || call.id.length > 256) {
         throw new Error('Invalid tool call ID');
       }
-      const args = typeof call.arguments === 'string' ? JSON.parse(call.arguments) : call.arguments;
+      const raw = typeof call.arguments === 'string' ? call.arguments : JSON.stringify(call.arguments);
+      if (typeof raw !== 'string' || raw.length > 65536 || encoder.encode(raw).byteLength > 65536) throw new Error('Tool arguments exceed limit');
+      const args = typeof call.arguments === 'string' ? JSON.parse(raw) : call.arguments;
       if (!args || typeof args !== 'object' || Array.isArray(args)) {
         throw new Error('Tool arguments must be an object');
       }

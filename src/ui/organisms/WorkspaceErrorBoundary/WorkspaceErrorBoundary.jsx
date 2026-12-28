@@ -4,14 +4,18 @@ import './WorkspaceErrorBoundary.css';
 
 /** Local recovery keeps parent controllers mounted and restores text fields in memory. */
 export class WorkspaceErrorBoundary extends Component {
-  state = { failed: false, attempt: 0 };
+  state = { failed: false, reloading: false, attempt: 0 };
   drafts = new Map();
   container = null;
   frame = null;
 
   static getDerivedStateFromError() { return { failed: true }; }
 
-  componentDidCatch() {
+  componentDidCatch(error) {
+    if (this.props.onRecoverError?.(error)) {
+      this.setState({ reloading: true });
+      return;
+    }
     // Do not display/log exception text: editors may contain private prompts or credentials.
     this.props.onError?.();
   }
@@ -23,7 +27,7 @@ export class WorkspaceErrorBoundary extends Component {
   componentDidUpdate(previousProps) {
     if (previousProps.resetKey !== this.props.resetKey) {
       this.drafts.clear();
-      if (this.state.failed) this.setState({ failed: false });
+      if (this.state.failed) this.setState({ failed: false, reloading: false });
     }
   }
 
@@ -32,7 +36,10 @@ export class WorkspaceErrorBoundary extends Component {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
   }
 
-  chunkError = (event) => { event.preventDefault(); this.setState({ failed: true }); };
+  chunkError = (event) => {
+    event.preventDefault();
+    this.setState({ failed: true, reloading: Boolean(this.props.onRecoverError?.(event.payload)) });
+  };
 
   fields = () => Array.from(this.container?.querySelectorAll('input, textarea, select, [contenteditable="true"]') || []);
 
@@ -44,7 +51,7 @@ export class WorkspaceErrorBoundary extends Component {
   };
 
   retry = () => {
-    this.setState((state) => ({ failed: false, attempt: state.attempt + 1 }), () => {
+    this.setState((state) => ({ failed: false, reloading: false, attempt: state.attempt + 1 }), () => {
       this.frame = requestAnimationFrame(() => {
         this.frame = null;
         this.fields().forEach((field, index) => {
@@ -67,7 +74,7 @@ export class WorkspaceErrorBoundary extends Component {
     const { label = 'Workspace', children } = this.props;
     return <div className="bb-workspace-boundary" ref={(node) => { this.container = node; }}
       onInputCapture={this.capture} onChangeCapture={this.capture}>
-      {this.state.failed ? <section className="bb-workspace-recovery" role="alert">
+      {this.state.reloading ? <p role="status">Refreshing application…</p> : this.state.failed ? <section className="bb-workspace-recovery" role="alert">
         <h2>{label} could not be displayed</h2>
         <p>The other areas remain available. Retry this area without reloading the page.</p>
         <p>Text drafts are kept in this tab. File selections and unsaved rich formatting may need to be restored.</p>

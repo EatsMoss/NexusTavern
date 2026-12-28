@@ -5,6 +5,8 @@
 
 Application version: **0.6.0-beta**. Supported runtime: **Node.js 24.24.0+ within 24.x**.
 
+[Написать плагин](./tools/plugin-sdk/README.md)
+
 **Modern Material You (M3) AI Roleplay Workspace — 100% Compatible with SillyTavern User Data**
 
 [English](#english) · [Русский](#русский)

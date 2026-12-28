@@ -29,8 +29,30 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Build an independent plugin from the distributed SDK
+        shell: bash
+        run: |
+          release="$RUNNER_TEMP/plugin-sdk"
+          mkdir "$release"
+          npm pack ./tools/plugin-sdk --pack-destination "$release"
+          cd "$release"
+          archive=(./nexustavern-plugin-sdk-*.tgz)
+          npm exec --yes --package="${archive[0]}" -- nexustavern-plugin create example
+          cd example
+          npm install --no-audit --no-fund
+          npm test
+          npm run zip
+          npm run validate
+          test -s plugin.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-sdk-${{ matrix.os }}
+          path: ${{ runner.temp }}/plugin-sdk/*.tgz
+          if-no-files-found: error
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+        env:
+          PLUGIN_STARTER_ZIP: ${{ runner.temp }}/plugin-sdk/example/plugin.zip
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

@@ -9,6 +9,7 @@ import React, {
   lazy,
   Suspense,
 } from 'react';
+import { PluginUiSlot } from '@ui/molecules/PluginUiAttachments/PluginUiAttachments.jsx';
 import {
   Icon,
   BrandLogo,
@@ -95,6 +96,7 @@ function getMessageReadingOffset(slot, track) {
 }
 
 export function ChatViewport({
+  pluginMessageActions = null,
   renderImageGenerationSettings,
   imageSwipeOptions,
   imageSwipeOptionsDisabled = true,
@@ -122,6 +124,7 @@ export function ChatViewport({
   onLoadOlderMessages,
   onLoadNewerMessages,
   messages = [],
+  displayTransform = null,
   demoSwipeIdx = 0,
   personas = [],
   activePersonaAvatar = '',
@@ -2114,6 +2117,8 @@ export function ChatViewport({
               imageSwipeOptionsBusy={imageSwipeOptionsBusy}
               onToggleImageSwipeOption={onToggleImageSwipeOption}
               message={normalizedMessage}
+              displayTransform={displayTransform}
+              pluginMessageActions={pluginMessageActions}
               macroContext={/\{\{|<(?:USER|BOT|CHAR|GROUP)>/i.test(`${normalizedMessage.text || ''}${normalizedMessage.reasoning || ''}`)
                 ? { ...displayMacroContext, sourceId: `message:${resolvedIdx}`, currentSwipeId: currentSwipeIdx + 1, lastSwipeId: totalSwipes }
                 : null}
@@ -2265,6 +2270,7 @@ export function ChatViewport({
         />
       </div>
 
+      <PluginUiSlot slot="composer" />
       <ChatComposer
         ref={resolvedComposerRef}
         hasActiveCharacter={hasActiveCharacter}

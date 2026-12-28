@@ -1,7 +1,12 @@
 import fs from 'node:fs';
+import { randomUUID, createHash } from 'node:crypto';
+import { assignPluginHistoryIdentity } from '../../src/core/plugins/historyContracts.js';
+import { pluginChatEvents } from './pluginChatEvents.js';
 import path from 'node:path';
 import { resolveComfyMessageImages } from '../../src/core/comfyui/messageImages.js';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import { createSafeFileWriter } from '../utils/safeWriteFile.js';
+import atomicWrite from 'write-file-atomic';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 import { parseJsonlRecords, StoredDataError } from '../utils/storedJson.js';
 import { invalidRequest } from '../utils/httpErrors.js';
@@ -226,13 +231,23 @@ export function readParsedJsonlChat(filePath) {
   return structuredClone(entry);
 }
 
-export async function writeParsedJsonlChat(filePath, header, messages) {
+export async function writeParsedJsonlChat(filePath, header, messages, { pluginIdentity = false, eventSource = { type: 'app' }, authorize } = {}) {
+  const previous = readParsedJsonlChat(filePath);
+  if (pluginIdentity || previous?.header?.chat_metadata?.pluginHistoryIdentity === 1) {
+    messages = assignPluginHistoryIdentity(messages, randomUUID);
+    header = { ...header, chat_metadata: { ...header?.chat_metadata, pluginHistoryIdentity: 1 } };
+  }
   const serializedLines = [
     JSON.stringify(header || { chat_metadata: {}, user_name: 'User', character_name: 'Character' }),
     ...messages.map((m) => JSON.stringify(m)),
   ];
   const payload = `${serializedLines.join('\n')}\n`;
-  await writeFileAtomic(filePath, payload, 'utf8');
+  if (authorize) {
+    const writer = createSafeFileWriter({ atomicWrite(target, data, options) {
+      authorize(); return atomicWrite(target, data, options);
+    } });
+    authorize(); await writer(filePath, payload, 'utf8');
+  } else await writeFileAtomic(filePath, payload, 'utf8');
 
   const stat = fs.statSync(filePath);
   const entry = {
@@ -248,6 +263,25 @@ export async function writeParsedJsonlChat(filePath, header, messages) {
     MAX_PARSED_CHAT_CACHE_ENTRIES,
   );
   invalidateChatFolderCacheByChatFile(filePath);
+  const revision = createHash('sha256').update(JSON.stringify(messages)).digest('hex');
+  const type = !previous && header?.chat_metadata?.bbFork ? 'branch.created'
+    : !previous || messages.length > previous.messages.length ? 'message.saved'
+    : messages.length < previous.messages.length ? 'message.deleted'
+      : messages.some((message, index) => message.swipe_id !== previous.messages[index]?.swipe_id) ? 'variant.changed' : 'message.edited';
+  // Identity-only migration and metadata saves do not impersonate a semantic text edit.
+  const semanticMessages = (items) => items.map((message) => {
+    const copy = structuredClone(message);
+    const meta = copy.extra?.nexustavern;
+    if (meta) {
+      delete meta.messageId; delete meta.pluginVariantIds;
+      if (!Object.keys(meta).length) delete copy.extra.nexustavern;
+    }
+    if (copy.extra && !Object.keys(copy.extra).length) delete copy.extra;
+    return copy;
+  });
+  if (!previous || JSON.stringify(semanticMessages(previous.messages)) !== JSON.stringify(semanticMessages(messages))) {
+    pluginChatEvents.publish(normalizeChatCacheKey(filePath), type, revision, eventSource);
+  }
   return entry;
 }
 

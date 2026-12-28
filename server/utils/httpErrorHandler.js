@@ -1,12 +1,18 @@
 import { recordConsoleLog } from '../services/consoleLogger.js';
 import { errorPayload } from '../../src/core/api/apiErrors.js';
+import { PluginManagerError } from '../../src/core/plugins/managerContracts.js';
 
 export function errorResponseContract(_req, res, next) {
   const json = res.json.bind(res);
   res.json = (body) => {
     if (res.statusCode >= 400 && body?.e2ee !== true) {
       const safe = body?.code === 'STORED_DATA_INVALID' || body?.code === 'INVALID_REQUEST';
-      const payload = errorPayload(res.statusCode, safe ? body : {});
+      let pluginDiagnostic;
+      try {
+        const error = new PluginManagerError(body?.code);
+        if (error.status === res.statusCode) pluginDiagnostic = error.toJSON();
+      } catch { /* Only fixed platform manager diagnostics pass through this contract. */ }
+      const payload = errorPayload(res.statusCode, pluginDiagnostic ?? (safe ? body : {}));
       return json({ ...payload, ...(body?.hub ? { hub: body.hub } : {}) });
     }
     return json(body);

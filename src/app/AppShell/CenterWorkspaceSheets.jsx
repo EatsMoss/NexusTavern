@@ -59,6 +59,8 @@ export function CenterWorkspaceSheets({
   apiHub,
   presets,
   chat,
+  displayTransform = null,
+  pluginMessageActions = null,
   comfyWorkspace,
   sheetDismiss,
   resolvedEditingPrompt,
@@ -419,6 +421,8 @@ export function CenterWorkspaceSheets({
   return (
     <>
     <ChatViewport
+        displayTransform={displayTransform}
+        pluginMessageActions={pluginMessageActions}
       renderImageGenerationSettings={comfyWorkspace?.connection && comfyWorkspace?.config.imported?.prompt
         ? () => <ComfyWorkflowFields key={`${comfyWorkspace.config.imported.importedAt}-${comfyWorkspace.connection.checkedAt}`}
           workspace={comfyWorkspace} generationOnly /> : undefined}

@@ -1,4 +1,6 @@
 import React, { lazy, Suspense } from 'react';
+import { usePromptPreview } from './usePromptPreview.js';
+import { PromptTracePanel } from '@ui/organisms/PromptTracePanel/PromptTracePanel.jsx';
 import { ProgressIndicator } from '@ui/index.js';
 
 const LazyPresetVaultInspector = lazy(() =>
@@ -6,7 +8,8 @@ const LazyPresetVaultInspector = lazy(() =>
     default: m.PresetVaultInspector,
   })),
 );
-export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext }) {
+export function PromptsTomeContent({ characterWs, chat, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext }) {
+  const promptPreview = usePromptPreview({ characterWs, chat, presets, apiHub });
   const { cards, activeCharacter, hasActiveCharacter, handleSelectCard: onSelectCard } = characterWs;
   const {
     openaiPresets,
@@ -47,6 +50,7 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, set
           }
         >
           <LazyPresetVaultInspector
+            promptPreviewSlot={<PromptTracePanel {...promptPreview} />}
             openaiPresets={openaiPresets}
             activePresets={activePresets}
             onSelectPreset={onSelectPreset}

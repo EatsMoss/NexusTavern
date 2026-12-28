@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createPluginTextMutation } from './pluginTextMutation.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { archiveComfyMessageImages } from '../../src/core/comfyui/messageImages.js';
@@ -130,12 +131,12 @@ export async function getOrSelectMessageSwipe(
   });
 }
 
-export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, isGroup = false) {
+export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, isGroup = false, pluginOptions = {}) {
   const resolved = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
-  return withChatMutation(resolved.filePath, () => appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGroup));
+  return withChatMutation(resolved.filePath, () => appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGroup, pluginOptions));
 }
 
-async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGroup) {
+async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGroup, pluginOptions) {
   const { chatFolder, filePath, card } = resolveChatFilePath(
     avatarOrFolder,
     fileName,
@@ -200,6 +201,9 @@ async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGr
     });
   }
 
+  const pluginText = createPluginTextMutation(filePath,
+    { target: { cardId: avatarOrFolder, chatFile: fileName }, isUser }, pluginOptions);
+  if (!isSystem) text = await pluginText.transform('permanent', text);
   const attachmentExtra = buildSillyTavernAttachmentExtra(payload.attachments);
 
   const newMsg = {
@@ -294,6 +298,7 @@ async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGr
     }
   }
 
+  pluginText.assertCurrent();
   parsed.messages.push(newMsg);
   if (headerDirty) {
     await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
@@ -320,16 +325,16 @@ export async function patchChatMessage(
   messageIndex,
   patch = {},
   isGroup = false,
-  { continuationStore = chatSwipeContinuationStore } = {},
+  { continuationStore = chatSwipeContinuationStore, ...pluginOptions } = {},
 ) {
   const resolved = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
   return withChatMutation(resolved.filePath, () => patchChatMessageUnlocked(
-    avatarOrFolder, fileName, messageIndex, patch, isGroup, { continuationStore },
+    avatarOrFolder, fileName, messageIndex, patch, isGroup, { continuationStore, pluginOptions },
   ));
 }
 
 async function patchChatMessageUnlocked(
-  avatarOrFolder, fileName, messageIndex, patch, isGroup, { continuationStore },
+  avatarOrFolder, fileName, messageIndex, patch, isGroup, { continuationStore, pluginOptions },
 ) {
   const { chatFolder, filePath, card } = resolveChatFilePath(
     avatarOrFolder,
@@ -352,6 +357,8 @@ async function patchChatMessageUnlocked(
   if (typeof patch.addSwipeText === 'string') archiveComfyMessageImages(msg);
   parsed.messages[idx] = msg;
   const editDepth = Math.max(0, parsed.messages.length - 1 - idx);
+  const pluginText = createPluginTextMutation(filePath,
+    { target: { cardId: avatarOrFolder, chatFile: fileName }, isUser: msg.is_user === true, depth: editDepth }, pluginOptions);
   const createsUserSwipe = Boolean(
     canPersistSwipeContinuation(msg, idx) && typeof patch.addSwipeText === 'string',
   );
@@ -452,6 +459,8 @@ async function patchChatMessageUnlocked(
         trimIncompleteSentences: false,
       });
     }
+    if (!msg.is_system) swipeText = await pluginText.transform(patch.gen_finished ? 'permanent' : 'edit', swipeText,
+      { mode: 'swipe' });
     if (!Array.isArray(msg.swipes) || msg.swipes.length === 0) {
       const firstText = String(msg.mes ?? '');
       msg.swipes = [firstText];
@@ -491,7 +500,9 @@ async function patchChatMessageUnlocked(
       msg.swipes = [String(msg.mes ?? '')];
     }
     const activeSwipeId = Math.max(0, Math.min(Number(msg.swipe_id ?? 0), msg.swipes.length - 1));
-    const joinedText = `${String(msg.swipes[activeSwipeId] ?? msg.mes ?? '')}${patch.appendToActiveSwipe}`;
+    const continuedText = msg.is_system ? patch.appendToActiveSwipe
+      : await pluginText.transform('permanent', patch.appendToActiveSwipe, { mode: 'continue' });
+    const joinedText = `${String(msg.swipes[activeSwipeId] ?? msg.mes ?? '')}${continuedText}`;
     msg.swipes[activeSwipeId] = joinedText;
     msg.mes = joinedText;
     const sInfo = ensureSwipeInfoAt(activeSwipeId, joinedText);
@@ -534,6 +545,7 @@ async function patchChatMessageUnlocked(
         trimIncompleteSentences: false,
       });
     }
+    if (!msg.is_system) nextText = await pluginText.transform('edit', nextText);
     msg.mes = nextText;
     if (Array.isArray(msg.swipes) && msg.swipes.length > 0) {
       const activeSwipeId = Math.max(0, Math.min(Number(msg.swipe_id ?? 0), msg.swipes.length - 1));
@@ -632,6 +644,7 @@ async function patchChatMessageUnlocked(
     continuationStore,
   });
   parsed.header = syncedPatch.header;
+  pluginText.assertCurrent();
   await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
   invalidateChatSummaryFileCache(filePath);
 

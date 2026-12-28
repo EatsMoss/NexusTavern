@@ -481,6 +481,15 @@ export function useChatStreaming({
     }
   }, []);
 
+  // Host-only selected-target admission. Reuse Stop; never abort SSE or acknowledge persistence here.
+  const stopSelectedGeneration = useCallback(({ cardId, chatFile }) => {
+    if (latestContextRef.current.selectedCardId !== cardId || latestContextRef.current.activeChatFile !== chatFile
+      || activeStreamCardRef.current !== cardId || activeStreamChatRef.current !== chatFile
+      || !genRequestIdRef.current) return false;
+    stopGeneration();
+    return true;
+  }, [stopGeneration]);
+
   const respondImageReview = useCallback(async (action, prompts) => {
     const pending = reviewRef.current;
     if (!pending || reviewSendingRef.current) return;
@@ -1099,6 +1108,7 @@ export function useChatStreaming({
     generationNotice,
     dismissGenerationNotice,
     stopGeneration,
+    stopSelectedGeneration,
     startGenerationStream,
     retryLastGeneration,
   };

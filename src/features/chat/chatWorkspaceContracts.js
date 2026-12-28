@@ -2,6 +2,8 @@
  * The session hook is the only owner of committed messages, chat identity,
  * metadata, loading, and request admission. Scenario hooks receive this object
  * explicitly and must not create a second copy of messages or selection.
+ * Host-only context projection uses this owner's existing session/admission refs;
+ * it never makes a second selection store or exposes this state to plugins.
  * @typedef {ReturnType<import('./useChatSessionState.js').useChatSessionState>} ChatSessionState
  */
 

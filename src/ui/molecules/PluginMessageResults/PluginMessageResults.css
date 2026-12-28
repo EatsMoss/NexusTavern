@@ -1,0 +1,5 @@
+.bb-plugin-message-results { display: grid; gap: 8px; padding: 12px; }
+.bb-plugin-message-results__item { border: 1px solid var(--bb-border, currentColor); border-radius: 12px; padding: 12px; }
+.bb-plugin-message-results__item header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.bb-plugin-message-results__item header span { font-size: .8em; opacity: .7; overflow-wrap: anywhere; }
+.bb-plugin-message-results__item p { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }

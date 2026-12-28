@@ -110,10 +110,11 @@ export async function deleteApiHubCustomFamily(familyId) {
   });
 }
 
-export async function compilePromptDryRun(payload = {}) {
+export async function compilePromptDryRun(payload = {}, { signal } = {}) {
   return apiFetchJson('/api/hub/dry-run', {
     method: 'POST',
     body: payload,
+    signal,
   });
 }
 

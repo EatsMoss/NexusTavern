@@ -197,7 +197,7 @@ export function MessageRecapBox({
           {showDetails && (
             <Tooltip content={helpTooltip ?? barTooltipContent} rich placement="top" delayMs={80}>
               <span
-                className="bb-recap-box__help"
+                className="bb-recap-box__help bb-m3-help-indicator"
                 tabIndex={0}
                 aria-label={`What is ${label}?`}
                 onClick={(e) => e.stopPropagation()}

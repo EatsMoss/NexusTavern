@@ -10,6 +10,7 @@ import { useChatAttachments } from './useChatAttachments.js';
 import { useChatTimelines } from './useChatTimelines.js';
 import { useChatComposerActions } from './useChatComposerActions.js';
 import { useChatStableCommands } from './useChatStableCommands.js';
+import { useChatContextPort } from './useChatContextPort.js';
 
 /**
  * Coordinates scenario hooks. State ownership and admission are documented in WORKSPACE_CONTRACTS.md.
@@ -56,7 +57,7 @@ export function useChatWorkspace({
   finishBootSplash,
   runWithWorkspaceUnsavedGuard,
   chatStreamRef: _chatStreamRef,
-  chatComposerRef: _chatComposerRef,
+  chatComposerRef,
   scrollToChatBottom,
   pushToast,
 }) {
@@ -72,8 +73,11 @@ export function useChatWorkspace({
   const timelines = useChatTimelines({ sessionState, generation, window, selectedCardId, setCardSaveStatus, groups, selectedCardIdRef, sessionPersonaHintRef, syncSessionPersona, setTimelinesOpen, pushToast, recordSessionPointer, isMobile, setLeftOpen, activeIntroIdx, patchCardChatSummary });
   const composerActions = useChatComposerActions({ generation, presentation, sessionState, libraryActions, selectedCardId, activeIntroIdx, recordSessionPointer, personaName, activePersonaAvatar, sessionPersonaHintRef, patchCardChatSummary, scrollToChatBottom });
   const stableCommands = useChatStableCommands({ messageMutations, composerActions, attachments, timelines });
+  const pluginContext = useChatContextPort({ sessionState, generation, selectedCardIdRef, hasActiveCharacter, composerRef: chatComposerRef,
+    refresh: () => window.openChatFileWindow(selectedCardIdRef.current, sessionState.activeChatFile, { force: true }) });
 
   return {
+    pluginContext,
     ...libraryActions.legacyMigration,
     committedChatCardId: sessionState.committedChatCardId,
     loadingCardAndChats: sessionState.loadingCardAndChats,

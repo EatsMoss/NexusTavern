@@ -38,6 +38,13 @@ import {
   DEFAULT_CHAT_COLUMN_WIDTH,
 } from './useAdaptivePanes.js';
 import { usePromptTokenTelemetry } from './usePromptTokenTelemetry.js';
+import { usePluginHost } from './usePluginHost.js';
+import { usePluginDisplayTransform } from './usePluginDisplayTransform.js';
+import { usePluginMessageActions } from './usePluginMessageActions.js';
+import { PluginGenerationTasks } from './PluginGenerationTasks.jsx';
+import { PluginUiProvider } from './PluginUiProvider.jsx';
+import { PluginUiSurfaces } from '@ui/molecules/PluginUiAttachments/PluginUiAttachments.jsx';
+import { usePluginManager } from './usePluginManager.js';
 import { buildCharacterSheetSharedProps } from './buildCharacterSheetSharedProps.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
@@ -442,6 +449,12 @@ export function AppShell({
     pushToast,
   });
 
+  // Empty experimental host, owned by this shell; never passed to features or UI.
+  const pluginHostOwner = usePluginHost(chat.pluginContext);
+  const pluginManager = usePluginManager(pluginHostOwner);
+  const displayTransform = usePluginDisplayTransform(pluginHostOwner, chat.pluginContext);
+  const pluginMessageActions = usePluginMessageActions(pluginHostOwner, chat.pluginContext, chat.messages);
+
   chatSessionBridgeRef.current = {
     activeChatFile: chat.activeChatFile,
     chatFilesLength: chat.chatFiles.length,
@@ -812,6 +825,7 @@ export function AppShell({
   const leftTomeSharedProps = {
     promptsProps: { characterWs, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext },
     pluginsProps: {
+      pluginManager,
       characterWs, personasWs, apiHub, presets, chat, promptTokenContext,
       savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
       stImporter, messageRecap, refusalCatcher, regexWorkspace, comfyWorkspace,
@@ -838,6 +852,8 @@ export function AppShell({
   const leftTomeContent = <LeftTomeContent leftTab={leftTab} {...leftTomeSharedProps} />;
 
   const centerSheetsSharedProps = {
+    displayTransform,
+    pluginMessageActions,
     viewMode,
     onExitSandbox: () => setViewMode('tavern'),
     leftTomeInset,
@@ -931,6 +947,7 @@ export function AppShell({
   );
 
   const rightTomeSharedProps = {
+    pluginManager,
     sheetExpanded,
     characterWs,
     personasWs,
@@ -1028,6 +1045,8 @@ export function AppShell({
 
   const overlaysContent = (
     <>
+      <PluginGenerationTasks owner={pluginHostOwner} />
+      <PluginUiSurfaces />
       {viewMode !== 'sandbox' && (
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
       )}
@@ -1061,7 +1080,7 @@ export function AppShell({
   );
 
   return (
-    <WorkspaceLayout
+    <PluginUiProvider owner={pluginHostOwner}><WorkspaceLayout
       layoutMode={layoutMode}
       idleFade={idleFade}
       allowResize={allowResize}
@@ -1105,7 +1124,7 @@ export function AppShell({
       overlays={<WorkspaceErrorBoundary label="Dialogs">{overlaysContent}</WorkspaceErrorBoundary>}
     >
       {isCompactLayout ? <WorkspaceErrorBoundary label="Mobile workspace" resetKey={`${mobileNav.mobileTab}:${characterWs.selectedCardId}`}>{mobileStageNode}</WorkspaceErrorBoundary> : centerContent}
-    </WorkspaceLayout>
+    </WorkspaceLayout></PluginUiProvider>
   );
 }
 

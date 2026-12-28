@@ -21,7 +21,7 @@ import {
   deleteHubModelGroup,
 } from '../services/apiHubStore.js';
 import { testAndFetchProviderModels } from '../services/modelFetcher.js';
-import { compileChatPrompt } from '../services/promptCompiler.js';
+import { prepareChatPrompt } from '../services/promptPreparation.js';
 import { streamChatGeneration } from '../services/llmStreamer.js';
 import { settleGenerationReview } from '../services/generationReview.js';
 import {
@@ -371,14 +371,19 @@ apiHubRouter.delete('/connections/:id/groups/:groupId', async (req, res) => {
 /**
  * POST /api/hub/dry-run
  */
-apiHubRouter.post('/dry-run', (req, res) => {
+apiHubRouter.post('/dry-run', async (req, res) => {
+  const controller = new AbortController();
+  const cancel = () => { if (!res.writableEnded) controller.abort(); };
+  res.once('close', cancel);
   try {
-    const compiled = compileChatPrompt(req.body || {});
+    const { preparedPrompt: _prepared, deferPluginPreparation: _defer, applicationToolDefinitions: _tools, imagePromptInstruction: _instruction,
+      contributions: _contributions, ...options } = req.body || {};
+    const compiled = await prepareChatPrompt(options, { signal: controller.signal });
     res.json({ ok: true, ...compiled });
   } catch (err) {
     if (respondStoredDataError(err, res)) return;
     respondHttpError(err, res, { fallbackStatus: 400 });
-  }
+  } finally { res.removeListener('close', cancel); }
 });
 
 /**

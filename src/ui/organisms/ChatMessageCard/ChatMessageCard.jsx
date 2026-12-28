@@ -41,6 +41,8 @@ import {
 } from '../../molecules/AttachmentPreview/attachmentModel.js';
 import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor.jsx';
 import './ChatMessageCard.css';
+import { PluginMessageResults } from '../../molecules/PluginMessageResults/PluginMessageResults.jsx';
+import { PluginUiSlot } from '../../molecules/PluginUiAttachments/PluginUiAttachments.jsx';
 import './ChatMessageCardClassic.css';
 import './ChatMessageCardBoxed.css';
 import './ChatMessageCardControls.css';
@@ -89,6 +91,8 @@ function ChatMessageCardInner({
   userAvatarUrl = null,
   charName = 'Character',
   macroContext = null,
+  displayTransform = null,
+  pluginMessageActions = null,
   charAvatarUrl = null,
   charInitials = 'CH',
   onSwipe,
@@ -745,6 +749,10 @@ function ChatMessageCardInner({
   ) : null;
 
   const kebabItems = [
+    ...(!isStreaming && !message.image && !message.plugin ? (pluginMessageActions?.list() ?? []).map((action) => ({
+      id: action.key, icon: 'globe', label: `${action.label} · ${action.pluginId}`,
+      onClick: () => { try { pluginMessageActions.invoke(action.key, message.id); } catch { /* Stale or revoked action; no message mutation. */ } },
+    })) : []),
     {
       id: 'copy',
       icon: copied ? 'check' : 'copy',
@@ -1359,6 +1367,7 @@ function ChatMessageCardInner({
                       disclosureVariant="boxed"
                       disclosureWidth="full-width"
                       text={swipeTransition.outgoing.text}
+                      displayTransform={displayTransform}
                       macroContext={macroContext}
                       reasoning={swipeTransition.outgoing.reasoning}
                       reasoningDurationMs={swipeTransition.outgoing.reasoningDurationMs}
@@ -1399,6 +1408,7 @@ function ChatMessageCardInner({
                       disclosureVariant="boxed"
                       disclosureWidth="full-width"
                       text={message.image || message.imageGenerating ? '' : message.text}
+                      displayTransform={displayTransform}
                       renderBodySurface={renderAnswerSurface}
                       macroContext={macroContext}
                       reasoning={message.reasoning}
@@ -1539,6 +1549,7 @@ function ChatMessageCardInner({
                     disclosureVariant="boxed"
                     disclosureWidth="full-width"
                     text={message.text} macroContext={macroContext} userName={userName} charName={charName}
+                    displayTransform={displayTransform}
                     renderBodySurface={renderAnswerSurface}
                     isUser={false} depth={depth} isStreaming={isStreaming && !message.imageGenerating}
                     streamPhase={message.streamPhase || null} streamStalled={Boolean(message.streamStalled)}
@@ -1755,6 +1766,8 @@ function ChatMessageCardInner({
         </div>
       </div>
 
+      <PluginMessageResults tasks={pluginMessageActions?.getTasks(message.id)} onCancel={pluginMessageActions?.cancel} />
+      {!isStreaming && <PluginUiSlot slot="message" />}
       {Array.isArray(message?.attachments) && message.attachments.length > 0 && (
         <AttachmentLightbox
           items={message.attachments}
@@ -1829,6 +1842,8 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.userAvatarUrl === next.userAvatarUrl &&
     prev.charName === next.charName &&
     prev.macroContext === next.macroContext &&
+    prev.displayTransform === next.displayTransform &&
+    prev.pluginMessageActions === next.pluginMessageActions &&
     prev.charAvatarUrl === next.charAvatarUrl &&
     prev.charInitials === next.charInitials &&
     prev.parentChatLabel === next.parentChatLabel &&

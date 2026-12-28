@@ -84,6 +84,7 @@ export function scanWorldInfoForPrompt({
   generationType = 'normal',
   maxContextTokens = 16384,
   ignoreProbability = false,
+  includeContent = false,
 }) {
   const { books, scanSettings } = collectActiveWorldBooksForContext({
     card,
@@ -173,6 +174,7 @@ export function scanWorldInfoForPrompt({
       position: item.entry.position,
       depth: item.entry.depth,
       tokens: tok,
+      ...(includeContent ? { content: formatted } : {}),
     });
 
     if (item.entry.position === WI_POSITION.OUTLET) {

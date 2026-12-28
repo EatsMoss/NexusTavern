@@ -39,7 +39,8 @@ test('message rendering receives macro context and preserves custom memo invalid
   assert.equal((card.match(/macroContext=\{macroContext\}/g) || []).length,
     (card.match(/<MessageDecorator\b/g) || []).length);
   assert.match(card, /prev\.macroContext === next\.macroContext/);
-  assert.match(decorator, /replaceDisplayMacros\(text, userName, charName, macroContext/);
+  assert.match(decorator, /usePluginDisplayText\(text, displayTransform, isUser, depth, isStreaming\)/);
+  assert.match(decorator, /replaceDisplayMacros\(displayText, userName, charName, macroContext/);
 });
 
 test('history summary includes the full chat tail and selected swipe but no message array', () => {

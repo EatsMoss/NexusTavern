@@ -134,7 +134,8 @@ test('chat passes tool instructions to primary and fallback compilation before p
   const source = await fs.readFile(new URL('../server/services/llmStreamer.js', import.meta.url), 'utf8');
   assert.equal(source.split('applicationToolDefinitions: toolRuntime.registry.list()').length - 1, 2);
   assert.equal(source.split('imagePromptInstruction: toolRuntime.promptInstruction').length - 1, 2);
-  assert.ok(source.indexOf('const toolRuntime = await createComfyToolRuntime') < source.indexOf('let compiled = compileChatPrompt'));
+  assert.ok(source.indexOf('const toolRuntime = await createComfyToolRuntime') < source.indexOf('let compiled = await prepareChatPrompt'));
+  assert.match(source, /const fallbackCompiled = await prepareChatPrompt/);
 });
 
 test('compiler inserts before Chat History for user prompts, empty history and all post-processing modes', () => {

@@ -7,6 +7,11 @@ import { MessageDecorator } from '../../src/ui/molecules/MessageDecorator/Messag
 import { OverlayScrollArea } from '../../src/ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { ChatWorkspaceFixture, CharacterWorkspaceFixture } from './workspaceFixture.jsx';
 import '../../src/styles/base.css';
+import { DevHost } from '../../tools/plugin-sdk/dev/browser.jsx';
+import { PluginManagerFixture } from './pluginManagerFixture.jsx';
+import { PluginPackageFixture } from './pluginPackageFixture.jsx';
+import { PluginContributionsFixture } from './pluginContributionsFixture.jsx';
+import { StaleTabFixture } from './staleTabFixture.jsx';
 
 function Editor() {
   const [draft, setDraft] = useState('');
@@ -59,4 +64,10 @@ function StreamingFixture() {
 }
 
 const fixture = new URLSearchParams(location.search).get('fixture');
-createRoot(document.getElementById('root')).render(fixture === 'chat' ? <ChatWorkspaceFixture /> : fixture === 'character' ? <CharacterWorkspaceFixture /> : <Harness />);
+createRoot(document.getElementById('root')).render(['chat', 'plugin-chat', 'plugin-status', 'plugin-command', 'plugin-sandbox'].includes(fixture)
+  ? <ChatWorkspaceFixture withPlugin={fixture === 'plugin-chat'} withStatusExample={fixture === 'plugin-status'} withCommandExample={fixture === 'plugin-command'} withSandbox={fixture === 'plugin-sandbox'} />
+  : fixture === 'character' ? <CharacterWorkspaceFixture /> : fixture === 'plugin-document' ? <DevHost />
+    : fixture === 'plugin-packages' ? <React.StrictMode><PluginPackageFixture /></React.StrictMode>
+    : fixture === 'plugin-manager' ? <React.StrictMode><PluginManagerFixture /></React.StrictMode>
+      : fixture === 'plugin-contributions' ? <React.StrictMode><PluginContributionsFixture /></React.StrictMode>
+        : fixture === 'stale-tab' ? <React.StrictMode><StaleTabFixture /></React.StrictMode> : <Harness />);

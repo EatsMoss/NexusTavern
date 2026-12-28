@@ -66,7 +66,7 @@ async function executeHandler(handler, call, signal, timeoutMs, maxResultBytes) 
 
 // Create once per generation; never share this execution ledger across chats.
 export function createToolExecution({ registry, handlers = new Map(), maxCalls = 8,
-  maxRounds = 4, timeoutMs = 120000, maxResultBytes = 65536 } = {}) {
+  maxRounds = 4, timeoutMs = 120000, maxResultBytes = 65536, authorize = () => {} } = {}) {
   for (const limit of [maxCalls, maxRounds, timeoutMs, maxResultBytes]) {
     if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Invalid tool execution limits');
   }
@@ -91,6 +91,8 @@ export function createToolExecution({ registry, handlers = new Map(), maxCalls =
         let rounds = 0;
         while (true) {
           checkAbort(signal);
+          if (enabled) for (const { name } of definitions) { checkAbort(signal); await authorize(name); }
+          checkAbort(signal);
           const turn = await requestTurn({ protocol, payload: structuredClone(current), signal });
           checkAbort(signal);
           if (!Array.isArray(turn?.calls)) throw new Error('Invalid tool turn');
@@ -114,9 +116,11 @@ export function createToolExecution({ registry, handlers = new Map(), maxCalls =
           });
           const newCalls = validated.filter((call) => !ledger.has(call.id)).length;
           if (ledger.size + newCalls > maxCalls) throw new Error('Tool call limit exceeded');
+          for (const call of validated) { checkAbort(signal); await authorize(call.name); }
           const results = [];
           for (const call of validated) {
             checkAbort(signal);
+            await authorize(call.name); checkAbort(signal);
             if (!ledger.has(call.id)) {
               const result = await executeHandler(availableHandlers.get(call.name), call, signal, timeoutMs, maxResultBytes);
               ledger.set(call.id, { fingerprint: call.fingerprint, result });

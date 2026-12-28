@@ -16,6 +16,9 @@ import { toolsRouter } from './routes/tools.js';
 import { stImportRouter } from './routes/stImport.js';
 import { customizationRouter } from './routes/customization.js';
 import { worldsRouter } from './routes/worlds.js';
+import { createPluginsRouter } from './routes/plugins.js';
+import { createPluginPolicyStore } from './services/pluginPolicyStore.js';
+import { createPluginIntegrationRuntime } from './services/pluginIntegrationRuntime.js';
 import { authorizeRequest, decryptRequestBody, isProtectedRequestPath } from './utils/auth.js';
 import { createOriginPolicy, createOriginGuard } from './utils/requestOrigin.js';
 import { noReferrerPolicy } from './utils/referrerPolicy.js';
@@ -31,8 +34,13 @@ import {
 
 /** Configure HTTP without listeners, seeding, migrations, browser or tunnel startup. */
 export function createApp({ serverPort = 8088, clientPort = 5173, jsonLimit = '50mb',
-  requestTimeoutMs = 120_000, lifecycle, configureRoutes } = {}) {
+  requestTimeoutMs = 120_000, lifecycle, configureRoutes, pluginPolicyStore = createPluginPolicyStore(),
+  pluginIntegrations } = {}) {
   const app = express();
+  // Inert composition: no discovery, external code, background timers, connections or storage writes.
+  const integrations = pluginIntegrations ?? createPluginIntegrationRuntime({ lifecycle,
+    getSafeMode: () => pluginPolicyStore.read().safeMode });
+  app.locals.pluginIntegrations = integrations;
   app.disable('x-powered-by');
   // Ignore a late JSON continuation after a deadline has already sent the response.
   app.use((_req, res, next) => {
@@ -136,6 +144,7 @@ export function createApp({ serverPort = 8088, clientPort = 5173, jsonLimit = '5
   app.use('/api/st-import', stImportRouter);
   app.use('/api/customization', customizationRouter);
   app.use('/api/worlds', worldsRouter);
+  app.use('/api/plugins', createPluginsRouter({ store: pluginPolicyStore, integrations }));
   app.use('/api/thumbnails', thumbnailsRouter);
 
   // Serve built frontend in production / standalone & remote tunnel mode

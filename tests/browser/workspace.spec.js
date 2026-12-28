@@ -1,9 +1,13 @@
 import { test, expect } from '@playwright/test';
+import { observeFixture, attachFixtureFailure } from './fixtureDiagnostics.js';
 
 test.beforeEach(async ({ page }) => {
+  observeFixture(page);
   page.on('pageerror', (error) => { throw error; });
   await page.route('**/*', (route) => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
 });
+
+test.afterEach(async ({ page }, testInfo) => { await attachFixtureFailure(page, testInfo); });
 
 const message = (index, mes = `Line ${index}`) => ({ index, name: 'Fixture', is_user: false, mes, swipe_count: 2 });
 const windowData = (fileName, messages, patch = {}) => ({ ok: true, found: true, fileName, messages,

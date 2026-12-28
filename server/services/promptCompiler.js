@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { canonicalPromptContribution } from '../../src/core/plugins/contributionContracts.js';
 import { applyApplicationToolInstructions, buildImageToolSystemInstruction } from '../../src/core/tools/instructions.js';
 import { readUserMessageTemplate, wrapUserMessage } from '../../src/core/presets/userMessageTemplate.js';
 import { readNewChatPrompt } from '../../src/core/presets/promptUtilities.js';
@@ -359,6 +360,8 @@ export function compileChatPrompt({
   targetModel = null,
   applicationToolDefinitions = [],
   imagePromptInstruction = '',
+  preparedPrompt = null,
+  deferPluginPreparation = false,
 } = {}) {
   const t0 = performance.now();
   const settings = readUserSettings();
@@ -960,6 +963,24 @@ export function compileChatPrompt({
     ? [recapStripScript, ...activeRegexScripts]
     : activeRegexScripts;
 
+  // Suspend only the host-owned finish function, never compiler's public synchronous contract.
+  // Card/lore/macros/regex inputs are evaluated once, not independently before and after await.
+  let finished = false;
+  const finishCompilation = (preparedPrompt) => {
+  if (finished) throw new Error('Prompt compilation already finished');
+  finished = true;
+  const pluginPromptContributions = (preparedPrompt?.contributions || []).map((item) => {
+    const { pluginId, id, priority, tokens: _tokens, source: _source, ...raw } = item;
+    return canonicalPromptContribution(raw, pluginId, id, priority, estimateTokens);
+  });
+  // Prepared plugin text shares canonical buckets and history budget with built-ins.
+  for (const item of pluginPromptContributions) {
+    const block = { role: item.role, content: item.content, label: item.source, source: item.source, tokens: item.tokens };
+    if (item.position === 'depth') {
+      depthInjections.push({ ...block, name: item.source, injection_depth: item.depth, injection_order: -item.priority });
+    } else if (item.position === 'before-history') preHistoryMessages.push(block);
+    else postHistoryMessages.push(block);
+  }
   // 8. Budget tokens & select tail of chatHistory, then splice @Depth injections
   const fixedTokens =
     (applicationToolDefinitions.some((definition) => definition.name === 'generate_image')
@@ -1330,5 +1351,20 @@ export function compileChatPrompt({
         : null,
     messages: compiledMessages,
   };
+  };
+  if (deferPluginPreparation) {
+    const fixedTokens = preHistoryMessages.reduce((sum, item) => sum + item.tokens, 0)
+      + postHistoryMessages.reduce((sum, item) => sum + item.tokens, 0)
+      + depthInjections.reduce((sum, item) => sum + estimateTokens(item.content), 0)
+      + (recapOpeningBeforeHistory?.tokens || 0)
+      + estimateTokens(readNewChatPrompt(oaiData))
+      + estimateTokens(String(oaiData.claude_assistant_prefill || ''))
+      + (continueMode ? estimateTokens(String(oaiData.continue_nudge_prompt || '[Continue your last message without repeating yourself.]')) : 0)
+      + (applicationToolDefinitions.some((definition) => definition.name === 'generate_image')
+        ? estimateTokens(buildImageToolSystemInstruction(imagePromptInstruction)) : 0);
+    return { contextTokens: Math.max(0, tokenBudget - fixedTokens),
+      model: { modelId: activeModelContext.modelId, protocol: activeModelContext.protocol }, finish: finishCompilation };
+  }
+  return finishCompilation(preparedPrompt);
 }
 

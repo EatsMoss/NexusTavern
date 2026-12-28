@@ -8,7 +8,115 @@ rendering and interaction. Server services can consume pure core modules, not
 browser API adapters, JSX, UI, or React hooks. ESLint and the import-graph tests
 enforce these boundaries, including transitive server dependencies.
 
+## Old-tab recovery
+
+- `src/core/session/staleTabRecovery.js` compares same-origin module entries with
+  fresh HTML on tab visibility, restored `pageshow`, and `online`. Failed/offline
+  checks and missing entries are not evidence of a new build. It requests only
+  the pathname, without URL query/hash pairing credentials.
+- Only the top-level application boundary opts into automatic chunk recovery.
+  Each loaded entry gets at most one chunk-triggered reload per tab. A confirmed
+  `401 UNAUTHORIZED` from the application status check gets one separate attempt,
+  rearmed only by successful authorization. Provider/storage/general render errors
+  retain their existing local recovery. Disabled tab storage fails without a loop.
+- Markers contain no drafts or credentials. A full reload may discard unsaved
+  editor text; it never clears library data, caches or pairing keys, and cannot
+  renew revoked pairing credentials. Persistent authorization failure requires
+  scanning the active host QR code, not repeated reloads or weakened access checks.
+
+## PL7 installed extension packages
+
+- `pluginPackageStore` owns one atomic package/grants/global-data envelope per ID
+  under the canonical portable private root. Forced verified backups precede
+  transitions; CAS/file locks and authorization before each write retry prevent
+  stale approval. Migrations are bounded declarative key operations, never code.
+- Local and public GitHub ready ZIPs use the same bounded strict validation without
+  evaluation or npm/build. GitHub source/release/asset is retained; each redirect
+  uses an allowlisted HTTPS host, public DNS and pinned socket. Owner-only routes
+  do not change CORS/pairing/E2EE, and executable assets stay off static user-data.
+- The app owner registers installed packages disabled and passes text only into
+  existing opaque sandboxes. Switches await all server-tracked tab cleanup leases;
+  unresponsive tabs fail the update rather than being declared clean by a timeout.
+  Document slots stop on close; worker instances survive manager navigation.
+- `Manage extensions` opens the shared M3 modal with existing settings/cards.
+  Results/errors are toast only; `?` controls hide guidance. Document risks require
+  explicit review. Paired clients are read-only. Retain/export/delete touches only
+  the chosen namespace; recovery backups are not securely erased.
+- No server-code loader, generic network proxy or external PL5/PL6 contribution
+  execution is implied. Actual support and manual/Node/phone validation limits:
+  `C:\AI\bookbound-app\server\services\pluginPackageREADME.md`.
+
 ## Chat ownership and commands
+
+- Selected-message plugin actions use the app-owned message action queue and the
+  feature owner's read-only projection port. Owner-issued opaque IDs are local to
+  the loaded selection, not persisted history IDs; unloading/replacing a window
+  invalidates them. Text/role/variant/revision comparisons reject stale results.
+  Only explicit message-menu actions disclose `{ id, role, text, variantId, revision }`.
+  Adjacent results are plain presentation text, never a chat mutation. Worker
+  actions survive manager navigation; document actions stop with their panel.
+- Independent plugin generation is runtime-token/grant-bound on the server and
+  uses API Hub provider adapters without the main prompt compiler or persistence.
+  Each request has explicit messages/instruction, a separate ID/cancel and bounded
+  ordered polling. Exact data/destination consent precedes dispatch. Automatic calls
+  require an additional grant and exact runtime-local profile/model approval.
+  Rate/concurrency/conservative hourly token reservations precede network activity;
+  cancellation does not refund unknown provider cost. Main chat stream and settings
+  are untouched. Revoke/disable/safe mode/runtime close and selection invalidation
+  cancel related tasks. Missing provider completion markers reject partial output.
+
+- PL5 adds lifecycle/grant-bound host-only text/prompt/tool registrations, not an
+  external loader or isolated RPC methods. The server contribution singleton and
+  app contribution registry remain empty even with installed ZIPs. The app owner observes contribution revision
+  and exposes only a narrow display adapter; CenterWorkspaceSheets/ChatViewport/
+  ChatMessageCard pass it before MessageDecorator's existing sanitization. Empty
+  registry is a null adapter. Source, selection/admission epoch, revoke and owner
+  unmount discard stale presentation without changing persisted text.
+- Permanent/edit contributions run in canonical chat file-mutation locks, with
+  contribution revision and file-stat checks before commit. These are admission
+  fingerprints, not stable message IDs or a cross-process lock. The shared async
+  `prepareChatPrompt` feeds canonical role/position/depth buckets before history
+  selection through a single-use synchronous compiler finish closure. Existing
+  synchronous callers remain synchronous; native input evaluation is not duplicated.
+  Prompt transformations retain vision token costs and respect the final budget.
+- Dry-run, reply/swipe/continue and refusal fallback share preparation; streaming
+  retries reuse their prepared snapshot. Preview owns cancellation/selection checks,
+  is text-only inspection and never invokes a provider or save. Caller-provided
+  prepared hooks and tools are discarded by HTTP. Provider conversion/cache injection
+  remain in existing adapters. Independent nondeterministic previews need not match.
+- Plugin tools extend the existing registry/executor and per-generation replay
+  ledger, never another transport. Names and schemas are bounded; global availability,
+  live grants and owner validity are rechecked before transport, batch and replay.
+  Deadlines/cancellation do not roll back side effects or preempt trusted runaway
+  code. SDK contribution declarations are separate from isolated PluginApi; external
+  contributions are not enabled by PL7 package installation.
+
+## PL6 fixed server integration ownership
+
+- The owner approved a fixed-operation broker/runtime without arbitrary third-party
+  Node.js execution. There is no server entry loader, VM/Worker security claim,
+  universal HTTP proxy, shell or filesystem operation. `createApp` owns one empty,
+  inert `pluginIntegrations` runtime; no external plugins/connections/tasks activate
+  at startup. Existing owner-only policy updates cancel tasks on safe mode. Server
+  lifecycle cancels and drains the runtime; no automatic background restart queue.
+- Actual host lifecycle/access leases supply plugin version/instance authority.
+  The isolated client/RPC does not gain integration methods. Trusted owner ports
+  approve exact destinations and issue opaque references; no public integration
+  execute/grant/approval route exists. PL7 package grants do not authorize integrations.
+- Fixed external health/API Hub models and local ComfyUI status/submit operations
+  use fresh checked DNS with IP-pinned sockets, no redirects, exact local IP lists,
+  bounded JSON responses, rate/concurrency/retention limits and cancellation. Raw
+  credentials/error bodies are not returned. API Hub selects one existing server
+  key without failover/new provider pipeline; ComfyUI uses existing workflow
+  validation and never writes chat data or interrupts unrelated jobs.
+- Submission requires independent exact owner consent. The canonical private
+  journal uses existing serialized atomic writes before dispatch, stores hashes
+  only, blocks replay after restart, and never turns corruption into empty state.
+  Duplicate logical IDs share current-instance work; conflicts fail closed. New
+  IDs are new operations. Stop/timeout do not promise rollback or distributed
+  exactly-once completion. See `C:\AI\bookbound-app\server\services\pluginIntegrationREADME.md`.
+
+## Chat controller ownership (continued)
 
 - `useChatWorkspace` only wires named scenario results and returns the existing
   controller API. No new global store or runtime dependency was introduced.
@@ -33,6 +141,164 @@ enforce these boundaries, including transitive server dependencies.
   and clear the character selection. The streaming hook independently stops the
   old request. Changing the selected card alone does not erase committed history
   ahead of the application transition.
+- `useChatWorkspace().pluginContext` is an experimental **host-only** context/command port,
+  not a plugin API or second selection store. `useChatContextPort` projects existing
+  selection/session and card/window admission refs into an epoch and detached
+  identity/loading/generation status. Same-identity session replacement and A → B → A
+  invalidate pending reads; message mutations may advance the shared admission ref,
+  ordinary pagination/status changes do not. Demo/uncommitted/empty selections have
+  no chat identity; a pending switch still describes the committed chat as loading.
+  Ports close on owner unmount. PL1.7 originally composed an empty host in AppShell;
+  PL7 registers installed client packages there. Group mapping and concurrent-render
+  guarantees are not added.
+- `createPluginHost({ chatContext: chatWorkspace.pluginContext })` packages the
+  experimental trusted-host registry/grants/context composition. Required grants
+  gate activation; only the actual lifecycle-bound read/events/command APIs and lifecycle cleanup
+  reach trusted adapters, never registry/grant authority or a workspace controller.
+  Grant replacement cancels reads, not arbitrary active code; stop is explicit.
+  Shutdown closes admission synchronously and drains independent lifecycle cleanup.
+  Only isolated test/dev fixtures supply synthetic grants. The PL7 loader uses server
+  records and adds no history-writing commands or additional selection owner.
+- PL1.6 adds the named host-only `pluginContext.subscribe(onInvalidate, onClose)`
+  source, with payload-free revision/loading/generation invalidations after React
+  commit. It retains only a bounded listener set/signature, never a second chat store.
+  Trusted adapters get frozen `events.subscribeSelectedChat(listener)`, bound to the
+  actual instance and `context.chat.read`; no target, grant authority or payload.
+  Callback work is coalesced/serialized per subscriber; failures remain local.
+  Unsubscribe/revoke/stop/shutdown/owner unmount detach sources and suppress queued
+  calls. Regrant does not revive subscriptions. Active trusted code cannot be
+  preempted; unfinished callbacks retain their independent subscription budget.
+  This is not a message-saved event, content revision, mutation origin contract or
+  concurrent-render transaction. Installed clients need `context.chat.read`.
+- Original PL1.7 lifetime before PL7: `AppShell` calls app-only `usePluginHost(chat.pluginContext)`, retaining
+  authority outside features/UI. Its inert owner creates an empty host after commit,
+  never grants/registers/activates anything or reads/subscribes at startup. Port identity
+  is stable across ordinary selection/status renders. Cleanup synchronously closes
+  host admission; StrictMode/port replacement wait for registry-owned lifecycle drain
+  before creating a fresh empty host, without copied grants or registrations.
+  Superseded/unmounted pending mounts do not start. Local initialization failure or
+  non-graceful shutdown blocks automatic restart within that owner, using only fixed
+  `initialization`/`cleanup` reasons. No retry UI/global/persistence is added. The drain
+  does not preempt arbitrary trusted work or implicitly await running event callbacks;
+  a wholly new shell owner is not process-wide quarantine. Built-ins remain unchanged.
+- PL1.8 adds a standalone trusted read-only development reference under
+  `C:\AI\bookbound-app\tools\plugin-examples\selected-chat-status\`, with no internal
+  imports or production consumers. Only isolated tests use the app-owned host to
+  register it with explicit synthetic `context.chat.read` consent. Initial/event
+  reads share one serialized pump; its disposer closes subscriptions and drains
+  running observer work within existing lifecycle limits. The injected observer is
+  a dev-only seam, not a UI contribution or additional host operation. No grants,
+  UI, storage, writes, external loading or extra chat owner are added to the app.
+- PL1.9's opt-in tooling under `C:\AI\bookbound-app\tools\plugin-dev\` checks a
+  stable local manifest with existing core rules and bounded reads, required/optional
+  dev capability availability and local entry presence. It never reads/imports entry
+  source, registers/activates a plugin, grants access or writes files. Its catalog is
+  dev-preset availability, not lifecycle grants or a published API. Linked components
+  are rejected during local inspection, but concurrent replacement, hard links and
+  other filesystem security guarantees are outside this local check.
+  Neither app nor server consumes the tooling; production contracts are unchanged.
+- PL1.10 adds an opt-in trusted synthetic fixture/smoke under that dev directory.
+  Its sole synthetic owner composes the existing selected-chat adapter, notifications
+  and real host, without a second application store or lifecycle/access implementation.
+  Explicitly imported trusted adapters receive only existing lifecycle-bound APIs;
+  fixture host/commit authority stays in dev code. The argument-free smoke imports
+  only the fixed reference and uses local synthetic grants, never a manifest loader.
+  Production remains unchanged. This Node fixture is not a sandbox, React workspace,
+  external runtime or permission to execute arbitrary downloaded code.
+- PL1.11 adds JSDoc-only core author read/context/events/lifecycle shapes, referenced
+  by existing implementations without runtime imports. Local dev `authoring.js`
+  explicitly reexports existing core/checker/fixture values and aliases those typedefs,
+  without copied validation, new authority or plugin imports at import time. Its
+  complete author test uses the existing trusted reference with synthetic consent.
+  No published SDK/runtime API, dependency, TS compilation or app/server consumer is
+  introduced. Fixture/namespace authority must stay outside the plugin adapter.
+- PL1.12 adds a copyable private native ESM read-only starter under
+  `C:\AI\bookbound-app\tools\plugin-starter\selected-chat-status\`. The plugin
+  source is an editable reference copy, not copied registry/grants/core contracts.
+  Offline unit tests use API doubles; separate integration tests explicitly import
+  a trusted local dev module using `NEXUSTAVERN_PLUGIN_DEV_URL` and the actual
+  synthetic host. No manifest-selected execution or implicit checkout discovery is
+  added. The plugin has no internal imports or dev authority. No dependency/build,
+  published SDK, sandbox, UI/storage or normal app/server consumer is introduced.
+- PL1.13 completes the technical PL1 command scope with
+  `commands.stopSelectedChatGeneration({ target: { cardId, chatFile }, selectionRevision })`
+  and separate `commands.chat.generation.stop` permission. Host identity/grants and
+  admission epoch are rechecked across the microtask and immediately before synchronous
+  owner dispatch. The context adapter refuses loading/stale targets; generation owner
+  additionally checks current selection and active stream identity/request, then reuses
+  existing Stop. No chat store, messages setter, alternative persistence/HTTP mechanism,
+  global event bus or feature-to-feature import is added. Origin is host-created instance
+  metadata, not a persisted audit or an event payload. Revoke/stop before dispatch rejects;
+  cancellation after dispatch cannot undo Stop. Result acknowledges Stop admission only,
+  never saved history. The existing SSE/persistence lifecycle remains owner-controlled.
+  The standalone command reference runs only in isolated tests/browser fixtures;
+  the PL1 starter/dev synthetic preset remains read-only.
+- PL2's `src/app/plugins` explicitly composes an opaque trusted relay and Dedicated
+  Worker; only the worker imports separately host-supplied self-contained ESM source.
+  Pure core RPC validates private-port channels, exact bounded wire records, sequential
+  request IDs and resource limits, and delegates only to existing lifecycle/grant-bound
+  PL1 APIs. It adds no feature/controller access, second lifecycle/store, HTTP proxy,
+  storage namespace or server/background task. Grant changes/disable/safe mode/shutdown
+  terminate the local worker; explicit recovery creates a fresh channel. PL7
+  uses this runtime for installed workers. Existing API/CORS,
+  pairing/owner rights, rich HTML, user CSS, LAN/tunnel and persistence remain unchanged.
+  Worker-only execution avoids document navigation exfiltration; hard memory/clone/
+  nested-worker quotas, covert channels and cross-browser availability are not promised.
+  See `C:\AI\bookbound-app\src\app\plugins\README.md` for the exact limitations.
+- PL3's `createDocumentPluginHost` is a separate explicitly risk-accepted composition,
+  used by PL7 for installed document panels. It reuses the registry/grants/RPC
+  and host-owned slot, but full React/DOM/custom CSS execute only in an opaque child.
+  The pure optional extension factory binds storage/theme to real instances/grants;
+  storage is detached, namespace-bound CAS with quotas. The standalone SDK/starter
+  consumes no private application paths. Synthetic dev storage reuses canonical
+  file-mutation locks/backups/atomic writes in a separate temporary root. It is not
+  production storage/authorization or an installer: in-flight synthetic HTTP writes
+  can finish after local revoke. Document self-navigation and shared-renderer runaway
+  remain explicit risks, not worker-grade guarantees. PL7 now supplies bounded package
+  delivery/activation and server-authoritative own storage; it does not turn the
+  synthetic SDK fixture into production authority or expose PL6 integrations.
+
+### PL4 manager and execution policy
+
+- `src/app/AppShell/usePluginManager.js` composes one app-owned manager with the existing
+  inert `usePluginHost` owner and server policy. UI receives detached registry projections
+  and narrowly scoped enable/disable/retry/review/revoke actions, never registration,
+  package loading, host/grant objects or the chat owner port. Existing built-ins retain
+  their own feature state and lazy settings editors; the app contribution catalog is
+  metadata/composition, not a second registry. External settings stay in an approved
+  plugin-owned panel; no new universal settings schema or UI runtime is introduced.
+- Owner UI revision: Plugins keeps the original `SettingsGroup`/`ModuleNavCard` built-in
+  hub, without catalog search, metadata action rows or a global safe-mode control.
+  The final **Manage extensions** card opens the shared modal, including an empty
+  registry's install workflow. `PluginManagerPanel` renders installed cards only inside
+  that modal. Each card has its own enable/disable switch; clicks open permissions/details.
+  Individual disable uses the existing registration-bound lifecycle, does not revoke
+  grants and does not stop neighbors. Internal policy/authority/shutdown gates remain.
+- `PluginManagerPanel` and `PluginDetailsPanel` are presentation-only organisms using
+  existing M3 atoms/molecules/tokens. Version/origin/status/diagnostics are
+  projections. Permission drafts and transient UI operations do not own lifecycle.
+  Each action binds the registration ID and rechecks host identity/authority after
+  cleanup. The manager refuses overlapping actions and never clears recovery quarantine.
+- `server/services/pluginPolicyStore.js` owns only versioned execution policy under
+  the canonical private data root (`.nexustavern/plugins/policy.json`). Reads are inert;
+  writes use existing file-mutation locks, backup/atomic writer and revision CAS.
+  Corruption is not defaulted. `GET /api/plugins/policy` gives paired clients a policy
+  projection; `PATCH` rechecks `isLocalHostRequest` and operation/shutdown admission
+  before writing. Pairing, CORS, static access and general API privileges are unchanged.
+  Safe fixed policy diagnostics pass the common HTTP contract without raw exception text.
+- Policy and packages reconcile before opening manager admission, with 2-second polling
+  while installed entries exist and roughly 14-second polling when empty, on focus/online,
+  or explicit reconnect; offline events invalidate pending replies. Detected loss of
+  connection/owner authority closes execution. This is not instantaneous cross-tab
+  revocation: a tab observes changes at its next refresh,
+  and an already admitted atomic policy write may finish after HTTP cancellation.
+  Safe mode stops all external instances independently with existing bounded cleanup;
+  leaving it, reconnecting, UI navigation and reload never auto-enable plugins.
+- AppShell's app-owned package bridge now registers approved installed packages disabled
+  and passes text only into the existing worker/document runtimes. UI never imports
+  downloaded modules or obtains host authority. Durable grants, GitHub/local delivery
+  and activation use actual PL7 server records, not a UI-only flag. Failed package
+  refresh closes admission; runtime/storage routes enforce owner-only administration.
 
 ## Character ownership and dirty-state
 
