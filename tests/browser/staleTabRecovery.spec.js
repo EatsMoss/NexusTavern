@@ -1,10 +1,14 @@
 import { test, expect } from './test.js';
+import { observeFixture, attachFixtureFailure } from './fixtureDiagnostics.js';
 
 test.beforeEach(async ({ page }) => {
+  observeFixture(page);
   await page.route('**/*', (route) => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   await page.goto('/?fixture=stale-tab');
   await expect(page.getByRole('button', { name: 'Break old module', exact: true })).toBeVisible();
 });
+
+test.afterEach(async ({ page }, testInfo) => { await attachFixtureFailure(page, testInfo); });
 
 for (const trigger of ['Break old module', 'Break preloaded module']) {
   test(`${trigger} refreshes automatically once, then keeps manual recovery instead of looping`, async ({ page }) => {

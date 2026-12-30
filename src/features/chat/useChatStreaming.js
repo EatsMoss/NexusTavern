@@ -71,7 +71,7 @@ function applyOptimisticStreamStart(setMessages, {
       if (!isTarget) return m;
       if (mode === 'continue') {
         onCaptureContinueBase(m.text || '', m.reasoning || '');
-        return { ...m, isStreaming: true, streamPhase: 'waiting', streamStalled: false, streamStatus: null };
+        return { ...m, webFetchActions: [], isStreaming: true, streamPhase: 'waiting', streamStalled: false, streamStatus: null };
       }
       return {
         ...m,
@@ -87,6 +87,7 @@ function applyOptimisticStreamStart(setMessages, {
         streamStatus: null,
         text: '',
         reasoning: '',
+        webFetchActions: [],
         reasoningDurationMs: null,
         fallbackInfo: null,
         swipeId: m.swipeCount || 1,
@@ -130,11 +131,11 @@ function applyStreamDonePayload({
       }
       return prev.map((m, idx) => {
         if (mode === 'reply') {
-          return m.id === tempStreamId ? { ...committedUi, id: m.id } : m;
+          return m.id === tempStreamId ? { ...committedUi, id: m.id, webFetchActions: m.webFetchActions } : m;
         }
         const isTarget =
           targetMessageIndex !== null ? m.index === targetMessageIndex : idx === prev.length - 1;
-        return isTarget ? { ...committedUi, id: m.id } : m;
+        return isTarget ? { ...committedUi, id: m.id, webFetchActions: m.webFetchActions } : m;
       });
     });
     if (evt.totalMessages) {
@@ -811,7 +812,27 @@ export function useChatStreaming({
               if (abortCtrl.signal.aborted || genRequestIdRef.current !== requestId ||
                 latestContextRef.current.selectedCardId !== streamCardId || latestContextRef.current.activeChatFile !== targetFile) return;
               if (evt.hub) setApiHubState(evt.hub);
-              if (evt.type === 'image_review') {
+              if (evt.type === 'web_fetch') {
+                if (evt.requestId !== requestId || typeof evt.callId !== 'string') return;
+                let url = '';
+                try {
+                  const parsed = new URL(evt.url);
+                  if (['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password) url = parsed.href;
+                } catch { /* Malformed source links are never rendered. */ }
+                const action = { callId: evt.callId, status: evt.status, url, title: String(evt.title || '').slice(0, 300),
+                  message: String(evt.message || '').slice(0, 300), truncated: evt.truncated === true };
+                clearStallTimer();
+                setMessages((previous) => previous.map((message, index) => {
+                  const match = mode === 'reply' ? message.id === tempStreamId
+                    : targetMessageIndex !== null ? message.index === targetMessageIndex : index === previous.length - 1;
+                  if (!match) return message;
+                  const actions = message.webFetchActions || [];
+                  return { ...message, webFetchActions: [...actions.filter((item) => item.callId !== action.callId), action].slice(-4) };
+                }));
+                streamPhase = 'generating';
+                streamStalled = false;
+                scheduleUiFlush();
+              } else if (evt.type === 'image_review') {
                 if (latestContextRef.current.selectedCardId !== streamCardId || latestContextRef.current.activeChatFile !== targetFile) {
                   submitImageReview({ requestId, reviewId: evt.reviewId, action: 'cancel' }).catch(() => {});
                   return;
@@ -888,6 +909,8 @@ export function useChatStreaming({
                 if (mode === 'continue' && typeof evt.baseText === 'string') baseText = evt.baseText;
                 scheduleUiFlush();
               } else if (evt.type === 'fallback_reset') {
+                setMessages((previous) => previous.map((message) => message.id === tempStreamId
+                  || (mode !== 'reply' && message.index === targetMessageIndex) ? { ...message, webFetchActions: [] } : message));
                 clearReasoningTimer();
                 reasoningClock.reset();
                 clearStallTimer();
@@ -1039,6 +1062,9 @@ export function useChatStreaming({
           && latestContextRef.current.activeChatFile === targetFile) {
           setMessages((previous) => previous.map((message) => message.imageGenerating
             ? { ...message, imageGenerating: false } : message));
+          setMessages((previous) => previous.map((message) => message.webFetchActions?.some((action) => action.status === 'reading')
+            ? { ...message, webFetchActions: message.webFetchActions.map((action) => action.status === 'reading'
+              ? { ...action, status: 'failed', message: 'Reading stopped.' } : action) } : message));
         }
         if (reviewRef.current?.requestId === requestId) { reviewRef.current = null; setImageReview(null); }
         clearStallTimer();

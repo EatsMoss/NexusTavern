@@ -39,6 +39,7 @@ export function MessageRecapBox({
   metaLabel,
   helpTooltip,
   children,
+  extraContent = null,
   variant = 'boxed',
   disclosureWidth = null,
   className = '',
@@ -126,7 +127,7 @@ export function MessageRecapBox({
     [isStreaming, isCompressed, compressedTooltip],
   );
 
-  if (!recapText && !isStreaming) return null;
+  if (!recapText && !isStreaming && !extraContent) return null;
 
   const toggleOpen = () => {
     if (saving) return;
@@ -272,6 +273,7 @@ export function MessageRecapBox({
             {recapText || emptyLabel}
           </OverlayScrollArea>
         ))}
+      {effectiveOpen && extraContent}
     </div>
   );
 }

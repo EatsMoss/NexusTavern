@@ -1,4 +1,5 @@
 import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
+import { nextWebSearchMode, webSearchModePatch } from '@core/tools/webMode.js';
 import React, {
   useState,
   useRef,
@@ -81,7 +82,7 @@ export const ChatComposer = memo(
       onCloseEmoji,
       consoleOpen = false,
       onToggleConsole,
-      webSearchEnabled = false,
+      webSearchMode = 'off',
       toolsEnabled = false,
       toolsDisabled = true,
       toolsBusy = false,
@@ -780,7 +781,6 @@ export const ChatComposer = memo(
                 onOpenAddConnection={onClickModelBadge}
               />
 
-              {!isCompact && (
                 <IconToggleGroup
                   variant="ghost"
                   collapsible
@@ -792,13 +792,12 @@ export const ChatComposer = memo(
                   items={[
                     {
                       id: 'web-search',
-                      icon: 'globe',
-                      label: 'Web Search',
-                      active: webSearchEnabled,
+                      icon: webSearchMode === 'custom' ? 'link' : 'globe',
+                      label: `Web: ${webSearchMode === 'custom' ? 'Web Fetch' : webSearchMode === 'native' ? 'Native' : 'Off'}`,
+                      active: webSearchMode !== 'off',
                       disabled: presetTogglesDisabled,
-                      tooltip: `Web Search: ${webSearchEnabled ? 'On' : 'Off'} — allow provider web search grounding`,
-                      onToggle: (next) =>
-                        onPatchOpenaiData?.({ enable_web_search: next }),
+                      tooltip: `Web: ${webSearchMode === 'custom' ? 'Web Fetch — read known public URLs, no search or saved notes' : webSearchMode === 'native' ? 'Native — provider-hosted search' : 'Off'}. Click to cycle Off → Native → Web Fetch. Function-calling support depends on the model and route.`,
+                      onToggle: () => onPatchOpenaiData?.(webSearchModePatch(nextWebSearchMode(webSearchMode))),
                     },
                     {
                       id: 'tools',
@@ -939,7 +938,6 @@ export const ChatComposer = memo(
                     </Tooltip>
                   }
                 />
-              )}
             </div>
 
             <PersonaPicker

@@ -48,6 +48,7 @@ import {
 import { finalizeAndPersistStreamResponse } from './llmResponsePersistence.js';
 import { applyApplicationToolPolicy } from '../../src/core/tools/settings.js';
 import { createComfyToolRuntime } from './comfyToolRuntime.js';
+import { attachWebFetchRuntime } from './webFetchRuntime.js';
 import { createToolExecution, sumToolTurnUsage } from './toolExecution.js';
 import { createToolCallCollector } from '../../src/core/tools/stream.js';
 import { createToolTurnTransport } from './toolTurnTransport.js';
@@ -111,7 +112,7 @@ async function executeTargetStream({
   });
   const isCont = normalizedMode === 'continue';
 
-  const toolDefinitions = toolRuntime.registry.list();
+  const toolDefinitions = toolRuntime.getDefinitions?.() || toolRuntime.registry.list();
   for (const { name } of toolDefinitions) await toolRuntime.authorize?.(name);
   const payload = buildProviderRequestPayload(target, compiled, caps, isCont);
   applyApplicationToolPolicy(payload, target.protocol, toolDefinitions, toolDefinitions.length > 0);
@@ -664,7 +665,7 @@ async function executeTargetStream({
         onModelDetected: (model) => { detectedRespondedModel = model || detectedRespondedModel; } });
       let first = true;
       const execution = createToolExecution({ registry: toolRuntime.registry, handlers: toolRuntime.handlers,
-        authorize: toolRuntime.authorize, timeoutMs: 900000 });
+        authorize: toolRuntime.authorize, getDefinitions: toolRuntime.getDefinitions, timeoutMs: 900000 });
       const result = await execution.run({ protocol: target.protocol, payload, enabled: true, signal: streamAbortCtrl.signal,
         requestTurn: async (options) => {
           if (first) { first = false; return firstTurn; }
@@ -896,6 +897,8 @@ async function streamChatGenerationInternal({
     applicationToolDefinitions: toolRuntime.registry.list(),
     imagePromptInstruction: toolRuntime.promptInstruction,
   }, { signal, oneShotContributions, assertOneShotCurrent });
+
+  attachWebFetchRuntime(toolRuntime, { requestId, compiled, onEvent });
 
   const refusalConfig = readRefusalCatcherConfig();
   const streamingSettings = readCustomizationConfig().chatAndAi;

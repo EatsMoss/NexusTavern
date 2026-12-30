@@ -75,7 +75,17 @@
    - Собственные метаданные NexusTavern, не имеющие аналога в SillyTavern (per-intro портреты, привязанные темы сценариев и т.п.), живут **вне родных структур ST**, в отдельном пространстве имён:
      `data/default-user/.nexustavern/characters/<avatar>.json` — один файл на карточку.
 
+#### Web Fetch — реализованные границы
+
+- Composer использует общую сворачиваемую группу generation toggles: Off → Native → Web Fetch → Off. Native сохраняет hosted search выбранного маршрута; Web Fetch читает известные публичные HTTP(S) URL через сервер, не является поисковиком и исключает native search после custom body merge.
+- `src/core/tools/webMode.js` разрешает `web_search_mode: off | native | custom`; отсутствующее поле совместимо с `enable_web_search`, явно некорректное значение — Off. Import/export и session drafts сохраняют режим без принудительной перезаписи старых пресетов.
+- `server/services/webFetchService.js` объединяет безопасный GET transport и HTML/plain-text extractor. Публичные DNS/IP проверяются и фиксируются для соединения; redirects проверяются повторно. Нет cookies, credentials, JS runtime, поиска, local/LAN доступа или challenge bypass.
+- `server/services/webFetchRuntime.js` подключает fetch к существующему последовательному tool loop независимо от ComfyUI/plugin grants. До 4 чтений и 65 536 bytes веб-контекста на generation/fallback, до 12 000 символов/20 ссылок на страницу; usage продолжений суммируется. Stop/session shutdown используют общий cancellation signal.
+- Временные reading/success/error actions и кликабельные источники находятся внутри reasoning surface даже без model thoughts; скрытые мысли не раскрываются. Системные статусы строго English. После генерации заголовок: `Reasoning finished.` или `Reasoning and source reading finished.`. Отдельный Generating response индикатор при веб-действиях не показывается.
+- Нет сохраняемых Web Notes, обновления лорбуков или source journal; actions не записываются в JSONL и не восстанавливаются после reload. Сайт получает внешний запрос от ПК, LLM — извлечённый текст; продолжения могут оплачиваться. Полнота статьи, работа JS-only/CAPTCHA/paywall сайтов и поддержка function calling моделью/прокси не гарантируются.
+
 ### 2.2. Стандарты кода и архитектура
+
 - **Стек**: JavaScript (ESNext) + Vite + React (клиент), Node.js + Express (серверное ядро).
 - **Язык интерфейса и кода (English Only)**:
   - **Весь текст пользовательского интерфейса (UI)** и **все комментарии, логи и сообщения в коде** пишутся **строго на английском языке**.

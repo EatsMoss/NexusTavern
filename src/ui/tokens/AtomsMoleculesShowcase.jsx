@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { nextWebSearchMode } from '@core/tools/webMode.js';
 import { MacroAutocompleteShowcase } from './MacroAutocompleteShowcase.jsx';
 import { VirtualTreeShowcase } from './VirtualTreeShowcase.jsx';
 import {
@@ -154,7 +155,7 @@ export function AtomsMoleculesShowcase() {
   const [streamingEnabled, setStreamingEnabled] = useState(true);
   const [promptCacheEnabled, setPromptCacheEnabled] = useState(true);
   const [demoPresetQuickFlags, setDemoPresetQuickFlags] = useState({
-    webSearch: false,
+    webSearch: 'off',
     reasoning: true,
     inlineMedia: true,
     streaming: true,
@@ -1618,11 +1619,11 @@ export function AtomsMoleculesShowcase() {
             items={[
               {
                 id: 'web-search',
-                icon: 'globe',
-                label: 'Web Search',
-                active: demoPresetQuickFlags.webSearch,
-                onToggle: (next) =>
-                  setDemoPresetQuickFlags((p) => ({ ...p, webSearch: next })),
+                icon: demoPresetQuickFlags.webSearch === 'custom' ? 'link' : 'globe',
+                label: `Web: ${demoPresetQuickFlags.webSearch === 'custom' ? 'Web Fetch' : demoPresetQuickFlags.webSearch === 'native' ? 'Native' : 'Off'}`,
+                active: demoPresetQuickFlags.webSearch !== 'off',
+                onToggle: () =>
+                  setDemoPresetQuickFlags((p) => ({ ...p, webSearch: nextWebSearchMode(p.webSearch) })),
               },
               {
                 id: 'request-reasoning',
@@ -1653,7 +1654,7 @@ export function AtomsMoleculesShowcase() {
           <span className="bb-caption-text">
             Active:{' '}
             {Object.entries(demoPresetQuickFlags)
-              .filter(([, v]) => v)
+              .filter(([, v]) => v && v !== 'off')
               .map(([k]) => k)
               .join(', ') || 'none'}
           </span>

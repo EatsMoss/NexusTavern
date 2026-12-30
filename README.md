@@ -28,6 +28,18 @@ Application version: **0.6.0-beta**. Supported runtime: **Node.js 24.24.0+ withi
 - **Client**: JavaScript (ESNext), React 19, Vite 6, Atomic M3 UI-Kit (`src/ui/`)
 - **Server**: Node.js, Express 5, atomic filesystem persistence, built-in `node:test` suite
 
+### Web Fetch and Native Search
+
+Expand the composer's generation toggles and click **Web** to cycle **Off → Native → Web Fetch → Off**. The entire toggle group collapses together on desktop and mobile.
+
+- **Off** does not add web tools. **Native** keeps provider-hosted search on supported routes. **Web Fetch** lets a function-calling model read known public HTTP(S) URLs through the local server; it is not a search engine. Supply a URL when possible. Native search is excluded in Web Fetch mode, including hosted-search settings in custom request bodies.
+- No extra API keys, browser runtime or fetch endpoint setup are needed. Internet access and model/route function-calling support are required. Fetch permission does not enable ComfyUI or plugin tools.
+- Reading status, errors and clickable sources appear inside the reasoning block, even without model thoughts. UI statuses are English. After generation, the heading is **Reasoning finished.** or **Reasoning and source reading finished.** Stop cancels ongoing reading.
+- Each generation allows up to **4 reads** and **64 KiB of web context**, shared across fallback attempts. A page returns up to **12,000 text characters** and **20 links**; truncation is indicated. Following a link requires another explicit tool call. These limits do not guarantee a complete transcript.
+- Page content and source actions are temporary: no Web Notes, lorebook updates or saved source journal are created, and source actions are not restored after reload. The final answer and any links written into it persist as ordinary chat text.
+- Sites receive requests from the server PC's network; the selected LLM provider receives extracted text. The fetch itself has no service fee, but model continuations consume tokens and may cost money. Private/local URLs, authenticated pages and unsafe redirects are blocked. JavaScript-only sites, CAPTCHA, paywalls, PDF and multimedia are unsupported; failures are reported rather than treated as successful reads.
+- Legacy presets keep `enable_web_search: true → Native` and `false → Off`. New presets use `web_search_mode: off | native | custom` (`custom` is Web Fetch); an explicit invalid mode resolves to Off.
+
 ### Quick Start
 
 Requires **[Node.js 24 LTS](https://nodejs.org/)**, **24.24.0 or newer within 24.x** (`.nvmrc`). This is the supported runtime for both development and production; other release lines, including the previously observed Node.js 25, are not declared supported. **Git is not required.**
@@ -160,6 +172,18 @@ Classic macro parsing and history models live in `src/core/macros/`; their behav
 - **Инструменты промптинга и контекста** — визуальный Prompt Manager с вложенными группами, **Regex Studio** с живым отладчиком, авто-сжатие контекста **Message Recap**, перехватчик отказов **Refusal Catcher** с резервной маршрутизацией и кэширование промптов.
 - **Динамическая кастомизация Material You** — авто-генерация тёмных и светлых палитр, извлечение цветов из портрета персонажа (`Auto Portrait`), 8 слотов РП-типографики, встроенный 2:3 кроппер аватарок и полная адаптация под смартфоны.
 - **Безопасный локальный и мобильный доступ** — изолированное хранилище ключей `secrets.json` на сервере (ротация ключей и телеметрия), доступ по локальной сети (LAN) и опциональный E2EE SSH-туннель (`AES-256-GCM`) по QR-коду.
+
+### Web Fetch и Native Search
+
+Раскройте группу generation toggles в сендформе и нажимайте **Web**: **Off → Native → Web Fetch → Off**. Вся группа сворачивается вместе и на ПК, и в compact UI.
+
+- **Native** сохраняет поиск провайдера на поддерживаемых маршрутах. **Web Fetch** даёт модели с function calling чтение известных публичных HTTP(S) URL через сервер приложения, а не поисковик. Лучше указывать ссылку явно. Native search в этом режиме исключён, в том числе из custom body.
+- Не нужны дополнительные API-ключи, настройка fetch endpoint или браузерный runtime. Нужны интернет и поддержка function tools моделью/маршрутом. Fetch не включает разрешения ComfyUI и плагинов.
+- Статус чтения, ошибки и ссылки на источники показываются внутри reasoning-блока, даже без мыслей модели. Системные UI-статусы на английском; итоговый заголовок — **Reasoning finished.** или **Reasoning and source reading finished.** Stop отменяет чтение.
+- Лимит генерации, включая fallback: **4 чтения / 64 KiB веб-контекста**; страница — до **12 000 символов / 20 ссылок**, усечение обозначается. Ссылка считается прочитанной только после отдельного вызова инструмента. Полная стенограмма не гарантируется.
+- Нет Web Notes, пополнения лорбуков или сохраняемого журнала источников. Веб-контекст временный; actions не восстанавливаются после reload. Итоговый ответ и записанные моделью ссылки сохраняются как обычный текст чата.
+- Сайты видят запрос с сети ПК, провайдер LLM получает извлечённый текст. Сам fetch не имеет отдельной платы, но продолжения модели расходуют токены и могут оплачиваться. Local/private адреса, authenticated страницы и unsafe redirects запрещены; JS-only, CAPTCHA/paywall, PDF и multimedia не поддерживаются. Ошибки не выдаются за успешное чтение.
+- Старые presets: `enable_web_search: true → Native`, `false → Off`. Новое поле — `web_search_mode: off | native | custom`, где `custom` означает Web Fetch; явно некорректный режим разрешается как Off.
 
 ### Быстрый запуск
 

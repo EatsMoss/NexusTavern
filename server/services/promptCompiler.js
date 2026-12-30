@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { resolveWebSearchMode } from '../../src/core/tools/webMode.js';
 import { canonicalPromptContribution } from '../../src/core/plugins/contributionContracts.js';
 import { applyApplicationToolInstructions, buildImageToolSystemInstruction } from '../../src/core/tools/instructions.js';
 import { readUserMessageTemplate, wrapUserMessage } from '../../src/core/presets/userMessageTemplate.js';
@@ -1308,7 +1309,8 @@ export function compileChatPrompt({
         .toLowerCase(),
       show_thoughts: Boolean(oaiData.show_thoughts ?? true),
       reasoning_hidden: Boolean(oaiData.reasoning_hidden ?? false),
-      enable_web_search: Boolean(oaiData.enable_web_search ?? false),
+      web_search_mode: resolveWebSearchMode(oaiData),
+      enable_web_search: resolveWebSearchMode(oaiData) === 'native',
       gemini_service_tier:
         String(oaiData.gemini_service_tier || 'standard').trim().toLowerCase() === 'flex'
           ? 'flex'

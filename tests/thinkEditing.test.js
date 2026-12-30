@@ -55,12 +55,14 @@ test('quick Think save changes only reasoning and migrates inline tags without c
 test('Think and Recap share the UI-kit editor while keeping raw Think separate from display transforms', () => {
   const decorator = source('../src/ui/molecules/MessageDecorator/MessageDecorator.jsx');
   const box = source('../src/ui/molecules/MessageRecapBox/MessageRecapBox.jsx');
-  assert.match(decorator, /<MessageRecapBox[\s\S]*?label=\{isStreaming \? 'Think' : 'Reasoning finished'\}/);
+  assert.match(decorator, /<MessageRecapBox[\s\S]*?label=\{finishedReasoningLabel\}/);
+  assert.match(decorator, /'Reasoning and source reading finished\.' : 'Reasoning finished\.'/);
+  assert.doesNotMatch(decorator, /[\u0400-\u04ff]/);
   assert.match(decorator, /recapText=\{reasoningText\}/);
   assert.match(decorator, /editorText=\{extractThinkingAndCleanBody\(text, reasoning\)\.reasoningText\}/);
-  assert.match(decorator, /streamingLabel=\{liveThinkingHeading/);
+  assert.match(decorator, /streamingLabel=\{webReadingHeading \|\| liveThinkingHeading/);
   assert.match(decorator, /metaLabel=\{reasoningMetaLabel\}/);
-  assert.match(decorator, /onSaveRecap=\{onSaveThink\}/);
+  assert.match(decorator, /onSaveRecap=\{reasoningText \? onSaveThink : undefined\}/);
   assert.doesNotMatch(decorator, /bb-reasoning-box/);
   assert.match(box, /Boolean\(onSaveRecap\) && !isStreaming/);
   assert.match(box, /savingRef\.current \|\| isStreaming/);
@@ -114,7 +116,7 @@ test('Think heading motion belongs to the shared UI kit and restarts only when i
   assert.match(box, /animateStreamingLabel = false/);
   assert.match(box, /isStreaming && animateStreamingLabel/);
   assert.match(box, /key=\{streamingLabel\} className="bb-recap-box__live-heading"/);
-  assert.match(decorator, /animateStreamingLabel=\{isActivelyThinking\}/);
+  assert.match(decorator, /animateStreamingLabel=\{Boolean\(reading\) \|\| isActivelyThinking\}/);
   assert.match(css, /animation: bb-recap-heading-enter var\(--md-sys-motion-duration-medium/);
   assert.match(css, /translate3d\(0, 5px, 0\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?animation: none/);

@@ -202,7 +202,7 @@ export function ChatViewport({
   consoleStream = null,
   consoleOpen: controlledConsoleOpen,
   onChangeConsoleOpen,
-  webSearchEnabled = false,
+  webSearchMode = 'off',
   toolsEnabled = false,
   toolsDisabled = true,
   toolsBusy = false,
@@ -2296,7 +2296,7 @@ export function ChatViewport({
         onCloseEmoji={handleCloseComposerEmoji}
         consoleOpen={consoleOpen}
         onToggleConsole={handleToggleConsole}
-        webSearchEnabled={webSearchEnabled}
+        webSearchMode={webSearchMode}
         toolsEnabled={toolsEnabled}
         toolsDisabled={toolsDisabled}
         toolsBusy={toolsBusy}

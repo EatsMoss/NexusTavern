@@ -1,4 +1,5 @@
 import { executeWithConnectionKeyFailover } from './apiHubStore.js';
+import { applyWebSearchModePolicy, resolveWebSearchMode } from '../../src/core/tools/webMode.js';
 import { annotateUpstreamRequestBusy } from './upstreamRetryPolicy.js';
 import {
   DEFAULT_GEMINI_SAFETY_SETTINGS,
@@ -731,6 +732,8 @@ export function applyPromptCachingBreakpoints(payload, target, promptCaching) {
 }
 
 export function buildProviderRequestPayload(target, compiled, caps, continueMode = false) {
+  const mode = resolveWebSearchMode(compiled.samplers);
+  compiled = { ...compiled, samplers: { ...compiled.samplers, enable_web_search: mode === 'native' } };
   const payload =
     target.protocol === 'anthropic'
       ? buildAnthropicPayload(target, compiled, caps, continueMode)
@@ -752,6 +755,8 @@ export function buildProviderRequestPayload(target, compiled, caps, continueMode
     excludeRaw: compiled.samplers.custom_exclude_body,
     protocol: target.protocol,
   });
+
+  applyWebSearchModePolicy(payload, mode);
 
   if (target.protocol === 'openai' && payload.stream === false && 'stream_options' in payload) {
     delete payload.stream_options;

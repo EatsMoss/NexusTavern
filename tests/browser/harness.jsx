@@ -13,6 +13,7 @@ import { PluginPackageFixture } from './pluginPackageFixture.jsx';
 import { PluginContributionsFixture } from './pluginContributionsFixture.jsx';
 import { StaleTabFixture } from './staleTabFixture.jsx';
 import { PluginModelPickerFixture } from './pluginModelPickerFixture.jsx';
+import { resolveWebSearchMode } from '../../src/core/tools/webMode.js';
 
 function Editor() {
   const [draft, setDraft] = useState('');
@@ -61,7 +62,30 @@ function StreamingFixture() {
     <output aria-label="Fixture messages">{JSON.stringify(messages)}</output>
     <output aria-label="Fixture generating">{String(streaming.isGenerating)}</output>
     <output aria-label="Fixture generation error">{streaming.generationError}</output>
+    {messages.map((message) => <MessageDecorator key={message.id} text={message.text} reasoning={message.reasoning}
+      webFetchActions={message.webFetchActions} isStreaming={message.isStreaming}
+      streamPhase={message.streamPhase} streamStatus={message.streamStatus} streamStalled={message.streamStalled} />)}
   </section>;
+}
+
+function WebFetchFixture() {
+  const [data, setData] = useState({ enable_web_search: false });
+  const [actions, setActions] = useState([]);
+  const [finished, setFinished] = useState(false);
+  return <main>
+    <ChatComposer characterName="Fixture" webSearchMode={resolveWebSearchMode(data)}
+      onPatchOpenaiData={(patch) => setData((previous) => ({ ...previous, ...patch }))} />
+    <output aria-label="Web mode data">{JSON.stringify(data)}</output>
+    <button onClick={() => setActions([{ callId: 'one', status: 'reading', url: 'https://example.org/source' }])}>Read fixture source</button>
+    <button onClick={() => setActions((previous) => [...previous.map((action) => ({ ...action, status: 'success' })), { callId: 'two', status: 'reading', url: 'https://ru.wikipedia.org/wiki/Test' }])}>Read next fixture source</button>
+    <button onClick={() => setActions([{ callId: 'one', status: 'success', url: 'https://example.org/source', title: 'Fixture source', truncated: true }])}>Finish fixture source</button>
+    <button onClick={() => setActions([{ callId: 'one', status: 'success', url: 'https://example.org/source' }])}>Finish untitled fixture source</button>
+    <button onClick={() => setActions([{ callId: 'one', status: 'failed', message: 'Unable to read this page.' }])}>Fail fixture source</button>
+    <button onClick={() => setFinished(true)}>Finish fixture generation</button>
+    <MessageDecorator text={new URLSearchParams(location.search).get('body') || ''} webFetchActions={actions}
+      reasoning={new URLSearchParams(location.search).get('thoughts') || ''}
+      isStreaming={!finished && (new URLSearchParams(location.search).get('stream') === 'true' || actions.some((action) => action.status === 'reading'))} streamPhase="generating" streamStalled />
+  </main>;
 }
 
 const fixture = new URLSearchParams(location.search).get('fixture');
@@ -72,4 +96,5 @@ createRoot(document.getElementById('root')).render(['chat', 'plugin-chat', 'plug
     : fixture === 'plugin-manager' ? <React.StrictMode><PluginManagerFixture /></React.StrictMode>
       : fixture === 'plugin-contributions' ? <React.StrictMode><PluginContributionsFixture /></React.StrictMode>
          : fixture === 'plugin-model-picker' ? <PluginModelPickerFixture />
-           : fixture === 'stale-tab' ? <React.StrictMode><StaleTabFixture /></React.StrictMode> : <Harness />);
+           : fixture === 'web-fetch' ? <WebFetchFixture />
+             : fixture === 'stale-tab' ? <React.StrictMode><StaleTabFixture /></React.StrictMode> : <Harness />);

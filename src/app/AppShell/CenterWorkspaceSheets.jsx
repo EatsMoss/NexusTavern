@@ -1,4 +1,5 @@
 import React, { lazy, Suspense } from 'react';
+import { resolveWebSearchMode } from '@core/tools/webMode.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { resolveEffectiveUseSysprompt } from '@core/presets/promptCompilationRules.js';
 import { Button, ProgressIndicator, OverlayScrollArea, EditorModal } from '@ui/index.js';
@@ -552,7 +553,7 @@ export function CenterWorkspaceSheets({
       consoleStream={consoleStream}
       consoleOpen={consoleOpen}
       onChangeConsoleOpen={onChangeConsoleOpen}
-      webSearchEnabled={Boolean(presets.activeOpenaiDoc?.data?.enable_web_search ?? false)}
+      webSearchMode={resolveWebSearchMode(presets.activeOpenaiDoc?.data || {})}
       toolsEnabled={toolsWorkspace.config.enabled}
       toolsDisabled={!toolsWorkspace.ready}
       toolsBusy={toolsWorkspace.busy}

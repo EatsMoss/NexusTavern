@@ -66,7 +66,7 @@ async function executeHandler(handler, call, signal, timeoutMs, maxResultBytes) 
 
 // Create once per generation; never share this execution ledger across chats.
 export function createToolExecution({ registry, handlers = new Map(), maxCalls = 8,
-  maxRounds = 4, timeoutMs = 120000, maxResultBytes = 65536, authorize = () => {} } = {}) {
+  maxRounds = 4, timeoutMs = 120000, maxResultBytes = 65536, authorize = () => {}, getDefinitions = () => registry.list() } = {}) {
   for (const limit of [maxCalls, maxRounds, timeoutMs, maxResultBytes]) {
     if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('Invalid tool execution limits');
   }
@@ -91,7 +91,9 @@ export function createToolExecution({ registry, handlers = new Map(), maxCalls =
         let rounds = 0;
         while (true) {
           checkAbort(signal);
-          if (enabled) for (const { name } of definitions) { checkAbort(signal); await authorize(name); }
+          const activeDefinitions = getDefinitions();
+          applyApplicationToolPolicy(current, protocol, activeDefinitions, enabled);
+          if (enabled) for (const { name } of activeDefinitions) { checkAbort(signal); await authorize(name); }
           checkAbort(signal);
           const turn = await requestTurn({ protocol, payload: structuredClone(current), signal });
           checkAbort(signal);

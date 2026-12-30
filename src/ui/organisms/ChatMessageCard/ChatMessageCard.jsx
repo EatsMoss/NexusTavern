@@ -323,6 +323,7 @@ function ChatMessageCardInner({
               ? {
                   text: prev.text,
                   reasoning: prev.reasoning,
+                  webFetchActions: prev.webFetchActions,
                   reasoningDurationMs: prev.reasoningDurationMs,
                 }
               : null,
@@ -1372,6 +1373,7 @@ function ChatMessageCardInner({
                       displayTransform={displayTransform}
                       macroContext={macroContext}
                       reasoning={swipeTransition.outgoing.reasoning}
+                      webFetchActions={swipeTransition.outgoing.webFetchActions}
                       reasoningDurationMs={swipeTransition.outgoing.reasoningDurationMs}
                       userName={userName}
                       charName={charName}
@@ -1403,6 +1405,7 @@ function ChatMessageCardInner({
                 >
                   {(Boolean(message.text) ||
                     Boolean(message.reasoning) ||
+                    Boolean(message.webFetchActions?.length) ||
                     isStreaming ||
                     !Array.isArray(message.attachments) ||
                     message.attachments.length === 0) && (
@@ -1416,6 +1419,7 @@ function ChatMessageCardInner({
                       renderBodySurface={renderAnswerSurface}
                       macroContext={macroContext}
                       reasoning={message.reasoning}
+                      webFetchActions={message.webFetchActions}
                       reasoningDurationMs={message.reasoningDurationMs}
                       userName={userName}
                       charName={charName}
@@ -1795,6 +1799,7 @@ function areMessagesEquivalent(a, b) {
     a.index === b.index &&
     a.text === b.text &&
     a.reasoning === b.reasoning &&
+    a.webFetchActions === b.webFetchActions &&
     a.reasoningDurationMs === b.reasoningDurationMs &&
     Boolean(a.isStreaming) === Boolean(b.isStreaming) &&
     (a.streamPhase || null) === (b.streamPhase || null) &&

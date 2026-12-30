@@ -496,6 +496,7 @@ export const MessageDecorator = memo(function MessageDecorator({
   text = '',
   reasoning = '',
   reasoningDurationMs = null,
+  webFetchActions = [],
   userName = 'User',
   charName = 'Character',
   macroContext = null,
@@ -606,6 +607,7 @@ export const MessageDecorator = memo(function MessageDecorator({
               sanitized,
               Boolean(
                 isStreaming &&
+                  !webFetchActions.length &&
                   streamStalled &&
                   !recapExtracted.isRecapStreaming &&
                   streamPhase !== 'waiting' &&
@@ -646,6 +648,7 @@ export const MessageDecorator = memo(function MessageDecorator({
       streamPhase,
       reasoningAutoParse,
       forbidExternalMedia,
+      webFetchActions,
     ]);
 
   const hasRichStreamingNodes =
@@ -687,8 +690,26 @@ export const MessageDecorator = memo(function MessageDecorator({
   const hasBodyContent =
     blocks.length > 0 || Boolean(htmlBody) || hasRichStreamingNodes;
   const serverStatusLabel = formatStreamingStatus(streamStatus);
+  const reading = webFetchActions.findLast((action) => action.status === 'reading');
+  const latestWebAction = reading || webFetchActions.at(-1);
+  const webReadingHeading = useMemo(() => {
+    if (!latestWebAction) return '';
+    let site = '';
+    try {
+      site = new URL(latestWebAction.url).hostname;
+    } catch {
+      // Keep a meaningful status even when a failed action has no valid URL.
+    }
+    if (latestWebAction.status === 'reading') return site ? `Reading information on ${site}…` : 'Reading information…';
+    const source = latestWebAction.title || site;
+    if (latestWebAction.status === 'success') return source ? `Read page: ${source}` : 'Page read.';
+    return source ? `Unable to read page: ${source}` : 'Unable to read page.';
+  }, [latestWebAction]);
+  const finishedReasoningLabel = webFetchActions.length
+    ? 'Reasoning and source reading finished.' : 'Reasoning finished.';
   const showLoadingIndicator = Boolean(
     isStreaming &&
+      !webFetchActions.length &&
       (serverStatusLabel || streamPhase === 'waiting' ||
         streamPhase === 'generating' ||
         (!streamPhase && !reasoningText && !hasBodyContent)),
@@ -696,7 +717,7 @@ export const MessageDecorator = memo(function MessageDecorator({
   const loadingStatusLabel = serverStatusLabel
     || (streamPhase === 'generating' ? 'Generating response…' : 'Waiting for response…');
   const showStallIndicator = Boolean(
-    isStreaming && streamStalled && !showLoadingIndicator && hasBodyContent,
+    isStreaming && streamStalled && !webFetchActions.length && !showLoadingIndicator && hasBodyContent,
   );
   let lastTextBlockIdx = -1;
   for (let i = blocks.length - 1; i >= 0; i -= 1) {
@@ -706,7 +727,7 @@ export const MessageDecorator = memo(function MessageDecorator({
     }
   }
 
-  const reasoningElement = reasoningText ? (
+  const reasoningElement = reasoningText || webFetchActions.length ? (
     <MessageRecapBox
       key="reasoning"
       variant={disclosureVariant}
@@ -717,18 +738,31 @@ export const MessageDecorator = memo(function MessageDecorator({
       isStreaming={isStreaming}
       open={effectiveReasoningOpen}
       onOpenChange={setManualReasoningOpen}
-      onSaveRecap={onSaveThink}
-      label={isStreaming ? 'Think' : 'Reasoning finished'}
+      onSaveRecap={reasoningText ? onSaveThink : undefined}
+      label={finishedReasoningLabel}
       icon="lightbulb"
       editLabel="Quick-edit Think"
       saveLabel="Save Think"
       editorPlaceholder="Thinking process…"
-      streamingLabel={liveThinkingHeading || 'Reasoning finished'}
-      animateStreamingLabel={isActivelyThinking}
+      streamingLabel={webReadingHeading || liveThinkingHeading || 'Thinking…'}
+      animateStreamingLabel={Boolean(reading) || isActivelyThinking}
       emptyLabel="Thinking…"
       tokenLabel="Estimated thinking tokens"
       metaLabel={reasoningMetaLabel}
-      helpTooltip="Model reasoning for this response. Edit it independently of the message body."
+      helpTooltip={webFetchActions.length ? 'Model reasoning and temporary web reading actions for this response. Sources are not restored after reload.' : 'Model reasoning for this response. Edit it independently of the message body.'}
+      extraContent={webFetchActions.length ? (
+        <div className="bb-recap-box__body" role="log" aria-label="Web reading actions">
+          {webFetchActions.map((action) => (
+            <div key={action.callId}>
+              <span>{action.status === 'reading' ? 'Reading page… ' : action.status === 'success' ? 'Read page: ' : 'Reading failed: '}</span>
+              {action.url ? <a href={action.url} target="_blank" rel="noopener noreferrer">{action.title || action.url}</a> : null}
+              {action.truncated ? <span> (truncated)</span> : null}
+              {action.message ? <span> — {action.message}</span> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {...(!reasoningText ? { children: <></> } : {})}
     />
   ) : null;
   return (
