@@ -15,6 +15,7 @@ test('Auto budget and optional cap update without resetting neighboring settings
   await expect(slider(page, 'Lore Budget')).toHaveValue('Auto');
   await expect(slider(page, 'Hard Lore Cap (Optional)')).toHaveValue('Off');
   await expect(page.getByLabel('Resolved lore budget limit (not usage): 1,846')).toBeVisible();
+  await page.getByRole('button', { name: /^Text Delivery/ }).click();
   await slider(page, 'Top K Passages').fill('30');
   await slider(page, 'Top K Passages').press('Enter');
   await slider(page, 'Hard Lore Cap (Optional)').fill('500');
@@ -26,9 +27,19 @@ test('Auto budget and optional cap update without resetting neighboring settings
   await slider(page, 'Lore Budget').press('Enter');
   await expect(saved(page)).toContainText('"loreBudgetPercent":20');
   await expect(saved(page)).toContainText('"loreBudgetCapTokens":500');
+  await expect(saved(page)).toContainText('"budgetCapTokens":500');
+  await page.getByRole('switch', { name: 'Toggle Smart Lore Retrieval', exact: true }).click();
+  await expect(slider(page, 'Context Budget (%)')).toBeVisible();
+  await expect(slider(page, 'Hard Lore Cap (Optional)')).toHaveValue('500');
+  await expect(slider(page, 'Hard Token Cap (Optional)')).toHaveCount(0);
+  await slider(page, 'Hard Lore Cap (Optional)').fill('0');
+  await slider(page, 'Hard Lore Cap (Optional)').press('Enter');
+  await expect(page.getByLabel('Resolved lore budget limit (not usage): 3,846')).toBeVisible();
+  await expect(saved(page)).toContainText('"loreBudgetCapTokens":0');
 });
 
 test('facet presets, keyboard edits and conflict warnings preserve other preferences', async ({ page }) => {
+  await page.getByRole('button', { name: /^Advanced Tuning/ }).click();
   await page.getByRole('button', { name: /^Facet Mix/ }).click();
   await page.getByRole('radio', { name: 'Facts', exact: true }).click();
   await expect(saved(page)).toContainText('"preset":"facts"');
@@ -45,7 +56,7 @@ test('facet presets, keyboard edits and conflict warnings preserve other prefere
 });
 
 test('chunk limits and two-pass controls remain coherent through disable and re-enable', async ({ page }) => {
-  await page.getByRole('button', { name: /^Chunking & Monoliths/ }).click();
+  await page.getByRole('button', { name: /^Advanced Tuning/ }).click();
   await slider(page, 'Target Chunk Size').fill('1200');
   await slider(page, 'Target Chunk Size').press('Enter');
   await expect(slider(page, 'Max Chunk Size')).toHaveValue('1,200');
@@ -57,7 +68,7 @@ test('chunk limits and two-pass controls remain coherent through disable and re-
   await expect(slider(page, 'Lore Budget')).toHaveCount(0);
   await expect(slider(page, 'Scan Depth')).toBeVisible();
   await page.getByRole('switch', { name: 'Toggle Smart Lore Retrieval', exact: true }).click();
-  await page.getByRole('button', { name: /^Chunking & Monoliths/ }).click();
+  await page.getByRole('button', { name: /^Advanced Tuning/ }).click();
   await expect(slider(page, 'Target Chunk Size')).toHaveValue('1,200');
   await expect(slider(page, 'Narrow Pass Places')).toHaveValue('8');
   await expect(saved(page)).toContainText('"respectStructuralBreaks":true');
@@ -65,6 +76,7 @@ test('chunk limits and two-pass controls remain coherent through disable and re-
 
 test('narrow M3 panel keeps preset choices and sliders within the viewport', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole('button', { name: /^Advanced Tuning/ }).click();
   await page.getByRole('button', { name: /^Facet Mix/ }).click();
   await expect(page.getByRole('radiogroup', { name: 'Facet preset' })).toBeVisible();
   const bounds = await page.getByRole('radiogroup', { name: 'Facet preset' }).boundingBox();

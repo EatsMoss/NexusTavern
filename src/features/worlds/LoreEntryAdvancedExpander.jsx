@@ -1,8 +1,10 @@
 import React from 'react';
 import {
   Badge,
+  Button,
   Dropdown,
   Input,
+  KeywordChipInput,
   SettingsExpander,
   SettingsCard,
   Slider,
@@ -30,6 +32,38 @@ export function LoreEntryAdvancedExpander({ draft, onPatchDraft }) {
       badge={adv.count > 0 ? <Badge counter size="xs" variant="tonal" mono>{adv.badge}</Badge> : null}
     >
       <div className="bb-lore-adv">
+        <SettingsCard title="Keep Whole Entry" description="Never fragment or sentence-compress this entry when selected."
+          control={<Switch bare size="sm" inlineLabel="Keep Whole Entry" checked={Boolean(draft.keepWhole)}
+            onChange={(keepWhole) => onPatchDraft({ keepWhole })} />} />
+        <SettingsCard title="Ignore Lore Budget" description="Pack this entry before ordinary budgeted lore. Its actual tokens still count toward prompt usage."
+          control={<Switch bare size="sm" inlineLabel="Ignore Lore Budget" checked={Boolean(draft.ignoreBudget)}
+            onChange={(ignoreBudget) => onPatchDraft({ ignoreBudget })} />} />
+        <SettingsExpander title="Character / Tag Filter" icon="filter" description="One Of requires any match; Required requires every match; Excluded vetoes a match.">
+          {Array.isArray(draft.characterFilter) ? <>
+            {draft.characterFilter.map((filter, index) => <div className="bb-lore-adv__filter-row" key={index}>
+              <Dropdown label={`Filter ${index + 1} Type`} searchable={false} allowStars={false} value={filter.type}
+                options={[{ value: 'character', label: 'Character' }, { value: 'tag', label: 'Tag' }]}
+                onChange={(type) => onPatchDraft({ characterFilter: draft.characterFilter.map((row, i) => i === index ? { ...row, type } : row) })} />
+              <Input label={`Filter ${index + 1} Name`} aria-label={`Filter ${index + 1} Name`} value={filter.name || ''}
+                onChange={(event) => onPatchDraft({ characterFilter: draft.characterFilter.map((row, i) => i === index ? { ...row, name: event.target.value } : row) })} />
+              <Dropdown label={`Filter ${index + 1} Rule`} searchable={false} allowStars={false} value={filter.state || (filter.exclude ? 'excluded' : 'oneOf')}
+                options={[{ value: 'oneOf', label: 'One Of' }, { value: 'required', label: 'Required' }, { value: 'excluded', label: 'Excluded' }]}
+                onChange={(state) => onPatchDraft({ characterFilter: draft.characterFilter.map((row, i) => i === index ? { ...row, state } : row) })} />
+              <Button size="sm" variant="b2" icon="trash" aria-label={`Remove filter ${index + 1}`}
+                onClick={() => onPatchDraft({ characterFilter: draft.characterFilter.filter((_, i) => i !== index) })} />
+            </div>)}
+            <Button size="sm" variant="b2" icon="plus" onClick={() => onPatchDraft({ characterFilter: [
+              ...draft.characterFilter, { type: 'character', name: '', state: 'oneOf' },
+            ] })}>Add Filter</Button>
+          </> : <>
+            <KeywordChipInput label="Character Names" values={draft.characterFilter?.names || []}
+              onChange={(names) => onPatchDraft({ characterFilter: { ...draft.characterFilter, names } })} />
+            <KeywordChipInput label="Character Tags" values={draft.characterFilter?.tags || []}
+              onChange={(tags) => onPatchDraft({ characterFilter: { ...draft.characterFilter, tags } })} />
+            <Switch bare size="sm" inlineLabel="Exclude Matching Characters" checked={Boolean(draft.characterFilter?.isExclude)}
+              onChange={(isExclude) => onPatchDraft({ characterFilter: { ...draft.characterFilter, isExclude } })} />
+          </>}
+        </SettingsExpander>
         <SettingsCard
           title="Trigger Probability"
           description="Chance (%) for this entry to activate when triggered"
@@ -135,6 +169,8 @@ export function LoreEntryAdvancedExpander({ draft, onPatchDraft }) {
         </div>
 
         <div className="bb-lore-adv__switches">
+          <Switch bare size="sm" inlineLabel="Scan Character Personality" checked={Boolean(draft.matchCharacterPersonality)}
+            onChange={(matchCharacterPersonality) => onPatchDraft({ matchCharacterPersonality })} />
           <Switch
             bare
             size="sm"

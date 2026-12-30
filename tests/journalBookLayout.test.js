@@ -7,6 +7,24 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 describe('lorebook page layout', () => {
   const page = read('src/features/worlds/JournalBookView.jsx');
 
+  it('wires bulk strategies, owner-scoped editor actions and guarded Inspector navigation', () => {
+    const workspace = read('src/features/worlds/useWorldsWorkspace.js');
+    const tome = read('src/features/worlds/JournalTomePanel.jsx');
+    const sheets = read('src/app/AppShell/CenterWorkspaceSheets.jsx');
+    assert.match(page, /onBulkSetEntriesStrategy\?\.\(selectedUids, strategy\)/);
+    assert.match(tome, /onBulkSetEntriesStrategy=\{handleBulkSetEntriesStrategy\}/);
+    assert.match(read('src/app/AppShell/LoreSettingsContent.jsx'), /handleOpenInspectorEntry\(item, onOpenBeforeLoreEditor\)/);
+    assert.match(sheets, /handleEditorEntryAction\('duplicate', target\)/);
+    assert.match(sheets, /handleEditorEntryAction\('delete', target\)/);
+    const actions = workspace.slice(workspace.indexOf('const handleEditorEntryAction'), workspace.indexOf('const handleTransferEntries'));
+    assert.match(actions, /handleDuplicateEntry\(target.entry.uid, target.bookName\)/);
+    assert.match(actions, /handleDeleteEntries\(\[target.entry.uid\], target.bookName\)/);
+    assert.match(actions, /runWithWorkspaceUnsavedGuard\(proceed, \{ targetKind: 'loreEntry' \}\)/);
+    assert.match(actions, /runWithWorkspaceUnsavedGuard\(proceed\)/);
+    assert.match(actions, /fetchWorldBook\(item.book\)/);
+    assert.match(actions, /if \(!entry\) throw new Error/);
+  });
+
   it('keeps the book header, global switch and character bindings above the full-width search', () => {
     const fixedStart = page.indexOf('className="bb-journal-book__fixed-header"');
     const toolbarStart = page.indexOf('className="bb-journal-book__toolbar"');
@@ -14,17 +32,19 @@ describe('lorebook page layout', () => {
     assert.match(fixed, /<PanelScreenHeader/);
     assert.match(fixed, /icon="plus"/);
     assert.match(fixed, /<KebabMenu/);
-    assert.match(fixed, /title="Enable Globally"/);
+    assert.match(fixed, /inlineLabel="Global"/);
     assert.equal((page.match(/title="Enable this lorebook globally across all chats"/g) || []).length, 1);
     assert.match(fixed, /globally across all chats/);
     assert.match(fixed, /checked=\{isGlobal\}/);
     assert.match(fixed, /<CharacterBindingBar/);
-    assert.equal((fixed.match(/<Divider fullBleed \/>/g) || []).length, 3);
+    assert.equal((fixed.match(/<Divider fullBleed \/>/g) || []).length, 2);
     assert.doesNotMatch(fixed, /<SearchInput/);
     const css = read('src/features/worlds/JournalTomePanel.css');
     assert.match(css, /\.bb-journal-book__fixed-header\s*\{[^}]*flex-shrink: 0;/);
     assert.doesNotMatch(css, /\.bb-journal-book__fixed-header\s*\{[^}]*background:/);
-    assert.match(page, /<SettingsGroup>\s*<CharacterBindingBar/);
+    assert.match(fixed, /className="bb-journal-book__bindings"/);
+    assert.match(fixed, /<JournalBookEmbeddingStatus/);
+    assert.doesNotMatch(fixed, /<SettingsCard|<SettingsGroup/);
     assert.match(page, /<CharacterBindingBar\s+entityName=\{[^\n]+\}\s+description=""\s+showAvatarStack/);
     assert.match(page, /<OverlayScrollArea\s+className="bb-journal-book__entries-scroll-wrap"/);
     assert.match(css, /\.bb-journal-book__search\s*\{\s*width: 100%;/);
@@ -81,7 +101,7 @@ describe('lorebook page layout', () => {
     const css = read('src/features/worlds/JournalTomePanel.css');
     assert.match(css, /\.bb-app-shell \.bb-journal-tome__scroll\.is-scroll-disabled\s*\{\s*width: 100%;\s*margin-inline: 0;/);
     assert.match(css, /\.bb-app-shell--compact \.bb-mobile-pane:has\(\.bb-journal-book\)\s*\{\s*padding-inline: 0;/);
-    assert.equal((page.match(/<Divider fullBleed \/>/g) || []).length, 4);
+    assert.equal((page.match(/<Divider fullBleed \/>/g) || []).length, 3);
     assert.doesNotMatch(page, /<Divider \/>/);
   });
 
@@ -93,10 +113,12 @@ describe('lorebook page layout', () => {
     assert.doesNotMatch(header, /\sfullBleed/);
   });
 
-  it('removes the extra inner side padding only from the lorebook enable row', () => {
-    assert.match(page, /title="Enable Globally"\s+className="bb-journal-book__enable-row"/);
+  it('keeps Global, bindings and index in a wrapping compact strip', () => {
+    assert.match(page, /className="bb-journal-book__bindings"/);
+    assert.doesNotMatch(page, /bb-journal-book__enable-row/);
     const css = read('src/features/worlds/JournalTomePanel.css');
-    assert.match(css, /\.bb-journal-book__enable-row > \.bb-settings-card__row\s*\{\s*padding-inline: 0;/);
+    assert.match(css, /\.bb-journal-book__bindings\s*\{[^}]*flex-wrap: wrap;/);
+    assert.match(css, /\.bb-journal-book__bindings > \.bb-journal-index\s*\{[^}]*flex: 1 1 200px;/);
   });
 
   it('scrolls only entries while search, filters and the entries heading remain outside the viewport', () => {

@@ -119,3 +119,33 @@ test('semantic ranking ignores duplicate passages, invalid dimensions and nonpos
   assert.equal(rankChunksByEmbedding([1, 0], rows, { activationIndex: gates }).length, 1);
   assert.deepEqual(rankChunksByEmbedding([0, 0], rows, { activationIndex: gates }), []);
 });
+
+const cosineRow = (score, id) => row(0, [score, Math.sqrt(1 - score ** 2)], id);
+
+test('similarity threshold filters before topK with unique positive candidate diagnostics', () => {
+  const diagnostics = {};
+  const rows = [cosineRow(0.15, 'low'), cosineRow(0.35, 'edge'), cosineRow(0.6, 'best'),
+    cosineRow(0.15, 'low'), row(2, [1, 0])];
+  const picks = rankChunksByEmbedding([1, 0], rows, { activationIndex: buildLoreActivationIndex(books),
+    minScore: 0.35, topK: 1, diagnostics });
+  assert.equal(picks[0].passageId, 'best');
+  assert.equal(picks[0].embeddingScore, picks[0].score);
+  assert.equal(diagnostics.filteredBelowMinScore, 1);
+  assert.equal(diagnostics.filteredByAdaptiveTail, 0);
+  assert.ok(Math.abs(diagnostics.bestEmbeddingScore - 0.6) < 1e-6);
+  const off = rankChunksByEmbedding([1, 0], rows, { activationIndex: buildLoreActivationIndex(books), minScore: 0 });
+  assert.equal(off.length, 3);
+});
+
+test('strong embedding leader trims only relative tail and distinguishes absolute filtering', () => {
+  const diagnostics = {};
+  const picks = rankChunksByEmbedding([1, 0], [cosineRow(0.9, 'best'), cosineRow(0.8, 'close'),
+    cosineRow(0.5, 'tail'), cosineRow(0.2, 'noise')], { activationIndex: buildLoreActivationIndex(books), diagnostics });
+  assert.deepEqual(picks.map((pick) => pick.passageId), ['best', 'close']);
+  assert.equal(diagnostics.filteredBelowMinScore, 1);
+  assert.equal(diagnostics.filteredByAdaptiveTail, 1);
+  assert.ok(Math.abs(diagnostics.embeddingAdaptiveCutoff - 0.675) < 1e-6);
+  rankChunksByEmbedding([0, 0], [], { activationIndex: buildLoreActivationIndex(books), diagnostics });
+  assert.equal(diagnostics.bestEmbeddingScore, null);
+  assert.equal(diagnostics.filteredBelowMinScore, 0);
+});

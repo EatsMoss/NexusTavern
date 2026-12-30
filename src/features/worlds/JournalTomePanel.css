@@ -110,6 +110,23 @@
   transition: transform 120ms ease, box-shadow 120ms ease;
 }
 
+.bb-journal-book__bindings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.bb-journal-book__bindings > .bb-settings-expander {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.bb-journal-book__bindings > .bb-journal-index {
+  flex: 1 1 200px;
+}
+
 .bb-journal-book__cover-btn:hover {
   transform: scale(1.04);
   box-shadow: inset 0 0 0 1.5px var(--md-sys-color-primary);

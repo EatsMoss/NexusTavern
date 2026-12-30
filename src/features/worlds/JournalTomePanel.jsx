@@ -15,7 +15,6 @@ import { compressDataUrlForBookCover } from '@core/utils/imageCodec.js';
 import { groupWorldsByLibraryFolder, buildWorldEntryHierarchy } from '@core/worlds/worldBookOrganization.js';
 import { applyWorldOrganizationAction } from '@core/worlds/worldOrganizationActions.js';
 import { JournalHubView } from './JournalHubView.jsx';
-import { JournalScanSettingsView } from './JournalScanSettingsView.jsx';
 import { JournalBookView } from './JournalBookView.jsx';
 import './JournalTomePanel.css';
 
@@ -24,10 +23,6 @@ const EMPTY_ARRAY = Object.freeze([]);
 export function JournalTomePanel({
   worldsWs,
   onNotifyToast,
-  apiHub,
-  availableContextTokens = null,
-  promptPreview,
-  previewDisabled = false,
   cards = EMPTY_ARRAY,
   activeCharacter = null,
   activeCardFull = null,
@@ -46,7 +41,6 @@ export function JournalTomePanel({
   const fileInputRef = useRef(null);
   const coverInputRef = useRef(null);
   const coverTargetRef = useRef(null);
-  const [subScreen, setSubScreen] = useState('hub');
   const [bookQuery, setBookQuery] = useState('');
   const [bookModal, setBookModal] = useState(null);
   const [folderModal, setFolderModal] = useState(null);
@@ -71,7 +65,6 @@ export function JournalTomePanel({
     libraryFolderOrders,
     openBook,
     handleToggleGlobalWorld,
-    handlePatchScanSettings,
     handleCreateBook,
     handlePatchBookOrganization,
     handleSetBookCoverImage,
@@ -94,6 +87,7 @@ export function JournalTomePanel({
     handleDuplicateEntry,
     handleDeleteEntries,
     handleBulkSetEntriesEnabled,
+    handleBulkSetEntriesStrategy,
     handleTransferEntries,
   } = worldsWs;
 
@@ -325,10 +319,8 @@ export function JournalTomePanel({
 
   const currentViewKey = selectedBookName
     ? `book:${selectedBookName}`
-    : subScreen === 'settings'
-      ? 'settings'
-      : 'hub';
-  const currentDepth = selectedBookName || subScreen === 'settings' ? 1 : 0;
+    : 'hub';
+  const currentDepth = selectedBookName ? 1 : 0;
 
   const submitBookModal = async (e) => {
     e?.preventDefault?.();
@@ -484,6 +476,7 @@ export function JournalTomePanel({
               onToggleGroupEnabled={handleToggleGroupEnabled}
               onToggleGroupCollapsed={handleToggleGroupCollapsed}
               onBulkSetEntriesEnabled={handleBulkSetEntriesEnabled}
+              onBulkSetEntriesStrategy={handleBulkSetEntriesStrategy}
               onTransferEntries={handleTransferEntries}
               onExportBook={() => handleExportBook(selectedBookName)}
               onOpenRenameBook={() =>
@@ -497,17 +490,6 @@ export function JournalTomePanel({
               onRemoveCover={() => handleSetBookCoverImage(selectedBookName, '')}
               onOpenMoveBookFolder={() => openMoveBookFolderDialog(selectedBookName)}
             />
-          ) : subScreen === 'settings' ? (
-            <JournalScanSettingsView
-              scanSettings={scanSettings}
-              apiHub={apiHub}
-              settingsPending={Boolean(worldsWs.scanSettingsPending || worldsWs.scanSettingsSaveError)}
-              availableContextTokens={availableContextTokens}
-              promptPreview={promptPreview}
-              previewDisabled={previewDisabled}
-              onPatchScanSettings={handlePatchScanSettings}
-              onBack={() => setSubScreen('hub')}
-            />
           ) : (
             <JournalHubView
               revealLibraryFolder={revealLibraryFolder}
@@ -519,13 +501,11 @@ export function JournalTomePanel({
               activeCharacter={hasActiveCharacter ? activeCharacter : null}
               bookQuery={bookQuery}
               onChangeBookQuery={setBookQuery}
-              scanSettings={scanSettings}
               activeContextItems={activeContextItems}
               busyCharacterAction={busyCharacterAction}
               onToggleBindActiveCharacter={onToggleBindActiveCharacter}
               onCommitLibraryLayout={handleCommitLibraryLayout}
               onOpenBook={openBook}
-              onOpenScanSettings={() => setSubScreen('settings')}
               onOpenCreateBookModal={(initialFolder = '') =>
                 setBookModal({
                   mode: 'create',

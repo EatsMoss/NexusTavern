@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import http from 'node:http';
+import { estimateLoreTokens } from '../src/core/worlds/worldInfoModel.js';
 import { createLoreEmbeddingsTransport, resolveLoreEmbeddingUrl, loreEmbeddingTargetScope,
   resolveLoreEmbeddingTarget } from '../server/services/loreEmbeddings.js';
 import { API_HUB_FILE_PATH } from '../server/services/apiHubStore.js';
@@ -48,6 +49,36 @@ test('single-request experiment sends all inputs without small batch splitting',
   } });
   assert.equal((await client.embedChunks(settings, chunks, { singleRequest: true })).vectors.length, 100);
   assert.equal(calls, 1);
+});
+
+test('ordinary transport uses 100-input defaults without re-splitting and preserves vector mapping', async () => {
+  const chunks = Array.from({ length: 101 }, (_, id) => ({ id, text: String(id) }));
+  const sizes = [];
+  const client = transport({ fetchImpl: async (_url, options) => {
+    const inputs = JSON.parse(options.body).input;
+    sizes.push(inputs.length);
+    return response({ data: inputs.map((input, index) => ({ index,
+      embedding: Number(input) % 2 ? [0, 1] : [1, 0] })).reverse() });
+  } });
+  const result = await client.embedChunks(settings, chunks);
+  assert.deepEqual(sizes, [100, 1]);
+  result.vectors.forEach((row, index) => {
+    assert.equal(row.chunk, chunks[index]);
+    assert.deepEqual([...row.vector], index % 2 ? [0, 1] : [1, 0]);
+  });
+});
+
+test('ordinary transport honors configured token boundary independently of count', async () => {
+  const chunks = Array.from({ length: 5 }, (_, id) => ({ id, text: 'a'.repeat(40) }));
+  const sizes = [];
+  const client = transport({ fetchImpl: async (_url, options) => {
+    const inputs = JSON.parse(options.body).input;
+    sizes.push(inputs.length);
+    return response(openai(inputs));
+  } });
+  assert.equal((await client.embedChunks({ ...settings, maxItemsPerBatch: 100,
+    maxTokensPerBatch: 2 * estimateLoreTokens(chunks[0].text) }, chunks)).vectors.length, 5);
+  assert.deepEqual(sizes, [2, 2, 1]);
 });
 
 test('single-request Gemini experiment does not fall back to individual requests after rejection', async () => {
@@ -295,4 +326,39 @@ test('real API Hub executor fails over 401 to backup and preserves Gemini key on
   } });
   assert.equal((await gemini.embedChunks(settings, passages)).vectors.length, 2);
   assert.equal(JSON.parse(fs.readFileSync(API_HUB_FILE_PATH, 'utf8')).connections[0].keys[0].status, 'active');
+});
+
+test('embedding RP route ignores chat route changes but preserves catalog and explicit routes', (t) => {
+  const previous = fs.existsSync(API_HUB_FILE_PATH) ? fs.readFileSync(API_HUB_FILE_PATH) : null;
+  t.after(() => {
+    if (previous) fs.writeFileSync(API_HUB_FILE_PATH, previous);
+    else fs.rmSync(API_HUB_FILE_PATH, { force: true });
+  });
+  const connection = { id: settings.connectionId, name: 'Shared RP fixture', type: 'custom_endpoint',
+    endpointMode: 'rp_proxy', baseUrl: 'https://example.test', keys: [],
+    catalogModels: [{ id: 'deepseek-v4-pro', routeId: 'deepseek', protocol: 'openai' }] };
+  const save = (activeRouteId) => fs.writeFileSync(API_HUB_FILE_PATH, JSON.stringify({ version: 3,
+    activeConnectionId: connection.id, activeModelId: 'deepseek-v4-pro',
+    connections: [{ ...connection, activeRouteId }] }));
+  let scope;
+  for (const chatRoute of ['deepseek', 'anthropic', 'google-ai']) {
+    save(chatRoute);
+    const resolved = resolveLoreEmbeddingTarget({ ...settings, modelId: 'gemini-embedding-001' });
+    assert.equal(resolved.protocol, 'gemini');
+    assert.equal(resolved.routeId, 'google-ai');
+    assert.equal(resolveLoreEmbeddingUrl(resolved, true),
+      'https://example.test/proxy/google-ai/v1beta/models/gemini-embedding-001:batchEmbedContents');
+    scope ||= loreEmbeddingTargetScope(resolved);
+    assert.equal(loreEmbeddingTargetScope(resolved), scope);
+    const explicit = resolveLoreEmbeddingTarget({ ...settings, modelId: 'openai::gemini-embedding-001' });
+    assert.equal(explicit.routeId, 'openai');
+    assert.equal(explicit.protocol, 'openai');
+    const openai = resolveLoreEmbeddingTarget({ ...settings, modelId: 'text-embedding-3-small' });
+    assert.equal(openai.routeId, 'openai');
+  }
+  connection.catalogModels.push({ id: 'embedding-alias', upstreamModelId: 'gemini-embedding-001',
+    routeId: 'google-ai', protocol: 'gemini' });
+  save('deepseek');
+  assert.equal(resolveLoreEmbeddingTarget({ ...settings, modelId: 'embedding-alias' }).routeId, 'google-ai');
+  assert.equal(JSON.parse(fs.readFileSync(API_HUB_FILE_PATH, 'utf8')).connections[0].activeRouteId, 'deepseek');
 });

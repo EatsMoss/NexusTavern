@@ -18,6 +18,7 @@ import { DEFAULT_LORE_ALIASES, buildLoreAliasMap, expandLoreQueryTokens } from '
 import { searchBm25 } from './bm25.js';
 import { tokenizeLoreText } from './tokenizer.js';
 import { estimateLoreTokens } from '../worlds/worldInfoModel.js';
+import { normalizeLoreEntry } from '../worlds/worldInfoEntryCodec.js';
 import { computeFacetMultiplier, FACET_KEYS } from './facets.js';
 import { compressPassage } from './facetCompress.js';
 import { selectTwoPassPassages } from './passageSelection.js';
@@ -88,6 +89,7 @@ export function buildLoreRetrievalQuery({
   const parts = depth > 0 ? texts.slice(-depth) : [];
 
   const optional = [
+    ['charPersonality', extraContext.charPersonality],
     ['personaDescription', extraContext.personaDescription],
     ['charDescription', extraContext.charDescription],
     ['scenario', extraContext.scenario],
@@ -248,7 +250,7 @@ export function dedupeLorePassages(matches = []) {
  */
 export function groupPassagesByEntry(
   matches = [],
-  { totalPassages = new Map(), wholeEntryThresholdPercent = 50, facets = null } = {},
+  { totalPassages = new Map(), wholeEntryThresholdPercent = 50, facets = null, keepWholeEntries = new Set() } = {},
 ) {
   const threshold = toBoundedInt(wholeEntryThresholdPercent, 50, 0, 100);
   const buckets = new Map();
@@ -283,7 +285,7 @@ export function groupPassagesByEntry(
       toBoundedInt(totalPassages.get(bucket.key), 0, 0, 1000000),
     );
     const matchedShare = total > 0 ? (passages.length / total) * 100 : 100;
-    const wholeEntry = matchedShare >= threshold;
+    const wholeEntry = keepWholeEntries.has(bucket.key) || matchedShare >= threshold;
     const compressedPassages = wholeEntry ? [] : passages.map((passage) =>
       compressPassage(passage.text, { facetsCfg: facets }));
     const text = wholeEntry ? '' : compressedPassages.map((passage) => passage.text).join('\n\n');
@@ -317,6 +319,8 @@ export function groupPassagesByEntry(
         facetConflict: compressedPassages[index]?.facetConflict ?? '',
         score: passage.score,
         rawScore: passage.rawScore ?? passage.score,
+        ...(Number.isFinite(passage.embeddingScore) ? { embeddingScore: passage.embeddingScore } : {}),
+        ...(passage.mechanism ? { mechanism: passage.mechanism } : {}),
         facetMultiplier: passage.facetMultiplier ?? 1,
         facets: passage.facets,
         matchedTerms: passage.matchedTerms,
@@ -346,6 +350,7 @@ export function retrieveLoreEntries({
   facets = null,
   routerEntries = [],
   embeddingPassages = [],
+  embeddingDiagnostics = null,
   bm25Weight = 1,
   routerWeight = 1,
   embeddingWeight = 1,
@@ -373,6 +378,7 @@ export function retrieveLoreEntries({
     widePassages: 0,
     narrowPassages: 0,
     dominantFacet: '',
+    ...(embeddingDiagnostics || {}),
   };
 
   if (terms.length === 0 || sets.length === 0) {
@@ -409,7 +415,8 @@ export function retrieveLoreEntries({
   }
 
   let ranked = dedupeLorePassages(matches);
-  if ((routerEntries.length && routerWeight > 0 || embeddingPassages.length && embeddingWeight > 0) && activationIndex) {
+  if ((routerEntries.length && routerWeight > 0 || embeddingPassages.length && embeddingWeight > 0
+    || embeddingDiagnostics) && activationIndex) {
     const routerPassages = [];
     for (const key of routerWeight > 0 ? routerEntries : []) {
       if (!activationIndex.get(key)?.allowed) continue;
@@ -441,9 +448,11 @@ export function retrieveLoreEntries({
       const multiplier = computeFacetMultiplier(chunk.facets, facets);
       embeddingRows.push({ key: pick.key, bookName: set.name, entryUid: chunk.entryUid, title: chunk.title,
         passageId: String(chunk.id), position: chunk.position, text: chunk.text, tokens: chunk.tokens,
-        rawScore: pick.score, score: pick.score, facetMultiplier: multiplier, facets: chunk.facets, matchedTerms: [] });
+        rawScore: pick.score, score: pick.score, embeddingScore: pick.embeddingScore ?? pick.score,
+        facetMultiplier: multiplier, facets: chunk.facets, matchedTerms: [] });
     }
     const rows = new Map([...embeddingRows, ...routerPassages, ...ranked].map((row) => [idOf(row), row]));
+    for (const row of embeddingRows) rows.get(idOf(row)).embeddingScore = row.embeddingScore;
     const bm25Ids = new Set(ranked.map(idOf));
     const routerIds = new Set(routerPassages.map(idOf));
     const embeddingIds = new Set(embeddingRows.map(idOf));
@@ -472,6 +481,7 @@ export function retrieveLoreEntries({
     totalPassages: countEntryPassages(sets),
     wholeEntryThresholdPercent,
     facets,
+    keepWholeEntries: collectKeepWholeEntries(entrySource, defaultBookName),
   });
   stats.entries = entries.length;
   for (const entry of entries) {
@@ -485,4 +495,23 @@ export function retrieveLoreEntries({
   stats.facetConflict = entries.some((entry) => entry.facetConflict === 'no-trim') ? 'no-trim' : '';
 
   return { entries, terms, expansions, stats };
+}
+
+function collectKeepWholeEntries(source, defaultBookName) {
+  const keys = new Set();
+  const add = (key, entry) => { if (normalizeLoreEntry(entry).keepWhole) keys.add(key); };
+  if (source instanceof Map) {
+    for (const [key, entry] of source) add(String(key), entry);
+  } else if (Array.isArray(source)) {
+    for (const [index, row] of source.entries()) {
+      const name = row.bookName || row.book || (row.entries ? row.name : '') || defaultBookName;
+      if (Array.isArray(row.entries)) {
+        row.entries.forEach((entry, i) => add(entryKeyOf(name, normalizeLoreEntry(entry, i).uid), entry));
+      } else {
+        const entry = row.entry || row;
+        add(entryKeyOf(name, normalizeLoreEntry(entry, row.entryUid ?? index).uid), entry);
+      }
+    }
+  }
+  return keys;
 }

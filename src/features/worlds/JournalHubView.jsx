@@ -6,7 +6,6 @@ import {
   CollapsibleTreeEmptySlot,
   EmptyState,
   LorebookRow,
-  ModuleNavCard,
   SearchInput,
   SectionHeading,
   PanelScreenHeader,
@@ -49,12 +48,10 @@ export function JournalHubView({
   activeCharacter = null,
   bookQuery = '',
   onChangeBookQuery,
-  scanSettings = {},
   activeContextItems = [],
   busyCharacterAction = false,
   onToggleBindActiveCharacter,
   onOpenBook,
-  onOpenScanSettings,
   onOpenCreateBookModal,
   onOpenCreateFolderModal,
   onOpenRenameFolderModal,
@@ -583,18 +580,6 @@ const startLibraryDrag = useCallback(
         } />
       )}
 
-      <ModuleNavCard
-        icon="sliders"
-        title="Scan & Budget Rules"
-        badge={`Depth ${scanSettings?.scanDepth ?? 4} В· ${scanSettings?.contextBudgetPercent ?? 25}%`}
-        badgeTone="neutral"
-        subtitle={
-          scanSettings?.recursive !== false
-            ? `Recursive scanning (up to ${scanSettings?.maxRecursionSteps ?? 3} steps)`
-            : 'Direct keyword scanning (recursion off)'
-        }
-        onClick={onOpenScanSettings}
-      />
 
       <div className="bb-journal-hub__library">
         <div className="bb-journal-hub__lib-head">

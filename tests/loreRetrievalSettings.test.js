@@ -24,6 +24,8 @@ test('retrieval settings default to enabled with a bounded chunker pair', () => 
   assert.equal(cfg.embeddings.requestIntervalMs, 2000);
   assert.equal(cfg.embeddings.rateLimitMode, 'rpm');
   assert.equal(cfg.embeddings.requestsPerMinute, 30);
+  assert.equal(cfg.embeddings.maxItemsPerBatch, 100);
+  assert.equal(cfg.embeddings.maxTokensPerBatch, 24000);
 });
 
 test('embedding request interval is bounded and accepts explicit zero', () => {
@@ -33,6 +35,16 @@ test('embedding request interval is bounded and accepts explicit zero', () => {
   assert.equal(interval(90000), 60000);
   assert.equal(interval('bad'), 2000);
   assert.equal(interval(12500), 12500);
+});
+
+test('embedding similarity defaults and bounds preserve explicit zero and fractional values', () => {
+  const value = (minScore) => normalizeLoreRetrievalSettings({ embeddings: { minScore } }).embeddings.minScore;
+  assert.equal(value(undefined), 0.35);
+  for (const invalid of [null, '', 'bad', Infinity, NaN]) assert.equal(value(invalid), 0.35);
+  assert.equal(value(0), 0);
+  assert.equal(value(-1), 0);
+  assert.equal(value(1), 0.95);
+  assert.equal(value('0.42'), 0.42);
 });
 
 test('RPM settings normalize limits and old interval-only settings use the new default mode', () => {
@@ -86,6 +98,20 @@ test('retrieval settings repair hostile input instead of trusting it', () => {
   assert.equal(normalizeLoreRetrievalSettings({ loreBudgetPercent: -10 }).loreBudgetPercent, 0);
 });
 
+test('embedding batch limits normalize legacy, hostile and numeric settings', () => {
+  const cfg = (embeddings) => normalizeLoreRetrievalSettings({ embeddings }).embeddings;
+  for (const value of [undefined, 'bad', Infinity]) {
+    assert.equal(cfg({ maxItemsPerBatch: value }).maxItemsPerBatch, 100);
+    assert.equal(cfg({ maxTokensPerBatch: value }).maxTokensPerBatch, 24000);
+  }
+  assert.equal(cfg({ maxItemsPerBatch: -1 }).maxItemsPerBatch, 1);
+  assert.equal(cfg({ maxTokensPerBatch: 0 }).maxTokensPerBatch, 1);
+  assert.equal(cfg({ maxItemsPerBatch: 9999 }).maxItemsPerBatch, 2048);
+  assert.equal(cfg({ maxTokensPerBatch: 999999 }).maxTokensPerBatch, 300000);
+  assert.equal(cfg({ maxItemsPerBatch: '64.9' }).maxItemsPerBatch, 64);
+  assert.equal(cfg({ maxTokensPerBatch: '12000' }).maxTokensPerBatch, 12000);
+});
+
 test('world scan settings expose the retrieval block next to the ST keys', () => {
   const cfg = normalizeWorldScanSettings({
     world_info: { scanDepth: 6, retrieval: { topK: 8, router: { enabled: true } } },
@@ -125,7 +151,7 @@ test('persisted partial patches preserve neighboring router, embedding and facet
   await saveWorldScanSettingsPatch({ retrieval: {
     router: { connectionId: 'router', modelId: 'model', enabled: true },
     embeddings: { connectionId: 'vectors', modelId: 'embedding', dimensions: 1024, requestIntervalMs: 12000,
-      rateLimitMode: 'interval', requestsPerMinute: 45 },
+      rateLimitMode: 'interval', requestsPerMinute: 45, maxItemsPerBatch: 64, maxTokensPerBatch: 12000 },
     facets: { facts: 80, voice: 10, detail: 10, compressKeepPercent: 70 },
   } });
   const next = await saveWorldScanSettingsPatch({ retrieval: {
@@ -138,6 +164,8 @@ test('persisted partial patches preserve neighboring router, embedding and facet
   assert.equal(next.retrieval.embeddings.requestIntervalMs, 12000);
   assert.equal(next.retrieval.embeddings.rateLimitMode, 'interval');
   assert.equal(next.retrieval.embeddings.requestsPerMinute, 45);
+  assert.equal(next.retrieval.embeddings.maxItemsPerBatch, 64);
+  assert.equal(next.retrieval.embeddings.maxTokensPerBatch, 12000);
   assert.equal(next.retrieval.embeddings.modelId, 'embedding');
   assert.equal(next.retrieval.facets.facts, 80);
   assert.equal(next.retrieval.facets.compressKeepPercent, 70);

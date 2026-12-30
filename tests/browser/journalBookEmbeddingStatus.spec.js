@@ -95,7 +95,7 @@ test('disabled and cooldown statuses prevent provider starts and show guidance',
   const status = page.getByRole('status', { name: 'Lorebook embedding status' });
   await expect(status).toContainText('Embeddings disabled');
   await expect(status.getByRole('button', { name: 'Index lorebook' })).toBeDisabled();
-  await expect(status).toContainText('Scan & Budget Rules');
+  await expect(status).not.toContainText('Indexing privacy & cost');
   state = 'degraded';
   await expect(status).toContainText('Rate limited', { timeout: 6500 });
   await expect(status.getByRole('button', { name: 'Index lorebook' })).toBeDisabled();

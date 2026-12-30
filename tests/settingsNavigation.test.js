@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   SETTINGS_SCREEN_ORDER,
   SETTINGS_SCREEN_META,
@@ -8,7 +9,22 @@ import {
   matchSettingsQuery,
 } from '../src/features/customization/settingsNavigationMeta.js';
 
-describe('settingsNavigationMeta — 5-screen M3 hub & granular search index', () => {
+describe('settingsNavigationMeta — M3 hub & granular search index', () => {
+  it('finds lore settings and composes the existing workspace only through app', () => {
+    for (const query of ['scan budget', 'lore inspector', 'min similarity', 'бюджет']) {
+      const matches = matchSettingsQuery(query);
+      assert.equal(matches.screenIds.has('lore-scan-budget'), true);
+    }
+    const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+    assert.match(read('src/app/AppShell/LeftTomeContent.jsx'), /loreSettingsContent=\{worldsWs && <LoreSettingsContent/);
+    const composition = read('src/app/AppShell/LoreSettingsContent.jsx');
+    assert.match(composition, /onPatchScanSettings=\{worldsWs.handlePatchScanSettings\}/);
+    assert.match(composition, /handleOpenInspectorEntry\(item, onOpenBeforeLoreEditor\)/);
+    assert.match(composition, /usePromptPreview/);
+    assert.doesNotMatch(read('src/features/worlds/JournalHubView.jsx'), /Scan & Budget Rules|onOpenScanSettings/);
+    assert.doesNotMatch(read('src/features/worlds/JournalTomePanel.jsx'), /JournalScanSettingsView|subScreen/);
+    assert.doesNotMatch(read('src/app/AppShell/JournalTomeContent.jsx'), /usePromptPreview/);
+  });
   it('finds the streaming timeout group and each setting independently in Chat Experience', () => {
     const keys = [
       'chat-stream-initial-wait',
@@ -46,8 +62,8 @@ describe('settingsNavigationMeta — 5-screen M3 hub & granular search index', (
     assert.equal(getSettingsKeysForScreen('stage-layout-fonts').has('stage-workspace-frame'), true);
   });
 
-  it('exposes exactly 5 top-level screens without nested secondary tabs', () => {
-    assert.equal(SETTINGS_SCREEN_ORDER.length, 5);
+  it('exposes exactly 6 top-level screens without nested secondary tabs', () => {
+    assert.equal(SETTINGS_SCREEN_ORDER.length, 6);
     for (const screenId of SETTINGS_SCREEN_ORDER) {
       const meta = SETTINGS_SCREEN_META[screenId];
       assert.ok(meta, `Missing screen meta for ${screenId}`);

@@ -20,6 +20,34 @@ import { tokenizeLoreText } from '../src/core/lore/tokenizer.js';
 
 const ALIASES = buildLoreAliasMap(DEFAULT_LORE_ALIASES);
 
+test('RRF overlap retains raw cosine even when BM25 owns the passage metadata', () => {
+  const entries = [{ uid: 0, key: [], content: 'Noelle lives by the river.' }];
+  const set = makeChunkSet('Book', entries);
+  const result = retrieveLoreEntries({ chunkSets: [set], entries: [{ name: 'Book', entries }], queryText: 'Noelle',
+    embeddingPassages: [{ key: 'Book::0', bookName: 'Book', passageId: String(set.chunks[0].id), score: 0.88 }],
+    routerEntries: ['Book::0'], embeddingDiagnostics: { bestEmbeddingScore: 0.88, filteredBelowMinScore: 3 } });
+  const passage = result.entries[0].passages[0];
+  assert.equal(passage.embeddingScore, 0.88);
+  assert.equal(passage.mechanism, 'bm25+router+embedding');
+  assert.notEqual(passage.score, passage.embeddingScore);
+  assert.equal(result.stats.filteredBelowMinScore, 3);
+});
+
+test('R7 Keywords Only blocks every smart source and Keep Whole bypasses compression', () => {
+  const entries = [{ uid: 0, key: [], content: 'tower '.repeat(200), keepWhole: true },
+    { uid: 1, key: [], content: 'tower '.repeat(200), retrievalMode: 'keywords_only' }];
+  const set = makeChunkSet('Book', entries, { targetTokens: 32, maxTokens: 64 });
+  const result = retrieveLoreEntries({ chunkSets: [set], entries: [{ name: 'Book', entries }],
+    queryText: 'tower', topK: 1, wholeEntryThresholdPercent: 100, facets: { facts: 100 },
+    routerEntries: [{ key: 'Book::1' }], embeddingPassages: [{ key: 'Book::1', bookName: 'Book',
+      passageId: String(set.chunks.find((chunk) => chunk.entryUid === 1).id), score: 1 }] });
+  assert.equal(result.entries.length, 1);
+  assert.equal(result.entries[0].key, 'Book::0');
+  assert.equal(result.entries[0].wholeEntry, true);
+  assert.equal(result.entries[0].compressed, false);
+  assert.equal(result.stats.gatedByReason['keywords-only'], 1);
+});
+
 function makeChunkSet(name, entries, config = { targetTokens: 60, maxTokens: 120 }) {
   const chunks = chunkWorldBook({ name, entries }, config);
   return { name, chunks, bm25: buildBm25Index(chunks.map(buildChunkIndexText)) };

@@ -41,6 +41,7 @@ export const WI_POSITION_OPTIONS = Object.freeze([
   { value: 6, label: 'After Example Dialogues', shortLabel: 'After Examples' },
   { value: 2, label: "Before Author's Note", shortLabel: 'Before AN' },
   { value: 3, label: "After Author's Note", shortLabel: 'After AN' },
+  { value: 7, label: 'Outlet (Macro / Template)', shortLabel: 'Outlet' },
 ]);
 
 export const WI_ROLE_OPTIONS = Object.freeze([

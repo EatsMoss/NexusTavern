@@ -35,6 +35,41 @@ This run resolved an OpenAI-compatible `/proxy/deepseek/v1/embeddings` route wit
 a controlled size comparison with that earlier route. Zero vectors were saved.
 Results are in `test-results/embedding-size-probes.json`.
 
+After fixing dedicated embedding route resolution, the same saved model resolves
+to Gemini `/proxy/google-ai/...:batchEmbedContents` regardless of the active chat
+route. Live rechecks: 50k (233 inputs, 223000 bytes) and 25k (120 inputs, 111403
+bytes) returned HTTP 200 with `candidates`, not vectors. 10k (44 inputs, 44135
+bytes), 5k (22 inputs, 22119 bytes), and 2k (8 inputs, 8106 bytes) returned valid
+768D embeddings and were committed. The probes overlap, leaving 44/2438 passages
+indexed. These observations do not distinguish a payload ceiling from an input
+count ceiling. No automatic application batch-size increase was made.
+
+## Controlled capacity probes
+
+`node tools/lore-index-benchmark/capacity-probes.js --run` performs up to eleven
+synthetic probes separating input count from text volume, then at most three
+real missing-passage batches. Without `--run`, it only reports the target and
+request budget. It uses the saved rate settings, never resets the index, never
+retries a probe and stops on cooldown/authentication failures. Synthetic vectors
+are not stored in the book; valid real-passage vectors are committed.
+
+Live results on the saved Gemini proxy:
+- 48/64/96/100 short inputs succeeded; 101/128 returned `candidates`, not vectors.
+  The 100/101 payloads were only 20814/21022 bytes: a count limit is demonstrated.
+- With 32 inputs, 10k/15k/20k/25k estimated tokens succeeded; 40k failed with
+  `candidates`. This does not identify whether the second ceiling is tokens or bytes.
+- Three real batches of 100 inputs succeeded: 19899/23131/17797 estimated tokens,
+  89270/102621/81862 bytes, HTTP durations 2681/2709/2205 ms. No 429 occurred.
+- 300 unique vectors were committed; passage coverage increased from 44 to 372
+  because duplicate-content passages share vectors. The remaining-book plan before
+  those three commits had 23 batches at 100 inputs and 24992 estimated tokens.
+
+Recommended initial policy for this tested connection: at most 100 inputs and
+24000 estimated tokens per batch, preserving 30 RPM and provider cooldown.
+Expect roughly 25 requests for a cold book, about one minute at the measured
+2–3 second durations, not a guaranteed SLA. Application defaults have not yet
+been changed. Report: `test-results/embedding-capacity-probes.json`.
+
 # Lore index benchmarks
 
 ## Synthetic Embeddings benchmark

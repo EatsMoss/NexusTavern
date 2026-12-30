@@ -2,7 +2,8 @@
  * Hard lore budget packer.
  *
  * The architectural rule of Smart Lore Retrieval: the budget is checked for **every**
- * entry, without exceptions. `constant` entries no longer bypass the limit — they share
+ * ordinary entry. Only explicit `ignoreBudget` author exemptions bypass the limit.
+ * `constant` entries no longer bypass the limit — they share
  * a dedicated guaranteed slice (`constantReservePercent`) and the remaining budget is
  * distributed by relevance.
  *
@@ -123,8 +124,10 @@ export function packLoreBudget({
     isConstant: Boolean(item?.isConstant),
   }));
 
-  const constants = normalized.filter((item) => item.isConstant).sort(byOrderThenRank);
-  const others = normalized.filter((item) => !item.isConstant).sort(byScoreThenOrder);
+  const ignoresBudget = (item) => Boolean(item.ignoreBudget ?? item.entry?.ignoreBudget);
+  const exempt = normalized.filter(ignoresBudget).sort(byOrderThenRank);
+  const constants = normalized.filter((item) => !ignoresBudget(item) && item.isConstant).sort(byOrderThenRank);
+  const others = normalized.filter((item) => !ignoresBudget(item) && !item.isConstant).sort(byScoreThenOrder);
 
   const included = [];
   const skipped = [];
@@ -140,13 +143,16 @@ export function packLoreBudget({
     if (item.isConstant) constantTokens += item.tokens;
   };
 
+  // Pass 0 — explicit author exemptions still count towards actual usage.
+  for (const item of exempt) admit(item, 'ignore-budget');
+
   // Pass 1 — constant entries claim their guaranteed reserve slice, in entry order.
   for (const item of constants) {
     if (legacyConstantUnlimited) {
       admit(item, 'legacy');
       continue;
     }
-    if (constantTokens + item.tokens <= constantReserveTokens) {
+    if (constantTokens + item.tokens <= constantReserveTokens && usedTokens + item.tokens <= budget) {
       admit(item, 'constant-reserve');
       continue;
     }

@@ -46,6 +46,7 @@ function buildEntryBaseHaystack(entry, messageStrings, cfg, extraContext) {
   if (entry.matchCharacterDescription && extraContext.charDescription) {
     chunks.push(extraContext.charDescription);
   }
+  if (entry.matchCharacterPersonality && extraContext.charPersonality) chunks.push(extraContext.charPersonality);
   if (entry.matchScenario && extraContext.scenario) chunks.push(extraContext.scenario);
   if (entry.matchCreatorNotes && extraContext.creatorNotes) {
     chunks.push(extraContext.creatorNotes);
@@ -71,7 +72,9 @@ function checkEntryAgainstBuffer(entry, bufferText, cfg) {
     );
     if (!secOk) return { hit: false, matchedKey: '' };
   }
-  return { hit: true, matchedKey };
+  const keywordScore = entry.key.filter((key) => matchWorldInfoKey(bufferText, key, opts)).length
+    + (entry.selective ? entry.keysecondary.filter((key) => matchWorldInfoKey(bufferText, key, opts)).length : 0);
+  return { hit: true, matchedKey, keywordScore };
 }
 
 /**
@@ -142,6 +145,7 @@ export function runWorldInfoEngine({
       }
 
       let matchedKey = '';
+      let keywordScore = 0;
       let triggerReason;
 
       if (entry.constant) {
@@ -166,6 +170,7 @@ export function runWorldInfoEngine({
           const res = checkEntryAgainstBuffer(entry, targetText, cfg);
           if (!res.hit) continue;
           matchedKey = res.matchedKey;
+          keywordScore = res.keywordScore;
           triggerReason = step > 0 ? 'recursion' : 'keyword';
         }
       }
@@ -174,12 +179,12 @@ export function runWorldInfoEngine({
         if (rng() * 100 > entry.probability) continue;
       }
 
-      stepCandidates.push({ ...item, matchedKey, triggerReason, recursionStep: step });
+      stepCandidates.push({ ...item, matchedKey, keywordScore, triggerReason, recursionStep: step });
     }
 
     if (stepCandidates.length === 0) break;
 
-    const groupWinners = resolveInclusionGroups(stepCandidates, rng);
+    const groupWinners = resolveInclusionGroups(stepCandidates, rng, cfg);
     const nextRecursionTexts = [];
     for (const winner of groupWinners) {
       activatedMap.set(winner.compositeId, winner);
@@ -201,6 +206,7 @@ export function runWorldInfoEngine({
     for (const hit of retrieval.entries) {
       const item = poolById.get(hit.key);
       if (!item) continue;
+      if (item.entry.retrievalMode === 'keywords_only') continue;
       const timed = evaluateTimedEffectStatus(
         item.entry,
         messageStrings,
@@ -208,14 +214,15 @@ export function runWorldInfoEngine({
       );
       if (timed.blocked) continue;
       const existing = activatedMap.get(item.compositeId);
+      const wholeEntry = item.entry.keepWhole || hit.wholeEntry;
       const metadata = {
-        injectedText: hit.wholeEntry ? item.entry.content : (hit.text || item.entry.content),
+        injectedText: wholeEntry ? item.entry.content : (hit.text || item.entry.content),
         retrievalScore: hit.score,
         retrievalPassages: hit.passages || [],
         matchedTerms: hit.matchedTerms || [],
-        wholeEntry: Boolean(hit.wholeEntry),
-        compressed: !hit.wholeEntry && Boolean(hit.compressed),
-        facetConflict: !hit.wholeEntry ? (hit.facetConflict || '') : '',
+        wholeEntry: Boolean(wholeEntry),
+        compressed: !wholeEntry && Boolean(hit.compressed),
+        facetConflict: !wholeEntry ? (hit.facetConflict || '') : '',
       };
       if (existing) {
         if (existing.entry.constant) {
@@ -247,11 +254,17 @@ export function runWorldInfoEngine({
         recursionStep: 0,
       };
       const groupKey = item.entry.group ? `group:${item.entry.group}` : `entry:${item.compositeId}`;
-      const leaders = candidates.get(groupKey);
-      if (!leaders || hit.score > leaders[0].retrievalScore) candidates.set(groupKey, [candidate]);
-      else if (hit.score === leaders[0].retrievalScore) leaders.push(candidate);
+      if (!candidates.has(groupKey)) candidates.set(groupKey, []);
+      candidates.get(groupKey).push(candidate);
     }
-    for (const winner of resolveInclusionGroups(Array.from(candidates.values()).flat(), rng)) {
+    const retrievalCandidates = Array.from(candidates.values()).flatMap((members) => {
+      if (members.some((member) => member.entry.groupOverride || (member.entry.useGroupScoring ?? cfg.useGroupScoring))) {
+        return members;
+      }
+      const best = members.reduce((score, member) => Math.max(score, member.retrievalScore), -Infinity);
+      return members.filter((member) => member.retrievalScore === best);
+    });
+    for (const winner of resolveInclusionGroups(retrievalCandidates, rng, cfg)) {
       activatedMap.set(winner.compositeId, winner);
     }
   }

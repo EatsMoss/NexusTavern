@@ -388,6 +388,8 @@ export function CenterWorkspaceSheets({
               target={worldsWs.editingLoreTarget}
               onClose={requestCloseActiveWorkspaceSheet}
               onSaveEntry={worldsWs.handleSaveEditedLoreEntry}
+              onDuplicateEntry={(target) => worldsWs.handleEditorEntryAction('duplicate', target)}
+              onDeleteEntry={(target) => worldsWs.handleEditorEntryAction('delete', target)}
               onDirtyChange={onLoreEntryDirtyChange}
             />
           </Suspense>

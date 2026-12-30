@@ -18,8 +18,6 @@ import {
   SafeImage,
   SearchInput,
   SectionHeading,
-  SettingsCard,
-  SettingsGroup,
   Switch,
   Tooltip,
   TokenCountChip,
@@ -64,6 +62,7 @@ export function JournalBookView({
   onDuplicateEntry,
   onDeleteEntries,
   onBulkSetEntriesEnabled,
+  onBulkSetEntriesStrategy,
   onTransferEntries,
   onExportBook,
   onOpenRenameBook,
@@ -223,21 +222,15 @@ export function JournalBookView({
         }
       />
       <Divider fullBleed />
-      <SettingsCard
-        title="Enable Globally"
-        className="bb-journal-book__enable-row"
-        description="Activate this lorebook globally across all chats."
-        control={
+      <div className="bb-journal-book__bindings">
           <Switch
             bare
+            size="sm"
+            inlineLabel="Global"
             title="Enable this lorebook globally across all chats"
             checked={isGlobal}
             onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
           />
-        }
-      />
-      <Divider fullBleed />
-      <SettingsGroup>
       <CharacterBindingBar
         entityName={bookDoc?.name || 'Lorebook'}
         description=""
@@ -250,11 +243,11 @@ export function JournalBookView({
         onUnbindCharacter={onUnbindCharacter}
         onSelectCharacter={onSelectCharacter}
       />
-      </SettingsGroup>
+      <JournalBookEmbeddingStatus key={bookDoc?.name} bookDoc={bookDoc} loading={loading} onNotifyToast={onNotifyToast} />
+      </div>
       <Divider fullBleed />
       </div>
 
-      <JournalBookEmbeddingStatus key={bookDoc?.name} bookDoc={bookDoc} loading={loading} onNotifyToast={onNotifyToast} />
       <div className="bb-journal-book__toolbar">
         <SearchInput
           value={query}
@@ -385,6 +378,13 @@ export function JournalBookView({
             setSelectedUids([]);
           }}
           actions={[
+            ...['auto', 'keywords_only', 'constant'].map((strategy) => ({
+              id: strategy,
+              label: strategy === 'auto' ? 'Auto' : strategy === 'constant' ? 'Always' : 'Keywords Only',
+              icon: strategy === 'constant' ? 'pin' : 'key',
+              disabled: loading || !onBulkSetEntriesStrategy,
+              onClick: () => onBulkSetEntriesStrategy?.(selectedUids, strategy),
+            })),
             {
               id: 'enable',
               label: 'Enable',

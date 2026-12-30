@@ -58,7 +58,6 @@ export function JournalRetrievalProviders({ cfg, apiHub = {}, settingsPending = 
         description={mainConnection ? `${mainConnection.name} / ${mainModel?.name || hub.activeModelId || 'No model selected'}`
           : 'No main model available. Configure the main selection in API Hub.'} /> : target('router')}
       {cfg.routerWeight === 0 && <SettingsSubRow title="Router paused by weight" description="Set Router Weight above zero to make Router requests." />}
-      <SettingsSubRow title="Router Privacy & Cost" description="Prompt preparation (including Lore Inspector preview) may send the retrieval query and a short lore catalog to the selected provider. Additional requests may be charged. Keys remain on the server." />
     </SettingsExpander>
 
     <SettingsExpander title="Embeddings" icon="database" description="Semantic passage ranking with a recoverable local vector cache."
@@ -72,9 +71,20 @@ export function JournalRetrievalProviders({ cfg, apiHub = {}, settingsPending = 
             else event.target.value = cfg.embeddings.modelId;
           }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
       </SettingsSubRow>
+      <Slider variant="row" label="Min Similarity" description="Minimum cosine similarity for semantic matches. Query-time only: changes reuse cached vectors without reindexing. A strong leader also trims its weak tail."
+        value={cfg.embeddings.minScore} min={0} max={0.95} step={0.01} defaultValue={0.35} zeroLabel="Off"
+        onChange={(minScore) => patch({ embeddings: { minScore } })} />
+      <SettingsExpander title="Transport & Proxy Limits (Advanced)" icon="sliders"
+        description="Model dimensions, request batching and provider pacing. Cached vectors are reused when compatible.">
       <Slider variant="row" label="Embedding Dimensions" description="Must be supported by the model (128–3072). Model, connection or dimension changes invalidate cache compatibility; active books are reindexed on prompt preparation."
         value={cfg.embeddings.dimensions} min={128} max={3072} step={1} defaultValue={768}
         onChange={(dimensions) => patch({ embeddings: { dimensions } })} />
+      <Slider variant="row" label="Embedding Max Inputs per Batch" description="Maximum separate texts per request (1–2048). Default: 100, verified on the tested Gemini proxy. Other providers may require lower limits. Save before a new indexing run; cached vectors are reused."
+        value={cfg.embeddings.maxItemsPerBatch} min={1} max={2048} step={1} defaultValue={100}
+        onChange={(maxItemsPerBatch) => patch({ embeddings: { maxItemsPerBatch } })} />
+      <Slider variant="row" label="Embedding Max Tokens per Batch" description="Maximum estimated total input tokens per request (1–300000). Default: 24000. Both batch limits apply; individual texts still obey the input ceiling. This is not a provider quota or exact tokenizer count."
+        value={cfg.embeddings.maxTokensPerBatch} min={1} max={300000} step={1} defaultValue={24000}
+        onChange={(maxTokensPerBatch) => patch({ embeddings: { maxTokensPerBatch } })} />
       <SettingsSubRow title="Embedding Rate Limit Mode" description="Choose requests per minute (default) or a fixed delay. Shared by indexing, search and key retries on the same connection. Save before a new run. Provider 429 / Retry-After protection applies in both modes.">
         <SegmentedGroup fullWidth value={cfg.embeddings.rateLimitMode}
           options={[{ value: 'rpm', label: 'Requests per minute' }, { value: 'interval', label: 'Fixed delay' }]}
@@ -87,8 +97,7 @@ export function JournalRetrievalProviders({ cfg, apiHub = {}, settingsPending = 
         : <Slider variant="row" label="Embedding Request Interval (seconds)" description="Minimum time between request starts (0–60 s). Default: 2 s. Lower values may cause 429; provider cooldown still applies."
           value={cfg.embeddings.requestIntervalMs / 1000} min={0} max={60} step={1} defaultValue={2}
           onChange={(seconds) => patch({ embeddings: { requestIntervalMs: seconds * 1000 } })} />}
-      <SettingsSubRow title="Provider & Key Guidance" description="Supported: Gemini and OpenAI-compatible embedding endpoints. For Gemini, use gemini-embedding-001 with 768 dimensions as a starting point. Configure a dedicated API Hub connection and its key; free-tier availability and quotas depend on your provider account, not this app." />
-      <SettingsSubRow title="Embedding Privacy & Cost" description="Active lore passage text is sent to the selected provider for indexing; retrieval queries are sent for search, including Lore Inspector previews. Vectors are cached locally. Provider charges and data policies apply. Opening settings, saving options and status polling do not start indexing." />
+      </SettingsExpander>
       {cfg.embeddingWeight > 0 ? <JournalEmbeddingStatus key={JSON.stringify([settingsPending, cfg.embeddings, cfg.chunkTargetTokens,
         cfg.chunkMaxTokens, cfg.facets.respectStructuralBreaks, cfg.embeddingWeight])} settingsKey={JSON.stringify([cfg.embeddings, cfg.chunkTargetTokens,
         cfg.chunkMaxTokens, cfg.facets.respectStructuralBreaks, cfg.embeddingWeight])} paused={settingsPending} />

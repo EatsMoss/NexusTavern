@@ -10,6 +10,7 @@ import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { JournalTomeContent } from './JournalTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
+import { LoreSettingsContent } from './LoreSettingsContent.jsx';
 
 const LazySettingsTomePanel = lazy(() =>
   import('@features/customization/SettingsTomePanel.jsx').then((m) => ({
@@ -210,7 +211,7 @@ export function LeftTomeContent({
       )}
 
       {leftTab === 'worldinfo' && worldsWs && (
-        <JournalTomeContent characterWs={characterWs} personasWs={personasWs} worldsWs={worldsWs} chat={chat} activeOpenaiDoc={promptsProps?.presets?.activeOpenaiDoc} apiHub={promptsProps?.apiHub} onOpenBeforeLoreEditor={onOpenBeforeLoreEditor} onNotifyToast={onNotifyToast} />
+        <JournalTomeContent characterWs={characterWs} personasWs={personasWs} worldsWs={worldsWs} chat={chat} onOpenBeforeLoreEditor={onOpenBeforeLoreEditor} onNotifyToast={onNotifyToast} />
       )}
 
       {leftTab === 'usersettings' && customization && (
@@ -226,6 +227,10 @@ export function LeftTomeContent({
         >
           <LazySettingsTomePanel
             customization={customization}
+            loreSettingsContent={worldsWs && <LoreSettingsContent
+              characterWs={characterWs} personasWs={personasWs} worldsWs={worldsWs} chat={chat}
+              activeOpenaiDoc={promptsProps?.presets?.activeOpenaiDoc} apiHub={promptsProps?.apiHub}
+              onOpenBeforeLoreEditor={onOpenBeforeLoreEditor} />}
             onNotify={onNotifyToast}
             serverStatus={serverStatus}
             tunnelBusy={tunnelBusy}

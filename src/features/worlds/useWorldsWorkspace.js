@@ -665,13 +665,15 @@ export function useWorldsWorkspace({
   );
 
   const handleDuplicateEntry = useCallback(
-    async (uid) => {
-      if (!activeBookDoc) return;
-      const idx = activeBookDoc.entries.findIndex((e) => Number(e.uid) === Number(uid));
+    async (uid, bookName = activeBookDoc?.name) => {
+      if (!bookName) return;
+      const doc = (await fetchWorldBook(bookName))?.book;
+      if (!doc) return;
+      const idx = doc.entries.findIndex((e) => Number(e.uid) === Number(uid));
       if (idx < 0) return;
-      const src = activeBookDoc.entries[idx];
+      const src = doc.entries[idx];
       const nextUid =
-        activeBookDoc.entries.reduce((max, e) => Math.max(max, Number(e.uid) || 0), -1) + 1;
+        doc.entries.reduce((max, e) => Math.max(max, Number(e.uid) || 0), -1) + 1;
       const clone = normalizeLoreEntry(
         {
           ...src,
@@ -681,28 +683,31 @@ export function useWorldsWorkspace({
         nextUid,
       );
       const nextEntries = [
-        ...activeBookDoc.entries.slice(0, idx + 1),
+        ...doc.entries.slice(0, idx + 1),
         clone,
-        ...activeBookDoc.entries.slice(idx + 1),
+        ...doc.entries.slice(idx + 1),
       ];
-      await persistBookEntries(activeBookDoc.name, nextEntries, activeBookDoc.rawBookExtra);
+      const updated = await persistBookEntries(doc.name, nextEntries, doc.rawBookExtra);
+      return updated?.entries?.find((entry) => Number(entry.uid) === nextUid) || clone;
     },
     [activeBookDoc, persistBookEntries],
   );
 
   const handleDeleteEntries = useCallback(
-    async (uids = []) => {
-      if (!activeBookDoc || uids.length === 0) return;
+    async (uids = [], bookName = activeBookDoc?.name) => {
+      if (!bookName || uids.length === 0) return;
+      const doc = (await fetchWorldBook(bookName))?.book;
+      if (!doc) return;
       const removeSet = new Set(uids.map(Number));
-      const nextEntries = activeBookDoc.entries.filter((e) => !removeSet.has(Number(e.uid)));
+      const nextEntries = doc.entries.filter((e) => !removeSet.has(Number(e.uid)));
+      await persistBookEntries(doc.name, nextEntries, doc.rawBookExtra);
       if (
         editingLoreTarget &&
-        editingLoreTarget.bookName === activeBookDoc.name &&
+        editingLoreTarget.bookName === doc.name &&
         removeSet.has(Number(editingLoreTarget.entry?.uid))
       ) {
         setEditingLoreTarget(null);
       }
-      await persistBookEntries(activeBookDoc.name, nextEntries, activeBookDoc.rawBookExtra);
     },
     [activeBookDoc, editingLoreTarget, persistBookEntries],
   );
@@ -718,6 +723,52 @@ export function useWorldsWorkspace({
     },
     [activeBookDoc, persistBookEntries],
   );
+
+  const handleBulkSetEntriesStrategy = useCallback(async (uids = [], strategy) => {
+    if (!activeBookDoc || !uids.length || !['auto', 'keywords_only', 'constant'].includes(strategy)) return;
+    const ids = new Set(uids.map(Number));
+    const entries = activeBookDoc.entries.map((entry) => ids.has(Number(entry.uid))
+      ? { ...entry, constant: strategy === 'constant', retrievalMode: strategy === 'constant' ? entry.retrievalMode : strategy }
+      : entry);
+    await persistBookEntries(activeBookDoc.name, entries, activeBookDoc.rawBookExtra);
+  }, [activeBookDoc, persistBookEntries]);
+
+  const handleEditorEntryAction = useCallback((action, target) => {
+    if (!target || target.isNew) return;
+    const proceed = async () => {
+      try {
+        if (action === 'duplicate') {
+          const entry = await handleDuplicateEntry(target.entry.uid, target.bookName);
+          if (entry) setEditingLoreTarget({ bookName: target.bookName, entry, isNew: false });
+        } else if (action === 'delete') {
+          await handleDeleteEntries([target.entry.uid], target.bookName);
+        }
+      } catch (err) {
+        pushToast?.({ message: err?.message || 'Failed to update lore entry', tone: 'error' });
+      }
+    };
+    if (runWithWorkspaceUnsavedGuard) runWithWorkspaceUnsavedGuard(proceed, { targetKind: 'loreEntry' });
+    else proceed();
+  }, [handleDuplicateEntry, handleDeleteEntries, runWithWorkspaceUnsavedGuard, pushToast]);
+
+  const handleOpenInspectorEntry = useCallback((item, onOpenEditorBefore) => {
+    if (!item?.book || item.uid == null) return;
+    const proceed = async () => {
+      try {
+        const doc = (await fetchWorldBook(item.book))?.book;
+        const entry = doc?.entries?.find((candidate) => Number(candidate.uid) === Number(item.uid));
+        if (!entry) throw new Error('Lore entry no longer exists');
+        onOpenEditorBefore?.();
+        setSelectedBookName(doc.name);
+        setActiveBookDoc(doc);
+        setEditingLoreTarget({ bookName: doc.name, entry: normalizeLoreEntry(entry, entry.uid), isNew: false });
+      } catch (err) {
+        pushToast?.({ message: err?.message || 'Failed to open lore entry', tone: 'error' });
+      }
+    };
+    if (runWithWorkspaceUnsavedGuard) runWithWorkspaceUnsavedGuard(proceed);
+    else proceed();
+  }, [runWithWorkspaceUnsavedGuard, pushToast]);
 
   const handleTransferEntries = useCallback(
     async ({ targetWorld, entryUids, mode = 'copy' }) => {
@@ -783,6 +834,9 @@ export function useWorldsWorkspace({
     handleDuplicateEntry,
     handleDeleteEntries,
     handleBulkSetEntriesEnabled,
+    handleBulkSetEntriesStrategy,
+    handleEditorEntryAction,
+    handleOpenInspectorEntry,
     handleTransferEntries,
   };
 }

@@ -12,6 +12,20 @@ test.afterEach(async ({ page }, testInfo) => { await attachFixtureFailure(page, 
 const saved = (page) => page.getByLabel('Saved scan settings');
 const input = (page, label) => page.getByRole('textbox', { name: label, exact: true });
 
+test('similarity threshold saves fractional and zero values without indexing requests', async ({ page }) => {
+  const mutations = [];
+  page.on('request', (request) => { if (request.url().includes('/api/worlds/') && request.method() !== 'GET') mutations.push(request.url()); });
+  await page.getByRole('switch', { name: 'Toggle Embeddings', exact: true }).click();
+  await expect(input(page, 'Min Similarity')).toHaveValue('0.35');
+  await input(page, 'Min Similarity').fill('0.42');
+  await input(page, 'Min Similarity').press('Enter');
+  await expect(saved(page)).toContainText('"minScore":0.42');
+  await input(page, 'Min Similarity').fill('0');
+  await input(page, 'Min Similarity').press('Enter');
+  await expect(saved(page)).toContainText('"minScore":0');
+  expect(mutations).toEqual([]);
+});
+
 test('Router main target, dedicated picker and weights preserve neighboring settings', async ({ page }) => {
   await page.getByRole('button', { name: /^Retrieval Mix/ }).click();
   await expect(input(page, 'Router Weight')).toBeDisabled();
@@ -81,10 +95,21 @@ for (const theme of ['dark', 'light']) test(`${theme}: embedding manual model, d
   await expect(page.getByText('Check API Hub credentials', { exact: true })).toBeVisible();
   await input(page, 'Embedding Model ID').fill('text-embedding-3-small');
   await input(page, 'Embedding Model ID').press('Enter');
+  await expect(input(page, 'Embedding Dimensions')).toHaveCount(0);
+  await expect(input(page, 'Min Similarity')).toBeVisible();
+  await page.getByRole('button', { name: /^Transport & Proxy Limits/ }).click();
   await input(page, 'Embedding Dimensions').fill('1024');
   await input(page, 'Embedding Dimensions').press('Enter');
   await expect(saved(page)).toContainText('"modelId":"text-embedding-3-small"');
   await expect(saved(page)).toContainText('"dimensions":1024');
+  await expect(input(page, 'Embedding Max Inputs per Batch')).toHaveValue('100');
+  await expect(input(page, 'Embedding Max Tokens per Batch')).toHaveValue('24,000');
+  await input(page, 'Embedding Max Inputs per Batch').fill('64');
+  await input(page, 'Embedding Max Inputs per Batch').press('Enter');
+  await input(page, 'Embedding Max Tokens per Batch').fill('12000');
+  await input(page, 'Embedding Max Tokens per Batch').press('Enter');
+  await expect(saved(page)).toContainText('"maxItemsPerBatch":64');
+  await expect(saved(page)).toContainText('"maxTokensPerBatch":12000');
   await expect(input(page, 'Embedding Requests per Minute')).toHaveValue('30');
   await expect(saved(page)).toContainText('"rateLimitMode":"rpm"');
   await input(page, 'Embedding Requests per Minute').fill('45');
@@ -105,7 +130,7 @@ for (const theme of ['dark', 'light']) test(`${theme}: embedding manual model, d
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   }
-  await expect(page.getByText('Embedding Privacy & Cost', { exact: true })).toBeVisible();
+  await expect(page.getByText('Embedding Privacy & Cost', { exact: true })).toHaveCount(0);
   await page.getByRole('switch', { name: 'Toggle Smart Lore Retrieval', exact: true }).click();
   await expect(page.getByRole('status', { name: 'Embedding index status' })).toHaveCount(0);
   await expect(input(page, 'Scan Depth')).toBeVisible();

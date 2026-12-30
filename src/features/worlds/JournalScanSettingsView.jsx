@@ -8,6 +8,7 @@ import {
 } from '@ui/index.js';
 import { JournalRetrievalSettings } from './JournalRetrievalSettings.jsx';
 import { JournalLoreInspector } from './JournalLoreInspector.jsx';
+import './JournalScanSettingsView.css';
 
 export function JournalScanSettingsView({
   scanSettings,
@@ -18,17 +19,27 @@ export function JournalScanSettingsView({
   previewDisabled = false,
   onPatchScanSettings,
   onBack,
+  onOpenEntry,
+  showHeader = true,
 }) {
   const cfg = scanSettings || {};
 
   return (
-    <div className="bb-journal-subscreen">
-      <PanelScreenHeader
+    <div className="bb-lore-scan-settings">
+      {showHeader && <PanelScreenHeader
         title="Scan & Budget Rules"
         subtitle="Global SillyTavern World Info trigger settings"
         icon="sliders"
-        backLabel="Back to Journal"
+        backLabel="Back to Settings"
         onBack={onBack}
+      />}
+
+      <JournalRetrievalSettings
+        scanSettings={cfg}
+        apiHub={apiHub}
+        settingsPending={settingsPending}
+        availableContextTokens={availableContextTokens}
+        onPatchScanSettings={onPatchScanSettings}
       />
 
       <SettingsGroup
@@ -48,6 +59,8 @@ export function JournalScanSettingsView({
           onChange={(val) => onPatchScanSettings?.({ scanDepth: val })}
         />
 
+        <SettingsExpander title="Classic Key Defaults (Advanced)" icon="sliders"
+          description="Speaker names, case and whole-word matching; entries can override these defaults.">
         <SettingsSubRow
           icon="user"
           title="Include Speaker Names"
@@ -71,11 +84,19 @@ export function JournalScanSettingsView({
           checked={Boolean(cfg.matchWholeWords)}
           onToggle={(val) => onPatchScanSettings?.({ matchWholeWords: val })}
         />
+        <SettingsSubRow
+          icon="sliders"
+          title="Group Scoring"
+          description="Score entries as groups rather than individually"
+          checked={Boolean(cfg.useGroupScoring)}
+          onToggle={(val) => onPatchScanSettings?.({ useGroupScoring: val })}
+        />
+        </SettingsExpander>
       </SettingsGroup>
 
       <SettingsGroup
-        title="Recursion & Context Budget"
-        description="Chain-triggering between entries and maximum prompt token allocation"
+        title="Recursion"
+        description="Chain-triggering between entries"
         icon="sliders"
       >
         <SettingsExpander
@@ -99,56 +120,8 @@ export function JournalScanSettingsView({
           />
         </SettingsExpander>
 
-        <Slider
-          variant="row"
-          label="Context Budget (%)"
-          description="Share of max context tokens reserved for keyword-triggered lore"
-          value={Number(cfg.contextBudgetPercent ?? 25)}
-          min={5}
-          max={80}
-          step={5}
-          defaultValue={25}
-          unit="%"
-          onChange={(val) => onPatchScanSettings?.({ contextBudgetPercent: val })}
-        />
-
-        <Slider
-          variant="row"
-          label="Hard Token Cap (Optional)"
-          description="0 = use percentage budget only"
-          value={Number(cfg.budgetCapTokens ?? 0)}
-          min={0}
-          max={2000000}
-          step={64}
-          defaultValue={0}
-          unit="tok"
-          onChange={(val) => onPatchScanSettings?.({ budgetCapTokens: Math.max(0, val) })}
-        />
-
-        <SettingsSubRow
-          icon="sliders"
-          title="Group Scoring"
-          description="Score entries as groups rather than individually"
-          checked={Boolean(cfg.useGroupScoring)}
-          onToggle={(val) => onPatchScanSettings?.({ useGroupScoring: val })}
-        />
-
-        <SettingsSubRow
-          icon="alert"
-          title="Overflow Alert"
-          description="Warn when lore budget exceeds available context"
-          checked={Boolean(cfg.overflowAlert)}
-          onToggle={(val) => onPatchScanSettings?.({ overflowAlert: val })}
-        />
       </SettingsGroup>
-      <JournalRetrievalSettings
-        scanSettings={cfg}
-        apiHub={apiHub}
-        settingsPending={settingsPending}
-        availableContextTokens={availableContextTokens}
-        onPatchScanSettings={onPatchScanSettings}
-      />
-      <JournalLoreInspector promptPreview={promptPreview} disabled={previewDisabled} />
+      <JournalLoreInspector promptPreview={promptPreview} disabled={previewDisabled} onOpenEntry={onOpenEntry} />
     </div>
   );
 }

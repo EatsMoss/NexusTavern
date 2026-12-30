@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, SettingsCard } from '@ui/index.js';
+import { Badge, Button } from '@ui/index.js';
+import './JournalBookEmbeddingStatus.css';
 import { fetchWorldEmbeddingStatus, startWorldEmbeddingIndex } from '@core/worlds/worldsApi.js';
 
 const LABELS = { idle: 'Not fully indexed', indexing: 'Indexing', ready: 'Ready',
@@ -58,15 +59,15 @@ export function JournalBookEmbeddingStatus({ bookDoc, loading = false, onNotifyT
   const progress = status ? `${status.indexedChunks} / ${status.totalChunks} passages. ` : '';
   const batches = status?.totalBatches > 0
     ? `${status.indexedBatches} / ${status.totalBatches} batches committed in this run. ` : '';
-  return <div role="status" aria-label="Lorebook embedding status">
-    <SettingsCard title={`Embedding index · ${label}`}
-      description={`${progress}${batches}${current?.failed ? 'Could not read or start indexing. Check status before trying again.'
-        : status?.lastError || 'Only this saved lorebook is checked. Ready means vectors are cached, not that they were used in a message.'}`}
-      control={<Button variant="b1" size="sm" icon="database" onClick={start}
+  return <div role="status" aria-label="Lorebook embedding status" className="bb-journal-index">
+    <Badge size="xs" variant="tonal">{`Embedding index · ${label}`}</Badge>
+    {status && status.state !== 'disabled' && <span className="bb-journal-index__progress">{progress}{batches}</span>}
+    <Button variant="b1" size="sm" icon="database" onClick={start}
         disabled={loading || busy || (!status && !current?.failed) || cooling || ['disabled', 'indexing', 'ready'].includes(status?.state)}>
         {busy ? 'Starting…' : status?.state === 'indexing' ? 'Indexing…' : status?.state === 'ready' ? 'Indexed' : 'Index lorebook'}
-      </Button>} />
-    <SettingsCard title="Indexing privacy & cost"
-      description="Progress refreshes every second. Batches count committed groups in this run, not previously cached passages or individual HTTP requests. Indexing sends enabled saved passages to your provider and may incur charges. Existing vectors are reused. Opening this book only reads status. Set requests per minute (default: 30) or fixed delay (default: 2 s) in Scan & Budget Rules → Embeddings before starting." />
+      </Button>
+    {(current?.failed || status?.lastError) && <span className="bb-journal-index__error">
+      {current?.failed ? 'Could not read or start indexing. Check status before trying again.' : status.lastError}
+    </span>}
   </div>;
 }

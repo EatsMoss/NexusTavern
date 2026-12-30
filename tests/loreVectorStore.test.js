@@ -162,7 +162,8 @@ test('embedding memory cache respects the book LRU limit and empty books prune v
   const { store } = await fixture(t, { maxEntries: 1 });
   const plan = await prepare(store); await store.commitEmbeddingVectors({ token: plan.token, vectors: updates(plan) });
   await prepare(store, [], { name: 'Other' }); assert.equal(store.getEmbeddingStats().entries, 1);
-  assert.equal(await store.commitEmbeddingVectors({ token: plan.token, vectors: updates(plan) }), false);
+  assert.equal(store.isEmbeddingPlanCurrent(plan.token), true, 'vector cache eviction must not invalidate a live plan');
+  assert.equal(await store.commitEmbeddingVectors({ token: plan.token, vectors: updates(plan) }), true);
   const empty = await prepare(store, []); await store.commitEmbeddingVectors({ token: empty.token, vectors: [] });
   assert.equal((await prepare(store)).missingChunks.length, 2);
 });

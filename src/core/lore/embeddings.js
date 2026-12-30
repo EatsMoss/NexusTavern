@@ -1,8 +1,10 @@
 import { estimateLoreTokens } from '../worlds/worldInfoModel.js';
 import { loreActivationKeyOf } from './activation.js';
 import { CHARS_PER_TOKEN } from './chunker.js';
+import { normalizeEmbeddingMinScore } from './retrievalSettings.js';
 
 export const EMBEDDING_INPUT_MAX_TOKENS = 2048;
+const SIMILARITY_EPSILON = 1e-7; // Float32 normalization must not reject an exact threshold boundary.
 
 function isVector(value) {
   return Array.isArray(value) || ArrayBuffer.isView(value) && !(value instanceof DataView);
@@ -87,9 +89,15 @@ export function packEmbeddingBatches(chunks = [], { maxTokensPerBatch = 1800, ma
  * Vectors are normalized here so callers may pass stored/provider vectors.
  * Only positive finite similarities compete, with stable input-order ties.
  */
-export function rankChunksByEmbedding(queryVector, chunkVectors = [], { topK = 12, activationIndex = null } = {}) {
+export function rankChunksByEmbedding(queryVector, chunkVectors = [], {
+  topK = 12, activationIndex = null, minScore, diagnostics = null,
+} = {}) {
+  const threshold = normalizeEmbeddingMinScore(minScore);
+  const stats = { bestEmbeddingScore: null, embeddingMinScore: threshold,
+    filteredBelowMinScore: 0, filteredByAdaptiveTail: 0, embeddingAdaptiveCutoff: 0 };
+  const finish = (rows) => { if (diagnostics) Object.assign(diagnostics, stats); return rows; };
   const query = normalizeVector(queryVector);
-  if (!query.some((value) => value !== 0) || !(activationIndex instanceof Map)) return [];
+  if (!query.some((value) => value !== 0) || !(activationIndex instanceof Map)) return finish([]);
   const ranked = [];
   const seen = new Set();
   for (const row of Array.isArray(chunkVectors) ? chunkVectors : []) {
@@ -104,8 +112,18 @@ export function rankChunksByEmbedding(queryVector, chunkVectors = [], { topK = 1
     const id = JSON.stringify([key, chunk.id]);
     if (seen.has(id)) continue;
     seen.add(id);
+    stats.bestEmbeddingScore = Math.max(stats.bestEmbeddingScore ?? 0, score);
+    if (score + SIMILARITY_EPSILON < threshold) { stats.filteredBelowMinScore += 1; continue; }
     ranked.push({ chunk, bookName, key, passageId: String(chunk.id ?? ''), entryUid: chunk.entryUid,
-      score, mechanism: 'embedding' });
+      score, embeddingScore: score, mechanism: 'embedding' });
   }
-  return ranked.sort((a, b) => b.score - a.score).slice(0, positiveInt(topK, 12));
+  // Only a strong leader justifies dropping a relative tail; weak queries use the
+  // author's absolute threshold alone. This never changes stored vectors.
+  stats.embeddingAdaptiveCutoff = stats.bestEmbeddingScore >= 0.70 ? stats.bestEmbeddingScore * 0.75 : 0;
+  const filtered = ranked.filter((row) => {
+    if (row.score + SIMILARITY_EPSILON >= stats.embeddingAdaptiveCutoff) return true;
+    stats.filteredByAdaptiveTail += 1;
+    return false;
+  });
+  return finish(filtered.sort((a, b) => b.score - a.score).slice(0, positiveInt(topK, 12)));
 }

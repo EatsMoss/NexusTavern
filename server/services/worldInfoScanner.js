@@ -103,10 +103,12 @@ export function prepareLoreRetrievalContext({
   const extraContext = {
     charName: macroCtx.charName || card?.name || '', cardAvatar: card?.avatar || '',
     cardTags: Array.isArray(card?.tags) ? card.tags : [], personaDescription: macroCtx.personaDescription || '',
-    charDescription: macroCtx.charDescription || '', scenario: macroCtx.charScenario || '',
+    charDescription: macroCtx.charDescription || '', charPersonality: macroCtx.charPersonality || card?.personality || '',
+    scenario: macroCtx.charScenario || '',
     creatorNotes: card?.creator_notes || '', depthPrompt: card?.extensions?.depth_prompt?.prompt || '',
   };
   const flags = { personaDescription: 'matchPersonaDescription', charDescription: 'matchCharacterDescription',
+    charPersonality: 'matchCharacterPersonality',
     scenario: 'matchScenario', creatorNotes: 'matchCreatorNotes', depthPrompt: 'matchCharacterDepthPrompt' };
   const entries = books.flatMap((book) => book.entries).filter((entry) => !entry.disable);
   const include = Object.fromEntries(Object.entries(flags).map(([field, flag]) => [field, entries.some((entry) => entry[flag] === true)]));
@@ -172,6 +174,7 @@ export function scanWorldInfoForPrompt({
     cardTags: Array.isArray(card?.tags) ? card.tags : [],
     personaDescription: macroCtx.personaDescription || '',
     charDescription: macroCtx.charDescription || '',
+    charPersonality: macroCtx.charPersonality || card?.personality || '',
     scenario: macroCtx.charScenario || '',
     creatorNotes: card?.creator_notes || '',
     depthPrompt: card?.extensions?.depth_prompt?.prompt || '',
@@ -256,8 +259,7 @@ export function scanWorldInfoForPrompt({
     });
 
     if (item.entry.position === WI_POSITION.OUTLET) {
-      const rawExtra = item.entry.rawExtra || {};
-      const key = String(rawExtra.outletName ?? rawExtra.extensions?.outletName ?? '').trim();
+      const key = item.entry.outletName.trim();
       if (key) Object.defineProperty(outlets, key, {
         value: [Object.hasOwn(outlets, key) ? outlets[key] : '', formatted].filter(Boolean).join('\n\n'), enumerable: true, configurable: true,
       });

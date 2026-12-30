@@ -28,6 +28,15 @@ const card = { name: 'Fixture', character_book: { name: 'Book', entries: [
 const context = (overrides = {}) => prepareLoreRetrievalContext({ card, settings, messages: ['Noelle'], ...overrides });
 const vec = (dimension) => { const value = new Float32Array(128); value[dimension] = 1; return value; };
 const result = (chunks) => ({ target, scope: loreEmbeddingTargetScope(target), vectors: chunks.map((chunk) => ({ chunk, vector: vec(chunk.entryUid === 0 ? 0 : 1) })) });
+
+test('R7 Outlet extension name reaches prompt outlet without rawExtra lookup', () => {
+  const result = scanWorldInfoForPrompt({ card: { name: 'Fixture', character_book: { entries: [
+    { uid: 0, constant: true, content: 'Outlet lore', extensions: { position: 7, outlet_name: 'scene' } },
+  ] } }, settings: { world_info: { retrieval: { enabled: false } } } });
+  assert.equal(result.outlets.scene, 'Outlet lore');
+  assert.equal(result.beforeText, '');
+  assert.equal(result.afterText, '');
+});
 async function setup(t, overrides = {}) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'nt-lore-background-'));
   const store = createLoreIndexStore({ directory });
@@ -43,6 +52,47 @@ async function setup(t, overrides = {}) {
   t.after(async () => { service.clear(); await service.flush(); await store.flush(); await fs.rm(directory, { recursive: true, force: true }); });
   return { store, service, calls, transport };
 }
+
+test('more than six active books and manual jobs never evict or abort each other', async (t) => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { service } = await setup(t, { transport: { async embedChunks(_settings, chunks, options) {
+    await gate;
+    options.signal.throwIfAborted();
+    return result(chunks);
+  } } });
+  t.after(() => release());
+  const ctx = context();
+  ctx.chunkSets = Array.from({ length: 9 }, (_, i) => ({ ...ctx.chunkSets[0], name: `Book ${i}` }));
+  service.startBookIndex({ name: 'Manual', chunks: ctx.chunkSets[0].chunks,
+    settings: settings.world_info.retrieval.embeddings });
+  await service.retrieve(ctx);
+  assert.equal(service.getStatus().books.length, 10);
+  await service.retrieve({ ...context(), retrievalSettings: { ...ctx.retrievalSettings, enabled: false } });
+  release();
+  await service.flush();
+  assert.equal(service.getStatus().books.filter((row) => row.state === 'ready').length, 10);
+  await service.retrieve(ctx);
+  assert.equal(service.getStatus().books.filter((row) => row.name.startsWith('Book ')).length, 9);
+});
+
+test('concurrent retrieval keeps settled books owned by another pending request', async (t) => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const first = context();
+  const { service: concurrent } = await setup(t, { router: { async retrieve(ctx) {
+    if (ctx.queryText === 'hold') await gate;
+    return null;
+  } } });
+  await concurrent.retrieve(first); await concurrent.flush();
+  const pending = concurrent.retrieve({ ...first, queryText: 'hold' });
+  t.after(() => release());
+  const other = context();
+  other.chunkSets = other.chunkSets.map((set) => ({ ...set, name: 'Other' }));
+  await concurrent.retrieve(other);
+  assert.ok(concurrent.getStatus('Book').books.length);
+  release(); await pending; await concurrent.flush();
+});
 
 test('cold indexing does not block retrieval, ready embeddings pass scanner budget and activation gates', async (t) => {
   let release; const gate = new Promise((resolve) => { release = resolve; });
@@ -96,7 +146,8 @@ test('book status reports committed batches during a multi-batch run', async (t)
   } } });
   t.after(() => release());
   const chunks = [0, 1, 2].map((id) => ({ id, entryUid: id, title: '', text: `${id} ` + 'river '.repeat(1000) }));
-  const cfg = { name: 'Batch book', chunks, settings: settings.world_info.retrieval.embeddings };
+  const cfg = { name: 'Batch book', chunks, settings: { ...settings.world_info.retrieval.embeddings,
+    maxItemsPerBatch: 1, maxTokensPerBatch: 1800 } };
   service.startBookIndex(cfg);
   await secondStarted;
   try {
@@ -127,6 +178,22 @@ test('manual index respects disabled settings and degraded retry deadline', asyn
   service.startBookIndex(cfg); await service.flush(); assert.equal(requests, 1);
 });
 
+test('index planning uses the same default count boundary as ordinary transport', async (t) => {
+  const sizes = [];
+  const { service } = await setup(t, { transport: { async embedChunks(_settings, chunks) {
+    sizes.push(chunks.length);
+    return result(chunks);
+  } } });
+  const cfg = { name: 'Large batches', settings: settings.world_info.retrieval.embeddings,
+    chunks: Array.from({ length: 101 }, (_, id) => ({ id, entryUid: id, text: `Passage ${id}` })) };
+  service.startBookIndex(cfg); await service.flush();
+  assert.deepEqual(sizes, [100, 1]);
+  const status = await service.inspectBookIndex(cfg);
+  assert.equal(status.state, 'ready');
+  assert.equal(status.indexedChunks, 101);
+  assert.equal(status.totalBatches, 2);
+});
+
 test('warm retrieval reuses query cache while content edit indexes only changed chunks', async (t) => {
   const { service, calls } = await setup(t);
   await service.retrieve(context()); await service.flush();
@@ -140,6 +207,39 @@ test('warm retrieval reuses query cache while content edit indexes only changed 
   await service.retrieve(context({ messages: ['Susie tower'] })); assert.equal(calls.queries, 2);
 });
 
+test('similarity changes rerank warm vectors without restarting jobs, writing disk or embedding queries', async (t) => {
+  const { service, store, calls } = await setup(t, { transport: { async embedQuery() {
+    calls.queries += 1;
+    const vector = vec(1); vector[0] = Math.sqrt(1 - 0.6 ** 2); vector[1] = 0.6;
+    return { target, scope: loreEmbeddingTargetScope(target), vector };
+  } } });
+  const ctx = context();
+  await service.retrieve(ctx); await service.flush();
+  const first = await service.retrieve(ctx);
+  assert.equal(first.entries[0].key, 'Book::0');
+  assert.ok(Math.abs(first.entries[0].passages[0].embeddingScore - 0.8) < 1e-6);
+  assert.equal(first.stats.filteredByAdaptiveTail, 0);
+  const runId = service.getStatus('Book').books[0].runId;
+  const disk = store.getEmbeddingStats();
+  const strict = { ...ctx, retrievalSettings: { ...ctx.retrievalSettings,
+    embeddings: { ...ctx.retrievalSettings.embeddings, minScore: 0.9 } } };
+  const filtered = await service.retrieve(strict);
+  assert.equal(filtered.entries.length, 0);
+  assert.equal(filtered.stats.filteredBelowMinScore, 2);
+  assert.ok(Math.abs(filtered.stats.bestEmbeddingScore - 0.8) < 1e-6);
+  assert.equal(service.getStatus('Book').books[0].runId, runId);
+  assert.equal(calls.documents, 1);
+  assert.equal(calls.queries, 1);
+  assert.equal(store.getEmbeddingStats().writes, disk.writes);
+  const off = await service.retrieve({ ...strict, retrievalSettings: { ...strict.retrievalSettings,
+    embeddings: { ...strict.retrievalSettings.embeddings, minScore: 0 } } });
+  assert.equal(off.entries.length, 1);
+  assert.equal(off.stats.filteredBelowMinScore, 0);
+  const snapshot = scanWorldInfoForPrompt({ card, settings, messages: ['Noelle'], precomputedLoreRetrieval: first });
+  assert.ok(Math.abs(snapshot.activatedEntries.find((entry) => entry.uid === 0).passages[0].embeddingScore - 0.8) < 1e-6);
+  assert.equal(snapshot.retrievalStats.embeddingMinScore, 0.35);
+});
+
 test('background errors degrade, preserve successful batches and retry incrementally', async (t) => {
   let requests = 0; let fail = true;
   const { service } = await setup(t, { retryMs: 0, transport: { async embedChunks(_settings, chunks) {
@@ -147,7 +247,9 @@ test('background errors degrade, preserve successful batches and retry increment
   } } });
   const many = structuredClone(card);
   many.character_book.entries = Array.from({ length: 40 }, (_, uid) => ({ uid, key: [], content: `Passage ${uid}.` }));
-  const ctx = context({ card: many });
+  const ctx = context({ card: many, settings: { world_info: { retrieval: {
+    ...settings.world_info.retrieval, embeddings: { ...settings.world_info.retrieval.embeddings, maxItemsPerBatch: 32 },
+  } } } });
   await service.retrieve(ctx); await service.flush();
   assert.equal(service.getStatus().state, 'degraded'); assert.equal(service.getStatus().indexedChunks, 32);
   assert.doesNotMatch(service.getStatus().lastError, /secret-body/);

@@ -10,6 +10,20 @@ function item(key, tokens, { constant = false, order = 100, score = 0 } = {}) {
   return { key, tokens, isConstant: constant, order, score };
 }
 
+test('ignoreBudget Pass 0 accounts for overflow without exempting ordinary constants', () => {
+  const result = packLoreBudget({ budgetTokens: 100, constantReservePercent: 100, items: [
+    { ...item('exempt', 150, { constant: true }), ignoreBudget: true },
+    item('constant', 10, { constant: true }), item('ordinary', 10),
+    { ...item('exempt-entry', 20), entry: { ignoreBudget: true } },
+  ] });
+  assert.deepEqual(result.included.map((row) => row.key), ['exempt', 'exempt-entry']);
+  assert.ok(result.included.every((row) => row.admittedBy === 'ignore-budget'));
+  assert.equal(result.usedTokens, 170);
+  assert.equal(result.overflowTokens, 70);
+  assert.equal(result.constantTokens, 150);
+  assert.equal(result.skipped.length, 2);
+});
+
 test('percentage budget never drops below the floor and honours the cap', () => {
   assert.deepEqual(resolveLoreBudget({ maxContextTokens: 100000, loreBudgetPercent: 4 }), {
     budgetTokens: 4000,

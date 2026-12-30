@@ -3,7 +3,10 @@ import test from 'node:test';
 import {
   WI_SELECTIVE_LOGIC,
   WI_POSITION,
+  WI_POSITION_OPTIONS,
 } from '../src/core/worlds/worldInfoModel.js';
+import { normalizeLoreEntry } from '../src/core/worlds/worldInfoEntryCodec.js';
+import { passesCharacterAndTriggerFilters } from '../src/core/worlds/worldInfoMatchers.js';
 import {
   parseWorldBookDocument,
   serializeWorldBookDocument,
@@ -18,6 +21,82 @@ import {
   groupWorldsByLibraryFolder,
   buildWorldEntryHierarchy,
 } from '../src/core/worlds/worldBookOrganization.js';
+
+test('R7 author fields and array filters survive repeated normalization and ST export', () => {
+  const filter = [{ type: 'character', name: 'Alice', state: 'oneOf', custom: 42 },
+    { type: 'tag', name: 'mage', state: 'required' }, { type: 'tag', name: 'enemy', state: 'excluded' }];
+  const raw = { uid: 5, content: 'Lore', extensions: { custom: 'preserved', outlet_name: 'place',
+    match_character_personality: true, ignore_budget: true, character_filter: filter,
+    bookbound: { custom: 7, retrievalMode: 'keywords_only', keepWhole: true } } };
+  const entry = normalizeLoreEntry(raw);
+  assert.equal(entry.outletName, 'place');
+  assert.equal(entry.matchCharacterPersonality, true);
+  assert.equal(entry.ignoreBudget, true);
+  assert.deepEqual(entry.characterFilter, filter);
+  const doc = serializeWorldBookDocument([{ ...entry, retrievalMode: 'auto', keepWhole: false }]);
+  const parsed = parseWorldBookDocument(doc).entries[0];
+  assert.equal(parsed.retrievalMode, 'auto');
+  assert.equal(parsed.keepWhole, false);
+  assert.equal(doc.entries['5'].extensions.bookbound.custom, 7);
+  assert.deepEqual(parsed.characterFilter, filter);
+  assert.equal(passesCharacterAndTriggerFilters(entry, { charName: 'Alice', cardTags: ['mage'] }), true);
+  assert.equal(passesCharacterAndTriggerFilters(entry, { charName: 'Alice', cardTags: [] }), false);
+  assert.equal(passesCharacterAndTriggerFilters(entry, { charName: 'Alice', cardTags: ['mage', 'enemy'] }), false);
+  assert.equal(passesCharacterAndTriggerFilters(entry, { charName: 'Bob', cardTags: ['mage'] }), false);
+  assert.ok(WI_POSITION_OPTIONS.some((option) => option.value === 7));
+});
+
+test('R7 group scoring respects global switch, per-entry override and groupOverride', () => {
+  const entries = [
+    { uid: 0, key: ['tower'], content: 'A', group: 'g', groupWeight: 100 },
+    { uid: 1, key: ['tower', 'river'], keysecondary: ['night'], content: 'B', group: 'g', groupWeight: 1 },
+  ];
+  const run = (useGroupScoring) => runWorldInfoEngine({ books: [{ name: 'Book', entries }],
+    messages: ['tower river night'], scanSettings: { recursive: false, useGroupScoring }, rng: () => 0 });
+  assert.equal(run(false).activated[0].entry.uid, 0);
+  assert.equal(run(true).activated[0].entry.uid, 1);
+  entries[0].useGroupScoring = false;
+  assert.equal(run(true).activated[0].entry.uid, 0);
+  entries[0].useGroupScoring = true;
+  entries[1].useGroupScoring = true;
+  assert.equal(run(false).activated[0].entry.uid, 1);
+  entries[0].groupOverride = true;
+  assert.equal(run(true).activated[0].entry.uid, 0);
+});
+
+test('R7 personality matching and explicit whole/budget controls work in scanner', () => {
+  const books = [{ name: 'Book', entries: [
+    { uid: 0, key: ['brave'], content: 'Full lore '.repeat(100), matchCharacterPersonality: true,
+      keepWhole: true, ignoreBudget: true },
+    { uid: 1, key: ['brave'], content: 'Keywords lore', retrievalMode: 'keywords_only' },
+  ] }];
+  const retrieval = { entries: [
+    { key: 'Book::0', score: 1, text: 'Fragment', compressed: true },
+    { key: 'Book::1', score: 2, text: 'Wrong smart text' },
+  ] };
+  const result = runWorldInfoEngine({ books, scanSettings: { recursive: false, budgetCapTokens: 64 },
+    messages: [], extraContext: { charPersonality: 'brave' }, retrieval });
+  assert.equal(result.activated.length, 1);
+  assert.equal(result.activated[0].injectedText, books[0].entries[0].content);
+  assert.equal(result.activated[0].wholeEntry, true);
+  assert.equal(result.activated[0].compressed, false);
+  assert.equal(result.activated[0].admittedBy, 'ignore-budget');
+  assert.ok(result.totalTokens > result.budgetTokens);
+  const classic = runWorldInfoEngine({ books, messages: ['brave'], scanSettings: { recursive: false } });
+  assert.ok(classic.activated.some((item) => item.entry.uid === 1));
+});
+
+test('R7 retrieval group overrides precede score and scoring ties use weights', () => {
+  const entries = [{ uid: 0, key: [], content: 'A', group: 'g', groupOverride: true },
+    { uid: 1, key: [], content: 'B', group: 'g' }];
+  const result = runWorldInfoEngine({ books: [{ name: 'Book', entries }], messages: [], rng: () => 0.99,
+    retrieval: { entries: [{ key: 'Book::0', score: 1 }, { key: 'Book::1', score: 10 }] } });
+  assert.equal(result.activated[0].entry.uid, 0);
+  entries.forEach((entry) => { entry.key = ['tower']; entry.groupOverride = false; });
+  const tied = runWorldInfoEngine({ books: [{ name: 'Book', entries }], messages: ['tower'], rng: () => 0.99,
+    scanSettings: { recursive: false, useGroupScoring: true } });
+  assert.equal(tied.activated[0].entry.uid, 1);
+});
 
 test('lossless ST world document round-trip preserves unknown extension fields', () => {
   const rawSt = {

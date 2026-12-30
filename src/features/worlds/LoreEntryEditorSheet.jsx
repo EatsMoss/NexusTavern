@@ -49,6 +49,8 @@ export const LoreEntryEditorSheet = forwardRef(function LoreEntryEditorSheet(
     target = null, // { bookName, entry, isNew }
     onClose,
     onSaveEntry,
+    onDuplicateEntry,
+    onDeleteEntry,
     onDirtyChange,
   },
   ref,
@@ -193,12 +195,12 @@ export const LoreEntryEditorSheet = forwardRef(function LoreEntryEditorSheet(
     ? 'disabled'
     : draft.constant
       ? 'constant'
-      : 'keyword';
+      : draft.retrievalMode === 'keywords_only' ? 'keywords_only' : 'auto';
 
   const handleChangeTriggerMode = (nextMode) => {
     if (nextMode === 'disabled') patchDraft({ disable: true });
     else if (nextMode === 'constant') patchDraft({ disable: false, constant: true });
-    else patchDraft({ disable: false, constant: false });
+    else patchDraft({ disable: false, constant: false, retrievalMode: nextMode === 'keywords_only' ? 'keywords_only' : 'auto' });
   };
 
   const tokens = estimateLoreTokens(draft.content);
@@ -248,6 +250,10 @@ export const LoreEntryEditorSheet = forwardRef(function LoreEntryEditorSheet(
         </div>
 
         <div className="bb-lore-sheet__head-actions">
+          {onDuplicateEntry && <Button variant="b2" size="sm" icon="copy" aria-label="Duplicate entry"
+            title="Duplicate entry" disabled={saving || target.isNew} onClick={() => onDuplicateEntry(target)} />}
+          {onDeleteEntry && <Button variant="b2" size="sm" icon="trash" aria-label="Delete entry"
+            title="Delete entry" disabled={saving || target.isNew} onClick={() => onDeleteEntry(target)} />}
           {!isMobile && onClose && (
             <Button
               variant="b2"
@@ -273,7 +279,8 @@ export const LoreEntryEditorSheet = forwardRef(function LoreEntryEditorSheet(
               value={triggerMode}
               onChange={handleChangeTriggerMode}
               options={[
-                { value: 'keyword', label: 'Triggered by Keys', icon: 'key' },
+                { value: 'auto', label: 'Auto (Keys + Smart)', icon: 'key' },
+                { value: 'keywords_only', label: 'Keywords Only', icon: 'key' },
                 { value: 'constant', label: 'Always Active', icon: 'pin' },
                 { value: 'disabled', label: 'Disabled', icon: 'eyeOff' },
               ]}
@@ -284,7 +291,9 @@ export const LoreEntryEditorSheet = forwardRef(function LoreEntryEditorSheet(
             <>
               <KeywordChipInput
                 label="Trigger Keywords"
-                hint="Entry activates when ANY keyword or /regex/i appears in recent messages."
+                hint={draft.retrievalMode === 'keywords_only'
+                  ? 'Only keyword, /regex/i and recursive scanning can activate this entry.'
+                  : 'Keywords and /regex/i activate this entry; Smart Retrieval can also select it within activation rules.'}
                 values={draft.key}
                 onChange={(nextKeys) => patchDraft({ key: nextKeys })}
                 headerRight={
@@ -387,6 +396,9 @@ export const LoreEntryEditorSheet = forwardRef(function LoreEntryEditorSheet(
               onChange={(e) => patchDraft({ order: Number(e.target.value) || 0 })}
             />
           </div>
+          {Number(draft.position) === WI_POSITION.OUTLET && <Input label="Outlet Name" aria-label="Outlet Name"
+            value={draft.outletName || ''} onChange={(event) => patchDraft({ outletName: event.target.value })}
+            placeholder="Named macro / template outlet" />}
         </div>
 
         <div className="bb-lore-sheet__editor-card">

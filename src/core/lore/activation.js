@@ -1,5 +1,5 @@
 /**
- * Activation gates for Smart Lore Retrieval — policy B (LORE_RETRIEVAL.md §2.5, §2.6).
+ * Author activation gates for Smart Lore Retrieval (LORE_RETRIEVAL.md §4.3).
  */
 
 import { normalizeLoreEntry } from '../worlds/worldInfoEntryCodec.js';
@@ -10,6 +10,7 @@ export const LORE_ACTIVATION_REASON = Object.freeze({
   DISABLED: 'disabled',
   EMPTY_CONTENT: 'empty-content',
   CONSTANT: 'constant',
+  KEYWORDS_ONLY: 'keywords-only',
   PROBABILITY: 'probability-gate',
   DELAY: 'delay-until-recursion',
   FILTERED: 'filtered',
@@ -88,6 +89,9 @@ export function evaluateLoreActivation(
   }
   if (entry.constant) {
     return { allowed: false, reason: LORE_ACTIVATION_REASON.CONSTANT };
+  }
+  if (entry.retrievalMode === 'keywords_only') {
+    return { allowed: false, reason: LORE_ACTIVATION_REASON.KEYWORDS_ONLY };
   }
   if (entry.useProbability && entry.probability < 100) {
     return { allowed: false, reason: LORE_ACTIVATION_REASON.PROBABILITY };

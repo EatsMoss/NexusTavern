@@ -43,9 +43,12 @@ export const DEFAULT_LORE_RETRIEVAL_SETTINGS = Object.freeze({
     connectionId: '',
     modelId: 'gemini-embedding-001',
     dimensions: 768,
+    minScore: 0.35,
     requestIntervalMs: 2000,
     rateLimitMode: 'rpm',
     requestsPerMinute: 30,
+    maxItemsPerBatch: 100,
+    maxTokensPerBatch: 24000,
   }),
 });
 
@@ -102,9 +105,27 @@ function normalizeEmbeddings(raw, defaults) {
     connectionId: toId(src.connectionId),
     modelId: toId(src.modelId) || defaults.modelId,
     dimensions: toBoundedInt(src.dimensions, defaults.dimensions, 128, 3072),
+    minScore: normalizeEmbeddingMinScore(src.minScore),
     requestIntervalMs: toBoundedInt(src.requestIntervalMs, defaults.requestIntervalMs, 0, 60000),
     rateLimitMode: src.rateLimitMode === 'interval' ? 'interval' : defaults.rateLimitMode,
     requestsPerMinute: toBoundedInt(src.requestsPerMinute, defaults.requestsPerMinute, 1, 600),
+    ...normalizeLoreEmbeddingBatchSettings(src),
+  };
+}
+
+/** Query-time only; never part of an embedding index or transport signature. */
+export function normalizeEmbeddingMinScore(value) {
+  const parsed = value === null || value === '' ? NaN : Number(value);
+  return Number.isFinite(parsed) ? Math.min(0.95, Math.max(0, parsed))
+    : DEFAULT_LORE_RETRIEVAL_SETTINGS.embeddings.minScore;
+}
+
+/** Shared by index planning and transport, including callers with legacy settings. */
+export function normalizeLoreEmbeddingBatchSettings(settings = {}) {
+  const defaults = DEFAULT_LORE_RETRIEVAL_SETTINGS.embeddings;
+  return {
+    maxItemsPerBatch: toBoundedInt(settings.maxItemsPerBatch, defaults.maxItemsPerBatch, 1, 2048),
+    maxTokensPerBatch: toBoundedInt(settings.maxTokensPerBatch, defaults.maxTokensPerBatch, 1, 300000),
   };
 }
 

@@ -14,6 +14,18 @@ const snapshot = { activatedEntries: [{ uid: 1, title: 'Selected', book: 'Book',
   skippedEntries: [{ uid: 2, title: 'Rejected', book: 'Book', tokens: 80, reason: 'budget' }],
   totalTokens: 20, budgetTokens: 50, constantTokens: 0, mode: 'retrieval' };
 
+test('selected and budget-rejected entries expose navigation with book ownership', async ({ page }) => {
+  await page.route('**/api/hub/dry-run', (route) => route.fulfill({ json: { ok: true, loreRetrievalDiagnostics: snapshot } }));
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await page.locator('summary').filter({ hasText: 'Selected · Book · BM25' }).click();
+  await page.getByRole('button', { name: 'Open entry Selected in Book' }).click();
+  await expect(page.getByLabel('Inspector navigation')).toContainText('"uid":1');
+  await page.getByText('Skipped by budget (1)', { exact: true }).click();
+  await page.getByRole('button', { name: 'Open entry Rejected in Book' }).click();
+  await expect(page.getByLabel('Inspector navigation')).toContainText('"uid":2');
+  await expect(page.getByLabel('Inspector navigation')).toContainText('"book":"Book"');
+});
+
 test('message tooltip shows saved mechanism and tokens while preserving legacy entries', async ({ page }) => {
   await page.getByLabel('Lorebook entries injected: 2').hover();
   await expect(page.getByRole('tooltip')).toContainText('Modern lore · BM25 · ~20 tok');
@@ -41,6 +53,7 @@ test('manual preview, keyboard disclosure and mobile layout use server diagnosti
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(360);
   expect(calls).toBe(1);
+  await page.getByRole('button', { name: /^Text Delivery/ }).click();
   await page.getByRole('textbox', { name: 'Top K Passages', exact: true }).fill('15');
   await page.getByRole('textbox', { name: 'Top K Passages', exact: true }).press('Enter');
   await expect(page.getByLabel('Lore retrieval preview')).toHaveCount(0);

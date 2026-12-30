@@ -1,8 +1,10 @@
-import { executeWithConnectionKeyFailover, readApiHubStore, resolveActiveGenerationTarget } from './apiHubStore.js';
+import { executeWithConnectionKeyFailover, readApiHubStore, buildConnectionModelsList,
+  resolveGenerationTargetFromConnection } from './apiHubStore.js';
 import { normalizeVector, packEmbeddingBatches } from '../../src/core/lore/embeddings.js';
 import { createLoreEmbeddingRequestQueue } from './loreEmbeddingRequestQueue.js';
 import { estimateLoreTokens } from '../../src/core/worlds/worldInfoModel.js';
 import { recordConsoleLog } from './consoleLogger.js';
+import { normalizeLoreEmbeddingBatchSettings } from '../../src/core/lore/retrievalSettings.js';
 
 // Inspect a bounded body only in memory. Never expose provider prose: it may
 // echo credentials or lore. Diagnostics use a fixed vocabulary instead.
@@ -38,10 +40,14 @@ export const LORE_EMBEDDING_TIMEOUT_MS = 30000;
 export function resolveLoreEmbeddingTarget(settings) {
   const connectionId = String(settings?.connectionId || '').trim();
   const modelId = String(settings?.modelId || '').trim();
-  if (!connectionId || !modelId || !readApiHubStore().connections.some((conn) => conn.id === connectionId)) {
+  const connection = readApiHubStore().connections.find((conn) => conn.id === connectionId);
+  if (!connectionId || !modelId || !connection) {
     throw new Error('Lore Embeddings model connection unavailable');
   }
-  const target = resolveActiveGenerationTarget({ connectionId, modelId });
+  // Dedicated embeddings must not inherit the mutable active chat route. Preserve
+  // catalog/explicit model routes; otherwise API Hub infers from the model family.
+  const target = resolveGenerationTargetFromConnection({ ...connection, activeRouteId: '' },
+    buildConnectionModelsList(connection), modelId);
   if (!['openai', 'gemini'].includes(target.protocol)) throw new Error('Unsupported lore embedding protocol');
   return target;
 }
@@ -205,7 +211,7 @@ export function createLoreEmbeddingsTransport({ resolveTarget = resolveLoreEmbed
       if (!Number.isSafeInteger(settings.dimensions) || settings.dimensions < 1) throw new Error('Invalid embedding dimensions');
       const batches = packEmbeddingBatches(chunks, options.singleRequest
         ? { maxTokensPerBatch: Number.MAX_SAFE_INTEGER, maxItemsPerBatch: Number.MAX_SAFE_INTEGER }
-        : undefined);
+        : normalizeLoreEmbeddingBatchSettings(settings));
       if (!batches.length) return { target: null, scope: '', vectors: [] };
       const target = resolveTarget(settings);
       const scope = loreEmbeddingTargetScope(target);

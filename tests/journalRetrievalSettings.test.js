@@ -20,6 +20,10 @@ let SettingsExpander;
 let SettingsSubRow;
 let LoreRetrievalPreview;
 let ToggleGroup;
+let LoreEntryAdvancedExpander;
+let Switch;
+let Input;
+let Dropdown;
 
 before(async () => {
   server = await createServer({
@@ -37,6 +41,8 @@ before(async () => {
   ({ resolveJournalLoreBudget, describeJournalLoreBudget } = await server.ssrLoadModule('/src/features/worlds/journalRetrievalSettingsModel.js'));
   ({ Slider, SettingsExpander, SettingsSubRow, ToggleGroup } = await server.ssrLoadModule('/src/ui/index.js'));
   ({ LoreRetrievalPreview } = await server.ssrLoadModule('/src/ui/index.js'));
+  ({ LoreEntryAdvancedExpander } = await server.ssrLoadModule('/src/features/worlds/LoreEntryAdvancedExpander.jsx'));
+  ({ Switch, Input, Dropdown } = await server.ssrLoadModule('/src/ui/index.js'));
 });
 after(async () => { await server?.close(); });
 
@@ -70,6 +76,15 @@ test('provider controls preserve dedicated targets and patch only changed fields
   assert.equal(dimensions.props.max, 3072);
   dimensions.props.onChange(768);
   assert.deepEqual(patches.pop(), { embeddings: { dimensions: 768 } });
+  for (const [label, key, value] of [
+    ['Embedding Max Inputs per Batch', 'maxItemsPerBatch', 64],
+    ['Embedding Max Tokens per Batch', 'maxTokensPerBatch', 12000],
+  ]) {
+    const slider = collect(tree, Slider).find((node) => node.props.label === label);
+    assert.equal(slider.props.min, 1);
+    slider.props.onChange(value);
+    assert.deepEqual(patches.pop(), { embeddings: { [key]: value } });
+  }
 });
 
 test('mix weights have canonical bounds and disabled mechanisms retain values', () => {
@@ -84,13 +99,11 @@ test('mix weights have canonical bounds and disabled mechanisms retain values', 
   assert.deepEqual(patches.pop(), { bm25Weight: 2.5 });
 });
 
-test('embedding privacy, key guidance and zero-weight pause are honest without status I/O in SSR', () => {
+test('provider settings remove disclaimer cards and retain zero-weight pause without status I/O in SSR', () => {
   const html = render(JournalRetrievalProviders, { cfg: normalizeLoreRetrievalSettings({ embeddingWeight: 0,
     embeddings: { enabled: true } }), patch() {} });
   assert.match(html, /Embeddings paused by weight/);
-  assert.match(html, /Provider charges and data policies apply/);
-  assert.match(html, /saving options and status polling do not start indexing/);
-  assert.match(html, /free-tier availability and quotas depend on your provider account/);
+  assert.doesNotMatch(html, /Privacy &amp; Cost|Key Guidance|Provider charges/);
   assert.doesNotMatch(html, /Embedding index status/);
 });
 
@@ -115,6 +128,25 @@ test('lore preview loading and missing budget do not fabricate a usage chip', ()
   const html = render(LoreRetrievalPreview, {});
   assert.match(html, /Budget diagnostics unavailable/);
   assert.doesNotMatch(html, /Estimated scanner lore usage:/);
+});
+
+test('similarity control patches only query threshold and inspector separates cosine from RRF', () => {
+  const patches = [];
+  const tree = JournalRetrievalProviders({ cfg: normalizeLoreRetrievalSettings({ embeddings: { enabled: true } }),
+    patch: (value) => patches.push(value) });
+  const slider = collect(tree, Slider).find((node) => node.props.label === 'Min Similarity');
+  assert.equal(slider.props.value, 0.35);
+  assert.equal(slider.props.step, 0.01);
+  slider.props.onChange(0.42);
+  assert.deepEqual(patches, [{ embeddings: { minScore: 0.42 } }]);
+  const html = render(LoreRetrievalPreview, { retrievalStats: { embeddingMinScore: 0.42, bestEmbeddingScore: 0.88,
+    filteredBelowMinScore: 7, filteredByAdaptiveTail: 2, embeddingAdaptiveCutoff: 0.66 },
+    activatedEntries: [{ uid: 0, book: 'Book', passages: [{ score: 0.016, embeddingScore: 0.88, mechanism: 'bm25+embedding' }] }] });
+  assert.match(html, /Cosine 0.880/);
+  assert.match(html, /score 0.016/);
+  assert.match(html, /Best cosine: 0.880/);
+  assert.match(html, /Filtered below similarity threshold: 7/);
+  assert.match(html, /Filtered by adaptive tail: 2/);
 });
 
 
@@ -163,7 +195,6 @@ test('main retrieval controls use canonical defaults, zero labels, bounds and mi
   const sliders = collect(tree, Slider);
   for (const [key, label, min, max, inputMax, zeroLabel] of [
     ['loreBudgetPercent', 'Lore Budget', 0, 100, undefined, 'Auto'],
-    ['loreBudgetCapTokens', 'Hard Lore Cap (Optional)', 0, 65536, 2000000, 'Off'],
     ['constantReservePercent', 'Constant Reserve', 0, 100, undefined, ''],
     ['topK', 'Top K Passages', 1, 50, 100, ''],
   ]) {
@@ -224,12 +255,46 @@ test('monolith controls retain defaults and expose compression and bounded two-p
 
 test('classic controls remain intact and disabled retrieval does not show inactive controls or fake mechanisms', () => {
   const markup = render(JournalScanSettingsView, { scanSettings: { retrieval: { enabled: false } } });
-  for (const title of ['Scan Depth', 'Include Speaker Names', 'Case-Sensitive Keys by Default', 'Match Whole Words by Default',
-    'Recursive Scanning', 'Max Recursion Steps', 'Context Budget (%)', 'Hard Token Cap (Optional)', 'Group Scoring', 'Overflow Alert']) {
+  for (const title of ['Scan Depth', 'Classic Key Defaults (Advanced)',
+    'Recursive Scanning', 'Max Recursion Steps', 'Context Budget (%)', 'Hard Lore Cap (Optional)']) {
     assert.ok(markup.includes(title), title);
   }
   assert.match(markup, /Smart Lore Retrieval/);
-  assert.doesNotMatch(markup, /Facet Mix|Hard Lore Cap|LLM Router|Embeddings|Resolved lore budget limit/);
+  const defaults = collect(JournalScanSettingsView({ scanSettings: {} }), SettingsSubRow);
+  for (const title of ['Include Speaker Names', 'Case-Sensitive Keys by Default', 'Match Whole Words by Default', 'Group Scoring']) {
+    assert.ok(defaults.some((node) => node.props.title === title), title);
+  }
+  assert.doesNotMatch(markup, /Facet Mix|LLM Router|Embeddings|Overflow Alert|Hard Token Cap/);
+});
+
+test('single cap preserves imported ceilings and edits both cap fields without dropping retrieval neighbors', () => {
+  const patches = [];
+  const scanSettings = { budgetCapTokens: 300, retrieval: { loreBudgetCapTokens: 700, topK: 30 } };
+  const tree = JournalRetrievalSettings({ scanSettings, onPatchScanSettings: (patch) => patches.push(patch) });
+  const caps = collect(tree, Slider).filter((node) => node.props.label.includes('Cap'));
+  assert.equal(caps.length, 1);
+  assert.equal(caps[0].props.value, 300);
+  caps[0].props.onChange(900);
+  assert.deepEqual(patches.pop(), { budgetCapTokens: 900, retrieval: { loreBudgetCapTokens: 900 } });
+  caps[0].props.onChange(0);
+  assert.deepEqual(patches.pop(), { budgetCapTokens: 0, retrieval: { loreBudgetCapTokens: 0 } });
+  assert.equal(scanSettings.retrieval.topK, 30);
+  const markup = render(JournalScanSettingsView, { scanSettings });
+  assert.doesNotMatch(markup, /Context Budget \(%\)|Hard Token Cap|Overflow Alert/);
+});
+
+test('Classic budget matches scanner percentage and legacy cap and transport controls stay nested', () => {
+  const classic = { contextBudgetPercent: 25, budgetCapTokens: 500, retrieval: { enabled: false, loreBudgetCapTokens: 100 } };
+  assert.equal(resolveJournalLoreBudget(classic, 15384).budgetTokens, 500);
+  assert.equal(resolveJournalLoreBudget({ ...classic, budgetCapTokens: 0 }, 15384).budgetTokens, 3846);
+  const markup = render(JournalRetrievalSettings, { scanSettings: classic, availableContextTokens: 15384 });
+  assert.match(markup, /Resolved lore budget limit \(not usage\): 500/);
+  assert.doesNotMatch(markup, /Constant Reserve|Top K Passages/);
+  const tree = JournalRetrievalProviders({ cfg: normalizeLoreRetrievalSettings({ embeddings: { enabled: true } }), patch() {} });
+  const transport = collect(tree, SettingsExpander).find((node) => node.props.title === 'Transport & Proxy Limits (Advanced)');
+  assert.equal(transport.props.defaultOpen, undefined);
+  assert.equal(collect(transport.props.children, Slider).length, 4);
+  assert.ok(!collect(transport.props.children, Slider).some((node) => node.props.label === 'Min Similarity'));
 });
 
 test('conflict warning tells the truth about no-trim instead of forcing a preference', () => {
@@ -238,4 +303,22 @@ test('conflict warning tells the truth about no-trim instead of forcing a prefer
   assert.equal(warnings.length, 1);
   assert.match(warnings[0].props.description, /Detail preservation takes priority/);
   assert.equal(collect(JournalRetrievalSettings({}), SettingsSubRow).filter((node) => node.props.icon === 'warning').length, 0);
+});
+
+test('author controls preserve neighboring rules and array-filter extension metadata', () => {
+  const patches = [];
+  const draft = { keepWhole: true, ignoreBudget: false, characterFilter: [
+    { type: 'tag', name: 'hero', state: 'required', custom: 'retained' },
+  ] };
+  const tree = LoreEntryAdvancedExpander({ draft, onPatchDraft: (patch) => patches.push(patch) });
+  const switches = collect(tree, Switch);
+  switches.find((node) => node.props.inlineLabel === 'Keep Whole Entry').props.onChange(false);
+  assert.deepEqual(patches.pop(), { keepWhole: false });
+  switches.find((node) => node.props.inlineLabel === 'Ignore Lore Budget').props.onChange(true);
+  assert.deepEqual(patches.pop(), { ignoreBudget: true });
+  collect(tree, Dropdown).find((node) => node.props.label === 'Filter 1 Rule').props.onChange('excluded');
+  assert.deepEqual(patches.pop(), { characterFilter: [{ type: 'tag', name: 'hero', state: 'excluded', custom: 'retained' }] });
+  collect(tree, Input).find((node) => node.props.label === 'Filter 1 Name').props.onChange({ target: { value: 'mage' } });
+  assert.equal(patches.pop().characterFilter[0].custom, 'retained');
+  assert.equal(draft.characterFilter[0].name, 'hero');
 });

@@ -3,10 +3,17 @@ export const SETTINGS_SCREEN_ORDER = [
   'stage-layout-fonts',
   'chat-experience',
   'ai-context-reasoning',
+  'lore-scan-budget',
   'system-network-backup',
 ];
 
 export const SETTINGS_SCREEN_META = {
+  'lore-scan-budget': {
+    id: 'lore-scan-budget',
+    title: 'Scan & Budget Rules',
+    subtitle: 'Global lore retrieval, scanning, budget & diagnostics',
+    icon: 'bookAtlas',
+  },
   'themes-palette': {
     id: 'themes-palette',
     title: 'Themes & Color Palette',
@@ -40,6 +47,11 @@ export const SETTINGS_SCREEN_META = {
 };
 
 export const SETTINGS_SEARCH_INDEX = [
+  {
+    key: 'lore-scan-budget',
+    screenId: 'lore-scan-budget',
+    keywords: 'lore lorebooks journal world info scan scanning depth recursive recursion budget rules hard cap tokens smart hybrid classic retrieval embeddings min similarity cosine bm25 router providers inspector diagnostics keywords constant reserve лор лорбуки сканирование бюджет',
+  },
   // 1. Themes & Color Palette
   {
     key: 'theme-mode',

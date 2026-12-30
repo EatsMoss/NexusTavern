@@ -3,6 +3,7 @@ import {
   Icon,
   Button,
   SearchInput,
+  ModuleNavCard,
   PanelScreenHeader,
   OverlayScrollArea,
   ViewTransitionStage,
@@ -23,6 +24,7 @@ import './SettingsTomePanel.css';
 
 export function SettingsTomePanel({
   customization,
+  loreSettingsContent = null,
   onNotify,
   serverStatus = null,
   tunnelBusy = false,
@@ -70,7 +72,7 @@ export function SettingsTomePanel({
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder="Search settings, themes, colors, caching, LAN..."
+          placeholder="Search settings, themes, lore, caching, LAN..."
         />
 
         {isSearching && (
@@ -158,15 +160,22 @@ export function SettingsTomePanel({
                 onOpenWelcomeGuide={onOpenWelcomeGuide}
               />
             )}
+            {matchedScreens.has('lore-scan-budget') && loreSettingsContent && (
+              <ModuleNavCard icon="bookAtlas" title="Scan & Budget Rules"
+                subtitle="Lore retrieval, scanning, budget, providers & Lore Inspector"
+                onClick={() => { setQuery(''); setActiveScreenId('lore-scan-budget'); }} />
+            )}
           </>
         ) : !activeScreenId ? (
           <SettingsHubView
             customization={customization}
+            hasLoreSettings={Boolean(loreSettingsContent)}
             serverStatus={serverStatus}
             onSelectScreen={setActiveScreenId}
           />
         ) : (
           <>
+            {activeScreenId === 'lore-scan-budget' && loreSettingsContent}
             {activeScreenId === 'themes-palette' && (
               <>
                 <ThemePresetsSection customization={customization} onNotify={onNotify} />

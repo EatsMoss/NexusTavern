@@ -147,6 +147,13 @@
   gap: 10px;
 }
 
+.bb-lore-adv__filter-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
 .bb-lore-adv__switches {
   display: flex;
   flex-wrap: wrap;
@@ -158,6 +165,7 @@
   .bb-lore-sheet__placement-grid,
   .bb-lore-sheet__placement-grid.is-depth,
   .bb-lore-adv__grid-2,
+  .bb-lore-adv__filter-row,
   .bb-lore-adv__grid-3 {
     grid-template-columns: 1fr;
   }

@@ -8,17 +8,19 @@ import { retrieveLoreEntries } from '../../src/core/lore/retriever.js';
 import { buildLoreActivationIndex } from '../../src/core/lore/activation.js';
 import { rankChunksByEmbedding, packEmbeddingBatches } from '../../src/core/lore/embeddings.js';
 import { recordConsoleLog } from './consoleLogger.js';
+import { normalizeLoreEmbeddingBatchSettings } from '../../src/core/lore/retrievalSettings.js';
 
 const idle = () => ({ state: 'idle', indexedChunks: 0, totalChunks: 0, indexedBatches: 0, totalBatches: 0, lastError: '' });
 const digest = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 export function createLoreEmbeddingRetrieval({ store = loreIndexStore, transport = loreEmbeddingsTransport,
   resolveTarget = resolveLoreEmbeddingTarget, router = loreRouter, queryTimeoutMs = 6000,
-  retryMs = 30000, maxBooks = 6, warn = (summary) => recordConsoleLog({ category: 'error', level: 'warn',
+  retryMs = 30000, warn = (summary) => recordConsoleLog({ category: 'error', level: 'warn',
     scope: 'LoreRetrieval', title: 'Lore Embeddings fallback to BM25/Router', summary }) } = {}) {
   const books = new Map();
   const queries = new Map();
   const jobs = new Set();
+  const activeBooks = new Map();
   let connectionError = '';
   let queryError = '';
   function stop(row) { row.controller.abort(); }
@@ -31,7 +33,8 @@ export function createLoreEmbeddingRetrieval({ store = loreIndexStore, transport
     if (loreEmbeddingTargetScope(latest) !== row.scope) throw new DOMException('Lore embedding target stale', 'AbortError');
   }
   function begin(name, chunks, settings, target, scope) {
-    const signature = digest([scope, settings.dimensions, chunks.map((chunk) => [hashLoreEmbeddingChunk(chunk), chunk.id, chunk.entryUid])]);
+    const signature = digest([scope, settings.dimensions, normalizeLoreEmbeddingBatchSettings(settings),
+      chunks.map((chunk) => [hashLoreEmbeddingChunk(chunk), chunk.id, chunk.entryUid])]);
     const existing = books.get(name);
     if (existing?.signature === signature && existing.status.state !== 'idle'
       && (existing.status.state !== 'degraded' || Date.now() < existing.retryAt)
@@ -43,9 +46,6 @@ export function createLoreEmbeddingRetrieval({ store = loreIndexStore, transport
       controller: new AbortController(), status: { ...idle(), state: 'indexing', totalChunks: chunks.length,
         runId: crypto.randomUUID(), startedAt: Date.now() } };
     books.delete(name); books.set(name, row);
-    while (books.size > maxBooks) {
-      const oldest = books.keys().next().value; stop(books.get(oldest)); books.delete(oldest);
-    }
     const job = (async () => {
       try {
         const config = { name, chunks, model: target.upstreamModelId, dimensions: settings.dimensions, scope };
@@ -62,7 +62,8 @@ export function createLoreEmbeddingRetrieval({ store = loreIndexStore, transport
         // single oversized chunk. Commit each group before moving to the next.
         const groups = [];
         const assigned = new Set();
-        for (const batch of packEmbeddingBatches(plan.missingChunks.map((item) => item.chunk))) {
+        for (const batch of packEmbeddingBatches(plan.missingChunks.map((item) => item.chunk),
+          normalizeLoreEmbeddingBatchSettings(settings))) {
           const group = batch.map((item) => item.chunk).filter((chunk) => {
             if (assigned.has(chunk)) return false; assigned.add(chunk); return true;
           });
@@ -106,6 +107,7 @@ export function createLoreEmbeddingRetrieval({ store = loreIndexStore, transport
       if (!settings?.enabled) throw new Error('Enable Embeddings in Scan & Budget Rules first.');
       const target = resolveTarget(settings);
       const row = begin(name, chunks, settings, target, loreEmbeddingTargetScope(target));
+      row.manual = true;
       return { name, ...row.status, retryAt: row.retryAt || null };
     },
     async inspectBookIndex({ name, chunks, settings }) {
@@ -119,7 +121,8 @@ export function createLoreEmbeddingRetrieval({ store = loreIndexStore, transport
       const progress = await store.inspectEmbeddingIndex({ name, chunks, model: target.upstreamModelId,
         dimensions: settings.dimensions, scope });
       const row = books.get(name);
-      const signature = digest([scope, settings.dimensions, chunks.map((chunk) => [hashLoreEmbeddingChunk(chunk), chunk.id, chunk.entryUid])]);
+      const signature = digest([scope, settings.dimensions, normalizeLoreEmbeddingBatchSettings(settings),
+        chunks.map((chunk) => [hashLoreEmbeddingChunk(chunk), chunk.id, chunk.entryUid])]);
       const active = row?.signature === signature && row.token && store.isEmbeddingPlanCurrent(row.token);
       const state = progress.indexedChunks === progress.totalChunks ? 'ready'
         : active && ['indexing', 'degraded'].includes(row.status.state) ? row.status.state : 'idle';
@@ -140,64 +143,84 @@ export function createLoreEmbeddingRetrieval({ store = loreIndexStore, transport
         lastError: connectionError || queryError || statuses.find((row) => row.lastError)?.lastError || '', books: statuses };
     },
     async retrieve(context, options = {}) {
-      const check = () => { options.signal?.throwIfAborted(); options.assertCurrent?.(); };
-      check();
-      const settings = context.retrievalSettings;
-      if (!settings.enabled || !settings.embeddings.enabled || settings.embeddingWeight <= 0) {
-        for (const row of books.values()) stop(row);
-        books.clear(); connectionError = ''; queryError = '';
-        if (!settings.enabled) return null;
+      const names = new Set(context.chunkSets.map((set) => set.name));
+      for (const name of names) activeBooks.set(name, (activeBooks.get(name) || 0) + 1);
+      // Reclaim only settled books outside all concurrent retrieval requests.
+      for (const [name, row] of books) {
+        if (!activeBooks.has(name) && row.status.state !== 'indexing') books.delete(name);
       }
-      let rows = [];
-      if (settings.embeddings.enabled && settings.embeddingWeight > 0 && context.queryText.trim()) {
-        try {
-          const target = resolveTarget(settings.embeddings); const scope = loreEmbeddingTargetScope(target);
-          connectionError = '';
-          rows = context.chunkSets.map((set) => begin(set.name, set.chunks, settings.embeddings, target, scope));
-        } catch {
-          connectionError = 'Embedding connection unavailable; using BM25/Router.';
-          warn(connectionError);
-        }
-      }
-      const routed = await router.retrieve(context, options); check();
-      const ready = rows.filter((row) => row.status.state === 'ready' && store.isEmbeddingPlanCurrent(row.token));
-      if (!ready.length) return routed;
       try {
-        const target = ready[0].target; const scope = ready[0].scope;
-        const key = digest([scope, settings.embeddings.dimensions, context.queryText]);
-        let vector = queries.get(key);
-        if (!vector) {
-          const controller = new AbortController();
-          const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
-          let timer; let onAbort;
-          const aborted = new Promise((_, reject) => {
-            onAbort = () => reject(signal.reason);
-            signal.addEventListener('abort', onAbort, { once: true });
-            timer = setTimeout(() => controller.abort(new DOMException('Lore query timeout', 'AbortError')), queryTimeoutMs);
-          });
-          let result;
-          try {
-            result = await Promise.race([transport.embedQuery(settings.embeddings, context.queryText,
-              { ...options, signal, timeoutMs: queryTimeoutMs }), aborted]);
-          } finally { clearTimeout(timer); signal.removeEventListener('abort', onAbort); }
-          check();
-          if (result.scope !== scope || !result.vector) throw new Error('Invalid query embedding');
-          vector = result.vector; queries.set(key, vector);
-          while (queries.size > 32) queries.delete(queries.keys().next().value);
-        } else { queries.delete(key); queries.set(key, vector); }
-        if (loreEmbeddingTargetScope(resolveTarget(settings.embeddings)) !== loreEmbeddingTargetScope(target)) {
-          throw new Error('Embedding target changed');
-        }
+        const check = () => { options.signal?.throwIfAborted(); options.assertCurrent?.(); };
         check();
-        const baseline = retrieveLoreEntries(context);
-        const activationIndex = buildLoreActivationIndex(context.entries, { ...context.activationContext, queryTerms: baseline.terms });
-        const picks = rankChunksByEmbedding(vector, ready.filter((row) => store.isEmbeddingPlanCurrent(row.token))
-          .flatMap((row) => row.vectors), { topK: context.topK * 2, activationIndex });
-        queryError = '';
-        return retrieveLoreEntries({ ...context, routerEntries: routed?.routerEntries || [], embeddingPassages: picks,
-          bm25Weight: settings.bm25Weight, routerWeight: settings.routerWeight, embeddingWeight: settings.embeddingWeight });
-      } catch {
-        check(); queryError = 'Query embedding failed; using BM25/Router.'; warn(queryError); return routed;
+        const settings = context.retrievalSettings;
+        if (!settings.enabled || !settings.embeddings.enabled || settings.embeddingWeight <= 0) {
+          for (const [name, row] of books) {
+            if (!row.manual && names.has(name) && (activeBooks.get(name) || 0) <= 1) {
+              stop(row); books.delete(name);
+            }
+          }
+          connectionError = ''; queryError = '';
+          if (!settings.enabled) return null;
+        }
+        let rows = [];
+        if (settings.embeddings.enabled && settings.embeddingWeight > 0 && context.queryText.trim()) {
+          try {
+            const target = resolveTarget(settings.embeddings); const scope = loreEmbeddingTargetScope(target);
+            connectionError = '';
+            rows = context.chunkSets.map((set) => begin(set.name, set.chunks, settings.embeddings, target, scope));
+          } catch {
+            connectionError = 'Embedding connection unavailable; using BM25/Router.';
+            warn(connectionError);
+          }
+        }
+        const routed = await router.retrieve(context, options); check();
+        const ready = rows.filter((row) => row.status.state === 'ready' && store.isEmbeddingPlanCurrent(row.token));
+        if (!ready.length) return routed;
+        try {
+          const target = ready[0].target; const scope = ready[0].scope;
+          const key = digest([scope, settings.embeddings.dimensions, context.queryText]);
+          let vector = queries.get(key);
+          if (!vector) {
+            const controller = new AbortController();
+            const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
+            let timer; let onAbort;
+            const aborted = new Promise((_, reject) => {
+              onAbort = () => reject(signal.reason);
+              signal.addEventListener('abort', onAbort, { once: true });
+              timer = setTimeout(() => controller.abort(new DOMException('Lore query timeout', 'AbortError')), queryTimeoutMs);
+            });
+            let result;
+            try {
+              result = await Promise.race([transport.embedQuery(settings.embeddings, context.queryText,
+                { ...options, signal, timeoutMs: queryTimeoutMs }), aborted]);
+            } finally { clearTimeout(timer); signal.removeEventListener('abort', onAbort); }
+            check();
+            if (result.scope !== scope || !result.vector) throw new Error('Invalid query embedding');
+            vector = result.vector; queries.set(key, vector);
+            while (queries.size > 32) queries.delete(queries.keys().next().value);
+          } else { queries.delete(key); queries.set(key, vector); }
+          if (loreEmbeddingTargetScope(resolveTarget(settings.embeddings)) !== loreEmbeddingTargetScope(target)) {
+            throw new Error('Embedding target changed');
+          }
+          check();
+          const baseline = retrieveLoreEntries(context);
+          const activationIndex = buildLoreActivationIndex(context.entries, { ...context.activationContext, queryTerms: baseline.terms });
+          const embeddingDiagnostics = {};
+          const picks = rankChunksByEmbedding(vector, ready.filter((row) => store.isEmbeddingPlanCurrent(row.token))
+            .flatMap((row) => row.vectors), { topK: context.topK * 2, activationIndex,
+              minScore: settings.embeddings.minScore, diagnostics: embeddingDiagnostics });
+          queryError = '';
+          return retrieveLoreEntries({ ...context, routerEntries: routed?.routerEntries || [], embeddingPassages: picks, embeddingDiagnostics,
+            bm25Weight: settings.bm25Weight, routerWeight: settings.routerWeight, embeddingWeight: settings.embeddingWeight });
+        } catch {
+          check(); queryError = 'Query embedding failed; using BM25/Router.'; warn(queryError); return routed;
+        }
+      } finally {
+        for (const name of names) {
+          const count = activeBooks.get(name) - 1;
+          if (count > 0) activeBooks.set(name, count);
+          else activeBooks.delete(name);
+        }
       }
     },
   };

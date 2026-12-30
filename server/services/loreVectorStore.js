@@ -133,7 +133,7 @@ export function createLoreVectorStore({ directory, resolvePath, writeFile, maxEn
       const token = Object.freeze({ name, revision: revision(name), signature });
       plans.delete(name);
       plans.set(name, { signature, hashes, config });
-      while (plans.size > maxEntries) invalidate(plans.keys().next().value);
+      // Cached vector documents may be evicted; live plan tokens must remain valid.
       return enqueue(name, async () => {
         if (token.revision !== revision(name)) return { token, stale: true, missingChunks: [], chunkVectors: [] };
         const doc = await read(name, config);
