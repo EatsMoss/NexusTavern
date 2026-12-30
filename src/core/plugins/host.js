@@ -11,7 +11,7 @@ import { createPluginRegistry } from './registry.js';
  * The supplied chatContext is an existing owner's port, not another selection store.
  */
 export function createPluginHost({ chatContext, timeoutMs, registryOptions, accessOptions, extensionAdapters, createExtensionHost,
-  safeMode = false, contributions, zipContributions, historyWrites, integrations, messageActions, generation, history, uiAttachments } = {}) {
+  safeMode = false, contributions, zipContributions, historyWrites, integrations, connections, messageActions, messageRenderers, generation, history, uiAttachments, uiButtons, documentSurfaces, runtimeSync, beforeSend } = {}) {
   if (typeof safeMode !== 'boolean') throw new TypeError('Invalid plugin safe mode.');
   if (contributions && typeof contributions.bind !== 'function') throw new TypeError('Invalid contribution host.');
   if (integrations && typeof integrations.bind !== 'function') throw new TypeError('Invalid integration host.');
@@ -67,7 +67,13 @@ export function createPluginHost({ chatContext, timeoutMs, registryOptions, acce
             signal: lifecycle.signal, onDispose: lifecycle.onDispose, context: contextHost.bind(lifecycle),
             events: eventHost.bind(lifecycle), commands: commandHost.bind(lifecycle),
             ...(messageActions ? { messageActions: messageActions.bind(lifecycle, access.bind(lifecycle)) } : {}),
+            ...(messageRenderers ? { messageRenderers: messageRenderers.bind(lifecycle, access.bind(lifecycle)),
+              bindMessageRenderers: (runtimeLifecycle) => messageRenderers.bind(runtimeLifecycle, access.bind(lifecycle)) } : {}),
+            ...(beforeSend ? { chat: beforeSend.bind(lifecycle, access.bind(lifecycle), zipContributions?.bind(lifecycle, access.bind(lifecycle))) } : {}),
+            ...(beforeSend ? { bindBeforeSend: (runtimeLifecycle) => beforeSend.bind(runtimeLifecycle, access.bind(lifecycle),
+              zipContributions?.bind(runtimeLifecycle, access.bind(lifecycle))) } : {}),
             ...(generation ? { generation: generation.bind(lifecycle, access.bind(lifecycle)) } : {}),
+            ...(connections ? connections.bind(lifecycle, access.bind(lifecycle)) : {}),
             ...(history ? { history: history.bind(lifecycle, access.bind(lifecycle)) } : {}),
             ...(zipContributions ? { zipContributions: zipContributions.bind(lifecycle, access.bind(lifecycle)) } : {}),
             ...(historyWrites ? { historyWrites: historyWrites.bind(lifecycle, access.bind(lifecycle)) } : {}),
@@ -75,7 +81,10 @@ export function createPluginHost({ chatContext, timeoutMs, registryOptions, acce
             ...(integrations ? { integrations: integrations.bind(lifecycle, access.bind(lifecycle),
               registry.get(lifecycle.pluginId).manifest) } : {}),
             ...(extensionHost ? extensionHost.bind(lifecycle) : {}),
-            ...(uiAttachments ? { uiAttachments: uiAttachments.bind(lifecycle, access.bind(lifecycle)) } : {}) });
+            ...(uiAttachments ? { uiAttachments: uiAttachments.bind(lifecycle, access.bind(lifecycle)) } : {}),
+            ...(uiButtons ? { bindUiButtons: (runtimeLifecycle) => uiButtons.bind(runtimeLifecycle, access.bind(lifecycle)) } : {}),
+            ...(documentSurfaces ? { bindDocumentSurfaces: (runtimeLifecycle) => documentSurfaces.bind(runtimeLifecycle, access.bind(lifecycle)) } : {}),
+            ...(runtimeSync ? { bindRuntimeSync: (runtimeLifecycle) => runtimeSync.bind(runtimeLifecycle, access.bind(lifecycle)) } : {}) });
           contexts.set(lifecycle, context);
           return trusted.activate(context);
         },

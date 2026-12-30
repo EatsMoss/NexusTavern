@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 import { randomUUID } from 'node:crypto';
 import { packageManifest, packageZip } from '../pluginPackageHelpers.js';
 import { observeFixture, attachFixtureFailure } from './fixtureDiagnostics.js';
@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   }));
 });
 test.afterEach(async ({ page }, info) => attachFixtureFailure(page, info));
-test('installed document ZIP registers revision-bound prompt and schema tool through real RPC', async ({ page }) => {
+test('installed document ZIP registers static and dynamic prompts and schema tool through real RPC', async ({ page }) => {
   await page.goto('/?fixture=plugin-packages'); await expect(page.getByLabel('Package connection')).toHaveText('true');
   await page.getByRole('button', { name: 'Manage plugins', exact: true }).click();
   const manifest = packageManifest({ id: 'fixture.zip-contributions', name: 'ZIP contributions', permissions: {
@@ -18,10 +18,14 @@ test('installed document ZIP registers revision-bound prompt and schema tool thr
   } });
   const source = `export async function activate(api, root) {
     const snapshot = await api.history.page({ limit: 1 });
-    const prompt = await api.prompt.register({ id: 'memory' }, { content: 'Snapshot memory', role: 'system', position: 'before-history', tokenBudget: 20 }, snapshot.revision);
+    const prompt = await api.prompt.register({ id: 'memory', strictRevision: true }, { content: 'Snapshot memory', role: 'system', position: 'before-history', tokenBudget: 20 }, snapshot.revision);
+    const dynamic = await api.prompt.registerDynamic({ id: 'turn' }, async (ctx, { signal }) => {
+      signal.throwIfAborted();
+      return { content: 'Dynamic turn: ' + ctx.history.messages.at(-1).content, role: 'system', position: 'before-history', tokenBudget: 40 };
+    });
     const schema = { type: 'object', properties: { count: { type: 'integer' } }, required: ['count'], additionalProperties: false };
     const tool = await api.tools.register({ id: 'inventory', definition: { description: 'Synthetic inventory', parameters: schema }, resultSchema: schema }, async (args) => args);
-    api.onDispose(() => { void prompt(); void tool(); });
+    api.onDispose(() => { void prompt(); void dynamic(); void tool(); });
     const output = document.createElement('output'); output.setAttribute('aria-label', 'ZIP registration'); output.textContent = 'prompt and tool ready'; root.append(output);
   }`;
   await page.locator('input[type=file]').setInputFiles({ name: 'contributions.zip', mimeType: 'application/zip', buffer: packageZip({ manifest, source }) });
@@ -36,6 +40,7 @@ test('installed document ZIP registers revision-bound prompt and schema tool thr
   });
   expect(executed.status).toBe(200);
   expect(executed.messages.join('\n')).toContain('Snapshot memory');
+  expect(executed.messages.join('\n')).toContain('Dynamic turn: Persisted message 14');
   expect(executed.value).toEqual({ count: 7 });
 });
 test('ZIP history edits require owner confirmation and expose undo without overwriting a draft', async ({ page }) => {
@@ -67,10 +72,16 @@ test('ZIP history edits require owner confirmation and expose undo without overw
   await page.getByRole('button', { name: 'Insert draft instead', exact: true }).click();
   await expect(page.getByLabel('Plugin draft')).toHaveText('Confirmed replacement');
   await expect(page.getByLabel('Plugin message results')).toContainText('draft inserted');
-  await propose(); await page.getByRole('button', { name: 'Confirm history edit', exact: true }).click();
+  await propose();
+  await page.getByRole('checkbox', { name: 'Always allow background message edits from this plugin' }).check();
+  await page.getByRole('button', { name: 'Confirm history edit', exact: true }).click();
   await expect(page.getByLabel('Plugin message results')).toContainText('edit saved');
   await page.getByRole('button', { name: 'Undo history edit', exact: true }).click();
   await expect(page.getByLabel('Plugin history undo')).toHaveCount(0);
+  await page.locator('.bb-chat-msg-card .bb-kebab-menu__trigger').click();
+  await page.getByText('Propose edit · fixture.history-write', { exact: true }).click();
+  await expect(page.getByLabel('Plugin history undo')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'History edit · fixture.history-write' })).toHaveCount(0);
 });
 test('installed worker reads persisted pages and card with separate grants and storage while manager is closed', async ({ page }) => {
   await page.goto('/?fixture=plugin-packages');
@@ -90,9 +101,12 @@ test('installed worker reads persisted pages and card with separate grants and s
       const card = await api.history.card(); const lore = await api.history.lore(); const events = await api.history.events(0);
       if (lore.entries[0].content !== 'Synthetic active lore') throw new Error('Lore');
       const old = await api.storage.read('probe');
-      await api.storage.write('probe', { lastId: page.messages[9].id }, old.revision);
+      const inventory = Array.from({ length: 5000 }, (_, id) => ({ id, label: 'Inventory item ' + id }));
+      await api.storage.write('probe', { lastId: page.messages[9].id, inventory }, old.revision);
+      const saved = await api.storage.read('probe');
+      if (saved.value.inventory.length !== 5000 || saved.value.inventory[4999].id !== 4999) throw new Error('Large storage RPC');
       const scene = await api.history.sceneRead('inventory');
-      await api.history.sceneWrite('inventory', [{ id: 'potion', count: 2 }], scene.revision);
+      await api.history.sceneWrite('inventory', inventory, scene.revision);
       const exported = await api.history.sceneExport();
       await api.history.sceneRestore(exported.values, exported.revision);
       const tokens = await api.history.countTokens(page.messages[0].text);

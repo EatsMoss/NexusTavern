@@ -530,6 +530,7 @@ export function useChatStreaming({
       targetMessageIndex = null,
       overrideMessages = null,
       imageMessageId = null,
+      injectionTurn = null,
     } = {}) => {
       prepareNotificationAudio();
       if (performance.now() - lastStoppedAtMsRef.current < 80) {
@@ -552,7 +553,7 @@ export function useChatStreaming({
       const streamCardId = selectedCardId;
       activeStreamCardRef.current = streamCardId || '';
       activeStreamChatRef.current = targetFile || '';
-      const requestId = `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const requestId = injectionTurn?.requestId || `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       genRequestIdRef.current = requestId;
       const abortCtrl = new AbortController();
       let errorSoundPlayed = false;
@@ -784,9 +785,11 @@ export function useChatStreaming({
 
       const unsubscribeVisibility = subscribeStreamVisibility(scheduleUiFlush);
       try {
+        injectionTurn?.assertCurrent();
         await streamApiHubGeneration(
           {
             requestId,
+            ...(injectionTurn ? { ephemeralPluginContributions: injectionTurn.ids } : {}),
             characterAvatar: isRealCard ? selectedCardId : '',
             cardOverride:
               activeCardFull || (activeCharacterName ? { name: activeCharacterName } : null),

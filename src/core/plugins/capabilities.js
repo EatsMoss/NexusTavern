@@ -32,6 +32,10 @@ const capabilities = Object.freeze([
   Object.freeze({ id: 'context.persona.read', scope: 'selected-chat', description: 'Read the selected chat persona text, separately from history.' }),
   Object.freeze({ id: 'events.chat.read', scope: 'selected-chat', description: 'Read bounded post-save selected-chat events without message content.' }),
   Object.freeze({ id: 'context.lore.read', scope: 'selected-chat', description: 'Read activated selected-chat lore entries through the application scanner.' }),
+  Object.freeze({ id: 'messages.send.intercept', scope: 'selected-chat',
+    description: 'Read, transform or cancel composer input before the owner saves and sends it.' }),
+  Object.freeze({ id: 'connections.endpoint.invoke', scope: 'approved-connection', description: 'Invoke an API Hub endpoint after owner review of the exact request; credentials stay on the server.' }),
+  Object.freeze({ id: 'network.configured', scope: 'approved-connection', description: 'Invoke a plugin-declared owner-configured connector after exact request review.' }),
 ]);
 
 export const PLUGIN_CAPABILITY_IDS = Object.freeze(capabilities.map(({ id }) => id));

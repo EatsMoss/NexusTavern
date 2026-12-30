@@ -6,31 +6,38 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createPluginFixtureStorage, checkDocumentPlugin, preparePluginPackage, packagePluginDirectory,
-  PluginContractError, PluginPackageError } from './dist/devTools.js';
+import { createPluginFixtureStorage, checkDocumentPlugin, preparePluginPackage,
+  PluginContractError, PluginPackageError, parsePluginManifest, resolvePluginPackageDescriptor, pluginAuthorDiagnostic } from './dist/devTools.js';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const project = process.cwd();
 const [command, ...args] = process.argv.slice(2);
 const report = (value) => { console.log(JSON.stringify(value)); if (!value.ok) process.exitCode = 1; };
-async function createProject(target) {
-  const { version } = JSON.parse(await fs.readFile(path.join(directory, 'package.json'), 'utf8'));
-  const archive = `nexustavern-plugin-sdk-${version}.tgz`;
-  await fs.access(archive);
+let authorManifest;
+async function createProject(target, template = 'scene-notes') {
+  const sdk = JSON.parse(await fs.readFile(path.join(directory, 'package.json'), 'utf8'));
+  const { version } = sdk;
   await fs.mkdir(target);
-  await fs.cp(path.join(directory, 'dist/template'), target, { recursive: true, force: false });
-  await fs.copyFile(archive, path.join(target, 'sdk.tgz'), fs.constants.COPYFILE_EXCL);
+  await fs.cp(path.join(directory, template === 'full' ? 'dist/template-full' : 'dist/template'), target, { recursive: true, force: false });
+  const vendor = path.join(target, 'sdk');
+  await fs.mkdir(vendor);
+  for (const file of ['package.json', ...sdk.files]) {
+    await fs.cp(path.join(directory, file), path.join(vendor, file), { recursive: true, force: false, errorOnExist: true });
+  }
+  const filename = path.join(target, 'package.json');
+  const config = JSON.parse(await fs.readFile(filename, 'utf8'));
+  config.dependencies['@nexustavern/plugin-sdk'] = 'file:./sdk';
+  await fs.writeFile(filename, JSON.stringify(config, null, 2) + '\n');
   report({ ok: true, version, next: 'Run npm install in the new project.' });
 }
 
 function diagnostic(error) {
   const failure = (code, file, message) => ({ ok: false, code, file, error: message });
-  if (command === 'create') return failure('PLUGIN_CREATE_FAILED', 'sdk.tgz',
-    'Run beside the original versioned SDK archive and choose a new writable directory.');
-  if (error instanceof PluginContractError) return failure(error.code, 'manifest.json', `${error.field}: ${error.message}`);
+  if (['create', 'init'].includes(command)) return failure('PLUGIN_CREATE_FAILED', args[0] ?? 'project',
+    'Choose a new writable directory and use a complete installed SDK package.');
+  if (error instanceof PluginContractError || error.loc) return pluginAuthorDiagnostic(error, authorManifest);
   if (error.code === 'UNRESOLVED_IMPORT' || error.message?.includes('failed to resolve import')) {
-    return failure('PLUGIN_IMPORT_UNRESOLVED', 'src/index.jsx',
-      'Cannot resolve an import in the entry graph. Check relative paths and install missing dependencies.');
+    return pluginAuthorDiagnostic(error, authorManifest);
   }
   if (error.code?.startsWith('PLUGIN_STORAGE_')) return failure('PLUGIN_PACKAGE_MIGRATION', 'bookbound-package.json',
     'Invalid migration key or value. Check storage key rules and JSON quotas.');
@@ -52,21 +59,77 @@ function diagnostic(error) {
 }
 
 async function buildPlugin(watch = false) {
+  try { const stat = await fs.lstat(path.join(project, 'dist'));
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new PluginPackageError('PLUGIN_PACKAGE_UNSAFE');
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const manifest = parsePluginManifest(await fs.readFile(path.join(project, 'manifest.json'), 'utf8'));
+  let legacy;
+  try { legacy = JSON.parse(await fs.readFile(path.join(project, 'bookbound-package.json'), 'utf8')); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const descriptor = resolvePluginPackageDescriptor(manifest, legacy);
+  const outputs = [manifest.entry.client, ...(descriptor.handler ? [descriptor.handler] : [])];
+  if (outputs.some((file) => !file.startsWith('dist/') || path.posix.dirname(file) !== 'dist')) throw new PluginPackageError('PLUGIN_PACKAGE_INVALID');
+  const sourceEntry = async (base) => {
+    for (const extension of ['jsx', 'tsx', 'js', 'ts', 'mjs']) {
+      const file = path.join(project, 'src', `${base}.${extension}`);
+      try { if ((await fs.lstat(file)).isFile()) return file; } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    }
+    throw Object.assign(new Error('Missing entry'), { code: 'ENOENT', path: `src/${base}` });
+  };
   const require = createRequire(path.join(project, 'package.json'));
   const { build } = await import(pathToFileURL(require.resolve('vite')).href);
-  return build({ configFile: false, root: project, logLevel: 'silent', publicDir: false, envFile: false, esbuild: { jsx: 'automatic' },
+  // A watched UI rebuild must not erase the independent handler's output.
+  // Match the ordinary initial clean once, before either watcher starts writing.
+  if (watch) await fs.rm(path.join(project, 'dist'), { recursive: true, force: true });
+  const watchers = [];
+  const completed = new Set(); const listeners = new Map();
+  let version = 0;
+  try { for (let index = 0; index < outputs.length; index += 1) {
+    const result = await build({ configFile: false, root: project, logLevel: 'silent', publicDir: false, envFile: false, esbuild: { jsx: 'automatic' },
     define: { 'process.env.NODE_ENV': '"production"' },
-    build: { outDir: path.join(project, 'dist'), emptyOutDir: true, sourcemap: false, minify: true,
+    build: { outDir: path.join(project, 'dist'), emptyOutDir: !watch && index === 0, sourcemap: false, minify: true,
       watch: watch ? {} : null,
-      lib: { entry: path.join(project, 'src/index.jsx'), formats: ['es'], fileName: () => 'plugin.js', cssFileName: 'plugin' },
+      lib: { entry: await sourceEntry(index === 0 ? 'index' : 'handler'), formats: ['es'], fileName: () => path.posix.basename(outputs[index]), cssFileName: index === 0 ? 'plugin' : 'handler' },
       rollupOptions: { output: { inlineDynamicImports: true } } } });
+    if (watch) {
+      watchers.push(result);
+      result.on('event', (event) => {
+        if (event.code === 'START') completed.delete(result);
+        if (event.code === 'END') completed.add(result);
+        if (event.code === 'END' && completed.size === outputs.length) version += 1;
+        if (event.code === 'ERROR' || event.code === 'END' && completed.size === outputs.length) {
+          for (const listener of listeners.keys()) listener(event);
+        }
+        void event.result?.close();
+      });
+    }
+  } } catch (error) { await Promise.all(watchers.map((watcher) => watcher.close())); throw error; }
+  if (!watch) return;
+  // Each independently bundled entry must finish before publishing the fixture.
+  return { get version() { return version; }, get ready() { return completed.size === outputs.length; },
+    on(_event, listener) { listeners.set(listener, true);
+    if (completed.size === outputs.length) queueMicrotask(() => { if (listeners.has(listener)) listener({ code: 'END' }); });
+  }, off(_event, listener) { listeners.delete(listener); },
+    close() { return Promise.all(watchers.map((watcher) => watcher.close())); } };
 }
 try {
-  if (command === 'create' && args.length === 1) {
-    await createProject(args[0]);
+  if (!['create', 'init'].includes(command)) {
+    try { authorManifest = JSON.parse(await fs.readFile(path.join(project, 'manifest.json'), 'utf8')); }
+    catch { /* The command below reports missing or malformed manifests. */ }
+  }
+  if (['create', 'init'].includes(command) && (args.length === 1 || args.length === 3 && args[1] === '--template' && ['full', 'scene-notes'].includes(args[2]))) {
+    await createProject(args[0], args[2]);
   } else if (['build', 'validate', 'zip'].includes(command) && !args.length) {
     if (command !== 'validate') await buildPlugin();
-    if (command === 'zip') report({ ...await packagePluginDirectory(project, 'plugin.zip'), file: 'plugin.zip' });
+    if (command === 'zip') {
+      const { buffer, manifest } = await preparePluginPackage(project);
+      const output = path.join(project, 'plugin.zip');
+      try { const stat = await fs.lstat(output); if (!stat.isFile() || stat.isSymbolicLink()) throw new PluginPackageError('PLUGIN_PACKAGE_UNSAFE'); }
+      catch (error) { if (error.code !== 'ENOENT') throw error; }
+      const require = createRequire(import.meta.url); const writeAtomic = require('write-file-atomic');
+      await writeAtomic(output, buffer);
+      report({ ok: true, id: manifest.id, version: manifest.version, bytes: buffer.length, execution: 'not-performed', file: 'plugin.zip' });
+    }
     else {
       await preparePluginPackage(project);
       report({ ok: true, code: 'PLUGIN_PACKAGE_CHECK_PASSED', execution: 'not-performed' });
@@ -113,13 +176,15 @@ try {
           response.writeHead(200, { 'content-type': url.pathname.endsWith('.js') ? 'text/javascript' : 'text/css' });
           response.end(await fs.readFile(path.join(directory, 'dist', url.pathname.slice(1))));
         } else if (request.method === 'GET' && url.pathname === '/fixture/package') {
+          if (watcher && !watcher.ready) { send(503, { ok: false, code: 'PLUGIN_FIXTURE_BUILDING' }); return; }
           const pack = await checkDocumentPlugin(project);
           send(pack.ok ? 200 : 400, pack);
         } else if (request.method === 'GET' && url.pathname === '/fixture/version') {
-          const stat = await fs.stat(path.join(project, 'dist/plugin.js')); response.end(String(stat.mtimeMs));
+          if (watcher) response.end(String(watcher.version));
+          else { const stat = await fs.stat(path.join(project, 'dist/plugin.js')); response.end(String(stat.mtimeMs)); }
         } else if (request.method === 'POST' && url.pathname === '/fixture/storage') {
           if (request.headers.origin !== origin || !request.headers['content-type']?.startsWith('application/json')) { send(403, { code: 'PLUGIN_PERMISSION_DENIED' }); return; }
-          let body = ''; for await (const chunk of request) { body += chunk; if (Buffer.byteLength(body) > 16 * 1024) throw new Error(); }
+          let body = ''; for await (const chunk of request) { body += chunk; if (Buffer.byteLength(body) > 16 * 1024 * 1024) throw new Error(); }
           const value = JSON.parse(body); const pack = await checkDocumentPlugin(project);
           if (!pack.ok || value.id !== pack.manifest.id) { send(403, { code: 'PLUGIN_PERMISSION_DENIED' }); return; }
           if (value.operation === 'read') send(200, await storage.read(value.id, value.key));
@@ -133,5 +198,5 @@ try {
     const shutdown = () => { server.closeAllConnections(); server.close(); void watcher?.close(); };
     process.once('SIGINT', shutdown); process.once('SIGTERM', shutdown);
     server.on('error', () => { shutdown(); report({ ok: false, code: 'PLUGIN_FIXTURE_UNAVAILABLE' }); });
-  } else report({ ok: false, code: 'PLUGIN_DEV_ARGUMENTS_INVALID', usage: 'nexustavern-plugin create <directory> | build | validate | zip | dev | preview [--port 4328]' });
+  } else report({ ok: false, code: 'PLUGIN_DEV_ARGUMENTS_INVALID', usage: 'nexustavern-plugin create <directory> [--template full] | init <directory> [--template full] | build | validate | zip | dev | preview [--port 4328]' });
 } catch (error) { report(diagnostic(error)); }

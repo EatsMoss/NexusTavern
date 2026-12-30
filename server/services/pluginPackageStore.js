@@ -11,9 +11,11 @@ import { createPluginGithubSource } from './pluginGithubSource.js';
 import { migratePluginPackageData, migratePluginPackageScenes } from './pluginPackageMigration.js';
 import { createPluginSceneStorage, validatePluginSceneRecord } from './pluginSceneStorage.js';
 import { PluginExtensionError } from '../../src/core/plugins/extensionErrors.js';
+import { validatePluginConsents, filterPluginConsents } from './pluginConsents.js';
 import { validatePluginStorageRecord, updatePluginStorageRecord, validatePluginStorageKey } from '../../src/core/plugins/storageContracts.js';
 import { validatePluginManifest } from '../../src/core/plugins/manifest.js';
 import { validatePluginDocumentAssets } from '../../src/core/plugins/documentContracts.js';
+import { PLUGIN_BUNDLE_MAX_BYTES, PLUGIN_PACKAGE_RECORD_MAX_BYTES } from '../../src/core/plugins/resourceLimits.js';
 import { PluginManagerError } from '../../src/core/plugins/managerContracts.js';
 import { PluginPackageError, assertPluginPackageId, comparePluginVersions, PLUGIN_PACKAGE_RUNTIME_CAPABILITIES,
   PLUGIN_PACKAGE_MAX_BYTES } from '../../src/core/plugins/packageContracts.js';
@@ -43,7 +45,7 @@ export function createPluginPackageStore({ directory = path.join(NEXUSTAVERN_DIR
     const file = filename(id); checkPath(file);
     try {
       const stat = fs.lstatSync(file);
-      if (!stat.isFile() || stat.size > 8 * 1024 * 1024) fail('PLUGIN_PACKAGE_STORAGE');
+      if (!stat.isFile() || stat.size > PLUGIN_PACKAGE_RECORD_MAX_BYTES) fail('PLUGIN_PACKAGE_STORAGE');
       const record = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (record.recordVersion !== 1 || record.id !== id || !Number.isSafeInteger(record.revision) || record.revision < 1
         || typeof record.retained !== 'boolean' || !Number.isSafeInteger(record.dataVersion) || record.dataVersion < 1
@@ -52,10 +54,11 @@ export function createPluginPackageStore({ directory = path.join(NEXUSTAVERN_DIR
           || typeof record.package.source !== 'string' || typeof record.package.css !== 'string' || !Array.isArray(record.package.grants))) fail('PLUGIN_PACKAGE_STORAGE');
       if (record.package) {
         const pack = record.package; const requested = [...pack.manifest.permissions.required, ...pack.manifest.permissions.optional];
+        validatePluginConsents(pack.consents);
         validatePluginDocumentAssets(pack.source, pack.css);
-        if (pack.descriptor.handler && (typeof pack.handlerSource !== 'string' || Buffer.byteLength(pack.handlerSource) > 256 * 1024)) fail('PLUGIN_PACKAGE_STORAGE');
+        if (pack.descriptor.handler && (typeof pack.handlerSource !== 'string' || Buffer.byteLength(pack.handlerSource) > PLUGIN_BUNDLE_MAX_BYTES)) fail('PLUGIN_PACKAGE_STORAGE');
         if (pack.contentDigest !== hash(JSON.stringify([pack.manifest, pack.descriptor, pack.source, pack.css,
-          ...(pack.descriptor.handler ? [pack.handlerSource] : [])]))
+          ...(pack.descriptor.handler ? [pack.handlerSource] : []), ...(pack.assets ? [pack.assets] : [])]))
           || pack.descriptor.dataVersion !== record.dataVersion || typeof pack.acceptDocumentRisks !== 'boolean'
           || pack.descriptor.runtime === 'document' && !pack.acceptDocumentRisks
           || pack.grants.some((capability) => !requested.includes(capability)
@@ -179,8 +182,9 @@ export function createPluginPackageStore({ directory = path.join(NEXUSTAVERN_DIR
           scenes: migratePluginPackageScenes(latest ? sceneData(latest) : { version: 1, revision: 0, scenes: {} }, latest?.dataVersion ?? 1, candidate.pack.descriptor),
           package: { ...candidate.pack, digest: candidate.digest,
             contentDigest: hash(JSON.stringify([candidate.pack.manifest, candidate.pack.descriptor, candidate.pack.source, candidate.pack.css,
-              ...(candidate.pack.descriptor.handler ? [candidate.pack.handlerSource] : [])])), origin: candidate.origin,
-            grants: [...raw.grants], acceptDocumentRisks: raw.acceptDocumentRisks === true } };
+              ...(candidate.pack.descriptor.handler ? [candidate.pack.handlerSource] : []), ...(candidate.pack.assets ? [candidate.pack.assets] : [])])), origin: candidate.origin,
+            grants: [...raw.grants], consents: filterPluginConsents(latest?.package?.consents, raw.grants, candidate.pack.manifest),
+            acceptDocumentRisks: raw.acceptDocumentRisks === true } };
         await save(record, authorize); reviews.delete(raw.token); return { ...projection(record), blocked: false };
       }); } finally { blocked.delete(candidate.id); }
     },
@@ -193,7 +197,9 @@ export function createPluginPackageStore({ directory = path.join(NEXUSTAVERN_DIR
         if (!Array.isArray(raw.grants) || new Set(raw.grants).size !== raw.grants.length
           || raw.grants.some((capability) => !requested.includes(capability)
             || !PLUGIN_PACKAGE_RUNTIME_CAPABILITIES[record.package.descriptor.runtime].includes(capability))) fail('PLUGIN_PACKAGE_GRANTS');
-        record.package.grants = [...raw.grants]; record.revision += 1;
+        record.package.grants = [...raw.grants];
+        record.package.consents = filterPluginConsents(record.package.consents, raw.grants, record.package.manifest);
+        record.revision += 1;
         await save(record, authorize); return { ...projection(record), blocked: false };
       }); } finally { blocked.delete(id); }
     },
@@ -209,6 +215,22 @@ export function createPluginPackageStore({ directory = path.join(NEXUSTAVERN_DIR
           data: raw.data === 'retain' ? record.data : emptyData(), dataVersion: raw.data === 'retain' ? record.dataVersion : 1 }, authorize);
         return { id, retained: raw.data === 'retain' };
       }); } finally { blocked.delete(id); }
+    },
+    getConsents(id) {
+      const record = read(id); if (!record?.package) fail('PLUGIN_PACKAGE_NOT_FOUND');
+      return filterPluginConsents(record.package.consents, record.package.grants, record.package.manifest);
+    },
+    async updateConsents(id, patch, authorize = () => true) {
+      authorizeOwner(authorize); validatePluginConsents(patch);
+      return withFileMutation(filename(id), async () => {
+        authorizeOwner(authorize);
+        if (blocked.has(id)) fail('PLUGIN_PACKAGE_BUSY');
+        const record = read(id); if (!record?.package) fail('PLUGIN_PACKAGE_NOT_FOUND');
+        record.package.consents = filterPluginConsents({ ...validatePluginConsents(record.package.consents), ...patch },
+          record.package.grants, record.package.manifest);
+        await save(record, authorize, false);
+        return structuredClone(record.package.consents);
+      });
     },
     exportData(id) { const record = read(id); if (!record) fail('PLUGIN_PACKAGE_NOT_FOUND');
       return { format: 'bookbound-plugin-data', version: 1, id, dataVersion: record.dataVersion, data: record.data }; },
@@ -235,6 +257,7 @@ export function createPluginPackageStore({ directory = path.join(NEXUSTAVERN_DIR
       if (leases.size >= 128) fail('PLUGIN_PACKAGE_BUSY');
       const token = newToken(); leases.set(token, { id, digest });
       return { token, manifest: record.package.manifest, source: record.package.source, css: record.package.css,
+        ...(record.package.assets ? { assets: record.package.assets } : {}),
         ...(record.package.descriptor.handler ? { handlerSource: record.package.handlerSource } : {}),
         grants: record.package.grants, runtime: record.package.descriptor.runtime, acceptDocumentRisks: record.package.acceptDocumentRisks };
     },

@@ -108,7 +108,6 @@ export function PresetVaultInspector({
   loadingPreset = false,
   promptTokenContext = null,
   promptManagerSlot = null,
-  promptPreviewSlot = null,
   activeModelMeta = null,
   editingPromptSelection = null,
   onChangeEditingPromptSelection,
@@ -564,7 +563,6 @@ export function PresetVaultInspector({
             />
           ))}
         </ViewTransitionStage>
-        {activeOpenaiDoc && aiSubTab === 'prompts' && promptPreviewSlot}
 
         <PresetManageModals
           currentCategory={currentCategory}

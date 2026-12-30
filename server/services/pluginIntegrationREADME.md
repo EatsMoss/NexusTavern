@@ -1,10 +1,55 @@
 # PL6 fixed-operation integration runtime
 
+## Stage 2 endpoint gateway (installed worker/document)
+
+`createPluginEndpointTransport().requestEndpoint(...)` is a separate internal
+transport for `api.connections.request` / configured `api.http.request` connectors.
+`createPluginConnectionService` owns server tasks, grants/tokens, digest/config/key
+fingerprints, exact one-shot consent, concurrency and durable pre-dispatch journal.
+The existing fixed-operation transport and its consent semantics are unchanged.
+The lifecycle bridge keeps approval and runtime tokens out of RPC. The owner reviews
+destination/method/query/headers/body before every send; no automatic request consent.
+`manifest.connections` declares up to 16 connectors; owner-only settings configure
+the URL, exact local IP allowlist and key in the server vault. Records are digest-bound;
+updates require reconfiguration. Vault keys are not plugin data/export; old unique
+key generations remain for recovery if a settings write fails. No secure erasure claim.
+
+The endpoint request accepts GET/POST/PUT/DELETE, a slash-prefixed path appended
+to the configured base prefix (not resolved against the origin root), scalar
+query fields, constrained headers, JSON/text/base64 bodies and JSON/text/bytes/SSE
+responses. Path percent escapes, dot segments, double slashes, backslashes,
+query/fragment delimiters and whitespace are denied. Query uses URLSearchParams;
+it cannot change the origin or path. User auth, cookie, proxy, Host, framing,
+forwarding and encoding headers are denied; credentials come from trusted server
+composition only. Body UTF-8/base64 input safeguard is 8 MiB, response safeguard
+32 MiB; bytes are returned as base64. SDK Uint8Array inputs are converted to base64.
+
+SSE delivers raw decoded UTF-8 text fragments to a synchronous server `onChunk`
+callback while retaining the bounded complete text result. It does not parse SSE
+events; public SDK onChunk receives bounded raw text via polling. Partial fragments are not
+successful completion. Callback failure, truncated/invalid UTF-8, invalid media,
+compressed responses, redirects and unsuccessful status fail with fixed diagnostics.
+Only status/content-type/body are returned, not upstream auth/cookie headers.
+The broker rejects literal key echoes, including decoded binary and across SSE
+fragments (holding back a key-length suffix before publication). It cannot sanitize
+a malicious approved service encoding credentials in another representation.
+
+Fresh DNS checks all answers and pins one checked address into the actual socket;
+local requests require exact approved local IPs, never metadata/link-local ranges.
+There are no redirects, environment proxy, pooled sockets or automatic retries.
+A bounded deadline and caller AbortSignal cover DNS and response streaming;
+late DNS results cannot open a socket after cancellation. Every request ID is
+durably reserved before send, including GET; duplicate IDs cannot replay after
+restart. At most 128 retained requests/128 MiB, 16 actual sends globally/4 per plugin;
+no silent eviction, automatic retry or minute quota. Polling returns at most 8 ×
+32 KiB fragments. Deadline/cancel/config/grant/runtime change stops work and rejects
+stale output. Shutdown aborts tasks; cancellation is not rollback.
+
 ## Approved trust decision
 
 The owner selected a constrained broker/runtime, **not arbitrary third-party
 Node.js execution**. There is no `entry.server`, worker/VM/child-process loader,
-eval, shell, filesystem API or universal HTTP proxy. Worker, VM and separate Node
+eval, shell, filesystem API or unrestricted HTTP proxy. Worker, VM and separate Node
 processes would not themselves protect the owner's computer. Trusted adapters
 remain explicitly supplied host code under the existing lifecycle, not executable
 tasks received over HTTP. No new dependency is required.
@@ -65,7 +110,7 @@ The transport pins a checked IP through the actual HTTP socket lookup while
 preserving Host/TLS hostname verification. No pooled sockets, environment proxy,
 cookie jar, auto-follow redirects or automatic request retry. All redirects are
 denied before credentials can travel to another endpoint. JSON only, identity
-encoding and streamed 64 KiB response bound. Raw network/provider bodies/errors
+encoding and streamed 32 MiB response safeguard (including ComfyUI object definitions). Raw network/provider bodies/errors
 are not diagnostics. Selected result fields strip other service data and reject
 literal credential echoes; this is not a universal sanitizer for a malicious
 service encoding secrets in its allowed fields. Credentials already go only to
@@ -77,8 +122,8 @@ One runtime is the server task owner, not one per browser tab. Clients use the
 same logical request ID for the same operation; independent IDs intentionally
 mean independent work. Same-instance duplicate requests share the retained
 result/promise; different operations or instances conflict. Max 64 connections,
-16 actual pending requests globally, 4 per plugin, 256 retained tasks, 30 new
-requests/minute/plugin, 64 one-shot consents, consent TTL 60 s; request deadline
+16 actual pending requests globally, 4 per plugin, 256 retained tasks,
+no minute request throttling, 64 one-shot consents, consent TTL 60 s; request deadline
 10 s and runtime shutdown bound 2 s. Existing access-controller pending limits
 also apply to requests and unconsumed consent leases. Revoke/regrant invalidates
 old consent; it cannot restore approval. Tests may use smaller explicit limits.

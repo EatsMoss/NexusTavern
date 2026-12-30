@@ -7,6 +7,7 @@ import { createPluginMessageActionHost } from '../src/core/plugins/messageAction
 import { createPluginMessageIdentity } from '../src/core/plugins/messageIdentity.js';
 import { createPluginHost } from '../src/core/plugins/host.js';
 import { packageManifest } from './pluginPackageHelpers.js';
+import { PLUGIN_GENERATION_INPUT_MAX_BYTES, PLUGIN_GENERATION_OUTPUT_MAX_BYTES, PLUGIN_TRANSPORT_MAX_BYTES } from '../src/core/plugins/resourceLimits.js';
 
 const request = (requestId = 'request-1', patch = {}) => ({ requestId, instruction: 'Own instruction',
   messages: [{ role: 'user', content: 'Selected text' }], maxTokens: 100, stream: true, ...patch });
@@ -21,7 +22,7 @@ function service(options = {}) {
 
 test('generation validates exact parameters, role records, accessors and UTF-8 limits', () => {
   assert.deepEqual(validatePluginGenerationRequest(request()), request());
-  for (const patch of [{ url: 'secret' }, { maxTokens: 4097 }, { temperature: 3 }, { stop: [''] }, { stream: undefined },
+  for (const patch of [{ url: 'secret' }, { maxTokens: 0 }, { maxTokens: Infinity }, { maxTokens: 1.5 }, { maxTokens: Number.MAX_SAFE_INTEGER + 1 }, { temperature: 3 }, { stop: [''] }, { stream: undefined },
     { messages: [{ role: 'tool', content: 'No' }] }, { messages: [{ role: 'user', content: 'Hi', history: 'secret' }] }]) {
     assert.throws(() => validatePluginGenerationRequest(request('r', patch)), { code: 'PLUGIN_GENERATION_INVALID' });
   }
@@ -29,7 +30,10 @@ test('generation validates exact parameters, role records, accessors and UTF-8 l
   const m = { role: 'user' }; Object.defineProperty(m, 'content', { enumerable: true, get() { reads += 1; return 'secret'; } });
   assert.throws(() => validatePluginGenerationRequest(request('r', { messages: [m] })), { code: 'PLUGIN_GENERATION_INVALID' });
   assert.equal(reads, 0);
-  assert.throws(() => validatePluginGenerationRequest(request('r', { instruction: 'я'.repeat(7000) })), { code: 'PLUGIN_GENERATION_CONTEXT' });
+  assert.equal(validatePluginGenerationRequest(request('r', { instruction: 'я'.repeat(7000), maxTokens: 128_000 })).maxTokens, 128_000);
+  assert.equal(validatePluginGenerationRequest(request('r', { instruction: '', messages: [{ role: 'user', content: 'x'.repeat(PLUGIN_GENERATION_INPUT_MAX_BYTES) }] })).messages[0].content.length, PLUGIN_GENERATION_INPUT_MAX_BYTES);
+  assert.equal(validatePluginGenerationRequest(request('r', { messages: Array.from({ length: 500 }, () => ({ role: 'user', content: 'history' })) })).messages.length, 500);
+  assert.throws(() => validatePluginGenerationRequest(request('r', { instruction: 'я'.repeat(PLUGIN_GENERATION_INPUT_MAX_BYTES / 2) })), { code: 'PLUGIN_GENERATION_CONTEXT' });
 });
 
 test('consent is required before network, repeated ID is idempotent and output is ordered', async () => {
@@ -58,32 +62,103 @@ test('two runtime tokens cannot dispatch the same package operation twice or rea
   assert.equal(calls, 1); host.shutdown();
 });
 
-test('rate, concurrency and hourly reservations refuse dispatch without network', async () => {
+test('sequential generation has no minute or hourly budget, including large contexts and output token requests', async () => {
   let calls = 0;
   const host = service({ run: async () => { calls += 1; return { finishReason: 'stop' }; } });
-  for (let index = 0; index < 6; index += 1) {
-    const r = host.review('one', 'token-one', request(`r-${index}`)); host.approve('one', 'token-one', r.task.id, target); await tick();
+  for (let index = 0; index < 12; index += 1) {
+    const r = host.review('one', 'token-one', request(`r-${index}`, { instruction: 'a'.repeat(64 * 1024), maxTokens: 128_000 }));
+    host.approve('one', 'token-one', r.task.id, target); await tick();
+    assert.equal(host.poll('one', 'token-one', r.task.id).status, 'completed');
   }
-  const r = host.review('one', 'token-one', request('limited'));
-  assert.throws(() => host.approve('one', 'token-one', r.task.id, target), { code: 'PLUGIN_GENERATION_LIMIT' }); assert.equal(calls, 6);
-  const pending = service({ run: () => new Promise(() => {}) });
-  for (let index = 0; index < 2; index += 1) { const p = pending.review('one', 'token-one', request(`p-${index}`)); pending.approve('one', 'token-one', p.task.id, target); }
-  const p = pending.review('one', 'token-one', request('p-3'));
-  assert.throws(() => pending.approve('one', 'token-one', p.task.id, target), { code: 'PLUGIN_GENERATION_LIMIT' }); pending.shutdown();
-  const budget = service();
-  for (let index = 0; index < 2; index += 1) { const b = budget.review('one', 'token-one', request(`b-${index}`, { instruction: 'a'.repeat(12000), maxTokens: 4000 })); budget.approve('one', 'token-one', b.task.id, target); await tick(); }
-  const b = budget.review('one', 'token-one', request('b-3', { maxTokens: 4000 }));
-  assert.throws(() => budget.approve('one', 'token-one', b.task.id, target), { code: 'PLUGIN_GENERATION_LIMIT' });
+  assert.equal(calls, 12); host.shutdown();
 });
 
-test('automatic generation needs separate grant and exact runtime destination consent', async () => {
+test('four actual provider calls share the global concurrency guard across plugins and cancellation does not refund unsettled slots', async (t) => {
+  const releases = []; let calls = 0;
+  const host = service({ run: async (_request, _signal, emit) => {
+    calls += 1; await new Promise((resolve) => releases.push(resolve)); emit('late'); return { finishReason: 'stop' };
+  } });
+  t.after(() => { host.shutdown(); for (const release of releases) release(); });
+  const ids = [];
+  for (let index = 0; index < 4; index += 1) {
+    const id = index < 3 ? 'one' : 'two'; const token = `token-${id}`;
+    const r = host.review(id, token, request(`running-${index}`)); host.approve(id, token, r.task.id, target);
+    ids.push([id, token, r.task.id]);
+  }
+  await tick(); assert.equal(calls, 4);
+  const waiting = host.review('two', 'token-two', request('waiting'));
+  assert.throws(() => host.approve('two', 'token-two', waiting.task.id, target), { code: 'PLUGIN_GENERATION_LIMIT' });
+  host.cancel(...ids[0]);
+  assert.throws(() => host.approve('two', 'token-two', waiting.task.id, target), { code: 'PLUGIN_GENERATION_LIMIT' });
+  releases[0](); await tick();
+  assert.equal(host.poll(...ids[0]).status, 'cancelled'); assert.deepEqual(host.poll(...ids[0]).chunks, []);
+  host.approve('two', 'token-two', waiting.task.id, target); await tick(); assert.equal(calls, 5);
+});
+
+test('large generation output drains in bounded Unicode-safe polling pages and exact output overflow fails', async () => {
+  const text = 'x'.repeat(32767) + '🌲'.repeat(100_000);
+  const host = service({ run: async (_r, _s, emit) => { emit(text); return { finishReason: 'stop' }; } });
+  const r = host.review('one', 'token-one', request()); host.approve('one', 'token-one', r.task.id, target); await tick();
+  const chunks = []; let offset = 0;
+  do {
+    const page = host.poll('one', 'token-one', r.task.id, offset);
+    assert.equal(page.status, 'completed'); assert.ok(Buffer.byteLength(JSON.stringify(page)) < PLUGIN_TRANSPORT_MAX_BYTES);
+    for (const chunk of page.chunks) {
+      assert.doesNotMatch(chunk.text, /^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/);
+      chunks.push(chunk.text);
+    }
+    offset = page.nextOffset;
+    if (offset === page.totalChunks) break;
+  } while (true);
+  assert.equal(chunks.join(''), text); host.shutdown();
+  const overflow = service({ run: async (_r, _s, emit) => { emit('x'.repeat(PLUGIN_GENERATION_OUTPUT_MAX_BYTES)); emit('x'); return { finishReason: 'stop' }; } });
+  const o = overflow.review('one', 'token-one', request()); overflow.approve('one', 'token-one', o.task.id, target); await tick();
+  assert.equal(overflow.poll('one', 'token-one', o.task.id).code, 'PLUGIN_GENERATION_LIMIT'); overflow.shutdown();
+});
+
+test('timed-out uncooperative generation retains its slot and rejects late provider output', async (t) => {
+  const releases = [];
+  const host = service({ timeoutMs: 10, run: async (_r, _s, emit) => {
+    await new Promise((resolve) => releases.push(resolve)); emit('late'); return { finishReason: 'stop' };
+  } });
+  t.after(() => { host.shutdown(); for (const release of releases) release(); });
+  const ids = [];
+  for (let index = 0; index < 4; index += 1) {
+    const r = host.review('one', 'token-one', request(`timeout-${index}`)); ids.push(r.task.id);
+    host.approve('one', 'token-one', r.task.id, target);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  for (const id of ids) assert.equal(host.poll('one', 'token-one', id).code, 'PLUGIN_GENERATION_TIMEOUT');
+  const next = host.review('two', 'token-two', request('after-timeout'));
+  assert.throws(() => host.approve('two', 'token-two', next.task.id, target), { code: 'PLUGIN_GENERATION_LIMIT' });
+  releases[0](); await tick();
+  assert.deepEqual(host.poll('one', 'token-one', ids[0]).chunks, []);
+  host.approve('two', 'token-two', next.task.id, target);
+});
+
+test('retained generation memory is bounded and expiry releases memory without evicting live provider tasks', async () => {
+  let clock = 0;
+  const host = service({ now: () => clock });
+  let admitted = 0;
+  for (let index = 0; index < 32; index += 1) {
+    try { host.review('one', 'token-one', request(`memory-${index}`, { instruction: 'x'.repeat(7 * 1024 * 1024) })); admitted += 1; }
+    catch (error) { assert.equal(error.code, 'PLUGIN_GENERATION_LIMIT'); break; }
+  }
+  assert.ok(admitted > 1 && admitted < 32);
+  clock = 300_001;
+  assert.equal(host.review('one', 'token-one', request('after-expiry', { instruction: 'x'.repeat(7 * 1024 * 1024) })).task.status, 'awaiting-consent');
+  host.shutdown();
+});
+
+test('automatic generation needs separate grant and exact package destination consent', async () => {
   const host = service();
   assert.throws(() => host.review('one', 'token-one', request(), true), { code: 'PLUGIN_GENERATION_DENIED' });
   const r = host.review('one', 'token-one', request()); host.approve('one', 'token-one', r.task.id, target, true); await tick();
   const automatic = host.review('one', 'token-one', request('automatic'), true); await tick();
   assert.equal(host.poll('one', 'token-one', automatic.task.id).status, 'completed');
   host.closeRuntime('one', 'token-one');
-  assert.throws(() => host.review('one', 'token-one', request('new'), true), { code: 'PLUGIN_GENERATION_DENIED' });
+  assert.equal(host.review('one', 'token-one', request('new'), true).task.status, 'running');
+  host.shutdown();
 });
 
 test('cancellation, revoke, timeout and broken stream never count partial output as success', async () => {

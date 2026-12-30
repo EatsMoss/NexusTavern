@@ -1,3 +1,4 @@
+import { PluginButtons } from '../../molecules/PluginButtons/PluginButtons.jsx';
 import React, {
   useState,
   useEffect,
@@ -22,6 +23,7 @@ import { ImageVariantControls } from '../../molecules/ImageVariantControls/Image
 import { ImageAspectRatioControl } from '../../molecules/ImageAspectRatioControl/ImageAspectRatioControl.jsx';
 import { ImageGenerationSettingsControl } from '../../molecules/ImageGenerationSettingsControl/ImageGenerationSettingsControl.jsx';
 import { MessageDecorator } from '../../molecules/MessageDecorator/MessageDecorator.jsx';
+import { PluginRichMessage } from '../../molecules/PluginRichMessage/PluginRichMessage.jsx';
 import { MessageMetadataButton } from '../../molecules/MessageMetadataButton/MessageMetadataButton.jsx';
 import { shouldSubmitMessageEditOnKeyDown } from '@core/chats/messageMultiSelectMath.js';
 import { CHAT_PORTRAIT_SCALE, normalizeChatPortraitScale } from '@core/chats/chatPortraitPresentation.js';
@@ -1404,6 +1406,8 @@ function ChatMessageCardInner({
                     isStreaming ||
                     !Array.isArray(message.attachments) ||
                     message.attachments.length === 0) && (
+                    <PluginRichMessage ownerId={message.id} text={message.text} source={message}
+                      disabled={Boolean(isStreaming || message.image || message.imageGenerating || message.plugin)}>
                     <MessageDecorator
                       disclosureVariant="boxed"
                       disclosureWidth="full-width"
@@ -1430,6 +1434,7 @@ function ChatMessageCardInner({
                       onSaveRecap={!isUser && onSaveEdit && !editingDisabled && !isStreaming ? handleQuickSaveRecap : undefined}
                       onSaveThink={onSaveEdit && !editingDisabled && !isStreaming ? handleQuickSaveThink : undefined}
                     />
+                    </PluginRichMessage>
                   )}
 
                   <div className={message.image || message.imageGenerating ? 'bb-chat-msg-card__generated-image' : undefined}>
@@ -1757,6 +1762,7 @@ function ChatMessageCardInner({
                   subtitle={mobileSheetMetaSubtitle}
                   disabled={editingDisabled || isStreaming}
                 />
+                <PluginButtons location="message.actions" messageId={message.id} disabled={controlsDisabled} />
                 </div>
               </div>
             </div>

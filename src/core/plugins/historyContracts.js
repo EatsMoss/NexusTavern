@@ -1,3 +1,5 @@
+import { PLUGIN_HISTORY_MAX_MESSAGES } from './resourceLimits.js';
+
 /** Persistent JSONL identity metadata; content revisions are computed by the server. */
 export function assignPluginHistoryIdentity(messages, makeId) {
   const seen = new Set();
@@ -42,7 +44,7 @@ export function validatePluginHistoryPage(raw) {
   if (!raw || Object.getPrototypeOf(raw) !== Object.prototype
     || Reflect.ownKeys(raw).some((key) => !['limit', 'before', 'revision'].includes(key))) fail();
   for (const key of Object.keys(raw)) if (!Object.hasOwn(Object.getOwnPropertyDescriptor(raw, key), 'value')) fail();
-  if (!Number.isSafeInteger(raw.limit) || raw.limit < 1 || raw.limit > 100
+  if (!Number.isSafeInteger(raw.limit) || raw.limit < 1 || raw.limit > PLUGIN_HISTORY_MAX_MESSAGES
     || raw.before !== undefined && (!Number.isSafeInteger(raw.before) || raw.before < 0)
     || raw.revision !== undefined && (typeof raw.revision !== 'string' || !/^[a-f0-9]{64}$/.test(raw.revision))) fail();
   return { ...raw };
@@ -51,7 +53,7 @@ export function validatePluginContextSelection(raw) {
   const fail = () => { throw new PluginHistoryError('PLUGIN_HISTORY_INVALID'); };
   if (!raw || Object.getPrototypeOf(raw) !== Object.prototype || Object.keys(raw).some((key) => !['last', 'card', 'persona', 'lore', 'revision'].includes(key))) fail();
   for (const key of Object.keys(raw)) if (!Object.hasOwn(Object.getOwnPropertyDescriptor(raw, key), 'value')) fail();
-  if (!Number.isSafeInteger(raw.last) || raw.last < 0 || raw.last > 32
+  if (!Number.isSafeInteger(raw.last) || raw.last < 0 || raw.last > PLUGIN_HISTORY_MAX_MESSAGES
     || ['card', 'persona', 'lore'].some((key) => raw[key] !== undefined && typeof raw[key] !== 'boolean')
     || raw.revision !== undefined && (typeof raw.revision !== 'string' || !/^[a-f0-9]{64}$/.test(raw.revision))) fail();
   return { ...raw };

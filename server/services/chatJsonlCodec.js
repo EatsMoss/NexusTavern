@@ -280,7 +280,12 @@ export async function writeParsedJsonlChat(filePath, header, messages, { pluginI
     return copy;
   });
   if (!previous || JSON.stringify(semanticMessages(previous.messages)) !== JSON.stringify(semanticMessages(messages))) {
-    pluginChatEvents.publish(normalizeChatCacheKey(filePath), type, revision, eventSource);
+    const messageIds = messages.filter((message, index) => {
+      const old = previous?.messages[index];
+      return message.extra?.nexustavern?.messageId && (!old || message.mes !== old.mes
+        || message.swipe_id !== old.swipe_id);
+    }).map((message) => message.extra.nexustavern.messageId);
+    pluginChatEvents.publish(normalizeChatCacheKey(filePath), type, revision, eventSource, messageIds);
   }
   return entry;
 }

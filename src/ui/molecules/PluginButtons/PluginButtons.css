@@ -1,0 +1,45 @@
+.bb-plugin-buttons {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: var(--bb-space-1);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.bb-plugin-buttons__control,
+.bb-plugin-buttons .bb-navigation-rail__indicator,
+.bb-plugin-buttons .bb-nav-drawer__item-icon { position: relative; }
+
+.bb-plugin-buttons__badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  pointer-events: none;
+  transform: translate(25%, -25%);
+}
+
+.bb-plugin-buttons__symbol { font-size: 18px; line-height: 1; }
+
+.bb-plugin-buttons--rail,
+.bb-plugin-buttons--drawer { width: 100%; flex-direction: column; }
+
+.bb-plugin-buttons--rail { gap: var(--bb-space-3); }
+.bb-plugin-buttons--drawer { align-items: stretch; }
+
+.bb-plugin-buttons--floating {
+  position: absolute;
+  right: var(--bb-space-4);
+  bottom: var(--bb-space-4);
+  z-index: 2;
+  max-width: calc(100% - var(--bb-space-4) * 2);
+}
+
+.bb-plugin-buttons .bb-plugin-buttons__fab {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--md-sys-shape-corner-md);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  box-shadow: var(--md-sys-elevation-3);
+}

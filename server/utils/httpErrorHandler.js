@@ -1,6 +1,7 @@
 import { recordConsoleLog } from '../services/consoleLogger.js';
 import { errorPayload } from '../../src/core/api/apiErrors.js';
 import { PluginManagerError } from '../../src/core/plugins/managerContracts.js';
+import { PluginIntegrationError } from '../../src/core/plugins/integrationContracts.js';
 
 export function errorResponseContract(_req, res, next) {
   const json = res.json.bind(res);
@@ -11,7 +12,12 @@ export function errorResponseContract(_req, res, next) {
       try {
         const error = new PluginManagerError(body?.code);
         if (error.status === res.statusCode) pluginDiagnostic = error.toJSON();
-      } catch { /* Only fixed platform manager diagnostics pass through this contract. */ }
+      } catch { /* Reconstruct endpoint diagnostics from their fixed vocabulary, never caller messages. */
+        try {
+          const error = new PluginIntegrationError(body?.code);
+          if (error.status === res.statusCode) pluginDiagnostic = error.toJSON();
+        } catch { /* Unknown diagnostics remain generic. */ }
+      }
       const payload = errorPayload(res.statusCode, pluginDiagnostic ?? (safe ? body : {}));
       return json({ ...payload, ...(body?.hub ? { hub: body.hub } : {}) });
     }

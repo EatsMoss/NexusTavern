@@ -133,6 +133,13 @@ enforce these boundaries, including transitive server dependencies.
   `useChatTimelines`, `useChatMessageMutations`, `useChatAttachments`,
   `useChatGeneration`, and `useChatComposerActions` each own their named scenario.
   `useChatPresentation` derives aligned portraits and summaries.
+- `useChatComposerActions` admits one pending Send. AppShell supplies only a
+  `beforeSend(input)` callback into its lifecycle/permission-bound plugin queue;
+  features never receive a plugin host. Interception precedes attachment upload
+  and user-message append and rechecks card/window/session admission after awaits.
+  Cancellation restores the original draft unless explicitly consumed. Creating
+  a concrete chat precedes the hook for previews; cancellation is not chat rollback.
+  A message already appended is not restored as a duplicate draft after switching.
 - Streaming remains in `useChatStreaming`: stop/retry is scoped to the selected
   card/file; a newly created file is passed explicitly. Cancellation is not rollback.
 - `useChatStableCommands` is the single current-command bridge used by memoized

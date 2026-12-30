@@ -1,3 +1,4 @@
+import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   NavigationDrawer,
@@ -295,7 +296,9 @@ export function useMobileCompactChrome({
       activeId={mobileTab}
       onSelect={navigateMobileTab}
       ariaLabel="NexusTavern navigation menu"
-    />
+    >
+      <PluginButtons location="navigation.rail" presentation="drawer" onInvoked={closeMobileDrawer} />
+    </NavigationDrawer>
   );
 
   let activeScreenNode = null;

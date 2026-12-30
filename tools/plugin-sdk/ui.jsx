@@ -9,6 +9,32 @@ export { Checkbox } from '../../src/ui/atoms/Checkbox/Checkbox.jsx';
 import '../../src/styles/tokens.css';
 import './ui.css';
 
+/** Controlled, plugin-local selection. Never changes the API Hub's active target. */
+export function PluginModelPicker({ targets, value, onChange, disabled = false,
+  label = 'Connection / model', placeholder = 'Choose a model', className = '' }) {
+  const selected = targets.findIndex((target) => target.connectionId === value?.connectionId && target.modelId === value?.modelId);
+  const groups = new Map();
+  targets.forEach((target, index) => {
+    if (!groups.has(target.connectionId)) groups.set(target.connectionId, { name: target.connectionName, models: [] });
+    groups.get(target.connectionId).models.push({ target, index });
+  });
+  return <label className={`plugin-model-picker ${className}`}>
+    <span>{label}</span>
+    <select value={selected < 0 ? '' : String(selected)} disabled={disabled || targets.length === 0}
+      onChange={(event) => {
+        const target = event.target.value === '' ? null : targets[Number(event.target.value)];
+        if (target) onChange({ connectionId: target.connectionId, modelId: target.modelId });
+      }}>
+      <option value="" disabled>{placeholder}</option>
+      {[...groups].map(([id, group]) => <optgroup key={id} label={group.name}>
+        {group.models.map(({ target, index }) => <option key={index} value={String(index)}>
+          {target.modelName}{target.isCurrent ? ' (active)' : ''}
+        </option>)}
+      </optgroup>)}
+    </select>
+  </label>;
+}
+
 class PanelBoundary extends React.Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 
 async function open(page) {
   await page.goto('/?fixture=plugin-document');

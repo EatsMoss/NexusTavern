@@ -13,6 +13,8 @@ import { writeParsedJsonlChat } from '../../server/services/chatJsonlCodec.js';
 import { createPluginContributionHost } from '../../src/core/plugins/contributions.js';
 import { prepareChatPrompt } from '../../server/services/promptPreparation.js';
 import { createPluginIntegrationRuntime } from '../../server/services/pluginIntegrationRuntime.js';
+import { createPluginConnectorStore } from '../../server/services/pluginConnectorStore.js';
+import { createPluginIntegrationJournal } from '../../server/services/pluginIntegrationJournal.js';
 
 // Frontend-only fixture: no backend, owner data, browser-open side effect, or API provider.
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -27,6 +29,7 @@ packageApi.use('/api/plugin-package-fixture/:scope', (req, res, next) => {
     res.status(400).json({ ok: false, code: 'PLUGIN_PACKAGE_INVALID', error: 'Invalid synthetic fixture scope.' }); return;
   }
   if (!packageScopes.has(scope)) {
+    const endpointSecrets = {};
     const contributions = createPluginContributionHost(); packageContributions.set(scope, contributions);
     const integrations = createPluginIntegrationRuntime({ transport: { async request({ body }) {
       return body ? { prompt_id: '11111111-1111-4111-8111-111111111111', number: 0 } : { system: { comfyui_version: 'fixture' }, devices: [] };
@@ -35,6 +38,20 @@ packageApi.use('/api/plugin-package-fixture/:scope', (req, res, next) => {
     const initialize = fs.writeFile(filePath, JSON.stringify({ chat_metadata: {} }) + '\n'
       + Array.from({ length: 15 }, (_, index) => JSON.stringify({ mes: `Persisted message ${index}`, is_user: index % 2 === 0 })).join('\n') + '\n');
     packageScopes.set(scope, createPluginsRouter({
+    connectionOptions: {
+      readHub: () => ({ connections: [{ id: 'synthetic', name: 'Synthetic API Hub', type: 'custom', baseUrl: 'https://synthetic.test/v1', keys: [] }] }),
+      readSecrets: () => endpointSecrets,
+      connectors: createPluginConnectorStore({ filename: path.join(packageDirectory, scope, 'connectors.json'),
+        readSecrets: () => endpointSecrets, async setSecret(key, value) { endpointSecrets[key] = value; },
+        resolve: async () => [{ address: '127.0.0.1', family: 4 }] }),
+      journal: createPluginIntegrationJournal({ filename: path.join(packageDirectory, scope, 'endpoint-journal.json') }),
+      transport: { async requestEndpoint({ request, signal, onChunk }) {
+        if (request.responseType === 'sse') { onChunk('data: synthetic\n\n'); await new Promise((resolve) => setTimeout(resolve, 100)); signal.throwIfAborted(); onChunk('data: complete\n\n'); }
+        if (request.path === '/slow') { await new Promise((resolve) => setTimeout(resolve, 1000)); signal.throwIfAborted(); }
+        return { status: 200, contentType: request.responseType === 'bytes' ? 'audio/wav' : request.responseType === 'sse' ? 'text/event-stream' : 'application/json',
+          responseType: request.responseType, data: request.responseType === 'bytes' ? 'AP8C' : request.responseType === 'sse' ? 'data: synthetic\n\ndata: complete\n\n' : { reranked: true } };
+      } },
+    },
     integrations,
     integrationConnections: { list: async () => [{ id: 'synthetic-service', label: 'Synthetic approved service' }],
       async approve({ pluginId, version }) { return integrations.approveConnection({ pluginId, version, kind: 'comfyui',

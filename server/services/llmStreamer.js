@@ -4,6 +4,7 @@ import {
   verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
 import { prepareChatPrompt, capturePromptTarget } from './promptPreparation.js';
+import { pluginPromptInjections } from './pluginPromptInjections.js';
 import { pluginContributions } from './pluginContributions.js';
 import { createToolRegistry } from '../../src/core/tools/registry.js';
 import { toolsStore } from './toolsStore.js';
@@ -810,6 +811,7 @@ export function streamChatGeneration(options = {}) {
 
 async function streamChatGenerationInternal({
   requestId = '',
+  ephemeralPluginContributions = [],
   characterAvatar = '',
   cardOverride = null,
   chatFileName = '',
@@ -825,6 +827,10 @@ async function streamChatGenerationInternal({
   signal = null,
   onEvent = () => {},
 } = {}) {
+  const injectionAdmission = pluginPromptInjections.consume(ephemeralPluginContributions, {
+    requestId, target: { cardId: characterAvatar, chatFile: chatFileName }, mode, signal, retainAuthorization: true,
+  });
+  const { contributions: oneShotContributions, assertCurrent: assertOneShotCurrent } = injectionAdmission;
   if (mode === 'image_swipe') return streamComfyImageSwipe({ requestId, characterAvatar, chatFileName,
     imageMessageId, presetOverride, personaAvatar, connectionId, modelId, signal, onEvent, persist });
   const primaryTarget = resolveActiveGenerationTarget({ connectionId, modelId });
@@ -889,7 +895,7 @@ async function streamChatGenerationInternal({
     targetModel: primaryTarget,
     applicationToolDefinitions: toolRuntime.registry.list(),
     imagePromptInstruction: toolRuntime.promptInstruction,
-  }, { signal });
+  }, { signal, oneShotContributions, assertOneShotCurrent });
 
   const refusalConfig = readRefusalCatcherConfig();
   const streamingSettings = readCustomizationConfig().chatAndAi;
@@ -905,6 +911,7 @@ async function streamChatGenerationInternal({
   let attemptResult;
 
   try {
+    assertOneShotCurrent();
     attemptResult = await executeSingleTargetAttempt({
       target: primaryTarget,
       compiled,
@@ -1008,7 +1015,8 @@ async function streamChatGenerationInternal({
         targetModel: fallbackTarget,
         applicationToolDefinitions: toolRuntime.registry.list(),
         imagePromptInstruction: toolRuntime.promptInstruction,
-      }, { signal });
+      }, { signal, oneShotContributions, assertOneShotCurrent });
+      assertOneShotCurrent();
       attemptResult = await executeSingleTargetAttempt({
         target: fallbackTarget,
         toolRuntime,

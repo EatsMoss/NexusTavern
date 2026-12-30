@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 import { randomUUID } from 'node:crypto';
 import { packageManifest, packageZip } from '../pluginPackageHelpers.js';
 import { observeFixture, attachFixtureFailure } from './fixtureDiagnostics.js';
@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async ({ page }, info) => { await attachFixtureFailure(page, info); });
 
-async function install(page, { instruction = 'normal', stream = true, id = 'fixture.action-probe' } = {}) {
+async function install(page, { instruction = 'normal', stream = true, maxTokens = 100, id = 'fixture.action-probe', target } = {}) {
   await page.goto('/?fixture=plugin-packages'); await expect(page.getByLabel('Package connection')).toHaveText('true');
   await page.getByRole('button', { name: 'Manage plugins', exact: true }).click();
   const manifest = packageManifest({ id, name: 'Action probe', permissions: { required: ['messages.selected.read', 'generation.request'], optional: [] } });
@@ -19,7 +19,8 @@ async function install(page, { instruction = 'normal', stream = true, id = 'fixt
     await api.messageActions.register({ id: 'inspect', label: 'Inspect selected message' }, async (message, invocation) => {
       if (Object.keys(message).sort().join(',') !== 'id,revision,role,text,variantId') throw new Error('Unexpected context');
       const result = await api.generation.generate({ requestId: invocation.id, instruction: ${JSON.stringify(instruction)},
-        messages: [{ role: 'user', content: message.text }], maxTokens: 100, stream: ${stream} },
+        messages: [{ role: 'user', content: message.text }], maxTokens: ${maxTokens}, stream: ${stream}
+        ${target === undefined ? '' : `, target: ${JSON.stringify(target)}`} },
         { invocationId: invocation.id, signal: invocation.signal });
       return result.text;
     });
@@ -40,6 +41,28 @@ async function invoke(page) {
   await expect(page.getByRole('dialog', { name: /Independent generation/ })).toBeVisible();
 }
 
+for (const target of ['active', { connectionId: 'synthetic', modelId: 'synthetic-model' }]) {
+  test(`installed worker generation target alias ${typeof target === 'string' ? target : 'pair'} uses real RPC and consent`, async ({ page }) => {
+    const reviews = []; let approvals = 0;
+    page.on('request', (req) => {
+      if (req.url().endsWith('/generation/review')) reviews.push(req.postDataJSON().request);
+      if (req.url().endsWith('/generation/approve')) approvals += 1;
+    });
+    await install(page, { target }); await invoke(page);
+    expect(reviews).toHaveLength(1); expect(approvals).toBe(0);
+    expect(reviews[0]).not.toHaveProperty('target');
+    if (typeof target === 'string') {
+      expect(reviews[0]).not.toHaveProperty('connectionId'); expect(reviews[0]).not.toHaveProperty('modelId');
+    } else {
+      expect(reviews[0].connectionId).toBe(target.connectionId); expect(reviews[0].modelId).toBe(target.modelId);
+    }
+    await page.getByRole('button', { name: 'Allow and send', exact: true }).click();
+    await expect(page.getByLabel('Plugin message results')).toContainText('Synthetic answer');
+    expect(approvals).toBe(1);
+    await expect(page.getByLabel('Original source')).toHaveText('Selected source');
+  });
+}
+
 for (const stream of [true, false]) {
   test(`installed worker action with ${stream ? 'stream' : 'whole response'} uses separate consent and preserves original`, async ({ page }) => {
     await install(page, { stream }); await invoke(page);
@@ -51,6 +74,13 @@ for (const stream of [true, false]) {
     await expect(page.getByLabel('Active plugin generation tasks')).toHaveCount(0);
   });
 }
+test('installed worker sends a large instruction and maxTokens through real RPC and owner consent', async ({ page }) => {
+  await install(page, { instruction: 'Large context '.repeat(2000), maxTokens: 128_000 });
+  await invoke(page);
+  await page.getByRole('button', { name: 'Allow and send', exact: true }).click();
+  await expect(page.getByLabel('Plugin message results')).toContainText('Synthetic answer');
+  await expect(page.getByLabel('Original source')).toHaveText('Selected source');
+});
 for (const action of ['Edit selected source', 'Switch selected variant', 'Switch action chat']) {
   test(`installed action discards late output after ${action}`, async ({ page }) => {
     await install(page, { instruction: 'slow' }); await invoke(page);

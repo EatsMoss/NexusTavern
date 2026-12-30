@@ -22,6 +22,14 @@
 }
 
 /* --- 1. Virtualized Message Stream Container --- */
+.bb-chat-document-layout { display: flex; flex: 1 1 auto; width: 100%; min-height: 0; min-width: 0; }
+.bb-chat-document-layout > .bb-chat-viewport__stage { min-width: 0; }
+.bb-chat-document-layout > .bb-plugin-document-surfaces { max-width: min(360px, 40%); overflow: auto; }
+@media (width < 768px) {
+  .bb-chat-document-layout { flex-direction: column; }
+  .bb-chat-document-layout > .bb-plugin-document-surfaces { width: 100%; max-width: 100%; max-height: 40dvh; }
+}
+
 .bb-chat-viewport.is-enter-stage-open {
   overflow: visible;
 }

@@ -6,6 +6,7 @@ import { validatePluginManifest } from '../../src/core/plugins/manifest.js';
 import { copyPluginStorageValue } from '../../src/core/plugins/storageContracts.js';
 import { createPluginIntegrationTransport, validatePluginIntegrationDestination } from './pluginIntegrationTransport.js';
 import { createPluginIntegrationJournal } from './pluginIntegrationJournal.js';
+import { PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES } from '../../src/core/plugins/resourceLimits.js';
 
 const fail = (code) => { throw new PluginIntegrationError(code); };
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -21,10 +22,10 @@ const sameOwner = (connection, manifest) => connection.pluginId === manifest.id 
 export function createPluginIntegrationRuntime({ transport = createPluginIntegrationTransport(),
   journal = createPluginIntegrationJournal(), lifecycle, timeoutMs = 10_000, shutdownTimeoutMs = 2000,
   maxConnections = 64, maxPending = 16, maxPendingPerPlugin = 4, maxTasks = 256,
-  maxRequestsPerMinute = 30, maxConsents = 64, consentTtlMs = 60_000, now = Date.now,
+  maxConsents = 64, consentTtlMs = 60_000, now = Date.now,
   onDiagnostic = () => {}, getSafeMode = () => false } = {}) {
   for (const [value, maximum] of [[timeoutMs, 120_000], [shutdownTimeoutMs, 10_000], [maxConnections, 256],
-    [maxPending, 128], [maxPendingPerPlugin, 32], [maxTasks, 1024], [maxRequestsPerMinute, 1000],
+    [maxPending, 128], [maxPendingPerPlugin, 32], [maxTasks, 1024],
     [maxConsents, 256], [consentTtlMs, 300_000]]) {
     if (!Number.isSafeInteger(value) || value < 1 || value > maximum) throw new TypeError('Invalid integration runtime budget.');
   }
@@ -34,7 +35,7 @@ export function createPluginIntegrationRuntime({ transport = createPluginIntegra
     throw new TypeError('Invalid integration runtime adapters.');
   }
   const connections = new Map(); const bindings = new WeakMap(); const tasks = new Map();
-  const consents = new Map(); const rates = new Map();
+  const consents = new Map();
   let pending = 0; let closed = false; let safeMode = false; let shutdownPromise; let cleanupFailed = false;
   const requireOpen = () => { if (closed || lifecycle?.signal.aborted) fail('PLUGIN_INTEGRATION_CLOSED');
     if (safeMode || getSafeMode() !== false) fail('PLUGIN_INTEGRATION_DENIED'); };
@@ -96,7 +97,7 @@ export function createPluginIntegrationRuntime({ transport = createPluginIntegra
       : request.operation === 'comfyui.submit' ? '/prompt' : '';
     const destination = route ? connection.endpoint.replace(/\/$/, '') + route : connection.endpoint;
     const value = await transport.request({ destination, local: connection.local,
-      addresses: connection.addresses, headers: credentials, signal: controller.signal,
+      addresses: connection.addresses, headers: credentials, signal: controller.signal, maxBytes: PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES,
       ...(request.operation === 'comfyui.submit' ? { body: JSON.stringify({ prompt: connection.workflow }) } : {}) });
     assertCurrent();
     const result = output(request.operation, value);
@@ -124,9 +125,6 @@ export function createPluginIntegrationRuntime({ transport = createPluginIntegra
     const rejectAdmission = (code) => { lease.close(); fail(code); };
     if (pending >= maxPending || [...tasks.values()].filter((task) => task.pending && task.pluginId === binding.manifest.id).length
       >= maxPendingPerPlugin || tasks.size >= maxTasks) rejectAdmission('PLUGIN_INTEGRATION_LIMIT');
-    const rate = rates.get(binding.manifest.id) ?? { start: now(), count: 0 };
-    if (now() - rate.start >= 60_000) { rate.start = now(); rate.count = 0; }
-    if (rate.count >= maxRequestsPerMinute) rejectAdmission('PLUGIN_INTEGRATION_LIMIT');
     if (operation.sideEffect) {
       sweepConsents();
       const consent = consents.get(key);
@@ -136,7 +134,6 @@ export function createPluginIntegrationRuntime({ transport = createPluginIntegra
       try { consent.lease.assertCurrent(); } catch { dropConsent(key); rejectAdmission('PLUGIN_INTEGRATION_CONSENT_REQUIRED'); }
       dropConsent(key);
     }
-    rates.set(binding.manifest.id, rate); rate.count += 1;
     const controller = new AbortController();
     const cancel = () => controller.abort();
     lease.signal.addEventListener('abort', cancel, { once: true });

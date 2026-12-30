@@ -27,3 +27,6 @@ export const accessPluginPackageContributions = (id, body, signal) => post(`pack
 export const accessPluginPackageHistoryWrite = (id, operation, body, signal) => post(`packages/${id}/history-write/${operation}`, body, signal);
 export const accessPluginPackageGeneration = (id, operation, body, signal) => post(`packages/${id}/generation/${operation}`, body, signal);
 export const accessPluginPackageIntegrations = (id, operation, body, signal) => post(`packages/${id}/integrations/${operation}`, body, signal);
+export const accessPluginPackageConnections = (id, kind, operation, body, signal) => post(`packages/${id}/${kind}/${operation}`, body, signal);
+export const readPluginConnectors = (id, signal) => apiFetchJson(`/api/plugins/packages/${id}/connectors`, { signal });
+export const configurePluginConnector = (id, body, signal) => post(`packages/${id}/connectors`, body, signal);

@@ -1,5 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 import { observeFixture, attachFixtureFailure } from './fixtureDiagnostics.js';
+import { PLUGIN_RPC_MAX_BYTES } from '../../src/core/plugins/rpcProtocol.js';
 
 test.beforeEach(async ({ page }) => {
   observeFixture(page);
@@ -178,7 +179,7 @@ for (const [kind, code] of [['replay', 'PLUGIN_RPC_REPLAY'], ['forged', 'PLUGIN_
         const attack = ${JSON.stringify(kind)};
         if (attack === 'replay') original.call(this, raw);
         if (attack === 'forged') original.call(this, JSON.stringify({...message,id:message.id+1,pluginId:'other.plugin',grants:['storage.write']}));
-        if (attack === 'oversize') original.call(this, 'x'.repeat(20000));
+        if (attack === 'oversize') original.call(this, 'x'.repeat(${PLUGIN_RPC_MAX_BYTES + 1}));
       };
       await api.context.getSelectedChat();
     }`);

@@ -23,6 +23,7 @@
  * @property {function(function():void,Object=):void} runWithWorkspaceUnsavedGuard
  * @property {function():void} scrollToChatBottom
  * @property {function(Object):void} pushToast
+ * @property {function(Object):Promise<Object>} beforeSend Owner-only input interception port; never the plugin host.
  */
 
 /**

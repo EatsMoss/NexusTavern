@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => { throw error; });

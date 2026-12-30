@@ -56,12 +56,12 @@ test('history review is inert, commit is CAS, undo preserves variants and refuse
   assert.equal(readParsedJsonlChat(filePath).messages[0].mes, 'foreign');
   grants = []; await assert.rejects(writes.review('fixture.package', 'token', target, request), { code: 'PLUGIN_HISTORY_DENIED' });
 });
-test('ZIP prompt participates in canonical preparation, is revision-bound and disappears on close', async (t) => {
+test('ZIP strict prompt participates in canonical preparation, is revision-bound and disappears on close', async (t) => {
   const contributions = createPluginContributionHost();
   const parsed = { messages: [] }; const revision = pluginHistoryRevision(parsed.messages);
   const zip = createPluginZipContributions({ contributions, authorizeRuntime: () => ['prompt.contribute', 'history.read'], resolve: () => ({ filePath: 'fixture' }), read: () => parsed });
   t.after(() => zip.shutdown());
-  zip.execute('fixture.package', 'token', 'prompt', { id: 'memory', target, revision, value: { content: 'memory', role: 'system', position: 'before-history', tokenBudget: 20 } });
+  zip.execute('fixture.package', 'token', 'prompt', { id: 'memory', target, revision, strictRevision: true, value: { content: 'memory', role: 'system', position: 'before-history', tokenBudget: 20 } });
   const context = { target, contextTokens: 100 };
   assert.equal((await contributions.preparePrompt(context, { estimateTokens: () => 2 })).contributions[0].content, 'memory');
   parsed.messages.push({ mes: 'changed' });

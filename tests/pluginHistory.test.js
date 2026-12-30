@@ -23,7 +23,7 @@ test('persistent identities survive edit, delete, append and variant selection w
   assert.equal(first[0].mes, 'one');
 });
 test('page options reject authority, invalid cursors and getters without invoking them', () => {
-  for (const raw of [{ limit: 101 }, { limit: 10, target }, { limit: 10, revision: 'no' }, { limit: 10, before: -1 }]) {
+  for (const raw of [{ limit: 501 }, { limit: 10, target }, { limit: 10, revision: 'no' }, { limit: 10, before: -1 }]) {
     assert.throws(() => validatePluginHistoryPage(raw), { code: 'PLUGIN_HISTORY_INVALID' });
   }
   let reads = 0; const raw = { get limit() { reads += 1; return 10; } };

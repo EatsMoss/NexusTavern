@@ -19,8 +19,8 @@ export function capturePromptTarget(options) {
 
 /** Shared async preview/inference boundary; existing compiler stays synchronous. */
 export async function prepareChatPrompt(options = {}, { contributions = pluginContributions, signal,
-  assertCurrent = capturePromptTarget(options), compile = compileChatPrompt } = {}) {
-  const check = () => { signal?.throwIfAborted(); assertCurrent(); };
+  assertCurrent = capturePromptTarget(options), compile = compileChatPrompt, oneShotContributions = [], assertOneShotCurrent = () => {} } = {}) {
+  const check = () => { signal?.throwIfAborted(); assertCurrent(); assertOneShotCurrent(); };
   check();
   const contributionRevision = contributions.revision;
   const deadline = Date.now() + 2000;
@@ -31,6 +31,16 @@ export async function prepareChatPrompt(options = {}, { contributions = pluginCo
     model, mode: options.continueMode ? 'continue' : options.generationType === 'swipe' ? 'swipe' : 'normal',
     contextTokens: plan.contextTokens };
   const prepared = await contributions.preparePrompt(context, { estimateTokens, signal, assertCurrent, deadline });
+  // This argument is supplied by server admission only; options/HTTP prompt text is never trusted.
+  const conflicts = new Set(prepared.contributions.map((item) => item.conflictKey).filter(Boolean));
+  for (const item of oneShotContributions) {
+    if (item.models && !item.models.includes(context.model.modelId) || item.modes && !item.modes.includes(context.mode)
+      || item.conflictKey && conflicts.has(item.conflictKey)) continue;
+    if (prepared.tokens + item.tokens > Math.min(4096, context.contextTokens)) throw contributionError('PLUGIN_CONTRIBUTION_BUDGET');
+    prepared.contributions.push(structuredClone(item)); prepared.tokens += item.tokens;
+    if (item.conflictKey) conflicts.add(item.conflictKey);
+    prepared.trace.push({ pluginId: item.pluginId, id: item.id, stage: 'prompt', status: 'applied' });
+  }
   check();
   const compiled = plan.finish(prepared);
   const trace = [...prepared.trace];

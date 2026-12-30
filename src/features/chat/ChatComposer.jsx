@@ -1,3 +1,4 @@
+import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
 import React, {
   useState,
   useRef,
@@ -745,6 +746,7 @@ export const ChatComposer = memo(
                 aria-label="Send message"
               />
             )}
+            <PluginButtons location="composer.toolbar" />
           </div>
         </div>
 

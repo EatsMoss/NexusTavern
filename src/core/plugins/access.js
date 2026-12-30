@@ -160,9 +160,9 @@ export function createPluginAccessController({ registry, maxPendingRequests = 12
             maxPendingRequests, maxPendingPerInstance);
         },
         createCapabilityLease(capability) {
-          if (!['history.read', 'history.write', 'context.card.read', 'context.persona.read', 'context.lore.read', 'events.chat.read', 'messages.selected.read', 'generation.request', 'generation.automatic', 'storage.read', 'storage.write', 'ui.panel', 'text.display', 'text.permanent',
+          if (!['messages.send.intercept', 'history.read', 'history.write', 'context.card.read', 'context.persona.read', 'context.lore.read', 'events.chat.read', 'messages.selected.read', 'generation.request', 'generation.automatic', 'storage.read', 'storage.write', 'ui.panel', 'text.display', 'text.permanent',
             'prompt.contribute', 'tools.execute', 'integrations.external.read', 'integrations.local.read',
-            'integrations.local.submit'].includes(capability)) throw new TypeError('Invalid extension capability.');
+            'integrations.local.submit', 'connections.endpoint.invoke', 'network.configured'].includes(capability)) throw new TypeError('Invalid extension capability.');
           return createResource(capability, capability, leases, maxPendingRequests, maxPendingPerInstance);
         },
         createSubscription(capability) {

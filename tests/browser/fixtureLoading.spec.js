@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 import { observeFixture, attachFixtureFailure } from './fixtureDiagnostics.js';
 
 test.beforeEach(({ page }) => {
@@ -46,8 +46,10 @@ test('manager fixture loads after adjacent fixtures without an unsolicited navig
     await page.getByRole('button', { name: 'Manage plugins', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Manage plugins', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Managed worker plugin', exact: true }).click();
-    await expect(page.getByRole('checkbox', { name: 'context.chat.read (required)', exact: true })).toBeEnabled();
-    await expect(page.getByRole('button', { name: 'Revoke permissions', exact: true })).toBeDisabled();
+    await expect(page.getByRole('dialog', { name: 'Manage plugins', exact: true })).toContainText('Managed worker');
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Enable plugin', exact: true })).toBeEnabled();
+    await expect(page.getByLabel('Managed state')).toHaveText('disabled');
   }
   expect(navigations).toHaveLength(4);
   expect(reloads).toEqual([]);

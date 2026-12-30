@@ -25,7 +25,7 @@ describe('top bar right toggle placement', () => {
     const css = readFileSync(new URL('../src/ui/organisms/TopBar/TopBar.css', import.meta.url), 'utf8');
     assert.match(jsx, /\{inlineRightToggle && rightToggle\}/);
     assert.match(jsx, /!inlineRightToggle && headerActionsTarget && createPortal/);
-    assert.match(jsx, /!isDemoCard \|\| inlineRightToggle/);
+    assert.match(jsx, /<PluginButtons location="chat.header"/);
     assert.match(css, /\.bb-topbar__chat-actions \.bb-topbar__drawer-slot\s*\{\s*position: static;\s*transform: none;/);
     assert.doesNotMatch(css, /calc\(52px - var\(--bb-center-inset\)/);
   });

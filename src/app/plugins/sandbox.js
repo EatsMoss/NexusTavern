@@ -1,8 +1,9 @@
 import { PluginRpcError } from '../../core/plugins/rpcErrors.js';
 import { createPluginRpcBroker } from '../../core/plugins/rpcBroker.js';
 import { getPluginRelaySource } from './sandboxBootstrap.js';
+import { PLUGIN_BUNDLE_MAX_BYTES } from '../../core/plugins/resourceLimits.js';
 
-export const PLUGIN_SANDBOX_MAX_SOURCE_BYTES = 256 * 1024;
+export const PLUGIN_SANDBOX_MAX_SOURCE_BYTES = PLUGIN_BUNDLE_MAX_BYTES;
 export const PLUGIN_SANDBOX_PERMISSIONS = "camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'; serial 'none'; bluetooth 'none'; clipboard-read 'none'; clipboard-write 'none'; display-capture 'none'; fullscreen 'none'; publickey-credentials-get 'none'; screen-wake-lock 'none'; web-share 'none'";
 
 export function validatePluginSandboxSource(source) {

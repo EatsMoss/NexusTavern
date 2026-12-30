@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PluginExtensionError } from '../../../src/core/plugins/extensionErrors.js';
-import { validatePluginStorageRecord, updatePluginStorageRecord, validatePluginStorageKey } from '../../../src/core/plugins/storageContracts.js';
+import { validatePluginStorageRecord, updatePluginStorageRecord, validatePluginStorageKey, PLUGIN_STORAGE_MAX_NAMESPACE_BYTES } from '../../../src/core/plugins/storageContracts.js';
 import { withFileMutation } from '../../../server/utils/fileMutation.js';
 import { createSafeFileWriter } from '../../../server/utils/safeWriteFile.js';
 import writeFileAtomic from 'write-file-atomic';
@@ -17,7 +17,7 @@ export function createPluginFixtureStorage(directory) {
   const readRecord = async (file) => {
     try {
       const stat = await fs.lstat(file);
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 64 * 1024) throw new PluginExtensionError('PLUGIN_STORAGE_INVALID');
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > PLUGIN_STORAGE_MAX_NAMESPACE_BYTES + 1) throw new PluginExtensionError('PLUGIN_STORAGE_INVALID');
       return validatePluginStorageRecord(JSON.parse(await fs.readFile(file, 'utf8')));
     } catch (error) {
       if (error.code === 'ENOENT') return { schemaVersion: 1, revision: 0, values: {} };

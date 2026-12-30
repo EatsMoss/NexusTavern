@@ -7,6 +7,7 @@ import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { Input, SearchInput } from '../../atoms/Input/Input.jsx';
 import { SettingsCard, SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { PluginManagerPanel } from './PluginManagerPanel.jsx';
+import { PluginConnectorSettings } from './PluginConnectorSettings.jsx';
 import { PluginHelp } from './PluginHelp.jsx';
 import { defaultPluginInstallPermissions } from './pluginInstallPermissions.js';
 import { getPluginCapabilityCatalog } from '../../../core/plugins/capabilities.js';
@@ -143,6 +144,8 @@ export function PluginManagerModal({ open, onClose, manager, contributions, onNo
             onClick={() => run(() => lifecycle(item.state === 'active' ? 'disable' : 'enable', item))}>{item.state === 'active' ? 'Disable plugin' : 'Enable plugin'}</Button>} />
         {packageItem && <SettingsCard title="Remove plugin" control={<Button size="sm" variant="b2" disabled={busy || !canManage || Boolean(item.operation) || item.blocked}
           onClick={() => { setRemove(packageItem); setRetain(true); }}>Remove</Button>} />}
+        {packageItem?.manifest.connections?.length > 0 && <PluginConnectorSettings key={packageItem.digest} pack={packageItem}
+          disabled={busy || !canManage || manager.snapshot.safeMode} />}
       </SettingsGroup> : <>
         <SettingsGroup title="Install plugin" icon="download" actions={<PluginHelp label="About extension installation">Paste a public GitHub repository, release or ZIP asset link, or choose a local self-contained ZIP (maximum 2 MiB). No npm scripts or repository builds are executed. Multiple ready release assets require selection.</PluginHelp>}>
           <form className="bb-plugin-manager__install" onSubmit={(event) => { event.preventDefault(); void run((signal) => github(url.trim(), null, signal)); }}>

@@ -87,6 +87,16 @@ npm run test:browser
 
 Tests can run from the working project: the bootstrap and direct `node --test` imports select private process-specific storage before server services load. Inherited `NEXUSTAVERN_DATA_DIR` is ignored in test children; external network and tunnel launches are blocked (loopback fixtures and mocks remain available).
 
+For the nonstandard case where a VPN changes Windows routes and Chromium reports
+`net::ERR_NETWORK_CHANGED` while loading local fixture modules, opt in with
+`$env:BOOKBOUND_BROWSER_FIXTURE_TRANSPORT='1'; npm.cmd run test:browser` (PowerShell).
+This test-only transport fulfills main-frame loopback JS/CSS through Playwright's
+request context. Existing mocks and aborts still take precedence; API calls,
+plugin iframe traffic, navigation and remote resources are not intercepted by
+this transport. It adds no retries, timeout increases, CORS headers or browser
+security exceptions. Default runs and production remain unchanged. Remove the
+variable afterwards with `Remove-Item Env:BOOKBOUND_BROWSER_FIXTURE_TRANSPORT`.
+
 The Quality workflow runs `npm ci`, lint, isolated Node tests, build and Chromium checks on Windows and Ubuntu for push/PR. Playwright is a development-only dependency for actual editor recovery, composer keyboard/draft, safe HTML/scroll and chat-switch scenarios; it is not needed to launch the application. `test:browser` fixtures do not launch the backend or use the owner's library; optional `profile:browser` runs the production server only on synthetic data. Screenshots, video and traces are disabled. Ubuntu CI is an additional compatibility check, not physical phone, macOS, LAN or tunnel acceptance.
 
 Historical H3/H4 runs are recorded in the improvement plan; they are not current guarantees. The current H5 verification and same-condition measurements are recorded in [PERFORMANCE.md](./PERFORMANCE.md). Hosted CI/Ubuntu/macOS and physical phone/LAN/tunnel acceptance remain unverified.

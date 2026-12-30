@@ -1,3 +1,47 @@
+# Local package synchronization
+
+Package workers and document panels use distinct lifecycle-bound endpoints in
+`createPluginRuntimeSync`. `runtime.sendMessage` delivers detached JSON only to
+other live endpoints of the same package. `events.onStorageChanged` requires a
+current `storage.read` lease and carries metadata, not values. Global writes and
+selected-scene mutations publish after successful transport and authorization
+checks; failed CAS/stale-target operations do not publish. Whole-scene mutations
+use a null key and scene notifications include the committed selected target.
+Panel abort releases its subscriptions without stopping an independent handler.
+This bus is local to the host/tab; it is not a durable or cross-client event log.
+
+## Selected-chat Send interception
+
+`messages.send.intercept` separately grants `api.chat.onBeforeSend(handler)` in
+installed worker/document runtimes. AppShell owns the queue; chat receives only
+a callback port, not the host. Each runtime may register one listener. Panels
+and independent handlers have distinct bindings: closing a panel cancels its
+pending calls without unregistering the background handler.
+
+Send invokes listeners sequentially (plugin ID, then registration order) before
+attachment upload and user-message append. Input includes text, reply/continue
+mode, concrete card/chat target and attachment name/type/size only. A listener
+may return `{ text }`, `{ cancel: true, clearComposer?: boolean }`, or null.
+Cancellation restores the original draft unless `clearComposer` is explicitly
+true. Errors/timeouts fail closed; revocation, runtime closure, chat changes and
+overlapping Send cannot cause a late message save or generation. A saved message
+is not rolled back and is not restored as a draft if the chat changes after append.
+
+For a card preview, the canonical chat is created before interception to obtain
+a concrete target. A cancelled command leaves that new chat but saves no user
+message. Demo cards and direct swipe/continue controls do not invoke this Send
+hook.
+
+Listeners may also return `{ text?, promptInjections: PositionedPluginPromptContribution[] }`.
+This additionally requires `prompt.contribute`. The app bridge obtains short-lived
+server permits attributed to the package/runtime and bound to the concrete chat
+and generation request ID. Only opaque permit IDs cross the generation HTTP boundary;
+client-supplied prompt text or attribution is never accepted as authorization.
+Permits are consumed once, checked again during preparation, and discarded on cancellation,
+upload failure or owner/runtime changes. Injections are not saved in chat history or retry
+parameters and do not affect later Send/swipe/continue. A fallback model within the same
+admitted generation reuses the server-owned contributions, subject to model/mode scope.
+
 # Plugin manager and isolated client runtimes (PL2 / PL3 / PL4 / PL7)
 
 `createIsolatedPluginHost()` is an **explicit host composition**, not an installer,
@@ -37,7 +81,7 @@ review/CAS/backup transitions, not presentation-only authority.
 ## Boundary and execution
 
 Host registration accepts a validated manifest and a separately supplied, bounded
-**self-contained ESM source string** (maximum 256 KiB UTF-8). It does not resolve
+**self-contained ESM source string** (maximum 32 MiB UTF-8). It does not resolve
 manifest paths, fetch entries, inspect a user's library or discover packages. The
 source must export `activate(api)`; it is never evaluated/imported in the host page
 or the relay document. PL7 package delivery/integrity/staging is a separate server owner.
@@ -72,7 +116,7 @@ target is necessary for opaque-origin delivery, not a public receive listener.
 The relay transfers a separate MessagePort to its sole worker. Each new session
 gets a host-random 256-bit channel token, independent of plugin/instance strings.
 
-Wire v1 accepts JSON **strings only**, at most 16 KiB UTF-8. Exact envelopes have
+Wire v1 accepts JSON **strings only**, at most 16 MiB UTF-8. Exact envelopes have
 version, channel and one known type. The ready handshake is once-only, request IDs
 start at 1 and are strictly sequential. Forged identity/namespace/grant/extra
 fields, transferred ports, unexpected message types, foreign channels, malformed/oversized data and
@@ -173,7 +217,7 @@ this boundary for installed worker packages; PL8 and manual acceptance remain se
 chatContext })` composes the same registry/grants/private RPC with a visible opaque
 document. `documentSandbox.js` never imports plugin code in the parent; a fixed
 hashed bootstrap imports bounded self-contained ESM (1 MiB UTF-8) and local CSS
-(128 KiB) in the child. There is no same-origin, forms/popups/downloads permission,
+(32 MiB) in the child. There is no same-origin, forms/popups/downloads permission,
 generic HTTP client, implicit source URL or application activation. The host
 supplies the slot and providers; a manifest cannot accept risks or issue grants.
 

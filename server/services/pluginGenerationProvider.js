@@ -3,10 +3,10 @@ import { openUpstreamStreamWithFailover, readUpstreamSseBody } from './llmProvid
 import { generationFail, PluginGenerationError } from '../../src/core/plugins/generationContracts.js';
 import { resolveModelCapabilities } from '../../src/core/models/modelCapabilities.js';
 
-export function listPluginGenerationTargets() {
-  const hub = getApiHubState();
+export function listPluginGenerationTargets(hub = getApiHubState()) {
   return (hub.connections || []).flatMap((connection) => (connection.models || []).map((model) => ({
     connectionId: connection.id, modelId: model.id, label: `${connection.name} / ${model.name || model.id}`,
+    connectionName: connection.name, protocol: model.protocol || connection.protocol || 'openai', modelName: model.name || model.id,
     current: connection.id === hub.activeConnectionId && model.id === hub.activeModelId,
   })));
 }

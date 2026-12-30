@@ -1,3 +1,5 @@
+import { PLUGIN_PACKAGE_ZIP_MAX_BYTES, PLUGIN_PACKAGE_UNPACKED_MAX_BYTES, PLUGIN_PACKAGE_FILE_MAX_COUNT } from './resourceLimits.js';
+
 const definitions = {
   PLUGIN_PACKAGE_INVALID: [400, 'Invalid plugin package. Supply a self-contained ZIP with manifest.json and its bundled ESM entry.'],
   PLUGIN_PACKAGE_UNSAFE: [400, 'The package contains unsafe paths, duplicate files or unsupported archive features.'],
@@ -33,14 +35,15 @@ export function pluginPackageDiagnostic(error) {
   return new PluginPackageError(Object.hasOwn(definitions, error?.code) ? error.code : 'PLUGIN_PACKAGE_STORAGE').toJSON();
 }
 
-export const PLUGIN_PACKAGE_MAX_BYTES = 2 * 1024 * 1024;
-export const PLUGIN_PACKAGE_MAX_UNPACKED_BYTES = 2 * 1024 * 1024;
-export const PLUGIN_PACKAGE_MAX_FILES = 16;
+export const PLUGIN_PACKAGE_MAX_BYTES = PLUGIN_PACKAGE_ZIP_MAX_BYTES;
+export const PLUGIN_PACKAGE_MAX_UNPACKED_BYTES = PLUGIN_PACKAGE_UNPACKED_MAX_BYTES;
+export const PLUGIN_PACKAGE_MAX_FILES = PLUGIN_PACKAGE_FILE_MAX_COUNT;
 export const PLUGIN_PACKAGE_RUNTIME_CAPABILITIES = Object.freeze({
-  worker: Object.freeze(['context.chat.read', 'commands.chat.generation.stop', 'messages.selected.read', 'generation.request', 'generation.automatic',
-    'history.read', 'history.write', 'context.card.read', 'context.persona.read', 'context.lore.read', 'events.chat.read', 'storage.read', 'storage.write', 'prompt.contribute', 'tools.execute', 'integrations.external.read', 'integrations.local.read', 'integrations.local.submit']),
-  document: Object.freeze(['context.chat.read', 'commands.chat.generation.stop', 'storage.read', 'storage.write', 'ui.panel', 'messages.selected.read', 'generation.request', 'generation.automatic',
-    'history.read', 'history.write', 'context.card.read', 'context.persona.read', 'context.lore.read', 'events.chat.read', 'prompt.contribute', 'tools.execute', 'integrations.external.read', 'integrations.local.read', 'integrations.local.submit']),
+  worker: Object.freeze(['text.display', 'messages.send.intercept', 'context.chat.read', 'commands.chat.generation.stop', 'messages.selected.read', 'generation.request', 'generation.automatic',
+    'history.read', 'history.write', 'context.card.read', 'context.persona.read', 'context.lore.read', 'events.chat.read', 'storage.read', 'storage.write', 'prompt.contribute', 'tools.execute', 'integrations.external.read', 'integrations.local.read', 'integrations.local.submit', 'connections.endpoint.invoke', 'network.configured']),
+  document: Object.freeze(['text.display', 'messages.send.intercept', 'context.chat.read', 'commands.chat.generation.stop', 'storage.read', 'storage.write', 'ui.panel', 'messages.selected.read', 'generation.request',
+    'generation.automatic',
+    'history.read', 'history.write', 'context.card.read', 'context.persona.read', 'context.lore.read', 'events.chat.read', 'prompt.contribute', 'tools.execute', 'integrations.external.read', 'integrations.local.read', 'integrations.local.submit', 'connections.endpoint.invoke', 'network.configured']),
 });
 
 export function assertPluginPackageId(id) {

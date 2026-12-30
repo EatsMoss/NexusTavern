@@ -3,6 +3,7 @@ import https from 'node:https';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { PluginIntegrationError } from '../../src/core/plugins/integrationContracts.js';
+import { PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES } from '../../src/core/plugins/resourceLimits.js';
 
 const fail = (code) => { throw new PluginIntegrationError(code); };
 const hostname = (url) => url.hostname.replace(/^\[|\]$/g, '');
@@ -61,7 +62,8 @@ export function createPluginIntegrationTransport({ lookup = dnsLookup } = {}) {
   if (typeof lookup !== 'function') throw new TypeError('Invalid integration DNS adapter.');
   return Object.freeze({
     async request({ destination, local = false, addresses = [], headers = {}, body, signal,
-      maxBytes = 64 * 1024 }) {
+      maxBytes = PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES }) {
+      if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES) fail('PLUGIN_INTEGRATION_RESPONSE_INVALID');
       const url = validatePluginIntegrationDestination(destination, { local, addresses });
       signal?.throwIfAborted();
       let records;

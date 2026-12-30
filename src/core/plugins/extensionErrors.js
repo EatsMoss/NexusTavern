@@ -1,4 +1,7 @@
 const definitions = Object.freeze({
+  PLUGIN_MESSAGE_RENDER_INVALID: [400, 'Supply bounded rich HTML, scoped CSS and valid message action data.'],
+  PLUGIN_UI_SURFACE_INVALID: [400, 'Declare chat.modal and call openModal without arguments.'],
+  PLUGIN_UI_SURFACE_BUSY: [409, 'Another plugin modal is open. Wait for the owner to close it.'],
   PLUGIN_STORAGE_REQUEST_INVALID: [400, 'Supply a valid storage key, bounded JSON value and expected revision.'],
   PLUGIN_STORAGE_CONFLICT: [409, 'Plugin data changed. Read it again before saving.'],
   PLUGIN_STORAGE_QUOTA: [413, 'The plugin storage quota is exhausted.'],

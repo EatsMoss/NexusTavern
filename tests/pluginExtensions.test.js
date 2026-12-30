@@ -86,13 +86,13 @@ test('required backup failure cannot replace existing notes', async (t) => {
 test('JSON validation bounds values, depth, keys, namespace size and revisions', () => {
   for (const value of [undefined, Infinity, new Date(), { constructor: 'bad' }, Array(2)]) assert.throws(() => copyPluginStorageValue(value));
   const getter = {}; Object.defineProperty(getter, 'text', { enumerable: true, get() { throw new Error('getter invoked'); } });
-  assert.throws(() => copyPluginStorageValue(getter)); assert.throws(() => copyPluginStorageValue('🌲'.repeat(3000)), { code: 'PLUGIN_STORAGE_QUOTA' });
+  assert.throws(() => copyPluginStorageValue(getter)); assert.throws(() => copyPluginStorageValue('🌲'.repeat(2 * 1024 * 1024)), { code: 'PLUGIN_STORAGE_QUOTA' });
   const record = { schemaVersion: 1, revision: 0, values: {} };
   assert.throws(() => updatePluginStorageRecord(record, 'one', null, -1));
   assert.throws(() => updatePluginStorageRecord({ ...record, revision: Number.MAX_SAFE_INTEGER }, 'one', null, Number.MAX_SAFE_INTEGER));
   assert.throws(() => validatePluginStorageRecord({ ...record, extra: 'bad' }), { code: 'PLUGIN_STORAGE_INVALID' });
   const full = { ...record, values: Object.fromEntries(Array.from({ length: 32 }, (_, i) => ['key' + i, null])) };
-  assert.throws(() => updatePluginStorageRecord(full, 'extra', null, 0), { code: 'PLUGIN_STORAGE_QUOTA' });
+  assert.equal(Object.keys(updatePluginStorageRecord(full, 'extra', null, 0).values).length, 33);
 });
 test('theme tokens are allowlisted and cannot carry URLs or user CSS', () => {
   assert.deepEqual(validatePluginTheme({ mode: 'light', reducedMotion: true, tokens: { '--md-sys-color-primary': 'rgb(1, 2, 3)' } }).mode, 'light');
@@ -120,6 +120,6 @@ test('extension RPC is opt-in and uses existing bound grants, schema and fixed d
 });
 test('document mode requires explicit risk acceptance and assets are UTF-8 bounded', () => {
   assert.throws(() => createDocumentPluginHost(), { code: 'PLUGIN_DOCUMENT_OPT_IN_REQUIRED' });
-  for (const source of ['', '🌲'.repeat(300000)]) assert.throws(() => validatePluginDocumentAssets(source), { code: 'PLUGIN_DOCUMENT_SOURCE_INVALID' });
-  assert.throws(() => validatePluginDocumentAssets('export const activate=()=>{};', 'x'.repeat(128 * 1024 + 1)));
+  for (const source of ['', '🌲'.repeat(8 * 1024 * 1024 + 1)]) assert.throws(() => validatePluginDocumentAssets(source), { code: 'PLUGIN_DOCUMENT_SOURCE_INVALID' });
+  assert.throws(() => validatePluginDocumentAssets('export const activate=()=>{};', 'x'.repeat(32 * 1024 * 1024 + 1)));
 });

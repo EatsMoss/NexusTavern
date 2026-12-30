@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 import { randomUUID } from 'node:crypto';
 import { packageZip, packageManifest, rawPackageZip } from '../pluginPackageHelpers.js';
 import { observeFixture, attachFixtureFailure } from './fixtureDiagnostics.js';
@@ -13,16 +13,192 @@ test.beforeEach(async ({ page }) => {
   });
 });
 test.afterEach(async ({ page }, testInfo) => { await attachFixtureFailure(page, testInfo); });
-async function open(page) {
-  await page.goto('/?fixture=plugin-packages'); await expect(page.getByLabel('Package connection')).toHaveText('true');
+async function open(page, composer = false) {
+  await page.goto(`/?fixture=plugin-packages${composer ? '&composer' : ''}`); await expect(page.getByLabel('Package connection')).toHaveText('true');
   await page.getByRole('button', { name: 'Manage plugins', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Manage plugins', exact: true })).toBeVisible();
 }
-const upload = (page, buffer) => page.locator('input[type=file]').setInputFiles({ name: 'extension.zip', mimeType: 'application/zip', buffer });
+const upload = (page, buffer) => page.getByRole('dialog', { name: 'Manage plugins', exact: true }).locator('input[type=file]').setInputFiles({ name: 'extension.zip', mimeType: 'application/zip', buffer });
+for (const width of [1100, 390]) test(`transparent overlay fills viewport, passes clicks and resets at width ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1000 }); await open(page, true);
+  const manifest = packageManifest({ id: 'fixture.overlay', name: 'Overlay probe', runtime: 'document', handler: 'handler.js',
+    surfaces: ['chat.overlay', 'chat.modal'], permissions: { required: ['ui.panel'], optional: [] } });
+  const source = `export async function activate(api, root) {
+    if (api.ui.surface !== 'chat.overlay') return;
+    const button = document.createElement('button'); button.textContent = 'Release overlay';
+    button.onclick = () => api.ui.setOverlayInteractive(false); root.append(button);
+    await api.ui.registerButton({ id: 'capture', location: 'composer.toolbar', label: 'Capture overlay' },
+      () => api.ui.setOverlayInteractive(true));
+    await api.ui.registerButton({ id: 'modal', location: 'composer.toolbar', label: 'Overlay modal' },
+      () => api.ui.openModal({ title: 'Above overlay' }));
+  }`;
+  await upload(page, packageZip({ manifest, source, entries: [{ fileName: 'handler.js', buffer: 'export function activate() {}' }] }));
+  await page.getByRole('checkbox', { name: 'Accept document-mode risks', exact: true }).check();
+  await page.getByRole('button', { name: 'Install extension', exact: true }).click();
+  await page.getByRole('button', { name: 'Overlay probe plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Enable plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Plugins', exact: true }).click();
+  const overlay = page.locator('.bb-plugin-document-overlay');
+  const frame = page.frameLocator('iframe[title="Plugin chat overlay"]');
+  await expect(frame.getByRole('button', { name: 'Release overlay' })).toBeVisible();
+  await expect(overlay).toHaveCSS('pointer-events', 'none');
+  const box = await overlay.boundingBox(); expect(box).toEqual({ x: 0, y: 0, width, height: 1000 });
+  expect(await overlay.evaluate((element) => element.parentElement === element.ownerDocument.body)).toBe(true);
+  await expect(page.locator('iframe[title="Plugin chat overlay"]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(await frame.locator('body').evaluate((element) => element.ownerDocument.defaultView.getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  expect(await frame.locator('html').evaluate((element) => element.ownerDocument.defaultView.getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+  await page.getByRole('button', { name: 'Edit selected source', exact: true }).click();
+  await expect(page.getByLabel('Original source')).toHaveText('Edited source');
+  await page.getByRole('button', { name: 'Overlay modal', exact: true }).click();
+  const modal = page.getByRole('dialog', { name: 'Above overlay' }); await expect(modal).toBeVisible();
+  expect(await page.locator('.bb-modal-overlay').evaluate((element) => Number(element.ownerDocument.defaultView.getComputedStyle(element).zIndex))).toBeGreaterThan(
+    await overlay.evaluate((element) => Number(element.ownerDocument.defaultView.getComputedStyle(element).zIndex)));
+  await page.keyboard.press('Escape'); await expect(modal).toHaveCount(0);
+  await page.getByRole('button', { name: 'Capture overlay', exact: true }).click();
+  await expect(overlay).toHaveCSS('pointer-events', 'auto');
+  await frame.getByRole('button', { name: 'Release overlay', exact: true }).click();
+  await expect(overlay).toHaveCSS('pointer-events', 'none');
+  await page.getByRole('button', { name: 'Overlay probe plugin', exact: true }).click();
+  await page.getByRole('switch', { name: 'Toggle Overlay probe', exact: true }).click();
+  await expect(overlay).toHaveCount(0);
+  await expect(page.locator('iframe[title="Plugin chat overlay"]')).toHaveCount(0);
+});
+
+for (const width of [1100, 390]) test(`native plugin buttons deliver six contexts and clean up at width ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1000 });
+  await page.goto('/?fixture=plugin-packages&composer&buttons');
+  await expect(page.getByLabel('Package connection')).toHaveText('true');
+  await page.getByRole('button', { name: 'Manage plugins', exact: true }).click();
+  const locations = ['composer.toolbar', 'chat.header', 'message.actions', 'character.header', 'navigation.rail', 'floating.fab'];
+  const manifest = packageManifest({ id: 'fixture.buttons', name: 'Native probe', runtime: 'document', handler: 'handler.js',
+    surfaces: ['settings', 'chat.modal'],
+    permissions: { required: ['ui.panel', 'messages.selected.read'], optional: [] } });
+  const source = `export async function activate(api) {
+    for (const [index, location] of ${JSON.stringify(locations)}.entries()) {
+      await api.ui.registerButton({ id: 'button_' + index, location, label: 'Probe ' + location,
+        icon: index === 4 ? '🧩' : 'sparkles', badge: index, order: 1 }, async context => {
+          await api.ui.notify({ id: 'clicked', label: 'Clicked button', text: JSON.stringify(context) });
+        });
+    }
+    await api.ui.registerButton({ id: 'first', location: 'chat.header', label: 'First probe', order: -1 },
+      () => api.ui.openModal({ id: 'inventory', title: 'Native inventory', size: 'sm' }));
+  }`;
+  await upload(page, packageZip({ manifest, source: 'export function activate() {}', entries: [{ fileName: 'handler.js', buffer: source }] }));
+  await page.getByRole('checkbox', { name: 'Accept document-mode risks', exact: true }).check();
+  await page.getByRole('button', { name: 'Install extension', exact: true }).click();
+  await page.getByRole('button', { name: 'Native probe plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Enable plugin', exact: true }).click();
+  await expect(page.getByLabel('Package states')).toContainText('fixture.buttons:active');
+  await page.getByRole('button', { name: 'Back to Plugins', exact: true }).click();
+  const header = page.locator('[data-plugin-button-location="chat.header"]');
+  await expect(header.getByRole('button').first()).toHaveAccessibleName('First probe');
+  await page.getByRole('button', { name: 'First probe', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Native inventory', exact: true })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Native inventory', exact: true }).getByRole('button', { name: 'Close window', exact: true }).click();
+  for (const location of locations) {
+    const button = page.getByRole('button', { name: 'Probe ' + location, exact: true });
+    await expect(button).toBeVisible(); await button.click();
+    const notice = page.locator('.bb-plugin-ui-notices');
+    if (location === 'message.actions') {
+      await expect(notice).toContainText('Selected source'); await expect(notice).toContainText('variantId');
+      await expect(notice).not.toContainText('ui-message');
+    } else { await expect(notice).toContainText(location); await expect(notice).toContainText('Fixture.json'); }
+    await page.getByRole('button', { name: 'Dismiss Clicked button', exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Edit selected source', exact: true }).click();
+  await page.getByRole('button', { name: 'Probe message.actions', exact: true }).click();
+  await expect(page.locator('.bb-plugin-ui-notices')).toContainText('Edited source');
+  await page.getByRole('button', { name: 'Dismiss Clicked button', exact: true }).click();
+  await page.getByRole('button', { name: 'Toggle source streaming', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Probe message.actions', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Toggle source streaming', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Probe message.actions', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Native probe plugin', exact: true }).click();
+  await page.getByRole('switch', { name: 'Toggle Native probe', exact: true }).click();
+  await expect(page.locator('[data-plugin-button-location]')).toHaveCount(0);
+});
 async function install(page, options) {
   await upload(page, packageZip(options)); await page.getByRole('button', { name: 'Install extension', exact: true }).click();
   await expect(page.getByLabel('Last toast')).toContainText('Extension installed');
 }
+
+for (const width of [1100, 390]) test(`document chat surfaces render independently, resize and stop on disable at width ${width}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 850 }); await open(page);
+  const manifest = packageManifest({ id: 'fixture.surfaces', name: 'Surface probe', runtime: 'document', handler: 'handler.js',
+    surfaces: ['settings', 'chat.sidebar', 'chat.composer.bar', 'chat.header.hud', 'chat.modal'],
+    permissions: { required: ['ui.panel'], optional: [] } });
+  const source = `export async function activate(api, root) {
+    const output = document.createElement('output'); output.setAttribute('aria-label', 'Surface identity');
+    output.textContent = api.ui.surface; root.append(output);
+    const identity = document.createElement('output'); identity.setAttribute('aria-label', 'Modal identity');
+    identity.textContent = api.ui.modalId || ''; root.append(identity);
+    if (api.ui.surface === 'chat.modal') await api.ui.subscribeModal(() => { identity.textContent = api.ui.modalId || ''; });
+    const reply = document.createElement('output'); reply.setAttribute('aria-label', 'Surface handler'); root.append(reply);
+    await api.runtime.onMessage(value => { if (value === 'pong') reply.textContent = value; });
+    const button = document.createElement('button'); button.textContent = 'Ping handler'; root.append(button);
+    button.onclick = () => api.runtime.sendMessage('ping');
+    const grow = document.createElement('button'); grow.textContent = 'Grow surface'; root.append(grow);
+    grow.onclick = () => { const block = document.createElement('div'); block.style.height = '400px'; root.append(block); };
+    const modal = document.createElement('button'); modal.textContent = 'Request modal'; root.append(modal);
+    modal.onclick = () => api.ui.openModal({ id: 'inventory', title: 'Inventory', size: 'lg' });
+    const notes = document.createElement('button'); notes.textContent = 'Request notes'; root.append(notes);
+    notes.onclick = () => api.ui.openModal({ id: 'notes', title: 'Notes', size: 'sm' });
+    const close = document.createElement('button'); close.textContent = 'Close plugin modal'; root.append(close);
+    close.onclick = () => api.ui.closeModal();
+  }`;
+  const handler = `export async function activate(api) {
+    await api.runtime.onMessage(value => { if (value === 'ping') return api.runtime.sendMessage('pong'); });
+  }`;
+  await upload(page, packageZip({ manifest, source, entries: [{ fileName: 'handler.js', buffer: handler }] }));
+  await page.getByRole('checkbox', { name: 'Accept document-mode risks', exact: true }).check();
+  await page.getByRole('button', { name: 'Install extension', exact: true }).click();
+  await page.getByRole('button', { name: 'Surface probe plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Enable plugin', exact: true }).click();
+  await expect(page.getByLabel('Package states')).toContainText('fixture.surfaces:active');
+  await page.getByRole('button', { name: 'Back to Plugins', exact: true }).click();
+  const frame = (surface) => page.frameLocator(`[data-plugin-surface="${surface}"] iframe`);
+  await expect(frame('chat.composer.bar').getByLabel('Surface identity')).toHaveText('chat.composer.bar');
+  await expect(frame('chat.header.hud').getByLabel('Surface identity')).toHaveText('chat.header.hud');
+  const compact = page.locator('[data-plugin-surface="chat.composer.bar"] iframe');
+  await expect.poll(async () => (await compact.boundingBox())?.height).toBeLessThan(241);
+  await frame('chat.composer.bar').getByRole('button', { name: 'Grow surface' }).click();
+  await expect.poll(async () => (await compact.boundingBox())?.height).toBe(240);
+  await page.getByRole('button', { name: 'Open Surface probe chat.sidebar', exact: true }).click();
+  await expect(frame('chat.sidebar').getByLabel('Surface identity')).toHaveText('chat.sidebar');
+  await frame('chat.sidebar').getByRole('button', { name: 'Ping handler' }).click();
+  await expect(frame('chat.sidebar').getByLabel('Surface handler')).toHaveText('pong');
+  await page.getByRole('button', { name: 'Close Surface probe chat.sidebar', exact: true }).click();
+  await expect(page.locator('[data-plugin-surface="chat.sidebar"] iframe')).toHaveCount(0);
+  await frame('chat.composer.bar').getByRole('button', { name: 'Ping handler' }).click();
+  await expect(frame('chat.composer.bar').getByLabel('Surface handler')).toHaveText('pong');
+  await expect(page.getByRole('button', { name: 'Open Surface probe chat.modal', exact: true })).toHaveCount(0);
+  await frame('chat.header.hud').getByRole('button', { name: 'Request modal' }).click();
+  await expect(frame('chat.modal').getByLabel('Surface identity')).toHaveText('chat.modal');
+  await expect(frame('chat.modal').getByLabel('Modal identity')).toHaveText('inventory');
+  await expect(page.getByRole('dialog', { name: 'Inventory', exact: true })).toBeVisible();
+  await frame('chat.modal').getByRole('button', { name: 'Request notes' }).click();
+  await expect(frame('chat.modal').getByLabel('Modal identity')).toHaveText('notes');
+  await expect(page.getByRole('dialog', { name: 'Notes', exact: true })).toBeVisible();
+  await frame('chat.modal').getByRole('button', { name: 'Close plugin modal' }).click();
+  await expect(page.locator('[data-plugin-surface="chat.modal"] iframe')).toHaveCount(0);
+  await frame('chat.header.hud').getByRole('button', { name: 'Request modal' }).click();
+  await page.getByRole('dialog', { name: 'Inventory', exact: true }).getByRole('button', { name: 'Close window', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-plugin-surface="chat.modal"] iframe')).toHaveCount(0);
+  await frame('chat.header.hud').getByRole('button', { name: 'Request modal' }).click();
+  await expect(frame('chat.modal').getByLabel('Surface identity')).toHaveText('chat.modal');
+  await page.getByRole('dialog', { name: 'Inventory', exact: true }).getByRole('button', { name: 'Close window', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-plugin-surface="chat.modal"] iframe')).toHaveCount(0);
+  await frame('chat.header.hud').getByRole('button', { name: 'Request modal' }).click();
+  await expect(frame('chat.modal').getByLabel('Surface identity')).toHaveText('chat.modal');
+  await page.getByRole('dialog', { name: 'Inventory', exact: true }).getByRole('button', { name: 'Close window', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Surface probe plugin', exact: true }).click();
+  await page.getByRole('switch', { name: 'Toggle Surface probe', exact: true }).click();
+  await expect(page.locator('[data-plugin-surface] iframe')).toHaveCount(0);
+  expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth)).toBe(true);
+});
 
 test('real local package installs, executes only in worker, updates disabled and removes with data retention', async ({ page }) => {
   await open(page);
@@ -76,6 +252,142 @@ test('real document package requires risk approval, stores data, isolates DOM an
   await page.getByRole('button', { name: 'Enable plugin', exact: true }).click();
   await expect(page.frameLocator('iframe[title="Plugin panel"]').getByLabel('Plugin notes')).toHaveValue('persistent note');
   await page.getByRole('switch', { name: 'Toggle Browser panel', exact: true }).click();
+});
+
+test('unified manifest document renders a nested ZIP asset without requesting host or network files', async ({ page }) => {
+  await open(page);
+  const manifest = packageManifest({ id: 'fixture.unified-assets', name: 'Unified assets', runtime: 'document',
+    entry: { client: 'dist/plugin.js' }, dataVersion: 1, permissions: { required: ['ui.panel'], optional: [] } });
+  const source = `export function activate(api, root) {
+    const img = document.createElement('img'); img.alt = 'Package icon'; img.src = './assets/icons/item.svg'; root.append(img);
+  }`;
+  const buffer = rawPackageZip([['manifest.json', JSON.stringify(manifest)], ['dist/plugin.js', source],
+    ['dist/assets/icons/item.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="red"/></svg>']]);
+  await upload(page, buffer);
+  await page.getByRole('checkbox', { name: 'Accept document-mode risks', exact: true }).check();
+  await page.getByRole('button', { name: 'Install extension', exact: true }).click();
+  await expect(page.getByLabel('Last toast')).toContainText('Extension installed');
+  await page.getByRole('button', { name: 'Unified assets plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Enable plugin', exact: true }).click();
+  const image = page.frameLocator('iframe[title="Plugin panel"]').getByAltText('Package icon');
+  await expect(image).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+  await expect.poll(() => image.evaluate((element) => element.naturalWidth)).toBe(12);
+});
+
+test('installed document exposes authorized generation targets over real HTTP and RPC without dispatch', async ({ page }) => {
+  await open(page);
+  const manifest = packageManifest({ id: 'fixture.targets', name: 'Generation targets', runtime: 'document',
+    permissions: { required: ['ui.panel', 'generation.request'], optional: [] } });
+  const source = `export async function activate(api, root) {
+    const output = document.createElement('output'); output.setAttribute('aria-label', 'Available targets'); root.append(output);
+    output.textContent = JSON.stringify(await api.generation.listTargets());
+  }`;
+  await upload(page, packageZip({ manifest, source }));
+  await page.getByRole('checkbox', { name: 'Accept document-mode risks', exact: true }).check();
+  await page.getByRole('button', { name: 'Install extension', exact: true }).click();
+  await expect(page.getByLabel('Last toast')).toContainText('Extension installed');
+  await page.getByRole('button', { name: 'Generation targets plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Enable plugin', exact: true }).click();
+  const output = page.frameLocator('iframe[title="Plugin panel"]').getByLabel('Available targets');
+  await expect(output).toHaveText(JSON.stringify([{ connectionId: 'synthetic', connectionName: 'synthetic', protocol: 'openai',
+    modelId: 'synthetic-model', modelName: 'synthetic-model', isCurrent: true }]));
+  await expect(page.getByRole('dialog', { name: /generation/i })).toHaveCount(0);
+});
+
+test('document UI and background handler synchronize storage and messages across panel reopening', async ({ page }) => {
+  await open(page);
+  const manifest = packageManifest({ id: 'fixture.runtime-sync', name: 'Runtime sync', runtime: 'document',
+    handler: 'dist/handler.js', permissions: { required: ['ui.panel', 'storage.read', 'storage.write'], optional: [] } });
+  const source = `export async function activate(api, root) {
+    const status = document.createElement('output'); status.setAttribute('aria-label', 'Handler reply'); root.append(status);
+    await api.runtime.onMessage(value => { status.textContent = value; });
+    const save = document.createElement('button'); save.textContent = 'Change inventory'; root.append(save);
+    save.onclick = async () => { const current = await api.storage.read('inventory'); await api.storage.write('inventory', 'sword', current.revision); };
+    await api.runtime.sendMessage('hello');
+  }`;
+  const handler = `export async function activate(api) {
+    await api.runtime.onMessage(async value => { if (value === 'hello') await api.runtime.sendMessage('handler ready'); });
+    await api.events.onStorageChanged(async change => {
+      if (change.scope === 'global' && change.key === 'inventory') {
+        const current = await api.storage.read('inventory'); await api.runtime.sendMessage('inventory: ' + current.value);
+      }
+    });
+  }`;
+  await upload(page, rawPackageZip([['manifest.json', JSON.stringify(manifest)], ['plugin.js', source], ['dist/handler.js', handler]]));
+  await page.getByRole('checkbox', { name: 'Accept document-mode risks', exact: true }).check();
+  await page.getByRole('button', { name: 'Install extension', exact: true }).click();
+  await expect(page.getByLabel('Last toast')).toContainText('Extension installed');
+  await page.getByRole('button', { name: 'Runtime sync plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Enable plugin', exact: true }).click();
+  const panel = page.frameLocator('iframe[title="Plugin panel"]');
+  await expect(panel.getByLabel('Handler reply')).toHaveText('handler ready');
+  await panel.getByRole('button', { name: 'Change inventory', exact: true }).click();
+  await expect(panel.getByLabel('Handler reply')).toHaveText('inventory: sword');
+  await page.getByRole('button', { name: 'Back to Plugins', exact: true }).click();
+  await expect(page.locator('iframe[title="Plugin panel"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Manage plugins', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Manage plugins', exact: true }).getByRole('button', { name: 'Close window', exact: true }).click();
+  await page.getByRole('button', { name: 'Runtime sync plugin', exact: true }).click();
+  await expect(panel.getByLabel('Handler reply')).toHaveText('handler ready');
+  await panel.getByRole('button', { name: 'Change inventory', exact: true }).click();
+  await expect(panel.getByLabel('Handler reply')).toHaveText('inventory: sword');
+});
+
+for (const runtime of ['worker', 'document']) test(`${runtime} before-send intercepts real composer input with panels closed`, async ({ page }) => {
+  await open(page, true);
+  const id = `fixture.send-${runtime}`;
+  const manifest = packageManifest({ id, name: 'Send interceptor', runtime,
+    ...(runtime === 'document' ? { handler: 'dist/handler.js' } : {}),
+    permissions: { required: ['messages.send.intercept', 'prompt.contribute'], optional: [] } });
+  const handler = `export async function activate(api) {
+    await api.chat.onBeforeSend(async input => {
+      if (input.text === '/keep') return { cancel: true };
+      if (input.text === '/clear') return { cancel: true, clearComposer: true };
+      if (input.text === '/slow') { await new Promise(resolve => setTimeout(resolve, 500)); return { text: 'stale' }; }
+      if (input.text === '/inject') return { text: 'injected turn', promptInjections: [
+        { content: 'One-shot inventory', role: 'system', position: 'before-history', tokenBudget: 64 }] };
+      return { text: 'transformed: ' + input.text };
+    });
+  }`;
+  const files = [['manifest.json', JSON.stringify(manifest)], ['plugin.js', runtime === 'document' ? 'export function activate() {}' : handler]];
+  if (runtime === 'document') files.push(['dist/handler.js', handler]);
+  await upload(page, rawPackageZip(files));
+  if (runtime === 'document') await page.getByRole('checkbox', { name: 'Accept document-mode risks', exact: true }).check();
+  await page.getByRole('button', { name: 'Install extension', exact: true }).click();
+  await expect(page.getByLabel('Last toast')).toContainText('Extension installed');
+  await page.getByRole('button', { name: 'Send interceptor plugin', exact: true }).click();
+  await page.getByRole('button', { name: 'Enable plugin', exact: true }).click();
+  await expect(page.getByLabel('Package states')).toContainText(`${id}:active`);
+  await page.getByRole('button', { name: runtime === 'document' ? 'Back to Plugins' : 'Back to extensions', exact: true }).click();
+  if (runtime === 'document') await page.getByRole('button', { name: 'Manage plugins', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Manage plugins', exact: true }).getByRole('button', { name: 'Close window', exact: true }).click();
+  await expect(page.locator('iframe[title="Plugin panel"]')).toHaveCount(0);
+  const appended = [];
+  await page.route('**/api/chats/Fixture.json/messages', async (route) => {
+    const value = route.request().postDataJSON(); appended.push(value);
+    await route.fulfill({ json: { ok: true, message: { ...value, index: appended.length, isUser: true }, totalMessages: appended.length + 1 } });
+  });
+  const composer = page.locator('textarea').first();
+  await composer.fill('/keep'); await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(composer).toHaveValue('/keep'); expect(appended).toHaveLength(0);
+  await composer.fill('/clear'); await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(composer).toHaveValue(''); await page.waitForTimeout(150); expect(appended).toHaveLength(0);
+  await expect(page.getByLabel('Send generations')).toHaveText('0');
+  await composer.fill('hello'); await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(page.getByLabel('Send generations')).toHaveText('1');
+  expect(appended).toHaveLength(1); expect(appended[0].mes).toBe('transformed: hello');
+  await composer.fill('/slow'); await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await page.getByRole('button', { name: 'Switch action chat', exact: true }).click();
+  await expect(composer).toHaveValue('/slow'); expect(appended).toHaveLength(1);
+  await expect(page.getByLabel('Send generations')).toHaveText('1');
+  await composer.fill('/inject'); await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(page.getByLabel('Send generations')).toHaveText('2');
+  await expect(page.getByLabel('Send injection permits')).toHaveText('1');
+  expect(appended).toHaveLength(2); expect(appended[1].mes).toBe('injected turn');
+  expect(JSON.stringify(appended[1])).not.toContain('One-shot inventory');
+  await composer.fill('next turn'); await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  await expect(page.getByLabel('Send generations')).toHaveText('3');
+  await expect(page.getByLabel('Send injection permits')).toHaveText('0');
 });
 
 test('permissions are preselected only at installation and remain user editable', async ({ page }) => {

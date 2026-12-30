@@ -60,6 +60,7 @@ export function useChatWorkspace({
   chatComposerRef,
   scrollToChatBottom,
   pushToast,
+  beforeSend,
 }) {
   const sessionState = useChatSessionState({ hasActiveCharacter, selectedCardId });
   const catalog = useChatCatalog({ sessionState, selectedCardIdRef, selectedCardId });
@@ -71,7 +72,7 @@ export function useChatWorkspace({
   const messageMutations = useChatMessageMutations({ window, sessionState, generation, syncSessionPersona, selectedCardId, selectedCardIdRef, pushToast, activeCardFull, groups });
   const attachments = useChatAttachments({ sessionState, generation, messageMutations, selectedCardId, selectedCardIdRef, pushToast });
   const timelines = useChatTimelines({ sessionState, generation, window, selectedCardId, setCardSaveStatus, groups, selectedCardIdRef, sessionPersonaHintRef, syncSessionPersona, setTimelinesOpen, pushToast, recordSessionPointer, isMobile, setLeftOpen, activeIntroIdx, patchCardChatSummary });
-  const composerActions = useChatComposerActions({ generation, presentation, sessionState, libraryActions, selectedCardId, activeIntroIdx, recordSessionPointer, personaName, activePersonaAvatar, sessionPersonaHintRef, patchCardChatSummary, scrollToChatBottom });
+  const composerActions = useChatComposerActions({ generation, presentation, sessionState, libraryActions, selectedCardId, selectedCardIdRef, beforeSend, activeIntroIdx, recordSessionPointer, personaName, activePersonaAvatar, sessionPersonaHintRef, patchCardChatSummary, scrollToChatBottom });
   const stableCommands = useChatStableCommands({ messageMutations, composerActions, attachments, timelines });
   const pluginContext = useChatContextPort({ sessionState, generation, selectedCardIdRef, hasActiveCharacter, composerRef: chatComposerRef,
     refresh: () => window.openChatFileWindow(selectedCardIdRef.current, sessionState.activeChatFile, { force: true }) });

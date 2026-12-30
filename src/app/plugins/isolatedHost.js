@@ -21,7 +21,8 @@ export function createIsolatedPluginHost({ chatContext, safeMode = false, sandbo
     register(raw, source) {
       const manifest = validatePluginManifest(raw);
       if (!documentCapabilities) validatePluginSandboxSource(source);
-      const supported = documentCapabilities ? new Set([...available, 'ui.panel', 'storage.read', 'storage.write']) : available;
+      const supported = documentCapabilities ? new Set([...available, 'ui.panel', 'storage.read', 'storage.write',
+        ...(hostOptions?.messageRenderers ? ['text.display'] : [])]) : available;
       if (manifest.permissions.required.some((capability) => !supported.has(capability))) {
         throw new PluginRpcError('PLUGIN_RPC_METHOD_INVALID');
       }

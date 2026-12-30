@@ -26,21 +26,33 @@ test('operation matrix matches installed RPC methods, runtime grants and trusted
   const client = createPluginRpcClient({ port: port1, channel: 'a'.repeat(64), parseMessage: parsePluginRpcMessage });
   t.after(() => { client.close(); port2.close(); });
   const rpc = {
+    'connections.listTargets': 'connections.endpoint.invoke', 'connections.request': 'connections.endpoint.invoke', 'connections.cancel': 'connections.endpoint.invoke',
+    'http.listTargets': 'network.configured', 'http.request': 'network.configured', 'http.cancel': 'network.configured',
     'history.page': 'history.read', 'history.card': 'context.card.read', 'history.persona': 'context.persona.read',
     'history.context': 'history.read', 'history.claimEvent': 'events.chat.read', 'history.propose': 'history.write',
     'history.sceneDelete': 'storage.write', 'history.sceneClear': 'storage.write', 'history.sceneMigrate': 'storage.write',
-    'prompt.register': 'prompt.contribute', 'tools.register': 'tools.execute',
+    'prompt.register': 'prompt.contribute', 'prompt.registerDynamic': 'prompt.contribute', 'tools.register': 'tools.execute',
     'history.lore': 'context.lore.read',
     'history.events': 'events.chat.read', 'history.countTokens': '—',
     'history.sceneRead': 'storage.read', 'history.sceneWrite': 'storage.write',
+    'history.sceneUpdate': 'storage.read + storage.write',
     'history.sceneExport': 'storage.read', 'history.sceneRestore': 'storage.write',
     'context.getSelectedChat': 'context.chat.read', 'events.subscribeSelectedChat': 'context.chat.read',
+    'chat.onBeforeSend': 'messages.send.intercept',
+    'chat.onMessage': 'events.chat.read + history.read',
+    'events.onStorageChanged': 'storage.read', 'runtime.sendMessage': '—', 'runtime.onMessage': '—',
     'commands.stopSelectedChatGeneration': 'commands.chat.generation.stop',
     'storage.read': 'storage.read', 'storage.write': 'storage.write',
-    'ui.getTheme': 'ui.panel', 'ui.subscribeTheme': 'ui.panel',
+    'storage.update': 'storage.read + storage.write',
+    'ui.getTheme': 'ui.panel', 'ui.subscribeTheme': 'ui.panel', 'ui.openModal': 'ui.panel',
+    'ui.closeModal': 'ui.panel', 'ui.modalId': 'ui.panel', 'ui.subscribeModal': 'ui.panel',
+    'ui.registerButton': 'ui.panel', 'ui.unregisterButton': 'ui.panel',
+    'ui.setOverlayInteractive': 'ui.panel',
     'ui.attach': 'ui.panel', 'ui.detach': 'ui.panel', 'ui.dialog': 'ui.panel', 'ui.notify': 'ui.panel',
     'messageActions.register': 'messages.selected.read',
+    'messages.registerRenderer': 'text.display', 'messages.onMessageActionClick': 'ui.panel',
     'generation.generate': 'generation.request', 'generation.cancel': 'generation.request',
+    'generation.listTargets': 'generation.request',
     'integrations.start': 'integrations.external.read', 'integrations.poll': '—', 'integrations.cancel': '—',
   };
   const methods = Object.entries(client.api).flatMap(([group, api]) => Object.keys(api).map((key) => `${group}.${key}`));
@@ -58,8 +70,8 @@ test('operation matrix matches installed RPC methods, runtime grants and trusted
   for (const row of rows) {
     const [name, worker, document, scope, grant, description] = row.replaceAll('`', '').split('|').slice(1).map((s) => s.trim());
     assert.ok(description && !seen.has(name), name);
-    const access = (runtime) => Object.hasOwn(PLUGIN_INTEGRATION_OPERATIONS, name) ? 'no'
-      : grants[runtime].includes(grant) || name === 'history.countTokens' || name === 'integrations.poll' || name === 'integrations.cancel' ? 'yes' : 'no';
+      const access = (runtime) => Object.hasOwn(PLUGIN_INTEGRATION_OPERATIONS, name) || name === 'text.register:display' ? 'no'
+        : grant.split(' + ').every((capability) => grants[runtime].includes(capability)) || name.startsWith('runtime.') || name === 'history.countTokens' || name === 'integrations.poll' || name === 'integrations.cancel' ? 'yes' : 'no';
     assert.deepEqual([worker, document], [access('worker'), access('document')], name);
     if (scope === 'plan') { assert.equal(grant, '—'); continue; }
     assert.equal(scope, Object.hasOwn(rpc, name) ? 'ZIP' : 'core');
@@ -67,5 +79,5 @@ test('operation matrix matches installed RPC methods, runtime grants and trusted
     seen.add(name);
   }
   assert.deepEqual(seen, new Set(Object.keys(expected)));
-  assert.deepEqual(new Set(Object.values(expected)), new Set([...PLUGIN_CAPABILITY_IDS, '—']));
+  assert.deepEqual(new Set(Object.values(expected).flatMap((grant) => grant.split(' + '))), new Set([...PLUGIN_CAPABILITY_IDS, '—']));
 });

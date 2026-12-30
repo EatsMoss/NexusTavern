@@ -21,6 +21,7 @@ export function Modal({
   badge = null,
   headerActions = null,
   width,
+  size = 'md',
   height,
   zIndex,
   className = '',
@@ -134,6 +135,7 @@ export function Modal({
         ref={frameRef}
         className={[
           'bb-modal-frame',
+          `bb-modal-frame--${size}`,
           isDragging ? 'is-dragging' : '',
           isClosing ? 'is-closing' : '',
           className,

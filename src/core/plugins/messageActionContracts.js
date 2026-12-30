@@ -1,6 +1,6 @@
 /** Selected-message action boundary. IDs/revisions must be supplied by the message owner,
  * never inferred from a list index or accepted as authority from a plugin. */
-export const PLUGIN_MESSAGE_ACTION_MAX_TEXT_BYTES = 12 * 1024;
+export const PLUGIN_MESSAGE_ACTION_MAX_TEXT_BYTES = 256 * 1024;
 
 const fail = (code) => { throw Object.assign(new Error('Plugin message action is invalid or stale.'), { code }); };
 const fields = ['id', 'role', 'text', 'variantId', 'revision'];

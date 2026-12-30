@@ -1,3 +1,4 @@
+import { PluginButtons } from '../../molecules/PluginButtons/PluginButtons.jsx';
 import React, { useState } from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { SafeImage } from '@ui/atoms/SafeImage/SafeImage.jsx';
@@ -34,6 +35,7 @@ export function MobileTopAppBar({
   titleButtonLabel = '',
   titleExpanded = false,
   actions = null,
+  pluginChatActions = false,
   className = '',
 }) {
   const isInteractiveTitle = typeof onTitleClick === 'function';
@@ -130,7 +132,9 @@ export function MobileTopAppBar({
         <div className="bb-mobile-topbar__identity">{identityInner}</div>
       )}
 
-      {actions && <div className="bb-mobile-topbar__actions">{actions}</div>}
+      {(actions || pluginChatActions) && <div className="bb-mobile-topbar__actions">{actions}
+        {pluginChatActions && <PluginButtons location="chat.header" />}
+      </div>}
     </header>
   );
 }

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 import { observeFixture, attachFixtureFailure } from './fixtureDiagnostics.js';
 
 test.beforeEach(({ page }) => {

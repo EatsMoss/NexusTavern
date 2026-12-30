@@ -9,8 +9,9 @@ import { assertPluginPackageId } from '../../src/core/plugins/packageContracts.j
 import { copyPluginStorageValue, validatePluginStorageKey } from '../../src/core/plugins/storageContracts.js';
 import { PluginExtensionError } from '../../src/core/plugins/extensionErrors.js';
 import { backupFileSync } from '../utils/fileBackup.js';
+import { PLUGIN_SCENE_MAX_BYTES, PLUGIN_SCENES_MAX_BYTES, PLUGIN_DATA_PAGE_MAX_BYTES } from '../../src/core/plugins/resourceLimits.js';
 
-export const PLUGIN_SCENE_STORAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const PLUGIN_SCENE_STORAGE_MAX_BYTES = PLUGIN_SCENES_MAX_BYTES;
 export const PLUGIN_SCENE_STORAGE_MAX_SCENES = 100;
 const fail = (code) => { throw new PluginExtensionError(code); };
 export function validatePluginSceneRecord(value) {
@@ -18,13 +19,14 @@ export function validatePluginSceneRecord(value) {
     || !Number.isSafeInteger(value.revision) || value.revision < 0 || !value.scenes
     || Object.getPrototypeOf(value.scenes) !== Object.prototype || Object.keys(value.scenes).length > PLUGIN_SCENE_STORAGE_MAX_SCENES) fail('PLUGIN_STORAGE_INVALID');
   for (const [scene, data] of Object.entries(value.scenes)) {
-    if (!/^[a-f0-9]{64}$/.test(scene) || !data || Object.getPrototypeOf(data) !== Object.prototype || Object.keys(data).length > 32) fail('PLUGIN_STORAGE_INVALID');
+    if (!/^[a-f0-9]{64}$/.test(scene) || !data || Object.getPrototypeOf(data) !== Object.prototype) fail('PLUGIN_STORAGE_INVALID');
     for (const [key, item] of Object.entries(data)) { validatePluginStorageKey(key); copyPluginStorageValue(item); }
+    if (Buffer.byteLength(JSON.stringify(data)) > PLUGIN_SCENE_MAX_BYTES) fail('PLUGIN_STORAGE_QUOTA');
   }
   if (Buffer.byteLength(JSON.stringify(value)) > PLUGIN_SCENE_STORAGE_MAX_BYTES) fail('PLUGIN_STORAGE_QUOTA');
   return value;
 }
-/** Separate opt-in per-chat storage, retaining the existing 8 KiB per-value bound. */
+/** Separate opt-in per-chat storage with CAS and technical memory safeguards. */
 export function createPluginSceneStorage({ directory = path.join(NEXUSTAVERN_DIR, 'plugins', 'scenes'), authorizeRuntime,
   atomicWrite = writeFileAtomic, packages } = {}) {
   const authorize = (id, token, operation) => {
@@ -79,13 +81,17 @@ export function createPluginSceneStorage({ directory = path.join(NEXUSTAVERN_DIR
       } catch (error) { if (error instanceof PluginExtensionError) throw error; fail('PLUGIN_STORAGE_INVALID'); }
       if (raw.operation === 'export') return { revision: record.revision, value: structuredClone(record) };
       if (raw.operation === 'export-page') {
-        if (!Number.isSafeInteger(raw.before) || raw.before < 0 || raw.before > 32) fail('PLUGIN_STORAGE_REQUEST_INVALID');
+        if (!Number.isSafeInteger(raw.before) || raw.before < 0) fail('PLUGIN_STORAGE_REQUEST_INVALID');
         const entries = Object.entries(record.scenes[scene] ?? {}).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+        if (raw.before > entries.length) fail('PLUGIN_STORAGE_REQUEST_INVALID');
         const values = {}; let index = raw.before;
         while (index < entries.length) {
           const [key, value] = entries[index];
           const next = { ...values, [key]: value };
-          if (Buffer.byteLength(JSON.stringify(next)) > 10 * 1024) break;
+          if (Buffer.byteLength(JSON.stringify(next)) > PLUGIN_DATA_PAGE_MAX_BYTES) {
+            if (index === raw.before) fail('PLUGIN_STORAGE_QUOTA');
+            break;
+          }
           Object.defineProperty(values, key, { value, enumerable: true }); index += 1;
         }
         return { revision: record.revision, values: structuredClone(values), before: index < entries.length ? index : null };

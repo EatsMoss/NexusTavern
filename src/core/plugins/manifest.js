@@ -1,6 +1,7 @@
 import { assertPluginApiCompatible, PLUGIN_API_VERSION } from './apiVersion.js';
 import { PluginContractError } from './errors.js';
 import { PLUGIN_MANIFEST_MAX_BYTES, PLUGIN_MANIFEST_SCHEMA } from './manifestSchema.js';
+import { copyPluginStorageValue, validatePluginStorageKey } from './storageContracts.js';
 
 /**
  * @typedef {Object} PluginManifest
@@ -14,6 +15,12 @@ import { PLUGIN_MANIFEST_MAX_BYTES, PLUGIN_MANIFEST_SCHEMA } from './manifestSch
  * @property {{ major: number, minMinor: number }} api
  * @property {{ client: string }} entry Package-relative ESM file; never imported by validation.
  * @property {{ required: string[], optional: string[] }} permissions Requests only, not grants.
+ * @property {'worker'|'document'} [runtime]
+ * @property {string} [handler] Independent bundled worker for a document package.
+ * @property {number} [dataVersion]
+ * @property {Array<object>} [migrations] Non-executable global/scene key migrations.
+ * @property {Array<string>} [surfaces] Declared document locations; empty defaults to settings.
+ * @property {Array<{id: string, label: string, defaultUrl: string, requiresSecret: boolean, localAllowed: boolean}>} [connections] Connector declarations, not approved destinations.
  */
 
 const reservedPathSegment = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
@@ -26,7 +33,9 @@ function invalid(field = 'manifest') {
 
 /** Only the fixed schema's keywords are needed; no executable or remote schema references. */
 function validateValue(value, schema, field) {
-  if (schema.type === 'object') {
+  if (schema.type === undefined) {
+    try { return copyPluginStorageValue(value); } catch { invalid(field); }
+  } else if (schema.type === 'object') {
     if (!value || typeof value !== 'object' || Array.isArray(value)) invalid(field);
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== null && prototype !== Object.prototype) invalid(field);
@@ -63,6 +72,8 @@ function validateValue(value, schema, field) {
     if (length < (schema.minLength ?? 0) || length > (schema.maxLength ?? Infinity)
       || schema.pattern && !new RegExp(schema.pattern).test(value)
       || schema.enum && !schema.enum.includes(value)) invalid(field);
+  } else if (schema.type === 'boolean') {
+    if (typeof value !== 'boolean') invalid(field);
   } else if (schema.type === 'integer') {
     if (!Number.isSafeInteger(value) || value < (schema.minimum ?? -Infinity)
       || value > (schema.maximum ?? Infinity)) invalid(field);
@@ -87,7 +98,33 @@ function assertSemanticFields(manifest) {
     || version[4]?.split('.').some((part) => /^\d+$/.test(part) && part.length > 1 && part.startsWith('0'))) invalid('version');
   if (manifest.entry.client.split('/').some((segment) => reservedPathSegment.test(segment)
     || segment.endsWith('.'))) invalid('entry.client');
+  if (manifest.handler !== undefined && (manifest.runtime === 'worker' || manifest.handler === manifest.entry.client
+    || manifest.handler.split('/').some((segment) => reservedPathSegment.test(segment) || segment.endsWith('.')))) invalid('handler');
+  const seen = new Set();
+  for (const migration of manifest.migrations ?? []) {
+    if (migration.to !== migration.from + 1 || seen.has(migration.from)) invalid('migrations');
+    seen.add(migration.from);
+    for (const operation of [...migration.operations, ...(migration.sceneOperations ?? [])]) {
+      const keys = operation.op === 'rename' ? 'key,op,to' : operation.op === 'default' ? 'key,op,value' : 'key,op';
+      if (Object.keys(operation).sort().join(',') !== keys) invalid('migrations');
+      try { validatePluginStorageKey(operation.key); if (operation.op === 'rename') validatePluginStorageKey(operation.to); }
+      catch { invalid('migrations'); }
+    }
+  }
   const required = new Set(manifest.permissions.required);
+  if (manifest.surfaces?.length && (manifest.runtime === 'worker'
+    || ![...required, ...manifest.permissions.optional].includes('ui.panel'))) invalid('surfaces');
+  const connectorIds = new Set();
+  for (const connector of manifest.connections ?? []) {
+    if (connectorIds.has(connector.id)) invalid('connections');
+    connectorIds.add(connector.id);
+    if (connector.defaultUrl) {
+      let url; try { url = new URL(connector.defaultUrl); } catch { invalid('connections'); }
+      if (!['https:', ...(connector.localAllowed ? ['http:'] : [])].includes(url.protocol)
+        || url.username || url.password || url.search || url.hash || /[\\%?#\s]/.test(connector.defaultUrl)
+        || /(?:^|\/)\.{1,2}(?:\/|$)/.test(connector.defaultUrl.replace(/^https?:\/\/[^/]+/, ''))) invalid('connections');
+    }
+  }
   if (manifest.permissions.optional.some((capability) => required.has(capability))) invalid('permissions');
 }
 

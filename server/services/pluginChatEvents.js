@@ -6,9 +6,10 @@ export function createPluginChatEventJournal({ limit = 512 } = {}) {
   const journals = new Map();
   const epochs = new Map();
   return Object.freeze({
-    publish(key, type, revision, source = { type: 'app' }) {
+    publish(key, type, revision, source = { type: 'app' }, messageIds) {
       const items = journals.get(key) ?? [];
       const event = { id: randomUUID(), sequence: (items.at(-1)?.sequence ?? 0) + 1, type, revision, source: structuredClone(source) };
+      if (messageIds) event.messageIds = [...messageIds];
       items.push(event); if (items.length > limit) items.shift();
       journals.delete(key); journals.set(key, items);
       if (!epochs.has(key)) epochs.set(key, randomUUID());

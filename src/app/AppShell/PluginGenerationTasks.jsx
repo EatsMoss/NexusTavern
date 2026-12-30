@@ -13,11 +13,10 @@ function Consent({ task, bridge, onError }) {
       {task.targets?.map((t) => <option key={`${t.connectionId}\n${t.modelId}`} value={`${t.connectionId}\n${t.modelId}`}>{t.label}</option>)}
     </select></label>
     <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: '40vh', overflow: 'auto' }}>{task.instruction}{task.messages.map((m) => `\n\n${m.role}:\n${m.content}`).join('')}</pre>
-    <label><input type="checkbox" checked={automatic} onChange={(event) => setAutomatic(event.target.checked)} />Allow automatic requests to this exact profile/model until this plugin runtime closes (requires separate permission).</label>
-    <p>Server limits: 4,096 output tokens/request; 6 requests/minute and a conservative 32,768-token hourly budget per plugin; 2 simultaneous tasks per plugin.</p>
+    <label><input type="checkbox" checked={automatic} onChange={(event) => setAutomatic(event.target.checked)} />Allow automatic generation with this exact profile/model, including after restart (requires separate permission).</label>
     <Button variant="b2" onClick={() => bridge.cancel(task.id)}>Cancel</Button>
     <Button disabled={busy || !target} onClick={async () => { setBusy(true); try { await bridge.approve(task.id, target, automatic); }
-      catch { onError('Independent generation was refused or reached its budget. No unapproved request was sent.'); } finally { setBusy(false); } }}>Allow and send</Button>
+      catch { onError('Independent generation was refused or could not start. No unapproved request was sent.'); } finally { setBusy(false); } }}>Allow and send</Button>
   </Modal>;
 }
 
@@ -27,6 +26,7 @@ export function PluginGenerationTasks({ owner }) {
   useSyncExternalStore(writes?.subscribe ?? (() => () => {}), writes?.getRevision ?? (() => 0), () => 0);
   useSyncExternalStore(bridge?.subscribe ?? (() => () => {}), bridge?.getRevision ?? (() => 0), () => 0);
   const [error, setError] = useState('');
+  const [allowEditId, setAllowEditId] = useState(null);
   const tasks = bridge?.list() ?? [];
   const consent = tasks.find((t) => t.status === 'awaiting-consent');
   const edits = writes?.list() ?? [];
@@ -37,9 +37,11 @@ export function PluginGenerationTasks({ owner }) {
       <p>This changes persisted history only after your confirmation. Conflicting revisions are refused.</p>
       <h3>Before</h3><pre style={{ whiteSpace: 'pre-wrap', maxHeight: '25vh', overflow: 'auto' }}>{edit.review.before}</pre>
       <h3>After</h3><pre style={{ whiteSpace: 'pre-wrap', maxHeight: '25vh', overflow: 'auto' }}>{edit.review.after}</pre>
+      <label><input type="checkbox" checked={allowEditId === edit.id} onChange={(event) => setAllowEditId(event.target.checked ? edit.id : null)} />
+        Always allow background message edits from this plugin</label>
       <Button variant="b2" onClick={() => writes.cancel(edit.id)}>Cancel</Button>
       <Button variant="b2" onClick={() => { void writes.approve(edit.id, true).catch(() => setError('Draft insertion was refused.')); }}>Insert draft instead</Button>
-      <Button onClick={() => { void writes.approve(edit.id).catch(() => setError('History changed or permission was revoked. No conflicting edit was saved.')); }}>Confirm history edit</Button>
+      <Button onClick={() => { void writes.approve(edit.id, false, allowEditId === edit.id).catch(() => setError('History changed or permission was revoked. No conflicting edit was saved.')); }}>Confirm history edit</Button>
     </Modal>}
     {edits.some((task) => task.status === 'saved') && <aside aria-label="Plugin history undo">
       {edits.filter((task) => task.status === 'saved').map((task) => <div key={task.id}>{task.pluginId}

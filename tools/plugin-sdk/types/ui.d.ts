@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode, ButtonHTMLAttributes, InputHTMLAttributes, TextareaHTMLAttributes,
   HTMLAttributes, Ref, MouseEvent } from 'react';
-import type { PluginApi, PluginTheme } from './index.js';
+import type { PluginApi, PluginTheme, PluginGenerationTarget, PluginModelSelection } from './index.js';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'b1' | 'b2' | 'b3' | 'b4'; emphasis?: 'tonal' | 'filled' | 'outlined'; size?: 'sm' | 'md' | 'lg';
@@ -35,5 +35,11 @@ export const Textarea: ComponentType<TextareaProps>;
 export const Switch: ComponentType<SwitchProps>;
 export const Badge: ComponentType<BadgeProps>;
 export const Checkbox: ComponentType<CheckboxProps>;
+export interface PluginModelPickerProps {
+  targets: PluginGenerationTarget[]; value: PluginModelSelection | null;
+  onChange: (value: PluginModelSelection) => void; disabled?: boolean;
+  label?: string; placeholder?: string; className?: string;
+}
+export const PluginModelPicker: ComponentType<PluginModelPickerProps>;
 export function mountPluginPanel(api: PluginApi, element: HTMLElement, component: ComponentType<{ api: PluginApi }>): Promise<void>;
 export function usePluginTheme(api: PluginApi): Pick<PluginTheme, 'mode' | 'reducedMotion'> | null;

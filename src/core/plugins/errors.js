@@ -7,7 +7,11 @@ const definitions = {
 };
 const fields = new Set(['manifest', 'manifestVersion', 'id', 'name', 'version', 'description',
   'author', 'license', 'api', 'api.major', 'api.minMinor', 'entry', 'entry.client',
-  'permissions', 'permissions.required', 'permissions.optional', 'hostApi']);
+  'permissions', 'permissions.required', 'permissions.optional', 'hostApi', 'runtime', 'handler', 'dataVersion',
+  'migrations', 'migrations.from', 'migrations.to', 'migrations.operations', 'migrations.sceneOperations',
+  'migrations.operations.op', 'migrations.operations.key', 'migrations.operations.to', 'migrations.operations.value',
+  'migrations.sceneOperations.op', 'migrations.sceneOperations.key', 'migrations.sceneOperations.to', 'migrations.sceneOperations.value',
+  'surfaces', 'connections', 'connections.id', 'connections.label', 'connections.defaultUrl', 'connections.requiresSecret', 'connections.localAllowed']);
 
 /** Contract diagnostics never interpolate untrusted manifest values or property names. */
 export class PluginContractError extends Error {
@@ -88,8 +92,8 @@ const accessDefinitions = {
   PLUGIN_COMMAND_CANCELLED: [409, 'The selected chat command was cancelled before dispatch.'],
 };
 const accessOperations = new Set(['history.read', 'context.card.read', 'context.persona.read', 'context.lore.read', 'events.chat.read', 'messages.selected.read', 'generation.request', 'generation.automatic', 'grants', 'bind', 'enable', 'context.chat.read', 'events.chat.subscribe', 'commands.chat.generation.stop',
-  'storage.read', 'storage.write', 'ui.panel', 'text.display', 'text.permanent', 'prompt.contribute', 'tools.execute',
-  'integrations.external.read', 'integrations.local.read', 'integrations.local.submit']);
+  'messages.send.intercept', 'storage.read', 'storage.write', 'ui.panel', 'text.display', 'text.permanent', 'prompt.contribute', 'tools.execute',
+  'integrations.external.read', 'integrations.local.read', 'integrations.local.submit', 'connections.endpoint.invoke', 'network.configured']);
 
 /** Access failures expose only fixed messages and an allowlisted operation, never host data or caller inputs. */
 export class PluginAccessError extends Error {

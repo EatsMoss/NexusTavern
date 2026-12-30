@@ -17,6 +17,7 @@ import { stImportRouter } from './routes/stImport.js';
 import { customizationRouter } from './routes/customization.js';
 import { worldsRouter } from './routes/worlds.js';
 import { createPluginsRouter } from './routes/plugins.js';
+import { PLUGIN_HTTP_BODY_MAX_BYTES } from '../src/core/plugins/resourceLimits.js';
 import { createPluginPolicyStore } from './services/pluginPolicyStore.js';
 import { createPluginIntegrationRuntime } from './services/pluginIntegrationRuntime.js';
 import { authorizeRequest, decryptRequestBody, isProtectedRequestPath } from './utils/auth.js';
@@ -70,6 +71,8 @@ export function createApp({ serverPort = 8088, clientPort = 5173, jsonLimit = '5
   app.use(authorizeRequest);
   if (lifecycle) app.use(lifecycle.middleware);
   app.use(requestDeadline(requestTimeoutMs));
+  // Local ZIP review carries base64; do not raise unrelated API body limits.
+  app.use('/api/plugins', express.json({ limit: PLUGIN_HTTP_BODY_MAX_BYTES }));
   app.use(express.json({ limit: jsonLimit }));
   app.use(decryptRequestBody);
   app.use('/api', validateApiRequest);
@@ -144,7 +147,7 @@ export function createApp({ serverPort = 8088, clientPort = 5173, jsonLimit = '5
   app.use('/api/st-import', stImportRouter);
   app.use('/api/customization', customizationRouter);
   app.use('/api/worlds', worldsRouter);
-  app.use('/api/plugins', createPluginsRouter({ store: pluginPolicyStore, integrations }));
+  app.use('/api/plugins', createPluginsRouter({ store: pluginPolicyStore, integrations, lifecycle }));
   app.use('/api/thumbnails', thumbnailsRouter);
 
   // Serve built frontend in production / standalone & remote tunnel mode

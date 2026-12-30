@@ -74,9 +74,10 @@ test('plugin manifests fail closed on missing, unknown and self-authorized field
   for (const field of PLUGIN_MANIFEST_SCHEMA.required) {
     const raw = makeManifest(); delete raw[field]; rejects(raw);
   }
-  for (const field of ['trusted', 'runtime', 'server', 'grants', 'network', 'dependencies', 'settingsSchema']) {
+  for (const field of ['trusted', 'server', 'grants', 'network', 'dependencies', 'settingsSchema']) {
     rejects(makeManifest({ [field]: true }));
   }
+  rejects(makeManifest({ runtime: true }), 'runtime');
   for (const version of [0, 2, 99]) rejects(makeManifest({ manifestVersion: version }), 'manifestVersion',
     'PLUGIN_MANIFEST_VERSION_UNSUPPORTED');
   for (const version of ['1', null, 1.5]) rejects(makeManifest({ manifestVersion: version }), 'manifestVersion');

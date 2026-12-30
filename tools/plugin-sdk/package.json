@@ -9,7 +9,7 @@
     "./ui.css": "./dist/ui.css"
   },
   "bin": { "nexustavern-plugin": "./cli.js" },
-  "files": ["dist", "types", "cli.js", "README.md"],
+  "files": ["dist", "types", "cli.js", "README.md", "LLMS.txt", "AI_AUTHORING_GUIDE.md"],
   "engines": { "node": "^24.24.0" },
   "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
   "dependencies": { "write-file-atomic": "^6.0.0" },

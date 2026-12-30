@@ -1,3 +1,4 @@
+import { PluginButtons } from '../../molecules/PluginButtons/PluginButtons.jsx';
 import React, { useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { WorkspaceHeaderContext } from '../../layouts/WorkspaceLayout/workspaceHeaderContext.js';
@@ -196,7 +197,6 @@ export function TopBar({
       )}
 
       {/* Right Edge of Chat Width: QR Pairing + Chat Actions (Timelines + New Chat) */}
-      {(showQrButton && onClickQrButton) || !isDemoCard || inlineRightToggle ? (
         <div className="bb-topbar__chat-actions">
           {showQrButton && onClickQrButton && (
             <Button
@@ -249,8 +249,8 @@ export function TopBar({
             </>
           )}
           {inlineRightToggle && rightToggle}
+          <PluginButtons location="chat.header" />
         </div>
-      ) : null}
       </div>
 
       {!inlineRightToggle && headerActionsTarget && createPortal(rightToggle, headerActionsTarget)}

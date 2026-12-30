@@ -7,6 +7,7 @@ import { PluginIntegrationError } from '../../src/core/plugins/integrationContra
 import { lookup } from 'node:dns/promises';
 import { createPluginIntegrationTransport, validatePluginIntegrationDestination } from './pluginIntegrationTransport.js';
 import { inspectComfyDependencies } from '../../src/core/comfyui/workflow.js';
+import { PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES } from '../../src/core/plugins/resourceLimits.js';
 
 const denied = () => { throw new PluginIntegrationError('PLUGIN_INTEGRATION_DENIED'); };
 const unavailable = () => { throw new PluginIntegrationError('PLUGIN_INTEGRATION_UNAVAILABLE'); };
@@ -43,7 +44,7 @@ export function createPluginIntegrationConnections({ runtime, readHub = readApiH
       runtime.revokeConnection(reference);
       const destination = config.address.replace(/\/$/, '') + '/object_info';
       validatePluginIntegrationDestination(destination, { local: true, addresses });
-      const definitions = await transport.request({ destination, local: true, addresses, signal: AbortSignal.timeout(10_000), maxBytes: 1024 * 1024 });
+      const definitions = await transport.request({ destination, local: true, addresses, signal: AbortSignal.timeout(10_000), maxBytes: PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES });
       if (JSON.stringify(await comfyStore.read()) !== JSON.stringify(config) || inspectComfyDependencies(config.imported, definitions).length) denied();
       return adapter.approveComfy({ pluginId, version, addresses, submit: true, definitions, prompts });
     },

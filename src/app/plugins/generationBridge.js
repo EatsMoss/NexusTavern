@@ -41,6 +41,19 @@ export function createPluginGenerationBridge({ tokens, chatContext, history, tra
         return task; };
       lifecycle.onDispose(() => { for (const [key, task] of tasks) if (task.instanceId === lifecycle.instanceId) { abort(task); tasks.delete(key); } });
       return Object.freeze({
+        async listTargets() {
+          const lease = access.createCapabilityLease('generation.request');
+          try {
+            lease.assertCurrent();
+            const token = tokens.get(lifecycle.pluginId);
+            const work = transport(lifecycle.pluginId, 'targets', { token }, lease.signal);
+            lease.track?.(work);
+            const result = await work;
+            lease.assertCurrent();
+            if (token !== tokens.get(lifecycle.pluginId)) throw new PluginGenerationError('PLUGIN_GENERATION_CANCELLED');
+            return result.targets;
+          } finally { lease.close(); }
+        },
         async start(raw, invocationId = null, actions = null, automatic = false) {
           let request = validatePluginGenerationRequest(raw);
           let contextRevision; let contextFingerprint; const contextSelection = request.context;

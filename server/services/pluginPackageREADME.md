@@ -21,18 +21,24 @@ No new archive dependency: a strict bounded reader uses Node's existing `zlib` a
 CRC32. The generic native-data ZIP importer is unchanged and is **not** used for
 executable packages. Only ZIP STORE/DEFLATE, ordinary files/directories, UTF-8/ASCII
 portable paths and matching local/central headers are accepted. ZIP64, descriptors,
-encryption, extra fields, links, traversal, reserved names, case/prefix collisions,
+encryption, unsupported extra fields, links, traversal, reserved names, case/prefix collisions,
 overlapping/trailing streams and CRC damage are rejected. Maximum archive/unpacked
-size is 2 MiB, 16 entries, 1 MiB per file and expansion ratio 200 (1 KiB floor).
+size is 100 MiB ZIP / 250 MiB unpacked, 2048 entries and 32 MiB per file.
+Validated ut/ux timestamp and Unix identity metadata is ignored. Expansion is
+bounded by declared output size and the actual inflater output, not compression ratio.
 
 At ZIP root:
 
 - `manifest.json`: existing Plugin API v1 manifest, including bundled client path.
 - The single self-contained ESM entry, for example `dist/plugin.js`; static and
   dynamic imports are rejected. It must export `activate`.
-- Optional `plugin.css` beside the entry, up to 128 KiB, document mode only.
+- Optional `plugin.css` beside the entry, up to 32 MiB, document mode only.
 - Optional `README.md`, `LICENSE`, and `bookbound-package.json`.
-- No other source, native executables, package.json, npm scripts or external assets.
+- Passive assets under `dist/assets/**` (images, fonts, audio/video, JSON, WASM, binary data)
+  are retained with content integrity; no JS/HTML assets, native executables, package.json or npm scripts.
+- Execution metadata (`runtime`, `handler`, `dataVersion`, `migrations`) may be declared
+  directly in `manifest.json`. Legacy `bookbound-package.json` remains supported;
+  overlapping declarations must agree. Nonempty `surfaces`/`connections` are not yet supported.
   Images/fonts needed by a document panel must be bundled as permitted data/blob URLs.
 
 If descriptor is omitted, runtime is `document` when required `ui.panel` is requested,
@@ -67,6 +73,8 @@ node tools/plugin-dev/package.js ./my-extension ./my-extension-1.0.0.zip
 
 The packer preserves nested paths, validates through the same installer without
 evaluation and writes exclusively (no overwrite). It does not build the project.
+The SDK CLI's `zip` command instead builds both declared entries and atomically
+replaces only an ordinary project-local `plugin.zip` after successful validation.
 Upload the generated ZIP as a GitHub release asset; GitHub source-code archives are
 not plugin packages. The end user's standalone installation requires no Vite, SDK
 checkout, npm install or build on the phone/host.
@@ -77,7 +85,7 @@ The private root is derived from the existing portable data-root mechanism:
 `.nexustavern/plugins/packages/<plugin-id>.json`. One atomic versioned envelope owns
 package text, manifest, SHA-256 archive/content digests, source/release/asset identity, grants,
 document-risk approval and the plugin's global key/value namespace. Namespace
-quotas remain 8 KiB/value, 64 KiB/namespace, 32 keys with revision CAS.
+safeguards are 8 MiB/value, 64 MiB/namespace, no key-count quota with revision CAS.
 
 Every install/update/permission/remove transition makes a **forced verified backup**
 of the complete previous envelope before writing; ordinary storage writes use the
@@ -132,7 +140,7 @@ child VM parser with no evaluation. Installed text is delivered as authenticated
 JSON through the existing E2EE client, never a same-origin script/static user-data
 asset. Host passes it only to the existing opaque worker/document sandbox.
 
-Worker supports selected-chat read/events and selected-owner Stop (256 KiB source).
+Worker supports selected-chat read/events and selected-owner Stop (32 MiB source).
 Document additionally supports panel/theme and own storage (1 MiB source). Optional
 unimplemented capabilities cannot be granted; required unsupported capabilities
 are rejected. PL5 contribution hooks/tools and PL6 integration operations are not

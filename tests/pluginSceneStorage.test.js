@@ -46,7 +46,7 @@ test('selected-scene export pages are bounded and restore is atomic, scoped and 
   const combined = {}; let before = 0;
   do {
     const page = await service.execute('example.pages', 'token', target, { operation: 'export-page', before });
-    assert.equal(page.revision, revision); assert.ok(Buffer.byteLength(JSON.stringify(page)) < 12 * 1024);
+    assert.equal(page.revision, revision); assert.ok(Buffer.byteLength(JSON.stringify(page)) < 8 * 1024 * 1024 + 1024);
     Object.assign(combined, page.values); before = page.before;
   } while (before !== null);
   assert.deepEqual(Object.keys(combined), ['a', 'b', 'c']);
@@ -83,7 +83,7 @@ test('scene export requires read and restore requires write; oversized values ca
   const target = { cardId: 'card', chatFile: 'scene' }; let grants = ['storage.write'];
   const service = createPluginSceneStorage({ directory, authorizeRuntime: () => grants });
   await assert.rejects(service.execute('example.inventory', 'token', target, { operation: 'export' }));
-  await assert.rejects(service.execute('example.inventory', 'token', target, { operation: 'write', key: 'items', value: 'x'.repeat(8193), revision: 0 }), { code: 'PLUGIN_STORAGE_QUOTA' });
+   await assert.rejects(service.execute('example.inventory', 'token', target, { operation: 'write', key: 'items', value: 'x'.repeat(8 * 1024 * 1024), revision: 0 }), { code: 'PLUGIN_STORAGE_QUOTA' });
   grants = ['storage.read'];
   await assert.rejects(service.execute('example.inventory', 'token', target, { operation: 'restore', value: { version: 1, revision: 0, scenes: {} }, revision: 0 }));
   assert.equal((await service.execute('example.inventory', 'token', target, { operation: 'read', key: 'items' })).value, null);

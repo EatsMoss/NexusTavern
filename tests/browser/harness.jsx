@@ -12,6 +12,7 @@ import { PluginManagerFixture } from './pluginManagerFixture.jsx';
 import { PluginPackageFixture } from './pluginPackageFixture.jsx';
 import { PluginContributionsFixture } from './pluginContributionsFixture.jsx';
 import { StaleTabFixture } from './staleTabFixture.jsx';
+import { PluginModelPickerFixture } from './pluginModelPickerFixture.jsx';
 
 function Editor() {
   const [draft, setDraft] = useState('');
@@ -70,4 +71,5 @@ createRoot(document.getElementById('root')).render(['chat', 'plugin-chat', 'plug
     : fixture === 'plugin-packages' ? <React.StrictMode><PluginPackageFixture /></React.StrictMode>
     : fixture === 'plugin-manager' ? <React.StrictMode><PluginManagerFixture /></React.StrictMode>
       : fixture === 'plugin-contributions' ? <React.StrictMode><PluginContributionsFixture /></React.StrictMode>
-        : fixture === 'stale-tab' ? <React.StrictMode><StaleTabFixture /></React.StrictMode> : <Harness />);
+         : fixture === 'plugin-model-picker' ? <PluginModelPickerFixture />
+           : fixture === 'stale-tab' ? <React.StrictMode><StaleTabFixture /></React.StrictMode> : <Harness />);

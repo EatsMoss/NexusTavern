@@ -1,3 +1,4 @@
+import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
 import React, {
   useState,
   useRef,
@@ -10,6 +11,7 @@ import React, {
   Suspense,
 } from 'react';
 import { PluginUiSlot } from '@ui/molecules/PluginUiAttachments/PluginUiAttachments.jsx';
+import { PluginDocumentSurfaces } from '@ui/molecules/PluginDocumentSurfaces/PluginDocumentSurfaces.jsx';
 import {
   Icon,
   BrandLogo,
@@ -1992,6 +1994,9 @@ export function ChatViewport({
         </div>
       )}
 
+      <PluginDocumentSurfaces surfaces={['chat.header.hud', 'chat.modal']} />
+      <PluginDocumentSurfaces surfaces={['chat.overlay']} />
+      <div className="bb-chat-document-layout">
       <div
         className={`bb-chat-viewport__stage ${
           enterStageOpen ? 'is-enter-stage-open' : ''
@@ -2217,6 +2222,7 @@ export function ChatViewport({
           smoothJumpActiveRef={smoothJumpActiveRef}
         />
         <ScrollIndicator scrollRef={resolvedStreamRef} />
+        <PluginButtons location="floating.fab" presentation="floating" />
 
         {showJumpBottom && !msgMultiSelectActive && (
           <Button
@@ -2270,7 +2276,10 @@ export function ChatViewport({
         />
       </div>
 
+      <PluginDocumentSurfaces surfaces={['chat.sidebar', 'chat.drawer']} />
+      </div>
       <PluginUiSlot slot="composer" />
+      <PluginDocumentSurfaces surfaces={['chat.composer.bar']} />
       <ChatComposer
         ref={resolvedComposerRef}
         hasActiveCharacter={hasActiveCharacter}

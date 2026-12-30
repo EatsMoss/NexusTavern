@@ -12,7 +12,7 @@ export function packageZip({ manifest = packageManifest(), source = 'export func
 }
 
 /** Preserve paths verbatim for malicious ZIP and nested self-contained package fixtures. */
-export function rawPackageZip(entries) {
+export function rawPackageZip(entries, extra = Buffer.alloc(0)) {
   const locals = []; const central = []; let offset = 0;
   for (const [name, value] of entries) {
     const bytes = Buffer.from(value); const filename = Buffer.from(name); const crc = zlib.crc32(bytes);
@@ -21,7 +21,8 @@ export function rawPackageZip(entries) {
     const header = Buffer.alloc(46); header.writeUInt32LE(0x02014b50); header.writeUInt16LE(20, 4); header.writeUInt16LE(20, 6);
     header.writeUInt16LE(0x800, 8); header.writeUInt32LE(crc, 16); header.writeUInt32LE(bytes.length, 20); header.writeUInt32LE(bytes.length, 24);
     header.writeUInt16LE(filename.length, 28); header.writeUInt32LE(offset, 42);
-    locals.push(local, filename, bytes); central.push(header, filename); offset += local.length + filename.length + bytes.length;
+    local.writeUInt16LE(extra.length, 28); header.writeUInt16LE(extra.length, 30);
+    locals.push(local, filename, extra, bytes); central.push(header, filename, extra); offset += local.length + filename.length + extra.length + bytes.length;
   }
   const directory = Buffer.concat(central); const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50);
   end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(directory.length, 12); end.writeUInt32LE(offset, 16);

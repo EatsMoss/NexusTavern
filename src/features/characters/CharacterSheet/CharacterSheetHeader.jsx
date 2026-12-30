@@ -1,3 +1,4 @@
+import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
 import React, { useMemo, useRef, useState } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
@@ -337,6 +338,7 @@ export function CharacterSheetHeader({
         >
           New Chat
         </Button>}
+        <PluginButtons location="character.header" />
       </div>
     </div>
   );
@@ -392,6 +394,7 @@ export function CharacterSheetHeader({
               aria-label="Close character definitions"
               onClick={onToggleExpand}
             />
+            <PluginButtons location="character.header" />
           </div>
         </header>
 

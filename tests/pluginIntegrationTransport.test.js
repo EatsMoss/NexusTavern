@@ -3,6 +3,7 @@ import http from 'node:http';
 import test from 'node:test';
 import { createPluginIntegrationTransport, isPluginPublicAddress, isPluginLocalAddress,
   validatePluginIntegrationDestination } from '../server/services/pluginIntegrationTransport.js';
+import { PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES } from '../src/core/plugins/resourceLimits.js';
 
 async function service(t, handler) {
   const server = http.createServer(handler);
@@ -91,4 +92,21 @@ test('real transport bounds responses, rejects encoding/HTML/errors and observes
   const pending = transport.request({ destination: base + '/slow', ...options, signal: controller.signal });
   setTimeout(() => controller.abort(), 10);
   await assert.rejects(pending, { code: 'PLUGIN_INTEGRATION_CANCELLED' });
+});
+
+test('real integration transport accepts exactly 32 MiB JSON and rejects header and streamed byte overflow', async (t) => {
+  const exact = JSON.stringify({ text: 'x'.repeat(PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES - 11) });
+  assert.equal(Buffer.byteLength(exact), PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES);
+  const base = await service(t, (req, res) => {
+    res.setHeader('content-type', 'application/json');
+    if (req.url === '/header') { res.setHeader('content-length', PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES + 1); res.end(); }
+    else if (req.url === '/stream') { res.write(exact); res.end(' '); }
+    else res.end(exact);
+  });
+  const transport = createPluginIntegrationTransport(); const options = { local: true, addresses: ['127.0.0.1'] };
+  assert.equal((await transport.request({ destination: base, ...options })).text.length, PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES - 11);
+  for (const path of ['/header', '/stream']) await assert.rejects(transport.request({ destination: base + path, ...options }), { code: 'PLUGIN_INTEGRATION_RESPONSE_INVALID' });
+  for (const maxBytes of [0, -1, NaN, Infinity, '32mb', PLUGIN_INTEGRATION_RESPONSE_MAX_BYTES + 1]) {
+    await assert.rejects(transport.request({ destination: base, ...options, maxBytes }), { code: 'PLUGIN_INTEGRATION_RESPONSE_INVALID' });
+  }
 });

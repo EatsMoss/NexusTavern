@@ -5,10 +5,14 @@ import { parsePluginManifest } from '../../src/core/plugins/manifest.js';
 import { validatePluginPackage } from '../../server/services/pluginPackageArchive.js';
 import { migratePluginPackageData } from '../../server/services/pluginPackageMigration.js';
 import { PluginPackageError, PLUGIN_PACKAGE_MAX_BYTES } from '../../src/core/plugins/packageContracts.js';
+import { PLUGIN_BUNDLE_MAX_BYTES } from '../../src/core/plugins/resourceLimits.js';
+import { resolvePluginPackageDescriptor } from '../../src/core/plugins/packageDescriptor.js';
+import { pluginAssetType } from '../../src/core/plugins/packageAssets.js';
+import { PLUGIN_PACKAGE_MAX_FILES, PLUGIN_PACKAGE_MAX_UNPACKED_BYTES } from '../../src/core/plugins/packageContracts.js';
 
 /** Ready built files only; no module execution, npm, cloning, build or archive dependency. */
 export async function preparePluginPackage(directory) {
-  const root = fs.realpathSync(directory); const entries = [];
+  const root = fs.realpathSync(directory); const entries = []; let total = 0;
   const read = (name, required = false) => {
     const filename = path.join(root, ...name.split('/'));
     for (let index = 1; index <= name.split('/').length; index += 1) {
@@ -16,23 +20,31 @@ export async function preparePluginPackage(directory) {
       catch (error) { if (error.code === 'ENOENT' && !required) return; throw error; }
     }
     const stat = fs.statSync(filename);
-    if (!stat.isFile() || stat.size > 1024 * 1024) throw new PluginPackageError('PLUGIN_PACKAGE_LIMIT');
+    if (!stat.isFile() || stat.size > PLUGIN_BUNDLE_MAX_BYTES) throw new PluginPackageError('PLUGIN_PACKAGE_LIMIT');
+    total += stat.size;
+    if (entries.length >= PLUGIN_PACKAGE_MAX_FILES || total > PLUGIN_PACKAGE_MAX_UNPACKED_BYTES) throw new PluginPackageError('PLUGIN_PACKAGE_LIMIT');
     entries.push([name, fs.readFileSync(filename)]);
   };
   read('manifest.json', true); const manifest = parsePluginManifest(entries[0][1].toString('utf8'));
   read(manifest.entry.client, true);
   for (const name of ['bookbound-package.json', path.posix.join(path.posix.dirname(manifest.entry.client), 'plugin.css'), 'README.md', 'LICENSE']) read(name);
   const descriptorEntry = entries.find(([name]) => name === 'bookbound-package.json');
-  if (descriptorEntry) {
-    let descriptor;
-    try { descriptor = JSON.parse(descriptorEntry[1].toString('utf8')); } catch { throw new PluginPackageError('PLUGIN_PACKAGE_INVALID'); }
-    if (descriptor?.handler !== undefined) {
-      if (typeof descriptor.handler !== 'string' || !/^[a-zA-Z0-9_./-]+\.js$/.test(descriptor.handler)
-        || descriptor.handler.split('/').some((part) => !part || part === '.' || part === '..')
-        || descriptor.handler === manifest.entry.client) throw new PluginPackageError('PLUGIN_PACKAGE_INVALID');
-      read(descriptor.handler, true);
+  let legacy;
+  if (descriptorEntry) try { legacy = JSON.parse(descriptorEntry[1].toString('utf8')); } catch { throw new PluginPackageError('PLUGIN_PACKAGE_INVALID'); }
+  const metadata = resolvePluginPackageDescriptor(manifest, legacy);
+  if (metadata.handler) read(metadata.handler, true);
+  const walk = (name) => {
+    const filename = path.join(root, ...name.split('/'));
+    let stat;
+    try { stat = fs.lstatSync(filename); } catch (error) { if (error.code === 'ENOENT') return; throw error; }
+    if (stat.isSymbolicLink()) throw new PluginPackageError('PLUGIN_PACKAGE_UNSAFE');
+    if (!stat.isDirectory()) {
+      if (!pluginAssetType(name)) throw new PluginPackageError('PLUGIN_PACKAGE_INVALID');
+      read(name, true); return;
     }
-  }
+    for (const child of fs.readdirSync(filename).sort()) walk(`${name}/${child}`);
+  };
+  walk('dist/assets');
   const local = []; const central = []; let offset = 0;
   for (const [name, raw] of entries) {
     const filename = Buffer.from(name); const crc = zlib.crc32(raw); const compressed = zlib.deflateRawSync(raw);

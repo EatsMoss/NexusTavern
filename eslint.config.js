@@ -233,13 +233,13 @@ export default [
 
   // Tests & Root Tooling (Node.js ESM)
   {
-    files: ['tools/plugin-sdk/ui.jsx', 'tools/plugin-sdk/dev/*.jsx', 'tools/plugin-starter/scene-notes/src/**/*.jsx'],
+    files: ['tools/plugin-sdk/ui.jsx', 'tools/plugin-sdk/dev/*.jsx', 'tools/plugin-starter/*/src/**/*.jsx'],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } }, globals: { ...globals.browser } },
     plugins: { 'local-jsx': jsxUsesVarsPlugin, 'react-hooks': reactHooks },
     rules: { 'local-jsx/jsx-uses-vars': 'error', 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
   },
   {
-    files: ['tools/plugin-starter/scene-notes/src/**/*.{js,jsx}'],
+    files: ['tools/plugin-starter/*/src/**/*.{js,jsx}'],
     rules: { 'no-restricted-imports': ['error', { patterns: [{
       group: ['@core/**', '@app/**', '@ui/**', '@features/**', '**/src/core/**', '**/src/app/**', '**/src/ui/**', '**/src/features/**'],
       message: 'External examples consume public SDK entries, never application internals.',

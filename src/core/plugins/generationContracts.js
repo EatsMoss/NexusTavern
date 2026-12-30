@@ -1,5 +1,6 @@
 import { validateToolSchema, validateToolArguments } from '../tools/schema.js';
 import { validatePluginContextSelection } from './historyContracts.js';
+import { PLUGIN_GENERATION_INPUT_MAX_BYTES, PLUGIN_GENERATION_MAX_MESSAGES } from './resourceLimits.js';
 
 const definitions = {
   PLUGIN_GENERATION_SCHEMA_INVALID: [422, 'The completed response does not satisfy the requested JSON schema. No automatic retry is performed.'],
@@ -7,7 +8,7 @@ const definitions = {
   PLUGIN_GENERATION_UNSUPPORTED: [400, 'The selected model does not support the requested parameters.'],
   PLUGIN_GENERATION_NO_CONNECTION: [503, 'No permitted API Hub connection and model is available.'],
   PLUGIN_GENERATION_DENIED: [403, 'Independent generation is not permitted.'],
-  PLUGIN_GENERATION_LIMIT: [429, 'Independent generation budget, rate or concurrency limit reached.'],
+  PLUGIN_GENERATION_LIMIT: [429, 'Independent generation memory, task or concurrency safeguard reached.'],
   PLUGIN_GENERATION_CONTEXT: [413, 'The request exceeds the allowed context budget.'],
   PLUGIN_GENERATION_PROVIDER_LIMIT: [429, 'The provider rejected the request due to its limits.'],
   PLUGIN_GENERATION_TIMEOUT: [504, 'Independent generation timed out.'],
@@ -24,7 +25,7 @@ export class PluginGenerationError extends Error {
 }
 export const generationFail = (code) => { throw new PluginGenerationError(code); };
 export function validatePluginGenerationRequest(raw) {
-  const allowed = ['requestId', 'instruction', 'messages', 'maxTokens', 'temperature', 'stop', 'stream', 'connectionId', 'modelId', 'structured', 'context'];
+  const allowed = ['requestId', 'instruction', 'messages', 'maxTokens', 'temperature', 'stop', 'stream', 'connectionId', 'modelId', 'target', 'structured', 'context'];
   if (!raw || Object.getPrototypeOf(raw) !== Object.prototype
     || Reflect.ownKeys(raw).some((key) => !allowed.includes(key))) generationFail('PLUGIN_GENERATION_INVALID');
   const copy = {};
@@ -33,9 +34,24 @@ export function validatePluginGenerationRequest(raw) {
     if (!Object.hasOwn(descriptor, 'value')) generationFail('PLUGIN_GENERATION_INVALID');
     copy[key] = descriptor.value;
   }
+  if (Object.hasOwn(copy, 'target')) {
+    if (Object.hasOwn(copy, 'connectionId') || Object.hasOwn(copy, 'modelId')) generationFail('PLUGIN_GENERATION_INVALID');
+    const target = copy.target;
+    if (target !== 'active') {
+      if (!target || Object.getPrototypeOf(target) !== Object.prototype
+        || Reflect.ownKeys(target).length !== 2 || !['connectionId', 'modelId'].every((key) => {
+          const descriptor = Object.getOwnPropertyDescriptor(target, key);
+          return descriptor && Object.hasOwn(descriptor, 'value') && typeof descriptor.value === 'string'
+            && descriptor.value.trim().length > 0 && descriptor.value.length <= 256;
+        })) generationFail('PLUGIN_GENERATION_INVALID');
+      copy.connectionId = target.connectionId; copy.modelId = target.modelId;
+    }
+    // One canonical representation for bridge/server validation and idempotent retries.
+    delete copy.target;
+  }
   if (typeof copy.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(copy.requestId)
-    || typeof copy.instruction !== 'string' || !Array.isArray(copy.messages) || copy.messages.length < (copy.context ? 0 : 1) || copy.messages.length > 32
-    || !Number.isSafeInteger(copy.maxTokens) || copy.maxTokens < 1 || copy.maxTokens > 4096
+    || typeof copy.instruction !== 'string' || !Array.isArray(copy.messages) || copy.messages.length < (copy.context ? 0 : 1) || copy.messages.length > PLUGIN_GENERATION_MAX_MESSAGES
+    || !Number.isSafeInteger(copy.maxTokens) || copy.maxTokens < 1
     || typeof copy.stream !== 'boolean'
     || copy.temperature !== undefined && (!Number.isFinite(copy.temperature) || copy.temperature < 0 || copy.temperature > 2)
     || copy.stop !== undefined && (!Array.isArray(copy.stop) || copy.stop.length > 4
@@ -79,7 +95,7 @@ export function validatePluginGenerationRequest(raw) {
     } catch (error) { if (error instanceof PluginGenerationError) throw error; generationFail('PLUGIN_GENERATION_INVALID'); }
   }
   const bytes = new TextEncoder().encode(copy.instruction + copy.messages.map((m) => m.content).join('')).length;
-  if (bytes > 12 * 1024) generationFail('PLUGIN_GENERATION_CONTEXT');
+  if (bytes > PLUGIN_GENERATION_INPUT_MAX_BYTES) generationFail('PLUGIN_GENERATION_CONTEXT');
   return { ...copy, ...(copy.stop ? { stop: [...copy.stop] } : {}) };
 }
 

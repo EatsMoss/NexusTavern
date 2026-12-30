@@ -207,17 +207,25 @@ test('deadlines retain uncooperative pending budgets, errors are sanitized and s
   await assert.rejects(api.integrations.execute(request(ref, 'closed')), { code: 'PLUGIN_INTEGRATION_CLOSED' });
   finish.resolve({ ok: true }); await flush(); assert.equal(runtime.status.pending, 0);
 });
-test('rate, connection, consent expiry and retained task limits fail closed and release signal listeners', async (t) => {
-  let clock = 0;
-  const { add, approve } = setup(t, { now: () => clock, maxRequestsPerMinute: 1, maxConnections: 2, maxTasks: 2,
+test('connection and retained task limits fail closed and release signal listeners without minute throttling', async (t) => {
+  const { add, approve } = setup(t, { now: () => 0, maxConnections: 2, maxTasks: 2,
     transport: { async request() { return { ok: true }; } } });
   const api = await add(); const ref = approve(); const count = getEventListeners(api.signal, 'abort').length;
   await api.integrations.execute(request(ref));
   assert.equal(getEventListeners(api.signal, 'abort').length, count);
-  await assert.rejects(api.integrations.execute(request(ref, 'second')), { code: 'PLUGIN_INTEGRATION_LIMIT' });
-  clock = 60_000; await api.integrations.execute(request(ref, 'second'));
+  await api.integrations.execute(request(ref, 'second'));
   await assert.rejects(api.integrations.execute(request(ref, 'third')), { code: 'PLUGIN_INTEGRATION_LIMIT' });
   submitConnection(approve); assert.throws(() => approve(), { code: 'PLUGIN_INTEGRATION_LIMIT' });
+});
+
+test('sequential integration calls exceed former minute budget and receive the 32 MiB transport safeguard', async (t) => {
+  let calls = 0;
+  const { add, approve } = setup(t, { now: () => 0, transport: { async request(options) {
+    calls += 1; assert.equal(options.maxBytes, 32 * 1024 * 1024); return { ok: true };
+  } } });
+  const api = await add(); const ref = approve();
+  for (let index = 0; index < 40; index += 1) assert.deepEqual(await api.integrations.execute(request(ref, `call-${index}`)), { available: true });
+  assert.equal(calls, 40);
 });
 test('failed journal cleanup keeps replay protection and reports non-graceful shutdown with sanitized diagnostics', async (t) => {
   let cleanup = 0; const diagnostics = [];

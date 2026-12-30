@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './test.js';
 import { observeFixture, attachFixtureFailure } from './fixtureDiagnostics.js';
 
 const message = (index, mes = `Private line ${index}`) => ({ index, name: 'Fixture', is_user: false, mes, swipe_count: 2 });

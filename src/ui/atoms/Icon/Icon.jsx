@@ -562,6 +562,8 @@ const ICON_PATHS = {
   ),
 };
 
+export function hasIcon(name) { return Object.hasOwn(ICON_PATHS, name); }
+
 export function Icon({ name, size = 18, className = '', style }) {
   const path = ICON_PATHS[name] || ICON_PATHS.sparkles;
   return (

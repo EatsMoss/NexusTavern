@@ -14,16 +14,18 @@ export function createPluginHistoryWritesBridge({ tokens, chatContext, transport
     task.lease.signal.removeEventListener('abort', task.abort); task.lease.close();
     if (error) task.reject(error); notify();
   };
-  return Object.freeze({ subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }, getRevision: () => revision,
+  const bridge = Object.freeze({ subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }, getRevision: () => revision,
     list: () => [...tasks.values()].map(({ id, pluginId, review, status }) => ({ id, pluginId, review, status })),
     cancel(id) { const task = tasks.get(id); if (task) close(task, new PluginHistoryError('PLUGIN_HISTORY_DENIED')); },
-    async approve(id, draft = false) {
+    async approve(id, draft = false, alwaysAllow = false) {
       const task = tasks.get(id); if (!task) throw new PluginHistoryError('PLUGIN_HISTORY_STALE');
+      if (task.status !== 'awaiting-consent') throw new PluginHistoryError('PLUGIN_HISTORY_STALE');
       try {
         assert(task);
         if (draft) { chatContext.insertDraft(task.review.after); close(task); task.resolve({ draft: true }); return; }
         task.status = 'saving'; notify();
-        const result = await transport(task.pluginId, 'commit', { token: task.token, id: task.review.id }, task.lease.signal);
+        const result = await transport(task.pluginId, 'commit', { token: task.token, id: task.review.id, alwaysAllow,
+          background: task.review.autoHistoryWrite === true }, task.lease.signal);
         assert(task);
         task.status = 'saved'; task.undoId = result.undoId; task.resolve({ revision: result.revision }); notify();
         await chatContext.refresh?.();
@@ -50,11 +52,14 @@ export function createPluginHistoryWritesBridge({ tokens, chatContext, transport
           task = { id: review.id, pluginId: lifecycle.pluginId, token, selection: signature, lease, review, resolve, reject, status: 'awaiting-consent' };
         });
         task.abort = () => close(task, new PluginHistoryError('PLUGIN_HISTORY_DENIED'));
-        lease.signal.addEventListener('abort', task.abort, { once: true }); tasks.set(task.id, task); notify();
+        lease.signal.addEventListener('abort', task.abort, { once: true }); tasks.set(task.id, task);
         task.timer = setTimeout(task.abort, 290_000);
         lifecycle.onDispose?.(task.abort);
+        if (review.autoHistoryWrite === true) void bridge.approve(task.id).catch(() => {});
+        else notify();
         return await promise;
       } catch (error) { if (!task) lease.close(); throw error; }
     } }); },
   });
+  return bridge;
 }

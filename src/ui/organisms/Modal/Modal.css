@@ -67,6 +67,10 @@
   display: none;
 }
 
+.bb-modal-frame--sm { width: min(440px, 94vw); }
+.bb-modal-frame--lg { width: min(880px, 94vw); }
+.bb-modal-frame--xl { width: min(1120px, 94vw); }
+
 .bb-modal-header {
   display: flex;
   flex-direction: column;

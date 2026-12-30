@@ -2,12 +2,15 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { parsePluginManifest } from '../../src/core/plugins/manifest.js';
+import { resolvePluginPackageDescriptor } from '../../src/core/plugins/packageDescriptor.js';
+import { pluginAssetType } from '../../src/core/plugins/packageAssets.js';
 import { validatePluginDocumentAssets } from '../../src/core/plugins/documentContracts.js';
+import { PLUGIN_BUNDLE_MAX_BYTES } from '../../src/core/plugins/resourceLimits.js';
 import { PluginPackageError, PLUGIN_PACKAGE_MAX_BYTES, PLUGIN_PACKAGE_MAX_UNPACKED_BYTES,
   PLUGIN_PACKAGE_MAX_FILES, PLUGIN_PACKAGE_RUNTIME_CAPABILITIES } from '../../src/core/plugins/packageContracts.js';
 
 const fail = (code = 'PLUGIN_PACKAGE_UNSAFE') => { throw new PluginPackageError(code); };
-const workerSourceLimit = 256 * 1024;
+const workerSourceLimit = PLUGIN_BUNDLE_MAX_BYTES;
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const text = (buffer) => { try { return decoder.decode(buffer); } catch { fail('PLUGIN_PACKAGE_INVALID'); } };
 const safePath = (value, directory = false) => {
@@ -18,7 +21,27 @@ const safePath = (value, directory = false) => {
   return name;
 };
 
-/** Strict ZIP subset. No filesystem extraction, ZIP64, links, encryption, descriptors or name normalization. */
+/** Ignore only validated timestamp/Unix identity metadata; never ZIP64 or path overrides. */
+const validateExtra = (bytes, central = false) => {
+  const seen = new Set(); let offset = 0;
+  while (offset < bytes.length) {
+    if (offset + 4 > bytes.length) fail();
+    const tag = bytes.readUInt16LE(offset); const size = bytes.readUInt16LE(offset + 2); offset += 4;
+    if (offset + size > bytes.length || seen.has(tag)) fail();
+    seen.add(tag); const data = bytes.subarray(offset, offset + size); offset += size;
+    if (tag === 0x5455) {
+      if (!size || data[0] & ~7) fail();
+      const expected = 1 + 4 * [1, 2, 4].filter((flag) => data[0] & flag).length;
+      if (size !== expected && !(central && size === 5 && (data[0] & 1))) fail();
+    } else if (tag === 0x7875) {
+      if (size < 5 || data[0] !== 1 || data[1] < 1 || data[1] > 8) fail();
+      const gidOffset = 2 + data[1]; const gidSize = data[gidOffset];
+      if (!gidSize || gidSize > 8 || gidOffset + 1 + gidSize !== size) fail();
+    } else fail();
+  }
+};
+
+/** Strict ZIP subset plus ut/ux metadata. No extraction, ZIP64, links or path normalization. */
 export function readPluginPackageZip(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 22) fail('PLUGIN_PACKAGE_INVALID');
   if (buffer.length > PLUGIN_PACKAGE_MAX_BYTES) fail('PLUGIN_PACKAGE_LIMIT');
@@ -38,8 +61,9 @@ export function readPluginPackageZip(buffer) {
     const unpacked = buffer.readUInt32LE(pointer + 24); const nameLength = buffer.readUInt16LE(pointer + 28);
     const extra = buffer.readUInt16LE(pointer + 30); const comment = buffer.readUInt16LE(pointer + 32);
     const local = buffer.readUInt32LE(pointer + 42); const attributes = buffer.readUInt32LE(pointer + 38);
-    if ((flags & ~0x800) || ![0, 8].includes(method) || extra || buffer.readUInt16LE(pointer + 34)
-      || pointer + 46 + nameLength + comment > end || ((attributes >>> 16) & 0xf000) === 0xa000) fail();
+    if ((flags & ~0x800) || ![0, 8].includes(method) || buffer.readUInt16LE(pointer + 34)
+      || pointer + 46 + nameLength + extra + comment > end || ((attributes >>> 16) & 0xf000) === 0xa000) fail();
+    validateExtra(buffer.subarray(pointer + 46 + nameLength, pointer + 46 + nameLength + extra), true);
     const rawName = buffer.subarray(pointer + 46, pointer + 46 + nameLength); const name = text(rawName);
     const directory = name.endsWith('/'); const normalized = safePath(name, directory).toLowerCase();
     if (names.has(normalized) || [...names].some((previous) => previous.startsWith(normalized + '/') && !directory)
@@ -48,12 +72,13 @@ export function readPluginPackageZip(buffer) {
     if (local !== localEnd || local + 30 > offset || buffer.readUInt32LE(local) !== 0x04034b50
       || buffer.readUInt16LE(local + 6) !== flags || buffer.readUInt16LE(local + 8) !== method
       || buffer.readUInt32LE(local + 14) !== crc || buffer.readUInt32LE(local + 18) !== compressed
-      || buffer.readUInt32LE(local + 22) !== unpacked || buffer.readUInt16LE(local + 26) !== nameLength
-      || buffer.readUInt16LE(local + 28) !== 0) fail();
-    const start = local + 30 + nameLength; const finish = start + compressed;
-    if (finish > offset || !buffer.subarray(local + 30, start).equals(rawName)) fail();
+      || buffer.readUInt32LE(local + 22) !== unpacked || buffer.readUInt16LE(local + 26) !== nameLength) fail();
+    const localExtra = buffer.readUInt16LE(local + 28);
+    const nameEnd = local + 30 + nameLength; const start = nameEnd + localExtra; const finish = start + compressed;
+    if (finish > offset || !buffer.subarray(local + 30, nameEnd).equals(rawName)) fail();
+    validateExtra(buffer.subarray(nameEnd, start));
     total += unpacked;
-    if (total > PLUGIN_PACKAGE_MAX_UNPACKED_BYTES || unpacked > 1024 * 1024 || unpacked > Math.max(1024, compressed * 200)) fail('PLUGIN_PACKAGE_LIMIT');
+    if (total > PLUGIN_PACKAGE_MAX_UNPACKED_BYTES || unpacked > PLUGIN_BUNDLE_MAX_BYTES) fail('PLUGIN_PACKAGE_LIMIT');
     let content;
     try { if (method === 0) content = Buffer.from(buffer.subarray(start, finish));
       else { const result = zlib.inflateRawSync(buffer.subarray(start, finish), { maxOutputLength: Math.max(1, unpacked), info: true });
@@ -61,7 +86,7 @@ export function readPluginPackageZip(buffer) {
     catch { fail('PLUGIN_PACKAGE_INVALID'); }
     if (content.length !== unpacked || zlib.crc32(content) !== crc) fail('PLUGIN_PACKAGE_INVALID');
     if (directory) { if (content.length) fail(); } else entries.set(name, content);
-    localEnd = finish; pointer += 46 + nameLength + comment;
+    localEnd = finish; pointer += 46 + nameLength + extra + comment;
   }
   if (pointer !== end || localEnd !== offset) fail();
   return entries;
@@ -93,23 +118,23 @@ export async function validatePluginPackage(buffer, signal) {
   const files = readPluginPackageZip(buffer);
   let manifest;
   try { manifest = parsePluginManifest(text(files.get('manifest.json'))); } catch { fail('PLUGIN_PACKAGE_INVALID'); }
-  let descriptor = { packageVersion: 1, runtime: manifest.permissions.required.includes('ui.panel') ? 'document' : 'worker', dataVersion: 1, migrations: [] };
+  let legacy;
   if (files.has('bookbound-package.json')) {
-    try { descriptor = JSON.parse(text(files.get('bookbound-package.json'))); } catch { fail('PLUGIN_PACKAGE_INVALID'); }
+    try { legacy = JSON.parse(text(files.get('bookbound-package.json'))); } catch { fail('PLUGIN_PACKAGE_INVALID'); }
   }
-  if (!descriptor || Object.keys(descriptor).some((key) => !['packageVersion', 'runtime', 'dataVersion', 'migrations', 'handler'].includes(key))
-    || descriptor.packageVersion !== 1 || !Object.hasOwn(PLUGIN_PACKAGE_RUNTIME_CAPABILITIES, descriptor.runtime)
-    || !Number.isSafeInteger(descriptor.dataVersion) || descriptor.dataVersion < 1 || descriptor.dataVersion > 1000
-    || descriptor.migrations !== undefined && (!Array.isArray(descriptor.migrations) || descriptor.migrations.length > 32)) fail('PLUGIN_PACKAGE_INVALID');
-  descriptor.migrations ??= [];
-  if (descriptor.handler !== undefined && (descriptor.runtime !== 'document' || typeof descriptor.handler !== 'string'
-    || safePath(descriptor.handler) !== descriptor.handler || descriptor.handler === manifest.entry.client
-    || !descriptor.handler.endsWith('.js'))) fail('PLUGIN_PACKAGE_INVALID');
+  const descriptor = resolvePluginPackageDescriptor(manifest, legacy);
   if (manifest.permissions.required.some((capability) => !PLUGIN_PACKAGE_RUNTIME_CAPABILITIES[descriptor.runtime].includes(capability))) fail('PLUGIN_PACKAGE_UNSUPPORTED');
   const cssName = path.posix.join(path.posix.dirname(manifest.entry.client), 'plugin.css');
   const allowed = new Set(['manifest.json', 'bookbound-package.json', manifest.entry.client, cssName, 'README.md', 'LICENSE']);
   if (descriptor.handler) allowed.add(descriptor.handler);
-  if ([...files.keys()].some((name) => !allowed.has(name)) || !files.has(manifest.entry.client)) fail('PLUGIN_PACKAGE_INVALID');
+  const assets = {};
+  for (const [name, bytes] of files) if (!allowed.has(name)) {
+    const type = pluginAssetType(name);
+    if (!type) fail('PLUGIN_PACKAGE_INVALID');
+    if (bytes.length > PLUGIN_BUNDLE_MAX_BYTES) fail('PLUGIN_PACKAGE_LIMIT');
+    assets[name] = `data:${type};base64,${bytes.toString('base64')}`;
+  }
+  if (!files.has(manifest.entry.client)) fail('PLUGIN_PACKAGE_INVALID');
   const source = text(files.get(manifest.entry.client)); const css = files.has(cssName) ? text(files.get(cssName)) : '';
   try { validatePluginDocumentAssets(source, css); } catch { fail('PLUGIN_PACKAGE_LIMIT'); }
   if (descriptor.runtime === 'worker' && (Buffer.byteLength(source) > workerSourceLimit || css)) fail('PLUGIN_PACKAGE_LIMIT');
@@ -121,5 +146,5 @@ export async function validatePluginPackage(buffer, signal) {
     if (Buffer.byteLength(handlerSource) > workerSourceLimit) fail('PLUGIN_PACKAGE_LIMIT');
     await inspectPluginEsm(handlerSource, signal);
   }
-  return { manifest, descriptor, source, css, ...(handlerSource === undefined ? {} : { handlerSource }) };
+  return { manifest, descriptor, source, css, ...(Object.keys(assets).length ? { assets } : {}), ...(handlerSource === undefined ? {} : { handlerSource }) };
 }

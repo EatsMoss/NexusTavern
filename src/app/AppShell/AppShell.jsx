@@ -42,6 +42,7 @@ import { usePluginHost } from './usePluginHost.js';
 import { usePluginDisplayTransform } from './usePluginDisplayTransform.js';
 import { usePluginMessageActions } from './usePluginMessageActions.js';
 import { PluginGenerationTasks } from './PluginGenerationTasks.jsx';
+import { PluginConnectionTasks } from './PluginConnectionTasks.jsx';
 import { PluginUiProvider } from './PluginUiProvider.jsx';
 import { PluginUiSurfaces } from '@ui/molecules/PluginUiAttachments/PluginUiAttachments.jsx';
 import { usePluginManager } from './usePluginManager.js';
@@ -187,6 +188,11 @@ export function AppShell({
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const chatComposerRef = useRef(null);
+  const beforeSendBridgeRef = useRef(null);
+  const beforeSend = useCallback((input) => {
+    if (!beforeSendBridgeRef.current) throw new Error('Plugin send owner unavailable.');
+    return beforeSendBridgeRef.current(input);
+  }, []);
   const chatStreamRef = useRef(null);
   const [timelinesOpen, setTimelinesOpen] = useState(() => Boolean(initialUi.timelinesOpen));
   const [consoleOpen, setConsoleOpen] = useState(false);
@@ -447,10 +453,12 @@ export function AppShell({
     chatComposerRef,
     scrollToChatBottom,
     pushToast,
+    beforeSend,
   });
 
   // Empty experimental host, owned by this shell; never passed to features or UI.
   const pluginHostOwner = usePluginHost(chat.pluginContext);
+  beforeSendBridgeRef.current = (input) => pluginHostOwner.interceptSend(input);
   const pluginManager = usePluginManager(pluginHostOwner);
   const displayTransform = usePluginDisplayTransform(pluginHostOwner, chat.pluginContext);
   const pluginMessageActions = usePluginMessageActions(pluginHostOwner, chat.pluginContext, chat.messages);
@@ -1046,6 +1054,7 @@ export function AppShell({
   const overlaysContent = (
     <>
       <PluginGenerationTasks owner={pluginHostOwner} />
+      <PluginConnectionTasks owner={pluginHostOwner} />
       <PluginUiSurfaces />
       {viewMode !== 'sandbox' && (
         <ToastStack toasts={toasts} onDismiss={dismissToast} />

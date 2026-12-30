@@ -16,9 +16,11 @@ import { createPluginHistoryWrites } from '../services/pluginHistoryWrites.js';
 import { createPluginZipIntegrations } from '../services/pluginZipIntegrations.js';
 import { createPluginIntegrationConnections } from '../services/pluginIntegrationConnections.js';
 import { PluginIntegrationError } from '../../src/core/plugins/integrationContracts.js';
+import { createPluginConnectionService } from '../services/pluginConnectionService.js';
 
-export function createPluginsRouter({ store = createPluginPolicyStore(), integrations, integrationConnections, packages = createPluginPackageStore(), generationOptions = {}, historyOptions = {}, historyWriteOptions = {}, zipContributionOptions = {}, sceneStorageOptions = {} } = {}) {
+export function createPluginsRouter({ store = createPluginPolicyStore(), integrations, integrationConnections, packages = createPluginPackageStore(), generationOptions = {}, historyOptions = {}, historyWriteOptions = {}, zipContributionOptions = {}, sceneStorageOptions = {}, connectionOptions = {}, lifecycle } = {}) {
   const router = Router();
+  const connections = createPluginConnectionService({ ...connectionOptions, packages, lifecycle, getSafeMode: () => store.read().safeMode });
   const zipIntegrations = integrations ? createPluginZipIntegrations({ packages, runtime: integrations,
     connections: integrationConnections ?? createPluginIntegrationConnections({ runtime: integrations }), getSafeMode: () => store.read().safeMode }) : null;
   const historyWrites = createPluginHistoryWrites({ ...historyWriteOptions, authorizeRuntime(id, token) {
@@ -37,7 +39,7 @@ export function createPluginsRouter({ store = createPluginPolicyStore(), integra
     if (store.read().safeMode) throw new PluginHistoryError('PLUGIN_HISTORY_DENIED');
     return packages.authorizeRuntime(id, token);
   } });
-  const generation = createPluginGenerationService({ ...generationOptions, claimOperation: packages.claimOperation, authorizeRuntime(id, token) {
+  const generation = createPluginGenerationService({ ...generationOptions, packages, claimOperation: packages.claimOperation, authorizeRuntime(id, token) {
     if (store.read().safeMode) throw new PluginGenerationError('PLUGIN_GENERATION_DENIED');
     return packages.authorizeRuntime(id, token);
   } });
@@ -63,6 +65,7 @@ export function createPluginsRouter({ store = createPluginPolicyStore(), integra
         && !req.operationSignal?.aborted && !req.shutdownSignal?.aborted);
       integrations?.setSafeMode(policy.safeMode);
       if (policy.safeMode) zipIntegrations?.shutdown();
+      if (policy.safeMode) for (const pack of packages.list()) connections.closePackage(pack.id);
       res.json({ ok: true, canManage: true, policy });
     } catch (error) { fail(error, res); }
   });
@@ -78,10 +81,12 @@ export function createPluginsRouter({ store = createPluginPolicyStore(), integra
   router.post('/packages/commit', operation(async (req) => ({ package: await packages.commit(req.body, authorize(req)) })));
   router.patch('/packages/:id/permissions', operation(async (req) => {
     zipIntegrations?.closePackage(req.params.id);
+    connections.closePackage(req.params.id);
     return { package: await packages.permissions(req.params.id, req.body, authorize(req)) };
   }));
   router.delete('/packages/:id', operation(async (req) => {
     zipIntegrations?.closePackage(req.params.id);
+    connections.closePackage(req.params.id);
     const result = await packages.remove(req.params.id, req.body, authorize(req));
     if (req.body?.data === 'delete') await scenes.removePackage(req.params.id, authorize(req));
     return result;
@@ -92,9 +97,27 @@ export function createPluginsRouter({ store = createPluginPolicyStore(), integra
   router.post('/packages/:id/runtime/close', operation((req) => {
     zipIntegrations?.close(req.params.id, req.body?.token);
     generation.closeRuntime(req.params.id, req.body?.token);
+    connections.close(req.params.id, req.body?.token);
     zipContributions.close(req.params.id, req.body?.token);
     return packages.closeRuntime(req.params.id, req.body?.token);
   }));
+  router.post('/packages/:id/generation/targets', operation((req) => ({ targets: generation.listTargets(req.params.id, req.body?.token) })));
+  router.get('/packages/:id/consents', operation((req) => ({ consents: packages.getConsents(req.params.id) })));
+  router.patch('/packages/:id/consents', operation(async (req) => {
+    connections.closePackage(req.params.id);
+    return { consents: await packages.updateConsents(req.params.id, req.body, authorize(req)) };
+  }));
+  router.get('/packages/:id/connectors', operation((req) => ({ connectors: connections.settings(req.params.id) })));
+  router.post('/packages/:id/connectors', operation(async (req) => ({ connectors: await connections.configure(req.params.id, req.body, authorize(req)) })));
+  for (const kind of ['connections', 'http']) for (const action of ['targets', 'review', 'approve', 'poll', 'cancel']) {
+    router.post(`/packages/:id/${kind}/${action}`, operation(async (req) => {
+      const { token, request, id, offset } = req.body ?? {};
+      if (action === 'targets') return { targets: connections.listTargets(req.params.id, token, kind) };
+      if (action === 'review') return connections.review(req.params.id, token, kind, request);
+      if (action === 'approve') return { task: await connections.approve(req.params.id, token, id, req.body?.alwaysAllow === true, authorize(req)) };
+      return { task: await connections[action](req.params.id, token, id, offset) };
+    }));
+  }
   router.post('/packages/:id/generation/review', operation((req) => generation.review(req.params.id, req.body?.token, req.body?.request, req.body?.automatic === true)));
   for (const action of ['review', 'approve', 'poll', 'cancel']) router.post(`/packages/:id/integrations/${action}`, operation((req) => {
     if (!zipIntegrations) throw new PluginIntegrationError('PLUGIN_INTEGRATION_UNAVAILABLE');
@@ -103,8 +126,8 @@ export function createPluginsRouter({ store = createPluginPolicyStore(), integra
     if (action === 'approve') return zipIntegrations.approve(req.params.id, token, id, target, prompts).then((task) => ({ task }));
     return { task: zipIntegrations[action](req.params.id, token, id) };
   }));
-  router.post('/packages/:id/generation/approve', operation((req) => ({ task: generation.approve(req.params.id, req.body?.token,
-    req.body?.id, req.body?.target, req.body?.allowAutomatic === true) })));
+  router.post('/packages/:id/generation/approve', operation(async (req) => ({ task: await generation.approve(req.params.id, req.body?.token,
+    req.body?.id, req.body?.target, req.body?.allowAutomatic === true, authorize(req)) })));
   router.post('/packages/:id/generation/poll', operation((req) => ({ task: generation.poll(req.params.id, req.body?.token, req.body?.id, req.body?.offset) })));
   router.post('/packages/:id/generation/cancel', operation((req) => ({ task: generation.cancel(req.params.id, req.body?.token, req.body?.id) })));
   router.post('/packages/:id/storage', operation((req) => {
@@ -115,8 +138,17 @@ export function createPluginsRouter({ store = createPluginPolicyStore(), integra
     req.body?.operation, req.body?.target, req.body?.request)));
   router.post('/packages/:id/scenes', operation((req) => scenes.execute(req.params.id, req.body?.token, req.body?.target, req.body?.request)));
   router.post('/packages/:id/contributions', operation(async (req) => ({ value: await zipContributions.execute(req.params.id, req.body?.token, req.body?.operation, req.body?.request) })));
-  router.post('/packages/:id/history-write/review', operation((req) => historyWrites.review(req.params.id, req.body?.token, req.body?.target, req.body?.request)));
-  router.post('/packages/:id/history-write/commit', operation((req) => historyWrites.commit(req.params.id, req.body?.token, req.body?.id)));
+  router.post('/packages/:id/history-write/review', operation(async (req) => ({
+    ...await historyWrites.review(req.params.id, req.body?.token, req.body?.target, req.body?.request),
+    autoHistoryWrite: packages.getConsents(req.params.id).autoHistoryWrite,
+  })));
+  router.post('/packages/:id/history-write/commit', operation(async (req) => {
+    const check = () => authorize(req)() && !store.read().safeMode
+      && packages.authorizeRuntime(req.params.id, req.body?.token).includes('history.write');
+    if (req.body?.alwaysAllow === true) await packages.updateConsents(req.params.id, { autoHistoryWrite: true }, check);
+    if (req.body?.background === true && !packages.getConsents(req.params.id).autoHistoryWrite) throw new PluginHistoryError('PLUGIN_HISTORY_DENIED');
+    return historyWrites.commit(req.params.id, req.body?.token, req.body?.id);
+  }));
   router.post('/packages/:id/history-write/undo', operation((req) => historyWrites.undo(req.params.id, req.body?.token, req.body?.id)));
   return router;
 }
