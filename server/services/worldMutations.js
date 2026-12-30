@@ -4,6 +4,7 @@ import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.j
 import { withFileMutation, withFileMutations } from '../utils/fileMutation.js';
 import { backupFileSync } from '../utils/fileBackup.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { loreIndexStore } from './loreIndexStore.js';
 import { WORLDS_DIR } from './worldBindingsStore.js';
 import {
   readUserSettings,
@@ -44,6 +45,8 @@ export async function renameWorldBookFile(oldName, newRawName) {
     const content = fs.readFileSync(src.filePath);
     await writeFileAtomic(dst.filePath, content);
     fs.rmSync(src.filePath, { force: true });
+    await loreIndexStore.removeIndex(src.name);
+    loreIndexStore.invalidate(dst.name);
   }
 
   await withUserSettingsLock(async () => {
@@ -149,6 +152,7 @@ export async function deleteWorldBookFile(worldName) {
   });
 
   fs.rmSync(filePath, { force: true });
+  await loreIndexStore.removeIndex(name);
   return { deleted: name };
   });
 }
@@ -265,7 +269,13 @@ export async function saveWorldScanSettingsPatch(patch = {}) {
       world_info: {
         ...cur,
         ...patch,
-        retrieval: { ...cur.retrieval, ...(patch.retrieval || {}) },
+        retrieval: {
+          ...cur.retrieval,
+          ...(patch.retrieval || {}),
+          ...Object.fromEntries(['router', 'embeddings', 'facets'].map((key) => [key, {
+            ...cur.retrieval[key], ...(patch.retrieval?.[key] || {}),
+          }])),
+        },
       },
     });
 

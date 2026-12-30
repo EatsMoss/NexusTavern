@@ -16,6 +16,7 @@ import {
   transferEntriesBetweenWorlds,
 } from '@core/worlds/worldsApi.js';
 import { DEFAULT_WORLD_SCAN_SETTINGS } from '@core/worlds/worldInfoModel.js';
+import { mergeLoreRetrievalSettings } from '@core/lore/retrievalSettings.js';
 import {
   createDefaultLoreEntry,
   normalizeLoreEntry,
@@ -82,6 +83,8 @@ export function useWorldsWorkspace({
 } = {}) {
   const [worlds, setWorlds] = useState([]);
   const [scanSettings, setScanSettings] = useState(DEFAULT_WORLD_SCAN_SETTINGS);
+  const [scanSettingsPending, setScanSettingsPending] = useState(0);
+  const [scanSettingsSaveError, setScanSettingsSaveError] = useState(false);
   const [loadingWorlds, setLoadingWorlds] = useState(false);
   const [exportingWorlds, setExportingWorlds] = useState(false);
 
@@ -213,13 +216,21 @@ export function useWorldsWorkspace({
 
   const handlePatchScanSettings = useCallback(
     async (patch) => {
-      setScanSettings((prev) => ({ ...prev, ...patch }));
+      setScanSettingsPending((count) => count + 1);
+      setScanSettingsSaveError(false);
+      setScanSettings((prev) => ({
+        ...prev, ...patch,
+        ...(patch.retrieval ? { retrieval: mergeLoreRetrievalSettings(prev.retrieval, patch.retrieval) } : {}),
+      }));
       try {
         const res = await updateWorldScanSettings(patch);
         if (res?.scanSettings) setScanSettings(res.scanSettings);
         if (res?.worlds) syncList(res.worlds);
       } catch (err) {
+        setScanSettingsSaveError(true);
         pushToast?.({ message: err?.message || 'Failed to save scan settings', tone: 'error' });
+      } finally {
+        setScanSettingsPending((count) => Math.max(0, count - 1));
       }
     },
     [syncList, pushToast],
@@ -732,6 +743,8 @@ export function useWorldsWorkspace({
   );
 
   return {
+    scanSettingsPending,
+    scanSettingsSaveError,
     worlds,
     scanSettings,
     loadingWorlds,

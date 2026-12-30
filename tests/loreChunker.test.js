@@ -38,12 +38,16 @@ test('chunker config is bounded and max never drops below target', () => {
   assert.deepEqual(normalizeChunkerConfig({ targetTokens: 500, maxTokens: 100 }), {
     targetTokens: 500,
     maxTokens: 500,
+    respectStructuralBreaks: true,
   });
   assert.deepEqual(normalizeChunkerConfig({ targetTokens: 1, maxTokens: 999999 }), {
     targetTokens: 32,
     maxTokens: 8000,
+    respectStructuralBreaks: true,
   });
   assert.deepEqual(normalizeChunkerConfig({ targetTokens: 'abc' }), DEFAULT_CHUNKER_CONFIG);
+  assert.equal(normalizeChunkerConfig({ respectStructuralBreaks: false }).respectStructuralBreaks, false);
+  assert.equal(normalizeChunkerConfig({ respectStructuralBreaks: 'false' }).respectStructuralBreaks, true);
 });
 
 test('long entries are sliced under the hard ceiling without losing text', () => {
@@ -136,4 +140,65 @@ test('several books share one flat, gap-free id space', () => {
   ]);
   assert.deepEqual(chunks.map((c) => c.id), ['c0', 'c1', 'c2']);
   assert.deepEqual(chunks.map((c) => c.bookName), ['A', 'A', 'B']);
+});
+
+test('structural sections keep XML wrappers and never merge adjacent chapter bodies', () => {
+  const content = 'Preface.\n<CHAPTER_4>\nNoelle lived here.\n</CHAPTER_4>\n<CHAPTER_5>\nSusie worked there.\n</CHAPTER_5>\nEpilogue.';
+  const passages = chunkLoreEntry({ content });
+  assert.deepEqual(passages.map((passage) => passage.text), [
+    'Preface.', '<CHAPTER_4>\nNoelle lived here.\n</CHAPTER_4>',
+    '<CHAPTER_5>\nSusie worked there.\n</CHAPTER_5>', 'Epilogue.',
+  ]);
+  assert.equal(collapse(passages.map((passage) => passage.text).join(' ')), collapse(content));
+  assert.deepEqual(passages.map((passage) => passage.position), [0, 1, 2, 3]);
+  assert.equal(chunkLoreEntry({ content }, { respectStructuralBreaks: false }).length, 1);
+});
+
+test('Markdown headings and every supported rule begin independent structural sections', () => {
+  for (const marker of ['# Section', '### Section', '###### Section', '===', '---', '***', '  <ns:CHAPTER_4+part>  ']) {
+    const content = `First section.\n${marker}\nSecond section.`;
+    const passages = chunkLoreEntry({ content });
+    assert.deepEqual(passages.map((passage) => passage.text), ['First section.', `${marker.trimStart()}\nSecond section.`]);
+    assert.equal(collapse(passages.map((passage) => passage.text).join(' ')), collapse(content));
+  }
+});
+
+test('inline tags, attributed tags, list items and invalid headings are not structural boundaries', () => {
+  for (const line of ['Text <CHAPTER_4> here.', '<CHAPTER_4 id="4">', '<CHAPTER_4/>',
+    '- List item', '--', '**', '==', '#NoSpace', '####### Too many', '<4_CHAPTER>']) {
+    const content = `First section.\n${line}\nSecond section.`;
+    assert.deepEqual(chunkLoreEntry({ content }).map((passage) => passage.text), [content]);
+  }
+});
+
+test('structural slicing is CRLF-equivalent and preserves consecutive or empty sections', () => {
+  const content = '\n\n### One\n### Two\n<EMPTY>\n</EMPTY>\n---\n***\n\n### Three\nFinal.';
+  const passages = chunkLoreEntry({ content });
+  assert.deepEqual(chunkLoreEntry({ content: content.replaceAll('\n', '\r\n') }), passages);
+  assert.deepEqual(passages.map((passage) => passage.text), [
+    '### One', '### Two', '<EMPTY>\n</EMPTY>', '---', '***', '### Three\nFinal.',
+  ]);
+  assert.equal(collapse(passages.map((passage) => passage.text).join(' ')), collapse(content));
+});
+
+test('large structural sections retain the hard ceiling, source order and facet metadata', () => {
+  const content = ['### First', 'Noelle lived here. '.repeat(250), '### Second',
+    'Она работала здесь. '.repeat(250)].join('\n');
+  const chunks = chunkWorldBook({ name: 'Monolith', entries: [{ uid: 7, content }] }, {
+    targetTokens: 64, maxTokens: 128,
+  });
+  assert.ok(chunks.length > 2);
+  assert.ok(chunks.every((chunk) => chunk.tokens <= 128 && chunk.facets));
+  assert.ok(chunks.every((chunk) => !(chunk.text.includes('lived') && chunk.text.includes('работала'))));
+  assert.equal(collapse(chunks.map((chunk) => chunk.text).join(' ')), collapse(content));
+  assert.deepEqual(chunks.map((chunk) => chunk.id), chunks.map((_, index) => `c${index}`));
+  assert.deepEqual(chunks.map((chunk) => chunk.position), chunks.map((_, index) => index));
+});
+
+test('plain entries keep identical passages with structural boundaries on or off', () => {
+  const content = Array.from({ length: 12 }, (_, index) => paragraph(index)).join('\n\n');
+  const config = { targetTokens: 64, maxTokens: 128 };
+  assert.deepEqual(chunkLoreEntry({ content }, config), chunkLoreEntry({ content }, {
+    ...config, respectStructuralBreaks: false,
+  }));
 });

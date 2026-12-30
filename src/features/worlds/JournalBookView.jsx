@@ -27,6 +27,7 @@ import {
 import { buildWorldEntryHierarchy, filterWorldEntryHierarchy } from '@core/worlds/worldBookOrganization.js';
 import { JournalEntryTree } from './JournalEntryTree.jsx';
 import { estimateLoreTokens } from '@core/worlds/worldInfoModel.js';
+import { JournalBookEmbeddingStatus } from './JournalBookEmbeddingStatus.jsx';
 
 const ENTRY_FILTERS = [
   { id: 'all', label: 'All' },
@@ -41,6 +42,7 @@ const EMPTY_ARRAY = Object.freeze([]);
 
 export function JournalBookView({
   bookDoc,
+  onNotifyToast,
   revealGroup = null,
   worlds = [],
   linkedCharacters = [],
@@ -252,6 +254,7 @@ export function JournalBookView({
       <Divider fullBleed />
       </div>
 
+      <JournalBookEmbeddingStatus key={bookDoc?.name} bookDoc={bookDoc} loading={loading} onNotifyToast={onNotifyToast} />
       <div className="bb-journal-book__toolbar">
         <SearchInput
           value={query}

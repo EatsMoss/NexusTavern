@@ -5,7 +5,7 @@ import {
   estimateLoreTokens,
 } from './worldInfoModel.js';
 import { normalizeLoreEntry } from './worldInfoEntryCodec.js';
-import { packLoreBudget } from '../lore/packer.js';
+import { packLoreBudget, resolveLoreBudget } from '../lore/packer.js';
 import {
   matchWorldInfoKey,
   evaluateSecondaryLogic,
@@ -86,6 +86,7 @@ export function runWorldInfoEngine({
   maxContextTokens = 16384,
   ignoreProbability = false,
   rng = Math.random,
+  retrieval = null,
 } = {}) {
   const cfg = normalizeWorldScanSettings({ world_info: scanSettings });
   const messageStrings = (Array.isArray(messages) ? messages : []).map((m) => {
@@ -192,6 +193,69 @@ export function runWorldInfoEngine({
     step += 1;
   }
 
+  const retrievalActive = cfg.retrieval.enabled !== false && retrieval !== null;
+  if (retrievalActive && Array.isArray(retrieval.entries)) {
+    const poolById = new Map(pool.map((item) => [item.compositeId, item]));
+    const classicGroups = new Set(Array.from(activatedMap.values(), (item) => item.entry.group).filter(Boolean));
+    const candidates = new Map();
+    for (const hit of retrieval.entries) {
+      const item = poolById.get(hit.key);
+      if (!item) continue;
+      const timed = evaluateTimedEffectStatus(
+        item.entry,
+        messageStrings,
+        (text) => checkEntryAgainstBuffer(item.entry, text, cfg).hit,
+      );
+      if (timed.blocked) continue;
+      const existing = activatedMap.get(item.compositeId);
+      const metadata = {
+        injectedText: hit.wholeEntry ? item.entry.content : (hit.text || item.entry.content),
+        retrievalScore: hit.score,
+        retrievalPassages: hit.passages || [],
+        matchedTerms: hit.matchedTerms || [],
+        wholeEntry: Boolean(hit.wholeEntry),
+        compressed: !hit.wholeEntry && Boolean(hit.compressed),
+        facetConflict: !hit.wholeEntry ? (hit.facetConflict || '') : '',
+      };
+      if (existing) {
+        if (existing.entry.constant) {
+          activatedMap.set(item.compositeId, {
+            ...existing,
+            injectedText: existing.entry.content,
+            retrievalScore: hit.score,
+            matchedTerms: metadata.matchedTerms,
+            wholeEntry: true,
+            compressed: false,
+            facetConflict: '',
+          });
+        } else {
+          activatedMap.set(item.compositeId, {
+            ...existing,
+            ...metadata,
+            mechanism: existing.triggerReason === 'keyword' ? `keyword+${hit.mechanism || 'bm25'}` : existing.triggerReason,
+          });
+        }
+        continue;
+      }
+      if (item.entry.group && classicGroups.has(item.entry.group)) continue;
+      const candidate = {
+        ...item,
+        ...metadata,
+        triggerReason: hit.mechanism || 'bm25',
+        mechanism: hit.mechanism || 'bm25',
+        matchedKey: metadata.matchedTerms[0] || '',
+        recursionStep: 0,
+      };
+      const groupKey = item.entry.group ? `group:${item.entry.group}` : `entry:${item.compositeId}`;
+      const leaders = candidates.get(groupKey);
+      if (!leaders || hit.score > leaders[0].retrievalScore) candidates.set(groupKey, [candidate]);
+      else if (hit.score === leaders[0].retrievalScore) leaders.push(candidate);
+    }
+    for (const winner of resolveInclusionGroups(Array.from(candidates.values()).flat(), rng)) {
+      activatedMap.set(winner.compositeId, winner);
+    }
+  }
+
   const ordered = Array.from(activatedMap.values()).sort(
     (a, b) => a.entry.order - b.entry.order,
   );
@@ -200,8 +264,16 @@ export function runWorldInfoEngine({
     64,
     Math.floor((maxContextTokens * (cfg.contextBudgetPercent || 25)) / 100),
   );
-  const budgetTokens =
+  const classicBudgetTokens =
     cfg.budgetCapTokens > 0 ? Math.min(pctBudget, cfg.budgetCapTokens) : pctBudget;
+  const caps = [cfg.budgetCapTokens, cfg.retrieval.loreBudgetCapTokens].filter((cap) => cap > 0);
+  const budgetTokens = retrievalActive
+    ? resolveLoreBudget({
+        maxContextTokens,
+        loreBudgetPercent: cfg.retrieval.loreBudgetPercent,
+        loreBudgetCapTokens: caps.length > 0 ? Math.min(...caps) : 0,
+      }).budgetTokens
+    : classicBudgetTokens;
 
   // Hard budget: every entry is checked, `constant` included. Constant entries get a
   // guaranteed reserve slice instead of an unlimited pass, and the rest is ranked by
@@ -209,7 +281,11 @@ export function runWorldInfoEngine({
   const packed = packLoreBudget({
     items: ordered.map((item) => ({
       ...item,
-      tokens: estimateLoreTokens(item.entry.content),
+      ...(retrievalActive ? {
+        injectedText: item.injectedText ?? item.entry.content,
+        mechanism: item.mechanism || item.triggerReason,
+      } : {}),
+      tokens: estimateLoreTokens(item.injectedText ?? item.entry.content),
       order: item.entry.order,
       isConstant: Boolean(item.entry.constant),
       score: item.retrievalScore ?? 0,

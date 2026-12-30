@@ -6,9 +6,16 @@ import {
   SettingsSubRow,
   Slider,
 } from '@ui/index.js';
+import { JournalRetrievalSettings } from './JournalRetrievalSettings.jsx';
+import { JournalLoreInspector } from './JournalLoreInspector.jsx';
 
 export function JournalScanSettingsView({
   scanSettings,
+  availableContextTokens = null,
+  apiHub,
+  settingsPending = false,
+  promptPreview,
+  previewDisabled = false,
   onPatchScanSettings,
   onBack,
 }) {
@@ -134,6 +141,14 @@ export function JournalScanSettingsView({
           onToggle={(val) => onPatchScanSettings?.({ overflowAlert: val })}
         />
       </SettingsGroup>
+      <JournalRetrievalSettings
+        scanSettings={cfg}
+        apiHub={apiHub}
+        settingsPending={settingsPending}
+        availableContextTokens={availableContextTokens}
+        onPatchScanSettings={onPatchScanSettings}
+      />
+      <JournalLoreInspector promptPreview={promptPreview} disabled={previewDisabled} />
     </div>
   );
 }

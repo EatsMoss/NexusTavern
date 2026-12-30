@@ -172,6 +172,7 @@ export function ConnectionModelPicker({
   connections = [],
   customFamilies = [],
   activeConnectionId = '',
+  allowConnectionFallback = true,
   activeModelId = '',
   activeModelGroupId = '',
   activeModelName = '',
@@ -366,8 +367,8 @@ export function ConnectionModelPicker({
   }, [openPane, isMobile, updatePosition]);
 
   const activeConn = useMemo(
-    () => connections.find((c) => c.id === activeConnectionId) || connections[0] || null,
-    [connections, activeConnectionId],
+    () => connections.find((c) => c.id === activeConnectionId) || (allowConnectionFallback ? connections[0] : null) || null,
+    [connections, activeConnectionId, allowConnectionFallback],
   );
 
   const pickerConnectionId = activeConn?.id || '';

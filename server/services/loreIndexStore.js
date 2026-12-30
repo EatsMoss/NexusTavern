@@ -11,8 +11,9 @@ import {
   normalizeChunkerConfig,
 } from '../../src/core/lore/chunker.js';
 import { buildBm25Index, summarizeBm25Index } from '../../src/core/lore/bm25.js';
+import { createLoreVectorStore } from './loreVectorStore.js';
 
-export const LORE_INDEX_VERSION = 2;
+export const LORE_INDEX_VERSION = 3;
 export const MAX_LORE_INDEX_CACHE_ENTRIES = 6;
 
 function hashName(value) {
@@ -34,8 +35,13 @@ export function resolveLoreIndexFilePath(rawName = '', directory = NEXUSTAVERN_L
   return path.join(directory, `${safe}~${hashName(name)}.json`);
 }
 
+export function resolveLoreEmbeddingIndexFilePath(name, directory = NEXUSTAVERN_LORE_INDEX_DIR) {
+  return resolveLoreIndexFilePath(name, directory).replace(/\.json$/, '.emb.json');
+}
+
 function sameChunker(a, b) {
-  return a.targetTokens === b.targetTokens && a.maxTokens === b.maxTokens;
+  return a.targetTokens === b.targetTokens && a.maxTokens === b.maxTokens
+    && Boolean(a.respectStructuralBreaks) === Boolean(b.respectStructuralBreaks);
 }
 
 /**
@@ -49,12 +55,16 @@ export function createLoreIndexStore({
   directory = NEXUSTAVERN_LORE_INDEX_DIR,
   maxEntries = MAX_LORE_INDEX_CACHE_ENTRIES,
   writeFile = safeWriteFileAtomic,
+  appendEmbeddingFile = fs.promises.appendFile,
 } = {}) {
   if (!Number.isInteger(maxEntries) || maxEntries < 1) {
     throw new Error('Invalid lore index cache size');
   }
 
   const cache = new Map();
+  let vectors = null;
+  const vectorStore = () => (vectors ||= createLoreVectorStore({ directory, maxEntries, writeFile, appendFile: appendEmbeddingFile,
+    resolvePath: (name) => resolveLoreEmbeddingIndexFilePath(name, directory) }));
   const pending = new Map();
   const stats = { hits: 0, misses: 0, builds: 0, diskHits: 0, writes: 0, writeErrors: 0 };
 
@@ -91,6 +101,9 @@ export function createLoreIndexStore({
 
   function isDocumentValid(doc, chunker, source) {
     if (!doc || doc.version !== LORE_INDEX_VERSION) return false;
+    // Earlier v3 documents predate structural slicing. Never label their legacy
+    // passages as structurally split by filling in the new default during reads.
+    if (typeof doc.chunker?.respectStructuralBreaks !== 'boolean') return false;
     if (!Array.isArray(doc.chunks) || doc.chunks.length === 0) return false;
     if (Number(doc.sourceMtimeMs) !== Number(source.mtimeMs)) return false;
     if (Number(doc.sourceSize) !== Number(source.size)) return false;
@@ -115,7 +128,7 @@ export function createLoreIndexStore({
       sourceName: entry.name,
       sourceMtimeMs: entry.sourceMtimeMs,
       sourceSize: entry.sourceSize,
-      chunker: { targetTokens: entry.chunker.targetTokens, maxTokens: entry.chunker.maxTokens },
+      chunker: { ...entry.chunker },
       chunks: entry.chunks,
       bm25: summarizeBm25Index(entry.bm25),
     };
@@ -206,20 +219,39 @@ export function createLoreIndexStore({
 
     invalidate(name) {
       invalidateByName(name);
+      vectors?.invalidate(String(name || '').trim());
+    },
+
+    prepareEmbeddingIndex(options) { return vectorStore().prepare(options); },
+    inspectEmbeddingIndex(options) { return vectorStore().inspect(options); },
+    commitEmbeddingVectors(options) { return vectorStore().commit(options); },
+    isEmbeddingPlanCurrent(token) { return vectors?.isCurrent(token) || false; },
+    getEmbeddingStats() {
+      return vectors?.getStats() || { diskReads: 0, writes: 0, writeErrors: 0, entries: 0, pendingOperations: 0 };
     },
 
     async removeIndex(name) {
+      name = String(name || '').trim();
       const cachePath = resolveLoreIndexFilePath(name, directory);
       invalidateByName(name);
-      await fs.promises.rm(cachePath, { force: true });
+      const removeVectors = vectors ? vectors.remove(name)
+        : Promise.all([fs.promises.rm(resolveLoreEmbeddingIndexFilePath(name, directory), { force: true }),
+          fs.promises.rm(`${resolveLoreEmbeddingIndexFilePath(name, directory)}.journal`, { force: true })]);
+      // Drain this index's writer before removing it, so deletion cannot resurrect it.
+      await Promise.all([removeVectors, (async () => {
+        await pending.get(cachePath);
+        await fs.promises.rm(cachePath, { force: true });
+      })()]);
     },
 
     clearMemoryCache() {
       cache.clear();
+      vectors?.clearMemoryCache();
     },
 
     async flush() {
       await Promise.all(Array.from(pending.values()));
+      await vectors?.flush();
     },
 
     getStats() {

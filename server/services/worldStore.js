@@ -3,6 +3,7 @@ import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { readStoredJson } from '../utils/storedJson.js';
 import { withFileMutation } from '../utils/fileMutation.js';
+import { loreIndexStore } from './loreIndexStore.js';
 import { WORLDS_DIR } from './worldBindingsStore.js';
 import { readUserSettings, listCharacterWorldRefsSync } from './cardStore.js';
 import {
@@ -243,6 +244,7 @@ export async function saveWorldBookFile(worldName, { entries = [], rawBookExtra 
     );
     const serialized = serializeWorldBookDocument(normalizedEntries, cleanedExtra);
     await writeFileAtomic(filePath, JSON.stringify(serialized, null, 2), 'utf8');
+    loreIndexStore.invalidate(name);
     return getWorldBookByName(name);
   });
 }

@@ -8,13 +8,19 @@
  */
 
 import { estimateLoreTokens } from '../worlds/worldInfoModel.js';
+import { computePassageFacets } from './facets.js';
+import { SENTENCE_BREAK_RE } from './passageText.js';
 
 // Same character-per-token ratio as `estimateLoreTokens`, used for the hard cut.
 export const CHARS_PER_TOKEN = 3.8;
-export const DEFAULT_CHUNKER_CONFIG = Object.freeze({ targetTokens: 300, maxTokens: 600 });
+export const DEFAULT_CHUNKER_CONFIG = Object.freeze({
+  targetTokens: 300, maxTokens: 600, respectStructuralBreaks: true,
+});
 
 const PARAGRAPH_BREAK_RE = /\n[ \t]*\n[ \t\n]*/g;
-const SENTENCE_BREAK_RE = /(?<=[.!?…]["'”’)\]]*)\s+/g;
+const STRUCTURAL_BREAK_RE = /^\s*(?:<\/?[A-Za-z][A-Za-z0-9_+:-]*>|#{1,6}\s+\S.*|={3,}|-{3,}|\*{3,})\s*$/u;
+const CLOSING_TAG_RE = /^\s*<\/[A-Za-z][A-Za-z0-9_+:-]*>\s*$/u;
+export { SENTENCE_BREAK_RE };
 
 // Windows-authored lorebooks use CRLF; passages are stored with LF so paragraph
 // boundaries, token estimates and prompt text stay identical across platforms.
@@ -47,7 +53,9 @@ export function normalizeChunkerConfig(raw = {}) {
       8000,
     ),
   );
-  return { targetTokens, maxTokens };
+  const respectStructuralBreaks = typeof raw?.respectStructuralBreaks === 'boolean'
+    ? raw.respectStructuralBreaks : DEFAULT_CHUNKER_CONFIG.respectStructuralBreaks;
+  return { targetTokens, maxTokens, respectStructuralBreaks };
 }
 
 // Every segment keeps its own trailing separators, so joining segments with an
@@ -134,6 +142,29 @@ function packPassages(text, config) {
   return passages;
 }
 
+// Keep every separator in its source section. Closing tags end the current
+// section; headings, opening tags and rules begin the next one. Packing each
+// section independently prevents an underfilled tail from absorbing its neighbor.
+function splitStructuralSections(text) {
+  const sections = [];
+  let buffer = '';
+  const flush = () => {
+    if (buffer) sections.push(buffer);
+    buffer = '';
+  };
+  for (const line of text.match(/[^\n]*\n|[^\n]+$/gu) || []) {
+    if (CLOSING_TAG_RE.test(line)) {
+      buffer += line;
+      flush();
+    } else {
+      if (STRUCTURAL_BREAK_RE.test(line)) flush();
+      buffer += line;
+    }
+  }
+  flush();
+  return sections;
+}
+
 /**
  * Slices a single normalized lore entry into passages.
  * Returns `{ text, tokens, position }` where `position` is the passage order inside the entry.
@@ -142,7 +173,8 @@ export function chunkLoreEntry(entry, config = DEFAULT_CHUNKER_CONFIG) {
   const cfg = normalizeChunkerConfig(config);
   const content = normalizeLineEndings(entry?.content ?? '');
   if (!content.trim()) return [];
-  return packPassages(content, cfg).map((text, position) => ({
+  const sections = cfg.respectStructuralBreaks ? splitStructuralSections(content) : [content];
+  return sections.flatMap((section) => packPassages(section, cfg)).map((text, position) => ({
     text,
     tokens: estimateLoreTokens(text),
     position,
@@ -174,6 +206,7 @@ export function chunkWorldBook(book, config = DEFAULT_CHUNKER_CONFIG, { startInd
         tokens: passage.tokens,
         position: passage.position,
         isConstant: Boolean(entry.constant),
+        facets: computePassageFacets(passage.text),
         bookName,
       });
     }

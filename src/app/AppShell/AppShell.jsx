@@ -29,6 +29,7 @@ import { describeComfyToolAvailability } from '@core/comfyui/toolAvailability.js
 import { useStImporter } from '@features/st-importer/useStImporter.js';
 import { useCustomizationWorkspace } from '@features/customization/useCustomizationWorkspace.js';
 import { useWorldsWorkspace } from '@features/worlds/useWorldsWorkspace.js';
+import { useLoreEmbeddingNotifications } from '@features/worlds/useLoreEmbeddingNotifications.js';
 import { useWorkspaceSheetDismiss } from './useWorkspaceSheetDismiss.js';
 import {
   useAdaptivePanes,
@@ -143,6 +144,7 @@ export function AppShell({
 
   const [viewMode, setViewMode] = useState('tavern'); // 'tavern' | 'sandbox'
   const { toasts, pushToast, dismissToast } = useToastQueue();
+  useLoreEmbeddingNotifications({ pushToast, paused: viewMode === 'sandbox' });
   const [leftTab, setLeftTab] = useState(() => initialUi.leftTab || 'chats');
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
   const handleSelectLeftPage = useCallback((id) => {

@@ -1,5 +1,82 @@
 # NexusTavern — Smart Lore Retrieval (RAG для лорбуков)
 
+### Follow-up: embedding rate-limit admission (2026-12-30)
+
+### Open lorebook: embedding status and explicit indexing
+
+- В открытой книге, под верхним блоком привязок, добавлен `Embedding index`:
+  Not fully indexed / Indexing / Ready / Degraded / Embeddings disabled,
+  счётчик сохранённых фрагментов и кнопка `Index lorebook`.
+- GET `/api/worlds/:name/embedding-status` проверяет только сохранённую книгу
+  и совместимые векторы на диске; не создаёт embedding plan, не меняет revision,
+  не чинит journal и не отправляет запросы провайдеру. Холодный Ready после
+  рестарта распознаётся без индексации. Polling последовательный, 3 секунды,
+  с timeout/abort и остановкой при закрытии/смене книги.
+- POST `/api/worlds/:name/embedding-index` явно запускает фоновую индексацию
+  только этой сохранённой книги, независимо от global/character binding.
+  Embeddings должны быть включены в Scan & Budget Rules. Router и query не
+  вызываются; существующий кэш переиспользуется, cooldown не обходится,
+  повторные клики не дублируют job. Общая очередь RP proxy остаётся 6 секунд.
+  Изменение/удаление книги сохраняет существующую защиту stale-job.
+- При Ready/Indexing/disabled/cooldown кнопка заблокирована. UI предупреждает
+  о передаче включённых фрагментов провайдеру и возможной стоимости.
+  Ready подтверждает кэш индекса, не участие в конкретном сообщении.
+- Валидация: полный unit/integration regression **2339/2339**, orchestration/API
+  **18/18**, новые browser-проверки **2/2** (GET-only при открытии, explicit POST,
+  Indexing → Ready, disabled/cooldown). ESLint/build/diff-check проходят;
+  bundle-size warning прежний. Реального провайдера при реализации не вызывали.
+  Визуальная приёмка открытого лорбука остаётся отдельной пользовательской проверкой.
+
+- Дополнительная диагностика HTTP-отказов: `Embedding HTTP diagnostic` содержит
+  endpoint без query, номер ключа в подключении (не label/secret), номер попытки,
+  batch/task/dimensions, количество inputs, оценку токенов, bytes payload,
+  интервал между стартами запросов, время ответа, HTTP status и retry deadline.
+  До 8 KiB тела ответа анализируются только в памяти: наружу выходит фиксированная
+  категория причины (RPM/TPM/quota/model/access/rate-limit/unspecified), а не
+  свободный текст провайдера. Индексный degraded-status получает краткую безопасную
+  диагностику. Неизвестные/не-JSON ответы не считаются доказательством причины.
+  Диагностика сама не запускает запросы и не изменяет keychain.
+  Проверки диагностики: focused **42/42**; полный regression до добавления
+  последнего отдельного timing-теста **2333/2333**, сам timing-тест входит в
+  успешный focused-прогон. ESLint/build/diff-check проходят; bundle warning прежний.
+  Read-only сверка текущей конфигурации: embedding endpoint/model/dimensions и
+  выбранный слот ключа совпадают с успешными прямыми пробами, autoSwitchKeys=false.
+  Новый реальный 429 во время этого этапа не вызывался и не был воспроизведён.
+
+- Все embedding HTTP-запросы одного API Hub connection (индексация разных книг,
+  query и переключение ключей) используют общую очередь: максимум один запрос
+  одновременно; для `rp_proxy` минимальный интервал между стартами — 6000 мс.
+  Интервал повышен с 1000 мс после реального 429 на пакете из 7 inputs / 1610
+  estimated tokens при intervalMs=1075. Контролируемая серия из трёх пакетов
+  6 inputs / 1800 estimated tokens с интервалами около 6 секунд прошла с HTTP 200.
+  Это экспериментальный более осторожный темп, а не подтверждённый лимит Jewproxy.
+  Direct/official подключения не получают эту задержку. Индексация остаётся
+  фоновой и медленнее; query по-прежнему ограничен своим существующим deadline
+  и может уйти в fallback при занятой очереди. Размер пакетов и cooldown не менялись.
+  Валидация изменения интервала: focused **44/44**, полный regression **2336/2336**,
+  ESLint/build/diff-check успешны; build сохраняет прежний bundle warning.
+  В рамках изменения интервала новых запросов к Jewproxy не отправлялось.
+- Реальный HTTP 429 остаётся видимым API Hub, но закрывает очередь подключения.
+  `Retry-After` поддерживает секунды и HTTP-date. Без указаний провайдера пауза
+  начинается с 60 секунд, растёт экспоненциально до 15 минут и сбрасывается
+  после успешного ответа. Более длинный `Retry-After` не сокращается.
+- Ожидающие и новые запросы во время cooldown не отправляются провайдеру;
+  локальный отказ помечен `upstreamRequestBusy`, чтобы не портить другие ключи.
+  Свайп не перезапускает degraded-книгу до provider retry deadline. Polling
+  статуса по-прежнему read-only; повторная индексация начинается только при
+  последующей подготовке промпта. Успешно сохранённые группы не теряются.
+- Диагностика degraded-индекса показывает безопасный срок следующей попытки,
+  без ключей и исходного тела ошибки. BM25/Router остаются fallback.
+- Синтетические проверки: сериализация между книгами/query, независимость
+  подключений, spacing, отмена очереди, секунды/дата Retry-After, подавление
+  ожидающих запросов после 429, backoff/reset и повторные свайпы до deadline.
+  Реальный Jewproxy здесь не вызывался: поддержка endpoint и квота требуют
+  отдельной контролируемой проверки. Изменения не гарантируют устранения
+  провайдерского ограничения квоты.
+- Валидация follow-up: focused transport/queue/orchestration **38/38**,
+  полный unit/integration regression **2330/2330**, ESLint и `git diff --check`
+  проходят; production build проходит с прежним предупреждением размера bundle.
+
 Данный документ описывает **проблему**, **почему текущий движок её не решает**, **архитектуру новой системы** и **пошаговый план работ** с промежуточными живыми проверками.
 
 Работы выполняются в строгом соответствии с **[PROJECT.md](./PROJECT.md)** и **[adaptation.md](./adaptation.md)**: чистый модульный **React 19 + Vite + Node.js**, атомарный UI-Kit (`src/ui/`), без костылей и без legacy-кода. Предыдущая документация по редактору лорбуков — **[LOREBOOKS.md](./LOREBOOKS.md)**.
@@ -279,7 +356,10 @@ if (!item.entry.constant && usedTokens + tok > budgetTokens && finalActivated.le
         "enabled": false,
         "connectionId": "",
         "modelId": "gemini-embedding-001",
-        "dimensions": 768
+        "dimensions": 768,
+        "requestIntervalMs": 2000,
+        "rateLimitMode": "rpm",
+        "requestsPerMinute": 30
       }
     }
   }
@@ -289,6 +369,48 @@ if (!item.entry.constant && usedTokens + tok > budgetTokens && finalActivated.le
 - `router.useMainModel: true` — использовать основную модель чата; `false` — отдельное подключение и модель (точно как `fallbackConnectionId` / `fallbackModelId` в Refusal Catcher).
 - `loreBudgetPercent: 0` — авто-режим, процент выводится из размера контекста (§2.7). Явное значение `1–100` всегда главнее лестницы.
 - `embeddings.connectionId` — ссылка на подключение из API Hub, куда пользователь добавил Google-ключ.
+- `embeddings.requestIntervalMs` — минимальный интервал между стартами запросов
+  одного подключения в режиме `interval` (0–60000 мс, по умолчанию 2000). Настройка находится в
+  Scan & Budget Rules → Embeddings; сохранить до нового запуска индексации.
+  Изменение интервала не инвалидирует векторы и не отменяет cooldown/Retry-After.
+- `embeddings.rateLimitMode`: `rpm` (по умолчанию) или `interval` (фиксированная
+  задержка). `requestsPerMinute`: 1–600, по умолчанию **30**. RPM равномерно
+  распределяет старты (при 30 RPM — 2 секунды), дополнительно соблюдая лимит
+  скользящей минуты. История общая для книг, поиска, Gemini fallback и смены
+  ключей; переключение режима не сбрасывает её. Старые настройки без поля
+  режима переходят на RPM/30; ранее сохранённая задержка остаётся доступной
+  в альтернативном режиме. Реальные 429/Retry-After по-прежнему требуют
+  provider cooldown в обоих режимах: выбор RPM не обходит запрет провайдера.
+  Валидация RPM: профильный набор **63/63**, полный regression **2349/2349**,
+  обе browser specs **9/9**, ESLint/build/diff-check проходят. Проверены
+  скользящее окно, общая очередь, отмена ожидания, защита после 429,
+  сохранение и переключение режимов в dark/light. Провайдер не вызывался.
+- Уведомления embeddings используют общую toast-очередь приложения: ошибка
+  индексации (с именем книги), connection/query error и успешное завершение.
+  Наблюдатель приложения читает только `/retrieval-status` раз в секунду и
+  продолжает работать после закрытия книги/перехода в другой раздел. Повторный
+  одинаковый ошибочный статус не создаёт toast на каждом опросе; новый запуск
+  распознаётся по `runId`/`startedAt`. Уже готовая книга при открытии приложения
+  не создаёт success toast. Ошибка explicit POST показывается сразу безопасным
+  сообщением без сырого ответа провайдера. При скрытой вкладке проверки
+  приостановлены, при возвращении продолжаются; это не OS-уведомления.
+  Валидация уведомлений: полный regression **2344/2344**, backend **19/19**,
+  обе browser specs **9/9**, ESLint/build/diff-check проходят. Проверены
+  отсутствие повторов, быстрый запуск, ошибка POST, query error и завершение
+  после закрытия книги. Живой embedding-провайдер не использовался.
+- Статус открытого лорбука обновляется последовательным GET раз в секунду
+  (без обращений к провайдеру). `indexedBatches / totalBatches` считает успешно
+  сохранённые группы текущего запуска: ранее кэшированные фрагменты не входят.
+  Это не количество HTTP-запросов (сегментация и Gemini fallback могут создавать
+  несколько запросов). После перезапуска сервера история пакетов неизвестна,
+  но счётчик сохранённых фрагментов восстанавливается из кэша.
+- Проверки этого дополнения: backend/settings/transport **58/58**, обе browser
+  specs **6/6** (включая сохранение интервала в dark/light), ESLint, build и
+  diff-check проходят. Тесты используют synthetic transport/local fixtures,
+  без запросов к реальному embedding-провайдеру.
+  Полный regression: **2342/2342**; две проверки промежуточного batch-прогресса
+  и допуска таймаута были добавлены после запуска полного набора и прошли
+  в указанном focused-наборе **58/58**.
 
 ### 3.2. Кэш индекса (`data/default-user/.nexustavern/lore-index/`)
 
@@ -363,12 +485,15 @@ if (!item.entry.constant && usedTokens + tok > budgetTokens && finalActivated.le
 
 #### R2b — Интеграция в промпт (политика B, авто-бюджет)
 
-- **Морфология:** консервативное суффиксное усечение в `src/core/lore/tokenizer.js` (латиница и кириллица, стем ≥ 3 символов, одиночная гласная режется только при длине ≥ 4), тот же стем в `aliases.js`; `LORE_INDEX_VERSION: 1 → 2`, чтобы старый кэш перестроился. Тесты: `tests/loreTokenizer.test.js`.
-- **Бюджет:** `src/core/lore/packer.js` — `resolveLoreBudget` получает авто-режим: `loreBudgetPercent: 0` → лестница от размера контекста (§2.7), явное значение `1–100` главнее лестницы. `loreBudgetCapTokens` работает вторым потолком. Тесты: `tests/lorePacker.test.js` (существующие кейсы остаются зелёными).
-- **Ворота:** новый `src/core/lore/activation.js` — запрет активации ретривером для `constant`, `probability < 100` (включая `0`), `delayUntilRecursion`, `disable`/пустой `content`; `characterFilter`/`triggers` через существующий `passesCharacterAndTriggerFilters`; многословные ключи — AND по всем термам. Возврат `{ allowed, reason }`. Тесты: `tests/loreActivation.test.js`.
-- **Ретривер с воротами:** вход `entries` в `retrieveLoreEntries`, поле `stats.gated`/`gatedByReason`/`phraseBlocked`. Без `entries` поведение прежнее.
-- **Движок:** `src/core/worlds/worldInfoEngine.js` принимает `retrieval` (уже отфильтрованные матчи), сливает по `compositeId`, добавляет `injectedText` / `retrievalScore` / `retrievalPassages`. Бюджет считается по `injectedText`, а не по полному `content`, и берётся из `resolveLoreBudget` с авто-процентом (§2.7); `constantReservePercent` и `legacyConstantUnlimited` сохраняются. Тесты: `tests/loreRetrievalEngine.test.js`, существующие `tests/loreConstantBudget.test.js` и `tests/lorePacker.test.js` остаются зелёными.
-- **Сервер:** `server/services/worldInfoScanner.js` — `buildLoreRetrievalQuery` → `loreIndexStore.ensureIndex` (только для книг с файлом; встроенный `character_book` индексируется в памяти) → `retrieveLoreEntries` с воротами → `runWorldInfoEngine({ retrieval })`. Контракт `scanWorldInfoForPrompt` **не меняется**. `activatedEntries` получает `mechanism` / `score` / `matchedTerms`. При `retrieval.enabled === false` — прежняя ветка байт-в-байт; любое исключение индекса ловится и логируется. Тесты: `tests/worldInfoScannerRetrieval.test.js`.
+**Промежуточное состояние 30.12.2026:** R2b-wire реализован в коде и ожидает живой приёмки владельцем; таск не закрыт, коммит/push не выполнялись. Движок принимает готовые матчи, сохраняет классический проход, объединяет активации и считает бюджет по `injectedText`; оба положительных потолка (`budgetCapTokens` и `loreBudgetCapTokens`) остаются ограничениями. Сервер подключает файловый индекс и LRU встроенных книг, резолвит выбранные пассажи во всех позициях, возвращает диагностические поля только при успешном retrieval (выключенный режим сохраняет прежнюю форму результата), при ошибке индекса использует классический проход. Сохранение/импорт/перенос инвалидируют индекс; rename/delete удаляют старый индекс после завершения его фоновой записи. Пункты «Осталось сделать» ниже описывают исходное ТЗ; реализация этих двух пунктов теперь ожидает именно ручной проверки.
+
+Проверки на Windows / Node.js **25.8.1** (не целевая версия 24.x): lint и production build успешны, полный прогон **2163/2163**, после финальной правки ключей групп и добавления теста гонки удаления — **79/79** профильных тестов. Vite сообщает о чанках >500 kB. Benchmark DeltaRune: сборка **429 мс**, прирост RSS **61.6 МБ**, memory hit **0.13 мс**, cold disk hit **245 мс**; `Noelle` / `Ноэль` — одинаковые 5 хитов, `zzzzqwerty` — 0. Это benchmark индекса, не замер полного промпта или качества ответов; внешний API и реальный чат не тестировались агентом. UI / R6 / R3 / R4 этим шагом не изменены.
+
+- **[Готово в коде] Морфология:** консервативное суффиксное усечение в `src/core/lore/tokenizer.js` (латиница и кириллица, стем ≥ 3 символов, одиночная гласная режется только при длине ≥ 4), тот же стем в `aliases.js`; `LORE_INDEX_VERSION: 2` в `server/services/loreIndexStore.js`. Тесты: `tests/loreTokenizer.test.js`.
+- **[Готово в коде] Бюджет:** `src/core/lore/packer.js` — `resolveLoreBudget` поддерживает авто-режим (`loreBudgetPercent: 0` → лестница `15/12/8/6/4%` от размера контекста, явное значение `1..100` главнее лестницы; `loreBudgetCapTokens` — второй потолок), а `normalizeLoreRetrievalSettings` допускает `0..100`. Тесты: `tests/lorePacker.test.js`, `tests/loreRetrievalSettings.test.js`.
+- **[Готово в коде] Ворота и ядро ретривера с воротами:** `src/core/lore/activation.js` + вход `entries` / `activationContext` в `retrieveLoreEntries` (`src/core/lore/retriever.js`), поля `stats.gated` / `stats.gatedByReason` / `stats.phraseBlocked`. Тесты: `tests/loreActivation.test.js`, `tests/loreRetriever.test.js`.
+- **[Осталось сделать] Движок (`src/core/worlds/worldInfoEngine.js`):** принимает опциональный `retrieval` (уже отфильтрованные матчи), сливает с классическими активациями по `compositeId`, добавляет `injectedText` / `retrievalScore` / `retrievalPassages` / `matchedTerms`. При активном ретривере бюджет считается по `injectedText` (а не по полному `entry.content`) и берётся из `resolveLoreBudget` с авто-процентом (§2.7); при `retrieval.enabled === false` сохраняется классический `contextBudgetPercent` / `budgetCapTokens`. `constantReservePercent` и `legacyConstantUnlimited` сохраняются. Тесты: `tests/loreRetrievalEngine.test.js`, существующие `tests/loreConstantBudget.test.js` и `tests/lorePacker.test.js` остаются зелёными.
+- **[Осталось сделать] Сервер (`server/services/worldInfoScanner.js` + инвалидация в `worldStore.js`/`worldMutations.js`):** `buildLoreRetrievalQuery` → `loreIndexStore.ensureIndex` (для файловых книг; встроенный `character_book` индексируется в памяти) → `retrieveLoreEntries` с воротами → `runWorldInfoEngine({ retrieval })`. Публичный контракт `scanWorldInfoForPrompt` **не меняется**. Элементы `activatedEntries` получают дополнительные поля `mechanism` / `score` / `matchedTerms` / `wholeEntry` / `passages`, а результат сканера дополнительно отдаёт `skippedEntries` и `retrievalStats` для Live Debugger. При `retrieval.enabled === false` — прежняя ветка байт-в-байт; любое исключение индекса ловится, логируется и деградирует в классический скан без падения генерации. Тесты: `tests/worldInfoScannerRetrieval.test.js`.
 
 **Проверка (живая):** DeltaRune в реальном чате. Ожидаемо **~4.4k токенов** лора вместо ~28k (см. §2.7), ответы не деградировали, `constant` больше не ломает бюджет, записи с `probability: 0` в выдаче отсутствуют, многословные ловушки не срабатывают на осколках, `Hometowns`/`Hometownian` находятся.
 
@@ -492,11 +617,11 @@ R1–R5 отвечают на вопрос «о чём этот пассаж». 
 - `preset` — только ярлык для UI; при ручной правке весов становится `custom`. Источник истины — веса.
 - Отсутствие блока = `preset: "balanced"` и нейтральные веса.
 - `respectStructuralBreaks: true` — нарезчик не склеивает пассаж через структурную границу (XML-тег на отдельной строке, markdown-заголовок, правило `===`/`---`). Монолитная авторская конструкция перестаёт разваливаться на огрызки.
-- `loreBudgetPercent: 0` = авто (§2.7). **Два расхождения, которые чинит R2b:** `normalizeLoreRetrievalSettings` зажимает минимум `1`, а `resolveLoreBudget` в `packer.js` дублирует этот же зажим `Math.max(1, …)`. Пока обе границы не станут `0..100`, авто-режим из §2.7 недостижим — `0` превращается в `1%` и молча даёт минимум 64 токена. Кроме того, `worldInfoEngine.js:199-204` до сих пор считает бюджет от legacy `contextBudgetPercent` (25%), а не от `resolveLoreBudget`; без этого слайдер «Lore Budget %» в UI будет показывать число, которого движок не использует.
+- `loreBudgetPercent: 0` = авто (§2.7). В `retrievalSettings.js` и `packer.js` диапазон `0..100` и лестница авто-бюджета **уже реализованы**; в рамках R2b остаётся переключить `worldInfoEngine.js:199-204` с legacy `contextBudgetPercent` (25%) на `resolveLoreBudget`, когда `cfg.retrieval.enabled === true` (иначе слайдер «Lore Budget %» в UI будет показывать число, которого движок не использует).
 
 #### R6.7. UI (M3) — макет на согласование
 
-Новых атомов не требуется. Используются `SettingsGroup` / `SettingsExpander` / `SettingsSubRow` / `Slider` / `ToggleGroup` / `TokenCountChip`. Расширяется один существующий атом — `Slider`.
+Новых атомов не требуется. Используются `SettingsGroup` / `SettingsExpander` / `SettingsSubRow` / `Slider` / `ToggleGroup` / `TokenCountChip` из `@ui/index.js`. Расширяется существующий компонент `src/ui/molecules/Slider/Slider.jsx`.
 
 1. **`SettingsExpander` «Smart Lore Retrieval»** (`icon="database"`, тумблер `enabled`, `defaultOpen` при включённом):
    - `Slider variant="row"` **Lore Budget** — `unit="%"`, `min=0`, `max=100`, `step=1`, **`zeroLabel="Auto"`**: значение `0` рисуется как `Auto`, а подсказка показывает разрешённое число из `resolveLoreBudget`, например `Auto → 12% · 1 846 tok из 15 384 доступных`. Ручные `1..100` главнее лестницы (§2.7).
@@ -554,15 +679,455 @@ R1–R5 отвечают на вопрос «о чём этот пассаж». 
 
 - [x] Шаг R1 — нарезка + BM25 + кэш (замер DeltaRune: 165 мс, +62 МБ RSS при нормативах ≤ 3 сек / ≤ 120 МБ)
 - [ ] Шаг R2 — ретривер + жёсткий бюджет + фикс `constant`
-  - [x] R2a — ядро ретривера (`retriever.js`)
-  - [ ] R2b — морфология + ворота активации + интеграция в промпт, авто-бюджет (§2.7)
-- [ ] Шаг R3 — LLM Router (основная / отдельная модель)
-- [ ] Шаг R4 — Embeddings (отдельное подключение + подсказка по ключу)
-- [ ] Шаг R5 — UI + Live Debugger
-- [ ] Шаг R6 — фасеты ценности (декларация «зачем» вместо угадывания)
+  - [x] R2a — ядро ретривера (`src/core/lore/retriever.js`)
+  - [x] R2b-core — морфология (`tokenizer.js`), ворота активации (`activation.js`), авто-бюджет (`packer.js`), схема настроек (`retrievalSettings.js`), `LORE_INDEX_VERSION: 2`
+  - [ ] R2b-wire — интеграция в `worldInfoEngine.js` + `worldInfoScanner.js` + инвалидация `loreIndexStore` при мутациях лорбуков (§7.3)
+- [ ] Шаг R6 — фасеты ценности (декларация «зачем» вместо угадывания; §7.4)
   - [ ] R6a — прокси фасетов + множитель в ретривере, `LORE_INDEX_VERSION: 3`
   - [ ] R6b — `respectStructuralBreaks` (монолиты не разваливаются)
   - [ ] R6c — сжатие `facts` + честный `facetConflict`
   - [ ] R6d — `twoPass` (широкий проход + узкий по доминирующему фасету)
-  - [ ] R6e — настройки и UI (`Slider.zeroLabel`, проценты в UI)
+  - [ ] R6e — настройки фасетов и `Slider.zeroLabel` в `src/ui/molecules/Slider/Slider.jsx`
+- [ ] Шаг R5 — UI настроек ретривера + `LoreRetrievalPreview` + Live Debugger (§7.5)
+- [ ] Шаг R3 — LLM Router: основная / отдельная модель + RRF (§7.6)
+- [ ] Шаг R4 — Embeddings: отдельное подключение + фоновая доиндексация (§7.7)
 - [ ] Шаг R2c — матрица баллов для измерения влияния на качество ответов
+
+---
+
+## 7. Строгое ТЗ для агента-исполнителя (Implementation Specification)
+
+> **Контекст проекта:** NexusTavern — локальное однопользовательское приложение для текстового ролевого отыгрыша (RP) на личном ПК владельца (`PROJECT.md` §1). Пользователь полностью владеет своим сервером, своими ключами API Hub и своими лорбуками любого объёма (500k+ токенов, энциклопедии, черновики глав, художественная проза любой тематики).
+>
+> Этот раздел — **императивный контракт**. Отклонение от сигнатур, добавление непрошеных лимитов, «защитных» урезаний или цензурных проверок считается дефектом реализации.
+
+### 7.1. Жёсткие запреты против «параноидального сейфти» и самовольных лимитов
+
+1. **ЗАПРЕЩЕНЫ искусственные лимиты на объём данных пользователя:**
+   - Запрещено вводить `MAX_FILE_BYTES`, `MAX_ENTRIES`, `MAX_CHUNKS`, `MAX_BOOKS`, `MAX_QUERY_CHARS` или выбрасывать ошибки при чтении/индексации больших лорбуков (целевой кейс — 505 847+ токенов / Википедия).
+   - Единственные допустимые числовые границы настроек — **уже зафиксированные** в `src/core/lore/retrievalSettings.js` (`chunkTargetTokens: 32..4000`, `chunkMaxTokens: 32..8000`, `topK: 1..100`, `loreBudgetPercent: 0..100`, `loreBudgetCapTokens: 0..2000000`, `dimensions: 128..3072`). Запрещено занижать эти потолки в коде или UI (`Slider` с меньшим визуальным `max` обязан использовать `inputMax`, равный потолку из `retrievalSettings.js`).
+2. **ЗАПРЕЩЕНА любая фильтрация содержимого и цензура (Zero Content Filtering):**
+   - Лорбуки и сообщения чата содержат художественный RP-текст любой взрослой/конфликтной тематики. Запрещено фильтровать, редактировать, маскировать или понижать в выдаче пассажи/слова по «чувствительности» или «безопасности».
+   - В системном промпте LLM Router (R3) запрещены любые модерирующие инструкции; промпт содержит исключительно техническую задачу выбора ID разделов каталога. Для Gemini-вызовов роутера используются `DEFAULT_GEMINI_SAFETY_SETTINGS` (`BLOCK_NONE`) из `llmProviderAdapters.js`.
+3. **ЗАПРЕЩЕНЫ непрошеные «защитные» подсистемы:**
+   - Никаких модалок подтверждения риска, баннеров «Experimental / Unsafe», consent-галочек, rate-limiter'ов, circuit-breaker'ов с блокировкой фичи или авто-выключения `retrieval.enabled` в `settings.json` при сетевой ошибке.
+   - Запрещено тянуть `webFetchPolicy`, SSRF-блокировщики локальных IP или sandbox-ограничения плагинов (`PL6`/`PL7`): подключения роутера и эмбеддингов принадлежат владельцу в `apiHubStore` и могут указывать на `localhost` / `127.0.0.1` / LAN (Ollama, KoboldCpp, vLLM, TEI). Все сетевые вызовы идут штатно через `apiHubStore` (`executeWithConnectionKeyFailover`).
+4. **ЗАПРЕЩЕНО дублировать нормализацию и токенайзеры:**
+   - Не писать повторные `typeof`/`Number.isFinite`-проверки поверх объекта, прошедшего `normalizeWorldScanSettings` / `normalizeLoreRetrievalSettings`.
+   - Подсчёт токенов в `src/core/**` — **только** `estimateLoreTokens` из `src/core/worlds/worldInfoModel.js`; на сервере после макросов — `estimateTokens` из `server/services/macroResolver.js`.
+5. **ЗАПРЕЩЕНО переписывать готовые модули R1 и R2b-core без прямой необходимости шага:**
+   - `tokenizer.js`, `aliases.js`, `bm25.js`, `activation.js`, `packer.js`, `retrievalSettings.js` и `loreIndexStore.js` уже реализованы и покрыты тестами. Менять их разрешено только в точках, явно указанных ниже.
+
+### 7.2. Архитектурные инварианты кодовой базы (`WORKSPACE_CONTRACTS.md`)
+
+1. **Направление импортов:**
+   - `src/core/lore/*` — чистые изоморфные ES-модули (Node + Browser). Запрещены `node:fs`, `node:path`, `fetch`, `React`, DOM API и импорты из `server/*`, `src/ui/*`, `src/features/*`.
+   - `server/services/*` могут импортировать чистые модули из `src/core/*`, но никогда — JSX/React/UI.
+   - `src/features/worlds/*` импортирует UI-компоненты только через `@ui/index.js` и чистую логику из `@core/*`, не импортируя другие `src/features/*`.
+2. **Синхронная граница компилятора промпта:**
+   - `runWorldInfoEngine`, `scanWorldInfoForPrompt` и `compileChatPrompt` **обязаны оставаться синхронными** (60+ вызовов и тестов опираются на синхронный `compileChatPrompt`).
+   - Локальный BM25 + фасеты (R2b, R6) работают полностью синхронно внутри `scanWorldInfoForPrompt`.
+   - Асинхронные механизмы (R3 LLM Router и R4 Query Embedding) выполняются **до** `compileChatPrompt` на существующей async-границе `prepareChatPrompt` (`server/services/promptPreparation.js`) и передаются внутрь синхронного компилятора готовым полем `precomputedLoreRetrieval`.
+3. **100% сохранность пользовательских файлов:**
+   - Файлы `data/default-user/worlds/*.json` никогда не модифицируются ретривером.
+   - При `scanSettings.retrieval.enabled === false` результат `runWorldInfoEngine` и `scanWorldInfoForPrompt` обязан совпадать с классическим режимом байт-в-байт.
+
+---
+
+### 7.3. Спецификация Шага R2b-wire (Интеграция BM25-ретривера в движок и сервер)
+
+#### 7.3.1. Изменения в `src/core/worlds/worldInfoEngine.js`
+
+1. Расширить входные параметры `runWorldInfoEngine({ ..., retrieval = null })`:
+   - `retrieval` — необязательный объект `{ entries: Array<RetrievedEntry>, stats?: object } | null`, где элементы `entries` имеют форму из `retrieveLoreEntries` (`key: '<bookName>::<entryUid>'`, `bookName`, `entryUid`, `score`, `wholeEntry`, `text`, `tokens`, `matchedTerms`, `passages`, а в R6 — `facetMultiplier`, `facets`, `facetConflict`, `compressed`).
+2. **Классический проход (`step = 0..maxRecursionSteps`) не меняется**: `constant`, `sticky`/`cooldown`/`delay`, `keyword`, `selective`, `probability`, `inclusionGroups` и `recursion` наполняют `activatedMap` как раньше.
+3. **Слияние с `retrieval.entries` (выполняется только если `cfg.retrieval?.enabled !== false` и `Array.isArray(retrieval?.entries)`):**
+   - Построить `poolById = new Map(pool.map((p) => [p.compositeId, p]))` (`compositeId = "${bookName}::${entry.uid}"`).
+   - Для каждого `hit` из `retrieval.entries`:
+     - Найти `poolItem = poolById.get(hit.key)`. Если нет — пропустить (запись отключена или отфильтрована `passesCharacterAndTriggerFilters`).
+     - Проверить `timedStatus = evaluateTimedEffectStatus(poolItem.entry, poolItem.compositeId, messageStrings, cfg)`: если `timedStatus.blocked === true` (активен `delay` по номеру хода или `cooldown`), запись **не активируется** ретривером.
+     - Вычислить `injectedText = hit.wholeEntry ? poolItem.entry.content : (hit.text || poolItem.entry.content)`.
+     - **Случай А — запись уже есть в `activatedMap` (активирована классикой):**
+       - Если `existing.entry.constant === true`: **не резать** `content` пассажами ретривера (`injectedText` остаётся полным `existing.entry.content`), оставить `triggerReason: 'constant'`, записать `retrievalScore: hit.score` и `matchedTerms: hit.matchedTerms`.
+       - Если запись не `constant` (`keyword` / `sticky` / `recursion`): обогатить запись полями `injectedText`, `retrievalScore: hit.score`, `retrievalPassages: hit.passages`, `matchedTerms: hit.matchedTerms`, `wholeEntry: hit.wholeEntry`, `mechanism: existing.triggerReason === 'keyword' ? 'keyword+bm25' : existing.triggerReason` (сохранив `existing.triggerReason` для совместимости старых тестов).
+     - **Случай Б — записи нет в `activatedMap` (новая активация от ретривера):**
+       - Если `poolItem.entry.group`: если в этой `group` уже победил кандидат классики — пропустить; если несколько новых кандидатов ретривера делят одну `group` — оставить кандидата с максимальным `hit.score` (при равенстве — `resolveInclusionGroups`).
+       - Добавить в `activatedMap` с полями: `triggerReason: hit.mechanism || 'bm25'`, `mechanism: hit.mechanism || 'bm25'`, `matchedKey: hit.matchedTerms?.[0] || ''`, `matchedTerms: hit.matchedTerms || []`, `recursionStep: 0`, `injectedText`, `retrievalScore: hit.score`, `retrievalPassages: hit.passages || []`, `wholeEntry: Boolean(hit.wholeEntry)`.
+4. **Расчёт бюджета (`budgetTokens`):**
+   - Если `cfg.retrieval?.enabled !== false` **и** `retrieval !== null`:
+     ```js
+     const resolvedBudget = resolveLoreBudget({
+       maxContextTokens,
+       loreBudgetPercent: cfg.retrieval.loreBudgetPercent,
+       loreBudgetCapTokens:
+         cfg.retrieval.loreBudgetCapTokens > 0
+           ? cfg.retrieval.loreBudgetCapTokens
+           : cfg.budgetCapTokens,
+     });
+     const budgetTokens = resolvedBudget.budgetTokens;
+     ```
+   - Иначе (`cfg.retrieval?.enabled === false` **или** `runWorldInfoEngine` вызван напрямую без `retrieval`, как в `tests/worldInfoEngine.test.js` и `tests/loreConstantBudget.test.js`): оставить расчёт от `cfg.contextBudgetPercent` и `cfg.budgetCapTokens`.
+5. **Упаковка в бюджет (`packLoreBudget`):**
+   - Для каждого элемента `ordered`: `const effectiveContent = item.injectedText ?? item.entry.content;`, `tokens: estimateLoreTokens(effectiveContent)` — бюджет списывается строго за реально вставляемые пассажи.
+   - В `finalActivated` сохранить `injectedText: effectiveContent`, `admittedBy`, `retrievalScore`, `retrievalPassages`, `matchedTerms`, `wholeEntry`, `mechanism: item.mechanism || item.triggerReason`.
+
+#### 7.3.2. Изменения в `server/services/worldInfoScanner.js`
+
+1. Подключить `loreIndexStore` (`./loreIndexStore.js`), `chunkWorldBook`, `buildChunkIndexText` (`../../src/core/lore/chunker.js`), `buildBm25Index` (`../../src/core/lore/bm25.js`), `buildLoreRetrievalQuery`, `retrieveLoreEntries` (`../../src/core/lore/retriever.js`), `recordConsoleLog` (`./consoleLogger.js`).
+2. В `loadParsedWorldBook(worldName, sourceTag)` добавить поле `filePath` в возвращаемый объект книги (`{ name: clean, source: sourceTag, filePath, entries: parsed.entries }`), чтобы `loreIndexStore.ensureIndex` получал точный путь без повторного конструирования.
+3. Добавить кэш в памяти для встроенных `character_book` (без отдельного файла в `worlds/`):
+   - Ключ: `${book.name}::${entries.length}::${chunkTargetTokens}::${chunkMaxTokens}::${contentHash}` (`sha1` от `JSON.stringify(entries)`), LRU на 8 записей, чтобы не пересобирать BM25 встроенного лорбука на каждый dry-run.
+4. В `scanWorldInfoForPrompt`:
+   - Если `scanSettings.retrieval?.enabled !== false`:
+     - Собрать флаги `include` для `buildLoreRetrievalQuery`: флаг поля (`personaDescription`, `charDescription`, `scenario`, `creatorNotes`, `depthPrompt`) равен `true`, только если хотя бы у одной активной записи в `books` выставлен соответствующий `entry.match* === true` (не размывать BM25 полями карточки, если ни одна запись их не просит).
+     - Построить `query = buildLoreRetrievalQuery({ messages: engineMessages, scanDepth: scanSettings.scanDepth, includeNames: scanSettings.includeNames, extraContext, include })`.
+     - В блоке `try { ... } catch (err) { ... }`:
+       - Для каждой книги из `books`: если есть `book.filePath` — вызвать `loreIndexStore.ensureIndex({ name: book.name, filePath: book.filePath, entries: book.entries, chunker: { targetTokens: scanSettings.retrieval.chunkTargetTokens, maxTokens: scanSettings.retrieval.chunkMaxTokens, respectStructuralBreaks: scanSettings.retrieval.facets?.respectStructuralBreaks } })`; если `book.source === 'embedded'` — взять/построить in-memory chunkSet.
+       - Вызвать `retrieveLoreEntries({ chunkSets, entries: books, activationContext: { charName: macroCtx.charName || card?.name || '', cardAvatar: card?.avatar || '', cardTags: Array.isArray(card?.tags) ? card.tags : [], generationType }, queryText: query.text, topK: scanSettings.retrieval.topK, wholeEntryThresholdPercent: scanSettings.retrieval.wholeEntryThresholdPercent, facets: scanSettings.retrieval.facets })`.
+     - При любой ошибке внутри `try` — записать предупреждение в `recordConsoleLog({ category: 'error', level: 'warn', scope: 'LoreRetrieval', title: 'Lore retrieval fallback to classic scan', summary: err.message })` и продолжить с `retrievalResult = null` (генерация **никогда** не падает).
+   - Передать `retrieval: retrievalResult` в `runWorldInfoEngine`.
+   - При форматировании `scanResult.activated` резолвить макросы от `item.injectedText ?? item.entry.content` (а не от полного `item.entry.content`!).
+   - В каждый элемент `activatedEntries` добавить обратно-совместимые поля: `mechanism: item.mechanism || item.triggerReason`, `admittedBy: item.admittedBy || ''`, `score: item.retrievalScore ?? 0`, `matchedTerms: item.matchedTerms || []`, `wholeEntry: item.wholeEntry ?? true`, `matchedPassages: Array.isArray(item.retrievalPassages) ? item.retrievalPassages.length : 0`.
+   - В результат `scanWorldInfoForPrompt` добавить диагностические поля (не удаляя существующие): `budgetTokens: scanResult.budgetTokens`, `constantReserveTokens: scanResult.constantReserveTokens`, `constantTokens: scanResult.constantTokens`, `skippedEntries` (по `scanResult.skippedByBudget`), `retrievalStats: retrievalResult?.stats || null`.
+
+#### 7.3.3. Инвалидация кэша индекса при мутациях лорбуков
+
+- В `server/services/worldStore.js`: после записи в `saveWorldBookFile` вызывать `loreIndexStore.invalidate(name)`.
+- В `server/services/worldMutations.js`:
+  - в `deleteWorldBookFile` — `await loreIndexStore.removeIndex(target.name)`;
+  - в `renameWorldBookFile` — при смене имени `await loreIndexStore.removeIndex(src.name)`;
+  - в `importWorldBookPayloads` (при `overwrite: true`) и `transferEntriesBetweenWorldFiles` — инвалидировать затронутые книги.
+
+#### 7.3.4. Обязательные тесты R2b-wire
+
+- `tests/loreRetrievalEngine.test.js`:
+  1. Запись на 20+ пассажей при совпадении 1 пассажа вставляет в `activated[0].injectedText` только найденный пассаж, и `totalTokens` равен токенам пассажа, а не всей записи.
+  2. При `wholeEntryThresholdPercent` ниже доли совпавших пассажей вставляется полный `entry.content`.
+  3. `constant`-запись не режется пассажами ретривера и подчиняется `constantReservePercent`.
+  4. Записи с `probability: 0`, `delayUntilRecursion: true`, чужим `characterFilter`, осколком многословного ключа (`piano` при ключе `piano chalk grave`) и активным `cooldown` **не активируются** ретривером.
+  5. При `retrieval.enabled: false` выдача `runWorldInfoEngine` идентична классическому режиму и использует `contextBudgetPercent`.
+- `tests/worldInfoScannerRetrieval.test.js`:
+  1. End-to-end проверка `scanWorldInfoForPrompt` на временной директории + встроенном `character_book`: кириллический запрос `Ноэль` активирует англоязычный пассаж `Noelle` через алиасы, макросы `{{char}}`/`{{user}}` резолвятся внутри `injectedText`, `beforeText`/`afterText`/`depthEntries`/`outlets` получают урезанный текст.
+  2. Повреждённый кэш-файл в `.nexustavern/lore-index/` перестраивается автоматически и не роняет `scanWorldInfoForPrompt`.
+
+---
+
+### 7.4. Спецификация Шага R6 (Фасеты ценности, монолиты, сжатие и `Slider.zeroLabel`)
+
+> **Порядок реализации:** R6 выполняется сразу после R2b-wire (до R5), так как R6 меняет формат чанка в индексе (`LORE_INDEX_VERSION: 3`) и финальный контракт `retrievalSettings.js`.
+
+#### 7.4.1. Шаг R6a — Лексиконы, прокси фасетов и множитель ранга
+
+**Статус реализации:** R2b-wire подтверждён пользователем в живой проверке; авто-бюджет оставлен без изменений. R6a реализован, ожидает промежуточной приёмки.
+
+- Добавлены замороженные EN/RU-лексиконы, прокси четырёх фасетов и положительный множитель ранга. Пресеты выделены в `facetPresets.js`, общие границы предложений — в `passageText.js`, без циклического импорта настроек через модель World Info.
+- Чанки сохраняют фасеты; `LORE_INDEX_VERSION = 3`, старые индексы v1/v2 пересобираются автоматически. `sameChunker` сравнивает структурный флаг; фактическая структурная нарезка остаётся R6b.
+- Настройки нормализуют вложенный блок `facets`; частичные патчи глубоко объединяют `router`, `embeddings`, `facets`. Сервер передаёт веса в ретривер; пассажи сохраняют `rawScore`, `facetMultiplier`, `facets`. При ненулевых весах множитель применяется до ограничения пула кандидатов, при `balanced` выдача совпадает с нейтральной.
+- Валидация: **2175/2175** тестов, lint и build успешны, `git diff --check` чистый. Benchmark: **1,38 с**, **+63,5 МБ RSS**; межъязыковые запросы совпадают, мусорный запрос даёт 0 хитов. Проверено на Node **25.8.1**, а не на требуемой ветке 24.x; это ограничение окружения остаётся открытым.
+- UI, бюджет пользователя, сжатие, второй проход и структурная нарезка не менялись. Следующий подшаг — R6b; коммит/push не выполнялись.
+
+1. Создать `src/core/lore/facetLexicons.js` (чистый изоморфный модуль, `Object.freeze`, слова нормализованы через `normalizeLoreTerm`):
+   - `ACTION_STATEMENT_VERBS` (~35–45 глаголов действия/бытия EN+RU: `was`, `had`, `lived`, `worked`, `moved`, `killed`, `built`, `belonged`, `married`, `died`, `жил`, `работал`, `служил`, `погиб`, `владел`, `родился` и т.д.).
+   - `INTERNAL_STATE_TERMS` (~40–50 слов внутренних состояний, эмоций и модальных отрицаний EN+RU: `felt`, `feared`, `ashamed`, `hesitated`, `doubted`, `regretted`, `couldn`, `wouldn`, `afraid`, `guilt`, `nervous`, `боял`, `стыд`, `сомневал`, `жалел`, `замкнул`, `тревог`, `не мог` и т.д.).
+   - `SENSORY_DETAIL_TERMS` (~45–60 слов сенсорики — свет/цвет, текстура, температура, звук, запах, тело EN+RU: `cold`, `warm`, `damp`, `rough`, `velvet`, `shadow`, `glow`, `scent`, `whisper`, `shiver`, `pale`, `crimson`, `холод`, `тепл`, `шершав`, `запах`, `шепот`, `дрож`, `бледн`, `тень` и т.д.).
+2. Создать `src/core/lore/facets.js`:
+   - `FACET_PRESETS`:
+     ```js
+     export const FACET_PRESETS = Object.freeze({
+       balanced:   Object.freeze({ facts: 0,  voice: 0,  psychology: 0,  detail: 0 }),
+       facts:      Object.freeze({ facts: 80, voice: 10, psychology: 15, detail: 10 }),
+       voice:      Object.freeze({ facts: 15, voice: 85, psychology: 35, detail: 25 }),
+       psychology: Object.freeze({ facts: 15, voice: 30, psychology: 85, detail: 25 }),
+       author:     Object.freeze({ facts: 20, voice: 65, psychology: 50, detail: 75 }),
+     });
+     ```
+     *(В `balanced` все веса строго `0`, чтобы при дефолтном пресете множитель `m === 1` и порядок выдачи совпадал с чистым R2.)*
+   - `computePassageFacets(text)` → `{ facts, voice, psychology, detail }` (округление до 4 знаков в `[0, 1]`):
+     - `facts`: доля не-диалоговых предложений (не начинающихся с кавычки/`—`/`- ` и с долей текста вне кавычек ≥ 70%), содержащих заглавное слово внутри предложения (имя/топоним), цифру/дату или токен из `ACTION_STATEMENT_VERBS`.
+     - `voice`: `(dialogue + emphasis + rhythm) / 3`, где `dialogue = min(1, quotedOrDashWords / max(1, totalWords) * 1.5)`, `emphasis = min(1, expressivePunctAndCapsCount / max(1, sentenceCount) / 2)`, `rhythm = min(1, stddev(lineWordLengths) / 12)`.
+     - `psychology`: `min(1, (internalHits / max(1, totalTokens)) * 12)`.
+     - `detail`: `min(1, (sensoryHits / max(1, totalTokens)) * 12)`.
+   - `computeFacetMultiplier(facets, weightsPercent)` → `m ∈ (0, 1]`:
+     - Для каждого `k ∈ ['facts', 'voice', 'psychology', 'detail']`: `w = clamp(weightsPercent[k] ?? 0, 0, 100) / 100`, `f = clamp(facets?.[k] ?? 0, 0, 1)`.
+     - `axis = Math.max(0.05, 1 - w + w * f)` (пол `0.05` гарантирует правило §R6.3: фасет переупорядочивает, но **никогда сам не выкидывает** пассаж до упаковщика бюджета; при `w === 0` `axis === 1`). `m = Π_k axis`.
+   - `resolveFacetPresetId(weightsPercent)` — возвращает ключ из `FACET_PRESETS` при точном совпадении весов, иначе `'custom'`.
+3. Расширить `DEFAULT_LORE_RETRIEVAL_SETTINGS` и `normalizeLoreRetrievalSettings` в `src/core/lore/retrievalSettings.js` полем `facets`:
+   `{ preset: 'balanced', facts: 0, voice: 0, psychology: 0, detail: 0, compressKeepPercent: 50, respectStructuralBreaks: true, twoPass: false, twoPassTopK: 6 }` (веса `0..100`, `compressKeepPercent: 20..100`, `twoPassTopK: 1..50`).
+   - В `server/services/worldMutations.js` (`saveWorldScanSettingsPatch`) обеспечить глубокий мерж вложенных блоков `retrieval.router`, `retrieval.embeddings`, `retrieval.facets`, чтобы частичный патч одного поля не затирал соседние.
+4. В `src/core/lore/chunker.js`: записывать `facets: computePassageFacets(passage.text)` в каждый чанк.
+5. В `server/services/loreIndexStore.js`: поднять `LORE_INDEX_VERSION = 3` и добавить `Boolean(a.respectStructuralBreaks) === Boolean(b.respectStructuralBreaks)` в `sameChunker(a, b)`.
+6. В `src/core/lore/retriever.js`: принимать `facets = null`, умножать `rawScore` пассажа на `m = computeFacetMultiplier(chunk.facets, facets)` и сохранять `rawScore`, `facetMultiplier`, `facets: chunk.facets`.
+
+#### 7.4.2. Шаг R6b — Структурные границы монолитов (`respectStructuralBreaks`)
+
+**Статус реализации:** структурная нарезка реализована; ожидает промежуточной живой приёмки.
+
+- `respectStructuralBreaks` нормализуется в конфигурации чанкерa (по умолчанию `true`), передаётся серверным сканером и входит в ключ LRU встроенных книг.
+- Каждая структурная секция упаковывается отдельно: заголовки, открывающие XML-теги и горизонтальные линии начинают новую секцию, закрывающие XML-теги завершают текущую. Строки-разделители сохраняются в исходном порядке; текст не теряется, токеновый потолок остаётся жёстким. При `false` используется прежняя нарезка.
+- Флаг сохраняется в дисковом индексе. Индексы v3 без этого поля пересобираются, а смена флага инвалидирует как память, так и дисковый кэш.
+- Добавлены 8 тестов: XML, Markdown, все три горизонтальные линии, неструктурные строки, CRLF, пустые/соседние секции, длинные секции, нейтральность для обычного текста, дисковый/встроенный кэш и end-to-end выбор пассажей.
+- Полная проверка: **2183/2183**, фокусная: **96/96**; lint, build и `git diff --check` успешны. Benchmark: **1,20 с / +66,5 МБ RSS**, холодное чтение **243,5 мс**, межъязыковые запросы совпадают, мусорный — 0 хитов. Окружение по-прежнему Node **25.8.1** (поддерживаемая ветка 24.x не проверена).
+- UI и бюджет пользователя не менялись; сжатие и второй проход остаются R6c/R6d. Коммит/push не выполнялись.
+
+1. В `src/core/lore/chunker.js` расширить `normalizeChunkerConfig` флагом `respectStructuralBreaks` (по умолчанию `true`).
+2. При `respectStructuralBreaks === true` перед упаковкой абзацев (`packPassages`) делить текст записи на структурные секции по строкам-разделителям:
+   - открывающий/закрывающий XML-тег на отдельной строке (`^\s*</?[A-Za-z][A-Za-z0-9_+:-]*>\s*$`);
+   - Markdown-заголовок (`^\s*#{1,6}\s+\S`);
+   - горизонтальная линия (`^\s*(?:={3,}|-{3,}|\*{3,})\s*$`).
+3. `packPassages` запускается внутри каждой структурной секции отдельно (принудительный `flush()` на границе), чтобы хвост одной секции и шапка следующей не склеивались в один чанк.
+
+#### 7.4.3. Шаг R6c — Предложенческое сжатие `facts` и честный `facetConflict`
+
+**Статус реализации:** предложенческое сжатие и диагностика реализованы; ожидают промежуточной живой приёмки.
+
+- Добавлен чистый изоморфный `facetCompress.js`: при `facts < 50`, коротком пассаже (≤ 2 предложений) или `compressKeepPercent === 100` сохраняется точный исходный текст. При `facts >= 50 && detail >= facts` сжатие блокируется с `facetConflict: 'no-trim'`.
+- Предложения оцениваются существующими прокси/множителем фасетов, выбираются целиком в пределах целевой доли токенов, затем восстанавливается их исходный порядок. Минимум одно предложение сохраняется; если оно превышает целевой объём, его не обрезают. Финальный hard budget по-прежнему действует.
+- `groupPassagesByEntry` сжимает каждый выбранный пассаж отдельно только при `wholeEntry === false`. Целые записи и константы не сокращаются. Исходные записи и чанки индекса не мутируют.
+- Записи и пассажи передают `compressed` и `facetConflict`; пассажи также сохраняют `originalTokens`. `stats.compressed` считает фактически сжатые записи ретривера (до упаковщика бюджета), `stats.facetConflict` сообщает конфликт только для обрабатываемых частичных записей. Движок и сервер сохраняют эти поля для активированных/отброшенных записей; бюджет считает сжатый текст.
+- Полная проверка: **2192/2192**, фокусная: **105/105**; lint, build и `git diff --check` успешны. Benchmark индекса: **1,17 с / +66,7 МБ RSS**, межъязыковые запросы совпадают, мусорный — 0 хитов. Это проверка индекса/BM25, не benchmark сжатия. Node **25.8.1**; поддерживаемая ветка 24.x не проверена.
+- UI и настройки пользователя не менялись. Следующий подшаг — R6d (двухпроходный выбор); коммит/push не выполнялись.
+
+1. Создать `src/core/lore/facetCompress.js`:
+   - `detectFacetConflict(facetsCfg)`: возвращает `'no-trim'`, если `(facetsCfg?.facts ?? 0) >= 50 && (facetsCfg?.detail ?? 0) >= (facetsCfg?.facts ?? 0)`, иначе `''`.
+   - `compressPassage(text, { facetsCfg })` → `{ text, compressed: boolean, facetConflict: '' | 'no-trim', originalTokens, tokens }`:
+     - Если `(facetsCfg?.facts ?? 0) < 50` → вернуть исходный текст (`compressed: false`, `facetConflict: ''`).
+     - Если `detectFacetConflict(facetsCfg) === 'no-trim'` → **ничего не резать**, вернуть исходный текст (`compressed: false`, `facetConflict: 'no-trim'`).
+     - Иначе разбить пассаж на предложения (`SENTENCE_BREAK_RE` из `chunker.js`). Если предложений `<= 2` — вернуть без изменений.
+     - Оценить каждое предложение через `computePassageFacets(sentence)` → `score = computeFacetMultiplier(sentenceFacets, facetsCfg)`, набрать предложения по убыванию `score` до `ceil(originalTokens * (compressKeepPercent / 100))` токенов (минимум 1 предложение), затем **восстановить исходный порядок предложений** по их индексу и склеить через пробел.
+2. Вызывать `compressPassage` в `groupPassagesByEntry` (`retriever.js`) только при `wholeEntry === false` (вето `wholeEntry` неприкосновенно). Пробрасывать `facetConflict` и `compressed` в запись и `stats` ретривера.
+
+#### 7.4.4. Шаг R6d — Двухпроходный выбор (`twoPass`)
+
+**Статус реализации:** двухпроходный выбор реализован; ожидает промежуточной живой приёмки.
+
+- Чистый модуль `passageSelection.js` выбирает гарантированные места по исходному BM25-баллу и доминирующему фасету; остальные места добираются по широкому рангу без дублей. При равных весах оси выбираются в порядке `facts`, `voice`, `psychology`, `detail`; при равных узких баллах сохраняется широкий порядок.
+- Ретривер собирает широкий пул до `2 * topK` после дедупликации. Узкий проход не может взять пассаж вне этого пула; итог содержит не более `topK`. Исходные баллы, чанки и активационные ограничения сохраняются; последующие whole-entry, сжатие и hard budget работают как раньше.
+- `stats` передаёт `twoPass`, `widePassages`, `narrowPassages`, `dominantFacet`. При выключенном флаге или нулевых весах результат совпадает с однопроходным режимом.
+- Полные тесты: **2198/2198**, фокусные: **111/111**; lint, build и `git diff --check` успешны на **Node.js 24.24.0**. Полный прогон также проверяет предыдущие подшаги на поддерживаемом runtime, снимая прежнее ограничение проверки только на Node 25. Benchmark индекса на Node 24: **0,88 с / +69,9 МБ RSS**, холодное чтение **199,9 мс**; межъязыковые запросы совпадают, мусорный — 0 хитов. Benchmark измеряет индекс/BM25, не двухпроходный выбор.
+- Поддерживаемый runtime найден: `C:\Users\lejeb\AppData\Local\npm-cache\_npx\fc23813621ce8aaa\node_modules\node\bin\node.exe` (**v24.24.0**). Для последующих проверок использовать его явно и добавлять его каталог первым в `PATH` дочерних процессов; системную установку не менять.
+- Для полного набора тестов также задавать `NODE_PATH=C:\Program Files\nodejs\node_modules`: кэшированный Node 24 не содержит npm, а существующий тест Plugin SDK разрешает `npm/package.json` относительно runtime. Используется уже установленный npm; изменений зависимостей и кода SDK не требуется.
+- UI и настройки пользователя не менялись. Следующий подшаг — R6e (`Slider.zeroLabel`), с предварительным обсуждением M3/UI. Коммит/push не выполнялись.
+
+- В `retrieveLoreEntries` (`src/core/lore/retriever.js`):
+  - Если `facets?.twoPass === true` и есть фасет с весом `> 0`:
+    1. **Широкий проход:** собрать и дедуплицировать `topK * 2` пассажей по `score_bm25 * m`.
+    2. **Узкий проход:** найти доминирующую ось `domKey = argmax_{facts,voice,psychology,detail}(weights)`. Отсортировать пул широкого прохода по `score_bm25 * (0.5 + 0.5 * chunk.facets[domKey])`, взять первые `min(topK, twoPassTopK)` гарантированно, а оставшиеся `max(0, topK - twoPassTopK)` мест добрать лучшими из широкого прохода без дублей.
+  - Если `twoPass === false` — один стандартный проход на `topK`.
+
+#### 7.4.5. Шаг R6e — Расширение `Slider` (`zeroLabel`) и тесты R6
+
+**Статус реализации:** расширение общего `Slider` реализовано; ожидает промежуточной живой приёмки. Настройки фасетов и UI R5 на этом подшаге не подключались.
+
+- Владелец согласовал поведение до UI-правок: при нуле inline показывает метку без единицы; card/row/flat вне фокуса показывают метку и скрывают единицу, при фокусе показывают числовой `0` и единицу. Range объявляет метку через `aria-valuetext`.
+- Необязательный `zeroLabel = ''` добавлен в существующий компонент без новых зависимостей, CSS, цветов или M3-токенов. Без пропа и при ненулевых значениях рендер и механика остаются прежними; reset, bounds и `inputMax` не менялись.
+- Добавлены 9 тестов рендера (`tests/sliderZeroLabel.test.js`) и 5 DOM/keyboard browser-тестов в изолированном стенде (`tests/browser/sliderZeroLabel.spec.js`, `sliderFixture.jsx`): четыре варианта, Auto/Off, фокус/blur, ввод, Enter, стрелки, reset, `inputMax`, disabled, скрытый inline readout и нейтральность без пропа. Скриншоты и медиа не использовались.
+- Полный набор: **2207/2207**; фокусный набор Slider + R6: **74/74**; браузерный набор: **5/5**. Lint, production build и `git diff --check` успешны на **Node.js 24.24.0**; build предупреждает о размере bundle. Полный прогон занял **34,58 с** и выполнен отдельным процессом из-за 30-секундного лимита инструмента; временные логи удалены после проверки.
+- Auto-бюджет, активационные правила и сохранённые настройки пользователя не менялись. Коммит/push не выполнялись; R6/R5 целиком не закрываются.
+
+1. В `src/ui/molecules/Slider/Slider.jsx`:
+   - Добавить необязательный проп `zeroLabel = ''`.
+   - Когда `Boolean(zeroLabel) && numVal === 0`:
+     - В `variant === 'inline'`: вместо `{formatSliderNumber(numVal, precision)}{unit}` рендерить `{zeroLabel}` (без `unit`).
+     - В `row` / `card` / `flat`: когда поле ввода **не в фокусе** (`!isFocused`), `value` у `<input className="bb-m3-slider__num">` равен `zeroLabel`, а соседний `<span className="bb-m3-slider__unit">` скрывается (`unit && !(zeroLabel && !isFocused && numVal === 0)`). При фокусе подставляется `'0'`, чтобы пользователь мог ввести число с клавиатуры; `aria-valuetext` на `<input type="range">` получает `zeroLabel`.
+2. Тесты: `tests/loreFacets.test.js` (прокси EN/RU, нейтральность `balanced`, не-выкидывание при `f = 0`, `respectStructuralBreaks` на `<CHAPTER_4>` и `### Section`, `compressPassage` с сохранением порядка предложений, `facetConflict === 'no-trim'`, `twoPass`).
+
+---
+
+### 7.5. Спецификация Шага R5 (UI настроек M3 + `LoreRetrievalPreview` + Live Debugger)
+
+#### R5a — Настройки retrieval и фасетов (промежуточный подшаг)
+
+**Статус реализации:** реализовано; ожидает промежуточной живой приёмки. R5 целиком не закрывается.
+
+- Владелец согласовал M3-компоновку до правок: прежние группы ST остаются; ниже общий Smart Lore Retrieval (открыт при enabled), четыре основные настройки и свёрнутые Facet Mix / Chunking & Monoliths. Пресеты — сетка 3×2; веса — inline-слайдеры с переносом в узкой панели. Используются существующие SettingsGroup/Expander/SubRow, Slider, ToggleGroup и TokenCountChip; новый UI-атом не создавался.
+- `JournalRetrievalSettings.jsx` — отдельный компонент фичи; подсказки бюджета отделены в `journalRetrievalSettingsModel.js`. Подключены Lore Budget (Auto), Hard Lore Cap (Off), Constant Reserve, Top K, все четыре веса/пресеты, structural breaks, whole-entry threshold, target/max chunk size, compression keep и two-pass/quota. Предупреждение `no-trim` использует существующий `--md-sys-color-warning` и честно сообщает, что приоритет сохранения деталей выключает sentence compression.
+- Веса — источник истины: пресет меняет только четыре веса, соседние опции сохраняются; Custom — производный ярлык, его нажатие не выдумывает новую комбинацию. Balanced сохраняет нулевые нейтральные веса.
+- `mergeLoreRetrievalSettings` сохраняет вложенные соседние поля при оптимистичном клиентском patch, нормализует настройки и чинит target/max. Серверный путь сохранения и формат лорбуков не менялись.
+- `resolvePromptTokenBudget` вынесен из компилятора в изоморфный core-модуль без изменения формулы, defaults или caps. Активный пресет передаётся через композицию Journal; бюджетная подсказка использует контекст минус резерв ответа, `resolveLoreBudget` и оба hard cap. Chip обозначает **лимит, не расход**. Без доступного пресета не показывается выдуманное число токенов.
+- По согласованию preview/dry-run, Live Debugger и tooltip сообщения идут отдельным следующим подшагом. Router/Embeddings не получают включающих UI-контролов до реализации R3/R4. Auto-бюджет, activation gates и hard packing не менялись; сохранённые настройки владельца автоматически не переписывались.
+- Добавлены 8 unit/render-тестов и 4 browser DOM/keyboard-теста R5a, включая ширину 360 px. Полный набор **2215/2215** (37,87 с), фокусный набор **33/33**, совместный browser-набор R5a + Slider **9/9**; lint, build и `git diff --check` успешны на **Node.js 24.24.0**. Build предупреждает о размере bundle. Временные логи удалены после проверки. При первом совместном browser-прогоне один прежний Slider-тест не дождался загрузки стенда; добавлена текстовая диагностика загрузки, повторный совместный прогон чистый, причина единичного сбоя не установлена.
+- Benchmark индекса/BM25: **0,97 с / +67,5 МБ RSS**, холодное чтение **193,2 мс**; Noelle/Ноэль совпадают, мусорный запрос — 0 хитов. Benchmark не измеряет UI или prompt compilation. Коммит/push не выполнялись.
+
+#### R5b — Ручной Lore Inspector, dry-run diagnostics и tooltip сообщения
+
+**Статус:** реализовано; ожидает живой приёмки вместе с R5a. R5 целиком не закрывается.
+
+- Владелец согласовал отдельный сворачиваемый M3 Lore Inspector под настройками, ручные Preview/Refresh/Cancel, реальные diagnostics и расширение tooltip сообщения. Router/Embeddings остаются отложенными.
+- `LoreRetrievalPreview` — чистая UI-молекула, экспортирована в UI-kit и добавлена в showcase с явно синтетическими данными. Показывает usage/limit, constant packing usage, названия/книги/механизмы, score/tokens, admittedBy, метаданные пассажей и имеющиеся фасеты, no-trim, бюджетные отказы и агрегаты ворот. Отсутствующие числа не подменяются нулями.
+- Компилятор возвращает отдельный `loreRetrievalDiagnostics`, включая нулевую активацию. Сохраняемый `worldInfoInfo` не расширен диагностическими списками. Классический сканер также отдаёт budget/constant/skipped diagnostics, не меняя выбор записей, активацию или упаковку.
+- Владелец запросов — композиция AppShell через существующий `usePromptPreview`. Изменения настроек, ревизии сцены, привязок, модели/пресета и загрузки/генерации инвалидируют снимок; cancel и смена чата защищены AbortController и проверкой selection. Preview не запускается автоматически, блокируется до успешного сохранения настроек и загрузки idle-чата. После изменения содержимого книги нужен ручной Refresh.
+- Tooltip сообщения показывает сохранённые mechanism/tokens; старые записи без этих полей не получают выдуманные значения.
+- Ограничения: это оценка сканера до prompt regex и конечной компиляции, не доказательство фактической вставки всех выбранных записей. Constant usage — packing до macro formatting. Данные ворот агрегированы, не полный список отказов. Текст пассажей текущим контрактом не передаётся; UI сообщает это явно и не подставляет полный текст записи.
+- Полный набор **2222/2222** (36,55 с), фокус **21/21**, lint/build/diff-check успешны на Node 24.24.0; build сохраняет предупреждение размера bundle. Совместный browser-прогон инспектора/настроек/существующего plugin preview **16/16**. Дополнительный tooltip-тест: сначала исправлен контракт стенда (`message.worldInfoInfo`), затем программный focus заменён hover, поскольку существующий Tooltip открывается на focus только при `:focus-visible`. Итог дополнительного прогона **9/9** (10,0 с), включая tooltip и viewport 360 px. Временные логи удалены. Коммит/push не выполнялись.
+- Живая приёмка: Journal → Scan & Budget Rules → Lore Inspector → Preview; проверить usage/limit, раскрытие записи и budget-skipped; сменить чат и убедиться, что снимок исчез; выключить retrieval и сделать новый Preview; проверить tooltip значка лора нового и старого сообщения. Dark/Light и реальный мобильный sheet требуют приёмки владельцем — DOM-тесты не заменяют визуальную проверку.
+
+#### Полная спецификация R5
+
+1. **Компонент `src/ui/molecules/LoreRetrievalPreview/LoreRetrievalPreview.jsx` (+ `.css`, экспорт из `src/ui/index.js`):**
+   - Чистый презентационный M3-компонент (никаких `fetch` внутри UI-молекулы).
+   - Пропсы: `{ activatedEntries = [], skippedEntries = [], budgetTokens = 0, totalTokens = 0, constantTokens = 0, facetConflict = '', loading = false }`.
+   - Отображает: сводку расхода бюджета (`TokenCountChip`), предупреждение при `facetConflict === 'no-trim'` на токене `--md-sys-color-warning`, список попавших пассажей/записей (заголовок, книга, бейдж механизма `BM25` / `Keyword+BM25` / `Router` / `Embedding` / `Constant`, `score`, `tokens`, `admittedBy`, чипы фасетов при наличии) и сворачиваемый список отброшенных по бюджету (`skippedEntries` с причиной `budget` или `constant-reserve`).
+2. **Экран `src/features/worlds/JournalScanSettingsView.jsx`:**
+   - Все существующие контролы классического ST-сканера сохраняются.
+   - Добавляется `SettingsExpander` **«Smart Lore Retrieval»** (`icon="database"`, тумблер `retrieval.enabled`, `actions={<TokenCountChip ... />}`):
+     - `Slider variant="row"` **Lore Budget** (`min={0}`, `max={100}`, `step={1}`, `unit="%"`, `zeroLabel="Auto"`, `defaultValue={0}`), `description` считается через `resolveLoreBudget` (например: `Auto → 12% · 1,846 tok`).
+     - `Slider variant="row"` **Hard Lore Cap (Optional)** (`min={0}`, `max={65536}`, `inputMax={2000000}`, `step={64}`, `unit="tok"`, `zeroLabel="Off"`).
+     - `Slider variant="row"` **Constant Reserve** (`min={0}`, `max={100}`, `step={5}`, `unit="%"`, `defaultValue={15}`).
+     - `Slider variant="row"` **Top K Passages** (`min={1}`, `max={50}`, `inputMax={100}`, `step={1}`, `defaultValue={12}`).
+     - Вложенный `SettingsExpander` **Facet Mix** (`icon="sliders"`): `ToggleGroup` пресетов (`Balanced`, `Facts`, `Voice`, `Psychology`, `Author`, `Custom`), 4 inline-слайдера `0..100%` (`step={5}`) и warning-строка при `facts >= 50 && detail >= facts`.
+     - Вложенный `SettingsExpander` **Chunking & Monoliths**: `Respect structural breaks`, `Whole Entry Threshold` (`0..100%`), `Target Chunk Size` (`100..1000 tok`, `inputMax={4000}`), `Max Chunk Size` (`200..2000 tok`, `inputMax={8000}`), `Two-Pass Selection` (`twoPass` + `twoPassTopK`).
+     - Вложенные `SettingsExpander` для **LLM Router** (по эталону `RefusalCatcherManager.jsx`: тумблер `Use main model` + `ConnectionModelPicker`, когда `useMainModel === false`) и **Embeddings** (`ConnectionModelPicker`, `modelId`, `dimensions`, подсказка про Google AI Studio и Free Tier privacy из §2.4).
+     - Блок инспектора (`LoreRetrievalPreview`), получающий срез текущей сцены от существующего `POST /api/hub/dry-run`.
+3. **Индикатор лора на карточке сообщения (`ChatMessageCard.jsx` — `worldInfoInfo` tooltip):**
+   - Расширить строку записи в rich-tooltip показом механизма (`BM25`, `Router`, `Embed`, `Const`, `Key`) и числа токенов вставленного фрагмента с полной обратной совместимостью со старыми сообщениями чата.
+
+---
+
+### 7.6. Спецификация Шага R3 (LLM Router + RRF)
+
+#### R3a — Чистое ядро Router и RRF
+
+**Статус:** реализовано отдельно от серверного подключения; R3 целиком не закрывается. R5a/R5b остаются ожидающими живой приёмки.
+
+- `src/core/lore/rrf.js`: weighted RRF по исходным позициям, игнорирование неактивных/невалидных списков, один вклад ID на механизм, стабильный порядок при равенстве. При единственном механизме сохраняется порядок входа. Исходные списки и score не переписываются.
+- `src/core/lore/llmRouter.js`: каталог на уровне записи с отображением ID → `bookName/entryUid/key`, preview до 120 Unicode code points, однострочные названия и строгий предел **2500 оценочных токенов** через штатный `estimateLoreTokens`. Дополнительный параметр может уменьшить, но не увеличить этот предел. Ограничение относится к каталогу, не к размеру лорбука или будущему бюджету основного промпта.
+- Каталог повторно использует `buildLoreActivationIndex`: disabled/empty/constant/probability/delay/character/triggers/phrase gates не обходятся. Бесключевые записи доступны по существующему правилу. Чанки требуют исходных книг через `entries`; без активационных метаданных каталог пуст. Несколько пассажей одной записи дают одну строку.
+- Prompt-контракт требует только JSON `{"ids":[...]}`, IDs только из каталога и bounded topK. Нет HTTP, провайдеров или safety boilerplate. Парсер извлекает сбалансированные JSON-контейнеры с учётом строк/escape, принимает объект/массив/markdown, отбрасывает неизвестные, повторные и нецелые IDs без coercion. Мусор, вложенные псевдоответы и oversized response (>65536 символов) дают `[]`. Это ограничение разбора ответа, не фильтр содержимого лорбука.
+- Runtime генерации, текущий BM25, activation/packing, настройки пользователя, формат world-файлов и UI не изменены. Префикс каталога детерминирован по порядку книг/записей; semantic quality и охват хвоста большого каталога ещё не измерялись.
+- Добавлены **13** unit-тестов; фокус с регрессиями activation/retriever **29/29**. Lint/build/diff-check успешны на Node 24.24.0; build сохраняет предупреждение размера bundle. Benchmark существующего индекса/BM25 **1,364 с / +70 МБ RSS**, cold read **289,9 мс**; Noelle/Ноэль совпадают, мусор — 0 хитов. Benchmark не измеряет Router/provider.
+- Следующий ограниченный подшаг — R3b: серверный вызов Router с AbortSignal, timeout/cache и фолбэком на async-границе подготовки промпта; до его реализации Router UI не включается. Коммит/push не выполнялись.
+- Итог полного набора **2235/2235** (36,26 с), 0 failures/cancelled/skipped. Созданные агентом временные логи удалены после проверки. Browser/визуальная приёмка R3a не выполнялась: на этом подшаге нет изменений UI и нет runtime-подключения новых модулей.
+
+#### Актуальная приёмка и оставшийся план
+
+- Владелец явно подтвердил: «Сейчас пока все ок, я принимаю». Приёмка текущего реализованного UI R5a/R5b зафиксирована; прежние отметки об ожидании приёмки в исторических отчётах выше не являются актуальным статусом. Это не закрывает R5 целиком: блоки настроек Router/Embeddings ещё отложены.
+- Не приписываем владельцу отдельные неописанные прогоны: настоящий мобильный sheet и качество Router на живом провайдере не имеют отдельного подтверждения проверки. Приёмка текущего состояния не означает, что эти измерения выполнены.
+- Последняя дополнительная проверка агента: browser **14/14**, server/component **49/49**, плюс настоящий scanner на `Lore Acceptance.json` (ключевая/constant активация, disabled gate, classic, нулевая активация, Usage 9 / Limit 64 и 3 budget rejections). Browser использует изолированный стенд и подставленные dry-run ответы; не подменяет проверку рабочего чата. Временные логи удалены.
+- Осталось по R3: отложенный UI основной/отдельной модели и весов, предусмотренный исходным планом предрасчёт при вводе с debounce/отменой/переиспользованием, живые межъязыковые и перефраз-сцены с оценкой охвата большого каталога. Автоматический предрасчёт ещё не реализован; нужен отдельный согласованный подшаг, поскольку он запускает provider work при наборе текста.
+- Следующий основной backend-этап — R4: чистое ядро embeddings → отдельный инкрементальный vector cache → штатный API Hub transport → фоновая индексация/status/fallback → async query embedding и RRF → тесты/benchmark. После серверной готовности — согласованный M3 UI Router/Embeddings и его приёмка.
+- R2c остаётся отдельной задачей: согласовать набор сцен и критерии, сравнить качество BM25 / BM25+Router / BM25+Router+Embeddings. После реализации оставшихся частей — полный regression/benchmark, итоговые статусы. Commit/push только с отдельным разрешением.
+
+#### R3b — Серверное подключение Router
+
+**Статус:** ограниченная серверная интеграция реализована; R3 целиком не закрывается, Router/Embeddings UI остаётся отложенным. Текущий UI R5a/R5b принят владельцем (см. актуальный статус выше); прежнее «продолжай» само по себе приёмкой не считалось.
+
+- `server/services/loreRouter.js` использует штатные API Hub target resolution, key failover и provider adapters. Основная цель берётся из цели текущей генерации либо активной модели Hub для preview; отдельная — из `router.connectionId/modelId`. Отсутствующее отдельное подключение даёт фолбэк, а не неявный переход на основную модель.
+- Транспорт non-stream, 256 output tokens, temperature 0; общий таймаут 6000 мс охватывает запрос и чтение ответа. Родительская отмена передаётся транспорту и прерывает подготовку; staleness также пробрасывается, а не маскируется BM25-фолбэком. Ошибки/пустые и невалидные ответы дают `null`, warn и существующий BM25; настройки не выключаются и не переписываются.
+- LRU на 32 успешных ответа хранит только IDs. Ключ включает каталог, полные записи/метаданные (включая текст вне preview), query, разрешённую цель/endpoint, topK и facets. Повторный последовательный dry-run/отправка используют кэш; одновременно стартовавшие cold-запросы не coalesce. Неуспехи не кэшируются.
+- `prepareChatPrompt` выполняет Router до обычной синхронной компиляции; предварительный синхронный этап возвращает только контекст перед scanner. Готовый результат передаётся через `precomputedLoreRetrieval`; входящий HTTP-предрасчёт не доверяется. Обычный синхронный вызов компилятора не вызывает сеть. Plugin deadline начинается после Router, чтобы его ожидание не съедало plugin budget времени.
+- Scanner переиспользует общий контекст запроса/активации/индекса. Retriever объединяет ранги BM25 и Router на уровне пассажей через RRF с фасетным множителем перед финальным topK. В выбранных записях пассажи сначала используют локальную lexical/facet выдачу; при отсутствии lexical hits — structural order с facet multiplier. Семантический выбор не превращается в неограниченную вставку: остаются topK, hybrid granularity, повторные activation/timing/group gates и штатный packer. Диагностика различает `router`, `bm25+router` и keyword-комбинации, persisted message contract не расширен.
+- Disabled retrieval, disabled Router и нулевой routerWeight не выполняют сеть и сохраняют прежнее поведение. Gemini переиспользует `DEFAULT_GEMINI_SAFETY_SETTINGS`: фактическая штатная константа сейчас содержит `OFF`, а не исторически указанное в §7.1 `BLOCK_NONE`; константа не менялась.
+- Добавлены **18** тестов: cache/invalidation/LRU, malformed/oversized replies, unavailable/network fallback, timeout, cancellation/staleness, dedicated target, все три реальных adapters с synthetic responses, реальный HTTP dry-run и настоящий `streamChatGeneration` без persistence с переиспользованием кэша и контролем бюджета. Это не измерение качества Router на живом провайдере или большом корпусе.
+- Фокус **65/65**; финальный полный набор **2253/2253** (35,88 с), 0 failures/cancelled/skipped. Lint и diff-check успешны; build сохраняет предупреждение размера bundle. UI, пользовательские world/settings файлы, commit/push не затрагивались; тесты используют изолированный test data root. Временные логи агента удаляются после проверки.
+
+#### Полная спецификация R3
+
+1. **`src/core/lore/rrf.js` (изоморфный Reciprocal Rank Fusion):**
+   - `fuseRankedLists(lists, { k = 60 } = {})`: каждый список имеет `{ weight, items: [{ id, score }] }` (упорядочен по убыванию релевантности).
+   - Формула для элемента на 0-based позиции `rank`: `rrfScore(id) = Σ_list weight_list * (1 / (k + rank + 1))`. Списки с `weight <= 0` или пустые игнорируются. При одном активном механизме порядок строго совпадает с исходным.
+2. **`src/core/lore/llmRouter.js` (чистый модуль каталога и парсера):**
+   - `buildLoreRouterCatalog(booksOrChunks)`: группирует доступные (прошедшие ворота `activation.js`, кроме `phrase-required` для бесключевых) разделы в компактный нумерованный список `[0] Book / Entry Title — preview (~120 chars)` в пределах `~2 500` токенов (для больших книг каталог строится на уровне записей `entryUid`, а внутри выбранных роутером записей пассажи ранжируются локальным BM25/фасетами).
+   - `buildLoreRouterMessages({ catalogText, queryText, topK })`: короткий `system` + `user` промпт с требованием вернуть **только JSON** `{"ids":[...]}` (массив целых индексов из каталога, максимум `topK`). Никаких safety-дисклеймеров.
+   - `parseLoreRouterResponse(rawText, { validIds, maxPick })`: устойчиво извлекает JSON-объект или массив (включая markdown-блок), отбрасывает несуществующие ID и дубли, на любом мусоре возвращает `[]` без исключений.
+3. **`server/services/loreRouter.js`:**
+   - Использует штатное разрешение цели из `apiHubStore.js` (`useMainModel: true` → активная модель чата; `false` → `router.connectionId` + `router.modelId`) и транспорт `llmProviderAdapters.js` (`_upstreamStream: false`, `max_tokens: 256`, `temperature: 0`, таймаут `6000 мс`, `AbortSignal`).
+   - Встроенный LRU-кэш в памяти на 32 записи по ключу `hash(catalogFingerprint + queryText + modelTarget)` — повторный dry-run или отправка предвычисленного сообщения не дублирует HTTP-запрос.
+   - Вызывается на async-границе `prepareChatPrompt` (`server/services/promptPreparation.js`) и передаёт результат через `precomputedLoreRetrieval`. При таймауте/ошибке сети/пустом ответе тихо деградирует на BM25 + логирует `warn` в `consoleLogger`.
+
+---
+
+### 7.7. Спецификация Шага R4 (Embeddings + инкрементальный кэш векторов)
+
+#### R4a — Чистое ядро Embeddings
+
+- Реализован `src/core/lore/embeddings.js`: независимый Float32 unit vector с устойчивой нормализацией больших/малых значений, defensive cosine, батчинг и стабильное passage ranking с обязательным activationIndex. Невалидные/нулевые векторы, несовместимые размерности, неразрешённые записи и неположительные similarity не дают semantic hits.
+- `packEmbeddingBatches` считает title + text штатным `estimateLoreTokens`, default 1800 токенов / 32 элемента, потолок embedding input 2048 оценочных токена. Большие пассажи/названия не отбрасываются: делятся без потери текста и разрыва surrogate pair, с `segmentIndex/segmentCount` и ссылкой на исходный chunk. Будущий server transport должен агрегировать segment vectors в один исходный passage vector; это ещё не реализовано. Оценочный лимит не гарантирует совпадение с tokenizer внешнего провайдера.
+- Добавлено **10** unit-тестов; фокус с activation/RRF **18/18**. Runtime не подключён, сеть не вызывается, UI и пользовательские настройки/книги не изменялись. R4 целиком остаётся открытым; следующий подшаг — инкрементальный vector cache и его проверки, затем transport/background/status/query/RRF.
+- Benchmark существующего chunker/BM25/index store: **1,548 с / +70,1 МБ RSS**, cold disk **287,8 мс**, Noelle/Ноэль совпадают, garbage query 0 hits. Это не benchmark embeddings/provider quality. Полный regression **2263/2263** (38,70 с), 0 failures/cancelled/skipped; дополнительный chunker/retriever/Router **44/44**, фокус ядра **18/18**. Lint/build/diff-check успешны на Node 24.24.0; build сохраняет предупреждение размера bundle. Финальная правка заменяет literal chars-per-token штатной константой chunker и повторно проверена фокусными тестами. Пользователь согласовал отложить UI-доработку и живые проверки до конца; функциональные проверки выполняет агент.
+
+#### R4b — Отдельный инкрементальный кэш векторов
+
+- Добавлен `server/services/loreVectorStore.js`, подключён через lazy explicit API в `loreIndexStore`: `prepareEmbeddingIndex`, `commitEmbeddingVectors`, `getEmbeddingStats`. Async `.emb.json` хранит `{ version, model, dimensions, scope, vectors: { [sha1(title + '\n' + text)]: normalizedVector } }`; BM25-файлы и формат пользовательских книг не меняются. `scope` должен передаваться будущим transport как идентичность connection/protocol/endpoint без ключей.
+- План возвращает отсутствующие уникальные content hashes и готовые векторы для всех текущих source passages. Изменение ID/фасетов/порядка не требует re-embedding; модель/размерность/scope несовместимы. Commit объединяет частичные батчи и удаляет векторы отсутствующих текущих пассажей; запись atomic через штатный writer. Нулевые/невалидные векторы не допускаются, повреждённый disposable cache деградирует к missing chunks; write failure возвращается вызывающему коду и учитывается в stats.
+- Revision tokens блокируют поздние результаты после смены content/config, save invalidation, удаления/переименования и вытеснения плана из LRU. Удаление дожидается writer и удаляет оба файла, в том числе если Embeddings ни разу не включались. Invalidation сохраняет пригодные content vectors. Memory documents и активные планы ограничены штатным book LRU (6), без капов размера книг/количества passage vectors.
+- **16** новых тестов vector cache; cache/index/core фокус **35/35**, Router/scanner/activation/budget/packer **42/42**. Проверены реальная пересборка BM25 после сохранения, partial concurrent commit, corrupt cache, model/dimension/scope mismatch, failure/retry, deletion race, stale prepare, LRU и BM25-only (0 embedding reads).
+- Benchmark BM25/index store: **1,772 с / +76,1 МБ RSS**, cold disk **336,5 мс**, Noelle/Ноэль совпадают, garbage 0 hits. Замер выполнялся одновременно с regression/lint/build, не является embeddings/provider benchmark и не подтверждает историческую цель ~120 мс cold disk. Lint/build/diff-check успешны, прежний bundle warning сохраняется; полный regression **2279/2279** (39,91 с), 0 failures/cancelled/skipped. Финальная defensive-валидация входных chunks повторно проверена фокусом **35/35** и lint.
+- Сеть, background indexing/status, query embedding и трехсторонний RRF пока не подключены: это следующие подшаги R4. UI не изменён, live-provider качество не проверялось.
+
+#### R4c — API Hub Embeddings transport
+
+- Добавлен `server/services/loreEmbeddings.js`: dedicated resolver не подменяет отсутствующее embedding connection активной chat-моделью; протоколы Gemini/OpenAI используют разрешённый API Hub endpoint с сохранением proxy route prefix. Embedding URL удаляет query/hash и не допускает URL credentials. Scope включает connection/protocol/embedding endpoint/upstream model без API keys.
+- OpenAI отправляет `{ model, input, dimensions }` на `/embeddings`, проверяет count и уникальные response `index` и восстанавливает исходный порядок. Gemini отправляет `model/content/taskType/outputDimensionality`; document/query различаются `RETRIEVAL_DOCUMENT/RETRIEVAL_QUERY`. Batch `400/403/404` переключается на single concurrency 4 **внутри executor текущего ключа**, без ошибочного key death. Single-only capability cache ограничен 32 target scopes и имеет explicit clear.
+- Ключи получает исключительно `executeWithConnectionKeyFailover`; Authorization/x-goog-api-key только в HTTP headers. Ошибка HTTP содержит status, не raw provider body. Невалидные count/index/dimensions/nonnumeric/zero vectors отклоняются. Пассажи проходят R4a batching; oversized segments объединяются token-weighted sum нормализованных vectors с итоговой нормализацией без потери входного текста. Это инженерная стратегия агрегации, её live quality не измерена.
+- Deadline **30 с на батч** охватывает failover, fallback и чтение body; race ограничивает даже некооперативный fetch. API Hub получает AbortError при timeout (не помечает ключ dead), наружу возвращается TimeoutError; caller cancellation/staleness распространяются. Disabled/empty не разрешают connection и не вызывают сеть. Ошибки transport возвращаются будущему orchestration для BM25/Router fallback; сейчас transport **не подключён к prompt preparation** и не запускается от сохранённых настроек.
+- Добавлено **17** transport-тестов, общий core/cache/transport фокус **43/43**. Реальный API Hub resolver/keyless executor проверен локальным HTTP provider; реальный key failover с synthetic secrets проверил `401 → backup` и Gemini `403 → single` с сохранением active key. Пользовательские secrets/connections не читались: test bootstrap использует private storage, внешняя сеть не вызывалась.
+- Benchmark BM25 **1,661 с / +76,1 МБ RSS**, cold disk **303,8 мс**, Noelle/Ноэль совпадают, garbage 0 hits; это не embedding/live quality benchmark, cold ~120 мс не подтверждён. Full regression **2296/2296** (39,37 с), 0 failures/cancelled/skipped; дополнительный Router/scanner/activation/budget/packer **42/42**. Lint/build/diff-check успешны на Node 24.24.0, build сохраняет bundle warning. UI и формат книг не менялись. Background/status/query cache/трёхсторонний RRF остаются следующими подшагами; R4 целиком открыт.
+
+#### R4d — Фоновая orchestration и async retrieval
+
+- Добавлен `server/services/loreEmbeddingRetrieval.js`: lazy фоновая индексация активных книг на async-границе `prepareChatPrompt`, не ожидающая завершения provider requests перед отправкой. Cold/indexing/degraded используют прежний BM25 + Router; только полностью готовые книги участвуют в cosine ranking. Синхронные compiler/scanner/engine остаются синхронными и не вызывают embedding transport. Исправлено defer-условие compiler для Embeddings без Router.
+- Индексируются только missing unique content hashes; транспорт losslessly сегментирует oversized passages. Каждый request-sized group коммитится отдельно, partial progress сохраняется при следующем failure/retry (backoff 30 с). Book-job LRU 6, cancellation controller, revision token и credential-free connection scope защищают от поздней публикации после edit/delete/eviction/config change. Изменение UID/order привязывает готовые content vectors к новым source passages без provider re-embedding. Выключение механизма на следующей async-подготовке останавливает retained jobs; сохранение настроек само по себе jobs не запускает.
+- `GET /api/worlds/retrieval-status[?name=...]` зарегистрирован до `/:name`, только читает состояние, `Cache-Control: no-store`; возвращает aggregate state/progress и per-book rows. Выключенные настройки дают idle без embedding I/O. Статус и warn не раскрывают raw provider errors/ключи. Missing connection, indexing/query failures сообщаются как degraded; stale token не показывается ready. HTTP poll не запускает индексацию.
+- Query embedding выполняется только при наличии ready book, имеет общий deadline 6 с поверх transport и bounded successful LRU 32 по scope/dimensions/query. Последовательные dry-run/send переиспользуют cache; concurrent cold query requests не coalesce. Ошибки не кэшируются, настройки не переписываются. Отмена запроса и assertCurrent распространяются, а provider failures мягко возвращают BM25/Router. Фоновые jobs принадлежат книге, а не запросу; отмена одного сообщения сама по себе их не отменяет.
+- Retriever выполняет единое passage-level RRF BM25 + Router + Embeddings, затем facet multiplier, topK/two-pass/hybrid granularity и прежний scanner/packer. Semantic rows разрешаются по текущим book/entry/passage identity; подставленный текст не доверяется. ActivationIndex фильтрует semantic passages, engine повторно применяет timing/group/activation gates и жёсткий бюджет. Диагностика включает `embedding`, `router+embedding`, `bm25+router+embedding` без расширения persisted message contract. UI не изменялся.
+- **14** orchestration-тестов: cold nonblocking, ready semantic/scanner budget, incremental edit/rebind/cache, partial failure/retry, invalidation race, disabled jobs/zero reads, missing connection, query failures/deadline/cancellation, three-way RRF/forged content и реальный HTTP status/dry-run + shared send preparation. Сквозной тест использует synthetic transport через production async path, не live provider; actual transport HTTP/key-failover отдельно покрыт R4c.
+- Synthetic большой Embeddings benchmark: реальная книга **2438** passages, **768D**, real cache/orchestration/RRF, in-process unit vectors: cold return **16,9 мс**, background completion **18,55 с**, warm **38,4 мс**, repeat **29,0 мс**, **+306,7 МБ RSS**, **319** partial cache writes, query calls **1**, ready **2438/2438**. Издержки JSON float cache/full-document partial writes остаются заметными; это не live latency/quality benchmark и не обещание низкого потребления памяти. Temporary cache изолирован и удалён, пользовательская книга только прочитана.
+- BM25 benchmark отдельно: **1,516 с / +76,2 МБ RSS**, cold disk **249,6 мс**, Noelle/Ноэль совпадают, garbage 0 hits. Исторический cold ~120 мс всё ещё не подтверждён. Live-provider quality, final UI acceptance, R2c/R3/R5 оставшаяся scope остаются открытыми; без commit/push.
+- Финальная проверка Node 24.24.0 с штатными PATH/NODE_PATH: full regression **2310/2310** (**38,94 с**), 0 failures/cancelled/skipped; расширенный orchestration/transport/cache/Router/scanner/retriever/budget/packer **97/97**. Full lint/build/diff-check прошли; прежнее bundle-size warning сохраняется. Temporary benchmark script/logs удалены. Функциональная интеграция R4d реализована; acceptance живого качества и UI ещё не выполнена.
+
+#### R4e — Оптимизация векторного кэша (до UI)
+
+- `LORE_VECTOR_INDEX_VERSION: 2`: normalized Float32 vectors хранятся в памяти без преобразования в JS number arrays, на диске — little-endian float32/base64. Legacy v1 arrays читаются и переиспользуются без provider re-embedding, следующий checkpoint обновляет формат. Warm cache read не проверяет/нормализует все сохранённые vectors повторно; partial commit кодирует только новые vectors. Возвращаемые snapshots остаются независимыми от mutable cache storage.
+- После первого atomic `.emb.json` snapshot новые батчи добавляются в `.emb.json.journal` по одному newline-delimited record с generation ID. Каждый успешный батч сохраняется отдельно; больше нет перезаписи всей книги после каждого запроса. Pruning content/config change и рост журнала примерно до размера snapshot создают новый atomic checkpoint; old-generation records безопасно игнорируются после crash между заменой snapshot и удалением журнала. Queue/revision/LRU guards сохранены, delete/rename удаляют snapshot и journal, включая BM25-only store без vector reads.
+- Cold recovery проверяет vectors, игнорирует corrupt complete records/foreign generation, обрезает incomplete tail перед будущей записью. Failed append откатывает хвост, не публикует новую память и инвалидирует memory document для reread; stale/delete during append не публикуют результаты. Это disposable single-process cache, не межпроцессная БД; отдельный fsync на каждый append не добавлен, гарантия сохранения при внезапной потере питания не заявляется.
+- Progress indexing использует один content-hash counter вместо SHA1 всей книги после каждого батча. Activation/RRF/budget/provider payloads/UI не меняются. Ограничений размера книг/числа vectors не добавлено.
+- Добавлены **10** cache-тестов: v1 migration/compact encoding, corrupt float/base64, independent snapshots, journal cold recovery, incomplete tail/foreign generation, append rollback, pruning/deletion, configuration checkpoint, bounded journal replay и delete during stalled append.
+- Воспроизводимый `tools/lore-index-benchmark/embeddings.js` использует real atomic writer/journal и synthetic unit vectors **768D / 2438 passages**, read-only user book, private temp cache. Последний standalone run: cold return **19,0 мс**, indexing **578,8 мс**, warm **36,6 мс**, repeat **26,1 мс**, cold vector read **108,1 мс**, peak indexing RSS delta **20,6 МБ**, warm RSS delta **27,9 МБ**. После открытия второго cold store RSS delta отдельно **78,6 МБ**. Cache и total written **8,86 МБ**, **319** durable-to-filesystem batch operations, query **1**, cold missing **0**. До оптимизации R4d: indexing **18,55 с**, общий RSS **306,7 МБ** (другая точка измерения); промежуточный compact-only вариант писал **1430,6 МБ**, journal — **8,86 МБ**. Это overhead benchmark, не live latency/quality; RSS samples/GC не являются строгим bound для иных книг/моделей.
+- BM25 отдельно, без изменения его формата/алгоритма: build **1285,2 мс / +67,1 МБ RSS**, cold **267,6 мс**, Noelle/Ноэль одинаковые 5 hits, garbage 0. Старую цель cold ~120 мс не объявляем достигнутой; оптимизация R4 касается embedding overhead.
+- Проверки Node 24.24.0: full suite **2320/2320** (**40,01 с**), 0 failures/cancelled/skipped; после финальной защиты memory cache при append failure — профильный cache/orchestration/index/transport/Router/scanner **91/91**. Full lint/build/diff-check прошли, прежнее bundle warning остаётся. Воспроизводимый benchmark оставлен в tools, временные логи удалены. UI/live-provider quality по-прежнему отложены; commit/push не выполнялись.
+
+#### Исходная полная спецификация R4
+
+1. **`src/core/lore/embeddings.js` (чистая математика):**
+   - `normalizeVector(vec)` → `Float32Array` единичной L2-нормы.
+   - `cosineSimilarityNormalized(a, b)` → скалярное произведение двух нормализованных векторов.
+   - `packEmbeddingBatches(chunks, { maxTokensPerBatch = 1800, maxItemsPerBatch = 32 })` — нарезка чанков на батчи с соблюдением лимита 2 048 токенов входа `gemini-embedding-001`.
+   - `rankChunksByEmbedding(queryVector, chunkVectors, { topK, activationIndex })`.
+2. **Хранение векторов в `server/services/loreIndexStore.js`:**
+   - Векторы хранятся в отдельном соседнем файле `.nexustavern/lore-index/<name>~<hash>.emb.json` (или компактном base64 `Float32Array` буфере с JSON-манифестом `{ model, dimensions, chunkHashes }`), чтобы:
+     - холодное чтение базового BM25-индекса оставалось ~120 мс и не парсило мегабайты float-массивов, когда эмбеддинги выключены;
+     - пересборка BM25/фасетов не стирала уже посчитанные векторы неизменившихся пассажей (`chunkHash = sha1(title + '\n' + text)`), доиндексируются только новые/изменённые чанки.
+3. **`server/services/loreEmbeddings.js`:**
+   - Поддерживает протоколы API Hub:
+     - Google AI (`protocol: 'gemini'`): `POST /v1beta/models/${modelId}:embedContent` (при наличии `:batchEmbedContents` — пробует батч; при `400/403/404` автоматически переключается на `:embedContent` с `concurrency = 4`, так как на Google Free Tier batch закрыт, см. §2.4).
+     - OpenAI-совместимые (`protocol: 'openai'`, включая локальные Ollama / vLLM / KoboldCpp / TEI / OpenRouter): `POST /v1/embeddings` с `{ model, input, dimensions }`.
+   - Ключи берутся исключительно через `executeWithConnectionKeyFailover` из `apiHubStore.js`.
+   - Фоновая индексация книги не блокирует отправку сообщений: пока индекс строится (или при `429`/`401`/обрыве сети), ретривер использует BM25 (+ Router), а статус прогресса (`{ state: 'idle' | 'indexing' | 'ready' | 'degraded', indexedChunks, totalChunks, lastError }`) отдаётся через `GET /api/worlds/retrieval-status`.
+   - Слияние рангов BM25 + Router + Embeddings выполняется через `fuseRankedLists` (`src/core/lore/rrf.js`) с весами `bm25Weight`, `routerWeight`, `embeddingWeight`, после чего применяется фасетный множитель `m` из R6 и упаковщик бюджета `packLoreBudget`.
+
+---
+
+### R5c — Router / Embeddings UI (реализован, совместная приёмка ожидается)
+
+#### Follow-up: Gemini embedding proxy authentication
+
+- После сообщения владельца о свайпе через Jewproxy найдено расхождение с chat transport: Gemini embeddings передавали только `x-goog-api-key`, но не Bearer для неофициального подключения. Исправлено: Gemini custom/proxy получает также `Authorization: Bearer`, official API сохраняет только native key header. Route prefix сохраняется для indexing/query.
+- Добавлен synthetic RP-proxy regression test для обоих вызовов. Focused transport/orchestration **32/32**, lint/diff-check проходят. Live Jewproxy endpoint/quality не проверялись; успешный chat или наличие модели в каталоге не доказывает поддержку embedding endpoint. Первый cold swipe не ждёт фоновой индексации; до Ready применяется fallback, activation gates остаются обязательными.
+
+- В Journal → Scan & Budget Rules сохранены принятые R5a/R5b: бюджет, фасеты, chunking и Lore Inspector. Добавлены сворачиваемые Retrieval Mix, LLM Router и Embeddings на существующих M3-компонентах.
+- Веса BM25 / Router / Embeddings — относительные `0..10`, шаг `0.1`, не проценты и не activation gates. Выключенные механизмы сохраняют вес; нулевой вес не вызывает соответствующий provider transport.
+- Router: Use Main Model либо отдельный ConnectionModelPicker. Embeddings: только явно выбранное подключение, picker / ручной точный embedding model ID, dimensions `128..3072`. Частичные patches сохраняют соседние поля через прежний deep merge и PUT settings.
+- Используется общий API Hub workspace; выбор lore-target не меняет основной chat target. Для picker добавлен opt-in `allowConnectionFallback=false`: отсутствующий ID не отображается как первое подключение; прежние потребители сохраняют default fallback.
+- Status читает только `GET /api/worlds/retrieval-status`, без provider I/O/indexing: последовательный polling каждые 3 с, timeout 10 с, пропуск hidden tab, abort/cleanup при закрытии/выключении/смене конфигурации. Pending/failed save приостанавливает poll; прежняя конфигурация не публикуется после замены. Отображаются aggregate/per-book progress, idle/indexing/ready/degraded, отдельная ошибка чтения статуса; raw errors не выводятся.
+- Подсказки объясняют dedicated API Hub keys, ограничения Gemini/OpenAI-compatible endpoints, отсутствие гарантии Free Tier, передачу lore/query провайдеру, расходы и lazy indexing при prompt preparation (включая preview), но не при открытии/сохранении настроек или polling.
+- Validation: полная unit/integration регрессия **2323/2323**, focused UI unit **13/13**; browser **13/13** (новые provider/mix/status checks + прежние budget/facet/inspector, desktop и 360px, Dark/Light DOM/layout; `BOOKBOUND_BROWSER_FIXTURE_TRANSPORT=1` для удержанных запросов). Lint/build/diff-check проходят, прежнее предупреждение bundle size остаётся. Скриншоты не снимались; визуальная совместная приёмка и live-provider quality не объявляются завершёнными.
+- Следующее: совместная UI-приёмка, затем controlled scenes BM25 / BM25+Router / three-way с реальными провайдерами. Commit/push не выполнялись.
+
+### 7.8. Чек-лист приёмки каждого шага (Definition of Done для агента)
+
+Перед завершением каждого шага (`R2b-wire`, `R6a–e`, `R5`, `R3`, `R4`) агент обязан выполнить команды и убедиться в нуле ошибок:
+
+1. `npm run lint` — **0 ошибок и 0 нарушений границ модулей** (`src/core` не тянет `server` или `src/ui`).
+2. `npm test` — **все существующие и новые unit/integration тесты зелёные** (включая `tests/worldInfoEngine.test.js`, `tests/loreConstantBudget.test.js`, `tests/lorePacker.test.js`, `tests/loreActivation.test.js`, `tests/loreRetriever.test.js`).
+3. `node tools/lore-index-benchmark/run.js` — сборка индекса `biguss_Deltarune_Mine.json` остаётся в пределах нормативов (**≤ 3 сек**, **≤ 120 МБ RSS**), кросс-языковой матч `Noelle` / `Ноэль` совпадает, мусорный запрос `zzzzqwerty` даёт `0` хитов.
+4. Самопроверка диффа по §7.1: отсутствуют непрошеные капы на размер лорбука/число записей, отсутствует любая фильтрация RP-контента и отсутствуют изменения формата `worlds/*.json`.

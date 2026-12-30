@@ -1,9 +1,11 @@
 import fs from 'node:fs';
+import { buildLoreRetrievalDiagnostics } from '../../src/core/lore/retrievalDiagnostics.js';
 import { resolveWebSearchMode } from '../../src/core/tools/webMode.js';
 import { canonicalPromptContribution } from '../../src/core/plugins/contributionContracts.js';
 import { applyApplicationToolInstructions, buildImageToolSystemInstruction } from '../../src/core/tools/instructions.js';
 import { readUserMessageTemplate, wrapUserMessage } from '../../src/core/presets/userMessageTemplate.js';
 import { readNewChatPrompt } from '../../src/core/presets/promptUtilities.js';
+import { resolvePromptTokenBudget } from '../../src/core/presets/promptTokenBudget.js';
 import { isComfyImageMessage, resolvePromptAttachments } from './promptAttachments.js';
 import path from 'node:path';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
@@ -28,6 +30,7 @@ import {
   parseMesExampleBlocks,
 } from './macroResolver.js';
 import { scanWorldInfoForPrompt } from './worldInfoScanner.js';
+import { normalizeWorldScanSettings } from '../../src/core/worlds/worldInfoModel.js';
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readMessageRecapConfig } from './recapStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
@@ -346,7 +349,8 @@ function applyOverrideWithOriginal(presetPromptText, cardOverrideText, forbidOve
 /**
  * Compiles the complete 1-on-1 Chat Completion prompt array for LLM inference & Live Dry-Run inspection.
  */
-export function compileChatPrompt({
+export function compileChatPrompt(options = {}) {
+  const {
   characterAvatar = '',
   cardOverride = null,
   chatFileName = '',
@@ -363,7 +367,9 @@ export function compileChatPrompt({
   imagePromptInstruction = '',
   preparedPrompt = null,
   deferPluginPreparation = false,
-} = {}) {
+  deferLorePreparation = false,
+  precomputedLoreRetrieval = null,
+  } = options;
   const t0 = performance.now();
   const settings = readUserSettings();
   const hubState = getApiHubState();
@@ -496,15 +502,7 @@ export function compileChatPrompt({
       ? diskPreset.orderedPrompts
       : ST_DEFAULT_SYSTEM_PROMPTS.map((p) => ({ ...p, enabled: true }));
 
-  const maxContext = Math.min(
-    2000000,
-    Math.max(512, Number(oaiData.openai_max_context) || 16384),
-  );
-  const maxTokens = Math.min(
-    256000,
-    Math.max(16, Number(oaiData.openai_max_tokens) || 1000),
-  );
-  const tokenBudget = Math.max(256, maxContext - maxTokens);
+  const { maxContext, maxTokens, tokenBudget } = resolvePromptTokenBudget(oaiData);
 
   // 4. Build Macro Context
   const customizationCfg = readCustomizationConfig();
@@ -632,7 +630,7 @@ export function compileChatPrompt({
 
   // 5. Scan World Info across active Lorebooks (Embedded / Character / Chat / Persona / Global)
   const effectiveGenerationType = generationType || (continueMode ? 'continue' : 'normal');
-  const worldInfo = scanWorldInfoForPrompt({
+  const loreContext = {
     card,
     settings,
     chatMetadata: chatHeader?.chat_metadata || {},
@@ -642,7 +640,14 @@ export function compileChatPrompt({
     macroCtx,
     generationType: effectiveGenerationType,
     maxContextTokens: tokenBudget,
-  });
+  };
+  const retrieval = deferLorePreparation ? normalizeWorldScanSettings(settings).retrieval : null;
+  if (retrieval?.enabled && (retrieval.router.enabled && retrieval.routerWeight > 0
+    || retrieval.embeddings.enabled && retrieval.embeddingWeight > 0)) {
+    return { loreContext, finishLore: (result) => compileChatPrompt({ ...options,
+      deferLorePreparation: false, precomputedLoreRetrieval: result }) };
+  }
+  const worldInfo = scanWorldInfoForPrompt({ ...loreContext, precomputedLoreRetrieval });
   macroCtx.outlets = worldInfo.outlets || {};
 
   // Resolve shared Regex rules matching the current character or preset.
@@ -1343,6 +1348,7 @@ export function compileChatPrompt({
       worldInfoActivated: worldInfo.activatedCount,
       worldInfoTokens: worldInfo.totalTokens || 0,
     },
+    loreRetrievalDiagnostics: buildLoreRetrievalDiagnostics(worldInfo),
     worldInfoInfo:
       worldInfo.activatedCount > 0
         ? {

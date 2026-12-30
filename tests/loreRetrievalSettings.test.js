@@ -3,6 +3,8 @@ import test from 'node:test';
 import { normalizeLoreRetrievalSettings } from '../src/core/lore/retrievalSettings.js';
 import { normalizeWorldScanSettings } from '../src/core/worlds/worldInfoModel.js';
 import { readFileSync } from 'node:fs';
+import { saveWorldScanSettingsPatch } from '../server/services/worldMutations.js';
+import { FACET_PRESETS } from '../src/core/lore/facets.js';
 
 test('retrieval settings default to enabled with a bounded chunker pair', () => {
   const cfg = normalizeLoreRetrievalSettings();
@@ -19,6 +21,28 @@ test('retrieval settings default to enabled with a bounded chunker pair', () => 
   assert.equal(cfg.router.useMainModel, true);
   assert.equal(cfg.embeddings.modelId, 'gemini-embedding-001');
   assert.equal(cfg.embeddings.dimensions, 768);
+  assert.equal(cfg.embeddings.requestIntervalMs, 2000);
+  assert.equal(cfg.embeddings.rateLimitMode, 'rpm');
+  assert.equal(cfg.embeddings.requestsPerMinute, 30);
+});
+
+test('embedding request interval is bounded and accepts explicit zero', () => {
+  const interval = (value) => normalizeLoreRetrievalSettings({ embeddings: { requestIntervalMs: value } }).embeddings.requestIntervalMs;
+  assert.equal(interval(0), 0);
+  assert.equal(interval(-1), 0);
+  assert.equal(interval(90000), 60000);
+  assert.equal(interval('bad'), 2000);
+  assert.equal(interval(12500), 12500);
+});
+
+test('RPM settings normalize limits and old interval-only settings use the new default mode', () => {
+  const cfg = (embeddings) => normalizeLoreRetrievalSettings({ embeddings }).embeddings;
+  assert.equal(cfg({ requestIntervalMs: 6000 }).rateLimitMode, 'rpm');
+  assert.equal(cfg({ rateLimitMode: 'invalid' }).rateLimitMode, 'rpm');
+  assert.equal(cfg({ rateLimitMode: 'interval' }).rateLimitMode, 'interval');
+  assert.equal(cfg({ requestsPerMinute: 0 }).requestsPerMinute, 1);
+  assert.equal(cfg({ requestsPerMinute: 9999 }).requestsPerMinute, 600);
+  assert.equal(cfg({ requestsPerMinute: 'bad' }).requestsPerMinute, 30);
 });
 
 test('retrieval settings repair hostile input instead of trusting it', () => {
@@ -79,6 +103,43 @@ test('the settings patch route persists a partial retrieval patch without droppi
     new URL('../server/services/worldMutations.js', import.meta.url),
     'utf8',
   );
-  assert.match(source, /retrieval: \{ \.\.\.cur\.retrieval, \.\.\.\(patch\.retrieval \|\| \{\}\) \}/);
+  assert.match(source, /\.\.\.cur\.retrieval,/);
   assert.match(source, /settings\.world_info\.retrieval = next\.retrieval;/);
+});
+
+test('facet settings normalize bounds and derive preset labels from actual weights', () => {
+  assert.deepEqual(normalizeLoreRetrievalSettings().facets, {
+    preset: 'balanced', facts: 0, voice: 0, psychology: 0, detail: 0,
+    compressKeepPercent: 50, respectStructuralBreaks: true, twoPass: false, twoPassTopK: 6,
+  });
+  const cfg = normalizeLoreRetrievalSettings({ facets: {
+    preset: 'author', facts: 101, voice: -3, psychology: 'bad', detail: 13.7,
+    compressKeepPercent: 0, respectStructuralBreaks: 'false', twoPass: 'true', twoPassTopK: 100,
+  } }).facets;
+  assert.deepEqual(cfg, { preset: 'custom', facts: 100, voice: 0, psychology: 0, detail: 13,
+    compressKeepPercent: 20, respectStructuralBreaks: false, twoPass: true, twoPassTopK: 50 });
+  assert.equal(normalizeLoreRetrievalSettings({ facets: FACET_PRESETS.author }).facets.preset, 'author');
+});
+
+test('persisted partial patches preserve neighboring router, embedding and facet fields', async () => {
+  await saveWorldScanSettingsPatch({ retrieval: {
+    router: { connectionId: 'router', modelId: 'model', enabled: true },
+    embeddings: { connectionId: 'vectors', modelId: 'embedding', dimensions: 1024, requestIntervalMs: 12000,
+      rateLimitMode: 'interval', requestsPerMinute: 45 },
+    facets: { facts: 80, voice: 10, detail: 10, compressKeepPercent: 70 },
+  } });
+  const next = await saveWorldScanSettingsPatch({ retrieval: {
+    router: { useMainModel: false }, embeddings: { enabled: true }, facets: { psychology: 15 },
+  } });
+  assert.equal(next.retrieval.router.connectionId, 'router');
+  assert.equal(next.retrieval.router.modelId, 'model');
+  assert.equal(next.retrieval.router.enabled, true);
+  assert.equal(next.retrieval.embeddings.dimensions, 1024);
+  assert.equal(next.retrieval.embeddings.requestIntervalMs, 12000);
+  assert.equal(next.retrieval.embeddings.rateLimitMode, 'interval');
+  assert.equal(next.retrieval.embeddings.requestsPerMinute, 45);
+  assert.equal(next.retrieval.embeddings.modelId, 'embedding');
+  assert.equal(next.retrieval.facets.facts, 80);
+  assert.equal(next.retrieval.facets.compressKeepPercent, 70);
+  assert.equal(next.retrieval.facets.preset, 'facts');
 });

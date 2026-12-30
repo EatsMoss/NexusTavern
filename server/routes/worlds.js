@@ -22,8 +22,55 @@ import {
 } from '../services/worldMutations.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
 import { normalizeWorldScanSettings } from '../../src/core/worlds/worldInfoModel.js';
+import { loreEmbeddingRetrieval } from '../services/loreEmbeddingRetrieval.js';
+import { chunkWorldBook } from '../../src/core/lore/chunker.js';
 
 export const worldsRouter = Router();
+
+function embeddingBookConfig(name) {
+  const book = getWorldBookByName(name);
+  const retrieval = normalizeWorldScanSettings(readUserSettings()).retrieval;
+  const chunks = chunkWorldBook(book, { targetTokens: retrieval.chunkTargetTokens,
+    maxTokens: retrieval.chunkMaxTokens, respectStructuralBreaks: retrieval.facets.respectStructuralBreaks });
+  return { name: book.name, chunks, settings: retrieval.embeddings };
+}
+
+worldsRouter.get('/:name/embedding-status', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, ...await loreEmbeddingRetrieval.inspectBookIndex(embeddingBookConfig(req.params.name)) });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
+  }
+});
+
+worldsRouter.post('/:name/embedding-index', (req, res) => {
+  try {
+    const config = embeddingBookConfig(req.params.name);
+    if (!config.settings.enabled) return res.status(400).json({ ok: false,
+      error: 'Enable Embeddings in Scan & Budget Rules first.' });
+    // No Router/query call, no global activation change, no forced retry through cooldown.
+    res.status(202).json({ ok: true, ...loreEmbeddingRetrieval.startBookIndex(config) });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
+  }
+});
+
+worldsRouter.get('/retrieval-status', (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const settings = normalizeWorldScanSettings(readUserSettings()).retrieval;
+    // Manual indexing is independent of retrieval weight and activation bindings.
+    const enabled = settings.embeddings.enabled;
+    res.json({ ok: true, ...(enabled ? loreEmbeddingRetrieval.getStatus(typeof req.query.name === 'string' ? req.query.name : '')
+      : { state: 'idle', indexedChunks: 0, totalChunks: 0, lastError: '', books: [] }) });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
+  }
+});
 
 worldsRouter.post('/export-zip', (_req, res) => {
   try {

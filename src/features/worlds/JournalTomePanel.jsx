@@ -23,6 +23,11 @@ const EMPTY_ARRAY = Object.freeze([]);
 
 export function JournalTomePanel({
   worldsWs,
+  onNotifyToast,
+  apiHub,
+  availableContextTokens = null,
+  promptPreview,
+  previewDisabled = false,
   cards = EMPTY_ARRAY,
   activeCharacter = null,
   activeCardFull = null,
@@ -440,6 +445,7 @@ export function JournalTomePanel({
         >
           {selectedBookName ? (
             <JournalBookView
+              onNotifyToast={onNotifyToast}
               revealGroup={revealGroup?.bookName === selectedBookName ? revealGroup : null}
               bookDoc={activeBookDoc || { name: selectedBookName, entries: [] }}
               worlds={worlds}
@@ -494,6 +500,11 @@ export function JournalTomePanel({
           ) : subScreen === 'settings' ? (
             <JournalScanSettingsView
               scanSettings={scanSettings}
+              apiHub={apiHub}
+              settingsPending={Boolean(worldsWs.scanSettingsPending || worldsWs.scanSettingsSaveError)}
+              availableContextTokens={availableContextTokens}
+              promptPreview={promptPreview}
+              previewDisabled={previewDisabled}
               onPatchScanSettings={handlePatchScanSettings}
               onBack={() => setSubScreen('hub')}
             />

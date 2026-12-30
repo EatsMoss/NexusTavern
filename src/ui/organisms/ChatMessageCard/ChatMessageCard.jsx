@@ -1,4 +1,5 @@
 import { PluginButtons } from '../../molecules/PluginButtons/PluginButtons.jsx';
+import { loreMechanismLabel } from '../../../core/lore/retrievalDiagnostics.js';
 import React, {
   useState,
   useEffect,
@@ -674,6 +675,8 @@ function ChatMessageCardInner({
             <span className="bb-m3-tooltip-detail__value">
               {item.title}
               {item.matchedKey ? ` (${item.matchedKey})` : item.strategy === 'constant' ? ' (Always)' : ''}
+              {item.mechanism ? ` · ${loreMechanismLabel(item.mechanism)}` : ''}
+              {typeof item.tokens === 'number' && Number.isFinite(item.tokens) ? ` · ~${item.tokens} tok` : ''}
             </span>
           </div>
         ))}

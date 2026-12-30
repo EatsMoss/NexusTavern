@@ -14,6 +14,8 @@ import { PluginContributionsFixture } from './pluginContributionsFixture.jsx';
 import { StaleTabFixture } from './staleTabFixture.jsx';
 import { PluginModelPickerFixture } from './pluginModelPickerFixture.jsx';
 import { resolveWebSearchMode } from '../../src/core/tools/webMode.js';
+import { SliderFixture } from './sliderFixture.jsx';
+import { JournalRetrievalFixture } from './journalRetrievalFixture.jsx';
 
 function Editor() {
   const [draft, setDraft] = useState('');
@@ -96,5 +98,7 @@ createRoot(document.getElementById('root')).render(['chat', 'plugin-chat', 'plug
     : fixture === 'plugin-manager' ? <React.StrictMode><PluginManagerFixture /></React.StrictMode>
       : fixture === 'plugin-contributions' ? <React.StrictMode><PluginContributionsFixture /></React.StrictMode>
          : fixture === 'plugin-model-picker' ? <PluginModelPickerFixture />
+           : fixture === 'slider' ? <SliderFixture />
+           : fixture === 'journal-retrieval' ? <JournalRetrievalFixture />
            : fixture === 'web-fetch' ? <WebFetchFixture />
              : fixture === 'stale-tab' ? <React.StrictMode><StaleTabFixture /></React.StrictMode> : <Harness />);

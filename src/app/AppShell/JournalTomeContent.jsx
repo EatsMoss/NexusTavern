@@ -1,5 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { ProgressIndicator } from '@ui/index.js';
+import { resolvePromptTokenBudget } from '@core/presets/promptTokenBudget.js';
+import { usePromptPreview } from './usePromptPreview.js';
 
 const LazyJournalTomePanel = lazy(() =>
   import('@features/worlds/JournalTomePanel.jsx').then((m) => ({
@@ -7,11 +9,16 @@ const LazyJournalTomePanel = lazy(() =>
   })),
 );
 
-export function JournalTomeContent({ characterWs, personasWs, worldsWs, chat, onOpenBeforeLoreEditor }) {
+export function JournalTomeContent({ characterWs, personasWs, worldsWs, chat, activeOpenaiDoc, apiHub, onOpenBeforeLoreEditor, onNotifyToast }) {
   const { cards, activeCharacter, hasActiveCharacter, selectedCardId } = characterWs;
   const { committedChatCardId, activeChatFile } = chat;
   const { activePersonaObj, personaName } = personasWs;
   const resolvedPersonaName = activePersonaObj?.name || personaName;
+  const selection = chat.pluginContext?.getSelection();
+  const contextKey = JSON.stringify([worldsWs.scanSettings, worldsWs.scanSettingsPending, worldsWs.scanSettingsSaveError,
+    worldsWs.worlds, activePersonaObj?.lorebook, selection?.revision, chat.activeChatWorld,
+    chat.loadingChat, chat.loadingCardAndChats, chat.isGenerating]);
+  const promptPreview = usePromptPreview({ characterWs, chat, presets: { activeOpenaiDoc }, apiHub: apiHub || {}, contextKey });
   return (
         <Suspense
           fallback={
@@ -25,6 +32,12 @@ export function JournalTomeContent({ characterWs, personasWs, worldsWs, chat, on
         >
           <LazyJournalTomePanel
             worldsWs={worldsWs}
+            onNotifyToast={onNotifyToast}
+            apiHub={apiHub}
+            promptPreview={promptPreview}
+            previewDisabled={Boolean(worldsWs.scanSettingsPending || worldsWs.scanSettingsSaveError || chat.loadingChat
+              || chat.loadingCardAndChats || chat.isGenerating || !activeChatFile || committedChatCardId !== selectedCardId)}
+            availableContextTokens={activeOpenaiDoc?.data ? resolvePromptTokenBudget(activeOpenaiDoc.data).tokenBudget : null}
             cards={cards}
             activeCharacter={activeCharacter}
             activeCardFull={characterWs.activeCardFull}

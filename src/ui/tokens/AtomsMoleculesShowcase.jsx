@@ -68,6 +68,7 @@ import {
   RegexPatternInput,
   KeywordChipInput,
   LoreEntryRow,
+  LoreRetrievalPreview,
   LorebookRow,
   CollapsibleTreeGroup,
   YamlCodeField,
@@ -2736,6 +2737,10 @@ export function AtomsMoleculesShowcase() {
         icon="bookAtlas"
         defaultOpen
       >
+        <LoreRetrievalPreview budgetTokens={100} totalTokens={24} constantTokens={8} mode="retrieval"
+          activatedEntries={[{ uid: 1, book: 'UI-kit synthetic fixture', title: 'Example selection', mechanism: 'bm25',
+            score: 1.2, tokens: 24, admittedBy: 'broad', passages: [{ passageId: 'demo', facets: { facts: 0.8 }, tokens: 24 }] }]}
+          skippedEntries={[{ uid: 2, book: 'UI-kit synthetic fixture', title: 'Example rejection', reason: 'budget', tokens: 120 }]} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 520 }}>
           <KeywordChipInput
             label="Trigger Keywords & Regex"

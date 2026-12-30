@@ -1,3 +1,4 @@
+export { LoreRetrievalPreview } from './molecules/LoreRetrievalPreview/LoreRetrievalPreview.jsx';
 export { Icon } from './atoms/Icon/Icon.jsx';
 export { animateExit } from './atoms/ViewTransitionStage/exitMotion.js';
 export { EditorModal } from './organisms/EditorModal/EditorModal.jsx';

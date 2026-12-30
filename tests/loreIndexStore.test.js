@@ -39,6 +39,26 @@ async function makeTempDir(t) {
   return dir;
 }
 
+test('removing an index drains its pending write so the cache cannot reappear', async (t) => {
+  const dir = await makeTempDir(t);
+  const directory = path.join(dir, 'lore-index');
+  const filePath = path.join(dir, 'Pending.json');
+  await writeWorld(filePath, worldDocument([{ content: 'Noelle waits.' }]));
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const store = createLoreIndexStore({ directory, writeFile: async (target, text) => {
+    await gate;
+    await fs.writeFile(target, text, 'utf8');
+  } });
+  store.ensureIndex({ name: 'Pending', filePath });
+  const removal = store.removeIndex('Pending');
+  release();
+  await removal;
+  await store.flush();
+  await assert.rejects(fs.stat(resolveLoreIndexFilePath('Pending', directory)), { code: 'ENOENT' });
+  assert.equal(store.getStats().entries, 0);
+});
+
 test('builds an index, persists it and serves memory + disk hits', async (t) => {
   const dir = await makeTempDir(t);
   const directory = path.join(dir, 'lore-index');
@@ -58,7 +78,7 @@ test('builds an index, persists it and serves memory + disk hits', async (t) => 
 
   const cachePath = resolveLoreIndexFilePath('Deltarune', directory);
   const document = JSON.parse(await fs.readFile(cachePath, 'utf8'));
-  assert.equal(LORE_INDEX_VERSION, 2);
+  assert.equal(LORE_INDEX_VERSION, 3);
   assert.equal(document.version, LORE_INDEX_VERSION);
   assert.equal(document.sourceName, 'Deltarune');
   assert.equal(document.chunks.length, 2);
@@ -106,9 +126,39 @@ test('invalidates the cache when the lorebook size, mtime or chunker change', as
     filePath,
     chunker: { targetTokens: 64, maxTokens: 128 },
   });
-  assert.deepEqual(rechunked.chunker, { targetTokens: 64, maxTokens: 128 });
+  assert.deepEqual(rechunked.chunker, { targetTokens: 64, maxTokens: 128, respectStructuralBreaks: true });
   assert.equal(store.getStats().builds, 3);
   await store.flush();
+});
+
+test('structural flag invalidates memory and disk indexes and repairs pre-structural v3 caches', async (t) => {
+  const dir = await makeTempDir(t);
+  const directory = path.join(dir, 'lore-index');
+  const filePath = path.join(dir, 'Structural.json');
+  await writeWorld(filePath, worldDocument([{ content: '### First\nNoelle lived here.\n### Second\nSusie worked there.' }]));
+  const store = createLoreIndexStore({ directory });
+  const legacy = { respectStructuralBreaks: false };
+  assert.equal(store.ensureIndex({ name: 'Structural', filePath, chunker: legacy }).chunks.length, 1);
+  await store.flush();
+  assert.equal(store.ensureIndex({ name: 'Structural', filePath }).chunks.length, 2);
+  assert.equal(store.getStats().builds, 2);
+  await store.flush();
+
+  const coldStore = createLoreIndexStore({ directory });
+  assert.equal(coldStore.ensureIndex({ name: 'Structural', filePath, chunker: legacy }).chunks.length, 1);
+  assert.equal(coldStore.getStats().diskHits, 0);
+  await coldStore.flush();
+  const cachePath = resolveLoreIndexFilePath('Structural', directory);
+  const oldV3 = JSON.parse(await fs.readFile(cachePath, 'utf8'));
+  delete oldV3.chunker.respectStructuralBreaks;
+  await fs.writeFile(cachePath, JSON.stringify(oldV3), 'utf8');
+  const repaired = createLoreIndexStore({ directory });
+  assert.equal(repaired.ensureIndex({ name: 'Structural', filePath }).chunks.length, 2);
+  assert.equal(repaired.getStats().builds, 1);
+  await repaired.flush();
+  const warmDisk = createLoreIndexStore({ directory });
+  assert.equal(warmDisk.ensureIndex({ name: 'Structural', filePath }).chunks.length, 2);
+  assert.equal(warmDisk.getStats().diskHits, 1);
 });
 
 test('explicit entries skip the file read and forced rebuild bypasses memory', async (t) => {
@@ -226,5 +276,14 @@ test('rebuilds persisted v1 index documents automatically when LORE_INDEX_VERSIO
   await upgradedStore.flush();
 
   const refreshedDoc = JSON.parse(await fs.readFile(cachePath, 'utf8'));
-  assert.equal(refreshedDoc.version, 2);
+  assert.equal(refreshedDoc.version, 3);
+  assert.ok(refreshedDoc.chunks.every((chunk) => chunk.facets));
+  refreshedDoc.version = 2;
+  for (const chunk of refreshedDoc.chunks) delete chunk.facets;
+  await fs.writeFile(cachePath, JSON.stringify(refreshedDoc), 'utf8');
+  const v3Store = createLoreIndexStore({ directory });
+  const withFacets = v3Store.ensureIndex({ name: 'LegacyV1', filePath });
+  assert.equal(v3Store.getStats().builds, 1);
+  assert.ok(withFacets.chunks.every((chunk) => chunk.facets));
+  await v3Store.flush();
 });

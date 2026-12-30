@@ -18,6 +18,10 @@ import { DEFAULT_LORE_ALIASES, buildLoreAliasMap, expandLoreQueryTokens } from '
 import { searchBm25 } from './bm25.js';
 import { tokenizeLoreText } from './tokenizer.js';
 import { estimateLoreTokens } from '../worlds/worldInfoModel.js';
+import { computeFacetMultiplier, FACET_KEYS } from './facets.js';
+import { compressPassage } from './facetCompress.js';
+import { selectTwoPassPassages } from './passageSelection.js';
+import { fuseRankedLists } from './rrf.js';
 
 export const DEFAULT_RETRIEVAL_QUERY = Object.freeze({ scanDepth: 4, includeNames: true });
 
@@ -134,21 +138,24 @@ export function collectLorePassageMatches({
   minScore = 0,
   activationIndex = null,
   gatedEntries = null,
+  facets = null,
 } = {}) {
   const queryTerms = (Array.isArray(terms) ? terms : []).filter(Boolean);
   if (queryTerms.length === 0) return [];
 
-  const pool = Math.max(1, toBoundedInt(topK, 12, 1, 500) * PASSAGE_POOL_FACTOR);
+  const pool = Math.max(1, toBoundedInt(topK, 12, 1, 1000) * PASSAGE_POOL_FACTOR);
   const gates = activationIndex instanceof Map ? activationIndex : null;
   const rejected = gatedEntries instanceof Map ? gatedEntries : null;
   const matches = [];
+  const weighted = FACET_KEYS.some((key) => (facets?.[key] ?? 0) > 0);
 
   for (const set of Array.isArray(chunkSets) ? chunkSets : []) {
     const chunks = Array.isArray(set?.chunks) ? set.chunks : [];
     if (chunks.length === 0 || !set?.bm25) continue;
     const bookName = String(set.name || 'World').trim() || 'World';
-    const bm25Hits = searchBm25(set.bm25, queryTerms, { topK: gates ? 0 : pool, minScore });
+    const bm25Hits = searchBm25(set.bm25, queryTerms, { topK: gates || weighted ? 0 : pool, minScore });
     let keptForBook = 0;
+    const bookMatches = [];
 
     for (const hit of bm25Hits) {
       const chunk = chunks[hit.index];
@@ -161,7 +168,8 @@ export function collectLorePassageMatches({
           continue;
         }
       }
-      matches.push({
+      const facetMultiplier = computeFacetMultiplier(chunk.facets, facets);
+      bookMatches.push({
         key,
         bookName,
         entryUid: chunk.entryUid,
@@ -170,12 +178,17 @@ export function collectLorePassageMatches({
         position: toBoundedInt(chunk.position, 0, 0, 100000),
         text: String(chunk.text ?? ''),
         tokens: Number(chunk.tokens) > 0 ? Number(chunk.tokens) : estimateLoreTokens(chunk.text),
-        score: hit.score,
+        rawScore: hit.score,
+        facetMultiplier,
+        facets: chunk.facets,
+        score: hit.score * facetMultiplier,
         matchedTerms: hit.matchedTerms,
       });
       keptForBook += 1;
-      if (keptForBook >= pool) break;
+      if (!weighted && keptForBook >= pool) break;
     }
+    if (weighted) bookMatches.sort((a, b) => b.score - a.score || a.position - b.position);
+    matches.push(...bookMatches.slice(0, pool));
   }
 
   return matches;
@@ -235,7 +248,7 @@ export function dedupeLorePassages(matches = []) {
  */
 export function groupPassagesByEntry(
   matches = [],
-  { totalPassages = new Map(), wholeEntryThresholdPercent = 50 } = {},
+  { totalPassages = new Map(), wholeEntryThresholdPercent = 50, facets = null } = {},
 ) {
   const threshold = toBoundedInt(wholeEntryThresholdPercent, 50, 0, 100);
   const buckets = new Map();
@@ -271,7 +284,11 @@ export function groupPassagesByEntry(
     );
     const matchedShare = total > 0 ? (passages.length / total) * 100 : 100;
     const wholeEntry = matchedShare >= threshold;
-    const text = wholeEntry ? '' : passages.map((passage) => passage.text).join('\n\n');
+    const compressedPassages = wholeEntry ? [] : passages.map((passage) =>
+      compressPassage(passage.text, { facetsCfg: facets }));
+    const text = wholeEntry ? '' : compressedPassages.map((passage) => passage.text).join('\n\n');
+    const compressed = compressedPassages.some((passage) => passage.compressed);
+    const facetConflict = compressedPassages.some((passage) => passage.facetConflict === 'no-trim') ? 'no-trim' : '';
 
     entries.push({
       key: bucket.key,
@@ -284,16 +301,24 @@ export function groupPassagesByEntry(
       totalPassages: total,
       matchedShare: Math.round(matchedShare * 10) / 10,
       wholeEntry,
+      compressed,
+      facetConflict,
       text,
       tokens: wholeEntry ? 0 : estimateLoreTokens(text),
       matchedTerms: Array.from(
         new Set(passages.flatMap((passage) => passage.matchedTerms || [])),
       ).sort(),
-      passages: passages.map((passage) => ({
+      passages: passages.map((passage, index) => ({
         passageId: passage.passageId,
         position: passage.position,
-        tokens: passage.tokens,
+        tokens: compressedPassages[index]?.tokens ?? passage.tokens,
+        originalTokens: compressedPassages[index]?.originalTokens ?? passage.tokens,
+        compressed: compressedPassages[index]?.compressed ?? false,
+        facetConflict: compressedPassages[index]?.facetConflict ?? '',
         score: passage.score,
+        rawScore: passage.rawScore ?? passage.score,
+        facetMultiplier: passage.facetMultiplier ?? 1,
+        facets: passage.facets,
         matchedTerms: passage.matchedTerms,
       })),
     });
@@ -318,10 +343,17 @@ export function retrieveLoreEntries({
   aliasMap = null,
   minScore = 0,
   wholeEntryThresholdPercent = 50,
+  facets = null,
+  routerEntries = [],
+  embeddingPassages = [],
+  bm25Weight = 1,
+  routerWeight = 1,
+  embeddingWeight = 1,
 } = {}) {
   const map = aliasMap instanceof Map ? aliasMap : DEFAULT_ALIAS_MAP;
   const { terms, expansions } = expandLoreQueryTokens(tokenizeLoreText(queryText), map);
   const limit = toBoundedInt(topK, 12, 1, 500);
+  const twoPass = facets?.twoPass === true && FACET_KEYS.some((key) => (facets?.[key] ?? 0) > 0);
   const sets = (Array.isArray(chunkSets) ? chunkSets : []).filter(
     (set) => set && Array.isArray(set.chunks) && set.chunks.length > 0 && set.bm25,
   );
@@ -335,6 +367,12 @@ export function retrieveLoreEntries({
     gated: 0,
     gatedByReason: {},
     phraseBlocked: 0,
+    compressed: 0,
+    facetConflict: '',
+    twoPass: false,
+    widePassages: 0,
+    narrowPassages: 0,
+    dominantFacet: '',
   };
 
   if (terms.length === 0 || sets.length === 0) {
@@ -354,10 +392,11 @@ export function retrieveLoreEntries({
   const matches = collectLorePassageMatches({
     chunkSets: sets,
     terms,
-    topK: limit,
+    topK: twoPass ? limit * 2 : limit,
     minScore,
     activationIndex,
     gatedEntries,
+    facets,
   });
   stats.matches = matches.length;
 
@@ -369,14 +408,81 @@ export function retrieveLoreEntries({
     stats.phraseBlocked = stats.gatedByReason[LORE_ACTIVATION_REASON.PHRASE] || 0;
   }
 
-  const selected = dedupeLorePassages(matches).slice(0, limit);
+  let ranked = dedupeLorePassages(matches);
+  if ((routerEntries.length && routerWeight > 0 || embeddingPassages.length && embeddingWeight > 0) && activationIndex) {
+    const routerPassages = [];
+    for (const key of routerWeight > 0 ? routerEntries : []) {
+      if (!activationIndex.get(key)?.allowed) continue;
+      const local = ranked.filter((row) => row.key === key);
+      // Semantic picks can have no lexical hit. In that case retain structural
+      // order, with the same facet multiplier; never inject an unbounded entry.
+      if (!local.length) {
+        for (const set of sets) {
+          for (const chunk of set.chunks) {
+            if (entryKeyOf(set.name, chunk.entryUid) !== key) continue;
+            const multiplier = computeFacetMultiplier(chunk.facets, facets);
+            local.push({ key, bookName: set.name, entryUid: chunk.entryUid, title: chunk.title,
+              passageId: String(chunk.id), position: chunk.position, text: chunk.text, tokens: chunk.tokens,
+              rawScore: 0, score: multiplier, facetMultiplier: multiplier, facets: chunk.facets, matchedTerms: [] });
+          }
+        }
+        local.sort((a, b) => b.score - a.score || a.position - b.position);
+      }
+      routerPassages.push(...local.slice(0, limit));
+    }
+    const idOf = (row) => JSON.stringify([row.key, row.passageId]);
+    const embeddingRows = [];
+    for (const pick of embeddingWeight > 0 ? embeddingPassages : []) {
+      if (!activationIndex.get(pick?.key)?.allowed || !Number.isFinite(pick.score) || pick.score <= 0) continue;
+      const set = sets.find((item) => item.name === pick.bookName);
+      const chunk = set?.chunks.find((item) => String(item.id) === String(pick.passageId)
+        && entryKeyOf(set.name, item.entryUid) === pick.key);
+      if (!chunk) continue;
+      const multiplier = computeFacetMultiplier(chunk.facets, facets);
+      embeddingRows.push({ key: pick.key, bookName: set.name, entryUid: chunk.entryUid, title: chunk.title,
+        passageId: String(chunk.id), position: chunk.position, text: chunk.text, tokens: chunk.tokens,
+        rawScore: pick.score, score: pick.score, facetMultiplier: multiplier, facets: chunk.facets, matchedTerms: [] });
+    }
+    const rows = new Map([...embeddingRows, ...routerPassages, ...ranked].map((row) => [idOf(row), row]));
+    const bm25Ids = new Set(ranked.map(idOf));
+    const routerIds = new Set(routerPassages.map(idOf));
+    const embeddingIds = new Set(embeddingRows.map(idOf));
+    ranked = fuseRankedLists([
+      { weight: bm25Weight, items: ranked.map((row) => ({ id: idOf(row) })) },
+      { weight: routerWeight, items: routerPassages.map((row) => ({ id: idOf(row) })) },
+      { weight: embeddingWeight, items: embeddingRows.map((row) => ({ id: idOf(row) })) },
+    ]).map(({ id, score }) => ({ ...rows.get(id), score: score * rows.get(id).facetMultiplier,
+      mechanism: [bm25Weight > 0 && bm25Ids.has(id) && 'bm25', routerWeight > 0 && routerIds.has(id) && 'router',
+        embeddingWeight > 0 && embeddingIds.has(id) && 'embedding'].filter(Boolean).join('+') }))
+      .sort((a, b) => b.score - a.score);
+  }
+  const wide = ranked.slice(0, twoPass ? limit * 2 : limit);
+  let selected = wide;
+  if (twoPass) {
+    const selection = selectTwoPassPassages(wide, { topK: limit, facets });
+    selected = selection.passages;
+    stats.twoPass = true;
+    stats.widePassages = wide.length;
+    stats.narrowPassages = selection.narrowPassages;
+    stats.dominantFacet = selection.dominantFacet;
+  }
   stats.keptPassages = selected.length;
 
   const entries = groupPassagesByEntry(selected, {
     totalPassages: countEntryPassages(sets),
     wholeEntryThresholdPercent,
+    facets,
   });
   stats.entries = entries.length;
+  for (const entry of entries) {
+    const mechanisms = selected.filter((row) => row.key === entry.key).map((row) => row.mechanism).filter(Boolean);
+    if (mechanisms.length) {
+      const active = new Set(mechanisms.flatMap((mechanism) => mechanism.split('+')));
+      entry.mechanism = ['bm25', 'router', 'embedding'].filter((mechanism) => active.has(mechanism)).join('+');
+    }
+  }
+  stats.compressed = entries.filter((entry) => entry.compressed).length;
+  stats.facetConflict = entries.some((entry) => entry.facetConflict === 'no-trim') ? 'no-trim' : '';
 
   return { entries, terms, expansions, stats };
 }

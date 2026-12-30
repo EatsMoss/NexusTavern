@@ -1,3 +1,5 @@
+import { resolveFacetPresetId } from './facetPresets.js';
+
 /**
  * Retrieval settings contract for Smart Lore Retrieval (`world_info.retrieval`).
  *
@@ -26,6 +28,10 @@ export const DEFAULT_LORE_RETRIEVAL_SETTINGS = Object.freeze({
   bm25Weight: 1,
   routerWeight: 1,
   embeddingWeight: 1,
+  facets: Object.freeze({
+    preset: 'balanced', facts: 0, voice: 0, psychology: 0, detail: 0,
+    compressKeepPercent: 50, respectStructuralBreaks: true, twoPass: false, twoPassTopK: 6,
+  }),
   router: Object.freeze({
     enabled: false,
     useMainModel: true,
@@ -37,6 +43,9 @@ export const DEFAULT_LORE_RETRIEVAL_SETTINGS = Object.freeze({
     connectionId: '',
     modelId: 'gemini-embedding-001',
     dimensions: 768,
+    requestIntervalMs: 2000,
+    rateLimitMode: 'rpm',
+    requestsPerMinute: 30,
   }),
 });
 
@@ -44,6 +53,17 @@ function toBoundedInt(value, fallback, min, max) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+
+/** Merge a partial retrieval patch without replacing neighboring nested settings. */
+export function mergeLoreRetrievalSettings(current = {}, patch = {}) {
+  return normalizeLoreRetrievalSettings({
+    ...current,
+    ...patch,
+    ...Object.fromEntries(['facets', 'router', 'embeddings'].map((key) => [key, {
+      ...current?.[key], ...patch?.[key],
+    }])),
+  });
 }
 
 function toBoundedWeight(value, fallback) {
@@ -82,6 +102,9 @@ function normalizeEmbeddings(raw, defaults) {
     connectionId: toId(src.connectionId),
     modelId: toId(src.modelId) || defaults.modelId,
     dimensions: toBoundedInt(src.dimensions, defaults.dimensions, 128, 3072),
+    requestIntervalMs: toBoundedInt(src.requestIntervalMs, defaults.requestIntervalMs, 0, 60000),
+    rateLimitMode: src.rateLimitMode === 'interval' ? 'interval' : defaults.rateLimitMode,
+    requestsPerMinute: toBoundedInt(src.requestsPerMinute, defaults.requestsPerMinute, 1, 600),
   };
 }
 
@@ -93,6 +116,18 @@ function normalizeEmbeddings(raw, defaults) {
 export function normalizeLoreRetrievalSettings(raw = {}) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const defaults = DEFAULT_LORE_RETRIEVAL_SETTINGS;
+  const rawFacets = src.facets || {};
+  const facets = {
+    facts: toBoundedInt(rawFacets.facts, 0, 0, 100),
+    voice: toBoundedInt(rawFacets.voice, 0, 0, 100),
+    psychology: toBoundedInt(rawFacets.psychology, 0, 0, 100),
+    detail: toBoundedInt(rawFacets.detail, 0, 0, 100),
+    compressKeepPercent: toBoundedInt(rawFacets.compressKeepPercent, 50, 20, 100),
+    respectStructuralBreaks: toBool(rawFacets.respectStructuralBreaks, true),
+    twoPass: toBool(rawFacets.twoPass, false),
+    twoPassTopK: toBoundedInt(rawFacets.twoPassTopK, 6, 1, 50),
+  };
+  facets.preset = resolveFacetPresetId(facets);
   const chunkTargetTokens = toBoundedInt(src.chunkTargetTokens, defaults.chunkTargetTokens, 32, 4000);
   const chunkMaxTokens = Math.max(
     chunkTargetTokens,
@@ -130,6 +165,7 @@ export function normalizeLoreRetrievalSettings(raw = {}) {
     bm25Weight: toBoundedWeight(src.bm25Weight, defaults.bm25Weight),
     routerWeight: toBoundedWeight(src.routerWeight, defaults.routerWeight),
     embeddingWeight: toBoundedWeight(src.embeddingWeight, defaults.embeddingWeight),
+    facets,
     router: normalizeRouter(src.router, defaults.router),
     embeddings: normalizeEmbeddings(src.embeddings, defaults.embeddings),
   };

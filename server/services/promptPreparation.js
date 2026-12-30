@@ -4,6 +4,7 @@ import { estimateTokens } from './macroResolver.js';
 import { resolveChatFilePath } from './chatStore.js';
 import { pluginContributions } from './pluginContributions.js';
 import { contributionError } from '../../src/core/plugins/contributionContracts.js';
+import { prepareLoreAsyncRetrieval } from './loreEmbeddingRetrieval.js';
 
 /** Admission fingerprint, not a stable message ID or cross-process lock. */
 export function capturePromptTarget(options) {
@@ -19,12 +20,19 @@ export function capturePromptTarget(options) {
 
 /** Shared async preview/inference boundary; existing compiler stays synchronous. */
 export async function prepareChatPrompt(options = {}, { contributions = pluginContributions, signal,
-  assertCurrent = capturePromptTarget(options), compile = compileChatPrompt, oneShotContributions = [], assertOneShotCurrent = () => {} } = {}) {
+  assertCurrent = capturePromptTarget(options), compile = compileChatPrompt, oneShotContributions = [], assertOneShotCurrent = () => {},
+  prepareLore = prepareLoreAsyncRetrieval } = {}) {
   const check = () => { signal?.throwIfAborted(); assertCurrent(); assertOneShotCurrent(); };
   check();
   const contributionRevision = contributions.revision;
+  // Never trust precomputed retrieval or deferred plans supplied by HTTP callers.
+  let plan = compile({ ...options, precomputedLoreRetrieval: null, deferLorePreparation: true, deferPluginPreparation: true });
+  if (plan.finishLore) {
+    const retrieval = await prepareLore(plan.loreContext, { mainTarget: options.targetModel, signal, assertCurrent: check });
+    check();
+    plan = plan.finishLore(retrieval);
+  }
   const deadline = Date.now() + 2000;
-  const plan = compile({ ...options, deferPluginPreparation: true });
   const model = plan.model || { modelId: options.targetModel?.upstreamModelId || options.targetModel?.modelId || '',
     protocol: options.targetModel?.protocol || 'openai' };
   const context = { target: { cardId: options.characterAvatar || '', chatFile: options.chatFileName || '' },

@@ -10,8 +10,22 @@ export async function fetchWorldsOverview() {
   return apiFetchJson('/api/worlds');
 }
 
+/** Read-only: never starts indexing or requests an embedding from a provider. */
+export async function fetchWorldRetrievalStatus({ name = '', signal } = {}) {
+  const query = name ? `?name=${encodeURIComponent(name)}` : '';
+  return apiFetchJson(`/api/worlds/retrieval-status${query}`, { signal, cache: 'no-store' });
+}
+
 export async function fetchWorldBook(worldName) {
   return apiFetchJson(`/api/worlds/${encodeURIComponent(worldName)}`);
+}
+
+export function fetchWorldEmbeddingStatus(worldName, { signal } = {}) {
+  return apiFetchJson(`/api/worlds/${encodeURIComponent(worldName)}/embedding-status`, { signal, cache: 'no-store' });
+}
+
+export function startWorldEmbeddingIndex(worldName, { signal } = {}) {
+  return apiFetchJson(`/api/worlds/${encodeURIComponent(worldName)}/embedding-index`, { method: 'POST', signal });
 }
 
 export async function createWorldBook({
