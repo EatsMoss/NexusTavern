@@ -1,8 +1,9 @@
 import React from 'react';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { SettingsIcon } from './SettingsIcon.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SectionHeading } from '../SectionHeading/SectionHeading.jsx';
 import './SettingsCard.css';
+import { getSettingsRowIcon } from './settingsRowIcons.js';
 
 export { SettingsExpander, SettingsSubRow } from './SettingsExpander.jsx';
 
@@ -38,7 +39,7 @@ export function SettingsGroup({
       {(title || description || actions) && (
         <header className="bb-settings-group__head">
           <div className="bb-settings-group__title-block">
-            {title && <SectionHeading title={title} icon={icon}>{badge}</SectionHeading>}
+            {title && <SectionHeading title={title} icon={icon || false}>{badge}</SectionHeading>}
             {description && <span className="bb-settings-group__desc">{description}</span>}
           </div>
           {actions && <div className="bb-settings-group__actions">{actions}</div>}
@@ -53,7 +54,7 @@ export function SettingsGroup({
  * M3 + Windows 11 Settings Row Card Molecule.
  */
 export function SettingsCard({
-  icon = '',
+  icon,
   title,
   description = '',
   badge = null,
@@ -68,6 +69,7 @@ export function SettingsCard({
   className = '',
 }) {
   const hasToggle = typeof checked === 'boolean' && typeof onToggle === 'function';
+  icon = icon ?? getSettingsRowIcon(title);
   const isInteractive = !disabled && (hasToggle || typeof onClick === 'function');
   const hasHeader = Boolean(title || description || icon || control || hasToggle);
 
@@ -122,9 +124,7 @@ export function SettingsCard({
         >
           <div className="bb-settings-card__lead">
             {icon && (
-              <span className="bb-settings-card__icon" aria-hidden="true">
-                <Icon name={icon} size={17} />
-              </span>
+              <SettingsIcon name={icon} className="bb-settings-card__icon" />
             )}
             <div className="bb-settings-card__copy">
               {(title || badge || tooltip) && (

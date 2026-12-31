@@ -62,7 +62,7 @@
 }
 
 .bb-settings-group--padded > .bb-settings-group__stack {
-  padding: 12px 14px;
+  padding: 16px 40px 16px 57px;
   gap: 10px;
 }
 
@@ -119,20 +119,20 @@
 
 .bb-settings-card--interactive:hover:not(.is-disabled),
 .bb-settings-card--interactive:focus-visible:not(.is-disabled),
-.bb-settings-expander > .bb-settings-expander__header:hover:not(.is-disabled),
-.bb-settings-expander > .bb-settings-expander__header:focus-visible:not(.is-disabled) {
+.bb-settings-expander > .bb-settings-expander__header[role='button']:hover:not(.is-disabled),
+.bb-settings-expander > .bb-settings-expander__header[role='button']:focus-visible:not(.is-disabled) {
   outline: none;
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
 }
 
 .bb-settings-card--interactive:active:not(.is-disabled),
-.bb-settings-expander > .bb-settings-expander__header:active:not(.is-disabled) {
+.bb-settings-expander > .bb-settings-expander__header[role='button']:active:not(.is-disabled) {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
 }
 
 .bb-settings-card--interactive:hover:not(.is-disabled) .bb-settings-card__title,
-.bb-settings-expander > .bb-settings-expander__header:hover:not(.is-disabled) .bb-settings-card__title,
-.bb-settings-expander > .bb-settings-expander__header:hover:not(.is-disabled) .bb-settings-expander__chevron {
+.bb-settings-expander > .bb-settings-expander__header[role='button']:hover:not(.is-disabled) .bb-settings-card__title,
+.bb-settings-expander > .bb-settings-expander__header[role='button']:hover:not(.is-disabled) .bb-settings-expander__chevron {
   color: var(--bb-ink-hover, var(--bb-ink-heading));
 }
 
@@ -150,11 +150,12 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 48px;
-  padding: 10px 14px;
+  padding: 14px 14px;
   box-sizing: border-box;
 }
 
 .bb-settings-card__lead {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -163,20 +164,31 @@
 }
 
 .bb-settings-card__icon {
+  position: absolute;
+  inset-inline-start: -43px;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--bb-settings-row-icon-box);
+  height: var(--bb-settings-row-icon-box);
   border-radius: var(--bb-control-radius, 8px);
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-primary-container) 44%,
-    var(--bb-sheet-bg, transparent)
-  );
-  color: var(--bb-ink-accent, var(--md-sys-color-on-primary-container));
+  background: var(--bb-settings-row-icon-bg);
+  color: var(--bb-settings-row-icon-color);
   flex-shrink: 0;
-  transition: background-color 130ms ease, color 130ms ease;
+  transition: background-color var(--bb-settings-row-icon-duration) ease, color var(--bb-settings-row-icon-duration) ease;
+}
+
+/* Reserve the original 32px icon + 11px gap even when the icon is absent. */
+.bb-settings-card__row:has(.bb-settings-card__icon),
+.bb-settings-expander__header:has(.bb-settings-card__icon) {
+  min-height: 60px;
+}
+
+/* Keep header-to-body spacing unchanged; only the outer card edges grow. */
+.bb-settings-card:has(> .bb-settings-card__body) > .bb-settings-card__row {
+  padding-bottom: 10px;
 }
 
 .bb-settings-card.is-inactive .bb-settings-card__icon,
@@ -225,6 +237,17 @@
   max-width: 52%;
 }
 
+/* Leading icon slot (14 + 43); trailing disclosure slot (14 + 26). */
+.bb-settings-expander__header {
+  padding-inline-start: 57px;
+  padding-inline-end: 14px;
+}
+
+.bb-settings-card__row,
+.bb-settings-expander__header:not(:has(.bb-settings-expander__chevron)) {
+  padding-inline: 57px 40px;
+}
+
 .bb-settings-card__control-wrap {
   display: inline-flex;
   align-items: center;
@@ -236,12 +259,13 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 2px 14px 12px;
+  padding: 2px 14px 16px;
+  padding-inline: 57px 40px;
   box-sizing: border-box;
 }
 
 .bb-settings-card--body-only > .bb-settings-card__body {
-  padding-top: 12px;
+  padding-top: 16px;
 }
 
 .bb-settings-expander__chevron {
@@ -276,7 +300,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 16px 14px;
+  padding-inline: 57px 40px;
   box-sizing: border-box;
 }
 
@@ -285,27 +310,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 14px 10px 22px;
+  padding: 14px 14px;
+  padding-inline: 57px 40px;
   border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: transparent;
   box-sizing: border-box;
   transition: background-color 130ms ease;
-}
-
-.bb-settings-subrow::before {
-  content: '';
-  position: absolute;
-  left: 12px;
-  top: 10px;
-  bottom: 10px;
-  width: 2px;
-  border-radius: 999px;
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-primary) 34%,
-    var(--bb-page-border-subtle, transparent)
-  );
-  pointer-events: none;
 }
 
 .bb-settings-subrow:last-child {
@@ -336,25 +346,29 @@
 }
 
 .bb-settings-subrow__lead {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 11px;
   min-width: 0;
   flex: 1 1 auto;
 }
 
 .bb-settings-subrow__icon {
-  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
-  flex-shrink: 0;
+  position: absolute;
+  inset-inline-start: -43px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .bb-settings-subrow__body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
-@container (max-width: 390px) {
+@container (max-width: 520px) {
   .bb-settings-card--wrap-narrow > .bb-settings-card__row {
     flex-wrap: wrap;
   }

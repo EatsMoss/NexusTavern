@@ -12,6 +12,62 @@ test.afterEach(async ({ page }, testInfo) => { await attachFixtureFailure(page, 
 const saved = (page) => page.getByLabel('Saved scan settings');
 const input = (page, label) => page.getByRole('textbox', { name: label, exact: true });
 
+test('nested provider rows use an empty icon slot and stable switch columns', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/?fixture=journal-retrieval&settings=1&modal=1');
+  const nav = page.getByRole('navigation', { name: 'Settings categories' });
+  await nav.getByRole('button', { name: 'Lorebooks', exact: true }).click();
+  await nav.getByRole('button', { name: 'Retrieval & Budget', exact: true }).click();
+  const switches = ['Toggle Smart Lore Retrieval', 'Toggle Embeddings'];
+  const right = (label) => page.getByRole('switch', { name: label, exact: true }).evaluate((node) =>
+    node.getBoundingClientRect().right - node.closest('.bb-settings-controls').getBoundingClientRect().right);
+  const before = await right(switches[1]);
+  await page.getByRole('switch', { name: switches[1], exact: true }).click();
+  await expect.poll(async () => Math.abs(await right(switches[1]) - before)).toBeLessThan(1);
+  expect(Math.abs(await right(switches[0]) - await right(switches[1]))).toBeLessThan(1);
+  const alignment = await page.getByText('Smart Lore Retrieval', { exact: true }).evaluate((node) => {
+    const header = node.closest('.bb-settings-expander__header');
+    const group = header.closest('.bb-settings-group');
+    const slider = group.querySelector('.bb-m3-slider--row');
+    const style = node.ownerDocument.defaultView.getComputedStyle(header);
+    return { textLeft: node.getBoundingClientRect().left,
+      sliderLeft: slider.getBoundingClientRect().left + 57,
+      top: style.paddingTop, bottom: style.paddingBottom,
+      gap: node.ownerDocument.defaultView.getComputedStyle(header.querySelector('.bb-settings-card__copy')).gap };
+  });
+  expect(alignment.textLeft).toBeCloseTo(alignment.sliderLeft, 0);
+  expect(alignment.top).toBe('14px');
+  expect(alignment.bottom).toBe('14px');
+  expect(alignment.gap).toBe('2px');
+  const row = page.locator('.bb-settings-subrow').filter({ has: page.getByText('Embedding Model', { exact: true }) });
+  const layout = await row.evaluate((node) => {
+    const style = (element, pseudo) => node.ownerDocument.defaultView.getComputedStyle(element, pseudo);
+    const lead = node.querySelector('.bb-settings-subrow__lead');
+    const copy = lead.querySelector('.bb-settings-card__copy').getBoundingClientRect();
+    const body = node.querySelector('.bb-settings-subrow__body').getBoundingClientRect();
+    return { rule: style(node, '::before').content, slot: style(lead, '::before').flexBasis,
+      copyLeft: copy.left, bodyLeft: body.left };
+  });
+  expect(layout.rule).toBe('none');
+  expect(layout.slot).toBe('auto');
+  expect(layout.bodyLeft).toBeCloseTo(layout.copyLeft, 0);
+  const reservedColumns = await page.locator('.bb-settings-controls').first().evaluate((node) => {
+    const selectors = '.bb-settings-subrow, .bb-settings-card__row, .bb-settings-card__body, .bb-settings-expander__content, .bb-m3-slider--row';
+    return [...node.querySelectorAll(selectors)].map((row) => {
+      const style = node.ownerDocument.defaultView.getComputedStyle(row);
+      return { left: style.paddingInlineStart, right: style.paddingInlineEnd };
+    });
+  });
+  expect(reservedColumns.length).toBeGreaterThan(1);
+  expect(reservedColumns.every(({ left, right }) => left === '57px' && right === '40px')).toBe(true);
+  await nav.getByRole('button', { name: 'Chat', exact: true }).click();
+  await nav.getByRole('button', { name: 'Streaming & Retries', exact: true }).click();
+  const content = page.getByRole('region', { name: 'Settings content' });
+  const columns = await content.getByRole('switch').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().right));
+  expect(columns.length).toBeGreaterThan(1);
+  expect(Math.max(...columns) - Math.min(...columns)).toBeLessThan(1);
+});
+
 test('similarity threshold saves fractional and zero values without indexing requests', async ({ page }) => {
   const mutations = [];
   page.on('request', (request) => { if (request.url().includes('/api/worlds/') && request.method() !== 'GET') mutations.push(request.url()); });

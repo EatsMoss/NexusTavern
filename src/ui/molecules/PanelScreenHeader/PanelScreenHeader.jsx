@@ -20,6 +20,7 @@ export function PanelScreenHeader({
   count = null,
   backLabel = 'Back',
   onBack,
+  hideBackButton = false,
   actions = null,
   variant = 'subscreen',
   fullBleed = false,
@@ -29,7 +30,7 @@ export function PanelScreenHeader({
     <>
       <header className={`bb-panel-screen-header bb-panel-screen-header--${variant} ${className}`.trim()}>
         <div className="bb-panel-screen-header__left">
-          {onBack && (
+          {onBack && !hideBackButton && (
             <Button
               variant="b2"
               size="sm"

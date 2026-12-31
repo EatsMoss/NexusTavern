@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SectionHeading } from '../SectionHeading/SectionHeading.jsx';
+import { getSettingsRowIcon } from './settingsRowIcons.js';
+import { SettingsIcon } from './SettingsIcon.jsx';
 
 export function SettingsExpander({
   icon = '',
@@ -24,6 +26,7 @@ export function SettingsExpander({
   const hasToggle = typeof checked === 'boolean' && typeof onToggle === 'function';
   const canExpand = !disabled && (!hasToggle || checked);
   const effectiveOpen = canExpand && (forceOpen || isOpen);
+  const isHeaderInteractive = !disabled && (!forceOpen || (hasToggle && !checked));
 
   const handleToggleOpen = () => {
     if (disabled) return;
@@ -57,11 +60,11 @@ export function SettingsExpander({
         .join(' ')}
     >
       <div
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-expanded={effectiveOpen}
-        onClick={handleToggleOpen}
-        onKeyDown={handleHeaderKeyDown}
+        role={isHeaderInteractive ? 'button' : undefined}
+        tabIndex={isHeaderInteractive ? 0 : undefined}
+        aria-expanded={isHeaderInteractive ? effectiveOpen : undefined}
+        onClick={isHeaderInteractive ? handleToggleOpen : undefined}
+        onKeyDown={isHeaderInteractive ? handleHeaderKeyDown : undefined}
         className={`bb-settings-expander__header ${disabled ? 'is-disabled' : ''}`.trim()}
       >
         <div className="bb-settings-card__lead">
@@ -128,7 +131,7 @@ export function SettingsExpander({
 }
 
 export function SettingsSubRow({
-  icon = '',
+  icon,
   title,
   description = '',
   badge = null,
@@ -141,6 +144,7 @@ export function SettingsSubRow({
   className = '',
 }) {
   const hasToggle = typeof checked === 'boolean' && typeof onToggle === 'function';
+  icon = icon ?? getSettingsRowIcon(title);
   const isInteractive = !disabled && hasToggle && !children;
 
   const handleRowClick = () => {
@@ -175,7 +179,7 @@ export function SettingsSubRow({
       {(title || description || icon || control || hasToggle) && (
         <div className="bb-settings-subrow__top">
           <div className="bb-settings-subrow__lead">
-            {icon && <Icon name={icon} size={15} className="bb-settings-subrow__icon" />}
+            {icon && <SettingsIcon name={icon} className="bb-settings-subrow__icon" />}
             <div className="bb-settings-card__copy">
               {(title || badge || tooltip) && (
                 <div className="bb-settings-card__title-row">

@@ -14,6 +14,7 @@ import { AmbientStageLights } from '@ui/atoms/AmbientStageLights/AmbientStageLig
 import { AtomsMoleculesShowcase } from './AtomsMoleculesShowcase.jsx';
 import { ExitMotionShowcase } from './ExitMotionShowcase.jsx';
 import { OrganismsShowcase } from './OrganismsShowcase.jsx';
+import { CategoryWorkspaceShowcase } from './CategoryWorkspaceShowcase.jsx';
 import './TokenSandbox.css';
 
 const SECTIONS = [
@@ -395,6 +396,8 @@ export function TokenSandbox() {
               </div>
             </header>
             <OrganismsShowcase />
+            <h3>Category workspace</h3>
+            <CategoryWorkspaceShowcase />
             <h3>Image generation surface</h3>
             <ImageGenerationFrame generating aspectRatio={16 / 9} />
             <ChatMessageCard imageSwipeOptions={imageSwipeOptions}

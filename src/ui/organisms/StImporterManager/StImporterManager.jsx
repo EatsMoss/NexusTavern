@@ -164,6 +164,7 @@ export function StImporterManager({
   lastReport = null,
   onDismissReport,
   onBack = null,
+  hideBackButton = false,
   backLabel = 'Back to Plugins',
   className = '',
 }) {
@@ -261,6 +262,7 @@ export function StImporterManager({
         icon="fileImport"
         backLabel={backLabel}
         onBack={onBack}
+        hideBackButton={hideBackButton}
         badge={
           <Badge counter
             variant={isRunning || totalDiscoveredItems !== null ? 'tonal' : 'neutral'}

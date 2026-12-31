@@ -15,7 +15,3 @@
 .bb-journal-retrieval__warning .bb-settings-card__title {
   color: var(--md-sys-color-warning);
 }
-
-.bb-journal-retrieval__warning .bb-settings-subrow::before {
-  background: var(--md-sys-color-warning);
-}

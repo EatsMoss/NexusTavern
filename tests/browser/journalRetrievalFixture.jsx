@@ -4,12 +4,14 @@ import { ChatMessageCard } from '../../src/ui/organisms/ChatMessageCard/ChatMess
 import { JournalScanSettingsView } from '../../src/features/worlds/JournalScanSettingsView.jsx';
 import { JournalBookEmbeddingStatus } from '../../src/features/worlds/JournalBookEmbeddingStatus.jsx';
 import { normalizeLoreRetrievalSettings, mergeLoreRetrievalSettings } from '../../src/core/lore/retrievalSettings.js';
-import { ToastStack, useToastQueue } from '../../src/ui/index.js';
+import { ToastStack, useToastQueue, EditorModal } from '../../src/ui/index.js';
 import { useLoreEmbeddingNotifications } from '../../src/features/worlds/useLoreEmbeddingNotifications.js';
 import { LoreEntryEditorSheet } from '../../src/features/worlds/LoreEntryEditorSheet.jsx';
 import { useWorldsWorkspace } from '../../src/features/worlds/useWorldsWorkspace.js';
 import { JournalBookView } from '../../src/features/worlds/JournalBookView.jsx';
 import { SettingsTomePanel } from '../../src/features/customization/SettingsTomePanel.jsx';
+import { normalizeCustomizationConfig, BUILTIN_THEME_PRESETS } from '../../src/core/customization/customizationDefaults.js';
+import { buildDerivedTavernPalette, resolveEffectiveChatTextColors } from '../../src/core/customization/paletteEngine.js';
 
 function WorkspaceActionsFixture() {
   const [pending, setPending] = useState(null);
@@ -41,6 +43,8 @@ export function JournalRetrievalFixture() {
   const [showBook, setShowBook] = useState(true);
   const [showEditor, setShowEditor] = useState(false);
   const [showActions, setShowActions] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(true);
+  const [customizationConfig, setCustomizationConfig] = useState(() => normalizeCustomizationConfig());
   const [openedEntry, setOpenedEntry] = useState(null);
   const [savedEntry, setSavedEntry] = useState(null);
   const [scanSettings, setScanSettings] = useState({ retrieval: normalizeLoreRetrievalSettings() });
@@ -57,12 +61,22 @@ export function JournalRetrievalFixture() {
     pluginContext: { getSelection: () => ({ cardId: 'fixture', chatFile: file, revision: 1 }) } }), [file]);
   const promptPreview = usePromptPreview({ characterWs, chat, presets, apiHub, contextKey: JSON.stringify(scanSettings) });
   const settingsMode = new URLSearchParams(window.location.search).get('settings') === '1';
+  const modalMode = new URLSearchParams(window.location.search).get('modal') === '1';
   const loreSettingsContent = <JournalScanSettingsView scanSettings={scanSettings} availableContextTokens={15384}
     showHeader={!settingsMode} promptPreview={promptPreview} onOpenEntry={setOpenedEntry} apiHub={apiHub}
     onPatchScanSettings={(patch) => setScanSettings((previous) => ({
       ...previous, ...patch,
       ...(patch.retrieval ? { retrieval: mergeLoreRetrievalSettings(previous.retrieval, patch.retrieval) } : {}),
     }))} onBack={() => {}} />;
+  const settingsPanel = <SettingsTomePanel customization={{ config: customizationConfig, allPresets: BUILTIN_THEME_PRESETS,
+    customPresets: [], backgrounds: [], derivedPalette: buildDerivedTavernPalette(customizationConfig),
+    effectiveChatText: resolveEffectiveChatTextColors(customizationConfig, buildDerivedTavernPalette(customizationConfig)),
+    effectiveBackdropState: { mode: customizationConfig.backdropMode },
+    updateConfig: (patch) => setCustomizationConfig((previous) => normalizeCustomizationConfig({ ...previous, ...patch })),
+    updateChatAndAi: (patch) => setCustomizationConfig((previous) => normalizeCustomizationConfig({ ...previous, chatAndAi: { ...previous.chatAndAi, ...patch } })),
+    updateSystem: (patch) => setCustomizationConfig((previous) => normalizeCustomizationConfig({ ...previous, system: { ...previous.system, ...patch } })),
+  }} serverStatus={{ isLocalHost: true, lanAddresses: [] }}
+    onClose={modalMode ? () => setSettingsOpen(false) : undefined} loreSettingsContent={loreSettingsContent} />;
   return <main style={{ width: '100%', maxWidth: 420, margin: '0 auto' }}>
     <button onClick={() => setFile('second.jsonl')}>Switch inspector chat</button>
     <button onClick={() => setShowBook((value) => !value)}>Toggle opened book</button>
@@ -78,8 +92,8 @@ export function JournalRetrievalFixture() {
     {showBook && <JournalBookEmbeddingStatus bookDoc={{ name: 'Synthetic book', entries: [] }}
       onNotifyToast={(message, variant) => pushToast({ message, variant })} />}
     <ToastStack toasts={toasts} onDismiss={dismissToast} />
-    {settingsMode ? <SettingsTomePanel customization={{ config: { chatAndAi: {}, system: {} }, allPresets: [] }}
-      loreSettingsContent={loreSettingsContent} /> : loreSettingsContent}
+    {settingsMode ? modalMode ? <EditorModal open={settingsOpen} title="Application settings" widthStorageKey="settings"
+      onClose={() => setSettingsOpen(false)}>{settingsPanel}</EditorModal> : settingsPanel : loreSettingsContent}
     <output aria-label="Saved scan settings">{JSON.stringify(scanSettings)}</output>
     <section aria-label="Lore tooltip fixture"><ChatMessageCard message={{ id: 'tooltip', role: 'assistant', text: 'Synthetic message',
       worldInfoInfo: { count: 2, tokens: 25, entries: [{ uid: 1, title: 'Modern lore', book: 'Book', mechanism: 'bm25', tokens: 20 },

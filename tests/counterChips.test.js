@@ -145,7 +145,7 @@ test('cards align token chips with titles and keep permanent-token counts withou
   assert.ok(entry.indexOf('<TokenCountChip') < entry.indexOf('className="bb-lore-row__sub"'));
   assert.match(character, /tokens=\{tokenStats.permanent\} icon="pin" label="Permanent prompt tokens"/);
   assert.doesNotMatch(character, /isHighPermanent|High permanent token count|specBadge|CCv3|hasCcv3Chunk/);
-  assert.match(groups, /<SectionHeading title=\{title\} icon=\{icon\}>\{badge\}<\/SectionHeading>/);
+  assert.match(groups, /<SectionHeading title=\{title\} icon=\{icon \|\| false\}>\{badge\}<\/SectionHeading>/);
   assert.match(intros, /<TokenCountChip tokens=\{avgTokens\}/);
 });
 

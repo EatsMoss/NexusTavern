@@ -32,7 +32,7 @@ export function LayoutAndSurfacesSection({
   return (
     <>
       {showAnyColumn && (
-        <SettingsGroup title="Reading Column & Reply Effect" icon="layers">
+        <SettingsGroup title="Reading Column & Reply Effect">
           {show('stage-column-width') && (
             <Slider
               variant="row"
@@ -88,7 +88,7 @@ export function LayoutAndSurfacesSection({
       )}
 
       {show('stage-workspace-frame') && (
-        <SettingsGroup title="Workspace Frame" icon="window">
+        <SettingsGroup title="Workspace Frame">
           <Slider
             variant="row"
             label="Workspace Frame Opacity"
@@ -106,7 +106,7 @@ export function LayoutAndSurfacesSection({
       )}
 
       {show('stage-tomes-glass') && (
-        <SettingsGroup title="Workspace Windows & Panels" icon="book">
+        <SettingsGroup title="Workspace Windows & Panels">
           <Slider
             variant="row"
             label="Workspace Window Opacity"
@@ -197,7 +197,7 @@ export function LayoutAndSurfacesSection({
       />
 
       {showAnyAtmosphere && (
-        <SettingsGroup title="Stage Atmosphere & Shaders" icon="sparkles">
+        <SettingsGroup title="Stage Atmosphere & Shaders">
           {show('stage-ambient-lights') && (
             <AmbientStageLightsExpander
               config={config}

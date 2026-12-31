@@ -43,6 +43,7 @@ export function RefusalCatcherManager({
   onDeleteCustomFamily,
   onOpenAddConnection,
   onBack = null,
+  hideBackButton = false,
   backLabel = 'Back to Plugins',
   className = '',
 }) {
@@ -136,6 +137,7 @@ export function RefusalCatcherManager({
         icon="shieldAlert"
         backLabel={backLabel}
         onBack={onBack}
+        hideBackButton={hideBackButton}
         badge={
           <Badge counter variant={enabled ? 'tonal' : 'neutral'} size="sm" mono>
             {safePhrases.length}

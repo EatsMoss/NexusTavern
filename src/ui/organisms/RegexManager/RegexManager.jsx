@@ -81,6 +81,7 @@ export function RegexManager({
   onToggleBinding,
   onNotify,
   onBack = null,
+  hideBackButton = false,
   backLabel = 'Back to Plugins',
 }) {
   const { isMobile } = useViewport();
@@ -600,6 +601,7 @@ export function RegexManager({
         icon="regex"
         backLabel={backLabel}
         onBack={onBack}
+        hideBackButton={hideBackButton}
         badge={
           <Badge counter
             variant={masterEnabled ? 'tonal' : 'neutral'}

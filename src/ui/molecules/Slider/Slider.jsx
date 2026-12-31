@@ -3,6 +3,8 @@ import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './Slider.css';
+import { getSettingsRowIcon } from '../SettingsCard/settingsRowIcons.js';
+import { SettingsIcon } from '../SettingsCard/SettingsIcon.jsx';
 
 function getStepPrecision(step) {
   const str = String(step ?? 1);
@@ -292,6 +294,7 @@ export function Slider({
     >
       <div className="bb-m3-slider__head">
         <div className="bb-m3-slider__title-wrap">
+          {(icon ?? getSettingsRowIcon(label)) && <SettingsIcon name={icon ?? getSettingsRowIcon(label)} className="bb-m3-slider__setting-icon" />}
           {label && <span className="bb-m3-slider__label">{label}</span>}
           {subText && <span className="bb-m3-slider__hint">{subText}</span>}
         </div>

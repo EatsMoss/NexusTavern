@@ -8,6 +8,79 @@ rendering and interaction. Server services can consume pure core modules, not
 browser API adapters, JSX, UI, or React hooks. ESLint and the import-graph tests
 enforce these boundaries, including transitive server dependencies.
 
+## Application settings navigation
+
+- `CategoryWorkspace` in UI layouts is the shared settings-reference shell.
+  Sidebar/title/items, nested navigation, path/header, capped content stage,
+  destination rows, overlay scroll area and modal adapter are reusable parts,
+  exported through the UI barrel and demonstrated in TokenSandbox. Geometry,
+  typography, active surfaces and icon sizing use `--bb-category-*` and
+  `--bb-settings-row-*` tokens in `src/styles/tokens.css`; feature CSS must not
+  redefine desktop shell dimensions. Settings retains its search/drill-down and
+  mobile category-list behavior; plugins supplies its own categories and footer.
+  Numeric token defaults live in the token registry; the 767px CSS breakpoint
+  follows the existing compact window class (CSS variables cannot be used in
+  native media-query conditions).
+
+- Desktop/tablet Plugins opens in `EditorModal` with independent `plugins` width
+  storage, preserving the current left workspace. Its left category navigation
+  has Built-in and Third-party at the top, with Manage plugins last, pinned at
+  the bottom; management renders inside
+  the same modal rather than opening another dialog. Compact navigation uses
+  the same categorized content in its full-screen page. Plugin host ownership,
+  grants, installation reviews and explicit document-runtime activation remain
+  unchanged.
+
+- Subsections end with Related settings links to relevant tasks, including other
+  categories. Destinations use the same drill-down navigation, focus handling and
+  mobile Back behavior; unavailable lore links are omitted.
+- Settings titles use `--bb-font-heading`. Category and subsection descriptions
+  are short functional summaries, without decorative slogans. Group headings omit
+  icons; navigation and individual controls retain theirs. `SectionHeading` accepts
+  `icon={false}` without removing its default icon in other consumers.
+- Nested settings rows reserve icon space in their gutter instead of a vertical rule;
+  child fields align with their text. All row content (including sliders and
+  child fields) reserves only icon space at the start (14px + 32px icon + 11px
+  gap = 57px) and disclosure space at the end (14px + 26px = 40px).
+  Headers with a chevron use the actual trailing disclosure slot instead.
+  Related settings has no top divider.
+  Card header icons occupy their original slot without shifting the text
+  column. Outer vertical card padding is 4px roomier; internal content gaps and
+  header-to-body spacing stay unchanged.
+  The large right-pane header has 6px top padding. Settings destinations use
+  registered 24px filled SVG silhouettes; category and related lists do not
+  repeat destination icons or reuse their parent category icon.
+  Ordinary settings cards, subrows and row sliders resolve semantic filled icons
+  from the shared label map; explicit icon props override it. Collapsible headers
+  in the settings workspace omit leading icons. Forced-open headers are not
+  buttons unless clicking can enable an off toggle. Google Fonts remains a real
+  collapsible section supporting pointer and keyboard activation.
+  Ordinary row icons share `SettingsIcon`: a rounded 32px tonal square with a
+  17px SVG centered on both axes, including subrows, sliders and text colors.
+  Ordinary settings row icon squares sit 14px below the row's top edge, never
+  centered against its height or title. Nested flat sliders use their own 2px
+  top padding. Normal Prose uses a full-width filled text-lines glyph.
+
+- Desktop/tablet Settings opens in the shared prompt `EditorModal` shell, with its
+  own persisted resize width (`settings`); opening it does not replace or toggle
+  the current left workspace. Compact layouts keep the full-screen destination.
+- Settings shows categories on the left and subcategory cards on the right.
+  Desktop category buttons expand/collapse their subsection list; subsection buttons
+  open controls directly and mark the active destination. Search and related links
+  also expand the destination category. The right header and controls are centered
+  within a 760px maximum width; extra dialog width adds side space, not wider rows.
+  Opening a subcategory replaces those cards with its controls; Back returns to
+  the category. Narrow screens retain category → subsection → controls navigation.
+  Search routes to matching subcategories. Every indexed setting belongs to exactly
+  one subcategory, checked by navigation tests.
+- Related appearance controls share Theme & Colors (presets and all palette/text
+  colors) and Fonts & Styling (typefaces, scale and CSS). Performance & Motion groups
+  GPU/history controls with reduced motion; Backup & Reset keeps export/restore and
+  reset together. Existing persistence keys and feature boundaries are unchanged.
+- `SettingsWorkspace` is app-owned composition. Lore persistence and current-chat
+  Preview remain worlds-owned via `loreSettingsContent`; guarded Inspector navigation
+  closes the settings dialog only after the unsaved-draft decision succeeds.
+
 ## Old-tab recovery
 
 - `src/core/session/staleTabRecovery.js` compares same-origin module entries with

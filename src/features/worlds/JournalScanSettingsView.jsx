@@ -21,6 +21,7 @@ export function JournalScanSettingsView({
   onBack,
   onOpenEntry,
   showHeader = true,
+  settingsSection = null,
 }) {
   const cfg = scanSettings || {};
 
@@ -34,18 +35,18 @@ export function JournalScanSettingsView({
         onBack={onBack}
       />}
 
-      <JournalRetrievalSettings
+      {(!settingsSection || settingsSection === 'retrieval') && <JournalRetrievalSettings
         scanSettings={cfg}
         apiHub={apiHub}
         settingsPending={settingsPending}
         availableContextTokens={availableContextTokens}
         onPatchScanSettings={onPatchScanSettings}
-      />
+      />}
 
+      {(!settingsSection || settingsSection === 'scanning') && <>
       <SettingsGroup
         title="Message Scanning"
-        description="Controls how many recent messages are checked for trigger keywords"
-        icon="comments"
+        description="Recent messages checked for keywords"
       >
         <Slider
           variant="row"
@@ -97,7 +98,6 @@ export function JournalScanSettingsView({
       <SettingsGroup
         title="Recursion"
         description="Chain-triggering between entries"
-        icon="sliders"
       >
         <SettingsExpander
           icon="refresh"
@@ -121,7 +121,8 @@ export function JournalScanSettingsView({
         </SettingsExpander>
 
       </SettingsGroup>
-      <JournalLoreInspector promptPreview={promptPreview} disabled={previewDisabled} onOpenEntry={onOpenEntry} />
+      </>}
+      {(!settingsSection || settingsSection === 'inspector') && <JournalLoreInspector promptPreview={promptPreview} disabled={previewDisabled} onOpenEntry={onOpenEntry} />}
     </div>
   );
 }

@@ -380,6 +380,135 @@ export function getSettingsKeysForScreen(screenId) {
   return keys;
 }
 
+// Every persisted setting belongs to exactly one navigable subsection.
+export const SETTINGS_SUBCATEGORIES = {
+  'themes-palette': [
+    { id: 'presets', title: 'Theme Presets', icon: 'palette', keys: ['theme-presets'] },
+    { id: 'palette', title: 'Mode & Colors', icon: 'palette', keys: ['theme-mode', 'theme-harmony', 'theme-auto-portrait', 'theme-seeds'] },
+    { id: 'text-colors', title: 'Surface & RP Text Colors', icon: 'palette', keys: ['theme-surface-slots', 'theme-rp-text-colors'] },
+  ],
+  'stage-layout-fonts': [
+    { id: 'layout', title: 'Layout & Surfaces', icon: 'layers', keys: ['stage-column-width', 'stage-message-glass', 'stage-edge-fade', 'stage-tomes-glass', 'stage-workspace-frame'] },
+    { id: 'effects', title: 'Stage Effects', icon: 'lightbulb', keys: ['stage-reply-shader', 'stage-ambient-lights'] },
+    { id: 'background', title: 'Background', icon: 'images', keys: ['stage-jrpg-pattern', 'stage-bg-framing', 'stage-bg-auto-palette', 'stage-bg-gif', 'stage-bg-blur', 'stage-bg-overlay', 'stage-bg-gradient', 'stage-screen-dim'] },
+    { id: 'typography', title: 'Fonts & Custom CSS', icon: 'edit', keys: ['stage-font-scale', 'stage-font-families', 'stage-custom-css'] },
+  ],
+  'chat-experience': [
+    { id: 'input', title: 'Input & Editing', icon: 'edit', keys: ['chat-enter-send', 'chat-empty-continue', 'chat-restore-draft', 'chat-confirm-delete', 'chat-double-click-edit'] },
+    { id: 'streaming', title: 'Streaming & Notifications', icon: 'comments', keys: ['chat-auto-scroll', 'chat-smooth-stream', 'chat-chime', 'chat-error-chime', 'chat-stream-initial-wait', 'chat-stream-retry-countdown', 'chat-stream-max-retries', 'chat-stream-inactivity-timeout'] },
+    { id: 'messages', title: 'Messages & Portraits', icon: 'addressCard', keys: ['chat-badges', 'chat-hide-portraits', 'chat-portrait-scale', 'chat-floating-avatar', 'chat-mobile-swipes', 'chat-character-enter'] },
+    { id: 'hygiene', title: 'Text Hygiene', icon: 'edit', keys: ['chat-text-hygiene'] },
+  ],
+  'ai-context-reasoning': [
+    { id: 'reasoning', title: 'Reasoning', icon: 'lightbulb', keys: ['ai-reasoning'] },
+    { id: 'caching', title: 'Prompt Caching', icon: 'database', keys: ['ai-prompt-caching'] },
+    { id: 'card-context', title: 'Character Card Context', icon: 'addressCard', keys: ['ai-card-context'] },
+  ],
+  'lore-scan-budget': [
+    { id: 'lore-rules', title: 'Retrieval, Scan & Budget', icon: 'bookAtlas', keys: ['lore-scan-budget'] },
+  ],
+  'system-network-backup': [
+    { id: 'network', title: 'Network & Startup', icon: 'settings', keys: ['sys-network', 'sys-auto-browser'] },
+    { id: 'performance', title: 'Performance & Privacy', icon: 'layers', keys: ['sys-low-gpu', 'sys-reduced-motion', 'sys-history-window', 'sys-autoload-chat', 'sys-external-media'] },
+    { id: 'backup', title: 'Backup & Reset', icon: 'settings', keys: ['sys-backup', 'sys-onboarding-reset'] },
+  ],
+};
+
+// Task-oriented destinations. Legacy screen IDs above remain control/search groups.
+export const SETTINGS_CATEGORY_ORDER = ['personalization', 'chat', 'ai', 'lorebooks', 'network', 'system'];
+export const SETTINGS_CATEGORY_META = {
+  personalization: { title: 'Personalization', icon: 'palette', description: 'Themes, colors, backgrounds and fonts.', keywords: 'appearance themes colors background fonts персонализация оформление темы цвета фон шрифты' },
+  chat: { title: 'Chat', icon: 'comments', description: 'Input, messages, streaming and sounds.', keywords: 'messages input streaming sounds чат сообщения ввод звуки' },
+  ai: { title: 'AI', icon: 'lightbulb', description: 'Reasoning, prompt caching and context.', keywords: 'reasoning context caching ии контекст рассуждения кэш' },
+  lorebooks: { title: 'Lorebooks', icon: 'bookAtlas', description: 'Retrieval, scanning and diagnostics.', keywords: 'lore retrieval scan budget inspector лорбуки лор сканирование бюджет' },
+  network: { title: 'Network', icon: 'wifi', description: 'Device pairing and remote access.', keywords: 'lan wifi remote tunnel pairing qr сеть подключение туннель' },
+  system: { title: 'System & Data', icon: 'settings', description: 'Startup, performance, privacy and backups.', keywords: 'startup performance privacy accessibility backup reset система данные запуск производительность приватность доступность резервная копия сброс' },
+};
+const subsection = (source, id, description) => ({ ...source, id, description });
+export const SETTINGS_CATEGORY_SECTIONS = {
+  personalization: [
+    { id: 'themes', title: 'Theme & Colors', icon: 'themeSwatches', description: 'Presets, palettes, surfaces and roleplay text colors.',
+      keys: SETTINGS_SUBCATEGORIES['themes-palette'].flatMap((item) => item.keys) },
+    subsection(SETTINGS_SUBCATEGORIES['stage-layout-fonts'][2], 'background', 'Wallpaper, patterns, framing and dimming.'),
+    { ...subsection(SETTINGS_SUBCATEGORIES['stage-layout-fonts'][0], 'layout', 'Reading width, window borders and transparency.'), icon: 'surfaceLayout' },
+    { id: 'fonts', title: 'Fonts & Styling', icon: 'font', description: 'Typefaces, text size and custom CSS.', keys: ['stage-font-scale', 'stage-font-families', 'stage-custom-css'] },
+    { ...subsection(SETTINGS_SUBCATEGORIES['stage-layout-fonts'][1], 'effects', 'Ambient lights and reply effects.'), icon: 'stageGlow' },
+  ],
+  chat: [
+    subsection(SETTINGS_SUBCATEGORIES['chat-experience'][0], 'input', 'Send shortcuts, drafts, editing and deletion.'),
+    subsection(SETTINGS_SUBCATEGORIES['chat-experience'][2], 'messages', 'Portraits, message metadata and touch gestures.'),
+    { id: 'streaming', title: 'Streaming & Retries', icon: 'refresh', description: 'Scrolling, response timeouts and automatic retries.', keys: ['chat-auto-scroll', 'chat-smooth-stream', 'chat-stream-initial-wait', 'chat-stream-retry-countdown', 'chat-stream-max-retries', 'chat-stream-inactivity-timeout'] },
+    { id: 'sounds', title: 'Sounds & Notifications', icon: 'volumeUp', description: 'Reply and error sounds.', keys: ['chat-chime', 'chat-error-chime'] },
+    { ...subsection(SETTINGS_SUBCATEGORIES['chat-experience'][3], 'hygiene', 'Whitespace, quotes and formatting cleanup.'), icon: 'textCleanup' },
+  ],
+  ai: [
+    { ...subsection(SETTINGS_SUBCATEGORIES['ai-context-reasoning'][0], 'reasoning', 'Reasoning display and retention.'), icon: 'reasoningFlow' },
+    { ...subsection(SETTINGS_SUBCATEGORIES['ai-context-reasoning'][1], 'caching', 'Prompt reuse with supported providers.'), icon: 'promptCache' },
+    subsection(SETTINGS_SUBCATEGORIES['ai-context-reasoning'][2], 'card-context', 'Character prompts and example dialogue behavior.'),
+  ],
+};
+
+SETTINGS_CATEGORY_SECTIONS.lorebooks = [
+  { id: 'retrieval', title: 'Retrieval & Budget', icon: 'database', description: 'Retrieval mode, token limits and providers.', keys: ['lore-scan-budget'] },
+  { id: 'scanning', title: 'Scanning & Activation', icon: 'search', description: 'Message depth, keyword matching and recursive activation.', keys: ['lore-scanning'] },
+  { id: 'inspector', title: 'Lore Inspector', icon: 'loreInspect', description: 'Current-chat preview and entry diagnostics.', keys: ['lore-inspector'] },
+];
+SETTINGS_CATEGORY_SECTIONS.network = [
+  { id: 'access', title: 'Devices & Remote Access', icon: 'pairedDevices', description: 'Wi-Fi addresses, QR pairing and internet tunnels.', keys: ['sys-network'] },
+];
+SETTINGS_CATEGORY_SECTIONS.system = [
+  { id: 'startup', title: 'Startup', icon: 'window', description: 'Browser launch and chat resume.', keys: ['sys-auto-browser', 'sys-autoload-chat'] },
+  { id: 'performance', title: 'Performance & Motion', icon: 'motionGauge', description: 'GPU usage, history loading and reduced motion.', keys: ['sys-low-gpu', 'sys-history-window', 'sys-reduced-motion'] },
+  { id: 'privacy', title: 'Privacy', icon: 'lock', description: 'External media permissions.', keys: ['sys-external-media'] },
+  { id: 'backup', title: 'Backup & Reset', icon: 'backupArchive', description: 'Export, restore, onboarding and settings reset.', keys: ['sys-backup', 'sys-onboarding-reset'] },
+];
+
+// Related tasks, not duplicate controls. Links work in both directions.
+export const SETTINGS_RELATED_GROUPS = [
+  ['personalization:themes', 'system:backup'],
+  ['personalization:themes', 'personalization:background'],
+  ['personalization:themes', 'personalization:fonts', 'chat:hygiene'],
+  ['personalization:background', 'personalization:layout', 'personalization:effects'],
+  ['personalization:layout', 'personalization:fonts'],
+  ['personalization:effects', 'system:performance'],
+  ['chat:input', 'chat:messages', 'system:startup'],
+  ['chat:streaming', 'chat:sounds', 'ai:reasoning'],
+  ['chat:messages', 'personalization:layout', 'system:privacy'],
+  ['ai:caching', 'ai:card-context', 'lorebooks:retrieval'],
+  ['lorebooks:retrieval', 'lorebooks:scanning', 'lorebooks:inspector'],
+  ['network:access', 'system:startup', 'system:privacy'],
+];
+
+export function getRelatedSettingsDestinations(categoryId, sectionId, hasLoreSettings = true) {
+  const current = `${categoryId}:${sectionId}`;
+  const destinations = new Set(SETTINGS_RELATED_GROUPS.filter((group) => group.includes(current)).flat());
+  destinations.delete(current);
+  return [...destinations].flatMap((destination) => {
+    const [targetCategoryId, targetSectionId] = destination.split(':');
+    if (targetCategoryId === 'lorebooks' && !hasLoreSettings) return [];
+    const item = SETTINGS_CATEGORY_SECTIONS[targetCategoryId].find((section) => section.id === targetSectionId);
+    return [{ ...item, categoryId: targetCategoryId, categoryTitle: SETTINGS_CATEGORY_META[targetCategoryId].title }];
+  });
+}
+
+export function findSettingsDestinations(rawQuery, hasLoreSettings = true) {
+  const query = String(rawQuery || '').trim().toLowerCase();
+  if (!query) return [];
+  const tokens = query.split(/\s+/);
+  const matches = matchSettingsQuery(query).keys;
+  return SETTINGS_CATEGORY_ORDER.flatMap((categoryId) => {
+    if (categoryId === 'lorebooks' && !hasLoreSettings) return [];
+    const category = SETTINGS_CATEGORY_META[categoryId];
+    return SETTINGS_CATEGORY_SECTIONS[categoryId].filter((item) => {
+      const text = `${category.title} ${category.keywords} ${item.title} ${item.description}`.toLowerCase();
+      const loreMatch = categoryId === 'lorebooks' && (
+        item.id === 'scanning' && /scan|depth|recursive|keyword|activation|скан|активац/.test(query)
+        || item.id === 'inspector' && /inspector|diagnostic|preview|инспектор/.test(query));
+      return loreMatch || item.keys.some((key) => matches.has(key)) || tokens.every((token) => text.includes(token));
+    }).map((item) => ({ ...item, categoryId, categoryTitle: category.title }));
+  });
+}
+
 export function matchSettingsQuery(rawQuery) {
   const trimmed = String(rawQuery || '')
     .trim()

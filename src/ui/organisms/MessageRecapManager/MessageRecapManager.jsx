@@ -19,6 +19,7 @@ export function MessageRecapManager({
   onResetDefaults,
   onImportConfig,
   onBack = null,
+  hideBackButton = false,
   backLabel = 'Back to Plugins',
   className = '',
 }) {
@@ -114,6 +115,7 @@ export function MessageRecapManager({
         icon="scissors"
         backLabel={backLabel}
         onBack={onBack}
+        hideBackButton={hideBackButton}
         badge={
           resolved.enabled && savedNumber > 0 ? (
             <TokenCountChip tokens={savedNumber} prefix="-" variant="saved" label="Tokens saved in the active chat" />

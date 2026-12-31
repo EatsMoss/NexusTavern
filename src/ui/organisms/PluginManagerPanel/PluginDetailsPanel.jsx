@@ -11,7 +11,7 @@ import './PluginManagerPanel.css';
 import { PluginUiSlot } from '../../molecules/PluginUiAttachments/PluginUiAttachments.jsx';
 
 export function PluginDetailsPanel({ item, canManage, executionBlocked, onAction, onNotifyToast,
-  busy = false, setPackageSlot, onBack, enableOnOpen = false }) {
+  busy = false, setPackageSlot, onBack, hideBackButton = false, enableOnOpen = false }) {
   const [pending, setPending] = useState(false);
   const started = useRef(false);
   useEffect(() => {
@@ -31,7 +31,7 @@ export function PluginDetailsPanel({ item, canManage, executionBlocked, onAction
   const origin = typeof item.origin === 'object' ? item.origin.type === 'github' ? item.origin.repository : 'Local ZIP' : item.origin;
   return <section className="bb-plugin-manager" aria-label={`${item.name} details`}>
     <PanelScreenHeader title={item.name} icon="puzzle" badge={<Badge size="xs">v{item.version}</Badge>}
-      subtitle={item.description} backLabel="Back to Plugins" onBack={onBack}
+      subtitle={item.description} backLabel="Back to Plugins" onBack={onBack} hideBackButton={hideBackButton}
       actions={<Switch bare checked={item.state === 'active'} title={`Toggle ${item.name}`} busy={pending || Boolean(item.operation)}
         disabled={disabled || item.recoveryRequired || executionBlocked && item.state !== 'active'}
         onChange={(enabled) => execute(enabled ? 'enable' : 'disable')} />} />

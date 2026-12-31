@@ -33,7 +33,7 @@ export function JournalRetrievalSettings({ scanSettings = {}, availableContextTo
       defaultValue={defaults[key]} onChange={(value) => patch({ [key]: value })} />
   );
 
-  return <SettingsGroup title="Lore Mode & Budget" description="One budget for lore; Smart Hybrid ranks passages, Classic uses keyword scanning" icon="database">
+  return <SettingsGroup title="Lore Mode & Budget" description="Shared lore budget. Smart Hybrid ranks passages; Classic matches keywords.">
     {budget && <TokenCountChip tokens={budget.budgetTokens} label="Resolved lore budget limit (not usage)" />}
     {cfg.enabled ? slider('loreBudgetPercent', 'Lore Budget', describeJournalLoreBudget(budget), 0, 100, 1, '%', undefined, 'Auto')
       : <Slider variant="row" label="Context Budget (%)" description={describeJournalLoreBudget(budget)}

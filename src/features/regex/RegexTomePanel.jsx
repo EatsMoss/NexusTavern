@@ -15,12 +15,14 @@ export function RegexTomePanel({
   latestMessageText = '',
   onNotify,
   onBack = null,
+  hideBackButton = false,
 }) {
   if (!workspace) return null;
 
   return (
     <RegexManager
       onBack={onBack}
+      hideBackButton={hideBackButton}
       masterEnabled={workspace.masterEnabled}
       onToggleMaster={workspace.handleToggleMaster}
       globalScripts={workspace.globalScripts}

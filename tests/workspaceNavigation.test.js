@@ -85,7 +85,8 @@ describe('workspace navigation', () => {
     const handler = shell.slice(shell.indexOf('const handleSelectLeftPage'), shell.indexOf('const [aiSubTab'));
     assert.match(handler, /setLeftOpen\(\(isOpen\) => resolveLeftPageOpen\(leftTab, id, isOpen\)\)/);
     assert.match(handler, /setLeftTab\(id\)/);
-    assert.match(handler, /\[leftTab, setLeftOpen\]/);
+    assert.match(handler, /\[leftTab, setLeftOpen, layoutMode\]/);
+    assert.match(handler, /id === 'usersettings' && layoutMode !== 'compact'/);
     assert.match(shell, /onSelect=\{handleSelectLeftPage\}/);
   });
 
@@ -160,10 +161,10 @@ describe('workspace navigation', () => {
     assert.match(shell, /bottomItems=\{LEFT_TABS\.filter\(\(item\) => item\.id === 'extensions' \|\| item\.id === 'usersettings'\)\}/);
   });
 
-  it('marks a left destination active only while its panel is open', () => {
+  it('marks Settings active while its modal is open, otherwise only an open left destination', () => {
     const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
     const rail = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.jsx', import.meta.url), 'utf8');
-    assert.match(shell, /activeId=\{leftOpen \? leftTab : ''\}/);
+    assert.match(shell, /activeId=\{settingsOpen \? 'usersettings' : leftOpen \? leftTab : ''\}/);
     assert.match(rail, /item\.id === activeId \? ' is-active' : ''/);
     assert.match(rail, /aria-current=\{item\.id === activeId \? 'page' : undefined\}/);
     assert.match(shell, /onSelect=\{handleSelectLeftPage\}/);

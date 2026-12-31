@@ -54,7 +54,7 @@
 }
 
 .bb-text-color-card__title {
-  font-family: var(--bb-font-heading);
+  font-family: var(--bb-font-body);
   font-size: calc(12.5px * var(--bb-font-scale, 1));
   font-weight: 700;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));

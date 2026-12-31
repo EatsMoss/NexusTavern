@@ -12,7 +12,7 @@ export function SectionHeading({
 }) {
   return (
     <Component className={`bb-section-heading ${className}`.trim()}>
-      <Icon name={icon || 'folder'} size={13} className="bb-section-heading__icon" />
+      {icon !== false && <Icon name={icon || 'folder'} size={13} className="bb-section-heading__icon" />}
       <span className="bb-section-heading__text">{title}</span>
       {children}
     </Component>

@@ -24,7 +24,7 @@ const readArchive = (file) => new Promise((resolve, reject) => {
   reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.readAsDataURL(file);
 });
 
-export function PluginManagerModal({ open, onClose, manager, contributions, onNotifyToast, returnFocusRef, initialId = null, onOpenSettings }) {
+export function PluginManagerModal({ open, onClose, manager, contributions, onNotifyToast, returnFocusRef, initialId = null, onOpenSettings, embedded = false }) {
   const [selected, setSelected] = useState(initialId);
   const [review, setReview] = useState(null);
   const [resolution, setResolution] = useState(null);
@@ -55,6 +55,7 @@ export function PluginManagerModal({ open, onClose, manager, contributions, onNo
   };
   useEffect(() => {
     if (!open) { operation.current?.abort(); return undefined; }
+    if (embedded) return () => { operation.current?.abort(); };
     const previous = returnFocusRef?.current ?? document.activeElement;
     const frame = body.current?.closest('.bb-modal-frame');
     const elements = () => [...(frame?.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex="0"]') ?? [])]
@@ -68,7 +69,7 @@ export function PluginManagerModal({ open, onClose, manager, contributions, onNo
     };
     frame?.addEventListener('keydown', trap);
     return () => { frame?.removeEventListener('keydown', trap); operation.current?.abort(); if (previous?.isConnected) previous.focus(); };
-  }, [open, returnFocusRef]);
+  }, [open, returnFocusRef, embedded]);
   const back = () => { setSelected(null); setReview(null); setResolution(null); setRemove(null); };
   const setCandidate = (candidate) => { setResolution(null); setReview(candidate);
     setSelected(null);
@@ -89,12 +90,16 @@ export function PluginManagerModal({ open, onClose, manager, contributions, onNo
   };
   const close = () => { operation.current?.abort(); back(); onClose(); };
   const statusHelp = manager.packageDiagnostic || manager.policyStatus.diagnostic || manager.hostStatus?.state === 'blocked';
-  return <Modal open={open} onClose={close} title="Manage plugins" icon="puzzle" width={680}
-    className="bb-plugin-manager-modal" bodyClassName="bb-plugin-manager-modal__body"
-    headerActions={<PluginHelp label="About extension management">{statusHelp
+  const Container = embedded ? 'section' : Modal;
+  const containerProps = embedded ? { 'aria-label': 'Manage plugins' } : { open, onClose: close, title: 'Manage plugins', icon: 'puzzle', width: 680 };
+  const help = <PluginHelp label="About extension management">{statusHelp
       ? 'Management could not be refreshed. Reconnect before enabling or changing extensions.'
       : !canManage ? 'Installation and plugin management are available only on the host PC. Paired clients can view installed packages.'
-        : 'Install a ready ZIP or public GitHub release, enable, disable or remove plugins. Open settings from the Plugins page. Installation never builds source or enables code automatically. Document panels can navigate and block the renderer: install only code you trust.'}</PluginHelp>}>
+        : 'Install a ready ZIP or public GitHub release, enable, disable or remove plugins. Open settings from the Plugins page. Installation never builds source or enables code automatically. Document panels can navigate and block the renderer: install only code you trust.'}</PluginHelp>;
+  return <Container {...containerProps}
+    className="bb-plugin-manager-modal"
+    {...(!embedded ? { bodyClassName: 'bb-plugin-manager-modal__body', headerActions: help } : {})}>
+    {embedded && <div className="bb-plugins-manager-help">{help}</div>}
     <div ref={body} className="bb-plugin-manager" aria-busy={busy}>
       {busy && <div className="bb-plugin-manager__toolbar"><Button size="sm" variant="b2" onClick={() => operation.current?.abort()}>Cancel operation</Button></div>}
       {(selected || review || resolution || remove) && <div className="bb-plugin-manager__toolbar">
@@ -174,5 +179,5 @@ export function PluginManagerModal({ open, onClose, manager, contributions, onNo
         </SettingsGroup>)}
       </>}
     </div>
-  </Modal>;
+  </Container>;
 }

@@ -62,7 +62,7 @@ export function AmbientStageLightsExpander({
         <>
           <SettingsSubRow
             title="Render Resolution"
-            description="Low saves GPU power; Medium and High sharpen details. Native uses display resolution up to 4096px and costs the most GPU power"
+            description="Higher quality uses more GPU. Native matches display resolution, up to 4096px"
             control={
               <Dropdown
                 searchable={false}
@@ -116,7 +116,7 @@ export function AmbientStageLightsExpander({
 
           <SettingsSubRow
             title="Auto Material You Color Harmony"
-            description="Follow active Material You & Auto Portrait theme or pick dual custom tints"
+            description="Use theme colors or two custom tints"
             checked={isAuto}
             onToggle={(nextAuto) =>
               updateConfig(

@@ -1,7 +1,6 @@
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import {
-  ProgressIndicator,
   TimelineBranchList,
   ViewTransitionStage,
 } from '@ui/index.js';
@@ -10,13 +9,7 @@ import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { JournalTomeContent } from './JournalTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
-import { LoreSettingsContent } from './LoreSettingsContent.jsx';
-
-const LazySettingsTomePanel = lazy(() =>
-  import('@features/customization/SettingsTomePanel.jsx').then((m) => ({
-    default: m.SettingsTomePanel,
-  })),
-);
+import { SettingsWorkspace } from './SettingsWorkspace.jsx';
 /**
  * Left Tome page router for workspace navigation destinations.
  */
@@ -118,7 +111,7 @@ export function LeftTomeContent({
     >
       {leftTab === 'media' && <MediaTomeContent />}
       {leftTab === 'aiconfig' && <PromptsTomeContent {...promptsProps} />}
-      {leftTab === 'extensions' && <PluginsTomeContent {...pluginsProps} />}
+      {leftTab === 'extensions' && <PluginsTomeContent {...pluginsProps} workspace />}
       {leftTab === 'characters' && (
         <CharacterTome
           pinnedLayout={pinnedLayout}
@@ -215,31 +208,11 @@ export function LeftTomeContent({
       )}
 
       {leftTab === 'usersettings' && customization && (
-        <Suspense
-          fallback={
-            <ProgressIndicator
-              variant="linear"
-              size="sm"
-              overlay="top"
-              ariaLabel="Loading settings"
-            />
-          }
-        >
-          <LazySettingsTomePanel
-            customization={customization}
-            loreSettingsContent={worldsWs && <LoreSettingsContent
-              characterWs={characterWs} personasWs={personasWs} worldsWs={worldsWs} chat={chat}
-              activeOpenaiDoc={promptsProps?.presets?.activeOpenaiDoc} apiHub={promptsProps?.apiHub}
-              onOpenBeforeLoreEditor={onOpenBeforeLoreEditor} />}
-            onNotify={onNotifyToast}
-            serverStatus={serverStatus}
-            tunnelBusy={tunnelBusy}
-            onToggleTunnelWithToast={onToggleTunnelWithToast}
-            onRefreshStatus={onRefreshStatus}
-            onOpenQrModal={onOpenQrModal}
-            onOpenWelcomeGuide={onOpenWelcomeGuide}
-          />
-        </Suspense>
+        <SettingsWorkspace customization={customization} characterWs={characterWs} personasWs={personasWs}
+          worldsWs={worldsWs} chat={chat} promptsProps={promptsProps} onOpenBeforeLoreEditor={onOpenBeforeLoreEditor}
+          onNotifyToast={onNotifyToast} serverStatus={serverStatus} tunnelBusy={tunnelBusy}
+          onToggleTunnelWithToast={onToggleTunnelWithToast} onRefreshStatus={onRefreshStatus}
+          onOpenQrModal={onOpenQrModal} onOpenWelcomeGuide={onOpenWelcomeGuide} />
       )}
     </ViewTransitionStage>
   );

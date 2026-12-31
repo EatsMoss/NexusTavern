@@ -2,13 +2,43 @@
    NEXUSTAVERN — SETTINGS & CUSTOMIZATION TOME PANEL (M3 SOLID DESIGN)
    ========================================================================== */
 
-.bb-settings-tome {
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  gap: 8px;
+.bb-settings-tome__search { padding: 0 var(--bb-space-1); }
+.bb-settings-controls { display: flex; flex-direction: column; gap: var(--bb-category-section-gap); }
+.bb-settings-controls .bb-settings-expander__header .bb-settings-card__icon { display: none; }
+.bb-settings-controls .bb-settings-expander__header:not([role='button']) { cursor: default; }
+.bb-settings-controls .bb-m3-slider--flat .bb-m3-slider__setting-icon { display: inline-flex; }
+.bb-text-color-card__setting-icon { display: none; }
+.bb-settings-controls .bb-text-color-card { position: relative; }
+.bb-settings-controls .bb-text-color-card__setting-icon { display: inline-flex; position: absolute; inset-inline-start: var(--bb-settings-row-icon-inset); top: var(--bb-settings-row-icon-inset); }
+.bb-settings-controls .bb-settings-card__row,
+.bb-settings-controls .bb-m3-slider { position: relative; }
+.bb-settings-controls .bb-settings-card__lead,
+.bb-settings-controls .bb-settings-subrow__lead,
+.bb-settings-controls .bb-m3-slider__title-wrap { position: static; }
+.bb-settings-controls .bb-settings-card__row .bb-settings-card__icon,
+.bb-settings-controls .bb-settings-subrow__icon,
+.bb-settings-controls .bb-m3-slider--row .bb-m3-slider__setting-icon {
+  inset-inline-start: var(--bb-settings-row-icon-inset);
+  top: var(--bb-settings-row-icon-inset);
+  transform: none;
+}
+.bb-settings-controls .bb-m3-slider--flat .bb-m3-slider__setting-icon { top: 2px; transform: none; }
+.bb-settings-tome__header h2,
+.bb-settings-tome__category > span > span,
+.bb-settings-destination__title,
+.bb-settings-destination .bb-category-workspace__destination-title,
+.bb-settings-related h3,
+.bb-settings-controls .bb-section-heading { font-family: var(--bb-font-body); }
+.bb-settings-related { margin-top: var(--bb-space-1); padding-top: var(--bb-category-section-gap); }
+.bb-settings-related h3 { margin: 0 0 var(--bb-space-3); font-size: calc(var(--bb-category-item-size) * var(--bb-font-scale, 1)); font-weight: 600; }
+@media (max-width: 767px) {
+  .bb-settings-tome__categories, .bb-settings-tome__title { display: none; }
+  .bb-settings-tome.is-category-list .bb-settings-tome__sidebar { flex: 1; min-height: 0; }
+  .bb-settings-tome.is-category-list .bb-settings-tome__title { display: flex; margin: 4px 0 20px; }
+  .bb-settings-tome.is-category-list .bb-settings-tome__categories { display: flex; }
+  .bb-settings-tome.is-category-list .bb-settings-tome__main { display: none; }
+  .bb-settings-tome__category { min-height: var(--bb-category-compact-item-height); padding: var(--bb-category-compact-item-padding); }
+  .bb-settings-tome__category small { display: block; margin-top: 5px; font-size: 12px; line-height: 1.5; color: var(--bb-ink-muted); font-weight: 400; }
 }
 
 .bb-settings-tome__top {
@@ -19,29 +49,10 @@
   flex-shrink: 0;
 }
 
-.bb-settings-tome__scroll-wrap {
-  flex: 1 1 0%;
-  min-height: 0;
-  width: 100%;
-}
-
-.bb-settings-tome__scroll {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 4px 2px 22px 0;
-}
-
-.bb-settings-tome__stage {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
 .bb-settings-hub {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--bb-category-section-gap);
 }
 
 .bb-settings-tome__search-banner {
@@ -198,7 +209,8 @@
 }
 
 .bb-cust-textcards-grid .bb-text-color-card {
-  padding: 11px 14px 12px;
+  padding: 15px 14px 16px;
+  padding-inline: var(--bb-settings-row-content-start) var(--bb-settings-row-content-end);
   border-radius: 0;
   border: none;
   border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));

@@ -8,7 +8,7 @@ const LazyJournalScanSettingsView = lazy(() =>
 );
 
 /** App-owned composition: customization never imports the worlds feature. */
-export function LoreSettingsContent({ characterWs, personasWs, worldsWs, chat, activeOpenaiDoc, apiHub, onOpenBeforeLoreEditor }) {
+export function LoreSettingsContent({ characterWs, personasWs, worldsWs, chat, activeOpenaiDoc, apiHub, onOpenBeforeLoreEditor, settingsSection = null }) {
   const selection = chat.pluginContext?.getSelection();
   const contextKey = JSON.stringify([worldsWs.scanSettings, worldsWs.scanSettingsPending, worldsWs.scanSettingsSaveError,
     worldsWs.worlds, personasWs.activePersonaObj?.lorebook, selection?.revision, chat.activeChatWorld,
@@ -17,6 +17,7 @@ export function LoreSettingsContent({ characterWs, personasWs, worldsWs, chat, a
   return <Suspense fallback={<ProgressIndicator variant="linear" size="sm" ariaLabel="Loading lore settings" />}>
     <LazyJournalScanSettingsView
       showHeader={false}
+      settingsSection={settingsSection}
       scanSettings={worldsWs.scanSettings}
       apiHub={apiHub}
       settingsPending={Boolean(worldsWs.scanSettingsPending || worldsWs.scanSettingsSaveError)}

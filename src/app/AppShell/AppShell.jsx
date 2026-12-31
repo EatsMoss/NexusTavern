@@ -52,6 +52,8 @@ import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
 import { CenterWorkspaceSheets } from './CenterWorkspaceSheets.jsx';
 import { AppShellOverlays } from './AppShellOverlays.jsx';
+import { SettingsWorkspace } from './SettingsWorkspace.jsx';
+import { PluginsWorkspace } from './PluginsWorkspace.jsx';
 import { useMobileNavigation } from './useMobileNavigation.js';
 import { useMobileCompactChrome } from './MobileCompactStage.jsx';
 import { WorkspaceErrorBoundary } from '@ui/organisms/WorkspaceErrorBoundary/WorkspaceErrorBoundary.jsx';
@@ -145,12 +147,22 @@ export function AppShell({
   const [viewMode, setViewMode] = useState('tavern'); // 'tavern' | 'sandbox'
   const { toasts, pushToast, dismissToast } = useToastQueue();
   useLoreEmbeddingNotifications({ pushToast, paused: viewMode === 'sandbox' });
-  const [leftTab, setLeftTab] = useState(() => initialUi.leftTab || 'chats');
+  const [leftTab, setLeftTab] = useState(() => ['usersettings', 'extensions'].includes(initialUi.leftTab) ? 'chats' : initialUi.leftTab || 'chats');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
   const handleSelectLeftPage = useCallback((id) => {
+    if (id === 'extensions' && layoutMode !== 'compact') {
+      setPluginsOpen(true);
+      return;
+    }
+    if (id === 'usersettings' && layoutMode !== 'compact') {
+      setSettingsOpen(true);
+      return;
+    }
     setLeftOpen((isOpen) => resolveLeftPageOpen(leftTab, id, isOpen));
     setLeftTab(id);
-  }, [leftTab, setLeftOpen]);
+  }, [leftTab, setLeftOpen, layoutMode]);
   const [aiSubTab, setAiSubTab] = useState(() => initialUi.aiSubTab || 'prompts');
   const [charSplitRatio, setCharSplitRatio] = useState(() => {
     if (typeof localStorage !== 'undefined') {
@@ -224,7 +236,7 @@ export function AppShell({
   const handleHydrateServerUiState = useCallback(
     (srvUi) => {
       hydrateDesktopPanes(srvUi.leftOpen, srvUi.rightOpen);
-      setLeftTab(srvUi.leftTab);
+      setLeftTab(['usersettings', 'extensions'].includes(srvUi.leftTab) ? 'chats' : srvUi.leftTab);
       setRightTab(srvUi.rightTab);
       setActiveSheetTab(srvUi.activeSheetTab);
       setAiSubTab(srvUi.aiSubTab);
@@ -1087,6 +1099,10 @@ export function AppShell({
         busy={chat.imageReviewBusy}
         onConfirm={(prompts) => chat.respondImageReview('confirm', prompts)}
         onCancel={() => chat.respondImageReview('cancel')} />}
+      {layoutMode !== 'compact' && <SettingsWorkspace modal open={settingsOpen}
+        onClose={() => setSettingsOpen(false)} {...leftTomeSharedProps} />}
+      {layoutMode !== 'compact' && <PluginsWorkspace open={pluginsOpen}
+        onClose={() => setPluginsOpen(false)} {...leftTomeSharedProps.pluginsProps} />}
     </>
   );
 
@@ -1109,13 +1125,13 @@ export function AppShell({
         <NavigationRail
           items={LEFT_TABS.filter((item) => item.id !== 'extensions' && item.id !== 'usersettings')}
           bottomItems={LEFT_TABS.filter((item) => item.id === 'extensions' || item.id === 'usersettings')}
-          activeId={leftOpen ? leftTab : ''}
+          activeId={settingsOpen ? 'usersettings' : leftOpen ? leftTab : ''}
           onSelect={handleSelectLeftPage}
         />
       }
       leftTab={leftTab}
       leftPanelFrameless={leftTab === 'characters' && Boolean(characterWs.gallery?.splitView) && layoutMode !== 'compact'}
-      onChangeLeftTab={setLeftTab}
+      onChangeLeftTab={handleSelectLeftPage}
       leftScrollDisabled={
         leftTab === 'characters' ||
         leftTab === 'chats' ||

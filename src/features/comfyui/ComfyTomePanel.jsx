@@ -4,7 +4,7 @@ import './ComfyTomePanel.css';
 import { ComfyWorkflowFields } from './ComfyWorkflowFields.jsx';
 import { ComfyPrefixSettings } from './ComfyPrefixSettings.jsx';
 
-export function ComfyTomePanel({ workspace, onBack }) {
+export function ComfyTomePanel({ workspace, onBack, hideBackButton = false }) {
   const { config, connection, busy, ready } = workspace;
   const [address, setAddress] = useState(config.address);
   useEffect(() => { setAddress(config.address); }, [config.address]);
@@ -16,6 +16,7 @@ export function ComfyTomePanel({ workspace, onBack }) {
         title="ComfyUI"
         icon="images"
         onBack={onBack}
+        hideBackButton={hideBackButton}
         backLabel="Back to Plugins"
         subtitle={connected ? `ComfyUI ${connection.version} · ${connection.nodeDefinitionCount} node types` : 'Connect and import a workflow PNG or API JSON'}
         badge={<Badge variant={connected ? 'tonal' : 'neutral'} size="sm" mono>{connected ? 'Connected' : 'Offline'}</Badge>}

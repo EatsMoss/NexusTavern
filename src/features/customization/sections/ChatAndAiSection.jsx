@@ -146,7 +146,7 @@ export function ChatAndAiSection({
   return (
     <>
       {showAnyInput && (
-        <SettingsGroup title="Composer & Input Shortcuts" icon="send">
+        <SettingsGroup title="Composer & Input Shortcuts">
           {show('chat-enter-send') && (
             <SettingsCard
               title="Send Shortcut"
@@ -203,7 +203,7 @@ export function ChatAndAiSection({
       )}
 
       {showAnyStreaming && (
-        <SettingsGroup title="Live Streaming & Audio Feedback" icon="volumeUp">
+        <SettingsGroup title="Live Streaming & Audio Feedback">
           {show('chat-auto-scroll') && (
             <SettingsCard
               title="Auto-Scroll During Streaming"
@@ -243,7 +243,7 @@ export function ChatAndAiSection({
           {show('chat-chime') && (
             <SettingsExpander
               title="Completion Chime"
-              description="Bright, harmonic two-tone bell when generation finishes"
+              description="Play a chime when a reply finishes"
               checked={Boolean(ai.playCompletionSound)}
               onToggle={(playCompletionSound) => patchAi({ playCompletionSound })}
               defaultOpen={Boolean(ai.playCompletionSound)}
@@ -277,7 +277,7 @@ export function ChatAndAiSection({
           {show('chat-error-chime') && (
             <SettingsCard
               title="Error Chime"
-              description="Low two-note descending chime for generation errors, independent of Completion Chime and Background Tab Only"
+              description="Error chime; independent of completion and background-only settings"
               checked={Boolean(ai.playErrorSound)}
               onToggle={(playErrorSound) => patchAi({ playErrorSound })}
               control={
@@ -303,8 +303,7 @@ export function ChatAndAiSection({
       {showAnyTimeouts && (
         <SettingsGroup
           title="Streaming Timeouts & Retries"
-          icon="clock"
-          description="Hidden reasoning counts as progress; heartbeats do not. Tool execution and manual confirmation are excluded from model-wait timing."
+          description="Reasoning counts as progress; heartbeats do not. Tool execution and confirmation do not count toward timeouts."
         >
           {STREAMING_TIMEOUT_CONTROLS.filter(({ key }) => show(key)).map(({ key, field, label, hint, unit }) => (
             <Slider
@@ -325,7 +324,7 @@ export function ChatAndAiSection({
       )}
 
       {showAnyCardDisplay && (
-        <SettingsGroup title="Message Cards, Portraits & Touch" icon="comments">
+        <SettingsGroup title="Message Cards, Portraits & Touch">
           {show('chat-badges') && (
             <SettingsCard
               title="Message Metadata & Badges"
@@ -367,7 +366,7 @@ export function ChatAndAiSection({
           {show('chat-hide-portraits') && (
             <SettingsCard
               title="Hide Chat Portraits"
-              description="Pure prose novel mode without portraits in chat"
+              description="Hide portraits in chat"
               checked={Boolean(ai.hideChatAvatars)}
               onToggle={(hideChatAvatars) => patchAi({ hideChatAvatars })}
             />
@@ -376,7 +375,7 @@ export function ChatAndAiSection({
             <Slider
               variant="row"
               label="Chat Portrait Size"
-              description="Size of character and persona portraits in all chat messages; portraits keep their 2:3 framing"
+              description="Chat portrait size; keeps the 2:3 aspect ratio"
               value={config.chatPortraitScale}
               {...CHAT_PORTRAIT_SCALE}
               unit="%"
@@ -432,7 +431,7 @@ export function ChatAndAiSection({
       )}
 
       {show('chat-text-hygiene') && (
-        <SettingsGroup title="Text Formatting & Hygiene" icon="autoFix">
+        <SettingsGroup title="Text Formatting & Hygiene">
           <SettingsExpander
             title="Automatic Text Hygiene (ST Formatting)"
             description="Auto-clean stray spaces, excess blank lines, and unclosed Markdown"
@@ -473,7 +472,7 @@ export function ChatAndAiSection({
       )}
 
       {show('ai-reasoning') && (
-        <SettingsGroup title="Chain-of-Thought Reasoning" icon="lightbulb">
+        <SettingsGroup title="Chain-of-Thought Reasoning">
           <SettingsExpander
             title="Chain-of-Thought (<think>)"
             description="Extract inline <think> / <reasoning> tags into a collapsible pill"
@@ -513,7 +512,7 @@ export function ChatAndAiSection({
       )}
 
       {show('ai-card-context') && (
-        <SettingsGroup title="Character Card Context Overrides" icon="bookOpen">
+        <SettingsGroup title="Character Card Context Overrides">
           <SettingsCard
             title="Example Dialogues"
             description="Gradual push-out, always keep in context, or strip completely"
@@ -546,7 +545,7 @@ export function ChatAndAiSection({
       )}
 
       {show('ai-prompt-caching') && (
-        <SettingsGroup title="LLM Prompt Caching (Token Saver)" icon="bolt">
+        <SettingsGroup title="LLM Prompt Caching">
           <SettingsExpander
             title="Ephemeral Prompt Caching"
               description="Saves up to 90% input cost on Anthropic & Claude via OpenRouter"

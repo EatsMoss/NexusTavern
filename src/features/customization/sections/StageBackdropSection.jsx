@@ -208,7 +208,7 @@ export function StageBackdropSection({
 
   return (
     <>
-      <SettingsGroup title="Stage Backdrop & Wallpaper" icon="image">
+      <SettingsGroup title="Stage Backdrop & Wallpaper">
         {show('stage-jrpg-pattern') && isImageMode && activeBoundBgFile && (
           <SettingsCard>
             <div className="bb-cust-character-override">

@@ -1,6 +1,42 @@
 import React from 'react';
 
 const ICON_PATHS = {
+  proseLines: (
+    <path d="M3 3h18v3H3V3Zm0 5h18v3H3V8Zm0 5h18v3H3v-3Zm0 5h12v3H3v-3Z" />
+  ),
+  swapHoriz: (
+    <path d="m7 3-5 5 5 5V9h14V7H7V3Zm10 8v4H3v2h14v4l5-5-5-5Z" />
+  ),
+  themeSwatches: (
+    <path fillRule="evenodd" d="M5 2h6a2 2 0 0 1 2 2v14a4 4 0 0 1-8 0V2Zm2 3v3h4V5H7Zm0 5v3h4v-3H7Zm1 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm7-11 5 3a2 2 0 0 1 .7 2.7L15 20V6Zm2 10h4v4a2 2 0 0 1-2 2h-6l4-6Z" />
+  ),
+  surfaceLayout: (
+    <path d="M4 3h16a2 2 0 0 1 2 2v3H2V5a2 2 0 0 1 2-2ZM2 10h6v11H4a2 2 0 0 1-2-2v-9Zm8 0h12v9a2 2 0 0 1-2 2H10V10Z" />
+  ),
+  stageGlow: (
+    <path d="m12 2 2.7 6.3L21 11l-6.3 2.7L12 20l-2.7-6.3L3 11l6.3-2.7L12 2ZM20 2l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2ZM4 16l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" />
+  ),
+  textCleanup: (
+    <path d="M3 3h15v3H3V3Zm0 5h10v3H3V8Zm0 5h7v3H3v-3Zm9 0 5-5 6 6-7 7h-5l-4-4 5-4Zm2 3-3 3h4l3-3-2-2-2 2ZM3 19h4v2H3v-2Z" />
+  ),
+  reasoningFlow: (
+    <path d="M4 3h7v6H4V3Zm10 12h7v6h-7v-6ZM7 11h2v6h3v2H7v-8Zm9-8h5v2h-3v6h-2V3Zm-4 8h4v2h-4v-2Z" />
+  ),
+  loreInspect: (
+    <path fillRule="evenodd" d="M4 2h12a2 2 0 0 1 2 2v4h-2V4H7v7l-2-1V4H4v16h7v2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm12 8a5 5 0 1 0 2.7 9.2L22 23l2-2-3.8-3.3A5 5 0 0 0 16 10Zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z" />
+  ),
+  pairedDevices: (
+    <path fillRule="evenodd" d="M3 3h14a2 2 0 0 1 2 2v3h-2V5H3v10h8v2H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 16h5v2H6v-2Zm9-9h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Zm0 2v6h6v-6h-6Zm2 8h2v-1h-2v1Z" />
+  ),
+  motionGauge: (
+    <path d="M12 3a10 10 0 0 0-8 16h16a10 10 0 0 0-8-16Zm-7 9H3v-2h2v2Zm5-5V5h2v2h-2Zm7 0 1.5 1.5-5 6a2 2 0 1 1-2-2L17 7Zm2 5v-2h2v2h-2Z" />
+  ),
+  backupArchive: (
+    <path fillRule="evenodd" d="M3 2h18v5H3V2Zm1 7h16v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9Zm7 2v5l-2-2-1.5 1.5L12 20l4.5-4.5L15 14l-2 2v-5h-2Z" />
+  ),
+  promptCache: (
+    <path fillRule="evenodd" d="M5 2h11a2 2 0 0 1 2 2v10H7a2 2 0 0 0-2 2V2Zm3 3v2h7V5H8Zm0 4v2h5V9H8ZM3 6v13a3 3 0 0 0 3 3h7v-2H6a1 1 0 0 1-1-1V6H3Zm12 10h7v6h-7v-6Zm2 2v2h3v-2h-3Z" />
+  ),
   search: (
     <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
   ),

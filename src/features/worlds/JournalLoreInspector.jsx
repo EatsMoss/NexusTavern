@@ -3,7 +3,7 @@ import { Button, SettingsGroup, SettingsExpander, LoreRetrievalPreview } from '@
 
 export function JournalLoreInspector({ promptPreview = {}, disabled = false, onOpenEntry }) {
   const { preview, loading, error, refresh, cancel } = promptPreview;
-  return <SettingsGroup title="Lore Diagnostics" icon="eye">
+  return <SettingsGroup title="Lore Diagnostics">
     <SettingsExpander title="Lore Inspector" icon="database" description="Manual snapshot from the server dry-run; does not generate a reply or save the chat.">
       <Button size="sm" variant="b1" emphasis="outlined" onClick={refresh} disabled={disabled || loading || !refresh}>{preview ? 'Refresh' : 'Preview'}</Button>
       {loading && <Button size="sm" variant="b1" onClick={cancel}>Cancel</Button>}

@@ -1,231 +1,121 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import {
-  Icon,
-  Button,
-  SearchInput,
-  ModuleNavCard,
-  PanelScreenHeader,
-  OverlayScrollArea,
-  ViewTransitionStage,
-} from '@ui/index.js';
-import {
-  SETTINGS_SCREEN_META,
-  getSettingsKeysForScreen,
-  matchSettingsQuery,
-} from './settingsNavigationMeta.js';
-import { SettingsHubView } from './SettingsHubView.jsx';
+import React, { useState, useMemo, useRef, useEffect, cloneElement, isValidElement } from 'react';
+import { Icon, Button, SearchInput, ViewTransitionStage, CategoryWorkspace, CategoryWorkspaceSidebar,
+  CategoryWorkspaceTitle, CategoryWorkspaceItem, CategoryWorkspaceMain, CategoryWorkspacePath,
+  CategoryWorkspaceHeader, CategoryWorkspaceScroll, CategoryWorkspaceDestination as SettingsDestination } from '@ui/index.js';
+import { SETTINGS_CATEGORY_ORDER, SETTINGS_CATEGORY_META, SETTINGS_CATEGORY_SECTIONS, findSettingsDestinations, getRelatedSettingsDestinations } from './settingsNavigationMeta.js';
 import { ThemePresetsSection } from './sections/ThemePresetsSection.jsx';
 import { ColorSchemeSection } from './sections/ColorSchemeSection.jsx';
 import { LayoutAndSurfacesSection } from './sections/LayoutAndSurfacesSection.jsx';
 import { TypographyAndCssSection } from './sections/TypographyAndCssSection.jsx';
 import { ChatAndAiSection } from './sections/ChatAndAiSection.jsx';
 import { SystemSection } from './sections/SystemSection.jsx';
+import { useViewport } from '@core/hooks/useViewport.js';
+import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import './SettingsTomePanel.css';
 
-export function SettingsTomePanel({
-  customization,
-  loreSettingsContent = null,
-  onNotify,
-  serverStatus = null,
-  tunnelBusy = false,
-  onToggleTunnelWithToast,
-  onRefreshStatus,
-  onOpenQrModal,
-  onOpenWelcomeGuide,
-}) {
-  const [activeScreenId, setActiveScreenId] = useState(null);
+export function SettingsTomePanel({ customization, loreSettingsContent = null, onNotify, onClose,
+  serverStatus = null, tunnelBusy = false, onToggleTunnelWithToast, onRefreshStatus, onOpenQrModal, onOpenWelcomeGuide }) {
+  const [categoryId, setCategoryId] = useState('personalization');
+  const [sectionId, setSectionId] = useState(null);
   const [query, setQuery] = useState('');
+  const [mobileCategories, setMobileCategories] = useState(true);
+  const [expandedCategoryId, setExpandedCategoryId] = useState('personalization');
+  const { isMobile } = useViewport();
   const scrollRef = useRef(null);
-
-  const trimmedQuery = query.trim().toLowerCase();
-  const isSearching = trimmedQuery.length > 0;
-
+  const titleRef = useRef(null);
+  const isSearching = Boolean(query.trim());
+  const categories = SETTINGS_CATEGORY_ORDER.filter((id) => id !== 'lorebooks' || loreSettingsContent);
+  const category = SETTINGS_CATEGORY_META[categoryId];
+  const subsection = SETTINGS_CATEGORY_SECTIONS[categoryId].find((item) => item.id === sectionId);
+  const visibleKeys = useMemo(() => subsection ? new Set(subsection.keys) : null, [subsection]);
+  const results = useMemo(() => findSettingsDestinations(query, Boolean(loreSettingsContent)), [query, loreSettingsContent]);
+  const related = subsection ? getRelatedSettingsDestinations(categoryId, sectionId, Boolean(loreSettingsContent)) : [];
+  const showCategories = isMobile && mobileCategories && !isSearching;
+  const goBack = () => {
+    if (isSearching) setQuery('');
+    else if (sectionId) setSectionId(null);
+    else setMobileCategories(true);
+  };
+  useMobileBackIntercept(Boolean(isMobile && (sectionId || isSearching || !mobileCategories)), goBack);
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = 0;
-    }
-  }, [activeScreenId, isSearching]);
-
-  const searchResult = useMemo(() => matchSettingsQuery(trimmedQuery), [trimmedQuery]);
-  const matchedKeys = searchResult.keys;
-  const matchedScreens = searchResult.screenIds;
-
-  const activeMeta = activeScreenId ? SETTINGS_SCREEN_META[activeScreenId] : null;
-  const activeScreenKeys = useMemo(
-    () => (activeScreenId ? getSettingsKeysForScreen(activeScreenId) : null),
-    [activeScreenId],
-  );
-
-  return (
-    <div className="bb-settings-tome">
-      <div className="bb-settings-tome__top">
-        {!isSearching && activeMeta && (
-          <PanelScreenHeader
-            title={activeMeta.title}
-            subtitle={activeMeta.subtitle}
-            icon={activeMeta.icon}
-            backLabel="Back to Settings"
-            onBack={() => setActiveScreenId(null)}
-          />
-        )}
-
-        <SearchInput
-          value={query}
-          onChange={setQuery}
-          placeholder="Search settings, themes, lore, caching, LAN..."
-        />
-
-        {isSearching && (
-          <div className="bb-settings-tome__search-banner">
-            <span>
-              Showing <strong>{searchResult.count}</strong> matching setting
-              {searchResult.count === 1 ? '' : 's'}
-            </span>
-            <Button variant="b2" size="sm" onClick={() => setQuery('')}>
-              Clear
-            </Button>
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    if (!showCategories && !isSearching) titleRef.current?.focus({ preventScroll: true });
+  }, [categoryId, sectionId, isSearching, showCategories]);
+  const openCategory = (id) => {
+    setQuery(''); setCategoryId(id); setSectionId(null); setMobileCategories(false);
+    setExpandedCategoryId((previous) => previous === id ? null : id);
+  };
+  const openSubcategory = (id, destination) => {
+    setQuery(''); setCategoryId(id); setSectionId(destination); setMobileCategories(false);
+    setExpandedCategoryId(id);
+  };
+  return <CategoryWorkspace className={`bb-settings-tome ${showCategories ? 'is-category-list' : ''}`}>
+    <CategoryWorkspaceSidebar className="bb-settings-tome__sidebar" aria-label="Settings navigation">
+      <CategoryWorkspaceTitle className="bb-settings-tome__title" icon="settings" actions={isMobile && onClose && <Button variant="b2" size="sm" icon="close" aria-label="Close settings" onClick={onClose} />}>Settings</CategoryWorkspaceTitle>
+      <div className="bb-settings-tome__search"><SearchInput value={query} onChange={setQuery} placeholder="Search settings..." /></div>
+      <nav className="bb-settings-tome__categories bb-category-workspace__items" aria-label="Settings categories">
+        {categories.map((id) => <div key={id} className="bb-settings-tome__category-group">
+          <CategoryWorkspaceItem active={!isSearching && id === categoryId} aria-current={!isSearching && id === categoryId ? 'page' : undefined}
+          aria-expanded={!isMobile && expandedCategoryId === id} aria-controls={`settings-sections-${id}`}
+          className={`bb-settings-tome__category ${!isSearching && id === categoryId ? 'is-active' : ''}`}
+          onClick={() => openCategory(id)}>
+          <Icon name={SETTINGS_CATEGORY_META[id].icon} />
+          <span><span>{SETTINGS_CATEGORY_META[id].title}</span><small>{SETTINGS_CATEGORY_META[id].description}</small></span>
+          <Icon name={!isMobile && expandedCategoryId === id ? 'chevronDown' : 'chevronRight'} />
+        </CategoryWorkspaceItem>
+          <div id={`settings-sections-${id}`} className="bb-settings-tome__subcategories bb-category-workspace__subitems" hidden={isMobile || expandedCategoryId !== id}>
+            {SETTINGS_CATEGORY_SECTIONS[id].map((item) => <button type="button" key={item.id}
+              className="bb-settings-tome__subcategory bb-category-workspace__subitem" aria-current={!isSearching && categoryId === id && sectionId === item.id ? 'page' : undefined}
+              onClick={() => openSubcategory(id, item.id)}>{item.title}</button>)}
           </div>
-        )}
-      </div>
-
-      <OverlayScrollArea
-        scrollRef={scrollRef}
-        className="bb-settings-tome__scroll-wrap"
-        viewportClassName="bb-settings-tome__scroll"
-        watchValue={`${activeScreenId || 'hub'}:${trimmedQuery}`}
-      >
-        <ViewTransitionStage
-          viewKey={isSearching ? 'search' : activeScreenId || 'hub'}
-          depth={isSearching ? 0 : activeScreenId ? 1 : 0}
-          className="bb-settings-tome__stage"
-        >
-        {isSearching ? (
-          <>
-            {searchResult.count === 0 && (
-              <div className="bb-settings-tome__empty">
-                <Icon name="search" size={22} />
-                <span>No settings match &ldquo;{query.trim()}&rdquo;</span>
+        </div>)}
+      </nav>
+    </CategoryWorkspaceSidebar>
+    <CategoryWorkspaceMain className="bb-settings-tome__main" aria-label="Settings content">
+      <CategoryWorkspacePath className="bb-settings-tome__path">
+          {(subsection || isSearching || isMobile) && <Button variant="b2" size="sm" icon="arrowLeft"
+            aria-label={isSearching ? 'Back from search' : subsection ? `Back to ${category.title}` : 'Back to Settings'} onClick={goBack} />}
+          <span>{isSearching ? 'Settings / Search' : subsection ? `Settings / ${category.title}` : 'Settings'}</span>
+          {onClose && <Button className="bb-settings-tome__close" variant="b2" size="sm" icon="close" aria-label="Close settings" onClick={onClose} />}
+      </CategoryWorkspacePath>
+      <CategoryWorkspaceHeader className="bb-settings-tome__header" titleRef={titleRef}
+        title={isSearching ? 'Search Results' : subsection?.title || category.title}
+        description={isSearching ? `${results.length} matching section${results.length === 1 ? '' : 's'}` : subsection?.description || category.description} />
+      <CategoryWorkspaceScroll scrollRef={scrollRef} className="bb-settings-tome__scroll-wrap"
+        viewportClassName="bb-settings-tome__scroll" watchValue={`${categoryId}:${sectionId}:${query}`}>
+        <ViewTransitionStage viewKey={isSearching ? 'search' : `${categoryId}:${sectionId || 'category'}`}
+          depth={subsection ? 1 : 0} className="bb-settings-tome__stage bb-category-workspace__stage">
+          {isSearching ? <div className="bb-settings-destinations bb-category-workspace__destinations">
+            {results.length === 0 && <div className="bb-settings-tome__empty"><Icon name="search" size={28} /><strong>No settings found</strong><span>Try a different name or keyword.</span></div>}
+            {results.map((item) => <SettingsDestination className="bb-settings-destination" key={`${item.categoryId}:${item.id}`} item={item}
+              trail={item.categoryTitle} onClick={() => openSubcategory(item.categoryId, item.id)} />)}
+          </div> : !subsection ? <div className="bb-settings-destinations bb-category-workspace__destinations">
+            {SETTINGS_CATEGORY_SECTIONS[categoryId].map((item) => <SettingsDestination className="bb-settings-destination" key={item.id} item={item}
+              onClick={() => openSubcategory(categoryId, item.id)} />)}
+          </div> : <div className="bb-settings-controls">
+            {categoryId === 'personalization' && <>
+              {subsection.keys.includes('theme-presets') && <ThemePresetsSection customization={customization} onNotify={onNotify} />}
+                {subsection.keys.some((key) => key.startsWith('theme-')) && <ColorSchemeSection customization={customization} forceOpen visibleKeys={visibleKeys} />}
+                {subsection.keys.some((key) => key.startsWith('stage-')) && <>
+                  <LayoutAndSurfacesSection customization={customization} forceOpen visibleKeys={visibleKeys} />
+                  <TypographyAndCssSection customization={customization} forceOpen visibleKeys={visibleKeys} onNotify={onNotify} />
+                </>}
+            </>}
+            {(categoryId === 'chat' || categoryId === 'ai') && <ChatAndAiSection customization={customization} forceOpen visibleKeys={visibleKeys} />}
+            {categoryId === 'lorebooks' && (isValidElement(loreSettingsContent) ? cloneElement(loreSettingsContent, { settingsSection: subsection.id }) : loreSettingsContent)}
+            {(categoryId === 'network' || categoryId === 'system') && <SystemSection customization={customization} forceOpen visibleKeys={visibleKeys}
+              onNotify={onNotify} serverStatus={serverStatus} tunnelBusy={tunnelBusy} onToggleTunnelWithToast={onToggleTunnelWithToast}
+              onRefreshStatus={onRefreshStatus} onOpenQrModal={onOpenQrModal} onOpenWelcomeGuide={onOpenWelcomeGuide} />}
+            {related.length > 0 && <nav className="bb-settings-related" aria-label="Related settings">
+              <h3>Related settings</h3>
+              <div className="bb-settings-destinations bb-category-workspace__destinations">
+                {related.map((item) => <SettingsDestination className="bb-settings-destination" key={`${item.categoryId}:${item.id}`} item={item}
+                  trail={item.categoryTitle} onClick={() => openSubcategory(item.categoryId, item.id)} />)}
               </div>
-            )}
-
-            {matchedScreens.has('themes-palette') && (
-              <>
-                {matchedKeys.has('theme-presets') && (
-                  <ThemePresetsSection customization={customization} onNotify={onNotify} />
-                )}
-                <ColorSchemeSection
-                  customization={customization}
-                  forceOpen
-                  visibleKeys={matchedKeys}
-                />
-              </>
-            )}
-
-            {matchedScreens.has('stage-layout-fonts') && (
-              <>
-                <LayoutAndSurfacesSection
-                  customization={customization}
-                  forceOpen
-                  visibleKeys={matchedKeys}
-                />
-                <TypographyAndCssSection
-                  customization={customization}
-                  forceOpen
-                  visibleKeys={matchedKeys}
-                  onNotify={onNotify}
-                />
-              </>
-            )}
-
-            {(matchedScreens.has('chat-experience') ||
-              matchedScreens.has('ai-context-reasoning')) && (
-              <ChatAndAiSection
-                customization={customization}
-                forceOpen
-                visibleKeys={matchedKeys}
-              />
-            )}
-
-            {matchedScreens.has('system-network-backup') && (
-              <SystemSection
-                customization={customization}
-                forceOpen
-                visibleKeys={matchedKeys}
-                onNotify={onNotify}
-                serverStatus={serverStatus}
-                tunnelBusy={tunnelBusy}
-                onToggleTunnelWithToast={onToggleTunnelWithToast}
-                onRefreshStatus={onRefreshStatus}
-                onOpenQrModal={onOpenQrModal}
-                onOpenWelcomeGuide={onOpenWelcomeGuide}
-              />
-            )}
-            {matchedScreens.has('lore-scan-budget') && loreSettingsContent && (
-              <ModuleNavCard icon="bookAtlas" title="Scan & Budget Rules"
-                subtitle="Lore retrieval, scanning, budget, providers & Lore Inspector"
-                onClick={() => { setQuery(''); setActiveScreenId('lore-scan-budget'); }} />
-            )}
-          </>
-        ) : !activeScreenId ? (
-          <SettingsHubView
-            customization={customization}
-            hasLoreSettings={Boolean(loreSettingsContent)}
-            serverStatus={serverStatus}
-            onSelectScreen={setActiveScreenId}
-          />
-        ) : (
-          <>
-            {activeScreenId === 'lore-scan-budget' && loreSettingsContent}
-            {activeScreenId === 'themes-palette' && (
-              <>
-                <ThemePresetsSection customization={customization} onNotify={onNotify} />
-                <ColorSchemeSection
-                  customization={customization}
-                  visibleKeys={activeScreenKeys}
-                />
-              </>
-            )}
-
-            {activeScreenId === 'stage-layout-fonts' && (
-              <>
-                <LayoutAndSurfacesSection
-                  customization={customization}
-                  visibleKeys={activeScreenKeys}
-                />
-                <TypographyAndCssSection
-                  customization={customization}
-                  visibleKeys={activeScreenKeys}
-                  onNotify={onNotify}
-                />
-              </>
-            )}
-
-            {(activeScreenId === 'chat-experience' ||
-              activeScreenId === 'ai-context-reasoning') && (
-              <ChatAndAiSection
-                customization={customization}
-                visibleKeys={activeScreenKeys}
-              />
-            )}
-
-            {activeScreenId === 'system-network-backup' && (
-              <SystemSection
-                customization={customization}
-                visibleKeys={activeScreenKeys}
-                onNotify={onNotify}
-                serverStatus={serverStatus}
-                tunnelBusy={tunnelBusy}
-                onToggleTunnelWithToast={onToggleTunnelWithToast}
-                onRefreshStatus={onRefreshStatus}
-                onOpenQrModal={onOpenQrModal}
-                onOpenWelcomeGuide={onOpenWelcomeGuide}
-              />
-            )}
-          </>
-        )}
+            </nav>}
+          </div>}
         </ViewTransitionStage>
-      </OverlayScrollArea>
-    </div>
-  );
+      </CategoryWorkspaceScroll>
+    </CategoryWorkspaceMain>
+  </CategoryWorkspace>;
 }
-

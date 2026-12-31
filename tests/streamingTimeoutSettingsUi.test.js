@@ -81,8 +81,8 @@ test('timeout search renders four existing row sliders with defaults, bounds, nu
   assert.match(markup, /Arriving text or reasoning cancels the retry/);
   assert.match(markup, /After cancellation, wait 5s for the proxy to release the request on every retry/);
   assert.match(markup, /Keep partial output; never automatically regenerate/);
-  assert.match(markup, /Hidden reasoning counts as progress; heartbeats do not/);
-  assert.match(markup, /Tool execution and manual confirmation are excluded/);
+  assert.match(markup, /Reasoning counts as progress; heartbeats do not/);
+  assert.match(markup, /Tool execution and confirmation do not count toward timeouts/);
   assert.doesNotMatch(markup, /Composer &amp; Input|Smooth Word-Paced Streaming|Message Cards, Portraits/);
 });
 

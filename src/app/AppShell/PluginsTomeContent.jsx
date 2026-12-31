@@ -3,6 +3,14 @@ import { Button, Icon, SettingsGroup, ModuleNavCard, ProgressIndicator, ViewTran
 import { PluginManagerPanel } from '@ui/organisms/PluginManagerPanel/PluginManagerPanel.jsx';
 import { PluginDetailsPanel } from '@ui/organisms/PluginManagerPanel/PluginDetailsPanel.jsx';
 import { pluginManagerDiagnostic } from '@core/plugins/managerContracts.js';
+import './PluginsWorkspace.css';
+import { CategoryWorkspace, CategoryWorkspaceSidebar, CategoryWorkspaceTitle, CategoryWorkspaceItem,
+  CategoryWorkspaceMain, CategoryWorkspacePath, CategoryWorkspaceScroll } from '@ui/index.js';
+
+const CATEGORIES = [
+  { id: 'built-in', title: 'Built-in', icon: 'sparkles' },
+  { id: 'third-party', title: 'Third-party', icon: 'puzzle' },
+];
 
 const LazyPluginManagerModal = lazy(() => import('@ui/organisms/PluginManagerPanel/PluginManagerModal.jsx').then((module) => ({ default: module.PluginManagerModal })));
 
@@ -43,7 +51,10 @@ export function PluginsTomeContent({
   activeExtensionId: controlledExtensionId,
   onChangeExtensionId,
   pluginManager,
+  workspace = false,
+  onClose,
 }) {
+  const [category, setCategory] = useState('built-in');
   const [managerView, setManagerView] = useState(null);
   const [enableExtensionId, setEnableExtensionId] = useState(null);
   const managerTrigger = useRef(null);
@@ -116,8 +127,30 @@ export function PluginsTomeContent({
   }, [regexWorkspace?.masterEnabled, regexWorkspace?.activeScripts]);
   const recapEnabled = Boolean(messageRecap?.config?.enabled);
   const savedNum = Math.max(0, Math.round(Number(savedChatTokens) || 0));
+  const Root = workspace ? CategoryWorkspace : 'div';
+  const Main = workspace ? CategoryWorkspaceMain : 'div';
+  const Scroll = workspace ? CategoryWorkspaceScroll : 'div';
+  const goBack = () => { setEnableExtensionId(null); setActiveExtensionId(null); };
+  const detailNavigation = { onBack: goBack, hideBackButton: workspace };
 
   return (
+      <Root className={workspace ? 'bb-plugins-workspace' : undefined}>
+        {workspace && <CategoryWorkspaceSidebar as="nav" className="bb-plugins-workspace__sidebar" aria-label="Plugin categories">
+          <CategoryWorkspaceTitle icon="puzzle">Plugins</CategoryWorkspaceTitle>
+          {CATEGORIES.map((item) => <CategoryWorkspaceItem key={item.id} active={!managerView && category === item.id} aria-current={!managerView && category === item.id ? 'page' : undefined}
+            onClick={() => { setManagerView(null); setActiveExtensionId(null); setCategory(item.id); }}>
+            <Icon name={item.icon} /><span>{item.title}</span>
+          </CategoryWorkspaceItem>)}
+          <div className="bb-category-workspace__footer"><CategoryWorkspaceItem active={Boolean(managerView)} className="bb-plugins-workspace__manage" aria-current={managerView ? 'page' : undefined}
+            onClick={openManager}><Icon name="settings" /><span>Manage plugins</span></CategoryWorkspaceItem></div>
+        </CategoryWorkspaceSidebar>}
+        <Main className={workspace ? 'bb-plugins-workspace__main' : undefined}>
+          {workspace && <CategoryWorkspacePath className="bb-plugins-workspace__path">
+            {!managerView && activeExtensionId && <Button variant="b2" size="sm" icon="arrowLeft" aria-label="Back to Plugins" onClick={goBack} />}
+            <span>Plugins / {managerView ? 'Manage plugins' : CATEGORIES.find((item) => item.id === category)?.title}</span>
+            {onClose && <Button variant="b2" size="sm" icon="close" aria-label="Close Plugins" onClick={onClose} />}
+          </CategoryWorkspacePath>}
+          <Scroll {...(workspace ? { watchValue: `${category}:${activeExtensionId}:${Boolean(managerView)}` } : {})}>
         <Suspense
           fallback={
             <ProgressIndicator
@@ -128,7 +161,8 @@ export function PluginsTomeContent({
             />
           }
         >
-          <ViewTransitionStage
+          {(!workspace || !managerView) && <ViewTransitionStage
+            className={workspace ? 'bb-category-workspace__stage' : undefined}
             viewKey={activeExtensionId || 'hub'}
             depth={activeExtensionId ? 1 : 0}
             fill={Boolean(activeExtensionId === 'regex')}
@@ -138,24 +172,24 @@ export function PluginsTomeContent({
               canManage={manager.snapshot.connected && manager.snapshot.canManage} executionBlocked={manager.snapshot.safeMode}
               onAction={lifecycle} onNotifyToast={onNotifyToast} setPackageSlot={manager.setPackageSlot}
               enableOnOpen={enableExtensionId === activeThirdParty.id}
-              onBack={() => { setEnableExtensionId(null); setActiveExtensionId(null); }} />
+              {...detailNavigation} />
           ) : activeExtensionId === 'comfyui' ? (
-            <LazyComfyTomePanel workspace={comfyWorkspace} onBack={() => setActiveExtensionId(null)} />
+            <LazyComfyTomePanel workspace={comfyWorkspace} {...detailNavigation} />
           ) : activeExtensionId === 'st-importer' ? (
             <LazyStImporterTomePanel
-              onBack={() => setActiveExtensionId(null)}
+              {...detailNavigation}
               importer={stImporter}
             />
           ) : activeExtensionId === 'recap' ? (
             <LazyRecapTomePanel
-              onBack={() => setActiveExtensionId(null)}
+              {...detailNavigation}
               recap={messageRecap}
               tokenContext={promptTokenContext}
               savedChatTokens={savedChatTokens}
             />
           ) : activeExtensionId === 'refusal' ? (
             <LazyRefusalCatcherManager
-              onBack={() => setActiveExtensionId(null)}
+              {...detailNavigation}
               enabled={refusalCatcher.enabled}
               delayMs={refusalCatcher.delayMs}
               bannedPhrases={refusalCatcher.bannedPhrases}
@@ -182,7 +216,7 @@ export function PluginsTomeContent({
             />
           ) : activeExtensionId === 'regex' ? (
             <LazyRegexTomePanel
-              onBack={() => setActiveExtensionId(null)}
+              {...detailNavigation}
               workspace={regexWorkspace}
               hasActiveCharacter={hasActiveCharacter}
               activeCharacterName={activeCharacter?.name || ''}
@@ -194,10 +228,10 @@ export function PluginsTomeContent({
               onNotify={onNotifyToast}
             />
           ) : (
-            <div className="bb-tome-plugins-stack" inert={Boolean(managerView)} aria-hidden={managerView ? true : undefined}>
-              <Button fullWidth icon={<Icon name="puzzle" size={18} />} aria-haspopup="dialog"
-                onClick={(event) => openManager(event)}>Manage plugins</Button>
-              <SettingsGroup title="AI & Prompt Pipeline" icon="sparkles">
+            <div className="bb-tome-plugins-stack" inert={!workspace && Boolean(managerView)} aria-hidden={!workspace && managerView ? true : undefined}>
+              {!workspace && <Button fullWidth icon={<Icon name="puzzle" size={18} />} aria-haspopup="dialog"
+                onClick={(event) => openManager(event)}>Manage plugins</Button>}
+              {(!workspace || category === 'built-in') && <SettingsGroup title="AI & Prompt Pipeline" icon="sparkles">
                 <ModuleNavCard
                   icon="regex"
                   title="Regex Studio"
@@ -236,8 +270,8 @@ export function PluginsTomeContent({
                   onToggleChange={refusalCatcher?.handleToggleEnabled}
                   onClick={() => setActiveExtensionId('refusal')}
                 />
-              </SettingsGroup>
-              <SettingsGroup title="Image Generation" icon="images">
+              </SettingsGroup>}
+              {(!workspace || category === 'built-in') && <SettingsGroup title="Image Generation" icon="images">
                 <ModuleNavCard
                   icon="images"
                   title="ComfyUI"
@@ -248,8 +282,8 @@ export function PluginsTomeContent({
                   onToggleChange={comfyWorkspace?.ready && !comfyWorkspace?.busy ? comfyWorkspace.toggle : undefined}
                   onClick={() => setActiveExtensionId('comfyui')}
                 />
-              </SettingsGroup>
-              <SettingsGroup title="Data & Migration" icon="database">
+              </SettingsGroup>}
+              {(!workspace || category === 'built-in') && <SettingsGroup title="Data & Migration" icon="database">
                 <ModuleNavCard
                   icon="fileImport"
                   title="SillyTavern Importer"
@@ -258,8 +292,8 @@ export function PluginsTomeContent({
                   subtitle="One-click import of cards, presets, chats, personas, backgrounds & regex"
                   onClick={() => setActiveExtensionId('st-importer')}
                 />
-              </SettingsGroup>
-              <PluginManagerPanel contributions={contributions} snapshot={manager.snapshot}
+              </SettingsGroup>}
+              {(!workspace || category === 'third-party') && <PluginManagerPanel contributions={contributions} snapshot={manager.snapshot}
                 policyStatus={manager.policyStatus} hostStatus={manager.hostStatus}
                 onOpen={(entry) => openSettings(entry)}
                 onToggle={async (entry, enabled) => {
@@ -270,12 +304,15 @@ export function PluginsTomeContent({
                     const diagnostic = pluginManagerDiagnostic(current?.diagnostic ?? error);
                     onNotifyToast?.(`${diagnostic.code}: ${diagnostic.error}`, 'error');
                   }
-                }} />
+                }} />}
             </div>
           )}
-          </ViewTransitionStage>
+          </ViewTransitionStage>}
           {managerView && <LazyPluginManagerModal open initialId={managerView.id} onClose={() => setManagerView(null)} manager={manager}
-            contributions={contributions} onNotifyToast={onNotifyToast} returnFocusRef={managerTrigger} onOpenSettings={openSettings} />}
+            contributions={contributions} onNotifyToast={onNotifyToast} returnFocusRef={managerTrigger} onOpenSettings={openSettings} embedded={workspace} />}
         </Suspense>
+          </Scroll>
+        </Main>
+      </Root>
   );
 }

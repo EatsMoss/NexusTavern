@@ -12,6 +12,7 @@ test('section headings use the chars type role and share a theme-aware text/icon
     read('src/ui/tokens/TokenSandbox.jsx'),
   ]);
   assert.match(component, /icon = 'folder'/);
+  assert.match(component, /icon !== false && <Icon/);
   assert.match(component, /size=\{13\}/);
   assert.match(component, /as: Component = 'span'/);
   assert.match(component, /\{children\}/);
@@ -35,7 +36,7 @@ test('section containers share the title without changing individual setting lab
     read('src/ui/molecules/SettingsCard/SettingsExpander.jsx'),
     read('src/ui/organisms/PresetVaultInspector/PresetSamplersTab.jsx'),
   ]);
-  assert.match(groups, /<SectionHeading title=\{title\} icon=\{icon\}/);
+  assert.match(groups, /<SectionHeading title=\{title\} icon=\{icon \|\| false\}/);
   assert.match(groups, /<span className="bb-settings-card__title">\{title\}<\/span>/);
   assert.match(folder, /<SectionHeading as="h3" title=\{title\} icon=\{icon\}/);
   assert.doesNotMatch(folderCss, /\.bb-m3-folder__title\s*\{|\.bb-m3-folder__icon\s*\{/);

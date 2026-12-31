@@ -3,6 +3,7 @@ import { createPluginHostOwner } from '../../src/app/AppShell/pluginHostOwner.js
 import { usePluginManager } from '../../src/app/AppShell/usePluginManager.js';
 import { createIsolatedPluginHost } from '../../src/app/plugins/isolatedHost.js';
 import { PluginsTomeContent } from '../../src/app/AppShell/PluginsTomeContent.jsx';
+import { PluginsWorkspace } from '../../src/app/AppShell/PluginsWorkspace.jsx';
 
 const manifest = (id, name) => ({ manifestVersion: 1, id, name, version: '1.0.0',
   description: 'Synthetic isolated worker for manager verification', author: 'Fixture author',
@@ -35,6 +36,8 @@ export function PluginManagerFixture() {
   const [neighbor, setNeighbor] = useState(0);
   const [visible, setVisible] = useState(true);
   const [toast, setToast] = useState('');
+  const modal = new URLSearchParams(globalThis.location.search).has('modal');
+  const Content = modal ? PluginsWorkspace : PluginsTomeContent;
   return <main style={{ maxWidth: 550, margin: 'auto', padding: 12 }}>
     <button onClick={() => setNeighbor((value) => value + 1)}>Neighbor {neighbor}</button>
     <button onClick={() => setVisible((value) => !value)}>Toggle manager screen</button>
@@ -54,7 +57,7 @@ export function PluginManagerFixture() {
     <output aria-label="Retry state">{manager.snapshot.entries.find((entry) => entry.id === 'fixture.retry')?.state}</output>
     <output aria-label="Retry instance">{manager.snapshot.entries.find((entry) => entry.id === 'fixture.retry')?.instanceId ?? 'none'}</output>
     <output aria-label="Last toast">{toast}</output>
-    {visible && <PluginsTomeContent pluginManager={manager} onNotifyToast={setToast}
+    {visible && <Content open onClose={() => setVisible(false)} pluginManager={manager} onNotifyToast={setToast}
       characterWs={{ activeCharacter: {}, hasActiveCharacter: false, cards: [] }} personasWs={{}} apiHub={{}} presets={{ activePresets: {} }} chat={{ messages: [] }}
       regexWorkspace={{ masterEnabled: regex, activeScripts: [], handleToggleMaster: setRegex }}
       messageRecap={{ config: { enabled: recap }, handlePatchConfig: async (patch) => setRecap(patch.enabled) }}
