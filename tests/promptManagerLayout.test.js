@@ -27,7 +27,8 @@ describe('Prompt Manager compact layout', () => {
     assert.match(component, /<Divider fullBleed \/>\s*<div className="bb-pm-header">/);
     const presetCss = readFileSync(new URL('../src/ui/organisms/PresetVaultInspector/PresetVaultInspector.css', import.meta.url), 'utf8');
     const presetComponent = readFileSync(new URL('../src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx', import.meta.url), 'utf8');
-    assert.match(presetComponent, /<Divider fullBleed \/>\s*<BookmarkRibbons/);
+    assert.match(presetComponent, /!workspaceSlots && <Divider fullBleed \/>/);
+    assert.match(presetComponent, /!workspaceSlots && <BookmarkRibbons/);
     assert.doesNotMatch(presetCss, /\.bb-tome:has\(\.bb-aiconfig-root\)/);
     assert.match(presetCss, /\.bb-tome__body:has\(\.bb-aiconfig-root\)\s*\{[^}]*--bb-divider-inset: 12px;[^}]*width: calc\(100% \+ 2 \* var\(--bb-divider-inset\)\);[^}]*margin-inline: calc\(-1 \* var\(--bb-divider-inset\)\);[^}]*padding-inline: var\(--bb-divider-inset\);/);
     assert.doesNotMatch(presetCss, /:has\(> \.bb-aiconfig-root\)/);

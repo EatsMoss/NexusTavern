@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
@@ -118,12 +119,15 @@ export function PresetVaultInspector({
   onBindCharacterPreset,
   onUnbindAllCharactersFromPreset,
   onSelectCharacter,
+  workspaceSlots = null,
 }) {
   const { isMobile } = useViewport();
   const [internalAiSubTab, setInternalAiSubTab] = useState('prompts'); // 'prompts' | 'samplers' (Settings)
   const rawSubTab = controlledAiSubTab || internalAiSubTab;
   const aiSubTab =
-    rawSubTab === 'samplers' || rawSubTab === 'settings' ? 'samplers' : 'prompts';
+    rawSubTab === 'prompt-settings' && workspaceSlots ? 'prompt-settings' : rawSubTab === 'samplers' || rawSubTab === 'settings' ? 'samplers' : 'prompts';
+  const renderSidebar = (content) => workspaceSlots ? workspaceSlots.sidebar && createPortal(content, workspaceSlots.sidebar) : content;
+  const renderSettings = (content) => workspaceSlots ? workspaceSlots.settings && createPortal(content, workspaceSlots.settings) : content;
   const handleSelectAiSubTab = (val) => {
     setInternalAiSubTab(val);
     onChangeAiSubTab?.(val);
@@ -293,7 +297,8 @@ export function PresetVaultInspector({
 
     return (
       <div className="bb-aiconfig-root">
-        {!isMobile && <PanelScreenHeader title="Prompt Presets" count={currentList.length}
+        {renderSidebar(<div className="bb-prompts-preset-tools">
+        {(!isMobile || workspaceSlots) && <PanelScreenHeader title="Prompt Presets" count={currentList.length}
           variant="page" fullBleed actions={
             <>
               <Button variant="b1" emphasis="outlined" size="sm" icon="fileImport"
@@ -486,16 +491,18 @@ export function PresetVaultInspector({
               }}
             />
         </section>
+        </div>)}
 
-        <Divider fullBleed />
-        <BookmarkRibbons
+        {!workspaceSlots && <Divider fullBleed />}
+        {!workspaceSlots && <BookmarkRibbons
           variant="secondary"
           tabs={PRESET_SUB_TABS}
           activeId={aiSubTab}
           onChange={handleSelectAiSubTab}
-        />
+        />}
 
-        {currentSelectedName && (
+        {renderSettings(<>
+        {currentSelectedName && (!workspaceSlots || aiSubTab === 'samplers') && (
           <SettingsGroup title="Scope & Samplers" icon="sliders">
             <CharacterBindingBar
               entityName={currentSelectedName}
@@ -526,6 +533,7 @@ export function PresetVaultInspector({
               oaiData={oaiData}
               patchOaiField={patchOaiField}
               activeModelMeta={activeModelMeta}
+              defaultOpen={Boolean(workspaceSlots)}
             />
           </SettingsGroup>
         )}
@@ -535,16 +543,18 @@ export function PresetVaultInspector({
           mode="tab"
           className="bb-preset-subtab-stage"
         >
-        {aiSubTab === 'samplers' && (
+        {aiSubTab === (workspaceSlots ? 'prompt-settings' : 'samplers') && (
           <PresetSamplersTab
             oaiData={oaiData}
             patchOaiField={patchOaiField}
             activeModelMeta={activeModelMeta}
           />
         )}
+        </ViewTransitionStage>
+        </>)}
 
-        {activeOpenaiDoc && aiSubTab === 'prompts' &&
-          (promptManagerSlot || (
+        {activeOpenaiDoc && (workspaceSlots || aiSubTab === 'prompts') &&
+          renderSidebar(promptManagerSlot || (
             <PromptManager
               orderedPrompts={orderedPrompts}
               unlinkedPrompts={unlinkedPrompts}
@@ -552,7 +562,10 @@ export function PresetVaultInspector({
               onPatchOaiField={patchOaiField}
               tokenContext={promptTokenContext}
               activeEditorSelection={editingPromptSelection}
-              onChangeEditorSelection={onChangeEditingPromptSelection}
+              onChangeEditorSelection={(selection) => {
+                if (workspaceSlots) handleSelectAiSubTab('prompts');
+                onChangeEditingPromptSelection?.(selection);
+              }}
               onChangePrompts={({ orderedPrompts: nextOrdered, unlinkedPrompts: nextUnlinked }) => {
                 onChangeOpenaiDoc?.({
                   ...activeOpenaiDoc,
@@ -562,7 +575,6 @@ export function PresetVaultInspector({
               }}
             />
           ))}
-        </ViewTransitionStage>
 
         <PresetManageModals
           currentCategory={currentCategory}

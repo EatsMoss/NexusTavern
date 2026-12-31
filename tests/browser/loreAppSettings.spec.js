@@ -139,7 +139,7 @@ for (const width of [1440, 360]) {
       const doc = node.ownerDocument;
       const style = doc.defaultView.getComputedStyle(node);
       const probe = doc.createElement('span');
-      probe.style.fontFamily = style.getPropertyValue('--bb-font-heading').trim();
+      probe.style.fontFamily = style.getPropertyValue('--bb-font-body').trim();
       doc.body.append(probe);
       const expected = doc.defaultView.getComputedStyle(probe).fontFamily;
       probe.remove();

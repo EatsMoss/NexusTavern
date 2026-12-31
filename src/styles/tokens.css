@@ -387,6 +387,10 @@
   --bb-font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --bb-font-mono: 'LXGW WenKai Mono TC', 'JetBrains Mono', 'Consolas', monospace;
   --bb-font-scale: 1.1;
+  --bb-prompts-sidebar-width: 300px;
+  --bb-prompts-inspector-width: 300px;
+  --bb-prompts-compact-nav-height: 40vh;
+  --bb-prompts-compact-content-height: 60vh;
 
   /* Six type steps — every component reads one of these, never a raw px */
   --bb-display-size: calc(24px * var(--bb-font-scale));

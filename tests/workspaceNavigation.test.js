@@ -164,7 +164,7 @@ describe('workspace navigation', () => {
   it('marks Settings active while its modal is open, otherwise only an open left destination', () => {
     const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
     const rail = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.jsx', import.meta.url), 'utf8');
-    assert.match(shell, /activeId=\{settingsOpen \? 'usersettings' : leftOpen \? leftTab : ''\}/);
+    assert.match(shell, /activeId=\{promptsOpen \? 'aiconfig' : settingsOpen \? 'usersettings' : leftOpen \? leftTab : ''\}/);
     assert.match(rail, /item\.id === activeId \? ' is-active' : ''/);
     assert.match(rail, /aria-current=\{item\.id === activeId \? 'page' : undefined\}/);
     assert.match(shell, /onSelect=\{handleSelectLeftPage\}/);

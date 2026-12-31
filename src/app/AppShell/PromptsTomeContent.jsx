@@ -6,7 +6,7 @@ const LazyPresetVaultInspector = lazy(() =>
     default: m.PresetVaultInspector,
   })),
 );
-export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext }) {
+export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext, workspaceSlots = null }) {
   const { cards, activeCharacter, hasActiveCharacter, handleSelectCard: onSelectCard } = characterWs;
   const {
     openaiPresets,
@@ -47,6 +47,7 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, set
           }
         >
           <LazyPresetVaultInspector
+            workspaceSlots={workspaceSlots}
             openaiPresets={openaiPresets}
             activePresets={activePresets}
             onSelectPreset={onSelectPreset}

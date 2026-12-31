@@ -1,3 +1,14 @@
+# Prompts workspace
+
+- Desktop Prompts navigation opens the shared `CategoryWorkspaceModal` with its own persisted width (`prompts`) and does not replace the current library page.
+- Preset selection, import/new, folders, character bindings, save/export and management dialogs reuse `PresetVaultInspector`. Its optional `workspaceSlots` portals existing tools into the workspace sidebar and settings document; legacy callers retain their original layout.
+- The existing `PromptManager` owns sidebar ordering, XML grouping, collapse, enable switches, search/filter, duplicate/unlink and unlinked prompt actions. Do not implement a separate sortable list in the workspace.
+- The center renders the whole preset as editable sections, including XML-group pre/postambles, markers, user-message wrapping, extension prompts and assistant prefill. Text uses the shared `MarkdownEditor`; workspace editors expand instead of trapping vertical scrolling inside each section.
+- The right inspector reuses `PromptEditorSheet` with opt-in `settingsOnly`. Inspector edits update the existing preset draft immediately; explicit preset Save persists the preset file. Existing standalone editors keep Apply/Discard behavior.
+- Samplers & Context and Prompt Settings replace the central document and leave the right inspector empty. Selecting a prompt returns to the document and scrolls to that section.
+- Prompt widths are controlled by `--bb-prompts-sidebar-width` and `--bb-prompts-inspector-width`. Compact rendering stacks the columns. The existing compact application route remains available.
+- Closing the workspace clears prompt selection, so a standalone prompt editor cannot reopen behind the modal.
+
 # Workspace and storage contracts (H4)
 
 ## Dependency direction

@@ -167,6 +167,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
     onSaveGroup,
     onDirtyChange,
     className = '',
+    settingsOnly = false,
   },
   ref,
 ) {
@@ -254,6 +255,10 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
     onSavePrompt?.(savedPrompt);
     return { mode: 'prompt', value: savedPrompt };
   }, [draft, mode, onSaveGroup, onSavePrompt]);
+
+  useEffect(() => {
+    if (settingsOnly && isDirty) handleApply();
+  }, [settingsOnly, isDirty, handleApply]);
 
   const handleDiscard = useCallback(
     (explicitTarget) => {
@@ -370,6 +375,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
     <div
       className={[
         'bb-pm-sheet',
+        settingsOnly ? 'bb-pm-sheet--settings-only' : '',
         !isMobile && optionsCollapsed ? 'has-collapsed-options' : '',
         isDirty ? 'has-dirty-bar' : '',
         className,
@@ -840,7 +846,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       </OverlayScrollArea>
 
       {/* 3. FULL-HEIGHT EDITOR WORKSPACE */}
-      <div className="bb-pm-sheet__stage">
+      {!settingsOnly && <div className="bb-pm-sheet__stage">
         {isUserMessage ? (
           <div className="bb-pm-sheet__group-editors">
             <div className="bb-pm-sheet__group-editor-slot">
@@ -916,10 +922,10 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
             />
           </div>
         )}
-      </div>
+      </div>}
 
       {/* 4. M3 FLOATING APPLY / DISCARD BAR */}
-      {isDirty && (
+      {!settingsOnly && isDirty && (
         <UnsavedChangesBar
           ariaLabel="Unsaved prompt changes"
           className="bb-pm-sheet__unsaved-bar"

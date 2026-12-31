@@ -1,0 +1,47 @@
+.bb-prompts-workspace { min-width: 0; overflow: hidden; }
+.bb-prompts-workspace__sidebar { flex-basis: var(--bb-prompts-sidebar-width); overflow: hidden; }
+.bb-prompts-workspace__list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.bb-prompts-workspace > .bb-aiconfig-root { display: none; }
+.bb-prompts-workspace__sidebar .bb-panel-screen-header { padding: 0; flex-wrap: wrap; }
+.bb-prompts-workspace__sidebar .bb-panel-screen-header__left { width: 100%; }
+.bb-prompts-workspace__sidebar .bb-panel-screen-header__actions { flex-wrap: wrap; }
+.bb-prompts-workspace__sidebar .bb-panel-screen-header__title { font-family: var(--bb-font-body); }
+.bb-prompts-preset-tools { display: flex; flex-direction: column; gap: var(--bb-category-items-gap); margin-bottom: var(--bb-category-section-gap); }
+.bb-prompts-workspace__sidebar .bb-pm-root { min-width: 0; padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.bb-prompts-workspace__sidebar .bb-pm-header { flex-wrap: wrap; padding: 0; }
+.bb-prompts-workspace__sidebar .bb-pm-header-title-row { font-family: var(--bb-font-body); }
+.bb-prompts-workspace__sidebar .bb-pm-row,
+.bb-prompts-workspace__sidebar .bb-pm-group-header { flex-wrap: wrap; padding: var(--bb-space-2); }
+.bb-prompts-workspace__sidebar .bb-pm-main-col { flex: 1; min-width: 0; }
+.bb-prompts-workspace__sidebar .bb-pm-cols { margin-inline-start: auto; }
+.bb-prompts-workspace__sidebar .bb-pm-row .bb-pm-main-col { flex-basis: calc(100% - var(--bb-space-6)); }
+.bb-prompts-workspace__sidebar .bb-pm-name { font-family: var(--bb-font-body); }
+.bb-prompts-workspace__main { min-width: 0; }
+.bb-prompts-workspace__document { gap: 0; }
+.bb-prompts-workspace__section { width: 100%; max-width: var(--bb-category-content-width); margin-inline: auto; padding-block: var(--bb-category-section-gap); border-bottom: var(--bb-category-border-width) solid var(--bb-page-border-mid); scroll-margin-top: var(--bb-category-section-gap); }
+.bb-prompts-workspace__section h2 { margin: 0 0 var(--bb-category-section-gap); font-size: var(--bb-title-size); font-family: var(--bb-font-body); }
+.bb-prompts-workspace__section h2 button { appearance: none; border: 0; padding: 0; background: transparent; color: var(--bb-ink-main); font: inherit; text-align: start; cursor: pointer; }
+.bb-prompts-workspace__section.is-selected h2 button { color: var(--md-sys-color-primary); }
+.bb-prompts-workspace__marker { color: var(--bb-ink-muted); font-size: var(--bb-body-size); }
+.bb-prompts-workspace__section .bb-md-editor { margin-bottom: var(--bb-category-section-gap); }
+.bb-prompts-workspace__section .bb-md-rich-editor,
+.bb-prompts-workspace__section .bb-md-live-preview,
+.bb-prompts-workspace__section .bb-md-textarea { max-height: none; overflow-y: hidden; overscroll-behavior: auto; }
+.bb-prompts-workspace__settings { display: flex; flex-direction: column; gap: var(--bb-category-section-gap); width: 100%; max-width: var(--bb-category-content-width); margin-inline: auto; }
+.bb-prompts-workspace__settings[hidden] { display: none; }
+.bb-prompts-workspace__inspector { flex: 0 0 var(--bb-prompts-inspector-width); min-width: 0; overflow-y: auto; border-inline-start: var(--bb-category-border-width) solid var(--bb-page-border-mid); background: var(--bb-category-sidebar-bg); }
+.bb-prompts-workspace .bb-pm-sheet--settings-only { display: flex; flex-direction: column; overflow: visible; height: auto; min-height: 100%; }
+.bb-prompts-workspace .bb-pm-sheet--settings-only .bb-pm-sheet__header { padding: var(--bb-category-section-gap); }
+.bb-prompts-workspace .bb-pm-sheet--settings-only .bb-pm-sheet__head-actions { display: none; }
+.bb-prompts-workspace .bb-pm-sheet--settings-only .bb-pm-sheet__header-controls { display: none; }
+.bb-prompts-workspace .bb-pm-sheet--settings-only .bb-pm-sheet__sidebar { border: 0; flex: 1; overflow: visible; }
+.bb-prompts-workspace .bb-pm-sheet--settings-only .bb-pm-sheet__sidebar-content { padding: var(--bb-category-section-gap); }
+@media (max-width: 1023px) {
+  .bb-prompts-workspace { --bb-prompts-sidebar-width: 240px; --bb-prompts-inspector-width: 240px; }
+}
+@media (max-width: 767px) {
+  .bb-prompts-workspace { overflow-y: auto; }
+  .bb-prompts-workspace__sidebar { flex: none; max-height: var(--bb-prompts-compact-nav-height); }
+  .bb-prompts-workspace__main { flex: none; min-height: var(--bb-prompts-compact-content-height); }
+  .bb-prompts-workspace__inspector { flex: none; border-inline-start: 0; border-top: var(--bb-category-border-width) solid var(--bb-page-border-mid); }
+}

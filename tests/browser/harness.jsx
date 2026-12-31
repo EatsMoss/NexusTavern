@@ -16,6 +16,7 @@ import { PluginModelPickerFixture } from './pluginModelPickerFixture.jsx';
 import { resolveWebSearchMode } from '../../src/core/tools/webMode.js';
 import { SliderFixture } from './sliderFixture.jsx';
 import { JournalRetrievalFixture } from './journalRetrievalFixture.jsx';
+import { PromptsWorkspaceFixture } from './promptsWorkspaceFixture.jsx';
 
 function Editor() {
   const [draft, setDraft] = useState('');
@@ -95,6 +96,7 @@ createRoot(document.getElementById('root')).render(['chat', 'plugin-chat', 'plug
   ? <ChatWorkspaceFixture withPlugin={fixture === 'plugin-chat'} withStatusExample={fixture === 'plugin-status'} withCommandExample={fixture === 'plugin-command'} withSandbox={fixture === 'plugin-sandbox'} />
   : fixture === 'character' ? <CharacterWorkspaceFixture /> : fixture === 'plugin-document' ? <DevHost />
     : fixture === 'plugin-packages' ? <React.StrictMode><PluginPackageFixture /></React.StrictMode>
+    : fixture === 'prompts-workspace' ? <React.StrictMode><PromptsWorkspaceFixture /></React.StrictMode>
     : fixture === 'plugin-manager' ? <React.StrictMode><PluginManagerFixture /></React.StrictMode>
       : fixture === 'plugin-contributions' ? <React.StrictMode><PluginContributionsFixture /></React.StrictMode>
          : fixture === 'plugin-model-picker' ? <PluginModelPickerFixture />
