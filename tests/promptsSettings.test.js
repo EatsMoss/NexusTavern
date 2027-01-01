@@ -13,25 +13,35 @@ describe('Prompt preset settings migration', () => {
       assert.ok(findSettingsDestinations(query, true, false).every((item) => item.categoryId !== 'prompts'));
     }
     const workspace = read('src/app/AppShell/SettingsWorkspace.jsx');
-    assert.match(workspace, /promptsSettingsContent=.*<LazyPromptsSettingsContent presets=\{promptsProps.presets\} \/>/);
+    assert.match(workspace, /promptsSettingsContent=.*<LazyPromptsSettingsContent presets=\{promptsProps.presets\}/);
+    assert.match(workspace, /activeModelMeta=\{promptsProps.apiHub\?\.activeModelMeta\}/);
     assert.ok(findSettingsDestinations('temperature').every((item) => item.categoryId !== 'prompts'));
     const panel = read('src/features/customization/SettingsTomePanel.jsx');
     assert.match(panel, /categoryId === 'prompts' && promptsSettingsContent/);
     assert.match(panel, /id === 'prompts' \? 'configuration' : null/);
   });
 
-  it('reuses the current preset draft while keeping preset management and samplers on the page', () => {
+  it('keeps only flat samplers in the composer and restores other controls to application settings', () => {
     const content = read('src/app/AppShell/PromptsSettingsContent.jsx');
-    assert.match(content, /title="Load sampler values when switching presets"/);
+    assert.match(content, /Sampling controls are available above the chat composer/);
     assert.doesNotMatch(content, /[\u0400-\u04ff]/);
-    assert.match(content, /presets\?\.generationSettings/);
-    assert.match(content, /presets\?\.handlePatchGenerationSettings/);
-    assert.doesNotMatch(content, /Active Prompt Preset|PresetSamplersCard|Save preset|handleSavePresetDoc/);
-    const page = read('src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx');
-    assert.match(page, /<SettingsGroup title="Scope & Samplers" icon="sliders">/);
-    assert.match(page, /<PresetSamplersCard[\s\S]*activeModelMeta=\{activeModelMeta\}/);
-    assert.match(read('src/app/AppShell/PromptsTomeContent.jsx'), /activeModelMeta=\{apiHub\?\.activeModelMeta\}/);
+    assert.match(content, /showSampling=\{false\}/);
     assert.match(content, /<PresetSamplersTab/);
+    assert.match(content, /title="Load sampler values when switching presets"/);
+    const page = read('src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx');
+    assert.match(page, /<SettingsGroup title="Scope" icon="link">/);
+    assert.doesNotMatch(page, /PresetSamplersCard/);
+    const generation = read('src/features/chat/ChatGenerationSettings.jsx');
+    assert.match(generation, /<PresetSamplersCard[\s\S]*activeModelMeta=\{activeModelMeta\} flat showScope=\{false\}/);
+    assert.doesNotMatch(generation, /<SettingsGroup|<SettingsCard|<PresetSamplersTab|info-banner/);
+    const sheets = read('src/app/AppShell/CenterWorkspaceSheets.jsx');
+    assert.match(sheets, /generationSettings=\{presets.generationSettings\}/);
+    assert.match(sheets, /onPatchGenerationSettings=\{presets.handlePatchGenerationSettings\}/);
+    assert.match(sheets, /activeModelMeta=\{apiHub.activeModelMeta\}/);
+    const viewport = read('src/features/chat/ChatViewport.jsx');
+    for (const prop of ['generationSettings', 'onPatchGenerationSettings', 'activeModelMeta']) {
+      assert.ok(viewport.includes(`${prop}={${prop}}`), prop);
+    }
     assert.doesNotMatch(content, /Select a prompt preset|activeOpenaiDoc/);
     assert.doesNotMatch(content, /updateConfig|localStorage/);
   });

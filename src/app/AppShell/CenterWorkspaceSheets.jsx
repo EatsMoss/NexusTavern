@@ -590,6 +590,9 @@ export function CenterWorkspaceSheets({
       )}
       presetTogglesDisabled={!presets.activeOpenaiDoc}
       onPatchOpenaiData={presets.handlePatchOpenaiData}
+      generationSettings={presets.generationSettings}
+      onPatchGenerationSettings={presets.handlePatchGenerationSettings}
+      activeModelMeta={apiHub.activeModelMeta}
       recapCompressDepth={
         recapConfig.enabled && recapConfig.stripEnabled
           ? recapConfig.keepFullDepth

@@ -217,6 +217,9 @@ export function ChatViewport({
   systemPromptEnabled = true,
   presetTogglesDisabled = false,
   onPatchOpenaiData,
+  generationSettings = {},
+  onPatchGenerationSettings,
+  activeModelMeta = null,
   recapCompressDepth = null,
   hasActiveCharacter = true,
   loadingCards = false,
@@ -2311,6 +2314,9 @@ export function ChatViewport({
         systemPromptEnabled={systemPromptEnabled}
         presetTogglesDisabled={presetTogglesDisabled}
         onPatchOpenaiData={onPatchOpenaiData}
+        generationSettings={generationSettings}
+        onPatchGenerationSettings={onPatchGenerationSettings}
+        activeModelMeta={activeModelMeta}
         onSendMessage={onSendMessage}
         onStopGeneration={onStopGeneration}
         modelLabel={modelLabel}

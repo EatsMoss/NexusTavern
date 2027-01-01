@@ -15,7 +15,6 @@ import {
   CharacterBindingBar,
 } from '../../molecules/CharacterBindingBar/CharacterBindingBar.jsx';
 import { PromptManager } from '../PromptManager/PromptManager.jsx';
-import { PresetSamplersCard } from './PresetSamplersTab.jsx';
 import { PresetManageModals } from './PresetManageModals.jsx';
 import './PresetVaultInspector.css';
 
@@ -67,8 +66,6 @@ function formatPresetTimestamp(item) {
 }
 
 export function PresetVaultInspector({
-  generationSettings = {},
-  onPatchGenerationSettings,
   openaiPresets = [],
   activePresets = {},
   onSelectPreset,
@@ -98,7 +95,6 @@ export function PresetVaultInspector({
   loadingPreset = false,
   promptTokenContext = null,
   promptManagerSlot = null,
-  activeModelMeta = null,
   editingPromptSelection = null,
   onChangeEditingPromptSelection,
   cards = [],
@@ -471,7 +467,7 @@ export function PresetVaultInspector({
         <Divider fullBleed />
 
         {currentSelectedName && (
-          <SettingsGroup title="Scope & Samplers" icon="sliders">
+          <SettingsGroup title="Scope" icon="link">
             <CharacterBindingBar
               entityName={currentSelectedName}
               description=""
@@ -495,11 +491,6 @@ export function PresetVaultInspector({
                   : undefined
               }
               onSelectCharacter={onSelectCharacter}
-            />
-            <PresetSamplersCard
-              oaiData={generationSettings}
-              patchOaiField={onPatchGenerationSettings}
-              activeModelMeta={activeModelMeta}
             />
           </SettingsGroup>
         )}

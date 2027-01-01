@@ -372,6 +372,48 @@
   border-color: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
 }
 
+.bb-chat-viewport__generation-panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  inset-inline: -2px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(560px, 60dvh);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border-radius: var(--bb-control-radius, 8px);
+  background: var(--bb-sheet-bg, #1e1e25);
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+  box-shadow: var(--md-sys-elevation-5, 0 12px 32px rgba(0, 0, 0, 0.48));
+}
+
+.bb-chat-viewport__generation-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 4px 8px 4px 16px;
+  border-bottom: 1px solid var(--bb-page-border-subtle);
+  background: var(--bb-sheet-header-bg, var(--md-sys-color-surface-container-low));
+}
+
+.bb-chat-viewport__generation-panel-header > strong {
+  font-family: var(--bb-font-heading);
+  font-size: calc(15px * var(--bb-font-scale, 1));
+  font-weight: 700;
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-chat-viewport__generation-panel-content {
+  padding: 0;
+  --bb-settings-card-content-start: 16px;
+  --bb-settings-card-content-end: 16px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .bb-chat-viewport__composer-row {
   display: flex;
   align-items: center;

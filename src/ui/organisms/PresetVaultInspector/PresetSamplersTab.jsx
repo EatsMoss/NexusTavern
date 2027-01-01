@@ -87,11 +87,18 @@ function formatCompactContextTokens(rawTokens) {
   return String(num);
 }
 
+function SamplersContainer({ flat, children, ...props }) {
+  return flat ? <>{children}</> : <SettingsExpander {...props}>{children}</SettingsExpander>;
+}
+
 export function PresetSamplersCard({
   oaiData = {},
   patchOaiField,
   activeModelMeta = null,
   defaultOpen = false,
+  flat = false,
+  showSampling = true,
+  showScope = true,
 }) {
   const caps = useMemo(
     () =>
@@ -133,8 +140,8 @@ export function PresetSamplersCard({
     : `${formatCompactContextTokens(contextTokens)} ctx · ${formatCompactContextTokens(maxReplyTokens)} out`;
 
   return (
-    <SettingsExpander
-      title="Samplers & Context"
+    <SamplersContainer flat={flat}
+      title={showSampling ? 'Samplers & Context' : 'Context & Output'}
       className="bb-samplers-context"
       defaultOpen={defaultOpen}
       badge={
@@ -143,7 +150,7 @@ export function PresetSamplersCard({
         </Badge>
       }
     >
-      {oaiData._nexus_has_proxy_password && (
+      {showScope && oaiData._nexus_has_proxy_password && (
         <SettingsSubRow>
           <div className="bb-samplers-security-note">
             Zero-Trust Protected: preset contains embedded <code>proxy_password</code> (
@@ -152,7 +159,7 @@ export function PresetSamplersCard({
         </SettingsSubRow>
       )}
 
-      <Slider
+      {showScope && <Slider
         variant="row"
         label="Context Size (Tokens)"
         description="Maximum prompt + completion context window"
@@ -169,8 +176,8 @@ export function PresetSamplersCard({
             max_context_unlocked: true,
           })
         }
-      />
-      <Slider
+      />}
+      {showScope && <Slider
         variant="row"
         label="Max Response Length (Tokens)"
         description="Maximum tokens generated per AI reply"
@@ -187,8 +194,8 @@ export function PresetSamplersCard({
             max_context_unlocked: true,
           })
         }
-      />
-      {caps.samplers.service_tier && (
+      />}
+      {showScope && caps.samplers.service_tier && (
         <SettingsSubRow
           title="Gemini Service Tier"
           description="Flex cuts input, thinking & output token costs by 50% using queued capacity (1–10 min max wait)"
@@ -202,7 +209,7 @@ export function PresetSamplersCard({
           />
         </SettingsSubRow>
       )}
-      {!caps.samplers.temperature &&
+      {showSampling && !caps.samplers.temperature &&
         !caps.samplers.top_p &&
         !caps.samplers.top_k &&
         !caps.samplers.frequency_penalty && (
@@ -214,7 +221,7 @@ export function PresetSamplersCard({
           </SettingsSubRow>
         )}
 
-        {caps.samplers.temperature && (
+        {showSampling && caps.samplers.temperature && (
           <Slider
             variant="row"
             label="Temperature"
@@ -227,7 +234,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ temperature: val })}
           />
         )}
-        {caps.samplers.top_p && (
+        {showSampling && caps.samplers.top_p && (
           <Slider
             variant="row"
             label="Top P"
@@ -240,7 +247,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ top_p: val })}
           />
         )}
-        {caps.samplers.top_k && (
+        {showSampling && caps.samplers.top_k && (
           <Slider
             variant="row"
             label="Top K"
@@ -253,7 +260,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ top_k: val })}
           />
         )}
-        {caps.samplers.min_p && (
+        {showSampling && caps.samplers.min_p && (
           <Slider
             variant="row"
             label="Min P"
@@ -266,7 +273,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ min_p: val })}
           />
         )}
-        {caps.samplers.top_a && (
+        {showSampling && caps.samplers.top_a && (
           <Slider
             variant="row"
             label="Top A"
@@ -279,7 +286,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ top_a: val })}
           />
         )}
-        {caps.samplers.frequency_penalty && (
+        {showSampling && caps.samplers.frequency_penalty && (
           <Slider
             variant="row"
             label="Frequency Penalty"
@@ -292,7 +299,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ frequency_penalty: val })}
           />
         )}
-        {caps.samplers.presence_penalty && (
+        {showSampling && caps.samplers.presence_penalty && (
           <Slider
             variant="row"
             label="Presence Penalty"
@@ -305,7 +312,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ presence_penalty: val })}
           />
         )}
-        {caps.samplers.repetition_penalty && (
+        {showSampling && caps.samplers.repetition_penalty && (
           <Slider
             variant="row"
             label="Repetition Penalty"
@@ -318,7 +325,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ repetition_penalty: val })}
           />
         )}
-        {caps.samplers.seed && (
+        {showSampling && caps.samplers.seed && (
           <SettingsSubRow
             title="Generation Seed"
             description="Fixed integer seed for deterministic output (-1 for random)"
@@ -334,7 +341,7 @@ export function PresetSamplersCard({
           />
         )}
 
-        {caps.samplers.verbosity && (
+        {showScope && caps.samplers.verbosity && (
           <SettingsSubRow
             title="Verbosity / Output Effort"
             description="Constrains response detail level (GPT-5 verbosity & Claude 4.5+ output effort; Auto omits override)"
@@ -348,7 +355,7 @@ export function PresetSamplersCard({
             />
           </SettingsSubRow>
         )}
-    </SettingsExpander>
+    </SamplersContainer>
   );
 }
 

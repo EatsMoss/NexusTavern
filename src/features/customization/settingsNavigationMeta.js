@@ -448,7 +448,7 @@ export const SETTINGS_CATEGORY_SECTIONS = {
     subsection(SETTINGS_SUBCATEGORIES['ai-context-reasoning'][2], 'card-context', 'Character prompts and example dialogue behavior.'),
   ],
   prompts: [
-    { id: 'configuration', title: 'Prompt Preset Settings', icon: 'sliders', description: 'Message behavior, templates and request overrides.', keys: ['preset-settings'] },
+    { id: 'configuration', title: 'Prompt Preset Settings', icon: 'sliders', description: 'Context, output, message behavior and request overrides.', keys: ['preset-settings'] },
   ],
 };
 

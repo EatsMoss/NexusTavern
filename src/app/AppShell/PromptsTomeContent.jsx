@@ -6,7 +6,7 @@ const LazyPresetVaultInspector = lazy(() =>
     default: m.PresetVaultInspector,
   })),
 );
-export function PromptsTomeContent({ characterWs, apiHub, presets, promptTokenContext }) {
+export function PromptsTomeContent({ characterWs, presets, promptTokenContext }) {
   const { cards, activeCharacter, hasActiveCharacter, handleSelectCard: onSelectCard } = characterWs;
   const {
     openaiPresets,
@@ -79,14 +79,11 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, promptTokenCo
             onRevertPreset={onRevertPreset}
             isPresetDirty={isCurrentPresetDirty}
             activeOpenaiDoc={activeOpenaiDoc}
-            generationSettings={presets.generationSettings}
-            onPatchGenerationSettings={presets.handlePatchGenerationSettings}
             onChangeOpenaiDoc={setActiveOpenaiDoc}
             onSaveOpenaiDoc={() => onSavePresetDoc('openai', activeOpenaiDoc)}
             savingPreset={savingPreset}
             loadingPreset={loadingPreset}
             promptTokenContext={promptTokenContext}
-            activeModelMeta={apiHub?.activeModelMeta}
             editingPromptSelection={editingPromptSelection}
             onChangeEditingPromptSelection={onChangeEditingPromptSelection}
             cards={cards}

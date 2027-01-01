@@ -2,6 +2,9 @@ import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
 import { nextWebSearchMode, webSearchModePatch } from '@core/tools/webMode.js';
 import React, {
   useState,
+  useId,
+  lazy,
+  Suspense,
   useRef,
   useEffect,
   useLayoutEffect,
@@ -35,6 +38,8 @@ import {
 } from '@ui/index.js';
 
 const COMPOSER_DRAFT_STORAGE_KEY = 'nexustavern_composer_draft_v1';
+const LazyChatGenerationSettings = lazy(() => import('./ChatGenerationSettings.jsx')
+  .then((module) => ({ default: module.ChatGenerationSettings })));
 
 const COMPOSER_REASONING_EFFORT_OPTIONS = [
   { value: 'auto', label: 'Auto' },
@@ -97,6 +102,9 @@ export const ChatComposer = memo(
       systemPromptEnabled = true,
       presetTogglesDisabled = false,
       onPatchOpenaiData,
+      generationSettings = {},
+      onPatchGenerationSettings,
+      activeModelMeta = null,
       onSendMessage,
       onStopGeneration,
       modelLabel = 'No Model Selected',
@@ -147,6 +155,25 @@ export const ChatComposer = memo(
     const { layoutMode, isKeyboardOpen } = useViewport();
     const isCompact = layoutMode === 'compact';
     const [manualKeyboardChipsOpen, setManualKeyboardChipsOpen] = useState(false);
+    const [generationSettingsOpen, setGenerationSettingsOpen] = useState(false);
+    const generationSettingsId = useId();
+    const generationSettingsButtonRef = useRef(null);
+    const generationSettingsPanelRef = useRef(null);
+    const closeGenerationSettings = useCallback(() => {
+      setGenerationSettingsOpen(false);
+      generationSettingsButtonRef.current?.focus();
+    }, []);
+    useEffect(() => {
+      if (!generationSettingsOpen) return;
+      const handleEscape = (event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeGenerationSettings();
+      };
+      document.addEventListener('keydown', handleEscape, true);
+      return () => document.removeEventListener('keydown', handleEscape, true);
+    }, [generationSettingsOpen, closeGenerationSettings]);
 
     useEffect(() => {
       if (!isKeyboardOpen && manualKeyboardChipsOpen) {
@@ -514,6 +541,8 @@ export const ChatComposer = memo(
 
     const handleFormSubmit = (e) => {
       e.preventDefault();
+      // Enter in a settings input must never send a chat message.
+      if (generationSettingsPanelRef.current?.contains(document.activeElement)) return;
       if (isGenerating) {
         onStopGeneration?.();
         return;
@@ -565,6 +594,22 @@ export const ChatComposer = memo(
         onDragLeave={handleComposerDragLeave}
         onDrop={handleComposerDrop}
       >
+        {generationSettingsOpen && (
+          <section id={generationSettingsId} ref={generationSettingsPanelRef}
+            className="bb-chat-viewport__generation-panel" aria-label="Generation settings">
+            <div className="bb-chat-viewport__generation-panel-header">
+              <strong>Samplers</strong>
+              <Button type="button" variant="b2" borderless icon="close"
+                aria-label="Close generation settings" onClick={closeGenerationSettings} />
+            </div>
+            <div className="bb-chat-viewport__generation-panel-content">
+              <Suspense fallback={<p role="status">Loading generation settings...</p>}>
+                <LazyChatGenerationSettings settings={generationSettings}
+                  onPatch={onPatchGenerationSettings} activeModelMeta={activeModelMeta} />
+              </Suspense>
+            </div>
+          </section>
+        )}
         <input
           ref={attachFileInputRef}
           type="file"
@@ -719,6 +764,12 @@ export const ChatComposer = memo(
               className="bb-chat-viewport__composer-icon-btn"
               onClick={() => attachFileInputRef.current?.click()}
             />
+            <Button ref={generationSettingsButtonRef} type="button" variant="b2" borderless
+              icon="sliders" active={generationSettingsOpen}
+              aria-label="Generation settings" title="Generation settings"
+              aria-expanded={generationSettingsOpen} aria-controls={generationSettingsId}
+              className="bb-chat-viewport__composer-icon-btn"
+              onClick={() => setGenerationSettingsOpen((open) => !open)} />
             {!chipsCollapsed && (
               <ConnectionModelPicker
                 connections={hubConnections}
