@@ -7,6 +7,7 @@ import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { AvatarStack } from '@ui/molecules/AvatarStack/AvatarStack.jsx';
 import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
+import { formatPromptTokenBreakdown } from '@core/presets/promptTokenBreakdown.js';
 import { useTopBarRightToggle } from './useTopBarRightToggle.js';
 import './TopBar.css';
 
@@ -49,6 +50,7 @@ export function TopBar({
   rightTomeInset = 0,
   chatTitle = '',
   promptTokens = null,
+  promptTokenBreakdown = null,
   canRenameChat = false,
   onRenameChat = null,
   participants = [],
@@ -190,7 +192,8 @@ export function TopBar({
                   onClick={onRenameChat}
                 />
               )}
-              {promptTokens !== null && <TokenCountChip tokens={promptTokens} variant="tonal" label="Total enabled prompt tokens (estimated)" />}
+              {promptTokens !== null && <TokenCountChip tokens={promptTokens} variant="tonal" label="Total enabled prompt tokens (estimated)"
+                tooltip={promptTokenBreakdown ? formatPromptTokenBreakdown(promptTokenBreakdown) : undefined} />}
             </div>
           )}
         </div>

@@ -39,6 +39,7 @@ import {
   DEFAULT_CHAT_COLUMN_WIDTH,
 } from './useAdaptivePanes.js';
 import { usePromptTokenTelemetry } from './usePromptTokenTelemetry.js';
+import { buildPromptTokenBreakdown } from '@core/presets/promptTokenBreakdown.js';
 import { usePluginHost } from './usePluginHost.js';
 import { usePluginDisplayTransform } from './usePluginDisplayTransform.js';
 import { usePluginMessageActions } from './usePluginMessageActions.js';
@@ -669,7 +670,7 @@ export function AppShell({
     }
   }, [onRotatePairingKey, pushToast]);
 
-  const { chatHistoryTokenBreakdown, promptTokenContext } = usePromptTokenTelemetry({
+  const { chatHistoryTokenBreakdown, promptTokenContext, lorebookTokens } = usePromptTokenTelemetry({
     hasActiveCharacter: characterWs.hasActiveCharacter,
     committedChatCardId: chat.committedChatCardId,
     selectedCardId: characterWs.selectedCardId,
@@ -706,14 +707,16 @@ export function AppShell({
     },
   ];
 
-  const totalPromptTokens = useMemo(() => {
+  const topBarTokenBreakdown = useMemo(() => {
     const doc = presets.activeOpenaiDoc;
-    return computeTotalPromptTokens(
+    const promptTokens = computeTotalPromptTokens(
       buildPromptTree(doc?.orderedPrompts || [], promptTokenContext),
       promptTokenContext,
       buildAssistantPrefillPrompt(doc?.data || {}, promptTokenContext),
     );
-  }, [presets.activeOpenaiDoc, promptTokenContext]);
+    return buildPromptTokenBreakdown(promptTokens, chatHistoryTokenBreakdown.activeTokens, lorebookTokens);
+  }, [presets.activeOpenaiDoc, promptTokenContext, chatHistoryTokenBreakdown.activeTokens, lorebookTokens]);
+  const totalPromptTokens = topBarTokenBreakdown.totalTokens;
 
   const resolvedEditingPrompt = useMemo(
     () =>
@@ -914,6 +917,7 @@ export function AppShell({
     <>
       <TopBar
         promptTokens={totalPromptTokens}
+        promptTokenBreakdown={topBarTokenBreakdown}
         rightOpen={rightOpen}
         onToggleRight={() => setRightOpen((v) => !v)}
         rightTomeInset={rightTomeInset}

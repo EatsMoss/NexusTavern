@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchChatOlderTokenSummary } from '@core/chats/chatsApi.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
+import { latestLorebookTokens } from '@core/presets/promptTokenBreakdown.js';
 import {
   estimateHistorySliceTokenBreakdown,
   estimateRecapInjectedPromptTokens,
@@ -240,8 +241,14 @@ export function usePromptTokenTelemetry({
     ],
   );
 
+  const lorebookTokens = useMemo(() => (
+    hasActiveCharacter && committedChatCardId === selectedCardId
+      ? latestLorebookTokens(messages) : 0
+  ), [hasActiveCharacter, committedChatCardId, selectedCardId, messages]);
+
   return {
     chatHistoryTokenBreakdown,
     promptTokenContext,
+    lorebookTokens,
   };
 }

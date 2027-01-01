@@ -3,8 +3,36 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildPromptTree, buildAssistantPrefillPrompt, computeTotalPromptTokens, computeTotalEnabledTreeTokens } from '../src/core/presets/promptGroupsModel.js';
 import { formatCompactTokens } from '../src/ui/molecules/TokenCountChip/tokenCountMath.js';
+import { latestLorebookTokens, buildPromptTokenBreakdown, formatPromptTokenBreakdown } from '../src/core/presets/promptTokenBreakdown.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+it('counts only the latest generation lore snapshot, including streaming and loaded metadata', () => {
+  const messages = [
+    { isUser: false, worldInfoInfo: { tokens: 500 } },
+    { isUser: false, worldInfoInfo: { tokens: 250 } },
+    { isUser: true, worldInfoInfo: { tokens: 999 } },
+  ];
+  assert.equal(latestLorebookTokens(messages), 250);
+  assert.equal(latestLorebookTokens([...messages, { isStreaming: true, worldInfoInfo: { tokens: 100 } }]), 100);
+  assert.equal(latestLorebookTokens([...messages, { extra: { world_info_activated: { tokens: 75 } } }]), 75);
+  assert.equal(latestLorebookTokens([...messages, { isUser: false }]), 0);
+  assert.equal(latestLorebookTokens([{ worldInfoInfo: { tokens: -10 } }]), 0);
+  assert.equal(latestLorebookTokens([{ worldInfoInfo: { tokens: Infinity } }]), 0);
+  assert.equal(latestLorebookTokens(null), 0);
+});
+
+it('adds lore once to prompt totals and labels chat, other prompts and lore separately', () => {
+  const breakdown = buildPromptTokenBreakdown(1500, 1200, 250);
+  assert.deepEqual(breakdown, { totalTokens: 1750, chatTokens: 1200, otherPromptTokens: 300, lorebookTokens: 250 });
+  assert.equal(formatPromptTokenBreakdown(breakdown), 'Total prompt tokens (estimated): 1,750\nChat history tokens: 1,200\nOther prompt tokens: 300\nLorebook tokens (latest generation): 250');
+  assert.equal(buildPromptTokenBreakdown(1500, 1200, 0).totalTokens, 1500);
+  assert.deepEqual(buildPromptTokenBreakdown(0, 1200, -1), { totalTokens: 0, chatTokens: 0, otherPromptTokens: 0, lorebookTokens: 0 });
+  const telemetry = read('src/app/AppShell/usePromptTokenTelemetry.js');
+  assert.match(telemetry, /hasActiveCharacter && committedChatCardId === selectedCardId\s*\? latestLorebookTokens\(messages\) : 0/);
+  assert.match(read('src/app/AppShell/AppShell.jsx'), /buildPromptTokenBreakdown\(promptTokens, chatHistoryTokenBreakdown.activeTokens, lorebookTokens\)/);
+  assert.match(read('src/ui/organisms/TopBar/TopBar.jsx'), /formatPromptTokenBreakdown\(promptTokenBreakdown\)/);
+});
 
 it('preserves Prompt Manager totals including history, extensions and enabled prefill', () => {
   const context = { chatHistoryTokens: 1250, pluginExtraPromptTokens: 24 };
