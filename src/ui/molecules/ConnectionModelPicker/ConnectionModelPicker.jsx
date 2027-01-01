@@ -298,6 +298,8 @@ export function ConnectionModelPicker({
   };
 
   const wrapRef = useRef(null);
+  const providerTriggerRef = useRef(null);
+  const modelTriggerRef = useRef(null);
   const sheetRef = useRef(null);
   const searchRef = useRef(null);
   const closePane = useCallback(() => setOpenPane(null), [setOpenPane]);
@@ -332,7 +334,8 @@ export function ConnectionModelPicker({
   const updatePosition = useCallback(() => {
     if (!wrapRef.current || typeof window === 'undefined') return;
     if (window.innerWidth <= 767) return;
-    const rect = wrapRef.current.getBoundingClientRect();
+    const trigger = openPane === 'model' ? modelTriggerRef.current : providerTriggerRef.current;
+    const rect = (trigger || wrapRef.current).getBoundingClientRect();
     const width = Math.min(420, window.innerWidth - 24);
     let left = rect.left;
     if (left + width > window.innerWidth - 12) {
@@ -340,18 +343,20 @@ export function ConnectionModelPicker({
     }
     if (left < 12) left = 12;
 
-    if (placement === 'bottom') {
-      const spaceBelow = window.innerHeight - rect.bottom - 16;
-      if (spaceBelow >= 240) {
-        setPopoverPos({
-          left: Math.round(left),
-          top: Math.round(rect.bottom + 8),
-          bottom: null,
-          maxHeight: Math.min(500, Math.round(spaceBelow)),
-          width,
-        });
-        return;
-      }
+    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 20);
+    const spaceAbove = Math.max(0, rect.top - 22);
+    const openBelow = placement === 'bottom'
+      ? spaceBelow >= 240 || spaceBelow >= spaceAbove
+      : spaceAbove < 240 && spaceBelow > spaceAbove;
+    if (openBelow) {
+      setPopoverPos({
+        left: Math.round(left),
+        top: Math.round(rect.bottom + 8),
+        bottom: null,
+        maxHeight: Math.min(500, Math.round(spaceBelow)),
+        width,
+      });
+      return;
     }
 
     const bottom = Math.max(12, window.innerHeight - rect.top + 10);
@@ -359,10 +364,10 @@ export function ConnectionModelPicker({
       left: Math.round(left),
       bottom: Math.round(bottom),
       top: null,
-      maxHeight: null,
+      maxHeight: Math.min(500, spaceAbove),
       width,
     });
-  }, [placement]);
+  }, [placement, openPane]);
 
   useLayoutEffect(() => {
     if (openPane && !isMobile) updatePosition();
@@ -470,6 +475,7 @@ export function ConnectionModelPicker({
       }
     };
     window.addEventListener('resize', updatePosition);
+    document.addEventListener('scroll', updatePosition, true);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
 
@@ -487,6 +493,7 @@ export function ConnectionModelPicker({
     }
     return () => {
       window.removeEventListener('resize', updatePosition);
+      document.removeEventListener('scroll', updatePosition, true);
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
@@ -828,11 +835,11 @@ export function ConnectionModelPicker({
   const popoverVars = {
     '--bb-cp-left': `${popoverPos.left}px`,
     '--bb-cp-width': `${popoverPos.width}px`,
+    '--bb-cp-max-h': `${popoverPos.maxHeight ?? 480}px`,
     '--bb-sheet-close-from-y': `${paneCloseStartY}px`,
     ...(popoverPos.top !== null
       ? {
           '--bb-cp-top': `${popoverPos.top}px`,
-          '--bb-cp-max-h': `${popoverPos.maxHeight || 480}px`,
         }
       : {
           '--bb-cp-bottom': `${popoverPos.bottom ?? 64}px`,
@@ -881,6 +888,7 @@ export function ConnectionModelPicker({
               .filter(Boolean)
               .join(' ')}
             aria-label="Switch provider or manage keys"
+            ref={providerTriggerRef}
             aria-expanded={openPane === 'provider'}
             onClick={() => setOpenPane((prev) => (prev === 'provider' ? null : 'provider'))}
           >
@@ -908,6 +916,7 @@ export function ConnectionModelPicker({
 
           <Tooltip content="Switch model or pin favorites" disabled={openPane === 'model'}>
             <button
+              ref={modelTriggerRef}
               type="button"
               className={`bb-conn-picker__seg bb-conn-picker__seg--model ${
                 openPane === 'model' ? 'is-active' : ''

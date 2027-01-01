@@ -1,5 +1,98 @@
 import { test, expect } from './test.js';
 
+test('lore slider never rolls back while delayed workspace saves complete during a drag', async ({ page }) => {
+  let serverSettings = { retrieval: { loreBudgetPercent: 0 } };
+  let activeWrites = 0;
+  let maxActiveWrites = 0;
+  let writes = 0;
+  await page.route('**/api/worlds', (route) => route.fulfill({ json: { worlds: [], scanSettings: serverSettings } }));
+  await page.route('**/api/worlds/settings', async (route) => {
+    activeWrites += 1;
+    maxActiveWrites = Math.max(maxActiveWrites, activeWrites);
+    writes += 1;
+    const patch = route.request().postDataJSON();
+    await new Promise((resolve) => setTimeout(resolve, writes % 2 === 1 ? 130 : 40));
+    serverSettings = { ...serverSettings, ...patch, retrieval: { ...serverSettings.retrieval, ...patch.retrieval } };
+    activeWrites -= 1;
+    await route.fulfill({ json: { scanSettings: serverSettings } });
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/?fixture=journal-retrieval&settings=1&modal=1&workspace=1');
+  await page.getByRole('navigation', { name: 'Settings categories' }).getByRole('button', { name: /^Lorebooks/ }).click();
+  const content = page.getByRole('region', { name: 'Settings content' });
+  await content.getByRole('button', { name: /Retrieval & Budget/ }).click();
+  const track = content.getByRole('slider', { name: 'Lore Budget', exact: true });
+  await expect(track).toHaveValue('0');
+  const box = await track.boundingBox();
+  await page.mouse.move(box.x + 8, box.y + box.height / 2);
+  await page.mouse.down();
+  let previous = 0;
+  for (let step = 1; step <= 10; step += 1) {
+    await page.mouse.move(box.x + box.width * (0.08 + step * 0.07), box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width * (0.1 + step * 0.07), box.y + box.height / 2);
+    const current = Number(await track.inputValue());
+    expect(current).toBeGreaterThanOrEqual(previous);
+    await page.waitForTimeout(100);
+    expect(Number(await track.inputValue())).toBe(current);
+    previous = current;
+  }
+  await page.mouse.up();
+  await expect.poll(() => serverSettings.retrieval.loreBudgetPercent).toBe(previous);
+  expect(writes).toBeGreaterThan(5);
+  expect(maxActiveWrites).toBe(1);
+  await expect(track).toHaveValue(String(previous));
+});
+
+test('lore sliders keep their track and value position when Auto becomes numeric', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/?fixture=journal-retrieval&settings=1&modal=1');
+  await page.getByRole('navigation', { name: 'Settings categories' }).getByRole('button', { name: /^Lorebooks/ }).click();
+  const content = page.getByRole('region', { name: 'Settings content' });
+  await content.getByRole('button', { name: /Retrieval & Budget/ }).click();
+  const track = content.getByRole('slider', { name: 'Lore Budget', exact: true });
+  const input = content.getByRole('textbox', { name: 'Lore Budget', exact: true });
+  await expect(input).toHaveValue('Auto');
+  const offset = () => input.evaluate((node) => node.offsetLeft);
+  const initial = await offset();
+  await track.focus();
+  await track.press('ArrowRight');
+  await expect(input).toHaveValue('1');
+  expect(await offset()).toBe(initial);
+  const box = await track.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2, { steps: 12 });
+  await page.mouse.up();
+  expect(Number(await input.inputValue())).toBeGreaterThan(60);
+  expect(await offset()).toBe(initial);
+});
+
+test('lore provider and model menus stay next to their clicked segment inside settings', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto('/?fixture=journal-retrieval&settings=1&modal=1&connected=1');
+  await page.getByRole('navigation', { name: 'Settings categories' }).getByRole('button', { name: /^Lorebooks/ }).click();
+  const content = page.getByRole('region', { name: 'Settings content' });
+  await content.getByRole('button', { name: /Retrieval & Budget/ }).click();
+  await content.getByRole('button', { name: /^Embeddings/ }).click();
+  for (const segment of ['provider', 'model']) {
+    const trigger = content.locator(`.bb-conn-picker__seg--${segment}`).last();
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.click();
+    const popup = page.locator('.bb-conn-picker__popover');
+    await expect(popup).toBeVisible();
+    await expect.poll(async () => {
+      const anchor = await trigger.boundingBox();
+      const menu = await popup.boundingBox();
+      return Math.min(Math.abs(menu.y - anchor.y - anchor.height - 8), Math.abs(menu.y + menu.height - anchor.y + 10));
+    }).toBeLessThan(2);
+    const menu = await popup.boundingBox();
+    expect(menu.y).toBeGreaterThanOrEqual(0);
+    expect(menu.y + menu.height).toBeLessThanOrEqual(800);
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
+  }
+});
+
 for (const width of [1440, 360]) {
   test(`settings navigation and subsection/card headings use the sans-serif UI font at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });

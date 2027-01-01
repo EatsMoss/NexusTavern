@@ -85,6 +85,8 @@ export function useWorldsWorkspace({
   const [scanSettings, setScanSettings] = useState(DEFAULT_WORLD_SCAN_SETTINGS);
   const [scanSettingsPending, setScanSettingsPending] = useState(0);
   const [scanSettingsSaveError, setScanSettingsSaveError] = useState(false);
+  const scanSettingsRevisionRef = useRef(0);
+  const scanSettingsSaveQueueRef = useRef(Promise.resolve());
   const [loadingWorlds, setLoadingWorlds] = useState(false);
   const [exportingWorlds, setExportingWorlds] = useState(false);
 
@@ -143,11 +145,12 @@ export function useWorldsWorkspace({
   );
 
   const refreshWorlds = useCallback(async () => {
+    const revision = scanSettingsRevisionRef.current;
     setLoadingWorlds(true);
     try {
       const res = await fetchWorldsOverview();
       if (res?.worlds) syncList(res.worlds);
-      if (res?.scanSettings) setScanSettings(res.scanSettings);
+      if (res?.scanSettings && revision === scanSettingsRevisionRef.current) setScanSettings(res.scanSettings);
       return res;
     } catch {
       return null;
@@ -216,15 +219,20 @@ export function useWorldsWorkspace({
 
   const handlePatchScanSettings = useCallback(
     async (patch) => {
+      const revision = ++scanSettingsRevisionRef.current;
       setScanSettingsPending((count) => count + 1);
       setScanSettingsSaveError(false);
       setScanSettings((prev) => ({
         ...prev, ...patch,
         ...(patch.retrieval ? { retrieval: mergeLoreRetrievalSettings(prev.retrieval, patch.retrieval) } : {}),
       }));
+      // Keep server writes ordered, and never replace newer optimistic edits
+      // with a response to an earlier position in an active slider drag.
+      const save = scanSettingsSaveQueueRef.current.then(() => updateWorldScanSettings(patch));
+      scanSettingsSaveQueueRef.current = save.catch(() => {});
       try {
-        const res = await updateWorldScanSettings(patch);
-        if (res?.scanSettings) setScanSettings(res.scanSettings);
+        const res = await save;
+        if (res?.scanSettings && revision === scanSettingsRevisionRef.current) setScanSettings(res.scanSettings);
         if (res?.worlds) syncList(res.worlds);
       } catch (err) {
         setScanSettingsSaveError(true);

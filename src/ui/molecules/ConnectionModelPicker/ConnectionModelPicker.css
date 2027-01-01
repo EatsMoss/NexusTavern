@@ -242,7 +242,7 @@
   left: var(--bb-cp-left, 16px);
   bottom: var(--bb-cp-bottom, 64px);
   width: var(--bb-cp-width, 420px);
-  max-height: min(520px, 76dvh);
+  max-height: var(--bb-cp-max-h, min(520px, 76dvh));
   display: flex;
   flex-direction: column;
   border-radius: var(--bb-control-radius, 8px);
