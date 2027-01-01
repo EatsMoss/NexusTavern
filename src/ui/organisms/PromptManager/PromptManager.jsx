@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
-import { Divider } from '../../atoms/Divider/Divider.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SearchInput } from '../../atoms/Input/Input.jsx';
 import { ModelIcon } from '../../atoms/ModelIcon/ModelIcon.jsx';
@@ -1257,7 +1256,6 @@ export function PromptManager({
 
   return (
     <div className={`bb-pm-root ${isOrderLocked ? 'is-order-locked' : ''}`.trim()}>
-      <Divider fullBleed />
       <div className="bb-pm-header">
         <div className="bb-pm-header-title-row">
           <Icon name="bookOpen" size={17} className="bb-pm-accent-icon" />

@@ -21,6 +21,14 @@
   box-sizing: border-box;
 }
 
+.bb-preset-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
 .bb-preset-prompts-stage {
   display: flex;
   flex-direction: column;

@@ -372,30 +372,51 @@
   border-color: var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
 }
 
+@keyframes bb-gen-panel-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .bb-chat-viewport__generation-panel {
   position: absolute;
+  z-index: 1250;
   bottom: calc(100% + 8px);
-  inset-inline: -2px;
+  inset-inline-start: 0;
+  width: 360px;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  max-height: min(560px, 60dvh);
+  max-height: min(520px, 60dvh);
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   border-radius: var(--bb-control-radius, 8px);
-  background: var(--bb-sheet-bg, #1e1e25);
+  background: var(--bb-sheet-bg, var(--md-sys-color-surface-container));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));
-  box-shadow: var(--md-sys-elevation-5, 0 12px 32px rgba(0, 0, 0, 0.48));
+  box-shadow: var(--md-sys-elevation-5);
+  animation: bb-gen-panel-pop 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .bb-chat-viewport__generation-panel-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   flex-shrink: 0;
-  padding: 4px 8px 4px 16px;
-  border-bottom: 1px solid var(--bb-page-border-subtle);
+  padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-header-bg, var(--md-sys-color-surface-container-low));
+}
+
+.bb-chat-viewport__generation-panel-icon {
+  color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+  flex-shrink: 0;
 }
 
 .bb-chat-viewport__generation-panel-header > strong {
@@ -405,13 +426,37 @@
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
 }
 
+.bb-chat-viewport__generation-panel-close {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.bb-chat-viewport__generation-panel-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
 .bb-chat-viewport__generation-panel-content {
-  padding: 0;
+  padding: 4px 0 8px;
   --bb-settings-card-content-start: 16px;
   --bb-settings-card-content-end: 16px;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
+}
+
+.bb-chat-viewport__generation-panel .bb-m3-slider--row,
+.bb-chat-viewport__generation-panel .bb-settings-subrow {
+  padding-block: 9px 10px;
+  gap: 6px;
+  transition: background-color 120ms ease;
+}
+
+.bb-chat-viewport__generation-panel .bb-m3-slider--row:hover,
+.bb-chat-viewport__generation-panel .bb-settings-subrow:hover {
+  background: var(--bb-sheet-item-hover, var(--md-sys-color-surface-container-high));
 }
 
 .bb-chat-viewport__composer-row {
