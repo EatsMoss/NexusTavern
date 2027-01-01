@@ -912,7 +912,7 @@ async function streamChatGenerationInternal({
     imagePromptInstruction: toolRuntime.promptInstruction,
   }, { signal, oneShotContributions, assertOneShotCurrent });
 
-  attachWebFetchRuntime(toolRuntime, { requestId, compiled, onEvent });
+  await attachWebFetchRuntime(toolRuntime, { requestId, compiled, onEvent });
 
   const refusalConfig = readRefusalCatcherConfig();
   const streamingSettings = readCustomizationConfig().chatAndAi;

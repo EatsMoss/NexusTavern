@@ -73,10 +73,12 @@ function StreamingFixture() {
 
 function WebFetchFixture() {
   const [data, setData] = useState({ enable_web_search: false });
+  const [toolsEnabled, setToolsEnabled] = useState(true);
   const [actions, setActions] = useState([]);
   const [finished, setFinished] = useState(false);
   return <main>
     <ChatComposer characterName="Fixture" webSearchMode={resolveWebSearchMode(data)}
+      toolsEnabled={toolsEnabled} toolsDisabled={false} onToggleTools={() => setToolsEnabled((previous) => !previous)}
       onPatchOpenaiData={(patch) => setData((previous) => ({ ...previous, ...patch }))} />
     <output aria-label="Web mode data">{JSON.stringify(data)}</output>
     <button onClick={() => setActions([{ callId: 'one', status: 'reading', url: 'https://example.org/source' }])}>Read fixture source</button>

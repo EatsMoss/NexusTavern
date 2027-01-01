@@ -793,10 +793,10 @@ export const ChatComposer = memo(
                     {
                       id: 'web-search',
                       icon: webSearchMode === 'custom' ? 'link' : 'globe',
-                      label: `Web: ${webSearchMode === 'custom' ? 'Web Fetch' : webSearchMode === 'native' ? 'Native' : 'Off'}`,
-                      active: webSearchMode !== 'off',
+                      label: `Web: ${webSearchMode === 'custom' ? (toolsEnabled ? 'Web Fetch' : 'Web Fetch (Tools Off)') : webSearchMode === 'native' ? 'Native' : 'Off'}`,
+                      active: webSearchMode === 'native' || (webSearchMode === 'custom' && toolsEnabled),
                       disabled: presetTogglesDisabled,
-                      tooltip: `Web: ${webSearchMode === 'custom' ? 'Web Fetch — read known public URLs, no search or saved notes' : webSearchMode === 'native' ? 'Native — provider-hosted search' : 'Off'}. Click to cycle Off → Native → Web Fetch. Function-calling support depends on the model and route.`,
+                      tooltip: `Web: ${webSearchMode === 'custom' ? (toolsEnabled ? 'Web Fetch — read known public URLs, no search or saved notes' : 'Web Fetch paused — turn Tools on to read URLs; selected mode is preserved') : webSearchMode === 'native' ? 'Native — provider-hosted search, independent of Tools' : 'Off'}. Click to cycle Off → Native → Web Fetch. Function-calling support depends on the model and route.`,
                       onToggle: () => onPatchOpenaiData?.(webSearchModePatch(nextWebSearchMode(webSearchMode))),
                     },
                     {
@@ -806,7 +806,7 @@ export const ChatComposer = memo(
                       active: toolsEnabled,
                       disabled: toolsDisabled,
                       busy: toolsBusy,
-                      tooltip: `Tools: ${toolsEnabled ? 'On' : 'Off'} — global permission for application tools. ${availableToolCount ? 'ComfyUI workflow ready; server checks it again before generation.' : 'No ready tools. Enable ComfyUI and Use Function Tool, then connect and import a valid workflow.'} Function-calling compatibility for the selected model and route is not verified.`,
+                      tooltip: `Tools: ${toolsEnabled ? 'On' : 'Off'} — permission for application tools and Web Fetch; Native web search is independent. ${availableToolCount ? 'ComfyUI workflow ready; server checks it again before generation.' : 'No ready ComfyUI tools. Web Fetch only needs Tools On and Web Fetch mode.'} Function-calling compatibility for the selected model and route is not verified.`,
                       onToggle: onToggleTools,
                     },
                     {

@@ -106,6 +106,9 @@ test('Tools UI follows shell composition, canonical controls and server-owned st
   assert.match(composer, /disabled: toolsDisabled,\s*busy: toolsBusy/);
   assert.doesNotMatch(composer, /disabled: toolsDisabled \|\| toolsBusy/);
   assert.match(composer, /onToggle: onToggleTools/);
+  assert.match(composer, /active: webSearchMode === 'native' \|\| \(webSearchMode === 'custom' && toolsEnabled\)/);
+  assert.match(composer, /Web Fetch paused/);
+  assert.match(composer, /Native web search is independent/);
   assert.doesNotMatch(composer, /onPatchOpenaiData\?\.\(\{ tools/);
   assert.match(viewport, /onToggleTools=\{onToggleTools\}/);
   assert.match(shell, /useToolsWorkspace\(\{/);

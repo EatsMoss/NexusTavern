@@ -33,6 +33,31 @@ test('reading, clickable source and failure are inside the reasoning surface wit
   await expect(page.getByRole('link', { name: 'Fixture source' })).toHaveCount(0);
 });
 
+for (const width of [1200, 390]) test(`Tools pauses Web Fetch but not Native and preserves selected mode at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 850 });
+  await page.goto('/?fixture=web-fetch');
+  await page.getByRole('button', { name: 'Show generation toggles' }).click();
+  const tools = page.getByRole('button', { name: 'Tools', exact: true });
+  await tools.click();
+  await expect(tools).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Web: Off', exact: true }).click();
+  const native = page.getByRole('button', { name: 'Web: Native', exact: true });
+  await expect(native).toHaveAttribute('aria-pressed', 'true');
+  await native.press('Space');
+  const paused = page.getByRole('button', { name: 'Web: Web Fetch (Tools Off)', exact: true });
+  await expect(paused).toHaveAttribute('aria-pressed', 'false');
+  await expect(paused).toBeEnabled();
+  const data = page.getByLabel('Web mode data');
+  await expect(data).toHaveText('{"enable_web_search":false,"web_search_mode":"custom"}');
+  await tools.press('Enter');
+  await expect(page.getByRole('button', { name: 'Web: Web Fetch', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(data).toHaveText('{"enable_web_search":false,"web_search_mode":"custom"}');
+  await tools.click();
+  await expect(paused).toHaveAttribute('aria-pressed', 'false');
+  await paused.press('Enter');
+  await expect(page.getByRole('button', { name: 'Web: Off', exact: true })).toHaveAttribute('aria-pressed', 'false');
+});
+
 for (const body of ['', 'Partial answer', '<div>Partial HTML answer</div>']) test(`web reading uses only the reasoning indicator with ${body || 'empty answer'}`, async ({ page }) => {
   await page.goto(`/?fixture=web-fetch&body=${encodeURIComponent(body)}`);
   await page.getByRole('button', { name: 'Read fixture source' }).click();

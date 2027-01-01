@@ -2,6 +2,7 @@ import { createToolRegistry } from '../../src/core/tools/registry.js';
 import { FETCH_WEB_CONTENT_TOOL, WEB_FETCH_LIMITS } from '../../src/core/tools/webFetch.js';
 import { resolveWebSearchMode } from '../../src/core/tools/webMode.js';
 import { createWebFetchService } from './webFetchService.js';
+import { toolsStore } from './toolsStore.js';
 
 /** One runtime per generation, including fallback attempts; no storage or unrelated grants. */
 export function createWebFetchRuntime({ requestId, getMode, onEvent = () => {}, service = createWebFetchService() } = {}) {
@@ -41,16 +42,25 @@ export function createWebFetchRuntime({ requestId, getMode, onEvent = () => {}, 
   return { registry: createToolRegistry([FETCH_WEB_CONTENT_TOOL]), handlers, authorize, available };
 }
 
-export function attachWebFetchRuntime(runtime, { requestId, compiled, onEvent, service } = {}) {
-  const web = createWebFetchRuntime({ requestId, getMode: () => resolveWebSearchMode(compiled.samplers), onEvent, service });
+export async function attachWebFetchRuntime(runtime, { requestId, compiled, onEvent, service, tools = toolsStore } = {}) {
+  const toolsEnabled = (await tools.read()).enabled === true;
+  const web = createWebFetchRuntime({ requestId,
+    getMode: () => toolsEnabled ? resolveWebSearchMode(compiled.samplers) : 'off', onEvent, service });
   const existing = runtime.registry;
   const definitions = [...existing.list(), ...(web.available() ? web.registry.list() : [])];
   runtime.registry = createToolRegistry(definitions.map((definition) => ({ ...definition,
     validateArguments: (args) => (definition.name === 'fetch_web_content' ? web.registry : existing)
       .validateCall({ id: 'validation', name: definition.name, arguments: args }).arguments })));
-  if (web.available()) runtime.handlers.set('fetch_web_content', web.handlers.get('fetch_web_content'));
   const authorize = runtime.authorize;
-  runtime.authorize = (name) => name === 'fetch_web_content' ? web.authorize() : authorize?.(name);
+  runtime.authorize = async (name) => {
+    if (name !== 'fetch_web_content') return authorize?.(name);
+    if ((await tools.read()).enabled !== true) throw new Error('Web Fetch is disabled while Tools are off');
+    web.authorize();
+  };
+  if (web.available()) runtime.handlers.set('fetch_web_content', async (args, context) => {
+    await runtime.authorize('fetch_web_content');
+    return web.handlers.get('fetch_web_content')(args, context);
+  });
   runtime.getDefinitions = () => runtime.registry.list().filter((definition) => definition.name !== 'fetch_web_content' || web.available());
   return web;
 }

@@ -17,9 +17,11 @@ import { ensureUserDirectories, NEXUSTAVERN_DIR, NEXUSTAVERN_REFUSAL_FILE } from
 import { importPresetsToCategory, exportPresetByName, getPresetByName } from '../server/services/presetStore.js';
 import { buildCompactOpenaiPresetDraft, applyOpenaiPresetDraftToDiskPreset } from '../src/core/presets/presetDraftHelpers.js';
 import { GENERATE_IMAGE_TOOL } from '../src/core/tools/imageTool.js';
+import { applyApplicationToolPolicy } from '../src/core/tools/settings.js';
 
 const success = (url, text = 'Source text') => ({ status: 'success', url, title: 'Source', text, links: [], truncated: false });
 const emptyRuntime = () => ({ registry: createToolRegistry(), handlers: new Map() });
+const enabledTools = { read: async () => ({ enabled: true }) };
 const compiled = (mode) => ({ samplers: { web_search_mode: mode } });
 const call = (id) => ({ id, wireId: id, name: 'fetch_web_content', arguments: { url: `https://example.org/${id}` } });
 const turn = (calls) => ({ calls, text: '', blocks: calls.map((item) => ({ type: 'tool_use', id: item.id, name: item.name, input: item.arguments })),
@@ -96,17 +98,17 @@ test('fetch attachment preserves image/plugin validation, handlers and permissio
     const runtime = { registry: createToolRegistry([GENERATE_IMAGE_TOOL, plugin]),
       handlers: new Map([['generate_image', imageHandler], [plugin.name, pluginHandler]]),
       authorize: (name) => { authorized.push(name); if (!granted) throw new Error('Permission revoked'); } };
-    attachWebFetchRuntime(runtime, { compiled: compiled(mode) });
+    await attachWebFetchRuntime(runtime, { compiled: compiled(mode), tools: enabledTools });
     assert.deepEqual(runtime.getDefinitions().map((tool) => tool.name), ['generate_image', plugin.name, ...(mode === 'custom' ? ['fetch_web_content'] : [])]);
     assert.equal(runtime.handlers.get('generate_image'), imageHandler); assert.equal(runtime.handlers.get(plugin.name), pluginHandler);
     assert.throws(() => runtime.registry.validateCall({ id: 'image', name: 'generate_image', arguments: {} }), /positive prompt/);
     assert.throws(() => runtime.registry.validateCall({ id: 'plugin', name: plugin.name, arguments: { extra: true } }), /Invalid plugin/);
-    runtime.authorize('generate_image'); runtime.authorize(plugin.name);
+    await runtime.authorize('generate_image'); await runtime.authorize(plugin.name);
     assert.deepEqual(authorized, ['generate_image', plugin.name]);
     granted = false;
-    assert.throws(() => runtime.authorize('generate_image'), /revoked/); assert.throws(() => runtime.authorize(plugin.name), /revoked/);
-    if (mode === 'custom') assert.doesNotThrow(() => runtime.authorize('fetch_web_content'));
-    else assert.throws(() => runtime.authorize('fetch_web_content'), /disabled/);
+    await assert.rejects(runtime.authorize('generate_image'), /revoked/); await assert.rejects(runtime.authorize(plugin.name), /revoked/);
+    if (mode === 'custom') await assert.doesNotReject(runtime.authorize('fetch_web_content'));
+    else await assert.rejects(runtime.authorize('fetch_web_content'), /disabled/);
   }
 });
 
@@ -124,21 +126,64 @@ test('custom mode strips injected native search on all provider payloads', () =>
   }
 });
 
-test('fetch permissions are independent and rechecked at execution', async () => {
+test('fetch web mode permissions are rechecked at execution', async () => {
   let mode = 'custom'; let reads = 0;
   const runtime = createWebFetchRuntime({ getMode: () => mode, service: { fetchContent: async (args) => { reads++; return success(args.url); } } });
   mode = 'off'; assert.throws(runtime.authorize, /disabled/);
   await assert.rejects(runtime.handlers.get('fetch_web_content')({ url: 'https://example.org' }, {}), /disabled/);
   assert.equal(reads, 0);
   for (const value of ['native', 'off']) {
-    const empty = emptyRuntime(); attachWebFetchRuntime(empty, { compiled: compiled(value) });
+    const empty = emptyRuntime(); await attachWebFetchRuntime(empty, { compiled: compiled(value), tools: enabledTools });
     assert.equal(empty.registry.list().length, 0); assert.equal(empty.handlers.size, 0);
+  }
+});
+
+test('Tools off blocks fetch admission and revocation blocks authorization and handler execution', async () => {
+  let enabled = false; let reads = 0;
+  const tools = { read: async () => ({ enabled }) };
+  const options = { tools, compiled: compiled('custom'), service: { fetchContent: async ({ url }) => { reads++; return success(url); } } };
+  const disabled = emptyRuntime();
+  await attachWebFetchRuntime(disabled, options);
+  assert.deepEqual(disabled.getDefinitions(), []);
+  assert.equal(disabled.handlers.has('fetch_web_content'), false);
+  await assert.rejects(disabled.authorize('fetch_web_content'), /Tools are off/);
+  assert.equal(options.compiled.samplers.web_search_mode, 'custom');
+  enabled = true;
+  const runtime = emptyRuntime();
+  await attachWebFetchRuntime(runtime, options);
+  assert.equal(runtime.getDefinitions()[0].name, 'fetch_web_content');
+  enabled = false;
+  await assert.rejects(runtime.authorize('fetch_web_content'), /Tools are off/);
+  await assert.rejects(runtime.handlers.get('fetch_web_content')({ url: 'https://example.org' }, {}), /Tools are off/);
+  assert.equal(reads, 0);
+});
+
+test('Tools off omits function tools but preserves native search across provider protocols', async () => {
+  for (const protocol of ['openai', 'anthropic', 'gemini']) {
+    const target = { protocol, upstreamModelId: protocol === 'anthropic' ? 'claude-sonnet-4' : protocol === 'gemini' ? 'gemini-2.5-pro' : 'gpt-4o',
+      endpointUrl: protocol === 'openai' ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://provider.example/' };
+    target.modelId = target.upstreamModelId;
+    for (const mode of ['off', 'custom', 'native']) {
+      const request = { messages: [{ role: 'user', content: 'Question' }], samplers: { stream: true, ...webSearchModePatch(mode) } };
+      const runtime = emptyRuntime();
+      await attachWebFetchRuntime(runtime, { compiled: request, tools: { read: async () => ({ enabled: false }) } });
+      assert.deepEqual(runtime.getDefinitions(), []);
+      const payload = buildProviderRequestPayload(target, request, resolveModelCapabilities(target));
+      const native = structuredClone(payload);
+      applyApplicationToolPolicy(payload, protocol, runtime.getDefinitions(), false);
+      if (mode === 'native') assert.deepEqual(payload, native);
+      else {
+        assert.equal(Object.hasOwn(payload, 'tools'), false);
+        assert.equal(Object.hasOwn(payload, 'tool_choice'), false);
+        assert.equal(payload.plugins, undefined);
+      }
+    }
   }
 });
 
 for (const protocol of ['openai', 'anthropic', 'gemini']) test(`${protocol}: sequential fetch, replay, source continuation, soft budget and billed usage`, async () => {
   const runtime = emptyRuntime(); const events = []; const readUrls = []; let inFlight = 0;
-  attachWebFetchRuntime(runtime, { requestId: 'generation', compiled: compiled('custom'), onEvent: (event) => events.push(event),
+  await attachWebFetchRuntime(runtime, { tools: enabledTools, requestId: 'generation', compiled: compiled('custom'), onEvent: (event) => events.push(event),
     service: { fetchContent: async ({ url }) => { assert.equal(inFlight++, 0); await Promise.resolve(); readUrls.push(url); inFlight--; return success(url); } } });
   const key = protocol === 'gemini' ? 'contents' : 'messages'; let round = 0;
   const payload = { [key]: [] }; const requests = [];
@@ -171,7 +216,7 @@ test('web context total is bounded and budget survives separate execution attemp
 test('Stop cancels reading and ignores late results, without requesting continuation', async () => {
   const runtime = emptyRuntime(); const events = []; let release; let announce;
   const started = new Promise((resolve) => { announce = resolve; });
-  attachWebFetchRuntime(runtime, { requestId: 'stopped-generation', compiled: compiled('custom'), onEvent: (event) => events.push(event),
+  await attachWebFetchRuntime(runtime, { tools: enabledTools, requestId: 'stopped-generation', compiled: compiled('custom'), onEvent: (event) => events.push(event),
     service: { fetchContent: async (_args, { signal }) => { announce(signal); return new Promise((resolve) => { release = resolve; }); } } });
   const controller = new AbortController(); let turns = 0;
   const run = createToolExecution(runtime).run({ protocol: 'openai', payload: { messages: [] }, enabled: true, signal: controller.signal,
@@ -184,7 +229,7 @@ test('Stop cancels reading and ignores late results, without requesting continua
 for (const protocol of ['openai', 'anthropic', 'gemini']) for (const streaming of [true, false]) {
   test(`${protocol}: fetch continuations through ${streaming ? 'SSE' : 'JSON'} transport`, async () => {
     const runtime = emptyRuntime(); const item = call('wire-one');
-    attachWebFetchRuntime(runtime, { compiled: compiled('custom'), service: { fetchContent: async ({ url }) => success(url) } });
+    await attachWebFetchRuntime(runtime, { tools: enabledTools, compiled: compiled('custom'), service: { fetchContent: async ({ url }) => success(url) } });
     const requests = []; let round = 0;
     const transport = createToolTurnTransport({ target: { protocol }, openStream: async (_target, payload) => {
       requests.push(payload); const first = round++ === 0;
@@ -219,7 +264,7 @@ test('server session shutdown aborts fetch and waits for tool work without late 
   const { session } = createOrGetGenerationSession(requestId);
   const runtime = emptyRuntime(); let announce; let turns = 0;
   const started = new Promise((resolve) => { announce = resolve; });
-  attachWebFetchRuntime(runtime, { requestId, compiled: compiled('custom'), service: { fetchContent: async (_args, { signal }) => {
+  await attachWebFetchRuntime(runtime, { tools: enabledTools, requestId, compiled: compiled('custom'), service: { fetchContent: async (_args, { signal }) => {
     announce(); return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new DOMException('Stopped', 'AbortError')), { once: true }));
   } } });
   session.work = createToolExecution(runtime).run({ protocol: 'openai', payload: { messages: [] }, enabled: true,
@@ -229,31 +274,37 @@ test('server session shutdown aborts fetch and waits for tool work without late 
   assert.equal(session.abortCtrl.signal.aborted, true); assert.equal(turns, 1); assert.equal(getGenerationSession(requestId), null);
 });
 
-for (const streaming of [true, false]) test(`actual chat ${streaming ? 'streaming' : 'non-streaming'} registers fetch with global Tools off and continues after a denied URL`, async (t) => {
+for (const streaming of [true, false]) for (const enabled of [true, false]) test(`actual chat ${streaming ? 'streaming' : 'non-streaming'} with Tools ${enabled ? 'on uses fetch' : 'off omits tools'}`, async (t) => {
   ensureUserDirectories();
   fs.writeFileSync(API_HUB_FILE_PATH, JSON.stringify({ version: 3, activeConnectionId: 'web-fixture', activeModelId: 'synthetic',
     connections: [{ id: 'web-fixture', name: 'Synthetic', type: 'custom_endpoint', baseUrl: 'http://127.0.0.1:1/v1', keys: [],
       manualModels: [{ id: 'synthetic', name: 'Synthetic' }] }] }));
-  fs.writeFileSync(path.join(NEXUSTAVERN_DIR, 'tools.json'), '{"enabled":false}');
+  fs.writeFileSync(path.join(NEXUSTAVERN_DIR, 'tools.json'), JSON.stringify({ enabled }));
   fs.writeFileSync(NEXUSTAVERN_REFUSAL_FILE, '{"schemaVersion":2,"enabled":false}');
   const requests = []; const events = [];
   t.mock.method(console, 'log', () => {});
   t.mock.method(globalThis, 'fetch', async (_url, request) => {
     const payload = JSON.parse(request.body); requests.push(payload);
-    assert.deepEqual(payload.tools.map((tool) => tool.function.name), ['fetch_web_content']);
+    if (enabled) assert.deepEqual(payload.tools.map((tool) => tool.function.name), ['fetch_web_content']);
+    else {
+      assert.equal(Object.hasOwn(payload, 'tools'), false);
+      assert.equal(Object.hasOwn(payload, 'tool_choice'), false);
+      assert.equal(Object.hasOwn(payload, 'functions'), false);
+    }
     assert.equal(payload.plugins, undefined);
-    const message = requests.length === 1 ? { tool_calls: [{ index: 0, id: 'denied', type: 'function',
+    const message = enabled && requests.length === 1 ? { tool_calls: [{ index: 0, id: 'denied', type: 'function',
       function: { name: 'fetch_web_content', arguments: '{"url":"http://127.0.0.1/"}' } }] } : { content: 'The source could not be read.' };
-    const event = { choices: [{ index: 0, [streaming ? 'delta' : 'message']: message, finish_reason: requests.length === 1 ? 'tool_calls' : 'stop' }],
+    const event = { choices: [{ index: 0, [streaming ? 'delta' : 'message']: message, finish_reason: enabled && requests.length === 1 ? 'tool_calls' : 'stop' }],
       usage: { prompt_tokens: 10, completion_tokens: 2 } };
     return streaming ? new Response(`data: ${JSON.stringify(event)}\n\ndata: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } }) : Response.json(event);
   });
   const result = await streamChatGeneration({ requestId: `actual-fetch-${streaming}`, persist: false,
     cardOverride: { name: 'Fixture' }, messagesOverride: [{ is_user: true, mes: 'Read this URL' }],
     presetOverride: { data: { ...webSearchModePatch('custom'), openai_max_context: 2048, openai_max_tokens: 32,
-      stream_openai: streaming, upstream_non_streaming: !streaming, custom_include_body: '{"plugins":[{"id":"web"}]}' },
+      stream_openai: streaming, upstream_non_streaming: !streaming, custom_include_body: '{"plugins":[{"id":"web"}],"tools":[{"type":"function","function":{"name":"injected"}}],"tool_choice":"auto"}' },
       orderedPrompts: [{ identifier: 'chatHistory', marker: true, enabled: true }] }, onEvent: (event) => events.push(event) });
-  assert.equal(requests.length, 2); assert.match(JSON.stringify(requests[1].messages), /url_denied/);
-  assert.equal(result.text, 'The source could not be read.'); assert.equal(result.tokenUsage.promptTokens, 20);
-  assert.deepEqual(events.filter((event) => event.type === 'web_fetch').map((event) => event.status), ['reading', 'failed']);
+  assert.equal(requests.length, enabled ? 2 : 1);
+  if (enabled) assert.match(JSON.stringify(requests[1].messages), /url_denied/);
+  assert.equal(result.text, 'The source could not be read.'); assert.equal(result.tokenUsage.promptTokens, enabled ? 20 : 10);
+  assert.deepEqual(events.filter((event) => event.type === 'web_fetch').map((event) => event.status), enabled ? ['reading', 'failed'] : []);
 });
