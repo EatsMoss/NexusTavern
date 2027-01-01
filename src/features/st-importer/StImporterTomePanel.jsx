@@ -7,14 +7,18 @@ import { StImporterManager } from '@ui/organisms/StImporterManager/StImporterMan
 export function StImporterTomePanel({
   importer,
   onBack = null,
+  hideBackButton = false,
 }) {
   if (!importer) return null;
 
   return (
     <StImporterManager
       onBack={onBack}
+      hideBackButton={hideBackButton}
       isLocalHost={importer.isLocalHost}
       canBrowseNative={importer.canBrowseNative}
+      canBrowseDirectory={importer.canBrowseDirectory}
+      loadDirectory={importer.loadDirectory}
       rootPath={importer.rootPath}
       onChangeRootPath={importer.handleChangeRootPath}
       onBrowseDirectory={importer.handleBrowseDirectory}

@@ -9,7 +9,7 @@
   left: 0;
   z-index: 2600;
   box-sizing: border-box;
-  border-radius: var(--md-sys-shape-corner-md, 16px);
+  border-radius: calc(var(--bb-portrait-short-side) * var(--bb-portrait-corner-ratio));
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-bg, var(--md-sys-color-surface-container-high));
   box-shadow:

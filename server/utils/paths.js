@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveUserDataDirectory, isTestProcess } from './dataRoot.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const ROOT_DIR = path.resolve(__dirname, '../..');
-export const DATA_ROOT_DIR = path.join(ROOT_DIR, 'data');
-export const DEFAULT_USER_DIR = path.join(DATA_ROOT_DIR, 'default-user');
+export const DEFAULT_USER_DIR = resolveUserDataDirectory(ROOT_DIR);
+export const DATA_ROOT_DIR = path.dirname(DEFAULT_USER_DIR);
 export const DIST_DIR = path.join(ROOT_DIR, 'dist');
 
 /**
@@ -59,6 +60,11 @@ export const NEXUSTAVERN_PAIRING_SECRET_FILE = path.join(NEXUSTAVERN_DIR, 'pairi
 export const NEXUSTAVERN_BIN_DIR = path.join(NEXUSTAVERN_DIR, 'bin');
 export const NEXUSTAVERN_THEMES_DIR = path.join(NEXUSTAVERN_DIR, 'themes');
 export const NEXUSTAVERN_FONTS_DIR = path.join(NEXUSTAVERN_DIR, 'fonts');
+export const NEXUSTAVERN_LORE_INDEX_DIR = path.join(NEXUSTAVERN_DIR, 'lore-index');
+export const NEXUSTAVERN_LEGACY_BRANCH_BACKUPS_DIR = path.join(
+  NEXUSTAVERN_DIR,
+  'legacy-branch-backups',
+);
 export const USER_IMAGES_DIR = path.join(DEFAULT_USER_DIR, 'user', 'images');
 export const USER_FILES_DIR = path.join(DEFAULT_USER_DIR, 'user', 'files');
 
@@ -166,3 +172,6 @@ export function countFilesInUserDir(subDir, extensions = null) {
     return 0;
   }
 }
+
+// Direct `node --test file` is isolated even without the optional alias preload.
+if (isTestProcess) ensureUserDirectories();

@@ -1,9 +1,11 @@
 {
   "name": "nexus-tavern",
-  "version": "0.5.0-beta.2",
+  "version": "0.7.0-beta",
   "private": true,
   "type": "module",
+  "description": "NexusTavern RP AI Frontend & Clean Server Core (100% SillyTavern Data Compatible)",
   "engines": {
+    "node": "^24.24.0",
     "npm": ">=11.19.1"
   },
   "allowScripts": {
@@ -11,22 +13,28 @@
     "sharp": true,
     "fsevents": false
   },
-  "description": "NexusTavern RP AI Frontend & Clean Server Core (100% SillyTavern Data Compatible)",
   "scripts": {
     "dev": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node --watch-path=server server/index.js\" \"vite\"",
     "dev:tunnel": "concurrently -k -n SERVER,CLIENT,BUILD -c yellow,cyan,green \"node --watch-path=server server/index.js\" \"vite\" \"vite build --watch\"",
     "dev:server": "node --watch-path=server server/index.js",
     "dev:client": "vite",
+    "dev:lan": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node --watch-path=server server/index.js\" \"vite --host 0.0.0.0\"",
     "build": "vite build",
     "lint": "eslint .",
+    "icons:sync": "node tools/sync-model-icons.js",
     "test": "node --import ./tests/setupAliases.js --test \"tests/*.test.js\"",
+    "test:browser": "playwright test",
+    "profile:build": "node tools/workspace-benchmark/build.js",
+    "profile:backend": "node --expose-gc tools/workspace-benchmark/backend.js --out test-results/workspace-backend.json",
+    "profile:browser": "node tools/workspace-benchmark/browser.js --out test-results/workspace-browser.json",
     "start": "node server/index.js --open",
-    "preview": "vite preview --host 0.0.0.0 --open http://localhost:4173"
+    "preview": "vite preview --open http://localhost:4173"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "express": "^5.1.0",
+    "parse5": "8.1.1",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -35,6 +43,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@lobehub/icons-static-svg": "^1.107.0",
+    "@playwright/test": "1.66.1",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "eslint": "^10.15.0",

@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { validateJsonlText } from '../utils/storedJson.js';
+import { withFileMutation, withFileMutations } from '../utils/fileMutation.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
@@ -12,6 +14,7 @@ import {
   invalidateCardStoreCaches,
 } from './cardStore.js';
 import { buildZipBuffer, extractZipEntries } from '../utils/zipBuilder.js';
+import { createChatBackupStore } from './chatBackupStore.js';
 import {
   resolveCharacterChatDir,
   formatSillyTavernSendDate,
@@ -24,78 +27,18 @@ import {
 
 export const BACKUPS_DIR = path.join(DEFAULT_USER_DIR, 'backups');
 
-/**
- * Tracks last backup timestamp per chat file path to avoid spamming disk on every keystroke.
- */
-const lastBackupTimeMap = new Map();
-const BACKUP_THROTTLE_MS = 60 * 1000;
-const MAX_BACKUPS_PER_PREFIX = 10;
+const chatBackupStore = createChatBackupStore({ directory: BACKUPS_DIR });
 
 export function clearChatBackupTimestamp(filePath) {
-  if (!filePath) return;
-  lastBackupTimeMap.delete(filePath);
+  chatBackupStore.clearTimestamp(filePath);
 }
 
 export function clearAllChatBackupTimestamps() {
-  lastBackupTimeMap.clear();
+  chatBackupStore.clearTimestamps();
 }
 
 export function ensureChatBackup(filePath, chatFolder, force = false) {
-  if (!fs.existsSync(filePath)) return null;
-  const now = Date.now();
-  const lastBackup = lastBackupTimeMap.get(filePath) || 0;
-  if (!force && now - lastBackup < BACKUP_THROTTLE_MS) {
-    return null;
-  }
-
-  if (!fs.existsSync(BACKUPS_DIR)) {
-    fs.mkdirSync(BACKUPS_DIR, { recursive: true });
-  }
-
-  const safeFolder = String(chatFolder || 'chat')
-    .replace(/[^a-zA-Z0-9_-]/g, '_')
-    .toLowerCase();
-  const d = new Date(now);
-  const stamp = [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, '0'),
-    String(d.getDate()).padStart(2, '0'),
-    '-',
-    String(d.getHours()).padStart(2, '0'),
-    String(d.getMinutes()).padStart(2, '0'),
-    String(d.getSeconds()).padStart(2, '0'),
-  ].join('');
-  const backupName = `chat_${safeFolder}_${stamp}.jsonl`;
-  const backupPath = path.join(BACKUPS_DIR, backupName);
-
-  try {
-    fs.copyFileSync(filePath, backupPath);
-    lastBackupTimeMap.set(filePath, now);
-
-    const prefix = `chat_${safeFolder}_`;
-    const existing = fs
-      .readdirSync(BACKUPS_DIR, { withFileTypes: true })
-      .filter((e) => e.isFile() && e.name.startsWith(prefix) && e.name.endsWith('.jsonl'))
-      .map((e) => {
-        const full = path.join(BACKUPS_DIR, e.name);
-        const st = fs.statSync(full);
-        return { name: e.name, full, mtimeMs: st.mtimeMs };
-      })
-      .sort((a, b) => b.mtimeMs - a.mtimeMs);
-
-    if (existing.length > MAX_BACKUPS_PER_PREFIX) {
-      for (const old of existing.slice(MAX_BACKUPS_PER_PREFIX)) {
-        try {
-          fs.unlinkSync(old.full);
-        } catch {
-          // ignore cleanup failure
-        }
-      }
-    }
-    return backupName;
-  } catch {
-    return null;
-  }
+  return chatBackupStore.ensure(filePath, chatFolder, force);
 }
 
 export function listChatBackups() {
@@ -138,11 +81,12 @@ export function parseBase64Payload(dataUrlOrBase64 = '') {
   };
 }
 
-export async function saveChatAttachments(avatarOrFolder, rawAttachments = []) {
+export async function saveChatAttachments(avatarOrFolder, rawAttachments = [], { reuseExisting = false } = {}) {
   const { chatFolder } = resolveCharacterChatDir(avatarOrFolder);
   const cleanFolder =
     String(chatFolder || 'default').replace(/[<>:"/\\|?*]/g, '_').trim() || 'default';
   const charImgDir = path.join(USER_IMAGES_DIR, cleanFolder);
+  return withFileMutations([charImgDir, USER_FILES_DIR], async () => {
   if (!fs.existsSync(charImgDir)) {
     fs.mkdirSync(charImgDir, { recursive: true });
   }
@@ -166,12 +110,18 @@ export async function saveChatAttachments(avatarOrFolder, rawAttachments = []) {
     let finalFileName = origName;
     let destPath = path.join(targetDir, finalFileName);
     if (fs.existsSync(destPath)) {
-      const stamp = `${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
-      finalFileName = `${stem}_${stamp}${ext}`;
-      destPath = path.join(targetDir, finalFileName);
+      if (reuseExisting) {
+        if (!(await fs.promises.readFile(destPath)).equals(parsed.buffer)) {
+          throw new Error('The saved attachment does not match the recovered image.');
+        }
+      } else {
+        const stamp = `${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+        finalFileName = `${stem}_${stamp}${ext}`;
+        destPath = path.join(targetDir, finalFileName);
+      }
     }
 
-    await writeFileAtomic(destPath, parsed.buffer);
+    if (!reuseExisting || !fs.existsSync(destPath)) await writeFileAtomic(destPath, parsed.buffer);
 
     const stUrl = isImage
       ? `/user/images/${cleanFolder}/${finalFileName}`
@@ -190,6 +140,7 @@ export async function saveChatAttachments(avatarOrFolder, rawAttachments = []) {
   }
 
   return saved;
+  });
 }
 
 export function buildSillyTavernAttachmentExtra(attachments = []) {
@@ -337,6 +288,7 @@ export function normalizeImportedChatPayload(
     }
   }
 
+  validateJsonlText(text);
   const parsedLines = [];
   for (const line of text.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -398,6 +350,7 @@ function buildSafeUniqueChatFileName(dirPath, rawFileName, fallbackPrefix = 'Cha
  * into a character's chat folder (`data/default-user/chats/<chatFolder>/`).
  */
 export async function importCharacterChats(avatarOrFolder, rawItems = []) {
+  return withFileMutation(resolveCharacterChatDir(avatarOrFolder).dirPath, async () => {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw new Error('No chat files provided for import');
   }
@@ -497,6 +450,7 @@ export async function importCharacterChats(avatarOrFolder, rawItems = []) {
     skippedCount: errors.length,
     errors,
   };
+  });
 }
 
 

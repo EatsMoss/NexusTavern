@@ -1,0 +1,12 @@
+.bb-comfy-panel { position: relative; display: flex; flex-direction: column; gap: var(--bb-space-3, 12px); min-width: 0; color: var(--bb-ink-main, var(--md-sys-color-on-surface)); }
+.bb-comfy-panel.is-subscreen { flex: 1 1 auto; min-height: 0; }
+.bb-comfy-panel__body { display: flex; flex-direction: column; gap: 14px; padding-bottom: 14px; min-width: 0; }
+.bb-comfy-panel__connection { display: flex; align-items: center; gap: var(--bb-space-2, 8px); }
+.bb-comfy-panel__connection > :first-child { flex: 1 1 auto; min-width: 0; }
+.bb-comfy-panel__connection > .bb-m3-btn { align-self: flex-start; }
+.bb-comfy-panel__fields { display: flex; flex-direction: column; gap: var(--bb-space-3, 12px); min-width: 0; }
+.bb-comfy-panel .bb-settings-card__control-wrap { width: 180px; max-width: 100%; }
+.bb-comfy-panel .bb-typed-value-field { width: 100%; }
+@container (max-width: 390px) {
+  .bb-comfy-panel .bb-settings-card__control-wrap { width: 100%; }
+}

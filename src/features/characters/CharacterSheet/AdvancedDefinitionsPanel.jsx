@@ -33,11 +33,11 @@ export function AdvancedDefinitionsPanel({
   card = null,
   isDirty = false,
   saving = false,
-  embedded = false,
   onChangeCardField,
   onSaveCard,
   onDiscardChanges,
-  onCollapseExpand,
+  onBack,
+  headerActions = null,
 }) {
   const [activeTab, setActiveTab] = useState('personality');
   const [embeddedTagDraft, setEmbeddedTagDraft] = useState('');
@@ -157,20 +157,17 @@ export function AdvancedDefinitionsPanel({
   const isFillExamples = activeTab === 'examples';
   return (
     <div
-      className={`bb-adv-panel ${embedded ? 'bb-adv-panel--embedded' : ''} ${
-        !embedded && (isDirty || saving) ? 'has-dirty-bar' : ''
-      }`.trim()}
+      className={`bb-adv-panel ${isDirty || saving ? 'has-dirty-bar' : ''}`.trim()}
     >
       <div className="bb-adv-panel__top">
-        {!embedded && (
-          <PanelScreenHeader
-            title="Advanced Definitions"
-            icon="sliders"
-            subtitle="Persona, example dialogues, prompt overrides & attribution"
-            backLabel="Back to Character Sheet"
-            onBack={onCollapseExpand}
-          />
-        )}
+        <PanelScreenHeader
+          title="Advanced Definitions"
+          icon="sliders"
+          subtitle="Persona, example dialogues, prompt overrides & attribution"
+          backLabel="Back to Character Definitions"
+          onBack={onBack}
+          actions={headerActions}
+        />
 
         <BookmarkRibbons
           variant="secondary"
@@ -193,10 +190,11 @@ export function AdvancedDefinitionsPanel({
           >
           {activeTab === 'personality' && (
             <div className="bb-adv-modal__stack">
-              <SettingsGroup title="Core Persona & Scenario" surface="plain">
+          <SettingsGroup surface="plain">
                 <div className="bb-adv-modal__editor-med">
                   <MarkdownEditor
                     label="Personality Summary"
+                    labelIcon="addressCard"
                     value={personality}
                     onChange={(val) => onChangeCardField?.({ personality: val })}
                     placeholder="Concise summary of character traits, temperament, mannerisms, and core drives..."
@@ -206,6 +204,7 @@ export function AdvancedDefinitionsPanel({
                 <div className="bb-adv-modal__editor-med">
                   <MarkdownEditor
                     label="Scenario & Circumstances"
+                    labelIcon="bookOpen"
                     value={scenario}
                     onChange={(val) => onChangeCardField?.({ scenario: val })}
                     placeholder="Current setting, relationship context, and immediate narrative premise..."
@@ -213,7 +212,7 @@ export function AdvancedDefinitionsPanel({
                 </div>
               </SettingsGroup>
 
-              <SettingsGroup title="Group Chat Behavior">
+          <SettingsGroup title="Group Chat Behavior" icon="users" spacing="compact">
                 <Slider
                   variant="row"
                   label="Talkativeness"
@@ -239,6 +238,7 @@ export function AdvancedDefinitionsPanel({
             <div className="bb-cs-fill-tab">
               <MarkdownEditor
                 label="Example Dialogue (mes_example)"
+                labelIcon="comments"
                 headerActions={
                   <Button
                     variant="b2"
@@ -259,7 +259,7 @@ export function AdvancedDefinitionsPanel({
           )}
           {activeTab === 'prompts' && (
             <div className="bb-adv-modal__stack">
-              <SettingsGroup title="Character's Note (Depth Prompt)">
+          <SettingsGroup title="Character's Note (Depth Prompt)" icon="paragraph">
                 <SettingsCard
                   icon="pin"
                   title="Injection Placement"
@@ -299,6 +299,7 @@ export function AdvancedDefinitionsPanel({
                   <div className="bb-adv-modal__editor-sm">
                     <MarkdownEditor
                       label="Note Prompt"
+                      labelIcon="paragraph"
                       value={depthPromptText}
                       onChange={(val) => updateDepthPrompt({ prompt: val })}
                       placeholder="Persistent instructions anchored near the latest messages..."
@@ -307,7 +308,7 @@ export function AdvancedDefinitionsPanel({
                 </SettingsCard>
               </SettingsGroup>
 
-              <SettingsGroup title="System & Post-History Overrides">
+          <SettingsGroup title="System & Post-History Overrides" icon="sliders">
                 <SettingsCard
                   icon="sparkles"
                   title="Main System Prompt Override"
@@ -334,6 +335,7 @@ export function AdvancedDefinitionsPanel({
                   <div className="bb-adv-modal__editor-sm">
                     <MarkdownEditor
                       label="System Prompt"
+                      labelIcon="sparkles"
                       value={systemPrompt}
                       onChange={(val) => onChangeCardField?.({ system_prompt: val })}
                       placeholder="Optional character-specific system prompt. Include {{original}} to keep your preset's main prompt..."
@@ -369,6 +371,7 @@ export function AdvancedDefinitionsPanel({
                   <div className="bb-adv-modal__editor-sm">
                     <MarkdownEditor
                       label="Post-History Prompt"
+                      labelIcon="paragraph"
                       value={postHistory}
                       onChange={(val) => onChangeCardField?.({ post_history_instructions: val })}
                       placeholder="Instructions placed after chat history. Include {{original}} to preserve preset PHI..."
@@ -381,7 +384,7 @@ export function AdvancedDefinitionsPanel({
 
           {activeTab === 'metadata' && (
             <div className="bb-adv-modal__stack">
-              <SettingsGroup title="Card Attribution & Spec V3 Identity">
+          <SettingsGroup title="Card Attribution & Spec V3 Identity" icon="addressCard" spacing="compact">
                 <SettingsCard>
                   <div className="bb-adv-panel__meta-fields">
                     <Input
@@ -412,6 +415,8 @@ export function AdvancedDefinitionsPanel({
 
               <SettingsGroup
                 title={`Embedded Card Tags (${embeddedTags.length})`}
+            icon="tags"
+                spacing="compact"
                 actions={
                   unembeddedGalleryCount > 0 ? (
                     <Button
@@ -486,7 +491,7 @@ export function AdvancedDefinitionsPanel({
         )}
       </div>
 
-      {!embedded && (isDirty || saving) && (
+      {(isDirty || saving) && (
         <UnsavedChangesBar
           label="Unsaved"
           saving={saving}

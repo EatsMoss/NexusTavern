@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { safeWriteFileAtomic } from '../utils/safeWriteFile.js';
+import { withFileMutation } from '../utils/fileMutation.js';
 import {
   DEFAULT_USER_DIR,
   ensureUserDirectories,
@@ -60,6 +62,12 @@ let activeJob = {
 };
 
 let cancelRequested = false;
+let activeWork = null;
+
+export async function shutdownStImporter() {
+  cancelStImportJob();
+  await activeWork;
+}
 
 export function getStImportJobSnapshot() {
   return { ...activeJob };
@@ -94,6 +102,7 @@ function updateJobProgress(patch = {}) {
 }
 
 async function copySingleFileWithPolicy(srcPath, destPath, overwrite = false) {
+  return withFileMutation(destPath, async () => {
   const exists = fs.existsSync(destPath);
   if (exists && !overwrite) {
     return 'skipped';
@@ -102,8 +111,9 @@ async function copySingleFileWithPolicy(srcPath, destPath, overwrite = false) {
   if (!fs.existsSync(destDir)) {
     await fsp.mkdir(destDir, { recursive: true });
   }
-  await fsp.copyFile(srcPath, destPath);
+  await safeWriteFileAtomic(destPath, await fsp.readFile(srcPath));
   return 'imported';
+  });
 }
 
 function createCategoryBucket() {
@@ -623,7 +633,7 @@ async function executeImportPipeline({
           if (!fs.existsSync(dstDir)) {
             await fsp.mkdir(dstDir, { recursive: true });
           }
-          await fsp.writeFile(
+          await safeWriteFileAtomic(
             targetJsonPath,
             JSON.stringify(parsed, null, 2),
             'utf8',
@@ -957,7 +967,7 @@ export function startStImportJob({
     report: null,
   };
 
-  executeImportPipeline({
+  activeWork = executeImportPipeline({
     sourceProfileDir: chosenProfile.path,
     resolvedRoot,
     profileId: chosenProfile.id,

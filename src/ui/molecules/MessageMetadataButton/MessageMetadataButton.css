@@ -1,0 +1,17 @@
+.bb-message-metadata[data-metadata-display] {
+  justify-content: flex-end;
+  gap: var(--bb-space-1) var(--bb-space-2);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.bb-message-metadata__detail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bb-space-2);
+  white-space: nowrap;
+}
+
+.bb-message-metadata__separator {
+  flex-shrink: 0;
+}

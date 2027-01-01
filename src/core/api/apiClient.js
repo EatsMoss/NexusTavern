@@ -1,3 +1,5 @@
+import { createApiError } from './apiErrors.js';
+
 const STORAGE_KEY = 'bb_e2ee_master_key';
 const AUTH_STORAGE_KEY = 'bb_e2ee_auth_id';
 
@@ -120,6 +122,131 @@ function isLoopbackWindowHost() {
   return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1';
 }
 
+function getWindowUrl() {
+  return new URL(window.location.href ||
+    `${window.location.protocol || 'http:'}//${window.location.host || window.location.hostname}/`);
+}
+
+function isPrivateHttpLan() {
+  const { protocol, hostname } = getWindowUrl();
+  if (protocol !== 'http:') return false;
+  const octets = hostname.split('.').map(Number);
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
+    return octets[0] === 10 || (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+      (octets[0] === 192 && octets[1] === 168) || (octets[0] === 169 && octets[1] === 254);
+  }
+  return /^\[(?:f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/i.test(hostname);
+}
+
+function clientSecurityError(code, message, status) {
+  const err = new Error(message);
+  err.code = code;
+  if (status !== undefined) err.status = status;
+  return err;
+}
+
+function assertSameOriginApiUrl(url) {
+  if (typeof window === 'undefined') return;
+  try {
+    const base = getWindowUrl();
+    const target = new URL(url, base);
+    if (target.origin === base.origin && /^https?:$/.test(target.protocol) &&
+        !target.username && !target.password) return;
+  } catch {
+    // Reject malformed URLs without including credentials in the error.
+  }
+  throw clientSecurityError('UNTRUSTED_API_URL', 'Authenticated API requests must stay on the application origin.');
+}
+
+async function prepareRequestSecurity(url, extraHeaders) {
+  assertSameOriginApiUrl(url);
+  const masterKeyHex = initMobileE2EEKeyFromUrl();
+  const headers = new Headers(extraHeaders);
+  // Callers cannot override the security mode or supply stale pairing credentials.
+  for (const name of ['X-BB-Auth', 'X-BB-E2EE', 'X-BB-E2EE-Comp']) headers.delete(name);
+  if (isLoopbackWindowHost()) return { headers, useE2EE: false, masterKeyHex };
+
+  const authId = await resolveClientAuthId(masterKeyHex);
+  if (!authId) {
+    throw clientSecurityError('PAIRING_REQUIRED', 'Scan the active QR code displayed on the host PC.');
+  }
+  const useE2EE = Boolean(masterKeyHex && window.crypto?.subtle);
+  if (!isPrivateHttpLan() && (window.location.protocol !== 'https:' || !useE2EE)) {
+    throw clientSecurityError('E2EE_UNAVAILABLE', 'Remote JSON and SSE require HTTPS and Web Crypto. No request was sent.');
+  }
+  headers.set('X-BB-Auth', authId);
+  if (useE2EE) {
+    headers.set('X-BB-E2EE', '1');
+    if (supportsGzipStreams()) headers.set('X-BB-E2EE-Comp', 'gzip');
+  }
+  return { headers, useE2EE, masterKeyHex };
+}
+
+async function prepareRequestBody(body, { headers, useE2EE, masterKeyHex }) {
+  if (useE2EE && body !== undefined && body !== null) {
+    let payload = body;
+    if (typeof body === 'string') {
+      try {
+        payload = JSON.parse(body);
+      } catch {
+        throw clientSecurityError('E2EE_UNSUPPORTED_BODY', 'Only JSON request bodies support E2EE. No request was sent.');
+      }
+    } else if (typeof body !== 'object' ||
+        (!Array.isArray(body) && Object.getPrototypeOf(body) !== Object.prototype &&
+          Object.getPrototypeOf(body) !== null)) {
+      throw clientSecurityError('E2EE_UNSUPPORTED_BODY', 'Only JSON request bodies support E2EE. No request was sent.');
+    }
+    try {
+      const encrypted = await encryptPayloadClient(payload, masterKeyHex);
+      headers.set('Content-Type', 'application/json');
+      return JSON.stringify(encrypted);
+    } catch {
+      throw clientSecurityError('E2EE_ENCRYPTION_FAILED', 'Failed to encrypt the request. No request was sent.');
+    }
+  }
+  if (body && typeof body === 'object' && !(body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+    return JSON.stringify(body);
+  }
+  if (typeof body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  return body;
+}
+
+async function decodeResponsePayload(data, security, status) {
+  if (data?.e2ee === true) {
+    if (!security.useE2EE) {
+      throw clientSecurityError('E2EE_UNAVAILABLE', 'Cannot decrypt this response. Please rescan the QR code.', status);
+    }
+    try {
+      return await decryptPayloadClient(data, security.masterKeyHex);
+    } catch {
+      throw clientSecurityError('E2EE_DECRYPTION_FAILED', 'Failed to decrypt the response. Please rescan the QR code.', status);
+    }
+  }
+  if (security.useE2EE) {
+    throw clientSecurityError('E2EE_RESPONSE_REQUIRED', 'Expected an encrypted response; unencrypted data was rejected.', status);
+  }
+  return data;
+}
+
+async function readJsonResponse(response, security) {
+  let wire;
+  try { wire = await response.json(); }
+  catch (error) {
+    if (error?.name === 'AbortError' || error?.name === 'TimeoutError') throw error;
+    throw createApiError({ code: 'INVALID_RESPONSE', error: 'The server returned an invalid JSON response. No success was confirmed.' }, response.status);
+  }
+  // Pre-auth/parser/proxy errors may be plaintext: preserve status but never trust their text remotely.
+  const data = !response.ok && security.useE2EE && wire?.e2ee !== true
+    ? null : await decodeResponsePayload(wire, security, response.status);
+  if (!response.ok) {
+    throw createApiError(data, response.status);
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw createApiError({ code: 'INVALID_RESPONSE', error: 'The server returned an empty or invalid response.' }, response.status);
+  if (data.ok === false) throw createApiError(data, response.status);
+  return data;
+}
+
 async function resolveClientAuthId(masterKeyHex) {
   const storedAuth = getStoredMobileAuthId();
   if (storedAuth) return storedAuth;
@@ -161,16 +288,30 @@ async function resolveClientAuthId(masterKeyHex) {
 }
 
 /**
- * Appends `?auth=<derivedAuthId>` to image/thumbnail URLs when accessed over LAN or remote tunnel.
+ * Authorizes same-origin protected media URLs. Binary media is not application-layer E2EE.
  */
 export function getAuthorizedAssetUrl(url) {
-  if (!url || typeof window === 'undefined') return url;
+  if (!url || typeof url !== 'string' || typeof window === 'undefined') return url;
   if (isLoopbackWindowHost()) return url;
+  try {
+    const base = getWindowUrl();
+    const target = new URL(url, base);
+    if (target.origin !== base.origin || !/^https?:$/.test(target.protocol) ||
+        target.username || target.password || !/^\/(?:api|user-data)(?:\/|$)/i.test(target.pathname)) return url;
+  } catch {
+    return url;
+  }
   const authId = getStoredMobileAuthId();
   if (!authId) return url;
-  if (url.includes('auth=')) return url;
-  const sep = url.includes('?') ? '&' : '?';
-  return `${url}${sep}auth=${authId}`;
+  const hashIndex = url.indexOf('#');
+  const hash = hashIndex < 0 ? '' : url.slice(hashIndex);
+  const withoutHash = hashIndex < 0 ? url : url.slice(0, hashIndex);
+  const queryIndex = withoutHash.indexOf('?');
+  const baseUrl = queryIndex < 0 ? withoutHash : withoutHash.slice(0, queryIndex);
+  const query = queryIndex < 0 ? [] : withoutHash.slice(queryIndex + 1).split('&')
+    .filter((param) => param && !new URLSearchParams(param).has('auth'));
+  query.push(`auth=${authId}`);
+  return `${baseUrl}?${query.join('&')}${hash}`;
 }
 
 function importAesKey(masterKeyHex) {
@@ -279,118 +420,57 @@ export async function decryptPayloadClient(envelope, masterKeyHex) {
  *   end-to-end with `AES-256-GCM` (`WebCrypto`).
  */
 export async function apiFetchJson(url, options = {}) {
-  const masterKeyHex = initMobileE2EEKeyFromUrl();
-  const isLocalHost = isLoopbackWindowHost();
+  const { timeoutMs = 120_000, ...fetchOptions } = options;
+  const controller = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const security = await prepareRequestSecurity(url, options.headers);
+    const body = await prepareRequestBody(options.body, security);
+    signal.throwIfAborted();
 
-  const headers = {
-    ...(options.headers || {}),
-  };
-
-  let body = options.body;
-  const authId = !isLocalHost ? await resolveClientAuthId(masterKeyHex) : null;
-  const canEncrypt = Boolean(!isLocalHost && authId && masterKeyHex && window.crypto?.subtle);
-
-  if (!isLocalHost && authId) {
-    headers['X-BB-Auth'] = authId;
-  }
-
-  if (canEncrypt) {
-    headers['X-BB-E2EE'] = '1';
-    if (supportsGzipStreams()) {
-      headers['X-BB-E2EE-Comp'] = 'gzip';
-    }
-
-    if (body && typeof body === 'object' && !(body instanceof FormData)) {
-      const encryptedBody = await encryptPayloadClient(body, masterKeyHex);
-      headers['Content-Type'] = 'application/json';
-      body = JSON.stringify(encryptedBody);
-    } else if (typeof body === 'string') {
-      try {
-        const parsed = JSON.parse(body);
-        const encryptedBody = await encryptPayloadClient(parsed, masterKeyHex);
-        headers['Content-Type'] = 'application/json';
-        body = JSON.stringify(encryptedBody);
-      } catch {
-        // leave non-JSON string as is
-      }
-    }
-  } else if (body && typeof body === 'object' && !(body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
-    body = JSON.stringify(body);
-  } else if (typeof body === 'string' && !headers['Content-Type'] && !headers['content-type']) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const response = await fetch(url, {
-    cache: options.cache ?? 'no-store',
-    ...options,
-    headers,
-    body,
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const err = new Error(data?.error || `HTTP ${response.status}`);
-    err.status = response.status;
-    throw err;
-  }
-
-  if (data && data.e2ee === true && masterKeyHex && window.crypto?.subtle) {
-    return decryptPayloadClient(data, masterKeyHex);
-  }
-
-  return data;
+    const response = await fetch(url, {
+      cache: options.cache ?? 'no-store',
+      ...fetchOptions,
+      signal,
+      headers: security.headers,
+      body,
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    });
+    return await readJsonResponse(response, security);
+  } catch (error) {
+    if (options.signal?.aborted) throw options.signal.reason;
+    if (controller.signal.aborted && !options.signal?.aborted) throw createApiError({ code: 'REQUEST_TIMEOUT', error: 'The request timed out. Check its state before retrying a mutation.' }, 504);
+    throw error;
+  } finally { clearTimeout(timer); }
 }
 
 /**
- * Universal SSE stream consumer (`POST` or `GET` returning `text/event-stream`).
+ * Universal POST SSE stream consumer (`text/event-stream`).
  * Transparently supports direct localhost, LAN token auth, and E2EE mobile tunnel decryption.
  */
 export async function apiFetchSse(url, { body: rawBody, signal, onEvent, headers: extraHeaders } = {}) {
-  const masterKeyHex = initMobileE2EEKeyFromUrl();
-  const isLocalHost = isLoopbackWindowHost();
-
-  const headers = {
-    Accept: 'text/event-stream',
-    ...(extraHeaders || {}),
-  };
-
-  let body = rawBody;
-  const authId = !isLocalHost ? await resolveClientAuthId(masterKeyHex) : null;
-  const useE2EE = Boolean(!isLocalHost && authId && masterKeyHex && window.crypto?.subtle);
-
-  if (!isLocalHost && authId) {
-    headers['X-BB-Auth'] = authId;
-  }
-
-  if (useE2EE) {
-    headers['X-BB-E2EE'] = '1';
-    if (supportsGzipStreams()) {
-      headers['X-BB-E2EE-Comp'] = 'gzip';
-    }
-    if (body && typeof body === 'object' && !(body instanceof FormData)) {
-      const encryptedBody = await encryptPayloadClient(body, masterKeyHex);
-      headers['Content-Type'] = 'application/json';
-      body = JSON.stringify(encryptedBody);
-    }
-  } else if (body && typeof body === 'object' && !(body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
-    body = JSON.stringify(body);
-  }
+  const security = await prepareRequestSecurity(url, extraHeaders);
+  security.headers.set('Accept', 'text/event-stream');
+  const body = await prepareRequestBody(rawBody, security);
 
   const response = await fetch(url, {
     method: 'POST',
-    headers,
+    headers: security.headers,
     body,
     signal,
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
   });
 
   if (!response.ok) {
-    const errData = await response.json().catch(() => null);
-    const err = new Error(errData?.error || `HTTP ${response.status}`);
-    err.status = response.status;
-    throw err;
+    await readJsonResponse(response, security);
+  }
+  if (!/^text\/event-stream\b/i.test(response.headers.get('Content-Type') || '')) {
+    await response.body?.cancel().catch(() => {});
+    throw clientSecurityError(security.useE2EE ? 'E2EE_INVALID_RESPONSE' : 'INVALID_RESPONSE', 'Expected an event stream.', response.status);
   }
 
   if (!response.body) {
@@ -407,11 +487,12 @@ export async function apiFetchSse(url, { body: rawBody, signal, onEvent, headers
     try {
       parsed = JSON.parse(dataStr);
     } catch {
-      return;
+      if (security.useE2EE) {
+        throw clientSecurityError('E2EE_INVALID_RESPONSE', 'Invalid encrypted stream event.', response.status);
+      }
+      throw createApiError({ code: 'INVALID_RESPONSE', error: 'Invalid stream event.' }, response.status);
     }
-    if (parsed && parsed.e2ee === true && useE2EE) {
-      parsed = await decryptPayloadClient(parsed, masterKeyHex);
-    }
+    parsed = await decodeResponsePayload(parsed, security, response.status);
     if (parsed && typeof onEvent === 'function') {
       onEvent(parsed);
     }
@@ -436,6 +517,9 @@ export async function apiFetchSse(url, { body: rawBody, signal, onEvent, headers
     if (tail.startsWith('data:')) {
       await dispatchDataLine(tail.slice(5).trim());
     }
+  } catch (err) {
+    await reader.cancel().catch(() => {});
+    throw err;
   } finally {
     reader.releaseLock();
   }

@@ -1,6 +1,7 @@
-import fs from 'node:fs';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { NEXUSTAVERN_SESSION_FILE } from '../utils/paths.js';
+import { readStoredJson, StoredDataError } from '../utils/storedJson.js';
+import { withFileMutation } from '../utils/fileMutation.js';
 import { stripRedundantOpenaiDraftData } from '../../src/core/presets/presetDraftHelpers.js';
 import { normalizeWorkspacePages } from '../../src/core/session/workspaceNavigation.js';
 
@@ -11,16 +12,12 @@ import { normalizeWorkspacePages } from '../../src/core/session/workspaceNavigat
  *   `data/default-user/.nexustavern/session.json`
  */
 
-const VALID_SHEET_TABS = new Set(['description', 'intros', 'links']);
+const VALID_SHEET_TABS = new Set(['description', 'intros', 'notes', 'links']);
 const VALID_AI_SUB_TABS = new Set(['prompts', 'samplers']);
 const VALID_PRESET_DRAFT_CATEGORIES = new Set(['openai', 'textgen']);
 
-let sessionWriteChain = Promise.resolve();
-
 function withSessionLock(fn) {
-  const next = sessionWriteChain.then(fn, fn);
-  sessionWriteChain = next.catch(() => {});
-  return next;
+  return withFileMutation(NEXUSTAVERN_SESSION_FILE, fn);
 }
 
 function createDefaultSession() {
@@ -156,12 +153,14 @@ function normalizePreAutoSwitchPresets(raw) {
 }
 
 function normalizeSession(raw) {
+  if (Number(raw?.version) > 3) throw new StoredDataError('unsupported session version');
   const base = createDefaultSession();
   if (!raw || typeof raw !== 'object') return base;
   const normalizedLastChat = normalizeLastChat(raw.lastChat);
   const normalizedPresetDraft = normalizePresetDraft(raw.presetDraft);
   const rawDraftTs = Number(raw.presetDraftUpdatedAtMs) || 0;
   return {
+    ...raw,
     version: 3,
     lastChat: normalizedLastChat,
     lastChats: normalizeLastChatsMap(raw.lastChats, normalizedLastChat),
@@ -178,13 +177,7 @@ function normalizeSession(raw) {
 }
 
 export function readSession() {
-  if (!fs.existsSync(NEXUSTAVERN_SESSION_FILE)) return createDefaultSession();
-  try {
-    const raw = JSON.parse(fs.readFileSync(NEXUSTAVERN_SESSION_FILE, 'utf8'));
-    return normalizeSession(raw);
-  } catch {
-    return createDefaultSession();
-  }
+  return normalizeSession(readStoredJson(NEXUSTAVERN_SESSION_FILE, createDefaultSession));
 }
 
 export async function saveSession(patch = {}) {

@@ -1,11 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { nextWebSearchMode } from '@core/tools/webMode.js';
+import { MacroAutocompleteShowcase } from './MacroAutocompleteShowcase.jsx';
+import { VirtualTreeShowcase } from './VirtualTreeShowcase.jsx';
 import {
   DEFAULT_BACKDROP_GRADIENT,
   buildBackdropGradientCss,
 } from '@core/customization/stageBackdropMath.js';
 import {
   Badge,
+  Divider,
+  LibraryViewToolbar,
+  SortDisplayToolbar,
+  Icon,
+  RuleBindingIndicators,
   TokenCountChip,
+  CharacterCountChip,
   Button,
   SegmentedGroup,
   Input,
@@ -19,6 +28,7 @@ import {
   OverlayScrollArea,
   TagChip,
   ToggleGroup,
+  Dropdown,
   IconToggleButton,
   PrivacyModeButton,
   IconToggleGroup,
@@ -44,8 +54,6 @@ import {
   ToastStack,
   useToastQueue,
   BrandLogo,
-  BranchSplitVisual,
-  TimelineEnterVisual,
   CornerResizeHandle,
   ProgressIndicator,
   TypingDots,
@@ -55,10 +63,12 @@ import {
   SkeletonTimelineGroup,
   SplashScreen,
   AmbientStageLights,
+  AMBIENT_RESOLUTION_OPTIONS,
   StageBackdrop,
   RegexPatternInput,
   KeywordChipInput,
   LoreEntryRow,
+  LoreRetrievalPreview,
   LorebookRow,
   CollapsibleTreeGroup,
   YamlCodeField,
@@ -108,6 +118,30 @@ const PANEL_SUB_TABS = [
 ];
 
 export function AtomsMoleculesShowcase() {
+  const [demoLibrarySize, setDemoLibrarySize] = useState('medium');
+  const [demoLibrarySplit, setDemoLibrarySplit] = useState(true);
+  const [demoLibraryMultiSelect, setDemoLibraryMultiSelect] = useState(false);
+  const [demoLibraryLayout, setDemoLibraryLayout] = useState('grid');
+  const [demoSortCriterion, setDemoSortCriterion] = useState('messages');
+  const demoLibrarySortOptions = [
+    {
+      id: 'messages', label: 'Recent',
+      icon: demoSortCriterion === 'messages-asc' ? 'arrowUp' : 'arrowDown',
+      active: demoSortCriterion === 'messages' || demoSortCriterion === 'messages-asc',
+      onClick: () => setDemoSortCriterion((prev) => prev === 'messages' ? 'messages-asc' : 'messages'),
+    },
+    {
+      id: 'added', label: 'Addition',
+      icon: demoSortCriterion === 'added-asc' ? 'arrowUp' : 'arrowDown',
+      active: demoSortCriterion === 'added' || demoSortCriterion === 'added-asc',
+      onClick: () => setDemoSortCriterion((prev) => prev === 'added' ? 'added-asc' : 'added'),
+    },
+    {
+      id: 'alphabetical', label: demoSortCriterion === 'za' ? 'Z–A' : 'A–Z',
+      active: demoSortCriterion === 'az' || demoSortCriterion === 'za',
+      onClick: () => setDemoSortCriterion((prev) => prev === 'az' ? 'za' : 'az'),
+    },
+  ];
   const [demoPrivacyMode, setDemoPrivacyMode] = useState('off');
   const [leftTab, setLeftTab] = useState('chats');
   const [rightTab, setRightTab] = useState('selected');
@@ -122,7 +156,7 @@ export function AtomsMoleculesShowcase() {
   const [streamingEnabled, setStreamingEnabled] = useState(true);
   const [promptCacheEnabled, setPromptCacheEnabled] = useState(true);
   const [demoPresetQuickFlags, setDemoPresetQuickFlags] = useState({
-    webSearch: false,
+    webSearch: 'off',
     reasoning: true,
     inlineMedia: true,
     streaming: true,
@@ -175,6 +209,8 @@ export function AtomsMoleculesShowcase() {
     },
   ]);
   const [demoSelectedBgTile, setDemoSelectedBgTile] = useState('tavern');
+  const [demoDisclosureVariant, setDemoDisclosureVariant] = useState('reading');
+  const [demoDisclosureWidth, setDemoDisclosureWidth] = useState('fit-content');
   const [demoBgGradient, setDemoBgGradient] = useState(() => ({
     ...DEFAULT_BACKDROP_GRADIENT,
     enabled: true,
@@ -199,6 +235,7 @@ export function AtomsMoleculesShowcase() {
   const [demoRecapText, setDemoRecapText] = useState(
     'Elowen met Aki in the rain-streaked observatory, lowered her lantern, and asked: "Did you bring the cipher_key or only excuses?"',
   );
+  const [demoThinkText, setDemoThinkText] = useState('Consider the scene and keep the character voice consistent.');
   const [demoYamlInclude, setDemoYamlInclude] = useState(
     'top_k: 40\nprovider:\n  allow_fallbacks: false',
   );
@@ -274,32 +311,24 @@ export function AtomsMoleculesShowcase() {
     idx: 0,
     key: 0,
     active: false,
-    collapsing: false,
   });
   const personaDemoTimerRef = useRef(null);
-  const personaDemoCollapseRef = useRef(null);
   useEffect(
     () => () => {
       if (personaDemoTimerRef.current) clearTimeout(personaDemoTimerRef.current);
-      if (personaDemoCollapseRef.current) clearTimeout(personaDemoCollapseRef.current);
     },
     [],
   );
   const triggerPersonaDemoSwitch = () => {
     if (personaDemoTimerRef.current) clearTimeout(personaDemoTimerRef.current);
-    if (personaDemoCollapseRef.current) clearTimeout(personaDemoCollapseRef.current);
     setPersonaDemoStep((prev) => ({
       idx: prev.idx === 0 ? 1 : 0,
       key: prev.key + 1,
       active: true,
-      collapsing: false,
     }));
     personaDemoTimerRef.current = setTimeout(() => {
-      setPersonaDemoStep((prev) => ({ ...prev, collapsing: true }));
-      personaDemoCollapseRef.current = setTimeout(() => {
-        setPersonaDemoStep((prev) => ({ ...prev, active: false, collapsing: false }));
-      }, 320);
-    }, 2850);
+      setPersonaDemoStep((prev) => ({ ...prev, active: false }));
+    }, 300);
   };
   const {
     toasts: sandboxToasts,
@@ -307,6 +336,7 @@ export function AtomsMoleculesShowcase() {
     dismissToast: dismissSandboxToast,
   } = useToastQueue();
   const [demoAmbientStyle, setDemoAmbientStyle] = useState('aura');
+  const [demoAmbientResolution, setDemoAmbientResolution] = useState('low');
   const [demoAmbientIntensity, setDemoAmbientIntensity] = useState(42);
   const [demoAmbientSpeed, setDemoAmbientSpeed] = useState(55);
   const [demoAmbientScale, setDemoAmbientScale] = useState(100);
@@ -400,6 +430,7 @@ export function AtomsMoleculesShowcase() {
       </div>
 
       <div className="bb-grid">
+        <MacroAutocompleteShowcase />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--bb-space-2)' }}>
           <span className="bb-t3-heading">Left Tome Navigation (M3 Bottom Underline Tabs)</span>
           <BookmarkRibbons tabs={LEFT_TOME_TABS} activeId={leftTab} onChange={setLeftTab} />
@@ -419,11 +450,12 @@ export function AtomsMoleculesShowcase() {
           <BookmarkRibbons
             variant="secondary"
             ariaLabel="Library tabs demo"
+            hideOverflowCounts
             tabs={[
               { id: 'characters', label: 'All', icon: 'gridView', count: 128 },
               { id: 'pinned', label: 'Starred', icon: 'star', count: 12, highlighted: true },
               { id: 'groups', label: 'Groups', icon: 'users', count: 4 },
-              { id: 'tags', label: 'Tags', icon: 'tags', count: 8 },
+              { id: 'tags', label: 'Tags', icon: 'tags', count: 8, trailingAction: <Button variant="b2" size="sm" icon="close" title="Remove demo filter" onClick={() => setViewMode('characters')} /> },
             ]}
             activeId={viewMode}
             onChange={setViewMode}
@@ -476,6 +508,14 @@ export function AtomsMoleculesShowcase() {
                 <Button variant="b2" icon="sliders" active title="Active Filter" />
                 <Button variant="b2" icon="expand" title="Expand Panel" />
                 <Button variant="b2" icon="refresh" title="Reset" />
+                <IconToggleButton
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon name="keyRotation" size={16} />}
+                  active={favPinned}
+                  label="Auto Switch Keys"
+                  onToggle={setFavPinned}
+                />
                 <Button variant="b2" size="lg" borderless icon="send" title="Large Borderless Send Icon (38x38)" />
                 <Button variant="b4" icon="trash">
                   Delete Card
@@ -504,8 +544,9 @@ export function AtomsMoleculesShowcase() {
 
             <div>
               <div className="bb-caption-text" style={{ marginBottom: 6 }}>
-                FilterChipStrip (Full-Width M3 Chips + Trailing Split Toggle):
+                Divider &amp; FilterChipStrip (Full-Width M3 Chips + Trailing Split Toggle):
               </div>
+              <Divider />
               <FilterChipStrip
                 ariaLabel="Library category demo"
                 value={viewMode}
@@ -535,7 +576,7 @@ export function AtomsMoleculesShowcase() {
                 ref={scrollDemoRef}
                 variant="compact"
                 style={{
-                  borderRadius: 7,
+                  borderRadius: 'var(--bb-shape-radius-9)',
                   border: '1px solid var(--bb-page-border-mid)',
                   background: 'var(--bb-page-input-bg)',
                 }}
@@ -684,6 +725,14 @@ export function AtomsMoleculesShowcase() {
               value={charName}
               onChange={(e) => setCharName(e.target.value)}
             />
+            <Input
+              id="demo-input-action"
+              label="Input with trailing action"
+              placeholder="Enter a value..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              trailing={<Button variant="b2" size="sm" icon="plus" iconSize={18} title="Apply value" onClick={() => setSearchQuery('')} />}
+            />
             <Textarea
               id="demo-scenario"
               label="Scenario / Opening Context"
@@ -717,6 +766,12 @@ export function AtomsMoleculesShowcase() {
               onChange={setPromptCacheEnabled}
               label="Server-Side Prompt Caching"
               description="Keep character cards & lorebooks warm in memory for instant generation"
+            />
+            <Switch
+              checked
+              busy
+              label="Saving switch state"
+              description="Blocks repeated toggles without dimming the control"
             />
             <Switch
               checked={false}
@@ -812,6 +867,46 @@ export function AtomsMoleculesShowcase() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--bb-space-2)', alignItems: 'center' }}>
+            <div style={{ width: '100%' }}>
+              <LibraryViewToolbar
+                navigation={
+                  <BookmarkRibbons
+                    variant="secondary"
+                    compact
+                    scrollable
+                    hideOverflowCounts
+                    ariaLabel="Inline library tabs demo"
+                    fadeBg="var(--bb-sheet-bg)"
+                    tabs={[
+                      { id: 'characters', label: 'All', icon: 'gridView' },
+                      { id: 'pinned', label: 'Starred', icon: 'star', count: 12 },
+                      { id: 'groups', label: 'Groups', icon: 'users', count: 4 },
+                      { id: 'tags', label: 'Tags', icon: 'tags', count: 8 },
+                    ]}
+                    activeId={viewMode}
+                    onChange={setViewMode}
+                  />
+                }
+                cardSizePreset={demoLibrarySize}
+                onCardSizeChange={setDemoLibrarySize}
+                privacyMode={demoPrivacyMode}
+                onPrivacyChange={setDemoPrivacyMode}
+                splitView={demoLibrarySplit}
+                onSplitViewChange={setDemoLibrarySplit}
+                canSplitView
+                layoutMode={demoLibraryLayout}
+                onLayoutChange={setDemoLibraryLayout}
+                sortOptions={demoLibrarySortOptions}
+                multiSelectActive={demoLibraryMultiSelect}
+                onMultiSelectChange={setDemoLibraryMultiSelect}
+              />
+              <p className="bb-caption-text">Library view stays icon-only; tabs collapse when labels cannot fit. Open the sheet to preview settings rows and controls.</p>
+              <SortDisplayToolbar
+                layoutMode={demoLibraryLayout}
+                onLayoutChange={setDemoLibraryLayout}
+                options={demoLibrarySortOptions}
+              />
+            </div>
             <span className="bb-t3-heading">ToggleGroup</span>
             <ToggleGroup
               value={galleryCols}
@@ -1105,7 +1200,6 @@ export function AtomsMoleculesShowcase() {
                   )
                 }
                 onEdit={() => setSelectedDemoIntroIdx(idx)}
-                onStartChat={() => setSelectedDemoIntroIdx(idx)}
                 onDuplicate={() =>
                   setDemoIntros((prev) => [
                     ...prev.slice(0, idx + 1),
@@ -1133,13 +1227,19 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
-        title="MessageRecapBox (M3 Scene Memory & Context Recap Molecule)"
-        subtitle="Paired visually with Chain of Thought — displays recap token footprint, Compressed depth state & surgical inline recap editor"
+        title="MessageRecapBox (M3 Think & Scene Recap)"
+        subtitle="Think and Scene Recap share collapsed widths and expand to full width; image prompts keep their boxed defaults"
         icon="scissors"
         defaultOpen
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
+        <ToggleGroup title="Disclosure presentation" value={demoDisclosureVariant} onChange={setDemoDisclosureVariant}
+          options={[{ value: 'reading', label: 'Reading' }, { value: 'boxed', label: 'Boxed' }]} />
+        <ToggleGroup title="Reasoning and recap width" value={demoDisclosureWidth} onChange={setDemoDisclosureWidth}
+          options={[{ value: 'full-width', label: 'Full width' }, { value: 'fit-content', label: 'Fit content' }]} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--bb-space-3)', maxWidth: 560 }}>
           <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
             recapText={demoRecapText}
             isCompressed
             defaultOpen
@@ -1147,8 +1247,58 @@ export function AtomsMoleculesShowcase() {
             onSaveRecap={(next) => setDemoRecapText(next)}
           />
           <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
             recapText="Streaming draft recap in progress..."
             isStreaming
+          />
+          <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
+            recapText={demoRecapText}
+            onSaveRecap={setDemoRecapText}
+          />
+          <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
+            recapText={demoThinkText}
+            label="Reasoning finished"
+            icon="lightbulb"
+            editLabel="Quick-edit Think"
+            saveLabel="Save Think"
+            editorPlaceholder="Thinking process…"
+            tokenLabel="Estimated thinking tokens"
+            metaLabel="2.4s"
+            helpTooltip="Model reasoning for this response. Edit it independently of the message body."
+            defaultOpen
+            onSaveRecap={setDemoThinkText}
+          />
+          <MessageRecapBox
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
+            recapText="Considering the next scene…"
+            label="Think"
+            icon="lightbulb"
+            streamingLabel="Interpreting the scene"
+            animateStreamingLabel
+            tokenLabel="Estimated thinking tokens"
+            helpTooltip="Model reasoning for this response."
+            isStreaming
+          />
+          <MessageRecapBox
+            recapText={demoThinkText}
+            variant={demoDisclosureVariant}
+            disclosureWidth={demoDisclosureWidth}
+            label="Reasoning finished"
+            icon="lightbulb"
+            metaLabel="2.4s"
+            helpTooltip="Model reasoning for this response."
+          />
+          <MessageRecapBox
+            recapText="Soft evening light, a quiet library, warm indigo tones."
+            label="Image Prompt"
+            icon="images"
+            helpTooltip="The boxed variant retains its token count and help when collapsed."
           />
         </div>
       </FolderCard>
@@ -1353,8 +1503,8 @@ export function AtomsMoleculesShowcase() {
       </FolderCard>
 
       <FolderCard
-        title="PersonaChip (M3 Inline Composer Persona Switch Capsule)"
-        subtitle="Expands inline inside SendForm ('Switched to <Name> [Old -> New]') and smoothly collapses back"
+        title="PersonaChip (M3 Quick Persona Switch)"
+        subtitle="Short 300ms name and avatar crossfade without capsule expansion"
         icon="users"
         defaultOpen
       >
@@ -1370,7 +1520,6 @@ export function AtomsMoleculesShowcase() {
               personaDemoStep.active
                 ? {
                     active: true,
-                    collapsing: personaDemoStep.collapsing,
                     key: personaDemoStep.key,
                     fromName: personaDemoStep.idx === 0 ? 'Seraphina Vale' : 'Alden Thorne',
                     fromAvatarUrl:
@@ -1402,6 +1551,7 @@ export function AtomsMoleculesShowcase() {
         defaultOpen
       >
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 18, paddingTop: 8 }}>
+          <RuleBindingIndicators characters={demoBindCharacters} presets={['Prose Engine', 'Roleplay']} />
           <AvatarStack
             size={24}
             overlap={0.35}
@@ -1444,8 +1594,13 @@ export function AtomsMoleculesShowcase() {
           <PrivacyModeButton value={demoPrivacyMode} onChange={setDemoPrivacyMode} />
           <TokenCountChip tokens={12480} />
           <TokenCountChip tokens={12480} variant="tonal" />
+          <Badge counter variant="tonal" mono title="Counter metadata has no capsule">42</Badge>
+          <CharacterCountChip count={0} />
+          <CharacterCountChip count={48000} />
+          <Badge counter mono icon="comments">12 chats</Badge>
+          <Badge counter mono muted>0 items</Badge>
           <span data-privacy-mode={demoPrivacyMode} data-privacy-snippets="all">
-            <span data-snippet-kind="message" style={{ display: 'inline-block', borderRadius: 8, overflow: 'hidden', padding: '8px 12px' }}>
+            <span data-snippet-kind="message" style={{ display: 'inline-block', borderRadius: 'var(--bb-control-radius)', overflow: 'hidden', padding: '8px 12px' }}>
               Matte privacy preview
             </span>
           </span>
@@ -1465,11 +1620,11 @@ export function AtomsMoleculesShowcase() {
             items={[
               {
                 id: 'web-search',
-                icon: 'globe',
-                label: 'Web Search',
-                active: demoPresetQuickFlags.webSearch,
-                onToggle: (next) =>
-                  setDemoPresetQuickFlags((p) => ({ ...p, webSearch: next })),
+                icon: demoPresetQuickFlags.webSearch === 'custom' ? 'link' : 'globe',
+                label: `Web: ${demoPresetQuickFlags.webSearch === 'custom' ? 'Web Fetch' : demoPresetQuickFlags.webSearch === 'native' ? 'Native' : 'Off'}`,
+                active: demoPresetQuickFlags.webSearch !== 'off',
+                onToggle: () =>
+                  setDemoPresetQuickFlags((p) => ({ ...p, webSearch: nextWebSearchMode(p.webSearch) })),
               },
               {
                 id: 'request-reasoning',
@@ -1500,7 +1655,7 @@ export function AtomsMoleculesShowcase() {
           <span className="bb-caption-text">
             Active:{' '}
             {Object.entries(demoPresetQuickFlags)
-              .filter(([, v]) => v)
+              .filter(([, v]) => v && v !== 'off')
               .map(([k]) => k)
               .join(', ') || 'none'}
           </span>
@@ -1546,6 +1701,8 @@ export function AtomsMoleculesShowcase() {
           <CharacterBindingBar
             defaultOpen
             entityName="NexusTavern Prose v3"
+            description=""
+            showAvatarStack
             linkedCharacters={demoBindCharacters.filter((s) =>
               demoBoundAvatars.includes(s.avatar),
             )}
@@ -1613,75 +1770,6 @@ export function AtomsMoleculesShowcase() {
             <Button
               variant="b1"
               size="sm"
-              icon="timeline"
-              onClick={() =>
-                pushSandboxToast({
-                  variant: 'info',
-                  visual: 'timeline-enter',
-                  timelineVariant: 'branch',
-                  pinTop: true,
-                  resetCount: true,
-                  dedupeKey: 'sandbox-timeline-enter',
-                  timelineChats: [
-                    { fileName: 'Moonlit Archive.jsonl', messageCount: 20 },
-                    {
-                      fileName: 'Moonlit Archive - Branch #1.jsonl',
-                      parentChat: 'Moonlit Archive.jsonl',
-                      messageCount: 14,
-                    },
-                    {
-                      fileName: 'Moonlit Archive - Branch #3.jsonl',
-                      parentChat: 'Moonlit Archive - Branch #1.jsonl',
-                      messageCount: 22,
-                    },
-                  ],
-                  activeChatFile: 'Moonlit Archive - Branch #3.jsonl',
-                  badge: 'Chat #2',
-                  title: 'Branch #3',
-                  message: 'Elowen Vane',
-                })
-              }
-            >
-              Trigger Character Enter
-            </Button>
-            <Button
-              variant="b1"
-              size="sm"
-              icon="codeBranch"
-              onClick={() =>
-                pushSandboxToast({
-                  variant: 'info',
-                  visual: 'branch-created',
-                  pinTop: true,
-                  timelineChats: [
-                    { fileName: 'Moonlit Archive.jsonl', messageCount: 20 },
-                    {
-                      fileName: 'Moonlit Archive - Branch #1.jsonl',
-                      parentChat: 'Moonlit Archive.jsonl',
-                      messageCount: 14,
-                    },
-                    {
-                      fileName: 'Moonlit Archive - Branch #2.jsonl',
-                      parentChat: 'Moonlit Archive.jsonl',
-                      messageCount: 9,
-                    },
-                    {
-                      fileName: 'Moonlit Archive - Branch #12.jsonl',
-                      parentChat: 'Moonlit Archive - Branch #1.jsonl',
-                      messageCount: 16,
-                    },
-                  ],
-                  activeChatFile: 'Moonlit Archive - Branch #12.jsonl',
-                  title: 'Branch #12 created',
-                  message: 'Switched to new branch',
-                })
-              }
-            >
-              Trigger Branch Event
-            </Button>
-            <Button
-              variant="b1"
-              size="sm"
               icon="check"
               onClick={() =>
                 pushSandboxToast({
@@ -1692,20 +1780,6 @@ export function AtomsMoleculesShowcase() {
             >
               Trigger Save Toast
             </Button>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <BranchSplitVisual replayKey={sandboxToasts.length} />
-            <span className="bb-caption-text">
-              <code>BranchSplitVisual</code> atom (88×54px tonal micro-viewport · 3-beat fork &amp; camera focus)
-            </span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-            <TimelineEnterVisual variant="main" replayKey={sandboxToasts.length} />
-            <TimelineEnterVisual variant="branch" replayKey={sandboxToasts.length} />
-            <TimelineEnterVisual variant="intro" replayKey={sandboxToasts.length} />
-            <span className="bb-caption-text">
-              <code>TimelineEnterVisual</code> atom (76×44px · <code>main</code> / <code>branch</code> / <code>intro</code> entry choreography)
-            </span>
           </div>
           <ToastStack toasts={sandboxToasts} onDismiss={dismissSandboxToast} inline />
         </div>
@@ -1881,10 +1955,10 @@ export function AtomsMoleculesShowcase() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <Badge variant="tonal" size="xs">Active XS</Badge>
-            <Badge variant="saved" size="xs" mono>-4.6k tok</Badge>
+            <Badge counter variant="saved" size="xs" mono>-4.6k tok</Badge>
             <Badge variant="warning" size="xs">Slow</Badge>
-            <Badge variant="danger" size="xs" mono>+2 new</Badge>
-            <Badge variant="tonal" mono>0.6.0-beta</Badge>
+            <Badge counter variant="danger" size="xs" mono>+2 new</Badge>
+            <Badge variant="tonal" mono>0.7.0-beta</Badge>
             <Badge variant="neutral">Neutral Pill</Badge>
             <Badge variant="outlined" icon="tags">Outlined</Badge>
             <Badge variant="danger" icon="trash">Danger</Badge>
@@ -2076,6 +2150,7 @@ export function AtomsMoleculesShowcase() {
             <AmbientStageLights
               enabled
               lightStyle={demoAmbientStyle}
+              resolution={demoAmbientResolution}
               intensity={demoAmbientIntensity / 100}
               speed={(demoAmbientSpeed / 100) * 1.1}
               scale={demoAmbientScale / 100}
@@ -2098,20 +2173,30 @@ export function AtomsMoleculesShowcase() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            <span className="bb-caption-text">Light Mood</span>
-            <ToggleGroup
-              size="sm"
+          <div>
+            <Dropdown
+              label="Light Mood"
+              searchable={false}
+              allowStars={false}
               value={demoAmbientStyle}
               onChange={setDemoAmbientStyle}
               options={[
                 { value: 'aura', label: 'Velvet Aura' },
                 { value: 'bokeh', label: 'Soft Bokeh' },
                 { value: 'fireflies', label: 'Fireflies' },
+                { value: 'psp', label: 'Waves' },
               ]}
             />
           </div>
 
+          <Dropdown
+            label="Render Resolution"
+            searchable={false}
+            allowStars={false}
+            value={demoAmbientResolution}
+            onChange={setDemoAmbientResolution}
+            options={AMBIENT_RESOLUTION_OPTIONS}
+          />
           <Slider
             label="Glow Intensity"
             value={demoAmbientIntensity}
@@ -2258,7 +2343,7 @@ export function AtomsMoleculesShowcase() {
               <code
                 style={{
                   padding: '2px 6px',
-                  borderRadius: 4,
+                  borderRadius: 'var(--bb-shape-radius-6)',
                   border: '1px solid var(--bb-page-border-mid)',
                   fontFamily: 'var(--bb-font-mono)',
                   color: '#DCE2FF',
@@ -2404,6 +2489,21 @@ export function AtomsMoleculesShowcase() {
               </div>
             )}
           </ViewTransitionStage>
+
+          <div style={{ paddingInline: 12, '--bb-divider-inset': '12px' }}>
+            <PanelScreenHeader
+              title="Characters"
+              count={24}
+              variant="page"
+              fullBleed
+              actions={
+                <Button variant="b1" size="sm" emphasis="filled" icon="plus"
+                  onClick={() => pushSandboxToast({ message: 'Create character', tone: 'info' })}>
+                  New
+                </Button>
+              }
+            />
+          </div>
 
           <PanelScreenHeader
             title="Regex Studio"
@@ -2637,6 +2737,10 @@ export function AtomsMoleculesShowcase() {
         icon="bookAtlas"
         defaultOpen
       >
+        <LoreRetrievalPreview budgetTokens={100} totalTokens={24} constantTokens={8} mode="retrieval"
+          activatedEntries={[{ uid: 1, book: 'UI-kit synthetic fixture', title: 'Example selection', mechanism: 'bm25',
+            score: 1.2, tokens: 24, admittedBy: 'broad', passages: [{ passageId: 'demo', facets: { facts: 0.8 }, tokens: 24 }] }]}
+          skippedEntries={[{ uid: 2, book: 'UI-kit synthetic fixture', title: 'Example rejection', reason: 'budget', tokens: 120 }]} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 520 }}>
           <KeywordChipInput
             label="Trigger Keywords & Regex"
@@ -2644,6 +2748,8 @@ export function AtomsMoleculesShowcase() {
             values={demoLoreKeywords}
             onChange={setDemoLoreKeywords}
           />
+
+          <VirtualTreeShowcase />
 
           <SortableStack
             items={demoLoreEntries}

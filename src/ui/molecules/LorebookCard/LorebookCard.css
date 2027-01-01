@@ -168,11 +168,14 @@
 }
 
 .bb-lorebook-row__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
   font-size: calc(11.5px * var(--bb-font-scale, 1));
   color: var(--bb-ink-muted);
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .bb-lorebook-row__controls {

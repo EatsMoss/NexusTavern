@@ -3,7 +3,7 @@ import { downloadCustomizationJsonFile } from '@core/customization/customization
 import {
   Badge,
   Button,
-  ToggleGroup,
+  Dropdown,
   SettingsGroup,
   SettingsCard,
   SettingsExpander,
@@ -37,7 +37,7 @@ function resolvePreferredLanUrls(lanItem, serverStatus) {
   if (!lanItem) return { displayUrl: '', copyUrl: '' };
   const currentPort = typeof window !== 'undefined' ? String(window.location.port || '') : '';
   const isDev = currentPort && Number(currentPort) === Number(serverStatus?.clientPort);
-  if (isDev && lanItem.devUrl) {
+  if (isDev && serverStatus?.devLanEnabled && lanItem.devUrl) {
     return {
       displayUrl: lanItem.devUrl,
       copyUrl: lanItem.authorizedDevUrl || lanItem.devUrl,
@@ -135,13 +135,13 @@ export function SystemSection({
   return (
     <>
       {showAnyNetwork && (
-        <SettingsGroup title="Network, Remote Access & Startup" icon="wifi">
+        <SettingsGroup title="Network, Remote Access & Startup">
           {show('sys-network') && (
             <>
               {onOpenQrModal && (
                 <SettingsCard
                   title="QR Pairing & Remote Access Hub"
-                  description="Scan a QR code to pair smartphones over local Wi-Fi or encrypted SSH tunnel"
+                  description="Pair smartphones over local Wi-Fi or an internet tunnel"
                   control={
                     <Button
                       variant="b1"
@@ -157,8 +157,8 @@ export function SystemSection({
               )}
 
               <SettingsExpander
-                title="Mobile E2EE Internet Tunnel"
-            description="AES-256-GCM zero-trust remote access via Cloudflare HTTP/2 or SSH fallback"
+                title="Mobile Internet Tunnel"
+            description="Remote access via Cloudflare, Serveo or localhost.run"
             defaultOpen={tunnelActive}
             forceOpen={forceOpen}
             paddedContent
@@ -166,7 +166,7 @@ export function SystemSection({
               <Badge
                 variant={tunnelActive ? 'tonal' : 'neutral'}
                 size="sm"
-                icon={tunnelActive ? 'chatLock' : 'globe'}
+                icon="globe"
               >
                 {tunnelActive
                   ? `Active · ${
@@ -184,7 +184,7 @@ export function SystemSection({
                 <ProgressIndicator
                   variant="linear"
                   size="sm"
-                  ariaLabel="Updating encrypted mobile tunnel"
+                  ariaLabel="Updating mobile internet tunnel"
                 />
               )}
 
@@ -266,7 +266,7 @@ export function SystemSection({
               forceOpen={forceOpen}
               paddedContent
               badge={
-                <Badge variant="neutral" size="sm" mono>
+                <Badge counter variant="neutral" size="sm" mono>
                   {lanList.length} {lanList.length === 1 ? 'adapter' : 'adapters'}
                 </Badge>
               }
@@ -316,7 +316,7 @@ export function SystemSection({
       )}
 
       {showAnyPerformance && (
-        <SettingsGroup title="Performance, History Load & Privacy" icon="gauge">
+        <SettingsGroup title="Performance, History Load & Privacy">
           {show('sys-low-gpu') && (
             <SettingsCard
               title="Low-GPU Mode"
@@ -339,8 +339,9 @@ export function SystemSection({
               description="Latest messages fetched upfront; AI compiler always reads full .jsonl on disk"
               wrapNarrow
               control={
-                <ToggleGroup
-                  size="sm"
+                <Dropdown
+                  searchable={false}
+                  allowStars={false}
                   value={String(ai.tailLoadCount || 20)}
                   onChange={(val) => patchAi({ tailLoadCount: Number(val) })}
                   options={TAIL_WINDOW_OPTIONS}
@@ -368,7 +369,7 @@ export function SystemSection({
       )}
 
       {showAnyBackupReset && (
-        <SettingsGroup title="Backup, Onboarding & Reset" icon="database">
+        <SettingsGroup title="Backup, Onboarding & Reset">
           {show('sys-backup') && (
             <>
               <SettingsCard
@@ -411,7 +412,7 @@ export function SystemSection({
                   title="SillyTavern-Compatible Data Directories"
                   description="Verified local user-data folders on disk"
                   badge={
-                    <Badge variant="tonal" size="sm" mono>
+                    <Badge counter variant="tonal" size="sm" mono>
                       {serverStatus.storage.readyDirectories}/{serverStatus.storage.totalDirectories} ready
                     </Badge>
                   }

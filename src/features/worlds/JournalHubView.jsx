@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo, useCallback, useRef } from 'react';
+﻿import React, { useState, useMemo, useCallback, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Button,
@@ -6,9 +6,12 @@ import {
   CollapsibleTreeEmptySlot,
   EmptyState,
   LorebookRow,
-  ModuleNavCard,
   SearchInput,
+  SectionHeading,
+  PanelScreenHeader,
+  KebabMenu,
 } from '@ui/index.js';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { groupWorldsByLibraryFolder } from '@core/worlds/worldBookOrganization.js';
 import {
   TOUCH_LONG_PRESS_MS,
@@ -37,6 +40,7 @@ const BOOK_DRAG_HEIGHT_PX = 58;
 
 export function JournalHubView({
   worlds = [],
+  revealLibraryFolder = null,
   filteredWorlds = [],
   draftLibraryFolders = [],
   libraryFolderOrders = null,
@@ -44,12 +48,10 @@ export function JournalHubView({
   activeCharacter = null,
   bookQuery = '',
   onChangeBookQuery,
-  scanSettings = {},
   activeContextItems = [],
   busyCharacterAction = false,
   onToggleBindActiveCharacter,
   onOpenBook,
-  onOpenScanSettings,
   onOpenCreateBookModal,
   onOpenCreateFolderModal,
   onOpenRenameFolderModal,
@@ -62,6 +64,8 @@ export function JournalHubView({
   onOpenRenameBookModal,
   onDuplicateBook,
   onExportBook,
+  onExportAllBooks,
+  exportingWorlds = false,
   onOpenDeleteBookModal,
   onCommitLibraryLayout,
 }) {
@@ -87,6 +91,20 @@ export function JournalHubView({
     [filteredWorlds, draftLibraryFolders, libraryFolderOrders, isSearching],
   );
   groupedRef.current = grouped;
+  const revealedFolderRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!revealLibraryFolder || revealedFolderRef.current === revealLibraryFolder || isSearching) return;
+    const header = folderHeaderRefs.current.get(revealLibraryFolder.id);
+    if (!header) return;
+    revealedFolderRef.current = revealLibraryFolder;
+    setCollapsedListFolders((prev) => {
+      if (!prev.has(revealLibraryFolder.id)) return prev;
+      const next = new Set(prev);
+      next.delete(revealLibraryFolder.id);
+      return next;
+    });
+    header.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  }, [revealLibraryFolder, grouped, isSearching]);
 
   const buildBookKebabItems = useCallback(
     (w) => [
@@ -515,47 +533,57 @@ const startLibraryDrag = useCallback(
     );
   };
 
+  const { isMobile } = useViewport();
+  const pageActions = (
+    <div className="bb-journal-hub__top-actions">
+      <Button
+        variant="b1"
+        emphasis="filled"
+        size="md"
+        pill
+        icon="plus"
+        onClick={() => onOpenCreateBookModal?.('')}
+      >
+        New Book
+      </Button>
+      <Button
+        variant="b1"
+        emphasis="tonal"
+        size="md"
+        pill
+        icon="fileImport"
+        onClick={onTriggerImportFiles}
+      >
+        Import .json
+      </Button>
+    </div>
+  );
+
   return (
     <div className="bb-journal-hub">
-      <div className="bb-journal-hub__top-actions">
-        <Button
-          variant="b1"
-          emphasis="filled"
-          size="md"
-          pill
-          icon="plus"
-          onClick={() => onOpenCreateBookModal?.('')}
-        >
-          New Book
-        </Button>
-        <Button
-          variant="b1"
-          emphasis="tonal"
-          size="md"
-          pill
-          icon="fileImport"
-          onClick={onTriggerImportFiles}
-        >
-          Import .json
-        </Button>
-      </div>
+      {isMobile ? pageActions : (
+        <PanelScreenHeader title="Worlds" count={worlds.length} variant="page" fullBleed actions={
+          <>
+            <Button variant="b1" emphasis="outlined" size="sm" icon="fileImport"
+              title="Import lorebooks (.json)" onClick={onTriggerImportFiles}>
+              Import
+            </Button>
+            <Button variant="b1" emphasis="filled" size="sm" icon="plus"
+              title="Create a new lorebook" onClick={() => onOpenCreateBookModal?.('')}>
+              New
+            </Button>
+            <KebabMenu size="sm" title="Lorebook library actions" items={[
+              { id: 'export-all-lorebooks', label: 'Export All Lorebooks', icon: 'fileExport',
+                disabled: exportingWorlds || worlds.length === 0, onClick: onExportAllBooks },
+            ]} />
+          </>
+        } />
+      )}
 
-      <ModuleNavCard
-        icon="sliders"
-        title="Scan & Budget Rules"
-        badge={`Depth ${scanSettings?.scanDepth ?? 4} В· ${scanSettings?.contextBudgetPercent ?? 25}%`}
-        badgeTone="neutral"
-        subtitle={
-          scanSettings?.recursive !== false
-            ? `Recursive scanning (up to ${scanSettings?.maxRecursionSteps ?? 3} steps)`
-            : 'Direct keyword scanning (recursion off)'
-        }
-        onClick={onOpenScanSettings}
-      />
 
       <div className="bb-journal-hub__library">
         <div className="bb-journal-hub__lib-head">
-          <span className="bb-journal-hub__lib-title">All Lorebooks ({worlds.length})</span>
+          <SectionHeading icon="bookAtlas" title={`All Lorebooks${isMobile ? ` (${worlds.length})` : ''}`} />
           <div className="bb-journal-hub__lib-tools">
             <Button
               variant="b2"

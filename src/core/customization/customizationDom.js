@@ -29,6 +29,7 @@ import {
   readCachedCustomPresets,
 } from './customizationApi.js';
 import { publishCustomizationRuntime } from './customizationRuntimeStore.js';
+import { resolveWorkspaceSurfaceSettings } from './workspaceSurfaces.js';
 
 const EARLY_THEME_VARS_CACHE_KEY = 'nexustavern_early_theme_vars_v1';
 
@@ -121,7 +122,7 @@ export function resolveSurfaceBackdropFilter({
 } = {}) {
   const safeBlur = Number.isFinite(Number(blurPx)) ? Math.max(0, Math.round(Number(blurPx))) : 0;
   const safeOpacity = Number.isFinite(Number(opacityPct)) ? Number(opacityPct) : 100;
-  const effectiveBlur = !lowGpu && safeBlur > 0 && safeOpacity < 100 ? safeBlur : 0;
+  const effectiveBlur = !lowGpu && safeBlur > 0 && safeOpacity > 0 && safeOpacity < 100 ? safeBlur : 0;
   return {
     blurPx: effectiveBlur,
     cssFilter: effectiveBlur > 0 ? `blur(${effectiveBlur}px)` : 'none',
@@ -154,8 +155,13 @@ export function resolveMessageSurfaceDomVars(cfg, derivedPalette, { lowGpu = fal
   };
 }
 
-export function resolveTomeSurfaceDomVars(cfg, derivedPalette, { lowGpu = false } = {}) {
-  const clampedSurfaceOpacity = Math.max(45, Math.min(100, Number(cfg?.tomeSurfaceOpacity ?? 92)));
+export function resolveTomeSurfaceDomVars(cfg, derivedPalette, {
+  lowGpu = false,
+  backdropMode = cfg?.backdropMode,
+  imageMode = backdropMode === 'image',
+} = {}) {
+  const surfaces = resolveWorkspaceSurfaceSettings(cfg, { backdropMode, imageMode });
+  const clampedSurfaceOpacity = Math.max(0, Math.min(100, Number(surfaces.windowOpacity)));
   const clampedCardOpacity = Math.max(0, Math.min(100, Number(cfg?.tomeCardOpacity ?? 100)));
   const clampedIdleOpacity = Math.max(20, Math.min(100, Number(cfg?.tomeIdleOpacity ?? 55)));
 
@@ -170,6 +176,11 @@ export function resolveTomeSurfaceDomVars(cfg, derivedPalette, { lowGpu = false 
   const tomeBackdrop = resolveSurfaceBackdropFilter({
     blurPx: cfg?.tomeBackdropBlur ?? 0,
     opacityPct: clampedSurfaceOpacity,
+    lowGpu,
+  });
+  const chatBackdrop = resolveSurfaceBackdropFilter({
+    blurPx: cfg?.tomeBackdropBlur ?? 0,
+    opacityPct: surfaces.chatOpacity,
     lowGpu,
   });
 
@@ -194,10 +205,19 @@ export function resolveTomeSurfaceDomVars(cfg, derivedPalette, { lowGpu = false 
     vars: {
       '--bb-tome-idle-opacity': String(cfg?.idleFade ? idleAlpha : 1),
       '--bb-tome-surface-bg': hexToRgba(deepHex, surfaceAlpha),
+      '--bb-workspace-window-bg': hexToRgba(deepHex, surfaceAlpha),
+      '--bb-chat-window-bg': hexToRgba(deepHex, Number((surfaces.chatOpacity / 100).toFixed(3))),
+      '--bb-chat-window-backdrop-filter': chatBackdrop.cssFilter,
       '--bb-tome-backdrop-blur': `${tomeBackdrop.blurPx}px`,
       '--bb-tome-backdrop-filter': tomeBackdrop.cssFilter,
       '--bb-tome-card-opacity': String(cardAlpha),
       '--bb-tome-card-bg': hexToRgba(listCardHex, cardAlpha),
+      '--bb-editor-card-bg': listCardHex,
+      '--bb-editor-markdown-well-bg': wellHex,
+      '--bb-editor-markdown-header-bg': headerHex,
+      '--bb-editor-markdown-sheet-bg': sheetHex,
+      '--bb-editor-markdown-card-bg': cardHex,
+      '--bb-editor-markdown-input-bg': deepHex,
       '--bb-tome-well-bg': hexToRgba(wellHex, cardAlpha),
       '--bb-tome-surface-card-bg': hexToRgba(sheetHex, cardAlpha),
       '--bb-tome-header-card-bg': hexToRgba(headerHex, cardAlpha),
@@ -212,7 +232,7 @@ export function resolveTomeSurfaceDomVars(cfg, derivedPalette, { lowGpu = false 
 export function resolveAmbientLightsDomVars(cfg, derivedPalette, { lowGpu = false } = {}) {
   const colors = resolveEffectiveAmbientLightColors(cfg, derivedPalette);
   const enabled = !lowGpu && cfg.ambientLightsEnabled !== false;
-  const style = ['aura', 'bokeh', 'fireflies'].includes(cfg.ambientLightsStyle)
+  const style = ['aura', 'bokeh', 'fireflies', 'psp', 'dust', 'cosmos'].includes(cfg.ambientLightsStyle)
     ? cfg.ambientLightsStyle
     : 'aura';
   const intensity = enabled ? Number((cfg.ambientLightsIntensity / 100).toFixed(3)) : 0;
@@ -225,6 +245,7 @@ export function resolveAmbientLightsDomVars(cfg, derivedPalette, { lowGpu = fals
     vars: {
       '--bb-ambient-enabled': enabled ? '1' : '0',
       '--bb-ambient-style': style,
+      '--bb-ambient-resolution': cfg.ambientLightsResolution || 'low',
       '--bb-ambient-intensity': String(intensity),
       '--bb-ambient-speed': String(speed),
       '--bb-ambient-scale': String(scale),
@@ -263,6 +284,10 @@ export function resolveStageBackdropDomVars(
       ? authorizeUrl(effectiveBackdrop.imageUrl)
       : '';
   const hasActiveImage = Boolean(rawAuthorizedUrl);
+  const surfaces = resolveWorkspaceSurfaceSettings(cfg, {
+    backdropMode: effectiveBackdrop.mode,
+    imageMode: hasActiveImage,
+  });
   const effectiveBlurPx =
     !lowGpu && hasActiveImage && cfg.bgBlur > 0 ? Math.round(cfg.bgBlur) : 0;
   const overlayAlpha = hasActiveImage
@@ -297,7 +322,7 @@ export function resolveStageBackdropDomVars(
     vars: {
       '--bb-stage-solid-bg': stageBaseBg,
       '--bb-workspace-frame-bg': resolveWorkspaceFrameColor(derivedPalette),
-      '--bb-workspace-frame-opacity': String((cfg.workspaceFrameOpacity ?? DEFAULT_CUSTOMIZATION_CONFIG.workspaceFrameOpacity) / 100),
+      '--bb-workspace-frame-opacity': String(surfaces.frameOpacity / 100),
       '--bb-bg-pos-x': `${effectiveBackdrop.framing.posX}%`,
       '--bb-bg-pos-y': `${effectiveBackdrop.framing.posY}%`,
       '--bb-bg-zoom': String(effectiveBackdrop.framing.zoom),
@@ -370,8 +395,17 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   root.style.setProperty('--bb-chat-column-max', `${cfg.chatColumnMaxWidth}px`);
 
   // 3. Message Card & Side Tome Surface Opacity / Blur
+  const backdropDom = resolveStageBackdropDomVars(cfg, derived, {
+    activeCharacterAvatar,
+    availableFileSet: availableBackgroundFiles,
+    lowGpu,
+  });
   const mesSurfaceDom = resolveMessageSurfaceDomVars(cfg, derived, { lowGpu });
-  const tomeSurfaceDom = resolveTomeSurfaceDomVars(cfg, derived, { lowGpu });
+  const tomeSurfaceDom = resolveTomeSurfaceDomVars(cfg, derived, {
+    lowGpu,
+    backdropMode: backdropDom.effectiveBackdrop.mode,
+    imageMode: Boolean(backdropDom.attrs['data-bg-src']),
+  });
 
   Object.entries(mesSurfaceDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
   Object.entries(mesSurfaceDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
@@ -379,11 +413,6 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   Object.entries(tomeSurfaceDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
   // 4. Stage Backdrop, Ambient Stage Lights & Dimming
-  const backdropDom = resolveStageBackdropDomVars(cfg, derived, {
-    activeCharacterAvatar,
-    availableFileSet: availableBackgroundFiles,
-    lowGpu,
-  });
   Object.entries(backdropDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
   Object.entries(backdropDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 

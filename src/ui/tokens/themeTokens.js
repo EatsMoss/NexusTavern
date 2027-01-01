@@ -66,12 +66,13 @@ export const M3_ELEVATION_LEVELS = [
 ];
 
 export const M3_SHAPES = [
-  { id: 'xs', token: '--md-sys-shape-corner-xs', radius: '6px', usage: 'Badges and small chips' },
-  { id: 'control', token: '--bb-control-radius', radius: '8px', usage: 'Buttons, inputs, cards and tiles' },
+  { id: 'xs', token: '--md-sys-shape-corner-xs', radius: '8px', usage: 'Badges and small chips' },
+  { id: 'control', token: '--bb-control-radius', radius: '10px', usage: 'Buttons, inputs, cards and tiles' },
   { id: 'search', token: '--bb-search-radius', radius: '9999px', usage: 'Search fields, pills and circles' },
-  { id: 'sm', token: '--md-sys-shape-corner-sm', radius: '11px', usage: 'Compact containers' },
-  { id: 'md', token: '--md-sys-shape-corner-md', radius: '16px', usage: 'Shelves and grouped panels' },
-  { id: 'lg', token: '--md-sys-shape-corner-lg', radius: '20px', usage: 'Tomes, drawers and modals' },
+  { id: 'sm', token: '--md-sys-shape-corner-sm', radius: '13px', usage: 'Compact containers' },
+  { id: 'md', token: '--md-sys-shape-corner-md', radius: '18px', usage: 'Shelves and grouped panels' },
+  { id: 'lg', token: '--md-sys-shape-corner-lg', radius: '22px', usage: 'Tomes, drawers and modals' },
+  { id: 'xl', token: '--md-sys-shape-corner-xl', radius: '30px', usage: 'Large dialogs and bottom sheets' },
 ];
 
 export const M3_SPACING_STEPS = [

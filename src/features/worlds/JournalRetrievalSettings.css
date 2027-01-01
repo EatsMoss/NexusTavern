@@ -1,0 +1,17 @@
+.bb-journal-retrieval__facet .bb-settings-subrow__top {
+  flex-wrap: wrap;
+}
+
+.bb-journal-retrieval__facet .bb-settings-card__trailing {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.bb-journal-retrieval__facet .bb-settings-card__control-wrap {
+  width: 100%;
+}
+
+.bb-journal-retrieval__warning .bb-settings-subrow__icon,
+.bb-journal-retrieval__warning .bb-settings-card__title {
+  color: var(--md-sys-color-warning);
+}

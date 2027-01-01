@@ -64,12 +64,6 @@
         npmConfigHook = pkgs.importNpmLock.npmConfigHook;
         nativeBuildInputs = [ pkgs.makeWrapper ];
 
-        # Keep data in the launch directory, outside the read-only store.
-        postPatch = ''
-          substituteInPlace server/utils/paths.js \
-            --replace-fail "path.join(ROOT_DIR, 'data')" "path.resolve('data')"
-        '';
-
         installPhase = ''
           runHook preInstall
           npm prune --omit=dev --offline --ignore-scripts --no-audit
@@ -78,6 +72,7 @@
           cp -r dist server src node_modules package.json "$app/"
           makeWrapper ${nodejs}/bin/node "$out/bin/nexus-tavern" \
             --add-flags "$app/server/index.js" \
+            --run 'export NEXUSTAVERN_DATA_DIR="''${NEXUSTAVERN_DATA_DIR-$PWD/data/default-user}"' \
             --set-default NEXUSTAVERN_HOST 127.0.0.1
           runHook postInstall
         '';

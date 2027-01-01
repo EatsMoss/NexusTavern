@@ -2,6 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import { readStoredJson } from '../utils/storedJson.js';
+import { withFileMutation } from '../utils/fileMutation.js';
+import { backupFileSync } from '../utils/fileBackup.js';
+import { stopOwnedChild } from '../utils/childShutdown.js';
 import {
   DEFAULT_USER_DIR,
   NEXUSTAVERN_ST_IMPORTER_FILE,
@@ -269,9 +273,10 @@ export function readImporterPersistedState() {
     lastScan: null,
     lastReport: null,
   };
-  const parsed = readJsonSafe(NEXUSTAVERN_ST_IMPORTER_FILE);
+  const parsed = readStoredJson(NEXUSTAVERN_ST_IMPORTER_FILE, fallback);
   if (!parsed || typeof parsed !== 'object') return fallback;
   return {
+    ...parsed,
     lastRootPath: typeof parsed.lastRootPath === 'string' ? parsed.lastRootPath : '',
     lastProfile: typeof parsed.lastProfile === 'string' ? parsed.lastProfile : 'default-user',
     lastScan: parsed.lastScan && typeof parsed.lastScan === 'object' ? parsed.lastScan : null,
@@ -281,13 +286,17 @@ export function readImporterPersistedState() {
 }
 
 export async function clearImporterPersistedState() {
+  return withFileMutation(NEXUSTAVERN_ST_IMPORTER_FILE, async () => {
   if (fs.existsSync(NEXUSTAVERN_ST_IMPORTER_FILE)) {
+    backupFileSync(NEXUSTAVERN_ST_IMPORTER_FILE, { force: true });
     fs.rmSync(NEXUSTAVERN_ST_IMPORTER_FILE, { force: true });
   }
   return readImporterPersistedState();
+  });
 }
 
 export async function writeImporterPersistedState(patch = {}) {
+  return withFileMutation(NEXUSTAVERN_ST_IMPORTER_FILE, async () => {
   const current = readImporterPersistedState();
   const next = { ...current, ...patch };
   const dir = path.dirname(NEXUSTAVERN_ST_IMPORTER_FILE);
@@ -296,9 +305,15 @@ export async function writeImporterPersistedState(patch = {}) {
   }
   await writeFileAtomic(NEXUSTAVERN_ST_IMPORTER_FILE, JSON.stringify(next, null, 2), 'utf8');
   return next;
+  });
 }
 
 let activeBrowseProcess = null;
+export async function shutdownDirectoryBrowser() {
+  const child = activeBrowseProcess;
+  activeBrowseProcess = null;
+  await stopOwnedChild(child);
+}
 
 function resolveWindowsPowerShellExe() {
   const sysRoot = process.env.SystemRoot || 'C:\\Windows';

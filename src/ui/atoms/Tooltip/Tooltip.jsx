@@ -217,7 +217,7 @@ export function Tooltip({
           },
           onClick: (e) => {
             childProps.onClick?.(e);
-            if (toggleOnTap && (e.detail === 0 || window.matchMedia?.('(hover: none)').matches)) {
+            if (toggleOnTap === 'always' || toggleOnTap && (e.detail === 0 || window.matchMedia?.('(hover: none)').matches)) {
               setOpen((prev) => !prev);
             } else {
               hide();
@@ -244,7 +244,7 @@ export function Tooltip({
         }}
         onBlur={hide}
         onClick={(e) => {
-          if (toggleOnTap && (e.detail === 0 || window.matchMedia?.('(hover: none)').matches)) {
+          if (toggleOnTap === 'always' || toggleOnTap && (e.detail === 0 || window.matchMedia?.('(hover: none)').matches)) {
             setOpen((prev) => !prev);
           } else {
             hide();

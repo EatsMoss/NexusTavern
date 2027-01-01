@@ -1,0 +1,78 @@
+{
+  "name": "Lore Acceptance",
+  "description": "Isolated live acceptance fixtures for Smart Lore Retrieval. Import and bind only to a test character/chat. Does not configure global retrieval settings.",
+  "entries": {
+    "0": {
+      "uid": 0, "displayIndex": 0, "comment": "River", "key": ["Noelle", "Ноэль"], "keysecondary": [],
+      "content": "Noelle lives near the river. The river flows through the old city. She repairs fishing boats beside the eastern bridge. RIVER_MARKER identifies this river record.",
+      "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0,
+      "position": 0, "depth": 4, "order": 100, "role": 0, "disable": false,
+      "probability": 100, "useProbability": true, "excludeRecursion": true, "preventRecursion": true,
+      "sticky": 0, "cooldown": 0, "delay": 0
+    },
+    "1": {
+      "uid": 1, "displayIndex": 1, "comment": "Tower", "key": [], "keysecondary": [],
+      "content": "Susie guards a hidden tower. The tower contains an ancient map. Its entrance is concealed behind a waterfall. Susie keeps the brass entrance key. TOWER_MARKER identifies this keyless record.",
+      "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0,
+      "position": 0, "depth": 4, "order": 100, "role": 0, "disable": false,
+      "probability": 100, "useProbability": true, "excludeRecursion": true, "preventRecursion": true,
+      "sticky": 0, "cooldown": 0, "delay": 0
+    },
+    "2": {
+      "uid": 2, "displayIndex": 2, "comment": "Disabled", "key": ["Noelle", "Ноэль"], "keysecondary": [],
+      "content": "Noelle owns the DISABLED_MARKER. This disabled fixture must never be injected while its Enabled switch is off.",
+      "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0,
+      "position": 0, "depth": 4, "order": 100, "role": 0, "disable": true,
+      "probability": 100, "useProbability": true, "excludeRecursion": true, "preventRecursion": true,
+      "sticky": 0, "cooldown": 0, "delay": 0
+    },
+    "3": {
+      "uid": 3, "displayIndex": 3, "comment": "Constant", "key": [], "keysecondary": [],
+      "content": "The city is named CONSTANT_MARKER.",
+      "constant": true, "vectorized": false, "selective": true, "selectiveLogic": 0,
+      "position": 0, "depth": 4, "order": 100, "role": 0, "disable": false,
+      "probability": 100, "useProbability": true, "excludeRecursion": true, "preventRecursion": true,
+      "sticky": 0, "cooldown": 0, "delay": 0
+    },
+    "4": {
+      "uid": 4, "displayIndex": 4, "comment": "Compression", "key": [], "keysecondary": [],
+      "content": "### River facts\nNoelle lived near the river. Soft shadows filled the quiet room. She worked there. Warm velvet covered the walls. Noelle repaired boats beside the river. Amber light drifted over the polished floor. She delivered the boats on Monday. A delicate fragrance lingered in the evening air. COMPRESSION_MARKER identifies this mixed facts and sensory passage.\n\n### Mountain chronicle\nDistant mountains surrounded a deserted observatory. An astronomer recorded the movement of winter stars. Travelers crossed the northern pass only in summer. Snow covered the old stone steps. A caretaker stored copper instruments in a locked cabinet.\n\n### Orchard chronicle\nAn orchard grew beside a southern village. Farmers gathered apples in autumn. A merchant carried fruit to a coastal market. Rain filled the irrigation channels. The village council repaired the wooden storehouse.",
+      "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0,
+      "position": 0, "depth": 4, "order": 100, "role": 0, "disable": false,
+      "probability": 100, "useProbability": true, "excludeRecursion": true, "preventRecursion": true,
+      "sticky": 0, "cooldown": 0, "delay": 0
+    },
+    "5": {
+      "uid": 5, "displayIndex": 5, "comment": "Structure", "key": [], "keysecondary": [],
+      "content": "### River\nNoelle lives beside the river. RIVER_SECTION_MARKER belongs only to this section. Noelle repairs wooden boats beside the eastern bridge. She records the river level every morning and brings supplies to the boat workshop every Monday. The river passes beneath three stone bridges before reaching the harbor. Noelle stores ropes and tools in a dry shed beside the water. She knows the river ferryman and buys replacement boards at the riverside market. The boat workshop opens at sunrise. Noelle checks each repaired hull before returning a boat to the river.\n\n### Tower\nSusie guards the hidden tower. TOWER_SECTION_MARKER belongs only to this section. The tower entrance is concealed behind a waterfall. Susie carries a brass key and checks the stairs every evening. An ancient map rests in a cabinet on the upper floor. The tower has a narrow balcony facing the western hills. Susie keeps a lantern beside the concealed entrance. A stone stairway connects the entrance to the map room. Visitors must speak to Susie before entering the tower. She records each visitor in a leather book and locks the map cabinet at sunset.\n\n### Forest\nAncient trees surround an abandoned road. FOREST_SECTION_MARKER belongs only to this section. A ranger maintains a shelter near the northern trail. The forest contains oak trees, mossy stones and a shallow stream. Deer cross the abandoned road before dawn. The ranger stores dry firewood beneath the shelter roof. A weathered sign marks the path toward the mountain pass. Travelers rest beside a fallen tree before continuing north. The forest becomes quiet after sunset. The ranger checks the trail after heavy rain and replaces damaged signs each spring.",
+      "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0,
+      "position": 0, "depth": 4, "order": 100, "role": 0, "disable": false,
+      "probability": 100, "useProbability": true, "excludeRecursion": true, "preventRecursion": true,
+      "sticky": 0, "cooldown": 0, "delay": 0
+    },
+    "6": {
+      "uid": 6, "displayIndex": 6, "comment": "Budget A", "key": ["budgetprobe"], "keysecondary": [],
+      "content": "Budgetprobe archive A contains BUDGET_A_MARKER. The archive records boat repairs, supply deliveries, workshop inspections and bridge maintenance. Each record includes a date, an owner, a destination and the name of the responsible clerk. The clerk checks the records each morning and stores the completed ledger in a locked cabinet. Workers bring receipts to the archive after every delivery. Inspectors compare the receipts with the maintenance schedule before approving new work. Copies remain in the archive throughout the winter. A messenger takes the approved schedule to the workshop every Monday. The archive preserves the original receipts and a separate list of corrections. These details deliberately make this budgetprobe entry larger than a tiny lore cap.",
+      "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0,
+      "position": 0, "depth": 4, "order": 100, "role": 0, "disable": false,
+      "probability": 100, "useProbability": true, "excludeRecursion": true, "preventRecursion": true,
+      "sticky": 0, "cooldown": 0, "delay": 0
+    },
+    "7": {
+      "uid": 7, "displayIndex": 7, "comment": "Budget B", "key": ["budgetprobe"], "keysecondary": [],
+      "content": "Budgetprobe archive B contains BUDGET_B_MARKER. The archive records tower visitors, lantern supplies, stairway repairs and map inspections. Each record includes a date, a visitor, a purpose and the name of the responsible guard. The guard checks the records each evening and stores the completed ledger in a locked cabinet. Couriers bring receipts to the archive after every delivery. Inspectors compare the receipts with the inspection schedule before approving new supplies. Copies remain in the archive throughout the summer. A messenger takes the approved schedule to the tower every Friday. The archive preserves the original receipts and a separate list of corrections. These details deliberately make this budgetprobe entry larger than a tiny lore cap.",
+      "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0,
+      "position": 0, "depth": 4, "order": 100, "role": 0, "disable": false,
+      "probability": 100, "useProbability": true, "excludeRecursion": true, "preventRecursion": true,
+      "sticky": 0, "cooldown": 0, "delay": 0
+    },
+    "8": {
+      "uid": 8, "displayIndex": 8, "comment": "Budget C", "key": ["budgetprobe"], "keysecondary": [],
+      "content": "Budgetprobe archive C contains BUDGET_C_MARKER. The archive records forest patrols, shelter repairs, trail inspections and firewood deliveries. Each record includes a date, a route, a destination and the name of the responsible ranger. The ranger checks the records each afternoon and stores the completed ledger in a locked cabinet. Travelers bring reports to the archive after each journey. Inspectors compare the reports with the patrol schedule before approving trail repairs. Copies remain in the archive throughout the spring. A messenger takes the approved schedule to the shelter every Tuesday. The archive preserves the original reports and a separate list of corrections. These details deliberately make this budgetprobe entry larger than a tiny lore cap.",
+      "constant": false, "vectorized": false, "selective": true, "selectiveLogic": 0,
+      "position": 0, "depth": 4, "order": 100, "role": 0, "disable": false,
+      "probability": 100, "useProbability": true, "excludeRecursion": true, "preventRecursion": true,
+      "sticky": 0, "cooldown": 0, "delay": 0
+    }
+  }
+}

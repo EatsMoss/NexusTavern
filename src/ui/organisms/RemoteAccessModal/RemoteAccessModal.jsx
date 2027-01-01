@@ -28,6 +28,7 @@ async function copyTextSafe(text) {
 }
 
 function resolveDefaultLanPortMode(serverStatus) {
+  if (!serverStatus?.devLanEnabled) return 'server';
   if (typeof window !== 'undefined') {
     const curPort = Number(window.location.port);
     if (curPort && curPort === Number(serverStatus?.clientPort)) {
@@ -63,7 +64,9 @@ export function RemoteAccessModal({
 
   const isRunningOnDevPort =
     typeof window !== 'undefined' && Number(window.location.port) === clientPort;
-  const showPortSelector = isRunningOnDevPort || serverStatus?.hasDistBuild === false;
+  const showPortSelector =
+    Boolean(serverStatus?.devLanEnabled) &&
+    (isRunningOnDevPort || serverStatus?.hasDistBuild === false);
 
   const [mode, setMode] = useState(() =>
     tunnelActive || lanList.length === 0 ? 'tunnel' : 'lan',
@@ -134,7 +137,7 @@ export function RemoteAccessModal({
       open={open}
       onClose={onClose}
       title="Remote Access & QR Pairing"
-      subtitle="Connect smartphones or tablets over Local Wi-Fi or E2EE SSH Tunnel"
+      subtitle="Pair smartphones or tablets over trusted LAN or an internet tunnel"
       icon="qr"
       width={620}
       footer={
@@ -159,6 +162,7 @@ export function RemoteAccessModal({
         <div className="bb-remote-modal">
           <SettingsGroup
             title="Connection Transport & QR Pairing"
+            icon="wifi"
             actions={
               <ToggleGroup
                 size="sm"
@@ -167,7 +171,7 @@ export function RemoteAccessModal({
                 className="bb-remote-modal__mode-toggle"
                 options={[
                   { value: 'lan', icon: 'plug', label: 'Local Wi-Fi (LAN)' },
-                  { value: 'tunnel', icon: 'globe', label: 'Internet Tunnel (E2EE)' },
+                  { value: 'tunnel', icon: 'globe', label: 'Internet Tunnel' },
                 ]}
               />
             }
@@ -216,9 +220,10 @@ export function RemoteAccessModal({
 
           <SettingsGroup
             title="Connection & Security Settings"
+            icon="key"
             actions={
               <Badge variant="neutral" size="sm" mono>
-                Zero-Trust Vault
+                Host Controls
               </Badge>
             }
           >
@@ -248,7 +253,7 @@ export function RemoteAccessModal({
               description={`Local server running at http://localhost:${serverPort}`}
               badge={
                 serverStatus.storage ? (
-                  <Badge variant="neutral" size="sm" mono>
+                  <Badge counter variant="neutral" size="sm" mono>
                     {serverStatus.storage.readyDirectories}/{serverStatus.storage.totalDirectories} folders ready
                   </Badge>
                 ) : null

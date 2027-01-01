@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
+import { IconToggleButton } from '../IconToggleGroup/IconToggleGroup.jsx';
 import { clampResizeSize, resolveResizeSize } from './resizeCurtainMath.js';
 import './TomeResizeCurtain.css';
 
@@ -17,8 +18,11 @@ export function TomeResizeCurtain({
   maxWidth = 900,
   defaultWidth = 550,
   onChangeWidth,
+  linked = false,
+  onToggleLinked,
   placement = 'edge',
   orientation = 'vertical',
+  symmetric = false,
   label,
   onReset,
   onResizeStart,
@@ -61,25 +65,27 @@ export function TomeResizeCurtain({
   }, [tooltip]);
 
   // Position and focus the single-click width editor inside viewport bounds
+  const editorSessionId = editor?.sessionId ?? 0;
+  const editorX = editor?.x;
+  const editorY = editor?.y;
+
   useLayoutEffect(() => {
-    if (!editor || !editorRef.current) return;
+    if (!editorSessionId || !editorRef.current) return;
     const wrap = editorRef.current;
     const rect = wrap.getBoundingClientRect();
-    let left = editor.x + 12;
-    let top = editor.y - 14;
+    let left = editorX + 12;
+    let top = editorY - 14;
     if (left + rect.width > window.innerWidth - 8) {
-      left = editor.x - rect.width - 12;
+      left = editorX - rect.width - 12;
     }
     if (left < 8) left = 8;
     if (top + rect.height > window.innerHeight - 8) {
-      top = editor.y - rect.height - 12;
+      top = editorY - rect.height - 12;
     }
     if (top < 8) top = 8;
     wrap.style.left = `${Math.round(left)}px`;
     wrap.style.top = `${Math.round(top)}px`;
-  }, [editor?.x, editor?.y]);
-
-  const editorSessionId = editor?.sessionId ?? 0;
+  }, [editorSessionId, editorX, editorY]);
 
   useEffect(() => {
     if (!editorSessionId) return undefined;
@@ -142,7 +148,7 @@ export function TomeResizeCurtain({
 
       const { minWidth: minW, maxWidth: maxW, onChangeWidth: applyWidth } =
         latestPropsRef.current;
-      const nextW = resolveResizeSize({ startSize: startW, startX, startY, clientX: ev.clientX, clientY: ev.clientY, orientation, side, minSize: minW, maxSize: maxW });
+      const nextW = resolveResizeSize({ startSize: startW, startX, startY, clientX: ev.clientX, clientY: ev.clientY, orientation, side, symmetric, minSize: minW, maxSize: maxW });
       if (applyWidth) applyWidth(nextW);
       setTooltip({ x: ev.clientX, y: ev.clientY, widthPx: nextW });
     };
@@ -291,6 +297,17 @@ export function TomeResizeCurtain({
               onKeyDown={handleEditorKeyDown}
             />
             <span className="bb-panel-resize-editor-unit">px</span>
+            {onToggleLinked && (
+              <IconToggleButton
+                variant="ghost"
+                size="sm"
+                icon="link"
+                active={linked}
+                label="Resize both panels together"
+                tooltip={linked ? 'Resize both panels together · Click to resize separately' : 'Resize panels separately · Click to link widths'}
+                onToggle={onToggleLinked}
+              />
+            )}
           </div>,
           document.body,
         )}

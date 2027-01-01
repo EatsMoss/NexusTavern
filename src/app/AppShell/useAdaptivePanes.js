@@ -138,7 +138,7 @@ export function useAdaptivePanes({
     () =>
       computeAdaptiveTomeGeometry({
         layoutMode,
-        viewportWidth: layoutMode === 'compact' ? viewportWidth : resolveWorkspaceWidth(viewportWidth),
+        viewportWidth,
         chatColumnMaxWidth,
         leftOpen: panes.leftOpen,
         rightOpen: panes.rightOpen,

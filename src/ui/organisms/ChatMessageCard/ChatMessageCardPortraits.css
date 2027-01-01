@@ -1,0 +1,28 @@
+/* Resize actual 2:3 geometry equally for history, latest and persona portraits. */
+.bb-chat-msg-card[data-portrait-scale] {
+  --bb-msg-scaled-portrait-width: calc(var(--bb-msg-portrait-width) * var(--bb-msg-portrait-scale));
+  --bb-msg-scaled-portrait-height: calc(var(--bb-msg-scaled-portrait-width) * 1.5);
+}
+
+.bb-chat-msg-card[data-portrait-scale] .bb-chat-msg-card__avatar-rail,
+.bb-chat-msg-card[data-portrait-scale] .bb-chat-msg-card__avatar {
+  width: var(--bb-msg-scaled-portrait-width);
+  height: var(--bb-msg-scaled-portrait-height);
+}
+
+.bb-chat-msg-card[data-portrait-scale] .bb-chat-msg-card__inline-avatar {
+  width: calc(var(--bb-msg-inline-portrait-width) * var(--bb-msg-portrait-scale));
+  height: calc(var(--bb-msg-inline-portrait-width) * var(--bb-msg-portrait-scale) * 1.5);
+}
+
+@media (min-width: 768px) {
+  .bb-chat-msg-card--classic.bb-chat-msg-card--boxed[data-portrait-scale] {
+    min-height: calc(var(--bb-msg-scaled-portrait-height) + 26px);
+  }
+
+  .bb-chat-msg-card--classic.bb-chat-msg-card--boxed[data-portrait-scale] .bb-chat-msg-card__content,
+  [data-hide-chat-avatars='true'] .bb-chat-msg-card[data-portrait-scale],
+  [data-hide-chat-avatars='true'] .bb-chat-msg-card[data-portrait-scale] .bb-chat-msg-card__content {
+    min-height: 0;
+  }
+}

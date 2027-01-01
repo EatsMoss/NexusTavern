@@ -8,6 +8,14 @@
 import { invalidateChatCodecCaches } from './chatJsonlCodec.js';
 import { clearAllChatBackupTimestamps } from './chatAttachmentsAndBackups.js';
 
+export {
+  getChatMessageTimeline,
+  selectChatMessageTimelineNode,
+  manageChatCheckpoint,
+  selectChatCheckpoint,
+  syncChatCheckpointsHeader,
+} from './chatMessageTimeline.js';
+
 export function invalidateChatStoreCaches() {
   invalidateChatCodecCaches();
   clearAllChatBackupTimestamps();
@@ -64,3 +72,10 @@ export {
   deduplicateCharacterChats,
   cleanDeadEndCharacterChats,
 } from './timelineOps.js';
+
+export {
+  mergeCharacterLegacyBranches,
+  listLegacyBranchBackups,
+  restoreLegacyBranchBackup,
+  deleteLegacyBranchBackup,
+} from './legacyBranchMergeService.js';

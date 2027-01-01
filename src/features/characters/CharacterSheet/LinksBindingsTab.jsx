@@ -217,6 +217,8 @@ export function LinksBindingsTab({
     <div className="bb-cs-links-tab">
       <SettingsGroup
         title="Character Tags"
+        icon="tags"
+        spacing="compact"
         actions={
           unimportedEmbeddedTags.length > 0 ? (
             <Button
@@ -306,14 +308,14 @@ export function LinksBindingsTab({
         </SettingsCard>
       </SettingsGroup>
 
-      <SettingsGroup title="Persona & Preset Bindings">
+      <SettingsGroup title="Persona & Preset Bindings" icon="link">
         <SettingsCard
           icon="user"
           title="Connected Personas"
           description="Auto-switch persona when opening this character"
           badge={
             connectedPersonas.length > 0 ? (
-              <Badge variant="tonal" size="sm" mono>
+              <Badge counter variant="tonal" size="sm" mono>
                 {connectedPersonas.length}
               </Badge>
             ) : null
@@ -470,7 +472,7 @@ export function LinksBindingsTab({
         </SettingsCard>
       </SettingsGroup>
 
-      <SettingsGroup title="Lorebooks & World Info">
+      <SettingsGroup title="Lorebooks & World Info" icon="bookAtlas">
         <SettingsCard
           icon="bookAtlas"
           title="Embedded Character Book"
@@ -481,7 +483,7 @@ export function LinksBindingsTab({
           }
           badge={
             loreEntriesCount > 0 ? (
-              <Badge variant="tonal" size="sm" mono>
+              <Badge counter variant="tonal" size="sm" mono>
                 {loreEntriesCount}
               </Badge>
             ) : null
@@ -510,6 +512,10 @@ export function LinksBindingsTab({
           <Dropdown
             options={worldDropdownOptions}
             value={primaryWorld}
+            disabled={busyAction}
+            triggerAction={primaryWorld ? <Button variant="b2" size="sm" icon="unlink"
+              title="Unlink primary lorebook" disabled={busyAction}
+              onClick={() => onChangePrimaryWorld?.('')} /> : null}
             onChange={(val) => onChangePrimaryWorld?.(val)}
             allowStars={false}
             placeholder="— None —"
@@ -522,7 +528,7 @@ export function LinksBindingsTab({
           description="Extra lorebooks linked in settings.json → charLore"
           badge={
             auxWorlds.length > 0 ? (
-              <Badge variant="neutral" size="sm" mono>
+              <Badge counter variant="neutral" size="sm" mono>
                 {auxWorlds.length}
               </Badge>
             ) : null
@@ -537,7 +543,7 @@ export function LinksBindingsTab({
                   icon="bookAtlas"
                   label={wName}
                   removeTitle={`Unlink auxiliary world "${wName}"`}
-                  onRemove={() => onRemoveAuxWorld?.(wName)}
+                  onRemove={busyAction ? undefined : () => onRemoveAuxWorld?.(wName)}
                 />
               ))}
             </div>
@@ -546,6 +552,7 @@ export function LinksBindingsTab({
             <Dropdown
               options={auxCandidateOptions}
               value=""
+              disabled={busyAction}
               onChange={(val) => {
                 if (val) onAddAuxWorld?.(val);
               }}
@@ -572,6 +579,10 @@ export function LinksBindingsTab({
             <Dropdown
               options={worldDropdownOptions}
               value={activeChatWorld || ''}
+              disabled={busyAction}
+              triggerAction={activeChatWorld ? <Button variant="b2" size="sm" icon="unlink"
+                title="Unlink chat lorebook" disabled={busyAction}
+                onClick={() => onChangeChatWorld?.('')} /> : null}
               onChange={(val) => onChangeChatWorld?.(val)}
               allowStars={false}
               placeholder="— None —"
@@ -581,7 +592,7 @@ export function LinksBindingsTab({
         </SettingsCard>
       </SettingsGroup>
 
-      <SettingsGroup title="Theme, Source & Media">
+      <SettingsGroup title="Theme, Source & Media" icon="palette">
         <SettingsCard
           icon="palette"
           title="Character Theme Preset"

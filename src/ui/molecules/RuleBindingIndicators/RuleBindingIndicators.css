@@ -1,0 +1,22 @@
+.bb-rule-bindings {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bb-space-2);
+  flex-shrink: 0;
+}
+
+.bb-rule-bindings__preset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--bb-rule-binding-size);
+  height: var(--bb-rule-binding-size);
+  border-radius: 50%;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.bb-rule-bindings__preset:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}

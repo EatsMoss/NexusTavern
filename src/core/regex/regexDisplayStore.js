@@ -11,8 +11,6 @@ import { useSyncExternalStore } from 'react';
 let snapshot = {
   masterEnabled: true,
   globalScripts: [],
-  presetScripts: [],
-  cardScripts: [],
   combinedScripts: [],
   version: 0,
 };
@@ -44,20 +42,13 @@ export function setRegexDisplayState(patch = {}) {
   const nextGlobal = Array.isArray(patch.globalScripts)
     ? patch.globalScripts
     : snapshot.globalScripts;
-  const nextPreset = Array.isArray(patch.presetScripts)
-    ? patch.presetScripts
-    : snapshot.presetScripts;
-  const nextCard = Array.isArray(patch.cardScripts) ? patch.cardScripts : snapshot.cardScripts;
-
   const combinedScripts = nextMaster
-    ? [...nextGlobal, ...nextPreset, ...nextCard]
+    ? nextGlobal
     : [];
 
   snapshot = {
     masterEnabled: nextMaster,
     globalScripts: nextGlobal,
-    presetScripts: nextPreset,
-    cardScripts: nextCard,
     combinedScripts,
     version: snapshot.version + 1,
   };

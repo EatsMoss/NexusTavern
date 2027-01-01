@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   fetchWorldsOverview,
+  downloadAllWorldBooksZip,
   fetchWorldBook,
   createWorldBook,
   saveWorldBook,
@@ -13,16 +14,16 @@ import {
   importWorldBooks,
   updateWorldScanSettings,
   transferEntriesBetweenWorlds,
-  testWorldScanOnServer,
 } from '@core/worlds/worldsApi.js';
 import { DEFAULT_WORLD_SCAN_SETTINGS } from '@core/worlds/worldInfoModel.js';
+import { mergeLoreRetrievalSettings } from '@core/lore/retrievalSettings.js';
 import {
   createDefaultLoreEntry,
   normalizeLoreEntry,
   serializeWorldBookDocument,
 } from '@core/worlds/worldInfoSerializer.js';
 import { buildLibraryLayoutUpdates } from '@core/worlds/worldBookOrganization.js';
-import { reorderWorldEntries } from '@core/worlds/worldEntryOrder.js';
+import { moveWorldTreeNode } from '@core/worlds/worldEntryTree.js';
 import { downloadJsonFile, sanitizeDownloadFilename } from '@core/utils/downloadJson.js';
 
 const DRAFT_LIB_FOLDERS_STORAGE_KEY = 'nexustavern_world_draft_folders_v1';
@@ -82,7 +83,10 @@ export function useWorldsWorkspace({
 } = {}) {
   const [worlds, setWorlds] = useState([]);
   const [scanSettings, setScanSettings] = useState(DEFAULT_WORLD_SCAN_SETTINGS);
+  const [scanSettingsPending, setScanSettingsPending] = useState(0);
+  const [scanSettingsSaveError, setScanSettingsSaveError] = useState(false);
   const [loadingWorlds, setLoadingWorlds] = useState(false);
+  const [exportingWorlds, setExportingWorlds] = useState(false);
 
   const [selectedBookName, setSelectedBookName] = useState('');
   const [activeBookDoc, setActiveBookDoc] = useState(null);
@@ -91,8 +95,6 @@ export function useWorldsWorkspace({
   const [editingLoreTarget, setEditingLoreTarget] = useState(null);
   const loreEditorSheetRef = useRef(null);
 
-  const [liveScanResult, setLiveScanResult] = useState(null);
-  const [scanningPreview, setScanningPreview] = useState(false);
   const [draftLibraryFolders, setDraftLibraryFolders] = useState(readStoredDraftFolders);
   const [libraryFolderOrders, setLibraryFolderOrders] = useState(readStoredFolderOrders);
 
@@ -164,12 +166,10 @@ export function useWorldsWorkspace({
       if (!clean) {
         setSelectedBookName('');
         setActiveBookDoc(null);
-        setLiveScanResult(null);
         return;
       }
       setSelectedBookName(clean);
       setLoadingBook(true);
-      setLiveScanResult(null);
       try {
         const res = await fetchWorldBook(clean);
         if (res?.book) setActiveBookDoc(res.book);
@@ -216,13 +216,21 @@ export function useWorldsWorkspace({
 
   const handlePatchScanSettings = useCallback(
     async (patch) => {
-      setScanSettings((prev) => ({ ...prev, ...patch }));
+      setScanSettingsPending((count) => count + 1);
+      setScanSettingsSaveError(false);
+      setScanSettings((prev) => ({
+        ...prev, ...patch,
+        ...(patch.retrieval ? { retrieval: mergeLoreRetrievalSettings(prev.retrieval, patch.retrieval) } : {}),
+      }));
       try {
         const res = await updateWorldScanSettings(patch);
         if (res?.scanSettings) setScanSettings(res.scanSettings);
         if (res?.worlds) syncList(res.worlds);
       } catch (err) {
+        setScanSettingsSaveError(true);
         pushToast?.({ message: err?.message || 'Failed to save scan settings', tone: 'error' });
+      } finally {
+        setScanSettingsPending((count) => Math.max(0, count - 1));
       }
     },
     [syncList, pushToast],
@@ -510,6 +518,19 @@ export function useWorldsWorkspace({
     [selectedBookName, syncList, pushToast],
   );
 
+  const handleExportAllBooks = useCallback(async () => {
+    if (exportingWorlds || worlds.length === 0) return;
+    setExportingWorlds(true);
+    try {
+      const result = await downloadAllWorldBooksZip();
+      pushToast?.({ message: `Exported ${result.count} lorebook(s)`, tone: 'success' });
+    } catch (err) {
+      pushToast?.({ message: err?.message || 'Failed to export lorebooks', tone: 'error' });
+    } finally {
+      setExportingWorlds(false);
+    }
+  }, [exportingWorlds, worlds.length, pushToast]);
+
   const handleExportBook = useCallback(
     async (name) => {
       try {
@@ -632,28 +653,27 @@ export function useWorldsWorkspace({
     [activeBookDoc, persistBookEntries],
   );
 
-  const handleReorderEntries = useCallback(
-    async (fromIdx, toIdx, visibleList) => {
-      if (!activeBookDoc || fromIdx === toIdx) return;
-      const updated = reorderWorldEntries(
-        activeBookDoc.entries, fromIdx, toIdx,
-        Array.isArray(visibleList) ? visibleList : activeBookDoc.entries,
-      );
-      if (updated === activeBookDoc.entries) return;
-      setActiveBookDoc((prev) => (prev ? { ...prev, entries: updated } : prev));
-      await persistBookEntries(activeBookDoc.name, updated, activeBookDoc.rawBookExtra);
+  const handleMoveTreeNode = useCallback(
+    async (sourceScopeId, sourceIndex, targetScopeId, targetIndex) => {
+      if (!activeBookDoc || loadingBook) return;
+      const organization = moveWorldTreeNode(activeBookDoc.entries, activeBookDoc.organization,
+        sourceScopeId, sourceIndex, targetScopeId, targetIndex);
+      if (!organization) return;
+      await handlePatchBookOrganization(activeBookDoc.name, organization);
     },
-    [activeBookDoc, persistBookEntries],
+    [activeBookDoc, loadingBook, handlePatchBookOrganization],
   );
 
   const handleDuplicateEntry = useCallback(
-    async (uid) => {
-      if (!activeBookDoc) return;
-      const idx = activeBookDoc.entries.findIndex((e) => Number(e.uid) === Number(uid));
+    async (uid, bookName = activeBookDoc?.name) => {
+      if (!bookName) return;
+      const doc = (await fetchWorldBook(bookName))?.book;
+      if (!doc) return;
+      const idx = doc.entries.findIndex((e) => Number(e.uid) === Number(uid));
       if (idx < 0) return;
-      const src = activeBookDoc.entries[idx];
+      const src = doc.entries[idx];
       const nextUid =
-        activeBookDoc.entries.reduce((max, e) => Math.max(max, Number(e.uid) || 0), -1) + 1;
+        doc.entries.reduce((max, e) => Math.max(max, Number(e.uid) || 0), -1) + 1;
       const clone = normalizeLoreEntry(
         {
           ...src,
@@ -663,28 +683,31 @@ export function useWorldsWorkspace({
         nextUid,
       );
       const nextEntries = [
-        ...activeBookDoc.entries.slice(0, idx + 1),
+        ...doc.entries.slice(0, idx + 1),
         clone,
-        ...activeBookDoc.entries.slice(idx + 1),
+        ...doc.entries.slice(idx + 1),
       ];
-      await persistBookEntries(activeBookDoc.name, nextEntries, activeBookDoc.rawBookExtra);
+      const updated = await persistBookEntries(doc.name, nextEntries, doc.rawBookExtra);
+      return updated?.entries?.find((entry) => Number(entry.uid) === nextUid) || clone;
     },
     [activeBookDoc, persistBookEntries],
   );
 
   const handleDeleteEntries = useCallback(
-    async (uids = []) => {
-      if (!activeBookDoc || uids.length === 0) return;
+    async (uids = [], bookName = activeBookDoc?.name) => {
+      if (!bookName || uids.length === 0) return;
+      const doc = (await fetchWorldBook(bookName))?.book;
+      if (!doc) return;
       const removeSet = new Set(uids.map(Number));
-      const nextEntries = activeBookDoc.entries.filter((e) => !removeSet.has(Number(e.uid)));
+      const nextEntries = doc.entries.filter((e) => !removeSet.has(Number(e.uid)));
+      await persistBookEntries(doc.name, nextEntries, doc.rawBookExtra);
       if (
         editingLoreTarget &&
-        editingLoreTarget.bookName === activeBookDoc.name &&
+        editingLoreTarget.bookName === doc.name &&
         removeSet.has(Number(editingLoreTarget.entry?.uid))
       ) {
         setEditingLoreTarget(null);
       }
-      await persistBookEntries(activeBookDoc.name, nextEntries, activeBookDoc.rawBookExtra);
     },
     [activeBookDoc, editingLoreTarget, persistBookEntries],
   );
@@ -700,6 +723,52 @@ export function useWorldsWorkspace({
     },
     [activeBookDoc, persistBookEntries],
   );
+
+  const handleBulkSetEntriesStrategy = useCallback(async (uids = [], strategy) => {
+    if (!activeBookDoc || !uids.length || !['auto', 'keywords_only', 'constant'].includes(strategy)) return;
+    const ids = new Set(uids.map(Number));
+    const entries = activeBookDoc.entries.map((entry) => ids.has(Number(entry.uid))
+      ? { ...entry, constant: strategy === 'constant', retrievalMode: strategy === 'constant' ? entry.retrievalMode : strategy }
+      : entry);
+    await persistBookEntries(activeBookDoc.name, entries, activeBookDoc.rawBookExtra);
+  }, [activeBookDoc, persistBookEntries]);
+
+  const handleEditorEntryAction = useCallback((action, target) => {
+    if (!target || target.isNew) return;
+    const proceed = async () => {
+      try {
+        if (action === 'duplicate') {
+          const entry = await handleDuplicateEntry(target.entry.uid, target.bookName);
+          if (entry) setEditingLoreTarget({ bookName: target.bookName, entry, isNew: false });
+        } else if (action === 'delete') {
+          await handleDeleteEntries([target.entry.uid], target.bookName);
+        }
+      } catch (err) {
+        pushToast?.({ message: err?.message || 'Failed to update lore entry', tone: 'error' });
+      }
+    };
+    if (runWithWorkspaceUnsavedGuard) runWithWorkspaceUnsavedGuard(proceed, { targetKind: 'loreEntry' });
+    else proceed();
+  }, [handleDuplicateEntry, handleDeleteEntries, runWithWorkspaceUnsavedGuard, pushToast]);
+
+  const handleOpenInspectorEntry = useCallback((item, onOpenEditorBefore) => {
+    if (!item?.book || item.uid == null) return;
+    const proceed = async () => {
+      try {
+        const doc = (await fetchWorldBook(item.book))?.book;
+        const entry = doc?.entries?.find((candidate) => Number(candidate.uid) === Number(item.uid));
+        if (!entry) throw new Error('Lore entry no longer exists');
+        onOpenEditorBefore?.();
+        setSelectedBookName(doc.name);
+        setActiveBookDoc(doc);
+        setEditingLoreTarget({ bookName: doc.name, entry: normalizeLoreEntry(entry, entry.uid), isNew: false });
+      } catch (err) {
+        pushToast?.({ message: err?.message || 'Failed to open lore entry', tone: 'error' });
+      }
+    };
+    if (runWithWorkspaceUnsavedGuard) runWithWorkspaceUnsavedGuard(proceed);
+    else proceed();
+  }, [runWithWorkspaceUnsavedGuard, pushToast]);
 
   const handleTransferEntries = useCallback(
     async ({ targetWorld, entryUids, mode = 'copy' }) => {
@@ -724,37 +793,9 @@ export function useWorldsWorkspace({
     [activeBookDoc, syncList, pushToast],
   );
 
-  const handleRunLiveScan = useCallback(
-    async ({
-      customText = '',
-      characterAvatar = '',
-      chatFileName = '',
-      personaLorebook = '',
-      useActiveContext = true,
-    } = {}) => {
-      setScanningPreview(true);
-      try {
-        const res = await testWorldScanOnServer({
-          worldName: selectedBookName || '',
-          customText,
-          characterAvatar,
-          chatFileName,
-          personaLorebook,
-          useActiveContext,
-        });
-        setLiveScanResult(res);
-        return res;
-      } catch (err) {
-        pushToast?.({ message: err?.message || 'Scan test failed', tone: 'error' });
-        return null;
-      } finally {
-        setScanningPreview(false);
-      }
-    },
-    [selectedBookName, pushToast],
-  );
-
   return {
+    scanSettingsPending,
+    scanSettingsSaveError,
     worlds,
     scanSettings,
     loadingWorlds,
@@ -764,9 +805,6 @@ export function useWorldsWorkspace({
     editingLoreTarget,
     setEditingLoreTarget,
     loreEditorSheetRef,
-    liveScanResult,
-    setLiveScanResult,
-    scanningPreview,
     draftLibraryFolders,
     libraryFolderOrders,
     refreshWorlds,
@@ -785,17 +823,21 @@ export function useWorldsWorkspace({
     handleDuplicateBook,
     handleDeleteBook,
     handleExportBook,
+    handleExportAllBooks,
+    exportingWorlds,
     handleImportBookFiles,
     openEntryEditor,
     handleStartNewEntry,
     handleSaveEditedLoreEntry,
     handleToggleEntryEnabled,
-    handleReorderEntries,
+    handleMoveTreeNode,
     handleDuplicateEntry,
     handleDeleteEntries,
     handleBulkSetEntriesEnabled,
+    handleBulkSetEntriesStrategy,
+    handleEditorEntryAction,
+    handleOpenInspectorEntry,
     handleTransferEntries,
-    handleRunLiveScan,
   };
 }
 

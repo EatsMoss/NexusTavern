@@ -12,22 +12,12 @@ import {
 } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import { YamlCodeField } from '../../molecules/YamlCodeField/YamlCodeField.jsx';
 import { resolveModelCapabilities } from '@core/models/modelCapabilities.js';
-import { resolveEffectiveUseSysprompt } from '@core/presets/promptCompilationRules.js';
 import {
   parseAdditionalBodyInclude,
   parseAdditionalBodyExclude,
   parseAdditionalHeadersInclude,
 } from '@core/presets/additionalParameters.js';
 import { PresetPromptsUtilities } from './PresetPromptsUtilities.jsx';
-
-const REASONING_EFFORT_OPTIONS = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'min', label: 'Minimum' },
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-  { value: 'max', label: 'Maximum' },
-];
 
 const VERBOSITY_OPTIONS = [
   { value: 'auto', label: 'Auto' },
@@ -81,19 +71,6 @@ function resolveNamesBehaviorValue(oaiData = {}) {
   return '0';
 }
 
-function getReasoningEffortHint(caps) {
-  if (caps.profileId === 'claude_45_plus' || caps.profileId === 'claude_legacy') {
-    if (caps.isClaudeAdaptive) {
-      return 'Adaptive thinking (Opus/Sonnet 4.6+): sets output effort level. Auto does not force thinking.';
-    }
-    return 'Claude Thinking budget: Min (1024 tok), Low (10%), Med (25%), High (50%), Max (95%). Auto omits forced thinking.';
-  }
-  if (caps.profileId === 'gemini') {
-    return 'Gemini Thinking: sets dynamic thinking level (Gemini 3) or token budget (Gemini 2.5). Auto lets the model decide.';
-  }
-  return 'Constrains reasoning depth (low / medium / high; min & max map per provider). Auto omits explicit effort.';
-}
-
 function formatCompactContextTokens(rawTokens) {
   const num = Math.max(0, Math.round(Number(rawTokens) || 0));
   if (num >= 1000000) {
@@ -110,11 +87,18 @@ function formatCompactContextTokens(rawTokens) {
   return String(num);
 }
 
+function SamplersContainer({ flat, children, ...props }) {
+  return flat ? <>{children}</> : <SettingsExpander {...props}>{children}</SettingsExpander>;
+}
+
 export function PresetSamplersCard({
   oaiData = {},
   patchOaiField,
   activeModelMeta = null,
   defaultOpen = false,
+  flat = false,
+  showSampling = true,
+  showScope = true,
 }) {
   const caps = useMemo(
     () =>
@@ -131,15 +115,6 @@ export function PresetSamplersCard({
       activeModelMeta?.connectionType,
     ],
   );
-
-  const rawEffort = String(
-    oaiData.reasoning_effort ?? oaiData.openai_reasoning_effort ?? 'auto',
-  )
-    .trim()
-    .toLowerCase();
-  const activeReasoningEffort = REASONING_EFFORT_OPTIONS.some((o) => o.value === rawEffort)
-    ? rawEffort
-    : 'auto';
 
   const rawVerbosity = String(oaiData.verbosity ?? 'auto')
     .trim()
@@ -165,17 +140,17 @@ export function PresetSamplersCard({
     : `${formatCompactContextTokens(contextTokens)} ctx · ${formatCompactContextTokens(maxReplyTokens)} out`;
 
   return (
-    <SettingsExpander
-      title="Samplers & Context"
-      description="Context window, response length & model parameters"
+    <SamplersContainer flat={flat}
+      title={showSampling ? 'Samplers & Context' : 'Context & Output'}
+      className="bb-samplers-context"
       defaultOpen={defaultOpen}
       badge={
-        <Badge variant="neutral" size="sm" mono>
+        <Badge counter variant="neutral" size="sm" mono>
           {summaryBadgeText}
         </Badge>
       }
     >
-      {oaiData._nexus_has_proxy_password && (
+      {showScope && oaiData._nexus_has_proxy_password && (
         <SettingsSubRow>
           <div className="bb-samplers-security-note">
             Zero-Trust Protected: preset contains embedded <code>proxy_password</code> (
@@ -184,7 +159,7 @@ export function PresetSamplersCard({
         </SettingsSubRow>
       )}
 
-      <Slider
+      {showScope && <Slider
         variant="row"
         label="Context Size (Tokens)"
         description="Maximum prompt + completion context window"
@@ -201,8 +176,8 @@ export function PresetSamplersCard({
             max_context_unlocked: true,
           })
         }
-      />
-      <Slider
+      />}
+      {showScope && <Slider
         variant="row"
         label="Max Response Length (Tokens)"
         description="Maximum tokens generated per AI reply"
@@ -219,8 +194,8 @@ export function PresetSamplersCard({
             max_context_unlocked: true,
           })
         }
-      />
-      {caps.samplers.service_tier && (
+      />}
+      {showScope && caps.samplers.service_tier && (
         <SettingsSubRow
           title="Gemini Service Tier"
           description="Flex cuts input, thinking & output token costs by 50% using queued capacity (1–10 min max wait)"
@@ -234,7 +209,7 @@ export function PresetSamplersCard({
           />
         </SettingsSubRow>
       )}
-      {!caps.samplers.temperature &&
+      {showSampling && !caps.samplers.temperature &&
         !caps.samplers.top_p &&
         !caps.samplers.top_k &&
         !caps.samplers.frequency_penalty && (
@@ -246,7 +221,7 @@ export function PresetSamplersCard({
           </SettingsSubRow>
         )}
 
-        {caps.samplers.temperature && (
+        {showSampling && caps.samplers.temperature && (
           <Slider
             variant="row"
             label="Temperature"
@@ -259,7 +234,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ temperature: val })}
           />
         )}
-        {caps.samplers.top_p && (
+        {showSampling && caps.samplers.top_p && (
           <Slider
             variant="row"
             label="Top P"
@@ -272,7 +247,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ top_p: val })}
           />
         )}
-        {caps.samplers.top_k && (
+        {showSampling && caps.samplers.top_k && (
           <Slider
             variant="row"
             label="Top K"
@@ -285,7 +260,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ top_k: val })}
           />
         )}
-        {caps.samplers.min_p && (
+        {showSampling && caps.samplers.min_p && (
           <Slider
             variant="row"
             label="Min P"
@@ -298,7 +273,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ min_p: val })}
           />
         )}
-        {caps.samplers.top_a && (
+        {showSampling && caps.samplers.top_a && (
           <Slider
             variant="row"
             label="Top A"
@@ -311,7 +286,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ top_a: val })}
           />
         )}
-        {caps.samplers.frequency_penalty && (
+        {showSampling && caps.samplers.frequency_penalty && (
           <Slider
             variant="row"
             label="Frequency Penalty"
@@ -324,7 +299,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ frequency_penalty: val })}
           />
         )}
-        {caps.samplers.presence_penalty && (
+        {showSampling && caps.samplers.presence_penalty && (
           <Slider
             variant="row"
             label="Presence Penalty"
@@ -337,7 +312,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ presence_penalty: val })}
           />
         )}
-        {caps.samplers.repetition_penalty && (
+        {showSampling && caps.samplers.repetition_penalty && (
           <Slider
             variant="row"
             label="Repetition Penalty"
@@ -350,7 +325,7 @@ export function PresetSamplersCard({
             onChange={(val) => patchOaiField?.({ repetition_penalty: val })}
           />
         )}
-        {caps.samplers.seed && (
+        {showSampling && caps.samplers.seed && (
           <SettingsSubRow
             title="Generation Seed"
             description="Fixed integer seed for deterministic output (-1 for random)"
@@ -366,29 +341,7 @@ export function PresetSamplersCard({
           />
         )}
 
-        {caps.samplers.reasoning_effort && (
-          <SettingsSubRow
-            title="Reasoning Effort"
-            description={getReasoningEffortHint(caps)}
-          >
-            <Dropdown
-              options={REASONING_EFFORT_OPTIONS}
-              value={activeReasoningEffort}
-              searchable={false}
-              allowStars={false}
-              onChange={(val) =>
-                patchOaiField?.({
-                  reasoning_effort: val,
-                  ...(oaiData.openai_reasoning_effort !== undefined
-                    ? { openai_reasoning_effort: val }
-                    : {}),
-                })
-              }
-            />
-          </SettingsSubRow>
-        )}
-
-        {caps.samplers.verbosity && (
+        {showScope && caps.samplers.verbosity && (
           <SettingsSubRow
             title="Verbosity / Output Effort"
             description="Constrains response detail level (GPT-5 verbosity & Claude 4.5+ output effort; Auto omits override)"
@@ -402,14 +355,13 @@ export function PresetSamplersCard({
             />
           </SettingsSubRow>
         )}
-    </SettingsExpander>
+    </SamplersContainer>
   );
 }
 
 export function PresetSamplersTab({
   oaiData = {},
   patchOaiField,
-  activeModelMeta = null,
 }) {
   const additionalDiag = useMemo(() => {
     const inc = parseAdditionalBodyInclude(oaiData.custom_include_body);
@@ -449,19 +401,6 @@ export function PresetSamplersTab({
   return (
     <>
       <SettingsGroup title="Prompt Processing & Behavior" icon="sparkles">
-        <SettingsCard
-          title="Use System Prompt"
-          description="Send leading system instructions in the native API system / systemInstruction field instead of user messages"
-          checked={resolveEffectiveUseSysprompt(oaiData, activeModelMeta)}
-          onToggle={(val) =>
-            patchOaiField?.({
-              use_sysprompt: val,
-              claude_use_sysprompt: val,
-              use_makersuite_sysprompt: val,
-            })
-          }
-        />
-
         <SettingsCard
           title="Squash Consecutive System Messages"
           description="Merge adjacent leading system blocks into a single system message before applying post-processing"
@@ -564,7 +503,7 @@ export function PresetSamplersTab({
                 YAML Error
               </Badge>
             ) : additionalDiag.activeFields > 0 ? (
-              <Badge variant="tonal" size="sm" mono icon="check">
+              <Badge counter variant="tonal" size="sm" mono icon="check">
                 {additionalDiag.activeFields} active
               </Badge>
             ) : null

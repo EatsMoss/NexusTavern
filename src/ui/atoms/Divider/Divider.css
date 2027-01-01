@@ -1,0 +1,11 @@
+.bb-divider {
+  flex: 0 0 auto;
+  height: 0;
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.bb-divider--full-bleed {
+  margin-inline: calc(-1 * var(--bb-divider-inset, 0px));
+}

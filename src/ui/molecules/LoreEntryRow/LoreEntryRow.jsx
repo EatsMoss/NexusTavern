@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../TokenCountChip/TokenCountChip.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
@@ -46,6 +47,7 @@ export function LoreEntryRow({
   onDragEnd,
   onDragOver,
   onDrop,
+  onPointerDown,
   isDragging = false,
   className = '',
 }) {
@@ -87,6 +89,7 @@ export function LoreEntryRow({
       onDragEnd={onDragEnd}
       onDragOver={onDragOver}
       onDrop={onDrop}
+      onPointerDown={onPointerDown}
     >
       {multiSelect ? (
         <div className="bb-lore-row__select" onClick={(e) => e.stopPropagation()}>
@@ -98,9 +101,9 @@ export function LoreEntryRow({
           />
         </div>
       ) : (
-        draggable && (
-          <Tooltip content="Drag to reorder priority">
-            <span className="bb-lore-row__grip" aria-hidden="true">
+        (draggable || onPointerDown) && (
+          <Tooltip content="Drag to move entry">
+            <span className="bb-lore-row__grip" data-bb-drag-handle="true" aria-hidden="true">
               <Icon name="gripVertical" size={14} />
             </span>
           </Tooltip>
@@ -127,6 +130,7 @@ export function LoreEntryRow({
           <span className={`bb-lore-row__title ${resolvedTitle.fromKeys ? 'is-fallback' : ''}`}>
             {resolvedTitle.text}
           </span>
+          {tokens > 0 && <TokenCountChip tokens={tokens} prefix="~" label="Estimated lore entry tokens" />}
           {isTriggered && (
             <Badge size="xs" variant="saved" icon="bolt" title={matchTooltip}>
               {matchInfo?.recursionStep > 0
@@ -167,7 +171,6 @@ export function LoreEntryRow({
             {advancedBadge && (
               <span className="bb-lore-row__meta-tag is-accent">{advancedBadge}</span>
             )}
-            {tokens > 0 && <span className="bb-lore-row__tokens">~{tokens} tok</span>}
           </span>
         </div>
       </button>

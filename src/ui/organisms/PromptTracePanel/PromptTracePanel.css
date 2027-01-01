@@ -1,0 +1,4 @@
+.bb-prompt-trace { min-width: 0; color: var(--md-sys-color-on-surface); font-size: var(--bb-label-size); }
+.bb-prompt-trace details { margin-block: var(--bb-space-2); }
+.bb-prompt-trace summary { cursor: pointer; overflow-wrap: anywhere; }
+.bb-prompt-trace pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; padding: var(--bb-space-3); background: var(--md-sys-color-surface-container); border-radius: var(--md-sys-shape-corner-md); }

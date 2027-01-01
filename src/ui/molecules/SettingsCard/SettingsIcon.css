@@ -1,0 +1,18 @@
+.bb-settings-row-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--bb-settings-row-icon-box);
+  height: var(--bb-settings-row-icon-box);
+  box-sizing: border-box;
+  border-radius: var(--bb-control-radius, 8px);
+  background: var(--bb-settings-row-icon-bg);
+  color: var(--bb-settings-row-icon-color);
+  flex-shrink: 0;
+  transition: background-color var(--bb-settings-row-icon-duration) ease, color var(--bb-settings-row-icon-duration) ease;
+}
+
+.bb-settings-row-icon > svg {
+  width: var(--bb-settings-row-icon-size);
+  height: var(--bb-settings-row-icon-size);
+}

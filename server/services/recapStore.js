@@ -2,20 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { NEXUSTAVERN_RECAP_FILE } from '../utils/paths.js';
+import { readStoredJson } from '../utils/storedJson.js';
+import { withFileMutation } from '../utils/fileMutation.js';
 import {
   normalizeRecapConfig,
   createDefaultRecapConfig,
 } from '../../src/core/recap/recapEngine.js';
 
-let writeChain = Promise.resolve();
-
 function withRecapLock(task) {
-  const run = writeChain.then(task, task);
-  writeChain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
+  return withFileMutation(NEXUSTAVERN_RECAP_FILE, task);
 }
 
 /**
@@ -26,12 +21,8 @@ export function readMessageRecapConfig() {
   if (!fs.existsSync(NEXUSTAVERN_RECAP_FILE)) {
     return normalizeRecapConfig(null);
   }
-  try {
-    const raw = JSON.parse(fs.readFileSync(NEXUSTAVERN_RECAP_FILE, 'utf8'));
-    return normalizeRecapConfig(raw);
-  } catch {
-    return normalizeRecapConfig(null);
-  }
+  const raw = readStoredJson(NEXUSTAVERN_RECAP_FILE);
+  return { ...raw, ...normalizeRecapConfig(raw) };
 }
 
 async function writeMessageRecapConfigRaw(config) {
@@ -39,7 +30,7 @@ async function writeMessageRecapConfigRaw(config) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const normalized = normalizeRecapConfig(config);
+  const normalized = { ...config, ...normalizeRecapConfig(config) };
   await writeFileAtomic(
     NEXUSTAVERN_RECAP_FILE,
     JSON.stringify(normalized, null, 2),
@@ -55,7 +46,7 @@ export async function saveMessageRecapConfig(patch = {}) {
   return withRecapLock(async () => {
     const current = readMessageRecapConfig();
     const src = patch && typeof patch === 'object' ? patch : {};
-    const merged = normalizeRecapConfig({
+    const merged = { ...current, ...normalizeRecapConfig({
       ...current,
       ...(typeof src.enabled === 'boolean' ? { enabled: src.enabled } : {}),
       ...(typeof src.openingEnabled === 'boolean'
@@ -87,7 +78,7 @@ export async function saveMessageRecapConfig(patch = {}) {
       ...(typeof src.stripFindRegex === 'string'
         ? { stripFindRegex: src.stripFindRegex }
         : {}),
-    });
+    }) };
     return writeMessageRecapConfigRaw(merged);
   });
 }
@@ -100,6 +91,6 @@ export async function resetMessageRecapConfig({ enabled } = {}) {
     const current = readMessageRecapConfig();
     const keepEnabled = typeof enabled === 'boolean' ? enabled : current.enabled;
     const defaults = createDefaultRecapConfig({ enabled: keepEnabled });
-    return writeMessageRecapConfigRaw(defaults);
+    return writeMessageRecapConfigRaw({ ...current, ...defaults });
   });
 }

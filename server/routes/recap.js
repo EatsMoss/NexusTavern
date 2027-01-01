@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   readMessageRecapConfig,
@@ -17,7 +19,8 @@ recapRouter.get('/', (_req, res) => {
     const config = readMessageRecapConfig();
     res.json({ ok: true, config });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -37,7 +40,8 @@ recapRouter.put('/', async (req, res) => {
     });
     res.json({ ok: true, config });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -57,6 +61,7 @@ recapRouter.post('/reset', async (req, res) => {
     });
     res.json({ ok: true, config });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

@@ -241,29 +241,50 @@
   --md-sys-state-disabled-content-opacity: 0.38;
 
   --bb-workspace-nav-rail-width: 64px;
+  --bb-topbar-toggle-size: 36px;
+  --bb-topbar-action-gap: 8px;
   --bb-workspace-nav-utility-color: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 60%, var(--md-sys-color-surface-container));
   --bb-workspace-nav-utility-active-bg: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, var(--md-sys-color-surface-container));
   --bb-workspace-nav-utility-hover-bg: color-mix(in srgb, var(--md-sys-color-on-surface) 16%, var(--md-sys-color-surface-container));
   --bb-workspace-panel-gap: 8px;
   --bb-workspace-frame-bg: color-mix(in srgb, var(--md-sys-color-background) 80%, #000000 20%);
   --bb-workspace-frame-opacity: 1;
+  --bb-workspace-window-bg: var(--md-sys-color-background);
+  --bb-chat-window-bg: var(--bb-workspace-window-bg);
+  --bb-chat-window-backdrop-filter: none;
   --bb-workspace-panel-radius: var(--md-sys-shape-corner-md);
   --md-sys-shape-corner-none: 0px;
-  --md-sys-shape-corner-xs: 6px;
-  --md-sys-shape-corner-sm: 11px;
-  --md-sys-shape-corner-md: 16px;
-  --md-sys-shape-corner-lg: 20px;
-  --md-sys-shape-corner-xl: 28px;
+  --md-sys-shape-corner-xs: 8px;
+  --md-sys-shape-corner-sm: 13px;
+  --md-sys-shape-corner-md: 18px;
+  --md-sys-shape-corner-lg: 22px;
+  --md-sys-shape-corner-xl: 30px;
   --md-sys-shape-corner-full: 9999px;
 
+  /* Fine-grained corners for inset surfaces, syntax highlights and indicators. */
+  --bb-shape-radius-4: 4px;
+  --bb-shape-radius-5: 5px;
+  --bb-shape-radius-6: 6px;
+  --bb-shape-radius-7: 7px;
+  --bb-shape-radius-9: 9px;
+  --bb-shape-radius-12: 12px;
+  --bb-shape-radius-14: 14px;
+  --bb-shape-radius-16: 16px;
+
+  /* Equal circular corner radii: fifteen percent of the portrait's shorter side. */
+  --bb-portrait-corner-ratio: 0.15;
+  --bb-portrait-corner-percent: 15%;
+  --bb-portrait-radius: var(--bb-portrait-corner-percent) / calc(var(--bb-portrait-corner-percent) * 2 / 3);
+  --bb-avatar-radius: var(--bb-portrait-corner-percent);
+
   /* Control geometry: every clickable control shares one corner radius */
-  --bb-control-radius: 8px;
-  /* Portrait & folder gallery card geometry (concentric M3 shape pair: 11px outer - 4px pad = 7px cell) */
+  --bb-control-radius: 10px;
+  /* Portrait & folder gallery card geometry (concentric M3 shape pair: 13px outer - 4px pad = 9px cell) */
   --bb-char-card-radius: var(--md-sys-shape-corner-sm, 11px);
   --bb-char-folder-pad: 4px;
-  --bb-char-folder-cell-radius: 7px;
+  --bb-char-folder-cell-radius: 9px;
   /* Search fields use the M3 full corner shape, text fields stay rounded-rect */
-  --bb-input-radius: 8px;
+  --bb-input-radius: var(--bb-control-radius);
   --bb-search-radius: 9999px;
   /* Recessed wells (inputs, tracks) — flat, no inner highlight */
   --bb-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.10);
@@ -271,6 +292,9 @@
   /* Scrollbar geometry: one thickness for every scroll container */
   --bb-scrollbar-size: 10px;
   --bb-scrollbar-radius: 9999px;
+
+  /* Counter metadata retains 65% of its original opacity in every theme. */
+  --bb-counter-chip-opacity: 0.65;
 
   --bb-space-0: 0px;
   --bb-space-1: 4px;
@@ -282,6 +306,89 @@
   --bb-space-8: 32px;
   --bb-space-10: 40px;
   --bb-space-12: 48px;
+
+  /* Category workspaces: application settings is the reference geometry. */
+  --bb-category-modal-max-height: 820px;
+  --bb-category-sidebar-width: 224px;
+  --bb-category-content-width: 760px;
+  --bb-category-side-padding: var(--bb-space-5);
+  --bb-category-compact-padding: var(--bb-space-3);
+  --bb-category-sidebar-padding: var(--bb-space-4) 10px var(--bb-space-3);
+  --bb-category-sidebar-bg: color-mix(in srgb, var(--bb-sheet-well-bg) 45%, transparent);
+  --bb-category-title-size: 20px;
+  --bb-category-title-icon-size: 22px;
+  --bb-category-title-gap: var(--bb-space-4);
+  --bb-category-items-gap: 3px;
+  --bb-category-section-gap: 14px;
+  --bb-category-item-height: var(--bb-space-10);
+  --bb-category-item-padding: var(--bb-space-2);
+  --bb-category-item-gap: var(--bb-space-2);
+  --bb-category-item-size: 14px;
+  --bb-category-item-radius: var(--bb-control-radius, 8px);
+  --bb-category-icon-size: 20px;
+  --bb-category-disclosure-size: 14px;
+  --bb-category-indicator-inset: 14px;
+  --bb-category-indicator-width: 3px;
+  --bb-category-active-bg: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent);
+  --bb-category-border-width: 1px;
+  --bb-category-focus-width: 2px;
+  --bb-category-path-height: var(--bb-space-12);
+  --bb-category-path-size: 12px;
+  --bb-category-heading-inset: 6px;
+  --bb-category-heading-size: 23px;
+  --bb-category-compact-heading-size: 22px;
+  --bb-category-heading-line-height: 1.3;
+  --bb-category-description-size: 13px;
+  --bb-category-description-line-height: 1.6;
+  --bb-category-scroll-padding: var(--bb-space-1) 2px 22px 0;
+  --bb-category-subitems-gap: 2px;
+  --bb-category-subitems-padding: 3px 0 6px 20px;
+  --bb-category-subitem-height: var(--bb-space-8);
+  --bb-category-subitem-padding: 6px var(--bb-space-2);
+  --bb-category-subitem-radius: 6px;
+  --bb-category-subitem-size: 12px;
+  --bb-category-subitem-icon-size: 15px;
+  --bb-category-subitem-gap: var(--bb-space-2);
+  --bb-category-subitem-active-bg: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+  --bb-category-destinations-radius: var(--bb-shape-radius-12);
+  --bb-category-destination-height: 64px;
+  --bb-category-destination-padding: var(--bb-space-3) 14px;
+  --bb-category-destination-gap: var(--bb-space-3);
+  --bb-category-destination-icon-box: 36px;
+  --bb-category-destination-chevron-size: var(--bb-space-4);
+  --bb-category-destination-copy-gap: 3px;
+  --bb-category-destination-line-height: 1.5;
+  --bb-category-destination-trail-size: 11px;
+  --bb-category-destination-hover-bg: color-mix(in srgb, var(--md-sys-color-primary) 5%, transparent);
+  --bb-category-crumb-padding: 3px 6px;
+  --bb-category-crumb-radius: 6px;
+  --bb-category-crumb-gap: 4px;
+  --bb-category-transition-duration: 130ms;
+  --bb-category-chevron-nudge: 2px;
+  --bb-category-compact-item-height: 60px;
+  --bb-category-compact-item-padding: 10px var(--bb-space-2);
+  --bb-category-compact-destination-padding: var(--bb-space-3) 10px;
+  --bb-settings-row-icon-box: var(--bb-space-8);
+  --bb-settings-row-icon-size: 17px;
+  --bb-settings-row-icon-bg: color-mix(in srgb, var(--md-sys-color-primary-container) 44%, var(--bb-sheet-bg, transparent));
+  --bb-settings-row-icon-color: var(--bb-ink-accent, var(--md-sys-color-on-primary-container));
+  --bb-settings-row-icon-duration: 130ms;
+  --bb-settings-row-icon-inset: 14px;
+  --bb-settings-row-icon-gap: 11px;
+  --bb-settings-row-content-start: calc(var(--bb-settings-row-icon-inset) + var(--bb-settings-row-icon-box) + var(--bb-settings-row-icon-gap));
+  --bb-settings-row-content-end: 40px;
+
+  /* Reused cards without Settings icon/disclosure alignment columns. */
+  --bb-card-compact-content-start: 14px;
+  --bb-card-compact-content-end: 14px;
+
+  /* Iconless disclosure menus: independent of application Settings rows. */
+  --bb-bound-characters-header-start: 14px;
+  --bb-bound-characters-header-end: 14px;
+  --bb-bound-characters-content-start: 14px;
+  --bb-bound-characters-content-end: 14px;
+  --bb-samplers-context-header-start: 14px;
+  --bb-samplers-context-header-end: 14px;
 
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
@@ -320,6 +427,9 @@
   --bb-control-height-md: 34px;
   --bb-control-height-lg: 40px;
   --bb-search-height: 38px;
+  --bb-search-font-size: calc(13.5px * var(--bb-font-scale));
+  --bb-search-padding-start: 36px;
+  --bb-search-padding-end: 34px;
   --bb-list-row-height: 42px;
   --bb-list-row-2line-height: 56px;
 
@@ -345,6 +455,11 @@
   --bb-chat-column-max: 750px;
   --bb-chat-column-width: calc(100% - var(--bb-chat-column-gutter) * 2);
   --bb-msg-avatar-sticky-top: 24px;
+  --bb-msg-portrait-width: 80px;
+  --bb-msg-inline-portrait-width: 36px;
+  --bb-msg-portrait-gap: 12px;
+  --bb-msg-portrait-dim-brightness: 0.5;
+  --bb-chat-surface-width: min(var(--bb-chat-column-width), var(--bb-chat-column-max));
 
   /* M3 Portrait Card Scrim & Glass Action Overlays (always legible over artwork in Dark & Light) */
   --bb-portrait-overlay-bg: rgba(14, 14, 19, 0.74);
@@ -408,6 +523,7 @@
     --bb-list-row-height: 48px;
     --bb-list-row-2line-height: 62px;
     --bb-chat-column-gutter: 8px;
+    --bb-msg-portrait-dim-brightness: 0.78;
   }
 }
 

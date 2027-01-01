@@ -41,11 +41,13 @@ export function createDefaultLoreEntry(overrides = {}, nextUid = 0) {
  */
 export function serializeLoreEntryToSt(entry, fallbackIndex = 0) {
   const norm = normalizeLoreEntry(entry, fallbackIndex);
-  const { rawExtra, ...fields } = norm;
+  const { rawExtra, retrievalMode, keepWhole, ...fields } = norm;
+  const extensions = rawExtra?.extensions || {};
 
   return {
     ...(rawExtra || {}),
     ...fields,
+    extensions: { ...extensions, bookbound: { ...extensions.bookbound, retrievalMode, keepWhole } },
     displayIndex: Number.isFinite(fields.displayIndex) ? fields.displayIndex : fallbackIndex,
   };
 }
@@ -150,6 +152,7 @@ export function summarizeEntryAdvancedRules(entry) {
   if (
     entry.matchPersonaDescription ||
     entry.matchCharacterDescription ||
+    entry.matchCharacterPersonality ||
     entry.matchScenario ||
     entry.matchCreatorNotes
   ) {

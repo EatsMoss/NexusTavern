@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { NEXUSTAVERN_REFUSAL_FILE } from '../utils/paths.js';
+import { readStoredJson } from '../utils/storedJson.js';
+import { withFileMutation } from '../utils/fileMutation.js';
 import {
   REFUSAL_CONFIG_SCHEMA_VERSION,
   ADDED_V2_DEFAULT_PHRASES,
@@ -10,15 +12,8 @@ import {
   sanitizeBannedPhrases,
 } from '../../src/core/refusal/refusalEngine.js';
 
-let writeChain = Promise.resolve();
-
 function withRefusalLock(task) {
-  const run = writeChain.then(task, task);
-  writeChain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
+  return withFileMutation(NEXUSTAVERN_REFUSAL_FILE, task);
 }
 
 /**
@@ -29,9 +24,9 @@ export function readRefusalCatcherConfig() {
   if (!fs.existsSync(NEXUSTAVERN_REFUSAL_FILE)) {
     return normalizeRefusalConfig(null);
   }
-  try {
-    const raw = JSON.parse(fs.readFileSync(NEXUSTAVERN_REFUSAL_FILE, 'utf8'));
-    const normalized = normalizeRefusalConfig(raw);
+  {
+    const raw = readStoredJson(NEXUSTAVERN_REFUSAL_FILE);
+    const normalized = { ...raw, ...normalizeRefusalConfig(raw) };
     const savedVer = Number(raw?.schemaVersion) || 1;
     if (savedVer < REFUSAL_CONFIG_SCHEMA_VERSION) {
       const mergedPhrases = sanitizeBannedPhrases([
@@ -43,12 +38,9 @@ export function readRefusalCatcherConfig() {
         schemaVersion: REFUSAL_CONFIG_SCHEMA_VERSION,
         bannedPhrases: mergedPhrases,
       };
-      writeRefusalCatcherConfigRaw(upgraded).catch(() => {});
       return upgraded;
     }
     return normalized;
-  } catch {
-    return normalizeRefusalConfig(null);
   }
 }
 
@@ -57,7 +49,7 @@ async function writeRefusalCatcherConfigRaw(config) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const normalized = normalizeRefusalConfig(config);
+  const normalized = { ...config, ...normalizeRefusalConfig(config) };
   await writeFileAtomic(
     NEXUSTAVERN_REFUSAL_FILE,
     JSON.stringify(normalized, null, 2),
