@@ -406,7 +406,7 @@ export function ChatViewport({
       }
       io.disconnect();
     };
-  }, [activeChatFile, switchingCharacter, resolvedStreamRef]);
+  }, [timelineAvatar, activeChatFile, switchingCharacter, resolvedStreamRef]);
 
 
   const captureBranchSlideAnchor = useCallback((index) => {
@@ -2026,7 +2026,11 @@ export function ChatViewport({
           }`.trim()}
           onScroll={handleScroll}
         >
-        <div ref={streamTrackRef} className="bb-chat-viewport__track">
+        <div
+          key={`${timelineAvatar || 'demo'}:${activeChatFile || 'intro'}`}
+          ref={streamTrackRef}
+          className="bb-chat-viewport__track"
+        >
         {chatMetaStats.hasMoreOlder && !switchingCharacter && (
           <div className="bb-chat-viewport__tail-banner">
             <span className="bb-caption-text">

@@ -73,6 +73,17 @@ export async function startServer({ port = Number(process.env.NEXUSTAVERN_SERVER
 
 const entry = process.argv[1] && path.resolve(process.argv[1]);
 if (entry && fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  process.on('unhandledRejection', (reason) => {
+    const msg = reason instanceof Error ? reason.message : String(reason || 'Unhandled promise rejection');
+    recordConsoleLog({
+      category: 'error',
+      level: 'error',
+      scope: 'Server',
+      title: 'Unhandled promise rejection',
+      summary: redactSecretsForLog(msg),
+      details: { error: reason },
+    });
+  });
   startServer({ open: process.argv.includes('--open') }).catch((error) => {
     console.error(redactSecretsForLog(error.message));
     process.exitCode = 1;
