@@ -785,10 +785,17 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
 
         setSavingChatRename(true);
         try {
+          const metaPatch =
+            metaKey === 'chat_title'
+              ? {
+                  [metaKey]: valueToPersist,
+                  chat_title_source: valueToPersist ? 'manual' : null,
+                }
+              : { [metaKey]: valueToPersist };
           await updateChatMetadata(
             selectedCardId,
             chatRenameDialog.targetFile,
-            { [metaKey]: valueToPersist },
+            metaPatch,
             isGroup,
           );
 

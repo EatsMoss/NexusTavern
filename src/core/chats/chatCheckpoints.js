@@ -37,7 +37,26 @@ export function normalizeCheckpoint(raw) {
     typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) && raw.createdAt > 0
       ? Math.trunc(raw.createdAt)
       : 0;
-  return { id, label, kind, createdAt };
+  const labelSource = raw.labelSource === 'manual' ? 'manual' : 'auto';
+  const autoTitle =
+    typeof raw.autoTitle === 'string' && raw.autoTitle.trim()
+      ? raw.autoTitle.trim().slice(0, MAX_CHECKPOINT_LABEL_LENGTH)
+      : '';
+  const autoTitleLastAiCount =
+    typeof raw.autoTitleLastAiCount === 'number' &&
+    Number.isFinite(raw.autoTitleLastAiCount) &&
+    raw.autoTitleLastAiCount > 0
+      ? Math.trunc(raw.autoTitleLastAiCount)
+      : 0;
+  return {
+    id,
+    label,
+    kind,
+    createdAt,
+    ...(labelSource === 'manual' ? { labelSource } : {}),
+    ...(autoTitle ? { autoTitle } : {}),
+    ...(autoTitleLastAiCount > 0 ? { autoTitleLastAiCount } : {}),
+  };
 }
 
 export function createCheckpointRecord({
@@ -229,6 +248,10 @@ export function normalizeBranchesIndex(rawList) {
       continue;
     }
     seenIds.add(id);
+    const title =
+      typeof entry.title === 'string' && entry.title.trim()
+        ? entry.title.trim().slice(0, MAX_CHECKPOINT_LABEL_LENGTH)
+        : '';
     out.push({
       id,
       path,
@@ -236,6 +259,7 @@ export function normalizeBranchesIndex(rawList) {
       forkSwipeId: Number.isInteger(forkSwipeId) && forkSwipeId >= 0 ? forkSwipeId : 0,
       endMessageIndex,
       totalMessages,
+      ...(title ? { title } : {}),
       preview: String(entry.preview || '').slice(0, MAX_CHECKPOINT_PREVIEW_LENGTH),
       sendDate: String(entry.sendDate || ''),
       isUser: Boolean(entry.isUser),
@@ -266,6 +290,7 @@ export async function collectChatBranchesIndex(
       branchSteps: [],
       forkMessageIndex: -1,
       forkSwipeId: -1,
+      branchTitle: '',
       references: new Set(),
     },
   ];
@@ -309,6 +334,7 @@ export async function collectChatBranchesIndex(
             branchSteps: stepPath,
             forkMessageIndex: task.forkMessageIndex,
             forkSwipeId: task.forkSwipeId,
+            branchTitle: task.branchTitle,
             references: task.references,
           });
         } else if (!isOnActivePath && stepPath.length > 0) {
@@ -319,6 +345,7 @@ export async function collectChatBranchesIndex(
             const swipeDate = String(
               raw.swipe_info?.[swipeId]?.send_date ?? raw.send_date ?? '',
             );
+            const resolvedBranchTitle = String(task.branchTitle || '').trim();
             results.push({
               id,
               path: stepPath,
@@ -326,6 +353,9 @@ export async function collectChatBranchesIndex(
               forkSwipeId: task.forkSwipeId >= 0 ? task.forkSwipeId : swipeId,
               endMessageIndex: task.index,
               totalMessages: task.index + 1,
+              ...(resolvedBranchTitle
+                ? { title: resolvedBranchTitle.slice(0, MAX_CHECKPOINT_LABEL_LENGTH) }
+                : {}),
               preview: swipeText.slice(0, MAX_CHECKPOINT_PREVIEW_LENGTH),
               sendDate: swipeDate,
               isUser: Boolean(raw.is_user),
@@ -348,6 +378,9 @@ export async function collectChatBranchesIndex(
           throw new Error('Timeline continuation must be an array');
         }
         if (tail.length > 0) {
+          const forkSwipeBranchTitle = String(
+            raw.swipe_info?.[swipeId]?.extra?.nexustavern?.branchTitle || '',
+          ).trim();
           tasks.push({
             messages: tail,
             offset: 0,
@@ -356,6 +389,7 @@ export async function collectChatBranchesIndex(
             branchSteps: stepPath,
             forkMessageIndex: task.active ? task.index : task.forkMessageIndex,
             forkSwipeId: task.active ? swipeId : task.forkSwipeId,
+            branchTitle: forkSwipeBranchTitle || (task.active ? '' : task.branchTitle),
             references: new Set([...task.references, reference]),
           });
         }

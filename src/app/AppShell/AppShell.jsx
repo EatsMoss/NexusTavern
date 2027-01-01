@@ -1,7 +1,8 @@
 import { buildPromptTree, buildAssistantPrefillPrompt, computeTotalPromptTokens, resolvePromptEditorTarget, buildExtensionPromptConfigPatch } from '@core/presets/promptGroupsModel.js';
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
+import { resolveScenarioFolderName } from '@core/media/mediaModel.js';
 import { readCachedUiState } from '@core/session/sessionApi.js';
 import { resolveLeftPageOpen } from '@core/session/workspaceNavigation.js';
 import { readCachedCustomization } from '@core/customization/customizationApi.js';
@@ -23,6 +24,7 @@ import { usePresetsWorkspace } from '@features/settings-tome/usePresetsWorkspace
 import { useRegexWorkspace } from '@features/regex/useRegexWorkspace.js';
 import { useRefusalCatcher } from '@features/refusal/useRefusalCatcher.js';
 import { useMessageRecap } from '@features/recap/useMessageRecap.js';
+import { useAutoTitle } from '@features/auto-title/useAutoTitle.js';
 import { useComfyWorkspace } from '@features/comfyui/useComfyWorkspace.js';
 import { useToolsWorkspace } from '@features/tools/useToolsWorkspace.js';
 import { describeComfyToolAvailability } from '@core/comfyui/toolAvailability.js';
@@ -59,6 +61,12 @@ import { PluginsWorkspace } from './PluginsWorkspace.jsx';
 import { useMobileNavigation } from './useMobileNavigation.js';
 import { useMobileCompactChrome } from './MobileCompactStage.jsx';
 import { WorkspaceErrorBoundary } from '@ui/organisms/WorkspaceErrorBoundary/WorkspaceErrorBoundary.jsx';
+
+const LazyMediaGalleryModal = lazy(() =>
+  import('@features/media/MediaGalleryModal.jsx').then((m) => ({
+    default: m.MediaGalleryModal,
+  })),
+);
 
 const LEFT_TABS = [
   { id: 'characters', label: 'Chars', icon: 'addressCard' },
@@ -149,11 +157,18 @@ export function AppShell({
   const [viewMode, setViewMode] = useState('tavern'); // 'tavern' | 'sandbox'
   const { toasts, pushToast, dismissToast } = useToastQueue();
   useLoreEmbeddingNotifications({ pushToast, paused: viewMode === 'sandbox' });
-  const [leftTab, setLeftTab] = useState(() => ['usersettings', 'extensions'].includes(initialUi.leftTab) ? 'chats' : initialUi.leftTab || 'chats');
+  const [leftTab, setLeftTab] = useState(() => ['usersettings', 'extensions', 'media'].includes(initialUi.leftTab) ? 'chats' : initialUi.leftTab || 'chats');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [mediaModalLoaded, setMediaModalLoaded] = useState(false);
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
   const handleSelectLeftPage = useCallback((id) => {
+    if (id === 'media' && layoutMode !== 'compact') {
+      setMediaModalLoaded(true);
+      setMediaOpen(true);
+      return;
+    }
     if (id === 'extensions' && layoutMode !== 'compact') {
       setPluginsOpen(true);
       return;
@@ -238,7 +253,7 @@ export function AppShell({
   const handleHydrateServerUiState = useCallback(
     (srvUi) => {
       hydrateDesktopPanes(srvUi.leftOpen, srvUi.rightOpen);
-      setLeftTab(['usersettings', 'extensions'].includes(srvUi.leftTab) ? 'chats' : srvUi.leftTab);
+      setLeftTab(['usersettings', 'extensions', 'media'].includes(srvUi.leftTab) ? 'chats' : srvUi.leftTab);
       setRightTab(srvUi.rightTab);
       setActiveSheetTab(srvUi.activeSheetTab);
       setAiSubTab(srvUi.aiSubTab);
@@ -582,6 +597,10 @@ export function AppShell({
     enabled: backgroundReady,
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });
+  const autoTitle = useAutoTitle({
+    enabled: backgroundReady,
+    onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
+  });
 
   const stImporter = useStImporter({
     enabled: backgroundReady,
@@ -672,6 +691,7 @@ export function AppShell({
   }, [onRotatePairingKey, pushToast]);
 
   const { handlePatchConfig: handlePatchRecapConfig } = messageRecap;
+  const { handlePatchConfig: handlePatchAutoTitleConfig } = autoTitle;
   const { handleSaveEditedPromptInDoc } = presets;
   const extensionPromptContributions = useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
     enabled: leftTab === 'aiconfig' || rightTab === 'aiconfig' });
@@ -681,8 +701,12 @@ export function AppShell({
       handlePatchRecapConfig(extPatch.patch, { immediate: true });
       return;
     }
+    if (extPatch?.extensionId === 'auto-title') {
+      handlePatchAutoTitleConfig(extPatch.patch, { immediate: true });
+      return;
+    }
     handleSaveEditedPromptInDoc(updatedPrompt);
-  }, [handlePatchRecapConfig, handleSaveEditedPromptInDoc]);
+  }, [handlePatchRecapConfig, handlePatchAutoTitleConfig, handleSaveEditedPromptInDoc]);
   const { chatHistoryTokenBreakdown, promptTokenContext: basePromptTokenContext, lorebookTokens } = usePromptTokenTelemetry({
     hasActiveCharacter: characterWs.hasActiveCharacter,
     committedChatCardId: chat.committedChatCardId,
@@ -696,6 +720,7 @@ export function AppShell({
     activePersonaObj: personasWs.activePersonaObj,
     regexWorkspace,
     recapConfig: messageRecap.config,
+    autoTitleConfig: autoTitle.config,
     promptCachingConfig: customization.config?.chatAndAi?.promptCaching || null,
     activeModelMeta: apiHub.activeModelMeta,
   });
@@ -855,13 +880,32 @@ export function AppShell({
     scrollToChatBottom,
   });
 
+  const activeScenarioMediaFolder = useMemo(
+    () => resolveScenarioFolderName(characterWs.activeCharacter, characterWs.activeCardFull),
+    [characterWs.activeCharacter, characterWs.activeCardFull],
+  );
+
+  const handleAttachGalleryFiles = useCallback(async (files) => {
+    await chatComposerRef.current?.addAttachments?.(files);
+  }, []);
+
+  const mediaSharedProps = useMemo(
+    () => ({
+      scenarioFolder: activeScenarioMediaFolder,
+      onAttachFiles: handleAttachGalleryFiles,
+      onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
+    }),
+    [activeScenarioMediaFolder, handleAttachGalleryFiles, pushToast],
+  );
+
   const leftTomeSharedProps = {
+    mediaProps: mediaSharedProps,
     promptsProps: { characterWs, apiHub, presets, promptTokenContext },
     pluginsProps: {
       pluginManager,
       characterWs, personasWs, apiHub, presets, chat, promptTokenContext,
       savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
-      stImporter, messageRecap, refusalCatcher, regexWorkspace, comfyWorkspace,
+      stImporter, messageRecap, autoTitle, refusalCatcher, regexWorkspace, comfyWorkspace,
       onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
     },
     characterWs,
@@ -981,6 +1025,7 @@ export function AppShell({
   );
 
   const rightTomeSharedProps = {
+    mediaProps: mediaSharedProps,
     pluginManager,
     sheetExpanded,
     characterWs,
@@ -995,6 +1040,7 @@ export function AppShell({
     savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
     stImporter,
     messageRecap,
+    autoTitle,
     comfyWorkspace,
     refusalCatcher,
     regexWorkspace,
@@ -1115,6 +1161,15 @@ export function AppShell({
         onClose={() => setSettingsOpen(false)} {...leftTomeSharedProps} />}
       {layoutMode !== 'compact' && <PluginsWorkspace open={pluginsOpen}
         onClose={() => setPluginsOpen(false)} {...leftTomeSharedProps.pluginsProps} />}
+      {layoutMode !== 'compact' && mediaModalLoaded && (
+        <Suspense fallback={null}>
+          <LazyMediaGalleryModal
+            open={mediaOpen}
+            onClose={() => setMediaOpen(false)}
+            {...mediaSharedProps}
+          />
+        </Suspense>
+      )}
     </>
   );
 

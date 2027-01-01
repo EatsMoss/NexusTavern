@@ -25,6 +25,7 @@ export function usePromptTokenTelemetry({
   activePersonaObj,
   regexWorkspace,
   recapConfig,
+  autoTitleConfig = null,
   promptCachingConfig = null,
   activeModelMeta = null,
 }) {
@@ -221,6 +222,7 @@ export function usePromptTokenTelemetry({
       chatHistorySavedTokens: chatHistoryTokenBreakdown.savedTokens,
       pluginExtraPromptTokens: recapPluginPromptTokens,
       recapConfig: recapConfig || null,
+      autoTitleConfig: autoTitleConfig || null,
       promptCacheInfo,
       activeModelMeta: activeModelMeta || null,
     }),
@@ -236,6 +238,7 @@ export function usePromptTokenTelemetry({
       chatHistoryTokenBreakdown,
       recapPluginPromptTokens,
       recapConfig,
+      autoTitleConfig,
       promptCacheInfo,
       activeModelMeta,
     ],

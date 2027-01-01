@@ -697,13 +697,36 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               disabled={isInherited}
               searchable={false}
               allowStars={false}
-              value={String(draft.injection_position ?? 0)}
-              onChange={(val) =>
-                !isInherited &&
-                setDraft((prev) => ({ ...prev, injection_position: Number(val) }))
+              value={
+                isExtensionInject && draft.identifier === '__nexus_ext_auto_title_instruction__'
+                  ? (Number(draft.injection_position) === 1
+                      ? 'depth'
+                      : draft.extensionPosition === 'after_all'
+                        ? 'after_all'
+                        : 'before_history')
+                  : String(draft.injection_position ?? 0)
               }
+              onChange={(val) => {
+                if (isInherited) return;
+                if (isExtensionInject && draft.identifier === '__nexus_ext_auto_title_instruction__') {
+                  setDraft((prev) => ({
+                    ...prev,
+                    extensionPosition: val,
+                    extensionVariant: val === 'after_all' ? 'closing' : 'opening',
+                    injection_position: val === 'depth' ? 1 : 0,
+                  }));
+                  return;
+                }
+                setDraft((prev) => ({ ...prev, injection_position: Number(val) }));
+              }}
               options={
-                isExtensionInject
+                isExtensionInject && draft.identifier === '__nexus_ext_auto_title_instruction__'
+                  ? [
+                      { value: 'before_history', label: 'Start of Chat (Alongside Recap)' },
+                      { value: 'depth', label: 'In-Chat @ Depth' },
+                      { value: 'after_all', label: 'Last Prompt (End of Context)' },
+                    ]
+                  : isExtensionInject
                   ? [
                       {
                         value: '0',

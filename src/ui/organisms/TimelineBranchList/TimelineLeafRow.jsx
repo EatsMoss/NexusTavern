@@ -84,9 +84,13 @@ function TimelineCheckpointRow({
   );
 
   const isForkCheckpoint = cp?.kind === 'merged-fork';
+  const checkpointDisplayName =
+    cp?.autoTitle && cp?.labelSource !== 'manual'
+      ? `${cp.autoTitle} (${cp.label})`
+      : cp.label;
 
   return (
-    <Tooltip content={`Save "${cp.label}" · Message #${cp.messageIndex + 1}\nClick to jump here`}>
+    <Tooltip content={`Save "${checkpointDisplayName}" · Message #${cp.messageIndex + 1}\nClick to jump here`}>
       <div
         role="button"
         tabIndex={multiSelectActive ? -1 : 0}
@@ -110,7 +114,7 @@ function TimelineCheckpointRow({
         <div className="bb-tl-leaf-item__body">
           <div className="bb-tl-leaf-item__top">
             <div className="bb-tl-leaf-item__name-row">
-              <span className="bb-tl-leaf-item__name">{cp.label}</span>
+              <span className="bb-tl-leaf-item__name">{checkpointDisplayName}</span>
             </div>
 
             {!multiSelectActive && (
@@ -185,9 +189,12 @@ function TimelineAutoBranchRow({
     [multiSelectActive, onSelectBranch, parentFileName, br.path],
   );
 
+  const branchBaseLabel = `Branch from #${br.forkMessageIndex + 1}`;
+  const branchDisplayName = br.title ? `${br.title} (${branchBaseLabel})` : branchBaseLabel;
+
   return (
     <Tooltip
-      content={`Alternate path branched at message #${br.forkMessageIndex + 1} (${br.totalMessages} messages)\nClick to return to this branch`}
+      content={`${branchDisplayName} (${br.totalMessages} messages)\nClick to return to this branch`}
     >
       <div
         role="button"
@@ -213,7 +220,7 @@ function TimelineAutoBranchRow({
           <div className="bb-tl-leaf-item__top">
             <div className="bb-tl-leaf-item__name-row">
               <span className="bb-tl-leaf-item__name">
-                Branch from #{br.forkMessageIndex + 1}
+                {branchDisplayName}
               </span>
             </div>
           </div>

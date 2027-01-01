@@ -69,7 +69,12 @@ export function TimelineStartPreview({ group, chatCardId }) {
         </button>
       )}
     >
-      {text !== null ? <div className="bb-tl-start-popover__text">{text}</div>
+      {group.startSummary && (
+        <div className="bb-tl-start-popover__text" style={{ marginBottom: text ? '12px' : 0 }}>
+          {group.startSummary}
+        </div>
+      )}
+      {text !== null ? <div className="bb-tl-start-popover__text" style={group.startSummary ? { opacity: 0.78, paddingTop: '10px', borderTop: '1px solid var(--bb-border-subtle, rgba(255,255,255,0.08))' } : undefined}>{text}</div>
         : error ? <div role="alert">{error}<Button size="sm" onClick={() => setAttempt((value) => value + 1)}>Retry</Button></div>
           : <div role="status">Loading story start…</div>}
     </PopoverSheet>

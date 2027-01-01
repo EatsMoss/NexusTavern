@@ -11,11 +11,13 @@ import { apiHubRouter } from './routes/apiHub.js';
 import { regexRouter } from './routes/regex.js';
 import { refusalRouter } from './routes/refusal.js';
 import { recapRouter } from './routes/recap.js';
+import { autoTitleRouter } from './routes/autoTitle.js';
 import { comfyuiRouter } from './routes/comfyui.js';
 import { toolsRouter } from './routes/tools.js';
 import { stImportRouter } from './routes/stImport.js';
 import { customizationRouter } from './routes/customization.js';
 import { worldsRouter } from './routes/worlds.js';
+import { mediaRouter } from './routes/media.js';
 import { createPluginsRouter } from './routes/plugins.js';
 import { PLUGIN_HTTP_BODY_MAX_BYTES } from '../src/core/plugins/resourceLimits.js';
 import { createPluginPolicyStore } from './services/pluginPolicyStore.js';
@@ -125,7 +127,7 @@ export function createApp({ serverPort = 8088, clientPort = 5173, jsonLimit = '5
 
   // API Routes — disable heuristic HTTP caching on dynamic JSON endpoints (especially in Chromium)
   app.use('/api', (req, res, next) => {
-    if (!req.path.startsWith('/thumbnails')) {
+    if (!req.path.startsWith('/thumbnails') && !req.path.startsWith('/media/thumb')) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.setHeader('Pragma', 'no-cache');
     }
@@ -142,11 +144,13 @@ export function createApp({ serverPort = 8088, clientPort = 5173, jsonLimit = '5
   app.use('/api/regex', regexRouter);
   app.use('/api/refusal-catcher', refusalRouter);
   app.use('/api/message-recap', recapRouter);
+  app.use('/api/auto-title', autoTitleRouter);
   app.use('/api/comfyui', comfyuiRouter);
   app.use('/api/tools', toolsRouter);
   app.use('/api/st-import', stImportRouter);
   app.use('/api/customization', customizationRouter);
   app.use('/api/worlds', worldsRouter);
+  app.use('/api/media', mediaRouter);
   app.use('/api/plugins', createPluginsRouter({ store: pluginPolicyStore, integrations, lifecycle }));
   app.use('/api/thumbnails', thumbnailsRouter);
 

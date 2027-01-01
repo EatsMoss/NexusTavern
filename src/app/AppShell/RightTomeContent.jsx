@@ -22,6 +22,7 @@ export function RightTomeContent({
   savedChatTokens,
   stImporter,
   messageRecap,
+  autoTitle,
   comfyWorkspace,
   refusalCatcher,
   regexWorkspace,
@@ -29,6 +30,7 @@ export function RightTomeContent({
   activeExtensionId: controlledExtensionId,
   onChangeExtensionId,
   pluginManager,
+  mediaProps,
 }) {
   return (
     <ViewTransitionStage viewKey={rightTab} mode="tab" fill={rightTab === 'selected'}>
@@ -39,13 +41,13 @@ export function RightTomeContent({
       {rightTab === 'aiconfig' && (
         <PromptsTomeContent characterWs={characterWs} chat={chat} apiHub={apiHub} presets={presets} aiSubTab={aiSubTab} setAiSubTab={setAiSubTab} promptTokenContext={promptTokenContext} />
       )}
-      {rightTab === 'media' && <MediaTomeContent />}
+      {rightTab === 'media' && <MediaTomeContent {...mediaProps} />}
       {rightTab === 'extensions' && (
         <PluginsTomeContent
           pluginManager={pluginManager}
           characterWs={characterWs} personasWs={personasWs} apiHub={apiHub} presets={presets}
           chat={chat} promptTokenContext={promptTokenContext} savedChatTokens={savedChatTokens}
-          stImporter={stImporter} messageRecap={messageRecap} refusalCatcher={refusalCatcher}
+          stImporter={stImporter} messageRecap={messageRecap} autoTitle={autoTitle} refusalCatcher={refusalCatcher}
           regexWorkspace={regexWorkspace} comfyWorkspace={comfyWorkspace} onNotifyToast={onNotifyToast}
           activeExtensionId={controlledExtensionId} onChangeExtensionId={onChangeExtensionId}
         />

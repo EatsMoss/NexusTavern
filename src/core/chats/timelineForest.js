@@ -244,6 +244,7 @@ export function buildTimelineForest(chats = []) {
     const customTimelineTitle =
       typeof c.customTimelineTitle === 'string' ? c.customTimelineTitle.trim() : '';
     const introTitle = typeof c.introTitle === 'string' ? c.introTitle.trim() : '';
+    const startSummary = typeof c.startSummary === 'string' ? c.startSummary.trim() : '';
     const branches = Array.isArray(c.branches) ? c.branches : [];
     const timestampMs = resolveChatTimestampMs(c);
     const embeddedStartMs = parseEmbeddedChatTimestamp(c.fileName);
@@ -262,6 +263,7 @@ export function buildTimelineForest(chats = []) {
       customTitle,
       customTimelineTitle,
       introTitle,
+      startSummary,
       branches,
       startedDateLabel,
       cleanedFirstPreview,
@@ -412,7 +414,8 @@ export function buildTimelineForest(chats = []) {
       defaultTitle: friendlyRootTitle,
       customTimelineTitle: root.customTimelineTitle || '',
       introTitle: root.introTitle || '',
-      startPreview: root.cleanedFirstPreview || '',
+      startSummary: root.startSummary || '',
+      startPreview: root.startSummary || root.cleanedFirstPreview || '',
       startedDateLabel: root.startedDateLabel || root.shortDateLabel || '',
       allNodes,
       leafNodes: sortedLeaves,

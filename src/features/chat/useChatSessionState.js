@@ -214,7 +214,20 @@ export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
           typeof windowPatch?.chatMetadata?.intro_title === 'string'
             ? windowPatch.chatMetadata.intro_title.trim()
             : null;
-        if (!hasCheckpoints && !hasBranches && patchTitle === null && patchTimelineTitle === null && patchIntroTitle === null) {
+        const patchStartSummary =
+          typeof windowPatch?.autoStartSummary === 'string' && windowPatch.autoStartSummary.trim()
+            ? windowPatch.autoStartSummary.trim()
+            : typeof windowPatch?.chatMetadata?.start_summary === 'string'
+              ? windowPatch.chatMetadata.start_summary.trim()
+              : null;
+        if (
+          !hasCheckpoints &&
+          !hasBranches &&
+          patchTitle === null &&
+          patchTimelineTitle === null &&
+          patchIntroTitle === null &&
+          patchStartSummary === null
+        ) {
           return;
         }
         const patchList = (list) => {
@@ -260,6 +273,7 @@ export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
               ...(patchTitle !== null ? { customTitle: patchTitle } : {}),
               ...(patchTimelineTitle !== null ? { customTimelineTitle: patchTimelineTitle } : {}),
               ...(patchIntroTitle !== null ? { introTitle: patchIntroTitle } : {}),
+              ...(patchStartSummary !== null ? { startSummary: patchStartSummary } : {}),
               activeHead: nextHead,
             };
           });

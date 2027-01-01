@@ -858,6 +858,7 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
       let customTitle = '';
       let customTimelineTitle = '';
       let introTitle = '';
+      let startSummary = '';
       let lastMessage = null;
       let checkpoints = [];
       let branches = [];
@@ -889,6 +890,9 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         }
         if (typeof cached.header?.chat_metadata?.intro_title === 'string') {
           introTitle = cached.header.chat_metadata.intro_title.trim();
+        }
+        if (typeof cached.header?.chat_metadata?.start_summary === 'string') {
+          startSummary = cached.header.chat_metadata.start_summary.trim();
         }
         checkpoints = normalizeCheckpointsIndex(
           cached.header?.chat_metadata?.nexustavern_checkpoints,
@@ -981,6 +985,9 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
             }
             if (typeof headerObj?.chat_metadata?.intro_title === 'string') {
               introTitle = headerObj.chat_metadata.intro_title.trim();
+            }
+            if (typeof headerObj?.chat_metadata?.start_summary === 'string') {
+              startSummary = headerObj.chat_metadata.start_summary.trim();
             }
             checkpoints = normalizeCheckpointsIndex(
               headerObj?.chat_metadata?.nexustavern_checkpoints,
@@ -1114,6 +1121,7 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         customTitle,
         customTimelineTitle,
         introTitle,
+        startSummary,
         checkpoints,
         branches,
         activeHead,

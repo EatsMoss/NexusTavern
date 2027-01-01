@@ -34,7 +34,12 @@ import { scanWorldInfoForPrompt } from './worldInfoScanner.js';
 import { normalizeWorldScanSettings } from '../../src/core/worlds/worldInfoModel.js';
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readMessageRecapConfig } from './recapStore.js';
+import { readAutoTitleConfig } from './autoTitleStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
+import {
+  normalizeAutoTitleConfig,
+  evaluateAutoChatTitlePlan,
+} from '../../src/core/chats/chatAutoTitle.js';
 import {
   applyRegexPipeline,
   REGEX_PLACEMENT,
@@ -358,6 +363,8 @@ export function compileChatPrompt(options = {}) {
   messagesOverride = null,
   presetOverride = null,
   recapOverride = null,
+  autoTitleOverride = null,
+  autoTitlePlan = null,
   personaAvatar = '',
   draftUserMessage = '',
   continueMode = false,
@@ -408,6 +415,9 @@ export function compileChatPrompt(options = {}) {
   const recapConfig = recapOverride
     ? normalizeRecapConfig(recapOverride)
     : readMessageRecapConfig();
+  const autoTitleConfig = autoTitleOverride
+    ? normalizeAutoTitleConfig(autoTitleOverride)
+    : readAutoTitleConfig();
 
   // 1. Load character card (disk or live unsaved override)
   const diskCard = characterAvatar ? getFullCharacterCard(characterAvatar) : null;
@@ -966,6 +976,105 @@ export function compileChatPrompt(options = {}) {
     }
   }
 
+  // 7.6. Inject built-in Chat Auto-Title instruction & conditional rename nudge
+  const resolvedAutoTitlePlan =
+    autoTitlePlan ||
+    evaluateAutoChatTitlePlan({
+      persist: Boolean(chatFileName),
+      mode: continueMode ? 'continue' : generationType === 'swipe' ? 'swipe' : 'reply',
+      header: chatHeader,
+      messages: rawChatMessages,
+      charName,
+      config: autoTitleConfig,
+    });
+  let autoTitleBeforeHistory = null;
+  if (resolvedAutoTitlePlan?.enabled) {
+    const atCfg = resolvedAutoTitlePlan.config || autoTitleConfig;
+    if (!resolvedAutoTitlePlan.isManualLocked && resolvedAutoTitlePlan.shouldIncludeInstruction) {
+      const instructionText = resolveMacros(atCfg.instructionPrompt || '', macroCtx).trim();
+      if (instructionText) {
+        if (atCfg.instructionPosition === 'depth') {
+          depthInjections.push({
+            identifier: 'autoTitleInstruction',
+            name: 'Chat Auto-Title (Rules)',
+            role: atCfg.instructionRole || 'system',
+            content: instructionText,
+            injection_depth: Number(atCfg.instructionDepth ?? 4),
+            injection_order: 91,
+            source: 'autoTitleInstruction',
+          });
+        } else if (atCfg.instructionPosition === 'after_all') {
+          pushEntry(postHistoryMessages, {
+            role: atCfg.instructionRole || 'system',
+            content: instructionText,
+            label: 'Chat Auto-Title (Rules)',
+            source: 'autoTitleInstruction',
+          });
+        } else {
+          autoTitleBeforeHistory = {
+            role: atCfg.instructionRole || 'system',
+            content: instructionText,
+            label: 'Chat Auto-Title (Rules)',
+            source: 'autoTitleInstruction',
+            tokens: estimateTokens(instructionText),
+          };
+        }
+      }
+    }
+
+    if (
+      !resolvedAutoTitlePlan.isManualLocked &&
+      resolvedAutoTitlePlan.shouldTriggerRename &&
+      atCfg.instructionPosition !== 'after_all'
+    ) {
+      const nudgeText = resolveMacros(atCfg.nudgePrompt || '', macroCtx).trim();
+      if (nudgeText) {
+        if (atCfg.nudgePosition === 'depth') {
+          depthInjections.push({
+            identifier: 'autoTitleNudge',
+            name: 'Chat Auto-Title (Rename Nudge)',
+            role: atCfg.nudgeRole || 'system',
+            content: nudgeText,
+            injection_depth: Number(atCfg.nudgeDepth ?? 0),
+            injection_order: 1000,
+            source: 'autoTitleNudge',
+          });
+        } else {
+          pushEntry(postHistoryMessages, {
+            role: atCfg.nudgeRole || 'system',
+            content: nudgeText,
+            label: 'Chat Auto-Title (Rename Nudge)',
+            source: 'autoTitleNudge',
+          });
+        }
+      }
+    }
+
+    if (resolvedAutoTitlePlan.shouldTriggerStartSummary) {
+      const summaryText = resolveMacros(atCfg.startSummaryPrompt || '', macroCtx).trim();
+      if (summaryText) {
+        if (atCfg.nudgePosition === 'depth') {
+          depthInjections.push({
+            identifier: 'autoTitleStartSummary',
+            name: 'Chat Auto-Title (Start Summary)',
+            role: atCfg.nudgeRole || 'system',
+            content: summaryText,
+            injection_depth: Number(atCfg.nudgeDepth ?? 0),
+            injection_order: 1001,
+            source: 'autoTitleStartSummary',
+          });
+        } else {
+          pushEntry(postHistoryMessages, {
+            role: atCfg.nudgeRole || 'system',
+            content: summaryText,
+            label: 'Chat Auto-Title (Start Summary)',
+            source: 'autoTitleStartSummary',
+          });
+        }
+      }
+    }
+  }
+
   const recapStripScript = buildRecapSyntheticRegexScript(recapConfig);
   const historyRegexScripts = recapStripScript
     ? [recapStripScript, ...activeRegexScripts]
@@ -996,7 +1105,8 @@ export function compileChatPrompt(options = {}) {
     preHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
     postHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
     depthInjections.reduce((s, d) => s + estimateTokens(d.content), 0) +
-    (recapOpeningBeforeHistory ? recapOpeningBeforeHistory.tokens : 0);
+    (recapOpeningBeforeHistory ? recapOpeningBeforeHistory.tokens : 0) +
+    (autoTitleBeforeHistory ? autoTitleBeforeHistory.tokens : 0);
 
   const newChatBanner = resolveMacros(readNewChatPrompt(oaiData), macroCtx).trim();
   const newChatBannerTokens = newChatBanner ? estimateTokens(newChatBanner) : 0;
@@ -1177,6 +1287,14 @@ export function compileChatPrompt(options = {}) {
     historyWithDepth.push(historySegment[idx]);
   }
   if (byDepth.has(0)) pushDepthGroup(0);
+
+  if (autoTitleBeforeHistory) {
+    if (seenChatHistoryMarker) {
+      historyWithDepth.unshift(autoTitleBeforeHistory);
+    } else {
+      effectivePreHistory.push(autoTitleBeforeHistory);
+    }
+  }
 
   if (recapOpeningBeforeHistory) {
     if (seenChatHistoryMarker) {
@@ -1367,6 +1485,7 @@ export function compileChatPrompt(options = {}) {
       + postHistoryMessages.reduce((sum, item) => sum + item.tokens, 0)
       + depthInjections.reduce((sum, item) => sum + estimateTokens(item.content), 0)
       + (recapOpeningBeforeHistory?.tokens || 0)
+      + (autoTitleBeforeHistory?.tokens || 0)
       + estimateTokens(readNewChatPrompt(oaiData))
       + estimateTokens(String(oaiData.claude_assistant_prefill || ''))
       + (continueMode ? estimateTokens(String(oaiData.continue_nudge_prompt || '[Continue your last message without repeating yourself.]')) : 0)

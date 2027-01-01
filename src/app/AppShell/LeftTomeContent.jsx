@@ -33,6 +33,7 @@ export function LeftTomeContent({
   onOpenWelcomeGuide,
   pluginsProps,
   promptsProps,
+  mediaProps,
 }) {
   const {
     pinnedLayout,
@@ -109,7 +110,7 @@ export function LeftTomeContent({
       mode="tab"
       fill
     >
-      {leftTab === 'media' && <MediaTomeContent />}
+      {leftTab === 'media' && <MediaTomeContent {...mediaProps} />}
       {leftTab === 'aiconfig' && <PromptsTomeContent {...promptsProps} />}
       {leftTab === 'extensions' && <PluginsTomeContent {...pluginsProps} workspace />}
       {leftTab === 'characters' && (

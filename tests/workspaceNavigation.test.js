@@ -167,7 +167,7 @@ describe('workspace navigation', () => {
     assert.doesNotMatch(shell, /PromptsWorkspace|promptsOpen|setPromptsOpen/);
     assert.doesNotMatch(handler, /id === 'aiconfig'/);
     assert.match(handler, /setLeftTab\(id\)/);
-    assert.match(shell, /\['usersettings', 'extensions'\]\.includes\(initialUi.leftTab\)/);
+    assert.match(shell, /\['usersettings', 'extensions', 'media'\]\.includes\(initialUi.leftTab\)/);
     assert.match(shell, /\n\s*resolvedEditingPrompt,/);
   });
 

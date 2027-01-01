@@ -13,6 +13,8 @@ import {
   resolveChatFilePath,
   readParsedJsonlChat,
 } from './chatStore.js';
+import { getFullCharacterCard } from './cardStore.js';
+import { readAutoTitleConfig } from './autoTitleStore.js';
 import { resolveModelCapabilities } from './modelCapabilities.js';
 import { readRefusalCatcherConfig } from './refusalStore.js';
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
@@ -59,8 +61,7 @@ import { runWithStreamingRetries } from './streamingWaitController.js';
 import { rpmRetryController } from './rpmRetryController.js';
 import { observePluginChatGeneration } from './pluginGenerationEvents.js';
 import {
-  AUTO_TITLE_PROMPT_INSTRUCTION,
-  shouldRequestAutoChatTitle,
+  evaluateAutoChatTitlePlan,
   createChatTitleStreamFilter,
 } from '../../src/core/chats/chatAutoTitle.js';
 
@@ -922,6 +923,29 @@ async function streamChatGenerationInternal({
       additionalTools.authorize(name);
     }
   };
+  let autoTitlePlan = null;
+  if (persist && normalizedMode === 'reply' && characterAvatar && chatFileName) {
+    try {
+      const resolvedForTitle = resolveChatFilePath(characterAvatar, chatFileName, false);
+      const parsedForTitle = readParsedJsonlChat(resolvedForTitle.filePath);
+      if (parsedForTitle) {
+        const cardForTitle = cardOverride || getFullCharacterCard(characterAvatar) || null;
+        const resolvedCharName = String(cardForTitle?.name || cardForTitle?.data?.name || '').trim();
+        autoTitlePlan = evaluateAutoChatTitlePlan({
+          persist,
+          mode: normalizedMode,
+          header: parsedForTitle.header,
+          messages: parsedForTitle.messages,
+          charName: resolvedCharName,
+          config: readAutoTitleConfig(),
+        });
+      }
+    } catch {
+      autoTitlePlan = null;
+    }
+  }
+  const autoTitleEnabled = Boolean(autoTitlePlan?.shouldFilterStream);
+
   let compiled = await prepareChatPrompt({
     characterAvatar,
     cardOverride,
@@ -935,35 +959,8 @@ async function streamChatGenerationInternal({
     targetModel: primaryTarget,
     applicationToolDefinitions: toolRuntime.registry.list(),
     imagePromptInstruction: toolRuntime.promptInstruction,
+    autoTitlePlan,
   }, { signal, oneShotContributions, assertOneShotCurrent });
-
-  let autoTitleEnabled = false;
-  if (persist && normalizedMode === 'reply' && characterAvatar && chatFileName) {
-    try {
-      const resolvedForTitle = resolveChatFilePath(characterAvatar, chatFileName, false);
-      const parsedForTitle = readParsedJsonlChat(resolvedForTitle.filePath);
-      if (parsedForTitle) {
-        autoTitleEnabled = shouldRequestAutoChatTitle({
-          persist,
-          mode: normalizedMode,
-          header: parsedForTitle.header,
-          messages: parsedForTitle.messages,
-        });
-      }
-    } catch {
-      autoTitleEnabled = false;
-    }
-  }
-
-  if (autoTitleEnabled && Array.isArray(compiled?.messages)) {
-    compiled = {
-      ...compiled,
-      messages: [
-        ...compiled.messages,
-        { role: 'system', content: AUTO_TITLE_PROMPT_INSTRUCTION },
-      ],
-    };
-  }
 
   await attachWebFetchRuntime(toolRuntime, { requestId, compiled, onEvent });
 
@@ -1086,12 +1083,14 @@ async function streamChatGenerationInternal({
         targetModel: fallbackTarget,
         applicationToolDefinitions: toolRuntime.registry.list(),
         imagePromptInstruction: toolRuntime.promptInstruction,
+        autoTitlePlan,
       }, { signal, oneShotContributions, assertOneShotCurrent });
       assertOneShotCurrent();
       attemptResult = await executeSingleTargetAttempt({
         target: fallbackTarget,
         toolRuntime,
         streamingSettings,
+        autoTitleEnabled,
         compiled: fallbackCompiled,
         normalizedMode,
         resolvedIdx,
@@ -1162,6 +1161,7 @@ async function streamChatGenerationInternal({
     persist,
     activeTarget,
     fallbackInfo,
+    autoTitlePlan,
   });
 
   onEvent(donePayload);
