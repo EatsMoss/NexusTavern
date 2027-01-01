@@ -186,6 +186,13 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       : `prompt:${target?.identifier || ''}`;
   const prevIdentityRef = useRef(targetIdentityKey);
 
+  const currentSnapshot = useMemo(
+    () => serializePromptDraftSnapshot(mode, draft),
+    [mode, draft],
+  );
+  const draftCleanRef = useRef(true);
+  draftCleanRef.current = !draft || currentSnapshot === baselineSnapshot;
+
   useEffect(() => {
     if (!target) {
       setDraft(null);
@@ -205,20 +212,15 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       return;
     }
 
-    setDraft((prevDraft) => {
-      const prevSnap = serializePromptDraftSnapshot(mode, prevDraft);
-      if (!prevDraft || prevSnap === baselineSnapshot) {
-        setBaselineSnapshot(nextSnap);
-        return normalized;
-      }
-      return prevDraft;
-    });
-  }, [mode, target, targetIdentityKey, baselineSnapshot]);
+    if (nextSnap === baselineSnapshot) {
+      return;
+    }
 
-  const currentSnapshot = useMemo(
-    () => serializePromptDraftSnapshot(mode, draft),
-    [mode, draft],
-  );
+    if (draftCleanRef.current) {
+      setDraft(normalized);
+      setBaselineSnapshot(nextSnap);
+    }
+  }, [mode, target, targetIdentityKey, baselineSnapshot]);
 
   const isDirty = Boolean(
     draft && baselineSnapshot && currentSnapshot && currentSnapshot !== baselineSnapshot,

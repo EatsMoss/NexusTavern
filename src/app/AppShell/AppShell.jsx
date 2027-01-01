@@ -671,13 +671,18 @@ export function AppShell({
     }
   }, [onRotatePairingKey, pushToast]);
 
+  const { handlePatchConfig: handlePatchRecapConfig } = messageRecap;
+  const { handleSaveEditedPromptInDoc } = presets;
   const extensionPromptContributions = useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
     enabled: leftTab === 'aiconfig' || rightTab === 'aiconfig' });
-  const saveExtensionPrompt = useCallback((updatedPrompt) => {
+  const handleSavePromptWithContext = useCallback((updatedPrompt) => {
     const extPatch = buildExtensionPromptConfigPatch(updatedPrompt);
-    if (extPatch?.extensionId === 'recap') messageRecap.handlePatchConfig(extPatch.patch, { immediate: true });
-    else presets.handleSaveEditedPromptInDoc(updatedPrompt);
-  }, [messageRecap, presets]);
+    if (extPatch?.extensionId === 'recap') {
+      handlePatchRecapConfig(extPatch.patch, { immediate: true });
+      return;
+    }
+    handleSaveEditedPromptInDoc(updatedPrompt);
+  }, [handlePatchRecapConfig, handleSaveEditedPromptInDoc]);
   const { chatHistoryTokenBreakdown, promptTokenContext: basePromptTokenContext, lorebookTokens } = usePromptTokenTelemetry({
     hasActiveCharacter: characterWs.hasActiveCharacter,
     committedChatCardId: chat.committedChatCardId,
@@ -698,9 +703,9 @@ export function AppShell({
     extensionPromptContributions, extensionPromptData: presets.activeOpenaiDoc?.data,
     extensionPromptMetadata: Object.fromEntries((pluginManager.snapshot?.entries || []).map((entry) =>
       [entry.id, { name: entry.manifest?.name || entry.name, icon: entry.icon || 'puzzle' }])),
-    onSaveExtensionPrompt: saveExtensionPrompt,
+    onSaveExtensionPrompt: handleSavePromptWithContext,
   }), [basePromptTokenContext, extensionPromptContributions, presets.activeOpenaiDoc?.data,
-    pluginManager.snapshot?.entries, saveExtensionPrompt]);
+    pluginManager.snapshot?.entries, handleSavePromptWithContext]);
 
   const topBarParticipants = [
     ...(characterWs.hasActiveCharacter
@@ -767,18 +772,6 @@ export function AppShell({
     resolvedEditingPrompt,
     setEditingPromptSelection,
   ]);
-
-  const handleSavePromptWithContext = useCallback(
-    (updatedPrompt) => {
-      const extPatch = buildExtensionPromptConfigPatch(updatedPrompt);
-      if (extPatch && extPatch.extensionId === 'recap') {
-        messageRecap.handlePatchConfig(extPatch.patch, { immediate: true });
-        return;
-      }
-      presets.handleSaveEditedPromptInDoc(updatedPrompt);
-    },
-    [messageRecap, presets],
-  );
 
   const handleSaveGroupWithContext = useCallback(
     (updatedGroup) => handleSaveEditedGroupInDoc(updatedGroup, promptTokenContext),

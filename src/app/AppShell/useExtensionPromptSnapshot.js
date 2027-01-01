@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { compilePromptDryRun } from '@core/api/apiHubApi.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 
+const EMPTY_CONTRIBUTIONS = Object.freeze([]);
+
 /** Keep the last successful snapshot while editing; never carry it to another chat. */
 export function useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub, enabled }) {
   const cardId = characterWs.selectedCardId || '';
@@ -33,5 +35,5 @@ export function useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
     return () => { clearTimeout(timer); clearInterval(interval); controller.abort(); };
   }, [enabled, key, cardId, chatFile, characterWs.activeCardFull, presets.activeOpenaiDoc,
     apiHub.apiHubState?.activeModelId, apiHub.activeModelMeta?.upstreamModelId, apiHub.activeModelMeta?.protocol]);
-  return snapshot?.key === key ? snapshot.items : [];
+  return snapshot?.key === key ? snapshot.items : EMPTY_CONTRIBUTIONS;
 }
