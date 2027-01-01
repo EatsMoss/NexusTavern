@@ -3,17 +3,8 @@ setlocal EnableExtensions
 title NexusTavern (Local Development)
 cd /d "%~dp0"
 
-where node >nul 2>&1
+call "%~dp0tools\windows\select-node.cmd"
 if errorlevel 1 (
-  echo [ERROR] Install Node.js 24 LTS ^(v24.24.0 or newer in the 24.x line^) from https://nodejs.org/
-  pause
-  exit /b 1
-)
-node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major !== 24 || minor < 24) console.warn('[WARNING] Supported runtime: Node.js 24 LTS, v24.24.0 or newer. Other versions are not validated.')"
-
-where npm.cmd >nul 2>&1
-if errorlevel 1 (
-  echo [ERROR] npm was not found in PATH. Reinstall Node.js LTS from https://nodejs.org/
   pause
   exit /b 1
 )

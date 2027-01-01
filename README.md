@@ -5,6 +5,10 @@
 
 Application version: **0.7.0-beta**. Supported runtime: **Node.js 24.24.0+ within 24.x**.
 
+Windows launchers (`start.bat`, `start-dev.bat`) automatically prefer an installed supported Node.js with its matching npm, checking PATH, nvm-windows, fnm, Volta and standard Windows installation locations. This changes PATH only for the launcher and its child processes; it does not switch your system-wide runtime or download Node.js. For a custom location, set `NEXUSTAVERN_NODE_PATH` to the installation directory or its `node.exe`. If no supported version is found, the launcher warns and falls back to an available Node.js/npm installation.
+
+Windows-лаунчеры автоматически выбирают установленный Node.js **24.24.0+ в ветке 24.x** вместе с его npm, не меняя глобальную версию Node.js. Проверяются PATH, nvm-windows, fnm, Volta и стандартные каталоги установки. Для нестандартного пути задайте `NEXUSTAVERN_NODE_PATH` — каталог установки или путь к `node.exe`. Если подходящей версии нет, запуск продолжится на доступной версии с предупреждением; ничего автоматически не скачивается.
+
 [Написать плагин](./tools/plugin-sdk/README.md)
 
 **Modern Material You (M3) AI Roleplay Workspace — 100% Compatible with SillyTavern User Data**
