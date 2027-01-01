@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { apiFetchJson, initMobileE2EEKeyFromUrl } from '@core/api/apiClient.js';
 import { staleTabRecovery } from '@core/session/staleTabRecovery.js';
+import { startModelIconUpdates } from '@core/models/modelIconRuntime.js';
 import { AppShell } from '@app/AppShell/AppShell.jsx';
 
 const STATUS_POLL_INTERVAL_MS = 5000;
@@ -39,6 +40,7 @@ export function App() {
       const data = await apiFetchJson('/api/system/status', { signal: signal instanceof AbortSignal ? signal : undefined });
       if (signal?.aborted) return false;
       staleTabRecovery.sessionValidated();
+      startModelIconUpdates();
       applyNextStatus(data);
       return true;
     } catch (error) {

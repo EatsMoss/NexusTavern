@@ -15,6 +15,7 @@
     "dev:lan": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node --watch-path=server server/index.js\" \"vite --host 0.0.0.0\"",
     "build": "vite build",
     "lint": "eslint .",
+    "icons:sync": "node tools/sync-model-icons.js",
     "test": "node --import ./tests/setupAliases.js --test \"tests/*.test.js\"",
     "test:browser": "playwright test",
     "profile:build": "node tools/workspace-benchmark/build.js",
@@ -36,6 +37,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@lobehub/icons-static-svg": "^1.107.0",
     "@playwright/test": "1.66.1",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",

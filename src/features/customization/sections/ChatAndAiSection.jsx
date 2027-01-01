@@ -117,7 +117,7 @@ export function ChatAndAiSection({
       label: 'Model Icon',
       icon: 'robot',
       active: Boolean(ai.showModelIcons),
-      title: 'Show the model emblem after the latest message author; history keeps it in timestamp metadata',
+      title: 'Show the model emblem after each AI message author',
     },
     {
       id: 'showMessageIds',

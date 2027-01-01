@@ -26,6 +26,7 @@ import {
   ensureFreshDistBuild,
 } from '../services/tunnel.js';
 import { readSession, saveSession } from '../services/sessionStore.js';
+import { modelIconStore } from '../services/modelIconStore.js';
 import {
   recordConsoleLog,
   getConsoleLogsSnapshot,
@@ -34,6 +35,20 @@ import {
 } from '../services/consoleLogger.js';
 
 export const systemRouter = Router();
+
+systemRouter.get('/model-icons', async (_req, res, next) => {
+  try {
+    const { version, icons } = await modelIconStore.getSnapshot();
+    res.json({ ok: true, version, icons });
+  } catch (error) { next(error); }
+});
+
+systemRouter.post('/model-icons/refresh', async (_req, res, next) => {
+  try {
+    const { version, icons } = await modelIconStore.refresh();
+    res.json({ ok: true, version, icons });
+  } catch (error) { next(error); }
+});
 
 async function buildLanPayloadList(isLocalHost, serverPort, clientPort) {
   const rawList = getLanAddresses();

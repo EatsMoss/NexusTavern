@@ -149,7 +149,7 @@ test('the actual metadata button renders all display modes and cycles clicks wit
   });
   const props = {
     timestamp: { label: '21:42', fullLabel: 'December 26, 2026 at 21:42', dateTime: '2026-12-26T21:42:00Z' },
-    messageNumber: 3, tokens: 184, durationLabel: '3.8s', cycleDisplay: true,
+    messageNumber: 3, tokens: 184, durationLabel: '3.8s • 48 t/s', cycleDisplay: true,
   };
   const markup = (overrides = {}) => renderToStaticMarkup(React.createElement(Component, { ...props, ...overrides }));
   assert.match(markup(), /data-metadata-display="time"/);
@@ -161,6 +161,7 @@ test('the actual metadata button renders all display modes and cycles clicks wit
   assert.doesNotMatch(markup(), /3\.8s/);
   display = 'time-tokens-duration';
   assert.match(markup(), /184 tok<\/span><span class="bb-message-metadata__detail"><span class="bb-message-metadata__separator" aria-hidden="true">·<\/span>3\.8s/);
+  assert.match(markup(), /3\.8s • 48 t\/s/);
   assert.equal((markup().match(/bb-message-metadata__separator" aria-hidden="true">·/g) || []).length, 2);
   assert.equal((markup({ durationLabel: null }).match(/bb-message-metadata__separator/g) || []).length, 1);
   assert.doesNotMatch(markup({ durationLabel: null }), /null|undefined<|3\.8s/);

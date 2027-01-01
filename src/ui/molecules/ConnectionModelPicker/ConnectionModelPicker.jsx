@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { ModelIcon } from '@ui/atoms/ModelIcon/ModelIcon.jsx';
 import { Divider } from '@ui/atoms/Divider/Divider.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
@@ -91,6 +92,7 @@ function ModelRow({
     >
       <Tooltip content={model.id} mono>
         <button type="button" className="bb-conn-picker__model-btn" onClick={onSelect}>
+          <ModelIcon model={model.id} color size={18} />
           {isDown && (
             <Tooltip content="0 active keys in proxy pool">
               <span className="bb-conn-picker__dot is-dead" />
@@ -1758,6 +1760,7 @@ export function ConnectionModelPicker({
                               setOpenPane(null);
                             }}
                           >
+                            <ModelIcon model={m.id} color size={18} />
                             <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
                           </button>
                         </Tooltip>

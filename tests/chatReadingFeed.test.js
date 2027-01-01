@@ -1084,7 +1084,51 @@ test('always-visible history retains the existing open-menu signal and leaves ed
   assert.doesNotMatch(editor, /opacity: 0|pointer-events: none|visibility: hidden/);
 });
 
-test('only the latest AI message places the model icon immediately after its author on desktop and mobile', () => {
+test('Gemini uses the theme-aware sparkle instead of the legacy MakerSuite logo', () => {
+  const svg = read('ui/atoms/ModelIcon/icons/makersuite.svg');
+  assert.match(svg, /viewBox="0 0 24 24"/);
+  assert.match(svg, /fill="currentColor"/);
+  assert.match(svg, /M20\.616 10\.835/);
+  assert.doesNotMatch(svg, /<g\b|<!DOCTYPE|<script\b/);
+  for (const model of ['gemini-2.5-pro', 'google/gemini-3-pro-preview']) {
+    const markup = render(ModelIcon, { model });
+    assert.match(markup, /data-model-icon="makersuite"/);
+    assert.match(markup, /M20\.616 10\.835/);
+  }
+  for (const api of ['makersuite', 'google', 'google-ai']) {
+    assert.match(render(ModelIcon, { api }), /M20\.616 10\.835/);
+  }
+});
+
+test('the complete LobeHub baseline renders every brand without losing local fallbacks', async () => {
+  const bundled = JSON.parse(read('core/models/modelIconsBundled.json'));
+  assert.ok(Object.keys(bundled.icons).length >= 370);
+  for (const key of Object.keys(bundled.icons)) {
+    const markup = render(ModelIcon, { icon: key });
+    assert.ok(markup.includes(`data-model-icon="${key}"`), key);
+    assert.match(markup, /<svg\b[^>]*viewBox=/, key);
+    assert.match(markup, /<(?:path|rect|circle|ellipse|polygon|polyline|line|use)\b/, key);
+  }
+  const { inferModelFamily } = await server.ssrLoadModule('/src/ui/atoms/ModelIcon/ModelIcon.jsx');
+  for (const [model, key] of [['qwen3-235b', 'qwen'], ['gemma-3-27b', 'gemma'], ['kimi-k2', 'kimi'],
+    ['meta-llama/llama-4', 'llamacpp'], ['bytedance/seed-1.6', 'bytedance'], ['newbrand-v1', 'newbrand']]) {
+    assert.equal(inferModelFamily(model, '', { ...bundled.icons, newbrand: '<svg/>' }), key);
+  }
+  assert.match(render(ModelIcon, { model: 'unknown-model' }), /data-model-icon="generic"[\s\S]*<svg/);
+});
+
+test('color model icons preserve brand fills and gradients while mono rendering stays separate', () => {
+  const color = render(ModelIcon, { model: 'gemini-3-pro', color: true });
+  assert.match(color, /data-model-icon-variant="color"/);
+  assert.match(color, /fill="#3186FF"/);
+  assert.match(color, /<linearGradient/);
+  const mono = render(ModelIcon, { model: 'gemini-3-pro' });
+  assert.match(mono, /data-model-icon-variant="mono"/);
+  assert.doesNotMatch(mono, /<linearGradient|#3186FF/);
+  assert.match(render(ModelIcon, { model: 'unknown-model', color: true }), /data-model-icon-variant="mono"[\s\S]*<svg/);
+});
+
+test('every AI message places the model icon immediately after its author on desktop and mobile', () => {
   try {
     for (const chatLayout of ['classic']) {
       runtime.publishCustomizationRuntime({ ...originalConfig, chatLayout });
@@ -1099,9 +1143,9 @@ test('only the latest AI message places the model icon immediately after its aut
               });
               const header = markup.slice(markup.indexOf('<header'), markup.indexOf('</header>'));
               const count = (header.match(/bb-chat-msg-card__model-badge/g) || []).length;
-              assert.equal(count, isLast && !isUser ? 1 : 0);
+              assert.equal(count, !isUser ? 1 : 0);
               assert.doesNotMatch(header, /bb-chat-msg-card__model-group/);
-              if (isLast && !isUser) {
+              if (!isUser) {
                 assert.match(header, /Speaker<\/h3><span class="bb-chat-msg-card__model-badge"/);
                 assert.ok(header.indexOf('__model-badge') < header.indexOf('__metadata'));
                 assert.ok(header.includes(`aria-label="Model: ${model || 'anthropic'}"`));
@@ -1117,6 +1161,29 @@ test('only the latest AI message places the model icon immediately after its aut
   }
 });
 
+test('message metadata passes duration and token speed together to the visible timer', async () => {
+  const source = read('ui/organisms/ChatMessageCard/ChatMessageCard.jsx');
+  const formatter = source.slice(source.indexOf('function formatTimerBadge('), source.indexOf('function ChatMessageCardInner('));
+  const start = source.indexOf('  const messageMetadata = ');
+  const metadata = source.slice(start, source.indexOf('  const kebabItems = ', start));
+  const { code } = await transformWithEsbuild(`${formatter}\n${metadata}`, 'visible-timer.jsx', {
+    loader: 'jsx', format: 'cjs', jsx: 'transform',
+  });
+  for (const tokens of [184, undefined]) {
+    const timerLabel = tokens ? '3.8s • 48 t/s' : '3.8s';
+    const element = vm.runInNewContext(`${code}\nmessageMetadata;`, {
+      React, MessageMetadataButton: ({ durationLabel }) => React.createElement('span', null, durationLabel),
+      message: { tokens, durationMs: 3800 }, timerLabel,
+      messageTimestamp: { label: '21:42' }, msgNum: 3,
+      metadataTooltip: null, isEditing: false, isStreaming: false,
+    });
+    assert.match(renderToStaticMarkup(element), tokens ? /3\.8s • 48 t\/s/ : /3\.8s<\/span>/);
+    const format = vm.runInNewContext(`${formatter}\nformatTimerBadge;`);
+    assert.equal(format(3800, tokens), timerLabel);
+  }
+  assert.match(source, /durationLabel=\{timerLabel\}/);
+});
+
 test('model icon placement preserves streaming, multi-select, fallback and lorebook indicators', () => {
   for (const isLast of [false, true]) {
     for (const state of [{}, { isStreaming: true }, { multiSelectActive: true }]) {
@@ -1127,7 +1194,7 @@ test('model icon placement preserves streaming, multi-select, fallback and loreb
         isLast, multiSelectActive: state.multiSelectActive, onToggleMultiSelect() {},
       });
       const header = markup.slice(markup.indexOf('<header'), markup.indexOf('</header>'));
-      assert.equal(header.includes('bb-chat-msg-card__model-badge'), isLast);
+      assert.equal(header.includes('bb-chat-msg-card__model-badge'), true);
       assert.match(header, /bb-chat-msg-card__fallback-badge/);
       assert.match(header, /bb-chat-msg-card__lore-badge/);
       assert.equal(header.includes('<time'), !state.isStreaming);
@@ -1194,7 +1261,7 @@ test('Last commit moves one cycling timestamp outside the author group on deskto
         assert.equal(header.includes('</div><div class="bb-chat-msg-card__metadata">'), true);
         assert.equal(header.includes('Click to show time and tokens'), true);
         assert.doesNotMatch(header, /184 tok|3\.8s/);
-        assert.equal(header.includes('bb-chat-msg-card__model-badge'), isLast);
+        assert.equal(header.includes('bb-chat-msg-card__model-badge'), true);
         assert.match(markup, /aria-label="Edit message"/);
       }
     }
@@ -1211,7 +1278,7 @@ test('metadata model rows reuse M3 tooltip typography and spacing without inheri
   assert.doesNotMatch(model, /background:|border:|font-size:|height:/);
   assert.match(css, /\[data-hide-model-icons='true'\] \.bb-chat-msg-card__model-badge/);
   assert.doesNotMatch(css, /\[data-hide-model-icons='true'\][^{}]*__metadata-model/);
-  assert.match(read('features/customization/sections/ChatAndAiSection.jsx'), /Show the model emblem after the latest message author; history keeps it in timestamp metadata/);
+  assert.match(read('features/customization/sections/ChatAndAiSection.jsx'), /Show the model emblem after each AI message author/);
 });
 
 test('calendar separators are centered, semantic and outside the latest card in stable message slots', () => {

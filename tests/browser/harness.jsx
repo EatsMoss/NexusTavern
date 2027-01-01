@@ -19,6 +19,7 @@ import { JournalRetrievalFixture } from './journalRetrievalFixture.jsx';
 import { PromptsPageFixture } from './promptsPageFixture.jsx';
 import { CompactCardsFixture } from './compactCardsFixture.jsx';
 import { ComposerLayoutFixture } from './composerLayoutFixture.jsx';
+import { ModelIconsFixture } from './modelIconsFixture.jsx';
 
 function Editor() {
   const [draft, setDraft] = useState('');
@@ -96,7 +97,7 @@ function WebFetchFixture() {
 }
 
 const fixture = new URLSearchParams(location.search).get('fixture');
-createRoot(document.getElementById('root')).render(['chat', 'plugin-chat', 'plugin-status', 'plugin-command', 'plugin-sandbox'].includes(fixture)
+createRoot(document.getElementById('root')).render(fixture === 'model-icons' ? <ModelIconsFixture /> : ['chat', 'plugin-chat', 'plugin-status', 'plugin-command', 'plugin-sandbox'].includes(fixture)
   ? <ChatWorkspaceFixture withPlugin={fixture === 'plugin-chat'} withStatusExample={fixture === 'plugin-status'} withCommandExample={fixture === 'plugin-command'} withSandbox={fixture === 'plugin-sandbox'} />
   : fixture === 'character' ? <CharacterWorkspaceFixture /> : fixture === 'plugin-document' ? <DevHost />
     : fixture === 'plugin-packages' ? <React.StrictMode><PluginPackageFixture /></React.StrictMode>

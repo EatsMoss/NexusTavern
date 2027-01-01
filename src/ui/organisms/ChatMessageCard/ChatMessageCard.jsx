@@ -745,7 +745,7 @@ function ChatMessageCardInner({
         timestamp={messageTimestamp}
         messageNumber={msgNum}
         tokens={message.tokens}
-        durationLabel={formatTimerBadge(message.durationMs)}
+        durationLabel={timerLabel}
         tooltip={metadataTooltip}
         cycleDisplay
         className="bb-chat-msg-card__telemetry"
@@ -1133,7 +1133,7 @@ function ChatMessageCardInner({
               <h3 className="bb-chat-msg-card__sender" title={senderLabel}>
                 {senderLabel}
               </h3>
-              {isLast && hasModelInfo && (
+              {hasModelInfo && (
                 <Tooltip content={modelTooltipText} mono>
                   <span
                     className="bb-chat-msg-card__model-badge"
