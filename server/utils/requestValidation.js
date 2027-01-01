@@ -53,7 +53,10 @@ export function validateApiRequest(req, _res, next) {
     const parts = req.path.split('/').filter(Boolean).map((part) => decodeURIComponent(part));
     if (parts[0]) parts[0] = parts[0].toLowerCase();
     if (['chats', 'characters', 'personas'].includes(parts[0]) && parts[1]) assertFilename(parts[1], 'resource');
-    if (parts[0] === 'chats' && parts[2]?.toLowerCase() === 'messages' && parts[3] && (!/^\d+$/.test(parts[3]) || Number(parts[3]) > 1_000_000)) throw invalid('Invalid message index.');
+    // Batch deletion is a named POST route, not a message index.
+    const isBatchDeletion = req.method === 'POST' && parts.length === 4 && parts[3]?.toLowerCase() === 'delete-batch';
+    if (parts[0] === 'chats' && parts[2]?.toLowerCase() === 'messages' && parts[3] && !isBatchDeletion &&
+      (!/^\d+$/.test(parts[3]) || Number(parts[3]) > 1_000_000)) throw invalid('Invalid message index.');
     next();
   } catch (error) { next(error); }
 }
