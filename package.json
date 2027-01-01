@@ -1,6 +1,6 @@
 {
   "name": "nexus-tavern",
-  "version": "0.6.0-beta",
+  "version": "0.7.0-beta",
   "private": true,
   "type": "module",
   "description": "NexusTavern RP AI Frontend & Clean Server Core (100% SillyTavern Data Compatible)",

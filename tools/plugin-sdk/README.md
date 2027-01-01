@@ -310,7 +310,7 @@ propagate. Keep updaters free of external side effects because they may run agai
 Both helpers require the existing storage read/write grants. Scene storage follows
 the selected chat; these helpers add no new RPC authority or server operation.
 
-Target: NexusTavern 0.6.0-beta, manifest 1, Plugin API 1.0, SDK 0.1.0-experimental.2.
+Target: NexusTavern 0.7.0-beta, manifest 1, Plugin API 1.0, SDK 0.1.0-experimental.2.
 Use Node.js 24.24.0 or later in 24.x with npm. Obtain the versioned SDK `.tgz`
 from the maintainer; no registry publication or application checkout is assumed.
 In a directory containing that file, run the first command to create a project.

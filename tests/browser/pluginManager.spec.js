@@ -64,7 +64,7 @@ test('management precedes built-ins and third-party cards open their details dir
   await card.focus();
   await expect(card).toBeFocused();
   expect((await page.locator('.bb-tome-plugins-stack > .bb-settings-group .bb-module-nav-card').allTextContents()).join(' '))
-    .not.toContain('0.6.0-beta');
+    .not.toContain('0.7.0-beta');
   await expect(page.getByRole('switch', { name: 'Toggle Regex Studio', exact: true })).toHaveCount(1);
   await page.getByRole('switch', { name: 'Toggle Regex Studio', exact: true }).click();
   await expect(page.getByLabel('Regex enabled')).toHaveText('true');

@@ -130,7 +130,7 @@ test('built-in contributions preserve owners, settings commands and honest appli
     handleToggleMaster: (value) => { enabled = value; } } });
   assert.deepEqual(items.map(({ id }) => id), ['regex', 'recap', 'refusal', 'comfyui', 'st-importer']);
   assert.equal(items[0].badge, '1 active'); await items[0].toggle(false); assert.equal(enabled, false);
-  assert.ok(items.every((item) => item.builtIn && item.version === '0.6.0-beta'));
+  assert.ok(items.every((item) => item.builtIn && item.version === '0.7.0-beta'));
   assert.equal(items[4].toggle, null);
 });
 
