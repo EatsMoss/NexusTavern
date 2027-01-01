@@ -3,9 +3,9 @@
 
 # NexusTavern
 
-Application version: **0.6.0-beta**. Supported runtime: **Node.js 24.24.0+ within 24.x**.
+Application version: **0.7.0-beta**. Supported runtime: **Node.js 24.24.0+ within 24.x**.
 
-[Написать плагин](../tools/plugin-sdk/README.md)
+[Написать плагин](./tools/plugin-sdk/README.md)
 
 **Modern Material You (M3) AI Roleplay Workspace — 100% Compatible with SillyTavern User Data**
 
@@ -111,7 +111,7 @@ variable afterwards with `Remove-Item Env:BOOKBOUND_BROWSER_FIXTURE_TRANSPORT`.
 
 The Quality workflow runs `npm ci`, lint, isolated Node tests, build and Chromium checks on Windows and Ubuntu for push/PR. Playwright is a development-only dependency for actual editor recovery, composer keyboard/draft, safe HTML/scroll and chat-switch scenarios; it is not needed to launch the application. `test:browser` fixtures do not launch the backend or use the owner's library; optional `profile:browser` runs the production server only on synthetic data. Screenshots, video and traces are disabled. Ubuntu CI is an additional compatibility check, not physical phone, macOS, LAN or tunnel acceptance.
 
-Historical H3/H4 runs are recorded in the improvement plan; they are not current guarantees. The current H5 verification and same-condition measurements are recorded in [PERFORMANCE.md](./PERFORMANCE.md). Hosted CI/Ubuntu/macOS and physical phone/LAN/tunnel acceptance remain unverified.
+Historical H3/H4 runs are recorded in the improvement plan; they are not current guarantees. The current H5 verification and same-condition measurements are recorded in [PERFORMANCE.md](./wip_development_plans/PERFORMANCE.md). Hosted CI/Ubuntu/macOS and physical phone/LAN/tunnel acceptance remain unverified.
 
 ### Workspace Architecture (H4)
 
@@ -119,7 +119,7 @@ Chat and character workspaces compose explicit scenario hooks over one session-s
 owner. The server's `cardStore` remains a stable facade over shared storage, index,
 settings and persona owners. Native formats, caches and H2 file locks are retained.
 Pure prompt/card/picker/timeline models live in `src/core`, not JSX components.
-See [workspace and storage contracts](./WORKSPACE_CONTRACTS.md) for ownership,
+See [workspace and storage contracts](./wip_development_plans/WORKSPACE_CONTRACTS.md) for ownership,
 admission, dirty-draft and API contracts. `npm test` includes model, service-ownership
 and transitive import-graph checks; browser checks execute the real workspace hooks
 against synthetic HTTP fixtures. No database, global workspace store, TypeScript
@@ -127,7 +127,7 @@ migration or new architecture dependency is required.
 
 H4's delivery evidence is historical. H5 keeps those contracts and uses measured
 production chunk boundaries and a single-pass validated JSONL reader; it does not
-replace filesystem storage or add background profiling. See [the improvement plan](./IMPROVEMENT_PLAN.md).
+replace filesystem storage or add background profiling. See [the improvement plan](./wip_development_plans/IMPROVEMENT_PLAN.md).
 
 ### Measured Performance (H5)
 
@@ -135,8 +135,8 @@ replace filesystem storage or add background profiling. See [the improvement pla
 opt-in development tools; browser profiling needs the existing Playwright Chromium
 installation and built `dist/`. Backend/browser tools create synthetic temporary
 libraries, never read or mutate the owner library, and do not call AI providers or
-tunnels. Reports default to ignored `test-results/`. See [tool instructions](../tools/workspace-benchmark/README.md)
-and [measurements/limitations](./PERFORMANCE.md). Cold caches do not mean a flushed
+tunnels. Reports default to ignored `test-results/`. See [tool instructions](./tools/workspace-benchmark/README.md)
+and [measurements/limitations](./wip_development_plans/PERFORMANCE.md). Cold caches do not mean a flushed
 OS cache, mobile emulation is not a phone, and results do not promise FPS or watts.
 
 ### Errors, Recovery and Shutdown
@@ -236,9 +236,9 @@ git clone https://github.com/EatsMoss/NexusTavern.git && cd NexusTavern
 
 ### H5: измерения и текущая приёмка
 
-Версия приложения, package/lockfile, API status и splash согласованы: **0.6.0-beta**.
-Замеры до/после и текущие проверки — [PERFORMANCE.md](./PERFORMANCE.md), команды —
-[tools/workspace-benchmark/README.md](../tools/workspace-benchmark/README.md). Профилирование
+Версия приложения, package/lockfile, API status и splash согласованы: **0.7.0-beta**.
+Замеры до/после и текущие проверки — [PERFORMANCE.md](./wip_development_plans/PERFORMANCE.md), команды —
+[tools/workspace-benchmark/README.md](./tools/workspace-benchmark/README.md). Профилирование
 не запускается вместе с приложением: это отдельные dev-команды на синтетических
 данных с результатами в игнорируемом `test-results/`. Закрытые редакторы сохраняют
 lazy-загрузку; JSONL проверяется и разбирается за один проход, без изменения формата,

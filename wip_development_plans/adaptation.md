@@ -1,6 +1,6 @@
 # NexusTavern — Архитектура Упрощения UX и Пошаговый План Адаптации (Desktop, Windows, Tablets & Smartphones)
 
-Данный документ фиксирует единую стратегию **разгрузки и упрощения интерфейса (UX Decluttering & Contextual UI)** на всех экранах, а также полную адаптацию **NexusTavern** под неполноэкранные окна браузера на ПК, ноутбуки с небольшими экранами, планшеты и смартфоны. Все решения спроектированы в соответствии с правилами **Material Design 3 (Material You — Progressive Disclosure, Contextual Actions & Canonical Adaptive Layouts)** и архитектурой из **[PROJECT.md](./PROJECT.md)**.
+Данный документ фиксирует единую стратегию **разгрузки и упрощения интерфейса (UX Decluttering & Contextual UI)** на всех экранах, а также полную адаптацию **NexusTavern** под неполноэкранные окна браузера на ПК, ноутбуки с небольшими экранами, планшеты и смартфоны. Все решения спроектированы в соответствии с правилами **Material Design 3 (Material You — Progressive Disclosure, Contextual Actions & Canonical Adaptive Layouts)** и архитектурой из **[PROJECT.md](../PROJECT.md)**.
 
 ---
 
