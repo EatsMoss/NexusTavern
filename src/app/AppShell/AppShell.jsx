@@ -1,5 +1,5 @@
 import { buildPromptTree, buildAssistantPrefillPrompt, computeTotalPromptTokens, resolvePromptEditorTarget, buildExtensionPromptConfigPatch } from '@core/presets/promptGroupsModel.js';
-import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { readCachedUiState } from '@core/session/sessionApi.js';
@@ -54,7 +54,6 @@ import { CenterWorkspaceSheets } from './CenterWorkspaceSheets.jsx';
 import { AppShellOverlays } from './AppShellOverlays.jsx';
 import { SettingsWorkspace } from './SettingsWorkspace.jsx';
 import { PluginsWorkspace } from './PluginsWorkspace.jsx';
-const PromptsWorkspace = lazy(() => import('./PromptsWorkspace.jsx').then((module) => ({ default: module.PromptsWorkspace })));
 import { useMobileNavigation } from './useMobileNavigation.js';
 import { useMobileCompactChrome } from './MobileCompactStage.jsx';
 import { WorkspaceErrorBoundary } from '@ui/organisms/WorkspaceErrorBoundary/WorkspaceErrorBoundary.jsx';
@@ -148,16 +147,11 @@ export function AppShell({
   const [viewMode, setViewMode] = useState('tavern'); // 'tavern' | 'sandbox'
   const { toasts, pushToast, dismissToast } = useToastQueue();
   useLoreEmbeddingNotifications({ pushToast, paused: viewMode === 'sandbox' });
-  const [leftTab, setLeftTab] = useState(() => ['usersettings', 'extensions', 'aiconfig'].includes(initialUi.leftTab) ? 'chats' : initialUi.leftTab || 'chats');
+  const [leftTab, setLeftTab] = useState(() => ['usersettings', 'extensions'].includes(initialUi.leftTab) ? 'chats' : initialUi.leftTab || 'chats');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
-  const [promptsOpen, setPromptsOpen] = useState(false);
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
   const handleSelectLeftPage = useCallback((id) => {
-    if (id === 'aiconfig' && layoutMode !== 'compact') {
-      setPromptsOpen(true);
-      return;
-    }
     if (id === 'extensions' && layoutMode !== 'compact') {
       setPluginsOpen(true);
       return;
@@ -851,7 +845,7 @@ export function AppShell({
   });
 
   const leftTomeSharedProps = {
-    promptsProps: { characterWs, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext },
+    promptsProps: { characterWs, apiHub, presets, promptTokenContext },
     pluginsProps: {
       pluginManager,
       characterWs, personasWs, apiHub, presets, chat, promptTokenContext,
@@ -899,7 +893,7 @@ export function AppShell({
     presets,
     chat,
     sheetDismiss,
-    resolvedEditingPrompt: promptsOpen ? null : resolvedEditingPrompt,
+    resolvedEditingPrompt,
     onSaveEditedPromptInDoc: handleSavePromptWithContext,
     onSaveEditedGroupInDoc: handleSaveGroupWithContext,
     sheetExpanded,
@@ -1109,12 +1103,6 @@ export function AppShell({
         onClose={() => setSettingsOpen(false)} {...leftTomeSharedProps} />}
       {layoutMode !== 'compact' && <PluginsWorkspace open={pluginsOpen}
         onClose={() => setPluginsOpen(false)} {...leftTomeSharedProps.pluginsProps} />}
-      {layoutMode !== 'compact' && promptsOpen && <Suspense fallback={null}><PromptsWorkspace open onClose={() => {
-        presets.handleChangeEditingPromptSelection(null);
-        setPromptsOpen(false);
-      }}
-        characterWs={characterWs} apiHub={apiHub} presets={presets} promptTokenContext={promptTokenContext}
-        onSavePrompt={handleSavePromptWithContext} onSaveGroup={handleSaveGroupWithContext} /></Suspense>}
     </>
   );
 
@@ -1137,7 +1125,7 @@ export function AppShell({
         <NavigationRail
           items={LEFT_TABS.filter((item) => item.id !== 'extensions' && item.id !== 'usersettings')}
           bottomItems={LEFT_TABS.filter((item) => item.id === 'extensions' || item.id === 'usersettings')}
-          activeId={promptsOpen ? 'aiconfig' : settingsOpen ? 'usersettings' : leftOpen ? leftTab : ''}
+          activeId={settingsOpen ? 'usersettings' : leftOpen ? leftTab : ''}
           onSelect={handleSelectLeftPage}
         />
       }

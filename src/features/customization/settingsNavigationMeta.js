@@ -415,11 +415,12 @@ export const SETTINGS_SUBCATEGORIES = {
 };
 
 // Task-oriented destinations. Legacy screen IDs above remain control/search groups.
-export const SETTINGS_CATEGORY_ORDER = ['personalization', 'chat', 'ai', 'lorebooks', 'network', 'system'];
+export const SETTINGS_CATEGORY_ORDER = ['personalization', 'chat', 'ai', 'prompts', 'lorebooks', 'network', 'system'];
 export const SETTINGS_CATEGORY_META = {
   personalization: { title: 'Personalization', icon: 'palette', description: 'Themes, colors, backgrounds and fonts.', keywords: 'appearance themes colors background fonts персонализация оформление темы цвета фон шрифты' },
   chat: { title: 'Chat', icon: 'comments', description: 'Input, messages, streaming and sounds.', keywords: 'messages input streaming sounds чат сообщения ввод звуки' },
   ai: { title: 'AI', icon: 'lightbulb', description: 'Reasoning, prompt caching and context.', keywords: 'reasoning context caching ии контекст рассуждения кэш' },
+  prompts: { title: 'Prompts', icon: 'bookOpen', description: 'Message processing, templates and request overrides.', keywords: 'prompts preset squash consecutive system messages post-processing names behavior continue postfix prefill upstream non-streaming inline image quality utilities formats world info scenario personality new chat example group nudge additional parameters request body header overrides yaml промпты пресет шаблоны параметры' },
   lorebooks: { title: 'Lorebooks', icon: 'bookAtlas', description: 'Retrieval, scanning and diagnostics.', keywords: 'lore retrieval scan budget inspector лорбуки лор сканирование бюджет' },
   network: { title: 'Network', icon: 'wifi', description: 'Device pairing and remote access.', keywords: 'lan wifi remote tunnel pairing qr сеть подключение туннель' },
   system: { title: 'System & Data', icon: 'settings', description: 'Startup, performance, privacy and backups.', keywords: 'startup performance privacy accessibility backup reset система данные запуск производительность приватность доступность резервная копия сброс' },
@@ -446,6 +447,9 @@ export const SETTINGS_CATEGORY_SECTIONS = {
     { ...subsection(SETTINGS_SUBCATEGORIES['ai-context-reasoning'][1], 'caching', 'Prompt reuse with supported providers.'), icon: 'promptCache' },
     subsection(SETTINGS_SUBCATEGORIES['ai-context-reasoning'][2], 'card-context', 'Character prompts and example dialogue behavior.'),
   ],
+  prompts: [
+    { id: 'configuration', title: 'Prompt Preset Settings', icon: 'sliders', description: 'Message behavior, templates and request overrides.', keys: ['preset-settings'] },
+  ],
 };
 
 SETTINGS_CATEGORY_SECTIONS.lorebooks = [
@@ -465,6 +469,7 @@ SETTINGS_CATEGORY_SECTIONS.system = [
 
 // Related tasks, not duplicate controls. Links work in both directions.
 export const SETTINGS_RELATED_GROUPS = [
+  ['prompts:configuration', 'ai:card-context'],
   ['personalization:themes', 'system:backup'],
   ['personalization:themes', 'personalization:background'],
   ['personalization:themes', 'personalization:fonts', 'chat:hygiene'],
@@ -479,25 +484,27 @@ export const SETTINGS_RELATED_GROUPS = [
   ['network:access', 'system:startup', 'system:privacy'],
 ];
 
-export function getRelatedSettingsDestinations(categoryId, sectionId, hasLoreSettings = true) {
+export function getRelatedSettingsDestinations(categoryId, sectionId, hasLoreSettings = true, hasPromptsSettings = true) {
   const current = `${categoryId}:${sectionId}`;
   const destinations = new Set(SETTINGS_RELATED_GROUPS.filter((group) => group.includes(current)).flat());
   destinations.delete(current);
   return [...destinations].flatMap((destination) => {
     const [targetCategoryId, targetSectionId] = destination.split(':');
     if (targetCategoryId === 'lorebooks' && !hasLoreSettings) return [];
+    if (targetCategoryId === 'prompts' && !hasPromptsSettings) return [];
     const item = SETTINGS_CATEGORY_SECTIONS[targetCategoryId].find((section) => section.id === targetSectionId);
     return [{ ...item, categoryId: targetCategoryId, categoryTitle: SETTINGS_CATEGORY_META[targetCategoryId].title }];
   });
 }
 
-export function findSettingsDestinations(rawQuery, hasLoreSettings = true) {
+export function findSettingsDestinations(rawQuery, hasLoreSettings = true, hasPromptsSettings = true) {
   const query = String(rawQuery || '').trim().toLowerCase();
   if (!query) return [];
   const tokens = query.split(/\s+/);
   const matches = matchSettingsQuery(query).keys;
   return SETTINGS_CATEGORY_ORDER.flatMap((categoryId) => {
     if (categoryId === 'lorebooks' && !hasLoreSettings) return [];
+    if (categoryId === 'prompts' && !hasPromptsSettings) return [];
     const category = SETTINGS_CATEGORY_META[categoryId];
     return SETTINGS_CATEGORY_SECTIONS[categoryId].filter((item) => {
       const text = `${category.title} ${category.keywords} ${item.title} ${item.description}`.toLowerCase();

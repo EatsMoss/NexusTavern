@@ -161,10 +161,20 @@ describe('workspace navigation', () => {
     assert.match(shell, /bottomItems=\{LEFT_TABS\.filter\(\(item\) => item\.id === 'extensions' \|\| item\.id === 'usersettings'\)\}/);
   });
 
+  it('keeps Prompts on the left page instead of opening the removed workspace modal', () => {
+    const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
+    const handler = shell.slice(shell.indexOf('const handleSelectLeftPage'), shell.indexOf('const handleSelectRightPage'));
+    assert.doesNotMatch(shell, /PromptsWorkspace|promptsOpen|setPromptsOpen/);
+    assert.doesNotMatch(handler, /id === 'aiconfig'/);
+    assert.match(handler, /setLeftTab\(id\)/);
+    assert.match(shell, /\['usersettings', 'extensions'\]\.includes\(initialUi.leftTab\)/);
+    assert.match(shell, /\n\s*resolvedEditingPrompt,/);
+  });
+
   it('marks Settings active while its modal is open, otherwise only an open left destination', () => {
     const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
     const rail = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.jsx', import.meta.url), 'utf8');
-    assert.match(shell, /activeId=\{promptsOpen \? 'aiconfig' : settingsOpen \? 'usersettings' : leftOpen \? leftTab : ''\}/);
+    assert.match(shell, /activeId=\{settingsOpen \? 'usersettings' : leftOpen \? leftTab : ''\}/);
     assert.match(rail, /item\.id === activeId \? ' is-active' : ''/);
     assert.match(rail, /aria-current=\{item\.id === activeId \? 'page' : undefined\}/);
     assert.match(shell, /onSelect=\{handleSelectLeftPage\}/);

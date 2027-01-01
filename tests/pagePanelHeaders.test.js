@@ -28,7 +28,7 @@ test('desktop page actions and counts reuse existing components without mobile r
   assert.equal((chatActions.match(/<KebabMenu/g) || []).length, 1);
   assert.match(chats, /id: 'import-chats'/);
   assert.match(worlds, /isMobile \? pageActions : \(\s*<PanelScreenHeader title="Worlds" count=\{worlds.length\} variant="page" fullBleed actions=/);
-  assert.match(prompts, /\(!isMobile \|\| workspaceSlots\) && <PanelScreenHeader title="Prompt Presets" count=\{currentList.length\}\s+variant="page" fullBleed actions=/);
+  assert.match(prompts, /!isMobile && <PanelScreenHeader title="Prompt Presets" count=\{currentList.length\}\s+variant="page" fullBleed actions=/);
   const libraryActions = prompts.slice(prompts.indexOf('<PanelScreenHeader title="Prompt Presets"'), prompts.indexOf('{(loadingPreset || savingPreset)'));
   assert.deepEqual([...libraryActions.matchAll(/icon="([^"]+)"/g)].map((match) => match[1]), ['fileImport', 'plus']);
   assert.match(libraryActions, /id: 'export-all-presets'/);

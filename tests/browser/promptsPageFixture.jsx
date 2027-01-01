@@ -1,0 +1,39 @@
+import React, { useState } from 'react';
+import { PresetVaultInspector } from '../../src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx';
+import { OverlayScrollArea } from '../../src/ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
+import { ViewTransitionStage } from '../../src/ui/atoms/ViewTransitionStage/ViewTransitionStage.jsx';
+import { SettingsWorkspace } from '../../src/app/AppShell/SettingsWorkspace.jsx';
+import { normalizeCustomizationConfig } from '../../src/core/customization/customizationDefaults.js';
+import '../../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css';
+
+export function PromptsPageFixture() {
+  const [doc, setDoc] = useState(() => ({ data: {}, orderedPrompts: Array.from({ length: new URLSearchParams(location.search).has('short') ? 1 : 45 }, (_, index) => ({
+    identifier: `prompt-${index}`, name: `Prompt ${index + 1}`, content: 'Fixture instructions', role: 'system', enabled: true,
+  })), unlinkedPrompts: [{ identifier: 'removed', name: 'Removed prompt', content: 'Restored instructions', role: 'user', enabled: true }] }));
+  const [selection, setSelection] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [savedDoc, setSavedDoc] = useState(doc);
+  return <div className="bb-tome" style={{ width: 'min(460px, 100vw)', height: '100dvh' }}>
+    <button onClick={() => setSettingsOpen(true)}>Open application settings</button>
+    <OverlayScrollArea className="bb-tome__body-wrap" viewportClassName="bb-tome__body" aria-label="Prompts page scroll">
+      <ViewTransitionStage viewKey="aiconfig" fill>
+        <PresetVaultInspector openaiPresets={[{ name: 'Fixture preset' }]} activePresets={{ openai: 'Fixture preset' }}
+          activeOpenaiDoc={doc} onChangeOpenaiDoc={setDoc} onSaveOpenaiDoc={() => setSavedDoc(doc)}
+          isPresetDirty={JSON.stringify(doc) !== JSON.stringify(savedDoc)}
+          activeModelMeta={{ modelId: 'gpt-4o', protocol: 'openai' }}
+          editingPromptSelection={selection} onChangeEditingPromptSelection={setSelection} />
+      </ViewTransitionStage>
+    </OverlayScrollArea>
+    <output hidden aria-label="Prompt fixture document">{JSON.stringify(doc)}</output>
+    <output hidden aria-label="Prompt fixture selection">{JSON.stringify(selection)}</output>
+    <output hidden aria-label="Saved prompt preset">{JSON.stringify(savedDoc)}</output>
+    <SettingsWorkspace modal open={settingsOpen} onClose={() => setSettingsOpen(false)}
+      customization={{ config: normalizeCustomizationConfig() }}
+      promptsProps={{ apiHub: { activeModelMeta: { modelId: 'gpt-4o', protocol: 'openai' } }, presets: {
+        activeOpenaiDoc: new URLSearchParams(location.search).has('empty') ? null : doc,
+        setActiveOpenaiDoc: setDoc, activePresets: { openai: 'Fixture preset' },
+        isCurrentPresetDirty: JSON.stringify(doc) !== JSON.stringify(savedDoc),
+        handleSavePresetDoc: (_category, nextDoc) => setSavedDoc(nextDoc),
+      } }} />
+  </div>;
+}

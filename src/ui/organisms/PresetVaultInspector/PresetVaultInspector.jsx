@@ -1,11 +1,8 @@
 import React, { useState, useRef, useMemo } from 'react';
-import { createPortal } from 'react-dom';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
-import { ViewTransitionStage } from '../../atoms/ViewTransitionStage/ViewTransitionStage.jsx';
-import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
 import { Divider } from '../../atoms/Divider/Divider.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
@@ -18,17 +15,9 @@ import {
   CharacterBindingBar,
 } from '../../molecules/CharacterBindingBar/CharacterBindingBar.jsx';
 import { PromptManager } from '../PromptManager/PromptManager.jsx';
-import {
-  PresetSamplersCard,
-  PresetSamplersTab,
-} from './PresetSamplersTab.jsx';
+import { PresetSamplersCard } from './PresetSamplersTab.jsx';
 import { PresetManageModals } from './PresetManageModals.jsx';
 import './PresetVaultInspector.css';
-
-const PRESET_SUB_TABS = [
-  { id: 'prompts', label: 'Prompts' },
-  { id: 'samplers', label: 'Settings' },
-];
 
 function formatPresetTimestamp(item) {
   if (!item) return { label: '', title: '' };
@@ -103,8 +92,6 @@ export function PresetVaultInspector({
   activeOpenaiDoc = null,
   onChangeOpenaiDoc,
   onSaveOpenaiDoc,
-  aiSubTab: controlledAiSubTab,
-  onChangeAiSubTab,
   savingPreset = false,
   loadingPreset = false,
   promptTokenContext = null,
@@ -119,20 +106,8 @@ export function PresetVaultInspector({
   onBindCharacterPreset,
   onUnbindAllCharactersFromPreset,
   onSelectCharacter,
-  workspaceSlots = null,
 }) {
   const { isMobile } = useViewport();
-  const [internalAiSubTab, setInternalAiSubTab] = useState('prompts'); // 'prompts' | 'samplers' (Settings)
-  const rawSubTab = controlledAiSubTab || internalAiSubTab;
-  const aiSubTab =
-    rawSubTab === 'prompt-settings' && workspaceSlots ? 'prompt-settings' : rawSubTab === 'samplers' || rawSubTab === 'settings' ? 'samplers' : 'prompts';
-  const renderSidebar = (content) => workspaceSlots ? workspaceSlots.sidebar && createPortal(content, workspaceSlots.sidebar) : content;
-  const renderSettings = (content) => workspaceSlots ? workspaceSlots.settings && createPortal(content, workspaceSlots.settings) : content;
-  const handleSelectAiSubTab = (val) => {
-    setInternalAiSubTab(val);
-    onChangeAiSubTab?.(val);
-  };
-
   // Preset Management Modals State
   const [saveAsModalOpen, setSaveAsModalOpen] = useState(false);
   const [createEmptyPresetMode, setCreateEmptyPresetMode] = useState(false);
@@ -297,8 +272,7 @@ export function PresetVaultInspector({
 
     return (
       <div className="bb-aiconfig-root">
-        {renderSidebar(<div className="bb-prompts-preset-tools">
-        {(!isMobile || workspaceSlots) && <PanelScreenHeader title="Prompt Presets" count={currentList.length}
+        {!isMobile && <PanelScreenHeader title="Prompt Presets" count={currentList.length}
           variant="page" fullBleed actions={
             <>
               <Button variant="b1" emphasis="outlined" size="sm" icon="fileImport"
@@ -491,18 +465,10 @@ export function PresetVaultInspector({
               }}
             />
         </section>
-        </div>)}
 
-        {!workspaceSlots && <Divider fullBleed />}
-        {!workspaceSlots && <BookmarkRibbons
-          variant="secondary"
-          tabs={PRESET_SUB_TABS}
-          activeId={aiSubTab}
-          onChange={handleSelectAiSubTab}
-        />}
+        <Divider fullBleed />
 
-        {renderSettings(<>
-        {currentSelectedName && (!workspaceSlots || aiSubTab === 'samplers') && (
+        {currentSelectedName && (
           <SettingsGroup title="Scope & Samplers" icon="sliders">
             <CharacterBindingBar
               entityName={currentSelectedName}
@@ -528,33 +494,17 @@ export function PresetVaultInspector({
               }
               onSelectCharacter={onSelectCharacter}
             />
-
             <PresetSamplersCard
               oaiData={oaiData}
               patchOaiField={patchOaiField}
               activeModelMeta={activeModelMeta}
-              defaultOpen={Boolean(workspaceSlots)}
             />
           </SettingsGroup>
         )}
 
-        <ViewTransitionStage
-          viewKey={aiSubTab}
-          mode="tab"
-          className="bb-preset-subtab-stage"
-        >
-        {aiSubTab === (workspaceSlots ? 'prompt-settings' : 'samplers') && (
-          <PresetSamplersTab
-            oaiData={oaiData}
-            patchOaiField={patchOaiField}
-            activeModelMeta={activeModelMeta}
-          />
-        )}
-        </ViewTransitionStage>
-        </>)}
-
-        {activeOpenaiDoc && (workspaceSlots || aiSubTab === 'prompts') &&
-          renderSidebar(promptManagerSlot || (
+        <div className="bb-preset-prompts-stage">
+        {activeOpenaiDoc &&
+          (promptManagerSlot || (
             <PromptManager
               orderedPrompts={orderedPrompts}
               unlinkedPrompts={unlinkedPrompts}
@@ -562,10 +512,7 @@ export function PresetVaultInspector({
               onPatchOaiField={patchOaiField}
               tokenContext={promptTokenContext}
               activeEditorSelection={editingPromptSelection}
-              onChangeEditorSelection={(selection) => {
-                if (workspaceSlots) handleSelectAiSubTab('prompts');
-                onChangeEditingPromptSelection?.(selection);
-              }}
+              onChangeEditorSelection={onChangeEditingPromptSelection}
               onChangePrompts={({ orderedPrompts: nextOrdered, unlinkedPrompts: nextUnlinked }) => {
                 onChangeOpenaiDoc?.({
                   ...activeOpenaiDoc,
@@ -575,6 +522,7 @@ export function PresetVaultInspector({
               }}
             />
           ))}
+        </div>
 
         <PresetManageModals
           currentCategory={currentCategory}

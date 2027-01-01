@@ -6,7 +6,7 @@ const LazyPresetVaultInspector = lazy(() =>
     default: m.PresetVaultInspector,
   })),
 );
-export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext, workspaceSlots = null }) {
+export function PromptsTomeContent({ characterWs, apiHub, presets, promptTokenContext }) {
   const { cards, activeCharacter, hasActiveCharacter, handleSelectCard: onSelectCard } = characterWs;
   const {
     openaiPresets,
@@ -34,7 +34,6 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, set
     handleBindPresetToCharacter: onBindPresetToCharacter,
     handleUnbindAllCharactersFromPreset: onUnbindAllCharactersFromPreset,
   } = presets;
-  const { activeModelMeta } = apiHub;
   return (
         <Suspense
           fallback={
@@ -47,7 +46,6 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, set
           }
         >
           <LazyPresetVaultInspector
-            workspaceSlots={workspaceSlots}
             openaiPresets={openaiPresets}
             activePresets={activePresets}
             onSelectPreset={onSelectPreset}
@@ -83,12 +81,10 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, set
             activeOpenaiDoc={activeOpenaiDoc}
             onChangeOpenaiDoc={setActiveOpenaiDoc}
             onSaveOpenaiDoc={() => onSavePresetDoc('openai', activeOpenaiDoc)}
-            aiSubTab={aiSubTab}
-            onChangeAiSubTab={setAiSubTab}
             savingPreset={savingPreset}
             loadingPreset={loadingPreset}
             promptTokenContext={promptTokenContext}
-            activeModelMeta={activeModelMeta}
+            activeModelMeta={apiHub?.activeModelMeta}
             editingPromptSelection={editingPromptSelection}
             onChangeEditingPromptSelection={onChangeEditingPromptSelection}
             cards={cards}

@@ -13,7 +13,7 @@ import { useViewport } from '@core/hooks/useViewport.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import './SettingsTomePanel.css';
 
-export function SettingsTomePanel({ customization, loreSettingsContent = null, onNotify, onClose,
+export function SettingsTomePanel({ customization, loreSettingsContent = null, promptsSettingsContent = null, onNotify, onClose,
   serverStatus = null, tunnelBusy = false, onToggleTunnelWithToast, onRefreshStatus, onOpenQrModal, onOpenWelcomeGuide }) {
   const [categoryId, setCategoryId] = useState('personalization');
   const [sectionId, setSectionId] = useState(null);
@@ -24,12 +24,12 @@ export function SettingsTomePanel({ customization, loreSettingsContent = null, o
   const scrollRef = useRef(null);
   const titleRef = useRef(null);
   const isSearching = Boolean(query.trim());
-  const categories = SETTINGS_CATEGORY_ORDER.filter((id) => id !== 'lorebooks' || loreSettingsContent);
+  const categories = SETTINGS_CATEGORY_ORDER.filter((id) => (id !== 'lorebooks' || loreSettingsContent) && (id !== 'prompts' || promptsSettingsContent));
   const category = SETTINGS_CATEGORY_META[categoryId];
   const subsection = SETTINGS_CATEGORY_SECTIONS[categoryId].find((item) => item.id === sectionId);
   const visibleKeys = useMemo(() => subsection ? new Set(subsection.keys) : null, [subsection]);
-  const results = useMemo(() => findSettingsDestinations(query, Boolean(loreSettingsContent)), [query, loreSettingsContent]);
-  const related = subsection ? getRelatedSettingsDestinations(categoryId, sectionId, Boolean(loreSettingsContent)) : [];
+  const results = useMemo(() => findSettingsDestinations(query, Boolean(loreSettingsContent), Boolean(promptsSettingsContent)), [query, loreSettingsContent, promptsSettingsContent]);
+  const related = subsection ? getRelatedSettingsDestinations(categoryId, sectionId, Boolean(loreSettingsContent), Boolean(promptsSettingsContent)) : [];
   const showCategories = isMobile && mobileCategories && !isSearching;
   const goBack = () => {
     if (isSearching) setQuery('');
@@ -42,7 +42,7 @@ export function SettingsTomePanel({ customization, loreSettingsContent = null, o
     if (!showCategories && !isSearching) titleRef.current?.focus({ preventScroll: true });
   }, [categoryId, sectionId, isSearching, showCategories]);
   const openCategory = (id) => {
-    setQuery(''); setCategoryId(id); setSectionId(null); setMobileCategories(false);
+    setQuery(''); setCategoryId(id); setSectionId(id === 'prompts' ? 'configuration' : null); setMobileCategories(false);
     setExpandedCategoryId((previous) => previous === id ? null : id);
   };
   const openSubcategory = (id, destination) => {
@@ -102,6 +102,7 @@ export function SettingsTomePanel({ customization, loreSettingsContent = null, o
                 </>}
             </>}
             {(categoryId === 'chat' || categoryId === 'ai') && <ChatAndAiSection customization={customization} forceOpen visibleKeys={visibleKeys} />}
+            {categoryId === 'prompts' && promptsSettingsContent}
             {categoryId === 'lorebooks' && (isValidElement(loreSettingsContent) ? cloneElement(loreSettingsContent, { settingsSection: subsection.id }) : loreSettingsContent)}
             {(categoryId === 'network' || categoryId === 'system') && <SystemSection customization={customization} forceOpen visibleKeys={visibleKeys}
               onNotify={onNotify} serverStatus={serverStatus} tunnelBusy={tunnelBusy} onToggleTunnelWithToast={onToggleTunnelWithToast}

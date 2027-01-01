@@ -6,6 +6,16 @@ const component = readFileSync(new URL('../src/ui/organisms/PromptManager/Prompt
 const css = readFileSync(new URL('../src/ui/organisms/PromptManager/PromptManager.css', import.meta.url), 'utf8');
 
 describe('Prompt Manager compact layout', () => {
+  it('pins the existing footer to the page scroll viewport without replacing its actions', () => {
+    assert.match(css, /\.bb-pm-footer\s*\{[^}]*position: sticky;[^}]*bottom: 0;[^}]*z-index: 2;/);
+    assert.match(css, /\.bb-pm-footer\s*\{[^}]*margin-top: auto;[^}]*background: var\(--bb-list-surface-bg/);
+    assert.match(css, /\.bb-pm-root\s*\{[^}]*flex: 1 0 auto;/);
+    const presetCss = readFileSync(new URL('../src/ui/organisms/PresetVaultInspector/PresetVaultInspector.css', import.meta.url), 'utf8');
+    assert.match(presetCss, /\.bb-aiconfig-root\s*\{[^}]*flex: 1 0 auto;[^}]*min-height: 100%;/);
+    assert.match(presetCss, /\.bb-preset-prompts-stage\s*\{[^}]*flex: 1 0 auto;/);
+    assert.doesNotMatch(css, /\.bb-pm-footer\s*\{[^}]*position: fixed/);
+  });
+
   it('reuses Definitions secondary tabs and retains every filter', () => {
     const tabs = component.slice(component.indexOf('<BookmarkRibbons'), component.indexOf('<div ref={rootListRef}'));
     assert.match(tabs, /variant="secondary"/);
@@ -27,8 +37,8 @@ describe('Prompt Manager compact layout', () => {
     assert.match(component, /<Divider fullBleed \/>\s*<div className="bb-pm-header">/);
     const presetCss = readFileSync(new URL('../src/ui/organisms/PresetVaultInspector/PresetVaultInspector.css', import.meta.url), 'utf8');
     const presetComponent = readFileSync(new URL('../src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx', import.meta.url), 'utf8');
-    assert.match(presetComponent, /!workspaceSlots && <Divider fullBleed \/>/);
-    assert.match(presetComponent, /!workspaceSlots && <BookmarkRibbons/);
+    assert.match(presetComponent, /<Divider fullBleed \/>/);
+    assert.doesNotMatch(presetComponent, /BookmarkRibbons|PRESET_SUB_TABS|aiSubTab|<PresetSamplersTab/);
     assert.doesNotMatch(presetCss, /\.bb-tome:has\(\.bb-aiconfig-root\)/);
     assert.match(presetCss, /\.bb-tome__body:has\(\.bb-aiconfig-root\)\s*\{[^}]*--bb-divider-inset: 12px;[^}]*width: calc\(100% \+ 2 \* var\(--bb-divider-inset\)\);[^}]*margin-inline: calc\(-1 \* var\(--bb-divider-inset\)\);[^}]*padding-inline: var\(--bb-divider-inset\);/);
     assert.doesNotMatch(presetCss, /:has\(> \.bb-aiconfig-root\)/);

@@ -8,6 +8,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1 0 auto;
+  min-height: 100%;
 }
 
 /* Extend only the scroll viewport into the tome gutter; content keeps its inset. */
@@ -19,10 +21,16 @@
   box-sizing: border-box;
 }
 
-.bb-preset-subtab-stage {
+.bb-preset-prompts-stage {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1 0 auto;
+}
+
+.bb-samplers-context {
+  --bb-expander-header-start: var(--bb-samplers-context-header-start, 14px);
+  --bb-expander-header-end: var(--bb-samplers-context-header-end, 14px);
 }
 
 .bb-preset-dropzone {

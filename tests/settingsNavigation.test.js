@@ -90,7 +90,7 @@ describe('settingsNavigationMeta — M3 hub & granular search index', () => {
 
   it('covers every existing control exactly once in task-oriented destinations', () => {
     assert.deepEqual(SETTINGS_CATEGORY_ORDER.map((id) => SETTINGS_CATEGORY_META[id].title),
-      ['Personalization', 'Chat', 'AI', 'Lorebooks', 'Network', 'System & Data']);
+      ['Personalization', 'Chat', 'AI', 'Prompts', 'Lorebooks', 'Network', 'System & Data']);
     const keys = SETTINGS_CATEGORY_ORDER.flatMap((id) => SETTINGS_CATEGORY_SECTIONS[id].flatMap((item) => item.keys));
     assert.equal(new Set(keys).size, keys.length);
     for (const item of SETTINGS_SEARCH_INDEX) assert.ok(keys.includes(item.key), `Lost setting: ${item.key}`);

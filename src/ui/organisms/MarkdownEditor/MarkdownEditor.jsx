@@ -162,7 +162,6 @@ function MarkdownEditorField({
   placeholder = 'Write character description, first message, or prompt...',
   defaultLiveMd = true,
   fillHeight = false,
-  autoGrow = false,
   autoFocusEnd = false,
   macroAutocomplete = true,
   className = '',
@@ -313,19 +312,6 @@ function MarkdownEditorField({
     ta.setSelectionRange(endPos, endPos);
     ta.scrollTop = ta.scrollHeight;
   }, [autoFocusEnd, liveMd, strValue.length]);
-
-  useLayoutEffect(() => {
-    if (!autoGrow || liveMd || !textareaRef.current) return;
-    const textarea = textareaRef.current;
-    const grow = () => {
-      textarea.style.height = 'auto';
-      textarea.style.height = `${textarea.scrollHeight}px`;
-    };
-    grow();
-    const observer = new ResizeObserver(grow);
-    observer.observe(textarea.parentElement);
-    return () => observer.disconnect();
-  }, [autoGrow, liveMd, strValue]);
 
   const captureSelection = useCallback(() => {
     let resolved = null;
