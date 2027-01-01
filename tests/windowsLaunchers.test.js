@@ -12,7 +12,7 @@ async function launch(t, filename, { failure = false, args = '' } = {}) {
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   await fs.copyFile(new URL(`../${filename}`, import.meta.url), path.join(directory, filename));
   await fs.mkdir(path.join(directory, 'tools', 'windows'), { recursive: true });
-  for (const helper of ['select-node.cmd', 'select-node.ps1']) {
+  for (const helper of ['select-node.cmd', 'select-node.ps1', 'welcome.cmd']) {
     await fs.copyFile(new URL(`../tools/windows/${helper}`, import.meta.url), path.join(directory, 'tools', 'windows', helper));
   }
   await fs.writeFile(path.join(directory, '.nvmrc'), process.versions.node);
@@ -41,6 +41,11 @@ for (const filename of ['start.bat', 'start-dev.bat']) {
   test(`${filename} synchronizes existing node_modules before launching`, { skip: process.platform !== 'win32' }, async (t) => {
     const { result, calls } = await launch(t, filename);
     assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.ok(result.stdout.includes('/\\_/\\'), 'Launcher should display the cat ears');
+    assert.ok(result.stdout.includes('( o.o )____________________________________'), 'Launcher should display the long cat');
+    assert.ok(result.stdout.includes('= w =                                     )~~'), 'Launcher should display the whiskers and tail');
+    assert.equal(result.stderr, '', 'Launcher should not emit console errors');
+    assert.match(result.stdout, /NexusTavern - make yourself cozy!/);
     assert.equal(calls[0], 'install --include=dev --no-audit --no-fund');
     assert.deepEqual(calls.slice(1), filename === 'start.bat' ? ['run build', 'start'] : ['run dev']);
   });

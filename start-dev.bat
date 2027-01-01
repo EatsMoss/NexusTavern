@@ -3,6 +3,8 @@ setlocal EnableExtensions
 title NexusTavern (Local Development)
 cd /d "%~dp0"
 
+call "%~dp0tools\windows\welcome.cmd"
+
 call "%~dp0tools\windows\select-node.cmd"
 if errorlevel 1 (
   pause
