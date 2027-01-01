@@ -99,6 +99,7 @@ export function Slider({
   description,
   icon,
   showValue = true,
+  controlsPrefix = null,
   ariaLabel,
   title,
   onChange,
@@ -299,6 +300,7 @@ export function Slider({
           {subText && <span className="bb-m3-slider__hint">{subText}</span>}
         </div>
         <div className="bb-m3-slider__controls">
+          {controlsPrefix}
           {defaultValue !== undefined && (
             <span className="bb-m3-slider__reset-slot">
               {numVal !== defaultValue && (

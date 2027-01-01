@@ -9,6 +9,8 @@ import {
   ColorField,
 } from '@ui/index.js';
 import { AmbientStageLightsExpander } from './AmbientStageLightsExpander.jsx';
+import { LowGpuWarningIcon } from './LowGpuWarningIcon.jsx';
+import { SplashTransitionExpander } from './SplashTransitionExpander.jsx';
 import { StageBackdropSection } from './StageBackdropSection.jsx';
 import { resolveWorkspaceSurfaceSettings } from '@core/customization/workspaceSurfaces.js';
 
@@ -19,15 +21,41 @@ export function LayoutAndSurfacesSection({
 }) {
   const { config, derivedPalette, effectiveAmbientColors, updateConfig } = customization;
   const lowGpu = Boolean(config.system?.lowGpu);
+  const lowGpuOverrides = config.system?.lowGpuOverrides || {};
+  const setLowGpuOverride = (key, enabled, extraPatch = {}) => {
+    if (!lowGpu) {
+      updateConfig(extraPatch);
+      return;
+    }
+    const nextOverrides = { ...lowGpuOverrides };
+    if (enabled) nextOverrides[key] = true;
+    else delete nextOverrides[key];
+    updateConfig({
+      ...extraPatch,
+      system: { ...config.system, lowGpuOverrides: nextOverrides },
+    });
+  };
   const portraitSwatches = config.portraitPalette?.swatches || undefined;
   const surfaces = resolveWorkspaceSurfaceSettings(config);
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showAnyColumn =
     show('stage-column-width') ||
     show('stage-message-glass') ||
-    (!lowGpu && show('stage-edge-fade'));
+    show('stage-edge-fade');
   const showAnyAtmosphere =
-    !lowGpu && (show('stage-ambient-lights') || show('stage-reply-shader'));
+    show('stage-ambient-lights') ||
+    show('stage-reply-shader') ||
+    show('stage-splash-transition');
+  const chatEdgeFadeActive = lowGpu
+    ? Boolean(lowGpuOverrides.chatEdgeFade && config.chatEdgeFade)
+    : Boolean(config.chatEdgeFade);
+  const replyShaderActive = lowGpu
+    ? Boolean(lowGpuOverrides.replyShader && config.shaderStyle !== 'off')
+    : config.shaderStyle !== 'off';
+  const effectiveMesBlur =
+    lowGpu && !lowGpuOverrides.mesBackdropBlur ? 0 : config.mesBackdropBlur;
+  const effectiveTomeBlur =
+    lowGpu && !lowGpuOverrides.tomeBackdropBlur ? 0 : config.tomeBackdropBlur;
 
   return (
     <>
@@ -60,17 +88,20 @@ export function LayoutAndSurfacesSection({
                 unit="%"
                 onChange={(mesBgOpacity) => updateConfig({ mesBgOpacity })}
               />
-              {!lowGpu && config.mesBgOpacity < 100 && (
+              {config.mesBgOpacity < 100 && (
                 <Slider
                   variant="row"
                   label="Message Card Backdrop Blur"
                   description="Softens the backdrop behind translucent message cards"
-                  value={config.mesBackdropBlur}
+                  value={effectiveMesBlur}
                   min={0}
                   max={32}
                   defaultValue={0}
                   unit="px"
-                  onChange={(mesBackdropBlur) => updateConfig({ mesBackdropBlur })}
+                  controlsPrefix={<LowGpuWarningIcon visible={lowGpu} />}
+                  onChange={(mesBackdropBlur) =>
+                    setLowGpuOverride('mesBackdropBlur', mesBackdropBlur > 0, { mesBackdropBlur })
+                  }
                 />
               )}
               <SettingsCard
@@ -82,12 +113,19 @@ export function LayoutAndSurfacesSection({
             </>
           )}
 
-          {!lowGpu && show('stage-edge-fade') && (
+          {show('stage-edge-fade') && (
             <SettingsCard
               title="Chat Edge Soft Fade"
               description="Subtle top and bottom scroll mask on the message stream"
-              checked={Boolean(config.chatEdgeFade)}
-              onToggle={(chatEdgeFade) => updateConfig({ chatEdgeFade })}
+              control={<LowGpuWarningIcon visible={lowGpu} />}
+              checked={chatEdgeFadeActive}
+              onToggle={(chatEdgeFade) =>
+                setLowGpuOverride(
+                  'chatEdgeFade',
+                  chatEdgeFade,
+                  chatEdgeFade ? { chatEdgeFade: true } : lowGpu ? {} : { chatEdgeFade: false },
+                )
+              }
             />
           )}
         </SettingsGroup>
@@ -159,17 +197,20 @@ export function LayoutAndSurfacesSection({
             unit="%"
             onChange={(tomeCardOpacity) => updateConfig({ tomeCardOpacity })}
           />
-          {!lowGpu && (surfaces.windowOpacity < 100 || surfaces.chatOpacity < 100) && (
+          {(surfaces.windowOpacity < 100 || surfaces.chatOpacity < 100) && (
             <Slider
               variant="row"
               label="Workspace Window Backdrop Blur"
               description="Shared frosted glass blur behind translucent chat and side windows"
-              value={config.tomeBackdropBlur}
+              value={effectiveTomeBlur}
               min={0}
               max={32}
               defaultValue={0}
               unit="px"
-              onChange={(tomeBackdropBlur) => updateConfig({ tomeBackdropBlur })}
+              controlsPrefix={<LowGpuWarningIcon visible={lowGpu} />}
+              onChange={(tomeBackdropBlur) =>
+                setLowGpuOverride('tomeBackdropBlur', tomeBackdropBlur > 0, { tomeBackdropBlur })
+              }
             />
           )}
           <SettingsExpander
@@ -219,13 +260,24 @@ export function LayoutAndSurfacesSection({
             <SettingsExpander
               title="Latest Reply Pearlescent Shader"
               description={
-                lowGpu
-                  ? 'Paused while Low-GPU Mode is active'
+                lowGpu && !lowGpuOverrides.replyShader
+                  ? 'Paused by Low-GPU Mode — toggle on to override'
                   : 'Iridescent WebGL glow across the complete latest-message card'
               }
-              checked={config.shaderStyle !== 'off'}
-              onToggle={(on) => updateConfig({ shaderStyle: on ? 'caustics' : 'off' })}
-              defaultOpen={config.shaderStyle !== 'off'}
+              actions={<LowGpuWarningIcon visible={lowGpu} />}
+              checked={replyShaderActive}
+              onToggle={(on) =>
+                setLowGpuOverride(
+                  'replyShader',
+                  on,
+                  on
+                    ? { shaderStyle: config.shaderStyle === 'off' ? 'caustics' : config.shaderStyle }
+                    : lowGpu
+                      ? {}
+                      : { shaderStyle: 'off' },
+                )
+              }
+              defaultOpen={replyShaderActive}
               forceOpen={forceOpen}
             >
               <SettingsSubRow
@@ -236,7 +288,9 @@ export function LayoutAndSurfacesSection({
                     searchable={false}
                     allowStars={false}
                     value={config.shaderStyle === 'off' ? 'caustics' : config.shaderStyle}
-                    onChange={(shaderStyle) => updateConfig({ shaderStyle })}
+                    onChange={(shaderStyle) =>
+                      setLowGpuOverride('replyShader', true, { shaderStyle })
+                    }
                     options={[
                       { value: 'nacre', label: 'Pearl Nacre' },
                       { value: 'caustics', label: 'Chaotic Flow' },
@@ -244,7 +298,7 @@ export function LayoutAndSurfacesSection({
                   />
                 }
               />
-              {config.shaderStyle !== 'off' && (
+              {replyShaderActive && (
                 <SettingsSubRow>
                   <Slider
                     variant="flat"
@@ -254,7 +308,6 @@ export function LayoutAndSurfacesSection({
                     max={100}
                     defaultValue={15}
                     unit="%"
-                    disabled={lowGpu}
                     onChange={(shaderIntensity) => updateConfig({ shaderIntensity })}
                   />
                   <ColorField
@@ -271,6 +324,14 @@ export function LayoutAndSurfacesSection({
                 </SettingsSubRow>
               )}
             </SettingsExpander>
+          )}
+          {show('stage-splash-transition') && (
+            <SplashTransitionExpander
+              config={config}
+              lowGpu={lowGpu}
+              forceOpen={forceOpen}
+              updateConfig={updateConfig}
+            />
           )}
         </SettingsGroup>
       )}

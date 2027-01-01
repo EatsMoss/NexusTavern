@@ -443,7 +443,6 @@ export function ChatViewport({
       const usePerCardMasks =
         root.getAttribute('data-mes-blur') === 'true' &&
         root.getAttribute('data-hide-edge-fade') !== 'true' &&
-        root.getAttribute('data-gpu-mode') !== 'low' &&
         (fadeTop || fadeBottom);
 
       if (!usePerCardMasks) {

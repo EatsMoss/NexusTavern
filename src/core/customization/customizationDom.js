@@ -129,13 +129,21 @@ export function resolveSurfaceBackdropFilter({
   };
 }
 
-export function resolveMessageSurfaceDomVars(cfg, derivedPalette, { lowGpu = false } = {}) {
+export function resolveMessageSurfaceDomVars(
+  cfg,
+  derivedPalette,
+  {
+    lowGpu = false,
+    mesBackdropBlurLowGpu = lowGpu,
+    chatEdgeFadeLowGpu = lowGpu,
+  } = {},
+) {
   const clampedOpacity = Math.max(0, Math.min(100, Number(cfg?.mesBgOpacity ?? 84)));
   const mesAlpha = Number((clampedOpacity / 100).toFixed(3));
   const mesBackdrop = resolveSurfaceBackdropFilter({
     blurPx: cfg?.mesBackdropBlur ?? 0,
     opacityPct: clampedOpacity,
-    lowGpu,
+    lowGpu: mesBackdropBlurLowGpu,
   });
   const cardHex = derivedPalette?.slots?.bgCardHex || '#1A1A1F';
   const lastAlpha = cfg?.keepLastMessageOpaque ? 1 : mesAlpha;
@@ -145,7 +153,7 @@ export function resolveMessageSurfaceDomVars(cfg, derivedPalette, { lowGpu = fal
     mesBackdrop,
     attrs: {
       'data-mes-blur': mesBackdrop.blurPx > 0 ? 'true' : 'false',
-      'data-hide-edge-fade': !lowGpu && cfg?.chatEdgeFade ? 'false' : 'true',
+      'data-hide-edge-fade': !chatEdgeFadeLowGpu && cfg?.chatEdgeFade ? 'false' : 'true',
     },
     vars: {
       '--bb-mes-bg-opacity': String(mesAlpha),
@@ -403,14 +411,19 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   root.style.setProperty('--bb-chat-column-max', `${cfg.chatColumnMaxWidth}px`);
 
   // 3. Message Card & Side Tome Surface Opacity / Blur
+  const lowGpuOverrides = cfg.system?.lowGpuOverrides || {};
   const backdropDom = resolveStageBackdropDomVars(cfg, derived, {
     activeCharacterAvatar,
     availableFileSet: availableBackgroundFiles,
-    lowGpu,
+    lowGpu: lowGpu && !lowGpuOverrides.bgBlur,
   });
-  const mesSurfaceDom = resolveMessageSurfaceDomVars(cfg, derived, { lowGpu });
-  const tomeSurfaceDom = resolveTomeSurfaceDomVars(cfg, derived, {
+  const mesSurfaceDom = resolveMessageSurfaceDomVars(cfg, derived, {
     lowGpu,
+    mesBackdropBlurLowGpu: lowGpu && !lowGpuOverrides.mesBackdropBlur,
+    chatEdgeFadeLowGpu: lowGpu && !lowGpuOverrides.chatEdgeFade,
+  });
+  const tomeSurfaceDom = resolveTomeSurfaceDomVars(cfg, derived, {
+    lowGpu: lowGpu && !lowGpuOverrides.tomeBackdropBlur,
     backdropMode: backdropDom.effectiveBackdrop.mode,
     imageMode: Boolean(backdropDom.attrs['data-bg-src']),
   });
@@ -424,7 +437,9 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   Object.entries(backdropDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
   Object.entries(backdropDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
-  const ambientDom = resolveAmbientLightsDomVars(cfg, derived, { lowGpu });
+  const ambientDom = resolveAmbientLightsDomVars(cfg, derived, {
+    lowGpu: lowGpu && !lowGpuOverrides.ambientLights,
+  });
   Object.entries(ambientDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
   Object.entries(ambientDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
   const glassStage =

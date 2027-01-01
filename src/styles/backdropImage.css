@@ -494,34 +494,47 @@
 /* --------------------------------------------------------------------------
    8. Dropdown Menus, Popovers, Drawers, Bottom Sheets, Tooltips & Modals
    Frosted glass overlays with crisp luminous borders and legible contrast.
+   In Low-GPU Mode (`data-gpu-mode="low"`), backdrop blur is disabled globally,
+   so modals, sheets, drawers, and floating overlays stay 100% opaque to avoid
+   unblurred background text overlapping behind them.
    -------------------------------------------------------------------------- */
-[data-glass-stage='true'] body .bb-modal-overlay,
-[data-glass-stage='true'] body .bb-bottom-sheet__scrim,
-[data-glass-stage='true'] body .bb-nav-drawer__scrim {
+[data-glass-stage='true'][data-gpu-mode='low'] body {
+  --bb-glass-surface-overlay: var(--md-sys-color-background);
+  --bb-glass-surface-overlay-header: var(--md-sys-color-surface-container-low);
+}
+
+[data-glass-stage='true'][data-gpu-mode='low'][data-theme='light'] body {
+  --bb-glass-surface-overlay: var(--md-sys-color-surface-bright);
+  --bb-glass-surface-overlay-header: var(--md-sys-color-surface-container-low);
+}
+
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-modal-overlay,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-bottom-sheet__scrim,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-nav-drawer__scrim {
   background-color: var(--bb-glass-overlay-scrim);
 }
 
-[data-glass-stage='true'] body .bb-modal-frame,
-[data-glass-stage='true'] body .bb-bottom-sheet,
-[data-glass-stage='true'] body .bb-bottom-sheet.bb-popover-sheet--picker,
-[data-glass-stage='true'] body .bb-nav-drawer,
-[data-glass-stage='true'] body .bb-popover-sheet__surface,
-[data-glass-stage='true'] body .bb-popover-sheet__surface.bb-popover-sheet--picker,
-[data-glass-stage='true'] body .bb-kebab-menu__popover,
-[data-glass-stage='true'] body .bb-starred-dropdown-popover,
-[data-glass-stage='true'] body .bb-dropdown-mini-folder-menu,
-[data-glass-stage='true'] body .bb-dropdown-bulk-folder-popover,
-[data-glass-stage='true'] body .bb-conn-picker__popover,
-[data-glass-stage='true'] body .bb-persona-picker__sheet,
-[data-glass-stage='true'] body .bb-emoji-picker,
-[data-glass-stage='true'] body .bb-color-picker__sheet,
-[data-glass-stage='true'] body .bb-macro-autocomplete,
-[data-glass-stage='true'] body .bb-chat-viewport__generation-panel,
-[data-glass-stage='true'] body .bb-character-sheet--expanded,
-[data-glass-stage='true'] body .bb-panel-resize-tooltip,
-[data-glass-stage='true'] body .bb-panel-resize-editor,
-[data-glass-stage='true'] body .bb-m3-tooltip,
-[data-glass-stage='true'] body .bb-toast {
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-modal-frame,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-bottom-sheet,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-bottom-sheet.bb-popover-sheet--picker,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-nav-drawer,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-popover-sheet__surface,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-popover-sheet__surface.bb-popover-sheet--picker,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-kebab-menu__popover,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-starred-dropdown-popover,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-dropdown-mini-folder-menu,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-dropdown-bulk-folder-popover,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-conn-picker__popover,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-persona-picker__sheet,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-emoji-picker,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-color-picker__sheet,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-macro-autocomplete,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-chat-viewport__generation-panel,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-character-sheet--expanded,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-panel-resize-tooltip,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-panel-resize-editor,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-m3-tooltip,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-toast {
   background: var(--bb-glass-surface-overlay);
   background-color: var(--bb-glass-surface-overlay);
   backdrop-filter: var(--bb-glass-blur-overlay);
@@ -530,19 +543,19 @@
   box-shadow: var(--bb-glass-highlight), var(--md-sys-elevation-5);
 }
 
-[data-glass-stage='true'] body .bb-modal-header,
-[data-glass-stage='true'] body .bb-modal-footer,
-[data-glass-stage='true'] body .bb-bottom-sheet__drag-zone,
-[data-glass-stage='true'] body .bb-popover-sheet--picker .bb-bottom-sheet__drag-zone,
-[data-glass-stage='true'] body .bb-popover-sheet__header,
-[data-glass-stage='true'] body .bb-starred-dropdown-search,
-[data-glass-stage='true'] body .bb-dropdown-toolbar,
-[data-glass-stage='true'] body .bb-dropdown-bulk-bar,
-[data-glass-stage='true'] body .bb-conn-picker__header,
-[data-glass-stage='true'] body .bb-persona-picker__header,
-[data-glass-stage='true'] body .bb-color-picker__header,
-[data-glass-stage='true'] body .bb-macro-autocomplete__header,
-[data-glass-stage='true'] body .bb-chat-viewport__generation-panel-header {
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-modal-header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-modal-footer,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-bottom-sheet__drag-zone,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-popover-sheet--picker .bb-bottom-sheet__drag-zone,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-popover-sheet__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-starred-dropdown-search,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-dropdown-toolbar,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-dropdown-bulk-bar,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-conn-picker__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-persona-picker__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-color-picker__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-macro-autocomplete__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-chat-viewport__generation-panel-header {
   background: var(--bb-glass-surface-overlay-header);
   border-color: var(--bb-glass-border-subtle);
 }

@@ -432,6 +432,10 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   ambientLightsColorA: '#6575B3',
   ambientLightsColorB: '#6D6D83',
 
+  // Startup Splash Screen Exit Transition
+  splashExitStyle: 'mist', // 'mist' | 'oil' | 'fade'
+  splashExitResolution: 'medium', // 'low' | 'medium' | 'high' | 'native'
+
   // Typography & Scale
   fontScale: 110, // 75..135 %
   fontHeading: 'PT Serif',
@@ -511,9 +515,35 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   // III. System & Hardware
   system: {
     lowGpu: false,
+    lowGpuOverrides: {},
     autoOpenBrowser: true,
   },
 };
+
+export const LOW_GPU_OVERRIDE_KEYS = [
+  'ambientLights',
+  'replyShader',
+  'splashTransition',
+  'chatEdgeFade',
+  'mesBackdropBlur',
+  'tomeBackdropBlur',
+  'bgBlur',
+];
+
+export function normalizeLowGpuOverrides(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const key of LOW_GPU_OVERRIDE_KEYS) {
+    if (raw[key] === true) {
+      out[key] = true;
+    }
+  }
+  return out;
+}
+
+export function isLowGpuEffectSuppressed(cfg, key) {
+  return Boolean(cfg?.system?.lowGpu) && !cfg?.system?.lowGpuOverrides?.[key];
+}
 
 const clampNum = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -841,6 +871,13 @@ export function normalizeCustomizationConfig(raw = {}) {
     ambientLightsColorA: cleanHex(src.ambientLightsColorA, def.ambientLightsColorA),
     ambientLightsColorB: cleanHex(src.ambientLightsColorB, def.ambientLightsColorB),
 
+    splashExitStyle: ['mist', 'oil', 'fade'].includes(src.splashExitStyle)
+      ? src.splashExitStyle
+      : def.splashExitStyle,
+    splashExitResolution: ['low', 'medium', 'high', 'native'].includes(src.splashExitResolution)
+      ? src.splashExitResolution
+      : def.splashExitResolution,
+
     fontScale: clampNum(Math.round(toFinite(src.fontScale, def.fontScale)), 75, 135),
     fontHeading: sanitizeFontName(src.fontHeading, def.fontHeading),
     fontBody: sanitizeFontName(src.fontBody, def.fontBody),
@@ -859,6 +896,7 @@ export function normalizeCustomizationConfig(raw = {}) {
 
     system: {
       lowGpu: typeof rawSys.lowGpu === 'boolean' ? rawSys.lowGpu : defSys.lowGpu,
+      lowGpuOverrides: normalizeLowGpuOverrides(rawSys.lowGpuOverrides),
       autoOpenBrowser: typeof rawSys.autoOpenBrowser === 'boolean' ? rawSys.autoOpenBrowser : defSys.autoOpenBrowser,
     },
   };

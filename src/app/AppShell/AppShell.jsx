@@ -525,6 +525,9 @@ export function AppShell({
   });
 
   const lowGpu = Boolean(customization.config.system?.lowGpu);
+  const lowGpuOverrides = customization.config.system?.lowGpuOverrides || {};
+  const replyShaderLowGpu = lowGpu && !lowGpuOverrides.replyShader;
+  const splashTransitionLowGpu = lowGpu && !lowGpuOverrides.splashTransition;
   const idleFade = Boolean(customization.config.idleFade);
   const shaderStyle =
     customization.config.shaderStyle === 'off' ? 'none' : customization.config.shaderStyle;
@@ -955,7 +958,7 @@ export function AppShell({
     characterSheetSharedProps,
     shaderStyle,
     shaderIntensity,
-    lowGpu,
+    lowGpu: replyShaderLowGpu,
     consoleStream,
     consoleOpen,
     onChangeConsoleOpen: setConsoleOpen,
@@ -1140,7 +1143,9 @@ export function AppShell({
         personasWs={personasWs}
         apiHub={apiHub}
         sheetDismiss={sheetDismiss}
-        lowGpu={lowGpu}
+        lowGpu={splashTransitionLowGpu}
+        splashExitStyle={customization.config.splashExitStyle}
+        splashExitResolution={customization.config.splashExitResolution}
         stImporter={stImporter}
         qrModalOpen={qrModalOpen}
         onCloseQrModal={() => setQrModalOpen(false)}

@@ -322,7 +322,7 @@ export function SystemSection({
               title="Low-GPU Mode"
               description="Disables shaders, frosted backdrop-blur filters, and heavy compositing for higher FPS and battery life"
               checked={Boolean(sys.lowGpu)}
-              onToggle={(lowGpu) => patchSys({ lowGpu })}
+              onToggle={(lowGpu) => patchSys({ lowGpu, lowGpuOverrides: {} })}
             />
           )}
           {show('sys-reduced-motion') && (

@@ -296,3 +296,81 @@ test('shared blur reaches desktop and mobile windows and the separate chat contr
   assert.match(settings, /onToggle=\{\(separateChatWindowOpacity\) => updateConfig\(\{ separateChatWindowOpacity \}\)\}/);
   assert.match(settings, /label="Workspace Window Backdrop Blur"/);
 });
+
+test('Low-GPU mode suppresses heavy effects by default but honors per-setting overrides', () => {
+  const normalized = normalizeCustomizationConfig({
+    system: {
+      lowGpu: true,
+      lowGpuOverrides: { ambientLights: true, bgBlur: true, unknownKey: true, chatEdgeFade: false },
+    },
+  });
+  assert.deepEqual(normalized.system.lowGpuOverrides, { ambientLights: true, bgBlur: true });
+
+  const attrs = new Map();
+  const vars = new Map();
+  const storage = new Map();
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      documentElement: {
+        setAttribute: (k, v) => attrs.set(k, v),
+        removeAttribute: (k) => attrs.delete(k),
+        style: { setProperty: (k, v) => vars.set(k, v), removeProperty: (k) => vars.delete(k) },
+      },
+      head: { querySelectorAll: () => [], appendChild: () => {} },
+      querySelector: () => null,
+      getElementById: () => null,
+      createElement: () => ({ setAttribute: () => {}, remove: () => {} }),
+    },
+  });
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) },
+  });
+  try {
+    const base = {
+      backdropMode: 'image',
+      bgImageFile: 'night.png',
+      bgBlur: 10,
+      mesBgOpacity: 60,
+      mesBackdropBlur: 8,
+      chatEdgeFade: true,
+      imageWindowOpacity: 60,
+      tomeBackdropBlur: 12,
+      ambientLightsEnabled: true,
+      system: { lowGpu: true, lowGpuOverrides: {} },
+    };
+    applyCustomizationToDom(base);
+    assert.equal(attrs.get('data-ambient-lights'), 'false');
+    assert.equal(attrs.get('data-hide-edge-fade'), 'true');
+    assert.equal(attrs.get('data-mes-blur'), 'false');
+    assert.equal(attrs.get('data-tome-blur'), 'false');
+    assert.equal(vars.get('--bb-bg-blur'), '0px');
+
+    applyCustomizationToDom({
+      ...base,
+      system: {
+        lowGpu: true,
+        lowGpuOverrides: {
+          ambientLights: true,
+          chatEdgeFade: true,
+          mesBackdropBlur: true,
+          tomeBackdropBlur: true,
+          bgBlur: true,
+        },
+      },
+    });
+    assert.equal(attrs.get('data-ambient-lights'), 'true');
+    assert.equal(attrs.get('data-hide-edge-fade'), 'false');
+    assert.equal(attrs.get('data-mes-blur'), 'true');
+    assert.equal(attrs.get('data-tome-blur'), 'true');
+    assert.equal(vars.get('--bb-bg-blur'), '10px');
+  } finally {
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
+  }
+});

@@ -107,7 +107,7 @@
    Paused when `data-hide-edge-fade="true"`, `Low-GPU Mode`, or `Message Backdrop Blur`
    (`data-mes-blur="true"`) is active so group alpha masks never create an offscreen
    Backdrop Root that blocks frosted glass blur on message cards. */
-:root:not([data-hide-edge-fade='true']):not([data-mes-blur='true']):not([data-gpu-mode='low'])
+:root:not([data-hide-edge-fade='true']):not([data-mes-blur='true'])
   .bb-chat-viewport__stream.is-scrolled-under-top:not(.is-scrolled-under-bottom) {
   -webkit-mask-image: linear-gradient(
     to bottom,
@@ -123,7 +123,7 @@
   );
 }
 
-:root:not([data-hide-edge-fade='true']):not([data-mes-blur='true']):not([data-gpu-mode='low'])
+:root:not([data-hide-edge-fade='true']):not([data-mes-blur='true'])
   .bb-chat-viewport__stream.is-scrolled-under-bottom:not(.is-scrolled-under-top) {
   -webkit-mask-image: linear-gradient(
     to bottom,
@@ -139,7 +139,7 @@
   );
 }
 
-:root:not([data-hide-edge-fade='true']):not([data-mes-blur='true']):not([data-gpu-mode='low'])
+:root:not([data-hide-edge-fade='true']):not([data-mes-blur='true'])
   .bb-chat-viewport__stream.is-scrolled-under-top.is-scrolled-under-bottom {
   -webkit-mask-image: linear-gradient(
     to bottom,
@@ -162,8 +162,7 @@
   mask-image: none;
 }
 
-[data-hide-edge-fade='true'] .bb-chat-viewport__stream,
-[data-gpu-mode='low'] .bb-chat-viewport__stream {
+[data-hide-edge-fade='true'] .bb-chat-viewport__stream {
   --bb-msg-avatar-sticky-top: 20px;
   -webkit-mask-image: none;
   mask-image: none;

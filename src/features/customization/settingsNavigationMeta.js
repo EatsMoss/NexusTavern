@@ -133,6 +133,12 @@ export const SETTINGS_SEARCH_INDEX = [
       'ambient stage lights background glow velvet aura soft bokeh orbs fireflies sparks bioluminescent intensity flow speed diffusion scale',
   },
   {
+    key: 'stage-splash-transition',
+    screenId: 'stage-layout-fonts',
+    keywords:
+      'splash screen exit transition shader mist cursed oil tide wave simple fade render resolution quality preview boot startup',
+  },
+  {
     key: 'stage-jrpg-pattern',
     screenId: 'stage-layout-fonts',
     keywords:
@@ -389,7 +395,7 @@ export const SETTINGS_SUBCATEGORIES = {
   ],
   'stage-layout-fonts': [
     { id: 'layout', title: 'Layout & Surfaces', icon: 'layers', keys: ['stage-column-width', 'stage-message-glass', 'stage-edge-fade', 'stage-tomes-glass', 'stage-workspace-frame'] },
-    { id: 'effects', title: 'Stage Effects', icon: 'lightbulb', keys: ['stage-reply-shader', 'stage-ambient-lights'] },
+    { id: 'effects', title: 'Stage Effects', icon: 'lightbulb', keys: ['stage-reply-shader', 'stage-ambient-lights', 'stage-splash-transition'] },
     { id: 'background', title: 'Background', icon: 'images', keys: ['stage-jrpg-pattern', 'stage-bg-framing', 'stage-bg-auto-palette', 'stage-bg-gif', 'stage-bg-blur', 'stage-bg-overlay', 'stage-bg-gradient', 'stage-screen-dim'] },
     { id: 'typography', title: 'Fonts & Custom CSS', icon: 'edit', keys: ['stage-font-scale', 'stage-font-families', 'stage-custom-css'] },
   ],

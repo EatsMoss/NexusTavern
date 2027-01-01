@@ -50,6 +50,8 @@ export function AppShellOverlays({
   apiHub,
   sheetDismiss,
   lowGpu,
+  splashExitStyle = 'mist',
+  splashExitResolution = 'medium',
   stImporter,
   qrModalOpen,
   onCloseQrModal,
@@ -673,6 +675,8 @@ export function AppShellOverlays({
         stepLabel={bootStageStepLabel}
         progress={bootStageProgress}
         lowGpu={lowGpu}
+        exitStyle={splashExitStyle}
+        exitResolution={splashExitResolution}
       />
     </>
   );
