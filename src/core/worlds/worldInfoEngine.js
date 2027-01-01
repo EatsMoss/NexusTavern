@@ -5,6 +5,7 @@ import {
   estimateLoreTokens,
 } from './worldInfoModel.js';
 import { normalizeLoreEntry } from './worldInfoEntryCodec.js';
+import { compareActivatedWorldEntries } from './worldEntrySort.js';
 import { packLoreBudget, resolveLoreBudget } from '../lore/packer.js';
 import {
   matchWorldInfoKey,
@@ -269,9 +270,7 @@ export function runWorldInfoEngine({
     }
   }
 
-  const ordered = Array.from(activatedMap.values()).sort(
-    (a, b) => a.entry.order - b.entry.order,
-  );
+  const ordered = Array.from(activatedMap.values()).sort(compareActivatedWorldEntries);
 
   const pctBudget = Math.max(
     64,
@@ -310,7 +309,7 @@ export function runWorldInfoEngine({
 
   const finalActivated = packed.included
     .slice()
-    .sort((a, b) => a.entry.order - b.entry.order)
+    .sort(compareActivatedWorldEntries)
     .map((item) => ({
       ...item,
       roleString: WI_ROLE_OPTIONS.find((r) => r.value === item.entry.role)?.role || 'system',

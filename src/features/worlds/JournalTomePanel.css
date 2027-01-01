@@ -346,6 +346,16 @@
   flex-shrink: 0;
 }
 
+.bb-journal-book__sort-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bb-journal-book__sort-dropdown {
+  min-width: 112px;
+}
+
 .bb-journal-active-row {
   appearance: none;
   display: flex;

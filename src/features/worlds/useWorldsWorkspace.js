@@ -661,6 +661,27 @@ export function useWorldsWorkspace({
     [activeBookDoc, persistBookEntries],
   );
 
+  const handleUpdateEntryOrder = useCallback(
+    async (uid, nextOrder) => {
+      if (!activeBookDoc) return;
+      const parsed = Math.trunc(Number(nextOrder));
+      if (!Number.isFinite(parsed)) return;
+      const targetEntry = activeBookDoc.entries.find((e) => Number(e.uid) === Number(uid));
+      if (!targetEntry || Number(targetEntry.order) === parsed) return;
+      const nextEntries = activeBookDoc.entries.map((e) =>
+        Number(e.uid) === Number(uid) ? { ...e, order: parsed } : e,
+      );
+      setActiveBookDoc((prev) => (prev ? { ...prev, entries: nextEntries } : prev));
+      setEditingLoreTarget((prev) =>
+        prev && prev.bookName === activeBookDoc.name && Number(prev.entry?.uid) === Number(uid)
+          ? { ...prev, entry: { ...prev.entry, order: parsed } }
+          : prev,
+      );
+      await persistBookEntries(activeBookDoc.name, nextEntries, activeBookDoc.rawBookExtra);
+    },
+    [activeBookDoc, persistBookEntries],
+  );
+
   const handleMoveTreeNode = useCallback(
     async (sourceScopeId, sourceIndex, targetScopeId, targetIndex) => {
       if (!activeBookDoc || loadingBook) return;
@@ -838,6 +859,7 @@ export function useWorldsWorkspace({
     handleStartNewEntry,
     handleSaveEditedLoreEntry,
     handleToggleEntryEnabled,
+    handleUpdateEntryOrder,
     handleMoveTreeNode,
     handleDuplicateEntry,
     handleDeleteEntries,

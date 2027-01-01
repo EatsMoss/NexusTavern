@@ -23,6 +23,11 @@ import {
   TokenCountChip,
 } from '@ui/index.js';
 import { buildWorldEntryHierarchy, filterWorldEntryHierarchy } from '@core/worlds/worldBookOrganization.js';
+import {
+  WORLD_ENTRY_SORT_OPTIONS,
+  getDefaultSortDirection,
+  sortWorldEntries,
+} from '@core/worlds/worldEntrySort.js';
 import { JournalEntryTree } from './JournalEntryTree.jsx';
 import { estimateLoreTokens } from '@core/worlds/worldInfoModel.js';
 import { JournalBookEmbeddingStatus } from './JournalBookEmbeddingStatus.jsx';
@@ -58,6 +63,7 @@ export function JournalBookView({
   onStartNewEntry,
   onSelectEntry,
   onToggleEntryEnabled,
+  onUpdateEntryOrder,
   onMoveTreeNode,
   onDuplicateEntry,
   onDeleteEntries,
@@ -82,6 +88,8 @@ export function JournalBookView({
 }) {
   const [query, setQuery] = useState('');
   const [filterId, setFilterId] = useState('all');
+  const [sortId, setSortId] = useState('manual');
+  const [sortDir, setSortDir] = useState('asc');
   const [multiSelect, setMultiSelect] = useState(false);
   const [selectedUids, setSelectedUids] = useState([]);
   const [transferModal, setTransferModal] = useState(null);
@@ -90,6 +98,8 @@ export function JournalBookView({
     if (!revealGroup) return;
     setQuery('');
     setFilterId('all');
+    setSortId('manual');
+    setSortDir('asc');
   }, [revealGroup]);
 
   const entries = Array.isArray(bookDoc?.entries) ? bookDoc.entries : EMPTY_ARRAY;
@@ -126,12 +136,29 @@ export function JournalBookView({
     });
   }, [entries, filterId, qLower]);
 
-  const visibleHierarchy = useMemo(
-    () => isFiltered
+  const isSorted = sortId !== 'manual';
+
+  const visibleHierarchy = useMemo(() => {
+    if (isSorted) {
+      return {
+        sections: [],
+        rootFolders: [],
+        rootEntries: sortWorldEntries(filteredEntries, sortId, sortDir),
+      };
+    }
+    return isFiltered
       ? filterWorldEntryHierarchy(hierarchy, new Set(filteredEntries.map((entry) => Number(entry.uid))))
-      : hierarchy,
-    [hierarchy, filteredEntries, isFiltered],
-  );
+      : hierarchy;
+  }, [hierarchy, filteredEntries, isFiltered, isSorted, sortId, sortDir]);
+
+  const handleChangeSortId = useCallback((nextSortId) => {
+    setSortId(nextSortId);
+    setSortDir(getDefaultSortDirection(nextSortId));
+  }, []);
+
+  const handleToggleSortDir = useCallback(() => {
+    setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+  }, []);
 
   const handleToggleSelectUid = useCallback((uid, nextChecked) => {
     setSelectedUids((prev) => {
@@ -267,6 +294,33 @@ export function JournalBookView({
             <TokenCountChip tokens={enabledTokens} variant="tonal" label="Total enabled lorebook tokens (estimated)" />
           </SectionHeading>
           <div className="bb-journal-book__entries-actions">
+            <div className="bb-journal-book__sort-controls">
+              <Dropdown
+                size="sm"
+                searchable={false}
+                allowStars={false}
+                ariaLabel="Sort lorebook entries"
+                className="bb-journal-book__sort-dropdown"
+                value={sortId}
+                onChange={handleChangeSortId}
+                options={WORLD_ENTRY_SORT_OPTIONS.map((opt) => ({
+                  value: opt.id,
+                  label: opt.label,
+                  description: opt.description,
+                }))}
+              />
+              {isSorted && (
+                <Tooltip content={sortDir === 'asc' ? 'Ascending — click to reverse' : 'Descending — click to reverse'}>
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon={sortDir === 'asc' ? 'arrowUp' : 'arrowDown'}
+                    aria-label={sortDir === 'asc' ? 'Sort ascending' : 'Sort descending'}
+                    onClick={handleToggleSortDir}
+                  />
+                </Tooltip>
+              )}
+            </div>
             <IconToggleButton
               variant="ghost"
               icon="selectAll"
@@ -286,7 +340,7 @@ export function JournalBookView({
       <OverlayScrollArea
         className="bb-journal-book__entries-scroll-wrap"
         viewportClassName="bb-journal-book__entries-scroll"
-        watchValue={`${query}:${filterId}:${entries.length}`}
+        watchValue={`${query}:${filterId}:${sortId}:${sortDir}:${entries.length}`}
         ref={entriesScrollRef}
       >
       {loading ? (
@@ -311,7 +365,7 @@ export function JournalBookView({
           hierarchy={visibleHierarchy}
           revealRequest={revealGroup}
           scrollRef={entriesScrollRef}
-          resetKey={`${bookDoc?.name}:${query}:${filterId}`}
+          resetKey={`${bookDoc?.name}:${query}:${filterId}:${sortId}:${sortDir}`}
           treeOrder={bookDoc?.organization?.treeOrder}
           onMoveTreeNode={onMoveTreeNode}
           loading={loading}
@@ -320,8 +374,10 @@ export function JournalBookView({
           selectedUids={selectedUids}
           otherWorlds={otherWorlds}
           isFiltered={isFiltered}
+          isSorted={isSorted}
           onSelectEntry={onSelectEntry}
           onToggleEntryEnabled={onToggleEntryEnabled}
+          onUpdateEntryOrder={onUpdateEntryOrder}
           onToggleSelectUid={handleToggleSelectUid}
           onDuplicateEntry={onDuplicateEntry}
           onDeleteEntries={onDeleteEntries}

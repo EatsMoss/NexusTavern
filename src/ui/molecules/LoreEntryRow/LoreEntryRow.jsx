@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { TokenCountChip } from '../TokenCountChip/TokenCountChip.jsx';
@@ -30,6 +30,7 @@ export function LoreEntryRow({
   secondaryCount = 0,
   secondaryLogicLabel = '',
   placementLabel = '',
+  order = null,
   tokens = 0,
   advancedBadge = '',
   matchInfo = null,
@@ -37,11 +38,13 @@ export function LoreEntryRow({
   selected = false,
   multiSelect = false,
   draggable = false,
+  showDragHandle = false,
   isGhost = false,
   disabled = false,
   kebabItems = [],
   onClick,
   onToggleEnabled,
+  onChangeOrder,
   onToggleSelect,
   onDragStart,
   onDragEnd,
@@ -59,6 +62,72 @@ export function LoreEntryRow({
   const previewKeys = safeKeys.slice(0, 3);
   const extraKeyCount = Math.max(0, safeKeys.length - previewKeys.length);
   const isTriggered = Boolean(matchInfo);
+  const hasOrder = order !== null && order !== undefined && Number.isFinite(Number(order));
+  const numericOrder = hasOrder ? Math.trunc(Number(order)) : null;
+  const canEditOrder = hasOrder && !disabled && !multiSelect && typeof onChangeOrder === 'function';
+
+  const [editingOrder, setEditingOrder] = useState(false);
+  const [orderDraft, setOrderDraft] = useState('');
+  const orderInputRef = useRef(null);
+  const orderHandledRef = useRef(false);
+
+  useEffect(() => {
+    if (!editingOrder) return;
+    const input = orderInputRef.current;
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }, [editingOrder]);
+
+  useEffect(() => {
+    if (!canEditOrder && editingOrder) {
+      setEditingOrder(false);
+    }
+  }, [canEditOrder, editingOrder]);
+
+  const startOrderEdit = (e) => {
+    e.stopPropagation();
+    if (!canEditOrder) return;
+    orderHandledRef.current = false;
+    setOrderDraft(String(numericOrder));
+    setEditingOrder(true);
+  };
+
+  const commitOrderEdit = () => {
+    if (orderHandledRef.current) return;
+    orderHandledRef.current = true;
+    const trimmed = orderDraft.trim();
+    const parsed = trimmed === '' ? NaN : Number(trimmed);
+    setEditingOrder(false);
+    if (Number.isFinite(parsed)) {
+      const nextOrder = Math.trunc(parsed);
+      if (nextOrder !== numericOrder) {
+        onChangeOrder?.(nextOrder);
+      }
+    }
+  };
+
+  const cancelOrderEdit = () => {
+    orderHandledRef.current = true;
+    setEditingOrder(false);
+  };
+
+  const handleOrderKeyDown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitOrderEdit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelOrderEdit();
+    } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.shiftKey) {
+      e.preventDefault();
+      const base = Number.isFinite(Number(orderDraft.trim())) ? Math.trunc(Number(orderDraft.trim())) : numericOrder;
+      const delta = e.key === 'ArrowUp' ? 10 : -10;
+      setOrderDraft(String(base + delta));
+    }
+  };
 
   const matchTooltip =
     matchInfo?.recursionStep > 0
@@ -101,9 +170,9 @@ export function LoreEntryRow({
           />
         </div>
       ) : (
-        (draggable || onPointerDown) && (
-          <Tooltip content="Drag to move entry">
-            <span className="bb-lore-row__grip" data-bb-drag-handle="true" aria-hidden="true">
+        (showDragHandle || draggable || onPointerDown) && (
+          <Tooltip content={draggable || onPointerDown ? 'Drag to move entry' : 'Switch to manual order and clear filters to move entries'}>
+            <span className={`bb-lore-row__grip ${!draggable && !onPointerDown ? 'is-disabled' : ''}`} data-bb-drag-handle="true" aria-hidden="true">
               <Icon name="gripVertical" size={14} />
             </span>
           </Tooltip>
@@ -175,12 +244,58 @@ export function LoreEntryRow({
         </div>
       </button>
 
+      {multiSelect && hasOrder && (
+        <div className="bb-lore-row__controls" onClick={(e) => e.stopPropagation()}>
+          <Tooltip content={`Priority Order: ${numericOrder} (higher values inject later)`}>
+            <span className="bb-lore-row__order-chip is-readonly" aria-label={`Priority Order ${numericOrder}`}>
+              <span className="bb-lore-row__order-prefix">Ord</span>
+              <span>{numericOrder}</span>
+            </span>
+          </Tooltip>
+        </div>
+      )}
+
       {!multiSelect && (
         <div
           className="bb-lore-row__controls"
+          data-bb-nodrag="true"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
+          {hasOrder && (
+            editingOrder ? (
+              <input
+                ref={orderInputRef}
+                type="number"
+                step={1}
+                className="bb-lore-row__order-input"
+                aria-label={`Priority Order for ${resolvedTitle.text}`}
+                value={orderDraft}
+                onChange={(e) => setOrderDraft(e.target.value)}
+                onKeyDown={handleOrderKeyDown}
+                onBlur={commitOrderEdit}
+              />
+            ) : canEditOrder ? (
+              <Tooltip content={`Priority Order: ${numericOrder} — click to edit (Shift+↑/↓ for ±10)`}>
+                <button
+                  type="button"
+                  className="bb-lore-row__order-chip"
+                  aria-label={`Edit Priority Order (${numericOrder})`}
+                  onClick={startOrderEdit}
+                >
+                  <span className="bb-lore-row__order-prefix">Ord</span>
+                  <span>{numericOrder}</span>
+                </button>
+              </Tooltip>
+            ) : (
+              <Tooltip content={`Priority Order: ${numericOrder} (higher values inject later)`}>
+                <span className="bb-lore-row__order-chip is-readonly" aria-label={`Priority Order ${numericOrder}`}>
+                  <span className="bb-lore-row__order-prefix">Ord</span>
+                  <span>{numericOrder}</span>
+                </span>
+              </Tooltip>
+            )
+          )}
           {typeof onToggleEnabled === 'function' && (
             <Switch
               bare
