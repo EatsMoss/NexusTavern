@@ -1,5 +1,23 @@
 import { test, expect } from './test.js';
 
+for (const width of [1440, 360]) test(`embedding summary is vertically centered at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.route('**/api/worlds/Synthetic%20book/embedding-status', (route) => route.fulfill({ json: {
+    ok: true, state: 'ready', indexedChunks: 2438, totalChunks: 2438,
+  } }));
+  await page.goto('/?fixture=journal-retrieval');
+  const status = page.getByRole('status', { name: 'Lorebook embedding status' });
+  await expect(status).toContainText('2438 / 2438');
+  const centers = await status.evaluate((node) => {
+    const center = (selector) => {
+      const rect = node.querySelector(selector).getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    };
+    return ['.bb-journal-index__summary', '.bb-journal-index__label', '.bb-journal-index__progress', '.bb-journal-index__btn'].map(center);
+  });
+  for (const center of centers.slice(1)) expect(Math.abs(center - centers[0])).toBeLessThan(1);
+});
+
 test('opened book reads status and only explicit click starts indexing, then shows Ready', async ({ page }) => {
   let state = 'idle'; let posts = 0;
   await page.route('**/api/worlds/retrieval-status', (route) => route.fulfill({ json: {

@@ -12,11 +12,12 @@
 
 .bb-journal-index__summary {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   flex: 1 1 auto;
   min-width: 0;
   cursor: default;
+  line-height: 1.4;
 }
 
 .bb-journal-index__label {
