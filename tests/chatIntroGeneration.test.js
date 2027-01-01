@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { readNewChatPrompt } from '../src/core/presets/promptUtilities.js';
+import { patchGlobalGenerationSettings } from '../server/services/generationSettingsStore.js';
 import { compileChatPrompt } from '../server/services/promptCompiler.js';
 import { persistGeneratedOutput } from '../server/services/llmResponsePersistence.js';
 import { DEFAULT_USER_DIR } from '../server/utils/paths.js';
@@ -21,9 +22,10 @@ test('new chat prompt defaults only when missing and preserves saved empty or cu
   assert.equal(readNewChatPrompt({ new_chat_prompt: 'Custom {{char}}' }), 'Custom {{char}}');
 });
 
-test('intro generation compiles an empty history with the new chat marker, not the old intro', () => {
+test('intro generation compiles an empty history with the global new chat marker, not the old intro', async () => {
   for (const [data, expected] of [[{ new_chat_prompt: null }, 'Start a new chat'], [{ new_chat_prompt: '' }, undefined],
     [{ new_chat_prompt: 'Start {{char}}' }, 'Start Character']]) {
+    await patchGlobalGenerationSettings({ new_chat_prompt: data.new_chat_prompt ?? 'Start a new chat', squash_system_messages: false });
     const compiled = compileChatPrompt({
       cardOverride: { name: 'Character', first_mes: 'Original intro' },
       messagesOverride: [{ role: 'assistant', text: 'Original intro' }],

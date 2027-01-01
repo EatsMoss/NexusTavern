@@ -35,7 +35,7 @@
 /* Row M3 slider — direct first-class item inside SettingsGroup (1 label, 0 nested boxes) */
 .bb-m3-slider--row {
   padding: 15px 14px 16px;
-  padding-inline: 57px 40px;
+  padding-inline: var(--bb-settings-card-content-start, 57px) var(--bb-settings-card-content-end, 40px);
   border-radius: 0;
   background-color: transparent;
   border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));

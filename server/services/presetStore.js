@@ -18,6 +18,7 @@ import {
 } from '../../src/core/presets/promptModelFilter.js';
 import { DEFAULT_RP_PRESET_NAME, buildEmptyRpPresetData } from '../defaults/defaultPresets.js';
 import { buildZipBuffer } from '../utils/zipBuilder.js';
+import { stripGlobalPresetSettings, normalizeGenerationSettings, pickSamplerSettings } from '../../src/core/presets/generationSettings.js';
 
 export const BACKUPS_DIR = path.join(DEFAULT_USER_DIR, 'backups');
 export const NEXUSTAVERN_META_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
@@ -1232,6 +1233,7 @@ export async function savePresetByName(category, nameOrFile, payload = {}) {
     delete merged.replaceExisting;
 
     if (cfg.id === 'openai') {
+      merged = stripGlobalPresetSettings(merged);
       merged = restorePresetSecretsBeforeWrite(merged, existingData);
       if (Array.isArray(payload.orderedPrompts)) {
         merged = applyOrderedPromptsToPresetData(
@@ -1376,7 +1378,7 @@ export async function duplicatePresetByName(category, sourceNameOrFile, targetNa
     }
 
     const targetPath = path.join(fullPath, `${targetBase}.json`);
-    const clonedData = structuredClone(loaded.data);
+    const clonedData = cfg.id === 'openai' ? stripGlobalPresetSettings(structuredClone(loaded.data)) : structuredClone(loaded.data);
     if (['instruct', 'context', 'sysprompt', 'reasoning'].includes(cfg.id) && typeof clonedData === 'object') {
       clonedData.name = targetBase;
     }
@@ -1404,7 +1406,7 @@ export function exportPresetByName(category, nameOrFile, options = {}) {
 
   const name = path.basename(filePath).replace(/\.(json|settings)$/i, '');
   const includeConnection = Boolean(options.includeConnection);
-  const exportedData = structuredClone(loaded.data);
+  const exportedData = cfg.id === 'openai' ? stripGlobalPresetSettings(structuredClone(loaded.data)) : structuredClone(loaded.data);
   delete exportedData.orderedPrompts;
   delete exportedData.unlinkedPrompts;
 
@@ -1644,6 +1646,8 @@ export function getConnectionAndPresetSettings() {
 
   return {
     mainApi: settings.main_api || 'openai',
+    generationSettings: settings.nexustavern_generation_settings
+      ? normalizeGenerationSettings(settings.nexustavern_generation_settings) : undefined,
     activePresets,
     connection: {
       chatCompletionSource: oai.chat_completion_source || 'openai',
@@ -1704,6 +1708,13 @@ export async function updateConnectionAndPresetSettings(patch = {}) {
       const ap = patch.activePresets;
       if (ap.openai !== undefined) {
         const nextOpenai = String(ap.openai);
+        const currentOpenai = settings.oai_settings.preset_settings_openai || settings.preset_settings_openai;
+        if (nextOpenai !== currentOpenai && settings.nexustavern_generation_settings?.load_samplers_on_preset_change === true) {
+          const preset = getPresetByName('openai', nextOpenai);
+          settings.nexustavern_generation_settings = normalizeGenerationSettings({
+            ...settings.nexustavern_generation_settings, ...pickSamplerSettings(preset?.data),
+          });
+        }
         settings.oai_settings.preset_settings_openai = nextOpenai;
         if (settings.preset_settings_openai !== undefined) {
           settings.preset_settings_openai = nextOpenai;

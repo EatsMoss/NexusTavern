@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { applyGenerationSettings, normalizeGenerationSettings, pickGenerationSettings, stripGenerationSettings, stripGlobalPresetSettings } from '@core/presets/generationSettings.js';
 import { USER_MESSAGE_PROMPT_ID, writeUserMessageTemplate } from '@core/presets/userMessageTemplate.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { fetchApiHubState } from '@core/api/apiHubApi.js';
@@ -21,6 +22,7 @@ import {
 } from '@core/presets/presetDraftHelpers.js';
 import {
   fetchPresetsOverview,
+  patchGenerationSettings,
   createEmptyRpPreset,
   downloadCategoryPresetsZip,
   patchPresetAndConnectionSettings,
@@ -142,7 +144,29 @@ export function usePresetsWorkspace({
   );
   const [cleanOpenaiSnapshot, setCleanOpenaiSnapshot] = useState('');
   const [cleanTextgenSnapshot, setCleanTextgenSnapshot] = useState('');
-  const [activeOpenaiDoc, setActiveOpenaiDoc] = useState(null);
+  const [rawOpenaiDoc, setRawOpenaiDoc] = useState(null);
+  const [generationSettings, setGenerationSettings] = useState(() => normalizeGenerationSettings());
+  const generationSettingsRef = useRef(generationSettings);
+  generationSettingsRef.current = generationSettings;
+  const generationSaveQueueRef = useRef(Promise.resolve());
+  const activeOpenaiDoc = useMemo(() => applyGenerationSettings(rawOpenaiDoc, generationSettings), [rawOpenaiDoc, generationSettings]);
+  const handlePatchGenerationSettings = useCallback((patch) => {
+    const picked = pickGenerationSettings(patch);
+    if (!Object.keys(picked).length) return;
+    const next = normalizeGenerationSettings({ ...generationSettingsRef.current, ...picked });
+    generationSettingsRef.current = next;
+    setGenerationSettings(next);
+    generationSaveQueueRef.current = generationSaveQueueRef.current.catch(() => {}).then(async () => {
+      try { await patchGenerationSettings(picked); }
+      catch (error) { pushToast?.({ message: 'Global generation settings save failed: ' + error.message, tone: 'error' }); }
+    });
+  }, [pushToast]);
+  const setActiveOpenaiDoc = useCallback((update) => {
+    setRawOpenaiDoc((previous) => {
+      const next = typeof update === 'function' ? update(applyGenerationSettings(previous, generationSettingsRef.current)) : update;
+      return next ? { ...next, data: stripGenerationSettings(next.data) } : next;
+    });
+  }, []);
   const [activeTextgenDoc, setActiveTextgenDoc] = useState(null);
   const [presetStatusMsg, setPresetStatusMsg] = useState('');
   const [savingPreset, setSavingPreset] = useState(false);
@@ -239,6 +263,10 @@ export function usePresetsWorkspace({
         queueSessionPatch({ presetDraft: compactForServer || null }, { immediate: true });
       }
 
+      if (overview?.generationSettings) {
+        generationSettingsRef.current = normalizeGenerationSettings(overview.generationSettings);
+        setGenerationSettings(generationSettingsRef.current);
+      }
       if (overview?.mainApi) setMainApi(overview.mainApi);
       if (overview?.activePresets) setActivePresets(overview.activePresets);
       if (hubRes?.ok) onHydrateApiHubRef.current?.(hubRes);
@@ -348,7 +376,7 @@ export function usePresetsWorkspace({
     } catch {
       // Keep fallback UI state if server is unreachable
     }
-  }, [ensureSessionPromise, queueSessionPatch]);
+  }, [ensureSessionPromise, queueSessionPatch, setActiveOpenaiDoc]);
 
   useEffect(() => {
     loadPresetsAndVault();
@@ -374,10 +402,15 @@ export function usePresetsWorkspace({
       setActivePresets((prev) => ({ ...prev, [category]: nextName }));
       setLoadingPreset(true);
       try {
-        const [docRes] = await Promise.all([
+        await generationSaveQueueRef.current;
+        const [docRes, settingsRes] = await Promise.all([
           fetchPresetDetails(category, nextName),
           patchPresetAndConnectionSettings({ activePresets: { [category]: nextName } }),
         ]);
+        if (settingsRes?.generationSettings) {
+          generationSettingsRef.current = normalizeGenerationSettings(settingsRes.generationSettings);
+          setGenerationSettings(generationSettingsRef.current);
+        }
         if (docRes?.preset) {
           const clearTs = Date.now();
           if (category === 'openai') {
@@ -404,7 +437,7 @@ export function usePresetsWorkspace({
         setLoadingPreset(false);
       }
     },
-    [queueSessionPatch, updatePreAutoSwitchPreset],
+    [queueSessionPatch, updatePreAutoSwitchPreset, setActiveOpenaiDoc],
   );
 
   const handleRevertPreset = useCallback(
@@ -459,7 +492,7 @@ export function usePresetsWorkspace({
         setLoadingPreset(false);
       }
     },
-    [activePresets, editingPromptSelection, queueSessionPatch],
+    [activePresets, editingPromptSelection, queueSessionPatch, setActiveOpenaiDoc],
   );
 
   const handleSavePresetDoc = useCallback(
@@ -479,7 +512,7 @@ export function usePresetsWorkspace({
       setSavingPreset(true);
       try {
         const res = await savePresetDetails(category, effectiveDoc.name, {
-          data: effectiveDoc.data,
+          data: category === 'openai' ? stripGlobalPresetSettings(effectiveDoc.data) : effectiveDoc.data,
           orderedPrompts: effectiveDoc.orderedPrompts,
           unlinkedPrompts: effectiveDoc.unlinkedPrompts,
         });
@@ -510,7 +543,7 @@ export function usePresetsWorkspace({
         setSavingPreset(false);
       }
     },
-    [savingPreset, queueSessionPatch, refreshCategoryListState],
+    [savingPreset, queueSessionPatch, refreshCategoryListState, setActiveOpenaiDoc],
   );
 
   const handleCreateEmptyPreset = useCallback(async (name) => {
@@ -541,7 +574,7 @@ export function usePresetsWorkspace({
       setSavingPreset(true);
       try {
         const res = await savePresetDetails(category, newName, {
-          data: sourceDoc.data,
+          data: category === 'openai' ? stripGlobalPresetSettings(sourceDoc.data) : sourceDoc.data,
           orderedPrompts: sourceDoc.orderedPrompts,
           unlinkedPrompts: sourceDoc.unlinkedPrompts,
         });
@@ -586,6 +619,7 @@ export function usePresetsWorkspace({
     [
       activeOpenaiDoc?.name,
       activeTextgenDoc?.name,
+      setActiveOpenaiDoc,
       refreshCategoryListState,
       handleSelectPreset,
       updatePreAutoSwitchPreset,
@@ -917,7 +951,7 @@ export function usePresetsWorkspace({
       });
       return nextDoc;
     });
-  }, []);
+  }, [setActiveOpenaiDoc]);
 
   const handleChangeEditingPromptSelection = useCallback(
     (nextSelection, opts) => {
@@ -968,6 +1002,9 @@ export function usePresetsWorkspace({
   const handlePatchOpenaiData = useCallback(
     (patch) => {
       if (!patch || typeof patch !== 'object') return;
+      handlePatchGenerationSettings(patch);
+      patch = stripGenerationSettings(patch);
+      if (!Object.keys(patch).length) return;
       const baseDoc = activeOpenaiDocRef.current;
       if (!baseDoc) {
         setActiveOpenaiDoc((prev) =>
@@ -983,7 +1020,7 @@ export function usePresetsWorkspace({
       setActiveOpenaiDoc(nextDoc);
       syncOpenaiDraftPersistence(nextDoc, cleanOpenaiSnapshotRef.current, { immediate: true });
     },
-    [syncOpenaiDraftPersistence],
+    [syncOpenaiDraftPersistence, setActiveOpenaiDoc, handlePatchGenerationSettings],
   );
 
   const handleSaveEditedPromptInDoc = useCallback(
@@ -995,7 +1032,7 @@ export function usePresetsWorkspace({
       setActiveOpenaiDoc(nextDoc);
       syncOpenaiDraftPersistence(nextDoc, cleanOpenaiSnapshotRef.current, { immediate: true });
     },
-    [syncOpenaiDraftPersistence],
+    [syncOpenaiDraftPersistence, setActiveOpenaiDoc],
   );
 
   const handleSaveEditedGroupInDoc = useCallback(
@@ -1007,7 +1044,7 @@ export function usePresetsWorkspace({
       setActiveOpenaiDoc(nextDoc);
       syncOpenaiDraftPersistence(nextDoc, cleanOpenaiSnapshotRef.current, { immediate: true });
     },
-    [syncOpenaiDraftPersistence],
+    [syncOpenaiDraftPersistence, setActiveOpenaiDoc],
   );
 
   return {
@@ -1019,6 +1056,8 @@ export function usePresetsWorkspace({
     starredPresets,
     presetCategoryMeta,
     activeOpenaiDoc,
+    generationSettings,
+    handlePatchGenerationSettings,
     setActiveOpenaiDoc,
     activeTextgenDoc,
     setActiveTextgenDoc,

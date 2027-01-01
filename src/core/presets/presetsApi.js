@@ -20,6 +20,11 @@ export async function fetchPresetsOverview() {
   return apiFetchJson('/api/presets/overview');
 }
 
+export async function patchGenerationSettings(patch) {
+  return apiFetchJson('/api/presets/generation-settings', { method: 'PATCH', body: patch,
+    ...(JSON.stringify(patch).length < 58000 ? { keepalive: true } : {}) });
+}
+
 /**
  * Updates active preset bindings (`activePresets`), `mainApi`, or `connection` settings in `settings.json`.
  * Uses `keepalive: true` for compact payloads so switching presets immediately before a page reload

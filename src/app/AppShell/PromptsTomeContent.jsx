@@ -79,6 +79,8 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, promptTokenCo
             onRevertPreset={onRevertPreset}
             isPresetDirty={isCurrentPresetDirty}
             activeOpenaiDoc={activeOpenaiDoc}
+            generationSettings={presets.generationSettings}
+            onPatchGenerationSettings={presets.handlePatchGenerationSettings}
             onChangeOpenaiDoc={setActiveOpenaiDoc}
             onSaveOpenaiDoc={() => onSavePresetDoc('openai', activeOpenaiDoc)}
             savingPreset={savingPreset}

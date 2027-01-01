@@ -232,7 +232,7 @@ export function ApiHubModal({
           />
         </div>
 
-        <SettingsGroup>
+        <SettingsGroup spacing="compact">
           {connType === 'official_api' ? (
             <SettingsCard title="Provider">
               <Dropdown

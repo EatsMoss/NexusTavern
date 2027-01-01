@@ -58,7 +58,7 @@ export function LibraryViewToolbar({
         maxHeight="var(--bb-bottom-sheet-max-height)"
       >
         <div className="bb-library-view-options">
-          <SettingsGroup surface="plain">
+          <SettingsGroup surface="plain" spacing="compact">
             {showDisplay && onLayoutChange && (
               <SettingsCard title="Display">
                 <ToggleGroup

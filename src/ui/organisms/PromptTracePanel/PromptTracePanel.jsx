@@ -5,7 +5,7 @@ import './PromptTracePanel.css';
 
 /** Detached inspection data only. Text is rendered as text, never plugin HTML. */
 export function PromptTracePanel({ preview, loading = false, error = '', refresh, cancel }) {
-  return <SettingsGroup title="Prompt Preview" icon="eye" padded
+  return <SettingsGroup title="Prompt Preview" icon="eye" padded spacing="compact"
     description="Server-compiled prompt and plugin trace. Does not call a provider or save changes."
     actions={<><Button size="sm" variant="b1" emphasis="outlined" onClick={refresh} disabled={loading}>Preview</Button>
       {loading && <Button size="sm" variant="b1" onClick={cancel}>Cancel</Button>}</>}>

@@ -1,3 +1,4 @@
+import { patchGlobalGenerationSettings } from '../server/services/generationSettingsStore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildMacroTemplateContext } from '../src/core/macros/macroTemplates.js';
@@ -27,7 +28,8 @@ test('outlet entries are collected by key instead of being injected as ordinary 
   assert.equal(resolveMacros('{{outlet::__proto__}}', { outlets: {} }), '');
 });
 
-test('firstIncludedMessageId resolves after history budgeting, including in pre-history prompts', () => {
+test('firstIncludedMessageId resolves after history budgeting, including in pre-history prompts', async () => {
+  await patchGlobalGenerationSettings({ openai_max_context: 512, openai_max_tokens: 100, new_chat_prompt: '', squash_system_messages: false });
   const compiled = compileChatPrompt({ cardOverride: { name: 'Test' },
     messagesOverride: Array.from({ length: 12 }, (_, index) => ({ role: index % 2 ? 'assistant' : 'user', text: `${index}: ${'x'.repeat(500)}` })),
     presetOverride: { data: { openai_max_context: 512, openai_max_tokens: 100, new_chat_prompt: '', squash_system_messages: false },

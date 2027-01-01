@@ -18,6 +18,7 @@ import { importPresetsToCategory, exportPresetByName, getPresetByName } from '..
 import { buildCompactOpenaiPresetDraft, applyOpenaiPresetDraftToDiskPreset } from '../src/core/presets/presetDraftHelpers.js';
 import { GENERATE_IMAGE_TOOL } from '../src/core/tools/imageTool.js';
 import { applyApplicationToolPolicy } from '../src/core/tools/settings.js';
+import { patchGlobalGenerationSettings } from '../server/services/generationSettingsStore.js';
 
 const success = (url, text = 'Source text') => ({ status: 'success', url, title: 'Source', text, links: [], truncated: false });
 const emptyRuntime = () => ({ registry: createToolRegistry(), handlers: new Map() });
@@ -40,8 +41,9 @@ test('web mode migration fails closed and cycles without granting application to
   assert.equal(nextWebSearchMode('off'), 'native'); assert.equal(nextWebSearchMode('native'), 'custom'); assert.equal(nextWebSearchMode('custom'), 'off');
 });
 
-test('compiler maps legacy and explicit mode consistently', () => {
+test('compiler maps global legacy and explicit mode consistently', async () => {
   for (const data of [{ enable_web_search: true }, webSearchModePatch('custom'), { web_search_mode: 'broken', enable_web_search: true }]) {
+    await patchGlobalGenerationSettings(webSearchModePatch(resolveWebSearchMode(data)));
     const result = compileChatPrompt({ cardOverride: { name: 'Fixture', first_mes: '' }, messagesOverride: [],
       presetOverride: { data, orderedPrompts: [] }, recapOverride: { enabled: false } });
     assert.equal(result.samplers.web_search_mode, resolveWebSearchMode(data));
@@ -57,15 +59,15 @@ test('web modes survive preset import/export and draft restoration without migra
     const name = `Web Mode Roundtrip ${index}`;
     await importPresetsToCategory('openai', [{ name, data: { ...data, temperature: 0.7, prompts: [], prompt_order: [] } }]);
     const exported = exportPresetByName('openai', name);
-    assert.equal(resolveWebSearchMode(exported.data), resolveWebSearchMode(data));
-    assert.equal(Object.hasOwn(exported.data, 'web_search_mode'), Object.hasOwn(data, 'web_search_mode'));
-    assert.equal(exported.data.enable_web_search, data.enable_web_search);
+    assert.equal(resolveWebSearchMode(exported.data), 'off');
+    assert.equal(Object.hasOwn(exported.data, 'web_search_mode'), false);
+    assert.equal(exported.data.enable_web_search, undefined);
     await importPresetsToCategory('openai', [{ name: `${name} Reimported`, data: JSON.parse(JSON.stringify(exported.data)) }]);
     const disk = getPresetByName('openai', `${name} Reimported`);
     const draft = JSON.parse(JSON.stringify(buildCompactOpenaiPresetDraft({ ...disk, data: { ...disk.data, ...webSearchModePatch('custom') } })));
     const restored = applyOpenaiPresetDraftToDiskPreset(disk, draft);
-    assert.equal(resolveWebSearchMode(restored.data), 'custom');
-    assert.equal(resolveWebSearchMode(disk.data), resolveWebSearchMode(data));
+    assert.equal(resolveWebSearchMode(restored.data), 'off');
+    assert.equal(resolveWebSearchMode(disk.data), 'off');
     assert.equal(restored.data.temperature, 0.7);
   }
 });
@@ -281,6 +283,8 @@ for (const streaming of [true, false]) for (const enabled of [true, false]) test
       manualModels: [{ id: 'synthetic', name: 'Synthetic' }] }] }));
   fs.writeFileSync(path.join(NEXUSTAVERN_DIR, 'tools.json'), JSON.stringify({ enabled }));
   fs.writeFileSync(NEXUSTAVERN_REFUSAL_FILE, '{"schemaVersion":2,"enabled":false}');
+  await patchGlobalGenerationSettings({ ...webSearchModePatch('custom'), stream_openai: streaming, upstream_non_streaming: !streaming,
+    custom_include_body: '{"plugins":[{"id":"web"}],"tools":[{"type":"function","function":{"name":"injected"}}],"tool_choice":"auto"}' });
   const requests = []; const events = [];
   t.mock.method(console, 'log', () => {});
   t.mock.method(globalThis, 'fetch', async (_url, request) => {

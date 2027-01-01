@@ -31,6 +31,8 @@
 .bb-samplers-context {
   --bb-expander-header-start: var(--bb-samplers-context-header-start, 14px);
   --bb-expander-header-end: var(--bb-samplers-context-header-end, 14px);
+  --bb-settings-card-content-start: var(--bb-card-compact-content-start, 14px);
+  --bb-settings-card-content-end: var(--bb-card-compact-content-end, 14px);
 }
 
 .bb-preset-dropzone {

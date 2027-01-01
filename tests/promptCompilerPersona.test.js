@@ -1,3 +1,4 @@
+import { patchGlobalGenerationSettings } from '../server/services/generationSettingsStore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -251,7 +252,8 @@ test('promptCompilationRules & personaDescription compilation', async (t) => {
     }
   });
 
-  await t.test('resolves native API system prompts per protocol without claude_use_sysprompt leaking to Gemini/OpenAI', () => {
+  await t.test('resolves native API system prompts per protocol without claude_use_sysprompt leaking to Gemini/OpenAI', async () => {
+    await patchGlobalGenerationSettings({ claude_use_sysprompt: false, use_makersuite_sysprompt: true, squash_system_messages: false, new_chat_prompt: '[Start]' });
     const legacyStPresetData = {
       claude_use_sysprompt: false,
       use_makersuite_sysprompt: true,

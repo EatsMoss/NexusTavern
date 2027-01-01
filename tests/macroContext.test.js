@@ -56,7 +56,7 @@ test('compiler preview and successful reply/swipe persistence use isolated ST-co
       import { resolveChatFilePath, writeParsedJsonlChat, readParsedJsonlChat } from './server/services/chatStore.js';
       import { persistGeneratedOutput } from './server/services/llmResponsePersistence.js';
       import { persistGlobalMacroVariables } from './server/services/macroVariablePersistence.js';
-      const settings = { username: 'Bob', extension_settings: { variables: { global: { shared: 'saved' } } } };
+      const settings = { nexustavern_generation_settings: { openai_max_context: 4000, openai_max_tokens: 1000, squash_system_messages: false, new_chat_prompt: '' }, username: 'Bob', extension_settings: { variables: { global: { shared: 'saved' } } } };
       fs.mkdirSync(path.dirname(SETTINGS_FILE_PATH), { recursive: true });
       fs.writeFileSync(SETTINGS_FILE_PATH, JSON.stringify(settings));
       const characterAvatar = 'macro-fixture.json';

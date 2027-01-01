@@ -141,7 +141,7 @@ export function DeadEndCleanupModal({
     >
       {plan && (
         <div className="bb-deadend-modal">
-          <SettingsGroup>
+          <SettingsGroup spacing="compact">
             <SettingsCard
               title="Minimum Age"
               control={

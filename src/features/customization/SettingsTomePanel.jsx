@@ -42,8 +42,9 @@ export function SettingsTomePanel({ customization, loreSettingsContent = null, p
     if (!showCategories && !isSearching) titleRef.current?.focus({ preventScroll: true });
   }, [categoryId, sectionId, isSearching, showCategories]);
   const openCategory = (id) => {
+    const isSameOverview = !isSearching && categoryId === id && !sectionId;
     setQuery(''); setCategoryId(id); setSectionId(id === 'prompts' ? 'configuration' : null); setMobileCategories(false);
-    setExpandedCategoryId((previous) => previous === id ? null : id);
+    setExpandedCategoryId((previous) => (isSameOverview && previous === id) ? null : id);
   };
   const openSubcategory = (id, destination) => {
     setQuery(''); setCategoryId(id); setSectionId(destination); setMobileCategories(false);
@@ -52,7 +53,9 @@ export function SettingsTomePanel({ customization, loreSettingsContent = null, p
   return <CategoryWorkspace className={`bb-settings-tome ${showCategories ? 'is-category-list' : ''}`}>
     <CategoryWorkspaceSidebar className="bb-settings-tome__sidebar" aria-label="Settings navigation">
       <CategoryWorkspaceTitle className="bb-settings-tome__title" icon="settings" actions={isMobile && onClose && <Button variant="b2" size="sm" icon="close" aria-label="Close settings" onClick={onClose} />}>Settings</CategoryWorkspaceTitle>
-      <div className="bb-settings-tome__search"><SearchInput value={query} onChange={setQuery} placeholder="Search settings..." /></div>
+      <div className="bb-settings-tome__search" onKeyDown={(e) => {
+        if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); setQuery(''); }
+      }}><SearchInput value={query} onChange={setQuery} placeholder="Search settings..." /></div>
       <nav className="bb-settings-tome__categories bb-category-workspace__items" aria-label="Settings categories">
         {categories.map((id) => <div key={id} className="bb-settings-tome__category-group">
           <CategoryWorkspaceItem active={!isSearching && id === categoryId} aria-current={!isSearching && id === categoryId ? 'page' : undefined}
@@ -66,7 +69,7 @@ export function SettingsTomePanel({ customization, loreSettingsContent = null, p
           <div id={`settings-sections-${id}`} className="bb-settings-tome__subcategories bb-category-workspace__subitems" hidden={isMobile || expandedCategoryId !== id}>
             {SETTINGS_CATEGORY_SECTIONS[id].map((item) => <button type="button" key={item.id}
               className="bb-settings-tome__subcategory bb-category-workspace__subitem" aria-current={!isSearching && categoryId === id && sectionId === item.id ? 'page' : undefined}
-              onClick={() => openSubcategory(id, item.id)}>{item.title}</button>)}
+              onClick={() => openSubcategory(id, item.id)}><Icon name={item.icon} /><span>{item.title}</span></button>)}
           </div>
         </div>)}
       </nav>
@@ -75,7 +78,25 @@ export function SettingsTomePanel({ customization, loreSettingsContent = null, p
       <CategoryWorkspacePath className="bb-settings-tome__path">
           {(subsection || isSearching || isMobile) && <Button variant="b2" size="sm" icon="arrowLeft"
             aria-label={isSearching ? 'Back from search' : subsection ? `Back to ${category.title}` : 'Back to Settings'} onClick={goBack} />}
-          <span>{isSearching ? 'Settings / Search' : subsection ? `Settings / ${category.title}` : 'Settings'}</span>
+          <nav className="bb-category-workspace__crumbs" aria-label="Settings path">
+            {isSearching ? <>
+              <button type="button" className="bb-category-workspace__crumb" onClick={() => setQuery('')}>Settings</button>
+              <span className="bb-category-workspace__crumb-sep" aria-hidden="true">/</span>
+              <span className="bb-category-workspace__crumb-current" aria-current="page">Search</span>
+            </> : subsection ? <>
+              {isMobile ? <button type="button" className="bb-category-workspace__crumb" onClick={() => { setSectionId(null); setMobileCategories(true); }}>Settings</button>
+                : <span className="bb-category-workspace__crumb-label">Settings</span>}
+              <span className="bb-category-workspace__crumb-sep" aria-hidden="true">/</span>
+              <button type="button" className="bb-category-workspace__crumb" onClick={() => setSectionId(null)}>{category.title}</button>
+              <span className="bb-category-workspace__crumb-sep" aria-hidden="true">/</span>
+              <span className="bb-category-workspace__crumb-current" aria-current="page">{subsection.title}</span>
+            </> : <>
+              {isMobile ? <button type="button" className="bb-category-workspace__crumb" onClick={() => setMobileCategories(true)}>Settings</button>
+                : <span className="bb-category-workspace__crumb-label">Settings</span>}
+              <span className="bb-category-workspace__crumb-sep" aria-hidden="true">/</span>
+              <span className="bb-category-workspace__crumb-current" aria-current="page">{category.title}</span>
+            </>}
+          </nav>
           {onClose && <Button className="bb-settings-tome__close" variant="b2" size="sm" icon="close" aria-label="Close settings" onClick={onClose} />}
       </CategoryWorkspacePath>
       <CategoryWorkspaceHeader className="bb-settings-tome__header" titleRef={titleRef}
@@ -86,7 +107,7 @@ export function SettingsTomePanel({ customization, loreSettingsContent = null, p
         <ViewTransitionStage viewKey={isSearching ? 'search' : `${categoryId}:${sectionId || 'category'}`}
           depth={subsection ? 1 : 0} className="bb-settings-tome__stage bb-category-workspace__stage">
           {isSearching ? <div className="bb-settings-destinations bb-category-workspace__destinations">
-            {results.length === 0 && <div className="bb-settings-tome__empty"><Icon name="search" size={28} /><strong>No settings found</strong><span>Try a different name or keyword.</span></div>}
+            {results.length === 0 && <div className="bb-settings-tome__empty"><Icon name="search" size={28} /><strong>No settings found</strong><span>Try a different name or keyword.</span><Button variant="b2" size="sm" onClick={() => setQuery('')}>Clear search</Button></div>}
             {results.map((item) => <SettingsDestination className="bb-settings-destination" key={`${item.categoryId}:${item.id}`} item={item}
               trail={item.categoryTitle} onClick={() => openSubcategory(item.categoryId, item.id)} />)}
           </div> : !subsection ? <div className="bb-settings-destinations bb-category-workspace__destinations">

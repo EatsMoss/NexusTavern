@@ -23,7 +23,7 @@ export function MergeBranchesModal({ open = false, plan, busy = false, onClose, 
         <Button variant={mode === 'delete' ? 'b4' : 'b1'} disabled={busy || !groups.length}
           onClick={() => onConfirm?.(mode)}>{busy ? 'Merging...' : 'Merge Branches'}</Button></>}>
       <div className="bb-merge-branches">
-        <SettingsGroup><SettingsCard title="Original files" description={mode === 'archive'
+        <SettingsGroup spacing="compact"><SettingsCard title="Original files" description={mode === 'archive'
           ? 'Keep original files in Legacy Branch Backups before replacing chats.'
           : 'Absorbed files will be deleted without a legacy archive. This cannot be undone from this dialog.'}
           control={<ToggleGroup title="Original file handling" size="sm" options={MODES.map((option) => ({ ...option, disabled: busy }))} value={mode} onChange={setMode} />} /></SettingsGroup>

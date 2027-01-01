@@ -32,10 +32,10 @@ export function LoreEntryAdvancedExpander({ draft, onPatchDraft }) {
       badge={adv.count > 0 ? <Badge counter size="xs" variant="tonal" mono>{adv.badge}</Badge> : null}
     >
       <div className="bb-lore-adv">
-        <SettingsCard title="Keep Whole Entry" description="Never fragment or sentence-compress this entry when selected."
+        <SettingsCard spacing="compact" title="Keep Whole Entry" description="Never fragment or sentence-compress this entry when selected."
           control={<Switch bare size="sm" inlineLabel="Keep Whole Entry" checked={Boolean(draft.keepWhole)}
             onChange={(keepWhole) => onPatchDraft({ keepWhole })} />} />
-        <SettingsCard title="Ignore Lore Budget" description="Pack this entry before ordinary budgeted lore. Its actual tokens still count toward prompt usage."
+        <SettingsCard spacing="compact" title="Ignore Lore Budget" description="Pack this entry before ordinary budgeted lore. Its actual tokens still count toward prompt usage."
           control={<Switch bare size="sm" inlineLabel="Ignore Lore Budget" checked={Boolean(draft.ignoreBudget)}
             onChange={(ignoreBudget) => onPatchDraft({ ignoreBudget })} />} />
         <SettingsExpander title="Character / Tag Filter" icon="filter" description="One Of requires any match; Required requires every match; Excluded vetoes a match.">
@@ -65,6 +65,7 @@ export function LoreEntryAdvancedExpander({ draft, onPatchDraft }) {
           </>}
         </SettingsExpander>
         <SettingsCard
+          spacing="compact"
           title="Trigger Probability"
           description="Chance (%) for this entry to activate when triggered"
         >

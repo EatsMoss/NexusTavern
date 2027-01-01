@@ -25,6 +25,7 @@ import {
   deleteSecretValue,
 } from '../services/secretsStore.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
+import { initializeGlobalGenerationSettings, patchGlobalGenerationSettings } from '../services/generationSettingsStore.js';
 
 export const presetsRouter = Router();
 
@@ -55,10 +56,11 @@ presetsRouter.post('/:category/export-zip', (req, res) => {
  * Returns active preset bindings, connection profile settings from `settings.json`,
  * category counts, default ST system prompts metadata, and Zero-Trust secrets vault status.
  */
-presetsRouter.get('/overview', (_req, res) => {
+presetsRouter.get('/overview', async (_req, res) => {
   try {
     const t0 = performance.now();
     const settingsState = getConnectionAndPresetSettings();
+    const generationSettings = await initializeGlobalGenerationSettings(getPresetByName('openai', settingsState.activePresets.openai));
     const secretsState = getSecretsZeroTrustStatus();
 
     res.json({
@@ -67,11 +69,23 @@ presetsRouter.get('/overview', (_req, res) => {
       categories: Object.values(PRESET_CATEGORIES),
       defaultSystemPrompts: ST_DEFAULT_SYSTEM_PROMPTS,
       ...settingsState,
+      generationSettings,
       secrets: secretsState,
     });
   } catch (err) {
     if (respondStoredDataError(err, res)) return;
     respondHttpError(err, res, { fallbackStatus: 500 });
+  }
+});
+
+presetsRouter.patch('/generation-settings', async (req, res) => {
+  try {
+    const state = getConnectionAndPresetSettings();
+    const generationSettings = await patchGlobalGenerationSettings(req.body, getPresetByName('openai', state.activePresets.openai));
+    res.json({ ok: true, generationSettings });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -82,6 +96,10 @@ presetsRouter.get('/overview', (_req, res) => {
 presetsRouter.patch('/settings', async (req, res) => {
   try {
     const body = req.body || {};
+    if (body.activePresets?.openai !== undefined) {
+      const current = getConnectionAndPresetSettings();
+      await initializeGlobalGenerationSettings(getPresetByName('openai', current.activePresets.openai));
+    }
     const updated = await updateConnectionAndPresetSettings(body);
     if (body.activePresets) {
       const pairs = Object.entries(body.activePresets)

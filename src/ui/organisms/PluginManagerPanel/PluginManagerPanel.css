@@ -29,6 +29,15 @@
 .bb-plugin-manager__panel { min-height: 380px; height: min(55vh, 600px); border-radius: var(--bb-space-3); overflow: hidden; background: var(--md-sys-color-surface-container); }
 .bb-plugin-manager__panel:empty { display: none; }
 .bb-plugin-manager .bb-settings-card__desc { overflow-wrap: anywhere; }
+.bb-plugin-manager .bb-settings-card__row:not(:has(.bb-settings-card__icon)) {
+  padding-inline: var(--bb-space-3);
+}
+.bb-plugin-manager .bb-settings-card__row:has(.bb-settings-card__icon) {
+  padding-inline-end: var(--bb-space-3);
+}
+.bb-plugin-manager .bb-settings-card__body {
+  padding-inline: var(--bb-space-3);
+}
 .bb-plugin-manager__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--bb-space-2); padding: var(--bb-space-2); }
 @media (max-width: 600px) {
   .bb-plugin-manager__install { grid-template-columns: minmax(0, 1fr); }

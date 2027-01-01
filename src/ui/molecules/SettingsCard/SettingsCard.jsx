@@ -22,6 +22,7 @@ export function SettingsGroup({
   actions = null,
   surface = 'container', // 'container' | 'plain'
   padded = false,
+  spacing = 'settings', // 'settings' | 'compact' (no icon/disclosure columns)
   children,
   className = '',
 }) {
@@ -31,6 +32,7 @@ export function SettingsGroup({
         'bb-settings-group',
         surface === 'plain' ? 'bb-settings-group--plain' : 'bb-settings-group--container',
         padded ? 'bb-settings-group--padded' : '',
+        spacing === 'compact' ? 'bb-settings-spacing--compact' : '',
         className,
       ]
         .filter(Boolean)
@@ -64,6 +66,7 @@ export function SettingsCard({
   onToggle,
   disabled = false,
   wrapNarrow = false,
+  spacing = 'settings', // 'settings' | 'compact' (no leading icon)
   onClick,
   children = null,
   className = '',
@@ -103,6 +106,7 @@ export function SettingsCard({
         hasToggle && !checked ? 'is-inactive' : '',
         disabled ? 'is-disabled' : '',
         wrapNarrow ? 'bb-settings-card--wrap-narrow' : '',
+        spacing === 'compact' ? 'bb-settings-spacing--compact' : '',
         !hasHeader ? 'bb-settings-card--body-only' : '',
         className,
       ]

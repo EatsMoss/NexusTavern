@@ -6,7 +6,7 @@ import { getSettingsRowIcon } from './settingsRowIcons.js';
 import { SettingsIcon } from './SettingsIcon.jsx';
 
 export function SettingsExpander({
-  icon = '',
+  icon,
   title,
   description = '',
   badge = null,
@@ -19,10 +19,12 @@ export function SettingsExpander({
   disabled = false,
   paddedContent = false,
   sectionHeading = false,
+  spacing = 'settings', // 'settings' | 'compact' (no icon/disclosure columns)
   children,
   className = '',
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const resolvedIcon = icon ?? getSettingsRowIcon(title);
   const hasToggle = typeof checked === 'boolean' && typeof onToggle === 'function';
   const canExpand = !disabled && (!hasToggle || checked);
   const effectiveOpen = canExpand && (forceOpen || isOpen);
@@ -54,6 +56,7 @@ export function SettingsExpander({
         effectiveOpen ? 'is-open' : '',
         hasToggle && !checked ? 'is-inactive' : '',
         disabled ? 'is-disabled' : '',
+        spacing === 'compact' ? 'bb-settings-spacing--compact' : '',
         className,
       ]
         .filter(Boolean)
@@ -68,16 +71,14 @@ export function SettingsExpander({
         className={`bb-settings-expander__header ${disabled ? 'is-disabled' : ''}`.trim()}
       >
         <div className="bb-settings-card__lead">
-          {icon && !sectionHeading && (
-            <span className="bb-settings-card__icon" aria-hidden="true">
-              <Icon name={icon} size={17} />
-            </span>
+          {resolvedIcon && !sectionHeading && (
+            <SettingsIcon name={resolvedIcon} className="bb-settings-card__icon" />
           )}
           <div className="bb-settings-card__copy">
             {(title || badge || tooltip) && (
               <div className="bb-settings-card__title-row">
                 {title && (sectionHeading
-                  ? <SectionHeading title={title} icon={icon} />
+                  ? <SectionHeading title={title} icon={resolvedIcon} />
                   : <span className="bb-settings-card__title">{title}</span>)}
                 {badge}
                 {tooltip && (

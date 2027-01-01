@@ -25,5 +25,38 @@ it('keeps Settings geometry as the default and supports compact disclosure conte
   assert.match(css, /padding-inline-end: var\(--bb-expander-header-end, 14px\);/);
   assert.match(css, /padding-inline: var\(--bb-expander-header-start, 57px\) var\(--bb-expander-header-end, 40px\);/);
   assert.match(css, /padding-inline: var\(--bb-expander-content-start, 57px\) var\(--bb-expander-content-end, 40px\);/);
-  assert.match(css, /\.bb-settings-card__row\s*\{\s*padding-inline: 57px 40px;/);
+  assert.match(css, /\.bb-settings-card__row\s*\{\s*padding-inline: var\(--bb-settings-card-content-start, 57px\) var\(--bb-settings-card-content-end, 40px\);/);
+  assert.match(css, /\.bb-settings-subrow\s*\{[\s\S]*?padding-inline: var\(--bb-settings-card-content-start, 57px\) var\(--bb-settings-card-content-end, 40px\);/);
+  assert.match(read('ui/molecules/Slider/Slider.css'), /\.bb-m3-slider--row\s*\{[\s\S]*?padding-inline: var\(--bb-settings-card-content-start, 57px\) var\(--bb-settings-card-content-end, 40px\);/);
+});
+
+it('offers opt-in compact card tokens without changing Settings or Plugins defaults', () => {
+  const tokens = read('styles/tokens.css');
+  const css = read('ui/molecules/SettingsCard/SettingsCard.css');
+  const component = read('ui/molecules/SettingsCard/SettingsCard.jsx');
+  const presetCss = read('ui/organisms/PresetVaultInspector/PresetVaultInspector.css');
+  for (const edge of ['start', 'end']) {
+    assert.ok(tokens.includes(`--bb-card-compact-content-${edge}: 14px;`));
+    assert.ok(css.includes(`--bb-settings-card-content-${edge}: var(--bb-card-compact-content-${edge}, 14px);`));
+    assert.ok(css.includes(`--bb-expander-header-${edge}: var(--bb-card-compact-content-${edge}, 14px);`));
+    assert.ok(css.includes(`--bb-expander-content-${edge}: var(--bb-card-compact-content-${edge}, 14px);`));
+    assert.ok(presetCss.includes(`--bb-settings-card-content-${edge}: var(--bb-card-compact-content-${edge}, 14px);`));
+  }
+  assert.equal((component.match(/spacing = 'settings'/g) || []).length, 2);
+  assert.equal((component.match(/spacing === 'compact' \? 'bb-settings-spacing--compact'/g) || []).length, 2);
+  for (const path of [
+    'features/api-hub/ApiHubModal.jsx',
+    'ui/molecules/LibraryViewToolbar/LibraryViewToolbar.jsx',
+    'ui/organisms/DeadEndCleanupModal/DeadEndCleanupModal.jsx',
+    'ui/organisms/MergeBranchesModal/MergeBranchesModal.jsx',
+    'ui/organisms/PromptManager/PromptEditorSheet.jsx',
+    'ui/organisms/PromptTracePanel/PromptTracePanel.jsx',
+    'features/characters/CharacterSheet/AdvancedDefinitionsPanel.jsx',
+    'features/characters/CharacterSheet/LinksBindingsTab.jsx',
+  ]) {
+    assert.match(read(path), /<SettingsGroup[^>]*spacing="compact"/);
+  }
+  assert.match(read('features/worlds/LoreEntryAdvancedExpander.jsx'), /<SettingsCard[^>]*spacing="compact"/);
+  assert.doesNotMatch(read('app/AppShell/PromptsSettingsContent.jsx'), /spacing="compact"/);
+  assert.doesNotMatch(read('app/AppShell/PluginsTomeContent.jsx'), /spacing="compact"/);
 });

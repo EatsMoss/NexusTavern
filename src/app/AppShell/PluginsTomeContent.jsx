@@ -5,12 +5,20 @@ import { PluginDetailsPanel } from '@ui/organisms/PluginManagerPanel/PluginDetai
 import { pluginManagerDiagnostic } from '@core/plugins/managerContracts.js';
 import './PluginsWorkspace.css';
 import { CategoryWorkspace, CategoryWorkspaceSidebar, CategoryWorkspaceTitle, CategoryWorkspaceItem,
-  CategoryWorkspaceMain, CategoryWorkspacePath, CategoryWorkspaceScroll } from '@ui/index.js';
+  CategoryWorkspaceMain, CategoryWorkspacePath, CategoryWorkspaceHeader, CategoryWorkspaceScroll } from '@ui/index.js';
 
 const CATEGORIES = [
-  { id: 'built-in', title: 'Built-in', icon: 'sparkles' },
-  { id: 'third-party', title: 'Third-party', icon: 'puzzle' },
+  { id: 'built-in', title: 'Built-in', icon: 'sparkles', description: 'Core tools and extensions included with NexusTavern.' },
+  { id: 'third-party', title: 'Third-party', icon: 'puzzle', description: 'Installed external plugins and isolated panels.' },
 ];
+
+const BUILTIN_EXTENSION_TITLES = {
+  regex: 'Regex Studio',
+  recap: 'Message Recap',
+  refusal: 'Refusal Catcher',
+  comfyui: 'ComfyUI',
+  'st-importer': 'SillyTavern Importer',
+};
 
 const LazyPluginManagerModal = lazy(() => import('@ui/organisms/PluginManagerPanel/PluginManagerModal.jsx').then((module) => ({ default: module.PluginManagerModal })));
 
@@ -132,24 +140,43 @@ export function PluginsTomeContent({
   const Scroll = workspace ? CategoryWorkspaceScroll : 'div';
   const goBack = () => { setEnableExtensionId(null); setActiveExtensionId(null); };
   const detailNavigation = { onBack: goBack, hideBackButton: workspace };
+  const currentCategory = CATEGORIES.find((item) => item.id === category) || CATEGORIES[0];
+  const activeExtensionTitle = activeThirdParty?.name || BUILTIN_EXTENSION_TITLES[activeExtensionId] || '';
 
   return (
       <Root className={workspace ? 'bb-plugins-workspace' : undefined}>
         {workspace && <CategoryWorkspaceSidebar as="nav" className="bb-plugins-workspace__sidebar" aria-label="Plugin categories">
           <CategoryWorkspaceTitle icon="puzzle">Plugins</CategoryWorkspaceTitle>
-          {CATEGORIES.map((item) => <CategoryWorkspaceItem key={item.id} active={!managerView && category === item.id} aria-current={!managerView && category === item.id ? 'page' : undefined}
-            onClick={() => { setManagerView(null); setActiveExtensionId(null); setCategory(item.id); }}>
-            <Icon name={item.icon} /><span>{item.title}</span>
-          </CategoryWorkspaceItem>)}
+          <div className="bb-category-workspace__items">
+            {CATEGORIES.map((item) => <CategoryWorkspaceItem key={item.id} active={!managerView && category === item.id} aria-current={!managerView && category === item.id ? 'page' : undefined}
+              onClick={() => { setManagerView(null); setActiveExtensionId(null); setCategory(item.id); }}>
+              <Icon name={item.icon} /><span>{item.title}</span>
+            </CategoryWorkspaceItem>)}
+          </div>
           <div className="bb-category-workspace__footer"><CategoryWorkspaceItem active={Boolean(managerView)} className="bb-plugins-workspace__manage" aria-current={managerView ? 'page' : undefined}
             onClick={openManager}><Icon name="settings" /><span>Manage plugins</span></CategoryWorkspaceItem></div>
         </CategoryWorkspaceSidebar>}
         <Main className={workspace ? 'bb-plugins-workspace__main' : undefined}>
           {workspace && <CategoryWorkspacePath className="bb-plugins-workspace__path">
             {!managerView && activeExtensionId && <Button variant="b2" size="sm" icon="arrowLeft" aria-label="Back to Plugins" onClick={goBack} />}
-            <span>Plugins / {managerView ? 'Manage plugins' : CATEGORIES.find((item) => item.id === category)?.title}</span>
+            <nav className="bb-category-workspace__crumbs" aria-label="Plugins path">
+              <span className="bb-category-workspace__crumb-label">Plugins</span>
+              <span className="bb-category-workspace__crumb-sep" aria-hidden="true">/</span>
+              {managerView ? (
+                <span className="bb-category-workspace__crumb-current" aria-current="page">Manage plugins</span>
+              ) : activeExtensionId ? <>
+                <button type="button" className="bb-category-workspace__crumb" onClick={goBack}>{currentCategory.title}</button>
+                <span className="bb-category-workspace__crumb-sep" aria-hidden="true">/</span>
+                <span className="bb-category-workspace__crumb-current" aria-current="page">{activeExtensionTitle || 'Extension'}</span>
+              </> : (
+                <span className="bb-category-workspace__crumb-current" aria-current="page">{currentCategory.title}</span>
+              )}
+            </nav>
             {onClose && <Button variant="b2" size="sm" icon="close" aria-label="Close Plugins" onClick={onClose} />}
           </CategoryWorkspacePath>}
+          {workspace && (managerView || !activeExtensionId) && <CategoryWorkspaceHeader className="bb-plugins-workspace__header"
+            title={managerView ? 'Manage plugins' : currentCategory.title}
+            description={managerView ? 'Install, update, enable or remove external plugins.' : currentCategory.description} />}
           <Scroll {...(workspace ? { watchValue: `${category}:${activeExtensionId}:${Boolean(managerView)}` } : {})}>
         <Suspense
           fallback={

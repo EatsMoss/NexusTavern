@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { resolveGlobalGenerationSettings } from './generationSettingsStore.js';
 import { buildLoreRetrievalDiagnostics } from '../../src/core/lore/retrievalDiagnostics.js';
 import { resolveWebSearchMode } from '../../src/core/tools/webMode.js';
 import { canonicalPromptContribution } from '../../src/core/plugins/contributionContracts.js';
@@ -495,6 +496,7 @@ export function compileChatPrompt(options = {}) {
   const oaiData = {
     ...(diskPreset?.data || {}),
     ...(effectiveOverride?.data || {}),
+    ...resolveGlobalGenerationSettings(settings, diskPreset),
   };
   const orderedPrompts = Array.isArray(effectiveOverride?.orderedPrompts)
     ? effectiveOverride.orderedPrompts

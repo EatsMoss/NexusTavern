@@ -22,15 +22,17 @@ describe('Prompt preset settings migration', () => {
 
   it('reuses the current preset draft while keeping preset management and samplers on the page', () => {
     const content = read('src/app/AppShell/PromptsSettingsContent.jsx');
-    assert.match(content, /presets.setActiveOpenaiDoc\(\(previous\)/);
-    assert.match(content, /data: \{ \.\.\.previous.data, \.\.\.patch \}/);
+    assert.match(content, /title="Load sampler values when switching presets"/);
+    assert.doesNotMatch(content, /[\u0400-\u04ff]/);
+    assert.match(content, /presets\?\.generationSettings/);
+    assert.match(content, /presets\?\.handlePatchGenerationSettings/);
     assert.doesNotMatch(content, /Active Prompt Preset|PresetSamplersCard|Save preset|handleSavePresetDoc/);
     const page = read('src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx');
     assert.match(page, /<SettingsGroup title="Scope & Samplers" icon="sliders">/);
     assert.match(page, /<PresetSamplersCard[\s\S]*activeModelMeta=\{activeModelMeta\}/);
     assert.match(read('src/app/AppShell/PromptsTomeContent.jsx'), /activeModelMeta=\{apiHub\?\.activeModelMeta\}/);
     assert.match(content, /<PresetSamplersTab/);
-    assert.match(content, /Select a prompt preset/);
+    assert.doesNotMatch(content, /Select a prompt preset|activeOpenaiDoc/);
     assert.doesNotMatch(content, /updateConfig|localStorage/);
   });
 

@@ -67,6 +67,8 @@ function formatPresetTimestamp(item) {
 }
 
 export function PresetVaultInspector({
+  generationSettings = {},
+  onPatchGenerationSettings,
   openaiPresets = [],
   activePresets = {},
   onSelectPreset,
@@ -495,8 +497,8 @@ export function PresetVaultInspector({
               onSelectCharacter={onSelectCharacter}
             />
             <PresetSamplersCard
-              oaiData={oaiData}
-              patchOaiField={patchOaiField}
+              oaiData={generationSettings}
+              patchOaiField={onPatchGenerationSettings}
               activeModelMeta={activeModelMeta}
             />
           </SettingsGroup>

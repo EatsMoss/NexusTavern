@@ -212,7 +212,7 @@ export function AdvancedDefinitionsPanel({
                 </div>
               </SettingsGroup>
 
-          <SettingsGroup title="Group Chat Behavior" icon="users">
+          <SettingsGroup title="Group Chat Behavior" icon="users" spacing="compact">
                 <Slider
                   variant="row"
                   label="Talkativeness"
@@ -384,7 +384,7 @@ export function AdvancedDefinitionsPanel({
 
           {activeTab === 'metadata' && (
             <div className="bb-adv-modal__stack">
-          <SettingsGroup title="Card Attribution & Spec V3 Identity" icon="addressCard">
+          <SettingsGroup title="Card Attribution & Spec V3 Identity" icon="addressCard" spacing="compact">
                 <SettingsCard>
                   <div className="bb-adv-panel__meta-fields">
                     <Input
@@ -416,6 +416,7 @@ export function AdvancedDefinitionsPanel({
               <SettingsGroup
                 title={`Embedded Card Tags (${embeddedTags.length})`}
             icon="tags"
+                spacing="compact"
                 actions={
                   unembeddedGalleryCount > 0 ? (
                     <Button

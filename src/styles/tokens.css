@@ -308,6 +308,7 @@
   --bb-space-12: 48px;
 
   /* Category workspaces: application settings is the reference geometry. */
+  --bb-category-modal-max-height: 820px;
   --bb-category-sidebar-width: 224px;
   --bb-category-content-width: 760px;
   --bb-category-side-padding: var(--bb-space-5);
@@ -341,22 +342,29 @@
   --bb-category-description-line-height: 1.6;
   --bb-category-scroll-padding: var(--bb-space-1) 2px 22px 0;
   --bb-category-subitems-gap: 2px;
-  --bb-category-subitems-padding: 3px 0 6px 28px;
+  --bb-category-subitems-padding: 3px 0 6px 20px;
   --bb-category-subitem-height: var(--bb-space-8);
   --bb-category-subitem-padding: 6px var(--bb-space-2);
   --bb-category-subitem-radius: 6px;
   --bb-category-subitem-size: 12px;
+  --bb-category-subitem-icon-size: 15px;
+  --bb-category-subitem-gap: var(--bb-space-2);
   --bb-category-subitem-active-bg: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
   --bb-category-destinations-radius: var(--bb-shape-radius-12);
   --bb-category-destination-height: 64px;
   --bb-category-destination-padding: var(--bb-space-3) 14px;
   --bb-category-destination-gap: var(--bb-space-3);
-  --bb-category-destination-icon-box: 28px;
+  --bb-category-destination-icon-box: 36px;
   --bb-category-destination-chevron-size: var(--bb-space-4);
   --bb-category-destination-copy-gap: 3px;
   --bb-category-destination-line-height: 1.5;
   --bb-category-destination-trail-size: 11px;
   --bb-category-destination-hover-bg: color-mix(in srgb, var(--md-sys-color-primary) 5%, transparent);
+  --bb-category-crumb-padding: 3px 6px;
+  --bb-category-crumb-radius: 6px;
+  --bb-category-crumb-gap: 4px;
+  --bb-category-transition-duration: 130ms;
+  --bb-category-chevron-nudge: 2px;
   --bb-category-compact-item-height: 60px;
   --bb-category-compact-item-padding: 10px var(--bb-space-2);
   --bb-category-compact-destination-padding: var(--bb-space-3) 10px;
@@ -369,6 +377,10 @@
   --bb-settings-row-icon-gap: 11px;
   --bb-settings-row-content-start: calc(var(--bb-settings-row-icon-inset) + var(--bb-settings-row-icon-box) + var(--bb-settings-row-icon-gap));
   --bb-settings-row-content-end: 40px;
+
+  /* Reused cards without Settings icon/disclosure alignment columns. */
+  --bb-card-compact-content-start: 14px;
+  --bb-card-compact-content-end: 14px;
 
   /* Iconless disclosure menus: independent of application Settings rows. */
   --bb-bound-characters-header-start: 14px;

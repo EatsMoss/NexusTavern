@@ -63,7 +63,18 @@
 
 .bb-settings-group--padded > .bb-settings-group__stack {
   padding: 16px 40px 16px 57px;
+  padding-inline: var(--bb-settings-card-content-start, 57px) var(--bb-settings-card-content-end, 40px);
   gap: 10px;
+}
+
+/* Opt-in geometry for reused cards with no leading icon or disclosure column. */
+.bb-settings-spacing--compact {
+  --bb-settings-card-content-start: var(--bb-card-compact-content-start, 14px);
+  --bb-settings-card-content-end: var(--bb-card-compact-content-end, 14px);
+  --bb-expander-header-start: var(--bb-card-compact-content-start, 14px);
+  --bb-expander-header-end: var(--bb-card-compact-content-end, 14px);
+  --bb-expander-content-start: var(--bb-card-compact-content-start, 14px);
+  --bb-expander-content-end: var(--bb-card-compact-content-end, 14px);
 }
 
 .bb-settings-group--plain > .bb-settings-group__stack {
@@ -244,7 +255,7 @@
 }
 
 .bb-settings-card__row {
-  padding-inline: 57px 40px;
+  padding-inline: var(--bb-settings-card-content-start, 57px) var(--bb-settings-card-content-end, 40px);
 }
 
 .bb-settings-expander__header:not(:has(.bb-settings-expander__chevron)) {
@@ -263,7 +274,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 2px 14px 16px;
-  padding-inline: 57px 40px;
+  padding-inline: var(--bb-settings-card-content-start, 57px) var(--bb-settings-card-content-end, 40px);
   box-sizing: border-box;
 }
 
@@ -314,7 +325,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 14px 14px;
-  padding-inline: 57px 40px;
+  padding-inline: var(--bb-settings-card-content-start, 57px) var(--bb-settings-card-content-end, 40px);
   border-bottom: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: transparent;
   box-sizing: border-box;

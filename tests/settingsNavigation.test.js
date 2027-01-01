@@ -33,11 +33,17 @@ describe('settingsNavigationMeta — M3 hub & granular search index', () => {
       }
     }
     for (const name of ['themeSwatches', 'surfaceLayout', 'stageGlow', 'textCleanup', 'reasoningFlow',
-      'loreInspect', 'pairedDevices', 'motionGauge', 'backupArchive', 'promptCache']) {
+      'loreInspect', 'pairedDevices', 'motionGauge', 'backupArchive', 'promptCache',
+      'bell', 'colorDrop', 'gradientFill', 'cssBraces', 'networkLan', 'tunnelShield',
+      'squashStack', 'roleFlow', 'nameTag', 'continueTail', 'templateBrackets', 'nudgeChat']) {
       const block = icons.slice(icons.indexOf(`  ${name}:`)).split('\n  ),')[0];
-      assert.ok(block.includes('<path'));
-      assert.ok(!block.includes('stroke=') && !block.includes('fill="none"'));
+      assert.ok(block.includes('<path'), `Missing <path for ${name}`);
+      assert.ok(!block.includes('stroke=') && !block.includes('fill="none"'), `Icon ${name} must be filled`);
     }
+    const expander = readFileSync(new URL('../src/ui/molecules/SettingsCard/SettingsExpander.jsx', import.meta.url), 'utf8');
+    assert.match(expander, /getSettingsRowIcon\(title\)/);
+    const settingsCss = readFileSync(new URL('../src/features/customization/SettingsTomePanel.css', import.meta.url), 'utf8');
+    assert.doesNotMatch(settingsCss, /\.bb-settings-expander__header \.bb-settings-card__icon\s*\{\s*display:\s*none/);
   });
   it('groups related appearance, motion and data controls without separate tiny destinations', () => {
     const section = (category, id) => SETTINGS_CATEGORY_SECTIONS[category].find((item) => item.id === id);

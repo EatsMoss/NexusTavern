@@ -218,6 +218,7 @@ export function LinksBindingsTab({
       <SettingsGroup
         title="Character Tags"
         icon="tags"
+        spacing="compact"
         actions={
           unimportedEmbeddedTags.length > 0 ? (
             <Button

@@ -32,4 +32,6 @@ test('categorized plugins embed management without introducing a second modal or
   const manager = read('src/ui/organisms/PluginManagerPanel/PluginManagerModal.jsx');
   assert.match(manager, /const Container = embedded \? 'section' : Modal/);
   assert.match(manager, /if \(embedded\) return \(\) => \{ operation\.current\?\.abort\(\); \}/);
+  const managerCss = read('src/ui/organisms/PluginManagerPanel/PluginManagerPanel.css');
+  assert.match(managerCss, /\.bb-plugin-manager \.bb-settings-card__row:not\(:has\(\.bb-settings-card__icon\)\)\s*\{\s*padding-inline:\s*var\(--bb-space-3\);/);
 });

@@ -7,7 +7,7 @@ import { EDITOR_MODAL_EXIT_MS } from './useEditorModalPresence.js';
 import { loadEditorModalWidth, saveEditorModalWidth } from './editorModalWidthStorage.js';
 
 /** Desktop editor shell; the editor owns its title, controls and scroll regions. */
-export function EditorModal({ open = false, title, onClose, children, widthStorageKey, showHeader = false, icon = 'window' }) {
+export function EditorModal({ open = false, title, onClose, children, widthStorageKey, showHeader = false, icon = 'window', className = '' }) {
   const { isMobile } = useViewport();
   const anchorRef = useRef(null);
   const [size, setSize] = useState({ width: 1200, max: 1200, options: 0 });
@@ -87,7 +87,7 @@ export function EditorModal({ open = false, title, onClose, children, widthStora
       showCloseButton={showHeader}
       icon={icon}
       bodyScrollable={false}
-      className="bb-editor-modal"
+      className={`bb-editor-modal ${className}`.trim()}
       overlayClassName="bb-editor-modal-overlay"
       closeDurationMs={EDITOR_MODAL_EXIT_MS}
       bodyClassName="bb-editor-modal__body"

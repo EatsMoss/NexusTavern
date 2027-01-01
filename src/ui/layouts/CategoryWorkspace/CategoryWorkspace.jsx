@@ -45,8 +45,8 @@ export function CategoryWorkspaceScroll({ className, viewportClassName, children
     viewportClassName={classes('bb-category-workspace__scroll', viewportClassName)}>{children}</OverlayScrollArea>;
 }
 
-export function CategoryWorkspaceModal(props) {
-  return <EditorModal {...props} />;
+export function CategoryWorkspaceModal({ className = '', ...props }) {
+  return <EditorModal {...props} className={classes('bb-category-workspace-modal', className)} />;
 }
 
 export function CategoryWorkspaceDestination({ item, trail, onClick, className }) {

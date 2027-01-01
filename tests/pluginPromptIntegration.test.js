@@ -1,3 +1,4 @@
+import { patchGlobalGenerationSettings } from '../server/services/generationSettingsStore.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
@@ -76,6 +77,7 @@ test('prompt text transformations retain native vision tokens and cannot bypass 
 
 test('deferred compiler finishes once and contribution budget reduces the canonical history tail', async (t) => {
   const { host, contributions } = setup(t);
+  await patchGlobalGenerationSettings({ openai_max_context: 2048, openai_max_tokens: 32, squash_system_messages: false });
   const bounded = { ...options, messagesOverride: Array.from({ length: 30 }, (_, index) => ({ is_user: index % 2 === 0,
     mes: `Message ${index} ` + 'word '.repeat(100) })) };
   const plan = compileChatPrompt({ ...bounded, deferPluginPreparation: true });

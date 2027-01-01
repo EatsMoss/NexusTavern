@@ -660,7 +660,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
           className={`bb-pm-sheet__settings ${isInherited ? 'is-inherited' : ''}`}
           aria-label="Prompt delivery settings"
         >
-          <SettingsGroup title="Delivery" icon="send">
+          <SettingsGroup title="Delivery" icon="send" spacing="compact">
             <SettingsCard title="Role">
             <InheritedControl inherited={isInherited}>
             <Dropdown
@@ -767,7 +767,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
           </SettingsGroup>
 
           {!isExtensionInject && mode === 'prompt' && (
-            <SettingsGroup title="Generation" icon="sparkles">
+            <SettingsGroup title="Generation" icon="sparkles" spacing="compact">
               <SettingsCard title="Triggers" description="Leave all unselected to fire on every generation type">
               <Dropdown
                 multiple
@@ -785,7 +785,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
           )}
 
           {!isExtensionInject && (
-            <SettingsGroup title="Scope & Overrides" icon="sliders">
+            <SettingsGroup title="Scope & Overrides" icon="sliders" spacing="compact">
               <SettingsCard title="Models" description="Restrict to model families or exact model IDs">
                 <PromptModelScopePicker
                   value={draft.bb_model_filter}
@@ -818,7 +818,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
 
       {(isMarker || isAssistantPrefill) && (
         <section className="bb-pm-sheet__settings" aria-label="Prompt model scope">
-          <SettingsGroup title="Scope" icon="sliders">
+          <SettingsGroup title="Scope" icon="sliders" spacing="compact">
             <SettingsCard title="Models" description="Restrict to model families or exact model IDs">
               <PromptModelScopePicker
                 value={draft.bb_model_filter}
