@@ -1,6 +1,7 @@
 import { executeWithConnectionKeyFailover } from './apiHubStore.js';
 import { applyWebSearchModePolicy, resolveWebSearchMode } from '../../src/core/tools/webMode.js';
 import { annotateUpstreamRequestBusy } from './upstreamRetryPolicy.js';
+import { annotateUpstreamRateLimit } from './rpmRetryController.js';
 import {
   DEFAULT_GEMINI_SAFETY_SETTINGS,
   applyAdditionalBodyParameters,
@@ -1151,9 +1152,10 @@ export async function openUpstreamStreamWithFailover(
           err.httpStatus = effectiveStatus;
           err.bodyJson = bodyJson;
           annotateUpstreamRequestBusy(err, res.headers?.get?.('retry-after'));
+          annotateUpstreamRateLimit(err, res.headers?.get?.('retry-after'));
           // An active-request conflict must reach the session retry controller,
           // not trigger a second request through Flex or key failover.
-          if (err.upstreamRequestBusy) throw err;
+          if (err.upstreamRequestBusy || err.upstreamRateLimit) throw err;
 
           if (activeIsFlex && effectiveStatus === 503 && flex503RetriesUsed < 1) {
             flex503RetriesUsed += 1;
@@ -1468,7 +1470,8 @@ export async function readUpstreamSseBody({
         inlineSplitter.push(raw);
       });
     } catch (error) {
-      throw annotateUpstreamRequestBusy(error, res.headers?.get?.('retry-after'));
+      annotateUpstreamRequestBusy(error, res.headers?.get?.('retry-after'));
+      throw annotateUpstreamRateLimit(error, res.headers?.get?.('retry-after'));
     }
     // A function call is not text, but retrying it could duplicate a side effect.
     if (onPayload && hasProviderToolProgress(protocol, json)) onProgress?.('tool');

@@ -56,6 +56,7 @@ import { streamComfyImageSwipe } from './comfySwipeGeneration.js';
 import { resolveComfyTextSwipeImages, applyComfyTextSwipeResults } from '../../src/core/comfyui/textSwipes.js';
 import { readCustomizationConfig } from './customizationStore.js';
 import { runWithStreamingRetries } from './streamingWaitController.js';
+import { rpmRetryController } from './rpmRetryController.js';
 import { observePluginChatGeneration } from './pluginGenerationEvents.js';
 
 export { createInlineThinkSplitter };
@@ -78,6 +79,14 @@ function stoppedBeforeStartResult({ target, normalizedMode, baseContinueText }, 
 }
 
 export async function executeSingleTargetAttempt(options) {
+  const scope = JSON.stringify([options.target.connectionId, options.target.upstreamModelId || options.target.modelId]);
+  const result = await rpmRetryController.run({ scope, signal: options.signal, onEvent: options.onEvent,
+    allowWindow: !(options.compiled.samplers.stream === false && options.compiled.samplers.upstream_non_streaming === true),
+    execute: (onProviderProgress) => executeWithModelWait({ ...options, onProviderProgress }) });
+  return result?.stoppedBeforeRetry ? stoppedBeforeStartResult(options) : result;
+}
+
+async function executeWithModelWait(options) {
   // A deliberately non-streaming provider request retains its existing long wait.
   if (options.compiled.samplers.stream === false && options.compiled.samplers.upstream_non_streaming === true) {
     return executeTargetStream(options);
@@ -103,6 +112,7 @@ async function executeTargetStream({
   onEvent,
   toolRuntime,
   wait = null,
+  onProviderProgress,
 }) {
   const caps = resolveModelCapabilities({
     modelId: target.upstreamModelId,
@@ -642,7 +652,11 @@ async function executeTargetStream({
       signal: streamAbortCtrl.signal,
       emitReasoning,
       inlineSplitter,
-      onProgress: (kind) => wait?.progress(kind),
+      onProgress: (kind) => {
+        onProviderProgress?.(kind, upstreamStreamEnabled
+          && String(res.headers?.get?.('content-type') || '').includes('text/event-stream'));
+        wait?.progress(kind);
+      },
       onPayload: collector ? (event) => collector.push(event) : undefined,
       breakpointsInjected: Number(payload?._cacheBreakpointsCount) || 0,
       onModelDetected: (modelStr) => {
@@ -700,7 +714,7 @@ async function executeTargetStream({
       stoppedByUser = true;
     } else if (streamErr.name === 'AbortError' || signal?.aborted) {
       stoppedByUser = true;
-    } else if (streamErr?.upstreamRequestBusy && !modelGeneratedText && !generatedReasoning) {
+    } else if (streamErr?.upstreamRateLimit || (streamErr?.upstreamRequestBusy && !modelGeneratedText && !generatedReasoning)) {
       finalizePromptStatus('error');
       throw streamErr;
     } else if (toolDefinitions.length || !generatedText.trim()) {

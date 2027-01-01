@@ -691,7 +691,7 @@ export async function executeWithConnectionKeyFailover(connectionId, executorFn,
         }
         return result;
       } catch (err) {
-        if (err?.name === 'AbortError' || err?.filterBlock || err?.refusalDetected || err?.upstreamRequestBusy) throw err;
+        if (err?.name === 'AbortError' || err?.filterBlock || err?.refusalDetected || err?.upstreamRequestBusy || err?.upstreamRateLimit) throw err;
         const probed = await probeSingleConnectionTelemetry(conn, '');
         if (probed?.state === 'offline') {
           const offlineErr = new Error(
@@ -745,7 +745,7 @@ export async function executeWithConnectionKeyFailover(connectionId, executorFn,
       }
       return result;
     } catch (err) {
-      if (err?.name === 'AbortError' || err?.filterBlock || err?.refusalDetected || err?.upstreamRequestBusy) {
+      if (err?.name === 'AbortError' || err?.filterBlock || err?.refusalDetected || err?.upstreamRequestBusy || err?.upstreamRateLimit) {
         throw err;
       }
       lastError = err;

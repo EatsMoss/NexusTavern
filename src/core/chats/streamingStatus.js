@@ -1,6 +1,13 @@
 /** Server-reported status only; the browser does not schedule generation retries. */
 export function formatStreamingStatus(status) {
   if (!status) return '';
+  if (status.reason === 'rpm') {
+    if (status.phase === 'retry_wait') {
+      return `Rate limit (429). Retry in ${status.remainingSeconds}s…`;
+    }
+    if (status.phase === 'retrying') return 'Retrying request…';
+    if (status.phase === 'waiting') return 'Waiting for response…';
+  }
   if (status.phase === 'retry_countdown') {
     return `No output yet. Cancel request in ${status.remainingSeconds}s before retry ${status.retryNumber}/${status.maxRetries}…`;
   }

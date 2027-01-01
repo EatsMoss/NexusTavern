@@ -28,6 +28,8 @@ test('server retry/countdown/tool statuses render visibly and accessibly without
     { phase: 'retrying', retriesUsed: 2, maxRetries: 3 },
     { phase: 'waiting', retriesUsed: 2, maxRetries: 3 },
     { phase: 'tool_execution' },
+    { phase: 'retry_wait', reason: 'rpm', retryNumber: 1, maxRetries: 1, remainingSeconds: 24 },
+    { phase: 'retrying', reason: 'rpm', retriesUsed: 1, maxRetries: 1 },
   ];
   for (const streamStatus of statuses) {
     const markup = renderToStaticMarkup(React.createElement(MessageDecorator, { text: 'Existing response',
@@ -45,6 +47,24 @@ test('server retry/countdown/tool statuses render visibly and accessibly without
   assert.equal(formatStreamingStatus(null), '');
   assert.match(formatStreamingStatus(statuses[0]), /Cancel request in 4s before retry/);
   assert.match(formatStreamingStatus(statuses[2]), /Waiting for proxy to release previous request/);
+});
+
+test('RPM status shows remaining time without an attempt fraction or a separate cancel button', () => {
+  const statuses = [
+    { phase: 'retry_wait', reason: 'rpm', remainingSeconds: 24, retryNumber: 1, maxRetries: 1 },
+    { phase: 'retrying', reason: 'rpm', retriesUsed: 1, maxRetries: 1 },
+    { phase: 'waiting', reason: 'rpm', retriesUsed: 1, maxRetries: 1 },
+  ];
+  assert.equal(formatStreamingStatus(statuses[0]), 'Rate limit (429). Retry in 24s…');
+  assert.equal(formatStreamingStatus(statuses[1]), 'Retrying request…');
+  assert.equal(formatStreamingStatus(statuses[2]), 'Waiting for response…');
+  for (const streamStatus of statuses) {
+    const markup = renderToStaticMarkup(React.createElement(MessageDecorator, {
+      text: '', isStreaming: true, streamPhase: 'waiting', streamStatus,
+    }));
+    assert.ok(markup.includes(formatStreamingStatus(streamStatus)));
+    assert.doesNotMatch(markup, /1\/1|scheduled|proxy|<button|Cancel retry/);
+  }
 });
 
 const source = readFileSync(new URL('../src/features/chat/useChatStreaming.js', import.meta.url), 'utf8');

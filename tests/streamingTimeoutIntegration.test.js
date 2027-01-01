@@ -46,6 +46,36 @@ function stalledResponse(signal, chunks = [], onCancel = () => {}) {
   }, cancel() { return onCancel(signal); } }), { headers: { 'content-type': 'text/event-stream' } });
 }
 
+for (const transport of ['http', 'sse', 'in-band']) {
+  test(`${transport}: RPM waits from the previous first token and retries a swipe once without health probes`, async (t) => {
+    let requests = 0;
+    setup(t, async (_url, { method }) => {
+      assert.equal(method, 'POST');
+      requests++;
+      if (requests !== 2) return new Response(eventText(answer('Answer')) + 'data: [DONE]\n\n',
+        { headers: { 'content-type': 'text/event-stream' } });
+      if (transport === 'http') return Response.json({ error: { message: 'Rate limit exceeded' } }, { status: 429 });
+      const chunk = transport === 'sse' ? { error: { type: 'rate_limit_error', message: 'Rate limit exceeded' } }
+        : { choices: [{ delta: { content: '<!-- oai-proxy-error -->\nProxy error (HTTP 429)\n*Rate limit exceeded*' },
+          finish_reason: 'Proxy error (HTTP 429)' }] };
+      return new Response(eventText(chunk), { headers: { 'content-type': 'text/event-stream' } });
+    });
+    const uniqueTarget = { ...target, upstreamModelId: `rpm-${transport}` };
+    await attempt(() => {}, { target: uniqueTarget });
+    t.mock.timers.tick(20_000);
+    const events = [];
+    const pending = attempt((event) => events.push(event), { target: uniqueTarget, normalizedMode: 'swipe', resolvedIdx: 0 });
+    await flush();
+    assert.equal(events.at(-1).reason, 'rpm');
+    assert.equal(events.at(-1).remainingSeconds, 40);
+    t.mock.timers.tick(39_999);
+    assert.equal(requests, 2);
+    t.mock.timers.tick(1);
+    assert.equal((await pending).generatedText, 'Answer');
+    assert.equal(requests, 3);
+  });
+}
+
 for (const mode of ['reply', 'swipe', 'continue']) {
   test(`${mode}: server retry produces exactly one persisted message/swipe and no duplicate prefix`, async (t) => {
     const folder = `retry_${mode}`;
@@ -413,6 +443,67 @@ for (const mode of ['reply', 'swipe', 'continue']) {
     assert.equal(events.length, count);
   });
 }
+
+for (const retryAfter of ['12', new Date(13_000).toUTCString()]) {
+  test(`fully non-streaming RPM respects Retry-After ${retryAfter} and sends one retry`, async (t) => {
+    let requests = 0;
+    const events = [];
+    setup(t, async (_url, { method, body }) => {
+      assert.equal(method, 'POST', 'Rate limits must not trigger health probes');
+      assert.equal(JSON.parse(body).stream, false);
+      if (++requests === 1) return Response.json({ error: { message: 'Rate limit exceeded' } },
+        { status: 429, headers: { 'Retry-After': retryAfter } });
+      return Response.json({ choices: [{ message: { content: 'Non-streamed answer' } }] });
+    });
+    const pending = attempt((event) => events.push(event), { compiled: { ...compiled,
+      samplers: { stream: false, upstream_non_streaming: true } } });
+    await flush();
+    assert.equal(events.at(-1).reason, 'rpm');
+    assert.equal(events.at(-1).remainingSeconds, 12);
+    t.mock.timers.tick(11_999);
+    assert.equal(requests, 1);
+    t.mock.timers.tick(1);
+    const result = await pending;
+    assert.equal(result.generatedText, 'Non-streamed answer');
+    assert.equal(requests, 2);
+    assert.equal(events.some((event) => event.type === 'delta'), false);
+  });
+}
+
+for (const retryAfter of [null, 'invalid']) {
+  test(`fully non-streaming RPM with ${retryAfter === null ? 'missing' : 'invalid'} Retry-After fails without retry`, async (t) => {
+    let requests = 0;
+    const events = [];
+    setup(t, async (_url, { method }) => {
+      assert.equal(method, 'POST');
+      requests++;
+      return Response.json({ error: { message: 'Rate limit exceeded' } },
+        { status: 429, headers: retryAfter === null ? {} : { 'Retry-After': retryAfter } });
+    });
+    await assert.rejects(attempt((event) => events.push(event), { compiled: { ...compiled,
+      samplers: { stream: false, upstream_non_streaming: true } } }), { httpStatus: 429 });
+    t.mock.timers.tick(60_000);
+    assert.equal(requests, 1);
+    assert.equal(events.some((event) => event.type === 'stream_status'), false);
+  });
+}
+
+test('fully non-streaming RPM stops after a second 429 even with another Retry-After', async (t) => {
+  let requests = 0;
+  setup(t, async () => {
+    requests++;
+    return Response.json({ error: { message: 'Rate limit exceeded' } },
+      { status: 429, headers: { 'Retry-After': '12' } });
+  });
+  const pending = attempt(() => {}, { compiled: { ...compiled,
+    samplers: { stream: false, upstream_non_streaming: true } } });
+  const rejected = assert.rejects(pending, { httpStatus: 429 });
+  await flush();
+  t.mock.timers.tick(12_000);
+  await rejected;
+  t.mock.timers.tick(60_000);
+  assert.equal(requests, 2);
+});
 
 test('explicit provider non-streaming waits retain their longer limit and do not enable streaming retries', async (t) => {
   let release;
