@@ -15,6 +15,7 @@ import { IconToggleButton } from '@ui/molecules/IconToggleGroup/IconToggleGroup.
 import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
 import { ModelGroupAssign } from '@ui/molecules/ModelGroupAssign/ModelGroupAssign.jsx';
 import { ModelGroupFolder } from '@ui/molecules/ModelGroupFolder/ModelGroupFolder.jsx';
+import { VirtualTree } from '@ui/molecules/VirtualTree/VirtualTree.jsx';
 import { Modal } from '@ui/organisms/Modal/Modal.jsx';
 import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
 import { formatContextBadge, normalizePickerRouteId, formatPickerRouteLabel, formatConnTypeLabel, getConnDotState, KNOWN_ROUTE_LABELS, buildConnectionModelSections } from '@core/api-hub/connectionPickerModel.js';
@@ -489,7 +490,7 @@ export function ConnectionModelPicker({
         Promise.resolve(onFetchTelemetry(pickerConnectionId)).catch(() => null);
       }
     } else if (openPane === 'model' && typeof window !== 'undefined' && window.innerWidth > 640) {
-      requestAnimationFrame(() => searchRef.current?.focus());
+      requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
     }
     return () => {
       window.removeEventListener('resize', updatePosition);
@@ -624,6 +625,10 @@ export function ConnectionModelPicker({
     isRpProxyConn && m.routeId && !activeSelectedRoute
       ? routeLabelById.get(String(m.routeId).toLowerCase()) || formatPickerRouteLabel(m.routeId)
       : '';
+
+  const regularModelNodes = useMemo(() => regularActiveModels.map((model) => ({
+    key: model.id, model,
+  })), [regularActiveModels]);
 
   // Sections render in a fixed order (groups → starred → models → other providers), so a divider
   // only appears where the previous section actually rendered something.
@@ -852,14 +857,21 @@ export function ConnectionModelPicker({
   const overlayClassName = `bb-conn-picker__overlay ${paneClosing ? 'is-closing' : ''} ${
     paneDragging ? 'is-dragging' : ''
   }`.trim();
-  const overlayStyle = isMobile
-    ? {
+  // The picker is portaled to body, so it cannot inherit its containing modal's
+  // stacking context. Keep it immediately above that modal, not above all dialogs.
+  const parentModal = wrapRef.current?.closest('.bb-modal-overlay');
+  const parentModalZIndex = parentModal ? Number(window.getComputedStyle(parentModal).zIndex) : 0;
+  const overlayStyle = {
+    ...(Number.isFinite(parentModalZIndex) && parentModalZIndex > 0
+      ? { zIndex: parentModalZIndex + 1 }
+      : null),
+    ...(isMobile ? {
         '--bb-scrim-close-from': paneScrimProgress.toFixed(3),
         ...(paneDragging
           ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * paneScrimProgress).toFixed(3)})` }
           : null),
-      }
-    : undefined;
+      } : null),
+  };
   const popoverSheetClassName = [
     'bb-conn-picker__popover',
     popoverPos.top !== null ? 'is-bottom' : '',
@@ -1727,7 +1739,10 @@ export function ConnectionModelPicker({
                   <Divider className="bb-conn-picker__divider" />
                 )}
 
-                {regularActiveModels.map((m) => (
+                <div className="bb-conn-picker__virtual-models">
+                <VirtualTree nodes={regularModelNodes} scrollRef={modelScrollRef}
+                  resetKey={modelScrollKey} resetScroll={false} overscan={300}
+                  renderItem={({ model: m }) => (
                   <ModelRow
                     key={m.id}
                     model={m}
@@ -1747,7 +1762,8 @@ export function ConnectionModelPicker({
                     }
                     onAssignToGroup={() => openAssignPane(m.id)}
                   />
-                ))}
+                )} />
+                </div>
 
                 {otherProviderMatches.map(({ conn, models }, index) => (
                   <React.Fragment key={`other:${conn.id}`}>

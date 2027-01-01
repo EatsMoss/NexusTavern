@@ -758,6 +758,10 @@
 }
 
 /* Spacious M3 Model Rows */
+.bb-conn-picker__virtual-models {
+  --bb-space-2: 0px;
+}
+
 .bb-conn-picker__model-row {
   position: relative;
   display: flex;
