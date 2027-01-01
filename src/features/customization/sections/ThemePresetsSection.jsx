@@ -69,7 +69,6 @@ export function ThemePresetsSection({ customization, onNotify }) {
     <>
       <SettingsGroup
         title="Theme Library"
-        icon="palette"
         surface="plain"
         actions={
           <div className="bb-cust-toolbar">

@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import { isLocalHostRequest } from '../utils/auth.js';
 import {
@@ -10,6 +12,7 @@ import {
   cancelStImportJob,
 } from '../services/stImporter.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
+import { canUseNativeDirectoryDialog, listLocalDirectories } from '../services/directoryBrowser.js';
 
 export const stImportRouter = Router();
 
@@ -34,6 +37,7 @@ stImportRouter.get('/state', (req, res) => {
       ok: true,
       isLocalHost: false,
       canBrowseNative: false,
+      canBrowseDirectory: false,
       persisted: null,
       job: null,
     });
@@ -43,10 +47,22 @@ stImportRouter.get('/state', (req, res) => {
   return res.json({
     ok: true,
     isLocalHost: true,
-    canBrowseNative: true,
+    canBrowseNative: canUseNativeDirectoryDialog(),
+    canBrowseDirectory: true,
     persisted,
     job: getStImportJobSnapshot(),
   });
+});
+
+/** Local-only folder browsing for environments without a native desktop dialog. */
+stImportRouter.post('/directories', ensureHostOnly, async (req, res) => {
+  try {
+    const directory = await listLocalDirectories(req.body?.path ?? '');
+    res.json({ ok: true, directory });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
+  }
 });
 
 /**
@@ -58,7 +74,8 @@ stImportRouter.delete('/state', ensureHostOnly, async (_req, res) => {
     const persisted = await clearImporterPersistedState();
     res.json({ ok: true, persisted });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -77,7 +94,7 @@ stImportRouter.post('/browse', ensureHostOnly, async (req, res) => {
   try {
     const initialPath = String(req.body?.initialPath || '');
     const result = await browseStDirectoryDialog(initialPath, {
-      signal: abortController.signal,
+      signal: AbortSignal.any([abortController.signal, ...(req.shutdownSignal ? [req.shutdownSignal] : []), ...(req.operationSignal ? [req.operationSignal] : [])]),
     });
     if (!res.writableEnded) {
       res.json({
@@ -86,8 +103,9 @@ stImportRouter.post('/browse', ensureHostOnly, async (req, res) => {
       });
     }
   } catch (err) {
+    if (respondStoredDataError(err, res)) return;
     if (!res.writableEnded) {
-      res.status(500).json({ ok: false, error: err.message });
+      respondHttpError(err, res, { fallbackStatus: 500 });
     }
   }
 });
@@ -106,7 +124,8 @@ stImportRouter.post('/scan', ensureHostOnly, async (req, res) => {
       scan,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -135,7 +154,8 @@ stImportRouter.post('/start', ensureHostOnly, (req, res) => {
       job,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 

@@ -1,6 +1,10 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   PRESET_CATEGORIES,
+  createEmptyRpPresetByName,
+  exportCategoryPresetsZip,
   ST_DEFAULT_SYSTEM_PROMPTS,
   listCategoryPresets,
   getPresetByName,
@@ -21,18 +25,42 @@ import {
   deleteSecretValue,
 } from '../services/secretsStore.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
+import { initializeGlobalGenerationSettings, patchGlobalGenerationSettings } from '../services/generationSettingsStore.js';
 
 export const presetsRouter = Router();
+
+presetsRouter.post('/openai/create', async (req, res) => {
+  try {
+    const preset = await createEmptyRpPresetByName(req.body?.name);
+    res.json({ ok: true, preset });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
+  }
+});
+
+presetsRouter.post('/:category/export-zip', (req, res) => {
+  try {
+    const archive = exportCategoryPresetsZip(req.params.category);
+    if (!archive.count) return res.status(404).json({ ok: false, error: 'No presets found to export' });
+    res.json({ ok: true, fileName: archive.fileName, count: archive.count,
+      zipBase64: archive.buffer.toString('base64') });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
+  }
+});
 
 /**
  * GET /api/presets/overview
  * Returns active preset bindings, connection profile settings from `settings.json`,
  * category counts, default ST system prompts metadata, and Zero-Trust secrets vault status.
  */
-presetsRouter.get('/overview', (_req, res) => {
+presetsRouter.get('/overview', async (_req, res) => {
   try {
     const t0 = performance.now();
     const settingsState = getConnectionAndPresetSettings();
+    const generationSettings = await initializeGlobalGenerationSettings(getPresetByName('openai', settingsState.activePresets.openai));
     const secretsState = getSecretsZeroTrustStatus();
 
     res.json({
@@ -41,10 +69,23 @@ presetsRouter.get('/overview', (_req, res) => {
       categories: Object.values(PRESET_CATEGORIES),
       defaultSystemPrompts: ST_DEFAULT_SYSTEM_PROMPTS,
       ...settingsState,
+      generationSettings,
       secrets: secretsState,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
+  }
+});
+
+presetsRouter.patch('/generation-settings', async (req, res) => {
+  try {
+    const state = getConnectionAndPresetSettings();
+    const generationSettings = await patchGlobalGenerationSettings(req.body, getPresetByName('openai', state.activePresets.openai));
+    res.json({ ok: true, generationSettings });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -55,6 +96,10 @@ presetsRouter.get('/overview', (_req, res) => {
 presetsRouter.patch('/settings', async (req, res) => {
   try {
     const body = req.body || {};
+    if (body.activePresets?.openai !== undefined) {
+      const current = getConnectionAndPresetSettings();
+      await initializeGlobalGenerationSettings(getPresetByName('openai', current.activePresets.openai));
+    }
     const updated = await updateConnectionAndPresetSettings(body);
     if (body.activePresets) {
       const pairs = Object.entries(body.activePresets)
@@ -80,7 +125,8 @@ presetsRouter.patch('/settings', async (req, res) => {
       ...updated,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -96,7 +142,8 @@ presetsRouter.get('/secrets/status', (_req, res) => {
       ...status,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -114,7 +161,8 @@ presetsRouter.put('/secrets/:key', async (req, res) => {
       ...status,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -130,7 +178,8 @@ presetsRouter.delete('/secrets/:key', async (req, res) => {
       ...status,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -146,7 +195,8 @@ presetsRouter.get('/:category', (req, res) => {
       ...data,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -165,7 +215,8 @@ presetsRouter.get('/:category/:name', (req, res) => {
       preset,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -194,7 +245,8 @@ presetsRouter.put('/:category/:name', async (req, res) => {
       preset: saved,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -212,7 +264,8 @@ presetsRouter.patch('/:category/meta', async (req, res) => {
       presets: listing.presets,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -229,7 +282,8 @@ presetsRouter.post('/:category/bulk-delete', async (req, res) => {
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -250,7 +304,8 @@ presetsRouter.post('/:category/import', async (req, res) => {
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -274,7 +329,8 @@ presetsRouter.get('/:category/:name/export', (req, res) => {
       ...exported,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -295,7 +351,8 @@ presetsRouter.post('/:category/:name/rename', async (req, res) => {
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -316,7 +373,8 @@ presetsRouter.post('/:category/:name/duplicate', async (req, res) => {
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -324,14 +382,15 @@ presetsRouter.post('/:category/:name/duplicate', async (req, res) => {
  * DELETE /api/presets/:category/:name
  * Deletes a preset file after backing it up to `backups/`.
  */
-presetsRouter.delete('/:category/:name', (req, res) => {
+presetsRouter.delete('/:category/:name', async (req, res) => {
   try {
-    const result = deletePresetByName(req.params.category, req.params.name);
+    const result = await deletePresetByName(req.params.category, req.params.name);
     res.json({
       ok: true,
       ...result,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

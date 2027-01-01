@@ -222,10 +222,12 @@ export function EmojiPicker({
     [categoriesList, recentItems.length],
   );
 
+  const hasRecentItems = recentItems.length > 0;
+
   useEffect(() => {
     if (!isVisible) return;
-    setActiveCategory(recentItems.length > 0 ? 'recent' : 'smileys');
-  }, [isVisible, recentItems.length > 0]);
+    setActiveCategory(hasRecentItems ? 'recent' : 'smileys');
+  }, [isVisible, hasRecentItems]);
 
   const searchResults = useMemo(() => {
     if (!isVisible || !catalogMod || !query.trim()) return null;
@@ -288,6 +290,7 @@ export function EmojiPicker({
     if (!isVisible || !catalog) return undefined;
     const rootEl = scrollRef.current;
     if (!rootEl || typeof IntersectionObserver === 'undefined') return undefined;
+    const visibleChunks = visibleChunksSetRef.current;
 
     const obs = new IntersectionObserver(
       (entries) => {
@@ -298,13 +301,13 @@ export function EmojiPicker({
           const key = entry.target.getAttribute('data-chunk-key');
           if (!key) continue;
           if (entry.isIntersecting) {
-            visibleChunksSetRef.current.add(key);
+            visibleChunks.add(key);
             if (!hydrateQueueRef.current.includes(key)) {
               hydrateQueueRef.current.push(key);
               queuedAny = true;
             }
           } else {
-            visibleChunksSetRef.current.delete(key);
+            visibleChunks.delete(key);
             toRemove.push(key);
           }
         }
@@ -339,7 +342,7 @@ export function EmojiPicker({
     return () => {
       obs.disconnect();
       observerRef.current = null;
-      visibleChunksSetRef.current.clear();
+      visibleChunks.clear();
       hydrateQueueRef.current = [];
       if (hydrateTimerRef.current !== null) {
         clearTimeout(hydrateTimerRef.current);

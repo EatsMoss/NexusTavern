@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { readStoredJson } from '../utils/storedJson.js';
+import { withFileMutation } from '../utils/fileMutation.js';
 
 export const SECRETS_FILE_PATH = path.join(DEFAULT_USER_DIR, 'secrets.json');
 
@@ -51,16 +53,7 @@ export function maskSecretString(raw) {
  * MUST NEVER be exposed directly to client responses.
  */
 export function readRawSecretsServerOnly() {
-  if (!fs.existsSync(SECRETS_FILE_PATH)) {
-    return {};
-  }
-  try {
-    const raw = fs.readFileSync(SECRETS_FILE_PATH, 'utf8');
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
+  return readStoredJson(SECRETS_FILE_PATH);
 }
 
 /**
@@ -128,6 +121,7 @@ export async function setSecretValue(secretKey, rawValue) {
     throw new Error('Invalid secret key name');
   }
 
+  return withFileMutation(SECRETS_FILE_PATH, async () => {
   const secrets = readRawSecretsServerOnly();
   const cleanVal = typeof rawValue === 'string' ? rawValue.trim() : '';
 
@@ -139,6 +133,7 @@ export async function setSecretValue(secretKey, rawValue) {
 
   await writeRawSecretsServerOnly(secrets);
   return getSecretsZeroTrustStatus();
+  });
 }
 
 /**
@@ -149,10 +144,12 @@ export async function deleteSecretValue(secretKey) {
   if (!cleanKey) {
     throw new Error('Missing secret key name');
   }
-  const secrets = readRawSecretsServerOnly();
-  delete secrets[cleanKey];
-  await writeRawSecretsServerOnly(secrets);
-  return getSecretsZeroTrustStatus();
+  return withFileMutation(SECRETS_FILE_PATH, async () => {
+    const secrets = readRawSecretsServerOnly();
+    delete secrets[cleanKey];
+    await writeRawSecretsServerOnly(secrets);
+    return getSecretsZeroTrustStatus();
+  });
 }
 
 /**

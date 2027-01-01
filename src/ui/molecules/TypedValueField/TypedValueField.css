@@ -1,0 +1,22 @@
+.bb-typed-value-field { min-width: 0; }
+.bb-typed-value-field__steps {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bb-space-1, 4px);
+  flex: 0 0 auto;
+  width: calc(2 * var(--bb-control-height-sm) + var(--bb-space-1, 4px));
+}
+.bb-typed-value-field__step { flex: 0 0 auto; }
+.bb-typed-value-field__step-symbol { font-size: var(--bb-title-size, 16px); line-height: 1; }
+.bb-typed-value-field .bb-typed-value-field__numeric-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  padding-right: calc(2 * var(--bb-control-height-sm) + var(--bb-space-1, 4px) + 12px);
+}
+.bb-typed-value-field__numeric-input::-webkit-inner-spin-button,
+.bb-typed-value-field__numeric-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.bb-typed-value-field__boolean { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bb-typed-value-field__readonly { display: flex; flex-direction: column; gap: 6px; color: var(--md-sys-color-on-surface-variant); }
+.bb-typed-value-field__readonly code { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+.bb-typed-value-field.is-invalid .bb-m3-input,
+.bb-typed-value-field.is-invalid textarea { border-color: var(--md-sys-color-error); }

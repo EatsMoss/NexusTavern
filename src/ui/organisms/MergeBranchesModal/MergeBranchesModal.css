@@ -1,0 +1,22 @@
+.bb-merge-branches {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bb-merge-branches__scroll { max-height: 360px; }
+.bb-merge-branches__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: var(--md-sys-shape-corner-sm);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  color: var(--bb-ink-main);
+}
+.bb-merge-branches__file {
+  font-size: var(--bb-caption-size);
+  color: var(--bb-ink-muted);
+  overflow-wrap: anywhere;
+}

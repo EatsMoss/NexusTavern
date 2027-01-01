@@ -53,7 +53,7 @@
   width: 44px;
   height: 66px;
   flex: 0 0 44px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  border-radius: var(--bb-portrait-radius);
   overflow: hidden;
   background-color: var(--bb-sheet-well-bg, var(--bb-page-card-bg));
   border: none;
@@ -163,13 +163,11 @@
 }
 
 .bb-char-row__chats-pill {
+  opacity: var(--bb-counter-chip-opacity);
   display: inline-flex;
   align-items: center;
   gap: 4px;
   height: 21px;
-  padding: 0 7px;
-  border-radius: var(--md-sys-shape-corner-full, 9999px);
-  background: var(--bb-sheet-well-bg, var(--bb-page-input-bg));
   border: none;
   color: var(--bb-ink-muted);
   font-family: var(--bb-font-mono);
@@ -180,7 +178,7 @@
 }
 
 .bb-char-row__chats-pill.is-zero {
-  opacity: 0.62;
+  opacity: calc(0.62 * var(--bb-counter-chip-opacity));
 }
 
 .bb-char-row__action-slot {

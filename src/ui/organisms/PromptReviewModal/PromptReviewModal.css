@@ -1,0 +1,12 @@
+.bb-prompt-review__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bb-space-4);
+}
+
+.bb-prompt-review__footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--bb-space-2);
+}

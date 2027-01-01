@@ -3,6 +3,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { NEXUSTAVERN_PAIRING_SECRET_FILE } from './paths.js';
+import { readStoredJson, StoredDataError } from './storedJson.js';
+import { safeWriteFileAtomicSync } from './safeWriteFile.js';
 
 /**
  * 256-bit (32 bytes = 64 hex chars) Master Key for Mobile QR E2EE & Auth.
@@ -21,34 +23,25 @@ function isValidHexKey(val) {
 }
 
 function persistMasterKeyToDisk(hex) {
-  try {
     const dir = path.dirname(NEXUSTAVERN_PAIRING_SECRET_FILE);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    const tmpFile = `${NEXUSTAVERN_PAIRING_SECRET_FILE}.tmp`;
-    fs.writeFileSync(
-      tmpFile,
+    safeWriteFileAtomicSync(
+      NEXUSTAVERN_PAIRING_SECRET_FILE,
       JSON.stringify({ masterKeyHex: hex, updatedAt: new Date().toISOString() }, null, 2),
       { encoding: 'utf8', mode: 0o600 },
     );
-    fs.renameSync(tmpFile, NEXUSTAVERN_PAIRING_SECRET_FILE);
-  } catch {
-    // Fallback to in-memory key if disk is read-only
-  }
 }
 
 function loadOrCreateMasterKeyHex() {
-  try {
     if (fs.existsSync(NEXUSTAVERN_PAIRING_SECRET_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(NEXUSTAVERN_PAIRING_SECRET_FILE, 'utf8'));
+      const raw = readStoredJson(NEXUSTAVERN_PAIRING_SECRET_FILE);
       if (isValidHexKey(raw?.masterKeyHex)) {
         return raw.masterKeyHex.trim().toLowerCase();
       }
+      throw new StoredDataError('pairing JSON');
     }
-  } catch {
-    // Regenerate below if corrupted
-  }
   const fresh = crypto.randomBytes(32).toString('hex');
   persistMasterKeyToDisk(fresh);
   return fresh;
@@ -56,6 +49,7 @@ function loadOrCreateMasterKeyHex() {
 
 function applyMasterKeyHex(nextHex, persist = false) {
   const normalized = String(nextHex).trim().toLowerCase();
+  if (persist) persistMasterKeyToDisk(normalized);
   masterKeyHex = normalized;
   masterKeyBuffer = Buffer.from(normalized, 'hex');
   derivedAuthIdHex = crypto
@@ -63,15 +57,15 @@ function applyMasterKeyHex(nextHex, persist = false) {
     .update(`bb-auth-v1:${normalized}`, 'utf8')
     .digest('hex');
   derivedAuthIdBuffer = Buffer.from(derivedAuthIdHex, 'utf8');
-  if (persist) {
-    persistMasterKeyToDisk(normalized);
-  }
   return masterKeyHex;
 }
 
-applyMasterKeyHex(loadOrCreateMasterKeyHex(), false);
+export function initializePairingKey() {
+  if (!masterKeyHex) applyMasterKeyHex(loadOrCreateMasterKeyHex(), false);
+}
 
 export function getMasterKeyHex() {
+  initializePairingKey();
   return masterKeyHex;
 }
 
@@ -80,11 +74,12 @@ export function rotateMasterKey() {
 }
 
 /**
- * Derives a public authentication token from the master key using SHA-256('bb-auth-v1:' + masterKeyHex).
+ * Derives a secret bearer authentication token using SHA-256('bb-auth-v1:' + masterKeyHex).
  * The phone sends this derived hash in X-BB-Auth header or query param to prove possession
  * without ever revealing the master encryption key over the network.
  */
 export function getDerivedAuthId() {
+  initializePairingKey();
   return derivedAuthIdHex;
 }
 
@@ -92,6 +87,7 @@ export function getDerivedAuthId() {
  * Constant-time verification of a client-supplied authentication token against the derived SHA-256 token.
  */
 export function isValidAuthToken(candidate) {
+  initializePairingKey();
   if (typeof candidate !== 'string' || candidate.length !== derivedAuthIdBuffer.length) {
     return false;
   }
@@ -103,6 +99,7 @@ export function isValidAuthToken(candidate) {
 }
 
 function getMasterKeyBuffer() {
+  initializePairingKey();
   return masterKeyBuffer;
 }
 
@@ -162,7 +159,8 @@ export function decryptJsonPayload(envelope) {
     decipher.update(ciphertext),
     decipher.final(),
   ]);
-  const utf8Buf = envelope.enc === 'gzip' ? zlib.gunzipSync(decrypted) : decrypted;
+  // Bound the decoded payload too: a tiny gzip envelope must not expand without limit.
+  const utf8Buf = envelope.enc === 'gzip' ? zlib.gunzipSync(decrypted, { maxOutputLength: 50 * 1024 * 1024 }) : decrypted;
   return JSON.parse(utf8Buf.toString('utf8'));
 }
 
@@ -179,14 +177,14 @@ function isLoopbackAddress(rawAddr = '') {
 
 function isLoopbackHostHeader(rawHost = '') {
   const clean = String(rawHost || '').trim().toLowerCase();
-  if (!clean) return true;
-  if (clean.startsWith('[')) {
-    const endIdx = clean.indexOf(']');
-    const bracketHost = endIdx !== -1 ? clean.slice(0, endIdx + 1) : clean;
-    return isLoopbackAddress(bracketHost);
+  if (!clean || /[\s/@?#\\]/.test(clean)) return false;
+  try {
+    const parsed = new URL(`http://${clean}`);
+    return ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname) &&
+      parsed.pathname === '/' && !parsed.username && !parsed.password;
+  } catch {
+    return false;
   }
-  const hostOnly = clean.split(':')[0];
-  return isLoopbackAddress(hostOnly);
 }
 
 /**
@@ -212,20 +210,12 @@ export function isLocalHostRequest(req) {
   }
 
   if (forwardedHost) {
-    const allHostsLoopback = forwardedHost
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .every(isLoopbackHostHeader);
+    const allHostsLoopback = forwardedHost.split(',').every(isLoopbackHostHeader);
     if (!allHostsLoopback) return false;
   }
 
   if (forwardedFor) {
-    const allAddrsLoopback = forwardedFor
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .every(isLoopbackAddress);
+    const allAddrsLoopback = forwardedFor.split(',').every(isLoopbackAddress);
     if (!allAddrsLoopback) return false;
   }
 
@@ -233,20 +223,24 @@ export function isLocalHostRequest(req) {
   return isLoopbackAddress(remoteAddr);
 }
 
+/** Matches protected mount points using Express's default case-insensitive semantics. */
+export function isProtectedRequestPath(requestPath = '') {
+  return /^\/(?:api|user-data)(?:\/|$)/i.test(requestPath);
+}
+
 /**
- * Security & End-to-End Encryption (E2EE) Middleware:
+ * Authorize before parsers and install JSON response encryption for paired remote clients.
  * - Static HTML/JS/CSS shells are served so the phone browser can boot and read #bbkey=... from the URL hash.
  * - All /api/* and /user-data/* requests from non-localhost MUST carry a valid X-BB-Auth header (derived SHA-256).
- * - When X-BB-E2EE: 1 is present, incoming encrypted JSON bodies are decrypted transparently,
- *   and outgoing res.json() responses are encrypted with AES-256-GCM so the tunnel server sees only ciphertext.
+ * - When X-BB-E2EE: 1 is present, res.json() responses (including parser errors) are encrypted.
+ * - Decrypt incoming JSON only after a body parser has completed.
  */
-export function securityGuard(req, res, next) {
+export function authorizeRequest(req, res, next) {
   if (isLocalHostRequest(req)) {
     return next();
   }
 
-  const isApiOrData =
-    req.path.startsWith('/api/') || req.path.startsWith('/user-data/');
+  const isApiOrData = isProtectedRequestPath(req.path);
 
   // Allow static app shell (index.html, JS/CSS bundles) to load so client JS can read #bbkey from URL hash
   if (!isApiOrData) {
@@ -263,8 +257,22 @@ export function securityGuard(req, res, next) {
     });
   }
 
-  // Decrypt incoming E2EE request body if encrypted
-  if (req.body && req.body.e2ee === true) {
+  // Wrap res.json to encrypt outgoing API responses with AES-256-GCM when requested by mobile client
+  if (req.headers['x-bb-e2ee'] === '1') {
+    const allowCompression = req.headers['x-bb-e2ee-comp'] === 'gzip';
+    const originalJson = res.json.bind(res);
+    res.json = (body) => {
+      const encryptedEnvelope = encryptJsonPayload(body, { allowCompression });
+      return originalJson(encryptedEnvelope);
+    };
+  }
+
+  return next();
+}
+
+/** Run after authorization and the JSON parser; malformed envelopes are encrypted errors. */
+export function decryptRequestBody(req, res, next) {
+  if (!isLocalHostRequest(req) && isProtectedRequestPath(req.path) && req.body?.e2ee === true) {
     try {
       req.body = decryptJsonPayload(req.body);
     } catch {
@@ -274,20 +282,11 @@ export function securityGuard(req, res, next) {
       });
     }
   }
-
-  // Wrap res.json to encrypt outgoing API responses with AES-256-GCM when requested by mobile client
-  if (req.headers['x-bb-e2ee'] === '1') {
-    const allowCompression = req.headers['x-bb-e2ee-comp'] === 'gzip';
-    const originalJson = res.json.bind(res);
-    res.json = (body) => {
-      if (body && body.e2ee === true) {
-        return originalJson(body);
-      }
-      const encryptedEnvelope = encryptJsonPayload(body, { allowCompression });
-      return originalJson(encryptedEnvelope);
-    };
-  }
-
   return next();
+}
+
+/** Combined guard for callers that already parsed their body. */
+export function securityGuard(req, res, next) {
+  return authorizeRequest(req, res, () => decryptRequestBody(req, res, next));
 }
 

@@ -1,3 +1,4 @@
+import { hasOpenMacroSuggestions } from '@ui/molecules/MacroAutocomplete/macroKeyboard.js';
 import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
@@ -63,6 +64,7 @@ export function BottomSheet({
     if (!open || inline) return undefined;
     openSheetStack.push(sheetId);
     const handleKeyDown = (e) => {
+      if (hasOpenMacroSuggestions(e.target)) return;
       if (e.key === 'Escape' && openSheetStack[openSheetStack.length - 1] === sheetId) {
         e.stopPropagation();
         onClose?.();

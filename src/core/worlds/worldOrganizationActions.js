@@ -13,7 +13,10 @@ export function applyWorldOrganizationAction(organization, action) {
       group.sectionId = org.sections.some((section) => section.id === action.sectionId)
         ? action.sectionId : null;
     }
-    return { ...org, [key]: [...org[key], group] };
+    return { ...org, [key]: [...org[key], group],
+      ...(group.sectionId ? { sections: org.sections.map((section) => section.id === group.sectionId
+        ? { ...section, collapsed: false } : section) } : {}),
+    };
   }
   const group = org[key].find((item) => item.id === action.id);
   if (!group) throw new Error('Organization group no longer exists');

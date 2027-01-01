@@ -1,0 +1,17 @@
+{
+  "name": "nexustavern-full-starter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^24.24.0" },
+  "scripts": {
+    "dev": "nexustavern-plugin dev",
+    "build": "nexustavern-plugin build",
+    "validate": "nexustavern-plugin validate",
+    "zip": "nexustavern-plugin zip",
+    "preview": "nexustavern-plugin preview",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": { "@nexustavern/plugin-sdk": "file:../../plugin-sdk", "react": "19.3.1", "react-dom": "19.3.1" },
+  "devDependencies": { "vite": "6.4.6" }
+}

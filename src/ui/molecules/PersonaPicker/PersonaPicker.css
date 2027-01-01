@@ -88,7 +88,6 @@
 
 .bb-persona-picker__count.bb-m3-badge {
   min-width: 22px;
-  padding: 0 7px;
   font-weight: 700;
 }
 
@@ -167,7 +166,7 @@
   position: relative;
   width: 44px;
   height: 44px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  border-radius: var(--md-sys-shape-corner-full);
   overflow: hidden;
   flex-shrink: 0;
   display: inline-flex;
@@ -410,7 +409,7 @@
 .bb-persona-picker__swap-fallback {
   width: 30px;
   height: 30px;
-  border-radius: var(--md-sys-shape-corner-xs, 6px);
+  border-radius: var(--md-sys-shape-corner-full);
   object-fit: cover;
   object-position: center 20%;
   flex-shrink: 0;

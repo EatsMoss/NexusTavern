@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import { readStoredJson } from '../utils/storedJson.js';
+import { withFileMutation } from '../utils/fileMutation.js';
+import { backupFileSync } from '../utils/fileBackup.js';
 import {
   NEXUSTAVERN_CUSTOMIZATION_FILE,
   NEXUSTAVERN_THEMES_DIR,
@@ -15,12 +18,8 @@ import {
 } from '../../src/core/customization/customizationDefaults.js';
 import { sanitizeBackgroundFileName } from '../../src/core/customization/stageBackdropMath.js';
 
-let writeChain = Promise.resolve();
-
 function withLock(fn) {
-  const next = writeChain.then(fn, fn);
-  writeChain = next.catch(() => {});
-  return next;
+  return withFileMutation(NEXUSTAVERN_CUSTOMIZATION_FILE, fn);
 }
 
 function sanitizeFileSlug(raw, fallback = 'preset') {
@@ -37,7 +36,6 @@ function sanitizeFileSlug(raw, fallback = 'preset') {
  * NexusTavern customization object when `customization.json` is first created.
  */
 function hydrateSharedFieldsFromStSettings(baseCfg) {
-  try {
     const st = readUserSettings();
     const pu = st?.power_user || {};
     const nextAi = { ...baseCfg.chatAndAi };
@@ -62,13 +60,9 @@ function hydrateSharedFieldsFromStSettings(baseCfg) {
     }
 
     return normalizeCustomizationConfig({ ...baseCfg, chatAndAi: nextAi });
-  } catch {
-    return baseCfg;
-  }
 }
 
 async function mirrorSharedFieldsToStSettings(cfg) {
-  try {
     await withUserSettingsLock(async () => {
       const st = readUserSettings();
       if (!st.power_user || typeof st.power_user !== 'object') {
@@ -83,9 +77,6 @@ async function mirrorSharedFieldsToStSettings(cfg) {
       st.power_user.collapse_newlines = ai.collapseNewlines;
       await writeUserSettings(st);
     });
-  } catch {
-    // Non-fatal if settings.json is temporarily locked
-  }
 }
 
 export function readCustomizationConfig() {
@@ -93,18 +84,16 @@ export function readCustomizationConfig() {
   if (!fs.existsSync(NEXUSTAVERN_CUSTOMIZATION_FILE)) {
     return hydrateSharedFieldsFromStSettings(DEFAULT_CUSTOMIZATION_CONFIG);
   }
-  try {
-    const raw = JSON.parse(fs.readFileSync(NEXUSTAVERN_CUSTOMIZATION_FILE, 'utf8'));
-    return normalizeCustomizationConfig(raw);
-  } catch {
-    return normalizeCustomizationConfig(DEFAULT_CUSTOMIZATION_CONFIG);
-  }
+  return normalizeCustomizationConfig(readStoredJson(NEXUSTAVERN_CUSTOMIZATION_FILE));
 }
 
 export async function writeCustomizationConfig(rawNext) {
   return withLock(async () => {
     ensureUserDirectories();
-    const normalized = normalizeCustomizationConfig(rawNext);
+    readCustomizationConfig();
+    readUserSettings();
+    const current = readStoredJson(NEXUSTAVERN_CUSTOMIZATION_FILE);
+    const normalized = { ...current, ...normalizeCustomizationConfig(rawNext) };
     await writeFileAtomic(
       NEXUSTAVERN_CUSTOMIZATION_FILE,
       JSON.stringify(normalized, null, 2),
@@ -123,13 +112,11 @@ export function listCustomThemePresets() {
   for (const entry of entries) {
     if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.json')) continue;
     try {
-      const raw = JSON.parse(
-        fs.readFileSync(path.join(NEXUSTAVERN_THEMES_DIR, entry.name), 'utf8'),
-      );
+      const raw = readStoredJson(path.join(NEXUSTAVERN_THEMES_DIR, entry.name));
       const norm = normalizeThemePreset({ ...raw, builtin: false });
       if (norm && !norm.builtin) out.push(norm);
-    } catch {
-      // Skip malformed preset file
+    } catch (error) {
+      if (error.code === 'STORED_DATA_INVALID') throw error;
     }
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -143,8 +130,8 @@ export async function upsertCustomThemePreset(rawPreset) {
       throw new Error('Cannot overwrite a built-in theme preset; save as a new preset instead.');
     }
     const safeId = sanitizeFileSlug(norm.id, `custom-${Date.now()}`);
-    const finalPreset = { ...norm, id: safeId, builtin: false };
     const filePath = path.join(NEXUSTAVERN_THEMES_DIR, `${safeId}.json`);
+    const finalPreset = { ...readStoredJson(filePath), ...norm, id: safeId, builtin: false };
     await writeFileAtomic(filePath, JSON.stringify(finalPreset, null, 2), 'utf8');
     return finalPreset;
   });
@@ -157,6 +144,7 @@ export async function removeCustomThemePreset(presetId) {
     if (!safeId) throw new Error('Invalid preset identifier.');
     const filePath = path.join(NEXUSTAVERN_THEMES_DIR, `${safeId}.json`);
     if (fs.existsSync(filePath)) {
+      backupFileSync(filePath, { force: true });
       fs.unlinkSync(filePath);
       return true;
     }
@@ -191,7 +179,7 @@ export async function saveUploadedFont({ fileName, dataUrl, family }) {
     const id = `font-${sanitizeFileSlug(cleanFamily, 'custom')}-${Date.now().toString(36)}`;
     const storedFileName = `${id}${ext}`;
     const fullPath = path.join(NEXUSTAVERN_FONTS_DIR, storedFileName);
-    fs.writeFileSync(fullPath, buf);
+    await writeFileAtomic(fullPath, buf);
 
     return {
       id,
@@ -212,6 +200,7 @@ export async function removeUploadedFont(fontId) {
       if (!entry.isFile()) continue;
       const stem = path.basename(entry.name, path.extname(entry.name));
       if (stem === safePrefix) {
+        backupFileSync(path.join(NEXUSTAVERN_FONTS_DIR, entry.name), { force: true });
         fs.unlinkSync(path.join(NEXUSTAVERN_FONTS_DIR, entry.name));
         removed = true;
       }
@@ -232,7 +221,8 @@ export async function importCustomizationWorkspaceBackup({ config: rawConfig, cu
       try {
         const saved = await upsertCustomThemePreset(item);
         if (saved) importedPresets.push(saved);
-      } catch {
+      } catch (error) {
+        if (error.code === 'STORED_DATA_INVALID' || error.cause) throw error;
         // Ignore invalid or built-in preset entries in backup array
       }
     }

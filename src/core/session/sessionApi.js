@@ -8,7 +8,7 @@ const PRESET_DRAFT_STORAGE_KEY = 'nexustavern_preset_draft_v1';
 const PRE_AUTO_PRESETS_STORAGE_KEY = 'nexustavern_pre_auto_presets_v1';
 const ONBOARDING_DISMISSED_KEY = 'nexustavern_onboarding_dismissed_v1';
 
-const VALID_SHEET_TABS = new Set(['description', 'intros', 'links']);
+const VALID_SHEET_TABS = new Set(['description', 'intros', 'notes', 'links']);
 const VALID_AI_SUB_TABS = new Set(['prompts', 'samplers']);
 
 function sanitizeSplitRatioValue(val) {

@@ -4,11 +4,13 @@
    ========================================================================== */
 
 .bb-char-tile {
+  --bb-portrait-aspect: var(--bb-char-aspect, 2 / 3);
+  --bb-portrait-radius: var(--bb-portrait-corner-percent) / calc(var(--bb-portrait-corner-percent) * var(--bb-portrait-aspect));
   position: relative;
   display: block;
   min-width: 0;
   aspect-ratio: var(--bb-char-aspect, 2 / 3);
-  border-radius: var(--bb-char-card-radius, 11px);
+  border-radius: var(--bb-portrait-radius);
   background-color: var(--bb-page-card-bg);
   box-shadow: inset 0 0 0 1px var(--bb-portrait-card-inner-ring);
   overflow: hidden;
@@ -73,7 +75,7 @@
 
 .bb-char-tile.is-multi-selected .bb-char-tile__portrait {
   transform: scale(0.9);
-  border-radius: var(--bb-char-folder-cell-radius, 7px);
+  border-radius: var(--bb-portrait-radius);
 }
 
 .bb-char-tile__img {

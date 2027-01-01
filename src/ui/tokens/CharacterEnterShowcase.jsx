@@ -7,9 +7,6 @@ import {
   ChatMessageCard,
   PersonaChip,
   CharacterEnterStage,
-  ToastStack,
-  useToastQueue,
-  resolveCharacterTimelineDescriptor,
   computePortraitFlightTransform,
 } from '@ui/index.js';
 
@@ -22,12 +19,6 @@ const DEMO_PERSONA_PORTRAIT =
 const DEMO_PREV_PERSONA_PORTRAIT =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 360'><defs><linearGradient id='pv' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%234a352a'/><stop offset='100%' stop-color='%23a67356'/></linearGradient></defs><rect width='240' height='360' fill='url(%23pv)'/><circle cx='120' cy='102' r='42' fill='%23fff2e8' opacity='0.92'/><path d='M52 316c16-84 48-128 68-128s52 44 68 128' fill='%23fff2e8' opacity='0.86'/></svg>";
 
-const TIMELINE_MODES = [
-  { value: 'main', label: 'Main Timeline' },
-  { value: 'branch', label: 'Branch #3' },
-  { value: 'intro', label: 'Intro #1' },
-];
-
 const LAST_SPEAKER_MODES = [
   { value: 'character', label: 'Last Msg: Character' },
   { value: 'persona', label: 'Last Msg: Persona (Crossfade)' },
@@ -38,8 +29,15 @@ const PERSONA_SWITCH_MODES = [
   { value: 'unchanged', label: 'Same Persona' },
 ];
 
+function renderDemoMessageSurface(content, { isLast }) {
+  return (
+    <PearlescentShader variant={isLast ? 'last-message' : 'message'} intensity={isLast ? 0.34 : 0} speed={0.28}>
+      {content}
+    </PearlescentShader>
+  );
+}
+
 export function CharacterEnterShowcase() {
-  const [timelineMode, setTimelineMode] = useState('branch');
   const [lastSpeaker, setLastSpeaker] = useState('character');
   const [personaSwitchMode, setPersonaSwitchMode] = useState('changed');
   const [stageState, setStageState] = useState('entering');
@@ -53,12 +51,6 @@ export function CharacterEnterShowcase() {
   const stageWrapRef = useRef(null);
   const heroPortraitRef = useRef(null);
   const timersRef = useRef([]);
-  const {
-    toasts: stageToasts,
-    pushToast: pushStageToast,
-    dismissToast: dismissStageToast,
-  } = useToastQueue();
-
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => clearTimeout(id));
     timersRef.current = [];
@@ -115,21 +107,20 @@ export function CharacterEnterShowcase() {
     const desktopAvatar = wrapEl.querySelector('.bb-chat-msg-card__avatar');
     const inlineAvatar = wrapEl.querySelector('.bb-chat-msg-card__inline-avatar');
     let targetEl = null;
-    let targetRadius = 7;
 
     if (desktopAvatar && desktopAvatar.getBoundingClientRect().width > 0) {
       targetEl = desktopAvatar;
-      targetRadius = 7;
     } else if (inlineAvatar && inlineAvatar.getBoundingClientRect().width > 0) {
       targetEl = inlineAvatar;
-      targetRadius = 9;
     }
 
     const computed = targetEl
       ? computePortraitFlightTransform(
           srcEl.getBoundingClientRect(),
           targetEl.getBoundingClientRect(),
-          { sourceRadiusPx: 12, targetRadiusPx: targetRadius },
+          {
+            targetIsCircular: targetEl === inlineAvatar && Boolean(targetEl.closest('.bb-chat-msg-card--header')),
+          },
         )
       : null;
 
@@ -152,18 +143,6 @@ export function CharacterEnterShowcase() {
     });
   }, [finishFlightIntoTopHold]);
 
-  const descriptor = resolveCharacterTimelineDescriptor({
-    activeChatFile:
-      timelineMode === 'branch'
-        ? 'Moonlit Archive - Branch #3.jsonl'
-        : timelineMode === 'main'
-          ? 'Moonlit Archive.jsonl'
-          : '',
-    chatNumber: timelineMode === 'branch' ? 2 : 1,
-    isBranchChild: timelineMode === 'branch',
-    activeIntroIdx: 0,
-  });
-
   const triggerPlay = useCallback(
     (holdOnly = false) => {
       clearTimers();
@@ -174,25 +153,6 @@ export function CharacterEnterShowcase() {
         ...prev,
         phase: personaSwitchMode === 'changed' ? 'holding-prev' : 'settled',
       }));
-
-      pushStageToast({
-        variant: 'info',
-        visual: 'timeline-enter',
-        timelineVariant: descriptor.variant,
-        activeChatFile:
-          timelineMode === 'branch'
-            ? 'Root - Branch #3.jsonl'
-            : timelineMode === 'main'
-              ? 'Root.jsonl'
-              : '',
-        pinTop: true,
-        resetCount: true,
-        dedupeKey: 'showcase-character-enter-timeline',
-        badge: descriptor.chatLabel,
-        title: descriptor.branchLabel,
-        message: 'Elowen Vane',
-        durationMs: 4200,
-      });
 
       if (!holdOnly) {
         timersRef.current.push(
@@ -206,11 +166,6 @@ export function CharacterEnterShowcase() {
       clearTimers,
       measureAndFly,
       personaSwitchMode,
-      pushStageToast,
-      descriptor.variant,
-      descriptor.chatLabel,
-      descriptor.branchLabel,
-      timelineMode,
     ],
   );
 
@@ -249,21 +204,12 @@ export function CharacterEnterShowcase() {
   return (
     <FolderCard
       title="CharacterEnterStage — Character Selection & Timeline Entry Choreography"
-      subtitle="Centered 2:3 hero portrait FLIP flight + character name (timeline & branch badge now live in the top Toast stack)"
+      subtitle="Centered 2:3 hero portrait FLIP flight + character name"
       icon="sparkles"
       defaultOpen
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 6 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <SegmentedGroup
-            size="sm"
-            options={TIMELINE_MODES}
-            value={timelineMode}
-            onChange={(val) => {
-              setTimelineMode(val);
-              setReplayKey((k) => k + 1);
-            }}
-          />
           <SegmentedGroup
             size="sm"
             options={LAST_SPEAKER_MODES}
@@ -330,35 +276,19 @@ export function CharacterEnterShowcase() {
             `}</style>
 
             <div
-              style={{
-                position: 'absolute',
-                top: 8,
-                left: 0,
-                right: 0,
-                zIndex: 30,
-                display: 'flex',
-                justifyContent: 'center',
-                pointerEvents: 'none',
-              }}
-            >
-              <ToastStack toasts={stageToasts} onDismiss={dismissStageToast} inline />
-            </div>
-
-            <div
               className={hideTargetPortrait ? 'bb-demo-hide-target-avatar' : ''}
               style={{ width: '100%', maxWidth: 740, margin: '0 auto' }}
             >
-              <PearlescentShader variant="last-message" intensity={0.34} speed={0.28}>
-                <ChatMessageCard
-                  message={demoMessage}
-                  isLast
-                  userName="Aiden"
-                  userAvatarUrl={DEMO_PERSONA_PORTRAIT}
-                  charName="Elowen Vane"
-                  charAvatarUrl={DEMO_CHAR_PORTRAIT}
-                  charInitials="EV"
-                />
-              </PearlescentShader>
+              <ChatMessageCard
+                message={demoMessage}
+                renderMessageSurface={renderDemoMessageSurface}
+                isLast
+                userName="Aiden"
+                userAvatarUrl={DEMO_PERSONA_PORTRAIT}
+                charName="Elowen Vane"
+                charAvatarUrl={DEMO_CHAR_PORTRAIT}
+                charInitials="EV"
+              />
             </div>
 
             <CharacterEnterStage

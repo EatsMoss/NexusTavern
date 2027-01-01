@@ -161,8 +161,8 @@ test('stImporter helpers — backgrounds filtering, all-category presets scan & 
       assert.equal(jbPrompt?.content, 'Legacy post-history');
       assert.equal(jbPrompt?.enabled, true);
     } finally {
-      deletePresetByName('openai', wrappedName);
-      deletePresetByName('openai', legacyName);
+      await deletePresetByName('openai', wrappedName);
+      await deletePresetByName('openai', legacyName);
       invalidatePresetCaches('openai');
     }
   });

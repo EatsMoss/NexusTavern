@@ -9,12 +9,14 @@ export function RecapTomePanel({
   tokenContext = null,
   savedChatTokens = 0,
   onBack = null,
+  hideBackButton = false,
 }) {
   if (!recap) return null;
 
   return (
     <MessageRecapManager
       onBack={onBack}
+      hideBackButton={hideBackButton}
       config={recap.config}
       tokenContext={tokenContext}
       savedChatTokens={savedChatTokens}

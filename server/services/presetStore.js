@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import { readStoredJson } from '../utils/storedJson.js';
+import { withFileMutation, withFileMutations } from '../utils/fileMutation.js';
+import { backupFileSync } from '../utils/fileBackup.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 import { readUserSettings, writeUserSettings, withUserSettingsLock } from './cardStore.js';
 import {
@@ -13,7 +16,9 @@ import {
   normalizePromptModelFilter,
   serializePromptModelFilterForStorage,
 } from '../../src/core/presets/promptModelFilter.js';
-import { DEFAULT_RP_PRESET_NAME } from '../defaults/defaultPresets.js';
+import { DEFAULT_RP_PRESET_NAME, buildEmptyRpPresetData } from '../defaults/defaultPresets.js';
+import { buildZipBuffer } from '../utils/zipBuilder.js';
+import { stripGlobalPresetSettings, normalizeGenerationSettings, pickSamplerSettings } from '../../src/core/presets/generationSettings.js';
 
 export const BACKUPS_DIR = path.join(DEFAULT_USER_DIR, 'backups');
 export const NEXUSTAVERN_META_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern');
@@ -279,7 +284,7 @@ function sanitizeFileName(rawName, defaultExt = '.json') {
   return `${base}${defaultExt}`;
 }
 
-function resolvePresetFilePath(category, nameOrFile) {
+export function resolvePresetFilePath(category, nameOrFile) {
   const { cfg, fullPath } = getCategoryDirPath(category);
   const rawInput = String(nameOrFile ?? '');
   const rawPreserved = path.basename(rawInput);
@@ -336,21 +341,9 @@ function resolvePresetFilePath(category, nameOrFile) {
   return path.join(fullPath, `${defaultStripped || rawTrimmed}.json`);
 }
 
-function backupPresetFileIfExists(filePath, category) {
-  if (!fs.existsSync(filePath)) return null;
-  try {
-    if (!fs.existsSync(BACKUPS_DIR)) {
-      fs.mkdirSync(BACKUPS_DIR, { recursive: true });
-    }
-    const base = path.basename(filePath, path.extname(filePath)).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const backupName = `preset_${category}_${base}_${stamp}.json`;
-    const backupPath = path.join(BACKUPS_DIR, backupName);
-    fs.copyFileSync(filePath, backupPath);
-    return backupName;
-  } catch {
-    return null;
-  }
+function backupPresetFileIfExists(filePath) {
+  const backup = backupFileSync(filePath, { force: true, directory: BACKUPS_DIR });
+  return backup ? path.basename(backup) : null;
 }
 
 /**
@@ -358,20 +351,8 @@ function backupPresetFileIfExists(filePath, category) {
  * stored outside SillyTavern preset files in `data/default-user/.nexustavern/presets-meta.json`.
  */
 function readPresetsMetaStore() {
-  try {
-    if (!fs.existsSync(PRESETS_META_FILE)) {
-      return { categories: {} };
-    }
-    const raw = fs.readFileSync(PRESETS_META_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return { categories: {} };
-    if (!parsed.categories || typeof parsed.categories !== 'object') {
-      parsed.categories = {};
-    }
-    return parsed;
-  } catch {
-    return { categories: {} };
-  }
+  const parsed = readStoredJson(PRESETS_META_FILE, { categories: {} });
+  return { ...parsed, categories: parsed.categories || {} };
 }
 
 async function writePresetsMetaStore(store) {
@@ -430,185 +411,191 @@ export function getCategoryPresetsMeta(category) {
  * - `starred`: `string[]`
  */
 export async function updateCategoryPresetsMeta(category, patch = {}) {
-  const cfg = resolveCategoryConfig(category);
-  const store = readPresetsMetaStore();
-  const current = getCategoryPresetsMeta(cfg.id);
+  return withFileMutation(PRESETS_META_FILE, async () => {
+    const cfg = resolveCategoryConfig(category);
+    const store = readPresetsMetaStore();
+    const current = getCategoryPresetsMeta(cfg.id);
 
-  let starred = [...current.starred];
-  let folders = [...current.folders];
-  const presetFolders = { ...current.presetFolders };
-  let characterBindings = { ...current.characterBindings };
+    let starred = [...current.starred];
+    let folders = [...current.folders];
+    const presetFolders = { ...current.presetFolders };
+    let characterBindings = { ...current.characterBindings };
 
-  if (Array.isArray(patch.starred)) {
-    starred = Array.from(new Set(patch.starred.map(String).filter(Boolean)));
-  }
-
-  if (typeof patch.toggleStar === 'string' && patch.toggleStar.trim()) {
-    const target = patch.toggleStar.trim();
-    if (starred.includes(target)) {
-      starred = starred.filter((s) => s !== target);
-    } else {
-      starred.push(target);
+    if (Array.isArray(patch.starred)) {
+      starred = Array.from(new Set(patch.starred.map(String).filter(Boolean)));
     }
-  }
 
-  if (patch.createFolder && typeof patch.createFolder === 'object') {
-    const folderName = String(patch.createFolder.name || '').trim();
-    if (folderName) {
-      const folderId =
-        patch.createFolder.id ||
-        `pfolder_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      folders.push({
-        id: folderId,
-        name: folderName,
-        createdAt: new Date().toISOString(),
-      });
-      if (Array.isArray(patch.createFolder.names)) {
-        for (const n of patch.createFolder.names) {
-          if (n) presetFolders[String(n)] = folderId;
+    if (typeof patch.toggleStar === 'string' && patch.toggleStar.trim()) {
+      const target = patch.toggleStar.trim();
+      if (starred.includes(target)) {
+        starred = starred.filter((s) => s !== target);
+      } else {
+        starred.push(target);
+      }
+    }
+
+    if (patch.createFolder && typeof patch.createFolder === 'object') {
+      const folderName = String(patch.createFolder.name || '').trim();
+      if (folderName) {
+        const folderId =
+          patch.createFolder.id ||
+          `pfolder_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        folders.push({
+          id: folderId,
+          name: folderName,
+          createdAt: new Date().toISOString(),
+        });
+        if (Array.isArray(patch.createFolder.names)) {
+          for (const n of patch.createFolder.names) {
+            if (n) presetFolders[String(n)] = folderId;
+          }
         }
       }
     }
-  }
 
-  if (patch.renameFolder && typeof patch.renameFolder === 'object') {
-    const { folderId, name } = patch.renameFolder;
-    const cleanName = String(name || '').trim();
-    if (folderId && cleanName) {
-      folders = folders.map((f) => (f.id === folderId ? { ...f, name: cleanName } : f));
+    if (patch.renameFolder && typeof patch.renameFolder === 'object') {
+      const { folderId, name } = patch.renameFolder;
+      const cleanName = String(name || '').trim();
+      if (folderId && cleanName) {
+        folders = folders.map((f) => (f.id === folderId ? { ...f, name: cleanName } : f));
+      }
     }
-  }
 
-  if (patch.deleteFolder && typeof patch.deleteFolder === 'object') {
-    const { folderId } = patch.deleteFolder;
-    if (folderId) {
-      folders = folders.filter((f) => f.id !== folderId);
-      for (const [pName, fId] of Object.entries(presetFolders)) {
-        if (fId === folderId) {
-          delete presetFolders[pName];
+    if (patch.deleteFolder && typeof patch.deleteFolder === 'object') {
+      const { folderId } = patch.deleteFolder;
+      if (folderId) {
+        folders = folders.filter((f) => f.id !== folderId);
+        for (const [pName, fId] of Object.entries(presetFolders)) {
+          if (fId === folderId) {
+            delete presetFolders[pName];
+          }
         }
       }
     }
-  }
 
-  if (patch.assignFolder && typeof patch.assignFolder === 'object') {
-    const names = Array.isArray(patch.assignFolder.names) ? patch.assignFolder.names : [];
-    const folderId = patch.assignFolder.folderId || null;
-    for (const rawName of names) {
-      const key = String(rawName || '').trim();
-      if (!key) continue;
-      if (!folderId) {
-        delete presetFolders[key];
-      } else {
-        presetFolders[key] = folderId;
+    if (patch.assignFolder && typeof patch.assignFolder === 'object') {
+      const names = Array.isArray(patch.assignFolder.names) ? patch.assignFolder.names : [];
+      const folderId = patch.assignFolder.folderId || null;
+      for (const rawName of names) {
+        const key = String(rawName || '').trim();
+        if (!key) continue;
+        if (!folderId) {
+          delete presetFolders[key];
+        } else {
+          presetFolders[key] = folderId;
+        }
       }
     }
-  }
 
-  if (patch.characterBindings && typeof patch.characterBindings === 'object') {
-    characterBindings = normalizeCharacterBindingsMap(patch.characterBindings);
-  }
+    if (patch.characterBindings && typeof patch.characterBindings === 'object') {
+      characterBindings = normalizeCharacterBindingsMap(patch.characterBindings);
+    }
 
-  if (patch.bindCharacter && typeof patch.bindCharacter === 'object') {
-    const safeAvatar = path.basename(String(patch.bindCharacter.avatar || '').trim());
-    const cleanPreset =
-      patch.bindCharacter.presetName === null || patch.bindCharacter.presetName === undefined
-        ? ''
-        : String(patch.bindCharacter.presetName).trim();
-    if (safeAvatar) {
-      if (!cleanPreset) {
-        delete characterBindings[safeAvatar];
-      } else {
-        characterBindings[safeAvatar] = cleanPreset;
+    if (patch.bindCharacter && typeof patch.bindCharacter === 'object') {
+      const safeAvatar = path.basename(String(patch.bindCharacter.avatar || '').trim());
+      const cleanPreset =
+        patch.bindCharacter.presetName === null || patch.bindCharacter.presetName === undefined
+          ? ''
+          : String(patch.bindCharacter.presetName).trim();
+      if (safeAvatar) {
+        if (!cleanPreset) {
+          delete characterBindings[safeAvatar];
+        } else {
+          characterBindings[safeAvatar] = cleanPreset;
+        }
       }
     }
-  }
 
-  if (typeof patch.unbindPresetCharacters === 'string' && patch.unbindPresetCharacters.trim()) {
-    const targetPreset = patch.unbindPresetCharacters.trim();
-    for (const [av, boundPreset] of Object.entries(characterBindings)) {
-      if (boundPreset === targetPreset) {
-        delete characterBindings[av];
+    if (typeof patch.unbindPresetCharacters === 'string' && patch.unbindPresetCharacters.trim()) {
+      const targetPreset = patch.unbindPresetCharacters.trim();
+      for (const [av, boundPreset] of Object.entries(characterBindings)) {
+        if (boundPreset === targetPreset) {
+          delete characterBindings[av];
+        }
       }
     }
-  }
 
-  store.categories[cfg.id] = {
-    starred,
-    folders,
-    presetFolders,
-    characterBindings,
-  };
+    store.categories[cfg.id] = {
+      starred,
+      folders,
+      presetFolders,
+      characterBindings,
+    };
 
-  await writePresetsMetaStore(store);
-  categoryListCache.delete(cfg.id);
-  return getCategoryPresetsMeta(cfg.id);
+    await writePresetsMetaStore(store);
+    categoryListCache.delete(cfg.id);
+    return getCategoryPresetsMeta(cfg.id);
+  });
 }
 
 /**
  * Copies character preset bindings when a character card is duplicated.
  */
 export async function duplicateCharacterPresetBindings(srcAvatar, destAvatar) {
-  const safeSrc = path.basename(String(srcAvatar || '').trim());
-  const safeDest = path.basename(String(destAvatar || '').trim());
-  if (!safeSrc || !safeDest || safeSrc === safeDest) return;
+  return withFileMutation(PRESETS_META_FILE, async () => {
+    const safeSrc = path.basename(String(srcAvatar || '').trim());
+    const safeDest = path.basename(String(destAvatar || '').trim());
+    if (!safeSrc || !safeDest || safeSrc === safeDest) return;
 
-  const store = readPresetsMetaStore();
-  let dirty = false;
+    const store = readPresetsMetaStore();
+    let dirty = false;
 
-  for (const catKey of Object.keys(store.categories || {})) {
-    const catMeta = store.categories[catKey];
-    if (!catMeta || typeof catMeta !== 'object') continue;
-    const bindings = normalizeCharacterBindingsMap(catMeta.characterBindings);
-    if (bindings[safeSrc]) {
-      bindings[safeDest] = bindings[safeSrc];
-      catMeta.characterBindings = bindings;
-      categoryListCache.delete(catKey);
-      dirty = true;
+    for (const catKey of Object.keys(store.categories || {})) {
+      const catMeta = store.categories[catKey];
+      if (!catMeta || typeof catMeta !== 'object') continue;
+      const bindings = normalizeCharacterBindingsMap(catMeta.characterBindings);
+      if (bindings[safeSrc]) {
+        bindings[safeDest] = bindings[safeSrc];
+        catMeta.characterBindings = bindings;
+        categoryListCache.delete(catKey);
+        dirty = true;
+      }
     }
-  }
 
-  if (dirty) {
-    await writePresetsMetaStore(store);
-  }
+    if (dirty) {
+      await writePresetsMetaStore(store);
+    }
+  });
 }
 
 /**
  * Removes character preset bindings when one or more character cards are deleted.
  */
 export async function removeCharacterPresetBindings(avatarFilenames = []) {
-  if (!Array.isArray(avatarFilenames) || avatarFilenames.length === 0) return;
-  const targets = new Set(
-    avatarFilenames
-      .map((raw) => path.basename(String(raw || '').trim()))
-      .filter(Boolean),
-  );
-  if (targets.size === 0) return;
+  return withFileMutation(PRESETS_META_FILE, async () => {
+    if (!Array.isArray(avatarFilenames) || avatarFilenames.length === 0) return;
+    const targets = new Set(
+      avatarFilenames
+        .map((raw) => path.basename(String(raw || '').trim()))
+        .filter(Boolean),
+    );
+    if (targets.size === 0) return;
 
-  const store = readPresetsMetaStore();
-  let dirty = false;
+    const store = readPresetsMetaStore();
+    let dirty = false;
 
-  for (const catKey of Object.keys(store.categories || {})) {
-    const catMeta = store.categories[catKey];
-    if (!catMeta || typeof catMeta !== 'object' || !catMeta.characterBindings) continue;
-    const bindings = normalizeCharacterBindingsMap(catMeta.characterBindings);
-    let catDirty = false;
-    for (const av of targets) {
-      if (Object.prototype.hasOwnProperty.call(bindings, av)) {
-        delete bindings[av];
-        catDirty = true;
+    for (const catKey of Object.keys(store.categories || {})) {
+      const catMeta = store.categories[catKey];
+      if (!catMeta || typeof catMeta !== 'object' || !catMeta.characterBindings) continue;
+      const bindings = normalizeCharacterBindingsMap(catMeta.characterBindings);
+      let catDirty = false;
+      for (const av of targets) {
+        if (Object.prototype.hasOwnProperty.call(bindings, av)) {
+          delete bindings[av];
+          catDirty = true;
+        }
+      }
+      if (catDirty) {
+        catMeta.characterBindings = bindings;
+        categoryListCache.delete(catKey);
+        dirty = true;
       }
     }
-    if (catDirty) {
-      catMeta.characterBindings = bindings;
-      categoryListCache.delete(catKey);
-      dirty = true;
-    }
-  }
 
-  if (dirty) {
-    await writePresetsMetaStore(store);
-  }
+    if (dirty) {
+      await writePresetsMetaStore(store);
+    }
+  });
 }
 
 /**
@@ -666,12 +653,11 @@ function readRawPresetFromDisk(filePath) {
   const stat = fs.statSync(filePath);
   const cached = presetFileCache.get(filePath);
   if (cached && cached.mtimeMs === stat.mtimeMs) {
-    return { data: cached.data, stat };
+    return { data: structuredClone(cached.data), stat };
   }
-  const raw = fs.readFileSync(filePath, 'utf8');
-  const data = JSON.parse(raw);
+  const data = readStoredJson(filePath);
   presetFileCache.set(filePath, { mtimeMs: stat.mtimeMs, data });
-  return { data, stat };
+  return { data: structuredClone(data), stat };
 }
 
 /**
@@ -726,8 +712,8 @@ export function listCategoryPresets(category) {
       if (loaded) {
         items.push(buildPresetSummary(cfg.id, fileName, loaded.stat, loaded.data, catMeta));
       }
-    } catch {
-      // Skip malformed JSON files without crashing the directory listing
+    } catch (error) {
+      if (error.code === 'STORED_DATA_INVALID') throw error;
     }
   }
 
@@ -1189,187 +1175,225 @@ function applyOrderedPromptsToPresetData(targetData, orderedPrompts, unlinkedPro
  * Saves or updates a preset in the given category (`data/default-user/<CategoryFolder>/<name>.json`).
  * Preserves untouched `proxy_password` on disk and creates a timestamped backup in `backups/`.
  */
-export async function savePresetByName(category, nameOrFile, payload = {}) {
-  const t0 = performance.now();
-  const cfg = resolveCategoryConfig(category);
-  const filePath = resolvePresetFilePath(cfg.id, sanitizeFileName(nameOrFile, '.json'));
+const pendingPresetCreations = new Set();
 
-  let existingData = {};
-  if (fs.existsSync(filePath)) {
-    try {
+export async function createEmptyRpPresetByName(rawName) {
+  const name = String(rawName || '').trim().replace(/\.(json|settings)$/i, '').trim();
+  if (!name || name === '.' || name === '..' || /[<>:"/\\|?*\x00-\x1f]/.test(name) || /[. ]$/.test(name)
+    || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) {
+    throw new Error('Enter a valid preset name without reserved filename characters');
+  }
+  const key = name.toLowerCase();
+  if (pendingPresetCreations.has(key) || fs.existsSync(resolvePresetFilePath('openai', name))) {
+    throw new Error('A preset with this name already exists');
+  }
+  pendingPresetCreations.add(key);
+  try {
+    return await savePresetByName('openai', name, { data: buildEmptyRpPresetData() });
+  } finally {
+    pendingPresetCreations.delete(key);
+  }
+}
+
+export function exportCategoryPresetsZip(category) {
+  const { presets } = listCategoryPresets(category);
+  const entries = presets.map((preset) => exportPresetByName(category, preset.name))
+    .filter(Boolean).map((preset) => ({
+      fileName: preset.fileName,
+      buffer: Buffer.from(JSON.stringify(preset.data, null, 2), 'utf8'),
+      compress: true,
+    }));
+  return { fileName: `${category}-presets.zip`, count: entries.length, buffer: buildZipBuffer(entries) };
+}
+
+export async function savePresetByName(category, nameOrFile, payload = {}) {
+  return withFileMutation(resolvePresetFilePath(category, sanitizeFileName(nameOrFile, '.json')), async () => {
+    const t0 = performance.now();
+    const cfg = resolveCategoryConfig(category);
+    const filePath = resolvePresetFilePath(cfg.id, sanitizeFileName(nameOrFile, '.json'));
+
+    let existingData = {};
+    if (fs.existsSync(filePath)) {
       const loaded = readRawPresetFromDisk(filePath);
       if (loaded && loaded.data) {
         existingData = loaded.data;
       }
-    } catch {
-      existingData = {};
     }
-  }
 
-  const incomingData =
-    payload.data && typeof payload.data === 'object' ? payload.data : payload;
-  let merged = payload.replaceExisting
-    ? { ...incomingData }
-    : {
-        ...existingData,
-        ...incomingData,
-      };
-  delete merged.orderedPrompts;
-  delete merged.unlinkedPrompts;
-  delete merged.replaceExisting;
+    const incomingData =
+      payload.data && typeof payload.data === 'object' ? payload.data : payload;
+    let merged = payload.replaceExisting
+      ? { ...incomingData }
+      : {
+          ...existingData,
+          ...incomingData,
+        };
+    delete merged.orderedPrompts;
+    delete merged.unlinkedPrompts;
+    delete merged.replaceExisting;
 
-  if (cfg.id === 'openai') {
-    merged = restorePresetSecretsBeforeWrite(merged, existingData);
-    if (Array.isArray(payload.orderedPrompts)) {
-      merged = applyOrderedPromptsToPresetData(
-        merged,
-        payload.orderedPrompts,
-        Array.isArray(payload.unlinkedPrompts) ? payload.unlinkedPrompts : undefined,
-      );
+    if (cfg.id === 'openai') {
+      merged = stripGlobalPresetSettings(merged);
+      merged = restorePresetSecretsBeforeWrite(merged, existingData);
+      if (Array.isArray(payload.orderedPrompts)) {
+        merged = applyOrderedPromptsToPresetData(
+          merged,
+          payload.orderedPrompts,
+          Array.isArray(payload.unlinkedPrompts) ? payload.unlinkedPrompts : undefined,
+        );
+      }
     }
-  }
 
-  const backupFile = backupPresetFileIfExists(filePath, cfg.id);
-  await writeFileAtomic(filePath, JSON.stringify(merged, null, 2), 'utf8');
+    const backupFile = backupPresetFileIfExists(filePath, cfg.id);
+    await writeFileAtomic(filePath, JSON.stringify(merged, null, 2), 'utf8');
 
-  presetFileCache.delete(filePath);
-  categoryListCache.delete(cfg.id);
+    presetFileCache.delete(filePath);
+    categoryListCache.delete(cfg.id);
 
-  const saved = getPresetByName(cfg.id, path.basename(filePath));
-  return {
-    ...saved,
-    backupFile,
-    elapsedMs: Number((performance.now() - t0).toFixed(2)),
-  };
+    const saved = getPresetByName(cfg.id, path.basename(filePath));
+    return {
+      ...saved,
+      backupFile,
+      elapsedMs: Number((performance.now() - t0).toFixed(2)),
+    };
+  });
 }
 
 export async function renamePresetByName(category, oldNameOrFile, newNameRaw) {
-  const cfg = resolveCategoryConfig(category);
-  const oldPath = resolvePresetFilePath(cfg.id, oldNameOrFile);
-  if (!fs.existsSync(oldPath)) {
-    throw new Error(`Preset "${oldNameOrFile}" not found`);
-  }
+  return withFileMutations([PRESETS_META_FILE, resolvePresetFilePath(category, oldNameOrFile), resolvePresetFilePath(category, newNameRaw)], async () => {
+    const cfg = resolveCategoryConfig(category);
+    const oldPath = resolvePresetFilePath(cfg.id, oldNameOrFile);
+    if (!fs.existsSync(oldPath)) {
+      throw new Error(`Preset "${oldNameOrFile}" not found`);
+    }
 
-  const cleanNewFile = sanitizeFileName(newNameRaw, '.json');
-  const newBaseName = cleanNewFile.replace(/\.(json|settings)$/i, '').trim();
-  if (!newBaseName) {
-    throw new Error('New preset name cannot be empty');
-  }
+    const cleanNewFile = sanitizeFileName(newNameRaw, '.json');
+    const newBaseName = cleanNewFile.replace(/\.(json|settings)$/i, '').trim();
+    if (!newBaseName) {
+      throw new Error('New preset name cannot be empty');
+    }
 
-  const { fullPath } = getCategoryDirPath(cfg.id);
-  const newPath = path.join(fullPath, `${newBaseName}.json`);
+    const { fullPath } = getCategoryDirPath(cfg.id);
+    const newPath = path.join(fullPath, `${newBaseName}.json`);
 
-  if (path.resolve(oldPath) !== path.resolve(newPath) && fs.existsSync(newPath)) {
-    throw new Error(`A preset named "${newBaseName}" already exists`);
-  }
+    if (path.resolve(oldPath) !== path.resolve(newPath) && fs.existsSync(newPath)) {
+      throw new Error(`A preset named "${newBaseName}" already exists`);
+    }
 
-  const backupFile = backupPresetFileIfExists(oldPath, cfg.id);
-  const loaded = readRawPresetFromDisk(oldPath);
-  const dataToWrite = loaded?.data || {};
+    const backupFile = backupPresetFileIfExists(oldPath, cfg.id);
+    readPresetsMetaStore();
+    readUserSettings();
+    backupFileSync(PRESETS_META_FILE, { force: true });
+    backupFileSync(path.join(DEFAULT_USER_DIR, 'settings.json'), { force: true });
+    const loaded = readRawPresetFromDisk(oldPath);
+    const dataToWrite = loaded?.data || {};
 
-  if (['instruct', 'context', 'sysprompt', 'reasoning'].includes(cfg.id) && typeof dataToWrite === 'object') {
-    dataToWrite.name = newBaseName;
-  }
+    if (['instruct', 'context', 'sysprompt', 'reasoning'].includes(cfg.id) && typeof dataToWrite === 'object') {
+      dataToWrite.name = newBaseName;
+    }
 
-  await writeFileAtomic(newPath, JSON.stringify(dataToWrite, null, 2), 'utf8');
-  if (path.resolve(oldPath) !== path.resolve(newPath)) {
-    fs.unlinkSync(oldPath);
-  }
+    await writeFileAtomic(newPath, JSON.stringify(dataToWrite, null, 2), 'utf8');
+    if (path.resolve(oldPath) !== path.resolve(newPath)) {
+      fs.unlinkSync(oldPath);
+    }
 
-  presetFileCache.delete(oldPath);
-  presetFileCache.delete(newPath);
-  categoryListCache.delete(cfg.id);
+    presetFileCache.delete(oldPath);
+    presetFileCache.delete(newPath);
+    categoryListCache.delete(cfg.id);
 
-  const oldBaseName = path.basename(oldPath).replace(/\.(json|settings)$/i, '');
-  if (oldBaseName !== newBaseName) {
-    const store = readPresetsMetaStore();
-    const catMeta = store.categories?.[cfg.id];
-    if (catMeta && typeof catMeta === 'object') {
-      let metaDirty = false;
-      if (Array.isArray(catMeta.starred) && catMeta.starred.includes(oldBaseName)) {
-        catMeta.starred = Array.from(
-          new Set(catMeta.starred.map((s) => (s === oldBaseName ? newBaseName : s))),
-        );
-        metaDirty = true;
-      }
-      if (catMeta.presetFolders && catMeta.presetFolders[oldBaseName]) {
-        catMeta.presetFolders[newBaseName] = catMeta.presetFolders[oldBaseName];
-        delete catMeta.presetFolders[oldBaseName];
-        metaDirty = true;
-      }
-      if (catMeta.characterBindings && typeof catMeta.characterBindings === 'object') {
-        const bindings = normalizeCharacterBindingsMap(catMeta.characterBindings);
-        for (const [av, boundName] of Object.entries(bindings)) {
-          if (boundName === oldBaseName) {
-            bindings[av] = newBaseName;
-            metaDirty = true;
-          }
+    const oldBaseName = path.basename(oldPath).replace(/\.(json|settings)$/i, '');
+    if (oldBaseName !== newBaseName) {
+      const store = readPresetsMetaStore();
+      const catMeta = store.categories?.[cfg.id];
+      if (catMeta && typeof catMeta === 'object') {
+        let metaDirty = false;
+        if (Array.isArray(catMeta.starred) && catMeta.starred.includes(oldBaseName)) {
+          catMeta.starred = Array.from(
+            new Set(catMeta.starred.map((s) => (s === oldBaseName ? newBaseName : s))),
+          );
+          metaDirty = true;
         }
-        catMeta.characterBindings = bindings;
-      }
-      if (metaDirty) {
-        await writePresetsMetaStore(store);
+        if (catMeta.presetFolders && catMeta.presetFolders[oldBaseName]) {
+          catMeta.presetFolders[newBaseName] = catMeta.presetFolders[oldBaseName];
+          delete catMeta.presetFolders[oldBaseName];
+          metaDirty = true;
+        }
+        if (catMeta.characterBindings && typeof catMeta.characterBindings === 'object') {
+          const bindings = normalizeCharacterBindingsMap(catMeta.characterBindings);
+          for (const [av, boundName] of Object.entries(bindings)) {
+            if (boundName === oldBaseName) {
+              bindings[av] = newBaseName;
+              metaDirty = true;
+            }
+          }
+          catMeta.characterBindings = bindings;
+        }
+        if (metaDirty) {
+          await writePresetsMetaStore(store);
+        }
       }
     }
-  }
 
-  const currentSettings = getConnectionAndPresetSettings();
-  if (currentSettings.activePresets?.[cfg.id] === oldBaseName) {
-    await updateConnectionAndPresetSettings({
-      activePresets: { [cfg.id]: newBaseName },
-    });
-  }
+    const currentSettings = getConnectionAndPresetSettings();
+    if (currentSettings.activePresets?.[cfg.id] === oldBaseName) {
+      await updateConnectionAndPresetSettings({
+        activePresets: { [cfg.id]: newBaseName },
+      });
+    }
 
-  return {
-    renamed: true,
-    oldName: oldBaseName,
-    newName: newBaseName,
-    backupFile,
-    preset: getPresetByName(cfg.id, newBaseName),
-  };
+    return {
+      renamed: true,
+      oldName: oldBaseName,
+      newName: newBaseName,
+      backupFile,
+      preset: getPresetByName(cfg.id, newBaseName),
+    };
+  });
 }
 
 export async function duplicatePresetByName(category, sourceNameOrFile, targetNameRaw) {
-  const cfg = resolveCategoryConfig(category);
-  const sourcePath = resolvePresetFilePath(cfg.id, sourceNameOrFile);
-  if (!fs.existsSync(sourcePath)) {
-    throw new Error(`Source preset "${sourceNameOrFile}" not found`);
-  }
-
-  const loaded = readRawPresetFromDisk(sourcePath);
-  if (!loaded || !loaded.data) {
-    throw new Error(`Failed to read source preset "${sourceNameOrFile}"`);
-  }
-
-  const sourceBase = path.basename(sourcePath).replace(/\.(json|settings)$/i, '');
-  const { fullPath } = getCategoryDirPath(cfg.id);
-
-  let targetBase = String(targetNameRaw || '').replace(/\.(json|settings)$/i, '').trim();
-  if (!targetBase) {
-    let idx = 1;
-    targetBase = `${sourceBase} (Copy)`;
-    while (fs.existsSync(path.join(fullPath, `${targetBase}.json`))) {
-      idx += 1;
-      targetBase = `${sourceBase} (Copy ${idx})`;
+  return withFileMutations([resolvePresetFilePath(category, sourceNameOrFile), resolvePresetFilePath(category, targetNameRaw)], async () => {
+    const cfg = resolveCategoryConfig(category);
+    const sourcePath = resolvePresetFilePath(cfg.id, sourceNameOrFile);
+    if (!fs.existsSync(sourcePath)) {
+      throw new Error(`Source preset "${sourceNameOrFile}" not found`);
     }
-  }
 
-  const targetPath = path.join(fullPath, `${targetBase}.json`);
-  const clonedData = structuredClone(loaded.data);
-  if (['instruct', 'context', 'sysprompt', 'reasoning'].includes(cfg.id) && typeof clonedData === 'object') {
-    clonedData.name = targetBase;
-  }
+    const loaded = readRawPresetFromDisk(sourcePath);
+    if (!loaded || !loaded.data) {
+      throw new Error(`Failed to read source preset "${sourceNameOrFile}"`);
+    }
 
-  await writeFileAtomic(targetPath, JSON.stringify(clonedData, null, 2), 'utf8');
-  presetFileCache.delete(targetPath);
-  categoryListCache.delete(cfg.id);
+    const sourceBase = path.basename(sourcePath).replace(/\.(json|settings)$/i, '');
+    const { fullPath } = getCategoryDirPath(cfg.id);
 
-  return {
-    duplicated: true,
-    sourceName: sourceBase,
-    newName: targetBase,
-    preset: getPresetByName(cfg.id, targetBase),
-  };
+    let targetBase = String(targetNameRaw || '').replace(/\.(json|settings)$/i, '').trim();
+    if (!targetBase) {
+      let idx = 1;
+      targetBase = `${sourceBase} (Copy)`;
+      while (fs.existsSync(path.join(fullPath, `${targetBase}.json`))) {
+        idx += 1;
+        targetBase = `${sourceBase} (Copy ${idx})`;
+      }
+    }
+
+    const targetPath = path.join(fullPath, `${targetBase}.json`);
+    const clonedData = cfg.id === 'openai' ? stripGlobalPresetSettings(structuredClone(loaded.data)) : structuredClone(loaded.data);
+    if (['instruct', 'context', 'sysprompt', 'reasoning'].includes(cfg.id) && typeof clonedData === 'object') {
+      clonedData.name = targetBase;
+    }
+
+    await writeFileAtomic(targetPath, JSON.stringify(clonedData, null, 2), 'utf8');
+    presetFileCache.delete(targetPath);
+    categoryListCache.delete(cfg.id);
+
+    return {
+      duplicated: true,
+      sourceName: sourceBase,
+      newName: targetBase,
+      preset: getPresetByName(cfg.id, targetBase),
+    };
+  });
 }
 
 export function exportPresetByName(category, nameOrFile, options = {}) {
@@ -1382,7 +1406,7 @@ export function exportPresetByName(category, nameOrFile, options = {}) {
 
   const name = path.basename(filePath).replace(/\.(json|settings)$/i, '');
   const includeConnection = Boolean(options.includeConnection);
-  const exportedData = structuredClone(loaded.data);
+  const exportedData = cfg.id === 'openai' ? stripGlobalPresetSettings(structuredClone(loaded.data)) : structuredClone(loaded.data);
   delete exportedData.orderedPrompts;
   delete exportedData.unlinkedPrompts;
 
@@ -1457,7 +1481,8 @@ export async function importPresetsToCategory(category, items = []) {
 /**
  * Deletes a preset file after creating a safety backup in `backups/`.
  */
-export function deletePresetByName(category, nameOrFile) {
+export async function deletePresetByName(category, nameOrFile) {
+  return withFileMutations([PRESETS_META_FILE, resolvePresetFilePath(category, nameOrFile)], async () => {
   const cfg = resolveCategoryConfig(category);
   const filePath = resolvePresetFilePath(cfg.id, nameOrFile);
   if (!fs.existsSync(filePath)) {
@@ -1465,12 +1490,8 @@ export function deletePresetByName(category, nameOrFile) {
   }
   const baseName = path.basename(filePath).replace(/\.(json|settings)$/i, '');
   const backupFile = backupPresetFileIfExists(filePath, cfg.id);
-  fs.unlinkSync(filePath);
-  presetFileCache.delete(filePath);
-  categoryListCache.delete(cfg.id);
-
   // Clean up folder/star/character-binding references in presets-meta.json if present
-  try {
+  {
     const store = readPresetsMetaStore();
     const catMeta = store.categories?.[cfg.id];
     if (catMeta) {
@@ -1487,11 +1508,13 @@ export function deletePresetByName(category, nameOrFile) {
           }
         }
       }
-      fs.writeFileSync(PRESETS_META_FILE, JSON.stringify(store, null, 2), 'utf8');
+      await writePresetsMetaStore(store);
     }
-  } catch {
-    // ignore meta cleanup errors
   }
+
+  fs.unlinkSync(filePath);
+  presetFileCache.delete(filePath);
+  categoryListCache.delete(cfg.id);
 
   return {
     deleted: true,
@@ -1499,6 +1522,7 @@ export function deletePresetByName(category, nameOrFile) {
     fileName: path.basename(filePath),
     backupFile,
   };
+  });
 }
 
 /**
@@ -1514,14 +1538,12 @@ export async function bulkDeletePresetsByName(category, names = []) {
   const backups = [];
   for (const rawName of names) {
     if (!rawName) continue;
-    try {
-      const res = deletePresetByName(cfg.id, rawName);
+    {
+      const res = await deletePresetByName(cfg.id, rawName);
       if (res.deleted) {
         deletedNames.push(res.name);
         if (res.backupFile) backups.push(res.backupFile);
       }
-    } catch {
-      // skip missing
     }
   }
 
@@ -1624,6 +1646,8 @@ export function getConnectionAndPresetSettings() {
 
   return {
     mainApi: settings.main_api || 'openai',
+    generationSettings: settings.nexustavern_generation_settings
+      ? normalizeGenerationSettings(settings.nexustavern_generation_settings) : undefined,
     activePresets,
     connection: {
       chatCompletionSource: oai.chat_completion_source || 'openai',
@@ -1684,6 +1708,13 @@ export async function updateConnectionAndPresetSettings(patch = {}) {
       const ap = patch.activePresets;
       if (ap.openai !== undefined) {
         const nextOpenai = String(ap.openai);
+        const currentOpenai = settings.oai_settings.preset_settings_openai || settings.preset_settings_openai;
+        if (nextOpenai !== currentOpenai && settings.nexustavern_generation_settings?.load_samplers_on_preset_change === true) {
+          const preset = getPresetByName('openai', nextOpenai);
+          settings.nexustavern_generation_settings = normalizeGenerationSettings({
+            ...settings.nexustavern_generation_settings, ...pickSamplerSettings(preset?.data),
+          });
+        }
         settings.oai_settings.preset_settings_openai = nextOpenai;
         if (settings.preset_settings_openai !== undefined) {
           settings.preset_settings_openai = nextOpenai;

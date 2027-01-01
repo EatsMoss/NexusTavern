@@ -1,0 +1,81 @@
+/**
+ * ModelGroupFolder — M3 group row for one Model Group.
+ * The frame, header and member well come from `CollapsibleTreeGroup`; this file aligns the row
+ * with the PromptManager group headers (same tonal mixes, same paddings) so a group looks the
+ * same in the API hub as a prompt group looks in the prompt manager, and keeps the member well
+ * spacing.
+ */
+
+/* PromptManager group header: `primary-container 24%` over the sheet surface, not over the
+   darker well mix the shared tree group defaults to. */
+.bb-model-group-folder > .bb-tree-group__header {
+  padding: 5px 12px 5px 7px;
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 24%,
+    var(--bb-sheet-bg, var(--bb-page-card-bg))
+  );
+}
+
+[data-theme='light'] .bb-model-group-folder > .bb-tree-group__header {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 34%,
+    var(--bb-sheet-bg, var(--bb-page-card-bg))
+  );
+}
+
+/* Hover must not outrank the selected state: a group that is the current target keeps its
+   selected surface while the pointer is over it. */
+.bb-model-group-folder:not(.is-selected) > .bb-tree-group__header:hover {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container) 34%,
+    var(--bb-sheet-item-hover, var(--bb-page-card-hover))
+  );
+}
+
+.bb-model-group-folder > .bb-tree-group__header .bb-tree-group__icon {
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+.bb-model-group-folder__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bb-model-group-folder__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bb-model-group-folder__pinned {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bb-model-group-folder.is-renaming .bb-tree-group__title-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bb-model-group-folder__rename {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bb-model-group-folder__rename .bb-m3-input-wrap {
+  width: 100%;
+}
+
+.bb-model-group-folder__members {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px 6px;
+}

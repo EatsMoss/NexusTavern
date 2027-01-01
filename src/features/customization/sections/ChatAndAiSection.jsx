@@ -1,10 +1,15 @@
 import React from 'react';
-import { maybePlayCompletionChime } from '@core/customization/customizationRuntimeStore.js';
+import { CHAT_PORTRAIT_SCALE } from '@core/chats/chatPortraitPresentation.js';
+import { maybePlayCompletionChime, maybePlayGenerationErrorChime } from '@core/customization/customizationRuntimeStore.js';
+import {
+  DEFAULT_STREAMING_TIMEOUT_SETTINGS,
+  STREAMING_TIMEOUT_LIMITS,
+} from '@core/customization/streamingTimeoutSettings.js';
 import {
   Icon,
   Badge,
   Button,
-  ToggleGroup,
+  Dropdown,
   FilterChipStrip,
   Slider,
   SettingsGroup,
@@ -31,9 +36,35 @@ const PORTRAIT_ANIM_MODE_OPTIONS = [
   { value: 'fast', label: 'Simple & Fast' },
 ];
 
-const BRANCH_TOAST_STYLE_OPTIONS = [
-  { value: 'map', label: 'Timeline Map' },
-  { value: 'compact', label: 'Compact' },
+const STREAMING_TIMEOUT_CONTROLS = [
+  {
+    key: 'chat-stream-initial-wait',
+    field: 'streamingInitialWaitSeconds',
+    label: 'Initial Wait',
+    hint: 'Wait for the first text or reasoning before starting the retry countdown.',
+    unit: 's',
+  },
+  {
+    key: 'chat-stream-retry-countdown',
+    field: 'streamingRetryCountdownSeconds',
+    label: 'Retry Countdown',
+    hint: 'Keep waiting before cancelling the stalled request. Arriving text or reasoning cancels the retry. After cancellation, wait 5s for the proxy to release the request on every retry, unless the proxy requests a longer delay.',
+    unit: 's',
+  },
+  {
+    key: 'chat-stream-max-retries',
+    field: 'streamingMaxRetries',
+    label: 'Maximum Retries',
+    hint: 'Retries after the initial request: 3 allows up to 4 requests. 0 disables retries, not timeouts.',
+    unit: '',
+  },
+  {
+    key: 'chat-stream-inactivity-timeout',
+    field: 'streamingInactivityTimeoutSeconds',
+    label: 'Stream Inactivity Timeout',
+    hint: 'Maximum pause after text or reasoning starts. Keep partial output; never automatically regenerate.',
+    unit: 's',
+  },
 ];
 
 export function ChatAndAiSection({
@@ -56,10 +87,12 @@ export function ChatAndAiSection({
     show('chat-confirm-delete') ||
     show('chat-double-click-edit');
   const showAnyStreaming =
-    show('chat-auto-scroll') || show('chat-smooth-stream') || show('chat-chime');
+    show('chat-auto-scroll') || show('chat-smooth-stream') || show('chat-chime') || show('chat-error-chime');
+  const showAnyTimeouts = STREAMING_TIMEOUT_CONTROLS.some(({ key }) => show(key));
   const showAnyCardDisplay =
     show('chat-badges') ||
     show('chat-hide-portraits') ||
+    show('chat-portrait-scale') ||
     show('chat-floating-avatar') ||
     show('chat-mobile-swipes') ||
     show('chat-character-enter');
@@ -70,21 +103,21 @@ export function ChatAndAiSection({
       label: 'Timer & Speed',
       icon: 'timer',
       active: Boolean(ai.showMessageTimer),
-      title: 'Show generation duration and tokens/sec in message header',
+      title: 'Include generation duration and tokens/sec in message metadata tooltips',
     },
     {
       id: 'showMessageTimestamps',
       label: 'Timestamps',
       icon: 'clock',
       active: Boolean(ai.showMessageTimestamps),
-      title: 'Show send date and time on each card',
+      title: 'Show send time after the author and message counter; hover for full metadata',
     },
     {
       id: 'showModelIcons',
       label: 'Model Icon',
       icon: 'robot',
       active: Boolean(ai.showModelIcons),
-      title: 'Show model family emblem next to speaker name',
+      title: 'Show the model emblem after each AI message author',
     },
     {
       id: 'showMessageIds',
@@ -98,7 +131,7 @@ export function ChatAndAiSection({
       label: 'Tokens',
       icon: 'code',
       active: Boolean(ai.showMessageTokens),
-      title: 'Display estimated token count badge on every card',
+      title: 'Include estimated token counts in message metadata tooltips',
     },
   ];
   const activeBadgeCount = badgeChipItems.filter((b) => b.active).length;
@@ -113,15 +146,16 @@ export function ChatAndAiSection({
   return (
     <>
       {showAnyInput && (
-        <SettingsGroup title="Composer & Input Shortcuts" icon="send">
+        <SettingsGroup title="Composer & Input Shortcuts">
           {show('chat-enter-send') && (
             <SettingsCard
               title="Send Shortcut"
               description="Keyboard shortcut to send messages (Shift+Enter inserts a line break)"
               wrapNarrow
               control={
-                <ToggleGroup
-                  size="sm"
+                <Dropdown
+                  searchable={false}
+                  allowStars={false}
                   value={ai.enterToSend}
                   onChange={(enterToSend) => patchAi({ enterToSend })}
                   options={ENTER_SEND_OPTIONS}
@@ -169,7 +203,7 @@ export function ChatAndAiSection({
       )}
 
       {showAnyStreaming && (
-        <SettingsGroup title="Live Streaming & Audio Feedback" icon="volumeUp">
+        <SettingsGroup title="Live Streaming & Audio Feedback">
           {show('chat-auto-scroll') && (
             <SettingsCard
               title="Auto-Scroll During Streaming"
@@ -209,7 +243,7 @@ export function ChatAndAiSection({
           {show('chat-chime') && (
             <SettingsExpander
               title="Completion Chime"
-              description="Soft two-note Web Audio chime when generation finishes"
+              description="Play a chime when a reply finishes"
               checked={Boolean(ai.playCompletionSound)}
               onToggle={(playCompletionSound) => patchAi({ playCompletionSound })}
               defaultOpen={Boolean(ai.playCompletionSound)}
@@ -240,17 +274,63 @@ export function ChatAndAiSection({
               />
             </SettingsExpander>
           )}
+          {show('chat-error-chime') && (
+            <SettingsCard
+              title="Error Chime"
+              description="Error chime; independent of completion and background-only settings"
+              checked={Boolean(ai.playErrorSound)}
+              onToggle={(playErrorSound) => patchAi({ playErrorSound })}
+              control={
+                ai.playErrorSound ? (
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon="volumeUp"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      maybePlayGenerationErrorChime({ playErrorSound: true });
+                    }}
+                  >
+                    Preview
+                  </Button>
+                ) : null
+              }
+            />
+          )}
+        </SettingsGroup>
+      )}
+
+      {showAnyTimeouts && (
+        <SettingsGroup
+          title="Streaming Timeouts & Retries"
+          description="Reasoning counts as progress; heartbeats do not. Tool execution and confirmation do not count toward timeouts."
+        >
+          {STREAMING_TIMEOUT_CONTROLS.filter(({ key }) => show(key)).map(({ key, field, label, hint, unit }) => (
+            <Slider
+              key={key}
+              variant="row"
+              label={label}
+              hint={hint}
+              value={ai[field]}
+              min={STREAMING_TIMEOUT_LIMITS[field].min}
+              max={STREAMING_TIMEOUT_LIMITS[field].max}
+              step={1}
+              unit={unit}
+              defaultValue={DEFAULT_STREAMING_TIMEOUT_SETTINGS[field]}
+              onChange={(value) => patchAi({ [field]: value })}
+            />
+          ))}
         </SettingsGroup>
       )}
 
       {showAnyCardDisplay && (
-        <SettingsGroup title="Message Cards, Portraits & Touch" icon="comments">
+        <SettingsGroup title="Message Cards, Portraits & Touch">
           {show('chat-badges') && (
             <SettingsCard
-              title="Message Header Badges"
-              description="Toggle telemetry pills displayed on chat message cards"
+              title="Message Metadata & Badges"
+              description="Show send time in the header; full metadata appears on hover or touch"
               badge={
-                <Badge variant="neutral" size="sm" mono>
+                <Badge counter variant="neutral" size="sm" mono>
                   {activeBadgeCount}/5
                 </Badge>
               }
@@ -275,7 +355,7 @@ export function ChatAndAiSection({
             >
               <FilterChipStrip
                 role="group"
-                ariaLabel="Message header telemetry badges"
+                ariaLabel="Message metadata and speaker badges"
                 fullWidth={false}
                 wrap
                 items={badgeChipItems}
@@ -286,15 +366,26 @@ export function ChatAndAiSection({
           {show('chat-hide-portraits') && (
             <SettingsCard
               title="Hide Chat Portraits"
-              description="Pure prose novel mode without side portraits in chat"
+              description="Hide portraits in chat"
               checked={Boolean(ai.hideChatAvatars)}
               onToggle={(hideChatAvatars) => patchAi({ hideChatAvatars })}
+            />
+          )}
+          {show('chat-portrait-scale') && (
+            <Slider
+              variant="row"
+              label="Chat Portrait Size"
+              description="Chat portrait size; keeps the 2:3 aspect ratio"
+              value={config.chatPortraitScale}
+              {...CHAT_PORTRAIT_SCALE}
+              unit="%"
+              onChange={(chatPortraitScale) => updateConfig({ chatPortraitScale })}
             />
           )}
           {show('chat-floating-avatar') && (
             <SettingsCard
               title="Floating Avatar Animation"
-              description="Gentle idle floating motion on the latest message portrait"
+              description="Gentle idle floating motion on the latest side portrait"
               checked={ai.floatingChatAvatar !== false}
               onToggle={(floatingChatAvatar) => patchAi({ floatingChatAvatar })}
             />
@@ -309,8 +400,8 @@ export function ChatAndAiSection({
           )}
           {show('chat-character-enter') && (
             <SettingsExpander
-              title="Character Entry & Branch Notification"
-              description="Portrait reveal animation and active branch banner when opening a character or chat"
+              title="Character Entry Animation"
+              description="Portrait reveal animation when opening a character"
               checked={ai.characterEnterAnimationsEnabled !== false}
               onToggle={(characterEnterAnimationsEnabled) =>
                 patchAi({ characterEnterAnimationsEnabled })
@@ -323,8 +414,9 @@ export function ChatAndAiSection({
                 description="Choose Hero FLIP flight into the chat or a quick, minimal fade reveal"
                 wrapNarrow
                 control={
-                  <ToggleGroup
-                    size="sm"
+                  <Dropdown
+                    searchable={false}
+                    allowStars={false}
                     value={ai.characterEnterPortraitMode === 'fast' ? 'fast' : 'full'}
                     onChange={(characterEnterPortraitMode) =>
                       patchAi({ characterEnterPortraitMode })
@@ -333,45 +425,20 @@ export function ChatAndAiSection({
                   />
                 }
               />
-              <SettingsSubRow
-                title="Show Branch Notification on Chat Open"
-                description="Display which chat & branch you opened in the top notification stack"
-                checked={ai.characterEnterBranchNotify !== false}
-                onToggle={(characterEnterBranchNotify) =>
-                  patchAi({ characterEnterBranchNotify })
-                }
-              />
-              {ai.characterEnterBranchNotify !== false && (
-                <SettingsSubRow
-                  title="Branch Notification Style"
-                  description="Full interactive mini-map or a compact single-row notification"
-                  wrapNarrow
-                  control={
-                    <ToggleGroup
-                      size="sm"
-                      value={ai.characterEnterBranchStyle === 'compact' ? 'compact' : 'map'}
-                      onChange={(characterEnterBranchStyle) =>
-                        patchAi({ characterEnterBranchStyle })
-                      }
-                      options={BRANCH_TOAST_STYLE_OPTIONS}
-                    />
-                  }
-                />
-              )}
             </SettingsExpander>
           )}
         </SettingsGroup>
       )}
 
       {show('chat-text-hygiene') && (
-        <SettingsGroup title="Text Formatting & Hygiene" icon="autoFix">
+        <SettingsGroup title="Text Formatting & Hygiene">
           <SettingsExpander
             title="Automatic Text Hygiene (ST Formatting)"
             description="Auto-clean stray spaces, excess blank lines, and unclosed Markdown"
             defaultOpen={false}
             forceOpen={forceOpen}
             badge={
-              <Badge variant={activeHygieneCount > 0 ? 'tonal' : 'neutral'} size="sm" mono>
+              <Badge counter variant={activeHygieneCount > 0 ? 'tonal' : 'neutral'} size="sm" mono>
                 {activeHygieneCount}/4 active
               </Badge>
             }
@@ -405,7 +472,7 @@ export function ChatAndAiSection({
       )}
 
       {show('ai-reasoning') && (
-        <SettingsGroup title="Chain-of-Thought Reasoning" icon="lightbulb">
+        <SettingsGroup title="Chain-of-Thought Reasoning">
           <SettingsExpander
             title="Chain-of-Thought (<think>)"
             description="Extract inline <think> / <reasoning> tags into a collapsible pill"
@@ -445,14 +512,15 @@ export function ChatAndAiSection({
       )}
 
       {show('ai-card-context') && (
-        <SettingsGroup title="Character Card Context Overrides" icon="bookOpen">
+        <SettingsGroup title="Character Card Context Overrides">
           <SettingsCard
             title="Example Dialogues"
             description="Gradual push-out, always keep in context, or strip completely"
             wrapNarrow
             control={
-              <ToggleGroup
-                size="sm"
+              <Dropdown
+                searchable={false}
+                allowStars={false}
                 value={ai.exampleMessagesBehavior}
                 onChange={(exampleMessagesBehavior) => patchAi({ exampleMessagesBehavior })}
                 options={EXAMPLE_BEHAVIOR_OPTIONS}
@@ -477,7 +545,7 @@ export function ChatAndAiSection({
       )}
 
       {show('ai-prompt-caching') && (
-        <SettingsGroup title="LLM Prompt Caching (Token Saver)" icon="bolt">
+        <SettingsGroup title="LLM Prompt Caching">
           <SettingsExpander
             title="Ephemeral Prompt Caching"
               description="Saves up to 90% input cost on Anthropic & Claude via OpenRouter"
@@ -555,8 +623,10 @@ export function ChatAndAiSection({
                 description="Standard 5m window or extended 1h TTL for Claude"
                 disabled={!cache.enabled}
                 control={
-                  <ToggleGroup
-                    size="sm"
+                  <Dropdown
+                    searchable={false}
+                    allowStars={false}
+                    disabled={!cache.enabled}
                     value={cache.ttl}
                     onChange={(ttl) => patchCache({ ttl })}
                     options={[

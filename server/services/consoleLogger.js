@@ -1,8 +1,11 @@
 import { estimateTokens } from './macroResolver.js';
+import {
+  isSensitiveLogKey,
+  redactSecretsForLog,
+  redactLogSecret,
+} from '../../src/core/security/logSecrets.js';
 
 const MAX_LOG_ENTRIES = 250;
-const SENSITIVE_KEY_RE =
-  /^(authorization|x-api-key|x-goog-api-key|api[_-]?key|proxy[_-]?password|secret|password|token)$/i;
 
 const logBuffer = [];
 let nextSeq = 1;
@@ -35,12 +38,7 @@ export function maskSecretString(raw = '') {
 }
 
 export function maskUrlSecrets(rawUrl = '') {
-  const str = String(rawUrl || '').trim();
-  if (!str) return '';
-  return str.replace(/([?&](?:key|api_key|apikey|token)=)([^&#]+)/gi, (_, prefix, val) => {
-    const decoded = decodeURIComponent(val);
-    return `${prefix}${maskSecretString(decoded)}`;
-  });
+  return redactSecretsForLog(String(rawUrl || '').trim());
 }
 
 function formatBase64Placeholder(b64 = '', mime = 'binary') {
@@ -56,11 +54,9 @@ function formatBase64Placeholder(b64 = '', mime = 'binary') {
 export function sanitizePayloadForLog(value, keyHint = '', depth = 0) {
   if (depth > 12) return '[Max Depth]';
   if (value === null || value === undefined) return value;
+  if (isSensitiveLogKey(keyHint)) return redactLogSecret();
 
   if (typeof value === 'string') {
-    if (keyHint && SENSITIVE_KEY_RE.test(keyHint)) {
-      return maskSecretString(value);
-    }
     const dataUriMatch = value.match(/^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/);
     if (dataUriMatch && value.length > 256) {
       return formatBase64Placeholder(dataUriMatch[2], dataUriMatch[1]);
@@ -72,10 +68,13 @@ export function sanitizePayloadForLog(value, keyHint = '', depth = 0) {
     ) {
       return formatBase64Placeholder(value, 'inline-media');
     }
-    return value;
+    return redactSecretsForLog(value);
   }
 
   if (typeof value !== 'object') return value;
+  if (value instanceof Error) {
+    return sanitizePayloadForLog({ name: value.name, message: value.message, stack: value.stack }, '', depth + 1);
+  }
 
   if (Array.isArray(value)) {
     return value.map((item) => sanitizePayloadForLog(item, '', depth + 1));
@@ -83,8 +82,8 @@ export function sanitizePayloadForLog(value, keyHint = '', depth = 0) {
 
   const out = {};
   for (const [k, v] of Object.entries(value)) {
-    if (SENSITIVE_KEY_RE.test(k) && typeof v === 'string') {
-      out[k] = maskSecretString(v);
+    if (isSensitiveLogKey(k)) {
+      out[k] = redactLogSecret();
     } else if (
       k === 'inlineData' &&
       v &&
@@ -92,8 +91,8 @@ export function sanitizePayloadForLog(value, keyHint = '', depth = 0) {
       typeof v.data === 'string'
     ) {
       out[k] = {
-        mimeType: v.mimeType || 'image/*',
-        data: formatBase64Placeholder(v.data, v.mimeType || 'image/*'),
+        mimeType: redactSecretsForLog(v.mimeType || 'image/*'),
+        data: formatBase64Placeholder(v.data, redactSecretsForLog(v.mimeType || 'image/*')),
       };
     } else if (
       k === 'source' &&
@@ -103,8 +102,8 @@ export function sanitizePayloadForLog(value, keyHint = '', depth = 0) {
       typeof v.data === 'string'
     ) {
       out[k] = {
-        ...v,
-        data: formatBase64Placeholder(v.data, v.media_type || 'image/*'),
+        ...sanitizePayloadForLog(v, k, depth + 1),
+        data: formatBase64Placeholder(v.data, redactSecretsForLog(v.media_type || 'image/*')),
       };
     } else {
       out[k] = sanitizePayloadForLog(v, k, depth + 1);
@@ -576,17 +575,17 @@ export function recordConsoleLog({
     bootId: SERVER_BOOT_ID,
     seq,
     timestamp: new Date().toISOString(),
-    category,
-    level,
-    scope: String(scope || 'System'),
-    title: String(title || 'Event'),
-    summary: String(summary || ''),
+    category: redactSecretsForLog(category),
+    level: redactSecretsForLog(level),
+    scope: redactSecretsForLog(scope || 'System'),
+    title: redactSecretsForLog(title || 'Event'),
+    summary: redactSecretsForLog(summary || ''),
     badges: Array.isArray(badges)
       ? badges
           .filter((b) => b && b.label)
           .map((b) => ({
-            label: String(b.label),
-            tone: b.tone || 'neutral',
+            label: redactSecretsForLog(b.label),
+            tone: redactSecretsForLog(b.tone || 'neutral'),
           }))
       : [],
     details: details ? sanitizePayloadForLog(details) : null,
@@ -640,16 +639,16 @@ export function updateConsoleLog(
 
   const nextEntry = {
     ...prev,
-    ...(title !== undefined ? { title: String(title) } : {}),
-    ...(summary !== undefined ? { summary: String(summary) } : {}),
-    ...(level !== undefined ? { level } : {}),
+    ...(title !== undefined ? { title: redactSecretsForLog(title) } : {}),
+    ...(summary !== undefined ? { summary: redactSecretsForLog(summary) } : {}),
+    ...(level !== undefined ? { level: redactSecretsForLog(level) } : {}),
     ...(Array.isArray(badges)
       ? {
           badges: badges
             .filter((b) => b && b.label)
             .map((b) => ({
-              label: String(b.label),
-              tone: b.tone || 'neutral',
+              label: redactSecretsForLog(b.label),
+              tone: redactSecretsForLog(b.tone || 'neutral'),
             })),
         }
       : {}),

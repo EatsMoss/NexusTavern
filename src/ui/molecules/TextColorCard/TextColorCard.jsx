@@ -1,5 +1,7 @@
 import React from 'react';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { getSettingsRowIcon } from '../SettingsCard/settingsRowIcons.js';
+import { SettingsIcon } from '../SettingsCard/SettingsIcon.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { Slider } from '@ui/molecules/Slider/Slider.jsx';
 import { ColorField } from '@ui/molecules/ColorField/ColorField.jsx';
@@ -50,6 +52,7 @@ export function TextColorCard({
         .filter(Boolean)
         .join(' ')}
     >
+      {getSettingsRowIcon(title) && <SettingsIcon name={getSettingsRowIcon(title)} className="bb-text-color-card__setting-icon" />}
       <div className="bb-text-color-card__head">
         <Tooltip content={hint || subtitle}>
           <div className="bb-text-color-card__meta">

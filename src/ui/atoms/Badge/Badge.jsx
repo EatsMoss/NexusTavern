@@ -4,14 +4,16 @@ import { Tooltip } from '../Tooltip/Tooltip.jsx';
 import './Badge.css';
 
 /**
- * Material You (M3) capsule badge atom for version pills, status chips and compact metadata.
+ * M3 capsule badges for statuses and versions; counters use plain compact metadata.
  */
 export function Badge({
   variant = 'neutral', // 'neutral' | 'tonal' | 'saved' | 'warning' | 'danger' | 'outlined'
   size = 'sm', // 'xs' | 'sm' | 'md'
   mono = false,
   muted = false,
+  counter = false,
   icon = null,
+  iconSize,
   title,
   tooltip,
   className = '',
@@ -31,6 +33,7 @@ export function Badge({
     sizeClass,
     mono ? 'bb-m3-badge--mono' : '',
     muted ? 'bb-m3-badge--muted' : '',
+    counter ? 'bb-m3-badge--counter' : '',
     className,
   ]
     .filter(Boolean)
@@ -43,7 +46,7 @@ export function Badge({
       {icon && (
         <span className="bb-m3-badge__icon" aria-hidden="true">
           {typeof icon === 'string' ? (
-            <Icon name={icon} size={size === 'md' ? 13 : size === 'xs' ? 10 : 11} />
+            <Icon name={icon} size={iconSize ?? (size === 'md' ? 13 : size === 'xs' ? 10 : 11)} />
           ) : (
             icon
           )}

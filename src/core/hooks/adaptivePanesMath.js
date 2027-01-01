@@ -1,11 +1,12 @@
 export const DEFAULT_TOME_WIDTH = 550;
 export const MIN_DUAL_TOME_WIDTH = 400;
 export const MIN_SINGLE_TOME_WIDTH = 380;
-export const MODAL_DRAWER_MAX_WIDTH = 460;
 export const MAX_STORED_TOME_WIDTH = 2400;
 export const DEFAULT_CHAT_COLUMN_WIDTH = 784;
+export const MIN_CHAT_COLUMN_WIDTH = 360;
+export const CHAT_COLUMN_GUTTER = 18;
 
-const TOME_TOGGLE_CLEARANCE = 52; // 8px from tome edge + 36px toggle button + 8px gap to chat edge
+import { WORKSPACE_NAV_RAIL_WIDTH, WORKSPACE_PANEL_GAP } from '../session/workspaceNavigation.js';
 
 /**
  * Pure geometry calculator for Left & Right Tomes across M3 Window Size Classes:
@@ -15,28 +16,27 @@ const TOME_TOGGLE_CLEARANCE = 52; // 8px from tome edge + 36px toggle button + 8
 export function computeAdaptiveTomeGeometry({
   layoutMode,
   viewportWidth,
-  chatColumnMaxWidth = DEFAULT_CHAT_COLUMN_WIDTH,
   leftOpen = false,
   rightOpen = false,
   leftWidth = DEFAULT_TOME_WIDTH,
   rightWidth = DEFAULT_TOME_WIDTH,
+  navigationRailWidth = WORKSPACE_NAV_RAIL_WIDTH,
 }) {
   const safeVw = Math.max(320, Math.round(Number(viewportWidth) || 1280));
-  const rawChatMax = Number(chatColumnMaxWidth);
-  const resolvedChatWidth =
-    Number.isFinite(rawChatMax) && rawChatMax >= 480 ? rawChatMax : DEFAULT_CHAT_COLUMN_WIDTH;
+  const railWidth = Math.max(0, Number(navigationRailWidth) || 0);
+  const clampWidth = (width, min, max) => Math.max(min, Math.min(max, Number(width) || DEFAULT_TOME_WIDTH));
 
   if (layoutMode === 'expanded-dual') {
     const minTomeWidth = MIN_DUAL_TOME_WIDTH;
-    const maxTomeWidth = Math.max(
-      minTomeWidth,
-      Math.floor((safeVw - resolvedChatWidth) / 2) - TOME_TOGGLE_CLEARANCE,
-    );
-    const effectiveLeftWidth = Math.max(minTomeWidth, Math.min(maxTomeWidth, leftWidth));
-    const effectiveRightWidth = Math.max(minTomeWidth, Math.min(maxTomeWidth, rightWidth));
+    const maxInset = Math.floor((safeVw - MIN_CHAT_COLUMN_WIDTH - CHAT_COLUMN_GUTTER * 2) / 2);
+    const maxLeftTomeWidth = Math.max(minTomeWidth, maxInset - railWidth - WORKSPACE_PANEL_GAP * 2);
+    const maxRightTomeWidth = Math.max(minTomeWidth, maxInset - WORKSPACE_PANEL_GAP * 2);
+    const effectiveLeftWidth = clampWidth(leftWidth, minTomeWidth, maxLeftTomeWidth);
+    const effectiveRightWidth = clampWidth(rightWidth, minTomeWidth, maxRightTomeWidth);
     return {
       minTomeWidth,
-      maxTomeWidth,
+      maxLeftTomeWidth,
+      maxRightTomeWidth,
       effectiveLeftWidth,
       effectiveRightWidth,
       leftTomeInset: leftOpen ? effectiveLeftWidth : 0,
@@ -46,15 +46,18 @@ export function computeAdaptiveTomeGeometry({
     };
   }
 
-  const drawerWidth = Math.min(MODAL_DRAWER_MAX_WIDTH, Math.round(safeVw * 0.86));
+  const maxRightTomeWidth = Math.floor(safeVw * 0.86) - WORKSPACE_PANEL_GAP * 2;
+  const maxLeftTomeWidth = Math.max(0, maxRightTomeWidth - railWidth);
+  const minTomeWidth = Math.min(MIN_SINGLE_TOME_WIDTH, maxLeftTomeWidth);
   return {
-    minTomeWidth: MIN_SINGLE_TOME_WIDTH,
-    maxTomeWidth: drawerWidth,
-    effectiveLeftWidth: drawerWidth,
-    effectiveRightWidth: drawerWidth,
+    minTomeWidth,
+    maxLeftTomeWidth,
+    maxRightTomeWidth,
+    effectiveLeftWidth: clampWidth(leftWidth, minTomeWidth, maxLeftTomeWidth),
+    effectiveRightWidth: clampWidth(rightWidth, minTomeWidth, maxRightTomeWidth),
     leftTomeInset: 0,
     rightTomeInset: 0,
-    allowResize: false,
+    allowResize: layoutMode === 'medium',
     isOverlayDrawer: true,
   };
 }

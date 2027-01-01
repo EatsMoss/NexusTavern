@@ -1,9 +1,16 @@
 import React, { useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { EditorModal } from '../EditorModal/EditorModal.jsx';
+import { useEditorModalPresence } from '../EditorModal/useEditorModalPresence.js';
+import { SectionHeading } from '@ui/molecules/SectionHeading/SectionHeading.jsx';
+import { TokenCountChip, CharacterCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import { EmojiPicker } from '@ui/molecules/EmojiPicker/EmojiPicker.jsx';
+import { MacroAutocomplete } from '@ui/molecules/MacroAutocomplete/MacroAutocomplete.jsx';
+import { useMacroAutocomplete } from '@ui/molecules/MacroAutocomplete/useMacroAutocomplete.js';
+import { getRichCaretRect, getTextControlCaretRect } from '@ui/molecules/MacroAutocomplete/macroCaretGeometry.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import {
   renderLiveMarkdownHtml,
@@ -109,8 +116,45 @@ function ToolBtn({ tip, isMobile, children, ...btnProps }) {
   );
 }
 
-export function MarkdownEditor({
+export function MarkdownEditor(props) {
+  const [expanded, setExpanded] = useState(false);
+  const [liveMode, setLiveMode] = useState(props.defaultLiveMd ?? true);
+  const retained = useEditorModalPresence(expanded);
+  const close = useCallback(() => setExpanded(false), []);
+
+  return (
+    <>
+      <MarkdownEditorField
+        {...props}
+        defaultLiveMd={liveMode}
+        expandedHidden={Boolean(retained)}
+        onExpand={() => setExpanded(true)}
+        onLiveModeChange={setLiveMode}
+      />
+      {retained && (
+        <EditorModal open={expanded} title="Edit Text" icon="edit" showHeader onClose={close} widthStorageKey="markdown-field">
+          <div className="bb-md-expanded">
+            <div className="bb-md-expanded__body">
+              <MarkdownEditorField
+                {...props}
+                className=""
+                fillHeight
+                defaultLiveMd={liveMode}
+                onLiveModeChange={setLiveMode}
+                onExpand={close}
+                expanded
+              />
+            </div>
+          </div>
+        </EditorModal>
+      )}
+    </>
+  );
+}
+
+function MarkdownEditorField({
   label,
+  labelIcon = '',
   headerActions = null,
   value = '',
   onChange,
@@ -119,10 +163,16 @@ export function MarkdownEditor({
   defaultLiveMd = true,
   fillHeight = false,
   autoFocusEnd = false,
+  macroAutocomplete = true,
   className = '',
+  onExpand,
+  onLiveModeChange,
+  expanded = false,
+  expandedHidden = false,
 }) {
   const { isMobile } = useViewport();
-  const [liveMd, setLiveMd] = useState(defaultLiveMd);
+  const liveMd = defaultLiveMd;
+  const setLiveMd = (update) => onLiveModeChange?.(typeof update === 'function' ? update(liveMd) : update);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [headingOpen, setHeadingOpen] = useState(false);
   const [headingCoords, setHeadingCoords] = useState({ top: 0, left: 0, ready: false });
@@ -341,6 +391,19 @@ export function MarkdownEditor({
     [commitEdit, getSelection, strValue],
   );
 
+  const applyMacroEdit = useCallback((edit) => {
+    commitEdit(edit.text, edit.start, edit.end, { historyKind: 'command' });
+  }, [commitEdit]);
+  const macros = useMacroAutocomplete({ value: strValue, onApply: applyMacroEdit, enabled: macroAutocomplete });
+  const updateMacroSelection = macros.updateSelection;
+  const captureMacroSelection = useCallback(() => {
+    const selection = captureSelection();
+    if (!composingRef.current) updateMacroSelection(selection.start, selection.end);
+    return selection;
+  }, [captureSelection, updateMacroSelection]);
+  const getMacroAnchorRect = useCallback(() => liveMd
+    ? getRichCaretRect(richRef.current) : getTextControlCaretRect(textareaRef.current), [liveMd]);
+
   const handleToggleWrap = useCallback(
     (openSym, closeSym = openSym, sample = 'text') => {
       runTransform((txt, s, e) => toggleInlineWrap(txt, s, e, openSym, closeSym, sample));
@@ -481,6 +544,7 @@ export function MarkdownEditor({
       setRichSelectionOffsets(el, resolvedSel.start, resolvedSel.end);
     }
     onChange?.(plain);
+    macros.updateSelection(resolvedSel.start, resolvedSel.end);
   };
 
   const handleRichBeforeInput = (e) => {
@@ -501,6 +565,8 @@ export function MarkdownEditor({
   };
 
   const handleSharedKeyDown = (e, isRichMode) => {
+    if (macros.onKeyDown(e)) return;
+    if (composingRef.current || e.nativeEvent?.isComposing || e.keyCode === 229) return;
     if (onKeyDown) {
       onKeyDown(e);
       if (e.defaultPrevented) {
@@ -588,8 +654,11 @@ export function MarkdownEditor({
 
   return (
     <div
+      inert={expandedHidden || undefined}
+      aria-hidden={expandedHidden || undefined}
       className={[
         'bb-md-editor-wrap',
+        expandedHidden ? 'bb-md-editor-wrap--expanded-source' : '',
         fillHeight ? 'bb-md-editor-wrap--fill' : '',
         className,
       ]
@@ -598,13 +667,16 @@ export function MarkdownEditor({
     >
       {(label || headerActions) && (
         <div className="bb-md-editor-head">
-          <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-            {label && <span className="bb-md-editor-label">{label}</span>}
+          <div className="bb-md-editor-head__meta">
+            {label && (labelIcon
+              ? <SectionHeading title={label} icon={labelIcon} />
+              : <span className="bb-md-editor-label">{label}</span>)}
             <span className="bb-md-editor-counter">
-              {strValue.length.toLocaleString()} chars • ~{approxTokens.toLocaleString()} tok
+              <CharacterCountChip count={strValue.length} />
+              <TokenCountChip tokens={approxTokens} prefix="~" />
             </span>
           </div>
-          {headerActions && <div style={{ display: 'inline-flex', gap: 5 }}>{headerActions}</div>}
+          {headerActions && <div className="bb-md-editor-head__actions">{headerActions}</div>}
         </div>
       )}
 
@@ -792,6 +864,15 @@ export function MarkdownEditor({
           </div>
 
           <div className="bb-md-toolbar-right">
+            <ToolBtn
+              className="bb-md-tool-btn"
+              tip={expanded ? 'Close expanded editor' : 'Expand editor'}
+              isMobile={isMobile}
+              aria-haspopup={expanded ? undefined : 'dialog'}
+              onClick={onExpand}
+            >
+              <Icon name={expanded ? 'close' : 'expand'} size={15} />
+            </ToolBtn>
             <Tooltip
               content={
                 liveMd
@@ -804,6 +885,7 @@ export function MarkdownEditor({
                 className={`bb-md-livemd-toggle ${liveMd ? 'is-active' : ''}`}
                 onClick={() => {
                   lastRenderedValueRef.current = null;
+                  macros.deactivate();
                   setLiveMd((v) => !v);
                 }}
               >
@@ -823,21 +905,27 @@ export function MarkdownEditor({
               spellCheck
               role="textbox"
               aria-multiline="true"
+              aria-label={label || 'Markdown editor'}
+              {...macros.editorProps}
               data-placeholder={placeholder}
               className={`bb-md-rich-editor bb-md-editor__surface bb-scrollbar--hidden ${
                 strValue.length === 0 ? 'is-empty' : ''
               }`.trim()}
               onBeforeInput={handleRichBeforeInput}
               onInput={handleRichInput}
-              onKeyUp={captureSelection}
-              onMouseUp={captureSelection}
+              onKeyUp={captureMacroSelection}
+              onMouseUp={captureMacroSelection}
+              onFocus={captureMacroSelection}
+              onBlur={macros.close}
               onKeyDown={(e) => handleSharedKeyDown(e, true)}
               onPaste={handleRichPaste}
               onCompositionStart={() => {
                 composingRef.current = true;
+                macros.onCompositionStart();
               }}
               onCompositionEnd={() => {
                 composingRef.current = false;
+                macros.onCompositionEnd();
                 handleRichInput();
               }}
               onLoadCapture={(e) => {
@@ -855,6 +943,8 @@ export function MarkdownEditor({
             <textarea
               ref={textareaRef}
               value={strValue}
+              aria-label={label || 'Markdown editor'}
+              {...macros.editorProps}
               onChange={(e) => {
                 const nextVal = e.target.value;
                 const sel = {
@@ -866,11 +956,16 @@ export function MarkdownEditor({
                 recordHistorySnapshot(nextVal, sel.start, sel.end, 'typing');
                 setActiveHeadingLevel(detectActiveHeadingLevel(nextVal, sel.start));
                 onChange?.(nextVal);
+                if (!composingRef.current) macros.updateSelection(sel.start, sel.end);
               }}
               onKeyDown={(e) => handleSharedKeyDown(e, false)}
-              onSelect={captureSelection}
-              onKeyUp={captureSelection}
-              onMouseUp={captureSelection}
+              onSelect={captureMacroSelection}
+              onKeyUp={captureMacroSelection}
+              onMouseUp={captureMacroSelection}
+              onFocus={captureMacroSelection}
+              onBlur={macros.close}
+              onCompositionStart={() => { composingRef.current = true; macros.onCompositionStart(); }}
+              onCompositionEnd={() => { composingRef.current = false; macros.onCompositionEnd(); captureMacroSelection(); }}
               placeholder={placeholder}
               className="bb-md-textarea bb-md-editor__surface bb-scrollbar--hidden"
             />
@@ -886,6 +981,8 @@ export function MarkdownEditor({
           />
         </div>
       </div>
+
+      <MacroAutocomplete controller={macros} anchorRef={liveMd ? richRef : textareaRef} getAnchorRect={getMacroAnchorRect} />
 
       {headingOpen &&
         typeof document !== 'undefined' &&

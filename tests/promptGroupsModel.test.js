@@ -14,7 +14,7 @@ import {
   computeTotalEnabledTreeTokens,
   MESSAGE_RECAP_OPENING_PROMPT_ID,
   MESSAGE_RECAP_CLOSING_PROMPT_ID,
-} from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+} from '../src/core/presets/promptGroupsModel.js';
 import { normalizeRecapConfig } from '../src/core/recap/recapEngine.js';
 import { estimateHistorySliceTokenBreakdown } from '../src/core/presets/tokenEstimator.js';
 import { normalizeRegexScript, REGEX_PLACEMENT } from '../src/core/regex/regexEngine.js';

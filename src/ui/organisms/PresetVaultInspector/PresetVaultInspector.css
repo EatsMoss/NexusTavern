@@ -8,12 +8,31 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1 0 auto;
+  min-height: 100%;
 }
 
-.bb-preset-subtab-stage {
+/* Extend only the scroll viewport into the tome gutter; content keeps its inset. */
+.bb-tome__body:has(.bb-aiconfig-root) {
+  --bb-divider-inset: 12px;
+  width: calc(100% + 2 * var(--bb-divider-inset));
+  margin-inline: calc(-1 * var(--bb-divider-inset));
+  padding-inline: var(--bb-divider-inset);
+  box-sizing: border-box;
+}
+
+.bb-preset-prompts-stage {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1 0 auto;
+}
+
+.bb-samplers-context {
+  --bb-expander-header-start: var(--bb-samplers-context-header-start, 14px);
+  --bb-expander-header-end: var(--bb-samplers-context-header-end, 14px);
+  --bb-settings-card-content-start: var(--bb-card-compact-content-start, 14px);
+  --bb-settings-card-content-end: var(--bb-card-compact-content-end, 14px);
 }
 
 .bb-preset-dropzone {

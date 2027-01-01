@@ -1,0 +1,12 @@
+{
+  "name": "nexustavern-selected-chat-status-starter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Copyable trusted read-only plugin development starter; not an installed plugin or published SDK.",
+  "engines": { "node": "^24.24.0" },
+  "scripts": {
+    "test": "node --test tests/status.test.js",
+    "test:host": "node --test tests/host.test.js"
+  }
+}

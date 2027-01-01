@@ -1,5 +1,7 @@
 import { executeWithConnectionKeyFailover } from './apiHubStore.js';
-import { isSyntheticThinkPrefill } from './llmReasoningParser.js';
+import { applyWebSearchModePolicy, resolveWebSearchMode } from '../../src/core/tools/webMode.js';
+import { annotateUpstreamRequestBusy } from './upstreamRetryPolicy.js';
+import { annotateUpstreamRateLimit } from './rpmRetryController.js';
 import {
   DEFAULT_GEMINI_SAFETY_SETTINGS,
   applyAdditionalBodyParameters,
@@ -71,12 +73,8 @@ export function formatAnthropicTurnContent(text, images = []) {
   return blocks.length > 0 ? blocks : text;
 }
 
-export function sanitizeMessagesForCapabilities(
-  rawMessages,
-  caps,
-  { continueMode, allowContinuePrefill = false },
-) {
-  const list = Array.isArray(rawMessages)
+export function sanitizeMessagesForCapabilities(rawMessages) {
+  return Array.isArray(rawMessages)
     ? rawMessages.map((m) => ({
         ...m,
         role: m.role === 'assistant' ? 'assistant' : m.role === 'user' ? 'user' : 'system',
@@ -84,30 +82,6 @@ export function sanitizeMessagesForCapabilities(
         images: Array.isArray(m.images) ? m.images : [],
       }))
     : [];
-
-  const allowTrailing = Boolean(
-    caps.allowTrailingAssistant || (continueMode && allowContinuePrefill),
-  );
-
-  if (!allowTrailing) {
-    while (list.length > 0 && isSyntheticThinkPrefill(list[list.length - 1])) {
-      list.pop();
-    }
-    if (list.length > 0 && list[list.length - 1].source === 'continueNudge') {
-      list[list.length - 1].role = 'user';
-    }
-    if (list.length > 0 && list[list.length - 1].role === 'assistant') {
-      list.push({
-        role: 'user',
-        content: continueMode
-          ? '[Continue your previous message seamlessly from where it left off without repeating yourself.]'
-          : '[Continue the roleplay naturally.]',
-        source: 'trailingAssistantGuard',
-      });
-    }
-  }
-
-  return list;
 }
 
 export function resolveOpenAiReasoningEffort(effortRaw, target, showThoughts = true) {
@@ -131,10 +105,9 @@ export function resolveOpenAiReasoningEffort(effortRaw, target, showThoughts = t
 
   if (!showThoughts) {
     if (isOpenRouter) {
-      return isGemini && modelLower.includes('pro') ? 'low' : 'none';
+      return 'none';
     }
-    if (isGpt5) return 'minimal';
-    if (isGemini) return modelLower.includes('pro') ? 'low' : 'minimal';
+    if (isGpt5 || isGemini) return 'minimal';
     if (isClaude) return undefined;
     if (isOpenAiReasoning || isGrok) return 'low';
     return undefined;
@@ -206,29 +179,36 @@ export function calculateGeminiThinkingConfig(
   effortRaw,
   modelId = '',
   includeThoughts = true,
+  requestReasoning = includeThoughts,
 ) {
   const m = String(modelId || '').toLowerCase();
   const effort = String(effortRaw || 'auto')
     .trim()
     .toLowerCase();
-  const isGemini3 = m.includes('gemini-3') || m.includes('/gemini-3') || m.startsWith('3.');
+  const isGemini3 =
+    m.includes('gemini-3') ||
+    m.includes('/gemini-3') ||
+    m.startsWith('3.') ||
+    m.includes('gemini-4') ||
+    m.includes('/gemini-4') ||
+    m.startsWith('4.');
   const isPro = m.includes('pro');
 
-  const cfg = { includeThoughts: Boolean(includeThoughts) };
+  const cfg = { includeThoughts: Boolean(includeThoughts && requestReasoning) };
 
-  if (!includeThoughts) {
+  if (!requestReasoning) {
     if (isGemini3) {
-      cfg.thinkingLevel = isPro ? 'LOW' : 'MINIMAL';
+      cfg.thinkingLevel = 'MINIMAL';
       return cfg;
     }
-    cfg.thinkingBudget = isPro ? 128 : 0;
+    cfg.thinkingBudget = 0;
     return cfg;
   }
 
   if (isGemini3) {
-    if (effort === 'min') cfg.thinkingLevel = isPro ? 'LOW' : 'MINIMAL';
+    if (effort === 'min') cfg.thinkingLevel = 'MINIMAL';
     else if (effort === 'low') cfg.thinkingLevel = 'LOW';
-    else if (effort === 'medium') cfg.thinkingLevel = isPro ? 'HIGH' : 'MEDIUM';
+    else if (effort === 'medium') cfg.thinkingLevel = 'MEDIUM';
     else if (effort === 'high' || effort === 'max') cfg.thinkingLevel = 'HIGH';
     return cfg;
   }
@@ -239,13 +219,13 @@ export function calculateGeminiThinkingConfig(
 
   let budget = -1;
   if (effort === 'min') {
-    budget = isPro ? 128 : 0;
+    budget = 0;
   } else if (effort === 'low') {
-    budget = Math.max(isPro ? 128 : 0, Math.floor(maxTokens * 0.1));
+    budget = Math.floor(maxTokens * 0.1);
   } else if (effort === 'medium') {
-    budget = Math.max(isPro ? 128 : 0, Math.floor(maxTokens * 0.25));
+    budget = Math.floor(maxTokens * 0.25);
   } else if (effort === 'high') {
-    budget = Math.max(isPro ? 128 : 0, Math.floor(maxTokens * 0.5));
+    budget = Math.floor(maxTokens * 0.5);
   } else if (effort === 'max') {
     budget = isPro ? 32768 : 24576;
   }
@@ -269,81 +249,18 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
         : isGeminiProfile
           ? samplers.use_makersuite_sysprompt !== false
           : true;
-  const allowContinuePrefill = Boolean(continueMode && samplers.continue_prefill);
   const sanitized = sanitizeMessagesForCapabilities(compiled.messages, caps, {
     charName: compiled.charName,
     continueMode,
-    allowContinuePrefill,
   });
 
-  let messages = [];
-  if (caps.strictAlternation) {
-    const systemLead = [];
-    const dialogue = [];
-    let seenDialogue = false;
-    for (const m of sanitized) {
-      const text = m.content.trim();
-      const imgs = Array.isArray(m.images) ? m.images : [];
-      if (!text && imgs.length === 0) continue;
-      const isLeadingSystem =
-        m.role === 'system' &&
-        useSysPrompt &&
-        !seenDialogue &&
-        imgs.length === 0 &&
-        m.source !== 'newChatPrompt' &&
-        m.source !== 'dialogueExamples';
-      if (isLeadingSystem) {
-        systemLead.push(text);
-      } else {
-        seenDialogue = true;
-        const role =
-          m.role === 'assistant' ||
-          (m.source === 'dialogueExamples' && m.name === 'example_assistant')
-            ? 'assistant'
-            : 'user';
-        if (dialogue.length > 0 && dialogue[dialogue.length - 1].role === role) {
-          const prev = dialogue[dialogue.length - 1];
-          prev.text = prev.text && text ? `${prev.text}\n\n${text}` : prev.text || text;
-          prev.images.push(...imgs);
-        } else {
-          dialogue.push({ role, text, images: [...imgs] });
-        }
-      }
-    }
-    if (dialogue.length === 0 || dialogue[0].role !== 'user') {
-      dialogue.unshift({ role: 'user', text: '[Start roleplay]', images: [] });
-    }
-    if (
-      !caps.allowTrailingAssistant &&
-      !allowContinuePrefill &&
-      dialogue[dialogue.length - 1]?.role === 'assistant'
-    ) {
-      dialogue.push({
-        role: 'user',
-        text: continueMode
-          ? '[Continue your previous message seamlessly without repeating yourself.]'
-          : '[Continue the roleplay naturally.]',
-        images: [],
-      });
-    }
-    if (systemLead.length > 0) {
-      messages.push({ role: 'system', content: systemLead.join('\n\n') });
-    }
-    messages.push(
-      ...dialogue.map((d) => ({
-        role: d.role,
-        content: formatOpenAiTurnContent(d.text, d.images),
-      })),
-    );
-  } else {
-    messages = sanitized
-      .filter((m) => m.content.trim().length > 0 || (m.images && m.images.length > 0))
-      .map((m) => ({
-        role: !useSysPrompt && m.role === 'system' ? 'user' : m.role,
-        ...(m.name ? { name: m.name } : {}),
-        content: formatOpenAiTurnContent(m.content, m.images),
-      }));
-  }
+  const messages = sanitized
+    .filter((m) => m.content.trim().length > 0 || (m.images && m.images.length > 0))
+    .map((m) => ({
+      role: !useSysPrompt && m.role === 'system' ? 'user' : m.role,
+      ...(m.name ? { name: m.name } : {}),
+      content: formatOpenAiTurnContent(m.content, m.images),
+    }));
 
   const upstreamStream = resolveUpstreamStreamEnabled(samplers);
 
@@ -445,14 +362,9 @@ export function buildAnthropicPayload(target, compiled, caps, continueMode = fal
     caps,
     samplers.show_thoughts !== false,
   );
-  const allowContinuePrefill = Boolean(
-    continueMode && samplers.continue_prefill && !claudeThinking && !caps.isClaudeAdaptive,
-  );
-
   const sanitized = sanitizeMessagesForCapabilities(compiled.messages, caps, {
     charName: compiled.charName,
     continueMode,
-    allowContinuePrefill,
   });
 
   const systemParts = [];
@@ -460,9 +372,9 @@ export function buildAnthropicPayload(target, compiled, caps, continueMode = fal
   let seenDialogue = false;
 
   for (const m of sanitized) {
-    const text = String(m.content ?? '').trim();
+    const text = String(m.content ?? '');
     const imgs = Array.isArray(m.images) ? m.images : [];
-    if (!text && imgs.length === 0) continue;
+    if (!text.trim() && imgs.length === 0) continue;
     const isLeadingSystem =
       m.role === 'system' &&
       useSysPrompt &&
@@ -487,21 +399,6 @@ export function buildAnthropicPayload(target, compiled, caps, continueMode = fal
         rawTurns.push({ role, text, images: [...imgs] });
       }
     }
-  }
-
-  if (rawTurns.length === 0 || rawTurns[0].role !== 'user') {
-    rawTurns.unshift({ role: 'user', text: '[Start roleplay]', images: [] });
-  }
-  const forbidTrailingAssistant =
-    Boolean(claudeThinking) || (!caps.allowTrailingAssistant && !allowContinuePrefill);
-  if (forbidTrailingAssistant && rawTurns[rawTurns.length - 1]?.role === 'assistant') {
-    rawTurns.push({
-      role: 'user',
-      text: continueMode
-        ? '[Continue your previous message seamlessly without repeating yourself.]'
-        : '[Continue the roleplay naturally.]',
-      images: [],
-    });
   }
 
   const upstreamStream = resolveUpstreamStreamEnabled(samplers);
@@ -584,9 +481,9 @@ export function buildGeminiPayload(target, compiled, caps, continueMode = false)
   let seenDialogue = false;
 
   for (const m of sanitized) {
-    const text = String(m.content ?? '').trim();
+    const text = String(m.content ?? '');
     const imgs = Array.isArray(m.images) ? m.images : [];
-    if (!text && imgs.length === 0) continue;
+    if (!text.trim() && imgs.length === 0) continue;
     const isLeadingSystem =
       m.role === 'system' &&
       useSysPrompt &&
@@ -626,22 +523,6 @@ export function buildGeminiPayload(target, compiled, caps, continueMode = false)
     }
   }
 
-  if (contents.length === 0 || contents[0].role !== 'user') {
-    contents.unshift({ role: 'user', parts: [{ text: '[Start roleplay]' }] });
-  }
-  if (!caps.allowTrailingAssistant && contents[contents.length - 1]?.role === 'model') {
-    contents.push({
-      role: 'user',
-      parts: [
-        {
-          text: continueMode
-            ? '[Continue your previous message seamlessly without repeating yourself.]'
-            : '[Continue the roleplay naturally.]',
-        },
-      ],
-    });
-  }
-
   const generationConfig = {
     maxOutputTokens: samplers.max_tokens,
   };
@@ -659,20 +540,24 @@ export function buildGeminiPayload(target, compiled, caps, continueMode = false)
   if (caps.samplers.seed && Number.isInteger(samplers.seed) && samplers.seed >= 0) {
     generationConfig.seed = samplers.seed;
   }
+  const requestReasoning = samplers.show_thoughts !== false;
+  const includeThoughts = requestReasoning && !samplers.reasoning_hidden;
   if (
     caps.samplers.reasoning_effort &&
     (target.supportsReasoning ||
-      samplers.show_thoughts === false ||
+      !requestReasoning ||
+      Boolean(samplers.reasoning_hidden) ||
       (samplers.reasoning_effort && samplers.reasoning_effort !== 'auto'))
   ) {
     generationConfig.thinkingConfig = calculateGeminiThinkingConfig(
       samplers.max_tokens,
       samplers.reasoning_effort,
       target.upstreamModelId,
-      samplers.show_thoughts !== false,
+      includeThoughts,
+      requestReasoning,
     );
-  } else if (samplers.show_thoughts !== false && target.supportsReasoning) {
-    generationConfig.thinkingConfig = { includeThoughts: true };
+  } else if (requestReasoning && target.supportsReasoning) {
+    generationConfig.thinkingConfig = { includeThoughts };
   }
 
   const body = {
@@ -848,6 +733,8 @@ export function applyPromptCachingBreakpoints(payload, target, promptCaching) {
 }
 
 export function buildProviderRequestPayload(target, compiled, caps, continueMode = false) {
+  const mode = resolveWebSearchMode(compiled.samplers);
+  compiled = { ...compiled, samplers: { ...compiled.samplers, enable_web_search: mode === 'native' } };
   const payload =
     target.protocol === 'anthropic'
       ? buildAnthropicPayload(target, compiled, caps, continueMode)
@@ -869,6 +756,8 @@ export function buildProviderRequestPayload(target, compiled, caps, continueMode
     excludeRaw: compiled.samplers.custom_exclude_body,
     protocol: target.protocol,
   });
+
+  applyWebSearchModePolicy(payload, mode);
 
   if (target.protocol === 'openai' && payload.stream === false && 'stream_options' in payload) {
     delete payload.stream_options;
@@ -1042,11 +931,12 @@ export function parseProtocolSseDataPayload(protocol, json, emitNativeReasoning,
         ? json.error
         : json.error.message || JSON.stringify(json.error);
     const err = new Error(msg);
+    err.bodyJson = json;
     const filterHit = detectGeminiFilterRefusal({ error: json.error, message: msg });
     if (filterHit) {
       err.filterBlock = filterHit.matchedFilter;
     }
-    throw err;
+    throw annotateUpstreamRequestBusy(err);
   }
 
   const inBandErr = extractInBandProxyError({ parsedJson: json });
@@ -1054,7 +944,7 @@ export function parseProtocolSseDataPayload(protocol, json, emitNativeReasoning,
     const err = new Error(inBandErr.message);
     err.httpStatus = inBandErr.status;
     err.bodyJson = inBandErr.bodyJson;
-    throw err;
+    throw annotateUpstreamRequestBusy(err);
   }
 
   if (protocol === 'anthropic') {
@@ -1160,6 +1050,7 @@ export async function openUpstreamStreamWithFailover(
   payload,
   signal,
   customIncludeHeadersRaw = '',
+  { serverManagedTimeout = false } = {},
 ) {
   const initiallyRequestedFlex = target?.protocol === 'gemini' && isGeminiFlexPayload(payload);
   if (initiallyRequestedFlex && payload && typeof payload === 'object') {
@@ -1198,7 +1089,8 @@ export async function openUpstreamStreamWithFailover(
           : CONNECT_TIMEOUT_MS;
 
       const connectCtrl = new AbortController();
-      const timeoutId = setTimeout(() => connectCtrl.abort(), effectiveConnectTimeoutMs);
+      const timeoutId = serverManagedTimeout ? null
+        : setTimeout(() => connectCtrl.abort(), effectiveConnectTimeoutMs);
       const onExternalAbort = () => connectCtrl.abort();
       if (signal) signal.addEventListener('abort', onExternalAbort, { once: true });
 
@@ -1223,8 +1115,9 @@ export async function openUpstreamStreamWithFailover(
           Boolean(String(proxyErrHeader).trim()) || Number(proxyStatusHeader) >= 400;
 
         if (!res.ok || hasInBandProxyErrorHeader) {
-          if (signal) signal.removeEventListener('abort', onExternalAbort);
           const errText = await res.text().catch(() => '');
+          if (signal) signal.removeEventListener('abort', onExternalAbort);
+          signal?.throwIfAborted();
           let bodyJson = null;
           try {
             bodyJson = errText ? JSON.parse(errText) : null;
@@ -1254,6 +1147,15 @@ export async function openUpstreamStreamWithFailover(
             bodyJson?.message ||
             errText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240) ||
             `HTTP ${effectiveStatus}`;
+
+          const err = new Error(`${target.connectionName} (${effectiveStatus}): ${cleanMsg}`);
+          err.httpStatus = effectiveStatus;
+          err.bodyJson = bodyJson;
+          annotateUpstreamRequestBusy(err, res.headers?.get?.('retry-after'));
+          annotateUpstreamRateLimit(err, res.headers?.get?.('retry-after'));
+          // An active-request conflict must reach the session retry controller,
+          // not trigger a second request through Flex or key failover.
+          if (err.upstreamRequestBusy || err.upstreamRateLimit) throw err;
 
           if (activeIsFlex && effectiveStatus === 503 && flex503RetriesUsed < 1) {
             flex503RetriesUsed += 1;
@@ -1289,9 +1191,6 @@ export async function openUpstreamStreamWithFailover(
             continue;
           }
 
-          const err = new Error(`${target.connectionName} (${effectiveStatus}): ${cleanMsg}`);
-          err.httpStatus = effectiveStatus;
-          err.bodyJson = bodyJson;
           const filterHit = detectGeminiFilterRefusal({
             ...(bodyJson && typeof bodyJson === 'object' ? bodyJson : {}),
             httpErrorMessage: cleanMsg,
@@ -1306,6 +1205,7 @@ export async function openUpstreamStreamWithFailover(
         return { res, onExternalAbort };
       } catch (err) {
         clearTimeout(timeoutId);
+        connectCtrl.abort();
         if (signal) signal.removeEventListener('abort', onExternalAbort);
         if (err.name === 'AbortError' && !signal?.aborted) {
           const tErr = new Error(
@@ -1316,6 +1216,7 @@ export async function openUpstreamStreamWithFailover(
           tErr.httpStatus = 0;
           throw tErr;
         }
+        if (signal?.aborted) throw new DOMException('Upstream request cancelled', 'AbortError');
         throw err;
       }
     }
@@ -1503,6 +1404,18 @@ export function extractRespondedModelFromPayload(json) {
   return '';
 }
 
+export function hasProviderToolProgress(protocol, json) {
+  if (protocol === 'anthropic') {
+    return json.content_block?.type === 'tool_use' || json.delta?.type === 'input_json_delta'
+      || Boolean(json.content?.some((block) => block.type === 'tool_use'));
+  }
+  if (protocol === 'gemini') {
+    return Boolean(json.candidates?.[0]?.content?.parts?.some((part) => part.functionCall));
+  }
+  const choice = json.choices?.[0];
+  return Boolean((choice?.delta || choice?.message)?.tool_calls?.length);
+}
+
 export async function readUpstreamSseBody({
   res,
   protocol,
@@ -1511,6 +1424,8 @@ export async function readUpstreamSseBody({
   inlineSplitter,
   breakpointsInjected = 0,
   onModelDetected = null,
+  onPayload = null,
+  onProgress = null,
 }) {
   let stoppedByUser = false;
   const usageAcc = createUsageAccumulator(protocol);
@@ -1544,15 +1459,33 @@ export async function readUpstreamSseBody({
     notifyModel(respondedModel);
   }
 
+  const parseOutput = (json) => {
+    if (signal?.aborted) return;
+    try {
+      parseProtocolSseDataPayload(protocol, json, (reasoning) => {
+        onProgress?.('reasoning');
+        emitReasoning(reasoning);
+      }, (raw) => {
+        onProgress?.('text');
+        inlineSplitter.push(raw);
+      });
+    } catch (error) {
+      annotateUpstreamRequestBusy(error, res.headers?.get?.('retry-after'));
+      throw annotateUpstreamRateLimit(error, res.headers?.get?.('retry-after'));
+    }
+    // A function call is not text, but retrying it could duplicate a side effect.
+    if (onPayload && hasProviderToolProgress(protocol, json)) onProgress?.('tool');
+    if (!signal?.aborted) onPayload?.(json);
+  };
+
   if (!res.body || contentType.includes('application/json')) {
-    const fullJson = await res.json().catch(() => null);
-    if (fullJson) {
+    const fullJson = signal?.aborted ? null : await res.json().catch(() => null);
+    stoppedByUser = Boolean(signal?.aborted);
+    if (fullJson && !stoppedByUser) {
       const jsonModel = extractRespondedModelFromPayload(fullJson);
       if (jsonModel) notifyModel(jsonModel);
       ingestChunkUsage(usageAcc, fullJson);
-      parseProtocolSseDataPayload(protocol, fullJson, emitReasoning, (raw) =>
-        inlineSplitter.push(raw),
-      );
+      parseOutput(fullJson);
     }
     return {
       stoppedByUser,
@@ -1564,15 +1497,22 @@ export async function readUpstreamSseBody({
   const reader = res.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let lineBuf = '';
+  let reachedDone = false;
+  let cancellation = null;
+  const cancelReader = () => {
+    cancellation ??= reader.cancel().catch(() => {});
+    return cancellation;
+  };
 
   const cancelReaderOnAbort = () => {
     stoppedByUser = true;
-    reader.cancel().catch(() => {});
+    void cancelReader();
   };
   if (signal) {
     if (signal.aborted) {
       stoppedByUser = true;
-      await reader.cancel().catch(() => {});
+      await cancelReader();
+      reader.releaseLock();
       return {
         stoppedByUser,
         tokenUsage: finalizeUsageAccumulator(usageAcc, breakpointsInjected),
@@ -1586,57 +1526,62 @@ export async function readUpstreamSseBody({
     while (true) {
       if (signal?.aborted) {
         stoppedByUser = true;
-        await reader.cancel().catch(() => {});
+        await cancelReader();
         break;
       }
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done || signal?.aborted) break;
 
       lineBuf += decoder.decode(value, { stream: true });
       const lines = lineBuf.split(/\r?\n/);
       lineBuf = lines.pop() ?? '';
 
       for (const rawLine of lines) {
+        if (signal?.aborted) break;
         const line = rawLine.trim();
         if (!line || line.startsWith(':') || !line.startsWith('data:')) continue;
         const dataStr = line.slice(5).trim();
-        if (!dataStr || dataStr === '[DONE]') continue;
+        if (dataStr === '[DONE]') { reachedDone = true; break; }
+        if (!dataStr) continue;
         let parsedChunk = null;
         try {
           parsedChunk = JSON.parse(dataStr);
         } catch {
+          if (onPayload) throw new Error('Invalid provider stream JSON');
           parsedChunk = null;
         }
         if (parsedChunk) {
           const chunkModel = extractRespondedModelFromPayload(parsedChunk);
           if (chunkModel) notifyModel(chunkModel);
           ingestChunkUsage(usageAcc, parsedChunk);
-          parseProtocolSseDataPayload(protocol, parsedChunk, emitReasoning, (raw) =>
-            inlineSplitter.push(raw),
-          );
+          parseOutput(parsedChunk);
         }
       }
+      if (reachedDone) break;
     }
   } finally {
+    await cancelReader();
+    reader.releaseLock();
     if (signal) {
       signal.removeEventListener('abort', cancelReaderOnAbort);
     }
   }
 
   const tail = lineBuf.trim();
-  if (tail.startsWith('data:')) {
+  if (!reachedDone && !signal?.aborted && tail.startsWith('data:')) {
     const dataStr = tail.slice(5).trim();
     if (dataStr && dataStr !== '[DONE]') {
+      let parsedTail;
       try {
-        const parsedTail = JSON.parse(dataStr);
+        parsedTail = JSON.parse(dataStr);
+      } catch {
+        if (onPayload) throw new Error('Incomplete provider stream JSON');
+      }
+      if (parsedTail) {
         const tailModel = extractRespondedModelFromPayload(parsedTail);
         if (tailModel) notifyModel(tailModel);
         ingestChunkUsage(usageAcc, parsedTail);
-        parseProtocolSseDataPayload(protocol, parsedTail, emitReasoning, (raw) =>
-          inlineSplitter.push(raw),
-        );
-      } catch {
-        // ignore incomplete trailing fragment
+        parseOutput(parsedTail);
       }
     }
   }

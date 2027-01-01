@@ -1,3 +1,4 @@
+import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
 import React, {
   useState,
   useRef,
@@ -9,6 +10,8 @@ import React, {
   lazy,
   Suspense,
 } from 'react';
+import { PluginUiSlot } from '@ui/molecules/PluginUiAttachments/PluginUiAttachments.jsx';
+import { PluginDocumentSurfaces } from '@ui/molecules/PluginDocumentSurfaces/PluginDocumentSurfaces.jsx';
 import {
   Icon,
   BrandLogo,
@@ -19,22 +22,22 @@ import {
   Modal,
   PearlescentShader,
   ChatMessageCard,
+  DateSeparator,
   ScrollIndicator,
   EmojiPicker,
   FloatingPortraitCard,
   CharacterEnterStage,
-  resolveCharacterTimelineDescriptor,
 } from '@ui/index.js';
 import { toFullResPortraitUrl } from '@core/cards/cardsApi.js';
+import { buildMacroContext } from '@core/macros/macroContext.js';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { useLocalDay } from '@core/hooks/useLocalDay.js';
+import { buildMessageDaySeparators } from '@core/messages/messageTimestamp.js';
 import {
   createStreamWheelDetachState,
   shouldDetachStreamOnWheel,
 } from '@core/hooks/wheelGestureMath.js';
-import {
-  buildTimelineForest,
-  parseChatTitleAndBranch,
-} from '@core/chats/timelineForest.js';
+import { buildTimelineForest } from '@core/chats/timelineForest.js';
 import {
   computeUpwardScrollVelocity,
   computePrependRunwayPx,
@@ -56,9 +59,14 @@ import {
   computeCardEdgeMaskCss,
 } from '@core/customization/chatEdgeFadeMath.js';
 import { useConsoleStream } from './useConsoleStream.js';
+import { useChatMessageTimeline } from './useChatMessageTimeline.js';
+import { useMessageStructureMotion } from './useMessageStructureMotion.js';
+import { useMessageDeletionMotion } from './useMessageDeletionMotion.jsx';
 import { useCharacterEnterTransition } from './useCharacterEnterTransition.js';
 import { usePersonaSwitchTransition } from './usePersonaSwitchTransition.js';
 import { ChatComposer } from './ChatComposer.jsx';
+import { ChatScrollDate } from './ChatScrollDate.jsx';
+import { useChatPortraitScale } from './useChatPortraitScale.js';
 import './ChatViewport.css';
 
 const LazyTimelineTree = lazy(() =>
@@ -77,39 +85,48 @@ function getCharacterEnterPrefsSnapshot() {
   const ai = getCustomizationRuntimeSnapshot()?.chatAndAi;
   const enabled = ai?.characterEnterAnimationsEnabled !== false ? '1' : '0';
   const portraitMode = ai?.characterEnterPortraitMode === 'fast' ? 'fast' : 'full';
-  const branchNotify = ai?.characterEnterBranchNotify !== false ? '1' : '0';
-  const branchStyle = ai?.characterEnterBranchStyle === 'compact' ? 'compact' : 'map';
   const enterToSend = ai?.enterToSend || 'enter';
-  return `${enabled}|${portraitMode}|${branchNotify}|${branchStyle}|${enterToSend}`;
+  return `${enabled}|${portraitMode}|${enterToSend}`;
+}
+
+function getMessageReadingOffset(slot, track) {
+  if (!slot) return null;
+  const message = slot.querySelector('.bb-chat-msg-card');
+  return message && track
+    ? message.getBoundingClientRect().top - track.getBoundingClientRect().top
+    : slot.offsetTop;
 }
 
 export function ChatViewport({
+  pluginMessageActions = null,
+  renderImageGenerationSettings,
+  imageSwipeOptions,
+  imageSwipeOptionsDisabled = true,
+  imageSwipeOptionsBusy = false,
+  onToggleImageSwipeOption,
   streamRef,
   composerRef,
   isDemoCard = false,
   timelinesOpen = false,
+  timelineAvatar = '',
+  isGroupChat = false,
+  timelineRefreshKey = 0,
+  timelineJumpRequest = null,
+  onSelectTimelineMessage,
   timelineChats = [],
   timelineForest = null,
-  loadingTimelines = false,
-  focusedTimelineRequest = null,
-  onTimelineFocusChange,
   leftTomeInset = 0,
   rightTomeInset = 0,
   chatFiles = [],
   onSelectChatFile,
-  onBranchChatFile,
-  onDeleteChatFiles,
-  onRemoveDuplicateBranches,
-  onCleanDeadEndBranches,
-  onRenameBranch,
-  onRenameTimeline,
-  busyBulkAction = false,
   activeChatFile = '',
   chatMetaStats = {},
   loadingChat = false,
   loadingOlderMessages = false,
   onLoadOlderMessages,
+  onLoadNewerMessages,
   messages = [],
+  displayTransform = null,
   demoSwipeIdx = 0,
   personas = [],
   activePersonaAvatar = '',
@@ -121,6 +138,7 @@ export function ChatViewport({
   cards = [],
   groups = [],
   activeCharacter = null,
+  macroCharacter = null,
   hasUserMessages = false,
   userMessageCount = 0,
   onSelectPersona,
@@ -136,9 +154,13 @@ export function ChatViewport({
   hubConnections = [],
   activeProviderId = '',
   activeModelId = '',
+  activeModelGroupId = '',
   activeModelName = '',
   onSelectHubModel,
   onUpdateHubConnection,
+  hubAutoSwitchKeys = true,
+  hubModelFailover = null,
+  onUpdateHubSettings,
   onFetchHubModels,
   onDeleteHubConnection,
   onRevealHubKey,
@@ -147,11 +169,14 @@ export function ChatViewport({
   hubCustomFamilies = [],
   onAddHubCustomFamily,
   onDeleteHubCustomFamily,
+  onCreateHubModelGroup,
+  onSelectHubModelGroup,
+  onUpdateHubModelGroup,
+  onDeleteHubModelGroup,
   characterName = 'Character',
   characterAvatarUrl = null,
   heroCharacterAvatarUrl = null,
   characterInitials = 'CH',
-  activeIntroIdx = 0,
   bootSplashActive = false,
   characterEnterToken = 0,
   completedCharacterEnterToken = 0,
@@ -164,26 +189,37 @@ export function ChatViewport({
   onContinueMessage,
   onDeleteSwipe,
   onSaveEditedMessage,
+  onSaveImagePrompt,
   onRemoveMessageAttachment,
   onDeleteMessage,
+  onDuplicateMessage,
+  onMoveMessage,
   onDeleteMessagesBatch,
-  onCreateBranch,
-  onNotify,
-  onDismissToastByKey,
+  onManageCheckpoint,
   onSendMessage,
   isGenerating = false,
   onStopGeneration,
   consoleStream = null,
   consoleOpen: controlledConsoleOpen,
   onChangeConsoleOpen,
-  webSearchEnabled = false,
+  webSearchMode = 'off',
+  toolsEnabled = false,
+  toolsDisabled = true,
+  toolsBusy = false,
+  availableToolCount = 0,
+  onToggleTools,
   requestReasoningEnabled = true,
+  reasoningHidden = false,
+  reasoningEffort = 'auto',
   sendInlineMediaEnabled = true,
   streamingEnabled = true,
   upstreamNonStreaming = false,
   systemPromptEnabled = true,
   presetTogglesDisabled = false,
   onPatchOpenaiData,
+  generationSettings = {},
+  onPatchGenerationSettings,
+  activeModelMeta = null,
   recapCompressDepth = null,
   hasActiveCharacter = true,
   loadingCards = false,
@@ -192,6 +228,45 @@ export function ChatViewport({
   onOpenImportCharacter,
 }) {
   const { isMobile } = useViewport();
+  const localDay = useLocalDay();
+  const messageDaySeparators = useMemo(
+    () => buildMessageDaySeparators(messages, new Date(localDay)),
+    [messages, localDay],
+  );
+  const messageTimelineState = useChatMessageTimeline({
+    open: timelinesOpen,
+    avatar: isDemoCard ? '' : timelineAvatar,
+    file: activeChatFile,
+    isGroup: isGroupChat,
+    messages,
+    refreshKey: timelineRefreshKey,
+  });
+  const handleSelectTimelineNode = useCallback(
+    (nodeId) => {
+      onSelectTimelineMessage?.(nodeId, messageTimelineState.graph.revision);
+    },
+    [onSelectTimelineMessage, messageTimelineState.graph.revision],
+  );
+  const displayMacroContext = useMemo(() => {
+    const context = buildMacroContext({
+      card: macroCharacter || activeCharacter || {}, messages, userName: personaName,
+      metadata: chatMetaStats.chatMetadata || {},
+      settings: { extension_settings: { variables: { global: chatMetaStats.globalMacroVariables || {} } } },
+      modelId: activeModelId, chatId: activeChatFile,
+    });
+    delete context.maxPrompt;
+    delete context.maxContextTokens;
+    delete context.maxResponseTokens;
+    return {
+      ...context, isMobile,
+      ...(chatMetaStats.hasMoreNewer ? chatMetaStats.macroHistory : {}),
+      personaDescription: personas.find((persona) => persona.avatar === activePersonaAvatar)?.description || '',
+      firstDisplayedMessageId: messages[0]?.index ?? 0,
+      lastMessageId: Math.max(context.lastMessageId, Number(chatMetaStats.totalMessages || 0) - 1),
+    };
+  }, [macroCharacter, activeCharacter, messages, personaName, chatMetaStats.chatMetadata, chatMetaStats.globalMacroVariables,
+    chatMetaStats.totalMessages, chatMetaStats.hasMoreNewer, chatMetaStats.macroHistory,
+    activeModelId, activeChatFile, isMobile, personas, activePersonaAvatar]);
   const enterPrefsRaw = useSyncExternalStore(
     subscribeCustomizationRuntime,
     getCharacterEnterPrefsSnapshot,
@@ -200,8 +275,6 @@ export function ChatViewport({
   const [
     enterAnimsEnabledFlag,
     enterPortraitModePref,
-    enterBranchNotifyFlag,
-    enterBranchStylePref,
     globalEnterToSendMode,
   ] = enterPrefsRaw.split('|');
   const [composerEnterOverride, setComposerEnterOverride] = useState(null);
@@ -216,11 +289,9 @@ export function ChatViewport({
     });
   }, [globalEnterToSendMode]);
   const enterAnimationsEnabled = enterAnimsEnabledFlag === '1';
-  const enterBranchNotifyEnabled =
-    enterAnimationsEnabled && enterBranchNotifyFlag === '1';
-  const enterBranchCompact = enterBranchStylePref === 'compact';
   const internalStreamRef = useRef(null);
   const resolvedStreamRef = streamRef || internalStreamRef;
+  const portraitScale = useChatPortraitScale(resolvedStreamRef);
   const internalComposerRef = useRef(null);
   const resolvedComposerRef = composerRef || internalComposerRef;
   const streamTrackRef = useRef(null);
@@ -268,11 +339,18 @@ export function ChatViewport({
   const branchSettleTimerRef = useRef(null);
   const branchSlideAnchorRef = useRef(null);
   const branchSlidingRef = useRef(false);
+  const swipeReadingAnchorRef = useRef(null);
+  const swipeTransitionBusyRef = useRef(false);
+  const swipeEnterClearTimerRef = useRef(null);
+  const [swipeEnteringAtIndex, setSwipeEnteringAtIndex] = useState(null);
 
   useEffect(() => {
     return () => {
       if (branchSettleTimerRef.current) {
         clearTimeout(branchSettleTimerRef.current);
+      }
+      if (swipeEnterClearTimerRef.current) {
+        clearTimeout(swipeEnterClearTimerRef.current);
       }
     };
   }, []);
@@ -330,58 +408,13 @@ export function ChatViewport({
     };
   }, [activeChatFile, switchingCharacter, resolvedStreamRef]);
 
-  const justBranchedFileRef = useRef('');
 
-  const handleTriggerCreateBranch = useCallback(
-    async (mIdx) => {
-      if (!onCreateBranch || branchingAtIndex !== null) return;
-      setBranchingAtIndex(mIdx);
-
-      const minAnimDelay = new Promise((resolve) => setTimeout(resolve, 210));
-      try {
-        const [branchRes] = await Promise.all([
-          Promise.resolve(onCreateBranch(mIdx, { deferApply: true })),
-          minAnimDelay,
-        ]);
-
-        if (branchRes?.fileName) {
-          justBranchedFileRef.current = branchRes.fileName;
-        }
-
-        if (branchRes?.apply) {
-          const streamEl = resolvedStreamRef.current;
-          const anchorEl = streamEl?.querySelector(`[data-msg-index="${mIdx}"]`);
-          if (streamEl && anchorEl) {
-            branchSlideAnchorRef.current = {
-              index: mIdx,
-              prevBottom: anchorEl.getBoundingClientRect().bottom,
-            };
-          }
-          branchRes.apply();
-        }
-        setBranchingAtIndex(null);
-
-        if (branchRes?.fileName) {
-          const parsed = parseChatTitleAndBranch(branchRes.fileName);
-          const title = parsed.branchLabel
-            ? `${parsed.branchLabel} created`
-            : 'Branch created';
-          onNotify?.({
-            variant: 'info',
-            visual: 'branch-created',
-            timelineChats: branchRes.chats || null,
-            activeChatFile: branchRes.fileName,
-            pinTop: true,
-            title,
-            message: 'Switched to new branch',
-          });
-        }
-      } catch {
-        setBranchingAtIndex(null);
-      }
-    },
-    [onCreateBranch, branchingAtIndex, resolvedStreamRef, onNotify],
-  );
+  const captureBranchSlideAnchor = useCallback((index) => {
+    const anchorEl = resolvedStreamRef.current?.querySelector(`[data-msg-index="${index}"]`);
+    if (anchorEl) {
+      branchSlideAnchorRef.current = { index, prevBottom: anchorEl.getBoundingClientRect().bottom };
+    }
+  }, [resolvedStreamRef]);
 
   const [showJumpBottom, setShowJumpBottom] = useState(false);
   // Direct DOM edge-fade class flags & O(1) boundary-card mask tracker (zero React re-renders).
@@ -532,6 +565,26 @@ export function ChatViewport({
   // Cleared by that effect itself, because the anchor effect clears
   // `prependAnchorRef` before auto-scroll ever sees it.
   const skipAutoScrollRef = useRef(false);
+  const holdStructureReadingPosition = useCallback(() => {
+    skipAutoScrollRef.current = true;
+    isPinnedToBottomRef.current = false;
+    smoothJumpActiveRef.current = false;
+    for (const id of Object.values(autoScrollRafRef.current)) {
+      if (id) cancelAnimationFrame(id);
+    }
+    autoScrollRafRef.current = { outer: 0, inner: 0 };
+  }, []);
+  const { duplicateWithMotion, moveWithMotion, captureDeletionCommit } = useMessageStructureMotion({
+    trackRef: streamTrackRef, streamRef: resolvedStreamRef, messages,
+    scopeKey: `${timelineAvatar}:${activeChatFile}`,
+    onDuplicate: onDuplicateMessage, onMove: onMoveMessage,
+    onBeforeStructureCommit: holdStructureReadingPosition,
+  });
+  const { animateDeletion } = useMessageDeletionMotion({
+    trackRef: streamTrackRef, streamRef: resolvedStreamRef, messages,
+    scopeKey: `${timelineAvatar}:${activeChatFile}`, onBeforeCommit: captureDeletionCommit,
+  });
+  const preserveImageReadingRef = useRef(false);
   // Tracks the current loaded-message count so a load can tell whether it
   // actually prepended anything. Kept in sync by the effect below, which runs
   // after React commits the new `messages` array.
@@ -590,6 +643,153 @@ export function ChatViewport({
     cancelPendingAutoScroll();
     syncScrollEdges(resolvedStreamRef.current);
   }, [cancelPendingAutoScroll, resolvedStreamRef, syncScrollEdges]);
+
+  const captureSwipeReadingAnchor = useCallback((index) => {
+    const el = resolvedStreamRef.current;
+    const slot = el?.querySelector(`[data-msg-index="${index}"]`);
+    if (!el) return;
+    detachFromBottom();
+    const message = slot?.querySelector('.bb-chat-msg-card') || slot;
+    swipeReadingAnchorRef.current = { index, top: message?.getBoundingClientRect().top, scrollTop: el.scrollTop };
+    skipAutoScrollRef.current = true;
+  }, [resolvedStreamRef, detachFromBottom]);
+
+  const swipeMessagesRef = useRef(messages);
+  swipeMessagesRef.current = messages;
+
+  const createUserSwipeMotionOptions = useCallback((index, editorOptions = {}) => {
+    let settleDuration = 0;
+    const preserveReadingPosition = Boolean(editorOptions.preserveReadingPosition);
+    let preserveBottomPosition = false;
+    let hadContinuation = false;
+    return {
+      onStart: async () => {
+        cancelPendingAutoScroll();
+        if (preserveReadingPosition) {
+          hadContinuation = Boolean(chatMetaStats.hasMoreNewer ||
+            swipeMessagesRef.current.some((message) => message.index > index));
+          const el = resolvedStreamRef.current;
+          preserveBottomPosition = Boolean(el && !chatMetaStats.hasMoreNewer &&
+            swipeMessagesRef.current.at(-1)?.index === index &&
+            el.scrollHeight - el.scrollTop - el.clientHeight <= 2);
+          if (!preserveBottomPosition) detachFromBottom();
+          return;
+        }
+        if (!swipeMessagesRef.current.some((message) => message.index > index)) return;
+        setBranchingAtIndex(index);
+        await new Promise((resolve) => setTimeout(resolve, 210));
+      },
+      onBeforeCommit: (res) => {
+        editorOptions.onSaved?.();
+        if (swipeEnterClearTimerRef.current) {
+          clearTimeout(swipeEnterClearTimerRef.current);
+          swipeEnterClearTimerRef.current = null;
+        }
+        const hasContinuation = res.totalMessages > index + 1 || Boolean(res.hasMoreNewer);
+        if (preserveReadingPosition) {
+          if (hadContinuation && !hasContinuation) {
+            swipeReadingAnchorRef.current = null;
+            captureBranchSlideAnchor(index);
+          } else if (preserveBottomPosition && !hasContinuation) {
+            swipeReadingAnchorRef.current = null;
+            isPinnedToBottomRef.current = true;
+          } else {
+            captureSwipeReadingAnchor(index);
+          }
+          setSwipeEnteringAtIndex(null);
+          setBranchingAtIndex(null);
+          return;
+        }
+        if (hasContinuation) {
+          settleDuration = 210;
+          captureSwipeReadingAnchor(index);
+          setSwipeEnteringAtIndex(index);
+          swipeEnterClearTimerRef.current = setTimeout(() => {
+            swipeEnterClearTimerRef.current = null;
+            setSwipeEnteringAtIndex(null);
+          }, 220);
+        } else {
+          settleDuration = 340;
+          swipeReadingAnchorRef.current = null;
+          setSwipeEnteringAtIndex(null);
+          captureBranchSlideAnchor(index);
+        }
+        setBranchingAtIndex(null);
+      },
+      onAfterCommit: () => settleDuration > 0
+        ? new Promise((resolve) => setTimeout(resolve, settleDuration))
+        : undefined,
+    };
+  }, [cancelPendingAutoScroll, detachFromBottom, captureSwipeReadingAnchor, captureBranchSlideAnchor, resolvedStreamRef, chatMetaStats.hasMoreNewer]);
+
+  const handleSwipeWithMotion = useCallback(async (message, nextId) => {
+    if (message.imageSwipe || message.plugin?.id === 'comfyui') {
+      preserveImageReadingRef.current = true;
+      captureSwipeReadingAnchor(message.index);
+      return onSwipeMessage?.(message, nextId);
+    }
+    if (!message.isUser && !(message.index > 0)) return onSwipeMessage?.(message, nextId);
+    if (swipeTransitionBusyRef.current) return;
+    swipeTransitionBusyRef.current = true;
+    try {
+      await onSwipeMessage?.(message, nextId, {
+        ...createUserSwipeMotionOptions(message.index, { preserveReadingPosition: true }),
+      });
+    } finally {
+      swipeTransitionBusyRef.current = false;
+      setBranchingAtIndex(null);
+    }
+  }, [onSwipeMessage, createUserSwipeMotionOptions, captureSwipeReadingAnchor]);
+
+  const handleGenerateSwipeWithMotion = useCallback(async (message) => {
+    if (!onGenerateSwipe) return;
+    if (message.imageSwipe || message.plugin?.id === 'comfyui') {
+      preserveImageReadingRef.current = true;
+      captureSwipeReadingAnchor(message.index);
+      return onGenerateSwipe(message);
+    }
+    if (message.isUser || !(message.index > 0)) {
+      return onGenerateSwipe(message);
+    }
+    const hasTrailingMessages =
+      swipeMessagesRef.current.some((item) => item.index > message.index) ||
+      Boolean(chatMetaStats.hasMoreNewer);
+    if (!hasTrailingMessages) {
+      return onGenerateSwipe(message);
+    }
+    if (swipeTransitionBusyRef.current) return;
+    swipeTransitionBusyRef.current = true;
+    try {
+      cancelPendingAutoScroll();
+      setBranchingAtIndex(message.index);
+      await new Promise((resolve) => setTimeout(resolve, 210));
+      swipeReadingAnchorRef.current = null;
+      setSwipeEnteringAtIndex(null);
+      captureBranchSlideAnchor(message.index);
+      setBranchingAtIndex(null);
+      await onGenerateSwipe(message);
+    } finally {
+      swipeTransitionBusyRef.current = false;
+      setBranchingAtIndex(null);
+    }
+  }, [onGenerateSwipe, chatMetaStats.hasMoreNewer, cancelPendingAutoScroll, captureBranchSlideAnchor, captureSwipeReadingAnchor]);
+
+  const handleSaveEditWithMotion = useCallback(async (index, text, asNewSwipe, reasoning, editorOptions = {}) => {
+    const targetMessage = swipeMessagesRef.current.find((item) => item.index === index);
+    if (!asNewSwipe || (!targetMessage?.isUser && !(index > 0))) {
+      return onSaveEditedMessage?.(index, text, asNewSwipe, reasoning);
+    }
+    if (swipeTransitionBusyRef.current) return false;
+    swipeTransitionBusyRef.current = true;
+    try {
+      return await onSaveEditedMessage?.(index, text, asNewSwipe, reasoning,
+        createUserSwipeMotionOptions(index, editorOptions));
+    } finally {
+      swipeTransitionBusyRef.current = false;
+      setBranchingAtIndex(null);
+      setSwipeEnteringAtIndex(null);
+    }
+  }, [onSaveEditedMessage, createUserSwipeMotionOptions]);
 
   const wheelDetachStateRef = useRef(null);
   if (!wheelDetachStateRef.current) {
@@ -678,7 +878,7 @@ export function ChatViewport({
     const anchorMsgIndex = firstSlotEl?.getAttribute('data-msg-index') ?? null;
     prependAnchorRef.current = {
       anchorMsgIndex,
-      anchorPrevOffsetTop: firstSlotEl ? firstSlotEl.offsetTop : null,
+      anchorPrevOffsetTop: getMessageReadingOffset(firstSlotEl, trackEl),
       prevScrollHeight: el.scrollHeight,
     };
     skipAutoScrollRef.current = true;
@@ -816,7 +1016,8 @@ export function ChatViewport({
     );
 
     if (!programmaticScrollRef.current && !branchSlidingRef.current) {
-      if (distanceFromBottom <= AT_BOTTOM_THRESHOLD_PX) {
+      if (distanceFromBottom <= AT_BOTTOM_THRESHOLD_PX && !preserveImageReadingRef.current &&
+          (isPinnedToBottomRef.current || currentTop > prevTop + 1)) {
         isPinnedToBottomRef.current = true;
         smoothJumpActiveRef.current = false;
       } else if (
@@ -830,12 +1031,26 @@ export function ChatViewport({
 
     scheduleSyncScrollEdges(el);
     maybeTriggerOlderAutoLoad();
+    if (!swipeTransitionBusyRef.current && !branchSlidingRef.current && chatMetaStats.hasMoreNewer && distanceFromBottom < el.clientHeight * 2) {
+      onLoadNewerMessages?.({ onBeforeCommit: () => captureSwipeReadingAnchor(messages[0]?.index) });
+    }
   }, [
     resolvedStreamRef,
     detachFromBottom,
     scheduleSyncScrollEdges,
     maybeTriggerOlderAutoLoad,
+    chatMetaStats.hasMoreNewer,
+    onLoadNewerMessages,
+    captureSwipeReadingAnchor,
+    messages,
   ]);
+
+  useEffect(() => {
+    const el = resolvedStreamRef.current;
+    if (!loadingChat && !swipeTransitionBusyRef.current && !branchSlidingRef.current && chatMetaStats.hasMoreNewer && el && el.scrollHeight - el.scrollTop - el.clientHeight < el.clientHeight * 2) {
+      onLoadNewerMessages?.({ onBeforeCommit: () => captureSwipeReadingAnchor(messages[0]?.index) });
+    }
+  }, [loadingChat, chatMetaStats.hasMoreNewer, chatMetaStats.endIndex, messages, resolvedStreamRef, onLoadNewerMessages, captureSwipeReadingAnchor]);
 
   // Restore exact live reading scroll position after older messages are prepended
   useLayoutEffect(() => {
@@ -851,7 +1066,7 @@ export function ChatViewport({
         escapedIdx !== null
           ? (trackEl || el).querySelector(`[data-msg-index="${escapedIdx}"]`)
           : null;
-      const anchorNextOffsetTop = anchorSlotEl ? anchorSlotEl.offsetTop : null;
+      const anchorNextOffsetTop = getMessageReadingOffset(anchorSlotEl, trackEl);
 
       const nextScrollTop = computeAnchoredPrependScrollTop({
         liveScrollTop: el.scrollTop,
@@ -886,6 +1101,7 @@ export function ChatViewport({
     messages.length > 0 ? messages[messages.length - 1]?.id ?? null : null,
   );
   const wasOverlayOpenRef = useRef(Boolean(timelinesOpen));
+  const lastAppliedTimelineJumpSeqRef = useRef(0);
 
   // Auto-scroll to the very bottom when a chat is opened, returned to from
   // the timelines view, or when the user sends a new message.
@@ -917,6 +1133,51 @@ export function ChatViewport({
     const nextTailId = nextTail?.id ?? null;
     lastRenderedCountRef.current = messages.length;
     lastTailMsgIdRef.current = nextTailId;
+
+    if (
+      timelineJumpRequest?.seq &&
+      timelineJumpRequest.seq !== lastAppliedTimelineJumpSeqRef.current
+    ) {
+      const targetSlot = el.querySelector(`[data-msg-index="${timelineJumpRequest.index}"]`);
+      if (targetSlot) {
+        lastAppliedTimelineJumpSeqRef.current = timelineJumpRequest.seq;
+        cancelPendingAutoScroll();
+        skipAutoScrollRef.current = false;
+        smoothJumpActiveRef.current = false;
+        const streamRect = el.getBoundingClientRect();
+        const slotRect = targetSlot.getBoundingClientRect();
+        const rawTop = el.scrollTop + (slotRect.top - streamRect.top) - 18;
+        const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+        const clampedTop = Math.max(0, Math.min(maxScrollTop, rawTop));
+        programmaticScrollRef.current = true;
+        el.scrollTop = clampedTop;
+        lastScrollTopRef.current = el.scrollTop;
+        lastScrollHeightRef.current = el.scrollHeight;
+        isPinnedToBottomRef.current =
+          !chatMetaStats.hasMoreNewer && maxScrollTop - el.scrollTop <= AT_BOTTOM_THRESHOLD_PX;
+        requestAnimationFrame(() => {
+          programmaticScrollRef.current = false;
+        });
+        syncScrollEdges(el);
+        return undefined;
+      }
+    }
+
+    if (swipeReadingAnchorRef.current) {
+      const anchor = swipeReadingAnchorRef.current;
+      swipeReadingAnchorRef.current = null;
+      const slot = el.querySelector(`[data-msg-index="${anchor.index}"]`);
+      const message = slot?.querySelector('.bb-chat-msg-card') || slot;
+      const delta = message && anchor.top !== undefined ? message.getBoundingClientRect().top - anchor.top : 0;
+      programmaticScrollRef.current = true;
+      el.scrollTop = slot ? el.scrollTop + delta : anchor.scrollTop;
+      lastScrollTopRef.current = el.scrollTop;
+      isPinnedToBottomRef.current = false;
+      skipAutoScrollRef.current = false;
+      requestAnimationFrame(() => { programmaticScrollRef.current = false; });
+      syncScrollEdges(el);
+      return undefined;
+    }
 
     const userMessageAppended =
       messages.length > prevCount &&
@@ -990,6 +1251,9 @@ export function ChatViewport({
               streamTrackRef.current.style.transform = '';
             }
             branchSlidingRef.current = false;
+            if (resolvedStreamRef.current === el && isPinnedToBottomRef.current) {
+              applyProgrammaticScrollToBottom(el);
+            }
           }, 320);
 
           return () => cancelAnimationFrame(rafSlide);
@@ -1004,6 +1268,12 @@ export function ChatViewport({
       return undefined;
     }
 
+    if (swipeTransitionBusyRef.current && isPinnedToBottomRef.current) {
+      applyProgrammaticScrollToBottom(el);
+      return undefined;
+    }
+    if (branchSlidingRef.current || swipeTransitionBusyRef.current) return undefined;
+
     const generationJustStarted = !wasGeneratingRef.current && Boolean(isGenerating);
     wasGeneratingRef.current = Boolean(isGenerating);
 
@@ -1014,9 +1284,10 @@ export function ChatViewport({
       isFreshChat || returnedFromOverlay || userMessageAppended;
 
     if (forceSnapToBottom) {
+      preserveImageReadingRef.current = false;
       isPinnedToBottomRef.current = true;
       smoothJumpActiveRef.current = false;
-    } else if (generationJustStarted && autoScrollEnabled) {
+    } else if (generationJustStarted && autoScrollEnabled && !preserveImageReadingRef.current) {
       const distBeforeStart = Math.max(
         0,
         el.scrollHeight - el.scrollTop - el.clientHeight,
@@ -1059,6 +1330,8 @@ export function ChatViewport({
     isGenerating,
     activeChatFile,
     timelinesOpen,
+    timelineJumpRequest,
+    chatMetaStats.hasMoreNewer,
     resolvedStreamRef,
     cancelPendingAutoScroll,
     applyProgrammaticScrollToBottom,
@@ -1114,12 +1387,18 @@ export function ChatViewport({
       }
     };
 
+    const stageEl = streamEl.parentElement;
+    const handleScrollbarPointerDown = (event) => {
+      if (event.target?.closest?.('.bb-scroll-indicator')) detachFromBottom();
+    };
+    stageEl?.addEventListener('pointerdown', handleScrollbarPointerDown, true);
     streamEl.addEventListener('wheel', handleUserWheel, { passive: true });
     streamEl.addEventListener('touchstart', handleTouchStart, { passive: true });
     streamEl.addEventListener('touchmove', handleTouchMove, { passive: true });
     window.addEventListener('keydown', handleKeyScroll);
 
     return () => {
+      stageEl?.removeEventListener('pointerdown', handleScrollbarPointerDown, true);
       streamEl.removeEventListener('wheel', handleUserWheel);
       streamEl.removeEventListener('touchstart', handleTouchStart);
       streamEl.removeEventListener('touchmove', handleTouchMove);
@@ -1138,6 +1417,7 @@ export function ChatViewport({
 
     let activeFollow = Boolean(isGenerating);
     let settleTimer = null;
+    let followRaf = 0;
 
     if (!isGenerating && isPinnedToBottomRef.current) {
       activeFollow = true;
@@ -1146,14 +1426,32 @@ export function ChatViewport({
       }, 350);
     }
 
+    // Read the current animated layout before paint, rather than following
+    // a ResizeObserver notification one layout cycle behind the card growth.
+    const followAnimatedBottom = () => {
+      followRaf = 0;
+      if (!activeFollow) return;
+      const autoScrollEnabled =
+        getCustomizationRuntimeSnapshot()?.chatAndAi?.autoScrollOnStream !== false;
+      if (resolvedStreamRef.current === streamEl && isPinnedToBottomRef.current &&
+          autoScrollEnabled && !prependAnchorRef.current && !branchSlidingRef.current) {
+        const dist = streamEl.scrollHeight - streamEl.scrollTop - streamEl.clientHeight;
+        if (dist > 0.5) applyProgrammaticScrollToBottom(streamEl);
+      }
+      followRaf = requestAnimationFrame(followAnimatedBottom);
+    };
+    if (activeFollow) followRaf = requestAnimationFrame(followAnimatedBottom);
+
     const ro = new ResizeObserver(() => {
-      if (prependAnchorRef.current || branchSlidingRef.current) {
+      if (prependAnchorRef.current || branchSlidingRef.current ||
+          (swipeTransitionBusyRef.current && !isPinnedToBottomRef.current)) {
         return;
       }
       const autoScrollEnabled =
         getCustomizationRuntimeSnapshot()?.chatAndAi?.autoScrollOnStream !== false;
 
-      if (activeFollow && isPinnedToBottomRef.current && autoScrollEnabled) {
+      if (activeFollow && isPinnedToBottomRef.current &&
+          (autoScrollEnabled || swipeTransitionBusyRef.current)) {
         const dist =
           streamEl.scrollHeight - streamEl.scrollTop - streamEl.clientHeight;
         if (dist > 0.5) {
@@ -1169,6 +1467,7 @@ export function ChatViewport({
 
     return () => {
       if (settleTimer) clearTimeout(settleTimer);
+      if (followRaf) cancelAnimationFrame(followRaf);
       ro.disconnect();
     };
   }, [
@@ -1180,6 +1479,7 @@ export function ChatViewport({
   ]);
 
   const scrollToLatest = useCallback(() => {
+    preserveImageReadingRef.current = false;
     isPinnedToBottomRef.current = true;
     smoothJumpActiveRef.current = true;
     if (wheelDetachStateRef.current) {
@@ -1424,10 +1724,10 @@ export function ChatViewport({
         return;
       }
       if (onDeleteMessage) {
-        onDeleteMessage(mIdx, false);
+        onDeleteMessage(mIdx, false, { onBeforeCommit: animateDeletion });
       }
     },
-    [onDeleteMessage],
+    [onDeleteMessage, animateDeletion],
   );
 
   const handleToggleMsgMultiSelect = useCallback((mIdx) => {
@@ -1465,15 +1765,18 @@ export function ChatViewport({
     ) {
       return;
     }
+    const indicesToDelete = [...msgDeleteConfirm];
     setDeletingMsgs(true);
+    setMsgDeleteConfirm(null);
     try {
       let ok = false;
       if (onDeleteMessagesBatch) {
-        ok = await onDeleteMessagesBatch(msgDeleteConfirm);
+        ok = await onDeleteMessagesBatch(indicesToDelete, { onBeforeCommit: animateDeletion });
       } else if (onDeleteMessage) {
-        const desc = [...msgDeleteConfirm].sort((a, b) => b - a);
+        const desc = indicesToDelete.sort((a, b) => b - a);
         for (const mIdx of desc) {
-          await onDeleteMessage(mIdx, false);
+          const deleted = await onDeleteMessage(mIdx, false, { onBeforeCommit: animateDeletion });
+          if (deleted === false) return;
         }
         ok = true;
       }
@@ -1489,6 +1792,7 @@ export function ChatViewport({
     onDeleteMessagesBatch,
     onDeleteMessage,
     handleExitMsgMultiSelect,
+    animateDeletion,
   ]);
 
   const [timelinesMounted, setTimelinesMounted] = useState(Boolean(timelinesOpen));
@@ -1565,39 +1869,6 @@ export function ChatViewport({
     }
   }, [timelinesOpen]);
 
-  const activeTimelineNode = useMemo(() => {
-    if (!activeChatFile || !resolvedTimelineForest || resolvedTimelineForest.byFile.size === 0) {
-      return null;
-    }
-    const direct = resolvedTimelineForest.byFile.get(activeChatFile);
-    if (direct) return direct;
-    const lower = activeChatFile.toLowerCase();
-    for (const node of resolvedTimelineForest.byFile.values()) {
-      if (node.fileName.toLowerCase() === lower) return node;
-    }
-    return null;
-  }, [activeChatFile, resolvedTimelineForest]);
-
-  const characterTimelineDescriptor = useMemo(
-    () =>
-      resolveCharacterTimelineDescriptor({
-        activeChatFile,
-        chats: allTimelineChats,
-        isBranchChild: Boolean(activeTimelineNode?.parentFile),
-        branchDepth: Number(activeTimelineNode?.depth) || 0,
-        activeIntroIdx,
-        loading: Boolean(switchingCharacter || loadingChat),
-      }),
-    [
-      activeChatFile,
-      allTimelineChats,
-      activeTimelineNode,
-      activeIntroIdx,
-      switchingCharacter,
-      loadingChat,
-    ],
-  );
-
   const {
     heroPortraitRef,
     enterStageOpen,
@@ -1621,145 +1892,6 @@ export function ChatViewport({
     animationsEnabled: enterAnimationsEnabled,
     portraitMode: enterPortraitModePref,
   });
-
-  const lastAnnouncedEnterTokenRef = useRef(0);
-  const characterEnterReady =
-    enterBranchNotifyEnabled &&
-    hasActiveCharacter &&
-    !isDemoCard &&
-    !bootSplashActive &&
-    !switchingCharacter &&
-    !loadingChat &&
-    !timelinesOpen &&
-    characterEnterToken > 0;
-
-  useEffect(() => {
-    if (!characterEnterReady) return;
-    if (lastAnnouncedEnterTokenRef.current === characterEnterToken) return;
-    lastAnnouncedEnterTokenRef.current = characterEnterToken;
-
-    onNotify?.({
-      variant: 'info',
-      visual: enterBranchCompact ? '' : 'timeline-enter',
-      icon: enterBranchCompact ? 'timeline' : undefined,
-      timelineVariant: characterTimelineDescriptor.variant,
-      timelineChats: allTimelineChats,
-      activeChatFile,
-      pinTop: true,
-      resetCount: true,
-      dedupeKey: 'character-enter-timeline',
-      badge: characterTimelineDescriptor.chatLabel,
-      title: characterTimelineDescriptor.branchLabel,
-      message: characterName || 'Character',
-      durationMs: enterBranchCompact ? 3400 : 4200,
-    });
-  }, [
-    characterEnterReady,
-    characterEnterToken,
-    onNotify,
-    enterBranchCompact,
-    characterTimelineDescriptor.variant,
-    characterTimelineDescriptor.chatLabel,
-    characterTimelineDescriptor.branchLabel,
-    allTimelineChats,
-    activeChatFile,
-    characterName,
-  ]);
-
-  const prevVisibleRef = useRef(false);
-  useEffect(() => {
-    const isVisible = Boolean(
-      hasActiveCharacter &&
-        !isDemoCard &&
-        !switchingCharacter &&
-        !loadingChat &&
-        !bootSplashActive &&
-        !timelinesOpen,
-    );
-    const wasVisible = prevVisibleRef.current;
-    prevVisibleRef.current = isVisible;
-    if (timelinesOpen && wasVisible) {
-      onDismissToastByKey?.('character-enter-timeline');
-    }
-  }, [
-    hasActiveCharacter,
-    isDemoCard,
-    switchingCharacter,
-    loadingChat,
-    bootSplashActive,
-    timelinesOpen,
-    onDismissToastByKey,
-  ]);
-  const onNotifyRef = useRef(onNotify);
-  onNotifyRef.current = onNotify;
-  const activeDescriptorRef = useRef(characterTimelineDescriptor);
-  activeDescriptorRef.current = characterTimelineDescriptor;
-  const activeTimelineChatsRef = useRef(allTimelineChats);
-  activeTimelineChatsRef.current = allTimelineChats;
-  const characterNameRef = useRef(characterName);
-  characterNameRef.current = characterName;
-
-  const prevChatSelectionRef = useRef({
-    file: activeChatFile,
-    cardSwitching: Boolean(switchingCharacter),
-  });
-  useEffect(() => {
-    const prev = prevChatSelectionRef.current;
-    prevChatSelectionRef.current = {
-      file: activeChatFile,
-      cardSwitching: Boolean(switchingCharacter),
-    };
-    if (
-      !enterBranchNotifyEnabled ||
-      !hasActiveCharacter ||
-      isDemoCard ||
-      switchingCharacter ||
-      loadingChat ||
-      bootSplashActive ||
-      timelinesOpen ||
-      enterStageOpen ||
-      prev.cardSwitching
-    ) {
-      return;
-    }
-    if (
-      activeChatFile &&
-      prev.file &&
-      activeChatFile !== prev.file &&
-      justBranchedFileRef.current !== activeChatFile
-    ) {
-      const desc = activeDescriptorRef.current;
-      onNotifyRef.current?.({
-        variant: 'info',
-        visual: enterBranchCompact ? '' : 'timeline-enter',
-        icon: enterBranchCompact ? 'timeline' : undefined,
-        timelineVariant: desc.variant,
-        timelineChats: activeTimelineChatsRef.current,
-        activeChatFile,
-        pinTop: true,
-        resetCount: true,
-        dedupeKey: 'character-enter-timeline',
-        badge: desc.chatLabel,
-        title: desc.branchLabel,
-        message: characterNameRef.current || 'Character',
-        durationMs: enterBranchCompact ? 3400 : 3600,
-      });
-    }
-    if (justBranchedFileRef.current === activeChatFile) {
-      justBranchedFileRef.current = '';
-    }
-  }, [
-    activeChatFile,
-    enterBranchNotifyEnabled,
-    enterBranchCompact,
-    hasActiveCharacter,
-    isDemoCard,
-    switchingCharacter,
-    loadingChat,
-    bootSplashActive,
-    timelinesOpen,
-    enterStageOpen,
-  ]);
 
   const {
     displayPersonaName,
@@ -1796,6 +1928,20 @@ export function ChatViewport({
     enterStageOpen &&
     (enterStagePhase === 'entering' || enterStagePhase === 'arming');
 
+  const renderMessageSurface = useCallback((content, { isLast }) => {
+    const isLatest = isLast && !chatMetaStats.hasMoreNewer;
+    return <PearlescentShader
+      variant={isLatest ? 'last-message' : 'message'}
+      shaderStyle={shaderStyle}
+      intensity={isLatest ? shaderIntensity : 0}
+      speed={0.283}
+      paused={Boolean(timelinesOpen)}
+      lowGpu={lowGpu}
+    >
+      {content}
+    </PearlescentShader>;
+  }, [shaderStyle, shaderIntensity, timelinesOpen, lowGpu, chatMetaStats.hasMoreNewer]);
+
   return (
     <section
       id="sheld"
@@ -1831,11 +1977,11 @@ export function ChatViewport({
             }
           >
             <LazyTimelineTree
-              chats={allTimelineChats}
-              activeChatFile={activeChatFile}
-              focusRequest={focusedTimelineRequest}
-              onFocusChange={onTimelineFocusChange}
-              loading={loadingTimelines}
+              key={`${timelineAvatar}:${activeChatFile}`}
+              messageTimeline={messageTimelineState.graph}
+              activeChatFile={messageTimelineState.graph.activeNodeIds.at(-1) || ''}
+              loading={messageTimelineState.loading}
+              error={messageTimelineState.error}
               characterName={characterName}
               characterAvatarUrl={characterAvatarUrl}
               characterInitials={characterInitials}
@@ -1844,19 +1990,16 @@ export function ChatViewport({
               shaderStyle={shaderStyle}
               shaderIntensity={shaderIntensity}
               lowGpu={lowGpu}
-              onSelectChatFile={onSelectChatFile}
-              onBranchChatFile={onBranchChatFile}
-              onDeleteChatFiles={onDeleteChatFiles}
-              onRemoveDuplicateBranches={onRemoveDuplicateBranches}
-              onCleanDeadEndBranches={onCleanDeadEndBranches}
-              onRenameBranch={onRenameBranch}
-              onRenameTimeline={onRenameTimeline}
-              busyBulkAction={busyBulkAction}
+              onSelectChatFile={handleSelectTimelineNode}
+              onManageCheckpoint={onManageCheckpoint}
             />
           </Suspense>
         </div>
       )}
 
+      <PluginDocumentSurfaces surfaces={['chat.header.hud', 'chat.modal']} />
+      <PluginDocumentSurfaces surfaces={['chat.overlay']} />
+      <div className="bb-chat-document-layout">
       <div
         className={`bb-chat-viewport__stage ${
           enterStageOpen ? 'is-enter-stage-open' : ''
@@ -1976,26 +2119,44 @@ export function ChatViewport({
           const messageDepth = Math.max(0, messages.length - 1 - idx);
           const cardElement = (
             <ChatMessageCard
+              renderImageGenerationSettings={renderImageGenerationSettings}
+              imageSwipeOptions={imageSwipeOptions}
+              imageSwipeOptionsDisabled={imageSwipeOptionsDisabled}
+              imageSwipeOptionsBusy={imageSwipeOptionsBusy}
+              onToggleImageSwipeOption={onToggleImageSwipeOption}
               message={normalizedMessage}
+              displayTransform={displayTransform}
+              pluginMessageActions={pluginMessageActions}
+              macroContext={/\{\{|<(?:USER|BOT|CHAR|GROUP)>/i.test(`${normalizedMessage.text || ''}${normalizedMessage.reasoning || ''}`)
+                ? { ...displayMacroContext, sourceId: `message:${resolvedIdx}`, currentSwipeId: currentSwipeIdx + 1, lastSwipeId: totalSwipes }
+                : null}
               chatScopeKey={activeChatFile || characterName || 'demo'}
               depth={messageDepth}
               isLast={isLast}
+              portraitScale={portraitScale}
+              renderMessageSurface={renderMessageSurface}
+              actionsDisabled={isGenerating || loadingChat}
+              editingDisabled={loadingChat || Boolean(normalizedMessage.isStreaming || normalizedMessage.imageGenerating)}
+              imagePromptDisabled={loadingChat}
               dimmed={!isLast}
               userName={personaName}
               userAvatarUrl={personaAvatarUrl}
               charName={characterName}
               charAvatarUrl={characterAvatarUrl}
               charInitials={characterInitials}
-              onSwipe={isLast ? onSwipeMessage : undefined}
-              onGenerateSwipe={isLast ? onGenerateSwipe : undefined}
-              onContinue={isLast && !normalizedMessage.isUser ? onContinueMessage : undefined}
-              onDeleteSwipe={hasActions ? onDeleteSwipe : undefined}
-              onSaveEdit={hasActions ? onSaveEditedMessage : undefined}
+              onSwipe={normalizedMessage.plugin ? onSwipeMessage : (isLast || normalizedMessage.isUser || normalizedMessage.index > 0) ? handleSwipeWithMotion : undefined}
+              onGenerateSwipe={normalizedMessage.plugin ? onGenerateSwipe : ((isLast && !chatMetaStats.hasMoreNewer) || (!normalizedMessage.isUser && normalizedMessage.index > 0)) ? handleGenerateSwipeWithMotion : undefined}
+              onContinue={!normalizedMessage.plugin && isLast && !chatMetaStats.hasMoreNewer && !normalizedMessage.isUser ? onContinueMessage : undefined}
+              onDeleteSwipe={!normalizedMessage.plugin && hasActions ? onDeleteSwipe : undefined}
+              onSaveEdit={!normalizedMessage.plugin && hasActions ? handleSaveEditWithMotion : undefined}
+              onSaveImagePrompt={hasActions ? onSaveImagePrompt : undefined}
               onRemoveAttachment={onRemoveMessageAttachment}
               onDelete={hasActions && onDeleteMessage ? handleDeleteSingleMessage : undefined}
-              onCreateBranch={
-                onCreateBranch ? handleTriggerCreateBranch : undefined
-              }
+              onDuplicate={hasActions && onDuplicateMessage ? duplicateWithMotion : undefined}
+              onMove={hasActions && onMoveMessage ? moveWithMotion : undefined}
+              canMoveUp={resolvedIdx > 1 || (resolvedIdx === 1 && messages.find((message) => message.index === 0)?.isUser)}
+              canMoveDown={(resolvedIdx > 0 || normalizedMessage.isUser) && resolvedIdx < Number(chatMetaStats.totalMessages || messages.length) - 1}
+              onManageCheckpoint={!normalizedMessage.plugin ? onManageCheckpoint : undefined}
               onReturnToParentChat={
                 isLast && parentChatInfo && onSelectChatFile
                   ? handleReturnToParentChat
@@ -2026,34 +2187,23 @@ export function ChatViewport({
             ? 'bb-chat-viewport__slot--branch-anchor'
             : isBranchExit
               ? 'bb-chat-viewport__slot--branch-exit'
-              : '';
+              : swipeEnteringAtIndex !== null && normalizedMessage.index > swipeEnteringAtIndex
+                ? 'bb-chat-viewport__slot--branch-enter'
+                : '';
 
-          return isLast ? (
+          return (
             <div
               key={mes.id}
+              ref={isLast ? undefined : registerSlotNode}
               data-msg-index={normalizedMessage.index}
-              className={`bb-chat-viewport__slot--last ${branchAnimClass} ${
+              data-message-id={mes.id}
+              className={`${isLast ? 'bb-chat-viewport__slot--last' : 'bb-chat-viewport__slot'} ${branchAnimClass} ${
                 hideTargetPortrait ? 'is-portrait-flight-target-hidden' : ''
               }`.trim()}
             >
-              <PearlescentShader
-                variant="last-message"
-                shaderStyle={shaderStyle}
-                intensity={shaderIntensity}
-                speed={0.283}
-                paused={Boolean(timelinesOpen)}
-                lowGpu={lowGpu}
-              >
-                {cardElement}
-              </PearlescentShader>
-            </div>
-          ) : (
-            <div
-              key={mes.id}
-              ref={registerSlotNode}
-              data-msg-index={normalizedMessage.index}
-              className={`bb-chat-viewport__slot ${branchAnimClass}`.trim()}
-            >
+              {messageDaySeparators[idx] && (
+                <DateSeparator {...messageDaySeparators[idx]} className="bb-chat-viewport__day-separator" />
+              )}
               {cardElement}
             </div>
           );
@@ -2062,7 +2212,20 @@ export function ChatViewport({
         </div>
         </div>
 
+        <ChatScrollDate
+          scrollRef={resolvedStreamRef}
+          trackRef={streamTrackRef}
+          messages={messages}
+          localDay={localDay}
+          scopeKey={`${timelineAvatar}:${activeChatFile}`}
+          enabled={!loadingChat && !switchingCharacter && !timelinesOpen && !isEnterStageConcealingStream}
+          hasMoreNewer={Boolean(chatMetaStats.hasMoreNewer)}
+          programmaticScrollRef={programmaticScrollRef}
+          branchSlidingRef={branchSlidingRef}
+          smoothJumpActiveRef={smoothJumpActiveRef}
+        />
         <ScrollIndicator scrollRef={resolvedStreamRef} />
+        <PluginButtons location="floating.fab" presentation="floating" />
 
         {showJumpBottom && !msgMultiSelectActive && (
           <Button
@@ -2116,6 +2279,10 @@ export function ChatViewport({
         />
       </div>
 
+      <PluginDocumentSurfaces surfaces={['chat.sidebar', 'chat.drawer']} />
+      </div>
+      <PluginUiSlot slot="composer" />
+      <PluginDocumentSurfaces surfaces={['chat.composer.bar']} />
       <ChatComposer
         ref={resolvedComposerRef}
         hasActiveCharacter={hasActiveCharacter}
@@ -2132,14 +2299,24 @@ export function ChatViewport({
         onCloseEmoji={handleCloseComposerEmoji}
         consoleOpen={consoleOpen}
         onToggleConsole={handleToggleConsole}
-        webSearchEnabled={webSearchEnabled}
+        webSearchMode={webSearchMode}
+        toolsEnabled={toolsEnabled}
+        toolsDisabled={toolsDisabled}
+        toolsBusy={toolsBusy}
+        availableToolCount={availableToolCount}
+        onToggleTools={onToggleTools}
         requestReasoningEnabled={requestReasoningEnabled}
+        reasoningHidden={reasoningHidden}
+        reasoningEffort={reasoningEffort}
         sendInlineMediaEnabled={sendInlineMediaEnabled}
         streamingEnabled={streamingEnabled}
         upstreamNonStreaming={upstreamNonStreaming}
         systemPromptEnabled={systemPromptEnabled}
         presetTogglesDisabled={presetTogglesDisabled}
         onPatchOpenaiData={onPatchOpenaiData}
+        generationSettings={generationSettings}
+        onPatchGenerationSettings={onPatchGenerationSettings}
+        activeModelMeta={activeModelMeta}
         onSendMessage={onSendMessage}
         onStopGeneration={onStopGeneration}
         modelLabel={modelLabel}
@@ -2147,9 +2324,13 @@ export function ChatViewport({
         hubCustomFamilies={hubCustomFamilies}
         activeProviderId={activeProviderId}
         activeModelId={activeModelId}
+        activeModelGroupId={activeModelGroupId}
         activeModelName={activeModelName}
         onSelectHubModel={onSelectHubModel}
         onUpdateHubConnection={onUpdateHubConnection}
+        hubAutoSwitchKeys={hubAutoSwitchKeys}
+        hubModelFailover={hubModelFailover}
+        onUpdateHubSettings={onUpdateHubSettings}
         onFetchHubModels={onFetchHubModels}
         onDeleteHubConnection={onDeleteHubConnection}
         onRevealHubKey={onRevealHubKey}
@@ -2157,6 +2338,10 @@ export function ChatViewport({
         onFetchHubTelemetry={onFetchHubTelemetry}
         onAddHubCustomFamily={onAddHubCustomFamily}
         onDeleteHubCustomFamily={onDeleteHubCustomFamily}
+        onCreateHubModelGroup={onCreateHubModelGroup}
+        onSelectHubModelGroup={onSelectHubModelGroup}
+        onUpdateHubModelGroup={onUpdateHubModelGroup}
+        onDeleteHubModelGroup={onDeleteHubModelGroup}
         onClickModelBadge={onClickModelBadge}
         personas={personas}
         activePersonaAvatar={activePersonaAvatar}

@@ -1,9 +1,13 @@
-import React, { useState } from 'react';
+import { PluginButtons } from '../../molecules/PluginButtons/PluginButtons.jsx';
+import React, { useContext, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { WorkspaceHeaderContext } from '../../layouts/WorkspaceLayout/workspaceHeaderContext.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { AvatarStack } from '@ui/molecules/AvatarStack/AvatarStack.jsx';
 import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
+import { useTopBarRightToggle } from './useTopBarRightToggle.js';
 import './TopBar.css';
 
 export const TOPBAR_CHAT_TITLE_MAX_CHARS = 29;
@@ -33,8 +37,8 @@ export function formatTopBarChatTitle(rawTitle = '', maxChars = TOPBAR_CHAT_TITL
 /**
  * TopBar — NexusTavern Top Bar (#top-settings-holder)
  * Spans the full width of the center column:
- * - The Right Tome toggle sits outside the chat width against the tome's inner edge
- *   (or viewport edge when the tome is closed). Left Tome navigation belongs to the rail.
+ * - The Right Tome toggle sits at the workspace edge while space allows, otherwise
+ *   joins the chat actions. Left Tome navigation belongs to the rail.
  * - The inner header track aligns strictly with the chat column width (784px), placing
  *   Open Chats (`AvatarStack` + chat title / `Back to Chat`) flush with the left chat edge
  *   and `Timelines` + `New Chat` flush with the right chat edge.
@@ -52,7 +56,6 @@ export function TopBar({
   timelinesOpen = false,
   onToggleTimelines,
   sheetExpanded = false,
-  promptEditorOpen = false,
   workspaceSheetOpen = false,
   onBackToChat,
   qrModalOpen = false,
@@ -60,15 +63,33 @@ export function TopBar({
   onClickQrButton,
   showQrButton = true,
   isDemoCard = false,
-  loadingChat = false,
   onCreateNewChat,
   className = '',
   style,
 }) {
+  const headerActionsTarget = useContext(WorkspaceHeaderContext);
+  const [headerTrack, setHeaderTrack] = useState(null);
+  const inlineRightToggle = useTopBarRightToggle(headerTrack, headerActionsTarget);
+  const rightToggleLabel = `${rightOpen ? 'Close' : 'Open'} Character Definitions & Advanced Settings`;
+  const rightToggle = (
+    <div className="bb-topbar__drawer-slot bb-topbar__drawer-slot--right">
+      <Button
+        variant="b2"
+        size="md"
+        active={rightOpen}
+        className={`bb-topbar__book-toggle ${rightOpen ? 'is-open' : ''}`.trim()}
+        icon={<Icon name="characterInfo" size={21} className="bb-topbar__book-icon" />}
+        title={rightToggleLabel}
+        aria-label={rightToggleLabel}
+        aria-controls="right-nav-panel"
+        aria-expanded={rightOpen}
+        onClick={onToggleRight}
+      />
+    </div>
+  );
   const isAlternateViewOpen =
     timelinesOpen ||
     sheetExpanded ||
-    promptEditorOpen ||
     workspaceSheetOpen;
   const { fullTitle, displayTitle } = formatTopBarChatTitle(chatTitle);
 
@@ -95,7 +116,7 @@ export function TopBar({
       ? participants
       : [
           { id: 'character-fallback', name: fullTitle || 'Character', initials: 'CH' },
-          { id: 'persona-fallback', name: 'Persona', initials: 'ME' },
+          { id: 'persona-fallback', kind: 'persona', name: 'Persona', initials: 'ME' },
         ];
   const backButtonTooltip = fullTitle
     ? `Open chats & branches in Left Tome — ${fullTitle}`
@@ -110,12 +131,12 @@ export function TopBar({
   return (
     <header
       id="top-settings-holder"
-      className={`bb-topbar ${timelinesOpen ? 'is-timelines-open' : ''} ${className}`.trim()}
+      className={`bb-topbar ${inlineRightToggle ? 'has-inline-right-action' : 'has-workspace-edge-action'} ${timelinesOpen ? 'is-timelines-open' : ''} ${className}`.trim()}
       style={mergedStyle}
       role="banner"
     >
       {/* Chat-Width Aligned Inner Bar: Open Chats flush left, Timelines + New Chat flush right */}
-      <div className="bb-topbar__center">
+      <div className="bb-topbar__center" ref={setHeaderTrack}>
       {(onToggleChatList || onBackToChat) && (
         <div className="bb-topbar__back-slot">
           {isAlternateViewOpen ? (
@@ -169,14 +190,13 @@ export function TopBar({
                   onClick={onRenameChat}
                 />
               )}
-              {promptTokens !== null && <TokenCountChip tokens={promptTokens} variant="tonal" />}
+              {promptTokens !== null && <TokenCountChip tokens={promptTokens} variant="tonal" label="Total enabled prompt tokens (estimated)" />}
             </div>
           )}
         </div>
       )}
 
       {/* Right Edge of Chat Width: QR Pairing + Chat Actions (Timelines + New Chat) */}
-      {(showQrButton && onClickQrButton) || !isDemoCard ? (
         <div className="bb-topbar__chat-actions">
           {showQrButton && onClickQrButton && (
             <Button
@@ -228,24 +248,12 @@ export function TopBar({
               </Button>
             </>
           )}
+          {inlineRightToggle && rightToggle}
+          <PluginButtons location="chat.header" />
         </div>
-      ) : null}
       </div>
 
-      {/* Right Tome Toggle — positioned outside chat width right at the Right Tome edge */}
-      <div className="bb-topbar__drawer-slot bb-topbar__drawer-slot--right">
-        <Button
-          variant="b2"
-          size="md"
-          active={rightOpen}
-          className={`bb-topbar__book-toggle ${rightOpen ? 'is-open' : ''}`.trim()}
-          icon={<Icon name="characterInfo" size={21} className="bb-topbar__book-icon" />}
-          title="Selected Character, Prompts, Media & Plugins Tome"
-          aria-label="Toggle Right Character & Prompts Tome"
-          aria-expanded={rightOpen}
-          onClick={onToggleRight}
-        />
-      </div>
+      {!inlineRightToggle && headerActionsTarget && createPortal(rightToggle, headerActionsTarget)}
     </header>
   );
 }

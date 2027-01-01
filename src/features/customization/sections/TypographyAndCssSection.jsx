@@ -128,7 +128,7 @@ export function TypographyAndCssSection({
   return (
     <>
       {(showFontScale || showFontFamilies) && (
-        <SettingsGroup title="Typography & Fonts" icon="font">
+        <SettingsGroup title="Typography & Fonts">
           {showFontScale && (
             <Slider
               variant="row"
@@ -179,10 +179,9 @@ export function TypographyAndCssSection({
                 title="Google Fonts & Local Font Files"
                 description="Attach Google Fonts CSS2 stylesheets or upload .woff2 / .ttf / .otf files"
                 defaultOpen={customFontCount > 0}
-                forceOpen={forceOpen}
                 badge={
                   customFontCount > 0 ? (
-                    <Badge variant="tonal" size="sm" mono>
+                    <Badge counter variant="tonal" size="sm" mono>
                       {customFontCount} added
                     </Badge>
                   ) : null
@@ -274,7 +273,7 @@ export function TypographyAndCssSection({
       )}
 
       {show('stage-custom-css') && (
-        <SettingsGroup title="Advanced Stylesheet" icon="code">
+        <SettingsGroup title="Advanced Stylesheet">
           <SettingsExpander
             title="Custom CSS"
             description="Toggle off anytime to troubleshoot layout without losing your stylesheet"

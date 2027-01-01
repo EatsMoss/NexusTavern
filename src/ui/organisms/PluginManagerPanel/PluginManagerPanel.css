@@ -1,0 +1,46 @@
+.bb-plugin-manager {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bb-space-3);
+  min-width: 0;
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--bb-body-size);
+}
+.bb-plugin-manager p { margin: 0; overflow-wrap: anywhere; }
+.bb-plugin-manager-modal__body { padding: var(--bb-space-4); }
+.bb-plugin-manager__toolbar { display: flex; align-items: center; gap: var(--bb-space-2); }
+.bb-plugin-manager__install,
+.bb-plugin-manager__search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--bb-space-2);
+  padding: var(--bb-space-3);
+  border-bottom: 1px solid var(--bb-page-border-subtle);
+}
+.bb-plugin-manager__install { align-items: end; }
+.bb-plugin-manager__search {
+  padding-block: var(--bb-space-2);
+  border-radius: var(--bb-shape-radius-14) var(--bb-shape-radius-14) 0 0;
+  background: color-mix(in srgb, var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high)) 38%, transparent);
+}
+.bb-plugin-manager__install > :first-child,
+.bb-plugin-manager__search > :first-child { min-width: 0; }
+.bb-plugin-manager__panel { min-height: 380px; height: min(55vh, 600px); border-radius: var(--bb-space-3); overflow: hidden; background: var(--md-sys-color-surface-container); }
+.bb-plugin-manager__panel:empty { display: none; }
+.bb-plugin-manager .bb-settings-card__desc { overflow-wrap: anywhere; }
+.bb-plugin-manager .bb-settings-card__row:not(:has(.bb-settings-card__icon)) {
+  padding-inline: var(--bb-space-3);
+}
+.bb-plugin-manager .bb-settings-card__row:has(.bb-settings-card__icon) {
+  padding-inline-end: var(--bb-space-3);
+}
+.bb-plugin-manager .bb-settings-card__body {
+  padding-inline: var(--bb-space-3);
+}
+.bb-plugin-manager__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--bb-space-2); padding: var(--bb-space-2); }
+@media (max-width: 600px) {
+  .bb-plugin-manager__install { grid-template-columns: minmax(0, 1fr); }
+  .bb-plugin-manager-modal__body { padding: var(--bb-space-3); }
+  .bb-plugin-manager__actions .bb-m3-btn { min-height: var(--bb-space-12); }
+}

@@ -1,8 +1,8 @@
 import React, { useRef, useState, useMemo } from 'react';
-import { Badge, Button, Icon, SafeImage, Tooltip } from '@ui/index.js';
+import { Badge, Button, Icon, SafeImage, SectionHeading, Tooltip } from '@ui/index.js';
 
 /**
- * AvatarGalleryStrip — Always-visible M3 character portrait strip.
+ * AvatarGalleryStrip — Collapsible M3 character portrait strip, closed by default.
  * Shows the current main portrait even when no alternate portraits have been
  * uploaded yet, alongside a 1-click "+ Add" tile and drag-and-drop upload.
  */
@@ -18,7 +18,7 @@ export function AvatarGalleryStrip({
   onDeletePortrait,
 }) {
   const fileInputRef = useRef(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [dragOver, setDragOver] = useState(false);
 
   const items = useMemo(() => {
@@ -90,9 +90,8 @@ export function AvatarGalleryStrip({
             aria-expanded={!collapsed}
             onClick={() => setCollapsed((v) => !v)}
           >
-            <Icon name="images" size={14} className="bb-cs-gallery__head-icon" />
-            <span className="bb-cs-gallery__head-title">Character Portraits</span>
-            <Badge variant="neutral" size="sm" mono>
+            <SectionHeading title="Character Portraits" icon="images" />
+            <Badge counter variant="neutral" size="sm" mono>
               {items.length}
             </Badge>
             <Icon

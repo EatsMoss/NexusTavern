@@ -2,8 +2,9 @@ import React from 'react';
 import { BrandLogo } from '../../atoms/BrandLogo/BrandLogo.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import './SplashScreen.css';
+import { APP_VERSION } from '@core/appVersion.js';
 
-export const APP_VERSION = '0.6.0-beta';
+export { APP_VERSION };
 
 /**
  * Lightweight frameless M3 Splash Screen for NexusTavern.

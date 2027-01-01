@@ -1,3 +1,4 @@
+import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import React, {
   useState,
   useEffect,
@@ -359,9 +360,7 @@ export const IntroEditorSheet = forwardRef(function IntroEditorSheet(
                   <span className="bb-intro-sheet__telemetry-item">{characterName}</span>
                 </>
               )}
-              <Badge variant="neutral" size="sm" mono>
-                ~{tokens.toLocaleString()} tok
-              </Badge>
+              <TokenCountChip tokens={tokens} prefix="~" label="Estimated greeting tokens" />
             </div>
 
             <div className="bb-intro-sheet__portrait-btns">

@@ -56,7 +56,8 @@ describe('server caches — LRU parsedChatCache & persistent index-cache snapsho
       // Keep chat_0 promoted earlier? Wait: 10 evictions after promoting chat_0 when size=24:
       // chat_0 moved to slot 23 (newest), so 10 new chats evicted slots 1..10, keeping chat_0 in RAM!
       const afterEvictionsRef = readParsedJsonlChat(paths[0]);
-      assert.equal(afterEvictionsRef, promotedRef);
+      assert.deepEqual(afterEvictionsRef, promotedRef);
+      assert.notEqual(afterEvictionsRef, promotedRef, 'Callers must not mutate the cached snapshot');
 
       // Meanwhile chat_1 WAS evicted, so reading it again creates a fresh object reference
       const rehydratedChat1 = readParsedJsonlChat(paths[1]);

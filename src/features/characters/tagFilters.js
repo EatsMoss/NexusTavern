@@ -1,4 +1,5 @@
 import { matchesSearch } from '@core/utils/searchText.js';
+import { normalizeCharacterSortMode } from './gallerySort.js';
 
 /**
  * NexusTavern — pure tag-filter engine for the character gallery.
@@ -334,23 +335,21 @@ function resolveAddedSortMs(entity) {
   return 0;
 }
 
-export function normalizeCharacterSortMode(sortMode) {
-  if (sortMode === 'az' || sortMode === 'za' || sortMode === 'added' || sortMode === 'messages') {
-    return sortMode;
-  }
-  return 'messages';
-}
+export { normalizeCharacterSortMode } from './gallerySort.js';
 
 /**
- * Sorts cards/groups for the Character Gallery across 4 explicit modes:
+ * Sorts cards/groups by last message, addition date or name in either direction:
  * - `messages` (default, also legacy `'recent'`): strictly by latest real message timestamp;
  *   cards with `0` messages always sink to the bottom (sorted there by date added, then A–Z).
  * - `added`: newest added cards first (`dateAdded` descending, then A–Z).
+ * - `messages-asc` / `added-asc`: oldest first; empty chats still remain last.
  * - `az`: strict alphabetical ascending (`A–Z`).
  * - `za`: strict alphabetical descending (`Z–A`).
  */
 export function sortCards(cards = [], sortMode = 'messages') {
   const mode = normalizeCharacterSortMode(sortMode);
+  const ascending = mode === 'messages-asc' || mode === 'added-asc';
+  const direction = ascending ? 1 : -1;
   const sorted = [...cards];
 
   sorted.sort((a, b) => {
@@ -362,10 +361,10 @@ export function sortCards(cards = [], sortMode = 'messages') {
       return String(b.name || '').localeCompare(String(a.name || ''));
     }
 
-    if (mode === 'added') {
+    if (mode === 'added' || mode === 'added-asc') {
       const aAdded = resolveAddedSortMs(a);
       const bAdded = resolveAddedSortMs(b);
-      if (aAdded !== bAdded) return bAdded - aAdded;
+      if (aAdded !== bAdded) return direction * (aAdded - bAdded);
       return String(a.name || '').localeCompare(String(b.name || ''));
     }
 
@@ -379,7 +378,7 @@ export function sortCards(cards = [], sortMode = 'messages') {
     }
 
     if (aHasMessages && aMsgTime !== bMsgTime) {
-      return bMsgTime - aMsgTime;
+      return direction * (aMsgTime - bMsgTime);
     }
 
     const aAdded = resolveAddedSortMs(a);

@@ -1,0 +1,60 @@
+.bb-directory-picker__path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.bb-directory-picker__path > .bb-m3-input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.bb-directory-picker__current,
+.bb-directory-picker__status {
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+  padding: 8px 0;
+}
+
+.bb-directory-picker__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bb-directory-picker__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bb-directory-picker__folder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--bb-control-radius, 8px);
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bb-directory-picker__folder span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.bb-directory-picker__folder:hover {
+  background: var(--bb-sheet-item-hover);
+}
+
+.bb-directory-picker__folder:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}

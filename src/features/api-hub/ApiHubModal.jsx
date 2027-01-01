@@ -232,7 +232,7 @@ export function ApiHubModal({
           />
         </div>
 
-        <SettingsGroup>
+        <SettingsGroup spacing="compact">
           {connType === 'official_api' ? (
             <SettingsCard title="Provider">
               <Dropdown
@@ -291,7 +291,7 @@ export function ApiHubModal({
             title={connType === 'official_api' ? 'API Key(s)' : 'API / Proxy Key(s)'}
             badge={
               parsedKeysCount > 1 ? (
-                <Badge variant="tonal" size="sm" mono>
+                <Badge counter variant="tonal" size="sm" mono>
                   {parsedKeysCount} keys
                 </Badge>
               ) : null

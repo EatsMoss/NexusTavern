@@ -27,10 +27,10 @@ export function TunnelAccessCard({
 }) {
   const activeEngineLabel =
     tunnel?.provider === 'cloudflare'
-      ? 'Cloudflare · AES-256-GCM'
+      ? 'Cloudflare'
       : tunnel?.provider === 'lhr'
-        ? 'localhost.run · AES-256-GCM'
-        : 'Serveo · AES-256-GCM';
+        ? 'localhost.run'
+        : 'Serveo';
   const startingHint =
     tunnel?.statusMessage ||
     (tunnelProvider === 'cloudflare'
@@ -46,7 +46,7 @@ export function TunnelAccessCard({
           variant="linear"
           size="sm"
           overlay="top"
-          ariaLabel="Connecting encrypted tunnel..."
+          ariaLabel="Connecting internet tunnel..."
         />
       )}
 
@@ -69,7 +69,7 @@ export function TunnelAccessCard({
           <>
             <Icon name="globe" size={32} />
             <span className="bb-remote-modal__qr-caption">
-              Start the encrypted tunnel to generate a public QR code
+              Start the tunnel to generate a private pairing QR code
             </span>
           </>
         )}
@@ -78,10 +78,10 @@ export function TunnelAccessCard({
       <div className="bb-remote-modal__details">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="bb-remote-modal__status-row">
-            <span className="bb-remote-modal__title">Encrypted Internet Tunnel</span>
+            <span className="bb-remote-modal__title">Internet Tunnel</span>
             <Badge
               variant={tunnelActive ? 'tonal' : 'outlined'}
-              icon={tunnelActive ? 'lock' : 'globe'}
+              icon="globe"
             >
               {tunnelActive
                 ? `Online · ${activeEngineLabel}`
@@ -91,8 +91,8 @@ export function TunnelAccessCard({
             </Badge>
           </div>
           <p className="bb-remote-modal__desc">
-            Connect from mobile data or external networks. The 256-bit key stays inside the optical
-            QR <code>#hash</code> and all API traffic is encrypted end-to-end.
+            Connect your paired phone from mobile data or external networks using the public
+            tunnel endpoint.
           </p>
         </div>
 
@@ -151,8 +151,8 @@ export function TunnelAccessCard({
                 size="sm"
                 emphasis="filled"
                 icon="copy"
-                title="Copy authorized E2EE pairing link with optical key"
-                onClick={() => onCopy(tunnelPairingUrl, 'encrypted tunnel link')}
+                title="Copy pairing link"
+                onClick={() => onCopy(tunnelPairingUrl, 'private tunnel pairing link')}
               >
                 Copy Link
               </Button>
@@ -170,7 +170,7 @@ export function TunnelAccessCard({
               disabled={tunnelBusy}
               onClick={() => onToggleTunnel(false, targetPort, tunnelProvider)}
             >
-              {tunnelActive ? 'Stop Tunnel' : 'Start Encrypted Tunnel'}
+              {tunnelActive ? 'Stop Tunnel' : 'Start Tunnel'}
             </Button>
           </div>
         )}

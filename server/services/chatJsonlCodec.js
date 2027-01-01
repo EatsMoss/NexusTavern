@@ -1,7 +1,15 @@
 import fs from 'node:fs';
+import { randomUUID, createHash } from 'node:crypto';
+import { assignPluginHistoryIdentity } from '../../src/core/plugins/historyContracts.js';
+import { pluginChatEvents } from './pluginChatEvents.js';
 import path from 'node:path';
+import { resolveComfyMessageImages } from '../../src/core/comfyui/messageImages.js';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import { createSafeFileWriter } from '../utils/safeWriteFile.js';
+import atomicWrite from 'write-file-atomic';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { parseJsonlRecords, StoredDataError } from '../utils/storedJson.js';
+import { invalidRequest } from '../utils/httpErrors.js';
 import {
   CHATS_DIR,
   USER_AVATARS_DIR,
@@ -13,6 +21,12 @@ import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readMessageRecapConfig } from './recapStore.js';
 import { readSession } from './sessionStore.js';
 import { estimateHistorySliceTokenBreakdown } from '../../src/core/presets/tokenEstimator.js';
+import { buildMacroHistory } from '../../src/core/macros/macroHistory.js';
+import {
+  readSwipeCheckpoint,
+  normalizeCheckpointsIndex,
+  computeActiveHeadPoint,
+} from '../../src/core/chats/chatCheckpoints.js';
 
 export const GROUP_CHATS_DIR = path.join(DEFAULT_USER_DIR, 'group chats');
 
@@ -28,7 +42,7 @@ const parsedChatCache = new Map();
  * Lightweight summary cache for `listCharacterChats` keyed by normalized file path.
  * Value: { schemaVer, mtimeMs, size, summary }
  */
-const CHAT_SUMMARY_CACHE_SCHEMA_VER = 5;
+const CHAT_SUMMARY_CACHE_SCHEMA_VER = 6;
 const chatSummaryCache = new Map();
 
 function normalizeChatCacheKey(filePath) {
@@ -148,7 +162,7 @@ export function resolveCharacterChatDir(avatarOrFolder) {
 export function resolveChatFilePath(avatarOrFolder, fileName, isGroup = false) {
   const safeFile = path.basename(String(fileName || '').trim());
   if (!safeFile || !safeFile.toLowerCase().endsWith('.jsonl')) {
-    throw new Error('Invalid .jsonl chat filename');
+    throw invalidRequest('Invalid .jsonl chat filename');
   }
 
   if (isGroup) {
@@ -179,11 +193,13 @@ export function readParsedJsonlChat(filePath) {
   const cacheKey = normalizeChatCacheKey(filePath);
   const cached = getLruEntry(parsedChatCache, cacheKey);
   if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-    return cached;
+    return structuredClone(cached);
   }
 
-  const rawText = fs.readFileSync(filePath, 'utf8');
-  const lines = rawText.split(/\r?\n/);
+  let rawText;
+  try { rawText = fs.readFileSync(filePath, 'utf8'); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw new StoredDataError('JSONL'); }
+  const records = parseJsonlRecords(rawText);
 
   let header = {
     chat_metadata: {},
@@ -192,24 +208,16 @@ export function readParsedJsonlChat(filePath) {
   };
   const messages = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
-    if (!trimmed) continue;
-
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (
-        messages.length === 0 &&
-        i === 0 &&
-        (parsed.chat_metadata !== undefined ||
-          (parsed.user_name !== undefined && parsed.mes === undefined))
-      ) {
-        header = parsed;
-      } else {
-        messages.push(parsed);
-      }
-    } catch {
-      // Skip malformed line without crashing entire chat
+  for (const { index, value: parsed } of records) {
+    if (
+      messages.length === 0 &&
+      index === 0 &&
+      (parsed.chat_metadata !== undefined ||
+        (parsed.user_name !== undefined && parsed.mes === undefined))
+    ) {
+      header = parsed;
+    } else {
+      messages.push(parsed);
     }
   }
 
@@ -220,16 +228,26 @@ export function readParsedJsonlChat(filePath) {
     messages,
   };
   setLruEntry(parsedChatCache, cacheKey, entry, MAX_PARSED_CHAT_CACHE_ENTRIES);
-  return entry;
+  return structuredClone(entry);
 }
 
-export async function writeParsedJsonlChat(filePath, header, messages) {
+export async function writeParsedJsonlChat(filePath, header, messages, { pluginIdentity = false, eventSource = { type: 'app' }, authorize } = {}) {
+  const previous = readParsedJsonlChat(filePath);
+  if (pluginIdentity || previous?.header?.chat_metadata?.pluginHistoryIdentity === 1) {
+    messages = assignPluginHistoryIdentity(messages, randomUUID);
+    header = { ...header, chat_metadata: { ...header?.chat_metadata, pluginHistoryIdentity: 1 } };
+  }
   const serializedLines = [
     JSON.stringify(header || { chat_metadata: {}, user_name: 'User', character_name: 'Character' }),
     ...messages.map((m) => JSON.stringify(m)),
   ];
   const payload = `${serializedLines.join('\n')}\n`;
-  await writeFileAtomic(filePath, payload, 'utf8');
+  if (authorize) {
+    const writer = createSafeFileWriter({ atomicWrite(target, data, options) {
+      authorize(); return atomicWrite(target, data, options);
+    } });
+    authorize(); await writer(filePath, payload, 'utf8');
+  } else await writeFileAtomic(filePath, payload, 'utf8');
 
   const stat = fs.statSync(filePath);
   const entry = {
@@ -245,6 +263,30 @@ export async function writeParsedJsonlChat(filePath, header, messages) {
     MAX_PARSED_CHAT_CACHE_ENTRIES,
   );
   invalidateChatFolderCacheByChatFile(filePath);
+  const revision = createHash('sha256').update(JSON.stringify(messages)).digest('hex');
+  const type = !previous && header?.chat_metadata?.bbFork ? 'branch.created'
+    : !previous || messages.length > previous.messages.length ? 'message.saved'
+    : messages.length < previous.messages.length ? 'message.deleted'
+      : messages.some((message, index) => message.swipe_id !== previous.messages[index]?.swipe_id) ? 'variant.changed' : 'message.edited';
+  // Identity-only migration and metadata saves do not impersonate a semantic text edit.
+  const semanticMessages = (items) => items.map((message) => {
+    const copy = structuredClone(message);
+    const meta = copy.extra?.nexustavern;
+    if (meta) {
+      delete meta.messageId; delete meta.pluginVariantIds;
+      if (!Object.keys(meta).length) delete copy.extra.nexustavern;
+    }
+    if (copy.extra && !Object.keys(copy.extra).length) delete copy.extra;
+    return copy;
+  });
+  if (!previous || JSON.stringify(semanticMessages(previous.messages)) !== JSON.stringify(semanticMessages(messages))) {
+    const messageIds = messages.filter((message, index) => {
+      const old = previous?.messages[index];
+      return message.extra?.nexustavern?.messageId && (!old || message.mes !== old.mes
+        || message.swipe_id !== old.swipe_id);
+    }).map((message) => message.extra.nexustavern.messageId);
+    pluginChatEvents.publish(normalizeChatCacheKey(filePath), type, revision, eventSource, messageIds);
+  }
   return entry;
 }
 
@@ -402,7 +444,7 @@ export function extractMessageAttachments(rawMsg, activeSwipeInfo = null) {
     }
   }
 
-  const singleImg = swEx.image || ex.image;
+  const singleImg = swEx.image || (swEx.media ? null : ex.image);
   if (typeof singleImg === 'string' && singleImg.trim()) {
     pushEntry(singleImg, {
       type: 'image',
@@ -550,17 +592,35 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
     }
   }
 
-  const attachments = extractMessageAttachments(rawMsg, activeSwipeInfo);
+  const selectedPlugin = resolveComfyMessageImages(rawMsg);
+  const imagePlugin = !rawMsg.is_system && selectedPlugin?.id === 'comfyui' ? selectedPlugin : null;
+  const imageVariant = imagePlugin?.variants?.[imagePlugin.activeVariant || 0];
+  const explicitlyClearedImages = !rawMsg.is_system && selectedPlugin === null;
+  const attachments = explicitlyClearedImages ? [] : imageVariant?.attachments || extractMessageAttachments(rawMsg, activeSwipeInfo);
+  const checkpoint = readSwipeCheckpoint(rawMsg, activeSwipeId);
+  const imageReply = activeSwipeInfo?.extra?.nexustavern?.imageReply ?? rawMsg.extra?.nexustavern?.imageReply;
 
   return {
     index: messageIndex,
     name: String(rawMsg.name || (rawMsg.is_user ? 'User' : 'Character')),
     is_user: Boolean(rawMsg.is_user),
     is_system: Boolean(rawMsg.is_system),
+    ...(imageReply ? { imageReply } : {}),
+    ...(imagePlugin ? { image: { messageId: imagePlugin.messageId,
+      variantId: imageVariant?.variantId || imagePlugin.variantId,
+      positivePrompt: imageVariant?.prompts?.positive || imagePlugin.prompts?.positive || '',
+      swipeId: imagePlugin.activeVariant || 0, swipeCount: imagePlugin.variants?.length || 1 } } : {}),
+    ...(rawMsg.is_system && rawMsg.extra?.nexustavern?.plugin?.id === 'comfyui' ? {
+      plugin: { id: 'comfyui', messageId: rawMsg.extra.nexustavern.plugin.messageId,
+        positivePrompt: activeSwipeInfo?.extra?.nexustavern?.plugin?.prompts?.positive
+          ?? rawMsg.extra.nexustavern.plugin.prompts?.positive ?? '',
+        variantId: activeSwipeInfo?.extra?.nexustavern?.plugin?.variantId || rawMsg.extra.nexustavern.plugin.variantId },
+    } : {}),
     send_date: String(activeSwipeInfo?.send_date || rawMsg.send_date || ''),
     mes: activeText,
     swipe_id: activeSwipeId,
     swipe_count: swipeCount,
+    checkpoint,
     tokens: tokenCount,
     reasoning: String(reasoning || ''),
     reasoningDurationMs:
@@ -796,6 +856,7 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
       let customTitle = '';
       let customTimelineTitle = '';
       let lastMessage = null;
+      let checkpoints = [];
 
       const normalizeParentChatFile = (rawParent) => {
         if (!rawParent || typeof rawParent !== 'string') return null;
@@ -822,6 +883,9 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         if (typeof cached.header?.chat_metadata?.timeline_title === 'string') {
           customTimelineTitle = cached.header.chat_metadata.timeline_title.trim();
         }
+        checkpoints = normalizeCheckpointsIndex(
+          cached.header?.chat_metadata?.nexustavern_checkpoints,
+        );
         const lastMsg = cached.messages[cached.messages.length - 1];
         if (lastMsg) {
           lastMessage = toCompactClientMessage(lastMsg, cached.messages.length - 1);
@@ -869,6 +933,9 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
             if (typeof headerObj?.chat_metadata?.timeline_title === 'string') {
               customTimelineTitle = headerObj.chat_metadata.timeline_title.trim();
             }
+            checkpoints = normalizeCheckpointsIndex(
+              headerObj?.chat_metadata?.nexustavern_checkpoints,
+            );
             const metaPersona = headerObj?.chat_metadata?.persona;
             if (metaPersona) {
               personaAvatarFile = extractPersonaFileFromForceAvatar(metaPersona);
@@ -946,6 +1013,17 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         }
       }
 
+      const activeHead = computeActiveHeadPoint(
+        {
+          messageCount,
+          lastMessage,
+          lastPreview,
+          lastSendDate,
+          personaName,
+        },
+        checkpoints,
+      );
+
       const summary = {
         fileName: entry.name,
         chatFolder,
@@ -953,6 +1031,8 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         forkMesId,
         customTitle,
         customTimelineTitle,
+        checkpoints,
+        activeHead,
         fileSize: st.size,
         lastModifiedMs: st.mtimeMs,
         lastModifiedIso: new Date(st.mtimeMs).toISOString(),
@@ -1034,6 +1114,7 @@ export function getChatWindow(avatarOrFolder, options = {}) {
   const {
     fileName = null,
     beforeIndex = null,
+    afterIndex = null,
     limit = 20,
     isGroup = false,
   } = options;
@@ -1096,11 +1177,12 @@ export function getChatWindow(avatarOrFolder, options = {}) {
 
   const totalMessages = parsed.messages.length;
   const safeLimit = Math.max(1, Math.min(Number(limit) || 20, 100));
-  const endIndex =
+  const forwardStart = afterIndex !== null ? Math.max(0, Math.min(Number(afterIndex) || 0, totalMessages)) : null;
+  const endIndex = forwardStart !== null ? Math.min(totalMessages, forwardStart + safeLimit) :
     beforeIndex !== null && beforeIndex !== undefined && beforeIndex !== ''
       ? Math.max(0, Math.min(Number(beforeIndex), totalMessages))
       : totalMessages;
-  const startIndex = Math.max(0, endIndex - safeLimit);
+  const startIndex = forwardStart !== null ? forwardStart : Math.max(0, endIndex - safeLimit);
 
   const slice = [];
   for (let idx = startIndex; idx < endIndex; idx++) {
@@ -1131,12 +1213,19 @@ export function getChatWindow(avatarOrFolder, options = {}) {
     olderHistoryRawTokens = olderBreakdown.rawTokens;
   }
 
+  const checkpoints = normalizeCheckpointsIndex(
+    parsed.header?.chat_metadata?.nexustavern_checkpoints,
+  );
+
   return {
     found: true,
     chatFolder,
     fileName: resolvedFile,
     fileSize: parsed.size,
     chatMetadata: parsed.header?.chat_metadata || {},
+    checkpoints,
+    globalMacroVariables: readUserSettings().extension_settings?.variables?.global || {},
+    macroHistory: buildMacroHistory(parsed.messages),
     userName: parsed.header?.user_name || 'User',
     characterName: parsed.header?.character_name || chatFolder,
     hasUserMessages: personaState.hasUserMessages,
@@ -1147,6 +1236,7 @@ export function getChatWindow(avatarOrFolder, options = {}) {
     startIndex,
     endIndex,
     hasMoreOlder: startIndex > 0,
+    hasMoreNewer: endIndex < totalMessages,
     olderCount: startIndex,
     olderHistoryTokens,
     olderHistoryRawTokens,

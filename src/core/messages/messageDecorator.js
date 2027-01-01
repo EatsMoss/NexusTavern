@@ -13,11 +13,23 @@ import {
   parseInlineTree,
   flattenInlineTreeToSegments,
 } from './inlineTokenizer.js';
+import { resolveDisplayMacros } from '../macros/macroDisplay.js';
 
 export { startsWithDialogueOpenQuote, hasUnclosedDialogueQuote };
 
-const THINKING_REGEX = /<(?:think|thinking|reasoning)>([\s\S]*?)<\/(?:think|thinking|reasoning)>/gi;
-const OPEN_STREAM_THINKING_REGEX = /<(?:think|thinking|reasoning)\b[^>]*>([\s\S]*)$/i;
+const THINKING_REGEX = /<(?:think|thinking|reasoning|thinking_block)>([\s\S]*?)<\/(?:think|thinking|reasoning|thinking_block)>/gi;
+const OPEN_STREAM_THINKING_REGEX = /<(?:think|thinking|reasoning|thinking_block)\b[^>]*>([\s\S]*)$/i;
+
+export function stripThinkingBlocks(rawText = '') {
+  return String(rawText || '').replace(THINKING_REGEX, '');
+}
+
+export function prepareMessageBodyEdit(rawText = '', explicitReasoning = '', nextBody = '') {
+  return {
+    text: stripThinkingBlocks(nextBody),
+    reasoning: extractThinkingAndCleanBody(rawText, explicitReasoning).reasoningText,
+  };
+}
 
 const HTML_ESCAPE_MAP = {
   '&': '&amp;',
@@ -32,7 +44,7 @@ export function escapeHtml(value = '') {
 }
 
 /**
- * Extracts <think>…</think> blocks (plus an unclosed trailing <think>… stream
+ * Extracts supported inline reasoning blocks (plus an unclosed trailing block
  * when `isStreaming` is active) and merges them with explicit reasoning
  * metadata. Returns the reasoning text plus the remaining body.
  */
@@ -227,17 +239,9 @@ export function extractLatestReasoningHeading(reasoningText = '') {
   return latest;
 }
 
-/** Resolves {{user}} / {{char}} macros for display. */
-export function replaceDisplayMacros(text, userName, charName) {
-  if (!text) return '';
-  let result = text;
-  if (userName) {
-    result = result.replace(/\{\{user\}\}/gi, userName);
-  }
-  if (charName) {
-    result = result.replace(/\{\{char\}\}/gi, charName);
-  }
-  return result;
+/** Resolves supported macros for display without changing persisted variable state. */
+export function replaceDisplayMacros(text, userName, charName, context = {}) {
+  return resolveDisplayMacros(text, { ...context, userName, charName });
 }
 
 const BLOCK_ELEMENT_TAGS = new Set([
@@ -430,6 +434,26 @@ export function tokenizeStreamingInline(
   }));
 }
 
+/** Marks only disclosures at the message edges, including those inside HTML wrappers. */
+export function markMessageDetailsEdges(root) {
+  const findEdgeDetails = (container, fromEnd) => {
+    const nodes = Array.from(container.childNodes || []);
+    if (fromEnd) nodes.reverse();
+    for (const node of nodes) {
+      if (node.nodeType === 3) {
+        if ((node.data || '').trim()) return null;
+        continue;
+      }
+      if (node.nodeType !== 1 || node.tagName === 'STYLE') continue;
+      if (node.tagName === 'DETAILS') return node;
+      return findEdgeDetails(node, fromEnd);
+    }
+    return null;
+  };
+  findEdgeDetails(root, false)?.classList.add('bb-decorator-details--first');
+  findEdgeDetails(root, true)?.classList.add('bb-decorator-details--last');
+}
+
 /**
  * Decorates the TEXT NODES of an arbitrary HTML string, leaving every tag
  * untouched. Walks the DOM so nested card structures survive intact while
@@ -451,7 +475,7 @@ export function decorateTextNodesInHtml(html = '') {
     if (!node.data) continue;
     const parent = node.parentElement;
     // Never touch code / pre / style / script / textarea content.
-    if (parent && parent.closest('code, pre, script, style, custom-style, textarea')) {
+    if (parent && parent.closest('code, pre, script, style, custom-style, textarea, svg')) {
       continue;
     }
     // Skip whitespace-only text nodes directly inside table/list containers.
@@ -493,6 +517,7 @@ export function decorateTextNodesInHtml(html = '') {
     node.replaceWith(...wrapper.childNodes);
   }
 
+  markMessageDetailsEdges(root);
   return root.innerHTML;
 }
 
@@ -510,6 +535,18 @@ const KNOWN_HTML_TAGS = new Set([
   'strong', 'style', 'sub', 'summary', 'sup', 'svg',
   'table', 'tbody', 'td', 'textarea', 'tfoot', 'th', 'thead', 'tr', 'track',
   'ul', 'video', 'wbr',
+  // Preserve SVG vocabulary here; DOMPurify remains the security boundary.
+  'altglyph', 'altglyphdef', 'altglyphitem', 'animate', 'animatecolor',
+  'animatemotion', 'animatetransform', 'circle', 'clippath', 'defs', 'desc',
+  'ellipse', 'feblend', 'fecolormatrix', 'fecomponenttransfer', 'fecomposite',
+  'feconvolvematrix', 'fediffuselighting', 'fedisplacementmap', 'fedistantlight',
+  'fedropshadow', 'feflood', 'fefunca', 'fefuncb', 'fefuncg', 'fefuncr',
+  'fegaussianblur', 'feimage', 'femerge', 'femergenode', 'femorphology',
+  'feoffset', 'fepointlight', 'fespecularlighting', 'fespotlight', 'fetile',
+  'feturbulence', 'filter', 'g', 'glyph', 'glyphref', 'image', 'line',
+  'lineargradient', 'marker', 'mask', 'metadata', 'mpath', 'path', 'pattern',
+  'polygon', 'polyline', 'radialgradient', 'rect', 'set', 'stop', 'switch',
+  'symbol', 'text', 'textpath', 'title', 'tref', 'tspan', 'use', 'view',
 ]);
 
 /**
@@ -558,7 +595,7 @@ export function stripNonHtmlXmlTags(text = '', { stripTrailingPartial = false } 
  * (as opposed to plain prose or transparent preset XML wrappers like `<ru>`).
  */
 export function hasHtmlMarkup(text = '') {
-  const value = String(text);
+  const value = String(text).replace(/(```[\s\S]*?```|`[^`\n]+`)/g, '');
   if (!value.includes('<')) return false;
   const tagRe = /<\/?([a-zA-Z][\w:-]*)(?:\s[^<>]*)?\/?>/g;
   let match;
@@ -586,18 +623,36 @@ export function decoratorStyles() {
 .bb-decorator-para-gap { display: block; height: 9px; }
 .bb-decorator-inline-code {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--bb-shape-radius-6);
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   background: var(--bb-chat-code-bg, var(--bb-page-input-bg, var(--md-sys-color-surface-container-lowest)));
   color: var(--bb-chat-code-text, inherit);
   font-family: var(--bb-font-mono, monospace);
   font-size: 0.9em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.bb-decorator-codeblock__pre,
+.bb-decorator-body pre {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.bb-decorator-codeblock__pre code,
+.bb-decorator-body pre code {
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
 }
 .bb-decorator-blockquote {
   margin: 2px 0;
   padding: 6px 12px;
   border-left: 3px solid var(--md-sys-color-tertiary, var(--bb-ink-accent));
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--md-sys-shape-corner-xs) var(--md-sys-shape-corner-xs) 0;
   background: color-mix(in srgb, var(--md-sys-color-primary) 7%, transparent);
   font-style: italic;
 }
@@ -711,7 +766,7 @@ export function applyTextFormattingRules(
     }
 
     const protectedSplit = out.split(
-      /(```[\s\S]*?```|`[^`\n]+`|<(?:think|thinking|reasoning|recap|style|script)\b[\s\S]*?<\/(?:think|thinking|reasoning|recap|style|script)>)/gi,
+      /(```[\s\S]*?```|`[^`\n]+`|<(?:think|thinking|reasoning|thinking_block|recap|style|script)\b[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block|recap|style|script)>)/gi,
     );
     out = protectedSplit
       .map((chunk, idx) => {

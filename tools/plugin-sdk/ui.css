@@ -1,0 +1,10 @@
+html { color-scheme: dark; }
+html[data-theme='light'] { color-scheme: light; }
+body { margin: 0; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); font-family: system-ui, sans-serif; font-size: 14px; }
+*, *::before, *::after { box-sizing: border-box; }
+button, input, textarea, select { font: inherit; }
+.plugin-model-picker { display: grid; gap: 6px; }
+.plugin-model-picker select { width: 100%; padding: 8px 12px; border: 1px solid var(--md-sys-color-outline); border-radius: 8px; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); }
+:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 3px; }
+html[data-reduced-motion='true'] *, html[data-reduced-motion='true'] *::before, html[data-reduced-motion='true'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

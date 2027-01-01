@@ -224,7 +224,7 @@ export function useBottomSheetDrag({
 
   return {
     rendered: inline ? Boolean(open) : Boolean(open || rendered),
-    isClosing: open ? false : isClosing,
+    isClosing: !open && (isClosing || rendered),
     dragOffsetY,
     closeStartY,
     isDragging,

@@ -6,6 +6,16 @@ const ORPHAN_STREAM_GRACE_MS = 25_000;
 const activeGenerationControllers = new Map();
 const generationSessions = new Map();
 
+export async function shutdownGenerationSessions() {
+  const sessions = [...generationSessions.values()];
+  for (const session of sessions) session.abortCtrl.abort();
+  await Promise.allSettled(sessions.filter((session) => session.work).map((session) => session.work));
+  for (const session of sessions) {
+    finalizeGenerationSession(session);
+    cleanupGenerationSession(session.requestId);
+  }
+}
+
 export function cleanupGenerationSession(requestId) {
   const session = generationSessions.get(requestId);
   if (!session) return;

@@ -2,6 +2,7 @@ import React from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
+import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import './ModuleNavCard.css';
 
 const BADGE_TONE_TO_VARIANT = {
@@ -29,6 +30,9 @@ export function ModuleNavCard({
   toggleChecked,
   onToggleChange,
   toggleTitle = '',
+  toggleDisabled = false,
+  toggleBusy = false,
+  ariaLabel,
   onClick,
   disabled = false,
   className = '',
@@ -45,8 +49,10 @@ export function ModuleNavCard({
   };
 
   return (
+    <Tooltip content={subtitle} placement="top">
     <div
       role="button"
+      aria-label={ariaLabel}
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled || undefined}
       className={[
@@ -57,8 +63,8 @@ export function ModuleNavCard({
       ]
         .filter(Boolean)
         .join(' ')}
-      onClick={() => {
-        if (!disabled) onClick?.();
+      onClick={(event) => {
+        if (!disabled) onClick?.(event);
       }}
       onKeyDown={handleKeyDown}
     >
@@ -103,7 +109,8 @@ export function ModuleNavCard({
             <Switch
               bare
               checked={toggleChecked}
-              disabled={disabled}
+              disabled={disabled || toggleDisabled}
+              busy={toggleBusy}
               title={toggleTitle || `Toggle ${title}`}
               onChange={(val) => onToggleChange(val)}
             />
@@ -116,5 +123,6 @@ export function ModuleNavCard({
         />
       </div>
     </div>
+    </Tooltip>
   );
 }
