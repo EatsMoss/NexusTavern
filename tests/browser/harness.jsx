@@ -18,6 +18,7 @@ import { SliderFixture } from './sliderFixture.jsx';
 import { JournalRetrievalFixture } from './journalRetrievalFixture.jsx';
 import { PromptsPageFixture } from './promptsPageFixture.jsx';
 import { CompactCardsFixture } from './compactCardsFixture.jsx';
+import { ComposerLayoutFixture } from './composerLayoutFixture.jsx';
 
 function Editor() {
   const [draft, setDraft] = useState('');
@@ -101,6 +102,7 @@ createRoot(document.getElementById('root')).render(['chat', 'plugin-chat', 'plug
     : fixture === 'plugin-packages' ? <React.StrictMode><PluginPackageFixture /></React.StrictMode>
     : fixture === 'prompts-page' ? <React.StrictMode><PromptsPageFixture /></React.StrictMode>
     : fixture === 'compact-cards' ? <CompactCardsFixture />
+    : fixture === 'composer-layout' ? <ComposerLayoutFixture />
     : fixture === 'plugin-manager' ? <React.StrictMode><PluginManagerFixture /></React.StrictMode>
       : fixture === 'plugin-contributions' ? <React.StrictMode><PluginContributionsFixture /></React.StrictMode>
          : fixture === 'plugin-model-picker' ? <PluginModelPickerFixture />

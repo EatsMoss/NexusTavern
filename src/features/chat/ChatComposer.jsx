@@ -582,19 +582,6 @@ export const ChatComposer = memo(
         )}
         <AttachmentTray items={pendingAttachments} onRemove={handleRemoveAttachment} />
         <div className="bb-chat-viewport__composer-row">
-          <Button
-            type="button"
-            variant="b2"
-            size="lg"
-            borderless
-            active={pendingAttachments.length > 0}
-            disabled={!hasActiveCharacter}
-            icon="paperclip"
-            title="Attach files or images (or paste / drag & drop)"
-            aria-label="Attach files or images"
-            className="bb-chat-viewport__composer-icon-btn"
-            onClick={() => attachFileInputRef.current?.click()}
-          />
           <div className="bb-chat-viewport__input-stage">
             <textarea
               ref={textareaRef}
@@ -714,6 +701,237 @@ export const ChatComposer = memo(
               }}
               onClick={onToggleEmoji}
             />
+            <PluginButtons location="composer.toolbar" />
+          </div>
+        </div>
+
+        <div className="bb-chat-viewport__composer-chips">
+          <div className="bb-chat-viewport__composer-chips-left">
+            <Button
+              type="button"
+              variant="b2"
+              borderless
+              active={pendingAttachments.length > 0}
+              disabled={!hasActiveCharacter}
+              icon="plus"
+              title="Attach files or images (or paste / drag & drop)"
+              aria-label="Attach files or images"
+              className="bb-chat-viewport__composer-icon-btn"
+              onClick={() => attachFileInputRef.current?.click()}
+            />
+            {!chipsCollapsed && (
+              <ConnectionModelPicker
+                connections={hubConnections}
+                customFamilies={hubCustomFamilies}
+                activeConnectionId={activeProviderId}
+                activeModelId={activeModelId}
+                activeModelGroupId={activeModelGroupId}
+                activeModelName={activeModelName || modelLabel}
+                placement="top"
+                onSelectConnection={onSelectHubModel}
+                onUpdateConnection={onUpdateHubConnection}
+                autoSwitchKeys={hubAutoSwitchKeys}
+                modelFailover={hubModelFailover}
+                onUpdateSettings={onUpdateHubSettings}
+                onFetchConnectionModels={onFetchHubModels}
+                onDeleteConnection={onDeleteHubConnection}
+                onRevealConnectionKey={onRevealHubKey}
+                onPingConnections={onPingHubConnections}
+                onFetchTelemetry={onFetchHubTelemetry}
+                onAddCustomFamily={onAddHubCustomFamily}
+                onDeleteCustomFamily={onDeleteHubCustomFamily}
+                onCreateModelGroup={onCreateHubModelGroup}
+                onSelectModelGroup={onSelectHubModelGroup}
+                onUpdateModelGroup={onUpdateHubModelGroup}
+                onDeleteModelGroup={onDeleteHubModelGroup}
+                onOpenAddConnection={onClickModelBadge}
+              />
+            )}
+
+            {!chipsCollapsed && (
+              <IconToggleGroup
+                variant="ghost"
+                collapsible
+                defaultExpanded={false}
+                storageKey="bb_composer_toggles_expanded_v1"
+                expandTooltip="Show generation toggles"
+                collapseTooltip="Hide generation toggles"
+                ariaLabel="Generation toggles"
+                items={[
+                  {
+                    id: 'web-search',
+                    icon: webSearchMode === 'custom' ? 'link' : 'globe',
+                    label: `Web: ${webSearchMode === 'custom' ? (toolsEnabled ? 'Web Fetch' : 'Web Fetch (Tools Off)') : webSearchMode === 'native' ? 'Native' : 'Off'}`,
+                    active: webSearchMode === 'native' || (webSearchMode === 'custom' && toolsEnabled),
+                    disabled: presetTogglesDisabled,
+                    tooltip: `Web: ${webSearchMode === 'custom' ? (toolsEnabled ? 'Web Fetch — read known public URLs, no search or saved notes' : 'Web Fetch paused — turn Tools on to read URLs; selected mode is preserved') : webSearchMode === 'native' ? 'Native — provider-hosted search, independent of Tools' : 'Off'}. Click to cycle Off → Native → Web Fetch. Function-calling support depends on the model and route.`,
+                    onToggle: () => onPatchOpenaiData?.(webSearchModePatch(nextWebSearchMode(webSearchMode))),
+                  },
+                  {
+                    id: 'tools',
+                    icon: 'wrench',
+                    label: 'Tools',
+                    active: toolsEnabled,
+                    disabled: toolsDisabled,
+                    busy: toolsBusy,
+                    tooltip: `Tools: ${toolsEnabled ? 'On' : 'Off'} — permission for application tools and Web Fetch; Native web search is independent. ${availableToolCount ? 'ComfyUI workflow ready; server checks it again before generation.' : 'No ready ComfyUI tools. Web Fetch only needs Tools On and Web Fetch mode.'} Function-calling compatibility for the selected model and route is not verified.`,
+                    onToggle: onToggleTools,
+                  },
+                  {
+                    id: 'inline-media',
+                    icon: 'image',
+                    label: 'Send Inline Media',
+                    active: sendInlineMediaEnabled,
+                    disabled: presetTogglesDisabled,
+                    tooltip: `Send Inline Media: ${sendInlineMediaEnabled ? 'On' : 'Off'} — attach chat images in prompts`,
+                    onToggle: (next) =>
+                      onPatchOpenaiData?.({
+                        media_inlining: next,
+                        image_inlining: next,
+                      }),
+                  },
+                  {
+                    id: 'streaming',
+                    icon: !streamingEnabled && upstreamNonStreaming ? 'boltOff' : 'bolt',
+                    label: 'Streaming',
+                    active: streamingEnabled,
+                    disabled: presetTogglesDisabled,
+                    tooltip: streamingEnabled
+                      ? 'Streaming: On — stream tokens incrementally (click for Off • SSE)'
+                      : upstreamNonStreaming
+                        ? 'Streaming: Off (No SSE) — true non-streaming upstream request (click for On)'
+                        : 'Streaming: Off (SSE) — buffer upstream stream on server & show final reply (click for Off • No SSE)',
+                    onToggle: () => {
+                      if (streamingEnabled) {
+                        onPatchOpenaiData?.({
+                          stream_openai: false,
+                          upstream_non_streaming: false,
+                        });
+                      } else if (!upstreamNonStreaming) {
+                        onPatchOpenaiData?.({
+                          stream_openai: false,
+                          upstream_non_streaming: true,
+                        });
+                      } else {
+                        onPatchOpenaiData?.({
+                          stream_openai: true,
+                          upstream_non_streaming: false,
+                        });
+                      }
+                    },
+                  },
+                  {
+                    id: 'system-prompt',
+                    icon: 'terminal',
+                    label: 'Use System Prompt',
+                    active: systemPromptEnabled,
+                    disabled: presetTogglesDisabled,
+                    tooltip: `Use System Prompt: ${systemPromptEnabled ? 'On' : 'Off'} — send leading system instructions in native system role`,
+                    onToggle: (next) =>
+                      onPatchOpenaiData?.({
+                        use_sysprompt: next,
+                        claude_use_sysprompt: next,
+                        use_makersuite_sysprompt: next,
+                      }),
+                  },
+                  {
+                    id: 'request-reasoning',
+                    icon: !requestReasoningEnabled ? 'lightbulbOff' : 'lightbulb',
+                    label: 'Reasoning Mode',
+                    active: requestReasoningEnabled && !reasoningHidden,
+                    tone: requestReasoningEnabled && reasoningHidden ? 'warning' : '',
+                    disabled: presetTogglesDisabled,
+                    tooltip: !requestReasoningEnabled
+                      ? 'Reasoning: Off (Disabled) — thinking disabled (click for On • Show Thoughts)'
+                      : reasoningHidden
+                        ? 'Reasoning: On (Hide Thoughts) — model thinks at selected effort, thoughts hidden (click for Off • Disable Thinking)'
+                        : 'Reasoning: On (Show Thoughts) — model thinks & thoughts are shown (click for On • Hide Thoughts)',
+                    onToggle: () => {
+                      if (requestReasoningEnabled && !reasoningHidden) {
+                        onPatchOpenaiData?.({
+                          show_thoughts: true,
+                          reasoning_hidden: true,
+                        });
+                      } else if (requestReasoningEnabled && reasoningHidden) {
+                        onPatchOpenaiData?.({
+                          show_thoughts: false,
+                          reasoning_hidden: false,
+                        });
+                      } else {
+                        onPatchOpenaiData?.({
+                          show_thoughts: true,
+                          reasoning_hidden: false,
+                        });
+                      }
+                    },
+                  },
+                ]}
+                trailingSlot={
+                  <Tooltip
+                    content={
+                      requestReasoningEnabled
+                        ? `Reasoning Effort: ${reasoningEffort.toUpperCase()} (${
+                            reasoningHidden ? 'On • Hide Thoughts' : 'On • Show Thoughts'
+                          })`
+                        : 'Reasoning Effort (currently Off — select an effort to enable thinking)'
+                    }
+                  >
+                    <div
+                      className={`bb-composer-effort-picker ${
+                        !requestReasoningEnabled ? 'is-reasoning-off' : ''
+                      }`.trim()}
+                    >
+                      <Dropdown
+                        options={COMPOSER_REASONING_EFFORT_OPTIONS}
+                        value={
+                          COMPOSER_REASONING_EFFORT_OPTIONS.some(
+                            (o) => o.value === reasoningEffort,
+                          )
+                            ? reasoningEffort
+                            : 'auto'
+                        }
+                        searchable={false}
+                        allowStars={false}
+                        disabled={presetTogglesDisabled}
+                        className="bb-composer-effort-dropdown"
+                        onChange={(val) =>
+                          onPatchOpenaiData?.({
+                            reasoning_effort: val,
+                            openai_reasoning_effort: val,
+                            ...(!requestReasoningEnabled ? { show_thoughts: true } : {}),
+                          })
+                        }
+                      />
+                    </div>
+                  </Tooltip>
+                }
+              />
+            )}
+          </div>
+
+          <div className="bb-chat-viewport__composer-chips-right">
+            {!chipsCollapsed && (
+              <PersonaPicker
+                personas={personas}
+                activePersonaAvatar={activePersonaAvatar}
+                personaName={personaName}
+                personaAvatarUrl={personaAvatarUrl}
+                switchTransition={personaChipTransition}
+                cards={cards}
+                groups={groups}
+                activeCharacter={activeCharacter}
+                hasUserMessages={hasUserMessages}
+                userMessageCount={userMessageCount}
+                disabled={isGenerating}
+                onSelectPersona={onSelectPersona}
+                onConfirmReplacePersonaInChat={onConfirmReplacePersonaInChat}
+                onToggleBindActiveCharacter={onToggleBindPersonaToActiveCard}
+                onOpenManageModal={onOpenManagePersonaModal || onClickPersonaBadge}
+                onOpenCreateModal={onOpenCreatePersonaModal || onClickPersonaBadge}
+                onDuplicatePersona={onDuplicatePersona}
+                onDeletePersona={onDeletePersona}
+              />
+            )}
             {isGenerating ? (
               <Button
                 key="composer-stop"
@@ -747,221 +965,8 @@ export const ChatComposer = memo(
                 aria-label="Send message"
               />
             )}
-            <PluginButtons location="composer.toolbar" />
           </div>
         </div>
-
-        {!chipsCollapsed && (
-          <div className="bb-chat-viewport__composer-chips">
-            <div className="bb-chat-viewport__composer-chips-left">
-              <ConnectionModelPicker
-                connections={hubConnections}
-                customFamilies={hubCustomFamilies}
-                activeConnectionId={activeProviderId}
-                activeModelId={activeModelId}
-                activeModelGroupId={activeModelGroupId}
-                activeModelName={activeModelName || modelLabel}
-                placement="top"
-                onSelectConnection={onSelectHubModel}
-                onUpdateConnection={onUpdateHubConnection}
-                autoSwitchKeys={hubAutoSwitchKeys}
-                modelFailover={hubModelFailover}
-                onUpdateSettings={onUpdateHubSettings}
-                onFetchConnectionModels={onFetchHubModels}
-                onDeleteConnection={onDeleteHubConnection}
-                onRevealConnectionKey={onRevealHubKey}
-                onPingConnections={onPingHubConnections}
-                onFetchTelemetry={onFetchHubTelemetry}
-                onAddCustomFamily={onAddHubCustomFamily}
-                onDeleteCustomFamily={onDeleteHubCustomFamily}
-                onCreateModelGroup={onCreateHubModelGroup}
-                onSelectModelGroup={onSelectHubModelGroup}
-                onUpdateModelGroup={onUpdateHubModelGroup}
-                onDeleteModelGroup={onDeleteHubModelGroup}
-                onOpenAddConnection={onClickModelBadge}
-              />
-
-                <IconToggleGroup
-                  variant="ghost"
-                  collapsible
-                  defaultExpanded={false}
-                  storageKey="bb_composer_toggles_expanded_v1"
-                  expandTooltip="Show generation toggles"
-                  collapseTooltip="Hide generation toggles"
-                  ariaLabel="Generation toggles"
-                  items={[
-                    {
-                      id: 'web-search',
-                      icon: webSearchMode === 'custom' ? 'link' : 'globe',
-                      label: `Web: ${webSearchMode === 'custom' ? (toolsEnabled ? 'Web Fetch' : 'Web Fetch (Tools Off)') : webSearchMode === 'native' ? 'Native' : 'Off'}`,
-                      active: webSearchMode === 'native' || (webSearchMode === 'custom' && toolsEnabled),
-                      disabled: presetTogglesDisabled,
-                      tooltip: `Web: ${webSearchMode === 'custom' ? (toolsEnabled ? 'Web Fetch — read known public URLs, no search or saved notes' : 'Web Fetch paused — turn Tools on to read URLs; selected mode is preserved') : webSearchMode === 'native' ? 'Native — provider-hosted search, independent of Tools' : 'Off'}. Click to cycle Off → Native → Web Fetch. Function-calling support depends on the model and route.`,
-                      onToggle: () => onPatchOpenaiData?.(webSearchModePatch(nextWebSearchMode(webSearchMode))),
-                    },
-                    {
-                      id: 'tools',
-                      icon: 'wrench',
-                      label: 'Tools',
-                      active: toolsEnabled,
-                      disabled: toolsDisabled,
-                      busy: toolsBusy,
-                      tooltip: `Tools: ${toolsEnabled ? 'On' : 'Off'} — permission for application tools and Web Fetch; Native web search is independent. ${availableToolCount ? 'ComfyUI workflow ready; server checks it again before generation.' : 'No ready ComfyUI tools. Web Fetch only needs Tools On and Web Fetch mode.'} Function-calling compatibility for the selected model and route is not verified.`,
-                      onToggle: onToggleTools,
-                    },
-                    {
-                      id: 'inline-media',
-                      icon: 'image',
-                      label: 'Send Inline Media',
-                      active: sendInlineMediaEnabled,
-                      disabled: presetTogglesDisabled,
-                      tooltip: `Send Inline Media: ${sendInlineMediaEnabled ? 'On' : 'Off'} — attach chat images in prompts`,
-                      onToggle: (next) =>
-                        onPatchOpenaiData?.({
-                          media_inlining: next,
-                          image_inlining: next,
-                        }),
-                    },
-                    {
-                      id: 'streaming',
-                      icon: !streamingEnabled && upstreamNonStreaming ? 'boltOff' : 'bolt',
-                      label: 'Streaming',
-                      active: streamingEnabled,
-                      disabled: presetTogglesDisabled,
-                      tooltip: streamingEnabled
-                        ? 'Streaming: On — stream tokens incrementally (click for Off • SSE)'
-                        : upstreamNonStreaming
-                          ? 'Streaming: Off (No SSE) — true non-streaming upstream request (click for On)'
-                          : 'Streaming: Off (SSE) — buffer upstream stream on server & show final reply (click for Off • No SSE)',
-                      onToggle: () => {
-                        if (streamingEnabled) {
-                          onPatchOpenaiData?.({
-                            stream_openai: false,
-                            upstream_non_streaming: false,
-                          });
-                        } else if (!upstreamNonStreaming) {
-                          onPatchOpenaiData?.({
-                            stream_openai: false,
-                            upstream_non_streaming: true,
-                          });
-                        } else {
-                          onPatchOpenaiData?.({
-                            stream_openai: true,
-                            upstream_non_streaming: false,
-                          });
-                        }
-                      },
-                    },
-                    {
-                      id: 'system-prompt',
-                      icon: 'terminal',
-                      label: 'Use System Prompt',
-                      active: systemPromptEnabled,
-                      disabled: presetTogglesDisabled,
-                      tooltip: `Use System Prompt: ${systemPromptEnabled ? 'On' : 'Off'} — send leading system instructions in native system role`,
-                      onToggle: (next) =>
-                        onPatchOpenaiData?.({
-                          use_sysprompt: next,
-                          claude_use_sysprompt: next,
-                          use_makersuite_sysprompt: next,
-                        }),
-                    },
-                    {
-                      id: 'request-reasoning',
-                      icon: !requestReasoningEnabled ? 'lightbulbOff' : 'lightbulb',
-                      label: 'Reasoning Mode',
-                      active: requestReasoningEnabled && !reasoningHidden,
-                      tone: requestReasoningEnabled && reasoningHidden ? 'warning' : '',
-                      disabled: presetTogglesDisabled,
-                      tooltip: !requestReasoningEnabled
-                        ? 'Reasoning: Off (Disabled) — thinking disabled (click for On • Show Thoughts)'
-                        : reasoningHidden
-                          ? 'Reasoning: On (Hide Thoughts) — model thinks at selected effort, thoughts hidden (click for Off • Disable Thinking)'
-                          : 'Reasoning: On (Show Thoughts) — model thinks & thoughts are shown (click for On • Hide Thoughts)',
-                      onToggle: () => {
-                        if (requestReasoningEnabled && !reasoningHidden) {
-                          onPatchOpenaiData?.({
-                            show_thoughts: true,
-                            reasoning_hidden: true,
-                          });
-                        } else if (requestReasoningEnabled && reasoningHidden) {
-                          onPatchOpenaiData?.({
-                            show_thoughts: false,
-                            reasoning_hidden: false,
-                          });
-                        } else {
-                          onPatchOpenaiData?.({
-                            show_thoughts: true,
-                            reasoning_hidden: false,
-                          });
-                        }
-                      },
-                    },
-                  ]}
-                  trailingSlot={
-                    <Tooltip
-                      content={
-                        requestReasoningEnabled
-                          ? `Reasoning Effort: ${reasoningEffort.toUpperCase()} (${
-                              reasoningHidden ? 'On • Hide Thoughts' : 'On • Show Thoughts'
-                            })`
-                          : 'Reasoning Effort (currently Off — select an effort to enable thinking)'
-                      }
-                    >
-                      <div
-                        className={`bb-composer-effort-picker ${
-                          !requestReasoningEnabled ? 'is-reasoning-off' : ''
-                        }`.trim()}
-                      >
-                        <Dropdown
-                          options={COMPOSER_REASONING_EFFORT_OPTIONS}
-                          value={
-                            COMPOSER_REASONING_EFFORT_OPTIONS.some(
-                              (o) => o.value === reasoningEffort,
-                            )
-                              ? reasoningEffort
-                              : 'auto'
-                          }
-                          searchable={false}
-                          allowStars={false}
-                          disabled={presetTogglesDisabled}
-                          className="bb-composer-effort-dropdown"
-                          onChange={(val) =>
-                            onPatchOpenaiData?.({
-                              reasoning_effort: val,
-                              openai_reasoning_effort: val,
-                              ...(!requestReasoningEnabled ? { show_thoughts: true } : {}),
-                            })
-                          }
-                        />
-                      </div>
-                    </Tooltip>
-                  }
-                />
-            </div>
-
-            <PersonaPicker
-              personas={personas}
-              activePersonaAvatar={activePersonaAvatar}
-              personaName={personaName}
-              personaAvatarUrl={personaAvatarUrl}
-              switchTransition={personaChipTransition}
-              cards={cards}
-              groups={groups}
-              activeCharacter={activeCharacter}
-              hasUserMessages={hasUserMessages}
-              userMessageCount={userMessageCount}
-              disabled={isGenerating}
-              onSelectPersona={onSelectPersona}
-              onConfirmReplacePersonaInChat={onConfirmReplacePersonaInChat}
-              onToggleBindActiveCharacter={onToggleBindPersonaToActiveCard}
-              onOpenManageModal={onOpenManagePersonaModal || onClickPersonaBadge}
-              onOpenCreateModal={onOpenCreatePersonaModal || onClickPersonaBadge}
-              onDuplicatePersona={onDuplicatePersona}
-              onDeletePersona={onDeletePersona}
-            />
-          </div>
-        )}
 
         {!consoleOpen && (
           <Tooltip content="Drag up or double-click bottom edge to open console">
