@@ -44,18 +44,18 @@ if exist "dist\.build-rev" (
   set /p SAVED_REV=<"dist\.build-rev"
 )
 
-:: 3. Install dependencies automatically on first launch
-if not exist "node_modules\" (
-  echo Installing dependencies ^(first-time setup^)...
-  call npm.cmd install --no-audit --no-fund
-  if errorlevel 1 (
-    echo.
-    echo [ERROR] Failed to install dependencies.
-    pause
-    exit /b 1
-  )
+:: 3. Sync dependencies on every launch, including after git pull.
+:: npm install is incremental; node_modules existing does not mean it is current.
+echo Checking and syncing npm dependencies...
+call npm.cmd install --include=dev --no-audit --no-fund
+if errorlevel 1 (
   echo.
+  echo [ERROR] Failed to sync dependencies. NexusTavern was not started.
+  echo Check your network connection and the npm error above, then run this launcher again.
+  pause
+  exit /b 1
 )
+echo.
 
 :: 4. Build production frontend if `dist` is missing or repo was updated via `git pull`
 set "NEED_BUILD=0"
@@ -70,21 +70,9 @@ if "%NEED_BUILD%"=="1" (
   call npm.cmd run build
   if errorlevel 1 (
     echo.
-    echo Syncing packages after update and retrying build...
-    call npm.cmd install --no-audit --no-fund
-    if errorlevel 1 (
-      echo.
-      echo [ERROR] Package installation failed.
-      pause
-      exit /b 1
-    )
-    call npm.cmd run build
-    if errorlevel 1 (
-      echo.
-      echo [ERROR] Frontend build failed.
-      pause
-      exit /b 1
-    )
+    echo [ERROR] Frontend build failed. See details above.
+    pause
+    exit /b 1
   )
   if defined CURRENT_REV (
     echo %CURRENT_REV%>"dist\.build-rev"

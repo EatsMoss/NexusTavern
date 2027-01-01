@@ -11,6 +11,25 @@ if errorlevel 1 (
 )
 node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major !== 24 || minor < 24) console.warn('[WARNING] Supported runtime: Node.js 24 LTS, v24.24.0 or newer. Other versions are not validated.')"
 
+where npm.cmd >nul 2>&1
+if errorlevel 1 (
+  echo [ERROR] npm was not found in PATH. Reinstall Node.js LTS from https://nodejs.org/
+  pause
+  exit /b 1
+)
+
+:: Sync before touching ports or starting Vite/server, including after git pull.
+echo Checking and syncing npm dependencies...
+call npm.cmd install --include=dev --no-audit --no-fund
+if errorlevel 1 (
+  echo.
+  echo [ERROR] Failed to sync dependencies. NexusTavern was not started.
+  echo Check your network connection and the npm error above, then run this launcher again.
+  pause
+  exit /b 1
+)
+echo.
+
 set "SERVER_PORT=%NEXUSTAVERN_SERVER_PORT%"
 if not defined SERVER_PORT set "SERVER_PORT=8088"
 set "CLIENT_PORT=%NEXUSTAVERN_CLIENT_PORT%"
