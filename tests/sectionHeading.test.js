@@ -42,7 +42,7 @@ test('section containers share the title without changing individual setting lab
   assert.doesNotMatch(folderCss, /\.bb-m3-folder__title\s*\{|\.bb-m3-folder__icon\s*\{/);
   assert.match(expander, /sectionHeading = false/);
   const samplersHeader = samplers.slice(samplers.indexOf('<SettingsExpander'), samplers.indexOf('{oaiData._nexus_has_proxy_password'));
-  assert.match(samplersHeader, /title="Samplers & Context"\s+defaultOpen=\{defaultOpen\}/);
+  assert.match(samplersHeader, /title="Samplers & Context"\s+className="bb-samplers-context"\s+defaultOpen=\{defaultOpen\}/);
   assert.doesNotMatch(samplersHeader, /sectionHeading|\bicon=|\bdescription=/);
   assert.match(samplersHeader, /<Badge counter variant="neutral" size="sm" mono>/);
 });

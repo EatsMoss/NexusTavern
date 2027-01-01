@@ -370,6 +370,14 @@
   --bb-settings-row-content-start: calc(var(--bb-settings-row-icon-inset) + var(--bb-settings-row-icon-box) + var(--bb-settings-row-icon-gap));
   --bb-settings-row-content-end: 40px;
 
+  /* Iconless disclosure menus: independent of application Settings rows. */
+  --bb-bound-characters-header-start: 14px;
+  --bb-bound-characters-header-end: 14px;
+  --bb-bound-characters-content-start: 14px;
+  --bb-bound-characters-content-end: 14px;
+  --bb-samplers-context-header-start: 14px;
+  --bb-samplers-context-header-end: 14px;
+
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-decelerate: cubic-bezier(0, 0, 0, 1);

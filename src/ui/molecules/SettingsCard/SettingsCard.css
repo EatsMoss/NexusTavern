@@ -239,13 +239,16 @@
 
 /* Leading icon slot (14 + 43); trailing disclosure slot (14 + 26). */
 .bb-settings-expander__header {
-  padding-inline-start: 57px;
-  padding-inline-end: 14px;
+  padding-inline-start: var(--bb-expander-header-start, 57px);
+  padding-inline-end: var(--bb-expander-header-end, 14px);
 }
 
-.bb-settings-card__row,
-.bb-settings-expander__header:not(:has(.bb-settings-expander__chevron)) {
+.bb-settings-card__row {
   padding-inline: 57px 40px;
+}
+
+.bb-settings-expander__header:not(:has(.bb-settings-expander__chevron)) {
+  padding-inline: var(--bb-expander-header-start, 57px) var(--bb-expander-header-end, 40px);
 }
 
 .bb-settings-card__control-wrap {
@@ -301,7 +304,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 16px 14px;
-  padding-inline: 57px 40px;
+  padding-inline: var(--bb-expander-content-start, 57px) var(--bb-expander-content-end, 40px);
   box-sizing: border-box;
 }
 

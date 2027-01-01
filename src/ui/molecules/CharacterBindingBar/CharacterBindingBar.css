@@ -94,6 +94,13 @@
   line-height: 1;
 }
 
+.bb-char-bind-bar {
+  --bb-expander-header-start: var(--bb-bound-characters-header-start, 14px);
+  --bb-expander-header-end: var(--bb-bound-characters-header-end, 14px);
+  --bb-expander-content-start: var(--bb-bound-characters-content-start, 14px);
+  --bb-expander-content-end: var(--bb-bound-characters-content-end, 14px);
+}
+
 .bb-char-bind-bar__count {
   display: inline-flex;
   align-items: center;
