@@ -356,14 +356,14 @@
   box-sizing: border-box;
   width: var(--bb-chat-surface-width);
   margin: 0 var(--bb-chat-column-gutter) 14px;
-  padding: 6px 8px;
+  padding: 4px 8px;
   border-radius: 20px;
   border: 2px solid var(--bb-field-border-idle, var(--bb-page-border-subtle));
   background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
   box-shadow: var(--md-sys-elevation-1);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   flex-shrink: 0;
   transition: border-color 140ms ease;
 }
@@ -390,6 +390,32 @@
   flex-shrink: 0;
 }
 
+.bb-chat-viewport__send-btn.bb-m3-btn--b2.is-ready {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.bb-chat-viewport__send-btn.bb-m3-btn--b2.is-ready:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 92%, var(--md-sys-color-on-primary));
+}
+
+.bb-chat-viewport__send-btn.bb-m3-btn--b2.is-ready .bb-m3-btn__icon {
+  color: var(--md-sys-color-on-primary);
+}
+
+.bb-chat-viewport__stop-btn.bb-m3-btn--b2 {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 5%, transparent);
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+}
+
+.bb-chat-viewport__stop-btn.bb-m3-btn--b2:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+}
+
+.bb-chat-viewport__stop-btn.bb-m3-btn--b2 .bb-m3-btn__icon {
+  color: inherit;
+}
+
 .bb-chat-viewport__composer-icon-btn.bb-m3-btn--b2.bb-m3-btn--icon-only.bb-m3-btn--lg:not(.bb-m3-btn--b2-active):not(:hover) {
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
 }
@@ -402,7 +428,7 @@
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
-  padding-top: 2px;
+  padding-top: 0;
   border-top: none;
 }
 
@@ -416,6 +442,10 @@
 
 .bb-chat-viewport__composer-chips-left > .bb-conn-picker {
   margin-right: 4px;
+}
+
+.bb-chat-viewport__composer-chips-left .bb-conn-picker__sep {
+  display: none;
 }
 
 .bb-chat-viewport__composer-chips-right {
@@ -610,7 +640,7 @@
   .bb-chat-viewport__composer {
     margin: 0 var(--bb-chat-column-gutter)
       max(18px, calc(var(--bb-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 14px));
-    padding: 5px 8px;
+    padding: 4px 8px;
   }
 
   [data-keyboard-open='true'] .bb-chat-viewport__composer {

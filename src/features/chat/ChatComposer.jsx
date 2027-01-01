@@ -940,6 +940,7 @@ export const ChatComposer = memo(
                 size="lg"
                 borderless
                 icon="stop"
+                className="bb-chat-viewport__stop-btn"
                 title="Stop generation (Esc)"
                 aria-label="Stop generation"
                 onClick={(e) => {
@@ -957,6 +958,7 @@ export const ChatComposer = memo(
                 borderless
                 disabled={!hasActiveCharacter}
                 icon="send"
+                className={draftMsg.trim() ? 'bb-chat-viewport__send-btn is-ready' : 'bb-chat-viewport__send-btn'}
                 title={
                   draftMsg.trim() || pendingAttachments.length > 0
                     ? 'Send message (Enter)'
