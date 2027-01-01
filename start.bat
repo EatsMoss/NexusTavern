@@ -3,8 +3,6 @@ setlocal EnableExtensions
 title NexusTavern
 cd /d "%~dp0"
 
-call "%~dp0tools\windows\welcome.cmd"
-
 echo ==================================================
 echo   NexusTavern Launcher
 echo ==================================================
