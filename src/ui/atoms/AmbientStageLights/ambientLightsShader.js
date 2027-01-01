@@ -53,6 +53,18 @@ float ign(vec2 fragCoord) {
   return fract(magic.z * fract(dot(fragCoord, magic.xy)));
 }
 
+vec3 filmicGlow(vec3 x) {
+  vec3 a = max(x, vec3(0.0));
+  return (a * (2.25 * a + 0.58)) / (a * (2.05 * a + 1.42) + 0.34);
+}
+
+vec3 lightRichTint(vec3 col, float depth) {
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  vec3 sat = mix(vec3(lum), col, 1.52);
+  vec3 deep = pow(clamp(sat, 0.0, 1.0), vec3(1.0 + depth * 0.85)) * (1.0 - depth * 0.24);
+  return clamp(deep, 0.0, 1.0);
+}
+
 float softOrb(vec2 p, vec2 center, float radius, float softness) {
   float d = length(p - center) / max(radius, 0.001);
   return exp(-d * d * softness);
@@ -66,6 +78,18 @@ float bokehDisc(vec2 p, vec2 center, float radius) {
   return body * 0.58 + rim * 0.34 + halo;
 }
 
+// Volumetric cathedral sunbeam field for Dust Motes (Tyndall scattering)
+float dustSunbeamField(vec2 p, float t, float sc) {
+  vec2 r = mat2(0.866, 0.50, -0.50, 0.866) * p;
+  float sweep = r.x * (2.6 / clamp(sc, 0.7, 1.5)) + sin(t * 0.08) * 0.25;
+  float ray1 = exp(-pow((sweep + 0.55) / 0.36, 2.0));
+  float ray2 = exp(-pow((sweep - 0.12) / 0.44, 2.0));
+  float ray3 = exp(-pow((sweep - 0.88) / 0.32, 2.0));
+  float fineStreaks = 0.55 + 0.45 * cosmosFbm4(vec2(r.x * 5.2 + t * 0.03, r.y * 0.65 - t * 0.015));
+  float topAtten = smoothstep(-0.68, 0.58, p.y - p.x * 0.22);
+  return (ray1 * 0.75 + ray2 * 0.95 + ray3 * 0.65) * fineStreaks * (0.35 + 0.65 * topAtten);
+}
+
 void main() {
   vec2 uv = v_uv;
   float aspect = u_resolution.x / max(u_resolution.y, 1.0);
@@ -75,63 +99,225 @@ void main() {
 
   vec3 accumLight = vec3(0.0);
 
+  // =========================================================================
+  // 5: MILKY WAY (COSMOS) — Painterly Deep-Space Nebula & Pinpoint Starfield
+  // =========================================================================
   if (u_style > 4.5) {
-    vec2 cloud = milkyWayField(uv, t, sc);
-    vec3 cloudTint = mix(u_colorA, u_colorB, cloud.y);
-    float cloudAlpha = cloud.x * u_intensity;
-    vec3 cosmosColor = u_transparentBg > 0.5 ? cloudTint * cloudAlpha : mix(u_bg, cloudTint, cloudAlpha);
-    float cosmosAlpha = cloudAlpha;
+    float isLight = u_isLight > 0.5 ? 1.0 : 0.0;
+    float darkInt = pow(clamp(u_intensity, 0.0, 1.0), 0.85);
+    float lightInt = pow(clamp(u_intensity, 0.0, 1.0), 0.64);
+    vec3 colA = isLight > 0.5 ? lightRichTint(u_colorA, 0.45) : u_colorA;
+    vec3 colB = isLight > 0.5 ? lightRichTint(u_colorB, 0.48) : u_colorB;
+    vec3 colC = isLight > 0.5 ? lightRichTint(u_colorC, 0.36) : u_colorC;
 
-    // One deterministic star per cell: constant-cost sampling even at native resolution.
-    float cellSize = 0.055 / clamp(sc, 0.65, 1.5);
-    vec2 starPosition = uv * vec2(aspect, 1.0);
-    vec2 cell = floor(starPosition / cellSize);
-    float seed = cosmosCellHash(cell + vec2(1.0));
-    float size = cosmosCellHash(cell + vec2(7.0, 13.0));
-    vec2 center = (cell + vec2(0.2 + seed * 0.6, 0.2 + size * 0.6)) * cellSize;
-    float radius = max((0.00065 + pow(size, 4.0) * 0.0018) * sc, 0.55 / u_resolution.y);
-    float distance = length(starPosition - center) / radius;
-    float brightness = (0.35 + size * 0.65) * (0.96 + 0.04 * sin(t * 0.22 + seed * 6.283185));
-    float starAlpha = step(0.42, seed) * (1.0 - smoothstep(0.0, 1.0, distance)) * brightness * u_intensity;
-    vec3 starTint = mix(mix(u_colorA, u_colorB, seed), vec3(1.0), u_isLight > 0.5 ? 0.18 : 0.65);
-    if (u_transparentBg > 0.5) {
-      cosmosColor = cosmosColor * (1.0 - starAlpha) + starTint * starAlpha;
-    } else {
-      cosmosColor = mix(cosmosColor, starTint, starAlpha);
+    vec2 np = p / clamp(sc, 0.65, 1.55);
+    vec2 drift = vec2(t * 0.004, -t * 0.0022);
+
+    // Smooth, painterly 2-stage domain-warped FBM (wispy matte-painting clouds)
+    vec2 q = vec2(
+      cosmosFbm4(np * 1.35 + drift),
+      cosmosFbm4(np * 1.35 + vec2(5.2, 1.3) - drift * 0.65)
+    );
+    vec2 r = vec2(
+      cosmosFbm4(np * 1.95 + q * 1.35 + vec2(1.7, 9.2) + drift * 0.45),
+      cosmosFbm4(np * 1.95 + q * 1.35 + vec2(8.3, 2.8) - drift * 0.35)
+    );
+    float gasMain = cosmosFbm5(np * 2.05 + r * 1.15);
+    float gasDetail = cosmosFbm5(np * 3.4 - r * 0.95 + drift * 0.25);
+    float gasWisps = cosmosRidgedFbm(np * 2.9 + r * 1.05 - drift * 0.25);
+
+    // Asymmetric composition: deep midnight-void left -> luminous cobalt/cyan nebula right
+    vec2 heartPos = vec2(0.41 * aspect, 0.21);
+    float rightHeart = exp(-dot((p - heartPos) / vec2(0.50 * aspect, 0.44), (p - heartPos) / vec2(0.50 * aspect, 0.44)) * 1.25);
+    float rightCore = exp(-dot((p - vec2(0.43 * aspect, 0.19)) / vec2(0.18 * aspect, 0.20), (p - vec2(0.43 * aspect, 0.19)) / vec2(0.18 * aspect, 0.20)) * 2.1);
+    float rightCornerGlow = exp(-dot((p - vec2(0.52 * aspect, -0.47)) / vec2(0.18 * aspect, 0.22), (p - vec2(0.52 * aspect, -0.47)) / vec2(0.18 * aspect, 0.22)) * 2.2);
+    float topLeftWhisper = exp(-dot((p - vec2(-0.46 * aspect, 0.39)) / vec2(0.18 * aspect, 0.16), (p - vec2(-0.46 * aspect, 0.39)) / vec2(0.18 * aspect, 0.16)) * 2.6);
+
+    // Rich diagonal light gradient: dark obsidian-navy lower-left to royal cobalt upper-right
+    float rightSweep = smoothstep(0.05, 0.88, uv.x * 0.78 + uv.y * 0.34);
+    float midWash = pow(clamp(rightSweep * (0.38 + 0.62 * gasMain), 0.0, 1.0), 1.25);
+
+    // Layered backlit wispy gas curtains in the upper-right nebula heart
+    float curtain1 = smoothstep(0.38, 0.68, gasMain * 0.65 + gasDetail * 0.35 + rightHeart * 0.18);
+    float curtain2 = smoothstep(0.48, 0.76, gasDetail + rightCore * 0.28);
+    float curtainRim = clamp(curtain1 * (1.0 - curtain1) * 4.0, 0.0, 1.0) * rightHeart;
+
+    // Sweeping dark smoky molecular cloud across lower-left / center-bottom
+    vec2 darkCenter = vec2(-0.12 * aspect, -0.20);
+    float darkZone = exp(-dot((p - darkCenter) / vec2(0.52 * aspect, 0.42), (p - darkCenter) / vec2(0.52 * aspect, 0.42)) * 1.1);
+    float darkSmoke = smoothstep(0.30, 0.70, gasMain * 0.68 + q.y * 0.36) * darkZone;
+    // Delicate feathery silver-slate backlit smoke rims along the dark cloud's edge
+    float smokeRim = clamp(darkSmoke * (1.0 - darkSmoke) * 4.0, 0.0, 1.0) * (0.35 + 0.65 * gasWisps);
+    // Subtle dark silhouette pockets drifting across the bright upper-right nebula
+    float rightSilhouette = smoothstep(0.56, 0.80, cosmosFbm4(np * 3.6 + q * 1.25 + vec2(4.1, 2.3))) * rightHeart * 0.56;
+
+    // Deep saturated cosmic sapphire/cobalt/cerulean palette harmonized with theme
+    vec3 deepAbyss = isLight > 0.5
+      ? mix(vec3(0.12, 0.18, 0.42), colA, 0.38)
+      : mix(vec3(0.03, 0.06, 0.16), colA * 0.28, 0.38);
+    vec3 royalCobalt = isLight > 0.5
+      ? mix(vec3(0.12, 0.30, 0.68), colA, 0.36)
+      : mix(vec3(0.07, 0.22, 0.58), colA * 0.85, 0.35);
+    vec3 brightCerulean = isLight > 0.5
+      ? mix(vec3(0.10, 0.48, 0.84), colC, 0.32)
+      : mix(vec3(0.16, 0.56, 0.96), colC, 0.32);
+    vec3 cyanHighlight = isLight > 0.5
+      ? mix(vec3(0.16, 0.60, 0.88), colC, 0.25)
+      : vec3(0.42, 0.84, 1.00);
+    vec3 smokeSilver = isLight > 0.5
+      ? mix(vec3(0.24, 0.28, 0.44), colB, 0.38)
+      : mix(vec3(0.32, 0.36, 0.48), colB * 0.72, 0.32);
+    vec3 warmDustWhisper = isLight > 0.5
+      ? vec3(0.58, 0.42, 0.34)
+      : vec3(0.46, 0.36, 0.34);
+
+    vec3 nebulaCol = mix(deepAbyss, royalCobalt, clamp(midWash * 1.45, 0.0, 1.0));
+    nebulaCol = mix(nebulaCol, brightCerulean, clamp(rightHeart * curtain1 * 0.82, 0.0, 0.95));
+    nebulaCol = mix(nebulaCol, cyanHighlight, clamp(rightCore * curtain2 * 0.78 + curtainRim * 0.35, 0.0, 0.92));
+    nebulaCol += mix(brightCerulean, cyanHighlight, 0.55) * rightCornerGlow * (0.75 + 0.25 * gasWisps);
+    nebulaCol += smokeSilver * smokeRim * 0.46;
+    nebulaCol += warmDustWhisper * topLeftWhisper * 0.26;
+    // Soft glowing starlight core nestled inside the upper-right nebula heart
+    float heartStar = exp(-length(p - vec2(0.42 * aspect, 0.19)) / 0.024) * 0.65;
+    nebulaCol += mix(cyanHighlight, vec3(0.95, 0.99, 1.0), isLight > 0.5 ? 0.25 : 0.78) * heartStar;
+
+    // Carve dark foreground molecular smoke & silhouette pockets for deep contrast
+    float smokeOcc = clamp(darkSmoke * 0.78 + rightSilhouette, 0.0, 0.86);
+    float nebulaStrength = clamp(
+      (0.10 + midWash * 0.68 + rightHeart * (0.34 + 0.52 * curtain1) + rightCornerGlow * 0.72 + smokeRim * 0.34 + topLeftWhisper * 0.20),
+      0.0, 1.45
+    ) * (1.0 - smokeOcc * (isLight > 0.5 ? 0.48 : 0.80));
+
+    // Clustered ultra-fine pinpoint starfield (delicate, crisp, zero spiky stars)
+    vec2 sp = uv * vec2(aspect, 1.0);
+    float clusterField = smoothstep(0.30, 0.78, cosmosFbm4(np * 2.5 + vec2(3.3, 6.1)));
+    float starVis = 1.0 - darkSmoke * 0.72;
+
+    float aFine = 0.0;
+    vec3 sFine = cosmosPinpointStars(
+      sp, 0.017 / clamp(sc, 0.75, 1.35), 0.76, 0.00072, t * 0.35, u_resolution.y,
+      colA, colC, isLight, clusterField, aFine
+    ) * starVis;
+    aFine *= starVis;
+
+    float aMed = 0.0;
+    vec3 sMed = cosmosPinpointStars(
+      sp + vec2(2.17, 1.43), 0.040 / clamp(sc, 0.75, 1.35), 0.70, 0.0012, t * 0.55, u_resolution.y,
+      colA, colC, isLight, clusterField * 0.75, aMed
+    ) * (0.32 + 0.68 * starVis);
+    aMed *= (0.32 + 0.68 * starVis);
+
+    vec3 totalStars = sFine * 0.88 + sMed * 1.15;
+    float starAlpha = clamp(aFine * 0.72 + aMed * 0.92, 0.0, 1.0);
+    float dither = (ign(gl_FragCoord.xy) - 0.5) * (1.5 / 255.0);
+
+    if (isLight > 0.5) {
+      float cloudAlpha = clamp(nebulaStrength * 0.54 * lightInt, 0.0, 0.66);
+      float sAlpha = clamp(starAlpha * (0.56 + 0.44 * lightInt), 0.0, 0.90);
+      float outAlpha = clamp(cloudAlpha + sAlpha * (1.0 - cloudAlpha * 0.58), 0.0, 0.88);
+      vec3 sTone = clamp(totalStars / max(max(totalStars.r, max(totalStars.g, totalStars.b)), 0.001), 0.0, 1.0);
+      vec3 blended = mix(clamp(nebulaCol, 0.0, 1.0), sTone, clamp(sAlpha / max(outAlpha, 0.001), 0.0, 1.0));
+      if (u_transparentBg > 0.5) {
+        gl_FragColor = vec4(clamp(blended * outAlpha + vec3(dither) * step(0.003, outAlpha), 0.0, 1.0), outAlpha);
+      } else {
+        gl_FragColor = vec4(clamp(mix(u_bg, blended, outAlpha) + vec3(dither), 0.0, 1.0), 1.0);
+      }
+      return;
     }
-    cosmosAlpha += starAlpha * (1.0 - cosmosAlpha);
-    gl_FragColor = vec4(cosmosColor, u_transparentBg > 0.5 ? cosmosAlpha : 1.0);
+
+    vec3 cosmosLight = (nebulaCol * nebulaStrength * 0.92 + totalStars * 1.05) * (0.34 + 0.96 * darkInt);
+    vec3 mapped = filmicGlow(cosmosLight);
+    if (u_transparentBg > 0.5) {
+      float peak = max(mapped.r, max(mapped.g, mapped.b));
+      float outAlpha = clamp(peak * 0.88 + nebulaStrength * 0.14 * darkInt, 0.0, 0.94);
+      gl_FragColor = vec4(clamp(mapped + vec3(dither) * step(0.002, peak), 0.0, 1.0), outAlpha);
+    } else {
+      vec3 finalCol = 1.0 - (1.0 - u_bg) * (1.0 - clamp(mapped, 0.0, 0.96));
+      gl_FragColor = vec4(clamp(finalCol + vec3(dither), 0.0, 1.0), 1.0);
+    }
     return;
   }
 
+  // =========================================================================
+  // 4: DUST MOTES — Volumetric Tyndall Sunbeams & 3D Parallax Glinting Motes
+  // =========================================================================
   if (u_style > 3.5) {
-    // Matte, softly edged dust: no halos, additive glow, or time-varying opacity.
-    vec3 dustColor = u_transparentBg > 0.5 ? vec3(0.0) : u_bg;
-    float dustAlpha = 0.0;
+    float isLight = u_isLight > 0.5 ? 1.0 : 0.0;
+    float darkIntensity = pow(clamp(u_intensity, 0.0, 1.0), 0.82);
+    float lightIntensity = pow(clamp(u_intensity, 0.0, 1.0), 0.62);
+    vec3 colA = isLight > 0.5 ? lightRichTint(u_colorA, 0.45) : u_colorA;
+    vec3 colB = isLight > 0.5 ? lightRichTint(u_colorB, 0.48) : u_colorB;
+    vec3 colC = isLight > 0.5 ? lightRichTint(u_colorC, 0.36) : u_colorC;
+
+    float beamField = dustSunbeamField(p, t, sc);
+    vec3 sunTint = isLight > 0.5
+      ? mix(colA, vec3(0.74, 0.48, 0.16), 0.58)
+      : mix(mix(colA, colC, 0.55), vec3(1.0, 0.92, 0.74), 0.42);
+
+    vec3 dustAccum = sunTint * beamField * (isLight > 0.5 ? 0.44 : 0.28);
+    float dustAlphaAccum = beamField * (isLight > 0.5 ? 0.36 : 0.18);
+
+    float px = 1.0 / max(u_resolution.y, 1.0);
+
     for (int i = 0; i < ${DUST_MOTE_COUNT}; i++) {
       float fi = float(i);
       float seed = fi * 2.399963;
       float depth = fract(fi * 0.618034 + 0.23);
-      vec2 center = vec2(
-        0.08 + 0.84 * fract(fi * 0.754877 + 0.13)
-          + 0.045 * sin(t * (0.035 + depth * 0.025) + seed)
-          + 0.012 * sin(t * 0.11 + seed * 1.7),
-        0.08 + 0.84 * fract(fi * 0.569841 + 0.37)
-          + 0.055 * cos(t * (0.028 + depth * 0.018) + seed * 1.3)
+
+      vec2 centerUv = vec2(
+        0.03 + 0.94 * fract(fi * 0.754877 + 0.13)
+          + (0.035 + depth * 0.042) * sin(t * (0.042 + depth * 0.035) + seed)
+          + 0.014 * sin(t * 0.13 + seed * 1.7),
+        0.03 + 0.94 * fract(fi * 0.569841 + 0.37)
+          + (0.042 + depth * 0.048) * cos(t * (0.034 + depth * 0.028) + seed * 1.3)
       );
-      float radius = max((0.0009 + depth * 0.0014) * sc, 0.45 / u_resolution.y);
-      float distance = length((uv - center) * vec2(aspect, 1.0)) / radius;
-      float alpha = (1.0 - smoothstep(0.15, 1.0, distance))
-        * (0.18 + depth * 0.32) * u_intensity;
-      vec3 tint = mix(u_colorA, u_colorB, fract(fi * 0.381966));
-      if (u_transparentBg > 0.5) {
-        dustColor = dustColor * (1.0 - alpha) + tint * alpha;
-      } else {
-        dustColor = mix(dustColor, tint, alpha);
-      }
-      dustAlpha = dustAlpha + alpha * (1.0 - dustAlpha);
+      vec2 moteP = vec2((centerUv.x - 0.5) * aspect, centerUv.y - 0.5);
+      float d = length(p - moteP);
+
+      float isBokehMote = smoothstep(0.74, 1.0, depth);
+      float radius = max((0.0016 + depth * 0.0028 + isBokehMote * 0.0078) * sc, px * 0.95);
+      if (d > radius * 4.5) continue;
+
+      float beamLit = dustSunbeamField(moteP, t, sc);
+      float glint = 0.62 + 0.38 * sin(t * (0.85 + depth * 0.95) + seed * 3.1);
+      float catchLight = clamp(beamLit * 1.55 * glint, 0.0, 1.5);
+
+      float body = 1.0 - smoothstep(radius * mix(0.15, 0.05, isBokehMote), radius, d);
+      float halo = exp(-pow(d / (radius * 2.5), 2.0)) * (0.18 + catchLight * 0.68);
+
+      float moteEnergy = (body * (0.42 + 0.52 * depth + 0.78 * catchLight) + halo) * (1.0 - isBokehMote * 0.38);
+      vec3 baseTint = mix(colA, colB, fract(fi * 0.381966));
+      vec3 litTint = isLight > 0.5
+        ? mix(baseTint, vec3(0.72, 0.40, 0.08), clamp(0.28 + catchLight * 0.62, 0.0, 0.88))
+        : mix(baseTint, vec3(1.0, 0.93, 0.74), clamp(0.20 + catchLight * 0.72, 0.0, 0.90));
+
+      dustAccum += litTint * moteEnergy * (isLight > 0.5 ? 0.95 : 0.85);
+      dustAlphaAccum = max(dustAlphaAccum, clamp(moteEnergy * (isLight > 0.5 ? 0.82 : 0.72), 0.0, 0.94));
     }
-    gl_FragColor = vec4(dustColor, u_transparentBg > 0.5 ? dustAlpha : 1.0);
+
+    float dither = (ign(gl_FragCoord.xy) - 0.5) * (1.5 / 255.0);
+    if (isLight > 0.5) {
+      float outAlpha = clamp(dustAlphaAccum * (0.64 + 0.48 * lightIntensity), 0.0, 0.78);
+      float peak = max(dustAccum.r, max(dustAccum.g, dustAccum.b));
+      vec3 pigment = peak > 0.001 ? clamp(dustAccum / peak, 0.0, 1.0) : sunTint;
+      pigment = mix(pigment, lightRichTint(pigment, 0.42), 0.62);
+      if (u_transparentBg > 0.5) {
+        gl_FragColor = vec4(clamp(pigment * outAlpha + vec3(dither) * step(0.003, outAlpha), 0.0, 1.0), outAlpha);
+      } else {
+        gl_FragColor = vec4(clamp(mix(u_bg, pigment, outAlpha) + vec3(dither), 0.0, 1.0), 1.0);
+      }
+      return;
+    }
+
+    vec3 mapped = filmicGlow(dustAccum * (0.48 + 0.95 * darkIntensity));
+    if (u_transparentBg > 0.5) {
+      float peak = max(mapped.r, max(mapped.g, mapped.b));
+      float outAlpha = clamp(peak * 0.80, 0.0, 0.86);
+      gl_FragColor = vec4(clamp(mapped + vec3(dither) * step(0.002, peak), 0.0, 1.0), outAlpha);
+    } else {
+      vec3 finalCol = 1.0 - (1.0 - u_bg) * (1.0 - clamp(mapped, 0.0, 0.90));
+      gl_FragColor = vec4(clamp(finalCol + vec3(dither), 0.0, 1.0), 1.0);
+    }
     return;
   }
 
@@ -214,19 +400,16 @@ void main() {
     for (int i = 0; i < 14; i++) {
       float fi = float(i);
       float seed = fi * 2.39996 + 1.17;
-      float depthLayer = mod(fi, 3.0); // 0 = near soft, 1 = mid, 2 = distant tiny spark
+      float depthLayer = mod(fi, 3.0);
 
-      // Meandering organic flight path (slow drift + gentle local flutter)
       float xBase = sin(t * (0.11 + 0.017 * mod(fi, 5.0)) + seed * 1.9) * 0.47 * aspect;
       float xFlutter = sin(t * (0.46 + 0.05 * depthLayer) + seed * 3.7) * 0.045 * aspect;
       float yDrift = fract(seed * 0.37 + t * (0.024 + 0.008 * mod(fi, 4.0))) - 0.5;
-      // Softly fade near vertical wrap boundaries so fireflies never pop
       float edgeFade = smoothstep(0.50, 0.36, abs(yDrift));
       float yFlutter = cos(t * (0.39 + 0.06 * mod(fi, 3.0)) + seed * 2.9) * 0.055;
 
       vec2 pos = vec2(xBase + xFlutter, yDrift * 0.96 + yFlutter);
 
-      // Bioluminescent lantern pulse: spends time dim, swells warmly, then fades
       float wave = 0.5 + 0.5 * sin(t * (0.68 + 0.09 * mod(fi, 4.0)) + seed * 5.3);
       float pulse = (0.08 + 0.92 * pow(wave, 2.8)) * edgeFade;
 
@@ -241,7 +424,6 @@ void main() {
       float huePhase = 0.5 + 0.5 * sin(t * 0.27 + fi * 1.31);
       vec3 baseTint = mix(u_colorA, u_colorB, huePhase);
       vec3 glowTint = mix(baseTint, u_colorC, 0.55 + 0.35 * (0.5 + 0.5 * cos(seed * 2.1 + t * 0.2)));
-      // Brighter warm-ivory center on the tiny lantern point
       vec3 coreTint = mix(glowTint, vec3(1.0, 0.96, 0.86), 0.38);
 
       accumLight += (coreTint * core * 0.88 + glowTint * halo * 0.36) * pulse;
@@ -278,8 +460,6 @@ void main() {
   glow = glow / (1.0 + glow * 0.85);
 
   if (u_transparentBg > 0.5) {
-    // Premultiplied luminescent compositing over StageBackdrop wallpaper:
-    // zero opacity where there is no glow (100% crisp image), soft additive/screen sheen on orbs & fireflies.
     if (u_isLight > 0.5) {
       float lum = clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 0.65);
       vec3 normTint = glow / max(lum, 0.0001);
@@ -433,6 +613,9 @@ export function drawAmbientFallback2d(ctx2d, canvas, state, t) {
 
   ctx2d.globalCompositeOperation = state.isLightTheme ? 'source-over' : 'lighter';
   const maxDim = Math.max(w, h);
+  const effectiveIntensity = state.isLightTheme
+    ? Math.pow(Math.max(0, Math.min(1, state.intensity)), 0.65)
+    : state.intensity;
   const alphaBase = state.intensity * (state.isLightTheme ? 0.22 : 0.34);
 
   if (state.style === 'cosmos') {
@@ -444,7 +627,7 @@ export function drawAmbientFallback2d(ctx2d, canvas, state, t) {
       for (let stop = 0; stop <= COSMOS_CLOUD_STOPS; stop++) {
         const y = stop / COSMOS_CLOUD_STOPS;
         const cloud = resolveMilkyWayField(x, y, t, state.scale);
-        gradient.addColorStop(y, unitRgbToCssRgba(mixUnitRgb(colorARgb, colorBRgb, cloud.tint), cloud.opacity * state.intensity));
+        gradient.addColorStop(y, unitRgbToCssRgba(mixUnitRgb(colorARgb, colorBRgb, cloud.tint), cloud.opacity * effectiveIntensity));
       }
       ctx2d.fillStyle = gradient;
       ctx2d.fillRect(column * w / COSMOS_CLOUD_COLUMNS, 0, w / COSMOS_CLOUD_COLUMNS, h);
@@ -459,9 +642,11 @@ export function drawAmbientFallback2d(ctx2d, canvas, state, t) {
         const x = star.x * h;
         const y = (1 - star.y) * h;
         const radius = Math.max(star.radius * h, 0.55);
-        const tint = mixUnitRgb(mixUnitRgb(colorARgb, colorBRgb, star.tint), [1, 1, 1], state.isLightTheme ? 0.18 : 0.65);
+        const tint = state.isLightTheme
+          ? mixUnitRgb(mixUnitRgb(colorARgb, colorBRgb, star.tint), [0.14, 0.18, 0.38], 0.32)
+          : mixUnitRgb(mixUnitRgb(colorARgb, colorBRgb, star.tint), [1, 1, 1], 0.65);
         const gradient = ctx2d.createRadialGradient(x, y, 0, x, y, radius);
-        gradient.addColorStop(0, unitRgbToCssRgba(tint, star.brightness * state.intensity));
+        gradient.addColorStop(0, unitRgbToCssRgba(tint, star.brightness * effectiveIntensity));
         gradient.addColorStop(1, unitRgbToCssRgba(tint, 0));
         ctx2d.fillStyle = gradient;
         ctx2d.fillRect(x - radius, y - radius, radius * 2, radius * 2);
@@ -479,8 +664,8 @@ export function drawAmbientFallback2d(ctx2d, canvas, state, t) {
       const radius = Math.max(mote.radius * h, 0.45);
       const tint = mixUnitRgb(colorARgb, colorBRgb, mote.tint);
       const gradient = ctx2d.createRadialGradient(x, y, 0, x, y, radius);
-      gradient.addColorStop(0, unitRgbToCssRgba(tint, mote.opacity * state.intensity));
-      gradient.addColorStop(0.15, unitRgbToCssRgba(tint, mote.opacity * state.intensity));
+      gradient.addColorStop(0, unitRgbToCssRgba(tint, mote.opacity * effectiveIntensity));
+      gradient.addColorStop(0.15, unitRgbToCssRgba(tint, mote.opacity * effectiveIntensity));
       gradient.addColorStop(1, unitRgbToCssRgba(tint, 0));
       ctx2d.fillStyle = gradient;
       ctx2d.fillRect(x - radius, y - radius, radius * 2, radius * 2);
