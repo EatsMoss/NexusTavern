@@ -2,7 +2,7 @@ import React, { useId, useMemo, useRef, useState } from 'react';
 import {
   decisionModelLabel, decisionProviders, defaultDecisionTree, defaultDecisionTtl,
   regenerationLimit,
-} from '@core/api/decisionContract.js';
+} from '@core/chats/decisionContract.js';
 import {
   emptyPrompt, promptError, PromptFields,
 } from '@ui/molecules/PromptFields/PromptFields.jsx';

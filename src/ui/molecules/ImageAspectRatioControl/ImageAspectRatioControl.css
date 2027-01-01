@@ -1,0 +1,11 @@
+.bb-image-aspect-ratio-control {
+  width: 112px;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.bb-image-aspect-ratio-control .bb-custom-select-trigger {
+  height: var(--bb-control-height-sm);
+  min-height: var(--bb-control-height-sm);
+  padding-inline: var(--bb-space-2);
+}

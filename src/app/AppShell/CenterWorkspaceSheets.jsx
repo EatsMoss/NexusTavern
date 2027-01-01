@@ -1,9 +1,13 @@
 import React, { lazy, Suspense } from 'react';
+import { resolveWebSearchMode } from '@core/tools/webMode.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { resolveEffectiveUseSysprompt } from '@core/presets/promptCompilationRules.js';
-import { Button, ProgressIndicator, OverlayScrollArea } from '@ui/index.js';
+import { Button, ProgressIndicator, OverlayScrollArea, EditorModal } from '@ui/index.js';
+import { useViewport } from '@core/hooks/useViewport.js';
+import { useEditorModalPresence } from '@ui/organisms/EditorModal/useEditorModalPresence.js';
 import { ChatViewport } from '@features/chat/ChatViewport.jsx';
 import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterSheet.jsx';
+import { ComfyWorkflowFields } from '@features/comfyui/ComfyWorkflowFields.jsx';
 
 const EMPTY_ARRAY = Object.freeze([]);
 
@@ -56,6 +60,9 @@ export function CenterWorkspaceSheets({
   apiHub,
   presets,
   chat,
+  displayTransform = null,
+  pluginMessageActions = null,
+  comfyWorkspace,
   sheetDismiss,
   resolvedEditingPrompt,
   onSaveEditedPromptInDoc: customSaveEditedPromptInDoc,
@@ -65,14 +72,16 @@ export function CenterWorkspaceSheets({
   shaderStyle,
   shaderIntensity,
   lowGpu,
-  pushToast,
-  dismissToastByKey,
   consoleStream,
   consoleOpen,
   onChangeConsoleOpen,
   recapConfig,
+  toolsWorkspace,
   bootSplashActive = false,
 }) {
+  const { isMobile } = useViewport();
+  const visibleEditingPrompt = useEditorModalPresence(resolvedEditingPrompt, !isMobile);
+  const visibleExpandedCharacter = useEditorModalPresence(sheetExpanded, !isMobile);
   const {
     createCharacterModalOpen,
     createCharacterModalMode,
@@ -93,6 +102,7 @@ export function CenterWorkspaceSheets({
     handleUploadIntroPortrait: onUploadIntroPortrait,
     hasActiveCharacter,
   } = characterWs;
+  const visibleCreateCharacter = useEditorModalPresence(createCharacterModalOpen, !isMobile);
   const {
     personaModalOpen,
     personaSheetRef,
@@ -108,6 +118,7 @@ export function CenterWorkspaceSheets({
     handleSelectPersona: onSelectPersona,
     handleConfirmReplacePersonaInChat: onConfirmReplacePersonaInChat,
   } = personasWs;
+  const visiblePersona = useEditorModalPresence(personaModalOpen, !isMobile);
   const {
     promptEditorSheetRef,
     handleSaveEditedPromptInDoc: defaultSaveEditedPromptInDoc,
@@ -142,7 +153,7 @@ export function CenterWorkspaceSheets({
               gap: 12,
               padding: '8px 14px',
               marginBottom: 12,
-              borderRadius: 10,
+              borderRadius: 'var(--bb-shape-radius-12)',
               background: 'var(--md-sys-color-surface-container-high)',
               border: '1px solid var(--md-sys-color-outline-variant)',
             }}
@@ -179,10 +190,16 @@ export function CenterWorkspaceSheets({
     );
   }
 
-  if (createCharacterModalOpen) {
-    return (
-      <section className="bb-center-column__sheet" aria-label="Create character workspace">
-        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
+  let createCharacterOverlay = null;
+  if (visibleCreateCharacter) {
+    const CreateCharacterSurface = isMobile ? 'section' : EditorModal;
+    const createCharacterWorkspace = (
+      <CreateCharacterSurface
+        {...(isMobile
+          ? { className: 'bb-center-column__sheet', 'aria-label': 'Create character workspace' }
+          : { open: Boolean(createCharacterModalOpen), title: 'Create character', onClose: requestCloseActiveWorkspaceSheet, widthStorageKey: 'create-character' })}
+      >
+        <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-create-char-modal-surface'}>
           <Suspense
             fallback={
               <ProgressIndicator
@@ -206,14 +223,22 @@ export function CenterWorkspaceSheets({
             />
           </Suspense>
         </div>
-      </section>
+      </CreateCharacterSurface>
     );
+    if (isMobile) return createCharacterWorkspace;
+    createCharacterOverlay = createCharacterWorkspace;
   }
 
-  if (personaModalOpen) {
-    return (
-      <section className="bb-center-column__sheet" aria-label="Persona workspace">
-        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
+  let personaOverlay = null;
+  if (visiblePersona) {
+    const PersonaSurface = isMobile ? 'section' : EditorModal;
+    const personaWorkspace = (
+      <PersonaSurface
+        {...(isMobile
+          ? { className: 'bb-center-column__sheet', 'aria-label': 'Persona workspace' }
+          : { open: Boolean(personaModalOpen), title: 'Persona editor', onClose: requestCloseActiveWorkspaceSheet, widthStorageKey: 'personas' })}
+      >
+        <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-persona-modal-surface'}>
           <Suspense
             fallback={
               <ProgressIndicator
@@ -248,14 +273,22 @@ export function CenterWorkspaceSheets({
             />
           </Suspense>
         </div>
-      </section>
+      </PersonaSurface>
     );
+    if (isMobile) return personaWorkspace;
+    personaOverlay = personaWorkspace;
   }
 
-  if (resolvedEditingPrompt) {
-    return (
-      <section className="bb-center-column__sheet" aria-label="Prompt editor workspace">
-        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
+  let promptOverlay = null;
+  if (visibleEditingPrompt) {
+    const PromptSurface = isMobile ? 'section' : EditorModal;
+    const promptWorkspace = (
+      <PromptSurface
+        {...(isMobile
+          ? { className: 'bb-center-column__sheet', 'aria-label': 'Prompt editor workspace' }
+          : { open: Boolean(resolvedEditingPrompt), title: 'Prompt editor', onClose: requestCloseActiveWorkspaceSheet, widthStorageKey: 'prompts' })}
+      >
+        <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-pm-modal-surface'}>
           <Suspense
             fallback={
               <ProgressIndicator
@@ -268,9 +301,9 @@ export function CenterWorkspaceSheets({
           >
             <LazyPromptEditorSheet
               ref={promptEditorSheetRef}
-              mode={resolvedEditingPrompt.mode}
-              target={resolvedEditingPrompt.target}
-              isInherited={resolvedEditingPrompt.isInherited}
+              mode={visibleEditingPrompt.mode}
+              target={visibleEditingPrompt.target}
+              isInherited={visibleEditingPrompt.isInherited}
               activeModelMeta={apiHub.activeModelMeta}
               connections={apiHub.apiHubState?.connections || EMPTY_ARRAY}
               customFamilies={apiHub.apiHubState?.customFamilies || EMPTY_ARRAY}
@@ -281,8 +314,10 @@ export function CenterWorkspaceSheets({
             />
           </Suspense>
         </div>
-      </section>
+      </PromptSurface>
     );
+    if (isMobile) return promptWorkspace;
+    promptOverlay = promptWorkspace;
   }
 
   if (resolvedEditingIntro && matchedActiveCardFull) {
@@ -353,6 +388,8 @@ export function CenterWorkspaceSheets({
               target={worldsWs.editingLoreTarget}
               onClose={requestCloseActiveWorkspaceSheet}
               onSaveEntry={worldsWs.handleSaveEditedLoreEntry}
+              onDuplicateEntry={(target) => worldsWs.handleEditorEntryAction('duplicate', target)}
+              onDeleteEntry={(target) => worldsWs.handleEditorEntryAction('delete', target)}
               onDirtyChange={onLoreEntryDirtyChange}
             />
           </Suspense>
@@ -361,18 +398,41 @@ export function CenterWorkspaceSheets({
     );
   }
 
-  if (sheetExpanded && (matchedActiveCardFull || hasActiveCharacter)) {
-    return (
-      <section className="bb-center-column__sheet" aria-label="Character sheet workspace">
-        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
-          <CharacterSheet {...characterSheetSharedProps} isExpanded />
+  let definitionsOverlay = null;
+  if (visibleExpandedCharacter && (matchedActiveCardFull || hasActiveCharacter)) {
+    const DefinitionsSurface = isMobile ? 'section' : EditorModal;
+    const definitionsWorkspace = (
+      <DefinitionsSurface
+        {...(isMobile
+          ? { className: 'bb-center-column__sheet', 'aria-label': 'Character sheet workspace' }
+          : { open: Boolean(sheetExpanded), title: 'Character definitions', onClose: requestCloseActiveWorkspaceSheet, widthStorageKey: 'definitions' })}
+      >
+        <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-definitions-modal-surface'}>
+          <CharacterSheet
+            {...characterSheetSharedProps}
+            isExpanded
+            editorLayout={!isMobile}
+            onToggleExpand={requestCloseActiveWorkspaceSheet}
+          />
         </div>
-      </section>
+      </DefinitionsSurface>
     );
+    if (isMobile) return definitionsWorkspace;
+    definitionsOverlay = definitionsWorkspace;
   }
 
   return (
+    <>
     <ChatViewport
+        displayTransform={displayTransform}
+        pluginMessageActions={pluginMessageActions}
+      renderImageGenerationSettings={comfyWorkspace?.connection && comfyWorkspace?.config.imported?.prompt
+        ? () => <ComfyWorkflowFields key={`${comfyWorkspace.config.imported.importedAt}-${comfyWorkspace.connection.checkedAt}`}
+          workspace={comfyWorkspace} generationOnly /> : undefined}
+      imageSwipeOptions={comfyWorkspace?.config}
+      imageSwipeOptionsDisabled={!comfyWorkspace?.ready}
+      imageSwipeOptionsBusy={Boolean(comfyWorkspace?.busy)}
+      onToggleImageSwipeOption={comfyWorkspace?.toggleSwipeOption}
       streamRef={chatStreamRef}
       composerRef={chatComposerRef}
       isDemoCard={!characterWs.hasActiveCharacter || isDemoCardId(characterWs.selectedCardId)}
@@ -382,6 +442,13 @@ export function CenterWorkspaceSheets({
       onOpenCreateCharacter={() => characterWs.handleOpenCreateCharacterModal('create')}
       onOpenImportCharacter={() => characterWs.handleOpenCreateCharacterModal('import')}
       timelinesOpen={timelinesOpen}
+      timelineAvatar={
+        chat.committedChatCardId === characterWs.selectedCardId ? characterWs.selectedCardId : ''
+      }
+      isGroupChat={Boolean(characterWs.activeCharacter?.isGroup)}
+      timelineRefreshKey={chat.timelineRefreshKey}
+      timelineJumpRequest={chat.timelineJumpRequest}
+      onSelectTimelineMessage={chat.handleSelectTimelineMessage}
       timelineChats={
         chat.committedChatCardId === characterWs.selectedCardId
           ? chat.timelineChats.length > 0
@@ -394,22 +461,12 @@ export function CenterWorkspaceSheets({
           ? chat.timelineForest
           : null
       }
-      loadingTimelines={chat.loadingTimelines}
-      focusedTimelineRequest={chat.focusedTimelineRequest}
-      onTimelineFocusChange={chat.setFocusedTimelineNodeFile}
       leftTomeInset={leftTomeInset}
       rightTomeInset={rightTomeInset}
       chatFiles={
         chat.committedChatCardId === characterWs.selectedCardId ? chat.chatFiles : []
       }
       onSelectChatFile={chat.handleSelectChatFromList}
-      onBranchChatFile={chat.handleBranchChatFromList}
-      onDeleteChatFiles={chat.handleDeleteChatsFromList}
-      onRemoveDuplicateBranches={chat.handleInspectDuplicateChats}
-      onCleanDeadEndBranches={chat.handleInspectDeadEndChats}
-      onRenameBranch={chat.handleOpenRenameChatBranch}
-      onRenameTimeline={chat.handleOpenRenameTimeline}
-      busyBulkAction={chat.chatBulkBusy}
       activeChatFile={
         chat.committedChatCardId === characterWs.selectedCardId ? chat.activeChatFile : ''
       }
@@ -417,6 +474,7 @@ export function CenterWorkspaceSheets({
       loadingChat={chat.loadingChat}
       loadingOlderMessages={chat.loadingOlderMessages}
       onLoadOlderMessages={chat.handleLoadOlderMessages}
+      onLoadNewerMessages={chat.handleLoadNewerMessages}
       messages={chat.messages}
       demoSwipeIdx={chat.swipeIdx}
       personas={personasWs.personas}
@@ -429,6 +487,7 @@ export function CenterWorkspaceSheets({
       cards={characterWs.cards}
       groups={characterWs.groups}
       activeCharacter={characterWs.activeCharacter}
+      macroCharacter={matchedActiveCardFull}
       hasUserMessages={chat.effectiveHasUserMessages}
       userMessageCount={chat.effectiveUserMessageCount}
       onSelectPersona={personasWs.handleSelectPersona}
@@ -450,9 +509,13 @@ export function CenterWorkspaceSheets({
         ''
       }
       activeModelId={apiHub.apiHubState?.activeModelId || ''}
+      activeModelGroupId={apiHub.apiHubState?.activeModelGroupId || ''}
       activeModelName={apiHub.apiHubState?.activeModelName || ''}
       onSelectHubModel={apiHub.handleSelectHubModel}
       onUpdateHubConnection={apiHub.handleUpdateHubProvider}
+      hubAutoSwitchKeys={apiHub.apiHubState?.autoSwitchKeys !== false}
+      hubModelFailover={apiHub.apiHubState?.modelFailover || null}
+      onUpdateHubSettings={apiHub.handleUpdateHubSettings}
       onFetchHubModels={apiHub.handleFetchHubModels}
       onDeleteHubConnection={apiHub.handleDeleteCustomHubConn}
       onRevealHubKey={apiHub.handleRevealHubKey}
@@ -461,12 +524,15 @@ export function CenterWorkspaceSheets({
       hubCustomFamilies={apiHub.apiHubState?.customFamilies || EMPTY_ARRAY}
       onAddHubCustomFamily={apiHub.handleAddHubCustomFamily}
       onDeleteHubCustomFamily={apiHub.handleDeleteHubCustomFamily}
+      onCreateHubModelGroup={apiHub.handleCreateHubModelGroup}
+      onSelectHubModelGroup={apiHub.handleSelectHubModelGroup}
+      onUpdateHubModelGroup={apiHub.handleUpdateHubModelGroup}
+      onDeleteHubModelGroup={apiHub.handleDeleteHubModelGroup}
       onClickModelBadge={apiHub.handleClickModelBadge}
       characterName={chat.chatDisplayCharacter.name}
       characterAvatarUrl={chat.chatCharacterAvatarUrl}
       heroCharacterAvatarUrl={chat.heroCharacterAvatarUrl}
       characterInitials={chat.chatDisplayCharacter.initials || 'CH'}
-      activeIntroIdx={characterWs.activeIntroIdx || 0}
       bootSplashActive={bootSplashActive}
       characterEnterToken={chat.characterEnterToken}
       completedCharacterEnterToken={chat.completedCharacterEnterToken}
@@ -479,20 +545,39 @@ export function CenterWorkspaceSheets({
       onContinueMessage={chat.stableHandleContinueMessage}
       onDeleteSwipe={chat.stableHandleDeleteSwipe}
       onSaveEditedMessage={chat.stableHandleSaveEditedMessage}
+      onSaveImagePrompt={chat.stableHandleSaveImagePrompt}
       onRemoveMessageAttachment={chat.stableHandleRemoveMessageAttachment}
       onDeleteMessage={chat.stableHandleDeleteMessage}
+      onDuplicateMessage={chat.stableHandleDuplicateMessage}
+      onMoveMessage={chat.stableHandleMoveMessage}
       onDeleteMessagesBatch={chat.stableHandleDeleteMessagesBatch}
-      onCreateBranch={chat.stableHandleCreateBranchAtMessage}
-      onNotify={pushToast}
-      onDismissToastByKey={dismissToastByKey}
+      onManageCheckpoint={chat.stableHandleManageCheckpoint}
       onSendMessage={chat.stableHandleSend}
       isGenerating={chat.isGenerating}
       onStopGeneration={chat.handleStopGeneration}
       consoleStream={consoleStream}
       consoleOpen={consoleOpen}
       onChangeConsoleOpen={onChangeConsoleOpen}
-      webSearchEnabled={Boolean(presets.activeOpenaiDoc?.data?.enable_web_search ?? false)}
+      webSearchMode={resolveWebSearchMode(presets.activeOpenaiDoc?.data || {})}
+      toolsEnabled={toolsWorkspace.config.enabled}
+      toolsDisabled={!toolsWorkspace.ready}
+      toolsBusy={toolsWorkspace.busy}
+      availableToolCount={toolsWorkspace.availableTools.length}
+      onToggleTools={toolsWorkspace.toggle}
       requestReasoningEnabled={Boolean(presets.activeOpenaiDoc?.data?.show_thoughts ?? true)}
+      reasoningHidden={Boolean(presets.activeOpenaiDoc?.data?.reasoning_hidden ?? false)}
+      reasoningEffort={(() => {
+        const raw = String(
+          presets.activeOpenaiDoc?.data?.reasoning_effort ||
+            presets.activeOpenaiDoc?.data?.openai_reasoning_effort ||
+            'auto',
+        )
+          .trim()
+          .toLowerCase();
+        if (raw === 'minimum') return 'min';
+        if (raw === 'maximum') return 'max';
+        return raw || 'auto';
+      })()}
       sendInlineMediaEnabled={Boolean(
         presets.activeOpenaiDoc?.data?.media_inlining ??
           presets.activeOpenaiDoc?.data?.image_inlining ??
@@ -508,11 +593,19 @@ export function CenterWorkspaceSheets({
       )}
       presetTogglesDisabled={!presets.activeOpenaiDoc}
       onPatchOpenaiData={presets.handlePatchOpenaiData}
+      generationSettings={presets.generationSettings}
+      onPatchGenerationSettings={presets.handlePatchGenerationSettings}
+      activeModelMeta={apiHub.activeModelMeta}
       recapCompressDepth={
         recapConfig.enabled && recapConfig.stripEnabled
           ? recapConfig.keepFullDepth
           : null
       }
     />
+    {promptOverlay}
+    {createCharacterOverlay}
+    {personaOverlay}
+    {definitionsOverlay}
+    </>
   );
 }

@@ -8,6 +8,11 @@ import {
   resolveEffectiveThemeConfig,
 } from '@core/customization/customizationDefaults.js';
 import {
+  DEFAULT_STREAMING_TIMEOUT_SETTINGS,
+  STREAMING_TIMEOUT_LIMITS,
+  normalizeStreamingTimeoutSettings,
+} from '@core/customization/streamingTimeoutSettings.js';
+import {
   buildDerivedTavernPalette,
   resolveEffectiveAmbientLightColors,
   resolveEffectiveChatTextColors,
@@ -31,6 +36,10 @@ import {
   resolveStageBackdropDomVars,
 } from '@core/customization/customizationDom.js';
 import {
+  readCachedCustomization,
+  writeCachedCustomization,
+} from '@core/customization/customizationApi.js';
+import {
   decorateInlineText,
   tokenizeStreamingInline,
   applyTextFormattingRules,
@@ -38,6 +47,121 @@ import {
 } from '@core/messages/messageDecorator.js';
 
 test('customizationCore — Indigo Slate default, automatic palette engine & RP apostrophes/formatting', async (t) => {
+  await t.test('adds streaming timeout defaults to new and older customization configs', () => {
+    const defaults = {
+      streamingInitialWaitSeconds: 15,
+      streamingRetryCountdownSeconds: 5,
+      streamingMaxRetries: 3,
+      streamingInactivityTimeoutSeconds: 240,
+    };
+    assert.deepEqual(DEFAULT_STREAMING_TIMEOUT_SETTINGS, defaults);
+    assert.deepEqual(STREAMING_TIMEOUT_LIMITS, {
+      streamingInitialWaitSeconds: { min: 1, max: 600 },
+      streamingRetryCountdownSeconds: { min: 1, max: 60 },
+      streamingMaxRetries: { min: 0, max: 10 },
+      streamingInactivityTimeoutSeconds: { min: 1, max: 3600 },
+    });
+    for (const raw of [undefined, {}, { chatAndAi: null }, { chatAndAi: { smoothStreaming: false } }]) {
+      const ai = normalizeCustomizationConfig(raw).chatAndAi;
+      for (const [field, value] of Object.entries(defaults)) {
+        assert.equal(DEFAULT_CUSTOMIZATION_CONFIG.chatAndAi[field], value);
+        assert.equal(ai[field], value);
+      }
+    }
+    assert.equal(normalizeCustomizationConfig({ chatAndAi: { smoothStreaming: false } }).chatAndAi.smoothStreaming, false);
+  });
+
+  await t.test('normalizes streaming timeouts to bounded whole numbers without coercing empty or malformed values', () => {
+    for (const [field, { min, max }] of Object.entries(STREAMING_TIMEOUT_LIMITS)) {
+      const cases = [
+        [min, min], [max, max], [-20, min], [max + 100, max],
+        [3.4, 3], [3.5, 4], [' 6 ', 6], ['6.8', 7],
+        [0, min], ['0', min], [Number.MAX_VALUE, max], [-Number.MAX_VALUE, min],
+      ];
+      for (const [raw, expected] of cases) {
+        assert.equal(normalizeCustomizationConfig({ chatAndAi: { [field]: raw } }).chatAndAi[field], expected);
+      }
+      for (const raw of [undefined, null, '', '   ', 'invalid', 'NaN', 'Infinity', true, false, [], [6], {}, NaN, Infinity, -Infinity]) {
+        assert.equal(normalizeCustomizationConfig({ chatAndAi: { [field]: raw } }).chatAndAi[field], DEFAULT_STREAMING_TIMEOUT_SETTINGS[field]);
+      }
+    }
+    for (const raw of [undefined, null, false, 'invalid']) {
+      assert.deepEqual(normalizeStreamingTimeoutSettings(raw), DEFAULT_STREAMING_TIMEOUT_SETTINGS);
+    }
+  });
+
+  await t.test('preserves retry disablement, timeout values and unrelated chat settings through JSON round trips', () => {
+    const values = {
+      streamingInitialWaitSeconds: 31,
+      streamingRetryCountdownSeconds: 9,
+      streamingMaxRetries: 0,
+      streamingInactivityTimeoutSeconds: 480,
+    };
+    const config = normalizeCustomizationConfig({
+      chatAndAi: { ...values, enterToSend: 'ctrl-enter', promptCaching: { enabled: false } },
+    });
+    const restored = normalizeCustomizationConfig(JSON.parse(JSON.stringify(config)));
+    for (const [field, value] of Object.entries(values)) assert.equal(restored.chatAndAi[field], value);
+    assert.equal(restored.chatAndAi.enterToSend, 'ctrl-enter');
+    assert.equal(restored.chatAndAi.promptCaching.enabled, false);
+    assert.deepEqual(normalizeCustomizationConfig(restored), restored);
+  });
+
+  await t.test('preserves Custom CSS beyond 60,000 characters through normalization and JSON round trips', () => {
+    const finalRule = '*/\n:root { --css-limit-test: "🌸"; }';
+    for (const length of [59_999, 60_000, 60_001, 250_000, 1_000_000]) {
+      const customCss = `/*${'x'.repeat(length - 2 - finalRule.length)}${finalRule}`;
+      for (const customCssEnabled of [false, true]) {
+        const cfg = normalizeCustomizationConfig({ customCss, customCssEnabled });
+        assert.equal(cfg.customCss, customCss);
+        assert.equal(cfg.customCssEnabled, customCssEnabled);
+        assert.equal(normalizeCustomizationConfig(JSON.parse(JSON.stringify(cfg))).customCss, customCss);
+      }
+    }
+    for (const customCss of [undefined, null, 123, false, [], {}]) {
+      assert.equal(normalizeCustomizationConfig({ customCss }).customCss, '');
+    }
+    assert.equal(normalizeCustomizationConfig({ customCss: '' }).customCss, '');
+  });
+
+  await t.test('caches and applies the full long Custom CSS stylesheet, including its final rule', () => {
+    const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+    const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    const nodes = new Map();
+    const storage = new Map();
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+      documentElement: { style: { setProperty() {} }, setAttribute() {} },
+      head: { querySelectorAll: () => [], appendChild: (node) => nodes.set(node.id, node) },
+      getElementById: (id) => nodes.get(id),
+      createElement: () => ({}),
+      querySelector: () => null,
+    } });
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      setItem: (key, value) => storage.set(key, value),
+      getItem: (key) => storage.get(key) ?? null,
+    } });
+    try {
+      const customCss = `/*${'x'.repeat(250_000)}*/\n:root { --css-limit-test: 1; }`;
+      writeCachedCustomization({ customCss, customCssEnabled: true });
+      const cfg = readCachedCustomization();
+      assert.equal(cfg.customCss, customCss);
+      applyCustomizationToDom(cfg);
+      const style = nodes.get('bb-user-custom-css');
+      assert.equal(style.textContent, customCss);
+      applyCustomizationToDom({ ...cfg, customCssEnabled: false });
+      assert.equal(style.textContent, '');
+      assert.equal(readCachedCustomization().customCss, customCss);
+      applyCustomizationToDom(cfg);
+      assert.equal(nodes.get('bb-user-custom-css'), style);
+      assert.equal(style.textContent, customCss);
+    } finally {
+      if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+      else delete globalThis.document;
+      if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+      else delete globalThis.localStorage;
+    }
+  });
+
   await t.test('darkens the darkest window surface, including custom palettes with a darker center', () => {
     assert.equal(resolveWorkspaceFrameColor({
       slots: { bgDeepHex: '#202020' },
@@ -85,11 +209,11 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     for (const themeMode of ['dark', 'light']) {
       for (const backdropMode of ['solid', 'jrpg-pattern', 'image']) {
         for (const workspaceFrameOpacity of [0, 43, 100]) {
-          const cfg = normalizeCustomizationConfig({ themeMode, backdropMode, workspaceFrameOpacity, bgImageFile: 'frame-test.jpg' });
+          const cfg = normalizeCustomizationConfig({ themeMode, backdropMode, workspaceFrameOpacity, imageWorkspaceFrameOpacity: workspaceFrameOpacity, patternWorkspaceFrameOpacity: workspaceFrameOpacity, bgImageFile: 'frame-test.jpg' });
           const palette = buildDerivedTavernPalette(cfg);
           const options = { authorizeUrl: (url) => url };
           const dom = resolveStageBackdropDomVars(cfg, palette, options);
-          const opaque = resolveStageBackdropDomVars({ ...cfg, workspaceFrameOpacity: 100 }, palette, options);
+          const opaque = resolveStageBackdropDomVars({ ...cfg, workspaceFrameOpacity: 100, imageWorkspaceFrameOpacity: 100, patternWorkspaceFrameOpacity: 100 }, palette, options);
           assert.equal(dom.vars['--bb-workspace-frame-opacity'], String(workspaceFrameOpacity / 100));
           const { '--bb-workspace-frame-opacity': _opacity, ...backgroundVars } = dom.vars;
           const { '--bb-workspace-frame-opacity': _opaqueOpacity, ...opaqueBackgroundVars } = opaque.vars;
@@ -153,8 +277,8 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     assert.equal(cfg.chatAndAi.floatingChatAvatar, true);
     assert.equal(cfg.chatAndAi.characterEnterAnimationsEnabled, true);
     assert.equal(cfg.chatAndAi.characterEnterPortraitMode, 'full');
-    assert.equal(cfg.chatAndAi.characterEnterBranchNotify, true);
-    assert.equal(cfg.chatAndAi.characterEnterBranchStyle, 'map');
+    assert.equal('characterEnterBranchNotify' in cfg.chatAndAi, false);
+    assert.equal('characterEnterBranchStyle' in cfg.chatAndAi, false);
     assert.equal(BUILTIN_THEME_PRESETS[0].id, 'indigo-slate');
     assert.ok(BUILTIN_THEME_PRESETS.some((p) => p.id === 'bronze-tome'));
     assert.ok(BUILTIN_THEME_PRESETS.some((p) => p.id === 'crimson-eclipse'));
@@ -173,8 +297,8 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
     assert.equal(customEnter.chatAndAi.floatingChatAvatar, false);
     assert.equal(customEnter.chatAndAi.characterEnterAnimationsEnabled, false);
     assert.equal(customEnter.chatAndAi.characterEnterPortraitMode, 'fast');
-    assert.equal(customEnter.chatAndAi.characterEnterBranchNotify, false);
-    assert.equal(customEnter.chatAndAi.characterEnterBranchStyle, 'compact');
+    assert.equal('characterEnterBranchNotify' in customEnter.chatAndAi, false);
+    assert.equal('characterEnterBranchStyle' in customEnter.chatAndAi, false);
   });
 
   await t.test('derives full Dark & Light M3 + 8-slot RP chat typography palettes automatically', () => {
@@ -308,6 +432,10 @@ test('customizationCore — Indigo Slate default, automatic palette engine & RP 
   });
 
   await t.test('returns strict "none" backdrop-filter when blur is 0, surface is opaque, or lowGpu is enabled', () => {
+    assert.deepEqual(
+      resolveSurfaceBackdropFilter({ blurPx: 12, opacityPct: 0 }),
+      { blurPx: 0, cssFilter: 'none' },
+    );
     assert.deepEqual(
       resolveSurfaceBackdropFilter({ blurPx: 0, opacityPct: 85, lowGpu: false }),
       { blurPx: 0, cssFilter: 'none' },

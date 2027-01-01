@@ -54,7 +54,7 @@
 }
 
 .bb-text-color-card__title {
-  font-family: var(--bb-font-heading);
+  font-family: var(--bb-font-body);
   font-size: calc(12.5px * var(--bb-font-scale, 1));
   font-weight: 700;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
@@ -150,7 +150,7 @@
   align-items: center;
   min-height: 44px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--md-sys-shape-corner-xs);
   border: none;
   background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
   font-family: var(--bb-font-body);

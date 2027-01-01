@@ -1,43 +1,25 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useViewport } from '@core/hooks/useViewport.js';
-import { decisionModelLabel, decisionProviders } from '@core/api/decisionContract.js';
+import { decisionModelLabel, decisionProviders } from '@core/chats/decisionContract.js';
 import { useMobileBackIntercept } from '@core/hooks/backNavigationStack.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
+import { ModelIcon } from '@ui/atoms/ModelIcon/ModelIcon.jsx';
+import { Divider } from '@ui/atoms/Divider/Divider.jsx';
 import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
-import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
+import { Tooltip, HelpTooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { Input, SearchInput } from '@ui/atoms/Input/Input.jsx';
 import { OverlayScrollArea } from '@ui/atoms/OverlayScrollArea/OverlayScrollArea.jsx';
-import { ChipScrollStrip } from '@ui/molecules/ChipScrollStrip/ChipScrollStrip.jsx';
+import { BookmarkRibbons } from '@ui/molecules/BookmarkRibbons/BookmarkRibbons.jsx';
+import { IconToggleButton } from '@ui/molecules/IconToggleGroup/IconToggleGroup.jsx';
+import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
+import { ModelGroupAssign } from '@ui/molecules/ModelGroupAssign/ModelGroupAssign.jsx';
+import { ModelGroupFolder } from '@ui/molecules/ModelGroupFolder/ModelGroupFolder.jsx';
+import { Modal } from '@ui/organisms/Modal/Modal.jsx';
 import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
+import { formatContextBadge, normalizePickerRouteId, formatPickerRouteLabel, formatConnTypeLabel, getConnDotState, KNOWN_ROUTE_LABELS, buildConnectionModelSections } from '@core/api-hub/connectionPickerModel.js';
 import './ConnectionModelPicker.css';
-
-function formatTokensShort(val) {
-  const n = Number(val);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  if (n >= 1000000) return `${Number((n / 1000000).toFixed(1))}M`;
-  if (n >= 1000) return `${Math.round(n / 1000)}K`;
-  return String(n);
-}
-
-/**
- * Formats proxy-locked context badge (`LOCKED/MAX`, e.g. `200K/1M` or `128K`).
- * Returns `null` when the proxy does not report a locked context limit.
- */
-export function formatContextBadge(lockedContextLength, maxContextLength = null) {
-  const lockedStr = formatTokensShort(lockedContextLength);
-  if (!lockedStr) return null;
-  const lockedNum = Number(lockedContextLength);
-  const maxNum = Number(maxContextLength);
-  if (Number.isFinite(maxNum) && maxNum > lockedNum) {
-    const maxStr = formatTokensShort(maxNum);
-    if (maxStr && maxStr !== lockedStr) {
-      return `${lockedStr}/${maxStr}`;
-    }
-  }
-  return lockedStr;
-}
 
 const FAMILY_LABELS = {
   claude: 'Claude',
@@ -49,97 +31,6 @@ const FAMILY_LABELS = {
   llama: 'Llama',
   qwen: 'Qwen',
 };
-
-const ROUTE_ACRONYM_MAP = {
-  gcp: 'GCP',
-  aws: 'AWS',
-  ai: 'AI',
-  oai: 'OAI',
-  openai: 'OpenAI',
-  openrouter: 'OpenRouter',
-  deepseek: 'DeepSeek',
-  xai: 'xAI',
-  glm: 'GLM',
-  zai: 'Z.AI',
-  nvidia: 'NVIDIA',
-  groq: 'Groq',
-  qwen: 'Qwen',
-};
-
-const KNOWN_ROUTE_LABELS = {
-  anthropic: 'Anthropic',
-  'gcp/claude': 'GCP Claude',
-  'aws/claude': 'AWS Claude',
-  aws: 'AWS Bedrock',
-  'google-ai': 'Google AI',
-  'gcp/gemini': 'GCP Gemini',
-  'vertex-ai': 'Vertex AI',
-  vertex: 'Vertex Gemini',
-  openai: 'OpenAI',
-  'azure/openai': 'Azure OpenAI',
-  openrouter: 'OpenRouter',
-  deepseek: 'DeepSeek',
-  xai: 'xAI (Grok)',
-  mistral: 'Mistral',
-  'mistral-ai': 'Mistral AI',
-  glm: 'GLM (Z.AI)',
-  zai: 'Z.AI (GLM)',
-  moonshot: 'Moonshot (Kimi)',
-  qwen: 'Qwen',
-  groq: 'Groq',
-  nvidia: 'NVIDIA',
-  cohere: 'Cohere',
-};
-
-export function normalizePickerRouteId(rawPath = '') {
-  let raw = String(rawPath || '').trim();
-  if (!raw) return '';
-  if (/^https?:\/\//i.test(raw)) {
-    try {
-      raw = new URL(raw).pathname || '';
-    } catch {
-      // keep raw
-    }
-  }
-  raw = raw
-    .replace(/[?#].*$/, '')
-    .replace(/\/(?:v1|v1beta)\/(?:chat\/completions|completions|messages|models)(?:\/.*)?$/i, '')
-    .replace(/\/(?:chat\/completions|completions|messages|models)(?:\/.*)?$/i, '')
-    .replace(/\/(?:v1|v1beta)$/i, '')
-    .replace(/^\/+|\/+$/g, '')
-    .replace(/^proxy\//i, '')
-    .replace(/^\/+|\/+$/g, '')
-    .toLowerCase();
-  return raw === 'proxy' ? '' : raw;
-}
-
-export function formatPickerRouteLabel(routeId = '') {
-  const clean = normalizePickerRouteId(routeId);
-  if (!clean) return '';
-  if (KNOWN_ROUTE_LABELS[clean]) return KNOWN_ROUTE_LABELS[clean];
-  return clean
-    .split(/[/_-]+/)
-    .filter(Boolean)
-    .map((part) => ROUTE_ACRONYM_MAP[part] || part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
-
-function formatConnTypeLabel(type) {
-  if (type === 'custom_endpoint') return 'Custom Endpoint';
-  if (type === 'rp_proxy') return 'RP Proxy';
-  if (type === 'oai_proxy') return 'OAI-Comp';
-  if (type === 'official_api') return 'Official API';
-  return 'Connection';
-}
-
-function getConnDotState(conn) {
-  if (!conn) return 'is-warn';
-  if (conn.health?.state === 'offline') return 'is-dead';
-  if (conn.hasKey && conn.aliveKeysCount === 0) return 'is-dead';
-  if (conn.health?.state === 'degraded') return 'is-warn';
-  if (conn.health?.state === 'online' || conn.isConfigured) return 'is-ok';
-  return 'is-warn';
-}
 
 async function copyTextToClipboard(text) {
   const val = String(text || '');
@@ -169,18 +60,114 @@ async function copyTextToClipboard(text) {
   }
 }
 
-function ConnectionChoice({ icon, dot, title, children, ...buttonProps }) {
+/**
+ * One model row in the Models list.
+ *
+ * Starred rows, regular rows and rows nested inside a Model Group render identical
+ * markup apart from the trailing actions, so the row lives here once instead of being copied per
+ * list. `isGroupMember` only adds the nested-row styling.
+ */
+function ModelRow({
+  model,
+  isSelected,
+  isGroupMember = false,
+  routeBadgeLabel = '',
+  onSelect,
+  onRemoveCustom,
+  onToggleStar,
+  onAssignToGroup,
+}) {
+  const isDown = model.availability === 'down';
+  const ctx = formatContextBadge(model.lockedContextLength, model.maxContextLength);
+
   return (
-    <button type="button" className="bb-conn-picker__prov-main" {...buttonProps}>
-      <span className="bb-conn-picker__prov-icon">
-        <Icon name={icon} size={18} />
-        {dot && <span className={`bb-conn-picker__prov-dot ${dot}`} />}
-      </span>
-      <span className="bb-conn-picker__prov-info">
-        <span className="bb-conn-picker__prov-title">{title}</span>
-        <span className="bb-conn-picker__prov-sub">{children}</span>
-      </span>
-    </button>
+    <div
+      className={[
+        'bb-conn-picker__model-row',
+        isGroupMember ? 'bb-conn-picker__model-row--in-group' : '',
+        isSelected ? 'is-selected' : '',
+        isDown ? 'is-down' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <Tooltip content={model.id} mono>
+        <button type="button" className="bb-conn-picker__model-btn" onClick={onSelect}>
+          <ModelIcon model={model.id} color size={18} />
+          {isDown && (
+            <Tooltip content="0 active keys in proxy pool">
+              <span className="bb-conn-picker__dot is-dead" />
+            </Tooltip>
+          )}
+          {model.availability === 'up' && (
+            <Tooltip
+              content={
+                typeof model.poolActiveKeys === 'number'
+                  ? `${model.poolActiveKeys} active keys in proxy pool`
+                  : 'Active on proxy'
+              }
+            >
+              <span className="bb-conn-picker__dot is-ok" />
+            </Tooltip>
+          )}
+          <span className="bb-conn-picker__model-name">{model.name || model.id}</span>
+        </button>
+      </Tooltip>
+
+      <div className="bb-conn-picker__model-meta">
+        {isDown && (
+          <Tooltip content="0 active keys on proxy">
+            <span className="bb-conn-picker__dead-pill">0 keys</span>
+          </Tooltip>
+        )}
+        {routeBadgeLabel && (
+          <Badge
+            size="xs"
+            className="bb-conn-picker__badge bb-conn-picker__route-badge"
+            title={`Endpoint: /proxy/${model.routeId}`}
+          >
+            {routeBadgeLabel}
+          </Badge>
+        )}
+        {ctx && (
+          <Badge counter
+            size="xs"
+            mono
+            className="bb-conn-picker__badge"
+            title="Proxy locked / max context"
+          >
+            {ctx}
+          </Badge>
+        )}
+        {model.isManual && (
+          <Tooltip content="Remove custom model">
+            <button
+              type="button"
+              className="bb-conn-picker__action-btn is-danger"
+              onClick={onRemoveCustom}
+            >
+              <Icon name="trash" size={16} />
+            </button>
+          </Tooltip>
+        )}
+        <Tooltip content={model.starred ? 'Unstar model' : 'Star model'}>
+          <button
+            type="button"
+            className={`bb-conn-picker__star-btn ${model.starred ? 'is-starred' : ''}`}
+            onClick={onToggleStar}
+          >
+            <Icon name={model.starred ? 'starFilled' : 'starOutline'} size={16} />
+          </button>
+        </Tooltip>
+        {onAssignToGroup && (
+        <Tooltip content="Send into a group — same model on other routes, retried until one responds">
+          <button type="button" className="bb-conn-picker__group-btn" onClick={onAssignToGroup}>
+            <Icon name="layers" size={16} />
+          </button>
+        </Tooltip>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -192,7 +179,9 @@ export function ConnectionModelPicker({
   onSelectDecisionConnection,
   customFamilies = [],
   activeConnectionId = '',
+  allowConnectionFallback = true,
   activeModelId = '',
+  activeModelGroupId = '',
   activeModelName = '',
   placement = 'top',
   fullWidth = false,
@@ -202,6 +191,9 @@ export function ConnectionModelPicker({
   hideTrigger = false,
   onSelectConnection,
   onUpdateConnection,
+  autoSwitchKeys = true,
+  modelFailover = null,
+  onUpdateSettings,
   onFetchConnectionModels,
   onDeleteConnection,
   onRevealConnectionKey,
@@ -209,6 +201,10 @@ export function ConnectionModelPicker({
   onFetchTelemetry,
   onAddCustomFamily,
   onDeleteCustomFamily,
+  onCreateModelGroup,
+  onUpdateModelGroup,
+  onDeleteModelGroup,
+  onSelectModelGroup,
   onOpenAddConnection,
   className = '',
 }) {
@@ -232,7 +228,9 @@ export function ConnectionModelPicker({
     lastPaneRef.current = openPane;
   }
   const [modelQuery, setModelQuery] = useState('');
-  const [familyFilter, setFamilyFilter] = useState('all'); // 'all' | 'starred' | `route:${id}` | family | custom.id
+  const [filtersByConnection, setFiltersByConnection] = useState({});
+  const modelScrollPositions = useRef(new Map());
+  const modelScrollRef = useRef(null);
   const [addingFamily, setAddingFamily] = useState(false);
   const [newFamilyDraft, setNewFamilyDraft] = useState('');
   const [newRoutePathDraft, setNewRoutePathDraft] = useState('');
@@ -246,6 +244,10 @@ export function ConnectionModelPicker({
   const [replacingKeyId, setReplacingKeyId] = useState(null);
   const [replaceKeyDraft, setReplaceKeyDraft] = useState('');
   const [confirmDeleteConnId, setConfirmDeleteConnId] = useState(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState(null);
+  const [connectionMenuOpen, setConnectionMenuOpen] = useState(false);
+  const nestedOverlayOpenRef = useRef(false);
+  nestedOverlayOpenRef.current = Boolean(confirmDeleteConnId || confirmDeleteKey || connectionMenuOpen);
 
   // Inline custom model adder in Model Popover
   const [addingCustomModel, setAddingCustomModel] = useState(false);
@@ -253,6 +255,14 @@ export function ConnectionModelPicker({
 
   // Busy & inline feedback
   const [busyConnId, setBusyConnId] = useState(null);
+  const [refreshingConnId, setRefreshingConnId] = useState(null);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [pendingAutoSwitchKeys, setPendingAutoSwitchKeys] = useState(null);
+  const [pendingModelFailover, setPendingModelFailover] = useState(null);
+  // Folders default to expanded; only an explicit collapse is remembered.
+  const [openGroupIds, setOpenGroupIds] = useState({});
+  // Which model the `assign` pane is grouping (its row action), empty when the pane is closed.
+  const [assignModelId, setAssignModelId] = useState('');
   const [feedback, setFeedback] = useState(null); // { type: 'ok' | 'error', text: string }
   const [copiedToken, setCopiedToken] = useState('');
 
@@ -359,10 +369,70 @@ export function ConnectionModelPicker({
     });
   }, [placement]);
 
+  useLayoutEffect(() => {
+    if (openPane && !isMobile) updatePosition();
+  }, [openPane, isMobile, updatePosition]);
+
   const activeConn = useMemo(
-    () => connections.find((c) => c.id === activeConnectionId) || connections[0] || null,
-    [connections, activeConnectionId],
+    () => connections.find((c) => c.id === activeConnectionId) || (allowConnectionFallback ? connections[0] : null) || null,
+    [connections, activeConnectionId, allowConnectionFallback],
   );
+
+  const pickerConnectionId = activeConn?.id || '';
+  useEffect(() => {
+    if (!expandedKeysConnId || expandedKeysConnId === pickerConnectionId) return;
+    setExpandedKeysConnId(null);
+    setReplacingKeyId(null);
+    setReplaceKeyDraft('');
+    setNewBackupKeyDraft('');
+    setConfirmDeleteKey(null);
+  }, [pickerConnectionId, expandedKeysConnId]);
+
+  const familyFilter = filtersByConnection[pickerConnectionId] || 'all';
+  const setFamilyFilter = useCallback((next) => {
+    setFiltersByConnection((previous) => ({
+      ...previous,
+      [pickerConnectionId]: typeof next === 'function'
+        ? next(previous[pickerConnectionId] || 'all')
+        : next,
+    }));
+  }, [pickerConnectionId]);
+
+  // Model filters belong to the currently visible connection. Never carry a family, route, or
+  // folder-only filter into another connection: All must show that connection's folders first.
+  useEffect(() => {
+    if (pickerConnectionId) setFamilyFilter('all');
+  }, [pickerConnectionId, setFamilyFilter]);
+
+  const modelScrollKey = JSON.stringify([pickerConnectionId, familyFilter, modelQuery]);
+  const restoreModelScroll = useCallback((node) => {
+    modelScrollRef.current = node;
+    if (node) node.scrollTop = modelScrollPositions.current.get(modelScrollKey) || 0;
+  }, [modelScrollKey]);
+
+  useLayoutEffect(() => {
+    if (openPane === 'model' && modelScrollRef.current) {
+      modelScrollRef.current.scrollTop = modelScrollPositions.current.get(modelScrollKey) || 0;
+    }
+  }, [openPane, modelScrollKey, activeConn?.models]);
+
+  useEffect(() => {
+    if (openPane !== 'model' || !pickerConnectionId || !onFetchConnectionModels) return;
+    let cancelled = false;
+    setRefreshingConnId(pickerConnectionId);
+    Promise.resolve()
+      .then(() => onFetchConnectionModels(pickerConnectionId))
+      .catch((err) => {
+        if (!cancelled) setFeedback({ type: 'error', text: err.message || 'Could not refresh models' });
+      })
+      .finally(() => {
+        if (!cancelled) setRefreshingConnId(null);
+      });
+    return () => {
+      cancelled = true;
+      setRefreshingConnId(null);
+    };
+  }, [openPane, pickerConnectionId, onFetchConnectionModels]);
 
   const activeModelObj = useMemo(() => {
     if (!activeConn) return null;
@@ -372,8 +442,8 @@ export function ConnectionModelPicker({
   useEffect(() => {
     if (!openPane) {
       setModelQuery('');
-      setFamilyFilter('all');
       setConfirmDeleteConnId(null);
+      setConfirmDeleteKey(null);
       setReplacingKeyId(null);
       setReplaceKeyDraft('');
       setNewBackupKeyDraft('');
@@ -383,13 +453,13 @@ export function ConnectionModelPicker({
       setNewFamilyDraft('');
       setNewRoutePathDraft('');
       setNewRouteLabelDraft('');
+      setAssignModelId('');
       setFeedback(null);
       return undefined;
     }
 
-    updatePosition();
-
     const onPointerDown = (e) => {
+      if (nestedOverlayOpenRef.current) return;
       if (isMobile) return;
       const t = e.target;
       if (wrapRef.current?.contains(t)) return;
@@ -398,6 +468,7 @@ export function ConnectionModelPicker({
     };
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
+        if (nestedOverlayOpenRef.current) return;
         e.preventDefault();
         e.stopPropagation();
         setOpenPane(null);
@@ -407,7 +478,16 @@ export function ConnectionModelPicker({
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
 
-    if (openPane === 'model' && window.innerWidth > 640) {
+    if (openPane === 'provider' && onPingConnections) {
+      Promise.resolve(onPingConnections()).catch(() => null);
+    } else if (openPane === 'model' && pickerConnectionId) {
+      if (typeof window !== 'undefined' && window.innerWidth > 640) {
+        requestAnimationFrame(() => searchRef.current?.focus());
+      }
+      if (onFetchTelemetry) {
+        Promise.resolve(onFetchTelemetry(pickerConnectionId)).catch(() => null);
+      }
+    } else if (openPane === 'model' && typeof window !== 'undefined' && window.innerWidth > 640) {
       requestAnimationFrame(() => searchRef.current?.focus());
     }
     return () => {
@@ -415,16 +495,7 @@ export function ConnectionModelPicker({
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [openPane, updatePosition, isMobile, setOpenPane]);
-
-  useEffect(() => {
-    if (!activeConn?.id) return;
-    if (openPane === 'provider' && onPingConnections) {
-      Promise.resolve(onPingConnections()).catch(() => null);
-    } else if (openPane === 'model' && onFetchTelemetry) {
-      Promise.resolve(onFetchTelemetry(activeConn.id)).catch(() => null);
-    }
-  }, [openPane, activeConn?.id, onPingConnections, onFetchTelemetry]);
+  }, [openPane, updatePosition, pickerConnectionId, isMobile, onFetchTelemetry, onPingConnections, setOpenPane]);
 
 
   const isRpProxyConn = useMemo(() => {
@@ -542,61 +613,21 @@ export function ConnectionModelPicker({
     return Object.keys(FAMILY_LABELS).filter((f) => set.has(f));
   }, [activeConn]);
 
-  const { starredActiveModels, regularActiveModels, otherProviderMatches } = useMemo(() => {
-    const q = modelQuery.trim().toLowerCase();
-    const activeRouteFilterId = familyFilter.startsWith('route:')
-      ? familyFilter.slice('route:'.length)
+  const { starredActiveModels, regularActiveModels, groupSections, otherProviderMatches } = useMemo(
+    () => buildConnectionModelSections({ activeConn, connections, modelQuery, familyFilter, mergedCustomFamilies, routeLabelById }),
+    [activeConn, connections, modelQuery, familyFilter, mergedCustomFamilies, routeLabelById],
+  );
+
+  const memberRouteBadgeLabel = (m) =>
+    isRpProxyConn && m.routeId && !activeSelectedRoute
+      ? routeLabelById.get(String(m.routeId).toLowerCase()) || formatPickerRouteLabel(m.routeId)
       : '';
-    const activeCustomFam =
-      !activeRouteFilterId && mergedCustomFamilies.find((cf) => cf.id === familyFilter)
-        ? mergedCustomFamilies.find((cf) => cf.id === familyFilter)
-        : null;
 
-    const matchesModel = (m) => {
-      if (familyFilter === 'starred' && !m.starred) return false;
-      if (activeRouteFilterId) {
-        if (String(m.routeId || '').toLowerCase() !== activeRouteFilterId) return false;
-      } else if (activeCustomFam) {
-        const needle = String(activeCustomFam.match || activeCustomFam.label || '').toLowerCase();
-        const hay = `${m.id || ''} ${m.name || ''} ${m.routeId || ''}`.toLowerCase();
-        if (needle && !hay.includes(needle)) return false;
-      } else if (familyFilter !== 'all' && familyFilter !== 'starred' && m.family !== familyFilter) {
-        return false;
-      }
-      if (!q) return true;
-      const routeLbl = m.routeId
-        ? (routeLabelById.get(String(m.routeId).toLowerCase()) || formatPickerRouteLabel(m.routeId)).toLowerCase()
-        : '';
-      return (
-        String(m.name || '').toLowerCase().includes(q) ||
-        String(m.id || '').toLowerCase().includes(q) ||
-        String(m.routeId || '').toLowerCase().includes(q) ||
-        (routeLbl && routeLbl.includes(q))
-      );
-    };
-
-    const currentList = (activeConn?.models || []).filter(matchesModel);
-    const starred = currentList.filter((m) => m.starred);
-    const regular = currentList.filter((m) => !m.starred);
-
-    const others = [];
-    if (q || familyFilter === 'starred' || activeCustomFam) {
-      for (const conn of connections) {
-        if (conn.id === activeConn?.id) continue;
-        const matched = (conn.models || []).filter(matchesModel);
-        if (matched.length > 0) {
-          others.push({ conn, models: matched.slice(0, 15) });
-        }
-      }
-    }
-
-    return {
-      starredActiveModels: starred,
-      regularActiveModels: regular,
-      otherProviderMatches: others,
-    };
-  }, [activeConn, connections, modelQuery, familyFilter, mergedCustomFamilies, routeLabelById]);
-
+  // Sections render in a fixed order (groups → starred → models → other providers), so a divider
+  // only appears where the previous section actually rendered something.
+  const hasGroupSection = groupSections.length > 0;
+  const hasStarredSection = starredActiveModels.length > 0;
+  const hasModelSection = regularActiveModels.length > 0;
   const submitCustomRoute = async () => {
     const cleanRouteId = normalizePickerRouteId(newRoutePathDraft);
     if (!cleanRouteId || !activeConn || busyConnId === activeConn.id) return;
@@ -651,15 +682,131 @@ export function ConnectionModelPicker({
     }
   };
 
-  const hasDecisions = decisionConnections.length > 0;
+  /**
+   * Same busy handling as `runConnAction`, but errors propagate: the Model Groups panel
+   * renders its own inline feedback, so swallowing the error here would close the create
+   * form as if the group had been saved.
+   */
+  const runGroupAction = async (connId, fn) => {
+    setBusyConnId(connId);
+    setFeedback(null);
+    try {
+      return await fn();
+    } finally {
+      setBusyConnId(null);
+    }
+  };
 
-  if (!activeConn && !showDecisionConnections && hideTrigger) return null;
-
-  function openSettings(tab, id) {
+  /**
+   * Selecting a group is a generation-target change, not a group edit, so it reports failures
+   * through the shared picker feedback instead of an inline group slot.
+   */
+  const selectModelGroup = (group) => {
+    if (!activeConn) return;
+    onSelectModelGroup?.(activeConn.id, group.id);
     setOpenPane(null);
-    if (id) onOpenAddConnection?.(tab, id);
-    else if (tab) onOpenAddConnection?.(tab);
-    else onOpenAddConnection?.();
+  };
+
+  const renameModelGroup = (group, label) =>
+    runGroupAction(activeConn.id, () => onUpdateModelGroup?.(activeConn.id, group.id, { label }))
+      .catch((err) =>
+        setFeedback({ type: 'error', text: err.message || 'Could not rename the group' }),
+      );
+
+  const deleteModelGroup = (group) =>
+    runGroupAction(activeConn.id, () => onDeleteModelGroup?.(activeConn.id, group.id)).catch(
+      (err) => setFeedback({ type: 'error', text: err.message || 'Could not delete the group' }),
+    );
+
+  /**
+   * Opens the `assign` pane for one model. Grouping is a per-model decision, so the pane is always
+   * reached from the model row that is being grouped.
+   */
+  const openAssignPane = (modelId) => {
+    setAssignModelId(modelId);
+    setOpenPane('assign');
+  };
+
+  const assignModel = (activeConn?.models || []).find((m) => m.id === assignModelId) || null;
+
+  const modelFilterTabs = [
+    { id: 'all', label: `All (${(activeConn?.models || []).length})` },
+    // Groups get their own tab between All and Starred: on the unfiltered list they also sit
+    // above ★ Starred, and this tab narrows the list down to groups only.
+    ...((activeConn?.modelGroups || []).length > 0
+      ? [{
+        id: 'groups',
+        label: `Groups (${(activeConn.modelGroups || []).length})`,
+        icon: 'layers',
+      }]
+      : []),
+    { id: 'starred', label: 'Starred', icon: 'starFilled' },
+    ...(isRpProxyConn
+      ? availableRoutes.map((route) => ({
+        id: route.chipKey,
+        label: route.label,
+        title: `${route.suffix} (${route.count})`,
+        trailingAction: route.isCustom && familyFilter === route.chipKey ? (
+          <Button variant="b2" size="sm" icon="close" iconSize={16}
+            title={`Remove ${route.label} endpoint`}
+            onClick={() => {
+              setFamilyFilter('all');
+              if (onUpdateConnection) {
+                runConnAction(activeConn.id, () => onUpdateConnection(activeConn.id, { removeCustomRoute: route.id }));
+              } else {
+                setLocalRoutesByConn((previous) => ({
+                  ...previous,
+                  [activeConn.id]: (previous[activeConn.id] || []).filter((item) => item.id !== route.id),
+                }));
+              }
+            }} />
+        ) : null,
+      }))
+      : [
+        ...availableFamilies.map((family) => ({ id: family, label: FAMILY_LABELS[family] })),
+        ...mergedCustomFamilies.map((family) => ({
+          id: family.id,
+          label: family.label,
+          title: `Filter by "${family.match}"`,
+          trailingAction: familyFilter === family.id ? (
+            <Button variant="b2" size="sm" icon="close" iconSize={16}
+              title={`Remove ${family.label} filter`}
+              onClick={() => {
+                setFamilyFilter('all');
+                if (onDeleteCustomFamily) onDeleteCustomFamily(family.id);
+                else setLocalFamilies((previous) => previous.filter((item) => item.id !== family.id));
+              }} />
+          ) : null,
+        })),
+      ]),
+    {
+      id: 'add-filter',
+      icon: 'plus',
+      title: isRpProxyConn ? 'Add custom proxy endpoint (e.g. gcp/gemini)' : 'Add new company / model family',
+    },
+  ];
+
+  if (connections.length === 0 && !showDecisionConnections) {
+    if (hideTrigger) return null;
+    return (
+      <div className={`bb-conn-picker ${className}`.trim()} ref={wrapRef}>
+        <Tooltip content="Add an RP Proxy, OpenAI-Compatible endpoint, or API key">
+          <button
+            type="button"
+            className="bb-conn-picker__empty-pill"
+            onClick={() => onOpenAddConnection?.()}
+          >
+            <Icon name="plus" size={16} />
+            <span>Connect Proxy / API</span>
+          </button>
+        </Tooltip>
+      </div>
+    );
+  }
+
+  function openDecisionSettings(id) {
+    setOpenPane(null);
+    onOpenAddConnection?.('decisions', id);
   }
 
   const dotClass = getConnDotState(activeConn);
@@ -679,6 +826,12 @@ export function ConnectionModelPicker({
     activeConn && !showConnectionName && !isProxyOrOai && activeConn.name,
   );
   const realProviderLabel = canRevealProviderName ? activeConn.name : maskedProviderLabel;
+  // When a folder is the active target, the capsule names the folder instead of one member:
+  // the layers icon plus the folder name is what the user picked, and the single model behind it
+  // is an implementation detail of the failover order.
+  const activeGroupForTrigger = activeModelGroupId
+    ? (activeConn?.modelGroups || []).find((group) => group.id === activeModelGroupId) || null
+    : null;
   const displayModelLabel =
     activeModelObj?.name || activeModelName || activeModelId || 'Select Model';
 
@@ -725,21 +878,18 @@ export function ConnectionModelPicker({
       ref={wrapRef}
       style={hideTrigger ? { display: 'none' } : undefined}
     >
-      {!hideTrigger && !activeConn && (
-        <Tooltip content={showDecisionConnections
-          ? 'Manage connections'
-          : 'Add an RP Proxy, OpenAI-Compatible endpoint, or API key'}>
-          <button type="button" className="bb-conn-picker__empty-pill"
-            aria-expanded={showDecisionConnections ? openPane === 'provider' : undefined}
-            onClick={() => showDecisionConnections
-              ? setOpenPane(openPane ? null : 'provider')
-              : onOpenAddConnection?.()}>
-            <Icon name={showDecisionConnections ? 'plug' : 'plus'} size={14} />
-            <span>{showDecisionConnections ? 'Connections' : 'Connect Proxy / API'}</span>
-          </button>
-        </Tooltip>
+      {!hideTrigger && connections.length === 0 && (
+        <button
+          type="button"
+          className="bb-conn-picker__empty-pill"
+          aria-expanded={openPane === 'provider'}
+          onClick={() => setOpenPane(openPane === 'provider' ? null : 'provider')}
+        >
+          <Icon name="plug" size={16} />
+          <span>Connections</span>
+        </button>
       )}
-      {!hideTrigger && activeConn && (
+      {!hideTrigger && connections.length > 0 && (
         <div className={`bb-conn-picker__capsule ${openPane ? 'is-open' : ''}`}>
           <button
             type="button"
@@ -786,7 +936,16 @@ export function ConnectionModelPicker({
               aria-expanded={openPane === 'model'}
               onClick={() => setOpenPane((prev) => (prev === 'model' ? null : 'model'))}
             >
-              <span className="bb-conn-picker__seg-text">{displayModelLabel}</span>
+              {activeGroupForTrigger ? (
+                <span className="bb-conn-picker__seg-text bb-conn-picker__seg-text--group">
+                  <Icon name="layers" size={16} />
+                  <span className="bb-conn-picker__seg-group-name">
+                    {activeGroupForTrigger.label}
+                  </span>
+                </span>
+              ) : (
+                <span className="bb-conn-picker__seg-text">{displayModelLabel}</span>
+              )}
             </button>
           </Tooltip>
         </div>
@@ -816,11 +975,9 @@ export function ConnectionModelPicker({
                   <div className="bb-conn-picker__title-group">
                     <Icon name="plug" size={16} />
                     <span className="bb-conn-picker__header-title">Connections</span>
-                    {!hasDecisions && (
-                      <Badge size="sm" className="bb-conn-picker__count">
-                        {connections.length}
-                      </Badge>
-                    )}
+                    <Badge counter size="sm" className="bb-conn-picker__count">
+                      {connections.length}
+                    </Badge>
                   </div>
 
                   <div className="bb-conn-picker__header-actions">
@@ -829,7 +986,7 @@ export function ConnectionModelPicker({
                         variant="b1"
                         size="sm"
                         emphasis="tonal"
-                        icon={<Icon name="sparkles" size={13} />}
+                        icon={<Icon name="sparkles" size={16} />}
                         className="bb-conn-picker__hdr-btn"
                         title="Switch to models list"
                         onClick={() => setOpenPane('model')}
@@ -837,13 +994,67 @@ export function ConnectionModelPicker({
                         Models
                       </Button>
                     )}
+                    {onUpdateSettings && (
+                      <IconToggleButton
+                        variant="ghost"
+                        size="sm"
+                        icon={<Icon name="keyRotation" size={16} />}
+                        label="Auto Switch Keys"
+                        tooltip={`Auto Switch Keys: ${(pendingAutoSwitchKeys ?? autoSwitchKeys) ? 'On' : 'Off'} · Use backup keys on errors for all connections`}
+                        active={pendingAutoSwitchKeys ?? autoSwitchKeys}
+                        busy={savingSettings}
+                        onToggle={async (checked) => {
+                          setPendingAutoSwitchKeys(checked);
+                          setSavingSettings(true);
+                          try {
+                            await onUpdateSettings({ autoSwitchKeys: checked });
+                          } catch (err) {
+                            setFeedback({ type: 'error', text: err.message || 'Could not update key switching' });
+                          } finally {
+                            setPendingAutoSwitchKeys(null);
+                            setSavingSettings(false);
+                          }
+                        }}
+                      />
+                    )}
+                    {onUpdateSettings && (
+                      <IconToggleButton
+                        variant="ghost"
+                        size="sm"
+                        icon={<Icon name="shuffle" size={16} />}
+                        label="Model Failover"
+                        tooltip={`Model Failover: ${
+                          (pendingModelFailover ?? modelFailover?.enabled) ? 'On' : 'Off'
+                        } · Retry the same model on other providers in its group until one responds`}
+                        active={pendingModelFailover ?? Boolean(modelFailover?.enabled)}
+                        busy={savingSettings}
+                        onToggle={async (checked) => {
+                          setPendingModelFailover(checked);
+                          setSavingSettings(true);
+                          try {
+                            await onUpdateSettings({ modelFailover: { enabled: checked } });
+                          } catch (err) {
+                            setFeedback({
+                              type: 'error',
+                              text: err.message || 'Could not update model failover',
+                            });
+                          } finally {
+                            setPendingModelFailover(null);
+                            setSavingSettings(false);
+                          }
+                        }}
+                      />
+                    )}
                     <Button
                       variant="b1"
                       size="sm"
                       emphasis="filled"
-                      icon={<Icon name="plus" size={14} />}
+                      icon={<Icon name="plus" size={16} />}
                       className="bb-conn-picker__hdr-btn"
-                      onClick={() => openSettings()}
+                      onClick={() => {
+                        setOpenPane(null);
+                        onOpenAddConnection?.();
+                      }}
                     >
                       Add
                     </Button>
@@ -851,7 +1062,6 @@ export function ConnectionModelPicker({
                 </div>
                 {feedback && (
                   <div
-                    role={feedback.type === 'error' ? 'alert' : 'status'}
                     className={`bb-conn-picker__feedback ${
                       feedback.type === 'error' ? 'is-error' : ''
                     }`}
@@ -866,58 +1076,9 @@ export function ConnectionModelPicker({
                 viewportClassName="bb-conn-picker__scroll"
                 variant="compact"
               >
-                {showDecisionConnections && (
-                  <>
-                    <div className="bb-conn-picker__sec-label">
-                      Decision connections
-                      <Button size="sm" icon="plus"
-                        onClick={() => openSettings('decisions')}>
-                        Add
-                      </Button>
-                    </div>
-                    {decisionConnections.map((conn) => (
-                      <div key={conn.id} className={`bb-conn-picker__prov-card ${
-                        conn.id === activeDecisionConnectionId ? 'is-selected' : ''
-                      }`}>
-                        <div className="bb-conn-picker__prov-row">
-                          <ConnectionChoice
-                            icon="globe" title={conn.name}
-                            aria-pressed={conn.id === activeDecisionConnectionId}
-                            disabled={Boolean(busyConnId)}
-                            onClick={() => runConnAction(conn.id, () =>
-                              onSelectDecisionConnection(conn.id))}
-                          >
-                            {decisionProviders[conn.provider]?.label || conn.provider}
-                            {' · '}{decisionModelLabel(conn) || 'No model selected'}
-                          </ConnectionChoice>
-                          <button type="button"
-                            className="bb-conn-picker__action-btn"
-                            aria-label={`Edit ${conn.name}`}
-                            disabled={Boolean(busyConnId)}
-                            onClick={() => openSettings('decisions', conn.id)}>
-                            <Icon name="sliders" size={15} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    <div className="bb-conn-picker__divider" />
-                    <div className="bb-conn-picker__sec-label">
-                      Chat providers
-                      <Badge size="sm" className="bb-conn-picker__count">
-                        {connections.length}
-                      </Badge>
-                    </div>
-                    {!activeConn && (
-                      <Button size="sm" icon="plus" onClick={() => openSettings()}>
-                        Connect Proxy / API
-                      </Button>
-                    )}
-                  </>
-                )}
                 {connections.map((conn) => {
                   const isSelected = conn.id === activeConn?.id;
-                  const isKeysOpen = expandedKeysConnId === conn.id;
-                  const isConfirmDelete = confirmDeleteConnId === conn.id;
+                  const isKeysOpen = isSelected && expandedKeysConnId === conn.id;
                   const isBusy = busyConnId === conn.id;
                   const connDot = getConnDotState(conn);
 
@@ -929,141 +1090,115 @@ export function ConnectionModelPicker({
                       }`}
                     >
                       <div className="bb-conn-picker__prov-row">
-                        <ConnectionChoice
-                          icon={conn.type === 'official_api' ? 'sparkles' : 'globe'}
-                          dot={connDot}
+                        <button
+                          type="button"
+                          className="bb-conn-picker__prov-main"
                           onClick={() => {
-                            onSelectConnection?.(conn.id, null);
-                            setOpenPane(null);
+                            if (isSelected) {
+                              setExpandedKeysConnId(isKeysOpen ? null : conn.id);
+                            } else {
+                              onSelectConnection?.(conn.id, null);
+                            }
                           }}
-                          title={<>
-                            <span className="bb-conn-picker__seg-text">{conn.name}</span>
-                            {conn.deadKeysCount > 0 && (
-                              <span className="bb-conn-picker__dead-pill">
-                                {conn.aliveKeysCount === 0
-                                  ? 'DEAD' : `${conn.deadKeysCount} DEAD`}
-                              </span>
-                            )}
-                          </>}
                         >
-                          <span>{formatConnTypeLabel(conn.type)}</span>
-                          {conn.health?.state === 'online' ? (
-                            <span className="bb-conn-picker__health-online">
-                              &bull; Online
-                              {conn.health.latencyMs ? ` ${conn.health.latencyMs}ms` : ''}
+                          <Tooltip content={conn.health?.state === 'online'
+                            ? `Online${conn.health.latencyMs != null ? ` · ${conn.health.latencyMs} ms` : ''}`
+                            : conn.health?.state === 'offline'
+                              ? `Offline${conn.health.error ? ` · ${conn.health.error}` : ''}`
+                              : 'Connection status unknown'}>
+                          <span className="bb-conn-picker__prov-icon">
+                            <Icon
+                              name={conn.type === 'official_api' ? 'sparkles' : 'globe'}
+                              size={16}
+                            />
+                            <span className={`bb-conn-picker__prov-dot ${connDot}`} />
+                          </span>
+                          </Tooltip>
+
+                          <span className="bb-conn-picker__prov-info">
+                            <span className="bb-conn-picker__prov-title">
+                              <span className="bb-conn-picker__seg-text">{conn.name}</span>
+                              {conn.deadKeysCount > 0 && (
+                                <span className="bb-conn-picker__dead-pill">
+                                  {conn.aliveKeysCount === 0
+                                    ? 'DEAD'
+                                    : `${conn.deadKeysCount} DEAD`}
+                                </span>
+                              )}
                             </span>
-                          ) : conn.health?.state === 'offline' ? (
-                            <span className="bb-conn-picker__health-offline">&bull; Offline</span>
-                          ) : !isSelected && conn.sameModelMatchId ? (
-                            <span className="bb-conn-picker__same-model-tag">&bull; Same model</span>
-                          ) : (
-                            <span>&bull; {(conn.models || []).length} models</span>
-                          )}
-                        </ConnectionChoice>
+                            <span className="bb-conn-picker__prov-sub">
+                              <span>{formatConnTypeLabel(conn.type)}</span>
+                              {!isSelected && conn.sameModelMatchId ? (
+                                <span className="bb-conn-picker__same-model-tag">
+                                  &bull; Same model
+                                </span>
+                              ) : (
+                                <span>&bull; {(conn.models || []).length} models</span>
+                              )}
+                            </span>
+                          </span>
+                        </button>
+
 
                         <div className="bb-conn-picker__prov-actions">
-                          {conn.hasKey && (
-                            <Tooltip content="Copy active API / Proxy key">
-                              <button
-                                type="button"
-                                className="bb-conn-picker__action-btn"
-                                onClick={() => handleCopyKey(conn.id, '')}
-                              >
-                                <Icon
-                                  name={copiedToken === `activekey:${conn.id}` ? 'check' : 'copy'}
-                                  size={15}
-                                />
-                              </button>
-                            </Tooltip>
+                          {(conn.baseUrl || conn.hasKey) && (
+                              <Button
+                                iconSize={16}
+                                variant="b2"
+                                size="sm"
+                                title={conn.type !== 'official_api' ? 'Copy proxy URL' : 'Copy active API key'}
+                                icon={copiedToken === `${conn.type !== 'official_api' ? 'url' : 'activekey'}:${conn.id}` ? 'check' : 'copy'}
+                                onClick={() => conn.type !== 'official_api' ? handleCopyUrl(conn) : handleCopyKey(conn.id, '')}
+                              />
                           )}
-                          <Tooltip content="Keys & connection options">
-                            <button
-                              type="button"
-                              className={`bb-conn-picker__action-btn ${isKeysOpen ? 'is-active' : ''}`}
+                            <Button
+                              iconSize={16}
+                              variant="b2"
+                              size="sm"
+                              icon="sliders"
+                              title="Keys & connection options"
+                              disabled={!isSelected}
+                              aria-expanded={isKeysOpen}
                               onClick={() => {
+                                if (!isSelected) return;
                                 setExpandedKeysConnId(isKeysOpen ? null : conn.id);
                                 setConfirmDeleteConnId(null);
                                 setReplacingKeyId(null);
                                 setReplaceKeyDraft('');
                               }}
-                            >
-                              <Icon name="sliders" size={15} />
-                            </button>
-                          </Tooltip>
+                            />
+                          <KebabMenu
+                            iconSize={16}
+                            title="Connection actions"
+                            disabled={isBusy}
+                            onOpenChange={setConnectionMenuOpen}
+                            items={[{
+                              id: 'delete',
+                              label: 'Delete connection',
+                              icon: 'trash',
+                              danger: true,
+                              onClick: () => setConfirmDeleteConnId(conn.id),
+                            }]}
+                          />
                         </div>
                       </div>
 
                       {isKeysOpen && (
                         <div className="bb-conn-picker__keychain">
                           <div className="bb-conn-picker__keychain-tools">
-                            {conn.baseUrl && conn.type !== 'official_api' && (
-                              <Tooltip content={conn.baseUrl} mono>
-                                <button
-                                  type="button"
-                                  className="bb-conn-picker__tool-pill"
-                                  onClick={() => handleCopyUrl(conn)}
-                                >
-                                  <Icon
-                                    name={copiedToken === `url:${conn.id}` ? 'check' : 'link'}
-                                    size={13}
-                                  />
-                                  <span>{copiedToken === `url:${conn.id}` ? 'Copied' : 'Copy URL'}</span>
-                                </button>
-                              </Tooltip>
-                            )}
-                            <button
-                              type="button"
-                              className="bb-conn-picker__tool-pill"
+                            <span className="bb-conn-picker__keys-title">Keys</span>
+                            <Button
+                              iconSize={16}
+                              variant="b2"
+                              size="sm"
+                              icon="refresh"
+                              title="Refresh keys"
                               disabled={isBusy}
                               onClick={() =>
-                                runConnAction(conn.id, async () => {
-                                  const res = await onFetchConnectionModels?.(conn.id);
-                                  if (res?.fetchedCount !== undefined) {
-                                    setFeedback({
-                                      type: 'ok',
-                                      text: `Loaded ${res.fetchedCount} models from ${conn.name}`,
-                                    });
-                                  }
-                                })
+                                runConnAction(conn.id, () => onUpdateConnection?.(conn.id, { refreshKeys: true }))
                               }
-                            >
-                              <Icon name="refresh" size={13} />
-                              <span>Sync Models</span>
-                            </button>
+                            />
 
-                            {isConfirmDelete ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="bb-conn-picker__tool-pill is-danger"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    runConnAction(conn.id, async () => {
-                                      await onDeleteConnection?.(conn.id);
-                                      setConfirmDeleteConnId(null);
-                                    })
-                                  }
-                                >
-                                  <span>Confirm Delete</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="bb-conn-picker__tool-pill"
-                                  onClick={() => setConfirmDeleteConnId(null)}
-                                >
-                                  <span>Cancel</span>
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                className="bb-conn-picker__tool-pill is-danger"
-                                onClick={() => setConfirmDeleteConnId(conn.id)}
-                              >
-                                <Icon name="trash" size={13} />
-                                <span>Delete</span>
-                              </button>
-                            )}
                           </div>
 
                       {(conn.keys || []).map((k) => {
@@ -1087,6 +1222,7 @@ export function ConnectionModelPicker({
                                 <button
                                   type="button"
                                   className="bb-conn-picker__key-pick"
+                                  disabled={isBusy}
                                   onClick={() =>
                                     runConnAction(conn.id, () =>
                                       onUpdateConnection?.(conn.id, {
@@ -1096,7 +1232,7 @@ export function ConnectionModelPicker({
                                     )
                                   }
                                 >
-                                  {k.isPreferred && !isDead && <Icon name="check" size={12} />}
+                                  {k.isPreferred && !isDead && <Icon name="check" size={16} />}
                                   <span style={{ fontWeight: 600 }}>{k.label}</span>
                                   <span className="bb-conn-picker__key-masked">{k.masked}</span>
                                   {isDead && <span className="bb-conn-picker__dead-pill">DEAD</span>}
@@ -1115,7 +1251,7 @@ export function ConnectionModelPicker({
                                   >
                                     <Icon
                                       name={copiedToken === `key:${k.id}` ? 'check' : 'copy'}
-                                      size={11}
+                                      size={16}
                                     />
                                   </button>
                                 </Tooltip>
@@ -1128,20 +1264,16 @@ export function ConnectionModelPicker({
                                       setReplaceKeyDraft('');
                                     }}
                                   >
-                                    <Icon name="edit" size={11} />
+                                    <Icon name="edit" size={16} />
                                   </button>
                                 </Tooltip>
                                 <Tooltip content="Remove key">
                                   <button
                                     type="button"
                                     className="bb-conn-picker__icon-btn is-danger"
-                                    onClick={() =>
-                                      runConnAction(conn.id, () =>
-                                        onUpdateConnection?.(conn.id, { deleteKeyId: k.id }),
-                                      )
-                                    }
+                                    onClick={() => setConfirmDeleteKey({ connectionId: conn.id, keyId: k.id, label: k.label })}
                                   >
-                                    <Icon name="trash" size={11} />
+                                    <Icon name="trash" size={16} />
                                   </button>
                                 </Tooltip>
                               </div>
@@ -1185,39 +1317,78 @@ export function ConnectionModelPicker({
                         );
                       })}
 
-                      <div className="bb-conn-picker__inline-form">
-                        <div style={{ flex: 1 }}>
-                          <Input
-                            type="password"
-                            placeholder="Add backup key..."
-                            value={newBackupKeyDraft}
-                            onChange={(e) => setNewBackupKeyDraft(e.target.value)}
+                      <Input
+                        type="password"
+                        placeholder="Add backup key..."
+                        value={newBackupKeyDraft}
+                        onChange={(e) => setNewBackupKeyDraft(e.target.value)}
+                        trailing={
+                          <Button
+                            iconSize={16}
+                            variant="b2"
+                            size="sm"
+                            icon="plus"
+                            title="Add backup key"
+                            disabled={!newBackupKeyDraft.trim() || isBusy}
+                            onClick={() =>
+                              runConnAction(conn.id, async () => {
+                                await onUpdateConnection?.(conn.id, {
+                                  addKeys: newBackupKeyDraft.trim(),
+                                  makePreferred:
+                                    (conn.keys || []).length === 0 || conn.aliveKeysCount === 0,
+                                });
+                                setNewBackupKeyDraft('');
+                              })
+                            }
                           />
-                        </div>
-                        <Button
-                          variant="b2"
-                          size="sm"
-                          icon="plus"
-                          disabled={!newBackupKeyDraft.trim() || isBusy}
-                          onClick={() =>
-                            runConnAction(conn.id, async () => {
-                              await onUpdateConnection?.(conn.id, {
-                                addKeys: newBackupKeyDraft.trim(),
-                                makePreferred:
-                                  (conn.keys || []).length === 0 || conn.aliveKeysCount === 0,
-                              });
-                              setNewBackupKeyDraft('');
-                            })
-                          }
-                        >
-                          Add
-                        </Button>
-                      </div>
+                        }
+                      />
                     </div>
                   )}
                 </div>
               );
             })}
+                {showDecisionConnections && (
+                  <>
+                    {connections.length > 0 && <Divider className="bb-conn-picker__divider" />}
+                    <div className="bb-conn-picker__sec-label">
+                      Decision connections
+                      <Button size="sm" icon="plus" iconSize={16}
+                        aria-label="Add decision connection"
+                        onClick={() => openDecisionSettings()}>
+                        Add
+                      </Button>
+                    </div>
+                    {decisionConnections.map((conn) => (
+                      <div key={conn.id} className={`bb-conn-picker__prov-card ${
+                        conn.id === activeDecisionConnectionId ? 'is-selected' : ''
+                      }`}>
+                        <div className="bb-conn-picker__prov-row">
+                          <button type="button" className="bb-conn-picker__prov-main"
+                            aria-pressed={conn.id === activeDecisionConnectionId}
+                            disabled={Boolean(busyConnId) || !onSelectDecisionConnection}
+                            onClick={() => runConnAction(conn.id, () =>
+                              onSelectDecisionConnection(conn.id))}>
+                            <span className="bb-conn-picker__prov-icon">
+                              <Icon name="globe" size={16} />
+                            </span>
+                            <span className="bb-conn-picker__prov-info">
+                              <span className="bb-conn-picker__prov-title">{conn.name}</span>
+                              <span className="bb-conn-picker__prov-sub">
+                                {decisionProviders[conn.provider]?.label || conn.provider}
+                                {' · '}{decisionModelLabel(conn) || 'No model selected'}
+                              </span>
+                            </span>
+                          </button>
+                          <Button variant="b2" size="sm" icon="sliders" iconSize={16}
+                            aria-label={`Edit ${conn.name}`}
+                            disabled={Boolean(busyConnId)}
+                            onClick={() => openDecisionSettings(conn.id)} />
+                        </div>
+                      </div>
+                    ))}
+                  </>
+                )}
           </OverlayScrollArea>
             </div>
           </div>,
@@ -1249,7 +1420,7 @@ export function ConnectionModelPicker({
                   <div className="bb-conn-picker__title-group">
                     <Icon name="sparkles" size={16} />
                     <span className="bb-conn-picker__header-title">Models</span>
-                    <Badge size="sm" className="bb-conn-picker__count">
+                    <Badge counter size="sm" className="bb-conn-picker__count">
                       {(activeConn.models || []).length}
                     </Badge>
                   </div>
@@ -1260,7 +1431,7 @@ export function ConnectionModelPicker({
                         variant="b1"
                         size="sm"
                         emphasis="tonal"
-                        icon={<Icon name="plug" size={13} />}
+                        icon={<Icon name="plug" size={16} />}
                         className="bb-conn-picker__hdr-btn"
                         title="Switch provider or manage keys"
                         onClick={() => setOpenPane('provider')}
@@ -1272,9 +1443,9 @@ export function ConnectionModelPicker({
                       variant="b1"
                       size="sm"
                       emphasis="tonal"
-                      icon={<Icon name="refresh" size={13} />}
+                      icon={<Icon name="refresh" size={16} />}
                       className="bb-conn-picker__hdr-btn"
-                      disabled={busyConnId === activeConn.id}
+                      disabled={busyConnId === activeConn.id || refreshingConnId === activeConn.id}
                       title={`Refresh models from ${activeConn.name}`}
                       onClick={() =>
                         runConnAction(activeConn.id, async () => {
@@ -1287,14 +1458,12 @@ export function ConnectionModelPicker({
                           }
                         })
                       }
-                    >
-                      Sync
-                    </Button>
+                    />
                     <Button
                       variant="b1"
                       size="sm"
                       emphasis={addingCustomModel ? 'filled' : 'tonal'}
-                      icon={<Icon name="plus" size={14} />}
+                      icon={<Icon name="plus" size={16} />}
                       className="bb-conn-picker__hdr-btn"
                       title="Add custom model ID"
                       onClick={() => setAddingCustomModel((v) => !v)}
@@ -1367,139 +1536,17 @@ export function ConnectionModelPicker({
                   placeholder={`Search models on ${activeConn.name}...`}
                 />
 
-                <ChipScrollStrip
-                  trackClassName="bb-conn-picker__chips"
+                <BookmarkRibbons
+                  variant="secondary"
+                  scrollable
+                  tabs={modelFilterTabs}
+                  activeId={addingFamily ? 'add-filter' : familyFilter}
                   ariaLabel="Filter models by provider or family"
-                >
-                  <button
-                    type="button"
-                className={`bb-conn-picker__chip ${familyFilter === 'all' ? 'is-active' : ''}`}
-                onClick={() => setFamilyFilter('all')}
-              >
-                All ({(activeConn.models || []).length})
-              </button>
-              <button
-                type="button"
-                className={`bb-conn-picker__chip ${familyFilter === 'starred' ? 'is-active' : ''}`}
-                onClick={() => setFamilyFilter((f) => (f === 'starred' ? 'all' : 'starred'))}
-              >
-                <Icon name="starFilled" size={11} className="bb-conn-picker__star-icon" />
-                <span>Pinned</span>
-              </button>
-              {isRpProxyConn ? (
-                availableRoutes.map((rt) => {
-                  const isAct = familyFilter === rt.chipKey;
-                  return (
-                    <Tooltip key={rt.chipKey} content={`${rt.suffix} (${rt.count})`} mono>
-                      <button
-                        type="button"
-                        className={`bb-conn-picker__chip ${isAct ? 'is-active' : ''}`}
-                        onClick={() =>
-                          setFamilyFilter((f) => (f === rt.chipKey ? 'all' : rt.chipKey))
-                        }
-                      >
-                        <span>{rt.label}</span>
-                        {rt.isCustom && isAct && (
-                          <Tooltip content={`Remove ${rt.label} endpoint`}>
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              className="bb-conn-picker__chip-del"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setFamilyFilter('all');
-                                if (onUpdateConnection) {
-                                  runConnAction(activeConn.id, () =>
-                                    onUpdateConnection(activeConn.id, {
-                                      removeCustomRoute: rt.id,
-                                    }),
-                                  );
-                                } else {
-                                  setLocalRoutesByConn((prev) => ({
-                                    ...prev,
-                                    [activeConn.id]: (prev[activeConn.id] || []).filter(
-                                      (x) => x.id !== rt.id,
-                                    ),
-                                  }));
-                                }
-                              }}
-                            >
-                              <Icon name="close" size={10} />
-                            </span>
-                          </Tooltip>
-                        )}
-                      </button>
-                    </Tooltip>
-                  );
-                })
-              ) : (
-                <>
-                  {availableFamilies.map((fam) => (
-                    <button
-                      key={fam}
-                      type="button"
-                      className={`bb-conn-picker__chip ${familyFilter === fam ? 'is-active' : ''}`}
-                      onClick={() => setFamilyFilter((f) => (f === fam ? 'all' : fam))}
-                    >
-                      {FAMILY_LABELS[fam]}
-                    </button>
-                  ))}
-                  {mergedCustomFamilies.map((cf) => {
-                    const isAct = familyFilter === cf.id;
-                    return (
-                      <Tooltip key={cf.id} content={`Filter by "${cf.match}"`}>
-                        <button
-                          type="button"
-                          className={`bb-conn-picker__chip ${isAct ? 'is-active' : ''}`}
-                          onClick={() => setFamilyFilter((f) => (f === cf.id ? 'all' : cf.id))}
-                        >
-                          <span>{cf.label}</span>
-                          {isAct && (
-                            <Tooltip content={`Remove ${cf.label} filter`}>
-                              <span
-                                role="button"
-                                tabIndex={0}
-                                className="bb-conn-picker__chip-del"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setFamilyFilter('all');
-                                  if (onDeleteCustomFamily) {
-                                    onDeleteCustomFamily(cf.id);
-                                  } else {
-                                    setLocalFamilies((prev) =>
-                                      prev.filter((x) => x.id !== cf.id),
-                                    );
-                                  }
-                                }}
-                              >
-                                <Icon name="close" size={10} />
-                              </span>
-                            </Tooltip>
-                          )}
-                        </button>
-                      </Tooltip>
-                    );
-                  })}
-                </>
-              )}
-              <Tooltip
-                content={
-                  isRpProxyConn
-                    ? 'Add custom proxy endpoint (e.g. gcp/gemini)'
-                    : 'Add new company / model family chip'
-                }
-              >
-                <button
-                  type="button"
-                  className={`bb-conn-picker__chip bb-conn-picker__chip--add ${
-                    addingFamily ? 'is-active' : ''
-                  }`}
-                  onClick={() => setAddingFamily((v) => !v)}
-                >
-                  <Icon name="plus" size={11} />
-                </button>
-              </Tooltip>
-                </ChipScrollStrip>
+                  onChange={(id) => {
+                    if (id === 'add-filter') setAddingFamily((previous) => !previous);
+                    else setFamilyFilter((previous) => previous === id ? 'all' : id);
+                  }}
+                />
 
             {addingFamily &&
               (isRpProxyConn ? (
@@ -1616,12 +1663,19 @@ export function ConnectionModelPicker({
 
 
           <OverlayScrollArea
+            ref={restoreModelScroll}
+            onScroll={(event) => {
+              if (openPane === 'model') {
+                modelScrollPositions.current.set(modelScrollKey, event.currentTarget.scrollTop);
+              }
+            }}
             className="bb-conn-picker__scroll-wrap"
             viewportClassName="bb-conn-picker__scroll"
             variant="compact"
           >
             {starredActiveModels.length === 0 &&
             regularActiveModels.length === 0 &&
+            groupSections.length === 0 &&
             otherProviderMatches.length === 0 ? (
               <div
                 className="bb-caption-text"
@@ -1629,235 +1683,130 @@ export function ConnectionModelPicker({
               >
                 {(activeConn.models || []).length === 0
                   ? 'No models loaded yet. Refresh or add a custom model ID above.'
-                  : activeSelectedRoute && activeSelectedRoute.count === 0
-                    ? `No models auto-listed on ${activeSelectedRoute.label} (${activeSelectedRoute.suffix}). Click "+ ID" above to add a model on this endpoint.`
-                    : 'No models match your filter.'}
+                  : familyFilter === 'groups'
+                    ? 'No groups yet. Click the layers icon on a model to send it into a group.'
+                    : activeSelectedRoute && activeSelectedRoute.count === 0
+                      ? `No models auto-listed on ${activeSelectedRoute.label} (${activeSelectedRoute.suffix}). Click "+ ID" above to add a model on this endpoint.`
+                      : 'No models match your filter.'}
               </div>
             ) : (
               <>
-                {starredActiveModels.length > 0 && (
+                {groupSections.length > 0 && (
                   <>
                     <div className="bb-conn-picker__sec-label">
-                      <span>★ Pinned on {activeConn.name}</span>
+                      <span className="bb-conn-picker__sec-label-text">
+                        Groups on {activeConn.name}
+                        <HelpTooltip
+                          placement="top"
+                          size={13}
+                          ariaLabel="How group selection works"
+                          content="Click to use · retries until one responds"
+                        />
+                      </span>
                     </div>
-                    {starredActiveModels.map((m) => {
-                      const isSel = m.id === activeModelId;
-                      const isDown = m.availability === 'down';
-                      const ctx = formatContextBadge(m.lockedContextLength, m.maxContextLength);
-                      const routeBadgeLabel =
-                        isRpProxyConn && m.routeId && !activeSelectedRoute
-                          ? routeLabelById.get(String(m.routeId).toLowerCase()) ||
-                            formatPickerRouteLabel(m.routeId)
-                          : '';
-                      return (
-                        <div
-                          key={`star:${m.id}`}
-                          className={`bb-conn-picker__model-row ${isSel ? 'is-selected' : ''} ${
-                            isDown ? 'is-down' : ''
-                          }`}
-                        >
-                          <Tooltip content={m.id} mono>
-                            <button
-                              type="button"
-                              className="bb-conn-picker__model-btn"
-                              onClick={() => {
-                                onSelectConnection?.(activeConn.id, m.id);
-                                setOpenPane(null);
-                              }}
-                            >
-                              {m.availability === 'down' && (
-                                <Tooltip content="0 active keys in proxy pool">
-                                  <span className="bb-conn-picker__dot is-dead" />
-                                </Tooltip>
-                              )}
-                              {m.availability === 'up' && (
-                                <Tooltip
-                                  content={
-                                    typeof m.poolActiveKeys === 'number'
-                                      ? `${m.poolActiveKeys} active keys in proxy pool`
-                                      : 'Active on proxy'
-                                  }
-                                >
-                                  <span className="bb-conn-picker__dot is-ok" />
-                                </Tooltip>
-                              )}
-                              {isSel && <Icon name="check" size={13} />}
-                              <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
-                            </button>
-                          </Tooltip>
-
-                          <div className="bb-conn-picker__model-meta">
-                            {isDown && (
-                              <Tooltip content="0 active keys on proxy">
-                                <span className="bb-conn-picker__dead-pill">
-                                  0 keys
-                                </span>
-                              </Tooltip>
-                            )}
-                            {routeBadgeLabel && (
-                              <Badge
-                                size="xs"
-                                className="bb-conn-picker__badge bb-conn-picker__route-badge"
-                                title={`Endpoint: /proxy/${m.routeId}`}
-                              >
-                                {routeBadgeLabel}
-                              </Badge>
-                            )}
-                            {ctx && (
-                              <Badge
-                                size="xs"
-                                mono
-                                className="bb-conn-picker__badge"
-                                title="Proxy locked / max context"
-                              >
-                                {ctx}
-                              </Badge>
-                            )}
-                            {m.isManual && (
-                              <Tooltip content="Remove custom model">
-                                <button
-                                  type="button"
-                                  className="bb-conn-picker__action-btn is-danger"
-                                  onClick={() =>
-                                    runConnAction(activeConn.id, () =>
-                                      onUpdateConnection?.(activeConn.id, { removeCustomModel: m.id }),
-                                    )
-                                  }
-                                >
-                                  <Icon name="trash" size={14} />
-                                </button>
-                              </Tooltip>
-                            )}
-                            <Tooltip content="Unpin from favorites">
-                              <button
-                                type="button"
-                                className="bb-conn-picker__star-btn is-starred"
-                                onClick={() =>
-                                  onUpdateConnection?.(activeConn.id, { toggleStarModel: m.id })
-                                }
-                              >
-                                <Icon name="starFilled" size={16} />
-                              </button>
-                            </Tooltip>
-                          </div>
-                        </div>
-                      );
-                    })}
+                    {groupSections.map(({ group, models }) => (
+                      <ModelGroupFolder
+                        key={`group:${group.id}`}
+                        group={group}
+                        modelCount={models.length}
+                        selected={group.id === activeModelGroupId}
+                        open={openGroupIds[group.id] !== false}
+                        busy={busyConnId === activeConn.id}
+                        onToggleOpen={(next) =>
+                          setOpenGroupIds((prev) => ({ ...prev, [group.id]: next }))
+                        }
+                        onSelect={() => selectModelGroup(group)}
+                        onRename={(label) => renameModelGroup(group, label)}
+                        onDelete={() => deleteModelGroup(group)}
+                      >
+                        {models.map((m) => (
+                          <ModelRow
+                            key={`member:${m.id}`}
+                            model={m}
+                            isGroupMember
+                            isSelected={m.id === activeModelId && !activeModelGroupId}
+                            routeBadgeLabel={memberRouteBadgeLabel(m)}
+                            onSelect={() => {
+                              onSelectConnection?.(activeConn.id, m.id);
+                              setOpenPane(null);
+                            }}
+                            onRemoveCustom={() =>
+                              runConnAction(activeConn.id, () =>
+                                onUpdateConnection?.(activeConn.id, { removeCustomModel: m.id }),
+                              )
+                            }
+                            onToggleStar={() =>
+                              onUpdateConnection?.(activeConn.id, { toggleStarModel: m.id })
+                            }
+                            onAssignToGroup={() => openAssignPane(m.id)}
+                          />
+                        ))}
+                      </ModelGroupFolder>
+                    ))}
                   </>
                 )}
 
-                {starredActiveModels.length > 0 && regularActiveModels.length > 0 && (
-                  <div className="bb-conn-picker__divider" />
+                {starredActiveModels.length > 0 && (
+                  <>
+                    {hasGroupSection && <Divider className="bb-conn-picker__divider" />}
+                    <div className="bb-conn-picker__sec-label">
+                      <span>★ Starred on {activeConn.name}</span>
+                    </div>
+                    {starredActiveModels.map((m) => (
+                      <ModelRow
+                        key={`star:${m.id}`}
+                        model={m}
+                        isSelected={m.id === activeModelId && !activeModelGroupId}
+                        routeBadgeLabel={memberRouteBadgeLabel(m)}
+                        onSelect={() => {
+                          onSelectConnection?.(activeConn.id, m.id);
+                          setOpenPane(null);
+                        }}
+                        onRemoveCustom={() =>
+                          runConnAction(activeConn.id, () =>
+                            onUpdateConnection?.(activeConn.id, { removeCustomModel: m.id }),
+                          )
+                        }
+                        onToggleStar={() =>
+                          onUpdateConnection?.(activeConn.id, { toggleStarModel: m.id })
+                        }
+                        onAssignToGroup={() => openAssignPane(m.id)}
+                      />
+                    ))}
+                  </>
                 )}
 
+                {hasModelSection && (hasGroupSection || hasStarredSection) && (
+                  <Divider className="bb-conn-picker__divider" />
+                )}
 
-                {regularActiveModels.map((m) => {
-                  const isSel = m.id === activeModelId;
-                  const isDown = m.availability === 'down';
-                  const ctx = formatContextBadge(m.lockedContextLength, m.maxContextLength);
-                  const routeBadgeLabel =
-                    isRpProxyConn && m.routeId && !activeSelectedRoute
-                      ? routeLabelById.get(String(m.routeId).toLowerCase()) ||
-                        formatPickerRouteLabel(m.routeId)
-                      : '';
-                  return (
-                    <div
-                      key={m.id}
-                      className={`bb-conn-picker__model-row ${isSel ? 'is-selected' : ''} ${
-                        isDown ? 'is-down' : ''
-                      }`}
-                    >
-                      <Tooltip content={m.id} mono>
-                        <button
-                          type="button"
-                          className="bb-conn-picker__model-btn"
-                          onClick={() => {
-                            onSelectConnection?.(activeConn.id, m.id);
-                            setOpenPane(null);
-                          }}
-                        >
-                          {m.availability === 'down' && (
-                            <Tooltip content="0 active keys in proxy pool">
-                              <span className="bb-conn-picker__dot is-dead" />
-                            </Tooltip>
-                          )}
-                          {m.availability === 'up' && (
-                            <Tooltip
-                              content={
-                                typeof m.poolActiveKeys === 'number'
-                                  ? `${m.poolActiveKeys} active keys in proxy pool`
-                                  : 'Active on proxy'
-                              }
-                            >
-                              <span className="bb-conn-picker__dot is-ok" />
-                            </Tooltip>
-                          )}
-                          {isSel && <Icon name="check" size={13} />}
-                          <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
-                        </button>
-                      </Tooltip>
+                {regularActiveModels.map((m) => (
+                  <ModelRow
+                    key={m.id}
+                    model={m}
+                    isSelected={m.id === activeModelId && !activeModelGroupId}
+                    routeBadgeLabel={memberRouteBadgeLabel(m)}
+                    onSelect={() => {
+                      onSelectConnection?.(activeConn.id, m.id);
+                      setOpenPane(null);
+                    }}
+                    onRemoveCustom={() =>
+                      runConnAction(activeConn.id, () =>
+                        onUpdateConnection?.(activeConn.id, { removeCustomModel: m.id }),
+                      )
+                    }
+                    onToggleStar={() =>
+                      onUpdateConnection?.(activeConn.id, { toggleStarModel: m.id })
+                    }
+                    onAssignToGroup={() => openAssignPane(m.id)}
+                  />
+                ))}
 
-                      <div className="bb-conn-picker__model-meta">
-                        {isDown && (
-                          <Tooltip content="0 active keys on proxy">
-                            <span className="bb-conn-picker__dead-pill">
-                              0 keys
-                            </span>
-                          </Tooltip>
-                        )}
-                        {routeBadgeLabel && (
-                          <Badge
-                            size="xs"
-                            className="bb-conn-picker__badge bb-conn-picker__route-badge"
-                            title={`Endpoint: /proxy/${m.routeId}`}
-                          >
-                            {routeBadgeLabel}
-                          </Badge>
-                        )}
-                        {ctx && (
-                          <Badge
-                            size="xs"
-                            mono
-                            className="bb-conn-picker__badge"
-                            title="Proxy locked / max context"
-                          >
-                            {ctx}
-                          </Badge>
-                        )}
-                        {m.isManual && (
-                          <Tooltip content="Remove custom model">
-                            <button
-                              type="button"
-                              className="bb-conn-picker__action-btn is-danger"
-                              onClick={() =>
-                                runConnAction(activeConn.id, () =>
-                                  onUpdateConnection?.(activeConn.id, { removeCustomModel: m.id }),
-                                )
-                              }
-                            >
-                              <Icon name="trash" size={14} />
-                            </button>
-                          </Tooltip>
-                        )}
-                        <Tooltip content="Pin to favorites">
-                          <button
-                            type="button"
-                            className="bb-conn-picker__star-btn"
-                            onClick={() =>
-                              onUpdateConnection?.(activeConn.id, { toggleStarModel: m.id })
-                            }
-                          >
-                            <Icon name="starOutline" size={16} />
-                          </button>
-                        </Tooltip>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {otherProviderMatches.map(({ conn, models }) => (
+                {otherProviderMatches.map(({ conn, models }, index) => (
                   <React.Fragment key={`other:${conn.id}`}>
-                    <div className="bb-conn-picker__divider" />
+                    {(index > 0 || hasGroupSection || hasStarredSection || hasModelSection) && (
+                      <Divider className="bb-conn-picker__divider" />
+                    )}
                     <div className="bb-conn-picker__sec-label">
                       <span>On {conn.name}</span>
                       <span>Switch provider + model</span>
@@ -1873,6 +1822,7 @@ export function ConnectionModelPicker({
                               setOpenPane(null);
                             }}
                           >
+                            <ModelIcon model={m.id} color size={18} />
                             <span className="bb-conn-picker__model-name">{m.name || m.id}</span>
                           </button>
                         </Tooltip>
@@ -1880,7 +1830,7 @@ export function ConnectionModelPicker({
                           {m.starred && (
                             <Icon
                               name="starFilled"
-                              size={12}
+                              size={16}
                               className="bb-conn-picker__star-icon"
                             />
                           )}
@@ -1896,6 +1846,119 @@ export function ConnectionModelPicker({
           </div>,
           document.body,
         )}
+      {activeRenderedPane === 'assign' &&
+        activeConn &&
+        assignModel &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className={overlayClassName}
+            style={overlayStyle}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setOpenPane(null);
+            }}
+          >
+            <div
+              ref={sheetRef}
+              className={popoverSheetClassName}
+              role="dialog"
+              aria-label="Send model into a group"
+              style={popoverVars}
+              {...paneTouchHandlers}
+            >
+              <div className="bb-conn-picker__header" {...paneDragZoneHandlers}>
+                <div className="bb-conn-picker__grabber" aria-hidden="true" />
+                <div className="bb-conn-picker__header-title-row">
+                  <div className="bb-conn-picker__title-group">
+                    <Icon name="layers" size={16} />
+                    <span className="bb-conn-picker__header-title">Groups</span>
+                    <Badge counter size="sm" className="bb-conn-picker__count">
+                      {(activeConn.modelGroups || []).length}
+                    </Badge>
+                  </div>
+
+                  <div className="bb-conn-picker__header-actions">
+                    <Button
+                      variant="b1"
+                      size="sm"
+                      emphasis="tonal"
+                      icon={<Icon name="sparkles" size={16} />}
+                      className="bb-conn-picker__hdr-btn"
+                      title="Back to models list"
+                      onClick={() => setOpenPane('model')}
+                    >
+                      Models
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <OverlayScrollArea
+                className="bb-conn-picker__scroll-wrap"
+                viewportClassName="bb-conn-picker__scroll"
+                variant="compact"
+              >
+                <ModelGroupAssign
+                  model={assignModel}
+                  models={activeConn.models || []}
+                  groups={activeConn.modelGroups || []}
+                  busy={busyConnId === activeConn.id}
+                  // Errors stay in the pane's own inline slot: it is the surface the user is
+                  // looking at, and the pane must not close as if the save had succeeded.
+                  onAssignToGroup={(group) =>
+                    runGroupAction(activeConn.id, () =>
+                      onUpdateModelGroup?.(activeConn.id, group.id, {
+                        members: [...(group.members || []), assignModel.id],
+                      }),
+                    ).then(() => setOpenPane('model'))
+                  }
+                  onCreateGroup={(payload) =>
+                    runGroupAction(activeConn.id, () =>
+                      onCreateModelGroup?.(activeConn.id, payload),
+                    ).then(() => setOpenPane('model'))
+                  }
+                />
+              </OverlayScrollArea>
+            </div>
+          </div>,
+          document.body,
+        )}
+      <Modal
+        open={Boolean(confirmDeleteConnId || confirmDeleteKey)}
+        onClose={() => {
+          if (busyConnId) return;
+          setConfirmDeleteConnId(null);
+          setConfirmDeleteKey(null);
+        }}
+        title={confirmDeleteKey ? 'Delete key?' : 'Delete connection?'}
+        icon="trash"
+        width={420}
+        zIndex={10000}
+        footer={
+          <>
+            <Button disabled={Boolean(busyConnId)} onClick={() => {
+              setConfirmDeleteConnId(null);
+              setConfirmDeleteKey(null);
+            }}>Cancel</Button>
+            <Button variant="b4" disabled={Boolean(busyConnId)} onClick={() => {
+              const connectionId = confirmDeleteKey?.connectionId || confirmDeleteConnId;
+              runConnAction(connectionId, async () => {
+                if (confirmDeleteKey) {
+                  await onUpdateConnection?.(connectionId, { deleteKeyId: confirmDeleteKey.keyId });
+                } else {
+                  await onDeleteConnection?.(connectionId);
+                }
+                setConfirmDeleteConnId(null);
+                setConfirmDeleteKey(null);
+              });
+            }}>Delete</Button>
+          </>
+        }
+      >
+        <p>{confirmDeleteKey
+          ? `Remove ${confirmDeleteKey.label} from this connection? This cannot be undone.`
+          : `Delete ${connections.find((conn) => conn.id === confirmDeleteConnId)?.name || 'this connection'} and its stored keys? This cannot be undone.`}</p>
+      </Modal>
     </div>
   );
 }

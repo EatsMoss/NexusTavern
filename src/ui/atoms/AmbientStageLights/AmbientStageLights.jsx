@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
+import { AmbientSurfaceContext } from './ambientSurfaceContext.js';
 import {
   DEFAULT_AMBIENT_FPS,
   computeAmbientBufferSize,
@@ -26,11 +27,13 @@ function readRootAmbientSnapshot() {
     domLowGpu: root.getAttribute('data-gpu-mode') === 'low',
     domReducedMotion: root.getAttribute('data-reduced-motion') === 'true',
     domHasBackdropImage: hasBackdropImage,
+    domHasBackdropPattern: root.getAttribute('data-backdrop-mode') === 'jrpg-pattern',
     cssEnabled: getVar('--bb-ambient-enabled') || '1',
     cssStyle: getVar('--bb-ambient-style') || 'aura',
     cssIntensity: getVar('--bb-ambient-intensity') || '0.34',
     cssSpeed: getVar('--bb-ambient-speed') || '0.45',
     cssScale: getVar('--bb-ambient-scale') || '1',
+    cssResolution: getVar('--bb-ambient-resolution') || 'low',
     bgRgb: parseCssColorToUnitRgb(
       getVar('--bb-ambient-base') || getVar('--md-sys-color-background') || '#111115',
       [0.067, 0.067, 0.082],
@@ -58,12 +61,15 @@ function buildResolvedAmbientState(p, dom) {
     propSpeed: p.speed,
     propScale: p.scale,
     propTransparentBg: p.transparentBg,
+    propResolution: p.resolution,
     cssEnabled: dom.cssEnabled,
     cssStyle: dom.cssStyle,
     cssIntensity: dom.cssIntensity,
     cssSpeed: dom.cssSpeed,
     cssScale: dom.cssScale,
+    cssResolution: dom.cssResolution,
     domHasBackdropImage: dom.domHasBackdropImage,
+    domHasBackdropPattern: dom.domHasBackdropPattern,
   });
 
   const effectiveLowGpu = typeof p.lowGpu === 'boolean' ? p.lowGpu : dom.domLowGpu;
@@ -114,12 +120,16 @@ export function AmbientStageLights({
   colorC,
   baseColor,
   transparentBg,
+  resolution,
   fpsLimit = DEFAULT_AMBIENT_FPS,
   paused = false,
   lowGpu,
   className = '',
   style,
 }) {
+  const scene = useContext(AmbientSurfaceContext);
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const wakeRef = useRef(null);
@@ -136,6 +146,7 @@ export function AmbientStageLights({
     colorC,
     baseColor,
     transparentBg,
+    resolution,
     fpsLimit,
     paused,
     lowGpu,
@@ -154,6 +165,7 @@ export function AmbientStageLights({
     colorC,
     baseColor,
     transparentBg,
+    resolution,
     fpsLimit,
     paused,
     lowGpu,
@@ -175,7 +187,8 @@ export function AmbientStageLights({
     const syncCanvasDimensions = () => {
       const cssW = Math.max(1, container.clientWidth || container.getBoundingClientRect().width || 1);
       const cssH = Math.max(1, container.clientHeight || container.getBoundingClientRect().height || 1);
-      const { width, height } = computeAmbientBufferSize(cssW, cssH, window.devicePixelRatio || 1);
+      const quality = buildResolvedAmbientState(propsRef.current, cachedDom).resolution;
+      const { width, height } = computeAmbientBufferSize(cssW, cssH, window.devicePixelRatio || 1, quality);
       const changed = canvas.width !== width || canvas.height !== height;
       if (changed) {
         canvas.width = width;
@@ -194,7 +207,10 @@ export function AmbientStageLights({
     const drawFrame = (now, precomputedState = null) => {
       const state = precomputedState || buildResolvedAmbientState(propsRef.current, cachedDom);
       syncVisibilityClass(state.isOff);
-      if (state.isOff) return;
+      if (state.isOff) {
+        sceneRef.current?.publishFrame(canvas, false);
+        return;
+      }
 
       const dt = Math.max(0, Math.min(0.1, (now - lastNow) * 0.001));
       lastNow = now;
@@ -206,6 +222,7 @@ export function AmbientStageLights({
       } else {
         drawAmbientFallback2d(ctx2d, canvas, state, elapsedSec);
       }
+      sceneRef.current?.publishFrame(canvas, true, state.resolution);
     };
 
     const shouldAnimate = (state) =>
@@ -239,6 +256,7 @@ export function AmbientStageLights({
       const state = buildResolvedAmbientState(propsRef.current, cachedDom);
       syncVisibilityClass(state.isOff);
       if (state.isOff) {
+        sceneRef.current?.publishFrame(canvas, false);
         stopLoop();
         return;
       }
@@ -268,6 +286,7 @@ export function AmbientStageLights({
       cachedDom = readRootAmbientSnapshot();
       syncLoop(true);
     };
+    const unbindRenderer = sceneRef.current?.bindRenderer(wakeRef.current);
 
     const themeMo = new MutationObserver(() => {
       cachedDom = readRootAmbientSnapshot();
@@ -304,6 +323,7 @@ export function AmbientStageLights({
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      unbindRenderer?.();
       wakeRef.current = null;
       stopLoop();
       document.removeEventListener('visibilitychange', onVisibilityChange);

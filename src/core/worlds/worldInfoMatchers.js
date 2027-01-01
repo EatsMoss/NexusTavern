@@ -74,6 +74,21 @@ export function passesCharacterAndTriggerFilters(
   }
 
   const cf = entry.characterFilter;
+  if (Array.isArray(cf)) {
+    const lower = (value) => String(value || '').trim().toLowerCase();
+    const avatar = lower(cardAvatar).replace(/\.(png|json)$/i, '');
+    const tags = new Set((cardTags || []).map(lower));
+    const matches = (item) => item.type === 'character'
+      ? [avatar, lower(cardAvatar), lower(charName)].filter(Boolean).includes(lower(item.name))
+      : item.type === 'tag' && tags.has(lower(item.name));
+    const state = (item) => ['oneOf', 'required', 'excluded'].includes(item.state)
+      ? item.state : item.exclude ? 'excluded' : 'oneOf';
+    const oneOf = cf.filter((item) => state(item) === 'oneOf');
+    if (cf.some((item) => state(item) === 'excluded' && matches(item))) return false;
+    if (cf.some((item) => state(item) === 'required' && !matches(item))) return false;
+    if (oneOf.length && !oneOf.some(matches)) return false;
+    return true;
+  }
   if (cf && (cf.names?.length > 0 || cf.tags?.length > 0)) {
     const avatarStem = String(cardAvatar || '').replace(/\.(png|json)$/i, '').toLowerCase();
     const cNameLower = String(charName || '').trim().toLowerCase();
@@ -131,7 +146,7 @@ export function evaluateTimedEffectStatus(entry, messageTexts = [], matchInMessa
   return { blocked: false, stickyHit: false };
 }
 
-export function resolveInclusionGroups(candidates, rng = Math.random) {
+export function resolveInclusionGroups(candidates, rng = Math.random, { useGroupScoring = false } = {}) {
   const ungrouped = [];
   const groupsMap = new Map();
 
@@ -157,10 +172,15 @@ export function resolveInclusionGroups(candidates, rng = Math.random) {
       winners.push(prioritized[0]);
       continue;
     }
-    const totalWeight = members.reduce((s, m) => s + Math.max(1, m.entry.groupWeight || 100), 0);
+    const scoring = members.filter((m) => m.entry.useGroupScoring ?? useGroupScoring);
+    const scoreOf = (m) => m.keywordScore ?? m.retrievalScore ?? 0;
+    const best = scoring.reduce((value, member) => Math.max(value, scoreOf(member)), -Infinity);
+    const eligible = scoring.length ? members.filter((m) =>
+      !(m.entry.useGroupScoring ?? useGroupScoring) || scoreOf(m) === best) : members;
+    const totalWeight = eligible.reduce((s, m) => s + Math.max(1, m.entry.groupWeight || 100), 0);
     let roll = rng() * totalWeight;
-    let chosen = members[0];
-    for (const m of members) {
+    let chosen = eligible[0];
+    for (const m of eligible) {
       roll -= Math.max(1, m.entry.groupWeight || 100);
       if (roll <= 0) {
         chosen = m;

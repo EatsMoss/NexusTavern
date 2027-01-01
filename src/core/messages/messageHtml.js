@@ -312,6 +312,9 @@ function ensureHooks(purifier) {
       node.setAttribute('target', '_blank');
       node.setAttribute('rel', 'noopener noreferrer');
     }
+    if ('referrerPolicy' in node) {
+      node.setAttribute('referrerpolicy', 'no-referrer');
+    }
   });
 }
 
@@ -331,7 +334,8 @@ function sanitizeHtmlHeadlessFallback(encodedHtml = '') {
 
   html = html.replace(/<([a-zA-Z][\w:-]*)(\s[^<>]*?)?(\/?)>/g, (full, tagName, rawAttrs = '', selfClose = '') => {
     const lowerTag = tagName.toLowerCase();
-    if (!rawAttrs && lowerTag !== 'a') return full;
+    const hasReferrerPolicy = ['a', 'area', 'img'].includes(lowerTag);
+    if (!rawAttrs && !hasReferrerPolicy) return full;
 
     const cleanAttrs = [];
     let hasHref = false;
@@ -342,7 +346,7 @@ function sanitizeHtmlHeadlessFallback(encodedHtml = '') {
       const lowerAttr = attrName.toLowerCase();
       const val = m[2] ?? m[3] ?? m[4] ?? '';
 
-      if (lowerAttr.startsWith('on') || lowerAttr.startsWith('data-')) {
+      if (lowerAttr.startsWith('on') || lowerAttr.startsWith('data-') || lowerAttr === 'referrerpolicy') {
         continue;
       }
       if (
@@ -368,6 +372,7 @@ function sanitizeHtmlHeadlessFallback(encodedHtml = '') {
     if (lowerTag === 'a' && (hasHref || rawAttrs.includes('target'))) {
       cleanAttrs.push('target="_blank"', 'rel="noopener noreferrer"');
     }
+    if (hasReferrerPolicy) cleanAttrs.push('referrerpolicy="no-referrer"');
 
     const attrStr = cleanAttrs.length > 0 ? ` ${cleanAttrs.join(' ')}` : '';
     return `<${tagName}${attrStr}${selfClose}>`;
@@ -392,7 +397,7 @@ export function sanitizeMessageHtml(rawHtml = '', { allowExternalMedia = true } 
     ensureHooks(purifier);
     clean = purifier.sanitize(encoded, {
       ADD_TAGS: ['custom-style'],
-      ADD_ATTR: ['open', 'target', 'rel'],
+      ADD_ATTR: ['open', 'target', 'rel', 'referrerpolicy'],
       FORBID_TAGS: [
         'script',
         'iframe',

@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   listPersonas,
@@ -24,7 +26,8 @@ personasRouter.get('/', async (_req, res) => {
       ...data,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -46,7 +49,8 @@ personasRouter.post('/', async (req, res) => {
       ...data,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -74,7 +78,8 @@ personasRouter.post('/select', async (req, res) => {
       ...data,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -97,7 +102,8 @@ personasRouter.put('/:avatar', async (req, res) => {
       ...data,
     });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -113,7 +119,8 @@ personasRouter.post('/:avatar/avatar', async (req, res) => {
       ...data,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -129,7 +136,8 @@ personasRouter.post('/:avatar/duplicate', async (req, res) => {
       ...data,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -145,6 +153,7 @@ personasRouter.delete('/:avatar', async (req, res) => {
       ...data,
     });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

@@ -1,0 +1,17 @@
+.bb-image-variant-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.bb-image-variant-controls button svg {
+  filter: drop-shadow(var(--bb-portrait-text-shadow));
+}

@@ -1,73 +1,21 @@
+import { padIntroMetaArray, toServerIntroMetaPayload } from '@core/cards/cardIntroModel.js';
 import React, { useMemo } from 'react';
 import {
+  Badge,
   Button,
   IntroCard,
   SettingsGroup,
+  TokenCountChip,
   SortableStack,
   estimateIntroTokens,
 } from '@ui/index.js';
-
-export function padIntroMetaArray(rawList, length) {
-  const arr = Array.isArray(rawList) ? rawList : [];
-  return Array.from({ length }, (_, idx) => {
-    const item = arr[idx];
-    return {
-      title: typeof item?.title === 'string' ? item.title : '',
-      portraitUrl: item?.portraitUrl || null,
-      rawPortraitUrl: item?.rawPortraitUrl || item?.portraitUrl || null,
-    };
-  });
-}
-
-export function toServerIntroMetaPayload(uiList) {
-  return uiList.map((m) => ({
-    title: String(m?.title || ''),
-    portraitUrl: m?.rawPortraitUrl || null,
-  }));
-}
-
-export function resolveIntroEditorTargetData(card, selection) {
-  if (!card || !selection) return null;
-  const cardId = card.avatar || card.id || '';
-  if (selection.cardId && selection.cardId !== cardId) return null;
-
-  const isGroup = selection.kind === 'group';
-  const standardTexts = [
-    String(card.first_mes ?? ''),
-    ...(Array.isArray(card.alternate_greetings)
-      ? card.alternate_greetings.map((g) => String(g ?? ''))
-      : []),
-  ];
-  const groupTexts = Array.isArray(card.group_only_greetings)
-    ? card.group_only_greetings.map((g) => String(g ?? ''))
-    : [];
-
-  const list = isGroup ? groupTexts : standardTexts;
-  if (list.length === 0) return null;
-
-  const metaList = isGroup
-    ? padIntroMetaArray(card.characterMeta?.groupIntrosMeta, groupTexts.length)
-    : padIntroMetaArray(card.characterMeta?.introsMeta, standardTexts.length);
-
-  const safeIdx = Math.max(0, Math.min(Number(selection.index ?? 0) || 0, list.length - 1));
-  return {
-    cardId,
-    kind: isGroup ? 'group' : 'standard',
-    index: safeIdx,
-    totalCount: list.length,
-    text: list[safeIdx] ?? '',
-    title: metaList[safeIdx]?.title ?? '',
-    portraitUrl: metaList[safeIdx]?.portraitUrl ?? null,
-    rawPortraitUrl: metaList[safeIdx]?.rawPortraitUrl ?? null,
-  };
-}
 
 /**
  * IntrosTab — Step 4.2.7 Tab II. Intros in CharacterSheet.
  * Manages `first_mes` + `alternate_greetings` + Spec v3 `group_only_greetings`,
  * drag-and-drop reordering (#1 automatically becomes `first_mes`),
  * per-intro portraits & titles in `.nexustavern/characters/<avatar>.json`,
- * central IntroEditorSheet selection, and 1-click "Start Chat with this Intro".
+ * and central IntroEditorSheet selection.
  */
 export function IntrosTab({
   card,
@@ -80,7 +28,6 @@ export function IntrosTab({
   onPersistCardPatch,
   onUpdateCharacterMeta,
   onUploadIntroPortrait,
-  onStartChatWithIntro,
 }) {
   const cardId = card?.avatar || card?.id || '';
 
@@ -304,8 +251,14 @@ export function IntrosTab({
   return (
     <div className="bb-cs-intros">
       <SettingsGroup
-        title={`Character Greetings (${standardTexts.length})`}
-        description={`~${avgTokens.toLocaleString()} avg tok · #1 is default opening message`}
+        title="Character Greetings"
+        badge={
+          <>
+            <Badge counter size="sm" mono title="Character greetings count">{standardTexts.length}</Badge>
+            <TokenCountChip tokens={avgTokens} prefix="~" label="Average greeting tokens" />
+          </>
+        }
+        icon="comments"
         surface="plain"
         actions={
           <>
@@ -376,14 +329,6 @@ export function IntrosTab({
               onDuplicate={() => handleDuplicateIntro('standard', idx)}
               onSetAsFirst={() => reorderWithinKind('standard', idx, 0)}
               onDelete={() => handleDeleteIntro('standard', idx)}
-              onStartChat={() =>
-                onStartChatWithIntro?.({
-                  index: idx,
-                  text: txt,
-                  rawPortraitUrl: meta.rawPortraitUrl || null,
-                  portraitUrl: meta.portraitUrl || null,
-                })
-              }
               onSelectPortraitUrl={(rawUrl, dispUrl) =>
                 handleSelectPortraitUrl('standard', idx, rawUrl, dispUrl)
               }
@@ -399,6 +344,7 @@ export function IntrosTab({
       {groupTexts.length > 0 && (
         <SettingsGroup
           title={`Group-Only Greetings (${groupTexts.length})`}
+          icon="users"
           description="Spec v3 greetings triggered exclusively in group chats"
           surface="plain"
           actions={

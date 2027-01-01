@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NEXUSTAVERN UI-KIT — MODEL / PROVIDER ICON ATOM (SILLYTAVERN SVG ASSETS)
+   NEXUSTAVERN UI-KIT — MODEL / PROVIDER ICON ATOM (LOBEHUB + LOCAL FALLBACKS)
    ========================================================================== */
 
 .bb-model-icon {
@@ -15,5 +15,4 @@
   width: 100%;
   height: 100%;
   display: block;
-  fill: currentColor;
 }

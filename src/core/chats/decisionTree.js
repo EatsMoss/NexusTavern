@@ -1,5 +1,5 @@
 import { resolveMacros } from '../../../server/services/macroResolver.js';
-import { defaultDecisionTree, defaultDecisionTtl } from '../api/decisionContract.js';
+import { defaultDecisionTree, defaultDecisionTtl } from './decisionContract.js';
 
 const storageKey = 'nexustavern.decisions';
 const hasText = (value) => value?.trim();

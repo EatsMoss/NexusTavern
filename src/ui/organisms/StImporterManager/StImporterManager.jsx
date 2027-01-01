@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { DirectoryPicker } from '../DirectoryPicker/DirectoryPicker.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
@@ -131,6 +132,8 @@ function buildCategorySubtitle(catId, counts, defaultHint) {
 export function StImporterManager({
   isLocalHost = true,
   canBrowseNative = true,
+  canBrowseDirectory = false,
+  loadDirectory,
   rootPath = '',
   onChangeRootPath,
   onBrowseDirectory,
@@ -161,9 +164,11 @@ export function StImporterManager({
   lastReport = null,
   onDismissReport,
   onBack = null,
+  hideBackButton = false,
   backLabel = 'Back to Plugins',
   className = '',
 }) {
+  const [directoryPickerOpen, setDirectoryPickerOpen] = useState(false);
   const isRunning = Boolean(job?.running);
   const busy = scanning || isRunning;
 
@@ -257,8 +262,9 @@ export function StImporterManager({
         icon="fileImport"
         backLabel={backLabel}
         onBack={onBack}
+        hideBackButton={hideBackButton}
         badge={
-          <Badge
+          <Badge counter
             variant={isRunning || totalDiscoveredItems !== null ? 'tonal' : 'neutral'}
             size="sm"
             mono
@@ -282,6 +288,7 @@ export function StImporterManager({
           <>
             <SettingsGroup
               title="SillyTavern Root Directory"
+        icon="folder"
               padded
               actions={
                 scanSummary?.activeProfile && profiles.length <= 1 ? (
@@ -308,7 +315,7 @@ export function StImporterManager({
                     />
                   </div>
 
-                    {canBrowseNative && (
+                    {(canBrowseNative || canBrowseDirectory) && (
                       <Button
                         variant={browsing ? 'b4' : 'b2'}
                         size="sm"
@@ -317,9 +324,11 @@ export function StImporterManager({
                         title={
                           browsing
                             ? 'Cancel folder picker (or check your taskbar if dialog opened in background)'
-                            : 'Browse folder on this PC'
+                            : 'Browse folders on this device'
                         }
-                        onClick={() => onBrowseDirectory?.()}
+                        onClick={() => canBrowseNative
+                          ? onBrowseDirectory?.()
+                          : setDirectoryPickerOpen(true)}
                       >
                         {browsing ? 'Cancel' : 'Browse'}
                       </Button>
@@ -364,7 +373,7 @@ export function StImporterManager({
                         <span>{scanSummary.resolvedRoot}</span>
                       </span>
                     </Tooltip>
-                    <Badge variant="neutral" size="sm" mono>
+                    <Badge counter variant="neutral" size="sm" mono>
                       {formatNum(totalDiscoveredItems)} items
                     </Badge>
                   </div>
@@ -373,6 +382,7 @@ export function StImporterManager({
 
               <SettingsGroup
                 title={`Categories (${selectedCount}/${ST_IMPORT_CATEGORIES.length})`}
+        icon="database"
                 actions={
                   <Button
                     variant="b2"
@@ -426,7 +436,7 @@ export function StImporterManager({
                           </span>
                         </Tooltip>
                       </div>
-                      <Badge
+                      <Badge counter
                         variant="neutral"
                         size="xs"
                         mono
@@ -439,7 +449,7 @@ export function StImporterManager({
                 })}
               </SettingsGroup>
 
-              <SettingsGroup title="Conflict Policy">
+      <SettingsGroup title="Conflict Policy" icon="sliders">
                 <SettingsCard
                   title="Duplicate Handling"
                   description={
@@ -534,14 +544,14 @@ export function StImporterManager({
                   </div>
 
                   <div className="bb-sti-report__metrics">
-                    <Badge variant="saved" size="sm" mono>
+                    <Badge counter variant="saved" size="sm" mono>
                       Imported: {formatNum(lastReport.totals?.imported)}
                     </Badge>
-                    <Badge variant="neutral" size="sm" mono>
+                    <Badge counter variant="neutral" size="sm" mono>
                       Skipped: {formatNum(lastReport.totals?.skipped)}
                     </Badge>
                     {Number(lastReport.totals?.errors) > 0 && (
-                      <Badge variant="danger" size="sm" mono>
+                      <Badge counter variant="danger" size="sm" mono>
                         Errors: {formatNum(lastReport.totals?.errors)}
                       </Badge>
                     )}
@@ -566,6 +576,17 @@ export function StImporterManager({
             </>
           )}
         </div>
+      <DirectoryPicker
+        open={directoryPickerOpen && isLocalHost && !busy}
+        initialPath={rootPath}
+        loadDirectory={loadDirectory}
+        onClose={() => setDirectoryPickerOpen(false)}
+        onSelect={(nextPath) => {
+          setDirectoryPickerOpen(false);
+          onChangeRootPath?.(nextPath);
+          onScanDirectory?.(nextPath, selectedProfile);
+        }}
+      />
     </section>
   );
 }

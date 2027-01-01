@@ -1,0 +1,53 @@
+/* ==========================================================================
+   NEXUSTAVERN UI SELECTION INDICATOR
+   Circular single-choice marker, rendered only for the selected target.
+   Unselected rows reserve no space for the marker.
+   ========================================================================== */
+
+.bb-m3-selection-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1.5px solid var(--bb-page-border-strong);
+  background-color: transparent;
+  color: var(--bb-ink-heading);
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.bb-m3-selection-indicator--sm {
+  width: 16px;
+  height: 16px;
+}
+
+.bb-m3-selection-indicator--md {
+  width: 18px;
+  height: 18px;
+}
+
+.bb-m3-selection-indicator.is-selected {
+  border-color: var(--bb-accent-color);
+  background-color: var(--bb-btn-soft-bg, var(--bb-accent-surface-top));
+  color: var(--bb-ink-heading);
+}
+
+.bb-m3-selection-indicator.is-disabled {
+  opacity: 0.4;
+}
+
+@media (max-width: 767px) {
+  .bb-m3-selection-indicator--sm {
+    width: 18px;
+    height: 18px;
+  }
+
+  .bb-m3-selection-indicator--md {
+    width: 20px;
+    height: 20px;
+  }
+}

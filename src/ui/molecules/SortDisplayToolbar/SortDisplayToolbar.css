@@ -1,0 +1,41 @@
+.bb-sort-display-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+}
+
+.bb-sort-display-toolbar__sort {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bb-sort-display-toolbar__sort .bb-m3-btn--has-label.bb-m3-btn--sm {
+  padding-inline: 6px;
+}
+
+.bb-sort-display-toolbar--compact .bb-sort-display-toolbar__sort .bb-m3-btn--has-label.bb-m3-btn--sm {
+  height: calc(var(--bb-control-height-sm) - 4px);
+  min-height: calc(var(--bb-control-height-sm) - 4px);
+  max-height: calc(var(--bb-control-height-sm) - 4px);
+  padding-inline: 4px;
+  gap: 4px;
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+}
+
+.bb-sort-display-toolbar__overflow {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.bb-sort-display-toolbar__display {
+  display: flex;
+  flex-shrink: 0;
+  margin-inline-start: 4px;
+}

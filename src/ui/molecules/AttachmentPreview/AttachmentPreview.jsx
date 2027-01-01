@@ -45,7 +45,7 @@ export function AttachmentLightbox({
     }
     let cancelled = false;
     setFetchedText({ url: srcUrl, text: null, loading: true });
-    fetch(srcUrl)
+    fetch(srcUrl, { referrerPolicy: 'no-referrer' })
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error('Failed to load file'))))
       .then((txt) => {
         if (!cancelled) {
@@ -112,6 +112,7 @@ export function AttachmentLightbox({
     a.href = srcUrl;
     a.download = current.name || 'attachment';
     a.rel = 'noopener noreferrer';
+    a.referrerPolicy = 'no-referrer';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -203,6 +204,7 @@ export function AttachmentLightbox({
         {kind === 'image' && srcUrl ? (
           <img
             src={srcUrl}
+            referrerPolicy="no-referrer"
             alt={current.name || current.title || 'Attached image'}
             className={`bb-attach-lightbox__img ${zoomed ? 'is-zoomed' : ''}`.trim()}
             onClick={() => setZoomed((v) => !v)}
@@ -326,6 +328,7 @@ export function AttachmentTray({
                 >
                   {isImg ? (
                     <img
+                      referrerPolicy="no-referrer"
                       src={item.previewUrl || item.url}
                       alt={item.name || 'Attached image'}
                       draggable={false}

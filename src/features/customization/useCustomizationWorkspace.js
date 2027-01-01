@@ -21,6 +21,7 @@ import {
 } from '@core/customization/paletteEngine.js';
 import { extractPaletteFromImageUrl } from '@core/customization/portraitPalette.js';
 import { applyCustomizationToDom } from '@core/customization/customizationDom.js';
+import { restoreOpaqueBackdropSurfaces } from '@core/customization/workspaceSurfaces.js';
 import {
   readCachedCustomization,
   writeCachedCustomization,
@@ -123,7 +124,7 @@ export function useCustomizationWorkspace({
       setConfig((prev) => {
         const rawPatch =
           typeof patchOrUpdater === 'function' ? patchOrUpdater(prev) : patchOrUpdater;
-        const merged = normalizeCustomizationConfig({
+        const normalized = normalizeCustomizationConfig({
           ...prev,
           ...rawPatch,
           chatText: rawPatch?.chatText ? { ...prev.chatText, ...rawPatch.chatText } : prev.chatText,
@@ -141,6 +142,7 @@ export function useCustomizationWorkspace({
             : prev.chatAndAi,
           system: rawPatch?.system ? { ...prev.system, ...rawPatch.system } : prev.system,
         });
+        const merged = restoreOpaqueBackdropSurfaces(normalized, rawPatch);
         schedulePersist(merged);
         return merged;
       });

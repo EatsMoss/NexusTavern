@@ -1,0 +1,8 @@
+.bb-plugin-document-surfaces { flex: 0 0 auto; min-width: 0; max-width: 100%; overflow: auto; max-height: 40dvh; }
+.bb-plugin-document-panel, .bb-plugin-document-compact { min-width: 0; max-width: 100%; }
+.bb-plugin-document-slot { min-width: 0; width: 100%; overflow: auto; max-height: 60dvh; }
+.bb-plugin-document-compact .bb-plugin-document-slot { max-height: 240px; }
+.bb-plugin-document-panel .bb-plugin-document-slot { height: min(480px, 60dvh); }
+.bb-plugin-document-overlay { position: fixed; inset: 0; z-index: var(--z-overlay, 900); pointer-events: none; background: transparent; }
+.bb-plugin-document-overlay[data-interactive='true'] { pointer-events: auto; }
+.bb-plugin-document-overlay .bb-plugin-document-slot { height: 100%; max-height: none; overflow: hidden; }

@@ -1,0 +1,62 @@
+/* Classic portrait placement retains shared message interactions and responsive flow. */
+.bb-chat-msg-card--classic {
+  width: 100%;
+  margin-inline-start: 0;
+  padding: 8px 24px;
+  gap: var(--bb-space-5);
+}
+
+.bb-chat-msg-card--classic .bb-chat-msg-card__surface {
+  margin-inline-start: 0;
+}
+
+.bb-chat-msg-card--classic .bb-chat-msg-card__content {
+  min-height: 0;
+  padding: 0;
+}
+
+.bb-chat-msg-card--classic .bb-chat-msg-card__avatar-rail {
+  margin-block: 0;
+}
+
+[data-hide-chat-avatars='true'] .bb-chat-msg-card--classic .bb-chat-msg-card__content {
+  padding: 0;
+}
+
+.bb-chat-msg-card--classic .bb-chat-msg-card__avatar {
+  transition:
+    opacity var(--md-sys-motion-duration-medium, 250ms) var(--md-sys-motion-easing-standard, ease),
+    transform var(--md-sys-motion-duration-medium, 250ms) var(--md-sys-motion-easing-standard, ease);
+}
+
+.bb-chat-msg-card--classic.bb-chat-msg-card--dimmed .bb-chat-msg-card__avatar {
+  filter: none;
+  opacity: 0.5;
+}
+
+.bb-chat-msg-card--classic .bb-chat-msg-card__content::before {
+  inset-inline-start: calc(-1 * var(--bb-space-3));
+  inset-block: 0;
+}
+
+@media (max-width: 767px) {
+  .bb-chat-msg-card--classic {
+    padding: 8px 0;
+    gap: 8px;
+  }
+
+  .bb-chat-msg-card--classic.bb-chat-msg-card--dimmed .bb-chat-msg-card__inline-avatar {
+    filter: none;
+    opacity: 0.78;
+  }
+
+  [data-hide-chat-avatars='true'] .bb-chat-msg-card--classic .bb-chat-msg-card__content {
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-chat-msg-card--classic .bb-chat-msg-card__avatar {
+    transition: none;
+  }
+}

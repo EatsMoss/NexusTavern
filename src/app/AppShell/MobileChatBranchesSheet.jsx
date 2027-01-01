@@ -33,9 +33,9 @@ export function MobileChatBranchesSheet({
     [chat, onClose],
   );
 
-  const handleBranchChatAndClose = useCallback(
-    async (fileName) => {
-      await chat.handleBranchChatFromList?.(fileName);
+  const handleSelectCheckpointAndClose = useCallback(
+    async (fileName, checkpointId) => {
+      await chat.handleSelectCheckpointFromList?.(fileName, checkpointId);
       onClose?.();
     },
     [chat, onClose],
@@ -91,6 +91,9 @@ export function MobileChatBranchesSheet({
           activeChatFile={
             chat.committedChatCardId === selectedCardId ? chat.activeChatFile : ''
           }
+          activeCheckpointId={
+            chat.committedChatCardId === selectedCardId ? chat.activeCheckpointId : ''
+          }
           focusedTreeFile={chat.focusedTimelineNodeFile}
           characterName={activeCharacter.name}
           characterAvatarUrl={chat.activeCharacterAvatarUrl}
@@ -104,7 +107,9 @@ export function MobileChatBranchesSheet({
           onFocusNodeOnTree={handleFocusNodeFromSheet}
           onCreateNewChat={handleCreateChatAndClose}
           onSelectChatFile={handleSelectChatAndClose}
-          onBranchChatFile={handleBranchChatAndClose}
+          onSelectCheckpoint={handleSelectCheckpointAndClose}
+          onRenameCheckpoint={chat.handleOpenRenameCheckpointFromList}
+          onRemoveCheckpoint={chat.handleRemoveCheckpointFromList}
           onDeleteChatFiles={chat.handleDeleteChatsFromList}
           onImportChats={chat.handleImportCharacterChats}
           onExportAllChats={chat.handleExportAllCharacterChats}
@@ -114,6 +119,10 @@ export function MobileChatBranchesSheet({
           onRenameBranch={chat.handleOpenRenameChatBranch}
           onRenameTimeline={chat.handleOpenRenameTimeline}
           busyBulkAction={chat.chatBulkBusy}
+          onMergeLegacyBranches={chat.handleInspectLegacyBranches}
+          legacyBackups={chat.legacyBackups}
+          onRestoreLegacyBackup={chat.handleRestoreLegacyBackup}
+          onDeleteLegacyBackup={chat.handleDeleteLegacyBackup}
         />
       </div>
     </BottomSheet>

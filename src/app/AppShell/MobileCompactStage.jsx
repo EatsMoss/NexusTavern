@@ -1,3 +1,4 @@
+import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   NavigationDrawer,
@@ -5,6 +6,7 @@ import {
   PersonaPicker,
   ConnectionModelPicker,
   ViewTransitionStage,
+  AmbientSurfaceLight,
 } from '@ui/index.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
@@ -254,6 +256,10 @@ export function useMobileCompactChrome({
         await chat.handleSelectChatFromList?.(fileName);
         navigateMobileTab('chat');
       },
+      handleSelectCheckpointFromList: async (fileName, checkpointId) => {
+        await chat.handleSelectCheckpointFromList?.(fileName, checkpointId);
+        navigateMobileTab('chat');
+      },
       handleBranchChatFromList: async (fileName) => {
         await chat.handleBranchChatFromList?.(fileName);
         navigateMobileTab('chat');
@@ -289,13 +295,15 @@ export function useMobileCompactChrome({
       activeId={mobileTab}
       onSelect={navigateMobileTab}
       ariaLabel="NexusTavern navigation menu"
-    />
+    >
+      <PluginButtons location="navigation.rail" presentation="drawer" onInvoked={closeMobileDrawer} />
+    </NavigationDrawer>
   );
 
   let activeScreenNode = null;
 
   if (hasActiveFullScreenEditor || mobileTab === 'chat') {
-    activeScreenNode = (
+    const centerScreen = (
       <CenterWorkspaceSheets
         {...centerSheetsSharedProps}
         leftTomeInset={0}
@@ -303,15 +311,20 @@ export function useMobileCompactChrome({
         sheetExpanded={false}
       />
     );
+    activeScreenNode = hasActiveFullScreenEditor
+      ? centerScreen
+      : <div className="bb-mobile-chat-window"><AmbientSurfaceLight />{centerScreen}</div>;
   } else if (mobileTab === 'characters') {
     activeScreenNode = (
       <div className="bb-mobile-pane">
+        <AmbientSurfaceLight />
         <LeftTomeContent {...leftTomeSharedProps} leftTab="characters" />
       </div>
     );
   } else if (mobileTab === 'chats') {
     activeScreenNode = (
       <div className="bb-mobile-pane">
+        <AmbientSurfaceLight />
         <div className="bb-mobile-pane__fill">
           <LeftTomeContent {...leftTomeSharedProps} chat={mobileChatsBridge} leftTab="chats" />
         </div>
@@ -320,6 +333,7 @@ export function useMobileCompactChrome({
   } else if (mobileTab === 'card') {
     activeScreenNode = (
       <div className="bb-mobile-pane">
+        <AmbientSurfaceLight />
         <RightTomeContent {...rightTomeSharedProps} rightTab="selected" sheetExpanded={false} />
       </div>
     );
@@ -327,6 +341,7 @@ export function useMobileCompactChrome({
     activeScreenNode = (
       <OverlayScrollArea
         className="bb-mobile-scroll-wrap"
+        backgroundLayer={<AmbientSurfaceLight />}
         viewportClassName="bb-mobile-scroll"
       >
         <RightTomeContent {...rightTomeSharedProps} rightTab="aiconfig" sheetExpanded={false} />
@@ -335,6 +350,7 @@ export function useMobileCompactChrome({
   } else if (mobileTab === 'worldinfo') {
     activeScreenNode = (
       <div className="bb-mobile-pane bb-mobile-pane--settings">
+        <AmbientSurfaceLight />
         <div className="bb-mobile-pane__fill">
           <LeftTomeContent {...leftTomeSharedProps} leftTab="worldinfo" />
         </div>
@@ -344,6 +360,7 @@ export function useMobileCompactChrome({
     activeScreenNode = (
       <OverlayScrollArea
         className="bb-mobile-scroll-wrap"
+        backgroundLayer={<AmbientSurfaceLight />}
         viewportClassName="bb-mobile-scroll"
       >
         <RightTomeContent {...rightTomeSharedProps} rightTab="media" sheetExpanded={false} />
@@ -353,6 +370,7 @@ export function useMobileCompactChrome({
     activeScreenNode = (
       <OverlayScrollArea
         className="bb-mobile-scroll-wrap"
+        backgroundLayer={<AmbientSurfaceLight />}
         viewportClassName="bb-mobile-scroll"
       >
         <RightTomeContent
@@ -366,6 +384,7 @@ export function useMobileCompactChrome({
   } else if (mobileTab === 'settings') {
     activeScreenNode = (
       <div className="bb-mobile-pane bb-mobile-pane--settings">
+        <AmbientSurfaceLight />
         <div className="bb-mobile-pane__fill">
           <LeftTomeContent {...leftTomeSharedProps} leftTab="usersettings" />
         </div>
@@ -433,9 +452,13 @@ export function useMobileCompactChrome({
           ''
         }
         activeModelId={apiHub.apiHubState?.activeModelId || ''}
+        activeModelGroupId={apiHub.apiHubState?.activeModelGroupId || ''}
         activeModelName={apiHub.apiHubState?.activeModelName || ''}
         onSelectConnection={apiHub.handleSelectHubModel}
         onUpdateConnection={apiHub.handleUpdateHubProvider}
+        autoSwitchKeys={apiHub.apiHubState?.autoSwitchKeys !== false}
+        modelFailover={apiHub.apiHubState?.modelFailover || null}
+        onUpdateSettings={apiHub.handleUpdateHubSettings}
         onFetchConnectionModels={apiHub.handleFetchHubModels}
         onDeleteConnection={apiHub.handleDeleteCustomHubConn}
         onRevealConnectionKey={apiHub.handleRevealHubKey}
@@ -443,6 +466,10 @@ export function useMobileCompactChrome({
         onFetchTelemetry={apiHub.handleFetchHubTelemetry}
         onAddCustomFamily={apiHub.handleAddHubCustomFamily}
         onDeleteCustomFamily={apiHub.handleDeleteHubCustomFamily}
+        onCreateModelGroup={apiHub.handleCreateHubModelGroup}
+        onSelectModelGroup={apiHub.handleSelectHubModelGroup}
+        onUpdateModelGroup={apiHub.handleUpdateHubModelGroup}
+        onDeleteModelGroup={apiHub.handleDeleteHubModelGroup}
         onOpenAddConnection={apiHub.handleClickModelBadge}
       />
     </>

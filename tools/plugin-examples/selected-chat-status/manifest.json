@@ -1,0 +1,10 @@
+{
+  "manifestVersion": 1,
+  "id": "example.selected-chat-status",
+  "name": "Selected Chat Status",
+  "version": "1.0.0",
+  "description": "Read-only development example for selected chat context and lifecycle cleanup.",
+  "api": { "major": 1, "minMinor": 0 },
+  "entry": { "client": "index.js" },
+  "permissions": { "required": ["context.chat.read"], "optional": [] }
+}

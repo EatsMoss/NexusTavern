@@ -71,7 +71,7 @@
   display: inline-flex;
   width: 46px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--md-sys-shape-corner-xs);
   overflow: hidden;
   border: 1px solid var(--bb-page-border-strong, var(--md-sys-color-outline));
   flex-shrink: 0;
@@ -407,7 +407,7 @@
   .bb-color-field__swatch-btn {
     width: 34px;
     height: 34px;
-    border-radius: 6px;
+    border-radius: var(--md-sys-shape-corner-xs);
   }
 
   .bb-color-picker__overlay {

@@ -9,6 +9,8 @@ import {
 } from '../utils/auth.js';
 import { DEFAULT_USER_DIR, DIST_DIR, ROOT_DIR } from '../utils/paths.js';
 import { ensureCloudflaredBinary } from './cloudflaredBinary.js';
+import { redactSecretsForLog } from '../../src/core/security/logSecrets.js';
+import { stopOwnedChild } from '../utils/childShutdown.js';
 
 const ANSI_ESCAPE_REGEX = /\x1B\[[0-9;]*[a-zA-Z]/g;
 const LHR_URL_REGEX = /https:\/\/[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.lhr\.life\b/i;
@@ -17,6 +19,15 @@ const SERVEO_URL_REGEX =
 const TRYCLOUDFLARE_URL_REGEX = /https:\/\/(?!api\.)[a-zA-Z0-9-]+\.trycloudflare\.com\b/i;
 const SSH_KEY_PATH = path.join(DEFAULT_USER_DIR, 'user', 'tunnel_ed25519');
 const qrSvgCache = new Map();
+const startupTimers = new Set();
+const startupFinishes = new Set();
+let distBuildChild = null;
+
+function startupTimeout(callback, ms) {
+  const timer = setTimeout(() => { startupTimers.delete(timer); callback(); }, ms);
+  startupTimers.add(timer);
+  return timer;
+}
 
 export function normalizeTunnelProvider(rawProvider) {
   const clean = String(rawProvider || '').trim().toLowerCase();
@@ -144,6 +155,10 @@ export async function refreshActiveTunnelPairing() {
 
 export async function stopTunnel() {
   tunnelState.desired = false;
+  for (const timer of startupTimers) clearTimeout(timer);
+  startupTimers.clear();
+  for (const finish of startupFinishes) finish();
+  startupFinishes.clear();
   if (tunnelState.reconnectTimer) {
     clearTimeout(tunnelState.reconnectTimer);
     tunnelState.reconnectTimer = null;
@@ -151,12 +166,9 @@ export async function stopTunnel() {
   if (tunnelState.childProcess) {
     const proc = tunnelState.childProcess;
     tunnelState.childProcess = null;
-    try {
-      proc.kill();
-    } catch {
-      // ignore kill error
-    }
+    await stopOwnedChild(proc);
   }
+  if (distBuildChild) { const child = distBuildChild; distBuildChild = null; await stopOwnedChild(child); }
   tunnelState.active = false;
   tunnelState.status = 'idle';
   tunnelState.statusMessage = null;
@@ -202,7 +214,7 @@ async function activateDetectedTunnelUrl(publicUrl, provider) {
       : provider === 'serveo'
         ? 'Serveo High-Speed SSH'
         : 'localhost.run SSH';
-  console.log(`\n  [NexusTavern Remote Tunnel · ${label}] Mobile access ready: ${publicUrl}\n`);
+  console.log(redactSecretsForLog(`\n  [NexusTavern Remote Tunnel · ${label}] Mobile access ready: ${publicUrl}\n`));
 }
 
 async function spawnCloudflareTunnel(targetPort, { allowFallback = true } = {}) {
@@ -244,9 +256,11 @@ async function spawnCloudflareTunnel(targetPort, { allowFallback = true } = {}) 
     const finish = (customResult = null) => {
       if (!resolved) {
         resolved = true;
+        startupFinishes.delete(finish);
         resolve(customResult || getTunnelStatus(true));
       }
     };
+    startupFinishes.add(finish);
 
     const triggerFallbackOrFail = (reasonMsg) => {
       if (fallbackTriggered) return;
@@ -261,7 +275,7 @@ async function spawnCloudflareTunnel(targetPort, { allowFallback = true } = {}) 
           tunnelState.childProcess = null;
         }
         tunnelState.logs.push(
-          `Cloudflare Edge port 7844 unreachable (${reasonMsg}); switching to Serveo SSH`,
+          redactSecretsForLog(`Cloudflare Edge port 7844 unreachable (${reasonMsg}); switching to Serveo SSH`),
         );
         finish(spawnSshTunnel(targetPort, 'serveo', { allowFallback: true }));
         return;
@@ -292,10 +306,11 @@ async function spawnCloudflareTunnel(targetPort, { allowFallback = true } = {}) 
     tunnelState.childProcess = child;
 
     const handleOutput = (chunk) => {
+      if (!tunnelState.desired || tunnelState.childProcess !== child) return;
       const text = chunk.toString('utf8');
       const cleanText = text.replace(ANSI_ESCAPE_REGEX, '');
       const lines = cleanText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      tunnelState.logs.push(...lines);
+      tunnelState.logs.push(...lines.map(redactSecretsForLog));
       if (tunnelState.logs.length > 40) {
         tunnelState.logs = tunnelState.logs.slice(-40);
       }
@@ -341,7 +356,7 @@ async function spawnCloudflareTunnel(targetPort, { allowFallback = true } = {}) 
       }
     });
 
-    setTimeout(() => {
+    startupTimeout(() => {
       if (!resolved && !tunnelState.active && tunnelState.status === 'starting') {
         triggerFallbackOrFail('Cloudflare Edge port 7844 blocked by ISP/VPN');
       }
@@ -367,9 +382,11 @@ function spawnSshTunnel(targetPort, sshProvider = 'serveo', { allowFallback = tr
     const finish = (customResult = null) => {
       if (!resolved) {
         resolved = true;
+        startupFinishes.delete(finish);
         resolve(customResult || getTunnelStatus(true));
       }
     };
+    startupFinishes.add(finish);
 
     const fallbackToLhrIfPossible = (reason) => {
       if (fallbackTriggered) return false;
@@ -421,10 +438,11 @@ function spawnSshTunnel(targetPort, sshProvider = 'serveo', { allowFallback = tr
     tunnelState.childProcess = child;
 
     const handleOutput = (chunk) => {
+      if (!tunnelState.desired || tunnelState.childProcess !== child) return;
       const text = chunk.toString('utf8');
       const cleanText = text.replace(ANSI_ESCAPE_REGEX, '');
       const lines = cleanText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      tunnelState.logs.push(...lines);
+      tunnelState.logs.push(...lines.map(redactSecretsForLog));
       if (tunnelState.logs.length > 30) {
         tunnelState.logs = tunnelState.logs.slice(-30);
       }
@@ -469,7 +487,7 @@ function spawnSshTunnel(targetPort, sshProvider = 'serveo', { allowFallback = tr
       }
     });
 
-    setTimeout(() => {
+    startupTimeout(() => {
       if (!resolved && !tunnelState.active && tunnelState.status === 'starting') {
         if (fallbackToLhrIfPossible('Connection timeout')) return;
         tunnelState.statusMessage = null;
@@ -540,12 +558,13 @@ export async function ensureFreshDistBuild() {
   }
 
   inFlightDistBuildPromise = new Promise((resolve) => {
-    execFile(
+    distBuildChild = execFile(
       process.execPath,
       [viteCliPath, 'build'],
       { cwd: ROOT_DIR, windowsHide: true, timeout: 90_000 },
       (err) => {
         inFlightDistBuildPromise = null;
+        distBuildChild = null;
         if (err) {
           resolve(fs.existsSync(distIndexPath));
           return;
@@ -559,6 +578,7 @@ export async function ensureFreshDistBuild() {
 }
 
 export async function startTunnel(targetPort = 8088, rotateToken = false, rawProvider = 'serveo') {
+  if (process.env.NODE_TEST_CONTEXT) throw new Error('External tunnels are disabled in tests. Use a mock transport.');
   const provider = normalizeTunnelProvider(rawProvider);
 
   if (rotateToken) {

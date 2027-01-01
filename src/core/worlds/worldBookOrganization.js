@@ -133,6 +133,12 @@ export function extractWorldBookOrganization(rawBookExtra = {}, validEntryUids =
     sections,
     folders,
     entryPlacement,
+    treeOrder: Array.isArray(rawMeta.treeOrder) ? [...new Set(rawMeta.treeOrder.filter((key) => {
+      if (typeof key !== 'string') return false;
+      if (key.startsWith('section:')) return seenSectionIds.has(key.slice(8));
+      if (key.startsWith('folder:')) return seenFolderIds.has(key.slice(7));
+      return /^entry:\d+$/.test(key) && (!uidAllowSet || uidAllowSet.has(key.slice(6)));
+    }))] : [],
   };
 }
 
@@ -353,11 +359,23 @@ export function buildLibraryLayoutUpdates({
 }
 
 /**
- * Builds the 2-level entry hierarchy inside a single Lorebook:
- *   1. Collapsible `sections` -> nested `folders` + direct `entries`
- *   2. Standalone `rootFolders` (`sectionId === null`) -> `entries`
- *   3. Ungrouped `rootEntries`
+ * Filters displayed entries without changing group totals or persisted collapse state.
  */
+export function filterWorldEntryHierarchy(hierarchy, visibleUids) {
+  const filterEntries = (entries) => entries.filter((entry) => visibleUids.has(Number(entry.uid)));
+  const filterFolder = (folder) => ({ ...folder, entries: filterEntries(folder.entries) });
+  return {
+    sections: hierarchy.sections.map((section) => ({
+      ...section,
+      entries: filterEntries(section.entries),
+      folders: section.folders.map(filterFolder).filter((folder) => folder.entries.length > 0),
+    })).filter((section) => section.entries.length > 0 || section.folders.length > 0),
+    rootFolders: hierarchy.rootFolders.map(filterFolder).filter((folder) => folder.entries.length > 0),
+    rootEntries: filterEntries(hierarchy.rootEntries),
+  };
+}
+
+/** Builds sections with nested folders, standalone folders and ungrouped entries. */
 export function buildWorldEntryHierarchy(entries = [], organization = {}) {
   const safeEntries = Array.isArray(entries) ? entries : [];
   const org = extractWorldBookOrganization(

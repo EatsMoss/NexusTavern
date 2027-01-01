@@ -3,6 +3,8 @@ import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './Slider.css';
+import { getSettingsRowIcon } from '../SettingsCard/settingsRowIcons.js';
+import { SettingsIcon } from '../SettingsCard/SettingsIcon.jsx';
 
 function getStepPrecision(step) {
   const str = String(step ?? 1);
@@ -92,6 +94,7 @@ export function Slider({
   step = 1,
   defaultValue,
   unit = '',
+  zeroLabel = '',
   variant = 'card', // 'card' | 'flat' | 'row' | 'inline'
   description,
   icon,
@@ -110,6 +113,11 @@ export function Slider({
 
   const numVal = Number.isFinite(Number(value)) ? Number(value) : 0;
   const sliderClampedVal = Math.max(min, Math.min(max, numVal));
+  const hasZeroLabel = Boolean(zeroLabel) && numVal === 0;
+  const readout = hasZeroLabel ? zeroLabel : formatSliderNumber(numVal, precision);
+  const rangeValueText = hasZeroLabel
+    ? zeroLabel
+    : unit ? `${formatSliderNumber(sliderClampedVal, precision)}${unit}` : undefined;
   const pct = Math.max(
     0,
     Math.min(100, ((sliderClampedVal - min) / Math.max(max - min, 0.0001)) * 100),
@@ -242,6 +250,7 @@ export function Slider({
           value={sliderClampedVal}
           disabled={disabled}
           aria-label={ariaLabel || label || 'Slider value'}
+          aria-valuetext={rangeValueText}
           onChange={(e) => clampSliderAndEmit(e.target.value)}
           onWheel={(e) => {
             if (typeof document !== 'undefined' && document.activeElement === e.currentTarget) {
@@ -253,8 +262,8 @@ export function Slider({
         />
         {showValue && (
           <span className="bb-m3-slider__inline-readout">
-            {formatSliderNumber(numVal, precision)}
-            {unit}
+            {readout}
+            {!hasZeroLabel && unit}
           </span>
         )}
       </div>
@@ -285,6 +294,7 @@ export function Slider({
     >
       <div className="bb-m3-slider__head">
         <div className="bb-m3-slider__title-wrap">
+          {(icon ?? getSettingsRowIcon(label)) && <SettingsIcon name={icon ?? getSettingsRowIcon(label)} className="bb-m3-slider__setting-icon" />}
           {label && <span className="bb-m3-slider__label">{label}</span>}
           {subText && <span className="bb-m3-slider__hint">{subText}</span>}
         </div>
@@ -293,7 +303,7 @@ export function Slider({
             ref={numInputRef}
             type="text"
             inputMode={allowDecimals ? 'decimal' : 'numeric'}
-            value={isFocused ? draftText : formatSliderNumber(numVal, precision)}
+            value={isFocused ? draftText : readout}
             disabled={disabled}
             spellCheck={false}
             autoComplete="off"
@@ -315,7 +325,7 @@ export function Slider({
             }}
             className="bb-m3-slider__num"
           />
-          {unit && <span className="bb-m3-slider__unit">{unit}</span>}
+          {unit && !(hasZeroLabel && !isFocused) && <span className="bb-m3-slider__unit">{unit}</span>}
           {defaultValue !== undefined && numVal !== defaultValue && (
             <Button
               variant="b2"
@@ -336,6 +346,8 @@ export function Slider({
           step={step}
           value={sliderClampedVal}
           disabled={disabled}
+          aria-label={ariaLabel || label || 'Slider value'}
+          aria-valuetext={rangeValueText}
           onChange={(e) => clampSliderAndEmit(e.target.value)}
           onWheel={(e) => {
             if (typeof document !== 'undefined' && document.activeElement === e.currentTarget) {

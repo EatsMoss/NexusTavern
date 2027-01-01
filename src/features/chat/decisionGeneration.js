@@ -1,6 +1,6 @@
 import { streamApiHubGeneration } from '@core/api/apiHubApi.js';
 import { decisionApi } from '@core/api/decisionApi.js';
-import { regenerationLimit } from '@core/api/decisionContract.js';
+import { regenerationLimit } from '@core/chats/decisionContract.js';
 import { appendMessageToChat, patchMessageInChat } from '@core/chats/chatsApi.js';
 import { readDecisionTree, runDecisionTree } from '@core/chats/decisionTree.js';
 import { injectPrompts } from '@core/chats/ephemeralPrompts.js';
@@ -21,11 +21,12 @@ export async function generateChat(request, {
 }) {
   const { characterAvatar, chatFileName, mode, requestId, presetOverride } = request;
   onRequest?.(requestId);
-  if (!request.persist) return streamApiHubGeneration(request, { signal, onEvent });
+  if (!request.persist || mode === 'image_swipe') {
+    return streamApiHubGeneration(request, { signal, onEvent });
+  }
   const store = chatPrompts(characterAvatar, chatFileName);
   const manual = store.snapshot().prompts;
   const pending = new Map();
-  const headers = presetOverride?.data?.custom_include_headers;
   const selection = { connectionId: request.connectionId, modelId: request.modelId };
 
   const warnings = new Set();
@@ -38,7 +39,7 @@ export async function generateChat(request, {
   function evaluate(config, macros) {
     return runDecisionTree({
       config, context: macros, signal, onWarning: warn,
-      decide: (body) => decisionApi.decide({ ...body, headers, selection }, signal),
+      decide: (body) => decisionApi.decide({ ...body, selection }, signal),
       onPrompt(prompt) {
         const key = JSON.stringify(prompt);
         if (pending.has(key)) return;
@@ -91,6 +92,10 @@ export async function generateChat(request, {
         break;
       }
       if (!decision.regenerate) break;
+      if (request.ephemeralPluginContributions?.length) {
+        warn('Decision retry skipped: plugin prompts are single-use. Kept the last reply.');
+        break;
+      }
       if (!decision.yolo && retry >= regenerationLimit) {
         warn('Decision retry limit reached. Kept the last reply.');
         break;

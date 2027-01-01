@@ -33,8 +33,8 @@ function renderPreviewCell(member, slot, isIncoming = false) {
  * FolderTile — Reusable M3 2×2 Portrait Folder Molecule.
  *
  * Used across Pinned user folders, Pinned tag folders, the Tags library grid,
- * live folder-merge previews, and drag ghosts. Uses concentric M3 corner radii
- * (`--bb-char-card-radius` outer / `--bb-char-folder-cell-radius` inner cells),
+ * live folder-merge previews, and drag ghosts. Uses size-relative portrait corners
+ * for the folder frame and its independently clipped preview cells,
  * full keyboard activation (`Enter` / `Space`), and accessible touch hit targets.
  */
 function FolderTileInner({

@@ -95,7 +95,7 @@ export function resolveModelCapabilities({
         web_search: true,
       },
       strictAlternation: true,
-      allowTrailingAssistant: false,
+      allowTrailingAssistant: true,
     };
   }
 
@@ -121,7 +121,7 @@ export function resolveModelCapabilities({
         web_search: isClaudeThinkingCapable || id.includes('3-5') || id.includes('3.5'),
       },
       strictAlternation: true,
-      allowTrailingAssistant: proto === 'anthropic' && !id.includes('thinking'),
+      allowTrailingAssistant: true,
     };
   }
 
@@ -158,7 +158,7 @@ export function resolveModelCapabilities({
         service_tier: supportsGeminiFlex,
       },
       strictAlternation: true,
-      allowTrailingAssistant: false,
+      allowTrailingAssistant: true,
     };
   }
 
@@ -182,7 +182,7 @@ export function resolveModelCapabilities({
         web_search: true,
       },
       strictAlternation: false,
-      allowTrailingAssistant: false,
+      allowTrailingAssistant: true,
     };
   }
 
@@ -208,7 +208,7 @@ export function resolveModelCapabilities({
         web_search: route.includes('openrouter'),
       },
       strictAlternation: true,
-      allowTrailingAssistant: false,
+      allowTrailingAssistant: true,
     };
   }
 
@@ -232,7 +232,7 @@ export function resolveModelCapabilities({
         web_search: true,
       },
       strictAlternation: false,
-      allowTrailingAssistant: false,
+      allowTrailingAssistant: true,
     };
   }
 
@@ -256,7 +256,7 @@ export function resolveModelCapabilities({
         web_search: route.includes('openrouter'),
       },
       strictAlternation: true,
-      allowTrailingAssistant: false,
+      allowTrailingAssistant: true,
     };
   }
 
@@ -284,6 +284,6 @@ export function resolveModelCapabilities({
       web_search: isGpt5 || isOpenRouter || connectionType !== 'official_api',
     },
     strictAlternation: false,
-    allowTrailingAssistant: false,
+    allowTrailingAssistant: true,
   };
 }

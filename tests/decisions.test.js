@@ -5,7 +5,7 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { Router } from 'express';
-import { decisionLogView } from '../src/core/api/decisionContract.js';
+import { decisionLogView } from '../src/core/chats/decisionContract.js';
 import {
   formatEntryForClipboard, matchesConsoleQuery,
 } from '../src/ui/organisms/ConsoleDrawer/consoleFormatters.js';
@@ -38,10 +38,10 @@ async function fixture(t, { failure, secrets, routes } = {}) {
 
   if (secrets) await fs.writeFile(secretsPath, JSON.stringify(secrets));
 
-  const [api, service, logger, store, session] = await load(
+  const [api, service, logger, store, settings] = await load(
     'routes/decisions.js', 'services/decisions.js',
     'services/consoleLogger.js', 'services/apiHubStore.js',
-    'services/sessionStore.js',
+    'services/generationSettingsStore.js',
   );
   const calls = [];
   function upstream({ method, path, headers, body }, res) {
@@ -62,7 +62,7 @@ async function fixture(t, { failure, secrets, routes } = {}) {
     return { id: connection.id, state };
   }
   return { calls, config, send, create, submit, store, storePath, secretsPath,
-    decide: service.decide, subscribe: logger.subscribeConsoleLogs, session };
+    decide: service.decide, subscribe: logger.subscribeConsoleLogs, settings };
 }
 
 for (const provider of providers) {
@@ -121,10 +121,9 @@ async function chatFixture(t, respond) {
     version: 2, connections: chats,
     activeConnectionId: 'openai', activeModelId: 'openai-model',
   }));
-  await env.session.saveSession({ presetDraft: {
-    category: 'openai', presetName: 'Default',
-    data: { custom_include_headers: 'X-Test-Header: private-draft' },
-  } });
+  await env.settings.patchGlobalGenerationSettings({
+    custom_include_headers: 'X-Test-Header: private-draft',
+  });
   const state = await env.send('POST', connections, { provider: 'chat' });
   return { ...env, id: state.activeDecisionConnectionId };
 }
@@ -547,11 +546,14 @@ test('report corrupt stores without replacement or disclosure', async (t) => {
   const { storePath, secretsPath, create, send, config } = await fixture(t);
   await create('typesafe', 'First');
   for (const file of [secretsPath, storePath]) {
+    const original = await fs.readFile(file);
     const raw = 'private-credential';
     await fs.writeFile(file, raw);
-    const result = await send('POST', connections, { provider: 'gemini', ...config }, 500);
-    assert.equal(result.error, `${path.basename(file)}: Invalid JSON.`);
+    const result = await send('POST', connections, { provider: 'gemini', ...config }, 409);
+    assert.equal(result.code, 'STORED_DATA_INVALID');
+    assert.doesNotMatch(JSON.stringify(result), /private-credential/);
     assert.equal(await fs.readFile(file, 'utf8'), raw);
+    await fs.writeFile(file, original);
   }
 });
 

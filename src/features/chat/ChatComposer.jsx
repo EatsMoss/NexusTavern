@@ -1,5 +1,10 @@
+import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
+import { nextWebSearchMode, webSearchModePatch } from '@core/tools/webMode.js';
 import React, {
   useState,
+  useId,
+  lazy,
+  Suspense,
   useRef,
   useEffect,
   useLayoutEffect,
@@ -9,7 +14,11 @@ import React, {
   forwardRef,
   memo,
 } from 'react';
+import { flushSync } from 'react-dom';
+import { attachComposerTypeToFocus } from './composerTypeToFocus.js';
 import { useViewport } from '@core/hooks/useViewport.js';
+import { MacroAutocomplete } from '@ui/molecules/MacroAutocomplete/MacroAutocomplete.jsx';
+import { useMacroTextControl } from '@ui/molecules/MacroAutocomplete/useMacroTextControl.js';
 import {
   subscribeCustomizationRuntime,
   getCustomizationRuntimeSnapshot,
@@ -24,11 +33,23 @@ import {
   PersonaPicker,
   AttachmentTray,
   IconToggleGroup,
+  Dropdown,
   createAttachmentDraft,
   revokeAttachmentDraft,
 } from '@ui/index.js';
 
 const COMPOSER_DRAFT_STORAGE_KEY = 'nexustavern_composer_draft_v1';
+const LazyChatGenerationSettings = lazy(() => import('./ChatGenerationSettings.jsx')
+  .then((module) => ({ default: module.ChatGenerationSettings })));
+
+const COMPOSER_REASONING_EFFORT_OPTIONS = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'min', label: 'Min' },
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Med' },
+  { value: 'high', label: 'High' },
+  { value: 'max', label: 'Max' },
+];
 
 function getComposerPrefsSnapshot() {
   const ai = getCustomizationRuntimeSnapshot()?.chatAndAi;
@@ -68,17 +89,28 @@ export const ChatComposer = memo(
       onCloseEmoji,
       consoleOpen = false,
       onToggleConsole,
-      webSearchEnabled = false,
+      webSearchMode = 'off',
+      toolsEnabled = false,
+      toolsDisabled = true,
+      toolsBusy = false,
+      availableToolCount = 0,
+      onToggleTools,
       requestReasoningEnabled = true,
+      reasoningHidden = false,
+      reasoningEffort = 'auto',
       sendInlineMediaEnabled = true,
       streamingEnabled = true,
       upstreamNonStreaming = false,
       systemPromptEnabled = true,
       presetTogglesDisabled = false,
       onPatchOpenaiData,
+      generationSettings = {},
+      onPatchGenerationSettings,
+      activeModelMeta = null,
       onSendMessage,
       onStopGeneration,
       modelLabel = 'No Model Selected',
+      activeModelGroupId = '',
       hubConnections = [],
       decisionConnections,
       activeDecisionConnectionId,
@@ -89,6 +121,9 @@ export const ChatComposer = memo(
       activeModelName = '',
       onSelectHubModel,
       onUpdateHubConnection,
+      hubAutoSwitchKeys = true,
+      hubModelFailover = null,
+      onUpdateHubSettings,
       onFetchHubModels,
       onDeleteHubConnection,
       onRevealHubKey,
@@ -96,6 +131,10 @@ export const ChatComposer = memo(
       onFetchHubTelemetry,
       onAddHubCustomFamily,
       onDeleteHubCustomFamily,
+      onCreateHubModelGroup,
+      onSelectHubModelGroup,
+      onUpdateHubModelGroup,
+      onDeleteHubModelGroup,
       onClickModelBadge,
       personas = [],
       activePersonaAvatar = '',
@@ -121,6 +160,25 @@ export const ChatComposer = memo(
     const { layoutMode, isKeyboardOpen } = useViewport();
     const isCompact = layoutMode === 'compact';
     const [manualKeyboardChipsOpen, setManualKeyboardChipsOpen] = useState(false);
+    const [generationSettingsOpen, setGenerationSettingsOpen] = useState(false);
+    const generationSettingsId = useId();
+    const generationSettingsButtonRef = useRef(null);
+    const generationSettingsPanelRef = useRef(null);
+    const closeGenerationSettings = useCallback(() => {
+      setGenerationSettingsOpen(false);
+      generationSettingsButtonRef.current?.focus();
+    }, []);
+    useEffect(() => {
+      if (!generationSettingsOpen) return;
+      const handleEscape = (event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeGenerationSettings();
+      };
+      document.addEventListener('keydown', handleEscape, true);
+      return () => document.removeEventListener('keydown', handleEscape, true);
+    }, [generationSettingsOpen, closeGenerationSettings]);
 
     useEffect(() => {
       if (!isKeyboardOpen && manualKeyboardChipsOpen) {
@@ -199,6 +257,16 @@ export const ChatComposer = memo(
       }
     }, []);
 
+    const changeMacroValue = useCallback((value) => {
+      draftMsgRef.current = value;
+      setDraftMsg(value);
+      window.requestAnimationFrame(syncTextareaHeight);
+    }, [syncTextareaHeight]);
+    const macroAdapter = useMacroTextControl({
+      value: draftMsg, onValueChange: changeMacroValue, inputRef: textareaRef, enabled: hasActiveCharacter,
+    });
+    const captureMacroSelection = macroAdapter.captureSelection;
+
 
     const captureComposerSelection = useCallback(() => {
       const curText = draftMsgRef.current;
@@ -209,6 +277,7 @@ export const ChatComposer = memo(
           end: ta.selectionEnd ?? curText.length,
         };
         composerSelectionRef.current = sel;
+        captureMacroSelection();
         return sel;
       }
       if (composerSelectionRef.current) {
@@ -218,7 +287,7 @@ export const ChatComposer = memo(
         };
       }
       return { start: curText.length, end: curText.length };
-    }, []);
+    }, [captureMacroSelection]);
 
     const handleAddAttachments = useCallback(async (rawFiles) => {
       const list = Array.from(rawFiles || []).filter(Boolean);
@@ -307,19 +376,38 @@ export const ChatComposer = memo(
       ],
     );
 
-    const handleTextareaChange = (e) => {
-      const val = e.target.value;
+    const recordTextareaChange = macroAdapter.recordChange;
+    const commitTextareaChange = useCallback((ta) => {
+      recordTextareaChange({ currentTarget: ta });
+      const val = ta.value;
       composerSelectionRef.current = {
-        start: e.target.selectionStart ?? val.length,
-        end: e.target.selectionEnd ?? val.length,
+        start: ta.selectionStart ?? val.length,
+        end: ta.selectionEnd ?? val.length,
       };
+      draftMsgRef.current = val;
       setDraftMsg(val);
-      const ta = textareaRef.current;
-      if (ta) {
-        ta.style.height = 'auto';
-        ta.style.height = `${Math.min(160, ta.scrollHeight)}px`;
-      }
-    };
+      syncTextareaHeight();
+    }, [recordTextareaChange, syncTextareaHeight]);
+
+    const handleTextareaChange = (e) => commitTextareaChange(e.currentTarget);
+
+    useEffect(() => {
+      if (!hasActiveCharacter || switchingCharacter || loadingChat) return undefined;
+      const textarea = textareaRef.current;
+      if (!textarea) return undefined;
+      return attachComposerTypeToFocus({
+        textarea,
+        getSelection: () => composerSelectionRef.current || {
+          start: draftMsgRef.current.length,
+          end: draftMsgRef.current.length,
+        },
+        onChange: (element) => {
+          const { selectionStart, selectionEnd } = element;
+          flushSync(() => commitTextareaChange(element));
+          element.setSelectionRange(selectionStart, selectionEnd);
+        },
+      });
+    }, [hasActiveCharacter, switchingCharacter, loadingChat, commitTextareaChange]);
 
     const handleFileInputChange = (e) => {
       const files = e.target.files;
@@ -435,6 +523,8 @@ export const ChatComposer = memo(
     }, [hasActiveCharacter, isGenerating, switchingCharacter, loadingChat, onSendMessage]);
 
     const handleTextareaKeyDown = (e) => {
+      if (macroAdapter.onKeyDown(e)) return;
+      if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape' && isGenerating && onStopGeneration) {
         e.preventDefault();
         onStopGeneration();
@@ -456,6 +546,8 @@ export const ChatComposer = memo(
 
     const handleFormSubmit = (e) => {
       e.preventDefault();
+      // Enter in a settings input must never send a chat message.
+      if (generationSettingsPanelRef.current?.contains(document.activeElement)) return;
       if (isGenerating) {
         onStopGeneration?.();
         return;
@@ -507,6 +599,22 @@ export const ChatComposer = memo(
         onDragLeave={handleComposerDragLeave}
         onDrop={handleComposerDrop}
       >
+        {generationSettingsOpen && (
+          <section id={generationSettingsId} ref={generationSettingsPanelRef}
+            className="bb-chat-viewport__generation-panel" aria-label="Generation settings">
+            <div className="bb-chat-viewport__generation-panel-header">
+              <strong>Samplers</strong>
+              <Button type="button" variant="b2" borderless icon="close"
+                aria-label="Close generation settings" onClick={closeGenerationSettings} />
+            </div>
+            <div className="bb-chat-viewport__generation-panel-content">
+              <Suspense fallback={<p role="status">Loading generation settings...</p>}>
+                <LazyChatGenerationSettings settings={generationSettings}
+                  onPatch={onPatchGenerationSettings} activeModelMeta={activeModelMeta} />
+              </Suspense>
+            </div>
+          </section>
+        )}
         <input
           ref={attachFileInputRef}
           type="file"
@@ -525,22 +633,10 @@ export const ChatComposer = memo(
         <AttachmentTray items={pendingAttachments} onRemove={handleRemoveAttachment} />
 
         <div className="bb-chat-viewport__composer-row">
-          <Button
-            type="button"
-            variant="b2"
-            size="lg"
-            borderless
-            active={pendingAttachments.length > 0}
-            disabled={!hasActiveCharacter}
-            icon="paperclip"
-            title="Attach files or images (or paste / drag & drop)"
-            aria-label="Attach files or images"
-            className="bb-chat-viewport__composer-icon-btn"
-            onClick={() => attachFileInputRef.current?.click()}
-          />
           <div className="bb-chat-viewport__input-stage">
             <textarea
               ref={textareaRef}
+              {...macroAdapter.macros.editorProps}
               rows={1}
               value={draftMsg}
               disabled={!hasActiveCharacter}
@@ -550,15 +646,20 @@ export const ChatComposer = memo(
               onKeyUp={captureComposerSelection}
               onMouseUp={captureComposerSelection}
               onFocus={() => {
+                macroAdapter.captureSelection();
                 if (isMobile && emojiOpen) {
                   onCloseEmoji?.();
                 }
               }}
               onKeyDown={handleTextareaKeyDown}
+              onBlur={macroAdapter.macros.close}
+              onCompositionStart={macroAdapter.macros.onCompositionStart}
+              onCompositionEnd={() => { macroAdapter.macros.onCompositionEnd(); macroAdapter.captureSelection(); }}
               placeholder=""
               aria-label={`Write a message to ${characterName}`}
               className="bb-chat-viewport__textarea bb-scrollbar--hidden"
             />
+            <MacroAutocomplete controller={macroAdapter.macros} anchorRef={textareaRef} getAnchorRect={macroAdapter.getAnchorRect} />
             <ScrollIndicator
               scrollRef={textareaRef}
               variant="compact"
@@ -651,6 +752,247 @@ export const ChatComposer = memo(
               }}
               onClick={onToggleEmoji}
             />
+            <PluginButtons location="composer.toolbar" />
+          </div>
+        </div>
+
+        <div className="bb-chat-viewport__composer-chips">
+          <div className="bb-chat-viewport__composer-chips-left">
+            <Button
+              type="button"
+              variant="b2"
+              borderless
+              active={pendingAttachments.length > 0}
+              disabled={!hasActiveCharacter}
+              icon="plus"
+              title="Attach files or images (or paste / drag & drop)"
+              aria-label="Attach files or images"
+              className="bb-chat-viewport__composer-icon-btn"
+              onClick={() => attachFileInputRef.current?.click()}
+            />
+            <Button ref={generationSettingsButtonRef} type="button" variant="b2" borderless
+              icon="sliders" active={generationSettingsOpen}
+              aria-label="Generation settings" title="Generation settings"
+              aria-expanded={generationSettingsOpen} aria-controls={generationSettingsId}
+              className="bb-chat-viewport__composer-icon-btn"
+              onClick={() => setGenerationSettingsOpen((open) => !open)} />
+            {!chipsCollapsed && (
+              <ConnectionModelPicker
+                connections={hubConnections}
+                showDecisionConnections
+                decisionConnections={decisionConnections}
+                activeDecisionConnectionId={activeDecisionConnectionId}
+                onSelectDecisionConnection={onSelectDecisionConnection}
+                customFamilies={hubCustomFamilies}
+                activeConnectionId={activeProviderId}
+                activeModelId={activeModelId}
+                activeModelGroupId={activeModelGroupId}
+                activeModelName={activeModelName || modelLabel}
+                placement="top"
+                onSelectConnection={onSelectHubModel}
+                onUpdateConnection={onUpdateHubConnection}
+                autoSwitchKeys={hubAutoSwitchKeys}
+                modelFailover={hubModelFailover}
+                onUpdateSettings={onUpdateHubSettings}
+                onFetchConnectionModels={onFetchHubModels}
+                onDeleteConnection={onDeleteHubConnection}
+                onRevealConnectionKey={onRevealHubKey}
+                onPingConnections={onPingHubConnections}
+                onFetchTelemetry={onFetchHubTelemetry}
+                onAddCustomFamily={onAddHubCustomFamily}
+                onDeleteCustomFamily={onDeleteHubCustomFamily}
+                onCreateModelGroup={onCreateHubModelGroup}
+                onSelectModelGroup={onSelectHubModelGroup}
+                onUpdateModelGroup={onUpdateHubModelGroup}
+                onDeleteModelGroup={onDeleteHubModelGroup}
+                onOpenAddConnection={onClickModelBadge}
+              />
+            )}
+
+            {!chipsCollapsed && (
+              <IconToggleGroup
+                variant="ghost"
+                collapsible
+                defaultExpanded={false}
+                storageKey="bb_composer_toggles_expanded_v1"
+                expandTooltip="Show generation toggles"
+                collapseTooltip="Hide generation toggles"
+                ariaLabel="Generation toggles"
+                items={[
+                  {
+                    id: 'web-search',
+                    icon: webSearchMode === 'custom' ? 'link' : 'globe',
+                    label: `Web: ${webSearchMode === 'custom' ? (toolsEnabled ? 'Web Fetch' : 'Web Fetch (Tools Off)') : webSearchMode === 'native' ? 'Native' : 'Off'}`,
+                    active: webSearchMode === 'native' || (webSearchMode === 'custom' && toolsEnabled),
+                    disabled: presetTogglesDisabled,
+                    tooltip: `Web: ${webSearchMode === 'custom' ? (toolsEnabled ? 'Web Fetch — read known public URLs, no search or saved notes' : 'Web Fetch paused — turn Tools on to read URLs; selected mode is preserved') : webSearchMode === 'native' ? 'Native — provider-hosted search, independent of Tools' : 'Off'}. Click to cycle Off → Native → Web Fetch. Function-calling support depends on the model and route.`,
+                    onToggle: () => onPatchOpenaiData?.(webSearchModePatch(nextWebSearchMode(webSearchMode))),
+                  },
+                  {
+                    id: 'tools',
+                    icon: 'wrench',
+                    label: 'Tools',
+                    active: toolsEnabled,
+                    disabled: toolsDisabled,
+                    busy: toolsBusy,
+                    tooltip: `Tools: ${toolsEnabled ? 'On' : 'Off'} — permission for application tools and Web Fetch; Native web search is independent. ${availableToolCount ? 'ComfyUI workflow ready; server checks it again before generation.' : 'No ready ComfyUI tools. Web Fetch only needs Tools On and Web Fetch mode.'} Function-calling compatibility for the selected model and route is not verified.`,
+                    onToggle: onToggleTools,
+                  },
+                  {
+                    id: 'inline-media',
+                    icon: 'image',
+                    label: 'Send Inline Media',
+                    active: sendInlineMediaEnabled,
+                    disabled: presetTogglesDisabled,
+                    tooltip: `Send Inline Media: ${sendInlineMediaEnabled ? 'On' : 'Off'} — attach chat images in prompts`,
+                    onToggle: (next) =>
+                      onPatchOpenaiData?.({
+                        media_inlining: next,
+                        image_inlining: next,
+                      }),
+                  },
+                  {
+                    id: 'streaming',
+                    icon: !streamingEnabled && upstreamNonStreaming ? 'boltOff' : 'bolt',
+                    label: 'Streaming',
+                    active: streamingEnabled,
+                    disabled: presetTogglesDisabled,
+                    tooltip: streamingEnabled
+                      ? 'Streaming: On — stream tokens incrementally (click for Off • SSE)'
+                      : upstreamNonStreaming
+                        ? 'Streaming: Off (No SSE) — true non-streaming upstream request (click for On)'
+                        : 'Streaming: Off (SSE) — buffer upstream stream on server & show final reply (click for Off • No SSE)',
+                    onToggle: () => {
+                      if (streamingEnabled) {
+                        onPatchOpenaiData?.({
+                          stream_openai: false,
+                          upstream_non_streaming: false,
+                        });
+                      } else if (!upstreamNonStreaming) {
+                        onPatchOpenaiData?.({
+                          stream_openai: false,
+                          upstream_non_streaming: true,
+                        });
+                      } else {
+                        onPatchOpenaiData?.({
+                          stream_openai: true,
+                          upstream_non_streaming: false,
+                        });
+                      }
+                    },
+                  },
+                  {
+                    id: 'system-prompt',
+                    icon: 'terminal',
+                    label: 'Use System Prompt',
+                    active: systemPromptEnabled,
+                    disabled: presetTogglesDisabled,
+                    tooltip: `Use System Prompt: ${systemPromptEnabled ? 'On' : 'Off'} — send leading system instructions in native system role`,
+                    onToggle: (next) =>
+                      onPatchOpenaiData?.({
+                        use_sysprompt: next,
+                        claude_use_sysprompt: next,
+                        use_makersuite_sysprompt: next,
+                      }),
+                  },
+                  {
+                    id: 'request-reasoning',
+                    icon: !requestReasoningEnabled ? 'lightbulbOff' : 'lightbulb',
+                    label: 'Reasoning Mode',
+                    active: requestReasoningEnabled && !reasoningHidden,
+                    tone: requestReasoningEnabled && reasoningHidden ? 'warning' : '',
+                    disabled: presetTogglesDisabled,
+                    tooltip: !requestReasoningEnabled
+                      ? 'Reasoning: Off (Disabled) — thinking disabled (click for On • Show Thoughts)'
+                      : reasoningHidden
+                        ? 'Reasoning: On (Hide Thoughts) — model thinks at selected effort, thoughts hidden (click for Off • Disable Thinking)'
+                        : 'Reasoning: On (Show Thoughts) — model thinks & thoughts are shown (click for On • Hide Thoughts)',
+                    onToggle: () => {
+                      if (requestReasoningEnabled && !reasoningHidden) {
+                        onPatchOpenaiData?.({
+                          show_thoughts: true,
+                          reasoning_hidden: true,
+                        });
+                      } else if (requestReasoningEnabled && reasoningHidden) {
+                        onPatchOpenaiData?.({
+                          show_thoughts: false,
+                          reasoning_hidden: false,
+                        });
+                      } else {
+                        onPatchOpenaiData?.({
+                          show_thoughts: true,
+                          reasoning_hidden: false,
+                        });
+                      }
+                    },
+                  },
+                ]}
+                trailingSlot={
+                  <Tooltip
+                    content={
+                      requestReasoningEnabled
+                        ? `Reasoning Effort: ${reasoningEffort.toUpperCase()} (${
+                            reasoningHidden ? 'On • Hide Thoughts' : 'On • Show Thoughts'
+                          })`
+                        : 'Reasoning Effort (currently Off — select an effort to enable thinking)'
+                    }
+                  >
+                    <div
+                      className={`bb-composer-effort-picker ${
+                        !requestReasoningEnabled ? 'is-reasoning-off' : ''
+                      }`.trim()}
+                    >
+                      <Dropdown
+                        options={COMPOSER_REASONING_EFFORT_OPTIONS}
+                        value={
+                          COMPOSER_REASONING_EFFORT_OPTIONS.some(
+                            (o) => o.value === reasoningEffort,
+                          )
+                            ? reasoningEffort
+                            : 'auto'
+                        }
+                        searchable={false}
+                        allowStars={false}
+                        disabled={presetTogglesDisabled}
+                        className="bb-composer-effort-dropdown"
+                        onChange={(val) =>
+                          onPatchOpenaiData?.({
+                            reasoning_effort: val,
+                            openai_reasoning_effort: val,
+                            ...(!requestReasoningEnabled ? { show_thoughts: true } : {}),
+                          })
+                        }
+                      />
+                    </div>
+                  </Tooltip>
+                }
+              />
+            )}
+          </div>
+
+          <div className="bb-chat-viewport__composer-chips-right">
+            {!chipsCollapsed && (
+              <PersonaPicker
+                personas={personas}
+                activePersonaAvatar={activePersonaAvatar}
+                personaName={personaName}
+                personaAvatarUrl={personaAvatarUrl}
+                switchTransition={personaChipTransition}
+                cards={cards}
+                groups={groups}
+                activeCharacter={activeCharacter}
+                hasUserMessages={hasUserMessages}
+                userMessageCount={userMessageCount}
+                disabled={isGenerating}
+                onSelectPersona={onSelectPersona}
+                onConfirmReplacePersonaInChat={onConfirmReplacePersonaInChat}
+                onToggleBindActiveCharacter={onToggleBindPersonaToActiveCard}
+                onOpenManageModal={onOpenManagePersonaModal || onClickPersonaBadge}
+                onOpenCreateModal={onOpenCreatePersonaModal || onClickPersonaBadge}
+                onDuplicatePersona={onDuplicatePersona}
+                onDeletePersona={onDeletePersona}
+              />
+            )}
             {isGenerating ? (
               <Button
                 key="composer-stop"
@@ -659,6 +1001,7 @@ export const ChatComposer = memo(
                 size="lg"
                 borderless
                 icon="stop"
+                className="bb-chat-viewport__stop-btn"
                 title="Stop generation (Esc)"
                 aria-label="Stop generation"
                 onClick={(e) => {
@@ -676,6 +1019,7 @@ export const ChatComposer = memo(
                 borderless
                 disabled={!hasActiveCharacter}
                 icon="send"
+                className={draftMsg.trim() ? 'bb-chat-viewport__send-btn is-ready' : 'bb-chat-viewport__send-btn'}
                 title={
                   draftMsg.trim() || pendingAttachments.length > 0
                     ? 'Send message (Enter)'
@@ -686,147 +1030,6 @@ export const ChatComposer = memo(
             )}
           </div>
         </div>
-
-        {!chipsCollapsed && (
-          <div className="bb-chat-viewport__composer-chips">
-            <div className="bb-chat-viewport__composer-chips-left">
-              <ConnectionModelPicker
-                connections={hubConnections}
-                showDecisionConnections
-                decisionConnections={decisionConnections}
-                activeDecisionConnectionId={activeDecisionConnectionId}
-                onSelectDecisionConnection={onSelectDecisionConnection}
-                customFamilies={hubCustomFamilies}
-                activeConnectionId={activeProviderId}
-                activeModelId={activeModelId}
-                activeModelName={activeModelName || modelLabel}
-                placement="top"
-                onSelectConnection={onSelectHubModel}
-                onUpdateConnection={onUpdateHubConnection}
-                onFetchConnectionModels={onFetchHubModels}
-                onDeleteConnection={onDeleteHubConnection}
-                onRevealConnectionKey={onRevealHubKey}
-                onPingConnections={onPingHubConnections}
-                onFetchTelemetry={onFetchHubTelemetry}
-                onAddCustomFamily={onAddHubCustomFamily}
-                onDeleteCustomFamily={onDeleteHubCustomFamily}
-                onOpenAddConnection={onClickModelBadge}
-              />
-
-              {!isCompact && (
-                <IconToggleGroup
-                  variant="ghost"
-                  collapsible
-                  defaultExpanded={false}
-                  storageKey="bb_composer_toggles_expanded_v1"
-                  expandTooltip="Show generation toggles"
-                  collapseTooltip="Hide generation toggles"
-                  ariaLabel="Preset generation toggles"
-                  items={[
-                    {
-                      id: 'web-search',
-                      icon: 'globe',
-                      label: 'Web Search',
-                      active: webSearchEnabled,
-                      disabled: presetTogglesDisabled,
-                      tooltip: `Web Search: ${webSearchEnabled ? 'On' : 'Off'} — allow provider web search grounding`,
-                      onToggle: (next) =>
-                        onPatchOpenaiData?.({ enable_web_search: next }),
-                    },
-                    {
-                      id: 'request-reasoning',
-                      icon: 'lightbulb',
-                      label: 'Request Reasoning',
-                      active: requestReasoningEnabled,
-                      disabled: presetTogglesDisabled,
-                      tooltip: `Request Reasoning: ${requestReasoningEnabled ? 'On' : 'Off'} — request model thinking blocks`,
-                      onToggle: (next) =>
-                        onPatchOpenaiData?.({ show_thoughts: next }),
-                    },
-                    {
-                      id: 'inline-media',
-                      icon: 'image',
-                      label: 'Send Inline Media',
-                      active: sendInlineMediaEnabled,
-                      disabled: presetTogglesDisabled,
-                      tooltip: `Send Inline Media: ${sendInlineMediaEnabled ? 'On' : 'Off'} — attach chat images in prompts`,
-                      onToggle: (next) =>
-                        onPatchOpenaiData?.({
-                          media_inlining: next,
-                          image_inlining: next,
-                        }),
-                    },
-                    {
-                      id: 'streaming',
-                      icon: !streamingEnabled && upstreamNonStreaming ? 'boltOff' : 'bolt',
-                      label: 'Streaming',
-                      active: streamingEnabled,
-                      disabled: presetTogglesDisabled,
-                      tooltip: streamingEnabled
-                        ? 'Streaming: On — stream tokens incrementally (click for Off • SSE)'
-                        : upstreamNonStreaming
-                          ? 'Streaming: Off (No SSE) — true non-streaming upstream request (click for On)'
-                          : 'Streaming: Off (SSE) — buffer upstream stream on server & show final reply (click for Off • No SSE)',
-                      onToggle: () => {
-                        if (streamingEnabled) {
-                          onPatchOpenaiData?.({
-                            stream_openai: false,
-                            upstream_non_streaming: false,
-                          });
-                        } else if (!upstreamNonStreaming) {
-                          onPatchOpenaiData?.({
-                            stream_openai: false,
-                            upstream_non_streaming: true,
-                          });
-                        } else {
-                          onPatchOpenaiData?.({
-                            stream_openai: true,
-                            upstream_non_streaming: false,
-                          });
-                        }
-                      },
-                    },
-                    {
-                      id: 'system-prompt',
-                      icon: 'terminal',
-                      label: 'Use System Prompt',
-                      active: systemPromptEnabled,
-                      disabled: presetTogglesDisabled,
-                      tooltip: `Use System Prompt: ${systemPromptEnabled ? 'On' : 'Off'} — send leading system instructions in native system role`,
-                      onToggle: (next) =>
-                        onPatchOpenaiData?.({
-                          use_sysprompt: next,
-                          claude_use_sysprompt: next,
-                          use_makersuite_sysprompt: next,
-                        }),
-                    },
-                  ]}
-                />
-              )}
-            </div>
-
-            <PersonaPicker
-              personas={personas}
-              activePersonaAvatar={activePersonaAvatar}
-              personaName={personaName}
-              personaAvatarUrl={personaAvatarUrl}
-              switchTransition={personaChipTransition}
-              cards={cards}
-              groups={groups}
-              activeCharacter={activeCharacter}
-              hasUserMessages={hasUserMessages}
-              userMessageCount={userMessageCount}
-              disabled={isGenerating}
-              onSelectPersona={onSelectPersona}
-              onConfirmReplacePersonaInChat={onConfirmReplacePersonaInChat}
-              onToggleBindActiveCharacter={onToggleBindPersonaToActiveCard}
-              onOpenManageModal={onOpenManagePersonaModal || onClickPersonaBadge}
-              onOpenCreateModal={onOpenCreatePersonaModal || onClickPersonaBadge}
-              onDuplicatePersona={onDuplicatePersona}
-              onDeletePersona={onDeletePersona}
-            />
-          </div>
-        )}
 
         {!consoleOpen && (
           <Tooltip content="Drag up or double-click bottom edge to open console">

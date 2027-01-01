@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MODERN TOME TABS WITH BOTTOM UNDERLINE (NexusTavern Palette)
+   MODERN TOME TABS WITH UNDERLINE OR COMPACT ACTIVE CAPSULE
    ========================================================================== */
 
 .bb-m3-tabs {
@@ -65,7 +65,7 @@
   left: 16%;
   right: 16%;
   height: 2px;
-  border-radius: 2px 2px 0 0;
+  border-radius: var(--bb-shape-radius-4) var(--bb-shape-radius-4) 0 0;
   background-color: var(--bb-accent-color);
   transform: scaleX(0);
   transform-origin: center;
@@ -136,6 +136,43 @@
 }
 
 /* Secondary M3 Sheet / Panel Sub-Tabs (Selected Character & Completion Presets) */
+.bb-m3-tabs.bb-m3-tabs--scrollable {
+  align-items: stretch;
+  gap: 0;
+}
+
+.bb-m3-tabs--scrollable .bb-m3-tab,
+.bb-m3-tabs--scrollable .bb-m3-tab-with-action {
+  flex: 0 0 auto;
+}
+
+.bb-m3-tabs.bb-m3-tabs--scrollable .bb-m3-tab {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.bb-m3-tab-with-action {
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 0;
+  min-width: 0;
+  border-right: 1px solid var(--bb-control-border-hairline, var(--bb-page-border-subtle));
+}
+
+.bb-m3-tab-with-action:last-child {
+  border-right: none;
+}
+
+.bb-m3-tab-with-action .bb-m3-tab {
+  border-right: none;
+}
+
+.bb-m3-tab__action {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+}
+
 .bb-m3-tab__content {
   position: relative;
   display: inline-flex;
@@ -157,10 +194,13 @@
   transform: translateY(-50%);
 }
 
+/* Keep measurable geometry so counters can return without an overflow feedback loop. */
+.bb-m3-tab__count--hidden {
+  visibility: hidden;
+}
+
 .bb-m3-badge.bb-m3-tab__count {
   height: 22px;
-  padding: 0 8px 0 6px;
-  background: color-mix(in srgb, var(--bb-sheet-well-bg, var(--bb-page-input-bg)) 75%, var(--md-sys-color-surface-bright));
   color: var(--bb-ink-muted);
   font-size: calc(11px * var(--bb-font-scale, 1));
   font-weight: 700;
@@ -176,6 +216,73 @@
 .bb-m3-tabs--secondary .bb-m3-tab {
   min-width: 54px;
   padding: 7px 4px 9px;
+}
+
+/* Content-sized secondary navigation leaves room for adjacent library actions. */
+.bb-m3-tabs.bb-m3-tabs--compact {
+  gap: var(--bb-space-1);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bb-m3-tabs.bb-m3-tabs--compact .bb-m3-tab {
+  flex: 0 0 auto;
+  min-width: max-content;
+  min-height: var(--bb-control-height-md);
+  padding: var(--bb-space-1) calc(var(--bb-space-2) + var(--bb-space-1) / 2);
+  border-right: none;
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+.bb-m3-tabs--compact .bb-m3-tab__content {
+  gap: var(--bb-space-1);
+}
+
+.bb-m3-tabs--compact .bb-m3-tab__title {
+  font-size: var(--bb-label-size);
+  max-width: none;
+}
+
+.bb-m3-tabs--compact .bb-m3-tab__count {
+  position: static;
+  transform: none;
+}
+
+.bb-m3-tabs--compact .bb-m3-tab--active {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.bb-m3-tabs--compact .bb-m3-tab::after {
+  content: none;
+}
+
+.bb-m3-tabs--compact .bb-m3-tab--active .bb-m3-tab__icon,
+.bb-m3-tabs--compact .bb-m3-tab--active .bb-m3-tab__count {
+  color: inherit;
+}
+
+/* Keep labels measurable so widening restores them; counters remain in the flex row. */
+.bb-m3-tabs--compact.bb-m3-tabs--icon-only .bb-m3-tab--with-icon .bb-m3-tab__title {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.bb-m3-tabs.bb-m3-tabs--compact.bb-m3-tabs--icon-only .bb-m3-tab--with-icon {
+  min-width: var(--bb-control-height-md);
+}
+
+@media (max-width: 767px) {
+  .bb-m3-tabs.bb-m3-tabs--compact .bb-m3-tab {
+    min-height: var(--bb-touch-target-min);
+  }
+
+  .bb-m3-tabs.bb-m3-tabs--compact.bb-m3-tabs--icon-only .bb-m3-tab--with-icon {
+    min-width: var(--bb-touch-target-min);
+  }
 }
 
 @media (max-width: 640px) {

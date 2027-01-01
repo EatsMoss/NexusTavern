@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DecisionError } from '../../src/core/api/decisionContract.js';
+import { DecisionError } from '../../src/core/chats/decisionContract.js';
 
 export function systemOne({ input, questions }) {
   const path = 'v1/systemone';

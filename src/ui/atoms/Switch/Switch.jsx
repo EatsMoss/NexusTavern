@@ -10,13 +10,14 @@ export function Switch({
   inlineLabel,
   description,
   disabled = false,
+  busy = false,
   bare = false,
   size = 'md',
   title,
   className = '',
 }) {
   const handleToggle = () => {
-    if (disabled) return;
+    if (disabled || busy) return;
     onChange?.(!checked);
   };
 
@@ -28,6 +29,7 @@ export function Switch({
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-busy={busy || undefined}
       aria-label={title || resolvedInlineLabel || label || undefined}
       disabled={disabled}
       onClick={(e) => {

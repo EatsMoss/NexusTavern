@@ -3,7 +3,7 @@ import {
   Badge, Button, Dropdown, Icon, Input, SettingsCard, SettingsGroup,
 } from '@ui/index.js';
 import { decisionApi } from '@core/api/decisionApi.js';
-import { decisionProviders } from '@core/api/decisionContract.js';
+import { decisionProviders } from '@core/chats/decisionContract.js';
 
 const emptyDraft = {
   name: '', baseURL: '', apiKey: '', defaultModel: '', chatConnectionId: '',

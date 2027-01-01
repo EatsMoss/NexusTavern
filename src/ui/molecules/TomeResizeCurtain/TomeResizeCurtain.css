@@ -43,7 +43,7 @@
   content: '';
   width: 3px;
   height: 64px;
-  border-radius: 3px;
+  border-radius: var(--bb-shape-radius-5);
   background: var(--bb-page-border-mid, var(--md-sys-color-outline));
   opacity: 0.45;
   transition: opacity 0.14s ease, background-color 0.14s ease, height 0.14s ease;
@@ -77,7 +77,7 @@ body.bb-panel-resize-dragging .bb-tome-curtain * {
   position: fixed;
   z-index: 4000;
   padding: 3px 10px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   background: var(--bb-page-bg, var(--md-sys-color-surface-container));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
@@ -98,7 +98,7 @@ body.bb-panel-resize-dragging .bb-tome-curtain * {
   align-items: center;
   gap: 6px;
   padding: 5px 7px;
-  border-radius: 6px;
+  border-radius: var(--md-sys-shape-corner-xs);
   border: 1px solid var(--bb-accent-border, var(--md-sys-color-primary));
   background: var(--bb-page-bg, var(--md-sys-color-surface-container));
   box-shadow: var(--md-sys-elevation-1);
@@ -109,7 +109,7 @@ body.bb-panel-resize-dragging .bb-tome-curtain * {
   width: 76px;
   height: var(--bb-control-height-sm);
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: var(--bb-shape-radius-6);
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   background: var(--bb-page-input-bg, var(--md-sys-color-surface-container-low));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));

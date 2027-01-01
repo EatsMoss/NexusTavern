@@ -171,6 +171,7 @@ export function MobileCompactTopBar({
   if (mobileTab === 'chat') {
     return (
       <MobileTopAppBar
+        pluginChatActions
         leading={
           timelinesOpen ? (
             <>

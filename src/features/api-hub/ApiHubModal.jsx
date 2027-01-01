@@ -151,7 +151,7 @@ export function ApiHubModal({
 
   const isDecision = connType === 'decisions';
   const canSubmit =
-    !busy &&
+    !isDecision && !busy &&
     (connType === 'official_api' ? parsedKeysCount > 0 : Boolean(baseUrl.trim()));
 
   const isDirty = Boolean(
@@ -161,7 +161,7 @@ export function ApiHubModal({
 
   const handleRequestClose = () => {
     if (busy) return;
-    if (isDirty) {
+    if (!isDecision && isDirty) {
       setUnsavedPromptOpen(true);
       return;
     }
@@ -253,7 +253,7 @@ export function ApiHubModal({
             onClose={onClose} onDecisionState={onDecisionState} />
         ) : (
         <form className="bb-api-modal__form" onSubmit={handleConnect}>
-        <SettingsGroup>
+        <SettingsGroup spacing="compact">
           {connType === 'official_api' ? (
             <SettingsCard title="Provider">
               <Dropdown
@@ -312,7 +312,7 @@ export function ApiHubModal({
             title={connType === 'official_api' ? 'API Key(s)' : 'API / Proxy Key(s)'}
             badge={
               parsedKeysCount > 1 ? (
-                <Badge variant="tonal" size="sm" mono>
+                <Badge counter variant="tonal" size="sm" mono>
                   {parsedKeysCount} keys
                 </Badge>
               ) : null

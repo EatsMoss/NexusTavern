@@ -3,13 +3,20 @@ import {
   resolveActiveGenerationTarget,
   verifyConnectionOnlineStatus,
 } from './apiHubStore.js';
-import { compileChatPrompt } from './promptCompiler.js';
+import { prepareChatPrompt, capturePromptTarget } from './promptPreparation.js';
+import { pluginPromptInjections } from './pluginPromptInjections.js';
+import { pluginContributions } from './pluginContributions.js';
+import { createToolRegistry } from '../../src/core/tools/registry.js';
+import { toolsStore } from './toolsStore.js';
+import { createReasoningClock } from '../../src/core/messages/reasoningClock.js';
 import {
   resolveChatFilePath,
   readParsedJsonlChat,
 } from './chatStore.js';
 import { resolveModelCapabilities } from './modelCapabilities.js';
 import { readRefusalCatcherConfig } from './refusalStore.js';
+import { resolveActiveRegexScriptsServer } from './regexStore.js';
+import { inspectRefusalTextAfterRegex } from '../../src/core/refusal/refusalTextPipeline.js';
 import { estimateTokens } from './macroResolver.js';
 import {
   recordConsoleLog,
@@ -20,9 +27,7 @@ import {
   extractWireSamplersForLog,
 } from './consoleLogger.js';
 import {
-  detectRefusalInHead,
   detectRefusalInReasoningHeadings,
-  startsWithRpMarker,
   formatRefusalErrorMessage,
   formatReasoningRefusalErrorMessage,
   formatFilterRefusalErrorMessage,
@@ -43,49 +48,119 @@ import {
   resolveRequestUrlForTarget,
 } from './llmProviderAdapters.js';
 import { finalizeAndPersistStreamResponse } from './llmResponsePersistence.js';
+import { applyApplicationToolPolicy } from '../../src/core/tools/settings.js';
+import { createComfyToolRuntime } from './comfyToolRuntime.js';
+import { attachWebFetchRuntime } from './webFetchRuntime.js';
+import { createToolExecution, sumToolTurnUsage } from './toolExecution.js';
+import { createToolCallCollector } from '../../src/core/tools/stream.js';
+import { createToolTurnTransport } from './toolTurnTransport.js';
+import { streamComfyImageSwipe } from './comfySwipeGeneration.js';
+import { resolveComfyTextSwipeImages, applyComfyTextSwipeResults } from '../../src/core/comfyui/textSwipes.js';
+import { readCustomizationConfig } from './customizationStore.js';
+import { runWithStreamingRetries } from './streamingWaitController.js';
+import { rpmRetryController } from './rpmRetryController.js';
+import { observePluginChatGeneration } from './pluginGenerationEvents.js';
 
 export { createInlineThinkSplitter };
 
-export async function executeSingleTargetAttempt({
+function stoppedBeforeStartResult({ target, normalizedMode, baseContinueText }, {
+  requestedModel = target.upstreamModelId || target.modelId,
+  respondedModel = null,
+  durationMs = 1,
+} = {}) {
+  return {
+    abortedBeforeStart: true,
+    abortedPayload: {
+      type: 'done', mode: normalizedMode, stopped: true,
+      text: normalizedMode === 'continue' ? baseContinueText : '',
+      appendedText: '', reasoning: '', durationMs, reasoningDurationMs: null,
+      api: target.connectionName, model: target.modelName, requestedModel,
+      respondedModel, totalMessages: null, message: null, hub: getApiHubState(),
+    },
+  };
+}
+
+export async function executeSingleTargetAttempt(options) {
+  const scope = JSON.stringify([options.target.connectionId, options.target.upstreamModelId || options.target.modelId]);
+  const result = await rpmRetryController.run({ scope, signal: options.signal, onEvent: options.onEvent,
+    allowWindow: !(options.compiled.samplers.stream === false && options.compiled.samplers.upstream_non_streaming === true),
+    execute: (onProviderProgress) => options.compiled.tool
+      ? executeDecisionTool(options)
+      : executeWithModelWait({ ...options, onProviderProgress }) });
+  if (options.compiled.tool) {
+    options.signal?.throwIfAborted();
+    return result.args;
+  }
+  return result?.stoppedBeforeRetry ? stoppedBeforeStartResult(options) : result;
+}
+
+async function executeWithModelWait(options) {
+  // A deliberately non-streaming provider request retains its existing long wait.
+  if (options.compiled.samplers.stream === false && options.compiled.samplers.upstream_non_streaming === true) {
+    return executeTargetStream(options);
+  }
+  const result = await runWithStreamingRetries({
+    settings: options.streamingSettings,
+    signal: options.signal,
+    onEvent: options.onEvent,
+    run: ({ signal, wait }) => executeTargetStream({ ...options, signal, wait }),
+  });
+  return result?.stoppedBeforeRetry ? stoppedBeforeStartResult(options) : result;
+}
+
+function resolveTargetCapabilities(target) {
+  return resolveModelCapabilities({
+    modelId: target.upstreamModelId,
+    protocol: target.protocol,
+    routeId: target.routeId,
+    connectionType: target.connectionType,
+  });
+}
+
+async function executeDecisionTool({ target, compiled, signal }) {
+  const caps = resolveTargetCapabilities(target);
+  const payload = buildProviderRequestPayload(target, compiled, caps);
+  const deadline = AbortSignal.timeout(NON_STREAM_CONNECT_TIMEOUT_MS);
+  const abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  let opened;
+  try {
+    opened = await openUpstreamStreamWithFailover(
+      target, payload, abort, compiled.samplers.custom_include_headers,
+      { serverManagedTimeout: true },
+    );
+    const result = await opened.res.json();
+    return { args: readToolArguments(target.protocol, result, compiled.tool.name) };
+  } catch (error) {
+    // The transport reports both deadlines and user stops as AbortError.
+    abort.throwIfAborted();
+    throw error;
+  } finally {
+    if (opened) abort.removeEventListener('abort', opened.onExternalAbort);
+  }
+}
+
+async function executeTargetStream({
   target,
   compiled,
   normalizedMode,
   resolvedIdx,
   baseContinueText,
   refusalConfig,
+  refusalRegexScripts,
   signal,
   onEvent,
+  toolRuntime,
+  wait = null,
+  onProviderProgress,
 }) {
-  const caps = resolveModelCapabilities({
-    modelId: target.upstreamModelId,
-    protocol: target.protocol,
-    routeId: target.routeId,
-    connectionType: target.connectionType,
-  });
+  const caps = resolveTargetCapabilities(target);
   const isCont = normalizedMode === 'continue';
 
+  const toolDefinitions = toolRuntime.getDefinitions?.() || toolRuntime.registry.list();
+  for (const { name } of toolDefinitions) await toolRuntime.authorize?.(name);
   const payload = buildProviderRequestPayload(target, compiled, caps, isCont);
-  const open = (abort) => openUpstreamStreamWithFailover(
-    target, payload, abort, compiled.samplers.custom_include_headers,
-  );
-
-  // Tool calls return structured data, not a chat transcript.
-  if (compiled.tool) {
-    const deadline = AbortSignal.timeout(NON_STREAM_CONNECT_TIMEOUT_MS);
-    const abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
-    let opened;
-    try {
-      opened = await open(abort);
-      const result = await opened.res.json();
-      return readToolArguments(target.protocol, result, compiled.tool.name);
-    } catch (error) {
-      // The transport reports both deadlines and user stops as AbortError.
-      abort.throwIfAborted();
-      throw error;
-    } finally {
-      if (opened) abort.removeEventListener('abort', opened.onExternalAbort);
-    }
-  }
+  applyApplicationToolPolicy(payload, target.protocol, toolDefinitions, toolDefinitions.length > 0);
+  applyComfyTextSwipeResults(payload, target.protocol, toolRuntime.textSwipeImages);
 
   const wireMessages = extractWireMessagesForLog(target.protocol, payload);
   const wireSamplers = extractWireSamplersForLog(payload);
@@ -192,6 +267,8 @@ export async function executeSingleTargetAttempt({
       presetName: compiled.presetName || 'Default',
       totalTokens: wireTotalTokens,
       promptStats: compiled.stats || null,
+      pluginTrace: compiled.pluginTrace || [],
+      pluginContributions: compiled.pluginContributions || [],
       wireSamplers,
       compiledSamplers: compiled.samplers,
       compiledBlocks,
@@ -222,7 +299,8 @@ export async function executeSingleTargetAttempt({
       ? `${compiled.assistantPrefill}`
       : '';
 
-  const showThoughts = compiled.samplers.show_thoughts !== false;
+  const showThoughts =
+    compiled.samplers.show_thoughts !== false && !compiled.samplers.reasoning_hidden;
   const refusalStreamHoldActive =
     Boolean(refusalConfig.enabled) &&
     refusalConfig.bannedPhrases.length > 0 &&
@@ -308,7 +386,13 @@ export async function executeSingleTargetAttempt({
   let res;
   let onExternalAbort;
   try {
-    const opened = await open(streamAbortCtrl.signal);
+    const opened = await openUpstreamStreamWithFailover(
+      target,
+      payload,
+      streamAbortCtrl.signal,
+      compiled.samplers.custom_include_headers,
+      { serverManagedTimeout: Boolean(wait) },
+    );
     res = opened.res;
     onExternalAbort = opened.onExternalAbort;
     if (payload?._flexFallbackReason) {
@@ -333,6 +417,10 @@ export async function executeSingleTargetAttempt({
     }
   } catch (err) {
     if (signal) signal.removeEventListener('abort', forwardExternalAbort);
+    if (wait?.error && !wait.stoppedByUser) {
+      finalizePromptStatus('error');
+      throw wait.error;
+    }
     if (err?.name === 'AbortError' || signal?.aborted) {
       const waitMs = Math.max(1, Math.round(performance.now() - connectStartMs));
       finalizePromptStatus('stopped');
@@ -367,26 +455,10 @@ export async function executeSingleTargetAttempt({
           response: '',
         },
       });
-      return {
-        abortedBeforeStart: true,
-        abortedPayload: {
-          type: 'done',
-          mode: normalizedMode,
-          stopped: true,
-          text: normalizedMode === 'continue' ? baseContinueText : '',
-          appendedText: '',
-          reasoning: '',
-          durationMs: Math.max(1, Math.round(performance.now() - connectStartMs)),
-          reasoningDurationMs: null,
-          api: target.connectionName,
-          model: target.modelName,
-          requestedModel,
-          respondedModel: detectedRespondedModel || null,
-          totalMessages: null,
-          message: null,
-          hub: getApiHubState(),
-        },
-      };
+      return stoppedBeforeStartResult({ target, normalizedMode, baseContinueText }, {
+        requestedModel, respondedModel: detectedRespondedModel || null,
+        durationMs: Math.max(1, Math.round(performance.now() - connectStartMs)),
+      });
     }
     finalizePromptStatus('error');
     if (err?.filterBlock && refusalConfig.enabled) {
@@ -402,8 +474,7 @@ export async function executeSingleTargetAttempt({
   const genStartedIso = new Date().toISOString();
   const genStartMs = performance.now();
   let firstChunkMs = null;
-  let reasoningStartMs = null;
-  let reasoningEndMs = null;
+  const reasoningClock = createReasoningClock();
   let generatedText = prefillPrefix;
   let modelGeneratedText = '';
   let continuePostfixPending =
@@ -411,6 +482,17 @@ export async function executeSingleTargetAttempt({
       ? String(compiled.samplers.continue_postfix ?? ' ')
       : '';
   let generatedReasoning = '';
+  toolRuntime.beginImage = ({ aspectRatio } = {}) => {
+    inlineSplitter.finish();
+    reasoningClock.stop();
+    generatedText = '';
+    modelGeneratedText = '';
+    bufferedStreamDelta = '';
+    onEvent({ type: 'image_start', aspectRatio });
+    return { name: compiled.charName, reasoning: generatedReasoning,
+      index: normalizedMode === 'continue' || normalizedMode === 'swipe' ? resolvedIdx : undefined,
+      newReplySwipe: normalizedMode === 'swipe' };
+  };
   let checkedReasoningLineCount = 0;
   let finalizedReasoningCheck = false;
   let stoppedByUser = false;
@@ -421,6 +503,13 @@ export async function executeSingleTargetAttempt({
   let gateReleased = !refusalStreamHoldActive;
   let bufferedStreamDelta = refusalStreamHoldActive ? prefillPrefix : '';
   let gateTimer = null;
+
+  const inspectResponseText = () => inspectRefusalTextAfterRegex(
+    modelGeneratedText,
+    refusalConfig,
+    refusalRegexScripts,
+    { charName: compiled.charName, userName: compiled.userName },
+  );
 
   const clearGateTimer = () => {
     if (gateTimer !== null) {
@@ -451,7 +540,7 @@ export async function executeSingleTargetAttempt({
   const releaseRefusalGateIfSafe = () => {
     clearGateTimer();
     if (gateReleased || caughtRefusal) return;
-    const match = detectRefusalInHead(modelGeneratedText, refusalConfig);
+    const { match } = inspectResponseText();
     if (match) {
       triggerRefusalAbort(match);
       return;
@@ -489,17 +578,14 @@ export async function executeSingleTargetAttempt({
     notifyGeneratingPhaseOnce();
   }
 
-  if (prefillPrefix && clientStreamEnabled && gateReleased) {
-    onEvent({ type: 'delta', textDelta: prefillPrefix });
-  }
+  let prefillEmitted = false;
 
   const emitReasoning = (rDelta) => {
     if (!rDelta || caughtRefusal) return;
     if (firstChunkMs === null) {
       firstChunkMs = Math.max(1, Math.round(performance.now() - connectStartMs));
     }
-    if (reasoningStartMs === null) reasoningStartMs = performance.now();
-    reasoningEndMs = performance.now();
+    reasoningClock.start();
     generatedReasoning += rDelta;
 
     if (refusalConfig.enabled) {
@@ -524,12 +610,14 @@ export async function executeSingleTargetAttempt({
 
   const emitText = (tDelta) => {
     if (!tDelta || caughtRefusal) return;
+    if (!prefillEmitted && prefillPrefix && clientStreamEnabled && gateReleased) {
+      prefillEmitted = true;
+      onEvent({ type: 'delta', textDelta: prefillPrefix });
+    }
     if (firstChunkMs === null) {
       firstChunkMs = Math.max(1, Math.round(performance.now() - connectStartMs));
     }
-    if (reasoningStartMs !== null && reasoningEndMs === null) {
-      reasoningEndMs = performance.now();
-    }
+    reasoningClock.stop();
     if (!finalizedReasoningCheck && generatedReasoning && refusalConfig.enabled) {
       finalizedReasoningCheck = true;
       const headingHit = detectRefusalInReasoningHeadings(generatedReasoning, {
@@ -553,16 +641,9 @@ export async function executeSingleTargetAttempt({
     modelGeneratedText += tDelta;
     generatedText += effectiveDelta;
 
-    if (!rpBypassConfirmed && startsWithRpMarker(modelGeneratedText)) {
-      rpBypassConfirmed = true;
-    }
-
-    if (
-      !rpBypassConfirmed &&
-      refusalConfig.enabled &&
-      modelGeneratedText.length <= refusalConfig.headWindowChars + 120
-    ) {
-      const match = detectRefusalInHead(modelGeneratedText, refusalConfig);
+    if (refusalConfig.enabled) {
+      const { match, rpBypass } = inspectResponseText();
+      rpBypassConfirmed = rpBypass;
       if (match) {
         triggerRefusalAbort(match);
         return;
@@ -592,19 +673,26 @@ export async function executeSingleTargetAttempt({
     }
   };
 
-  const inlineSplitter = createInlineThinkSplitter({
+  let inlineSplitter = createInlineThinkSplitter({
     onReasoning: emitReasoning,
     onText: emitText,
   });
 
   let tokenUsage = null;
   try {
-    const outcome = await readUpstreamSseBody({
+    const collector = toolDefinitions.length ? createToolCallCollector(target.protocol) : null;
+    let outcome = await readUpstreamSseBody({
       res,
       protocol: target.protocol,
       signal: streamAbortCtrl.signal,
       emitReasoning,
       inlineSplitter,
+      onProgress: (kind) => {
+        onProviderProgress?.(kind, upstreamStreamEnabled
+          && String(res.headers?.get?.('content-type') || '').includes('text/event-stream'));
+        wait?.progress(kind);
+      },
+      onPayload: collector ? (event) => collector.push(event) : undefined,
       breakpointsInjected: Number(payload?._cacheBreakpointsCount) || 0,
       onModelDetected: (modelStr) => {
         if (!modelStr || modelStr === detectedRespondedModel) return;
@@ -617,6 +705,29 @@ export async function executeSingleTargetAttempt({
         });
       },
     });
+    if (collector && !streamAbortCtrl.signal.aborted) {
+      const firstTurn = { ...collector.finish(), ...outcome };
+      if (firstTurn.calls.length) wait?.pause();
+      const transport = createToolTurnTransport({ target, customHeaders: compiled.samplers.custom_include_headers,
+        emitReasoning, pushText: (text) => inlineSplitter.push(text),
+        wait,
+        onModelDetected: (model) => { detectedRespondedModel = model || detectedRespondedModel; } });
+      let first = true;
+      const execution = createToolExecution({ registry: toolRuntime.registry, handlers: toolRuntime.handlers,
+        authorize: toolRuntime.authorize, getDefinitions: toolRuntime.getDefinitions, timeoutMs: 900000 });
+      const result = await execution.run({ protocol: target.protocol, payload, enabled: true, signal: streamAbortCtrl.signal,
+        requestTurn: async (options) => {
+          if (first) { first = false; return firstTurn; }
+          inlineSplitter.finish();
+          inlineSplitter = createInlineThinkSplitter({ onReasoning: emitReasoning, onText: emitText });
+          // Preserve non-enumerable provider transport settings across tool conversation clones.
+          for (const key of ['_upstreamStream', '_cacheBreakpointsCount']) {
+            if (Object.hasOwn(payload, key)) Object.defineProperty(options.payload, key, { value: payload[key], configurable: true });
+          }
+          return transport(options);
+        } });
+      outcome = { ...result.turn, tokenUsage: sumToolTurnUsage([...result.transcript.map((entry) => entry.turn), result.turn]) };
+    }
     if (outcome.respondedModel) {
       detectedRespondedModel = outcome.respondedModel;
     }
@@ -633,9 +744,15 @@ export async function executeSingleTargetAttempt({
         matchedFilter: streamErr.filterBlock,
         rawError: streamErr.message || '',
       };
+    } else if (wait?.error) {
+      // The retry controller distinguishes a timeout from Stop and keeps partial output.
+      stoppedByUser = true;
     } else if (streamErr?.name === 'AbortError' || signal?.aborted) {
       stoppedByUser = true;
-    } else if (!generatedText.trim()) {
+    } else if (streamErr?.upstreamRateLimit || (streamErr?.upstreamRequestBusy && !modelGeneratedText && !generatedReasoning)) {
+      finalizePromptStatus('error');
+      throw streamErr;
+    } else if (toolDefinitions.length || !generatedText.trim()) {
       finalizePromptStatus('error');
       const check = await verifyConnectionOnlineStatus(target.connectionId).catch(() => null);
       if (check?.isOffline) {
@@ -667,8 +784,8 @@ export async function executeSingleTargetAttempt({
     });
   }
 
-  if (!caughtRefusal && !stoppedByUser && !rpBypassConfirmed && refusalConfig.enabled) {
-    caughtRefusal = detectRefusalInHead(modelGeneratedText, refusalConfig);
+  if (!caughtRefusal && !stoppedByUser && refusalConfig.enabled) {
+    caughtRefusal = inspectResponseText().match;
   }
 
   if (caughtRefusal) {
@@ -702,19 +819,18 @@ export async function executeSingleTargetAttempt({
     throw refusalErr;
   }
 
-  if (clientStreamEnabled && !gateReleased && bufferedStreamDelta) {
+  if (clientStreamEnabled && !gateReleased && bufferedStreamDelta && (!wait?.error || modelGeneratedText)) {
     flushGateBufferNow();
   }
 
-  const finalStatusKey = stoppedByUser ? 'stopped' : incomplete ? 'error' : 'finished';
+  const finalStatusKey = wait?.error && !wait.stoppedByUser ? 'error'
+    : stoppedByUser ? 'stopped' : incomplete ? 'error' : 'finished';
   finalizePromptStatus(finalStatusKey);
 
   const genFinishedIso = new Date().toISOString();
   const durationMs = Math.max(1, Math.round(performance.now() - genStartMs));
-  const reasoningDurationMs =
-    reasoningStartMs !== null
-      ? Math.max(1, Math.round((reasoningEndMs || performance.now()) - reasoningStartMs))
-      : null;
+  reasoningClock.stop();
+  const reasoningDurationMs = reasoningClock.durationMs;
 
   return {
     abortedBeforeStart: false,
@@ -722,6 +838,10 @@ export async function executeSingleTargetAttempt({
     incomplete,
     generatedText,
     generatedReasoning,
+    imageMessages: toolRuntime.imageMessages || [],
+    imageReply: toolRuntime.textSwipeImages?.length ? {
+      version: 1, messageIds: toolRuntime.textSwipeImages.map((image) => image.messageId),
+    } : null,
     genStartedIso,
     genFinishedIso,
     durationMs,
@@ -740,7 +860,13 @@ export async function executeSingleTargetAttempt({
   };
 }
 
-export async function streamChatGeneration({
+export function streamChatGeneration(options = {}) {
+  return observePluginChatGeneration(options, streamChatGenerationInternal);
+}
+
+async function streamChatGenerationInternal({
+  requestId = '',
+  ephemeralPluginContributions = [],
   characterAvatar = '',
   cardOverride = null,
   chatFileName = '',
@@ -749,12 +875,19 @@ export async function streamChatGeneration({
   personaAvatar = '',
   mode = 'reply',
   targetMessageIndex = null,
+  imageMessageId = null,
   connectionId = '',
   modelId = '',
   persist = true,
   signal = null,
   onEvent = () => {},
 } = {}) {
+  const injectionAdmission = pluginPromptInjections.consume(ephemeralPluginContributions, {
+    requestId, target: { cardId: characterAvatar, chatFile: chatFileName }, mode, signal, retainAuthorization: true,
+  });
+  const { contributions: oneShotContributions, assertCurrent: assertOneShotCurrent } = injectionAdmission;
+  if (mode === 'image_swipe') return streamComfyImageSwipe({ requestId, characterAvatar, chatFileName,
+    imageMessageId, presetOverride, personaAvatar, connectionId, modelId, signal, onEvent, persist });
   const primaryTarget = resolveActiveGenerationTarget({ connectionId, modelId });
   const normalizedMode = ['reply', 'swipe', 'continue'].includes(mode) ? mode : 'reply';
 
@@ -764,6 +897,7 @@ export async function streamChatGeneration({
       : null;
 
   let baseContinueText = '';
+  let textSwipeImages = [];
   if (
     characterAvatar &&
     chatFileName &&
@@ -782,10 +916,28 @@ export async function streamChatGeneration({
         baseContinueText =
           sw && sw[sId] !== undefined ? String(sw[sId]) : String(targetMsg?.mes ?? '');
       }
+      if (normalizedMode === 'swipe') textSwipeImages = resolveComfyTextSwipeImages(parsed.messages, resolvedIdx);
     }
   }
 
-  const compile = (targetModel) => compileChatPrompt({
+  const toolRuntime = await createComfyToolRuntime({ requestId, characterAvatar, chatFileName, mode: normalizedMode, persist, onEvent, textSwipeImages });
+  const additionalTools = pluginContributions.createToolRuntime({ enabled: (await toolsStore.read()).enabled,
+    executionId: requestId, target: { cardId: characterAvatar, chatFile: chatFileName },
+    signal, assertCurrent: capturePromptTarget({ characterAvatar, chatFileName, messagesOverride }),
+    markSideEffect: () => { toolRuntime.sideEffectsStarted = true; } });
+  const existingRegistry = toolRuntime.registry;
+  const definitions = [...existingRegistry.list(), ...additionalTools.registry.list()];
+  toolRuntime.registry = createToolRegistry(definitions.map((definition) => ({ ...definition,
+    validateArguments: (args) => (additionalTools.handlers.has(definition.name) ? additionalTools.registry : existingRegistry)
+      .validateCall({ id: 'validation', name: definition.name, arguments: args }).arguments })));
+  toolRuntime.handlers = new Map([...toolRuntime.handlers, ...additionalTools.handlers]);
+  toolRuntime.authorize = async (name) => {
+    if (additionalTools.handlers.has(name)) {
+      if (!(await toolsStore.read()).enabled) throw new Error('Application tools are disabled');
+      additionalTools.authorize(name);
+    }
+  };
+  let compiled = await prepareChatPrompt({
     characterAvatar,
     cardOverride,
     chatFileName,
@@ -795,24 +947,45 @@ export async function streamChatGeneration({
     continueMode: normalizedMode === 'continue',
     generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
     historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
-    targetModel,
-  });
+    targetModel: primaryTarget,
+    applicationToolDefinitions: toolRuntime.registry.list(),
+    imagePromptInstruction: toolRuntime.promptInstruction,
+  }, { signal, oneShotContributions, assertOneShotCurrent });
 
-  let activeTarget = primaryTarget;
-  let activeCompiled = compile(activeTarget);
+  await attachWebFetchRuntime(toolRuntime, { requestId, compiled, onEvent });
+
   const refusalConfig = readRefusalCatcherConfig();
-  const attempt = (target, compiled) => executeSingleTargetAttempt({
-    target, compiled, normalizedMode, resolvedIdx, baseContinueText,
-    refusalConfig, signal, onEvent,
-  });
+  const streamingSettings = readCustomizationConfig().chatAndAi;
+  const refusalRegexScripts = refusalConfig.enabled
+    ? resolveActiveRegexScriptsServer({
+        cardAvatar: characterAvatar,
+        card: cardOverride,
+        presetName: compiled.presetName,
+      })
+    : [];
+  let activeTarget = primaryTarget;
   let fallbackInfo = null;
   let attemptResult;
 
   try {
-    attemptResult = await attempt(activeTarget, activeCompiled);
+    assertOneShotCurrent();
+    attemptResult = await executeSingleTargetAttempt({
+      target: primaryTarget,
+      compiled,
+      normalizedMode,
+      resolvedIdx,
+      baseContinueText,
+      refusalConfig,
+      refusalRegexScripts,
+      signal,
+      onEvent,
+      toolRuntime,
+      streamingSettings,
+    });
   } catch (primaryErr) {
     const canFallback =
       Boolean(primaryErr?.refusalDetected) &&
+      !toolRuntime.sideEffectsStarted &&
       !signal?.aborted &&
       Boolean(refusalConfig.enabled) &&
       Boolean(refusalConfig.fallbackEnabled) &&
@@ -886,10 +1059,42 @@ export async function streamChatGeneration({
     });
 
     try {
-      const fallbackCompiled = compile(fallbackTarget);
-      attemptResult = await attempt(fallbackTarget, fallbackCompiled);
+      const fallbackCompiled = await prepareChatPrompt({
+        characterAvatar,
+        cardOverride,
+        chatFileName,
+        messagesOverride,
+        presetOverride,
+        personaAvatar,
+        continueMode: normalizedMode === 'continue',
+        generationType: normalizedMode === 'reply' ? 'normal' : normalizedMode,
+        historyEndExclusiveIndex: normalizedMode === 'swipe' ? resolvedIdx : null,
+        targetModel: fallbackTarget,
+        applicationToolDefinitions: toolRuntime.registry.list(),
+        imagePromptInstruction: toolRuntime.promptInstruction,
+      }, { signal, oneShotContributions, assertOneShotCurrent });
+      assertOneShotCurrent();
+      attemptResult = await executeSingleTargetAttempt({
+        target: fallbackTarget,
+        toolRuntime,
+        streamingSettings,
+        compiled: fallbackCompiled,
+        normalizedMode,
+        resolvedIdx,
+        baseContinueText,
+        refusalConfig,
+        refusalRegexScripts: refusalConfig.enabled
+          ? resolveActiveRegexScriptsServer({
+              cardAvatar: characterAvatar,
+              card: cardOverride,
+              presetName: fallbackCompiled.presetName,
+            })
+          : [],
+        signal,
+        onEvent,
+      });
       activeTarget = fallbackTarget;
-      activeCompiled = fallbackCompiled;
+      compiled = fallbackCompiled;
       fallbackInfo = pendingFallbackInfo;
     } catch (fallbackErr) {
       if (fallbackErr?.refusalDetected) {
@@ -936,7 +1141,7 @@ export async function streamChatGeneration({
     cardOverride,
     chatFileName,
     presetOverride,
-    compiled: activeCompiled,
+    compiled,
     normalizedMode,
     resolvedIdx,
     baseContinueText,

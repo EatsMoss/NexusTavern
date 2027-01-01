@@ -23,6 +23,7 @@ export function SafeImage({
       decoding="async"
       data-portrait={portrait ? 'true' : undefined}
       {...imgProps}
+      referrerPolicy="no-referrer"
       src={src}
       alt={alt}
       onError={(e) => {

@@ -5,9 +5,9 @@ const connections = `${root}/connections`;
 const connection = (id) => `${connections}/${encodeURIComponent(id)}`;
 
 /**
- * @param {import('./decisionContract.js').DecisionRequest} body
+ * @param {import('../chats/decisionContract.js').DecisionRequest} body
  * @param {AbortSignal} [signal]
- * @returns {Promise<import('./decisionContract.js').DecisionResult>}
+ * @returns {Promise<import('../chats/decisionContract.js').DecisionResult>}
  */
 function decide(body, signal) {
   return apiFetchJson(`${root}/decide`, { method: 'POST', body, signal });

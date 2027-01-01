@@ -1,7 +1,6 @@
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import {
-  ProgressIndicator,
   TimelineBranchList,
   ViewTransitionStage,
 } from '@ui/index.js';
@@ -10,12 +9,7 @@ import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { JournalTomeContent } from './JournalTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
-
-const LazySettingsTomePanel = lazy(() =>
-  import('@features/customization/SettingsTomePanel.jsx').then((m) => ({
-    default: m.SettingsTomePanel,
-  })),
-);
+import { SettingsWorkspace } from './SettingsWorkspace.jsx';
 /**
  * Left Tome page router for workspace navigation destinations.
  */
@@ -88,6 +82,7 @@ export function LeftTomeContent({
     timelineForest,
     chatFiles,
     activeChatFile,
+    activeCheckpointId,
     focusedTimelineNodeFile,
     activeCharacterAvatarUrl,
     loadingChat,
@@ -95,7 +90,9 @@ export function LeftTomeContent({
     handleFocusNodeOnTree: onFocusNodeOnTree,
     handleCreateNewChat: onCreateNewChat,
     handleSelectChatFromList: onSelectChatFromList,
-    handleBranchChatFromList: onBranchChatFromList,
+    handleSelectCheckpointFromList: onSelectCheckpoint,
+    handleOpenRenameCheckpointFromList: onRenameCheckpoint,
+    handleRemoveCheckpointFromList: onRemoveCheckpoint,
     handleDeleteChatsFromList: onDeleteChatsFromList,
     handleImportCharacterChats: onImportCharacterChats,
     handleExportAllCharacterChats: onExportAllCharacterChats,
@@ -114,7 +111,7 @@ export function LeftTomeContent({
     >
       {leftTab === 'media' && <MediaTomeContent />}
       {leftTab === 'aiconfig' && <PromptsTomeContent {...promptsProps} />}
-      {leftTab === 'extensions' && <PluginsTomeContent {...pluginsProps} />}
+      {leftTab === 'extensions' && <PluginsTomeContent {...pluginsProps} workspace />}
       {leftTab === 'characters' && (
         <CharacterTome
           pinnedLayout={pinnedLayout}
@@ -145,6 +142,8 @@ export function LeftTomeContent({
           onOpenCreateModal={onOpenCreateCharacterModal}
           onOpenCreateGroup={onOpenCreateGroupModal}
           onDropImportFiles={onDropImportGalleryFiles}
+          onExportAllCharacters={characterWs.handleExportAllCharacters}
+          exportingCharacters={characterWs.exportingCharacters}
           kebabItemsFor={kebabItemsForCard}
           kebabItemsForFolder={kebabItemsForPinnedFolder}
           kebabItemsForTagFolder={kebabItemsForTagFolder}
@@ -171,6 +170,7 @@ export function LeftTomeContent({
               : null
           }
           activeChatFile={committedChatCardId === selectedCardId ? activeChatFile : ''}
+          activeCheckpointId={committedChatCardId === selectedCardId ? activeCheckpointId : ''}
           focusedTreeFile={focusedTimelineNodeFile}
           characterName={activeCharacter.name}
           characterAvatarUrl={activeCharacterAvatarUrl}
@@ -184,7 +184,9 @@ export function LeftTomeContent({
           onFocusNodeOnTree={onFocusNodeOnTree}
           onCreateNewChat={onCreateNewChat}
           onSelectChatFile={onSelectChatFromList}
-          onBranchChatFile={onBranchChatFromList}
+          onSelectCheckpoint={onSelectCheckpoint}
+          onRenameCheckpoint={onRenameCheckpoint}
+          onRemoveCheckpoint={onRemoveCheckpoint}
           onDeleteChatFiles={onDeleteChatsFromList}
           onImportChats={onImportCharacterChats}
           onExportAllChats={onExportAllCharacterChats}
@@ -194,35 +196,23 @@ export function LeftTomeContent({
           onRenameBranch={onRenameBranch}
           onRenameTimeline={onRenameTimeline}
           busyBulkAction={chatBulkBusy}
+          onMergeLegacyBranches={chat.handleInspectLegacyBranches}
+          legacyBackups={chat.legacyBackups}
+          onRestoreLegacyBackup={chat.handleRestoreLegacyBackup}
+          onDeleteLegacyBackup={chat.handleDeleteLegacyBackup}
         />
       )}
 
       {leftTab === 'worldinfo' && worldsWs && (
-        <JournalTomeContent characterWs={characterWs} personasWs={personasWs} worldsWs={worldsWs} chat={chat} onOpenBeforeLoreEditor={onOpenBeforeLoreEditor} />
+        <JournalTomeContent characterWs={characterWs} personasWs={personasWs} worldsWs={worldsWs} chat={chat} onOpenBeforeLoreEditor={onOpenBeforeLoreEditor} onNotifyToast={onNotifyToast} />
       )}
 
       {leftTab === 'usersettings' && customization && (
-        <Suspense
-          fallback={
-            <ProgressIndicator
-              variant="linear"
-              size="sm"
-              overlay="top"
-              ariaLabel="Loading settings"
-            />
-          }
-        >
-          <LazySettingsTomePanel
-            customization={customization}
-            onNotify={onNotifyToast}
-            serverStatus={serverStatus}
-            tunnelBusy={tunnelBusy}
-            onToggleTunnelWithToast={onToggleTunnelWithToast}
-            onRefreshStatus={onRefreshStatus}
-            onOpenQrModal={onOpenQrModal}
-            onOpenWelcomeGuide={onOpenWelcomeGuide}
-          />
-        </Suspense>
+        <SettingsWorkspace customization={customization} characterWs={characterWs} personasWs={personasWs}
+          worldsWs={worldsWs} chat={chat} promptsProps={promptsProps} onOpenBeforeLoreEditor={onOpenBeforeLoreEditor}
+          onNotifyToast={onNotifyToast} serverStatus={serverStatus} tunnelBusy={tunnelBusy}
+          onToggleTunnelWithToast={onToggleTunnelWithToast} onRefreshStatus={onRefreshStatus}
+          onOpenQrModal={onOpenQrModal} onOpenWelcomeGuide={onOpenWelcomeGuide} />
       )}
     </ViewTransitionStage>
   );

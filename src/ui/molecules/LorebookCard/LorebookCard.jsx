@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../TokenCountChip/TokenCountChip.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
@@ -103,6 +104,7 @@ function LorebookRowInner({
         <span className="bb-lorebook-row__copy">
           <span className="bb-lorebook-row__title-row">
             <span className="bb-lorebook-row__title">{book.name}</span>
+            {totalTokens > 0 && <TokenCountChip tokens={totalTokens} prefix="~" label="Estimated lorebook tokens" />}
             {isActive && (
               <Tooltip content={`Active in current chat · ${activeRoles.join(', ')}`}>
                 <Badge size="xs" variant="tonal" className="bb-lorebook-row__active-badge">
@@ -118,7 +120,6 @@ function LorebookRowInner({
           </span>
           <span className="bb-lorebook-row__meta">
             {entriesCount} {entriesCount === 1 ? 'entry' : 'entries'}
-            {totalTokens > 0 ? ` · ~${totalTokens.toLocaleString()} tok` : ''}
             {book.isPersonaBound ? ' · Persona' : ''}
           </span>
         </span>

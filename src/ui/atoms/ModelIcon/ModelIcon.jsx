@@ -1,5 +1,7 @@
-import React, { useId, useMemo } from 'react';
+import React, { useId, useMemo, useSyncExternalStore } from 'react';
 import DOMPurify from 'dompurify';
+import bundled from '../../../core/models/modelIconsBundled.json';
+import { getModelIconSnapshot, getModelIconServerSnapshot, subscribeModelIcons } from '../../../core/models/modelIconRuntime.js';
 import './ModelIcon.css';
 
 const RAW_ICON_MODULES = import.meta.glob('./icons/*.svg', {
@@ -18,13 +20,26 @@ const RAW_ICONS_BY_KEY = Object.entries(RAW_ICON_MODULES).reduce((acc, [filePath
 
 const NORMALIZED_SVG_CACHE = new Map();
 
-function getNormalizedSvgTemplate(iconKey) {
-  const resolvedKey = RAW_ICONS_BY_KEY[iconKey] ? iconKey : 'generic';
-  if (NORMALIZED_SVG_CACHE.has(resolvedKey)) {
-    return NORMALIZED_SVG_CACHE.get(resolvedKey);
+const LOBE_ICON_ALIASES = {
+  makersuite: 'gemini', mistralai: 'mistral', llamacpp: 'meta', '01ai': 'yi', novel: 'novelai',
+  azure_openai: 'azure', togetherai: 'together', fireworks: 'fireworks', kimi: 'kimi',
+};
+
+function getRawIcon(iconKey, catalog, color) {
+  const key = LOBE_ICON_ALIASES[iconKey] || iconKey;
+  return (color && catalog[`${key}-color`]) || catalog[key] || RAW_ICONS_BY_KEY[iconKey] || RAW_ICONS_BY_KEY.generic;
+}
+
+function getNormalizedSvgTemplate(iconKey, catalog, color) {
+  const resolvedKey = iconKey;
+  const raw = getRawIcon(iconKey, catalog, color);
+  const cacheKey = `${resolvedKey}:${color ? 'color' : 'mono'}`;
+  const cached = NORMALIZED_SVG_CACHE.get(cacheKey);
+  if (cached?.raw === raw) {
+    return cached.svg;
   }
 
-  let svg = String(RAW_ICONS_BY_KEY[resolvedKey] || '');
+  let svg = String(raw || '');
 
   svg = svg
     .replace(/<\?xml[\s\S]*?\?>/gi, '')
@@ -33,10 +48,11 @@ function getNormalizedSvgTemplate(iconKey) {
     .trim();
 
   svg = svg.replace(/<svg\b([^>]*)>/i, (_, attrs) => {
-    const cleaned = attrs
-      .replace(/\s(?:width|height|x|y|fill|class|data-inject-url)="[^"]*"/gi, '')
+    let cleaned = attrs
+      .replace(/\s(?:width|height|x|y|class|data-inject-url)="[^"]*"/gi, '')
       .replace(/\s(?:inkscape|sodipodi):[a-z0-9_-]+="[^"]*"/gi, '');
-    return `<svg${cleaned} fill="currentColor" focusable="false" aria-hidden="true">`;
+    if (!color) cleaned = cleaned.replace(/\sfill="[^"]*"/gi, '');
+    return `<svg${cleaned}${/\sfill=/.test(cleaned) ? '' : ' fill="currentColor"'} focusable="false" aria-hidden="true">`;
   });
 
   svg = svg
@@ -50,7 +66,7 @@ function getNormalizedSvgTemplate(iconKey) {
     );
   }
 
-  svg = svg
+  if (!color) svg = svg
     .replace(
       /\bfill="black"/gi,
       'fill="var(--bb-page-card-bg, var(--md-sys-color-surface-container))"',
@@ -77,7 +93,7 @@ function getNormalizedSvgTemplate(iconKey) {
         })
       : svg;
 
-  NORMALIZED_SVG_CACHE.set(resolvedKey, sanitized);
+  NORMALIZED_SVG_CACHE.set(cacheKey, { raw, svg: sanitized });
   return sanitized;
 }
 
@@ -120,13 +136,14 @@ const API_ICON_ALIASES = {
   kimi: 'moonshot',
 };
 
-export function inferModelFamily(modelId = '', api = '') {
+export function inferModelFamily(modelId = '', api = '', catalog = bundled.icons) {
   const s = String(modelId || '').trim().toLowerCase();
   const a = String(api || '').trim().toLowerCase();
 
   if (s) {
     if (s.includes('claude') || s.includes('anthropic')) return 'claude';
-    if (s.includes('gemini') || s.includes('gemma') || s.includes('learnlm')) return 'makersuite';
+    if (s.includes('gemma')) return 'gemma';
+    if (s.includes('gemini') || s.includes('learnlm')) return 'makersuite';
     if (s.includes('palm') || s.includes('bison')) return 'palm';
     if (s.includes('deepseek')) return 'deepseek';
     if (
@@ -148,7 +165,9 @@ export function inferModelFamily(modelId = '', api = '') {
     ) {
       return 'mistralai';
     }
-    if (s.includes('kimi') || s.includes('moonshot')) return 'moonshot';
+    if (s.includes('kimi')) return 'kimi';
+    if (s.includes('moonshot')) return 'moonshot';
+    if (s.includes('qwen') || s.includes('qwq')) return 'qwen';
     if (
       s.includes('glm') ||
       s.includes('chatglm') ||
@@ -164,44 +183,52 @@ export function inferModelFamily(modelId = '', api = '') {
     if (s.includes('jamba') || s.includes('jurassic') || s.includes('ai21')) return 'ai21';
     if (s.includes('kayra') || s.includes('erato') || s.includes('clio')) return 'novel';
     if (s.includes('llama')) return 'llamacpp';
+    // Brand keys from the complete catalog, including newly downloaded brands.
+    const keys = Object.keys(catalog).filter((key) => !key.endsWith('-color')).sort((left, right) => right.length - left.length);
+    const segments = s.split(/[^a-z0-9-]+/);
+    const match = keys.find((key) => segments.some((segment) => segment === key || segment.startsWith(`${key}-`)));
+    if (match) return match;
   }
 
   if (a) {
-    if (RAW_ICONS_BY_KEY[a]) return a;
     const aliased = API_ICON_ALIASES[a];
     if (aliased && RAW_ICONS_BY_KEY[aliased]) return aliased;
+    if (catalog[a] || RAW_ICONS_BY_KEY[a]) return a;
   }
 
   return 'generic';
 }
 
-export const AVAILABLE_MODEL_ICONS = Object.keys(RAW_ICONS_BY_KEY).sort();
+export const AVAILABLE_MODEL_ICONS = [...new Set([...Object.keys(RAW_ICONS_BY_KEY), ...Object.keys(bundled.icons)])].sort();
 
 export function ModelIcon({
   model = '',
   api = '',
   icon = '',
+  color = false,
   size = 15,
   className = '',
   style,
 }) {
   const rawUid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const catalog = useSyncExternalStore(subscribeModelIcons, getModelIconSnapshot, getModelIconServerSnapshot);
   const resolvedKey = useMemo(() => {
     const explicit = String(icon || '').trim().toLowerCase();
-    if (explicit && RAW_ICONS_BY_KEY[explicit]) return explicit;
+    if (explicit && (catalog[explicit] || RAW_ICONS_BY_KEY[explicit])) return explicit;
     if (explicit && API_ICON_ALIASES[explicit]) return API_ICON_ALIASES[explicit];
-    return inferModelFamily(model, api);
-  }, [icon, model, api]);
+    return inferModelFamily(model, api, catalog);
+  }, [icon, model, api, catalog]);
 
   const svgHtml = useMemo(() => {
-    const base = getNormalizedSvgTemplate(resolvedKey);
+    const base = getNormalizedSvgTemplate(resolvedKey, catalog, color);
     return scopeSvgIds(base, rawUid);
-  }, [resolvedKey, rawUid]);
+  }, [resolvedKey, rawUid, catalog, color]);
 
   return (
     <span
       aria-hidden="true"
       data-model-icon={resolvedKey}
+      data-model-icon-variant={color && catalog[`${LOBE_ICON_ALIASES[resolvedKey] || resolvedKey}-color`] ? 'color' : 'mono'}
       className={`bb-model-icon bb-model-icon--${resolvedKey} ${className}`.trim()}
       style={{ width: size, height: size, ...style }}
       dangerouslySetInnerHTML={{ __html: svgHtml }}

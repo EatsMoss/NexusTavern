@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { decisionLogView } from '@core/api/decisionContract.js';
+import { decisionLogView } from '@core/chats/decisionContract.js';
 import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import {

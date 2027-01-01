@@ -7,13 +7,18 @@ import {
   MarkdownEditor,
   PinnedLayout,
   Modal,
+  EditorModal,
+  MergeBranchesModal,
+  LegacyBranchBackups,
   ImageCropModal,
   BackdropFramingModal,
   UnsavedChangesModal,
   RemoteAccessModal,
   TopBar,
   ChatMessageCard,
+  PearlescentShader,
   ConsoleToggleButton,
+  Slider,
 } from '@ui/index.js';
 import { WelcomeModal } from '../organisms/WelcomeModal/WelcomeModal.jsx';
 import { PromptEditorSheet } from '../organisms/PromptManager/PromptEditorSheet.jsx';
@@ -23,8 +28,11 @@ import { StImporterManager } from '../organisms/StImporterManager/StImporterMana
 import { ConsoleDrawer } from '../organisms/ConsoleDrawer/ConsoleDrawer.jsx';
 import { AdaptiveShellShowcase } from './AdaptiveShellShowcase.jsx';
 import { CharacterEnterShowcase } from './CharacterEnterShowcase.jsx';
+import { MessageTimelineShowcase } from './MessageTimelineShowcase.jsx';
 import { DEFAULT_BANNED_PHRASES } from '@core/refusal/refusalEngine.js';
 import { normalizeRecapConfig } from '@core/recap/recapEngine.js';
+import { buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
+import { CHAT_PORTRAIT_SCALE } from '@core/chats/chatPortraitPresentation.js';
 
 const MODEL_OPTIONS = [
   { value: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Extended Thinking)', meta: '200k' },
@@ -82,7 +90,33 @@ const INITIAL_CARDS = [
   { id: 'c8', name: 'Cassian', initials: 'CS', pinned: false, folderId: null, badge: 'v2', tags: ['modern'] },
 ];
 
+const demoMessageDate = new Date();
+demoMessageDate.setHours(21, 42, 0, 0);
+const DEMO_MESSAGE_TIMESTAMP = demoMessageDate.toISOString();
+
+async function loadDemoDirectory(targetPath = '') {
+  const currentPath = targetPath.startsWith('/home') ? targetPath : '/home';
+  return {
+    path: currentPath,
+    parentPath: currentPath === '/home' ? null : '/home',
+    directories: currentPath === '/home'
+      ? [{ name: 'SillyTavern', path: '/home/SillyTavern' }]
+      : [],
+  };
+}
+
+function renderDemoMessageSurface(content, { isLast }) {
+  return (
+    <PearlescentShader variant={isLast ? 'last-message' : 'message'} intensity={isLast ? 0.34 : 0} speed={0.28}>
+      {content}
+    </PearlescentShader>
+  );
+}
+
 export function OrganismsShowcase() {
+  const [promptModalOpen, setPromptModalOpen] = useState(false);
+  const [mergeDemoOpen, setMergeDemoOpen] = useState(false);
+  const [demoUserMessage, setDemoUserMessage] = useState(() => buildUserMessagePrompt());
   const [selectedModel, setSelectedModel] = useState('claude-3-7-sonnet');
   const [starredModels, setStarredModels] = useState(['claude-3-7-sonnet', 'gemini-2.5-pro']);
   const [selectedPreset, setSelectedPreset] = useState('nexustavern-prose-v3');
@@ -99,6 +133,14 @@ export function OrganismsShowcase() {
   const [qrDemoOpen, setQrDemoOpen] = useState(false);
   const [demoSwipeId, setDemoSwipeId] = useState(1);
   const [demoSwipeCount, setDemoSwipeCount] = useState(3);
+  const [demoPortraitScale, setDemoPortraitScale] = useState(CHAT_PORTRAIT_SCALE.defaultValue);
+  const [demoReasoning, setDemoReasoning] = useState(
+    'Analyzing {{user}}\'s question about the Astral Seal. Elowen should remain guarded while hinting at the cipher inside the archive.',
+  );
+  const [userSwipeDemo, setUserSwipeDemo] = useState({
+    texts: ['I open the archive door.', 'I wait outside the archive.'],
+    active: 0,
+  });
   const [demoRefusalEnabled, setDemoRefusalEnabled] = useState(true);
   const [demoFallbackEnabled, setDemoFallbackEnabled] = useState(true);
   const [demoFallbackTarget, setDemoFallbackTarget] = useState({
@@ -287,15 +329,45 @@ export function OrganismsShowcase() {
           </FolderCard>
 
           <FolderCard
-            title="PromptEditorSheet (Central M3 Workspace Sheet)"
-            subtitle="Single-screen compact delivery controls + full-height MarkdownEditor + Apply/Discard bar"
+            title="PromptEditorSheet & EditorModal"
+            subtitle="Text on the left, collapsible 320px options on the right; text width stays unchanged"
             icon="edit"
           >
-            <div style={{ height: 520, display: 'flex', flexDirection: 'column' }}>
+            <Button variant="b2" icon="edit" onClick={() => setPromptModalOpen(true)}>
+              Open Prompt Editor Modal
+            </Button>
+            <EditorModal
+              open={promptModalOpen}
+              title="Prompt editor preview"
+              onClose={() => setPromptModalOpen(false)}
+            >
               <PromptEditorSheet
                 mode="prompt"
                 target={demoPromptTarget}
                 onSavePrompt={setDemoPromptTarget}
+                onClose={() => setPromptModalOpen(false)}
+              />
+            </EditorModal>
+            {!promptModalOpen && <div style={{ height: 520, display: 'flex', flexDirection: 'column' }}>
+              <PromptEditorSheet
+                mode="prompt"
+                target={demoPromptTarget}
+                onSavePrompt={setDemoPromptTarget}
+                onClose={() => {}}
+              />
+            </div>}
+          </FolderCard>
+
+          <FolderCard
+            title="User Message Prefix & Postfix"
+            subtitle="Wraps only the last user message without moving it, including Continue"
+            icon="user"
+          >
+            <div style={{ height: 520, display: 'flex', flexDirection: 'column' }}>
+              <PromptEditorSheet
+                mode="prompt"
+                target={demoUserMessage}
+                onSavePrompt={setDemoUserMessage}
                 onClose={() => {}}
               />
             </div>
@@ -303,19 +375,30 @@ export function OrganismsShowcase() {
 
           <FolderCard
             title="ChatMessageCard & MessageDecorator"
-            subtitle="Quotes, italic thoughts, collapsible Chain-of-Thought, timer & Lazy Swipes"
+            subtitle="Classic cards with 2:3 portraits, full-width Think and recap, and always-visible inline controls"
             icon="sparkles"
           >
+            <Slider variant="flat" label="Message portrait scale" unit="%" {...CHAT_PORTRAIT_SCALE}
+              value={demoPortraitScale} onChange={setDemoPortraitScale} />
+            <ChatMessageCard
+              charName="Elowen Vane" charInitials="EV" dimmed
+              portraitScale={demoPortraitScale}
+              message={{ index: 10, sender: 'Elowen Vane', isUser: false, reasoning: 'Consider the quiet archive.', text: 'The archive doors open onto a quiet reading room.<recap>The archive opened.</recap>' }}
+              onSaveEdit={() => true}
+              onManageCheckpoint={() => {}}
+            />
             <ChatMessageCard
               userName="Alden"
               charName="Elowen Vane"
               charInitials="EV"
+              portraitScale={demoPortraitScale}
+              renderMessageSurface={renderDemoMessageSurface}
               isLast
               message={{
                 index: 11,
                 sender: 'Elowen Vane',
                 isUser: false,
-                time: '21:42',
+                time: DEMO_MESSAGE_TIMESTAMP,
                 tokens: 184,
                 durationMs: 3800,
                 reasoningDurationMs: 2100,
@@ -332,8 +415,7 @@ export function OrganismsShowcase() {
                 },
                 swipeId: demoSwipeId,
                 swipeCount: demoSwipeCount,
-                reasoning:
-                  'Analyzing {{user}}\'s question about the Astral Seal. Elowen should remain guarded while hinting at the cipher inside the archive.',
+                reasoning: demoReasoning,
                 text: mdText,
               }}
               onSwipe={(_, nextIdx) => setDemoSwipeId(nextIdx)}
@@ -351,10 +433,34 @@ export function OrganismsShowcase() {
                   setDemoSwipeId((idx) => Math.max(0, idx - 1));
                 }
               }}
-              onCreateBranch={() => {}}
+              onManageCheckpoint={() => {}}
               onReturnToParentChat={() => {}}
               parentChatLabel="Root Chat"
-              onSaveEdit={(_, nextText) => setMdText(nextText)}
+              onSaveEdit={(_, nextText, __, nextReasoning) => {
+                setMdText(nextText);
+                if (nextReasoning !== undefined) setDemoReasoning(nextReasoning);
+                return true;
+              }}
+            />
+          </FolderCard>
+
+          <FolderCard title="User Message Swipes" subtitle="Existing variants, empty new-swipe editor and Save Swipe / Save Delta" icon="comments">
+            <ChatMessageCard
+              userName="Alden"
+              portraitScale={demoPortraitScale}
+              message={{
+                id: 'user-swipe-demo', index: 10, sender: 'Alden', isUser: true,
+                text: userSwipeDemo.texts[userSwipeDemo.active],
+                swipeId: userSwipeDemo.active, swipeCount: userSwipeDemo.texts.length,
+              }}
+              onSwipe={(_, active) => setUserSwipeDemo((prev) => ({ ...prev, active }))}
+              onSaveEdit={(_, text, asNewSwipe) => {
+                setUserSwipeDemo((prev) => ({
+                  texts: asNewSwipe ? [...prev.texts, text] : prev.texts.map((item, index) => index === prev.active ? text : item),
+                  active: asNewSwipe ? prev.texts.length : prev.active,
+                }));
+                return true;
+              }}
             />
           </FolderCard>
 
@@ -413,6 +519,9 @@ export function OrganismsShowcase() {
           />
 
           <StImporterManager
+            canBrowseNative={false}
+            canBrowseDirectory
+            loadDirectory={loadDemoDirectory}
             rootPath={demoStRootPath}
             onChangeRootPath={setDemoStRootPath}
             categories={demoStCategories}
@@ -595,6 +704,16 @@ export function OrganismsShowcase() {
 
       <div style={{ marginTop: 18 }}>
         <CharacterEnterShowcase />
+        <MessageTimelineShowcase />
+        <FolderCard title="Legacy Branch Migration" subtitle="M3 dry-run review and archived originals" icon="codeBranch">
+          <Button variant="b1" onClick={() => setMergeDemoOpen(true)}>Review Legacy Merge</Button>
+          <LegacyBranchBackups backups={{ totalFiles: 1, batches: [{ batchId: 'demo', createdAt: 1796601600000, fileCount: 1,
+            files: [{ fileName: 'Story - Branch #2.jsonl', displayTitle: 'Forest path', messageCount: 12, fileSize: 2048, role: 'absorbed' }] }] }} />
+        </FolderCard>
+        {mergeDemoOpen && <MergeBranchesModal open onClose={() => setMergeDemoOpen(false)} onConfirm={() => setMergeDemoOpen(false)}
+          plan={{ mergeGroups: [{ targetFile: 'Story.jsonl', timelineTitle: 'Story', activeSourceFile: 'Story.jsonl', estimatedForkCount: 1,
+            estimatedCheckpointCount: 3, absorbedBranches: [{ fileName: 'Story - Branch #2.jsonl', displayTitle: 'Forest path', messageCount: 12 }] }],
+          keptSeparate: [{ fileName: 'Other story.jsonl', reason: 'rule-a-root-mismatch' }] }} />}
       </div>
 
       <div style={{ marginTop: 18 }}>

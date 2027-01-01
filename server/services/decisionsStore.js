@@ -1,15 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
   checkProvider, DecisionError, decisionProviders, decisionState,
-} from '../../src/core/api/decisionContract.js';
+} from '../../src/core/chats/decisionContract.js';
 import { readApiHubStore, updateApiHubStore } from './apiHubStore.js';
 import {
   deleteSecretValue, readRawSecretsServerOnly, setSecretValue, TYPESAFE_KEY_PREFIX,
 } from './secretsStore.js';
 
-// A decision save must never replace unreadable chat data with an empty store.
-const strictRead = { strict: true };
-const secretWrite = { ...strictRead, skipStatus: true };
+const secretWrite = { decision: true };
 
 function connection(store, id, provider) {
   if (!id) throw new DecisionError('Select a decision connection first.');
@@ -20,7 +18,7 @@ function connection(store, id, provider) {
 }
 
 export function readDecisionTarget(id, provider) {
-  const store = readApiHubStore(strictRead);
+  const store = readApiHubStore();
   const selected = id === undefined ? store.activeDecisionConnectionId : id;
   const saved = connection(store, selected, provider);
   const target = {
@@ -30,14 +28,14 @@ export function readDecisionTarget(id, provider) {
   if (saved.provider === 'chat') {
     return { ...target, chatConnectionId: saved.chatConnectionId ?? '' };
   }
-  const apiKey = readRawSecretsServerOnly(strictRead)[saved.secretKey] || '';
+  const apiKey = readRawSecretsServerOnly()[saved.secretKey] || '';
   return { ...target, baseURL: saved.baseURL, apiKey };
 }
 
 export async function selectDecisionConnection(id, provider) {
   return decisionState(await updateApiHubStore((store) => ({
     activeDecisionConnectionId: connection(store, id, provider).id,
-  }), strictRead));
+  })));
 }
 
 export async function saveDecisionTarget(id, target) {
@@ -74,7 +72,7 @@ export async function saveDecisionTarget(id, target) {
           : [...records, next],
         activeDecisionConnectionId: records.length ? active : next.id,
       };
-    }, strictRead);
+    });
   } catch (error) {
     if (secretKey) {
       try {

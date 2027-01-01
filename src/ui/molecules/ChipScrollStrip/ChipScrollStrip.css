@@ -3,7 +3,7 @@
    ========================================================================== */
 
 .bb-chip-scroll-strip {
-  --bb-chip-strip-fade-bg: var(--bb-sheet-bg, var(--bb-page-card-bg, #1e1e25));
+  --bb-chip-strip-fade-bg: var(--bb-sheet-bg, var(--md-sys-color-surface-container));
   position: relative;
   display: flex;
   align-items: center;
@@ -40,7 +40,7 @@
   background: linear-gradient(
     90deg,
     var(--bb-chip-strip-fade-bg) 54%,
-    transparent 100%
+    color-mix(in srgb, var(--bb-chip-strip-fade-bg) 0%, transparent) 100%
   );
 }
 
@@ -50,7 +50,7 @@
   background: linear-gradient(
     270deg,
     var(--bb-chip-strip-fade-bg) 54%,
-    transparent 100%
+    color-mix(in srgb, var(--bb-chip-strip-fade-bg) 0%, transparent) 100%
   );
 }
 
@@ -66,7 +66,7 @@
   border: 1px solid var(--bb-page-border-mid, var(--md-sys-color-outline-variant));
   background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-high));
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
-  box-shadow: var(--md-sys-elevation-2, 0 3px 10px rgba(0, 0, 0, 0.34));
+  box-shadow: var(--md-sys-elevation-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;

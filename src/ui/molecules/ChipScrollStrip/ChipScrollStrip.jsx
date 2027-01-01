@@ -20,6 +20,7 @@ export function ChipScrollStrip({
   scrollStep = 0,
   role,
   ariaLabel,
+  containerRef,
 }) {
   const trackRef = useRef(null);
   const wheelTrackerRef = useRef(null);
@@ -105,7 +106,7 @@ export function ChipScrollStrip({
   const rootStyle = fadeBg ? { '--bb-chip-strip-fade-bg': fadeBg } : undefined;
 
   return (
-    <div className={`bb-chip-scroll-strip ${className}`.trim()} style={rootStyle}>
+    <div ref={containerRef} className={`bb-chip-scroll-strip ${className}`.trim()} style={rootStyle}>
       {canScrollLeft && (
         <div className="bb-chip-scroll-strip__edge bb-chip-scroll-strip__edge--left">
           <Tooltip content="Scroll left">

@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
+import { readStoredJson } from '../utils/storedJson.js';
+import { safeWriteFileAtomicSync } from '../utils/safeWriteFile.js';
 import {
   DEFAULT_ASSISTANT_PRESET_NAME,
   DEFAULT_RP_PRESET_NAME,
@@ -33,13 +35,7 @@ function countMatchingFilesSync(dirPath, extensions) {
 }
 
 function readJsonOrFallback(filePath, fallback) {
-  if (!fs.existsSync(filePath)) return fallback;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    return parsed && typeof parsed === 'object' ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
+  return readStoredJson(filePath, fallback);
 }
 
 function ensureTagIds(tagsList, tagNames) {
@@ -79,6 +75,10 @@ export function ensureCleanLaunchDefaults({ userDir = DEFAULT_USER_DIR } = {}) {
   const charactersDir = path.join(userDir, 'characters');
   const openaiDir = path.join(userDir, 'OpenAI Settings');
   const markerPath = path.join(nexusDir, SEED_MARKER_FILENAME);
+  // Validate existing mutable documents before creating any first-run resources.
+  for (const filename of ['settings.json', '.nexustavern/presets-meta.json', '.nexustavern/session.json']) {
+    readStoredJson(path.join(userDir, filename));
+  }
 
   if (fs.existsSync(markerPath)) {
     return { seeded: false, reason: 'already-initialized' };
@@ -92,7 +92,7 @@ export function ensureCleanLaunchDefaults({ userDir = DEFAULT_USER_DIR } = {}) {
   const existingPresets = countMatchingFilesSync(openaiDir, ['.json', '.settings']);
 
   if (existingChars > 0 || existingPresets > 0) {
-    fs.writeFileSync(
+    safeWriteFileAtomicSync(
       markerPath,
       JSON.stringify(
         {
@@ -111,8 +111,8 @@ export function ensureCleanLaunchDefaults({ userDir = DEFAULT_USER_DIR } = {}) {
 
   const assistantCardPath = path.join(charactersDir, DEFAULT_ASSISTANT_CARD_AVATAR);
   const rpCardPath = path.join(charactersDir, DEFAULT_RP_CARD_AVATAR);
-  fs.writeFileSync(assistantCardPath, buildNexusAssistantCardPngBuffer());
-  fs.writeFileSync(rpCardPath, buildNexusHighCardPngBuffer());
+  safeWriteFileAtomicSync(assistantCardPath, buildNexusAssistantCardPngBuffer());
+  safeWriteFileAtomicSync(rpCardPath, buildNexusHighCardPngBuffer());
 
   const nowSec = Date.now() / 1000;
   try {
@@ -122,12 +122,12 @@ export function ensureCleanLaunchDefaults({ userDir = DEFAULT_USER_DIR } = {}) {
     // Ignore filesystem utimes restrictions
   }
 
-  fs.writeFileSync(
+  safeWriteFileAtomicSync(
     path.join(openaiDir, `${DEFAULT_ASSISTANT_PRESET_NAME}.json`),
     JSON.stringify(buildBaseAssistantPresetData(), null, 2),
     'utf8',
   );
-  fs.writeFileSync(
+  safeWriteFileAtomicSync(
     path.join(openaiDir, `${DEFAULT_RP_PRESET_NAME}.json`),
     JSON.stringify(buildBaseRpPresetData(), null, 2),
     'utf8',
@@ -162,11 +162,11 @@ export function ensureCleanLaunchDefaults({ userDir = DEFAULT_USER_DIR } = {}) {
     'Fantasy',
     'Academy',
   ]);
-  fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf8');
+  safeWriteFileAtomicSync(settingsPath, JSON.stringify(settings, null, 2), 'utf8');
 
   const nexusCharactersDir = path.join(nexusDir, 'characters');
   fs.mkdirSync(nexusCharactersDir, { recursive: true });
-  fs.writeFileSync(
+  safeWriteFileAtomicSync(
     path.join(nexusCharactersDir, `${DEFAULT_RP_CARD_AVATAR}.json`),
     JSON.stringify(buildNexusHighCharacterMeta(), null, 2),
     'utf8',
@@ -190,7 +190,7 @@ export function ensureCleanLaunchDefaults({ userDir = DEFAULT_USER_DIR } = {}) {
       [DEFAULT_ASSISTANT_CARD_AVATAR]: DEFAULT_ASSISTANT_PRESET_NAME,
     },
   };
-  fs.writeFileSync(presetsMetaPath, JSON.stringify(presetsMeta, null, 2), 'utf8');
+  safeWriteFileAtomicSync(presetsMetaPath, JSON.stringify(presetsMeta, null, 2), 'utf8');
 
   const sessionPath = path.join(nexusDir, 'session.json');
   const session = readJsonOrFallback(sessionPath, {
@@ -211,9 +211,9 @@ export function ensureCleanLaunchDefaults({ userDir = DEFAULT_USER_DIR } = {}) {
       updatedAtMs: Date.now(),
     };
   }
-  fs.writeFileSync(sessionPath, JSON.stringify(session, null, 2), 'utf8');
+  safeWriteFileAtomicSync(sessionPath, JSON.stringify(session, null, 2), 'utf8');
 
-  fs.writeFileSync(
+  safeWriteFileAtomicSync(
     markerPath,
     JSON.stringify({ version: 1, seeded: true, seededAt: new Date().toISOString() }, null, 2),
     'utf8',

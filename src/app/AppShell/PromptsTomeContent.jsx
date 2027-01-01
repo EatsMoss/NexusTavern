@@ -6,7 +6,7 @@ const LazyPresetVaultInspector = lazy(() =>
     default: m.PresetVaultInspector,
   })),
 );
-export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext }) {
+export function PromptsTomeContent({ characterWs, presets, promptTokenContext }) {
   const { cards, activeCharacter, hasActiveCharacter, handleSelectCard: onSelectCard } = characterWs;
   const {
     openaiPresets,
@@ -34,7 +34,6 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, set
     handleBindPresetToCharacter: onBindPresetToCharacter,
     handleUnbindAllCharactersFromPreset: onUnbindAllCharactersFromPreset,
   } = presets;
-  const { activeModelMeta } = apiHub;
   return (
         <Suspense
           fallback={
@@ -68,6 +67,9 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, set
               onPresetMetaPatch(cat, { assignFolder: { names, folderId } })
             }
             onSaveAsPreset={onSaveAsPreset}
+            onCreateEmptyPreset={presets.handleCreateEmptyPreset}
+            onExportAllPresets={presets.handleExportAllPresets}
+            exportingPresets={presets.exportingPresets}
             onRenamePreset={onRenamePreset}
             onDuplicatePreset={onDuplicatePreset}
             onDeletePreset={onDeletePreset}
@@ -79,12 +81,9 @@ export function PromptsTomeContent({ characterWs, apiHub, presets, aiSubTab, set
             activeOpenaiDoc={activeOpenaiDoc}
             onChangeOpenaiDoc={setActiveOpenaiDoc}
             onSaveOpenaiDoc={() => onSavePresetDoc('openai', activeOpenaiDoc)}
-            aiSubTab={aiSubTab}
-            onChangeAiSubTab={setAiSubTab}
             savingPreset={savingPreset}
             loadingPreset={loadingPreset}
             promptTokenContext={promptTokenContext}
-            activeModelMeta={activeModelMeta}
             editingPromptSelection={editingPromptSelection}
             onChangeEditingPromptSelection={onChangeEditingPromptSelection}
             cards={cards}

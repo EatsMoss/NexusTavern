@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultDecisionTree } from '../src/core/api/decisionContract.js';
+import { defaultDecisionTree } from '../src/core/chats/decisionContract.js';
 import { runDecisionTree } from '../src/core/chats/decisionTree.js';
 
 const skipped = { prompts: [], regenerate: false };

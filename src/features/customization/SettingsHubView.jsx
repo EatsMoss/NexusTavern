@@ -2,12 +2,13 @@ import React from 'react';
 import { SettingsGroup, ModuleNavCard } from '@ui/index.js';
 
 /**
- * Canonical M3 5-section Settings Hub.
+ * Canonical M3 Settings Hub.
  * Consolidates all customization, chat UX, AI context, and system options into
- * 5 clear, scannable categories without nested sub-tab labyrinths.
+ * Clear, scannable categories without nested sub-tab labyrinths.
  */
 export function SettingsHubView({
   customization,
+  hasLoreSettings = false,
   serverStatus = null,
   onSelectScreen,
 }) {
@@ -33,7 +34,9 @@ export function SettingsHubView({
         ? 'Bokeh'
         : config.ambientLightsStyle === 'fireflies'
           ? 'Fireflies'
-          : 'Aura';
+          : config.ambientLightsStyle === 'psp'
+            ? 'Waves'
+            : 'Aura';
 
   const backdropLabel =
     customization.effectiveBackdropState?.mode === 'image' &&
@@ -104,7 +107,7 @@ export function SettingsHubView({
           icon="comments"
           title="Chat Experience"
           badge={`${sendShortcutLabel} · ${visibleBadgeCount}/5`}
-          subtitle="Input shortcuts, live streaming, chime, message badges & text hygiene"
+          subtitle="Input shortcuts, streaming timeouts & retries, chime, badges & text hygiene"
           onClick={() => onSelectScreen('chat-experience')}
         />
 
@@ -125,6 +128,12 @@ export function SettingsHubView({
           subtitle="Wi-Fi QR & E2EE tunnel, GPU & history load, JSON backup & reset"
           onClick={() => onSelectScreen('system-network-backup')}
         />
+        {hasLoreSettings && <ModuleNavCard
+          icon="bookAtlas"
+          title="Scan & Budget Rules"
+          subtitle="Lore retrieval, scanning, budget, providers & Lore Inspector"
+          onClick={() => onSelectScreen('lore-scan-budget')}
+        />}
       </SettingsGroup>
     </div>
   );

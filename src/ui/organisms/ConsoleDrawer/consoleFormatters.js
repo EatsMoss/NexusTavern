@@ -1,4 +1,4 @@
-import { formatDecisionDetails } from '../../../core/api/decisionContract.js';
+import { formatDecisionDetails } from '../../../core/chats/decisionContract.js';
 
 export const CONSOLE_FILTERS = [
   { id: 'all', label: 'All' },

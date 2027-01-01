@@ -22,7 +22,22 @@ export async function isolateServer(t) {
       path.join(root, name), path.join(temp, name), 'junction',
     )),
   ]);
-  const chatDir = path.join(temp, 'data/default-user/chats/Guide');
+  const user = path.join(temp, 'data/default-user');
+  const chatDir = path.join(user, 'chats/Guide');
+  // Each server copy shares the test process but needs its own library.
+  const key = Symbol.for('nexustavern.test-data-root');
+  const previous = globalThis[key];
+  globalThis[key] = user;
+  t.after(() => {
+    if (previous === undefined) delete globalThis[key];
+    else globalThis[key] = previous;
+  });
+  await mkdir(user, { recursive: true });
+  await writeFile(path.join(user, 'settings.json'), JSON.stringify({
+    nexustavern_generation_settings: {
+      squash_system_messages: false, new_chat_prompt: '', names_behavior: -1,
+    },
+  }));
   const load = (file) => import(pathToFileURL(path.join(temp, 'server', file)));
   return {
     temp, chatDir, load: (...files) => Promise.all(files.map(load)),

@@ -20,7 +20,6 @@ import {
   Tooltip,
   Input,
   SearchInput,
-  ToggleGroup,
   FilterChipStrip,
   Dropdown,
   Slider,
@@ -209,7 +208,7 @@ export function StageBackdropSection({
 
   return (
     <>
-      <SettingsGroup title="Stage Backdrop & Wallpaper" icon="image">
+      <SettingsGroup title="Stage Backdrop & Wallpaper">
         {show('stage-jrpg-pattern') && isImageMode && activeBoundBgFile && (
           <SettingsCard>
             <div className="bb-cust-character-override">
@@ -249,8 +248,9 @@ export function StageBackdropSection({
             description="Choose solid surface fill, geometric pattern, or background gallery"
           wrapNarrow
           control={
-            <ToggleGroup
-              size="sm"
+            <Dropdown
+              searchable={false}
+              allowStars={false}
               value={config.backdropMode}
               onChange={(backdropMode) => updateConfig({ backdropMode })}
               options={[

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { isolateServer, listen } from './serverFixture.js';
-import { defaultDecisionTree } from '../src/core/api/decisionContract.js';
+import { defaultDecisionTree } from '../src/core/chats/decisionContract.js';
 import { generateChat } from '../src/features/chat/decisionGeneration.js';
 import { chatPrompts } from '../src/features/chat/ephemeral-prompts/ephemeralPromptsStore.js';
 
@@ -53,7 +53,12 @@ async function fixture(t, provider = 'typesafe') {
     'routes/apiHub.js', 'routes/decisions.js', 'routes/chats.js',
     'services/apiHubStore.js', 'services/decisionsStore.js', 'services/consoleLogger.js',
   );
-  const [sessions] = await load('services/generationSessionHub.js');
+  const [sessions, settings] = await load(
+    'services/generationSessionHub.js', 'services/generationSettingsStore.js',
+  );
+  await settings.patchGlobalGenerationSettings({
+    custom_include_headers: 'X-Session: live-override',
+  });
   const origin = await listen(t, {
     '/api/hub': api.apiHubRouter,
     '/api/decisions-plugin': plugin.decisionsRouter,
@@ -115,8 +120,7 @@ async function fixture(t, provider = 'typesafe') {
       ...key, modelId, persist, mode, requestId: randomUUID(),
       cardOverride: { name: 'Guide' },
       presetOverride: {
-        data: { squash_system_messages: false,
-          custom_include_headers: 'X-Session: live-override' },
+        data: { squash_system_messages: false },
         orderedPrompts: [{ identifier: 'chatHistory', enabled: true, marker: true }],
       },
     }, {

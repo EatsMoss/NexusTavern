@@ -73,7 +73,7 @@ export function resolveMobileBackAction({
   activeWorkspaceSheetKind = null,
   mobileTab = 'chat',
   timelinesOpen = false,
-  activeSheetTab = 'description',
+  activeSheetScreen = 'definitions',
   activePluginId = null,
 } = {}) {
   if (mobileDrawerOpen) {
@@ -91,7 +91,7 @@ export function resolveMobileBackAction({
   if (mobileTab === 'chat' && timelinesOpen) {
     return 'close-timelines';
   }
-  if (mobileTab === 'card' && activeSheetTab === 'advanced') {
+  if (mobileTab === 'card' && activeSheetScreen === 'advanced') {
     return 'exit-card-advanced';
   }
   if (mobileTab === 'plugins' && activePluginId) {

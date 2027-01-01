@@ -18,8 +18,8 @@ export function useMobileNavigation({
   requestCloseActiveWorkspaceSheet,
   timelinesOpen = false,
   onCloseTimelines,
-  activeSheetTab = 'description',
-  setActiveSheetTab,
+  activeSheetScreen = 'definitions',
+  setActiveSheetScreen,
   sheetExpanded = false,
   setSheetExpanded,
   runWithWorkspaceUnsavedGuard,
@@ -69,8 +69,8 @@ export function useMobileNavigation({
           setActivePluginId(null);
           return;
         }
-        if (nextTabId === 'card' && mobileTab === 'card' && activeSheetTab === 'advanced') {
-          setActiveSheetTab?.('description');
+        if (nextTabId === 'card' && mobileTab === 'card' && activeSheetScreen === 'advanced') {
+          setActiveSheetScreen?.('definitions');
           return;
         }
         if (nextTabId !== 'plugins') {
@@ -97,8 +97,8 @@ export function useMobileNavigation({
       timelinesOpen,
       onCloseTimelines,
       activePluginId,
-      activeSheetTab,
-      setActiveSheetTab,
+      activeSheetScreen,
+      setActiveSheetScreen,
       activeWorkspaceSheetKind,
       runWithWorkspaceUnsavedGuard,
       requestCloseActiveWorkspaceSheet,
@@ -134,7 +134,7 @@ export function useMobileNavigation({
         activeWorkspaceSheetKind,
         mobileTab,
         timelinesOpen,
-        activeSheetTab,
+        activeSheetScreen,
         activePluginId,
       })
     : null;
@@ -149,7 +149,7 @@ export function useMobileNavigation({
     setViewMode,
     requestCloseActiveWorkspaceSheet,
     onCloseTimelines,
-    setActiveSheetTab,
+    setActiveSheetScreen,
     setActivePluginId,
     setMobileTabState,
   };
@@ -180,7 +180,7 @@ export function useMobileNavigation({
         h.onCloseTimelines?.();
         break;
       case 'exit-card-advanced':
-        h.setActiveSheetTab?.('description');
+        h.setActiveSheetScreen?.('definitions');
         break;
       case 'exit-plugin-subscreen':
         h.setActivePluginId?.(null);

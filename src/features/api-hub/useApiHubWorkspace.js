@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   fetchApiHubState,
+  patchApiHubSettings,
   selectApiHubModel,
+  selectApiHubModelGroup,
   patchApiHubProvider,
   fetchProviderModelsLive,
   createCustomApiHubProvider,
@@ -11,9 +13,12 @@ import {
   fetchConnectionTelemetry,
   addApiHubCustomFamily,
   deleteApiHubCustomFamily,
+  createApiHubModelGroup,
+  updateApiHubModelGroup,
+  deleteApiHubModelGroup,
 } from '@core/api/apiHubApi.js';
 import { decisionApi } from '@core/api/decisionApi.js';
-import { decisionState } from '@core/api/decisionContract.js';
+import { decisionState } from '@core/chats/decisionContract.js';
 
 const API_HUB_CACHE_KEY = 'nexustavern_api_hub_cache_v1';
 
@@ -97,6 +102,12 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     };
   }, [applyHubResponse]);
 
+  const handleUpdateHubSettings = useCallback(async (patch) => {
+    const res = await patchApiHubSettings(patch);
+    applyHubResponse(res);
+    return res;
+  }, [applyHubResponse]);
+
   const handleSelectHubModel = useCallback(
     async (providerId, modelId = null) => {
       try {
@@ -104,6 +115,18 @@ export function useApiHubWorkspace({ onModelError } = {}) {
         applyHubResponse(res);
       } catch (err) {
         onModelError?.(`Model switch error: ${err.message}`);
+      }
+    },
+    [applyHubResponse, onModelError],
+  );
+
+  const handleSelectHubModelGroup = useCallback(
+    async (providerId, groupId) => {
+      try {
+        const res = await selectApiHubModelGroup(providerId, groupId);
+        applyHubResponse(res);
+      } catch (err) {
+        onModelError?.(`Model group switch error: ${err.message}`);
       }
     },
     [applyHubResponse, onModelError],
@@ -202,6 +225,33 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     setDecisionState(await decisionApi.select(id));
   }, [setDecisionState]);
 
+  const handleCreateHubModelGroup = useCallback(
+    async (connectionId, payload) => {
+      const res = await createApiHubModelGroup(connectionId, payload);
+      applyHubResponse(res);
+      return res;
+    },
+    [applyHubResponse],
+  );
+
+  const handleUpdateHubModelGroup = useCallback(
+    async (connectionId, groupId, patch) => {
+      const res = await updateApiHubModelGroup(connectionId, groupId, patch);
+      applyHubResponse(res);
+      return res;
+    },
+    [applyHubResponse],
+  );
+
+  const handleDeleteHubModelGroup = useCallback(
+    async (connectionId, groupId) => {
+      const res = await deleteApiHubModelGroup(connectionId, groupId);
+      applyHubResponse(res);
+      return res;
+    },
+    [applyHubResponse],
+  );
+
   const activeModelMeta = useMemo(() => {
     const activeHubConnObj =
       (apiHubState?.connections || []).find(
@@ -212,6 +262,9 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     const activeHubModelObj =
       (activeHubConnObj.models || []).find((m) => m.id === rawModelId) || null;
     return {
+      groupLabel: activeHubConnObj.modelGroups?.find(
+        (group) => group.id === apiHubState?.activeModelGroupId,
+      )?.label || '',
       modelId: activeHubModelObj?.upstreamModelId || rawModelId || '',
       rawModelId,
       upstreamModelId: activeHubModelObj?.upstreamModelId || rawModelId || '',
@@ -234,12 +287,14 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     decisionConnectionId,
     setDecisionState,
     handleSelectDecisionConnection,
-    selectedModelLabel: activeModelMeta?.modelId
-      ? activeModelMeta.modelName || activeModelMeta.modelId : '',
+    selectedModelLabel: activeModelMeta?.groupLabel || (activeModelMeta?.modelId
+      ? activeModelMeta.modelName || activeModelMeta.modelId : ''),
     activeModelMeta,
     applyHubResponse,
     handleSelectHubModel,
+    handleSelectHubModelGroup,
     handleUpdateHubProvider,
+    handleUpdateHubSettings,
     handleFetchHubModels,
     handleCreateCustomHubConn,
     handleDeleteCustomHubConn,
@@ -248,6 +303,9 @@ export function useApiHubWorkspace({ onModelError } = {}) {
     handleFetchHubTelemetry,
     handleAddHubCustomFamily,
     handleDeleteHubCustomFamily,
+    handleCreateHubModelGroup,
+    handleUpdateHubModelGroup,
+    handleDeleteHubModelGroup,
     handleClickModelBadge,
   };
 }

@@ -481,7 +481,7 @@ export function WelcomeModal({
             </div>
           </div>
 
-          <SettingsGroup title="Choose How to Start">
+          <SettingsGroup title="Choose How to Start" icon="sparkles">
             <ModuleNavCard
               icon="fileImport"
               title="Transfer Data from SillyTavern"
@@ -507,12 +507,12 @@ export function WelcomeModal({
               defaultOpen
               isLocalHost={importer.isLocalHost}
               canBrowseNative={importer.canBrowseNative}
+              canBrowseDirectory={importer.canBrowseDirectory}
+              loadDirectory={importer.loadDirectory}
               rootPath={importer.rootPath}
               onChangeRootPath={importer.handleChangeRootPath}
               onBrowseDirectory={importer.handleBrowseDirectory}
-              onScanDirectory={() =>
-                importer.handleScanDirectory(importer.rootPath, importer.selectedProfile)
-              }
+              onScanDirectory={importer.handleScanDirectory}
               onClearSavedState={importer.handleClearSavedState}
               browsing={importer.browsing}
               scanning={importer.scanning}

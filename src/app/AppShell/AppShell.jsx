@@ -1,3 +1,4 @@
+import { buildPromptTree, buildAssistantPrefillPrompt, computeTotalPromptTokens, resolvePromptEditorTarget, buildExtensionPromptConfigPatch } from '@core/presets/promptGroupsModel.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
@@ -7,15 +8,11 @@ import { readCachedCustomization } from '@core/customization/customizationApi.js
 import { useSessionBoot } from '@core/session/useSessionBoot.js';
 import {
   TopBar,
-  buildPromptTree,
-  buildAssistantPrefillPrompt,
-  computeTotalPromptTokens,
-  resolvePromptEditorTarget,
-  buildExtensionPromptConfigPatch,
   ToastStack,
   useToastQueue,
   WorkspaceLayout,
   NavigationRail,
+  PromptReviewModal,
 } from '@ui/index.js';
 import { useChatWorkspace } from '@features/chat/useChatWorkspace.js';
 import { useConsoleStream } from '@features/chat/useConsoleStream.js';
@@ -26,9 +23,13 @@ import { usePresetsWorkspace } from '@features/settings-tome/usePresetsWorkspace
 import { useRegexWorkspace } from '@features/regex/useRegexWorkspace.js';
 import { useRefusalCatcher } from '@features/refusal/useRefusalCatcher.js';
 import { useMessageRecap } from '@features/recap/useMessageRecap.js';
+import { useComfyWorkspace } from '@features/comfyui/useComfyWorkspace.js';
+import { useToolsWorkspace } from '@features/tools/useToolsWorkspace.js';
+import { describeComfyToolAvailability } from '@core/comfyui/toolAvailability.js';
 import { useStImporter } from '@features/st-importer/useStImporter.js';
 import { useCustomizationWorkspace } from '@features/customization/useCustomizationWorkspace.js';
 import { useWorldsWorkspace } from '@features/worlds/useWorldsWorkspace.js';
+import { useLoreEmbeddingNotifications } from '@features/worlds/useLoreEmbeddingNotifications.js';
 import { useWorkspaceSheetDismiss } from './useWorkspaceSheetDismiss.js';
 import {
   useAdaptivePanes,
@@ -38,13 +39,24 @@ import {
   DEFAULT_CHAT_COLUMN_WIDTH,
 } from './useAdaptivePanes.js';
 import { usePromptTokenTelemetry } from './usePromptTokenTelemetry.js';
+import { usePluginHost } from './usePluginHost.js';
+import { usePluginDisplayTransform } from './usePluginDisplayTransform.js';
+import { usePluginMessageActions } from './usePluginMessageActions.js';
+import { PluginGenerationTasks } from './PluginGenerationTasks.jsx';
+import { PluginConnectionTasks } from './PluginConnectionTasks.jsx';
+import { PluginUiProvider } from './PluginUiProvider.jsx';
+import { PluginUiSurfaces } from '@ui/molecules/PluginUiAttachments/PluginUiAttachments.jsx';
+import { usePluginManager } from './usePluginManager.js';
 import { buildCharacterSheetSharedProps } from './buildCharacterSheetSharedProps.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
 import { CenterWorkspaceSheets } from './CenterWorkspaceSheets.jsx';
 import { AppShellOverlays } from './AppShellOverlays.jsx';
+import { SettingsWorkspace } from './SettingsWorkspace.jsx';
+import { PluginsWorkspace } from './PluginsWorkspace.jsx';
 import { useMobileNavigation } from './useMobileNavigation.js';
 import { useMobileCompactChrome } from './MobileCompactStage.jsx';
+import { WorkspaceErrorBoundary } from '@ui/organisms/WorkspaceErrorBoundary/WorkspaceErrorBoundary.jsx';
 
 const LEFT_TABS = [
   { id: 'characters', label: 'Chars', icon: 'addressCard' },
@@ -54,11 +66,6 @@ const LEFT_TABS = [
   { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
   { id: 'aiconfig', label: 'Prompts', icon: 'sliders' },
   { id: 'usersettings', label: 'Settings', icon: 'settings' },
-];
-
-const RIGHT_TABS = [
-  { id: 'selected', label: 'Definitions', icon: 'bookOpen' },
-  { id: 'advanced', label: 'Advanced', icon: 'sliders' },
 ];
 
 const TOME_WIDTH_STORAGE_KEY = 'bookbound_panel_widths_v1';
@@ -74,6 +81,7 @@ function loadInitialTomeWidths() {
     const left = Number(parsed?.left);
     const right = Number(parsed?.right);
     return {
+      linked: parsed?.linked !== false,
       left: sanitizeStoredTomeWidth(
         Number.isFinite(left) && left >= MIN_SINGLE_TOME_WIDTH ? left : DEFAULT_TOME_WIDTH,
       ),
@@ -83,7 +91,7 @@ function loadInitialTomeWidths() {
     };
   } catch (_err) {
     const def = sanitizeStoredTomeWidth(DEFAULT_TOME_WIDTH);
-    return { left: def, right: def };
+    return { left: def, right: def, linked: true };
   }
 }
 
@@ -107,6 +115,7 @@ export function AppShell({
   );
   const [leftWidth, setLeftWidth] = useState(() => loadInitialTomeWidths().left);
   const [rightWidth, setRightWidth] = useState(() => loadInitialTomeWidths().right);
+  const [linkedPaneWidths, setLinkedPaneWidths] = useState(() => loadInitialTomeWidths().linked);
 
   const {
     layoutMode,
@@ -118,7 +127,8 @@ export function AppShell({
     hydrateDesktopPanes,
     desktopPanesRef,
     minTomeWidth,
-    maxTomeWidth,
+    maxLeftTomeWidth,
+    maxRightTomeWidth,
     effectiveLeftWidth,
     effectiveRightWidth,
     leftTomeInset,
@@ -135,13 +145,24 @@ export function AppShell({
   });
 
   const [viewMode, setViewMode] = useState('tavern'); // 'tavern' | 'sandbox'
-  const { toasts, pushToast, dismissToast, dismissToastByKey } = useToastQueue();
-  const [leftTab, setLeftTab] = useState(() => initialUi.leftTab || 'chats');
+  const { toasts, pushToast, dismissToast } = useToastQueue();
+  useLoreEmbeddingNotifications({ pushToast, paused: viewMode === 'sandbox' });
+  const [leftTab, setLeftTab] = useState(() => ['usersettings', 'extensions'].includes(initialUi.leftTab) ? 'chats' : initialUi.leftTab || 'chats');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
   const handleSelectLeftPage = useCallback((id) => {
+    if (id === 'extensions' && layoutMode !== 'compact') {
+      setPluginsOpen(true);
+      return;
+    }
+    if (id === 'usersettings' && layoutMode !== 'compact') {
+      setSettingsOpen(true);
+      return;
+    }
     setLeftOpen((isOpen) => resolveLeftPageOpen(leftTab, id, isOpen));
     setLeftTab(id);
-  }, [leftTab, setLeftOpen]);
+  }, [leftTab, setLeftOpen, layoutMode]);
   const [aiSubTab, setAiSubTab] = useState(() => initialUi.aiSubTab || 'prompts');
   const [charSplitRatio, setCharSplitRatio] = useState(() => {
     if (typeof localStorage !== 'undefined') {
@@ -163,6 +184,7 @@ export function AppShell({
   const [activeSheetTab, setActiveSheetTab] = useState(
     () => initialUi.activeSheetTab || 'description',
   );
+  const [activeSheetScreen, setActiveSheetScreen] = useState('definitions');
   const [sheetExpanded, setSheetExpanded] = useState(() => Boolean(initialUi.sheetExpanded));
 
   // Central workspace sheet refs & cross-domain bridges
@@ -180,6 +202,11 @@ export function AppShell({
 
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const chatComposerRef = useRef(null);
+  const beforeSendBridgeRef = useRef(null);
+  const beforeSend = useCallback((input) => {
+    if (!beforeSendBridgeRef.current) throw new Error('Plugin send owner unavailable.');
+    return beforeSendBridgeRef.current(input);
+  }, []);
   const chatStreamRef = useRef(null);
   const [timelinesOpen, setTimelinesOpen] = useState(() => Boolean(initialUi.timelinesOpen));
   const [consoleOpen, setConsoleOpen] = useState(false);
@@ -209,7 +236,7 @@ export function AppShell({
   const handleHydrateServerUiState = useCallback(
     (srvUi) => {
       hydrateDesktopPanes(srvUi.leftOpen, srvUi.rightOpen);
-      setLeftTab(srvUi.leftTab);
+      setLeftTab(['usersettings', 'extensions'].includes(srvUi.leftTab) ? 'chats' : srvUi.leftTab);
       setRightTab(srvUi.rightTab);
       setActiveSheetTab(srvUi.activeSheetTab);
       setAiSubTab(srvUi.aiSubTab);
@@ -315,6 +342,10 @@ export function AppShell({
     scrollToChatBottom,
     pushToast,
   });
+
+  useEffect(() => {
+    setActiveSheetScreen('definitions');
+  }, [characterWs.selectedCardId]);
 
   loadCardsAndPersonasRef.current = characterWs.loadCardsAndPersonas;
 
@@ -437,7 +468,15 @@ export function AppShell({
     chatComposerRef,
     scrollToChatBottom,
     pushToast,
+    beforeSend,
   });
+
+  // Empty experimental host, owned by this shell; never passed to features or UI.
+  const pluginHostOwner = usePluginHost(chat.pluginContext);
+  beforeSendBridgeRef.current = (input) => pluginHostOwner.interceptSend(input);
+  const pluginManager = usePluginManager(pluginHostOwner);
+  const displayTransform = usePluginDisplayTransform(pluginHostOwner, chat.pluginContext);
+  const pluginMessageActions = usePluginMessageActions(pluginHostOwner, chat.pluginContext, chat.messages);
 
   chatSessionBridgeRef.current = {
     activeChatFile: chat.activeChatFile,
@@ -503,30 +542,20 @@ export function AppShell({
         JSON.stringify({
           left: sanitizeStoredTomeWidth(leftWidth),
           right: sanitizeStoredTomeWidth(rightWidth),
+          linked: linkedPaneWidths,
         }),
       );
     } catch (_err) {
       // ignore storage quota errors
     }
-  }, [leftWidth, rightWidth]);
+  }, [leftWidth, rightWidth, linkedPaneWidths]);
 
   const regexWorkspace = useRegexWorkspace({
     enabled: backgroundReady,
     activeCardAvatar: characterWs.hasActiveCharacter
       ? characterWs.activeCharacter.avatar || characterWs.activeCharacter.id
       : '',
-    hasActiveCharacter: characterWs.hasActiveCharacter,
     activePresetName: presets.activePresets?.openai || 'Default',
-    liveCardScripts: characterWs.hasActiveCharacter
-      ? characterWs.activeCardFull?.extensions?.regex_scripts ?? null
-      : null,
-    livePresetScripts: presets.activeOpenaiDoc?.data?.extensions?.regex_scripts ?? null,
-    onRefreshActiveCard: (updatedCard) => {
-      if (updatedCard && updatedCard.avatar === characterWs.selectedCardId) {
-        characterWs.commitLoadedActiveCard(updatedCard);
-      }
-    },
-    onRefreshActivePresetScripts: presets.handleRefreshActivePresetScripts,
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });
 
@@ -539,6 +568,15 @@ export function AppShell({
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });
 
+  const comfyWorkspace = useComfyWorkspace({
+    enabled: backgroundReady,
+    onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
+  });
+  const toolsWorkspace = useToolsWorkspace({
+    enabled: backgroundReady,
+    availableTools: comfyWorkspace.connection ? describeComfyToolAvailability(comfyWorkspace.config, comfyWorkspace.connection) : [],
+    onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
+  });
   const messageRecap = useMessageRecap({
     enabled: backgroundReady,
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
@@ -662,6 +700,7 @@ export function AppShell({
       : []),
     {
       id: `persona-${personasWs.activePersonaAvatar || personasWs.personaName || 'user'}`,
+      kind: 'persona',
       name: personasWs.personaName || 'User',
       avatarUrl: personasWs.activePersonaAvatarUrl,
       initials: String(personasWs.personaName || 'ME').trim().slice(0, 2).toUpperCase() || 'ME',
@@ -693,6 +732,8 @@ export function AppShell({
     ],
   );
 
+  const { setEditingPromptSelection, handleSaveEditedGroupInDoc } = presets;
+
   useEffect(() => {
     if (
       !presets.loadingPreset &&
@@ -700,14 +741,14 @@ export function AppShell({
       presets.editingPromptSelection &&
       !resolvedEditingPrompt
     ) {
-      presets.setEditingPromptSelection(null);
+      setEditingPromptSelection(null);
     }
   }, [
     presets.loadingPreset,
     presets.activeOpenaiDoc,
     presets.editingPromptSelection,
     resolvedEditingPrompt,
-    presets.setEditingPromptSelection,
+    setEditingPromptSelection,
   ]);
 
   const handleSavePromptWithContext = useCallback(
@@ -723,8 +764,8 @@ export function AppShell({
   );
 
   const handleSaveGroupWithContext = useCallback(
-    (updatedGroup) => presets.handleSaveEditedGroupInDoc(updatedGroup, promptTokenContext),
-    [presets.handleSaveEditedGroupInDoc, promptTokenContext],
+    (updatedGroup) => handleSaveEditedGroupInDoc(updatedGroup, promptTokenContext),
+    [handleSaveEditedGroupInDoc, promptTokenContext],
   );
 
   const sheetDismiss = useWorkspaceSheetDismiss({
@@ -768,8 +809,8 @@ export function AppShell({
     requestCloseActiveWorkspaceSheet: sheetDismiss.requestCloseActiveWorkspaceSheet,
     timelinesOpen,
     onCloseTimelines: chat.handleBackToChat,
-    activeSheetTab,
-    setActiveSheetTab,
+    activeSheetScreen,
+    setActiveSheetScreen,
     sheetExpanded,
     setSheetExpanded,
     runWithWorkspaceUnsavedGuard,
@@ -779,6 +820,7 @@ export function AppShell({
   mobileNavBridgeRef.current.navigateTab = mobileNav.navigateMobileTab;
 
   const characterSheetSharedProps = buildCharacterSheetSharedProps({
+    onRefreshWorlds: worldsWs.refreshWorlds,
     isOverlayDrawer,
     isCompact: isCompactLayout,
     onNavigateMobileTab: mobileNav.navigateMobileTab,
@@ -789,6 +831,8 @@ export function AppShell({
     customization,
     activeSheetTab,
     setActiveSheetTab,
+    activeSheetScreen,
+    setActiveSheetScreen,
     sheetExpanded,
     setSheetExpanded,
     setRightOpen,
@@ -802,11 +846,12 @@ export function AppShell({
   });
 
   const leftTomeSharedProps = {
-    promptsProps: { characterWs, apiHub, presets, aiSubTab, setAiSubTab, promptTokenContext },
+    promptsProps: { characterWs, apiHub, presets, promptTokenContext },
     pluginsProps: {
+      pluginManager,
       characterWs, personasWs, apiHub, presets, chat, promptTokenContext,
       savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
-      stImporter, messageRecap, refusalCatcher, regexWorkspace,
+      stImporter, messageRecap, refusalCatcher, regexWorkspace, comfyWorkspace,
       onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
     },
     characterWs,
@@ -830,6 +875,8 @@ export function AppShell({
   const leftTomeContent = <LeftTomeContent leftTab={leftTab} {...leftTomeSharedProps} />;
 
   const centerSheetsSharedProps = {
+    displayTransform,
+    pluginMessageActions,
     viewMode,
     onExitSandbox: () => setViewMode('tavern'),
     leftTomeInset,
@@ -855,12 +902,12 @@ export function AppShell({
     shaderStyle,
     shaderIntensity,
     lowGpu,
-    pushToast,
-    dismissToastByKey,
     consoleStream,
     consoleOpen,
     onChangeConsoleOpen: setConsoleOpen,
     recapConfig: messageRecap.config,
+    toolsWorkspace,
+    comfyWorkspace,
     bootSplashActive: Boolean(boot.bootSplashOpen && !boot.bootSplashExiting),
   };
 
@@ -902,7 +949,6 @@ export function AppShell({
         timelinesOpen={timelinesOpen}
         onToggleTimelines={chat.handleToggleTimelines}
         sheetExpanded={sheetExpanded}
-        promptEditorOpen={Boolean(resolvedEditingPrompt)}
         workspaceSheetOpen={Boolean(
           characterWs.resolvedEditingIntro ||
             worldsWs.editingLoreTarget ||
@@ -919,11 +965,12 @@ export function AppShell({
         onCreateNewChat={chat.handleCreateNewChat}
       />
 
-      <CenterWorkspaceSheets {...centerSheetsSharedProps} />
+      <WorkspaceErrorBoundary label="Chat and editors" resetKey={`${characterWs.selectedCardId}:${chat.activeChatFile}`}><CenterWorkspaceSheets {...centerSheetsSharedProps} /></WorkspaceErrorBoundary>
     </>
   );
 
   const rightTomeSharedProps = {
+    pluginManager,
     sheetExpanded,
     characterWs,
     personasWs,
@@ -937,6 +984,7 @@ export function AppShell({
     savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
     stImporter,
     messageRecap,
+    comfyWorkspace,
     refusalCatcher,
     regexWorkspace,
     onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
@@ -1020,6 +1068,9 @@ export function AppShell({
 
   const overlaysContent = (
     <>
+      <PluginGenerationTasks owner={pluginHostOwner} />
+      <PluginConnectionTasks owner={pluginHostOwner} />
+      <PluginUiSurfaces />
       {viewMode !== 'sandbox' && (
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
       )}
@@ -1044,17 +1095,29 @@ export function AppShell({
         onRotatePairingKeyWithToast={handleRotatePairingKeyWithToast}
         onNotifyToast={(message, tone = 'info') => pushToast({ message, tone })}
       />
+      {chat.imageReview && <PromptReviewModal key={chat.imageReview.reviewId} open
+        prompts={chat.imageReview.prompts} negativeAvailable={chat.imageReview.negativeAvailable}
+        busy={chat.imageReviewBusy}
+        onConfirm={(prompts) => chat.respondImageReview('confirm', prompts)}
+        onCancel={() => chat.respondImageReview('cancel')} />}
+      {layoutMode !== 'compact' && <SettingsWorkspace modal open={settingsOpen}
+        onClose={() => setSettingsOpen(false)} {...leftTomeSharedProps} />}
+      {layoutMode !== 'compact' && <PluginsWorkspace open={pluginsOpen}
+        onClose={() => setPluginsOpen(false)} {...leftTomeSharedProps.pluginsProps} />}
     </>
   );
 
   return (
-    <WorkspaceLayout
+    <PluginUiProvider owner={pluginHostOwner}><WorkspaceLayout
       layoutMode={layoutMode}
       idleFade={idleFade}
       allowResize={allowResize}
       minTomeWidth={minTomeWidth}
-      maxTomeWidth={maxTomeWidth}
+      maxLeftTomeWidth={maxLeftTomeWidth}
+      maxRightTomeWidth={maxRightTomeWidth}
       defaultTomeWidth={DEFAULT_TOME_WIDTH}
+      linkedPaneWidths={linkedPaneWidths}
+      onToggleLinkedPaneWidths={setLinkedPaneWidths}
       leftOpen={leftOpen}
       leftWidth={effectiveLeftWidth}
       onChangeLeftWidth={setLeftWidth}
@@ -1063,35 +1126,33 @@ export function AppShell({
         <NavigationRail
           items={LEFT_TABS.filter((item) => item.id !== 'extensions' && item.id !== 'usersettings')}
           bottomItems={LEFT_TABS.filter((item) => item.id === 'extensions' || item.id === 'usersettings')}
-          activeId={leftTab}
+          activeId={settingsOpen ? 'usersettings' : leftOpen ? leftTab : ''}
           onSelect={handleSelectLeftPage}
         />
       }
       leftTab={leftTab}
       leftPanelFrameless={leftTab === 'characters' && Boolean(characterWs.gallery?.splitView) && layoutMode !== 'compact'}
-      onChangeLeftTab={setLeftTab}
+      onChangeLeftTab={handleSelectLeftPage}
       leftScrollDisabled={
         leftTab === 'characters' ||
         leftTab === 'chats' ||
         leftTab === 'worldinfo' ||
         leftTab === 'usersettings'
       }
-      leftContent={leftTomeContent}
+      leftContent={<WorkspaceErrorBoundary label="Library and settings" resetKey={leftTab}>{leftTomeContent}</WorkspaceErrorBoundary>}
       rightOpen={rightOpen}
       rightWidth={effectiveRightWidth}
       onChangeRightWidth={setRightWidth}
-      rightTabs={RIGHT_TABS}
       rightTab={rightTab}
-      onChangeRightTab={setRightTab}
-      rightScrollDisabled={rightTab === 'selected' || rightTab === 'advanced'}
-      rightContent={rightTomeContent}
+      rightScrollDisabled={rightTab === 'selected'}
+      rightContent={<WorkspaceErrorBoundary label="Character editor" resetKey={`${rightTab}:${characterWs.selectedCardId}`}>{rightTomeContent}</WorkspaceErrorBoundary>}
       onCloseDrawers={closeDrawers}
       mobileTopBar={mobileTopBarNode}
-      mobileDrawer={mobileDrawerNode}
-      overlays={overlaysContent}
+      mobileDrawer={<WorkspaceErrorBoundary label="Navigation">{mobileDrawerNode}</WorkspaceErrorBoundary>}
+      overlays={<WorkspaceErrorBoundary label="Dialogs">{overlaysContent}</WorkspaceErrorBoundary>}
     >
-      {isCompactLayout ? mobileStageNode : centerContent}
-    </WorkspaceLayout>
+      {isCompactLayout ? <WorkspaceErrorBoundary label="Mobile workspace" resetKey={`${mobileNav.mobileTab}:${characterWs.selectedCardId}`}>{mobileStageNode}</WorkspaceErrorBoundary> : centerContent}
+    </WorkspaceLayout></PluginUiProvider>
   );
 }
 

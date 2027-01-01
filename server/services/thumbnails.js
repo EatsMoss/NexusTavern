@@ -110,6 +110,7 @@ const workerPool = [];
 const pendingWorkerTasks = [];
 let activeGenerationSlots = 0;
 const generationSlotWaiters = [];
+let workersStopped = false;
 
 function acquireGenerationSlot() {
   if (activeGenerationSlots < MAX_WORKERS) {
@@ -209,6 +210,7 @@ function createWorkerSlot() {
 }
 
 function dispatchNextWorkerTask() {
+  if (workersStopped) return;
   if (pendingWorkerTasks.length === 0) return;
 
   let idleSlot = workerPool.find((s) => !s.busy);
@@ -271,6 +273,7 @@ export function runThumbnailWorker(
   targetWidth = TARGET_THUMB_WIDTH,
   { transferInput = false } = {},
 ) {
+  if (workersStopped) return Promise.reject(Object.assign(new Error('Thumbnail workers stopped'), { code: 'SERVER_SHUTTING_DOWN' }));
   if (!isPngBuffer(pngBuffer)) {
     return Promise.resolve(pngBuffer);
   }
@@ -287,14 +290,26 @@ export function runThumbnailWorker(
   });
 }
 
-export async function shutdownThumbnailWorkers() {
+export async function shutdownThumbnailWorkers({ permanent = false } = {}) {
+  workersStopped = true;
+  const error = Object.assign(new Error('Thumbnail workers stopped'), { code: 'SERVER_SHUTTING_DOWN' });
+  for (const job of pendingWorkerTasks.splice(0)) job.reject(error);
   const slots = workerPool.splice(0, workerPool.length);
   await Promise.all(
     slots.map((slot) => {
       if (slot.idleTimer) clearTimeout(slot.idleTimer);
+      slot.currentJob?.reject(error);
+      slot.currentJob = null;
       return slot.worker.terminate().catch(() => {});
     }),
   );
+  if (permanent) {
+    // An already admitted thumbnail may fall back to CPU processing and still write.
+    // Finish those writes before reporting a graceful process shutdown.
+    await Promise.allSettled([...inFlightThumbnails.values()]);
+    await dirsInitPromise;
+  }
+  if (!permanent) workersStopped = false;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -366,6 +381,7 @@ export async function resolveOrGenerateThumbnail({
   targetWidth,
   ensureDestDir,
 }) {
+  if (workersStopped) throw Object.assign(new Error('Thumbnail workers stopped'), { code: 'SERVER_SHUTTING_DOWN' });
   const cacheKey = toCacheKey(thumbPath);
   const now = Date.now();
   const cached = verifiedThumbnailCache.get(cacheKey);

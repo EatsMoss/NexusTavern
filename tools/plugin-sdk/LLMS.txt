@@ -1,0 +1,585 @@
+# Bookbound plugin authoring guide
+
+## Transparent chat overlay
+
+Declare `runtime: "document"`, an independent `handler`, `surfaces: ["chat.overlay"]`
+and `ui.panel`. The overlay mounts automatically on chat screens; do not add an
+Open button. In the document entry, check `api.ui.surface === "chat.overlay"`
+before rendering effects. The root fills a transparent viewport-sized iframe.
+Pointer events pass through until `await api.ui.setOverlayInteractive(true)`;
+restore `false` when the interaction ends. Host cleanup resets this state on
+surface closure, owning runtime shutdown, channel closure or permission revocation.
+Use the existing document-risk opt-in; no new permission is needed.
+
+Source of truth: `types/index.d.ts`, `types/ui.d.ts`, the capability catalog and
+the full starter. `LLMS.txt` is generated at SDK build from this guide and both
+complete declaration files. Do not invent methods or use trusted-host APIs in RPC plugins.
+
+## Message widgets
+
+Register `api.messages.registerRenderer({ id }, handler)` with `text.display`.
+Return `{ html, css, mode: 'append' }` or `mode: 'prepend'` to keep native Markdown
+and add a widget below or above it; omitted mode means `replace`. Shorthands
+`{ appendHtml, css }` / `{ prependHtml, css }` normalize to those modes. Do not
+combine aliases with html, each other or a conflicting mode. Message text and
+HTML support 256 KiB UTF-8, CSS 64 KiB; saved history and native copy/edit stay intact.
+Use scoped classes, child selectors, first/last/nth-child, gradients, shadows,
+grid, transforms and transitions. Position supports literal static/relative/absolute/sticky,
+not fixed or variables. External CSS resources, at-rules and executable HTML are denied.
+Actions use `data-plugin-action` with JSON `data-plugin-payload` and require `ui.panel`.
+Return `island: true` only with a document client, independent handler and risk opt-in.
+
+## Package and lifecycle
+
+## Background translation and message subscriptions
+
+Use `const unsubscribe = api.chat.onMessage(async message => { ... });` in the
+independent handler and register `api.onDispose(unsubscribe)`. Requires both
+`events.chat.read` and `history.read`. The callback receives id, role, text,
+variantId, revision, chatFile and cardId for final persisted active-chat messages,
+not streaming chunks. Existing history is skipped on subscription/chat switch;
+own plugin edits are excluded unless `{ includeOwn: true }` is supplied. Do not
+poll `history.events` yourself. One subscription per RPC client is supported.
+
+The endpoint review defaults to “Always allow this connection for this plugin”.
+Saved consent permits later requests to that connection/connector without another
+modal, but never replaces grants or server destination/secret checks. Automatic
+generation additionally requires `generation.automatic` and saved owner approval
+of the exact connection/model. Approvals survive runtime and server restarts.
+History review can save “Always allow background message edits from this plugin”;
+later `history.propose` commits quietly with the same revision checks and Undo.
+Use a current full-history page revision for proposals, not the message revision.
+No automatic retries; use independent deterministic request IDs. Owner consent
+can be inspected/revoked via owner-only GET/PATCH `/api/plugins/packages/:id/consents`.
+
+## Package construction
+
+Use `nexustavern-plugin create <directory> --template full` (also `init`) from any
+directory. The installed CLI copies its SDK into `sdk/` with a `file:./sdk`
+dependency; no archive is required in the working directory. Install dependencies
+in the created project and keep `sdk/` with it for portability.
+Use one `manifest.json`: runtime `document`, entry.client `dist/plugin.js`,
+handler `dist/handler.js`, dataVersion 1, explicit permissions and surfaces.
+Export `activate(api, element)` from the UI and `activate(api)` from the handler.
+Vite bundles the entries independently. No unresolved/external imports in shipped JS.
+`build`, `validate`, `zip` inspect packages without evaluating downloaded code.
+Use JSON CLI diagnostics: code, file, field/import/location when available, hint.
+SDK requires Node 24.24.0. UI uses React 19 and bundled SDK UI/CSS.
+
+## Independent clients
+
+Background registrations belong in the handler: `chat.onBeforeSend`,
+`prompt.registerDynamic`, `tools.register`, `messages.registerRenderer`.
+Settings and each chat surface/island are independent document clients. Closing one
+must not stop the handler. Mount React with `mountPluginPanel`; dispose listeners
+and work through `api.onDispose` / `api.signal`. Never import plugin code in the shell.
+Read `api.ui.surface` and optional immutable `api.ui.message` in a Message Island.
+Communicate using `runtime.sendMessage/onMessage`, and subscribe to storage changes.
+
+## Permissions and ownership
+
+Selected chat identity: context.chat.read; full message pages: history.read;
+card/persona/lore: context.card.read/context.persona.read/context.lore.read;
+history edits: history.write with explicit owner review and revision;
+private global/scene storage: storage.read/storage.write with revision CAS;
+Send interception: messages.send.intercept; prompts: prompt.contribute plus history.read;
+tools: tools.execute; display renderer: text.display; UI/islands: ui.panel;
+generation: generation.request (generation.automatic requires separate approval);
+endpoints: connections.endpoint.invoke or network.configured, always owner-approved.
+All supported capability literals are included in the declarations below in LLMS.txt.
+Grants, tokens and consent authority are host-owned, never plugin-supplied.
+Respect AbortSignal, chat changes, package update, revoke, disable and safe mode.
+
+## Working patterns
+
+Read a storage snapshot; write using its revision, not a guessed revision. Scene
+storage follows the selected chat. Prefer `storage.update(key, updater)` or
+`history.sceneUpdate(key, updater)` for read/modify/write: the helper reads fresh
+state and retries only CAS conflicts up to four times after the initial attempt.
+Return undefined for no write. Updaters may run again, so keep them free of
+network/UI side effects. These helpers do not retry endpoint or history edits.
+Prompt callbacks return provider-neutral
+`{content, role, position, tokenBudget}`; position is before-history/after-history/depth.
+Tool schemas use the bounded JSON Schema subset: object properties, required array,
+additionalProperties false; arrays require maxItems. Validate both arguments and result.
+Before-send callbacks return null, changed text, promptInjections, or cancellation
+with optional clearComposer. They run before upload/save; never mutate history directly.
+Renderers return null for native fallback, or `{html, css, island:true}`. HTML/CSS are
+sanitized/scoped. Islands run the packaged UI in an opaque allow-scripts iframe,
+require independent handler and document-risk opt-in. No arbitrary custom HTML tags.
+PluginModelPicker consumes generation.listTargets; no provider secrets in UI.
+Native buttons use `await api.ui.registerButton(descriptor, onClick)` and `ui.panel`.
+Register shared buttons in the independent document handler, not every surface.
+Locations: composer.toolbar, chat.header, message.actions, character.header,
+navigation.rail, floating.fab. Message clicks also require messages.selected.read;
+other clicks receive location/selection. Use the asynchronous disposer or
+unregisterButton(id); respect the callback signal and lifecycle cleanup.
+
+## Copy/paste recipes
+
+Each recipe is a complete entry, not an entire package. Keep the generated build
+scripts. Document recipes need `runtime: "document"`, an independent handler and
+the listed surfaces/permissions. Register background work once in the handler.
+
+### 1. Notes: native toolbar button, named modal and scene state
+
+Declare `surfaces: ["chat.modal"]`, `ui.panel`, `storage.read`, `storage.write`.
+Use this entry for both client and handler; its surface guard separates them.
+
+```js
+export async function activate(api, element) {
+  if (!element) {
+    const remove = await api.ui.registerButton({
+      id: 'notes', location: 'composer.toolbar', label: 'Notes', icon: 'book',
+    }, async () => { await api.ui.openModal({ id: 'notes', title: 'Scene notes', size: 'md' }); });
+    api.onDispose(remove);
+    return;
+  }
+  if (api.ui.surface !== 'chat.modal' || api.ui.modalId !== 'notes') return;
+  const label = document.createElement('label'); label.textContent = 'Scene note';
+  const input = document.createElement('textarea'); label.append(input);
+  const save = document.createElement('button'); save.textContent = 'Save';
+  const close = document.createElement('button'); close.textContent = 'Close';
+  const status = document.createElement('p'); status.setAttribute('role', 'status');
+  element.replaceChildren(label, save, close, status);
+  const snapshot = await api.history.sceneRead('notes');
+  if (api.signal.aborted) return;
+  input.value = typeof snapshot.value === 'string' ? snapshot.value : '';
+  save.onclick = async () => {
+    save.disabled = true;
+    try { await api.history.sceneUpdate('notes', () => input.value); status.textContent = 'Saved'; }
+    catch { status.textContent = 'Could not save in the selected scene'; }
+    finally { save.disabled = false; }
+  };
+  close.onclick = () => { void api.ui.closeModal(); };
+  api.onDispose(() => { save.onclick = null; close.onclick = null; });
+}
+```
+
+### 2. Background translation and an appended message badge
+
+Handler entry; permissions: `events.chat.read`, `history.read`, `text.display`,
+`connections.endpoint.invoke`. The owner configures a connection. Its `/translate`
+endpoint must accept `{text, target}` and return JSON `{translation: string}`.
+`onMessage` warms the cache; the renderer also starts missing translations on
+visible messages, including existing history, so it never relies on timing a
+projection refresh. Requests use the host signal and saved connection consent.
+
+```js
+export async function activate(api) {
+  const targets = await api.connections.listTargets();
+  if (!targets.length) return;
+  const cache = new Map();
+  const escape = text => text.replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[c]);
+  const translate = message => {
+    const key = JSON.stringify([message.id, message.variantId, message.text]);
+    if (!cache.has(key)) cache.set(key, api.connections.request({
+      connectionId: targets[0].connectionId, requestId: crypto.randomUUID(),
+      method: 'POST', path: '/translate', bodyType: 'json', responseType: 'json',
+      body: { text: message.text, target: 'ru' },
+    }, { signal: api.signal }).then(result => {
+      if (typeof result.data?.translation !== 'string') return null;
+      return result.data.translation;
+    }).catch(() => null));
+    return cache.get(key);
+  };
+  api.onDispose(api.chat.onMessage(message => {
+    if (message.role === 'assistant') void translate(message);
+  }));
+  const remove = await api.messages.registerRenderer({ id: 'translation' }, async (message, { signal }) => {
+    if (message.role !== 'assistant') return null;
+    const text = await translate(message); signal.throwIfAborted();
+    return text ? { mode: 'append', html: `<p class="translation">${escape(text)}</p>`,
+      css: '.translation { opacity: 0.8; padding: 8px; border-radius: 8px; }' } : null;
+  });
+  api.onDispose(remove); api.onDispose(() => cache.clear());
+}
+```
+
+Renderer callbacks have a short host deadline: a slow endpoint may initially show
+native fallback. The cached result appears on the next native message projection;
+there is no public renderer-invalidation method. Do not invent one or mutate
+persisted history merely to refresh a badge.
+
+### 3. Gradient message card with a native message action
+
+Handler entry; permissions: `text.display`, `ui.panel`. It appends an item card
+to assistant messages containing `[item]`; the button shows a notification.
+
+```js
+export async function activate(api) {
+  const remove = await api.messages.registerRenderer({ id: 'item-card' }, (message, { signal }) => {
+    signal.throwIfAborted();
+    if (message.role !== 'assistant' || !message.text.includes('[item]')) return null;
+    return {
+      mode: 'append',
+      html: '<section class="item-card"><strong>Moonstone</strong>'
+        + '<p>A luminous keepsake</p><button data-plugin-action="inspect" '
+        + 'data-plugin-payload="{&quot;item&quot;:&quot;moonstone&quot;}">Inspect</button></section>',
+      css: '.item-card { padding: 16px; border-radius: 12px; position: relative; '
+        + 'background: linear-gradient(135deg, #35466b, #665080); color: #ffffff; '
+        + 'box-shadow: 0 4px 12px #222222; } '
+        + '.item-card > strong { font-size: 18px; } '
+        + '.item-card > button { padding: 8px; border-radius: 8px; '
+        + 'background: #ffffff; color: #222222; }',
+    };
+  });
+  const off = api.messages.onMessageActionClick(async (event, { signal }) => {
+    signal.throwIfAborted();
+    if (event.rendererId !== 'item-card' || event.action !== 'inspect') return;
+    if (event.payload?.item !== 'moonstone') return;
+    await api.ui.notify({ id: 'inspect-item', label: 'Moonstone',
+      text: 'The stone glows softly. No history was changed.' });
+  });
+  api.onDispose(remove);
+  api.onDispose(off);
+}
+```
+
+### 4. Transparent 2D dice overlay
+
+Declare `surfaces: ["chat.overlay"]` and `ui.panel`. Use this entry for client
+and handler. The native button broadcasts a roll to the independent overlay;
+it stays click-through by default, with a short interactive window after a roll.
+
+```js
+export async function activate(api, element) {
+  if (!element) {
+    const remove = await api.ui.registerButton({ id: 'roll', label: 'Roll dice',
+      location: 'chat.header', icon: 'dice' }, () => api.runtime.sendMessage({ roll: true }));
+    api.onDispose(remove); return;
+  }
+  if (api.ui.surface !== 'chat.overlay') return;
+  const die = document.createElement('div'); die.textContent = '⚄';
+  Object.assign(die.style, { position: 'absolute', left: '45%', top: '35%',
+    fontSize: '64px', color: '#ffffff', textShadow: '0 2px 6px #222222' });
+  element.replaceChildren(die);
+  let animation; let timer;
+  const roll = () => {
+    animation?.cancel(); die.textContent = String(1 + Math.floor(Math.random() * 6));
+    animation = die.animate([{ transform: 'translateY(-80px) rotate(0deg)' },
+      { transform: 'translateY(0) rotate(720deg)' }], { duration: 650, easing: 'ease-out' });
+  };
+  const release = () => { void api.ui.setOverlayInteractive(false); };
+  const off = api.runtime.onMessage(async message => {
+    if (message?.roll !== true) return;
+    roll(); await api.ui.setOverlayInteractive(true);
+    clearTimeout(timer); timer = setTimeout(release, 700);
+  });
+  die.onpointerdown = release;
+  die.onpointerup = release; die.onpointercancel = release;
+  api.onDispose(off);
+  api.onDispose(() => {
+    clearTimeout(timer); animation?.cancel(); die.onpointerdown = null; die.onpointerup = null;
+    die.onpointercancel = null; release();
+  });
+  await api.ui.setOverlayInteractive(false);
+}
+```
+
+For a deliberately interactive roll, call `setOverlayInteractive(true)` from
+the runtime-message callback and return to `false` on pointerup/cancel or a short
+timer. The entire iframe receives input while true, so never leave it enabled.
+The host also resets interaction on Escape and runtime cleanup.
+
+## Dev simulator boundaries
+
+`dev` watches both entries; `preview` uses built files. The browser fixture runs the
+installed package host/RPC/sandbox with synthetic history, scene storage, prompts,
+tool invocation, Send, surfaces/modal and islands. Global fixture storage is separate
+from application data. Generation/integration/endpoint approval returns synthetic data:
+no provider, backend, credential or external request. Synthetic success does not prove
+provider parity, lore activation, real persistence/migrations or upstream streaming.
+Use installed-runtime integration/security tests before shipping.
+
+## Complete API declarations (generated by SDK build)
+export interface PluginManifest {
+  manifestVersion: 1; id: string; name: string; version: string;
+  description?: string; author?: string; license?: string;
+  api: { major: number; minMinor: number }; entry: { client: string };
+  permissions: { required: Capability[]; optional?: Capability[] };
+  runtime?: 'worker' | 'document'; handler?: string; dataVersion?: number;
+  migrations?: PluginPackageDescriptor['migrations'];
+  /** Document locations; non-settings locations require an independent handler. */
+  surfaces?: PluginDocumentSurface[]; connections?: PluginConnectorDeclaration[];
+}
+export type PluginDocumentSurface = 'settings' | 'chat.sidebar' | 'chat.drawer' | 'chat.composer.bar' | 'chat.header.hud' | 'chat.modal' | 'chat.overlay';
+export interface PluginConnectorDeclaration { id: string; label: string; defaultUrl: string; requiresSecret: boolean; localAllowed: boolean }
+export interface PluginEndpointRequest {
+  requestId: string; method: 'GET' | 'POST' | 'PUT' | 'DELETE'; path: string;
+  query?: Record<string, string | number | boolean>; headers?: Record<string, string>;
+  /** Uint8Array is automatically encoded as base64 before RPC (maximum 6 MiB decoded). */
+  body?: Json | string | Uint8Array; bodyType?: 'json' | 'text' | 'base64'; responseType: 'json' | 'text' | 'bytes' | 'sse';
+}
+export interface PluginEndpointResponse { status: number; contentType: string; responseType: 'json' | 'text' | 'bytes' | 'sse';
+  /** bytes is base64; SSE is raw UTF-8 text, not parsed events. */ data: Json | string }
+export interface PluginEndpointOptions { signal?: AbortSignal; onChunk?: (text: string) => void | Promise<void> }
+export interface PluginPackageDescriptor {
+  packageVersion: 1; runtime: 'worker' | 'document'; dataVersion: number;
+  /** Optional independent worker ESM entry; document packages only, maximum 32 MiB. */
+  handler?: string;
+  migrations?: { from: number; to: number; operations: PluginDataMigrationOperation[];
+    /** Applied independently to every saved scene, atomically with the package update. */
+    sceneOperations?: PluginDataMigrationOperation[] }[];
+}
+export type PluginDataMigrationOperation = { op: 'rename'; key: string; to: string }
+  | { op: 'remove'; key: string } | { op: 'default'; key: string; value: Json };
+export type Capability = 'messages.send.intercept' | 'context.chat.read' | 'commands.chat.generation.stop' | 'ui.panel' | 'storage.read' | 'storage.write'
+  | 'history.read' | 'history.write' | 'context.card.read' | 'context.persona.read' | 'context.lore.read' | 'events.chat.read'
+  | 'messages.selected.read' | 'generation.request' | 'generation.automatic'
+  | 'text.display' | 'text.permanent' | 'prompt.contribute' | 'tools.execute'
+  | 'integrations.external.read' | 'integrations.local.read' | 'integrations.local.submit' | 'connections.endpoint.invoke' | 'network.configured';
+export interface SelectedChat { cardId: string; chatFile: string; loading: boolean; isGenerating: boolean }
+export interface SelectedChatSnapshot { selectionRevision: number; chat: SelectedChat | null }
+export interface StopRequest { target: { cardId: string; chatFile: string }; selectionRevision: number }
+export interface StopResult extends StopRequest { command: 'chat.generation.stop'; stopRequested: boolean; origin: { type: 'plugin'; pluginId: string; instanceId: string } }
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export interface StorageSnapshot { revision: number; value: Json }
+/** May run again on CAS conflict: keep this callback free of external side effects.
+ * Return undefined to leave storage unchanged. */
+export type PluginStorageUpdater = (value: Json) => Json | undefined | Promise<Json | undefined>;
+export interface PluginStorageChange { scope: 'global' | 'scene'; key: string | null; revision: number;
+  target?: { cardId: string; chatFile: string } }
+export interface PluginTheme { mode: 'light' | 'dark'; reducedMotion: boolean; tokens: Record<string, string> }
+export interface PluginGenerationTarget {
+  connectionId: string; connectionName: string; protocol: string;
+  modelId: string; modelName: string; isCurrent: boolean;
+}
+export interface PluginModelSelection { connectionId: string; modelId: string }
+export interface PluginApi {
+  connections: { listTargets(): Promise<{ connectionId: string; label: string }[]>;
+    request(options: PluginEndpointRequest & { connectionId: string }, runtime?: PluginEndpointOptions): Promise<PluginEndpointResponse>;
+    cancel(id: string): Promise<null> };
+  http: { listTargets(): Promise<{ connectorId: string; label: string }[]>;
+    request(options: PluginEndpointRequest & { connectorId: string }, runtime?: PluginEndpointOptions): Promise<PluginEndpointResponse>;
+    cancel(id: string): Promise<null> };
+  /** Fixed server operations, no minute throttling; upstream JSON safeguard is 32 MiB, selected result fields only.
+   * Owner chooses the connection and confirms each request in host UI. */
+  integrations: { start(options: { operation: PluginIntegrationOperation; requestId: string }): Promise<string>;
+    poll(id: string): Promise<{ id: string; status: 'awaiting-consent' | 'approving' | 'running' | 'completed' | 'failed' | 'cancelled'; result?: Json | null; code?: string | null }>;
+    cancel(id: string): Promise<null> };
+  /** Static contributions follow the selected chat; strictRevision requires an exact history revision. */
+  prompt: { register(options: { id: string; priority?: number; strictRevision?: boolean }, value: PositionedPluginPromptContribution, revision?: string): Promise<() => Promise<void>>;
+    registerDynamic(options: PluginContributionOptions, handler: (context: PluginDynamicPromptContext, request: PluginContributionRequest)
+      => PositionedPluginPromptContribution | null | Promise<PositionedPluginPromptContribution | null>): Promise<() => Promise<void>> };
+  tools: { register(options: PluginToolOptions & { resultSchema: PluginToolObjectSchema }, handler: (args: Record<string, Json>, request: { callId: string; signal: AbortSignal }) => Record<string, Json> | Promise<Record<string, Json>>): Promise<() => Promise<void>> };
+  /** Pages: 1–500 full messages, 8 MiB response safeguard; revisions remain mandatory for consistent pagination. */
+  history: { page(options: { limit: number; before?: number; revision?: string }): Promise<PluginHistoryPage>;
+    context(options: PluginContextSelection): Promise<{ revision: string; contextRevision: string; messages: { role: 'system' | 'user' | 'assistant'; content: string }[] }>;
+    propose(options: { messageId: string; revision: string; text: string }): Promise<{ revision: string } | { draft: true }>;
+    claimEvent(id: string, epoch: string): Promise<{ claimed: boolean; status: string }>;
+    card(): Promise<{ revision: string; card: Record<string, string> | null }>;
+    persona(): Promise<{ revision: string; persona: { name: string; description: string } | null }>;
+    lore(): Promise<{ revision: string; entries: { uid: number; book: string; source: string; title: string; content: string; tokens: number; position: number; depth: number }[]; tokens: number }>;
+    events(after: number, epoch?: string): Promise<{ revision: string; epoch: string | null; events: PluginChatEvent[]; gap: boolean }>;
+    sceneRead(key: string): Promise<StorageSnapshot>; sceneWrite(key: string, value: Json, revision: number): Promise<StorageSnapshot>;
+    /** Reads fresh state and retries CAS conflicts up to four times; selected-chat storage. */
+    sceneUpdate(key: string, updater: PluginStorageUpdater): Promise<StorageSnapshot>;
+    sceneExport(before?: number): Promise<{ revision: number; values: Record<string, Json>; before: number | null }>;
+    sceneRestore(values: Record<string, Json>, revision: number): Promise<StorageSnapshot>;
+    sceneDelete(key: string, revision: number): Promise<StorageSnapshot>; sceneClear(revision: number): Promise<StorageSnapshot>;
+    sceneMigrate(operations: { from: string; to: string }[], revision: number): Promise<StorageSnapshot>;
+    countTokens(text: string): Promise<{ tokens: number; estimated: true }> };
+  messageActions: { register(options: { id: string; label: string }, handler: (message: PluginSelectedMessage,
+    invocation: { id: string; signal: AbortSignal }) => string | Promise<string>): Promise<() => Promise<void>> };
+  /** No minute/hour usage quota; four actual provider calls globally, 8 MiB input and 32 MiB output safeguards. */
+  generation: { listTargets(): Promise<PluginGenerationTarget[]>;
+    generate(request: IndependentGenerationRequest, options?: { invocationId?: string; signal?: AbortSignal;
+    automatic?: boolean; onChunk?: (text: string, index: number) => void }): Promise<IndependentGenerationResult>; cancel(id: string): Promise<void> };
+  readonly signal: AbortSignal;
+  onDispose(callback: () => void | Promise<void>): void;
+  context: { getSelectedChat(): Promise<SelectedChatSnapshot> };
+  commands: { stopSelectedChatGeneration(request: StopRequest): Promise<StopResult> };
+  /** Selected-chat Send interception before upload/save; return cancellation to process a local command. */
+  chat: { /** Final persisted active-chat messages; events.chat.read + history.read. Own edits excluded by default. */
+    onMessage(handler: (message: { id: string; role: 'user' | 'assistant'; text: string; variantId: string | null;
+      revision: string; chatFile: string; cardId: string; sourcePluginId?: string | null }) => void | Promise<void>,
+      options?: { includeOwn?: boolean }): () => void;
+    onBeforeSend(handler: (input: { text: string; mode: 'reply' | 'continue' | 'swipe';
+    target: { cardId: string; chatFile: string }; attachments: { name: string; type: string; size: number }[] },
+    request: { signal: AbortSignal }) => null | void | PluginBeforeSendResult
+    | Promise<null | void | PluginBeforeSendResult>): Promise<() => Promise<void>> };
+  events: { subscribeSelectedChat(listener: () => void | Promise<void>): Promise<() => Promise<void>>;
+    onStorageChanged(listener: (change: PluginStorageChange) => void | Promise<void>): Promise<() => Promise<void>> };
+  runtime: { sendMessage(payload: Json): Promise<null>;
+    onMessage(listener: (payload: Json) => void | Promise<void>): Promise<() => Promise<void>> };
+  /** Detached JSON, 8 MiB/value, 64 MiB namespace, no key-count quota; writes use revision CAS. */
+  storage: { read(key: string): Promise<StorageSnapshot>; write(key: string, value: Json, expectedRevision: number): Promise<StorageSnapshot>;
+    /** Reads fresh state and retries CAS conflicts up to four times. Other errors propagate. */
+    update(key: string, updater: PluginStorageUpdater): Promise<StorageSnapshot> };
+  ui: { /** Present in installed document runtimes, not workers. */ readonly surface?: PluginDocumentSurface | 'message.island';
+    /** Native host buttons; ui.panel required. Message clicks additionally require messages.selected.read. */
+    registerButton(descriptor: PluginButtonDescriptor, onClick: (context: PluginButtonContext,
+      invocation: { signal: AbortSignal }) => void | Promise<void>): Promise<() => Promise<void>>;
+    unregisterButton(id: string): Promise<void>;
+    /** Read-only host projection; present only in a message island, never the internal card ID. */
+    readonly message?: Readonly<PluginSelectedMessage & { rendererId: string }>;
+    /** Opens this package's declared chat.modal; requires ui.panel and an independent handler. */
+    openModal(options?: { id?: string; title?: string; size?: 'sm' | 'md' | 'lg' | 'xl' }): Promise<null>;
+    closeModal(): Promise<null>;
+    /** Declared chat.overlay only; false by default, reset on closure or permission revocation. */
+    setOverlayInteractive(interactive: boolean): Promise<null>;
+    readonly modalId: string | null;
+    subscribeModal(listener: (modal: { id: string; title: string; size: 'sm' | 'md' | 'lg' | 'xl' } | null) => void | Promise<void>): Promise<() => Promise<void>>;
+    getTheme(): Promise<PluginTheme>; subscribeTheme(listener: () => void | Promise<void>): Promise<() => Promise<void>>;
+    attach(options: PluginUiAttachment, handler?: (event: PluginUiEvent, invocation: { signal: AbortSignal }) => void | Promise<void>): Promise<string>; detach(id: string): Promise<null>;
+    dialog(options: Omit<PluginUiAttachment, 'slot'>): Promise<string>;
+    notify(options: Omit<PluginUiAttachment, 'slot'>): Promise<string> };
+  /** Presentation only, no history mutation. Requires text.display; actions also require ui.panel. */
+  messages: {
+    registerRenderer(options: { id: string; priority?: number },
+      handler: (message: PluginSelectedMessage, invocation: { signal: AbortSignal }) =>
+        PluginRichMessage | null | void | Promise<PluginRichMessage | null | void>): Promise<() => Promise<void>>;
+    onMessageActionClick(listener: (event: { messageId: string; rendererId: string; action: string; payload: Json },
+      invocation: { signal: AbortSignal }) => void | Promise<void>): () => void;
+  };
+}
+export type PluginRichMessageMode = 'replace' | 'append' | 'prepend';
+export type PluginRichMessage = ({ html: string; mode?: PluginRichMessageMode; appendHtml?: never; prependHtml?: never }
+  | { appendHtml: string; mode?: 'append'; html?: never; prependHtml?: never }
+  | { prependHtml: string; mode?: 'prepend'; html?: never; appendHtml?: never }) & { css?: string;
+  /** Mount the installed document client alongside sanitized HTML. Requires independent handler, document-risk opt-in and ui.panel. */
+  island?: boolean }
+export interface PluginUiAttachment { id: string; slot: 'panel' | 'message' | 'composer' | 'settings'; label: string; text: string; order?: number;
+  /** Inline is supported only in the composer slot. */
+  presentation?: 'dialog' | 'inline'; fields?: { id: string; label: string; value?: string }[];
+  actions?: { id: string; label: string; /** Host-confirmed append, not a handler invocation. */ draftText?: string }[] }
+export interface PluginUiEvent { id: string; attachmentId: string; actionId: string; values: Record<string, string> }
+export interface PluginSelectedMessage { id: string; role: 'system' | 'user' | 'assistant'; text: string; variantId: string; revision: number }
+export type PluginButtonLocation = 'composer.toolbar' | 'chat.header' | 'message.actions' | 'character.header' | 'navigation.rail' | 'floating.fab';
+export interface PluginButtonDescriptor { id: string; location: PluginButtonLocation; label: string;
+  icon?: string; tooltip?: string; badge?: string | number; order?: number }
+export type PluginButtonContext = { message: PluginSelectedMessage }
+  | { location: Exclude<PluginButtonLocation, 'message.actions'>; selection: { cardId: string; chatFile: string; revision?: number } | null };
+export interface PluginHistoryPage { revision: string; messages: (Omit<PluginSelectedMessage, 'revision'> & { revision: string; variantIds: string[]; index: number })[]; before: number | null; total: number }
+export interface PluginChatEvent { id: string; sequence: number; type: string; revision: string; source: { type: string; pluginId?: string } }
+export interface PluginContextSelection { last: number; card?: boolean; persona?: boolean; lore?: boolean; revision?: string }
+export interface IndependentGenerationRequest { context?: PluginContextSelection; requestId: string; instruction: string; messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
+  /** Positive safe integer, subject to the selected provider/model rather than a 4096-token host quota. */
+  maxTokens: number; temperature?: number; stop?: string[]; stream: boolean; connectionId?: string; modelId?: string;
+  /** Use instead of connectionId/modelId. 'active' resolves at server review; consent rules are unchanged. */
+  target?: PluginModelSelection | 'active';
+  structured?: { mode: 'native' | 'validate-text'; schema: PluginToolObjectSchema } }
+export interface IndependentGenerationResult { id: string; text: string; status: 'completed'; finishReason: string; tokenUsage: Json | null }
+/** PL5 host-injected trusted contracts only. These methods are NOT isolated PluginApi/RPC operations. */
+export type PluginTextStage = 'display' | 'permanent' | 'edit' | 'prompt';
+export type PluginGenerationMode = 'normal' | 'swipe' | 'continue';
+export interface PluginContributionContext {
+  target: { cardId: string; chatFile: string };
+  model: { modelId: string; protocol: string };
+  mode: PluginGenerationMode; contextTokens: number; isUser: boolean; isStreaming: boolean; depth: number;
+}
+export interface PluginContributionOptions { id: string; priority?: number; errorPolicy?: 'skip' | 'fail' }
+export interface PluginDynamicPromptContext extends PluginContributionContext {
+  /** Persisted history at preparation time; no card/lore/secrets or provider payload. */
+  history: { revision: string; messages: { role: 'system' | 'user' | 'assistant'; content: string }[] };
+}
+export interface PluginContributionRequest { signal: AbortSignal }
+export interface PluginPromptContribution {
+  content: string; role: 'system' | 'user' | 'assistant'; tokenBudget: number;
+  models?: string[]; modes?: PluginGenerationMode[]; conflictKey?: string;
+}
+export type PositionedPluginPromptContribution = PluginPromptContribution & (
+  { position: 'before-history' | 'after-history'; depth?: never } | { position: 'depth'; depth: number }
+);
+/** Injections additionally require prompt.contribute and apply to this Send's generation only. */
+export type PluginBeforeSendResult = { cancel: true; clearComposer?: boolean; text?: never; promptInjections?: never }
+  | { cancel?: false; text?: string; clearComposer?: never; promptInjections?: PositionedPluginPromptContribution[] };
+/** Bounded JSON Schema subset: no refs, patterns, coercion, arbitrary validators or additional properties. */
+export interface PluginToolSchemaBase { description?: string; enum?: (string | number | boolean)[] }
+export interface PluginToolObjectSchema extends PluginToolSchemaBase {
+  type: 'object'; properties: Record<string, PluginToolSchema>; required: string[]; additionalProperties: false;
+}
+export type PluginToolSchema = PluginToolObjectSchema
+  | (PluginToolSchemaBase & { type: 'array'; items: PluginToolSchema; minItems?: number; maxItems: number })
+  | (PluginToolSchemaBase & { type: 'string'; minLength?: number; maxLength?: number })
+  | (PluginToolSchemaBase & { type: 'number' | 'integer'; minimum?: number; maximum?: number })
+  | (PluginToolSchemaBase & { type: 'boolean' });
+export interface PluginToolOptions extends PluginContributionOptions {
+  definition: { description: string; parameters: PluginToolObjectSchema };
+}
+export interface TrustedPluginContributionApi {
+  text: { register(stage: PluginTextStage, options: PluginContributionOptions,
+    handler: (input: { text: string; context: PluginContributionContext }, request: PluginContributionRequest) => string | Promise<string>): () => void };
+  prompt: { register(options: PluginContributionOptions,
+    handler: (context: PluginContributionContext, request: PluginContributionRequest) => PositionedPluginPromptContribution | null | Promise<PositionedPluginPromptContribution | null>): () => void };
+  tools: { register(options: PluginToolOptions,
+    handler: (arguments_: { [key: string]: Json }, request: PluginContributionRequest) => { [key: string]: Json } | Promise<{ [key: string]: Json }>): () => void };
+}
+export function definePlugin(activate: (api: PluginApi, element: HTMLElement) => void | Promise<void>): (api: PluginApi, element: HTMLElement) => void | Promise<void>;
+export const PLUGIN_API_VERSION: Readonly<{ major: number; minor: number }>;
+export function isPluginApiCompatible(request: { major: number; minMinor: number }, host?: { major: number; minor: number }): boolean;
+export function parsePluginManifest(text: string): PluginManifest;
+export function validatePluginManifest(value: unknown): PluginManifest;
+export function getPluginManifestSchema(): object;
+export function getPluginCapabilityCatalog(): { id: Capability; scope: string; description: string; status: string }[];
+export function validatePluginStorageKey(key: unknown): string;
+export function copyPluginStorageValue(value: unknown): Json;
+export const PLUGIN_THEME_TOKENS: readonly string[];
+export function validatePluginTheme(raw: unknown): PluginTheme;
+export class PluginContractError extends Error { constructor(code: string, field?: string); code: string; status: number; field: string; toJSON(): object }
+export class PluginAccessError extends Error { constructor(code: string, operation: string); code: string; status: number; operation: string; toJSON(): object }
+export class PluginExtensionError extends Error { constructor(code: string); code: string; status: number; toJSON(): object }
+
+/** PL6 server-host injection only; not an isolated client/RPC API or a generic HTTP proxy. */
+export type PluginIntegrationOperation = 'service.health' | 'api-hub.models' | 'comfyui.status' | 'comfyui.submit';
+export interface PluginIntegrationRequest { connection: string; operation: PluginIntegrationOperation; requestId: string }
+export type PluginIntegrationResult = { available: true } | { available: true; version: string }
+  | { models: { id: string }[] } | { promptId: string; queueNumber: number; submitted: true };
+export interface ServerPluginIntegrationApi {
+  execute(request: PluginIntegrationRequest): Promise<PluginIntegrationResult>;
+  cancel(requestId: string): void;
+}
+export const PLUGIN_INTEGRATION_OPERATIONS: Readonly<Record<PluginIntegrationOperation,
+  Readonly<{ capability: Capability; kind: 'external' | 'api-hub' | 'comfyui'; sideEffect: boolean }>>>;
+export function validatePluginIntegrationRequest(raw: unknown): PluginIntegrationRequest;
+export class PluginIntegrationError extends Error { constructor(code: string); code: string; status: number; toJSON(): object }
+
+## UI declarations
+import type { ComponentType, ReactNode, ButtonHTMLAttributes, InputHTMLAttributes, TextareaHTMLAttributes,
+  HTMLAttributes, Ref, MouseEvent } from 'react';
+import type { PluginApi, PluginTheme, PluginGenerationTarget, PluginModelSelection } from './index.js';
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'b1' | 'b2' | 'b3' | 'b4'; emphasis?: 'tonal' | 'filled' | 'outlined'; size?: 'sm' | 'md' | 'lg';
+  pill?: boolean; borderless?: boolean; fullWidth?: boolean; active?: boolean; icon?: ReactNode;
+  iconRight?: ReactNode; iconSize?: number; tooltip?: ReactNode;
+}
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
+  label?: ReactNode; hint?: ReactNode; size?: 'sm' | 'md'; icon?: ReactNode; trailing?: ReactNode;
+  pill?: boolean; mono?: boolean; onClear?: () => void; clearTitle?: string; tooltip?: ReactNode;
+  inputRef?: Ref<HTMLInputElement>;
+}
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label?: ReactNode; headerRight?: ReactNode; hint?: ReactNode; monospace?: boolean; mono?: boolean;
+  status?: '' | 'invalid' | 'warning'; wrapClassName?: string; textareaRef?: Ref<HTMLTextAreaElement>;
+}
+export interface SwitchProps {
+  checked?: boolean; onChange?: (checked: boolean) => void; label?: ReactNode; inlineLabel?: ReactNode;
+  description?: ReactNode; disabled?: boolean; busy?: boolean; bare?: boolean; size?: 'sm' | 'md';
+  title?: string; className?: string;
+}
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+  variant?: 'neutral' | 'tonal' | 'saved' | 'warning' | 'danger' | 'outlined'; size?: 'xs' | 'sm' | 'md';
+  mono?: boolean; muted?: boolean; counter?: boolean; icon?: ReactNode; iconSize?: number; tooltip?: ReactNode;
+}
+export interface CheckboxProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'onChange'> {
+  checked?: boolean; onChange?: (checked: boolean, event: MouseEvent | import('react').KeyboardEvent) => void;
+  disabled?: boolean; variant?: 'plain' | 'overlay'; size?: 'sm' | 'md'; label?: ReactNode; interactive?: boolean;
+}
+export const Button: ComponentType<ButtonProps>;
+export const Input: ComponentType<InputProps>;
+export const Textarea: ComponentType<TextareaProps>;
+export const Switch: ComponentType<SwitchProps>;
+export const Badge: ComponentType<BadgeProps>;
+export const Checkbox: ComponentType<CheckboxProps>;
+export interface PluginModelPickerProps {
+  targets: PluginGenerationTarget[]; value: PluginModelSelection | null;
+  onChange: (value: PluginModelSelection) => void; disabled?: boolean;
+  label?: string; placeholder?: string; className?: string;
+}
+export const PluginModelPicker: ComponentType<PluginModelPickerProps>;
+export function mountPluginPanel(api: PluginApi, element: HTMLElement, component: ComponentType<{ api: PluginApi }>): Promise<void>;
+export function usePluginTheme(api: PluginApi): Pick<PluginTheme, 'mode' | 'reducedMotion'> | null;

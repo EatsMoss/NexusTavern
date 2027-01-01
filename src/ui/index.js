@@ -1,10 +1,17 @@
+export { LoreRetrievalPreview } from './molecules/LoreRetrievalPreview/LoreRetrievalPreview.jsx';
 export { Icon } from './atoms/Icon/Icon.jsx';
-export { TokenCountChip } from './molecules/TokenCountChip/TokenCountChip.jsx';
-export { buildPromptTree, computeTotalPromptTokens } from './organisms/PromptManager/promptGroupsModel.js';
+export { animateExit } from './atoms/ViewTransitionStage/exitMotion.js';
+export { EditorModal } from './organisms/EditorModal/EditorModal.jsx';
+export { SectionHeading } from './molecules/SectionHeading/SectionHeading.jsx';
+export { Divider } from './atoms/Divider/Divider.jsx';
+export { DateSeparator } from './atoms/DateSeparator/DateSeparator.jsx';
+export { TokenCountChip, CharacterCountChip } from './molecules/TokenCountChip/TokenCountChip.jsx';
 export { PrivacyMaskFilter } from './atoms/PrivacyMaskFilter/PrivacyMaskFilter.jsx';
 export { NavigationRail } from './organisms/NavigationRail/NavigationRail.jsx';
 export { WorkspacePanel } from './molecules/WorkspacePanel/WorkspacePanel.jsx';
 export { Badge } from './atoms/Badge/Badge.jsx';
+export { LibraryViewToolbar } from './molecules/LibraryViewToolbar/LibraryViewToolbar.jsx';
+export { SortDisplayToolbar } from './molecules/SortDisplayToolbar/SortDisplayToolbar.jsx';
 export {
   BrandLogo,
   BRAND_LOGO_PATH_D,
@@ -16,8 +23,6 @@ export {
   normalizeLogoFillProgress,
   computeVesselFillGeometry,
 } from './atoms/BrandLogo/brandLogoFillMath.js';
-export { BranchSplitVisual } from './atoms/BranchSplitVisual/BranchSplitVisual.jsx';
-export { TimelineEnterVisual } from './atoms/TimelineEnterVisual/TimelineEnterVisual.jsx';
 export { ProgressIndicator } from './atoms/ProgressIndicator/ProgressIndicator.jsx';
 export { TypingDots } from './atoms/TypingDots/TypingDots.jsx';
 export {
@@ -30,9 +35,18 @@ export {
 export { SafeImage } from './atoms/SafeImage/SafeImage.jsx';
 export { Button, SegmentedGroup } from './atoms/Button/Button.jsx';
 export { Input, SearchInput, Textarea } from './atoms/Input/Input.jsx';
+export { PromptReviewModal } from './organisms/PromptReviewModal/PromptReviewModal.jsx';
+export { FileImportField } from './molecules/FileImportField/FileImportField.jsx';
+export { TypedValueField } from './molecules/TypedValueField/TypedValueField.jsx';
+export { ImagePromptBox } from './molecules/ImagePromptBox/ImagePromptBox.jsx';
+export { ImageGenerationFrame } from './molecules/ImageGenerationFrame/ImageGenerationFrame.jsx';
+export { ImageAspectRatioControl } from './molecules/ImageAspectRatioControl/ImageAspectRatioControl.jsx';
+export { ImageGenerationSettingsControl } from './molecules/ImageGenerationSettingsControl/ImageGenerationSettingsControl.jsx';
+export { ImageVariantControls } from './molecules/ImageVariantControls/ImageVariantControls.jsx';
 export { Switch } from './atoms/Switch/Switch.jsx';
 export { PrivacyModeButton } from './molecules/PrivacyModeButton/PrivacyModeButton.jsx';
 export { Checkbox } from './atoms/Checkbox/Checkbox.jsx';
+export { SelectionIndicator } from './atoms/SelectionIndicator/SelectionIndicator.jsx';
 export { ScrollIndicator } from './atoms/ScrollIndicator/ScrollIndicator.jsx';
 export { CornerResizeHandle } from './atoms/CornerResizeHandle/CornerResizeHandle.jsx';
 export { OverlayScrollArea } from './atoms/OverlayScrollArea/OverlayScrollArea.jsx';
@@ -40,6 +54,9 @@ export { ViewTransitionStage } from './atoms/ViewTransitionStage/ViewTransitionS
 export { resolveViewTransitionVariant } from './atoms/ViewTransitionStage/viewTransitionMath.js';
 export { PearlescentShader } from './atoms/PearlescentShader/PearlescentShader.jsx';
 export { AmbientStageLights } from './atoms/AmbientStageLights/AmbientStageLights.jsx';
+export { AMBIENT_RESOLUTION_OPTIONS } from './atoms/AmbientStageLights/ambientLightsMath.js';
+export { AmbientSurfaceProvider } from './atoms/AmbientStageLights/AmbientSurfaceProvider.jsx';
+export { AmbientSurfaceLight } from './atoms/AmbientStageLights/AmbientSurfaceLight.jsx';
 export { StageBackdrop } from './atoms/StageBackdrop/StageBackdrop.jsx';
 export { TagChip, TAG_FILTER_STATES } from './atoms/TagChip/TagChip.jsx';
 export { Tooltip, HelpTooltip } from './atoms/Tooltip/Tooltip.jsx';
@@ -60,10 +77,14 @@ export {
   SettingsSubRow,
 } from './molecules/SettingsCard/SettingsCard.jsx';
 export { PopoverSheet } from './molecules/PopoverSheet/PopoverSheet.jsx';
+export { MacroAutocomplete } from './molecules/MacroAutocomplete/MacroAutocomplete.jsx';
+export { useMacroAutocomplete } from './molecules/MacroAutocomplete/useMacroAutocomplete.js';
+export { MacroInput, MacroTextarea } from './molecules/MacroAutocomplete/MacroTextField.jsx';
 export { FolderCard } from './molecules/FolderCard/FolderCard.jsx';
 export { Dropdown } from './molecules/Dropdown/Dropdown.jsx';
 export { KebabMenu } from './molecules/KebabMenu/KebabMenu.jsx';
 export { MessageDecorator } from './molecules/MessageDecorator/MessageDecorator.jsx';
+export { MessageMetadataButton } from './molecules/MessageMetadataButton/MessageMetadataButton.jsx';
 export { MessageRecapBox } from './molecules/MessageRecapBox/MessageRecapBox.jsx';
 export { ToggleGroup } from './molecules/ToggleGroup/ToggleGroup.jsx';
 export {
@@ -88,9 +109,10 @@ export { IntroCard, estimateIntroTokens, stripIntroPreview } from './molecules/I
 export { SortableStack } from './molecules/SortableStack/SortableStack.jsx';
 export {
   ConnectionModelPicker,
-  formatContextBadge,
 } from './molecules/ConnectionModelPicker/ConnectionModelPicker.jsx';
 export { PromptModelScopePicker } from './molecules/PromptModelScopePicker/PromptModelScopePicker.jsx';
+export { ModelGroupAssign } from './molecules/ModelGroupAssign/ModelGroupAssign.jsx';
+export { ModelGroupFolder } from './molecules/ModelGroupFolder/ModelGroupFolder.jsx';
 export { PersonaChip } from './molecules/PersonaChip/PersonaChip.jsx';
 export { PersonaPicker } from './molecules/PersonaPicker/PersonaPicker.jsx';
 export { EmojiPicker } from './molecules/EmojiPicker/EmojiPicker.jsx';
@@ -128,6 +150,7 @@ export {
   shouldCommitDraftOnComma,
 } from './molecules/KeywordChipInput/keywordChipMath.js';
 export { LoreEntryRow } from './molecules/LoreEntryRow/LoreEntryRow.jsx';
+export { VirtualTree } from './molecules/VirtualTree/VirtualTree.jsx';
 export { resolveLoreEntryDisplayTitle } from './molecules/LoreEntryRow/loreEntryRowMath.js';
 export {
   LorebookRow,
@@ -155,6 +178,7 @@ export {
 export { MarkdownEditor } from './organisms/MarkdownEditor/MarkdownEditor.jsx';
 export { PinnedLayout } from './organisms/PinnedLayout/PinnedLayout.jsx';
 export { Modal } from './organisms/Modal/Modal.jsx';
+export { DirectoryPicker } from './organisms/DirectoryPicker/DirectoryPicker.jsx';
 export { ImageCropModal } from './organisms/ImageCropModal/ImageCropModal.jsx';
 export { useImageCropQueue } from './organisms/ImageCropModal/useImageCropQueue.js';
 export { BackdropFramingModal } from './organisms/BackdropFramingModal/BackdropFramingModal.jsx';
@@ -169,24 +193,13 @@ export { ChatMessageCard } from './organisms/ChatMessageCard/ChatMessageCard.jsx
 export { MultiSelectBar } from './organisms/MultiSelectBar/MultiSelectBar.jsx';
 export { TimelineBranchList } from './organisms/TimelineBranchList/TimelineBranchList.jsx';
 export { DuplicateBranchesModal } from './organisms/DuplicateBranchesModal/DuplicateBranchesModal.jsx';
+export { MergeBranchesModal } from './organisms/MergeBranchesModal/MergeBranchesModal.jsx';
+export { LegacyBranchBackups } from './organisms/LegacyBranchBackups/LegacyBranchBackups.jsx';
 export { DeadEndCleanupModal } from './organisms/DeadEndCleanupModal/DeadEndCleanupModal.jsx';
 export { ChatRenameModal } from './organisms/ChatRenameModal/ChatRenameModal.jsx';
-export {
-  ASSISTANT_PREFILL_PROMPT_ID,
-  MESSAGE_RECAP_OPENING_PROMPT_ID,
-  MESSAGE_RECAP_CLOSING_PROMPT_ID,
-  buildAssistantPrefillPrompt,
-  buildExtensionInjectedPrompts,
-  buildExtensionPromptConfigPatch,
-  resolvePromptEditorTarget,
-  resolvePromptCacheStatus,
-  applyEditedPromptToOrdered,
-  applyEditedGroupToOrdered,
-} from './organisms/PromptManager/promptGroupsModel.js';
 export { SplashScreen, APP_VERSION } from './organisms/SplashScreen/SplashScreen.jsx';
 export {
   CharacterEnterStage,
-  resolveCharacterTimelineDescriptor,
   computePortraitFlightTransform,
 } from './organisms/CharacterEnterStage/CharacterEnterStage.jsx';
 export { ConsoleToggleButton } from './organisms/ConsoleDrawer/ConsoleToggleButton.jsx';
@@ -194,6 +207,12 @@ export { BottomSheet } from './organisms/BottomSheet/BottomSheet.jsx';
 export { NavigationDrawer } from './organisms/NavigationDrawer/NavigationDrawer.jsx';
 export { MobileTopAppBar } from './organisms/MobileTopAppBar/MobileTopAppBar.jsx';
 export { WorkspaceLayout } from './layouts/WorkspaceLayout/WorkspaceLayout.jsx';
+export { CategoryWorkspace, CategoryWorkspaceSidebar, CategoryWorkspaceTitle, CategoryWorkspaceItem,
+  CategoryWorkspaceMain, CategoryWorkspacePath, CategoryWorkspaceHeader, CategoryWorkspaceScroll,
+  CategoryWorkspaceModal, CategoryWorkspaceDestination } from './layouts/CategoryWorkspace/CategoryWorkspace.jsx';
+export { RuleBindingIndicators } from './molecules/RuleBindingIndicators/RuleBindingIndicators.jsx';
 
 
 
+
+export { formatContextBadge } from '@core/api-hub/connectionPickerModel.js';

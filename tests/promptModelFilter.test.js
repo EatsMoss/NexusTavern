@@ -13,7 +13,7 @@ import {
   applyEditedPromptToOrdered,
   applyEditedGroupToOrdered,
   createNewXmlGroupPair,
-} from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+} from '../src/core/presets/promptGroupsModel.js';
 
 test('promptModelFilter — family detection, model matching, tree tokens & compilation', async (t) => {
   await t.test('detects canonical model families and custom families accurately', () => {

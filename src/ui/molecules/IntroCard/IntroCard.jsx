@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../TokenCountChip/TokenCountChip.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
@@ -19,7 +20,7 @@ export function estimateIntroTokens(text = '') {
 export function stripIntroPreview(text = '') {
   if (!text) return '';
   return String(text)
-    .replace(/<(?:think|thinking|reasoning)>[\s\S]*?<\/(?:think|thinking|reasoning)>/gi, '')
+    .replace(/<(?:think|thinking|reasoning|thinking_block)>[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block)>/gi, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/[*_`~#>]+/g, '')
     .replace(/\s+/g, ' ')
@@ -47,7 +48,6 @@ export function IntroCard({
   onRenameTitle,
   onEdit,
   onDuplicate,
-  onStartChat,
   onSetAsFirst,
   onDelete,
   onSelectPortraitUrl,
@@ -301,6 +301,7 @@ export function IntroCard({
           </div>
 
           <div className="bb-intro-card__head-right" onClick={(e) => e.stopPropagation()}>
+            <TokenCountChip tokens={tokens} prefix="~" label="Estimated greeting tokens" />
             <KebabMenu items={kebabItems} size="sm" align="right" title="Intro actions" />
           </div>
         </header>
@@ -314,49 +315,9 @@ export function IntroCard({
               onEdit?.();
             }}
           >
-            {previewText || 'Empty greeting — click Edit to write an opening scene...'}
+            {previewText || 'Empty greeting — click to write an opening scene...'}
           </button>
         </Tooltip>
-
-        <footer className="bb-intro-card__footer" onClick={(e) => e.stopPropagation()}>
-          <div className="bb-intro-card__actions-left">
-            {onStartChat && (
-              <Button
-                variant="b1"
-                size="sm"
-                icon="chatPlus"
-                disabled={!previewText}
-                title="Start a new chat beginning with this greeting"
-                onClick={onStartChat}
-              >
-                Start Chat
-              </Button>
-            )}
-            {onEdit && (
-              <Button
-                variant="b2"
-                size="sm"
-                icon="edit"
-                title="Open greeting in editor modal"
-                onClick={onEdit}
-              >
-                Edit
-              </Button>
-            )}
-          </div>
-
-          <div className="bb-intro-card__actions-right">
-            <Badge
-              variant="neutral"
-              size="sm"
-              mono
-              title="Estimated greeting tokens"
-              className="bb-intro-card__tokens-badge"
-            >
-              ~{tokens.toLocaleString()} tok
-            </Badge>
-          </div>
-        </footer>
       </div>
 
       {pickerOpen &&

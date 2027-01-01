@@ -1,6 +1,6 @@
 import {
   checkProvider, DecisionError, decisionProviders,
-} from '../../src/core/api/decisionContract.js';
+} from '../../src/core/chats/decisionContract.js';
 
 import { readDecisionTarget } from './decisionsStore.js';
 import {
@@ -149,9 +149,9 @@ function logState(input) {
 }
 
 /**
- * @param {import('../../src/core/api/decisionContract.js').DecisionRequest} body
+ * @param {import('../../src/core/chats/decisionContract.js').DecisionRequest} body
  * @param {AbortSignal} [signal]
- * @returns {Promise<import('../../src/core/api/decisionContract.js').DecisionResult>}
+ * @returns {Promise<import('../../src/core/chats/decisionContract.js').DecisionResult>}
  */
 export async function decide(body, signal) {
   signal?.throwIfAborted();

@@ -1,13 +1,19 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { createReasoningClock } from '@core/messages/reasoningClock.js';
 import {
   stopApiHubGeneration,
   fetchConnectionTelemetry,
+  submitImageReview,
 } from '@core/api/apiHubApi.js';
 import { fetchCharacterChats } from '@core/chats/chatsApi.js';
 import { generateChat } from './decisionGeneration.js';
+import { isStreamTabHidden, subscribeStreamVisibility } from '@core/chats/streamVisibility.js';
+import { prepareNotificationAudio } from '@core/customization/notificationAudio.js';
+import { insertComfyChatMessage, materializeComfyReply } from '@core/comfyui/chatMessages.js';
 import {
   getCustomizationRuntimeSnapshot,
   maybePlayCompletionChime,
+  maybePlayGenerationErrorChime,
 } from '@core/customization/customizationRuntimeStore.js';
 
 const STREAM_STALL_THRESHOLD_MS = 850;
@@ -38,10 +44,12 @@ function applyOptimisticStreamStart(setMessages, {
           streamMode: mode,
           streamPhase: 'waiting',
           streamStalled: false,
-          time: 'Now',
+          streamStatus: null,
+          time: new Date().toISOString(),
           tokens: 0,
           text: '',
           reasoning: '',
+          reasoningDurationMs: null,
           swipeId: 0,
           swipeCount: 1,
           api: streamApiName,
@@ -53,32 +61,42 @@ function applyOptimisticStreamStart(setMessages, {
     return;
   }
 
-  setMessages((prev) =>
-    prev.map((m, idx) => {
+  setMessages((prev) => {
+    const trimmed =
+      mode === 'swipe' && targetMessageIndex !== null
+        ? prev.filter((m) => m.index === undefined || m.index <= targetMessageIndex)
+        : prev;
+    return trimmed.map((m, idx) => {
       const isTarget =
-        targetMessageIndex !== null ? m.index === targetMessageIndex : idx === prev.length - 1;
+        targetMessageIndex !== null ? m.index === targetMessageIndex : idx === trimmed.length - 1;
       if (!isTarget) return m;
       if (mode === 'continue') {
         onCaptureContinueBase(m.text || '', m.reasoning || '');
-        return {
-          ...m, isStreaming: true, streamMode: mode,
-          streamPhase: 'waiting', streamStalled: false,
-        };
+        return { ...m, webFetchActions: [], streamMode: mode, isStreaming: true, streamPhase: 'waiting', streamStalled: false, streamStatus: null };
       }
       return {
         ...m,
+        image: undefined,
+        imageReply: undefined,
+        imageGenerating: false,
+        imageProgress: null,
+        imageAspectRatio: undefined,
+        attachments: m.image ? [] : m.attachments,
         isStreaming: true,
         streamMode: mode,
         streamPhase: 'waiting',
         streamStalled: false,
+        streamStatus: null,
         text: '',
         reasoning: '',
+        webFetchActions: [],
+        reasoningDurationMs: null,
         fallbackInfo: null,
         swipeId: m.swipeCount || 1,
         swipeCount: (m.swipeCount || 1) + 1,
       };
-    }),
-  );
+    });
+  });
 }
 
 function applyStreamDonePayload({
@@ -101,25 +119,38 @@ function applyStreamDonePayload({
   setChatMetaStats,
   openChatFileWindow,
 }) {
+  if (evt.imageOnly && !evt.message) {
+    setMessages((previous) => previous.filter((message) => message.id !== tempStreamId));
+    setChatMetaStats((previous) => ({ ...previous, totalMessages: evt.totalMessages,
+      endIndex: evt.totalMessages, hasMoreNewer: false }));
+    return;
+  }
   if (evt.message) {
     const committedUi = mapServerMsgToUi(evt.message);
-    setMessages((prev) =>
-      prev.map((m, idx) => {
+    setMessages((prev) => {
+      if (mode === 'reply' && !prev.some((message) => message.id === tempStreamId)) {
+        return [...prev, committedUi];
+      }
+      return prev.map((m, idx) => {
         if (mode === 'reply') {
-          return m.id === tempStreamId ? { ...committedUi, id: m.id } : m;
+          return m.id === tempStreamId ? { ...committedUi, id: m.id, webFetchActions: m.webFetchActions } : m;
         }
         const isTarget =
           targetMessageIndex !== null ? m.index === targetMessageIndex : idx === prev.length - 1;
-        return isTarget ? { ...committedUi, id: m.id } : m;
-      }),
-    );
+        return isTarget ? { ...committedUi, id: m.id, webFetchActions: m.webFetchActions } : m;
+      });
+    });
     if (evt.totalMessages) {
       setChatMetaStats((prev) => ({
         ...prev,
         totalMessages: evt.totalMessages,
+        chatMetadata: evt.chatMetadata || prev.chatMetadata,
+        macroHistory: evt.macroHistory || prev.macroHistory,
+        globalMacroVariables: evt.globalMacroVariables || prev.globalMacroVariables,
         endIndex: evt.totalMessages,
+        hasMoreNewer: false,
         elapsedMs: evt.durationMs || 0,
-        syncStatus: `${evt.stopped ? 'Stopped & saved' : 'Generated'} via ${evt.model || 'LLM'} (${evt.durationMs || 0} ms)`,
+        syncStatus: `${evt.streamingTimeout ? 'Timed out & saved' : evt.stopped ? 'Stopped & saved' : 'Generated'} via ${evt.model || 'LLM'} (${evt.durationMs || 0} ms)`,
       }));
     }
     return;
@@ -128,7 +159,7 @@ function applyStreamDonePayload({
   const finalBody = evt.text ?? (mode === 'continue' ? `${baseText}${streamText}` : streamText);
   if (!finalBody && !evt.reasoning) {
     if (mode === 'reply') {
-      setMessages((prev) => prev.filter((m) => m.id !== tempStreamId));
+      setMessages((prev) => prev.filter((m) => m.id !== tempStreamId || m.image));
     } else if (isRealCard && targetFile) {
       openChatFileWindow(selectedCardId, targetFile, { force: true });
     }
@@ -157,11 +188,12 @@ function applyStreamDonePayload({
         isStreaming: false,
         streamPhase: null,
         streamStalled: false,
+        streamStatus: null,
         text: finalBody,
         ...(nextSwipes ? { swipes: nextSwipes, swipeCount: nextSwipes.length } : {}),
         reasoning: evt.reasoning || streamReasoning,
         durationMs: evt.durationMs || null,
-        reasoningDurationMs: evt.reasoningDurationMs || null,
+        reasoningDurationMs: evt.reasoningDurationMs ?? null,
         tokens: Math.max(1, Math.ceil(finalBody.length / 3.8)),
         api: evt.api || streamApiName,
         model: evt.model || streamModelName,
@@ -258,12 +290,15 @@ function flushStreamFrame({
   baseReasoning,
   streamText,
   streamReasoning,
+  reasoningDurationMs,
   streamPhase,
   streamStalled = false,
+  streamStatus = null,
   streamApiName,
   streamModelName,
   streamFallbackInfo = null,
   streamWorldInfoInfo = null,
+  activeCharacterName,
   setMessages,
 }) {
   const displayBody = mode === 'continue' ? `${baseText}${streamText}` : streamText;
@@ -273,16 +308,22 @@ function flushStreamFrame({
       : streamReasoning;
   const approxTok = displayBody ? Math.max(1, Math.ceil(displayBody.length / 3.8)) : 0;
 
-  setMessages((prev) =>
-    prev.map((m, idx) => {
+  setMessages((prev) => {
+    const current = mode === 'reply' ? materializeComfyReply(prev, {
+      id: tempStreamId, text: displayBody, sender: activeCharacterName || 'Character',
+      isUser: false, isStreaming: true, time: new Date().toISOString(), swipeId: 0, swipeCount: 1,
+    }) : prev;
+    return current.map((m, idx) => {
       if (mode === 'reply') {
         return m.id === tempStreamId
           ? {
               ...m,
               streamPhase,
               streamStalled,
+              streamStatus,
               text: displayBody,
               reasoning: displayReasoning,
+              reasoningDurationMs,
               tokens: approxTok,
               api: streamApiName,
               model: streamModelName,
@@ -298,8 +339,10 @@ function flushStreamFrame({
             ...m,
             streamPhase,
             streamStalled,
+            streamStatus,
             text: displayBody,
             reasoning: displayReasoning,
+            reasoningDurationMs,
             tokens: approxTok,
             api: streamApiName || m.api,
             model: streamModelName || m.model,
@@ -309,8 +352,8 @@ function flushStreamFrame({
               streamWorldInfoInfo || (mode === 'continue' ? m.worldInfoInfo || null : null),
           }
         : m;
-    }),
-  );
+    });
+  });
 }
 
 async function recoverPostStreamState({
@@ -331,13 +374,13 @@ async function recoverPostStreamState({
 }) {
   if (streamErrorMsg) {
     setGenerationError(streamErrorMsg);
-    if (mode === 'reply' && (discardAttemptOutput || !streamText.trim())) {
-      setMessages((prev) => prev.filter((m) => m.id !== tempStreamId));
-    } else if (isRealCard && targetFile) {
+    if (!receivedDone && isRealCard && targetFile) {
       await openChatFileWindow(selectedCardId, targetFile, { force: true });
-    } else if (discardAttemptOutput && Array.isArray(preStreamSnapshot)) {
+    } else if (!receivedDone && mode === 'reply' && (discardAttemptOutput || !streamText.trim())) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempStreamId || m.image));
+    } else if (!receivedDone && discardAttemptOutput && Array.isArray(preStreamSnapshot)) {
       setMessages(preStreamSnapshot);
-    } else {
+    } else if (!receivedDone) {
       setMessages((prev) =>
         prev.map((m) => ({ ...m, isStreaming: false, streamPhase: null, streamStalled: false })),
       );
@@ -384,15 +427,30 @@ export function useChatStreaming({
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState('');
   const [generationNotice, setGenerationNotice] = useState('');
+  const [imageReview, setImageReview] = useState(null);
+  const [imageReviewBusy, setImageReviewBusy] = useState(false);
+  const reviewRef = useRef(null);
+  const reviewSendingRef = useRef(false);
   const genAbortRef = useRef(null);
   const genRequestIdRef = useRef('');
   const activeStreamCardRef = useRef('');
+  const activeStreamChatRef = useRef('');
   const latestContextRef = useRef({ selectedCardId, activeChatFile });
   latestContextRef.current = { selectedCardId, activeChatFile };
   const lastStoppedAtMsRef = useRef(0);
   const genRafRef = useRef(null);
   const genStallTimerRef = useRef(null);
   const lastGenRequestRef = useRef(null);
+
+  useEffect(() => {
+    const prepare = () => prepareNotificationAudio();
+    document.addEventListener('pointerdown', prepare, true);
+    document.addEventListener('keydown', prepare, true);
+    return () => {
+      document.removeEventListener('pointerdown', prepare, true);
+      document.removeEventListener('keydown', prepare, true);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -407,6 +465,8 @@ export function useChatStreaming({
   }, []);
 
   const stopGeneration = useCallback(() => {
+    reviewRef.current = null;
+    setImageReview(null);
     lastStoppedAtMsRef.current = performance.now();
     if (genStallTimerRef.current) {
       clearTimeout(genStallTimerRef.current);
@@ -414,22 +474,57 @@ export function useChatStreaming({
     }
     const activeReqId = genRequestIdRef.current;
     if (activeReqId) {
-      genRequestIdRef.current = '';
-      stopApiHubGeneration(activeReqId).catch(() => {});
+      // Stop the upstream request, but keep SSE open until the server saves
+      // the partial response and delivers its terminal done payload.
+      stopApiHubGeneration(activeReqId).catch((error) => {
+        if (genRequestIdRef.current === activeReqId) {
+          setGenerationNotice(`Could not stop generation: ${error.message}. Please try again.`);
+        }
+      });
+    } else if (genAbortRef.current) {
+      genAbortRef.current.abort();
     }
-    if (genAbortRef.current) genAbortRef.current.abort();
   }, []);
 
-  // Automatically abort any active stream when switching to a different character
+  // Host-only selected-target admission. Reuse Stop; never abort SSE or acknowledge persistence here.
+  const stopSelectedGeneration = useCallback(({ cardId, chatFile }) => {
+    if (latestContextRef.current.selectedCardId !== cardId || latestContextRef.current.activeChatFile !== chatFile
+      || activeStreamCardRef.current !== cardId || activeStreamChatRef.current !== chatFile
+      || !genRequestIdRef.current) return false;
+    stopGeneration();
+    return true;
+  }, [stopGeneration]);
+
+  const respondImageReview = useCallback(async (action, prompts) => {
+    const pending = reviewRef.current;
+    if (!pending || reviewSendingRef.current) return;
+    reviewSendingRef.current = true;
+    setImageReviewBusy(true);
+    try {
+      await submitImageReview({ requestId: pending.requestId, reviewId: pending.reviewId, action, prompts });
+      if (reviewRef.current?.reviewId === pending.reviewId) { reviewRef.current = null; setImageReview(null); }
+    } catch (error) { setGenerationNotice(`Image review failed: ${error.message}`); }
+    finally { reviewSendingRef.current = false; setImageReviewBusy(false); }
+  }, []);
+
+  useEffect(() => {
+    const pending = reviewRef.current;
+    if (pending && (pending.cardId !== selectedCardId || pending.chatFile !== activeChatFile)) {
+      submitImageReview({ requestId: pending.requestId, reviewId: pending.reviewId, action: 'cancel' }).catch(() => {});
+      reviewRef.current = null;
+      setImageReview(null);
+    }
+  }, [selectedCardId, activeChatFile]);
+
+  // Stop upstream work on any chat/character change, including clearing the selection.
   useEffect(() => {
     if (
       activeStreamCardRef.current &&
-      selectedCardId &&
-      activeStreamCardRef.current !== selectedCardId
+      (activeStreamCardRef.current !== selectedCardId || activeStreamChatRef.current !== activeChatFile)
     ) {
       stopGeneration();
     }
-  }, [selectedCardId, stopGeneration]);
+  }, [selectedCardId, activeChatFile, stopGeneration]);
 
   const dismissGenerationError = useCallback(() => setGenerationError(''), []);
   const dismissGenerationNotice = useCallback(() => setGenerationNotice(''), []);
@@ -439,14 +534,14 @@ export function useChatStreaming({
       targetFile = activeChatFile,
       targetMessageIndex = null,
       overrideMessages = null,
+      imageMessageId = null,
+      injectionTurn = null,
     } = {}) => {
+      prepareNotificationAudio();
       if (performance.now() - lastStoppedAtMsRef.current < 80) {
         return;
       }
-      if (genRequestIdRef.current) {
-        stopApiHubGeneration(genRequestIdRef.current).catch(() => {});
-        genRequestIdRef.current = '';
-      }
+      if (genRequestIdRef.current) return;
       if (genAbortRef.current) genAbortRef.current.abort();
       if (genStallTimerRef.current) {
         clearTimeout(genStallTimerRef.current);
@@ -455,16 +550,24 @@ export function useChatStreaming({
       const isRealCard = Boolean(
         selectedCardId && !/^(?:c\d+|c_\d+)$/.test(String(selectedCardId)),
       );
-      lastGenRequestRef.current = { mode, targetFile, targetMessageIndex, overrideMessages };
+      lastGenRequestRef.current = { mode, targetFile, targetMessageIndex, overrideMessages, cardId: selectedCardId };
       setGenerationError('');
       setGenerationNotice('');
       setIsGenerating(true);
 
       const streamCardId = selectedCardId;
       activeStreamCardRef.current = streamCardId || '';
-      const requestId = `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      activeStreamChatRef.current = targetFile || '';
+      const requestId = injectionTurn?.requestId || `gen_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      let attemptRequestId = requestId;
       genRequestIdRef.current = requestId;
       const abortCtrl = new AbortController();
+      let errorSoundPlayed = false;
+      const notifyGenerationError = () => {
+        if (errorSoundPlayed || abortCtrl.signal.aborted) return;
+        errorSoundPlayed = true;
+        maybePlayGenerationErrorChime(getCustomizationRuntimeSnapshot()?.chatAndAi);
+      };
       genAbortRef.current = abortCtrl;
       const tempStreamId = `stream-${Date.now()}`;
       let streamText = '';
@@ -475,11 +578,24 @@ export function useChatStreaming({
       let baseReasoning = '';
       let streamPhase = 'waiting';
       let streamStalled = false;
+      let streamStatus = null;
       let streamApiName = apiHubState?.activeProviderName || null;
       let streamModelName = apiHubState?.activeModelName || null;
       let streamFallbackInfo = null;
       let streamWorldInfoInfo = null;
       let receivedDone = false;
+      const reasoningClock = createReasoningClock();
+      let reasoningTimer = null;
+      const clearReasoningTimer = () => {
+        if (reasoningTimer !== null) {
+          clearInterval(reasoningTimer);
+          reasoningTimer = null;
+        }
+      };
+      const finishReasoning = () => {
+        reasoningClock.stop();
+        clearReasoningTimer();
+      };
       let donePayloadRef = null;
       const history = overrideMessages || messages;
       const card = activeCardFull ?? {};
@@ -496,6 +612,7 @@ export function useChatStreaming({
       abortCtrl.signal.addEventListener(
         'abort',
         () => {
+          finishReasoning();
           clearStallTimer();
           resolveDrainRef?.();
         },
@@ -508,7 +625,7 @@ export function useChatStreaming({
       let discardAttemptOutput = false;
       const preStreamSnapshot = Array.isArray(messages) ? messages : null;
 
-      applyOptimisticStreamStart(setMessages, {
+      if (mode !== 'image_swipe') applyOptimisticStreamStart(setMessages, {
         mode,
         tempStreamId,
         activeCharacterName,
@@ -520,12 +637,30 @@ export function useChatStreaming({
           baseReasoning = rsn;
         },
       });
+      if (mode === 'swipe' && targetMessageIndex !== null) {
+        setChatMetaStats((prev) =>
+          prev.totalMessages > targetMessageIndex + 1 || prev.hasMoreNewer
+            ? {
+                ...prev,
+                totalMessages: targetMessageIndex + 1,
+                endIndex: targetMessageIndex + 1,
+                hasMoreNewer: false,
+              }
+            : prev,
+        );
+      }
 
       const scheduleUiFlush = () => {
-        if (genRafRef.current) return;
+        if (mode === 'image_swipe') return;
+        if (genRafRef.current) {
+          if (!isStreamTabHidden()) return;
+          cancelAnimationFrame(genRafRef.current);
+          genRafRef.current = null;
+        }
         const stepPacer = (nowMs) => {
           genRafRef.current = null;
-          if (abortCtrl.signal.aborted || latestContextRef.current.selectedCardId !== streamCardId) {
+          if (abortCtrl.signal.aborted || latestContextRef.current.selectedCardId !== streamCardId
+            || latestContextRef.current.activeChatFile !== targetFile) {
             resolveDrainRef?.();
             return;
           }
@@ -536,7 +671,7 @@ export function useChatStreaming({
           lastFrameAtMs = now;
 
           const rtAi = getCustomizationRuntimeSnapshot()?.chatAndAi;
-          const smoothOn = rtAi?.smoothStreaming !== false;
+          const smoothOn = rtAi?.smoothStreaming !== false && !isStreamTabHidden();
           const bypassThinkSmooth = rtAi?.bypassSmoothingInThinking !== false;
 
           const remainingText = Math.max(0, streamText.length - displayedText.length);
@@ -587,12 +722,15 @@ export function useChatStreaming({
             baseReasoning,
             streamText: displayedText,
             streamReasoning: displayedReasoning,
+            reasoningDurationMs: reasoningClock.durationMs,
             streamPhase,
             streamStalled,
+            streamStatus,
             streamApiName,
             streamModelName,
             streamFallbackInfo,
             streamWorldInfoInfo,
+            activeCharacterName,
             setMessages,
           });
 
@@ -635,8 +773,10 @@ export function useChatStreaming({
                   baseReasoning,
                   streamText: displayedText,
                   streamReasoning: displayedReasoning,
+                  reasoningDurationMs: reasoningClock.durationMs,
                   streamPhase,
                   streamStalled: true,
+                  streamStatus,
                   streamApiName,
                   streamModelName,
                   streamFallbackInfo,
@@ -647,13 +787,17 @@ export function useChatStreaming({
             }
           }
         };
-        genRafRef.current = requestAnimationFrame(stepPacer);
+        if (isStreamTabHidden()) stepPacer(performance.now());
+        else genRafRef.current = requestAnimationFrame(stepPacer);
       };
 
+      const unsubscribeVisibility = subscribeStreamVisibility(scheduleUiFlush);
       try {
+        injectionTurn?.assertCurrent();
         await generateChat(
           {
             requestId,
+            ...(injectionTurn ? { ephemeralPluginContributions: injectionTurn.ids } : {}),
             characterAvatar: isRealCard ? selectedCardId : '',
             cardOverride:
               activeCardFull || (activeCharacterName ? { name: activeCharacterName } : null),
@@ -664,12 +808,16 @@ export function useChatStreaming({
               : null,
             personaAvatar: activePersonaAvatar || '',
             mode,
+            imageMessageId,
             targetMessageIndex,
             persist: Boolean(isRealCard && targetFile),
           },
           {
             signal: abortCtrl.signal,
-            onRequest: (id) => { genRequestIdRef.current = id; },
+            onRequest: (id) => {
+              attemptRequestId = id;
+              genRequestIdRef.current = id;
+            },
             context: {
               charName: card.nickname || card.name || activeCharacterName,
               userName: personaName, personaDescription,
@@ -684,9 +832,96 @@ export function useChatStreaming({
             },
             onEvent: (evt) => {
               if (!evt || typeof evt !== 'object') return;
+              if (abortCtrl.signal.aborted || genRequestIdRef.current !== attemptRequestId ||
+                latestContextRef.current.selectedCardId !== streamCardId || latestContextRef.current.activeChatFile !== targetFile) return;
               if (evt.hub) setApiHubState(evt.hub);
               if (evt.type === 'decision_warning') {
                 setGenerationNotice((text) => text ? `${text}\n${evt.message}` : evt.message);
+              } else if (evt.type === 'web_fetch') {
+                if (evt.requestId !== attemptRequestId || typeof evt.callId !== 'string') return;
+                let url = '';
+                try {
+                  const parsed = new URL(evt.url);
+                  if (['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password) url = parsed.href;
+                } catch { /* Malformed source links are never rendered. */ }
+                const action = { callId: evt.callId, status: evt.status, url, title: String(evt.title || '').slice(0, 300),
+                  message: String(evt.message || '').slice(0, 300), truncated: evt.truncated === true };
+                clearStallTimer();
+                setMessages((previous) => previous.map((message, index) => {
+                  const match = mode === 'reply' ? message.id === tempStreamId
+                    : targetMessageIndex !== null ? message.index === targetMessageIndex : index === previous.length - 1;
+                  if (!match) return message;
+                  const actions = message.webFetchActions || [];
+                  return { ...message, webFetchActions: [...actions.filter((item) => item.callId !== action.callId), action].slice(-4) };
+                }));
+                streamPhase = 'generating';
+                streamStalled = false;
+                scheduleUiFlush();
+              } else if (evt.type === 'image_review') {
+                if (latestContextRef.current.selectedCardId !== streamCardId || latestContextRef.current.activeChatFile !== targetFile) {
+                  submitImageReview({ requestId: attemptRequestId, reviewId: evt.reviewId, action: 'cancel' }).catch(() => {});
+                  return;
+                }
+                if (reviewRef.current?.reviewId !== evt.reviewId) {
+                  const pending = { ...evt, requestId: attemptRequestId, cardId: streamCardId, chatFile: targetFile };
+                  reviewRef.current = pending;
+                  setImageReview(pending);
+                }
+                clearStallTimer();
+                streamPhase = 'generating';
+                streamStalled = false;
+                scheduleUiFlush();
+              } else if (evt.type === 'image_review_closed') {
+                if (reviewRef.current?.reviewId === evt.reviewId) { reviewRef.current = null; setImageReview(null); }
+              } else if (evt.type === 'image_start') {
+                finishReasoning();
+                if (latestContextRef.current.selectedCardId !== streamCardId
+                  || latestContextRef.current.activeChatFile !== targetFile) return;
+                streamText = '';
+                displayedText = '';
+                baseText = '';
+                textBudgetCarry = 0;
+                setMessages((previous) => previous.map((message) =>
+                  message.id === tempStreamId || (mode !== 'reply' && message.index === targetMessageIndex)
+                    ? { ...message, text: '', reasoning: streamReasoning, imageGenerating: true,
+                      imageAspectRatio: evt.aspectRatio, imageProgress: null } : message));
+                scheduleUiFlush();
+              } else if (evt.type === 'image_message') {
+                if (latestContextRef.current.selectedCardId !== streamCardId
+                  || latestContextRef.current.activeChatFile !== targetFile) return;
+                const image = mapServerMsgToUi(evt.message);
+                if (evt.imageSwipe) {
+                  setMessages((previous) => previous.map((message) =>
+                    (message.image?.messageId || message.plugin?.messageId) === (image.image?.messageId || image.plugin?.messageId)
+                    ? { ...image, id: message.id } : message));
+                  return;
+                }
+                setMessages((previous) => insertComfyChatMessage(previous, image, { tempStreamId, totalMessages: evt.totalMessages }));
+                setChatMetaStats((previous) => ({ ...previous, totalMessages: evt.totalMessages, endIndex: evt.totalMessages }));
+              } else if (evt.type === 'image_status') {
+                if (latestContextRef.current.selectedCardId !== streamCardId
+                  || latestContextRef.current.activeChatFile !== targetFile) return;
+                setMessages((previous) => previous.map((message) =>
+                  message.id === tempStreamId || (mode !== 'reply' && message.index === targetMessageIndex)
+                    ? { ...message, imageGenerating: !['failed', 'cancelled', 'timed_out', 'unavailable'].includes(evt.status),
+                      imageProgress: Object.hasOwn(evt, 'progress') ? evt.progress
+                        : ['downloading', 'saving', 'completed', 'failed', 'cancelled', 'timed_out'].includes(evt.status) ? null : message.imageProgress } : message));
+                clearStallTimer();
+                streamPhase = 'generating';
+                streamStalled = false;
+                scheduleUiFlush();
+                if (['failed', 'timed_out', 'unavailable'].includes(evt.status)) {
+                  setGenerationNotice(`ComfyUI: ${evt.status.replaceAll('_', ' ')}.`);
+                  notifyGenerationError();
+                }
+              } else if (evt.type === 'stream_status') {
+                streamStatus = evt;
+                clearStallTimer();
+                streamStalled = false;
+                if (['retry_countdown', 'retry_cancelling', 'retry_wait', 'retrying', 'waiting'].includes(evt.phase)) streamPhase = 'waiting';
+                else if (evt.phase === 'tool_execution') streamPhase = 'generating';
+                else if (streamPhase !== 'streaming') streamPhase = 'generating';
+                scheduleUiFlush();
               } else if (evt.type === 'phase') {
                 if (evt.phase && streamPhase !== 'streaming') {
                   streamPhase = evt.phase;
@@ -698,9 +933,11 @@ export function useChatStreaming({
                 if (evt.worldInfoInfo) streamWorldInfoInfo = evt.worldInfoInfo;
                 if (mode === 'continue' && typeof evt.baseText === 'string') baseText = evt.baseText;
                 scheduleUiFlush();
-              } else if (
-                evt.type === 'fallback_reset' || evt.type === 'decision_reset'
-              ) {
+              } else if (evt.type === 'fallback_reset' || evt.type === 'decision_reset') {
+                setMessages((previous) => previous.map((message) => message.id === tempStreamId
+                  || (mode !== 'reply' && message.index === targetMessageIndex) ? { ...message, webFetchActions: [] } : message));
+                clearReasoningTimer();
+                reasoningClock.reset();
                 clearStallTimer();
                 streamText = '';
                 displayedText = '';
@@ -709,6 +946,7 @@ export function useChatStreaming({
                 textBudgetCarry = 0;
                 streamPhase = 'waiting';
                 streamStalled = false;
+                streamStatus = null;
                 if (evt.type === 'fallback_reset') {
                   streamApiName = evt.toApi || streamApiName;
                   streamModelName = evt.toModel || streamModelName;
@@ -729,22 +967,40 @@ export function useChatStreaming({
                     streamStalled = false;
                   }
                   lastDeltaAtMs = performance.now();
-                  if (evt.reasoningDelta) streamReasoning += evt.reasoningDelta;
-                  if (evt.textDelta) streamText += evt.textDelta;
+                  if (evt.reasoningDelta) {
+                    reasoningClock.start();
+                    streamReasoning += evt.reasoningDelta;
+                    if (reasoningTimer === null && !streamText) {
+                      reasoningTimer = setInterval(scheduleUiFlush, 100);
+                    }
+                  }
+                  if (evt.textDelta) {
+                    finishReasoning();
+                    streamText += evt.textDelta;
+                  }
                   streamPhase = 'streaming';
                   scheduleUiFlush();
                 }
               } else if (evt.type === 'error') {
+                finishReasoning();
                 clearStallTimer();
                 streamStalled = false;
                 streamErrorMsg = evt.error || 'Generation failed';
+                notifyGenerationError();
                 discardAttemptOutput = Boolean(evt.refusalDetected || evt.emptyResponse);
                 resolveDrainRef?.();
               } else if (evt.type === 'done') {
+                finishReasoning();
                 clearStallTimer();
                 streamStalled = false;
                 receivedDone = true;
                 donePayloadRef = evt;
+                streamStatus = null;
+                if (evt.streamingTimeout) {
+                  streamErrorMsg = evt.error || 'Model output timed out. Partial output has been retained.';
+                  notifyGenerationError();
+                }
+                if (mode === 'image_swipe') { resolveDrainRef?.(); return; }
                 if (evt.fallbackInfo) {
                   streamFallbackInfo = evt.fallbackInfo;
                 }
@@ -770,16 +1026,20 @@ export function useChatStreaming({
           },
         );
 
-        if (donePayloadRef && latestContextRef.current.selectedCardId === streamCardId) {
+        if (donePayloadRef && latestContextRef.current.selectedCardId === streamCardId
+          && latestContextRef.current.activeChatFile === targetFile) {
           if (!donePayloadRef.stopped && !abortCtrl.signal.aborted) {
             await drainCompletePromise;
-            maybePlayCompletionChime(getCustomizationRuntimeSnapshot()?.chatAndAi);
+            if (!errorSoundPlayed && !streamErrorMsg) {
+              maybePlayCompletionChime(getCustomizationRuntimeSnapshot()?.chatAndAi);
+            }
           }
           if (genRafRef.current) {
             cancelAnimationFrame(genRafRef.current);
             genRafRef.current = null;
           }
-          if (latestContextRef.current.selectedCardId === streamCardId) {
+          if (latestContextRef.current.selectedCardId === streamCardId
+            && latestContextRef.current.activeChatFile === targetFile) {
             applyStreamDonePayload({
               evt: donePayloadRef,
               mode,
@@ -805,6 +1065,7 @@ export function useChatStreaming({
       } catch (err) {
         if (err?.name !== 'AbortError' && !abortCtrl.signal.aborted) {
           streamErrorMsg = err?.message || 'Connection error during generation';
+          notifyGenerationError();
           const activeConnId = apiHubState?.activeConnectionId || '';
           if (activeConnId) {
             try {
@@ -822,6 +1083,17 @@ export function useChatStreaming({
           }
         }
       } finally {
+        finishReasoning();
+        unsubscribeVisibility();
+        if (latestContextRef.current.selectedCardId === streamCardId
+          && latestContextRef.current.activeChatFile === targetFile) {
+          setMessages((previous) => previous.map((message) => message.imageGenerating
+            ? { ...message, imageGenerating: false } : message));
+          setMessages((previous) => previous.map((message) => message.webFetchActions?.some((action) => action.status === 'reading')
+            ? { ...message, webFetchActions: message.webFetchActions.map((action) => action.status === 'reading'
+              ? { ...action, status: 'failed', message: 'Reading stopped.' } : action) } : message));
+        }
+        if (reviewRef.current?.requestId === attemptRequestId) { reviewRef.current = null; setImageReview(null); }
         clearStallTimer();
         if (genRafRef.current) {
           cancelAnimationFrame(genRafRef.current);
@@ -831,9 +1103,10 @@ export function useChatStreaming({
           genRequestIdRef.current = '';
           genAbortRef.current = null;
         }
-        if (activeStreamCardRef.current === streamCardId) activeStreamCardRef.current = '';
+        if (activeStreamCardRef.current === streamCardId) { activeStreamCardRef.current = ''; activeStreamChatRef.current = ''; }
         setIsGenerating(false);
-        if (latestContextRef.current.selectedCardId === streamCardId) {
+        if (latestContextRef.current.selectedCardId === streamCardId
+          && latestContextRef.current.activeChatFile === targetFile) {
           await recoverPostStreamState({
             streamErrorMsg,
             discardAttemptOutput,
@@ -878,11 +1151,16 @@ export function useChatStreaming({
   );
 
   const retryLastGeneration = useCallback(() => {
-    if (!lastGenRequestRef.current || isGenerating) return;
+    if (!lastGenRequestRef.current || isGenerating
+      || lastGenRequestRef.current.cardId !== selectedCardId
+      || lastGenRequestRef.current.targetFile !== activeChatFile) return;
     startGenerationStream(lastGenRequestRef.current);
-  }, [isGenerating, startGenerationStream]);
+  }, [isGenerating, selectedCardId, activeChatFile, startGenerationStream]);
 
   return {
+    imageReview,
+    imageReviewBusy,
+    respondImageReview,
     isGenerating,
     generationError,
     setGenerationError,
@@ -890,6 +1168,7 @@ export function useChatStreaming({
     generationNotice,
     dismissGenerationNotice,
     stopGeneration,
+    stopSelectedGeneration,
     startGenerationStream,
     retryLastGeneration,
   };

@@ -17,8 +17,7 @@ export const DEFAULT_ICON_BY_VARIANT = {
 const MAX_VISIBLE_TOASTS = 3;
 
 /**
- * Orders toasts so `pinTop` notifications (such as active branch / timeline
- * banners) stay anchored at the top of the stack while standard notifications
+ * Orders toasts so `pinTop` notifications stay anchored at the top of the stack while standard notifications
  * always appear beneath them without overlapping.
  */
 export function orderAndTrimToasts(list = [], maxVisible = MAX_VISIBLE_TOASTS) {
@@ -45,10 +44,6 @@ export function enqueueToastItem(prevList = [], nextItem, { maxVisible = MAX_VIS
     const updated = {
       ...existing,
       icon: nextItem.icon || existing.icon,
-      visual: nextItem.visual ?? existing.visual,
-      timelineVariant: nextItem.timelineVariant ?? existing.timelineVariant ?? 'main',
-      timelineChats: nextItem.timelineChats ?? existing.timelineChats ?? null,
-      activeChatFile: nextItem.activeChatFile ?? existing.activeChatFile ?? '',
       pinTop: nextItem.pinTop ?? existing.pinTop ?? false,
       badge: nextItem.badge,
       title: nextItem.title,
@@ -214,10 +209,6 @@ export function useToastQueue({ maxVisible = MAX_VISIBLE_TOASTS } = {}) {
             dedupeKey,
             variant,
             icon: obj.icon || '',
-            visual: obj.visual || '',
-            timelineVariant: obj.timelineVariant || 'main',
-            timelineChats: obj.timelineChats || null,
-            activeChatFile: obj.activeChatFile || '',
             pinTop: Boolean(obj.pinTop),
             resetCount: Boolean(obj.resetCount),
             badge: parsed.badge,

@@ -1,15 +1,25 @@
 import fs from 'node:fs';
+import { buildLoreRetrievalDiagnostics } from '../../src/core/lore/retrievalDiagnostics.js';
+import { resolveWebSearchMode } from '../../src/core/tools/webMode.js';
+import { canonicalPromptContribution } from '../../src/core/plugins/contributionContracts.js';
+import { applyApplicationToolInstructions, buildImageToolSystemInstruction } from '../../src/core/tools/instructions.js';
+import { readUserMessageTemplate, wrapUserMessage } from '../../src/core/presets/userMessageTemplate.js';
+import { readNewChatPrompt } from '../../src/core/presets/promptUtilities.js';
+import { resolvePromptTokenBudget } from '../../src/core/presets/promptTokenBudget.js';
+import { isComfyImageMessage, resolvePromptAttachments } from './promptAttachments.js';
 import path from 'node:path';
 import { promptGap } from '../../src/core/chats/ephemeralPrompts.js';
 import { getFullCharacterCard, readUserSettings } from './cardStore.js';
+import { matchesCharacterConnection } from './characterIdentity.js';
 import {
   resolveChatFilePath,
   readParsedJsonlChat,
   resolveChatPersonaState,
-  extractMessageAttachments,
   resolveStAssetDiskPath,
 } from './chatStore.js';
-import { resolveChatPreset } from './presetStore.js';
+import {
+  getConnectionAndPresetSettings, getPresetByName, resolveChatPreset,
+} from './presetStore.js';
 import { getApiHubState } from './apiHubStore.js';
 import {
   estimateTokens,
@@ -18,6 +28,7 @@ import {
   parseMesExampleBlocks,
 } from './macroResolver.js';
 import { scanWorldInfoForPrompt } from './worldInfoScanner.js';
+import { normalizeWorldScanSettings } from '../../src/core/worlds/worldInfoModel.js';
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readMessageRecapConfig } from './recapStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
@@ -30,6 +41,9 @@ import {
   buildRecapSyntheticRegexScript,
 } from '../../src/core/recap/recapEngine.js';
 import { applyTextFormattingRules } from '../../src/core/messages/messageDecorator.js';
+import { buildMacroContext } from '../../src/core/macros/macroContext.js';
+import { diffMacroVariables } from '../../src/core/macros/macroState.js';
+import { buildMacroTemplateContext } from '../../src/core/macros/macroTemplates.js';
 import {
   normalizePromptRole,
   resolveEffectiveOrderedPrompts,
@@ -75,16 +89,10 @@ function resolveActivePersonaContext(
   }
 
   if (!avatarKey && card?.avatar) {
-    const stem = card.avatar.replace(/\.(png|json)$/i, '');
     for (const [pAvatar, meta] of Object.entries(descMap)) {
       const conns = Array.isArray(meta?.connections) ? meta.connections : [];
       const linked = conns.some(
-        (c) =>
-          c &&
-          (c.id === card.avatar ||
-            c.id === stem ||
-            c.avatar === card.avatar ||
-            c.name === card.name),
+        (connection) => matchesCharacterConnection(connection, card.avatar),
       );
       if (linked) {
         avatarKey = pAvatar;
@@ -339,7 +347,8 @@ function applyOverrideWithOriginal(presetPromptText, cardOverrideText, forbidOve
 /**
  * Compiles the complete 1-on-1 Chat Completion prompt array for LLM inference & Live Dry-Run inspection.
  */
-export function compileChatPrompt({
+export function compileChatPrompt(options = {}) {
+  const {
   characterAvatar = '',
   cardOverride = null,
   chatFileName = '',
@@ -352,7 +361,13 @@ export function compileChatPrompt({
   generationType = '',
   historyEndExclusiveIndex = null,
   targetModel = null,
-} = {}) {
+  applicationToolDefinitions = [],
+  imagePromptInstruction = '',
+  preparedPrompt = null,
+  deferPluginPreparation = false,
+  deferLorePreparation = false,
+  precomputedLoreRetrieval = null,
+  } = options;
   const t0 = performance.now();
   const settings = readUserSettings();
   const hubState = getApiHubState();
@@ -387,6 +402,7 @@ export function compileChatPrompt({
     customFamilies: Array.isArray(hubState.customFamilies) ? hubState.customFamilies : [],
   };
 
+  const presetSettings = getConnectionAndPresetSettings();
   const recapConfig = recapOverride
     ? normalizeRecapConfig(recapOverride)
     : readMessageRecapConfig();
@@ -402,20 +418,18 @@ export function compileChatPrompt({
   let rawChatMessages = [];
 
   if (characterAvatar && chatFileName) {
-    try {
-      const resolved = resolveChatFilePath(characterAvatar, chatFileName, false);
-      const parsedChat = readParsedJsonlChat(resolved.filePath);
-      if (parsedChat) {
-        chatHeader = parsedChat.header || { chat_metadata: {} };
-        rawChatMessages = Array.isArray(parsedChat.messages) ? parsedChat.messages : [];
-      }
-    } catch {
-      // Fallback to messagesOverride or greeting
+    const resolved = resolveChatFilePath(characterAvatar, chatFileName, false);
+    const parsedChat = readParsedJsonlChat(resolved.filePath);
+    if (parsedChat) {
+      chatHeader = parsedChat.header || { chat_metadata: {} };
+      rawChatMessages = Array.isArray(parsedChat.messages) ? parsedChat.messages : [];
     }
   }
 
   if (rawChatMessages.length === 0 && Array.isArray(messagesOverride) && messagesOverride.length > 0) {
     rawChatMessages = messagesOverride.map((m) => ({
+      ...m,
+      swipe_id: m.swipe_id ?? m.swipeId ?? 0,
       name: m.name || m.sender,
       is_user: m.role === 'user' || Boolean(m.is_user ?? m.isUser),
       is_system: m.role === 'system' || Boolean(m.is_system),
@@ -464,27 +478,37 @@ export function compileChatPrompt({
   const userName = persona.userName;
 
   const { activePresetName, oaiData, orderedPrompts } =
-    resolveChatPreset(presetOverride);
+    resolveChatPreset(presetOverride, settings, presetSettings);
 
-  const maxContext = Math.min(
-    2000000,
-    Math.max(512, Number(oaiData.openai_max_context) || 16384),
-  );
-  const maxTokens = Math.min(
-    256000,
-    Math.max(16, Number(oaiData.openai_max_tokens) || 1000),
-  );
-  const tokenBudget = Math.max(256, maxContext - maxTokens);
+  const { maxContext, maxTokens, tokenBudget } = resolvePromptTokenBudget(oaiData);
 
   // 4. Build Macro Context
   const customizationCfg = readCustomizationConfig();
   const aiCfg = customizationCfg.chatAndAi;
 
-  const varsMap = new Map(
-    Object.entries(chatHeader?.chat_metadata?.variables || {}).map(([k, v]) => [k, String(v)]),
-  );
+  const initialMacroContext = buildMacroContext({
+    card, messages: rawChatMessages, metadata: chatHeader?.chat_metadata || {}, settings,
+    userName, modelId: activeModelContext.modelId,
+    chatId: `${characterAvatar}/${chatFileName}`, input: draftUserMessage,
+    generationType: generationType || (continueMode ? 'continue' : 'normal'),
+    maxContextTokens: maxContext, maxResponseTokens: maxTokens,
+  });
+  const readTemplate = (category, fallback) => {
+    const name = presetSettings.activePresets?.[category];
+    return (name ? getPresetByName(category, name)?.data : null) || fallback || {};
+  };
+  Object.assign(initialMacroContext, buildMacroTemplateContext({
+    instruct: readTemplate('instruct', settings.power_user?.instruct),
+    context: readTemplate('context', settings.power_user?.context),
+    sysprompt: readTemplate('sysprompt', settings.power_user?.sysprompt),
+    reasoning: readTemplate('reasoning', settings.power_user?.reasoning),
+  }));
+  initialMacroContext.systemPrompt = card.system_prompt && aiCfg.preferCharacterPrompt
+    ? card.system_prompt : orderedPrompts.find((prompt) => prompt.identifier === 'main')?.content || initialMacroContext.defaultSystemPrompt;
+  const initialLocalVariables = new Map(initialMacroContext.variables);
+  const initialGlobalVariables = new Map(initialMacroContext.globalVariables);
 
-  const nonSystemMessages = rawChatMessages.filter((m) => m && !m.is_system);
+  const nonSystemMessages = rawChatMessages.filter((m) => m && (!m.is_system || isComfyImageMessage(m)));
   const assistantIndices = [];
   nonSystemMessages.forEach((m, idx) => {
     if (!m.is_user) assistantIndices.push(idx);
@@ -514,9 +538,7 @@ export function compileChatPrompt({
         }
       }
 
-      const directAtts = Array.isArray(m.attachments)
-        ? m.attachments
-        : extractMessageAttachments(m);
+      const directAtts = resolvePromptAttachments(m);
       const imageAtts = [];
       const fileBlocks = [];
 
@@ -559,10 +581,9 @@ export function compileChatPrompt({
     [...normalizedHistoryAll].reverse().find((m) => m.role === 'assistant')?.rawContent || '';
 
   const baseMacroCtx = {
+    ...initialMacroContext,
     charName,
     userName,
-    modelId: hubState.activeModelId || '',
-    variables: varsMap,
     lastMessage: lastMsg,
     lastUserMessage: lastUserMsg,
     lastCharMessage: lastCharMsg,
@@ -587,7 +608,7 @@ export function compileChatPrompt({
 
   // 5. Scan World Info across active Lorebooks (Embedded / Character / Chat / Persona / Global)
   const effectiveGenerationType = generationType || (continueMode ? 'continue' : 'normal');
-  const worldInfo = scanWorldInfoForPrompt({
+  const loreContext = {
     card,
     settings,
     chatMetadata: chatHeader?.chat_metadata || {},
@@ -597,12 +618,20 @@ export function compileChatPrompt({
     macroCtx,
     generationType: effectiveGenerationType,
     maxContextTokens: tokenBudget,
-  });
+  };
+  const retrieval = deferLorePreparation ? normalizeWorldScanSettings(settings).retrieval : null;
+  if (retrieval?.enabled && (retrieval.router.enabled && retrieval.routerWeight > 0
+    || retrieval.embeddings.enabled && retrieval.embeddingWeight > 0)) {
+    return { loreContext, finishLore: (result) => compileChatPrompt({ ...options,
+      deferLorePreparation: false, precomputedLoreRetrieval: result }) };
+  }
+  const worldInfo = scanWorldInfoForPrompt({ ...loreContext, precomputedLoreRetrieval });
+  macroCtx.outlets = worldInfo.outlets || {};
 
-  // Resolve active Regex stack (Global + Preset + Card) for Prompt-stage transformations
+  // Resolve shared Regex rules matching the current character or preset.
   const activeRegexScripts = resolveActiveRegexScriptsServer({
     card,
-    oaiData,
+    presetName: activePresetName,
     settings,
   });
 
@@ -669,8 +698,8 @@ export function compileChatPrompt({
   let seenChatHistoryMarker = false;
 
   const pushEntry = (targetArr, msgObj) => {
-    const content = String(msgObj.content || '').trim();
-    if (!content) return;
+    const content = String(msgObj.content ?? '');
+    if (!content.trim()) return;
     targetArr.push({
       role: msgObj.role || 'system',
       ...(msgObj.name ? { name: msgObj.name } : {}),
@@ -683,15 +712,15 @@ export function compileChatPrompt({
   };
 
   const pushRelativeOrDepth = (p, bucket, { role, content, label, source }) => {
-    const trimmed = String(content || '').trim();
-    if (!trimmed) return;
+    const rawStr = String(content ?? '');
+    if (!rawStr.trim()) return;
     const resolvedRole = normalizePromptRole(role, 'system');
     if (Number(p.injection_position) === 1) {
       depthInjections.push({
         identifier: p.identifier,
         name: label || p.name || p.identifier,
         role: resolvedRole,
-        content: source === 'ephemeralPrompt' ? content : trimmed,
+        content: rawStr,
         injection_depth: Number(p.injection_depth ?? 4),
         injection_order: Number(p.injection_order ?? 100),
         source: source || 'promptManagerDepth',
@@ -700,7 +729,7 @@ export function compileChatPrompt({
     }
     pushEntry(bucket, {
       role: resolvedRole,
-      content: trimmed,
+      content: rawStr,
       label: label || p.name || p.identifier,
       source: source || p.identifier,
     });
@@ -816,7 +845,7 @@ export function compileChatPrompt({
 
     pushRelativeOrDepth(p, bucket, {
       role: itemRole,
-      content: resolveMacros(rawPromptContent, { ...macroCtx, original: p.content || '' }),
+      content: resolveMacros(rawPromptContent, { ...macroCtx, sourceId: `prompt:${id}`, original: p.content || '' }),
       label: p.name || id,
       source: Number(p.injection_position) === 1 ? 'promptManagerDepth' : id,
     });
@@ -924,14 +953,34 @@ export function compileChatPrompt({
     ? [recapStripScript, ...activeRegexScripts]
     : activeRegexScripts;
 
+  // Suspend only the host-owned finish function, never compiler's public synchronous contract.
+  // Card/lore/macros/regex inputs are evaluated once, not independently before and after await.
+  let finished = false;
+  const finishCompilation = (preparedPrompt) => {
+  if (finished) throw new Error('Prompt compilation already finished');
+  finished = true;
+  const pluginPromptContributions = (preparedPrompt?.contributions || []).map((item) => {
+    const { pluginId, id, priority, tokens: _tokens, source: _source, ...raw } = item;
+    return canonicalPromptContribution(raw, pluginId, id, priority, estimateTokens);
+  });
+  // Prepared plugin text shares canonical buckets and history budget with built-ins.
+  for (const item of pluginPromptContributions) {
+    const block = { role: item.role, content: item.content, label: item.source, source: item.source, tokens: item.tokens };
+    if (item.position === 'depth') {
+      depthInjections.push({ ...block, name: item.source, injection_depth: item.depth, injection_order: -item.priority });
+    } else if (item.position === 'before-history') preHistoryMessages.push(block);
+    else postHistoryMessages.push(block);
+  }
   // 8. Budget tokens & select tail of chatHistory, then splice @Depth injections
   const fixedTokens =
+    (applicationToolDefinitions.some((definition) => definition.name === 'generate_image')
+      ? estimateTokens(buildImageToolSystemInstruction(imagePromptInstruction)) : 0) +
     preHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
     postHistoryMessages.reduce((s, m) => s + m.tokens, 0) +
     depthInjections.reduce((s, d) => s + estimateTokens(d.content), 0) +
     (recapOpeningBeforeHistory ? recapOpeningBeforeHistory.tokens : 0);
 
-  const newChatBanner = resolveMacros(String(oaiData.new_chat_prompt ?? '[Start a new Chat]'), macroCtx).trim();
+  const newChatBanner = resolveMacros(readNewChatPrompt(oaiData), macroCtx).trim();
   const newChatBannerTokens = newChatBanner ? estimateTokens(newChatBanner) : 0;
 
   let remainingHistoryBudget = Math.max(64, tokenBudget - fixedTokens - newChatBannerTokens);
@@ -976,14 +1025,17 @@ export function compileChatPrompt({
   };
 
   const selectedHistoryReversed = [];
+  const userMessageTemplate = readUserMessageTemplate(oaiData);
+  const lastUserHistoryIndex = normalizedHistoryAll.findLastIndex((message) => message.role === 'user');
   let visionMessagesIncluded = 0;
   let historyTokensSum = 0;
   let historyTokensRawSum = 0;
+  let firstIncludedMessageId = -1;
 
   for (let i = normalizedHistoryAll.length - 1; i >= 0; i -= 1) {
     const h = normalizedHistoryAll[i];
     const msgDepth = normalizedHistoryAll.length - 1 - i;
-    const rawResolvedMsg = resolveMacros(h.rawContent, macroCtx).trim();
+    const rawResolvedMsg = resolveMacros(h.rawContent, { ...macroCtx, sourceId: `message:${h.index}` }).trim();
     let resolvedMsg = rawResolvedMsg;
     if (resolvedMsg && historyRegexScripts.length > 0) {
       resolvedMsg = applyRegexPipeline(resolvedMsg, historyRegexScripts, {
@@ -1025,7 +1077,11 @@ export function compileChatPrompt({
     }
 
     const effectiveText = resolvedMsg || '[Attached image]';
-    const { formattedContent, messageApiName } = formatSpeakerMessage(effectiveText, h);
+    const speakerMessage = formatSpeakerMessage(effectiveText, h);
+    const messageApiName = speakerMessage.messageApiName;
+    const formattedContent = i === lastUserHistoryIndex
+      ? wrapUserMessage(speakerMessage.formattedContent, userMessageTemplate, (text) => resolveMacros(text, macroCtx))
+      : speakerMessage.formattedContent;
     const msgTok = estimateTokens(formattedContent) + imageTokens;
 
     if (selectedHistoryReversed.length > 0 && msgTok > remainingHistoryBudget) {
@@ -1033,6 +1089,7 @@ export function compileChatPrompt({
     }
     remainingHistoryBudget -= msgTok;
     historyTokensSum += msgTok;
+    firstIncludedMessageId = h.index;
     historyTokensRawSum += Math.max(msgTok, rawMsgTok);
     selectedHistoryReversed.push({
       role: h.role,
@@ -1046,6 +1103,7 @@ export function compileChatPrompt({
   }
 
   const historySegment = selectedHistoryReversed.reverse();
+  macroCtx.firstIncludedMessageId = seenChatHistoryMarker ? firstIncludedMessageId : -1;
 
   // Gradual push-out (`exampleMessagesBehavior === 'normal'`): once real chat history
   // overflows the budget, drop example dialogues so actual conversation wins tokens.
@@ -1134,6 +1192,10 @@ export function compileChatPrompt({
       : historyWithDepth.filter((m) => m.source === 'ephemeralPrompt')),
     ...postHistoryMessages,
   ];
+  compiledMessages = applyApplicationToolInstructions(
+    { messages: compiledMessages }, applicationToolDefinitions, imagePromptInstruction, effectivePreHistory.length,
+  ).messages.map((message) => message.source === 'applicationToolInstructions'
+    ? { ...message, tokens: estimateTokens(message.content) } : message);
 
   const continuePrefill = Boolean(oaiData.continue_prefill ?? false);
   const continuePostfix =
@@ -1169,8 +1231,9 @@ export function compileChatPrompt({
         activeModelContext,
         activeModelContext.customFamilies,
       ).isMatch;
-  const prefill =
-    isPrefillEnabled && prefillMatchesModel ? resolveMacros(rawPrefill, macroCtx).trim() : '';
+  const resolvedPrefillRaw =
+    isPrefillEnabled && prefillMatchesModel ? resolveMacros(rawPrefill, macroCtx) : '';
+  const prefill = resolvedPrefillRaw.trim() ? resolvedPrefillRaw : '';
   if (prefill && !(continueMode && continuePrefill)) {
     compiledMessages.push({
       role: 'assistant',
@@ -1184,6 +1247,11 @@ export function compileChatPrompt({
   if (oaiData.squash_system_messages !== false) {
     compiledMessages = squashConsecutiveSystemMessages(compiledMessages);
   }
+
+  compiledMessages = compiledMessages.map((message) => {
+    const content = message.content.replace(/\{\{\s*firstIncludedMessageId\s*\}\}/gi, String(macroCtx.firstIncludedMessageId));
+    return content === message.content ? message : { ...message, content, tokens: estimateTokens(content) };
+  });
 
   const postProcessingMode = String(oaiData.custom_prompt_post_processing || '').trim();
   if (postProcessingMode) {
@@ -1199,6 +1267,10 @@ export function compileChatPrompt({
   const effectiveUseSysprompt = resolveEffectiveUseSysprompt(oaiData, activeModelContext);
 
   return {
+    macroVariableChanges: {
+      local: diffMacroVariables(initialLocalVariables, macroCtx.variables),
+      global: diffMacroVariables(initialGlobalVariables, macroCtx.globalVariables),
+    },
     elapsedMs: Number((performance.now() - t0).toFixed(2)),
     providerId: hubState.activeProviderId,
     providerName: hubState.activeProviderName,
@@ -1234,7 +1306,9 @@ export function compileChatPrompt({
         .trim()
         .toLowerCase(),
       show_thoughts: Boolean(oaiData.show_thoughts ?? true),
-      enable_web_search: Boolean(oaiData.enable_web_search ?? false),
+      reasoning_hidden: Boolean(oaiData.reasoning_hidden ?? false),
+      web_search_mode: resolveWebSearchMode(oaiData),
+      enable_web_search: resolveWebSearchMode(oaiData) === 'native',
       gemini_service_tier:
         String(oaiData.gemini_service_tier || 'standard').trim().toLowerCase() === 'flex'
           ? 'flex'
@@ -1267,6 +1341,7 @@ export function compileChatPrompt({
       worldInfoActivated: worldInfo.activatedCount,
       worldInfoTokens: worldInfo.totalTokens || 0,
     },
+    loreRetrievalDiagnostics: buildLoreRetrievalDiagnostics(worldInfo),
     worldInfoInfo:
       worldInfo.activatedCount > 0
         ? {
@@ -1277,5 +1352,20 @@ export function compileChatPrompt({
         : null,
     messages: compiledMessages,
   };
+  };
+  if (deferPluginPreparation) {
+    const fixedTokens = preHistoryMessages.reduce((sum, item) => sum + item.tokens, 0)
+      + postHistoryMessages.reduce((sum, item) => sum + item.tokens, 0)
+      + depthInjections.reduce((sum, item) => sum + estimateTokens(item.content), 0)
+      + (recapOpeningBeforeHistory?.tokens || 0)
+      + estimateTokens(readNewChatPrompt(oaiData))
+      + estimateTokens(String(oaiData.claude_assistant_prefill || ''))
+      + (continueMode ? estimateTokens(String(oaiData.continue_nudge_prompt || '[Continue your last message without repeating yourself.]')) : 0)
+      + (applicationToolDefinitions.some((definition) => definition.name === 'generate_image')
+        ? estimateTokens(buildImageToolSystemInstruction(imagePromptInstruction)) : 0);
+    return { contextTokens: Math.max(0, tokenBudget - fixedTokens),
+      model: { modelId: activeModelContext.modelId, protocol: activeModelContext.protocol }, finish: finishCompilation };
+  }
+  return finishCompilation(preparedPrompt);
 }
 

@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 1,
+  "id": "example.scene-notes",
+  "name": "Scene Notes",
+  "version": "1.0.1",
+  "description": "Test plugin: one private note and a compact layout setting. No selected chat required.",
+  "author": "NexusTavern example",
+  "license": "MIT",
+  "api": { "major": 1, "minMinor": 0 },
+  "entry": { "client": "dist/plugin.js" },
+  "permissions": {
+    "required": ["ui.panel", "storage.read", "storage.write"],
+    "optional": []
+  }
+}
