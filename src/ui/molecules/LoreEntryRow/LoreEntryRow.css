@@ -135,6 +135,7 @@
 }
 
 .bb-lore-row__title {
+  flex: 1 1 auto;
   font-family: var(--bb-font-heading);
   font-size: calc(13px * var(--bb-font-scale, 1));
   font-weight: 700;

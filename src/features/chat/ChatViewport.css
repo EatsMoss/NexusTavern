@@ -164,7 +164,7 @@
 }
 
 .bb-chat-viewport__stream.has-multiselect-bar {
-  padding-bottom: 76px;
+  padding-bottom: calc(var(--bb-multiselect-bar-offset, 76px) + 12px);
 }
 
 /* Message Multi-Select Floating Bar aligned to the chat column */

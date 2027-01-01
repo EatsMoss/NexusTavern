@@ -1512,14 +1512,14 @@ export function PromptManager({
 
         <Button
           variant="b1"
+          emphasis="filled"
           size="md"
-          icon="plus"
+          icon="plusSquare"
           title="Create a new prompt"
-          className="bb-pm-footer-btn"
+          aria-label="Create a new prompt"
+          className="bb-pm-footer-btn bb-pm-footer-btn--accent-circle"
           onClick={handleCreateNewPrompt}
-        >
-          New
-        </Button>
+        />
 
       </div>
 

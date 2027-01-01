@@ -124,6 +124,7 @@ export function CharacterLinkActionButton({
  */
 export function CharacterBindingBar({
   entityName = '',
+  entityLabel = 'preset',
   description = 'Auto-load preset when a bound character opens',
   showAvatarStack = false,
   inline = false,
@@ -227,8 +228,8 @@ export function CharacterBindingBar({
           className="bb-char-bind-inline__current" active={isActiveLinkedHere}
           disabled={disabled || !hasRealActive}
           aria-pressed={isActiveLinkedHere}
-          title={hasRealActive ? quickBindTooltip : 'Open a character to bind this preset'}
-          aria-label={hasRealActive ? quickBindTooltip : 'Open a character to bind this preset'}
+          title={hasRealActive ? quickBindTooltip : `Open a character to bind this ${entityLabel}`}
+          aria-label={hasRealActive ? quickBindTooltip : `Open a character to bind this ${entityLabel}`}
           onClick={() => {
             if (isActiveLinkedHere) onUnbindCharacter?.(activeAvatar);
             else if (hasRealActive) onBindCharacter?.(activeAvatar);

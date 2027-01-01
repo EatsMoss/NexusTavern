@@ -141,7 +141,9 @@ test('cards align token chips with titles and keep permanent-token counts withou
     read('src/features/characters/CharacterSheet/IntrosTab.jsx'),
   ]);
   assert.ok(intro.indexOf('<TokenCountChip') < intro.indexOf('</header>'));
-  assert.ok(lorebook.indexOf('<TokenCountChip') < lorebook.indexOf('className="bb-lorebook-row__meta"'));
+  const loreMeta = lorebook.slice(lorebook.indexOf('className="bb-lorebook-row__meta"'), lorebook.indexOf('</button>'));
+  assert.match(loreMeta, /<TokenCountChip tokens=\{totalTokens\} prefix="~" label="Estimated lorebook tokens"/);
+  assert.ok(loreMeta.indexOf('<TokenCountChip') < loreMeta.indexOf('className="bb-lorebook-row__active-badge"'));
   assert.ok(entry.indexOf('<TokenCountChip') < entry.indexOf('className="bb-lore-row__sub"'));
   assert.match(character, /tokens=\{tokenStats.permanent\} icon="pin" label="Permanent prompt tokens"/);
   assert.doesNotMatch(character, /isHighPermanent|High permanent token count|specBadge|CCv3|hasCcv3Chunk/);

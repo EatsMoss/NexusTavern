@@ -89,7 +89,7 @@
 }
 
 .bb-tl-branch-list.is-multi-select-active .bb-tl-branch-list__scroll {
-  padding-bottom: 104px;
+  padding-bottom: calc(var(--bb-multiselect-bar-offset, 104px) + 12px);
 }
 
 .bb-tl-branch-list__content {

@@ -5,14 +5,21 @@
 
 .bb-m3-multiselect-bar {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 35;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  padding: 24px 8px 8px;
   pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--bb-tome-surface-bg, var(--md-sys-color-background)) 78%, transparent) 42%,
+    color-mix(in srgb, var(--bb-tome-surface-bg, var(--md-sys-color-background)) 96%, transparent) 100%
+  );
   animation: bb-m3-multiselect-enter 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -65,9 +72,9 @@
   gap: 0;
   padding: 5px 6px 6px;
   border-radius: var(--bb-shape-radius-16);
-  background: var(--md-sys-color-surface-container-high);
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 100%, var(--md-sys-color-background));
   border: 1px solid var(--bb-page-border-subtle);
-  box-shadow: var(--md-sys-elevation-4, 0 8px 24px rgba(0, 0, 0, 0.38));
+  box-shadow: var(--md-sys-elevation-3, 0 6px 20px rgba(0, 0, 0, 0.34));
 }
 
 .bb-m3-multiselect-bar--inline .bb-m3-multiselect-bar__surface {

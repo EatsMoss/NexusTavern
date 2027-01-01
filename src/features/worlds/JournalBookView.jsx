@@ -168,16 +168,17 @@ export function JournalBookView({
         }
         actions={
           <div className="bb-journal-book__head-actions">
-            <Button
-              variant="b1"
-              emphasis="filled"
-              size="sm"
-              pill
-              icon="plus"
-              onClick={() => onStartNewEntry?.()}
-            >
-              Entry
-            </Button>
+            <Tooltip content="Enable this lorebook globally across all chats">
+              <span>
+                <Switch
+                  bare
+                  size="sm"
+                  inlineLabel="Global"
+                  checked={isGlobal}
+                  onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
+                />
+              </span>
+            </Tooltip>
             <KebabMenu
               size="sm"
               title={bookDoc?.name || 'Lorebook actions'}
@@ -223,27 +224,22 @@ export function JournalBookView({
       />
       <Divider fullBleed />
       <div className="bb-journal-book__bindings">
-          <Switch
-            bare
-            size="sm"
-            inlineLabel="Global"
-            title="Enable this lorebook globally across all chats"
-            checked={isGlobal}
-            onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
-          />
-      <CharacterBindingBar
-        entityName={bookDoc?.name || 'Lorebook'}
-        description=""
-        showAvatarStack
-        linkedCharacters={linkedCharacters}
-        availableCharacters={availableCharacters}
-        activeCharacter={activeCharacter}
-        disabled={bindingBusy}
-        onBindCharacter={onBindCharacter}
-        onUnbindCharacter={onUnbindCharacter}
-        onSelectCharacter={onSelectCharacter}
-      />
-      <JournalBookEmbeddingStatus key={bookDoc?.name} bookDoc={bookDoc} loading={loading} onNotifyToast={onNotifyToast} />
+        <CharacterBindingBar
+          inline
+          entityLabel="lorebook"
+          entityName={bookDoc?.name || 'Lorebook'}
+          description=""
+          showAvatarStack
+          linkedCharacters={linkedCharacters}
+          availableCharacters={availableCharacters}
+          activeCharacter={activeCharacter}
+          disabled={bindingBusy}
+          onBindCharacter={onBindCharacter}
+          onUnbindCharacter={onUnbindCharacter}
+          onSelectCharacter={onSelectCharacter}
+        />
+        <Divider fullBleed />
+        <JournalBookEmbeddingStatus key={bookDoc?.name} bookDoc={bookDoc} loading={loading} onNotifyToast={onNotifyToast} />
       </div>
       <Divider fullBleed />
       </div>
@@ -271,22 +267,6 @@ export function JournalBookView({
             <TokenCountChip tokens={enabledTokens} variant="tonal" label="Total enabled lorebook tokens (estimated)" />
           </SectionHeading>
           <div className="bb-journal-book__entries-actions">
-            <IconToggleButton
-              variant="ghost"
-              icon="bookmark"
-              size="sm"
-              label="New section"
-              tooltip="New section"
-              onToggle={() => onOpenCreateSection?.()}
-            />
-            <IconToggleButton
-              variant="ghost"
-              icon="folderPlus"
-              size="sm"
-              label="New entry folder"
-              tooltip="New entry folder"
-              onToggle={() => onOpenCreateFolder?.()}
-            />
             <IconToggleButton
               variant="ghost"
               icon="selectAll"
@@ -357,6 +337,42 @@ export function JournalBookView({
       )}
       </OverlayScrollArea>
 
+      {!multiSelect && (
+        <div className="bb-journal-book__footer" role="toolbar" aria-label="Create lorebook items">
+          <div className="bb-journal-book__footer-dock">
+            <Tooltip content="New section">
+              <Button
+                variant="b1"
+                size="md"
+                icon="bookmark"
+                aria-label="New section"
+                onClick={() => onOpenCreateSection?.()}
+              />
+            </Tooltip>
+            <Tooltip content="New entry folder">
+              <Button
+                variant="b1"
+                size="md"
+                icon="folderPlus"
+                aria-label="New entry folder"
+                onClick={() => onOpenCreateFolder?.()}
+              />
+            </Tooltip>
+            <Tooltip content="New entry">
+              <Button
+                variant="b1"
+                emphasis="filled"
+                size="md"
+                icon="plusSquare"
+                aria-label="New entry"
+                className="bb-journal-book__new-btn"
+                onClick={() => onStartNewEntry?.()}
+              />
+            </Tooltip>
+          </div>
+        </div>
+      )}
+
       {multiSelect && (
         <MultiSelectBar
           open={multiSelect}
@@ -380,7 +396,8 @@ export function JournalBookView({
           actions={[
             ...['auto', 'keywords_only', 'constant'].map((strategy) => ({
               id: strategy,
-              label: strategy === 'auto' ? 'Auto' : strategy === 'constant' ? 'Always' : 'Keywords Only',
+              label: strategy === 'auto' ? 'Auto' : strategy === 'constant' ? 'Always' : 'Keys',
+              title: strategy === 'auto' ? 'Set Auto (Keys + Smart)' : strategy === 'constant' ? 'Set Always Active' : 'Set Keywords Only',
               icon: strategy === 'constant' ? 'pin' : 'key',
               disabled: loading || !onBulkSetEntriesStrategy,
               onClick: () => onBulkSetEntriesStrategy?.(selectedUids, strategy),
@@ -403,7 +420,8 @@ export function JournalBookView({
               ? [
                   {
                     id: 'transfer',
-                    label: 'Move / Copy',
+                    label: 'Transfer',
+                    title: 'Move or copy to another lorebook',
                     icon: 'folder',
                     disabled: selectedUids.length === 0,
                     onClick: () =>

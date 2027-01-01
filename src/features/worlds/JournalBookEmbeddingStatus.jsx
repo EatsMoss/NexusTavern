@@ -1,10 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Badge, Button } from '@ui/index.js';
+import { Button, Tooltip } from '@ui/index.js';
 import './JournalBookEmbeddingStatus.css';
 import { fetchWorldEmbeddingStatus, startWorldEmbeddingIndex } from '@core/worlds/worldsApi.js';
 
-const LABELS = { idle: 'Not fully indexed', indexing: 'Indexing', ready: 'Ready',
-  degraded: 'Degraded', disabled: 'Embeddings disabled' };
+const LABELS = {
+  idle: 'Not indexed',
+  indexing: 'Indexing…',
+  ready: 'Indexed',
+  degraded: 'Degraded',
+  disabled: 'Embeddings off',
+};
 
 export function JournalBookEmbeddingStatus({ bookDoc, loading = false, onNotifyToast }) {
   const name = bookDoc?.name;
@@ -55,19 +60,56 @@ export function JournalBookEmbeddingStatus({ bookDoc, loading = false, onNotifyT
     }
   };
   const cooling = status?.retryAt > Date.now();
-  const label = current?.failed ? 'Status unavailable' : LABELS[status?.state] || 'Checking status';
-  const progress = status ? `${status.indexedChunks} / ${status.totalChunks} passages. ` : '';
-  const batches = status?.totalBatches > 0
-    ? `${status.indexedBatches} / ${status.totalBatches} batches committed in this run. ` : '';
-  return <div role="status" aria-label="Lorebook embedding status" className="bb-journal-index">
-    <Badge size="xs" variant="tonal">{`Embedding index · ${label}`}</Badge>
-    {status && status.state !== 'disabled' && <span className="bb-journal-index__progress">{progress}{batches}</span>}
-    <Button variant="b1" size="sm" icon="database" onClick={start}
-        disabled={loading || busy || (!status && !current?.failed) || cooling || ['disabled', 'indexing', 'ready'].includes(status?.state)}>
-        {busy ? 'Starting…' : status?.state === 'indexing' ? 'Indexing…' : status?.state === 'ready' ? 'Indexed' : 'Index lorebook'}
+  const stateKey = current?.failed ? 'error' : status?.state || 'loading';
+  const isReady = stateKey === 'ready';
+  const statusNotice = current?.failed
+    ? 'Unavailable'
+    : isReady
+      ? ''
+      : LABELS[status?.state] || 'Checking…';
+  const showCounts = Boolean(status && status.state !== 'disabled' && typeof status.totalChunks === 'number');
+  const countText = showCounts ? `${status.indexedChunks} / ${status.totalChunks}` : '';
+  const detailTooltip = status && status.state !== 'disabled'
+    ? `${status.indexedChunks} / ${status.totalChunks} passages indexed${
+        status.totalBatches > 0 ? ` · ${status.indexedBatches} / ${status.totalBatches} batches committed` : ''
+      }`
+    : current?.failed
+      ? 'Could not read or start indexing. Check connection and Embeddings settings.'
+      : `Embedding index: ${statusNotice || 'Ready'}`;
+  const isDisabledBtn = loading || busy || (!status && !current?.failed) || cooling || ['disabled', 'indexing', 'ready'].includes(status?.state);
+  const buttonLabel = busy ? 'Starting…' : status?.state === 'indexing' ? 'Indexing…' : status?.state === 'ready' ? 'Indexed' : 'Index';
+
+  return (
+    <div role="status" aria-label="Lorebook embedding status" className={`bb-journal-index is-${stateKey}`}>
+      <Tooltip content={detailTooltip}>
+        <div className="bb-journal-index__summary">
+          <span className="bb-journal-index__label">Embeddings</span>
+          {countText && (
+            <span className="bb-journal-index__progress">{countText}</span>
+          )}
+          {statusNotice && (
+            <span className={`bb-journal-index__notice is-${stateKey}`}>
+              {statusNotice}
+            </span>
+          )}
+        </div>
+      </Tooltip>
+      <Button
+        variant={status?.state === 'ready' || status?.state === 'disabled' ? 'b2' : 'b1'}
+        emphasis={status?.state === 'ready' || status?.state === 'disabled' ? undefined : 'tonal'}
+        size="sm"
+        icon="database"
+        className="bb-journal-index__btn"
+        onClick={start}
+        disabled={isDisabledBtn}
+      >
+        {buttonLabel}
       </Button>
-    {(current?.failed || status?.lastError) && <span className="bb-journal-index__error">
-      {current?.failed ? 'Could not read or start indexing. Check status before trying again.' : status.lastError}
-    </span>}
-  </div>;
+      {(current?.failed || status?.lastError) && (
+        <span className="bb-journal-index__error">
+          {current?.failed ? 'Could not read or start indexing. Check status before trying again.' : status.lastError}
+        </span>
+      )}
+    </div>
+  );
 }

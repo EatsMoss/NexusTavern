@@ -115,7 +115,7 @@
 }
 
 .bb-char-tome.is-multi-select-active .bb-char-gallery__scroll {
-  padding-bottom: 104px;
+  padding-bottom: calc(var(--bb-multiselect-bar-offset, 104px) + 12px);
 }
 
 .bb-char-tome__stage,
