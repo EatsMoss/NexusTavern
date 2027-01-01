@@ -5,7 +5,7 @@
 
 Application version: **0.6.0-beta**. Supported runtime: **Node.js 24.24.0+ within 24.x**.
 
-[Написать плагин](./tools/plugin-sdk/README.md)
+[Написать плагин](../tools/plugin-sdk/README.md)
 
 **Modern Material You (M3) AI Roleplay Workspace — 100% Compatible with SillyTavern User Data**
 
@@ -135,7 +135,7 @@ replace filesystem storage or add background profiling. See [the improvement pla
 opt-in development tools; browser profiling needs the existing Playwright Chromium
 installation and built `dist/`. Backend/browser tools create synthetic temporary
 libraries, never read or mutate the owner library, and do not call AI providers or
-tunnels. Reports default to ignored `test-results/`. See [tool instructions](./tools/workspace-benchmark/README.md)
+tunnels. Reports default to ignored `test-results/`. See [tool instructions](../tools/workspace-benchmark/README.md)
 and [measurements/limitations](./PERFORMANCE.md). Cold caches do not mean a flushed
 OS cache, mobile emulation is not a phone, and results do not promise FPS or watts.
 
@@ -238,7 +238,7 @@ git clone https://github.com/EatsMoss/NexusTavern.git && cd NexusTavern
 
 Версия приложения, package/lockfile, API status и splash согласованы: **0.6.0-beta**.
 Замеры до/после и текущие проверки — [PERFORMANCE.md](./PERFORMANCE.md), команды —
-[tools/workspace-benchmark/README.md](./tools/workspace-benchmark/README.md). Профилирование
+[tools/workspace-benchmark/README.md](../tools/workspace-benchmark/README.md). Профилирование
 не запускается вместе с приложением: это отдельные dev-команды на синтетических
 данных с результатами в игнорируемом `test-results/`. Закрытые редакторы сохраняют
 lazy-загрузку; JSONL проверяется и разбирается за один проход, без изменения формата,

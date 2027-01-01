@@ -1,15 +1,12 @@
-# Prompts workspace
-
-- Desktop Prompts navigation opens the shared `CategoryWorkspaceModal` with its own persisted width (`prompts`) and does not replace the current library page.
-- Preset selection, import/new, folders, character bindings, save/export and management dialogs reuse `PresetVaultInspector`. Its optional `workspaceSlots` portals existing tools into the workspace sidebar and settings document; legacy callers retain their original layout.
-- The existing `PromptManager` owns sidebar ordering, XML grouping, collapse, enable switches, search/filter, duplicate/unlink and unlinked prompt actions. Do not implement a separate sortable list in the workspace.
-- The center renders the whole preset as editable sections, including XML-group pre/postambles, markers, user-message wrapping, extension prompts and assistant prefill. Text uses the shared `MarkdownEditor`; workspace editors expand instead of trapping vertical scrolling inside each section.
-- The right inspector reuses `PromptEditorSheet` with opt-in `settingsOnly`. Inspector edits update the existing preset draft immediately; explicit preset Save persists the preset file. Existing standalone editors keep Apply/Discard behavior.
-- Samplers & Context and Prompt Settings replace the central document and leave the right inspector empty. Selecting a prompt returns to the document and scrolls to that section.
-- Prompt widths are controlled by `--bb-prompts-sidebar-width` and `--bb-prompts-inspector-width`. Compact rendering stacks the columns. The existing compact application route remains available.
-- Closing the workspace clears prompt selection, so a standalone prompt editor cannot reopen behind the modal.
-
 # Workspace and storage contracts (H4)
+
+## Prompts navigation
+
+- Prompts (`aiconfig`) opens the existing left page on desktop and the existing compact route on narrow screens, not a preset workspace modal. Re-selecting the page follows the normal left-page toggle behavior.
+- `PromptsTomeContent` composes `PresetVaultInspector` directly, retaining preset management, samplers and the existing sortable `PromptManager`. Selected prompts use the existing standalone `PromptEditorSheet` with Apply/Discard through the center workspace sheets.
+- The three-column `PromptsWorkspace` and its redesign have been removed at the owner's request. Settings and Plugins retain their independent workspace modals.
+- The existing PromptManager footer (Unlinked Prompts, Create folder, New) sticks to the bottom of the page scroll viewport with an opaque surface. The preset and prompt containers fill the available page height for short/filtered lists; long lists retain page scrolling and their last rows remain reachable above the footer. There is no viewport-fixed overlay or replacement action handler.
+- Prompt processing/behavior, utilities/templates and request overrides live in one `Prompts` category in application Settings, composed by `PromptsSettingsContent` against the existing `presets.activeOpenaiDoc` draft. Active preset management, saving, character bindings and `Scope & Samplers` / `Samplers & Context` remain on the Prompts page, together with the list/editor and sticky footer. Settings has no Active Prompt Preset or samplers block, and the page has no Prompts/Settings subtabs. The `Use System Prompt` settings card is removed, without deleting saved protocol flags or the chat composer's quick toggle. Compact Settings uses the same category/content via its existing adaptive route.
 
 ## Dependency direction
 

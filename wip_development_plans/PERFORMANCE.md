@@ -23,7 +23,7 @@
   Фоновая работа самого ПК и браузера не полностью детерминирована. Все таблицы —
   медианы; один короткий idle sample не означает универсального «0 CPU».
 - `npm run profile:build`, `npm run profile:backend`, `npm run profile:browser`;
-  подробнее [инструкции инструментов](./tools/workspace-benchmark/README.md).
+  подробнее [инструкции инструментов](../tools/workspace-benchmark/README.md).
   Synthetic `mkdtemp` очищаются только по собственному PID marker. Owner library,
   секреты, AI provider и внешний туннель не используются. Reports — в игнорируемом
   `test-results/`; подробные H5 baseline/logs сохраняются приватно вне проекта.
