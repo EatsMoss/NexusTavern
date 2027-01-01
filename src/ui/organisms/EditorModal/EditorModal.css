@@ -60,7 +60,8 @@
     right: 0;
   }
 
-  .bb-editor-modal:has(.bb-pm-sheet.has-collapsed-options) {
+  .bb-editor-modal:has(.bb-pm-sheet.has-collapsed-options),
+  .bb-editor-modal:has(.bb-lore-sheet.has-collapsed-options) {
     width: calc(var(--bb-editor-expanded-width) - var(--bb-editor-options-width));
   }
 }

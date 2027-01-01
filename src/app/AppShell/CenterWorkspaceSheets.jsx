@@ -81,6 +81,7 @@ export function CenterWorkspaceSheets({
 }) {
   const { isMobile } = useViewport();
   const visibleEditingPrompt = useEditorModalPresence(resolvedEditingPrompt, !isMobile);
+  const visibleEditingLore = useEditorModalPresence(worldsWs?.editingLoreTarget, !isMobile);
   const visibleExpandedCharacter = useEditorModalPresence(sheetExpanded, !isMobile);
   const {
     createCharacterModalOpen,
@@ -369,10 +370,21 @@ export function CenterWorkspaceSheets({
     );
   }
 
-  if (worldsWs?.editingLoreTarget) {
-    return (
-      <section className="bb-center-column__sheet" aria-label="Lorebook entry editor workspace">
-        <div ref={centerSheetSurfaceRef} className="bb-center-column__sheet-surface">
+  let loreOverlay = null;
+  if (visibleEditingLore) {
+    const LoreSurface = isMobile ? 'section' : EditorModal;
+    const loreWorkspace = (
+      <LoreSurface
+        {...(isMobile
+          ? { className: 'bb-center-column__sheet', 'aria-label': 'Lorebook entry editor workspace' }
+          : {
+              open: Boolean(worldsWs?.editingLoreTarget),
+              title: 'Lore entry editor',
+              onClose: requestCloseActiveWorkspaceSheet,
+              widthStorageKey: 'lore-entry',
+            })}
+      >
+        <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-lore-modal-surface'}>
           <Suspense
             fallback={
               <ProgressIndicator
@@ -385,7 +397,7 @@ export function CenterWorkspaceSheets({
           >
             <LazyLoreEntryEditorSheet
               ref={worldsWs.loreEditorSheetRef}
-              target={worldsWs.editingLoreTarget}
+              target={visibleEditingLore}
               onClose={requestCloseActiveWorkspaceSheet}
               onSaveEntry={worldsWs.handleSaveEditedLoreEntry}
               onDuplicateEntry={(target) => worldsWs.handleEditorEntryAction('duplicate', target)}
@@ -394,8 +406,10 @@ export function CenterWorkspaceSheets({
             />
           </Suspense>
         </div>
-      </section>
+      </LoreSurface>
     );
+    if (isMobile) return loreWorkspace;
+    loreOverlay = loreWorkspace;
   }
 
   let definitionsOverlay = null;
@@ -600,6 +614,7 @@ export function CenterWorkspaceSheets({
       }
     />
     {promptOverlay}
+    {loreOverlay}
     {createCharacterOverlay}
     {personaOverlay}
     {definitionsOverlay}
