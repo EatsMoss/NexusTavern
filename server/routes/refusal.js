@@ -1,3 +1,5 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
 import {
   readRefusalCatcherConfig,
@@ -18,7 +20,8 @@ refusalRouter.get('/', (_req, res) => {
     const config = readRefusalCatcherConfig();
     res.json({ ok: true, config });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -38,7 +41,8 @@ refusalRouter.put('/', async (req, res) => {
     });
     res.json({ ok: true, config });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -51,7 +55,8 @@ refusalRouter.post('/phrases', async (req, res) => {
     const result = await appendRefusalPhrase(req.body?.phrase);
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -65,6 +70,7 @@ refusalRouter.delete('/phrases', async (req, res) => {
     const result = await deleteRefusalPhrase(phrase);
     res.json({ ok: true, ...result });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

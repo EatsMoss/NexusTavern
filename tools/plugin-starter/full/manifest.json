@@ -1,0 +1,16 @@
+{
+  "manifestVersion": 1,
+  "id": "example.full-starter",
+  "name": "Full Starter",
+  "version": "1.0.0",
+  "api": { "major": 1, "minMinor": 0 },
+  "runtime": "document",
+  "entry": { "client": "dist/plugin.js" },
+  "handler": "dist/handler.js",
+  "dataVersion": 1,
+  "surfaces": ["settings", "chat.sidebar", "chat.composer.bar", "chat.modal"],
+  "permissions": {
+    "required": ["ui.panel", "storage.read", "storage.write", "history.read", "messages.send.intercept", "prompt.contribute", "tools.execute", "text.display", "generation.request"],
+    "optional": []
+  }
+}

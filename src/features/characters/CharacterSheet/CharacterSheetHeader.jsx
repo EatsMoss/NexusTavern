@@ -1,4 +1,7 @@
+import { PluginButtons } from '@ui/molecules/PluginButtons/PluginButtons.jsx';
 import React, { useMemo, useRef, useState } from 'react';
+import { useViewport } from '@core/hooks/useViewport.js';
+import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import {
   Badge,
   Button,
@@ -53,7 +56,8 @@ export function computeCardTokenStats(card) {
 export function CharacterSheetHeader({
   card,
   isExpanded = false,
-  isAdvancedActive = false,
+  editorLayout = false,
+  portraitGallery,
   busyPortrait = false,
   onChangeName,
   onChangeSubtitle,
@@ -69,14 +73,13 @@ export function CharacterSheetHeader({
   onRefreshChatPortraits,
   onDeleteCard,
 }) {
+  const { layoutMode } = useViewport();
   const portraitInputRef = useRef(null);
   const replaceCardInputRef = useRef(null);
   const [dragOverPortrait, setDragOverPortrait] = useState(false);
 
   const tokenStats = useMemo(() => computeCardTokenStats(card), [card]);
   const isPinned = Boolean(card?.fav || card?.pinned);
-  const isHighPermanent = tokenStats.permanent >= 2000;
-  const specBadge = card?.spec === 'chara_card_v3' || card?.hasCcv3Chunk ? 'CCv3' : 'V2';
   const chatsCount = card?.chatStats?.chatsCount ?? card?.chatsCount ?? 0;
   const portraitSrc = card?.thumbnailUrl || card?.avatarUrl || null;
 
@@ -167,8 +170,8 @@ export function CharacterSheetHeader({
     if (file && file.type.startsWith('image/')) onPickMainPortraitFile?.(file);
   };
 
-  return (
-    <header className="bb-cs-header">
+  const portrait = (
+    <>
       <input
         ref={portraitInputRef}
         type="file"
@@ -245,81 +248,127 @@ export function CharacterSheetHeader({
         </button>
       </Tooltip>
 
-      <div className="bb-cs-controls">
-        <div className="bb-cs-controls__top">
-          <InlineEditableTitle
-            value={card?.name || ''}
-            onChange={onChangeName}
-            placeholder="Unnamed Character"
-            size="lg"
-            editTooltip="Click to rename character"
-            trailing={
-              <>
-                {onToggleExpand ? (
-                  <Button
-                    variant="b2"
-                    size="sm"
-                    icon={isExpanded ? 'close' : 'expand'}
-                    title={isExpanded ? 'Close character sheet and return to chat' : 'Expand sheet into full chat width'}
-                    onClick={onToggleExpand}
-                  />
-                ) : null}
-                <KebabMenu
-                  icon="moreVert"
-                  size="sm"
-                  align="right"
-                  title="Character actions & export"
-                  items={characterMenuItems}
-                />
-              </>
-            }
-          />
+    </>
+  );
+  const favoriteButton = (
+    <Button
+      variant="b2"
+      size="sm"
+      icon={isPinned ? 'starFilled' : 'star'}
+      active={isPinned}
+      className={isPinned ? 'bb-cs-pin-btn--active' : ''}
+      title={isPinned ? 'Pinned in Favorites (click to unpin)' : 'Pin character to Favorites'}
+      onClick={onTogglePin}
+    />
+  );
+  const name = (
+    <InlineEditableTitle
+      value={card?.name || ''}
+      onChange={onChangeName}
+      placeholder="Unnamed Character"
+      size="lg"
+      editTooltip="Click to rename character"
+      trailing={
+        <>
+          {!editorLayout && favoriteButton}
+          {onToggleExpand && !editorLayout ? (
+            <Button
+              variant="b2"
+              size="sm"
+              icon={isExpanded ? 'close' : 'expand'}
+              title={isExpanded ? 'Close character sheet and return to chat' : 'Expand sheet into full chat width'}
+              onClick={onToggleExpand}
+            />
+          ) : null}
+          {!editorLayout && (
+            <KebabMenu
+              icon="moreVert"
+              size="sm"
+              align="right"
+              title="Character actions & export"
+              items={characterMenuItems}
+            />
+          )}
+        </>
+      }
+    />
+  );
+  const subtitle = (
+    <InlineEditableTitle
+      value={card?.characterMeta?.subtitle ?? card?.subtitle ?? ''}
+      onChange={onChangeSubtitle}
+      placeholder="+ Add subtitle..."
+      size="sm"
+      variant="badge"
+      maxLength={80}
+      allowEmpty
+      clearable
+      editTooltip="Click to set character subtitle / tag (UI only, not sent to prompt)"
+      className="bb-cs-subtitle"
+    />
+  );
+  const telemetry = (
+    <>
+      <TokenCountChip tokens={tokenStats.total} label="Total card tokens" />
+      <TokenCountChip tokens={tokenStats.permanent} icon="pin" label="Permanent prompt tokens" />
+      <Badge counter variant="neutral" size="sm" mono>
+        {chatsCount} {chatsCount === 1 ? 'chat' : 'chats'}
+      </Badge>
+    </>
+  );
+  const toolbar = (
+    <div className="bb-cs-toolbar">
+      <div className="bb-cs-telemetry">{telemetry}</div>
+      <div className="bb-cs-toolbar__right">
+        {onOpenAdvanced && <Button
+          variant="b2"
+          size="sm"
+          icon="sliders"
+          title="Advanced Settings"
+          aria-label="Advanced Settings"
+          onClick={onOpenAdvanced}
+        />}
+        {layoutMode !== 'expanded-dual' && <Button
+          variant="b1"
+          size="sm"
+          emphasis="tonal"
+          icon="chatPlus"
+          title="Start a new chat with this character"
+          onClick={() => onStartNewChat?.()}
+        >
+          New Chat
+        </Button>}
+        <PluginButtons location="character.header" />
+      </div>
+    </div>
+  );
+  const meta = <div className="bb-definitions-editor__meta">{telemetry}</div>;
 
-          <InlineEditableTitle
-            value={card?.characterMeta?.subtitle ?? card?.subtitle ?? ''}
-            onChange={onChangeSubtitle}
-            placeholder="+ Add subtitle..."
-            size="sm"
-            variant="badge"
-            maxLength={80}
-            allowEmpty
-            clearable
-            editTooltip="Click to set character subtitle / tag (UI only, not sent to prompt)"
-            className="bb-cs-subtitle"
-          />
-
-          <div className="bb-cs-telemetry">
-            <Tooltip content="Total card tokens">
-              <span className="bb-cs-telemetry__item">
-                Total <strong>{tokenStats.total.toLocaleString()}</strong>
+  if (editorLayout) {
+    return (
+      <>
+        <header className="bb-definitions-editor__header">
+          <div className="bb-definitions-editor__heading">
+            <span className="bb-definitions-editor__icon-badge" aria-hidden="true">
+              <Icon name="addressCard" size={20} />
+            </span>
+            <div className="bb-definitions-editor__titles">
+              <span className="bb-definitions-editor__title">
+                Character Definitions
               </span>
-            </Tooltip>
-            <span className="bb-cs-telemetry__dot">·</span>
-            <Tooltip
-              content={
-                isHighPermanent
-                  ? 'High permanent token count (>2,000 tok)'
-                  : 'Permanent prompt tokens'
-              }
-            >
-              <span
-                className={`bb-cs-telemetry__item ${isHighPermanent ? 'is-warning' : ''}`}
-              >
-                {isHighPermanent && <Icon name="warning" size={12} />}
-                Perm <strong>{tokenStats.permanent.toLocaleString()}</strong>
-              </span>
-            </Tooltip>
-            <Badge variant="tonal" size="sm" mono>
-              {specBadge}
-            </Badge>
-            <Badge variant="neutral" size="sm" mono>
-              {chatsCount} {chatsCount === 1 ? 'chat' : 'chats'}
-            </Badge>
+              {meta}
+            </div>
           </div>
-        </div>
-
-        <div className="bb-cs-toolbar">
-          <div className="bb-cs-toolbar__left">
+          <div className="bb-definitions-editor__actions">
+            {favoriteButton}
+            <Button
+              variant="b2"
+              size="sm"
+              icon="sliders"
+              title="Advanced Settings"
+              aria-label="Advanced Settings"
+              onClick={onOpenAdvanced}
+            />
             <Button
               variant="b1"
               size="sm"
@@ -330,36 +379,44 @@ export function CharacterSheetHeader({
             >
               New Chat
             </Button>
-            <Button
-              variant="b2"
+            <KebabMenu
+              icon="moreVert"
               size="sm"
-              icon={isPinned ? 'starFilled' : 'star'}
-              active={isPinned}
-              className={isPinned ? 'bb-cs-pin-btn--active' : ''}
-              title={isPinned ? 'Pinned in Favorites (click to unpin)' : 'Pin character to Favorites'}
-              onClick={onTogglePin}
+              align="right"
+              title="Character actions & export"
+              items={characterMenuItems}
             />
-          </div>
-
-          {onOpenAdvanced && <div className="bb-cs-toolbar__right">
             <Button
               variant="b2"
               size="sm"
-              icon="sliders"
-              active={isExpanded || isAdvancedActive}
-              title={
-                isAdvancedActive
-                  ? 'Return to Character Description'
-                  : isExpanded
-                    ? 'Focus Advanced Definitions in Right Tome'
-                    : 'Open Advanced Definitions'
-              }
-              onClick={onOpenAdvanced}
-            >
-              Advanced
-            </Button>
-          </div>}
+              icon="close"
+              title="Close character definitions"
+              aria-label="Close character definitions"
+              onClick={onToggleExpand}
+            />
+            <PluginButtons location="character.header" />
+          </div>
+        </header>
+
+        <aside className="bb-definitions-editor__aside">
+          {portrait}
+        </aside>
+
+        <div className="bb-definitions-editor__identity">
+          {name}
+          {subtitle}
+          {portraitGallery}
         </div>
+      </>
+    );
+  }
+
+  return (
+    <header className="bb-cs-header">
+      {portrait}
+      <div className="bb-cs-controls">
+        <div className="bb-cs-controls__top">{name}{subtitle}</div>
+        {toolbar}
       </div>
     </header>
   );

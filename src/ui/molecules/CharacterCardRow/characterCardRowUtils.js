@@ -1,7 +1,7 @@
 function cleanSnippetText(rawText, charName = 'Character', userName = 'User') {
   if (!rawText) return '';
   return String(rawText)
-    .replace(/<(?:think|thinking|reasoning|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thought)>/gi, ' ')
+    .replace(/<(?:think|thinking|reasoning|thinking_block|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block|thought)>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\{\{\s*char\s*\}\}/gi, charName || 'Character')

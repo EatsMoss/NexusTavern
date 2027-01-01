@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Icon } from '@ui/atoms/Icon/Icon.jsx';
 import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import './PersonaChip.css';
 
 /**
  * M3 Inline Persona Selector Trigger — clean label + circular 1:1 avatar.
- * When `switchTransition` is active, smoothly expands inline inside the composer
- * chips row into an M3 tonal capsule (`Switched to <Name> [Old -> New Avatar]`)
- * and collapses back into the calm resting chip without shifting composer height.
+ * Persona changes use a short M3 crossfade without decorative expansion.
  */
 export function PersonaChip({
   name = 'User',
@@ -37,7 +34,6 @@ export function PersonaChip({
   const showImage = Boolean(avatarUrl) && !imgError;
 
   const isSwitching = Boolean(switchTransition?.active);
-  const isCollapsing = Boolean(switchTransition?.collapsing);
   const animKey = switchTransition?.key || 0;
   const fromName = switchTransition?.fromName || '';
   const hasFrom = Boolean(fromName || fromAvatarUrl);
@@ -46,7 +42,6 @@ export function PersonaChip({
     String(fromName || 'PR').trim().slice(0, 2).toUpperCase() ||
     'PR';
   const showFromImage = Boolean(fromAvatarUrl) && !fromImgError;
-  const prefixLabel = switchTransition?.prefixLabel || 'Switched to';
 
   const resolvedTooltip =
     isSwitching && fromName
@@ -68,21 +63,12 @@ export function PersonaChip({
       className={[
         'bb-persona-chip',
         isSwitching ? 'is-persona-switching' : '',
-        isSwitching && isCollapsing ? 'is-persona-collapsing' : '',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
       {...rest}
     >
-      {isSwitching && (
-        <span className="bb-persona-chip__switch-prefix-drawer" aria-hidden="true">
-          <span className="bb-persona-chip__switch-prefix-inner">
-            <span className="bb-persona-chip__switch-prefix">{prefixLabel}</span>
-          </span>
-        </span>
-      )}
-
       <span className="bb-persona-chip__label-stage">
         {isSwitching && fromName && (
           <span
@@ -106,34 +92,7 @@ export function PersonaChip({
         </span>
       </span>
 
-      {isSwitching && hasFrom && (
-        <span className="bb-persona-chip__trail-drawer" aria-hidden="true">
-          <span className="bb-persona-chip__trail-inner">
-            <span className="bb-persona-chip__from-avatar">
-              {showFromImage ? (
-                <img data-portrait="true"
-                  src={fromAvatarUrl}
-                  alt=""
-                  draggable={false}
-                  className="bb-persona-chip__img"
-                  onError={() => setFromImgError(true)}
-                />
-              ) : (
-                <span className="bb-persona-chip__from-initials">{resolvedFromInitials}</span>
-              )}
-            </span>
-            <span className="bb-persona-chip__trail-arrow">
-              <Icon name="arrowRight" size={11} />
-            </span>
-          </span>
-        </span>
-      )}
-
       <span className="bb-persona-chip__avatar-wrap" aria-hidden="true">
-        {isSwitching && !isCollapsing && (
-          <span key={`ring-${animKey}`} className="bb-persona-chip__pulse-ring" />
-        )}
-
         <span className="bb-persona-chip__avatar">
           {isSwitching && hasFrom && (
             <span

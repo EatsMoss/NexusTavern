@@ -1,0 +1,19 @@
+.bb-legacy-backups { padding: 8px 0; }
+.bb-legacy-backups__file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--md-sys-shape-corner-xs);
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+}
+.bb-legacy-backups__details {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  color: var(--bb-ink-muted);
+  font-size: var(--bb-caption-size);
+}

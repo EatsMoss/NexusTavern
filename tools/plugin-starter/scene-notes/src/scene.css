@@ -1,0 +1,8 @@
+.scene-notes { max-width: 880px; margin: auto; padding: 24px; line-height: 1.5; }
+.scene-notes__card { background: var(--md-sys-color-surface-container); border: 1px solid var(--md-sys-color-outline-variant); border-radius: 20px; padding: 20px; margin: 20px 0; }
+.scene-notes textarea { width: 100%; min-height: 180px; resize: vertical; }
+.scene-notes__actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
+.scene-notes--compact { padding: 12px; }
+.scene-notes--compact .scene-notes__card { padding: 12px; }
+.scene-notes button { cursor: pointer; }
+@media (max-width: 480px) { .scene-notes { padding: 12px; } .scene-notes__card { padding: 12px; } .scene-notes__actions { gap: 8px; } }

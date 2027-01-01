@@ -9,7 +9,7 @@ import {
   evaluateCharacterPresetAutoSwitch,
   resolveCharacterPresetSwitchAction,
 } from '../src/core/presets/presetDraftHelpers.js';
-import { applyEditedPromptToOrdered } from '../src/ui/organisms/PromptManager/promptGroupsModel.js';
+import { applyEditedPromptToOrdered } from '../src/core/presets/promptGroupsModel.js';
 import { resolveActivePresetFromList } from '../server/services/presetStore.js';
 
 test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert semantics', async (t) => {
@@ -55,7 +55,7 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     const cleanData = stripRedundantOpenaiDraftData(sampleDiskPreset.data);
     assert.equal('prompts' in cleanData, false);
     assert.equal('prompt_order' in cleanData, false);
-    assert.equal(cleanData.temperature, 1.0);
+    assert.equal(cleanData.temperature, undefined);
 
     const draft = buildCompactOpenaiPresetDraft(sampleDiskPreset, 1700000000000);
     const serializedBytes = JSON.stringify({ presetDraft: draft }).length;
@@ -97,7 +97,7 @@ test('presetDraftHelpers — unsaved prompt/editor/sampler persistence & Revert 
     assert.equal(afterRestart.needsLocalSync, true);
 
     const hydratedDoc = applyOpenaiPresetDraftToDiskPreset(sampleDiskPreset, afterRestart.draft);
-    assert.equal(hydratedDoc.data.temperature, 0.72);
+    assert.equal(hydratedDoc.data.temperature, 1.0, 'preset drafts cannot restore sampler edits');
     assert.equal(
       hydratedDoc.orderedPrompts[0].content,
       'Edited in PromptEditorSheet and saved to session draft.',

@@ -12,6 +12,11 @@ import {
   normalizeCharacterBackgroundBindings,
   sanitizeBackgroundFileName,
 } from './stageBackdropMath.js';
+import { CHAT_PORTRAIT_SCALE, normalizeChatPortraitScale } from '../chats/chatPortraitPresentation.js';
+import {
+  DEFAULT_STREAMING_TIMEOUT_SETTINGS,
+  normalizeStreamingTimeoutSettings,
+} from './streamingTimeoutSettings.js';
 
 export const DEFAULT_THEME_PRESET_ID = 'indigo-slate';
 
@@ -372,6 +377,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   chatTextAuto: { ...DEFAULT_INDIGO_PRESET.chatTextAuto },
 
   // Chat Reading Column & Message Surface Feel
+  chatPortraitScale: CHAT_PORTRAIT_SCALE.defaultValue,
   chatColumnMaxWidth: 750, // 620..1240 px
   mesBgOpacity: 100, // 0..100 %
   mesBackdropBlur: 0, // 0..32 px
@@ -385,9 +391,15 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
 
   // Side Tomes & Stage Backdrop
   workspaceFrameOpacity: 100, // 0..100 %
+  imageWorkspaceFrameOpacity: 50, // 0..100 %, stored independently for wallpaper
+  imageWindowOpacity: 67, // 0..100 %, shared by chat and side windows
+  patternWorkspaceFrameOpacity: 50, // 0..100 %, stored independently for patterns
+  patternWindowOpacity: 67, // 0..100 %
+  separateChatWindowOpacity: false,
+  chatWindowOpacity: 67, // 0..100 %, used only when inheritance is disabled
   idleFade: false,
   tomeIdleOpacity: 55, // 20..100 %
-  tomeSurfaceOpacity: 67, // 45..100 %
+  tomeSurfaceOpacity: 67, // 0..100 %
   tomeCardOpacity: 100, // 0..100 %
   tomeBackdropBlur: 0, // 0..32 px
   backdropMode: 'solid', // 'solid' | 'jrpg-pattern' | 'image'
@@ -410,7 +422,8 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
 
   // Ambient Stage Lights (Atmospheric Background Glow)
   ambientLightsEnabled: false,
-  ambientLightsStyle: 'fireflies', // 'aura' | 'bokeh' | 'fireflies'
+  ambientLightsResolution: 'low', // 'low' | 'medium' | 'high' | 'native'
+  ambientLightsStyle: 'fireflies', // 'aura' | 'bokeh' | 'fireflies' | 'psp' | 'dust' | 'cosmos'
   ambientLightsIntensity: 15, // 5..100 %
   ambientLightsSpeed: 54, // 0..100 %
   ambientLightsScale: 77, // 50..180 %
@@ -443,6 +456,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
     autoScrollOnStream: true,
     smoothStreaming: true,
     bypassSmoothingInThinking: true,
+    ...DEFAULT_STREAMING_TIMEOUT_SETTINGS,
 
     // Message Card Badges & Visibility
     showMessageTimer: true,
@@ -465,8 +479,6 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
     // Character & Branch Entry Animations
     characterEnterAnimationsEnabled: true,
     characterEnterPortraitMode: 'full', // 'full' | 'fast'
-    characterEnterBranchNotify: true,
-    characterEnterBranchStyle: 'map', // 'map' | 'compact'
 
     // Reasoning / Chain-of-Thought Handling
     reasoningAutoParse: true,
@@ -491,6 +503,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
 
     // Audio Notification
     playCompletionSound: true,
+    playErrorSound: true,
     soundOnlyWhenUnfocused: true,
   },
 
@@ -633,6 +646,7 @@ function normalizeChatAndAiBlock(rawAi = {}, defAi) {
     autoScrollOnStream: pickBool('autoScrollOnStream'),
     smoothStreaming: pickBool('smoothStreaming'),
     bypassSmoothingInThinking: pickBool('bypassSmoothingInThinking'),
+    ...normalizeStreamingTimeoutSettings(rawAi),
 
     showMessageTimer: pickBool('showMessageTimer'),
     showMessageTimestamps: pickBool('showMessageTimestamps'),
@@ -654,10 +668,6 @@ function normalizeChatAndAiBlock(rawAi = {}, defAi) {
     characterEnterPortraitMode: ['full', 'fast'].includes(rawAi.characterEnterPortraitMode)
       ? rawAi.characterEnterPortraitMode
       : defAi.characterEnterPortraitMode,
-    characterEnterBranchNotify: pickBool('characterEnterBranchNotify'),
-    characterEnterBranchStyle: ['map', 'compact'].includes(rawAi.characterEnterBranchStyle)
-      ? rawAi.characterEnterBranchStyle
-      : defAi.characterEnterBranchStyle,
 
     reasoningAutoParse: pickBool('reasoningAutoParse'),
     reasoningAutoExpand: pickBool('reasoningAutoExpand'),
@@ -680,6 +690,7 @@ function normalizeChatAndAiBlock(rawAi = {}, defAi) {
     },
 
     playCompletionSound: pickBool('playCompletionSound'),
+    playErrorSound: pickBool('playErrorSound'),
     soundOnlyWhenUnfocused: pickBool('soundOnlyWhenUnfocused'),
   };
 }
@@ -742,6 +753,7 @@ export function normalizeCustomizationConfig(raw = {}) {
     chatTextAuto,
 
     chatColumnMaxWidth: clampNum(Math.round(toFinite(src.chatColumnMaxWidth, def.chatColumnMaxWidth)), 620, 1280),
+    chatPortraitScale: normalizeChatPortraitScale(src.chatPortraitScale),
     mesBgOpacity: clampNum(Math.round(toFinite(src.mesBgOpacity, def.mesBgOpacity)), 0, 100),
     mesBackdropBlur: clampNum(Math.round(toFinite(src.mesBackdropBlur, def.mesBackdropBlur)), 0, 32),
     chatEdgeFade: typeof src.chatEdgeFade === 'boolean' ? src.chatEdgeFade : def.chatEdgeFade,
@@ -752,9 +764,15 @@ export function normalizeCustomizationConfig(raw = {}) {
     shaderTintColor: cleanHex(src.shaderTintColor, def.shaderTintColor),
 
     workspaceFrameOpacity: clampNum(Math.round(toFinite(src.workspaceFrameOpacity, def.workspaceFrameOpacity)), 0, 100),
+    imageWorkspaceFrameOpacity: clampNum(Math.round(toFinite(src.imageWorkspaceFrameOpacity, def.imageWorkspaceFrameOpacity)), 0, 100),
+    imageWindowOpacity: clampNum(Math.round(toFinite(src.imageWindowOpacity, def.imageWindowOpacity)), 0, 100),
+    patternWorkspaceFrameOpacity: clampNum(Math.round(toFinite(src.patternWorkspaceFrameOpacity, def.patternWorkspaceFrameOpacity)), 0, 100),
+    patternWindowOpacity: clampNum(Math.round(toFinite(src.patternWindowOpacity, def.patternWindowOpacity)), 0, 100),
+    separateChatWindowOpacity: typeof src.separateChatWindowOpacity === 'boolean' ? src.separateChatWindowOpacity : def.separateChatWindowOpacity,
+    chatWindowOpacity: clampNum(Math.round(toFinite(src.chatWindowOpacity, def.chatWindowOpacity)), 0, 100),
     idleFade: typeof src.idleFade === 'boolean' ? src.idleFade : def.idleFade,
     tomeIdleOpacity: clampNum(Math.round(toFinite(src.tomeIdleOpacity, def.tomeIdleOpacity)), 20, 100),
-    tomeSurfaceOpacity: clampNum(Math.round(toFinite(src.tomeSurfaceOpacity, def.tomeSurfaceOpacity)), 45, 100),
+    tomeSurfaceOpacity: clampNum(Math.round(toFinite(src.tomeSurfaceOpacity, def.tomeSurfaceOpacity)), 0, 100),
     tomeCardOpacity: clampNum(Math.round(toFinite(src.tomeCardOpacity, def.tomeCardOpacity)), 0, 100),
     tomeBackdropBlur: clampNum(Math.round(toFinite(src.tomeBackdropBlur, def.tomeBackdropBlur)), 0, 32),
     backdropMode: BACKDROP_MODES.includes(src.backdropMode)
@@ -794,9 +812,11 @@ export function normalizeCustomizationConfig(raw = {}) {
     ambientLightsStyle:
       src.ambientLightsStyle === 'candlelight'
         ? 'fireflies'
-        : ['aura', 'bokeh', 'fireflies'].includes(src.ambientLightsStyle)
+        : ['aura', 'bokeh', 'fireflies', 'psp', 'dust', 'cosmos'].includes(src.ambientLightsStyle)
           ? src.ambientLightsStyle
           : def.ambientLightsStyle,
+    ambientLightsResolution: ['low', 'medium', 'high', 'native'].includes(src.ambientLightsResolution)
+      ? src.ambientLightsResolution : def.ambientLightsResolution,
     ambientLightsIntensity: clampNum(
       Math.round(toFinite(src.ambientLightsIntensity, def.ambientLightsIntensity)),
       5,
@@ -828,7 +848,7 @@ export function normalizeCustomizationConfig(raw = {}) {
     reducedMotion: typeof src.reducedMotion === 'boolean' ? src.reducedMotion : def.reducedMotion,
 
     customCssEnabled: typeof src.customCssEnabled === 'boolean' ? src.customCssEnabled : def.customCssEnabled,
-    customCss: typeof src.customCss === 'string' ? src.customCss.slice(0, 60_000) : '',
+    customCss: typeof src.customCss === 'string' ? src.customCss : '',
 
     chatAndAi: normalizeChatAndAiBlock(
       src.chatAndAi && typeof src.chatAndAi === 'object' ? src.chatAndAi : {},

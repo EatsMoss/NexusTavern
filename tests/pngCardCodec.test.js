@@ -10,6 +10,8 @@ import {
   readCardFromPngBuffer,
   writeCardToPngBuffer,
   stripPngMetadataChunks,
+  normalizeCardData,
+  serializeCardPayload,
 } from '../server/services/pngCardCodec.js';
 
 function createMinimalPngBuffer(extraTextChunks = []) {
@@ -29,6 +31,27 @@ function createMinimalPngBuffer(extraTextChunks = []) {
 }
 
 describe('pngCardCodec — SillyTavern Character Card Spec v2 & v3 round-trip', () => {
+  it('rejects damaged declared card metadata rather than replacing it with an empty card', () => {
+    for (const keyword of ['chara', 'ccv3']) {
+      const png = createMinimalPngBuffer([createTextChunk(keyword, Buffer.from('private-corrupt-canary').toString('base64'))]);
+      assert.throws(() => readCardFromPngBuffer(png, 'Broken.png'), (error) =>
+        error.code === 'STORED_DATA_INVALID' && !error.message.includes('private-corrupt-canary'));
+    }
+  });
+
+  it('keeps unknown root and data fields through repeated normalization and PNG serialization', () => {
+    const raw = { spec: 'chara_card_v3', futureRoot: { enabled: true }, data: {
+      name: 'Original', futureData: { values: [1, 2] }, assets: [{ type: 'icon', uri: 'embedded://image' }],
+    } };
+    const normalized = normalizeCardData(raw, 'Future.png');
+    const edited = { ...normalized, name: 'Edited', first_mes: 'New greeting' };
+    const restored = readCardFromPngBuffer(writeCardToPngBuffer(createMinimalPngBuffer(), edited), 'Future.png');
+    const payload = serializeCardPayload(restored, 'v3');
+    assert.equal(payload.data.name, 'Edited');
+    assert.deepEqual(payload.futureRoot, raw.futureRoot);
+    assert.deepEqual(payload.data.futureData, raw.data.futureData);
+    assert.deepEqual(payload.data.assets, raw.data.assets);
+  });
   it('validates PNG signatures and preserves chunk CRC32 integrity', () => {
     const png = createMinimalPngBuffer();
     assert.equal(isPngBuffer(png), true);

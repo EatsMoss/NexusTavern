@@ -6,13 +6,15 @@ import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { Input, SearchInput } from '../../atoms/Input/Input.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
-import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { EmptyState } from '../../molecules/EmptyState/EmptyState.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
 import { SettingsGroup, SettingsCard } from '../../molecules/SettingsCard/SettingsCard.jsx';
-import { SortableStack } from '../../molecules/SortableStack/SortableStack.jsx';
+import { createPortal } from 'react-dom';
+import { useSortableTreeDrag } from '../../molecules/SortableTree/useSortableTreeDrag.js';
+import { computeVerticalSlotDisplacement, computeDropIndicatorBox } from '../../molecules/SortableTree/sortableTreeMath.js';
+import '../../molecules/SortableTree/SortableTree.css';
 import { MultiSelectBar } from '../MultiSelectBar/MultiSelectBar.jsx';
 import { Modal } from '../Modal/Modal.jsx';
 import {
@@ -23,6 +25,10 @@ import {
 } from '@core/regex/regexEngine.js';
 import { downloadJsonFile, sanitizeDownloadFilename } from '@core/utils/downloadJson.js';
 import { RegexEditorModal } from './RegexEditorModal.jsx';
+import { RuleBindingIndicators } from '../../molecules/RuleBindingIndicators/RuleBindingIndicators.jsx';
+import { normalizeRegexBinding } from '@core/regex/regexBindings.js';
+import { useViewport } from '@core/hooks/useViewport.js';
+import { reorderRegexFolders, moveRegexRule } from '@core/regex/regexOrganization.js';
 import { UnsavedChangesModal } from '../UnsavedChangesModal/UnsavedChangesModal.jsx';
 import './RegexManager.css';
 
@@ -51,18 +57,18 @@ function formatRuleSummary(script) {
 }
 
 /**
- * RegexManager — Reusable Pure M3 Organism for managing Global, Character (Card),
- * and Preset Regex pipelines with folders, Drag & Drop order, bulk actions,
+ * RegexManager — Shared Regex rules with character and preset bindings,
+ * folders, Drag & Drop order, bulk actions,
  * SillyTavern JSON import/export, and integrated Live Debugger modal.
  */
 export function RegexManager({
   masterEnabled = true,
   onToggleMaster,
-  activeScope = 'global', // 'global' | 'card' | 'preset'
-  onChangeScope,
   globalScripts = [],
-  cardScripts = [],
-  presetScripts = [],
+  activeScripts = [],
+  bindings = {},
+  cards = [],
+  activeCardAvatar = '',
   hasActiveCharacter = false,
   characterName = '',
   presetName = '',
@@ -72,12 +78,19 @@ export function RegexManager({
   scopeAssignments = {},
   onSaveScripts,
   onSaveFolders,
-  onTransferScript,
+  onToggleBinding,
   onNotify,
   onBack = null,
+  hideBackButton = false,
   backLabel = 'Back to Plugins',
 }) {
+  const { isMobile } = useViewport();
+  const actionSize = isMobile ? 'md' : 'sm';
   const fileInputRef = useRef(null);
+  const rootListRef = useRef(null);
+  const groupBodyRefs = useRef(new Map());
+  const suppressNextClickRef = useRef(false);
+  const [dragState, setDragState] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedFolders, setCollapsedFolders] = useState(() => new Set());
 
@@ -112,52 +125,10 @@ export function RegexManager({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [multiSelect, editorTarget, folderModal, assignModal]);
 
-  const currentScripts = useMemo(() => {
-    if (activeScope === 'card') return cardScripts;
-    if (activeScope === 'preset') return presetScripts;
-    return globalScripts;
-  }, [activeScope, globalScripts, cardScripts, presetScripts]);
-
-  const activeTotalStackCount = useMemo(() => {
-    if (!masterEnabled) return 0;
-    const g = globalScripts.filter((s) => !s.disabled).length;
-    const p = presetScripts.filter((s) => !s.disabled).length;
-    const c = hasActiveCharacter ? cardScripts.filter((s) => !s.disabled).length : 0;
-    return g + p + c;
-  }, [masterEnabled, globalScripts, presetScripts, cardScripts, hasActiveCharacter]);
-
-  const scopeLockedReason =
-    activeScope === 'card' && !hasActiveCharacter
-      ? 'Select a character card first to manage character-specific rules.'
-      : '';
-
-  const scopeLabel =
-    activeScope === 'card'
-      ? `Character · ${characterName || 'None'}`
-      : activeScope === 'preset'
-        ? `Preset · ${presetName || 'Default'}`
-        : 'Global Rules';
-
-  const scopeOptions = useMemo(
-    () => [
-      {
-        value: 'global',
-        label: 'Global Rules',
-        meta: `${globalScripts.length}`,
-      },
-      {
-        value: 'card',
-        label: characterName ? `Character · ${characterName}` : 'Character Rules',
-        meta: `${cardScripts.length}`,
-      },
-      {
-        value: 'preset',
-        label: `Preset · ${presetName || 'Default'}`,
-        meta: `${presetScripts.length}`,
-      },
-    ],
-    [globalScripts.length, cardScripts.length, presetScripts.length, characterName, presetName],
-  );
+  const currentScripts = globalScripts;
+  const scopeLabel = 'Shared Rules';
+  const activeTotalStackCount = masterEnabled ? activeScripts.filter((s) => !s.disabled).length : 0;
+  const cardsByAvatar = useMemo(() => new Map(cards.map((card) => [card.avatar || card.id, card])), [cards]);
 
   const qLower = searchQuery.trim().toLowerCase();
   const isFiltered = Boolean(qLower);
@@ -201,26 +172,68 @@ export function RegexManager({
     });
   };
 
+  const handleStartPointerDrag = useSortableTreeDrag({
+    rootListRef, groupBodyRefs, suppressNextClickRef, setDragState,
+    disabled: isFiltered || multiSelect,
+    ignoreSelector: '[data-rx-nodrag], button, input, label',
+    canDrop: (node, scopeId) => node.type !== 'group' || scopeId === 'root',
+    onMove: (sourceScope, sourceIndex, targetScope, targetIndex) => {
+      if (sourceScope === 'root' && dragState?.node.type === 'group') {
+        const destination = Math.min(scopeFolders.length - 1, targetIndex);
+        onSaveFolders?.(reorderRegexFolders(scopeFolders, sourceIndex, destination), scopeAssignments);
+        return;
+      }
+      const next = moveRegexRule(currentScripts, scopeAssignments, dragState?.node.script.id,
+        targetScope === 'root' ? null : targetScope,
+        targetScope === 'root' ? Math.max(0, targetIndex - scopeFolders.length) : targetIndex,
+        scopeFolders);
+      if (!next) return;
+      onSaveScripts?.(next.scripts);
+      if (next.assignments !== scopeAssignments) onSaveFolders?.(scopeFolders, next.assignments);
+    },
+  });
+
+  const renderDropIndicator = (scopeId) => {
+    if (dragState?.hover?.forbidden) return null;
+    const box = computeDropIndicatorBox(dragState?.hover,
+      dragState?.metricsMap?.get(scopeId), dragState?.ghost?.height);
+    return box ? <div className="bb-sortable-tree-drop-indicator"
+      style={{ top: `${box.top}px`, height: `${box.height}px` }} /> : null;
+  };
+
+  const renderRuleSlot = (script, scopeId, index) => {
+    const source = dragState?.sourceScopeId === scopeId && dragState?.sourceIndex === index;
+    const style = !dragState?.hover?.forbidden ? computeVerticalSlotDisplacement(index,
+      dragState?.hover, dragState?.metricsMap?.get(scopeId), dragState?.ghost?.height) : undefined;
+    return <div key={script.id} data-sortable-tree-slot={index} style={style}
+      className={`bb-sortable-tree-slot ${source ? 'is-dragging-source' : ''}`}
+      onPointerDown={(event) => handleStartPointerDrag(event, {
+        scopeId, index, node: { type: 'rule', script },
+      })}>
+      {renderScriptItem(script)}
+    </div>;
+  };
+
   const handleToggleSingleScript = useCallback(
     (scriptId, enabled) => {
       const next = currentScripts.map((s) =>
         s.id === scriptId ? { ...s, disabled: !enabled } : s,
       );
-      onSaveScripts?.(activeScope, next);
+      onSaveScripts?.(next);
     },
-    [currentScripts, activeScope, onSaveScripts],
+    [currentScripts, onSaveScripts],
   );
 
   const handleSaveEditedScript = (savedScript) => {
     if (!editorTarget) return;
     if (editorTarget.isNew) {
-      onSaveScripts?.(activeScope, [...currentScripts, savedScript]);
+      onSaveScripts?.([...currentScripts, savedScript]);
       onNotify?.(`Created rule "${savedScript.scriptName}"`, 'success');
     } else {
       const next = currentScripts.map((s) =>
         s.id === savedScript.id ? savedScript : s,
       );
-      onSaveScripts?.(activeScope, next);
+      onSaveScripts?.(next);
       onNotify?.(`Saved rule "${savedScript.scriptName}"`, 'success');
     }
   };
@@ -234,7 +247,7 @@ export function RegexManager({
     const idx = currentScripts.findIndex((s) => s.id === script.id);
     const next = [...currentScripts];
     next.splice(idx >= 0 ? idx + 1 : next.length, 0, copy);
-    onSaveScripts?.(activeScope, next);
+    onSaveScripts?.(next);
     const fId = scopeAssignments?.[script.id];
     if (fId) {
       onSaveFolders?.(scopeFolders, { ...scopeAssignments, [copy.id]: fId });
@@ -244,7 +257,7 @@ export function RegexManager({
   const handleDeleteScripts = (idsToDelete = []) => {
     const idSet = new Set(idsToDelete);
     const next = currentScripts.filter((s) => !idSet.has(s.id));
-    onSaveScripts?.(activeScope, next);
+    onSaveScripts?.(next);
     setSelectedIds((prev) => prev.filter((id) => !idSet.has(id)));
     onNotify?.(
       idsToDelete.length === 1
@@ -252,25 +265,6 @@ export function RegexManager({
         : `Deleted ${idsToDelete.length} regex rules`,
       'info',
     );
-  };
-
-  const handleReorderSubset = (subsetItems, fromIdx, toIdx) => {
-    if (fromIdx === toIdx) return;
-    const reorderedSubset = [...subsetItems];
-    const [moved] = reorderedSubset.splice(fromIdx, 1);
-    reorderedSubset.splice(toIdx, 0, moved);
-
-    const subsetIds = new Set(subsetItems.map((s) => s.id));
-    let cursor = 0;
-    const nextFull = currentScripts.map((s) => {
-      if (subsetIds.has(s.id)) {
-        const item = reorderedSubset[cursor];
-        cursor += 1;
-        return item;
-      }
-      return s;
-    });
-    onSaveScripts?.(activeScope, nextFull);
   };
 
   const handleImportFiles = async (fileList) => {
@@ -300,7 +294,7 @@ export function RegexManager({
     }
 
     if (imported.length > 0) {
-      onSaveScripts?.(activeScope, [...currentScripts, ...imported]);
+      onSaveScripts?.([...currentScripts, ...imported]);
       onNotify?.(
         `Imported ${imported.length} SillyTavern regex ${imported.length === 1 ? 'rule' : 'rules'}`,
         'success',
@@ -377,20 +371,14 @@ export function RegexManager({
     }
   };
 
-  const renderScriptItem = (script) => {
+  const renderScriptItem = (script, { isGhost = false } = {}) => {
     const isChecked = selectedIds.includes(script.id);
     const safety = analyzeRegexSafety(script.findRegex);
     const summaryText = formatRuleSummary(script);
 
-    const otherScopes = [
-      activeScope !== 'global' && { scope: 'global', label: 'Global' },
-      activeScope !== 'card' &&
-        hasActiveCharacter && { scope: 'card', label: characterName ? `Character (${characterName})` : 'Character' },
-      activeScope !== 'preset' && {
-        scope: 'preset',
-        label: `Preset (${presetName || 'Default'})`,
-      },
-    ].filter(Boolean);
+    const binding = normalizeRegexBinding(bindings[script.id]);
+    const linkedToCharacter = binding.characters.includes(activeCardAvatar);
+    const linkedToPreset = binding.presets.includes(presetName);
 
     const kebabItems = [
       {
@@ -424,16 +412,18 @@ export function RegexManager({
             },
           ]
         : []),
-      ...otherScopes.map((dst) => ({
-        label: `Move to ${dst.label}`,
-        icon: 'externalLink',
-        onClick: () => onTransferScript?.(script.id, dst.scope, 'move'),
-      })),
-      ...otherScopes.map((dst) => ({
-        label: `Copy to ${dst.label}`,
-        icon: 'plus',
-        onClick: () => onTransferScript?.(script.id, dst.scope, 'copy'),
-      })),
+      {
+        label: `${linkedToCharacter ? 'Unlink from' : 'Link to'} current character`,
+        icon: linkedToCharacter ? 'unlink' : 'link',
+        disabled: !hasActiveCharacter || !activeCardAvatar,
+        onClick: () => onToggleBinding?.(script.id, 'characters'),
+      },
+      {
+        label: `${linkedToPreset ? 'Unlink from' : 'Link to'} current preset`,
+        icon: linkedToPreset ? 'unlink' : 'link',
+        disabled: !presetName,
+        onClick: () => onToggleBinding?.(script.id, 'presets'),
+      },
       {
         label: 'Export .json',
         icon: 'fileExport',
@@ -455,7 +445,7 @@ export function RegexManager({
       <div
         className={[
           'bb-rx-item',
-          script.disabled ? 'is-disabled' : '',
+          script.disabled && !isGhost ? 'is-disabled' : '',
           isChecked ? 'is-selected' : '',
           !safety.valid ? 'has-error' : '',
         ]
@@ -480,6 +470,7 @@ export function RegexManager({
         <div
           className="bb-rx-item__body"
           onClick={() => {
+            if (suppressNextClickRef.current) return;
             if (multiSelect) {
               handleToggleSelectId(script.id);
             } else {
@@ -489,6 +480,9 @@ export function RegexManager({
         >
           <div className="bb-rx-item__top">
             <span className="bb-rx-item__name">{script.scriptName || 'Untitled Rule'}</span>
+            <Badge variant="neutral" size="xs" className="bb-rx-item__meta">
+              {summaryText}
+            </Badge>
             {!safety.valid && (
               <Badge variant="danger" size="xs" title={safety.error}>
                 Invalid
@@ -501,9 +495,6 @@ export function RegexManager({
             )}
           </div>
           <div className="bb-rx-item__sub">
-            <Badge variant="neutral" size="xs" className="bb-rx-item__meta">
-              {summaryText}
-            </Badge>
             {script.findRegex && (
               <span className="bb-rx-item__pattern">{script.findRegex}</span>
             )}
@@ -515,6 +506,12 @@ export function RegexManager({
           data-rx-nodrag="true"
           onClick={(e) => e.stopPropagation()}
         >
+          <RuleBindingIndicators
+            characters={binding.characters.map((avatar) => cardsByAvatar.get(avatar) || {
+              avatar, name: avatar, thumbnailUrl: `/api/thumbnails/${encodeURIComponent(avatar)}`,
+            })}
+            presets={binding.presets}
+          />
           <Switch
             bare
             checked={!script.disabled}
@@ -538,7 +535,6 @@ export function RegexManager({
       onClick: () => {
         const set = new Set(selectedIds);
         onSaveScripts?.(
-          activeScope,
           currentScripts.map((s) => (set.has(s.id) ? { ...s, disabled: false } : s)),
         );
       },
@@ -550,7 +546,6 @@ export function RegexManager({
       onClick: () => {
         const set = new Set(selectedIds);
         onSaveScripts?.(
-          activeScope,
           currentScripts.map((s) => (set.has(s.id) ? { ...s, disabled: true } : s)),
         );
       },
@@ -568,7 +563,7 @@ export function RegexManager({
       onClick: () => {
         const set = new Set(selectedIds);
         const picked = currentScripts.filter((s) => set.has(s.id));
-        downloadJsonFile(`nexustavern_regex_${activeScope}.json`, picked);
+        downloadJsonFile('nexustavern_regex.json', picked);
       },
     },
     {
@@ -578,34 +573,6 @@ export function RegexManager({
       danger: true,
       onClick: () => handleDeleteScripts(selectedIds),
     },
-  ];
-
-  const headerMenuItems = [
-    ...(!scopeLockedReason
-      ? [
-          {
-            label: 'New Folder',
-            icon: 'folderPlus',
-            onClick: () => setFolderModal({ mode: 'create', name: '', initialName: '' }),
-          },
-        ]
-      : []),
-    ...(currentScripts.length > 0 && !scopeLockedReason
-      ? [
-          {
-            label: multiSelect ? 'Exit Multi-Select' : 'Select Multiple',
-            icon: 'selectAll',
-            active: multiSelect,
-            onClick: handleToggleMultiSelectMode,
-          },
-          {
-            label: 'Export Scope (.json)',
-            icon: 'fileExport',
-            onClick: () =>
-              downloadJsonFile(`nexustavern_${activeScope}_regex.json`, currentScripts),
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -622,7 +589,7 @@ export function RegexManager({
         }
       }}
       onDrop={(e) => {
-        if (e.dataTransfer?.files?.length && !scopeLockedReason) {
+        if (e.dataTransfer?.files?.length) {
           e.preventDefault();
           handleImportFiles(e.dataTransfer.files);
         }
@@ -630,16 +597,17 @@ export function RegexManager({
     >
       <PanelScreenHeader
         title="Regex Studio"
-        subtitle="Global, character & preset regex pipeline"
+        subtitle="Shared rules with character & preset bindings"
         icon="regex"
         backLabel={backLabel}
         onBack={onBack}
+        hideBackButton={hideBackButton}
         badge={
-          <Badge
+          <Badge counter
             variant={masterEnabled ? 'tonal' : 'neutral'}
             size="sm"
             mono
-            title="Active rules across Global, Character & Preset"
+            title="Active rules for the current character or preset"
           >
             {activeTotalStackCount}
           </Badge>
@@ -652,82 +620,25 @@ export function RegexManager({
               onChange={(val) => onToggleMaster?.(val)}
               title={masterEnabled ? 'Regex enabled' : 'Regex paused'}
             />
-            {headerMenuItems.length > 0 && (
-              <KebabMenu items={headerMenuItems} size="sm" title="More options" />
-            )}
+            <IconToggleButton variant="ghost" size="sm" icon="fileExport"
+              active={false} label="Export all" tooltip="Export all rules (.json)"
+              onToggle={() => downloadJsonFile('nexustavern_regex.json', currentScripts)} />
           </>
         }
       />
 
-      <SettingsGroup title="Rule Scope & Actions" padded>
-        <div className="bb-rx-top-actions">
-          <Button
-            variant="b1"
-            emphasis="filled"
-            fullWidth
-            icon="plus"
-            disabled={Boolean(scopeLockedReason)}
-            title={scopeLockedReason || `Create a new rule in ${scopeLabel}`}
-            onClick={() =>
-              setEditorTarget({
-                script: createDefaultRegexScript(),
-                isNew: true,
-              })
-            }
-          >
-            New Rule
-          </Button>
-          <Button
-            variant="b1"
-            emphasis="tonal"
-            fullWidth
-            icon="fileImport"
-            disabled={Boolean(scopeLockedReason)}
-            title={scopeLockedReason || `Import SillyTavern regex .json into ${scopeLabel}`}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Import
-          </Button>
-        </div>
-
-        <Dropdown
-          options={scopeOptions}
-          value={activeScope}
-          onChange={(val) => {
-            setMultiSelect(false);
-            setSelectedIds([]);
-            onChangeScope?.(val);
-          }}
-          searchable={false}
-          allowStars={false}
-        />
-
-        {!scopeLockedReason && (currentScripts.length > 0 || Boolean(searchQuery) || multiSelect) && (
-          <div className="bb-rx-search-row">
-            <SearchInput
-              className="bb-rx-search-field"
-              value={searchQuery}
-              onChange={setSearchQuery}
-              placeholder="Search rules or patterns..."
-            />
-            {(currentScripts.length > 0 || multiSelect) && (
-              <IconToggleButton
-                variant="ghost"
-                size="sm"
-                icon="selectAll"
-                active={multiSelect}
-                label={multiSelect ? 'Exit multi-select' : 'Select multiple'}
-                tooltip={
-                  multiSelect
-                    ? 'Exit multi-select mode'
-                    : 'Select multiple rules'
-                }
-                onToggle={handleToggleMultiSelectMode}
-              />
-            )}
-          </div>
-        )}
-      </SettingsGroup>
+      <div className="bb-rx-search-row">
+        <SearchInput size="sm" className="bb-rx-search-field"
+          value={searchQuery} onChange={setSearchQuery} placeholder="Search rules or patterns..." />
+        <IconToggleButton variant="tonal" size={actionSize} icon="fileImport" active={false}
+          label="Import rules" tooltip="Import rules (.json)"
+          onToggle={() => fileInputRef.current?.click()} />
+        <Button variant="b1" emphasis="filled" size={actionSize} icon="plus"
+          className="bb-rx-primary-cta" title="Create a new rule"
+          onClick={() => setEditorTarget({ script: createDefaultRegexScript(), isNew: true })}>
+          New
+        </Button>
+      </div>
 
       <input
         ref={fileInputRef}
@@ -741,39 +652,54 @@ export function RegexManager({
         }}
       />
 
-      {scopeLockedReason ? (
-        <EmptyState
-          compact
-          icon="addressCard"
-          title="No character card selected"
-          description={scopeLockedReason}
-        />
-      ) : (
-        <div className="bb-rx-sheet__body">
+      <SettingsGroup title="Regex Rules" icon="regex" surface="plain" className="bb-rx-rules"
+        actions={<>
+          <IconToggleButton variant="ghost" size="sm" icon="folderPlus" active={false}
+            label="New folder" tooltip="New folder"
+            onToggle={() => setFolderModal({ mode: 'create', name: '', initialName: '' })} />
+          <IconToggleButton variant="ghost" size="sm" icon="selectAll" active={multiSelect}
+            label={multiSelect ? 'Exit multi-select' : 'Select multiple'}
+            tooltip={multiSelect ? 'Exit multi-select mode' : 'Select multiple rules'}
+            onToggle={handleToggleMultiSelectMode} />
+        </>}>
+        <div className="bb-rx-sheet__body bb-sortable-tree-list" ref={rootListRef}>
+          {renderDropIndicator('root')}
 
-          {groupedStructure.folders.map((folder) => {
+          {groupedStructure.folders.map((folder, index) => {
             const isCollapsed = collapsedFolders.has(folder.id);
             const allEnabledInFolder =
               folder.items.length > 0 && folder.items.every((s) => !s.disabled);
             return (
-              <div key={folder.id} className="bb-rx-folder">
+              <div key={folder.id} data-sortable-tree-slot={index}
+                className={`bb-sortable-tree-slot ${dragState?.sourceScopeId === 'root' && dragState?.sourceIndex === index ? 'is-dragging-source' : ''}`}
+                style={!dragState?.hover?.forbidden ? computeVerticalSlotDisplacement(index, dragState?.hover,
+                  dragState?.metricsMap?.get('root'), dragState?.ghost?.height) : undefined}>
+              <div className={`bb-rx-folder ${isCollapsed ? 'is-collapsed' : ''} ${dragState?.hover?.scopeId === folder.id ? 'is-drop-target' : ''}`}>
                 <div
                   className="bb-rx-folder__header"
-                  onClick={() => handleToggleCollapseFolder(folder.id)}
+                  onPointerDown={(event) => handleStartPointerDrag(event, {
+                    scopeId: 'root', index, node: { type: 'group', groupId: folder.id },
+                  })}
+                  onClick={() => { if (!suppressNextClickRef.current) handleToggleCollapseFolder(folder.id); }}
                 >
                   <div className="bb-rx-folder__left">
+                    <Tooltip content="Drag to reorder folder">
+                      <span className="bb-rx-item__grip" data-bb-drag-handle="true">
+                        <Icon name="gripVertical" size={14} />
+                      </span>
+                    </Tooltip>
                     <Icon
                       name={isCollapsed ? 'chevronRight' : 'chevronDown'}
                       size={15}
                     />
                     <Icon name="folder" size={15} />
                     <span>{folder.name}</span>
-                    <Badge variant="neutral" size="xs" mono>
+                    <Badge counter variant="neutral" size="xs" mono>
                       {folder.items.length}
                     </Badge>
                   </div>
                   <div
-                    className="bb-rx-folder__right"
+                    className="bb-rx-folder__right" data-rx-nodrag="true"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {folder.items.length > 0 && (
@@ -783,7 +709,6 @@ export function RegexManager({
                         onChange={(val) => {
                           const fIds = new Set(folder.items.map((x) => x.id));
                           onSaveScripts?.(
-                            activeScope,
                             currentScripts.map((s) =>
                               fIds.has(s.id) ? { ...s, disabled: !val } : s,
                             ),
@@ -815,50 +740,29 @@ export function RegexManager({
                     />
                   </div>
                 </div>
-                {!isCollapsed && folder.items.length > 0 && (
-                  <div className="bb-rx-folder__body">
-                    <SortableStack
-                      items={folder.items}
-                      getKey={(s) => s.id}
-                      disabled={isFiltered || multiSelect}
-                      ignoreDragSelector="[data-rx-nodrag], button, input, label"
-                      onReorder={(from, to) =>
-                        handleReorderSubset(folder.items, from, to)
-                      }
-                      renderItem={(s) => renderScriptItem(s)}
-                    />
+                {!isCollapsed && (
+                  <div className="bb-rx-folder__body"
+                    ref={(element) => {
+                      if (element) groupBodyRefs.current.set(folder.id, element);
+                      else groupBodyRefs.current.delete(folder.id);
+                    }}>
+                    {renderDropIndicator(folder.id)}
+                    {folder.items.length === 0 ? (
+                      <div className="bb-rx-folder__empty">Empty folder — drag rules here</div>
+                    ) : folder.items.map((script, ruleIndex) => renderRuleSlot(script, folder.id, ruleIndex))}
                   </div>
                 )}
+              </div>
               </div>
             );
           })}
 
-          {groupedStructure.rootItems.length > 0 ? (
-            <SortableStack
-              className="bb-rx-list"
-              items={groupedStructure.rootItems}
-              getKey={(s) => s.id}
-              disabled={isFiltered || multiSelect}
-              ignoreDragSelector="[data-rx-nodrag], button, input, label"
-              onReorder={(from, to) =>
-                handleReorderSubset(groupedStructure.rootItems, from, to)
-              }
-              renderItem={(s) => renderScriptItem(s)}
-            />
-          ) : (
-            groupedStructure.folders.length === 0 && (
-              <EmptyState
-                compact
-                icon={isFiltered ? 'search' : 'regex'}
-                title={
-                  isFiltered
-                    ? 'No rules match your search'
-                    : `No regex rules in ${scopeLabel} yet`
-                }
-              />
-            )
+          {groupedStructure.rootItems.map((script, index) =>
+            renderRuleSlot(script, 'root', scopeFolders.length + index))}
+          {groupedStructure.folders.length === 0 && groupedStructure.rootItems.length === 0 && (
+            <EmptyState compact icon={isFiltered ? 'search' : 'regex'}
+              title={isFiltered ? 'No rules match your search' : `No regex rules in ${scopeLabel} yet`} />
           )}
-
           <MultiSelectBar
             open={multiSelect}
             count={selectedIds.length}
@@ -879,6 +783,26 @@ export function RegexManager({
             actions={batchActions}
           />
         </div>
+      </SettingsGroup>
+
+      {dragState?.ghost && typeof document !== 'undefined' && createPortal(
+        <div className="bb-sortable-tree-drag-ghost" style={{
+          left: `${Math.round(dragState.ghost.x)}px`, top: `${Math.round(dragState.ghost.y)}px`,
+          width: `${Math.round(dragState.ghost.width)}px`,
+          height: dragState.node.type === 'rule' ? `${Math.round(dragState.ghost.height)}px` : undefined,
+        }}>
+          {dragState.node.type === 'rule' ? renderScriptItem(dragState.node.script, { isGhost: true })
+            : <div className="bb-rx-folder is-collapsed">
+              <div className="bb-rx-folder__header">
+                <div className="bb-rx-folder__left">
+                  <span className="bb-rx-item__grip"><Icon name="gripVertical" size={14} /></span>
+                  <Icon name="chevronRight" size={15} />
+                  <Icon name="folder" size={15} />
+                  <span>{scopeFolders.find((folder) => folder.id === dragState.node.groupId)?.name}</span>
+                </div>
+              </div>
+            </div>}
+        </div>, document.body,
       )}
 
       <Modal
@@ -951,7 +875,7 @@ export function RegexManager({
         </SettingsGroup>
         {scopeFolders.length === 0 && (
           <div className="bb-rx-hint bb-rx-hint--centered">
-            No folders created yet. Use &ldquo;New Folder&rdquo; in the top menu first.
+            No folders created yet. Use the New folder button above the rule list.
           </div>
         )}
       </Modal>

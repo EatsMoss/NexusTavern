@@ -1,38 +1,65 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../TokenCountChip/TokenCountChip.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Textarea } from '../../atoms/Input/Input.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
+import { normalizeMessageDisclosureWidth } from '@core/messages/messageDisclosurePresentation.js';
 import './MessageRecapBox.css';
 
 /**
- * MessageRecapBox — Native M3 Scene Recap molecule rendered on AI message cards.
- * Displays token footprint, live context-compression state (`Compressed`),
- * collapsible recap body, and quick surgical inline recap editing.
+ * MessageRecapBox — shared M3 Think and Scene Recap surface.
+ * Displays token footprint, optional metadata and compression state,
+ * a collapsible body, and an independent inline editor.
+ * The reading variant keeps token counts and help inside the expanded state.
  */
 export function MessageRecapBox({
   recapText = '',
+  editorText = recapText,
   isStreaming = false,
   isCompressed = false,
   compressedTooltip = 'Full <story> block is stripped at this depth — only this recap is sent in prompt context.',
   defaultOpen = false,
+  open,
+  onOpenChange,
   tokenContext = null,
   onSaveRecap,
+  editLabel = 'Quick-edit scene recap',
+  saveLabel = 'Save Recap',
+  editorPlaceholder = 'Concise past-tense English recap...',
+  label = 'Scene Recap',
+  icon = 'scissors',
+  streamingLabel = 'Writing recap…',
+  animateStreamingLabel = false,
+  emptyLabel = 'Writing English recap…',
+  tokenLabel = 'Estimated recap tokens',
+  metaLabel,
+  helpTooltip,
+  children,
+  extraContent = null,
+  variant = 'boxed',
+  disclosureWidth = null,
   className = '',
 }) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const isOpen = open ?? internalOpen;
+  const setIsOpen = (nextOpen) => {
+    if (open === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const [isEditing, setIsEditing] = useState(false);
-  const [draftRecap, setDraftRecap] = useState(recapText);
+  const [draftRecap, setDraftRecap] = useState(editorText);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     if (!isEditing) {
-      setDraftRecap(recapText);
+      setDraftRecap(editorText);
     }
-  }, [recapText, isEditing]);
+  }, [editorText, isEditing]);
 
   const recapTokens = useMemo(
     () => estimateTextTokens(recapText, tokenContext),
@@ -41,22 +68,25 @@ export function MessageRecapBox({
 
   const canEdit = Boolean(onSaveRecap) && !isStreaming;
   const effectiveOpen = isOpen || isEditing;
+  const isReading = variant === 'reading';
+  const showDetails = !isReading || effectiveOpen;
 
   const handleStartEdit = (e) => {
     e.stopPropagation();
     if (!canEdit) return;
-    setDraftRecap(recapText);
+    setDraftRecap(editorText);
     setIsEditing(true);
     setIsOpen(true);
   };
 
   const handleCancelEdit = () => {
-    setDraftRecap(recapText);
+    setDraftRecap(editorText);
     setIsEditing(false);
   };
 
   const handleSaveEdit = async () => {
-    if (!onSaveRecap || saving) return;
+    if (!onSaveRecap || savingRef.current || isStreaming) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const ok = await onSaveRecap(draftRecap);
@@ -64,6 +94,7 @@ export function MessageRecapBox({
         setIsEditing(false);
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -96,25 +127,28 @@ export function MessageRecapBox({
     [isStreaming, isCompressed, compressedTooltip],
   );
 
-  if (!recapText && !isStreaming) return null;
+  if (!recapText && !isStreaming && !extraContent) return null;
 
   const toggleOpen = () => {
+    if (saving) return;
     if (isEditing) {
       handleCancelEdit();
     }
-    setIsOpen((prev) => !prev);
+    setIsOpen(!isOpen);
   };
 
   return (
     <div
       className={[
         'bb-recap-box',
+        isReading ? 'bb-recap-box--reading' : '',
         effectiveOpen ? 'bb-recap-box--open' : '',
         isStreaming ? 'bb-recap-box--streaming' : '',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
+      data-collapsed-width={normalizeMessageDisclosureWidth(disclosureWidth) || undefined}
       onClick={(e) => e.stopPropagation()}
     >
       <div
@@ -122,8 +156,10 @@ export function MessageRecapBox({
         role="button"
         tabIndex={0}
         aria-expanded={effectiveOpen}
+        aria-label={isStreaming ? streamingLabel : label}
         onClick={toggleOpen}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             toggleOpen();
@@ -131,14 +167,23 @@ export function MessageRecapBox({
         }}
       >
         <span className="bb-recap-box__toggle">
-          <Icon name="scissors" size={18} className="bb-recap-box__icon" />
+          <Icon name={icon} size={18} className="bb-recap-box__icon" />
           <span className="bb-recap-box__label">
-            {isStreaming ? 'Writing recap…' : 'Scene Recap'}
+            {isStreaming && animateStreamingLabel ? (
+              <span key={streamingLabel} className="bb-recap-box__live-heading">
+                {streamingLabel}
+              </span>
+            ) : isStreaming ? streamingLabel : label}
           </span>
-          {recapTokens > 0 && (
-            <Badge size="xs" mono className="bb-recap-box__chip">
-              ~{recapTokens} tok
-            </Badge>
+          {showDetails && recapTokens > 0 && (
+            <TokenCountChip tokens={recapTokens} prefix="~" label={tokenLabel} />
+          )}
+          {metaLabel && (
+            isReading ? (
+              <span className="bb-recap-box__meta">{metaLabel}</span>
+            ) : (
+              <Badge size="xs" variant="tonal" mono>{metaLabel}</Badge>
+            )
           )}
           {isCompressed && !isStreaming && (
             <Badge
@@ -150,26 +195,29 @@ export function MessageRecapBox({
               Compressed
             </Badge>
           )}
-          <Tooltip content={barTooltipContent} rich placement="top" delayMs={80}>
-            <span
-              className="bb-recap-box__help"
-              aria-label="What is Scene Recap?"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Icon name="helpCircle" size={17} />
-            </span>
-          </Tooltip>
+          {showDetails && (
+            <Tooltip content={helpTooltip ?? barTooltipContent} rich placement="top" delayMs={80}>
+              <span
+                className="bb-recap-box__help bb-m3-help-indicator"
+                tabIndex={0}
+                aria-label={`What is ${label}?`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Icon name="helpCircle" size={17} />
+              </span>
+            </Tooltip>
+          )}
         </span>
 
         <div className="bb-recap-box__actions">
           {effectiveOpen && canEdit && !isEditing && (
-            <Tooltip content="Quick-edit scene recap" placement="top">
+            <Tooltip content={editLabel} placement="top">
               <Button
                 variant="b2"
                 size="sm"
                 icon={<Icon name="edit" size={15} />}
                 className="bb-recap-box__icon-btn"
-                aria-label="Quick-edit scene recap"
+                aria-label={editLabel}
                 onClick={handleStartEdit}
               />
             </Tooltip>
@@ -184,13 +232,14 @@ export function MessageRecapBox({
       </div>
 
       {effectiveOpen &&
-        (isEditing ? (
+        (children != null ? children : isEditing ? (
           <div className="bb-recap-box__editor">
             <Textarea
               rows={4}
               value={draftRecap}
               onChange={(e) => setDraftRecap(e.target.value)}
-              placeholder="Concise past-tense English recap..."
+              placeholder={editorPlaceholder}
+              aria-label={label}
               disabled={saving}
             />
             <div className="bb-recap-box__editor-actions">
@@ -211,7 +260,7 @@ export function MessageRecapBox({
                 disabled={saving}
                 onClick={handleSaveEdit}
               >
-                Save Recap
+                {saveLabel}
               </Button>
             </div>
           </div>
@@ -221,9 +270,10 @@ export function MessageRecapBox({
             variant="compact"
             watchValue={recapText}
           >
-            {recapText || 'Writing English recap…'}
+            {recapText || emptyLabel}
           </OverlayScrollArea>
         ))}
+      {effectiveOpen && extraContent}
     </div>
   );
 }

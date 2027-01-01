@@ -4,10 +4,25 @@ export async function fetchApiHubState() {
   return apiFetchJson('/api/hub/state');
 }
 
+export async function patchApiHubSettings(patch) {
+  return apiFetchJson('/api/hub/settings', { method: 'PATCH', body: patch });
+}
+
 export async function selectApiHubModel(connectionId, modelId = null) {
   return apiFetchJson('/api/hub/select', {
     method: 'POST',
     body: { connectionId, modelId },
+  });
+}
+
+/**
+ * Selects a whole Model Group as the active target. The server still resolves a concrete
+ * `activeModelId` (the group's lead member) so single-model consumers keep working.
+ */
+export async function selectApiHubModelGroup(connectionId, groupId) {
+  return apiFetchJson('/api/hub/select', {
+    method: 'POST',
+    body: { connectionId, groupId },
   });
 }
 
@@ -32,6 +47,12 @@ export async function deleteApiHubConnection(connectionId) {
 }
 
 export async function fetchConnectionModelsLive(connectionId, pendingPatch = {}) {
+  if (Object.keys(pendingPatch).length === 0) {
+    return apiFetchJson(`/api/hub/connections/${encodeURIComponent(connectionId)}/models`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+  }
   return apiFetchJson(`/api/hub/connections/${encodeURIComponent(connectionId)}/fetch-models`, {
     method: 'POST',
     body: pendingPatch,
@@ -62,18 +83,42 @@ export async function addApiHubCustomFamily(payload) {
   });
 }
 
+export async function createApiHubModelGroup(connectionId, payload = {}) {
+  return apiFetchJson(`/api/hub/connections/${encodeURIComponent(connectionId)}/groups`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export async function updateApiHubModelGroup(connectionId, groupId, patch = {}) {
+  return apiFetchJson(
+    `/api/hub/connections/${encodeURIComponent(connectionId)}/groups/${encodeURIComponent(groupId)}`,
+    { method: 'PATCH', body: patch },
+  );
+}
+
+export async function deleteApiHubModelGroup(connectionId, groupId) {
+  return apiFetchJson(
+    `/api/hub/connections/${encodeURIComponent(connectionId)}/groups/${encodeURIComponent(groupId)}`,
+    { method: 'DELETE' },
+  );
+}
+
 export async function deleteApiHubCustomFamily(familyId) {
   return apiFetchJson(`/api/hub/custom-families/${encodeURIComponent(familyId)}`, {
     method: 'DELETE',
   });
 }
 
-export async function compilePromptDryRun(payload = {}) {
+export async function compilePromptDryRun(payload = {}, { signal } = {}) {
   return apiFetchJson('/api/hub/dry-run', {
     method: 'POST',
     body: payload,
+    signal,
   });
 }
+
+export const submitImageReview = (body, signal) => apiFetchJson('/api/hub/image-review', { method: 'POST', body, signal });
 
 export async function streamApiHubGeneration(payload = {}, { signal, onEvent } = {}) {
   const requestId =
@@ -112,7 +157,8 @@ export async function streamApiHubGeneration(payload = {}, { signal, onEvent } =
         onEvent: handleEvent,
       });
 
-      if (reachedTerminal || signal?.aborted) {
+      if (signal?.aborted) throw signal.reason;
+      if (reachedTerminal) {
         return;
       }
 
@@ -131,7 +177,6 @@ export async function streamApiHubGeneration(payload = {}, { signal, onEvent } =
         throw err;
       }
       if (!isInitial && err?.status === 404) {
-        if (lastSeq > 0) return;
         throw err;
       }
 
@@ -139,9 +184,16 @@ export async function streamApiHubGeneration(payload = {}, { signal, onEvent } =
       if (stalledErrors > 4) {
         throw err;
       }
-      await new Promise((resolve) => setTimeout(resolve, 250 * stalledErrors));
+      await new Promise((resolve, reject) => {
+        const onAbort = () => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); reject(signal.reason); };
+        const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, 250 * stalledErrors);
+        if (signal?.aborted) onAbort();
+        else signal?.addEventListener('abort', onAbort, { once: true });
+      });
     }
   }
+  if (signal?.aborted) throw signal.reason;
+  if (!reachedTerminal) throw new Error('Generation stream interrupted before completion');
 }
 
 export async function stopApiHubGeneration(requestId = '') {

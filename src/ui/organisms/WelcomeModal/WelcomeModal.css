@@ -14,7 +14,7 @@
   align-items: center;
   gap: 14px;
   padding: 13px 15px;
-  border-radius: 12px;
+  border-radius: var(--bb-shape-radius-14);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
 }
@@ -53,7 +53,7 @@
   gap: 8px;
   min-width: 0;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--bb-control-radius);
   border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-lowest));
   color: var(--bb-ink-main, var(--md-sys-color-on-surface));

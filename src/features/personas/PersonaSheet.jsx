@@ -1,6 +1,8 @@
+import { TokenCountChip } from '@ui/molecules/TokenCountChip/TokenCountChip.jsx';
 import React, {
   useState,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useCallback,
@@ -127,21 +129,26 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
     setFeedback(null);
   }, []);
 
-  useEffect(() => {
+  // List refreshes and active-persona changes must not overwrite the open draft.
+  const initializePersonaDraft = useEffectEvent((nextMode, targetAvatar) => {
     setEntityQuery('');
-    if (initialMode === 'create' || personas.length === 0) {
+    if (nextMode === 'create' || personas.length === 0) {
       resetForCreate();
       return;
     }
     const target =
-      personas.find((p) => p.avatar === initialTargetAvatar) ||
+      personas.find((p) => p.avatar === targetAvatar) ||
       personas.find((p) => p.avatar === activePersonaAvatar) ||
       personas[0];
     if (target) {
       loadPersonaIntoDraft(target);
       setActiveTab('details');
     }
-  }, [initialMode, initialTargetAvatar, resetForCreate, loadPersonaIntoDraft]);
+  });
+
+  useEffect(() => {
+    initializePersonaDraft(initialMode, initialTargetAvatar);
+  }, [initialMode, initialTargetAvatar]);
 
   const selectedPersonaObj = useMemo(
     () => personas.find((p) => p.avatar === selectedAvatar) || null,
@@ -668,7 +675,8 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
         </div>
       )}
 
-      <div className="bb-persona-sheet__meta-card">
+      <div className="bb-persona-sheet__editor-layout">
+      <div className="bb-persona-sheet__portrait-panel">
         <Tooltip content="Upload portrait (click or drop an image)">
           <button
             type="button"
@@ -703,7 +711,8 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
             </span>
           </button>
         </Tooltip>
-
+      </div>
+      <div className="bb-persona-sheet__text-panel">
         <div className="bb-persona-sheet__top-fields">
           <Input
             size="sm"
@@ -712,15 +721,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
             placeholder="e.g. Aki"
             onChange={(e) => setNameDraft(e.target.value)}
           />
-          <Input
-            size="sm"
-            label="Subtitle / Tag (optional)"
-            value={titleDraft}
-            placeholder="e.g. Goblin, Mouse, Human"
-            onChange={(e) => setTitleDraft(e.target.value)}
-          />
         </div>
-      </div>
 
       <BookmarkRibbons
         variant="secondary"
@@ -739,9 +740,6 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
           <MarkdownEditor
             label="Persona Description"
             fillHeight
-            headerActions={
-              <span className="bb-persona-sheet__token-pill">{`~${tokenCount} tokens`}</span>
-            }
             value={descDraft}
             onChange={setDescDraft}
             placeholder="Describe who you are in the story. Injected into the prompt by the Prompt Manager block. You can use {{user}} and {{char}} macros."
@@ -944,6 +942,15 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
           </div>
         )}
       </ViewTransitionStage>
+        <Input
+          size="sm"
+          label="Subtitle / Tag (optional)"
+          value={titleDraft}
+          placeholder="e.g. Goblin, Mouse, Human"
+          onChange={(e) => setTitleDraft(e.target.value)}
+        />
+      </div>
+      </div>
       {feedback && (
         <div className={`bb-persona-sheet__banner ${feedback.type === 'error' ? 'is-error' : ''}`}>
           {feedback.text}
@@ -1034,9 +1041,7 @@ export const PersonaSheet = forwardRef(function PersonaSheet(
               )}
             </>
           ) : (
-            <span className="bb-caption-text">
-              Est. persona tokens: <strong>~{tokenCount.toLocaleString()}</strong> tok
-            </span>
+            <TokenCountChip tokens={tokenCount} prefix="~" label="Estimated persona tokens" />
           )}
         </div>
 

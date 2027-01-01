@@ -14,6 +14,11 @@ import {
 } from '../../src/core/regex/regexEngine.js';
 import { applyTextFormattingRules } from '../../src/core/messages/messageDecorator.js';
 import { formatEmptyResponseErrorMessage } from '../../src/core/refusal/refusalEngine.js';
+import { persistGlobalMacroVariables } from './macroVariablePersistence.js';
+import { readUserSettings } from './cardStore.js';
+import { resolveChatFilePath, readParsedJsonlChat } from './chatStore.js';
+import { buildMacroHistory } from '../../src/core/macros/macroHistory.js';
+import { resolveComfyReplyOutcome } from '../../src/core/comfyui/chatMessages.js';
 
 export async function persistGeneratedOutput({
   persist,
@@ -32,17 +37,22 @@ export async function persistGeneratedOutput({
   fallbackInfo = null,
   tokenUsage = null,
   worldInfoInfo = null,
+  macroVariableChanges = null,
+  imageReply = null,
+  imageMessage = null,
 }) {
-  const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0;
+  const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0 || Boolean(imageMessage);
   if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
     return null;
   }
 
   const metaFields = {
+    macroVariableChanges: macroVariableChanges?.local,
+    ...(imageReply ? { extra: { nexustavern: { imageReply } } } : {}),
     api: target.connectionName,
     model: target.modelName,
     reasoning: finalCleanReasoning,
-    ...(reasoningDurationMs ? { reasoning_duration: reasoningDurationMs } : {}),
+    ...(Number.isFinite(reasoningDurationMs) ? { reasoning_duration: reasoningDurationMs } : {}),
     gen_started: genStartedIso,
     gen_finished: genFinishedIso,
     time_spent: durationMs,
@@ -55,6 +65,12 @@ export async function persistGeneratedOutput({
         : {}
       : { fallback_info: fallbackInfo || null }),
   };
+
+  if (imageMessage && !imageMessage.is_system) {
+    return patchChatMessage(characterAvatar, chatFileName, imageMessage.index, {
+      mes: finalCleanText, ...metaFields,
+    });
+  }
 
   if (normalizedMode === 'swipe' && resolvedIdx !== null) {
     return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
@@ -81,7 +97,6 @@ export async function finalizeAndPersistStreamResponse({
   characterAvatar,
   cardOverride,
   chatFileName,
-  presetOverride,
   compiled,
   normalizedMode,
   resolvedIdx,
@@ -92,6 +107,8 @@ export async function finalizeAndPersistStreamResponse({
 }) {
   const {
     stoppedByUser,
+    streamingTimeout = null,
+    timeoutMessage = '',
     generatedText,
     generatedReasoning,
     genStartedIso,
@@ -105,23 +122,26 @@ export async function finalizeAndPersistStreamResponse({
     streaming = null,
     wireSamplers = null,
     compiledSamplers = null,
+    imageMessages = [],
   } = attemptResult;
 
+  const showThoughts =
+    compiled?.samplers?.show_thoughts !== false && !compiled?.samplers?.reasoning_hidden;
   const rawCleanText =
     normalizedMode === 'continue' ? generatedText : generatedText.replace(/^\s*\r?\n/, '');
-  const rawCleanReasoning = generatedReasoning.trim();
+  const rawCleanReasoning = showThoughts ? generatedReasoning.trim() : '';
 
   const activeRegexScripts = resolveActiveRegexScriptsServer({
     cardAvatar: characterAvatar,
     card: cardOverride || null,
-    oaiData: presetOverride?.data || null,
+    presetName: compiled?.presetName || '',
   });
 
   let finalCleanText = rawCleanText;
   let finalCleanReasoning = rawCleanReasoning;
 
   const aiCfg = readCustomizationConfig().chatAndAi;
-  if (finalCleanText && normalizedMode !== 'continue' && !stoppedByUser) {
+  if (finalCleanText && normalizedMode !== 'continue' && !stoppedByUser && !streamingTimeout) {
     finalCleanText = applyTextFormattingRules(finalCleanText, {
       trimSpaces: aiCfg.trimSpaces,
       collapseNewlines: aiCfg.collapseNewlines,
@@ -151,7 +171,11 @@ export async function finalizeAndPersistStreamResponse({
     }
   }
 
-  if (!stoppedByUser && !finalCleanText.trim()) {
+  const imageOutcome = resolveComfyReplyOutcome(finalCleanText, finalCleanReasoning, imageMessages);
+  const { imageOnly } = imageOutcome;
+  finalCleanText = imageOutcome.text;
+  finalCleanReasoning = imageOutcome.reasoning;
+  if (!stoppedByUser && !streamingTimeout && !finalCleanText.trim() && !imageOnly) {
     const emptyErr = new Error(formatEmptyResponseErrorMessage());
     emptyErr.emptyResponse = true;
     recordConsoleLog({
@@ -182,7 +206,17 @@ export async function finalizeAndPersistStreamResponse({
     fallbackInfo,
     tokenUsage,
     worldInfoInfo: compiled?.worldInfoInfo || null,
+    macroVariableChanges: compiled?.macroVariableChanges,
+    imageReply: imageOutcome.imageReply || attemptResult.imageReply,
+    imageMessage: imageMessages.at(-1)?.message,
   });
+  if (savedResult) await persistGlobalMacroVariables(compiled?.macroVariableChanges?.global);
+  const savedChat = savedResult ? readParsedJsonlChat(resolveChatFilePath(characterAvatar, chatFileName).filePath) : null;
+  const savedMacroState = savedChat ? {
+    chatMetadata: savedChat.header?.chat_metadata || {},
+    macroHistory: buildMacroHistory(savedChat.messages),
+    globalMacroVariables: readUserSettings().extension_settings?.variables?.global || {},
+  } : {};
 
   const responseTokens = estimateTokens(finalCleanText);
   const reasoningTokens = finalCleanReasoning ? estimateTokens(finalCleanReasoning) : 0;
@@ -229,9 +263,9 @@ export async function finalizeAndPersistStreamResponse({
 
   recordConsoleLog({
     category: 'output',
-    level: stoppedByUser ? 'warn' : 'success',
+    level: streamingTimeout || stoppedByUser ? 'warn' : 'success',
     scope: 'LLM Output',
-    title: `${stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
+    title: `${streamingTimeout ? 'Timed out' : stoppedByUser ? 'Stopped' : 'Completed'} ${normalizedMode.toUpperCase()} from ${activeTarget.connectionName} → ${resolvedRespondedModel || activeTarget.modelName}`,
     summary: `~${outputTokens} tok in ${(durationMs / 1000).toFixed(2)}s${
       tokensPerSec ? ` (${tokensPerSec} tok/s)` : ''
     }${
@@ -246,7 +280,7 @@ export async function finalizeAndPersistStreamResponse({
           : ''
     }${chatFileName ? ` • Saved to "${chatFileName}"` : ''}`,
     badges: [
-      { label: stoppedByUser ? 'STOPPED' : 'OK', tone: stoppedByUser ? 'warn' : 'ok' },
+      { label: streamingTimeout ? 'TIMEOUT' : stoppedByUser ? 'STOPPED' : 'OK', tone: streamingTimeout || stoppedByUser ? 'warn' : 'ok' },
       { label: resolvedStreamBadgeLabel, tone: resolvedStreaming.modeKey === 'on' ? 'ok' : 'warn' },
       ...(resolvedRespondedModel && resolvedRespondedModel !== resolvedRequestedModel
         ? [{ label: `ACTUAL: ${resolvedRespondedModel}`, tone: 'accent' }]
@@ -261,7 +295,8 @@ export async function finalizeAndPersistStreamResponse({
           : []),
     ],
     details: {
-      status: stoppedByUser ? 'stopped' : 'completed',
+      status: streamingTimeout ? 'timed_out' : stoppedByUser ? 'stopped' : 'completed',
+      streamingTimeout,
       connectionName: activeTarget.connectionName,
       modelName: activeTarget.modelName,
       modelId: activeTarget.upstreamModelId,
@@ -288,9 +323,11 @@ export async function finalizeAndPersistStreamResponse({
 
   return {
     type: 'done',
+    ...savedMacroState,
     mode: normalizedMode,
     stopped: stoppedByUser,
-    text: normalizedMode === 'continue' ? `${baseContinueText}${finalCleanText}` : finalCleanText,
+    ...(streamingTimeout ? { streamingTimeout, error: timeoutMessage } : {}),
+    text: normalizedMode === 'continue' && !imageMessages.length ? `${baseContinueText}${finalCleanText}` : finalCleanText,
     appendedText: finalCleanText,
     reasoning: finalCleanReasoning,
     durationMs,
@@ -302,7 +339,8 @@ export async function finalizeAndPersistStreamResponse({
     fallbackInfo: fallbackInfo || null,
     tokenUsage: tokenUsage || null,
     worldInfoInfo: compiled?.worldInfoInfo || null,
-    totalMessages: savedResult?.totalMessages ?? null,
+    imageOnly,
+    totalMessages: savedResult?.totalMessages ?? imageMessages.at(-1)?.totalMessages ?? null,
     message: savedResult?.message ?? null,
     hub: getApiHubState(),
   };

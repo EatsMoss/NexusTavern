@@ -391,7 +391,7 @@ export function RegexEditorModal({
             onOpenChange={setTestOpen}
             badge={
               Boolean(draft.findRegex?.trim()) && debugResult?.valid ? (
-                <Badge
+                <Badge counter
                   variant={debugResult.matchCount > 0 ? 'tonal' : 'neutral'}
                   size="sm"
                   mono
@@ -435,7 +435,7 @@ export function RegexEditorModal({
                   size="sm"
                   onClick={() => setRawPreview((v) => !v)}
                 >
-                  {rawPreview ? 'Card View' : 'Raw Text'}
+                  {rawPreview ? 'Reading View' : 'Raw Text'}
                 </Button>
               }
             >

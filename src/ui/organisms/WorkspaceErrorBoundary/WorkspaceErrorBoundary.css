@@ -1,0 +1,3 @@
+.bb-workspace-boundary { display: contents; }
+.bb-workspace-recovery { padding: 24px; margin: 12px; border-radius: 16px; background: var(--md-sys-color-surface-container, #24242b); color: var(--md-sys-color-on-surface, #eee); }
+.bb-workspace-recovery h2 { font-size: 1.1rem; }

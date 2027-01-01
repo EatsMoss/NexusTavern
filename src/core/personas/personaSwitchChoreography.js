@@ -3,8 +3,8 @@
  *
  * Keeps the composer's `PersonaChip` anchored on the previous persona while the
  * character/chat entry transition (`CharacterEnterStage` portrait flight or chat
- * load) is still blocking the stage, and fires the synchronized M3 callout +
- * slot-morph animation the exact moment the entry animation completes.
+ * load) is still blocking the stage, and fires a short M3 crossfade
+ * the exact moment the entry animation completes.
  */
 
 export function normalizePersonaSnapshot(persona) {

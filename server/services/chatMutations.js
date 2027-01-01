@@ -1,6 +1,16 @@
 import fs from 'node:fs';
+import { createPluginTextMutation } from './pluginTextMutation.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { archiveComfyMessageImages } from '../../src/core/comfyui/messageImages.js';
+import {
+  getActiveSwipeId,
+  canPersistSwipeContinuation,
+  saveUserSwipeContinuation,
+  loadUserSwipeContinuation,
+  selectUserSwipeContinuation,
+} from './chatSwipeContinuations.js';
+import { chatSwipeContinuationStore } from './chatSwipeContinuationStore.js';
 import {
   readUserSettings,
   invalidateCardStoreCaches,
@@ -12,6 +22,7 @@ import {
   REGEX_PLACEMENT,
 } from '../../src/core/regex/regexEngine.js';
 import { applyTextFormattingRules } from '../../src/core/messages/messageDecorator.js';
+import { applyMacroVariableChanges, hasMacroVariableChanges } from '../../src/core/macros/macroState.js';
 import {
   resolveCharacterChatDir,
   resolveChatFilePath,
@@ -32,6 +43,9 @@ import {
   clearChatBackupTimestamp,
   buildSillyTavernAttachmentExtra,
 } from './chatAttachmentsAndBackups.js';
+import { syncChatCheckpointsHeader } from './chatMessageTimeline.js';
+import { withChatMutation } from './chatMutationQueue.js';
+import { withFileMutation } from '../utils/fileMutation.js';
 
 export async function getOrSelectMessageSwipe(
   avatarOrFolder,
@@ -40,54 +54,89 @@ export async function getOrSelectMessageSwipe(
   swipeId,
   options = {},
 ) {
-  const { persistSelection = true, isGroup = false } = options;
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
-  );
-  const parsed = readParsedJsonlChat(filePath);
-  if (!parsed) {
-    throw new Error('Chat file not found');
-  }
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, fileName, options.isGroup || false).filePath, async () => {
+    const { persistSelection = true, isGroup = false } = options;
+    const { chatFolder, filePath } = resolveChatFilePath(
+      avatarOrFolder,
+      fileName,
+      isGroup,
+    );
+    const source = readParsedJsonlChat(filePath);
+    const parsed = source ? { ...source, messages: source.messages.slice() } : null;
+    if (!parsed) {
+      throw new Error('Chat file not found');
+    }
 
-  const idx = Number(messageIndex);
-  if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
-    throw new Error(`Message index ${messageIndex} out of range`);
-  }
+    const idx = Number(messageIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
+      throw new Error(`Message index ${messageIndex} out of range`);
+    }
 
-  const targetMsg = parsed.messages[idx];
-  const swipes =
-    Array.isArray(targetMsg.swipes) && targetMsg.swipes.length > 0
-      ? targetMsg.swipes
-      : [String(targetMsg.mes ?? '')];
+    const targetMsg = {
+      ...parsed.messages[idx],
+      swipe_info: Array.isArray(parsed.messages[idx].swipe_info)
+        ? parsed.messages[idx].swipe_info.map((info) =>
+            info
+              ? {
+                  ...info,
+                  extra: info.extra ? { ...info.extra } : {},
+                }
+              : info,
+          )
+        : parsed.messages[idx].swipe_info,
+    };
+    parsed.messages[idx] = targetMsg;
+    const swipes =
+      Array.isArray(targetMsg.swipes) && targetMsg.swipes.length > 0
+        ? targetMsg.swipes
+        : [String(targetMsg.mes ?? '')];
 
-  const requestedSwipe = Number(swipeId ?? 0);
-  const normalizedSwipeId =
-    ((requestedSwipe % swipes.length) + swipes.length) % swipes.length;
+    const requestedSwipe = Number(swipeId ?? 0);
+    if (!Number.isInteger(requestedSwipe) || requestedSwipe < 0 || requestedSwipe >= swipes.length) {
+      throw new Error('Swipe index out of range');
+    }
+    const normalizedSwipeId =
+      ((requestedSwipe % swipes.length) + swipes.length) % swipes.length;
 
-  targetMsg.swipe_id = normalizedSwipeId;
-  targetMsg.mes = String(swipes[normalizedSwipeId] ?? '');
-  if (
-    Array.isArray(targetMsg.swipe_info) &&
-    targetMsg.swipe_info[normalizedSwipeId]?.send_date
-  ) {
-    targetMsg.send_date = targetMsg.swipe_info[normalizedSwipeId].send_date;
-  }
+    const continuationChanged = canPersistSwipeContinuation(targetMsg, idx) && persistSelection
+      ? await selectUserSwipeContinuation(parsed.messages, idx, normalizedSwipeId, options.continuationStore)
+      : false;
+    targetMsg.swipe_id = normalizedSwipeId;
+    targetMsg.mes = String(swipes[normalizedSwipeId] ?? '');
+    if (
+      Array.isArray(targetMsg.swipe_info) &&
+      targetMsg.swipe_info[normalizedSwipeId]?.send_date
+    ) {
+      targetMsg.send_date = targetMsg.swipe_info[normalizedSwipeId].send_date;
+    }
 
-  if (persistSelection) {
-    ensureChatBackup(filePath, chatFolder, false);
-    await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
-  }
+    if (persistSelection) {
+      await ensureChatBackup(filePath, chatFolder, false);
+      const synced = await syncChatCheckpointsHeader(parsed.header, parsed.messages, {
+        continuationStore: options.continuationStore || chatSwipeContinuationStore,
+      });
+      await writeParsedJsonlChat(filePath, synced.header, parsed.messages);
+      invalidateChatSummaryFileCache(filePath);
+    }
 
-  return {
-    chatFolder,
-    fileName,
-    message: toCompactClientMessage(targetMsg, idx),
-  };
+    return {
+      chatFolder,
+      fileName,
+      message: toCompactClientMessage(targetMsg, idx),
+      ...(continuationChanged ? {
+        continuationChanged: true,
+        ...getChatWindow(avatarOrFolder, { fileName, isGroup, afterIndex: idx, limit: options.limit || 20 }),
+      } : {}),
+    };
+  });
 }
 
-export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, isGroup = false) {
+export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, isGroup = false, pluginOptions = {}) {
+  const resolved = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatMutation(resolved.filePath, () => appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGroup, pluginOptions));
+}
+
+async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGroup, pluginOptions) {
   const { chatFolder, filePath, card } = resolveChatFilePath(
     avatarOrFolder,
     fileName,
@@ -112,10 +161,16 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
     };
     parsed = await writeParsedJsonlChat(filePath, header, []);
   } else {
-    ensureChatBackup(filePath, chatFolder, false);
+    await ensureChatBackup(filePath, chatFolder, false);
   }
 
   const isUser = payload.is_user !== undefined ? Boolean(payload.is_user) : true;
+  if (hasMacroVariableChanges(payload.macroVariableChanges)) {
+    parsed = { ...parsed, header: { ...parsed.header, chat_metadata: {
+      ...parsed.header?.chat_metadata,
+      variables: applyMacroVariableChanges(parsed.header?.chat_metadata?.variables, payload.macroVariableChanges),
+    } } };
+  }
   const isSystem = Boolean(payload.is_system);
   let text = String(payload.mes ?? payload.text ?? '');
   const sendDate = payload.send_date || formatSillyTavernSendDate();
@@ -146,6 +201,9 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
     });
   }
 
+  const pluginText = createPluginTextMutation(filePath,
+    { target: { cardId: avatarOrFolder, chatFile: fileName }, isUser }, pluginOptions);
+  if (!isSystem) text = await pluginText.transform('permanent', text);
   const attachmentExtra = buildSillyTavernAttachmentExtra(payload.attachments);
 
   const newMsg = {
@@ -215,7 +273,7 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
     newMsg.force_avatar = payload.force_avatar;
   }
 
-  let headerDirty = false;
+  let headerDirty = hasMacroVariableChanges(payload.macroVariableChanges);
   if (isUser) {
     if (!parsed.header) {
       parsed.header = {
@@ -240,6 +298,7 @@ export async function appendChatMessage(avatarOrFolder, fileName, payload = {}, 
     }
   }
 
+  pluginText.assertCurrent();
   parsed.messages.push(newMsg);
   if (headerDirty) {
     await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
@@ -266,13 +325,24 @@ export async function patchChatMessage(
   messageIndex,
   patch = {},
   isGroup = false,
+  { continuationStore = chatSwipeContinuationStore, ...pluginOptions } = {},
+) {
+  const resolved = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+  return withChatMutation(resolved.filePath, () => patchChatMessageUnlocked(
+    avatarOrFolder, fileName, messageIndex, patch, isGroup, { continuationStore, pluginOptions },
+  ));
+}
+
+async function patchChatMessageUnlocked(
+  avatarOrFolder, fileName, messageIndex, patch, isGroup, { continuationStore, pluginOptions },
 ) {
   const { chatFolder, filePath, card } = resolveChatFilePath(
     avatarOrFolder,
     fileName,
     isGroup,
   );
-  const parsed = readParsedJsonlChat(filePath);
+  const source = readParsedJsonlChat(filePath);
+  const parsed = source ? { ...source, messages: source.messages.slice() } : null;
   if (!parsed) {
     throw new Error('Chat file not found');
   }
@@ -282,8 +352,20 @@ export async function patchChatMessage(
     throw new Error(`Message index ${messageIndex} out of range`);
   }
 
-  const backupFile = ensureChatBackup(filePath, chatFolder, false);
-  const msg = parsed.messages[idx];
+  const backupFile = await ensureChatBackup(filePath, chatFolder, false);
+  const msg = structuredClone(parsed.messages[idx]);
+  if (typeof patch.addSwipeText === 'string') archiveComfyMessageImages(msg);
+  parsed.messages[idx] = msg;
+  const editDepth = Math.max(0, parsed.messages.length - 1 - idx);
+  const pluginText = createPluginTextMutation(filePath,
+    { target: { cardId: avatarOrFolder, chatFile: fileName }, isUser: msg.is_user === true, depth: editDepth }, pluginOptions);
+  const createsUserSwipe = Boolean(
+    canPersistSwipeContinuation(msg, idx) && typeof patch.addSwipeText === 'string',
+  );
+  if (createsUserSwipe) {
+    await saveUserSwipeContinuation(parsed.messages, idx, continuationStore);
+    parsed.messages.splice(idx + 1);
+  }
 
   const ensureSwipeInfoAt = (sIdx, swText) => {
     if (!Array.isArray(msg.swipe_info)) msg.swipe_info = [];
@@ -300,6 +382,10 @@ export async function patchChatMessage(
   };
 
   const applySwipeMeta = (sInfo, swText) => {
+    if (patch.extra?.nexustavern?.imageReply) {
+      sInfo.extra.nexustavern = { ...sInfo.extra.nexustavern,
+        imageReply: structuredClone(patch.extra.nexustavern.imageReply) };
+    }
     sInfo.extra.token_count = estimateTokenCount(swText);
     if (patch.gen_started) sInfo.gen_started = patch.gen_started;
     if (patch.gen_finished) sInfo.gen_finished = patch.gen_finished;
@@ -335,13 +421,26 @@ export async function patchChatMessage(
     }
   };
 
+  if (patch.extra?.nexustavern?.plugin) {
+    msg.extra ||= {};
+    msg.extra.nexustavern = { ...msg.extra.nexustavern, plugin: structuredClone(patch.extra.nexustavern.plugin) };
+    if (typeof patch.addSwipeText !== 'string' && msg.swipe_info?.[msg.swipe_id || 0]) {
+      const info = msg.swipe_info[msg.swipe_id || 0];
+      info.extra ||= {};
+      info.extra.nexustavern = { ...info.extra.nexustavern, plugin: structuredClone(patch.extra.nexustavern.plugin) };
+    }
+  }
+  if (Array.isArray(patch.attachments)) {
+    msg.extra ||= {};
+    Object.assign(msg.extra, buildSillyTavernAttachmentExtra(patch.attachments));
+  }
+
   if (typeof patch.addSwipeText === 'string') {
     let swipeText = patch.addSwipeText;
     if (swipeText && !patch.gen_finished) {
       if (!isGroup) {
         const activeRegexScripts = resolveActiveRegexScriptsServer({ card });
         if (activeRegexScripts.length > 0) {
-          const editDepth = Math.max(0, parsed.messages.length - 1 - idx);
           swipeText = applyRegexPipeline(swipeText, activeRegexScripts, {
             placement: msg.is_user ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT,
             isPermanent: true,
@@ -360,6 +459,8 @@ export async function patchChatMessage(
         trimIncompleteSentences: false,
       });
     }
+    if (!msg.is_system) swipeText = await pluginText.transform(patch.gen_finished ? 'permanent' : 'edit', swipeText,
+      { mode: 'swipe' });
     if (!Array.isArray(msg.swipes) || msg.swipes.length === 0) {
       const firstText = String(msg.mes ?? '');
       msg.swipes = [firstText];
@@ -385,6 +486,11 @@ export async function patchChatMessage(
     const sendDate = patch.send_date || formatSillyTavernSendDate();
     msg.send_date = sendDate;
     const sInfo = ensureSwipeInfoAt(msg.swipe_id, swipeText);
+    if (!msg.is_system && (msg.extra?.nexustavern?.plugin?.id === 'comfyui'
+      || msg.swipe_info.some((info) => info?.extra?.nexustavern?.plugin?.id === 'comfyui'))) {
+      sInfo.extra.nexustavern = { ...sInfo.extra.nexustavern,
+        plugin: patch.extra?.nexustavern?.plugin ? structuredClone(patch.extra.nexustavern.plugin) : null };
+    }
     sInfo.send_date = sendDate;
     applySwipeMeta(sInfo, swipeText);
   }
@@ -394,7 +500,9 @@ export async function patchChatMessage(
       msg.swipes = [String(msg.mes ?? '')];
     }
     const activeSwipeId = Math.max(0, Math.min(Number(msg.swipe_id ?? 0), msg.swipes.length - 1));
-    const joinedText = `${String(msg.swipes[activeSwipeId] ?? msg.mes ?? '')}${patch.appendToActiveSwipe}`;
+    const continuedText = msg.is_system ? patch.appendToActiveSwipe
+      : await pluginText.transform('permanent', patch.appendToActiveSwipe, { mode: 'continue' });
+    const joinedText = `${String(msg.swipes[activeSwipeId] ?? msg.mes ?? '')}${continuedText}`;
     msg.swipes[activeSwipeId] = joinedText;
     msg.mes = joinedText;
     const sInfo = ensureSwipeInfoAt(activeSwipeId, joinedText);
@@ -419,7 +527,6 @@ export async function patchChatMessage(
       if (!isGroup) {
         const activeRegexScripts = resolveActiveRegexScriptsServer({ card });
         if (activeRegexScripts.length > 0) {
-          const editDepth = Math.max(0, parsed.messages.length - 1 - idx);
           nextText = applyRegexPipeline(nextText, activeRegexScripts, {
             placement: msg.is_user ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT,
             isPermanent: true,
@@ -438,6 +545,7 @@ export async function patchChatMessage(
         trimIncompleteSentences: false,
       });
     }
+    if (!msg.is_system) nextText = await pluginText.transform('edit', nextText);
     msg.mes = nextText;
     if (Array.isArray(msg.swipes) && msg.swipes.length > 0) {
       const activeSwipeId = Math.max(0, Math.min(Number(msg.swipe_id ?? 0), msg.swipes.length - 1));
@@ -509,13 +617,16 @@ export async function patchChatMessage(
     };
 
     if (!msg.extra || typeof msg.extra !== 'object') msg.extra = {};
-    clearExtraMediaKeys(msg.extra);
+    const pluginVariant = msg.extra.nexustavern?.plugin?.id === 'comfyui' && activeSwipeObj?.extra;
+    if (!pluginVariant) clearExtraMediaKeys(msg.extra);
     if (activeSwipeObj?.extra) {
       clearExtraMediaKeys(activeSwipeObj.extra);
     }
 
     if (remaining.length > 0) {
-      Object.assign(msg.extra, buildSillyTavernAttachmentExtra(remaining));
+      Object.assign(pluginVariant || msg.extra, buildSillyTavernAttachmentExtra(remaining));
+    } else if (pluginVariant) {
+      pluginVariant.media = [];
     }
   }
 
@@ -523,6 +634,17 @@ export async function patchChatMessage(
     msg.name = String(patch.name);
   }
 
+  if (hasMacroVariableChanges(patch.macroVariableChanges)) {
+    parsed.header = { ...parsed.header, chat_metadata: {
+      ...parsed.header?.chat_metadata,
+      variables: applyMacroVariableChanges(parsed.header?.chat_metadata?.variables, patch.macroVariableChanges),
+    } };
+  }
+  const syncedPatch = await syncChatCheckpointsHeader(parsed.header, parsed.messages, {
+    continuationStore,
+  });
+  parsed.header = syncedPatch.header;
+  pluginText.assertCurrent();
   await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
   invalidateChatSummaryFileCache(filePath);
 
@@ -532,6 +654,10 @@ export async function patchChatMessage(
     backupFile,
     totalMessages: parsed.messages.length,
     message: toCompactClientMessage(msg, idx),
+    ...(createsUserSwipe ? {
+      continuationChanged: true,
+      ...getChatWindow(avatarOrFolder, { fileName, isGroup, limit: patch.windowLimit || 20 }),
+    } : {}),
   };
 }
 
@@ -541,55 +667,79 @@ export async function deleteMessageSwipe(
   messageIndex,
   swipeId,
   isGroup = false,
+  { continuationStore = chatSwipeContinuationStore } = {},
 ) {
-  const { chatFolder, filePath } = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
-  const parsed = readParsedJsonlChat(filePath);
-  if (!parsed) {
-    throw new Error('Chat file not found');
-  }
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, fileName, isGroup).filePath, async () => {
+    const { chatFolder, filePath } = resolveChatFilePath(avatarOrFolder, fileName, isGroup);
+    const source = readParsedJsonlChat(filePath);
+    const parsed = source ? { ...source, messages: source.messages.slice() } : null;
+    if (!parsed) {
+      throw new Error('Chat file not found');
+    }
 
-  const idx = Number(messageIndex);
-  if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
-    throw new Error(`Message index ${messageIndex} out of range`);
-  }
+    const idx = Number(messageIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
+      throw new Error(`Message index ${messageIndex} out of range`);
+    }
 
-  const msg = parsed.messages[idx];
-  if (!Array.isArray(msg.swipes) || msg.swipes.length <= 1) {
-    throw new Error('Cannot delete the only swipe of a message');
-  }
+    const msg = structuredClone(parsed.messages[idx]);
+    parsed.messages[idx] = msg;
+    if (!Array.isArray(msg.swipes) || msg.swipes.length <= 1) {
+      throw new Error('Cannot delete the only swipe of a message');
+    }
 
-  const targetSwipe = Number(swipeId);
-  if (!Number.isInteger(targetSwipe) || targetSwipe < 0 || targetSwipe >= msg.swipes.length) {
-    throw new Error(`Swipe index ${swipeId} out of range`);
-  }
+    const targetSwipe = Number(swipeId);
+    if (!Number.isInteger(targetSwipe) || targetSwipe < 0 || targetSwipe >= msg.swipes.length) {
+      throw new Error(`Swipe index ${swipeId} out of range`);
+    }
 
-  const backupFile = ensureChatBackup(filePath, chatFolder, false);
-  msg.swipes.splice(targetSwipe, 1);
-  if (Array.isArray(msg.swipe_info) && targetSwipe < msg.swipe_info.length) {
-    msg.swipe_info.splice(targetSwipe, 1);
-  }
+    const backupFile = await ensureChatBackup(filePath, chatFolder, false);
+    const previousSwipeId = getActiveSwipeId(msg);
+    const hasSwipeContinuation = canPersistSwipeContinuation(msg, idx);
+    const deletesActiveUserSwipe = Boolean(hasSwipeContinuation && targetSwipe === previousSwipeId);
+    if (deletesActiveUserSwipe) {
+      const replacementId = targetSwipe + 1 < msg.swipes.length ? targetSwipe + 1 : targetSwipe - 1;
+      const tail = await loadUserSwipeContinuation(msg, replacementId, continuationStore);
+      parsed.messages.length = idx + 1;
+      for (const item of tail) parsed.messages.push(item);
+    }
+    msg.swipes.splice(targetSwipe, 1);
+    if (Array.isArray(msg.swipe_info) && targetSwipe < msg.swipe_info.length) {
+      msg.swipe_info.splice(targetSwipe, 1);
+    }
 
-  const nextSwipeId = Math.max(0, Math.min(targetSwipe, msg.swipes.length - 1));
-  msg.swipe_id = nextSwipeId;
-  msg.mes = String(msg.swipes[nextSwipeId] ?? '');
-  const activeInfo = Array.isArray(msg.swipe_info) ? msg.swipe_info[nextSwipeId] : null;
-  if (activeInfo?.send_date) {
-    msg.send_date = activeInfo.send_date;
-  }
-  if (!msg.extra) msg.extra = {};
-  msg.extra.token_count = estimateTokenCount(msg.mes);
-  msg.extra.reasoning = activeInfo?.extra?.reasoning ?? '';
+    const nextSwipeId = hasSwipeContinuation && !deletesActiveUserSwipe
+      ? previousSwipeId - (targetSwipe < previousSwipeId ? 1 : 0)
+      : Math.max(0, Math.min(targetSwipe, msg.swipes.length - 1));
+    msg.swipe_id = nextSwipeId;
+    msg.mes = String(msg.swipes[nextSwipeId] ?? '');
+    const activeInfo = Array.isArray(msg.swipe_info) ? msg.swipe_info[nextSwipeId] : null;
+    if (activeInfo?.send_date) {
+      msg.send_date = activeInfo.send_date;
+    }
+    if (!msg.extra) msg.extra = {};
+    msg.extra.token_count = estimateTokenCount(msg.mes);
+    msg.extra.reasoning = activeInfo?.extra?.reasoning ?? '';
 
-  await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
-  invalidateChatSummaryFileCache(filePath);
+    const syncedSwipeDelete = await syncChatCheckpointsHeader(parsed.header, parsed.messages, {
+      continuationStore,
+    });
+    await writeParsedJsonlChat(filePath, syncedSwipeDelete.header, parsed.messages);
+    invalidateChatSummaryFileCache(filePath);
 
-  return {
-    chatFolder,
-    fileName,
-    backupFile,
-    totalMessages: parsed.messages.length,
-    message: toCompactClientMessage(msg, idx),
-  };
+    return {
+      chatFolder,
+      fileName,
+      backupFile,
+      totalMessages: parsed.messages.length,
+      checkpoints: syncedSwipeDelete.checkpoints,
+      message: toCompactClientMessage(msg, idx),
+      ...(deletesActiveUserSwipe ? {
+        continuationChanged: true,
+        ...getChatWindow(avatarOrFolder, { fileName, isGroup, limit: 20 }),
+      } : {}),
+    };
+  });
 }
 
 export async function deleteChatMessage(
@@ -598,38 +748,44 @@ export async function deleteChatMessage(
   messageIndex,
   options = {},
 ) {
-  const { truncateTail = false, isGroup = false } = options;
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
-  );
-  const parsed = readParsedJsonlChat(filePath);
-  if (!parsed) {
-    throw new Error('Chat file not found');
-  }
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, fileName, options.isGroup || false).filePath, async () => {
+    const { truncateTail = false, isGroup = false } = options;
+    const { chatFolder, filePath } = resolveChatFilePath(
+      avatarOrFolder,
+      fileName,
+      isGroup,
+    );
+    const parsed = readParsedJsonlChat(filePath);
+    if (!parsed) {
+      throw new Error('Chat file not found');
+    }
 
-  const idx = Number(messageIndex);
-  if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
-    throw new Error(`Message index ${messageIndex} out of range`);
-  }
+    const idx = Number(messageIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= parsed.messages.length) {
+      throw new Error(`Message index ${messageIndex} out of range`);
+    }
 
-  const backupFile = ensureChatBackup(filePath, chatFolder, true);
-  if (truncateTail) {
-    parsed.messages.splice(idx);
-  } else {
-    parsed.messages.splice(idx, 1);
-  }
+    const backupFile = await ensureChatBackup(filePath, chatFolder, true);
+    if (truncateTail) {
+      parsed.messages.splice(idx);
+    } else {
+      parsed.messages.splice(idx, 1);
+    }
 
-  await writeParsedJsonlChat(filePath, parsed.header, parsed.messages);
-  invalidateChatSummaryFileCache(filePath);
+    const syncedDelete = await syncChatCheckpointsHeader(parsed.header, parsed.messages, {
+      continuationStore: options.continuationStore || chatSwipeContinuationStore,
+    });
+    await writeParsedJsonlChat(filePath, syncedDelete.header, parsed.messages);
+    invalidateChatSummaryFileCache(filePath);
 
-  return {
-    chatFolder,
-    fileName,
-    backupFile,
-    totalMessages: parsed.messages.length,
-  };
+    return {
+      chatFolder,
+      fileName,
+      backupFile,
+      totalMessages: parsed.messages.length,
+      checkpoints: syncedDelete.checkpoints,
+    };
+  });
 }
 
 export async function deleteChatMessagesBatch(
@@ -638,158 +794,167 @@ export async function deleteChatMessagesBatch(
   messageIndices = [],
   options = {},
 ) {
-  const { isGroup = false } = options;
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
-  );
-  const parsed = readParsedJsonlChat(filePath);
-  if (!parsed) {
-    throw new Error('Chat file not found');
-  }
-
-  const rawList = Array.isArray(messageIndices) ? messageIndices : [];
-  const validSet = new Set();
-  for (const raw of rawList) {
-    const idx = Number(raw);
-    if (Number.isInteger(idx) && idx >= 0 && idx < parsed.messages.length) {
-      validSet.add(idx);
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, fileName, options.isGroup || false).filePath, async () => {
+    const { isGroup = false } = options;
+    const { chatFolder, filePath } = resolveChatFilePath(
+      avatarOrFolder,
+      fileName,
+      isGroup,
+    );
+    const parsed = readParsedJsonlChat(filePath);
+    if (!parsed) {
+      throw new Error('Chat file not found');
     }
-  }
 
-  if (validSet.size === 0) {
-    throw new Error('No valid message indices provided');
-  }
+    const rawList = Array.isArray(messageIndices) ? messageIndices : [];
+    const validSet = new Set();
+    for (const raw of rawList) {
+      const idx = Number(raw);
+      if (Number.isInteger(idx) && idx >= 0 && idx < parsed.messages.length) {
+        validSet.add(idx);
+      }
+    }
 
-  const backupFile = ensureChatBackup(filePath, chatFolder, true);
-  const nextMessages = parsed.messages.filter((_, idx) => !validSet.has(idx));
-  const deletedCount = parsed.messages.length - nextMessages.length;
+    if (validSet.size === 0) {
+      throw new Error('No valid message indices provided');
+    }
 
-  await writeParsedJsonlChat(filePath, parsed.header, nextMessages);
-  invalidateChatSummaryFileCache(filePath);
+    const backupFile = await ensureChatBackup(filePath, chatFolder, true);
+    const nextMessages = parsed.messages.filter((_, idx) => !validSet.has(idx));
+    const deletedCount = parsed.messages.length - nextMessages.length;
 
-  return {
-    chatFolder,
-    fileName,
-    backupFile,
-    deletedCount,
-    totalMessages: nextMessages.length,
-  };
+    const syncedBatchDelete = await syncChatCheckpointsHeader(parsed.header, nextMessages, {
+      continuationStore: options.continuationStore || chatSwipeContinuationStore,
+    });
+    await writeParsedJsonlChat(filePath, syncedBatchDelete.header, nextMessages);
+    invalidateChatSummaryFileCache(filePath);
+
+    return {
+      chatFolder,
+      fileName,
+      backupFile,
+      deletedCount,
+      totalMessages: nextMessages.length,
+      checkpoints: syncedBatchDelete.checkpoints,
+    };
+  });
 }
 
 export async function createNewCharacterChat(avatarOrFolder, options = {}) {
-  const {
-    greetingIndex = 0,
-    greetingText = null,
-    introPortraitUrl = null,
-    customFileName = null,
-  } = options;
-  const { chatFolder, dirPath, card } = resolveCharacterChatDir(avatarOrFolder);
-  const settings = readUserSettings();
-  const personasMap = settings?.power_user?.personas || {};
-  const activePersonaAvatar = settings?.user_avatar || '';
-  const userName =
-    (activePersonaAvatar && personasMap[activePersonaAvatar]) ||
-    settings.username ||
-    'User';
-  const characterName = card?.name || chatFolder;
-  const fileName = customFileName
-    ? path.basename(customFileName)
-    : formatSillyTavernChatFilename(characterName);
-  const filePath = path.join(dirPath, fileName);
+  return withFileMutation(resolveCharacterChatDir(avatarOrFolder).dirPath, async () => {
+    const {
+      greetingIndex = 0,
+      greetingText = null,
+      introPortraitUrl = null,
+      customFileName = null,
+    } = options;
+    const { chatFolder, dirPath, card } = resolveCharacterChatDir(avatarOrFolder);
+    const settings = readUserSettings();
+    const personasMap = settings?.power_user?.personas || {};
+    const activePersonaAvatar = settings?.user_avatar || '';
+    const userName =
+      (activePersonaAvatar && personasMap[activePersonaAvatar]) ||
+      settings.username ||
+      'User';
+    const characterName = card?.name || chatFolder;
+    const fileName = customFileName
+      ? path.basename(customFileName)
+      : formatSillyTavernChatFilename(characterName);
+    const filePath = path.join(dirPath, fileName);
+    if (fs.existsSync(filePath)) throw new Error('A chat with this filename already exists.');
 
-  const rawIdx = Math.max(0, Number(greetingIndex) || 0);
-  const resolvedPortraitUrl =
-    (typeof introPortraitUrl === 'string' && introPortraitUrl.trim()) ||
-    card?.characterMeta?.introsMeta?.[rawIdx]?.portraitUrl ||
-    null;
+    const rawIdx = Math.max(0, Number(greetingIndex) || 0);
+    const resolvedPortraitUrl =
+      (typeof introPortraitUrl === 'string' && introPortraitUrl.trim()) ||
+      card?.characterMeta?.introsMeta?.[rawIdx]?.portraitUrl ||
+      null;
 
-  const header = {
-    chat_metadata: {
-      note_prompt: '',
-      note_interval: 1,
-      note_position: 1,
-      note_depth: 4,
-      note_role: 0,
-      tainted: false,
-      timedWorldInfo: { sticky: {}, cooldown: {} },
-      integrity: crypto.randomUUID(),
-      ...(resolvedPortraitUrl ? { character_portrait_url: resolvedPortraitUrl } : {}),
-    },
-    user_name: userName,
-    character_name: characterName,
-  };
+    const header = {
+      chat_metadata: {
+        note_prompt: '',
+        note_interval: 1,
+        note_position: 1,
+        note_depth: 4,
+        note_role: 0,
+        tainted: false,
+        timedWorldInfo: { sticky: {}, cooldown: {} },
+        integrity: crypto.randomUUID(),
+        ...(resolvedPortraitUrl ? { character_portrait_url: resolvedPortraitUrl } : {}),
+      },
+      user_name: userName,
+      character_name: characterName,
+    };
 
-  const messages = [];
-  if (card) {
-    const rawGreetings = [
-      String(card.first_mes ?? ''),
-      ...(Array.isArray(card.alternate_greetings)
-        ? card.alternate_greetings.map((g) => String(g ?? ''))
-        : []),
-    ];
+    const messages = [];
+    if (card) {
+      const rawGreetings = [
+        String(card.first_mes ?? ''),
+        ...(Array.isArray(card.alternate_greetings)
+          ? card.alternate_greetings.map((g) => String(g ?? ''))
+          : []),
+      ];
 
-    const customText = typeof greetingText === 'string' ? greetingText : null;
-    if (customText !== null && customText.trim().length > 0 && rawIdx >= rawGreetings.length) {
-      const sendDate = formatSillyTavernSendDate();
-      messages.push({
-        name: characterName,
-        is_user: false,
-        is_system: false,
-        send_date: sendDate,
-        mes: customText,
-        swipes: [customText],
-        swipe_id: 0,
-        swipe_info: [{ send_date: sendDate, extra: { bias: null } }],
-        extra: {
-          bias: null,
-          token_count: estimateTokenCount(customText),
-        },
-      });
-    } else {
-      const indexedGreetings = rawGreetings
-        .map((text, idx) => ({ text, idx }))
-        .filter((entry) => entry.text.trim().length > 0);
-
-      if (indexedGreetings.length > 0) {
-        const matchedPos = indexedGreetings.findIndex((entry) => entry.idx === rawIdx);
-        const safeSwipePos =
-          matchedPos >= 0
-            ? matchedPos
-            : Math.min(rawIdx, indexedGreetings.length - 1);
-        const allGreetings = indexedGreetings.map((entry) => entry.text);
-        const activeText =
-          customText !== null && customText.trim().length > 0
-            ? customText
-            : allGreetings[safeSwipePos];
-        if (customText !== null && customText.trim().length > 0) {
-          allGreetings[safeSwipePos] = customText;
-        }
+      const customText = typeof greetingText === 'string' ? greetingText : null;
+      if (customText !== null && customText.trim().length > 0 && rawIdx >= rawGreetings.length) {
         const sendDate = formatSillyTavernSendDate();
         messages.push({
           name: characterName,
           is_user: false,
           is_system: false,
           send_date: sendDate,
-          mes: activeText,
-          swipes: allGreetings,
-          swipe_id: safeSwipePos,
-          swipe_info: allGreetings.map(() => ({
-            send_date: sendDate,
-            extra: { bias: null },
-          })),
+          mes: customText,
+          swipes: [customText],
+          swipe_id: 0,
+          swipe_info: [{ send_date: sendDate, extra: { bias: null } }],
           extra: {
             bias: null,
-            token_count: estimateTokenCount(activeText),
+            token_count: estimateTokenCount(customText),
           },
         });
+      } else {
+        const indexedGreetings = rawGreetings
+          .map((text, idx) => ({ text, idx }))
+          .filter((entry) => entry.text.trim().length > 0);
+
+        if (indexedGreetings.length > 0) {
+          const matchedPos = indexedGreetings.findIndex((entry) => entry.idx === rawIdx);
+          const safeSwipePos =
+            matchedPos >= 0
+              ? matchedPos
+              : Math.min(rawIdx, indexedGreetings.length - 1);
+          const allGreetings = indexedGreetings.map((entry) => entry.text);
+          const activeText =
+            customText !== null && customText.trim().length > 0
+              ? customText
+              : allGreetings[safeSwipePos];
+          if (customText !== null && customText.trim().length > 0) {
+            allGreetings[safeSwipePos] = customText;
+          }
+          const sendDate = formatSillyTavernSendDate();
+          messages.push({
+            name: characterName,
+            is_user: false,
+            is_system: false,
+            send_date: sendDate,
+            mes: activeText,
+            swipes: allGreetings,
+            swipe_id: safeSwipePos,
+            swipe_info: allGreetings.map(() => ({
+              send_date: sendDate,
+              extra: { bias: null },
+            })),
+            extra: {
+              bias: null,
+              token_count: estimateTokenCount(activeText),
+            },
+          });
+        }
       }
     }
-  }
 
-  await writeParsedJsonlChat(filePath, header, messages);
-  return getChatWindow(avatarOrFolder, { fileName, limit: 20 });
+    await writeParsedJsonlChat(filePath, header, messages);
+    return getChatWindow(avatarOrFolder, { fileName, limit: 20 });
+  });
 }
 
 /**
@@ -799,89 +964,91 @@ export async function createNewCharacterChat(avatarOrFolder, options = {}) {
  * inclusive and trims everything after it in the newly created branch.
  */
 export async function branchCharacterChat(avatarOrFolder, sourceFileName, options = {}) {
-  const { upToMessageIndex = null } = options || {};
-  const { dirPath } = resolveCharacterChatDir(avatarOrFolder);
-  const { fileName: resolvedSource, filePath: sourcePath } = resolveChatFilePath(
-    avatarOrFolder,
-    sourceFileName,
-    false,
-  );
+  return withFileMutation(resolveCharacterChatDir(avatarOrFolder).dirPath, () => withChatMutation(resolveChatFilePath(avatarOrFolder, sourceFileName).filePath, async () => {
+    const { upToMessageIndex = null } = options || {};
+    const { dirPath } = resolveCharacterChatDir(avatarOrFolder);
+    const { fileName: resolvedSource, filePath: sourcePath } = resolveChatFilePath(
+      avatarOrFolder,
+      sourceFileName,
+      false,
+    );
 
-  const parsed = readParsedJsonlChat(sourcePath);
-  if (!parsed) {
-    throw new Error(`Source chat "${resolvedSource}" not found`);
-  }
+    const parsed = readParsedJsonlChat(sourcePath);
+    if (!parsed) {
+      throw new Error(`Source chat "${resolvedSource}" not found`);
+    }
 
-  const sourceStem = resolvedSource.replace(/\.jsonl$/i, '');
-  let baseStem = sourceStem
-    .replace(/\s*-\s*Branch\s*#\d+$/i, '')
-    .replace(/^Branch\s*#\d+\s*-\s*/i, '')
-    .trim();
-  if (!baseStem) {
-    baseStem = sourceStem;
-  }
+    const sourceStem = resolvedSource.replace(/\.jsonl$/i, '');
+    let baseStem = sourceStem
+      .replace(/\s*-\s*Branch\s*#\d+$/i, '')
+      .replace(/^Branch\s*#\d+\s*-\s*/i, '')
+      .trim();
+    if (!baseStem) {
+      baseStem = sourceStem;
+    }
 
-  const existingFiles = new Set(
-    fs.existsSync(dirPath)
-      ? fs
-          .readdirSync(dirPath, { withFileTypes: true })
-          .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.jsonl'))
-          .map((e) => e.name.toLowerCase())
-      : [],
-  );
+    const existingFiles = new Set(
+      fs.existsSync(dirPath)
+        ? fs
+            .readdirSync(dirPath, { withFileTypes: true })
+            .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.jsonl'))
+            .map((e) => e.name.toLowerCase())
+        : [],
+    );
 
-  let branchNum = 1;
-  let newFileName = `${baseStem} - Branch #${branchNum}.jsonl`;
-  while (existingFiles.has(newFileName.toLowerCase())) {
-    branchNum += 1;
-    newFileName = `${baseStem} - Branch #${branchNum}.jsonl`;
-  }
+    let branchNum = 1;
+    let newFileName = `${baseStem} - Branch #${branchNum}.jsonl`;
+    while (existingFiles.has(newFileName.toLowerCase())) {
+      branchNum += 1;
+      newFileName = `${baseStem} - Branch #${branchNum}.jsonl`;
+    }
 
-  const totalCount = parsed.messages.length;
-  const hasCutoff =
-    upToMessageIndex !== null &&
-    upToMessageIndex !== undefined &&
-    Number.isFinite(Number(upToMessageIndex));
-  const forkMesIdx =
-    totalCount === 0
-      ? 0
-      : hasCutoff
-        ? Math.max(0, Math.min(Math.trunc(Number(upToMessageIndex)), totalCount - 1))
-        : totalCount - 1;
+    const totalCount = parsed.messages.length;
+    const hasCutoff =
+      upToMessageIndex !== null &&
+      upToMessageIndex !== undefined &&
+      Number.isFinite(Number(upToMessageIndex));
+    const forkMesIdx =
+      totalCount === 0
+        ? 0
+        : hasCutoff
+          ? Math.max(0, Math.min(Math.trunc(Number(upToMessageIndex)), totalCount - 1))
+          : totalCount - 1;
 
-  const sourceSlice =
-    totalCount === 0 ? [] : parsed.messages.slice(0, forkMesIdx + 1);
+    const sourceSlice =
+      totalCount === 0 ? [] : parsed.messages.slice(0, forkMesIdx + 1);
 
-  const {
-    chat_title: _dropParentChatTitle,
-    timeline_title: _dropParentTimelineTitle,
-    ...inheritedChatMetadata
-  } = parsed.header?.chat_metadata || {};
+    const {
+      chat_title: _dropParentChatTitle,
+      timeline_title: _dropParentTimelineTitle,
+      ...inheritedChatMetadata
+    } = parsed.header?.chat_metadata || {};
 
-  const newFilePath = path.join(dirPath, newFileName);
-  const newHeader = {
-    ...(parsed.header || {}),
-    chat_metadata: {
-      ...inheritedChatMetadata,
-      main_chat: sourceStem,
-      bbFork: {
-        parent: sourceStem,
-        mesId: forkMesIdx,
+    const newFilePath = path.join(dirPath, newFileName);
+    const newHeader = {
+      ...(parsed.header || {}),
+      chat_metadata: {
+        ...inheritedChatMetadata,
+        main_chat: sourceStem,
+        bbFork: {
+          parent: sourceStem,
+          mesId: forkMesIdx,
+        },
+        integrity: crypto.randomUUID(),
       },
-      integrity: crypto.randomUUID(),
-    },
-  };
+    };
 
-  const clonedMessages = sourceSlice.map((m) => structuredClone(m));
-  await writeParsedJsonlChat(newFilePath, newHeader, clonedMessages);
+    const clonedMessages = sourceSlice.map((m) => structuredClone(m));
+    await writeParsedJsonlChat(newFilePath, newHeader, clonedMessages);
 
-  return getChatWindow(avatarOrFolder, { fileName: newFileName, limit: 20 });
+    return getChatWindow(avatarOrFolder, { fileName: newFileName, limit: 20 });
+  }));
 }
 
 /**
  * Deletes one or more `.jsonl` chat files for a character (saving a backup first).
  */
-export function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
+export async function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
   const targets = Array.isArray(fileNames) ? fileNames : [fileNames];
   const uniqueNames = Array.from(
     new Set(
@@ -900,16 +1067,14 @@ export function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
 
   for (const name of uniqueNames) {
     const filePath = path.join(dirPath, name);
-    if (!fs.existsSync(filePath)) continue;
-    try {
-      ensureChatBackup(filePath, chatFolder, true);
-    } catch {
-      // ignore backup error on delete
-    }
+    await withChatMutation(filePath, async () => {
+    if (!fs.existsSync(filePath)) return;
+    await ensureChatBackup(filePath, chatFolder, true);
     fs.unlinkSync(filePath);
     invalidateChatFileCache(filePath);
     clearChatBackupTimestamp(filePath);
     deleted.push(name);
+    });
   }
 
   const remaining = fs.existsSync(dirPath)
@@ -930,7 +1095,7 @@ export function deleteCharacterChatFiles(avatarOrFolder, fileNames = []) {
  * Deletes every `.jsonl` chat file inside a character's chat directory (creating rotating
  * backups first) and invalidates both chat and card summary caches.
  */
-export function deleteAllCharacterChats(avatarOrFolder) {
+export async function deleteAllCharacterChats(avatarOrFolder) {
   const { chatFolder, dirPath } = resolveCharacterChatDir(avatarOrFolder);
   if (!fs.existsSync(dirPath)) {
     return {
@@ -955,7 +1120,7 @@ export function deleteAllCharacterChats(avatarOrFolder) {
     };
   }
 
-  const result = deleteCharacterChatFiles(avatarOrFolder, allJsonlNames);
+  const result = await deleteCharacterChatFiles(avatarOrFolder, allJsonlNames);
   invalidateCardStoreCaches();
   return result;
 }
@@ -969,37 +1134,39 @@ export async function patchChatMetadata(
   metadataPatch = {},
   isGroup = false,
 ) {
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
-  );
-  const parsed = readParsedJsonlChat(filePath);
-  if (!parsed) {
-    throw new Error('Chat file not found');
-  }
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, fileName, isGroup).filePath, async () => {
+    const { chatFolder, filePath } = resolveChatFilePath(
+      avatarOrFolder,
+      fileName,
+      isGroup,
+    );
+    const parsed = readParsedJsonlChat(filePath);
+    if (!parsed) {
+      throw new Error('Chat file not found');
+    }
 
-  const nextChatMeta = {
-    ...(parsed.header?.chat_metadata || {}),
-    ...(metadataPatch || {}),
-  };
-  Object.keys(nextChatMeta).forEach((k) => {
-    if (nextChatMeta[k] === null) delete nextChatMeta[k];
+    const nextChatMeta = {
+      ...(parsed.header?.chat_metadata || {}),
+      ...(metadataPatch || {}),
+    };
+    Object.keys(nextChatMeta).forEach((k) => {
+      if (nextChatMeta[k] === null) delete nextChatMeta[k];
+    });
+
+    const nextHeader = {
+      ...(parsed.header || {}),
+      chat_metadata: nextChatMeta,
+    };
+
+    await writeParsedJsonlChat(filePath, nextHeader, parsed.messages);
+    invalidateChatSummaryFileCache(filePath);
+
+    return {
+      chatFolder,
+      fileName,
+      chatMetadata: nextChatMeta,
+    };
   });
-
-  const nextHeader = {
-    ...(parsed.header || {}),
-    chat_metadata: nextChatMeta,
-  };
-
-  await writeParsedJsonlChat(filePath, nextHeader, parsed.messages);
-  invalidateChatSummaryFileCache(filePath);
-
-  return {
-    chatFolder,
-    fileName,
-    chatMetadata: nextChatMeta,
-  };
 }
 
 /**
@@ -1012,68 +1179,70 @@ export async function replacePersonaInChat(
   fileName,
   { personaAvatar, personaName, isGroup = false } = {},
 ) {
-  const safePersonaAvatar = path.basename(String(personaAvatar || '').trim());
-  if (!safePersonaAvatar) {
-    throw new Error('Target personaAvatar is required');
-  }
-
-  const settings = readUserSettings();
-  const personasMap = settings?.power_user?.personas || {};
-  const resolvedPersonaName =
-    String(personaName || '').trim() ||
-    personasMap[safePersonaAvatar] ||
-    safePersonaAvatar.replace(/\.(png|jpg|jpeg|webp)$/i, '') ||
-    'User';
-
-  const { chatFolder, filePath } = resolveChatFilePath(
-    avatarOrFolder,
-    fileName,
-    isGroup,
-  );
-  const parsed = readParsedJsonlChat(filePath);
-  if (!parsed) {
-    throw new Error('Chat file not found');
-  }
-
-  ensureChatBackup(filePath, chatFolder, true);
-
-  let updatedUserMessages = 0;
-  for (const msg of parsed.messages) {
-    if (msg && msg.is_user) {
-      msg.name = resolvedPersonaName;
-      msg.force_avatar = `User Avatars/${safePersonaAvatar}`;
-      updatedUserMessages += 1;
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, fileName, isGroup).filePath, async () => {
+    const safePersonaAvatar = path.basename(String(personaAvatar || '').trim());
+    if (!safePersonaAvatar) {
+      throw new Error('Target personaAvatar is required');
     }
-  }
 
-  const nextChatMeta = {
-    ...(parsed.header?.chat_metadata || {}),
-  };
-  if (updatedUserMessages > 0) {
-    nextChatMeta.persona = safePersonaAvatar;
-  } else {
-    delete nextChatMeta.persona;
-  }
+    const settings = readUserSettings();
+    const personasMap = settings?.power_user?.personas || {};
+    const resolvedPersonaName =
+      String(personaName || '').trim() ||
+      personasMap[safePersonaAvatar] ||
+      safePersonaAvatar.replace(/\.(png|jpg|jpeg|webp)$/i, '') ||
+      'User';
 
-  const nextHeader = {
-    ...(parsed.header || {}),
-    user_name: resolvedPersonaName,
-    chat_metadata: nextChatMeta,
-  };
+    const { chatFolder, filePath } = resolveChatFilePath(
+      avatarOrFolder,
+      fileName,
+      isGroup,
+    );
+    const parsed = readParsedJsonlChat(filePath);
+    if (!parsed) {
+      throw new Error('Chat file not found');
+    }
 
-  await writeParsedJsonlChat(filePath, nextHeader, parsed.messages);
-  invalidateChatSummaryFileCache(filePath);
+    await ensureChatBackup(filePath, chatFolder, true);
 
-  const windowData = getChatWindow(avatarOrFolder, {
-    fileName,
-    limit: 20,
-    isGroup,
+    let updatedUserMessages = 0;
+    for (const msg of parsed.messages) {
+      if (msg && msg.is_user) {
+        msg.name = resolvedPersonaName;
+        msg.force_avatar = `User Avatars/${safePersonaAvatar}`;
+        updatedUserMessages += 1;
+      }
+    }
+
+    const nextChatMeta = {
+      ...(parsed.header?.chat_metadata || {}),
+    };
+    if (updatedUserMessages > 0) {
+      nextChatMeta.persona = safePersonaAvatar;
+    } else {
+      delete nextChatMeta.persona;
+    }
+
+    const nextHeader = {
+      ...(parsed.header || {}),
+      user_name: resolvedPersonaName,
+      chat_metadata: nextChatMeta,
+    };
+
+    await writeParsedJsonlChat(filePath, nextHeader, parsed.messages);
+    invalidateChatSummaryFileCache(filePath);
+
+    const windowData = getChatWindow(avatarOrFolder, {
+      fileName,
+      limit: 20,
+      isGroup,
+    });
+
+    return {
+      updatedUserMessages,
+      ...windowData,
+    };
   });
-
-  return {
-    updatedUserMessages,
-    ...windowData,
-  };
 }
 
 

@@ -15,6 +15,7 @@ export function Button({
   fullWidth = false,
   active = false,
   icon,
+  iconSize: customIconSize,
   iconRight,
   disabled = false,
   title,
@@ -62,7 +63,7 @@ export function Button({
   if (disabled) classes.push('is-disabled');
   if (className) classes.push(className);
 
-  const iconSize = size === 'sm' ? 15 : size === 'lg' ? 21 : 17;
+  const iconSize = customIconSize ?? (size === 'sm' ? 15 : size === 'lg' ? 21 : 17);
   const useAriaDisabledForTooltip = Boolean(disabled && hasTooltip);
 
   const btnNode = (

@@ -6,6 +6,7 @@ import {
   Button,
   Tooltip,
   ToggleGroup,
+  Dropdown,
   SettingsGroup,
   SettingsCard,
   SettingsExpander,
@@ -86,7 +87,7 @@ export function ColorSchemeSection({
   return (
     <>
       {showBasePalette && (
-        <SettingsGroup title="Mode, Harmony & Seed Colors" icon="eyedropper">
+        <SettingsGroup title="Mode, Harmony & Seed Colors">
           {show('theme-mode') && (
             <SettingsCard
               title="Appearance Mode"
@@ -112,8 +113,9 @@ export function ColorSchemeSection({
               description="Dual primary + accent seeds or single monochrome tonal scale"
               wrapNarrow
               control={
-                <ToggleGroup
-                  size="sm"
+                <Dropdown
+                  searchable={false}
+                  allowStars={false}
                   value={config.colorScheme}
                   onChange={(colorScheme) => updateConfig({ colorScheme })}
                   options={[
@@ -128,7 +130,7 @@ export function ColorSchemeSection({
           {show('theme-auto-portrait') && (hasActivePortrait || hasAnyBackdropImage) && (
             <SettingsCard
               title="Auto Palette from Artwork"
-              description="Derive harmonious M3 & RP colors from the active portrait or stage wallpaper (click again to cycle variants)"
+              description="Use portrait or wallpaper colors; click again for variants"
               wrapNarrow
               control={
                 <div className="bb-cust-toolbar">
@@ -210,7 +212,7 @@ export function ColorSchemeSection({
       )}
 
       {showAdvancedOverrides && (
-        <SettingsGroup title="Advanced Color Overrides" icon="sliders">
+        <SettingsGroup title="Advanced Color Overrides">
           {show('theme-surface-slots') && (
             <SettingsExpander
               title="Fine-Tune 7 Derived Surface Slots"
@@ -220,7 +222,7 @@ export function ColorSchemeSection({
               paddedContent
               badge={
                 overrideCount > 0 ? (
-                  <Badge variant="tonal" size="sm" mono>
+                  <Badge counter variant="tonal" size="sm" mono>
                     {overrideCount} custom
                   </Badge>
                 ) : null

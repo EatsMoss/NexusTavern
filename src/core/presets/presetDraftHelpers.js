@@ -2,10 +2,12 @@
  * NexusTavern — Isomorphic Preset Draft Helpers (`localStorage` + `session.json`).
  *
  * Ensures unsaved Prompt Manager edits (prompt text edits from PromptEditorSheet,
- * prompt toggles/order/XML groups) and sampler tweaks survive both browser reloads
+ * prompt toggles/order/XML groups) survive both browser reloads
  * and full NexusTavern server restarts without touching the preset `.json` file on
  * disk until the user explicitly clicks Save, while supporting 1-click Revert.
  */
+
+import { stripGenerationSettings } from './generationSettings.js';
 
 /**
  * Strips heavy duplicate SillyTavern `prompts` and `prompt_order` arrays from the
@@ -18,7 +20,7 @@ export function stripRedundantOpenaiDraftData(rawData) {
     return {};
   }
   const { prompts: _prompts, prompt_order: _promptOrder, ...rest } = rawData;
-  return rest;
+  return stripGenerationSettings(rest);
 }
 
 export function ensurePromptListIdentifiers(prompts) {

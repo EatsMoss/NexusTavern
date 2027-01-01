@@ -1,7 +1,9 @@
 import React from 'react';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { SettingsIcon } from './SettingsIcon.jsx';
 import { Switch } from '../../atoms/Switch/Switch.jsx';
+import { SectionHeading } from '../SectionHeading/SectionHeading.jsx';
 import './SettingsCard.css';
+import { getSettingsRowIcon } from './settingsRowIcons.js';
 
 export { SettingsExpander, SettingsSubRow } from './SettingsExpander.jsx';
 
@@ -14,11 +16,13 @@ export { SettingsExpander, SettingsSubRow } from './SettingsExpander.jsx';
  */
 export function SettingsGroup({
   title,
+  badge = null,
   description = '',
   icon = '',
   actions = null,
   surface = 'container', // 'container' | 'plain'
   padded = false,
+  spacing = 'settings', // 'settings' | 'compact' (no icon/disclosure columns)
   children,
   className = '',
 }) {
@@ -28,6 +32,7 @@ export function SettingsGroup({
         'bb-settings-group',
         surface === 'plain' ? 'bb-settings-group--plain' : 'bb-settings-group--container',
         padded ? 'bb-settings-group--padded' : '',
+        spacing === 'compact' ? 'bb-settings-spacing--compact' : '',
         className,
       ]
         .filter(Boolean)
@@ -36,10 +41,7 @@ export function SettingsGroup({
       {(title || description || actions) && (
         <header className="bb-settings-group__head">
           <div className="bb-settings-group__title-block">
-            <div className="bb-settings-group__label-wrap">
-              {icon && <Icon name={icon} size={14} className="bb-settings-group__icon" />}
-              {title && <span className="bb-settings-group__label">{title}</span>}
-            </div>
+            {title && <SectionHeading title={title} icon={icon || false}>{badge}</SectionHeading>}
             {description && <span className="bb-settings-group__desc">{description}</span>}
           </div>
           {actions && <div className="bb-settings-group__actions">{actions}</div>}
@@ -54,7 +56,7 @@ export function SettingsGroup({
  * M3 + Windows 11 Settings Row Card Molecule.
  */
 export function SettingsCard({
-  icon = '',
+  icon,
   title,
   description = '',
   badge = null,
@@ -64,11 +66,13 @@ export function SettingsCard({
   onToggle,
   disabled = false,
   wrapNarrow = false,
+  spacing = 'settings', // 'settings' | 'compact' (no leading icon)
   onClick,
   children = null,
   className = '',
 }) {
   const hasToggle = typeof checked === 'boolean' && typeof onToggle === 'function';
+  icon = icon ?? getSettingsRowIcon(title);
   const isInteractive = !disabled && (hasToggle || typeof onClick === 'function');
   const hasHeader = Boolean(title || description || icon || control || hasToggle);
 
@@ -102,6 +106,7 @@ export function SettingsCard({
         hasToggle && !checked ? 'is-inactive' : '',
         disabled ? 'is-disabled' : '',
         wrapNarrow ? 'bb-settings-card--wrap-narrow' : '',
+        spacing === 'compact' ? 'bb-settings-spacing--compact' : '',
         !hasHeader ? 'bb-settings-card--body-only' : '',
         className,
       ]
@@ -123,9 +128,7 @@ export function SettingsCard({
         >
           <div className="bb-settings-card__lead">
             {icon && (
-              <span className="bb-settings-card__icon" aria-hidden="true">
-                <Icon name={icon} size={17} />
-              </span>
+              <SettingsIcon name={icon} className="bb-settings-card__icon" />
             )}
             <div className="bb-settings-card__copy">
               {(title || badge || tooltip) && (

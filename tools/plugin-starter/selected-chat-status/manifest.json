@@ -1,0 +1,10 @@
+{
+  "manifestVersion": 1,
+  "id": "example.starter-status",
+  "name": "Starter Chat Status",
+  "version": "0.1.0",
+  "description": "Trusted read-only starter for synthetic selected chat status development tests.",
+  "api": { "major": 1, "minMinor": 0 },
+  "entry": { "client": "index.js" },
+  "permissions": { "required": ["context.chat.read"], "optional": [] }
+}

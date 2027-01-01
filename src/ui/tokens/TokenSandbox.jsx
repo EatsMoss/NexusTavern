@@ -8,10 +8,13 @@ import {
   M3_SPACING_STEPS,
   applyM3ThemeTokens,
 } from './themeTokens.js';
-import { SegmentedGroup, Button, Tooltip, SplashScreen } from '@ui/index.js';
+import { SegmentedGroup, Button, Tooltip, SplashScreen, FileImportField, TypedValueField, SettingsGroup, SettingsCard, SectionHeading, FolderCard, MarkdownEditor, PromptReviewModal, ImageGenerationFrame, ChatMessageCard, ToastStack, useToastQueue } from '@ui/index.js';
 import { PearlescentShader } from '@ui/atoms/PearlescentShader/PearlescentShader.jsx';
+import { AmbientStageLights } from '@ui/atoms/AmbientStageLights/AmbientStageLights.jsx';
 import { AtomsMoleculesShowcase } from './AtomsMoleculesShowcase.jsx';
+import { ExitMotionShowcase } from './ExitMotionShowcase.jsx';
 import { OrganismsShowcase } from './OrganismsShowcase.jsx';
+import { CategoryWorkspaceShowcase } from './CategoryWorkspaceShowcase.jsx';
 import './TokenSandbox.css';
 
 const SECTIONS = [
@@ -51,6 +54,13 @@ export function TokenSandbox() {
   const [shaderIntensity, setShaderIntensity] = useState(0.38);
   const [showSplashModal, setShowSplashModal] = useState(false);
   const [activeSection, setActiveSection] = useState('colors');
+  const [importedFilename, setImportedFilename] = useState('No file selected');
+  const [typedValue, setTypedValue] = useState(20);
+  const [showPromptReview, setShowPromptReview] = useState(false);
+  const [imageSwipeOptions, setImageSwipeOptions] = useState({ randomSeedOnSwipe: true, limitGeneratedImageHeight: true,
+    generationAspectRatio: 'auto', aspectRatioControl: { options: ['1:1', '2:3', '3:2', '16:9'].map((value) => ({ value, label: value })) } });
+  const [imagePrompt, setImagePrompt] = useState('Cinematic lighting\nA quiet forest with soft morning light, detailed foliage');
+  const { toasts, pushToast, dismissToast } = useToastQueue();
 
   useEffect(() => {
     applyM3ThemeTokens({
@@ -77,6 +87,7 @@ export function TokenSandbox() {
   );
   return (
     <div className="bb-sandbox">
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
       {/* 1. Live controls - restyle the whole kit from here */}
       <section className="bb-sandbox-toolbar" aria-label="Design System Controls">
         <div className="bb-sandbox-control-group">
@@ -263,7 +274,7 @@ export function TokenSandbox() {
                     style={{
                       width: step.px,
                       height: 18,
-                      borderRadius: 2,
+                      borderRadius: 'var(--bb-shape-radius-4)',
                       background: 'var(--md-sys-color-primary)',
                     }}
                   />
@@ -334,6 +345,43 @@ export function TokenSandbox() {
               </div>
             </header>
             <AtomsMoleculesShowcase />
+            <ExitMotionShowcase />
+            <SettingsGroup title="Section Headings" icon="font" surface="plain">
+              <SectionHeading title="Starred" icon="star" />
+              <SectionHeading title="All Lorebooks" icon="bookAtlas" />
+              <SettingsGroup title="Scope & Samplers" icon="sliders" />
+              <MarkdownEditor label="Character Description" labelIcon="addressCard" value={imagePrompt} onChange={setImagePrompt} />
+              <p className="bb-caption-text">Use Expand editor to edit this field in a resizable dialog. Changes update the field immediately.</p>
+              <FolderCard title="Nested Section" icon="folder" collapsible={false} variant="flat">
+                <SectionHeading title="A long section title stays aligned in narrow panels without shrinking its icon" icon="bookOpen" />
+              </FolderCard>
+            </SettingsGroup>
+            <TypedValueField
+              id="sandbox-typed-value"
+              label="Typed numeric value"
+              kind="number"
+              value={typedValue}
+              min={1}
+              max={100}
+              step={1}
+              hint="Reusable typed field with validation and notification callbacks."
+              onError={(message) => pushToast({ message, variant: 'error' })}
+              validate={(raw) => {
+                const value = Number(raw);
+                if (!String(raw).trim() || !Number.isInteger(value) || value < 1 || value > 100) throw new Error('Enter an integer from 1 to 100.');
+                return value;
+              }}
+              onChange={setTypedValue}
+            />
+            <FileImportField
+              label="Import file"
+              title={importedFilename}
+              icon="codeBranch"
+              description="Reusable compact file import surface."
+              hint="Drop or paste one original file here."
+              onFile={(file) => setImportedFilename(file.name)}
+              onError={(message) => pushToast({ message, variant: 'error' })}
+            />
           </section>
 
           {/* 7. Organisms */}
@@ -348,9 +396,59 @@ export function TokenSandbox() {
               </div>
             </header>
             <OrganismsShowcase />
+            <h3>Category workspace</h3>
+            <CategoryWorkspaceShowcase />
+            <h3>Image generation surface</h3>
+            <ImageGenerationFrame generating aspectRatio={16 / 9} />
+            <ChatMessageCard imageSwipeOptions={imageSwipeOptions}
+              renderImageGenerationSettings={() => <SettingsGroup surface="plain">
+                <SettingsCard title="Steps" control={<TypedValueField ariaLabel="Steps" kind="number" value={typedValue}
+                  min={1} max={100} step={1} onChange={setTypedValue} />} />
+              </SettingsGroup>}
+              onSaveImagePrompt={(_message, prompt) => { setImagePrompt(prompt); return true; }}
+              imageSwipeOptionsDisabled={false} onSwipe={() => {}} onGenerateSwipe={() => {}}
+              onToggleImageSwipeOption={(key, value) => setImageSwipeOptions((current) => ({ ...current, [key]: value }))} message={{ id: 'plugin-example', index: 1, sender: 'Character',
+              image: { messageId: 'plugin-example', variantId: 'plugin-example-first', swipeId: 0, swipeCount: 1,
+                positivePrompt: imagePrompt }, text: '',
+              attachments: [{ kind: 'image', name: 'Theme preview', url: '/favicon.ico' },
+                { kind: 'image', name: 'Second theme preview', url: '/favicon.ico' }] }} />
+            <Button variant="b1" emphasis="tonal" icon="images" onClick={() => setShowPromptReview(true)}>Review Image Prompt</Button>
+            {showPromptReview && <PromptReviewModal open
+              prompts={{ positive: 'Cinematic lighting\nA quiet forest', negative: 'Blur, artifacts' }}
+              onCancel={() => setShowPromptReview(false)} onConfirm={() => setShowPromptReview(false)} />}
           </section>
           {/* 8. Shaders */}
           <section id="bb-kit-shaders" className="bb-sandbox-section">
+            <h3 className="bb-t2-heading">Dust Motes</h3>
+            <p className="bb-caption-text">Delicate themed dust with steady opacity and slow drifting motion.</p>
+            <div className="bb-dust-preview">
+              <AmbientStageLights
+                enabled
+                lightStyle="dust"
+                intensity={0.5}
+                speed={0.54}
+                scale={1}
+                resolution="high"
+                lowGpu={lowGpu}
+                colorA={activeSeed.primaryHex}
+                colorB={activeSeed.secondaryHex}
+              />
+            </div>
+            <h3 className="bb-t2-heading">Milky Way</h3>
+            <p className="bb-caption-text">Quiet themed stars with subtle twinkling and a slowly drifting galactic cloud band.</p>
+            <div className="bb-cosmos-preview">
+              <AmbientStageLights
+                enabled
+                lightStyle="cosmos"
+                intensity={0.65}
+                speed={0.54}
+                scale={1}
+                resolution="high"
+                lowGpu={lowGpu}
+                colorA={activeSeed.primaryHex}
+                colorB={activeSeed.secondaryHex}
+              />
+            </div>
             <header className="bb-sandbox-section-head">
               <div>
                 <span className="bb-sandbox-eyebrow">Rare accents</span>

@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useSyncExternalStore, memo } from 'react';
-import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { usePluginDisplayText } from '../../../core/hooks/usePluginDisplayText.js';
 import { TypingDots } from '../../atoms/TypingDots/TypingDots.jsx';
-import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import {
   extractThinkingAndCleanBody,
   extractRecapAndCleanBody,
@@ -9,6 +8,7 @@ import {
   replaceDisplayMacros,
   decorateInlineText,
   decorateTextNodesInHtml,
+  markMessageDetailsEdges,
   tokenizeStreamingInline,
   startsWithDialogueOpenQuote,
   hasUnclosedDialogueQuote,
@@ -16,6 +16,7 @@ import {
   hasHtmlMarkup,
 } from '@core/messages/messageDecorator.js';
 import { sanitizeMessageHtml } from '@core/messages/messageHtml.js';
+import { prepareMessageHtml } from '@core/messages/messageMarkup.js';
 import {
   applyRegexPipeline,
   REGEX_PLACEMENT,
@@ -26,7 +27,11 @@ import {
   getCustomizationRuntimeSnapshot,
 } from '@core/customization/customizationRuntimeStore.js';
 import { MessageRecapBox } from '../MessageRecapBox/MessageRecapBox.jsx';
+import { normalizeMessageDisclosureWidth } from '@core/messages/messageDisclosurePresentation.js';
+import { formatStreamingStatus } from '@core/chats/streamingStatus.js';
 import './MessageDecorator.css';
+
+const renderPlainBodySurface = (content) => content;
 
 function getDecoratorFlagsSnapshot() {
   const ai = getCustomizationRuntimeSnapshot()?.chatAndAi;
@@ -174,7 +179,7 @@ function parseInlineCssToObject(styleStr = '') {
   return out;
 }
 
-function renderStreamingInlineContent(
+function buildStreamingInlineContent(
   content,
   keyScope = '',
   animateWords = true,
@@ -282,6 +287,25 @@ function renderStreamingInlineContent(
   });
 }
 
+const StreamingInlineContent = memo(function StreamingInlineContent({
+  content, keyScope, animateWords, trailingNode, allowOpenTail, allowTrailingOpenQuote,
+}) {
+  return buildStreamingInlineContent(content, keyScope, animateWords, trailingNode, {
+    allowOpenTail, allowTrailingOpenQuote,
+  });
+});
+
+function renderStreamingInlineContent(content, keyScope = '', animateWords = true, trailingNode = null, tokenizeOptions) {
+  return <StreamingInlineContent
+    content={content}
+    keyScope={keyScope}
+    animateWords={animateWords}
+    trailingNode={trailingNode}
+    allowOpenTail={tokenizeOptions?.allowOpenTail}
+    allowTrailingOpenQuote={tokenizeOptions?.allowTrailingOpenQuote}
+  />;
+}
+
 function findLastVisibleTextNode(root) {
   if (typeof document === 'undefined' || !root) return null;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -290,7 +314,7 @@ function findLastVisibleTextNode(root) {
     const node = walker.currentNode;
     if (!node.data || !node.data.trim()) continue;
     const parent = node.parentElement;
-    if (parent && parent.closest('style, script, custom-style, noscript')) {
+    if (parent && parent.closest('style, script, custom-style, noscript, svg')) {
       continue;
     }
     const closedDetails = parent?.closest('details:not([open])');
@@ -322,6 +346,7 @@ function renderStreamingSanitizedHtml(sanitizedHtml = '', appendTailDots = false
   if (typeof document === 'undefined' || !sanitizedHtml) return null;
   const root = document.createElement('div');
   root.innerHTML = sanitizedHtml;
+  markMessageDetailsEdges(root);
   const targetDotsTextNode = appendTailDots ? findLastVisibleTextNode(root) : null;
 
   const findLastMeaningfulIdx = (nodes) => {
@@ -402,6 +427,11 @@ function renderStreamingSanitizedHtml(sanitizedHtml = '', appendTailDots = false
       }
     }
 
+    // Sanitized SVG stays native: HTML spans would break SVG text and namespaces.
+    if (tag === 'svg') {
+      return <svg {...props} dangerouslySetInnerHTML={{ __html: node.innerHTML }} />;
+    }
+
     if (VOID_HTML_TAGS.has(tag)) {
       return React.createElement(tag, props);
     }
@@ -413,7 +443,7 @@ function renderStreamingSanitizedHtml(sanitizedHtml = '', appendTailDots = false
       return React.createElement(
         tag,
         props,
-        trimmedCode,
+        tag === 'pre' ? <code>{trimmedCode}</code> : trimmedCode,
         containsTarget ? (
           <TypingDots key="stall-dots" inline className="bb-decorator-stall-dots" />
         ) : null,
@@ -466,8 +496,10 @@ export const MessageDecorator = memo(function MessageDecorator({
   text = '',
   reasoning = '',
   reasoningDurationMs = null,
+  webFetchActions = [],
   userName = 'User',
   charName = 'Character',
+  macroContext = null,
   isUser = false,
   depth = 0,
   overrideRegexScripts = null,
@@ -475,10 +507,17 @@ export const MessageDecorator = memo(function MessageDecorator({
   isStreaming = false,
   streamPhase = null,
   streamStalled = false,
+  streamStatus = null,
   isRecapCompressed = false,
   recapCompressDepth = null,
   onSaveRecap,
+  onSaveThink,
+  renderBodySurface = renderPlainBodySurface,
+  disclosureVariant = 'reading',
+  disclosureWidth = null,
+  displayTransform = null,
 }) {
+  const displayText = usePluginDisplayText(text, displayTransform, isUser, depth, isStreaming);
   const flagsKey = useSyncExternalStore(
     subscribeCustomizationRuntime,
     getDecoratorFlagsSnapshot,
@@ -489,6 +528,7 @@ export const MessageDecorator = memo(function MessageDecorator({
   const reasoningAutoParse = fParse === '1';
   const reasoningAutoExpand = fExpand === '1';
   const smoothStreaming = fSmooth === '1';
+  const resolvedDisclosureWidth = normalizeMessageDisclosureWidth(disclosureWidth);
 
   const [manualReasoningOpen, setManualReasoningOpen] = useState(null);
   const [copiedCodeIdx, setCopiedCodeIdx] = useState(null);
@@ -498,7 +538,7 @@ export const MessageDecorator = memo(function MessageDecorator({
 
   const { reasoningText, recapText, isRecapStreaming, blocks, htmlBody, streamingHtmlNodes } =
     useMemo(() => {
-      const macroResolved = replaceDisplayMacros(text, userName, charName);
+      const macroResolved = replaceDisplayMacros(displayText, userName, charName, macroContext || {});
       const extracted = reasoningAutoParse
         ? extractThinkingAndCleanBody(macroResolved, reasoning, { isStreaming })
         : {
@@ -509,6 +549,7 @@ export const MessageDecorator = memo(function MessageDecorator({
         extracted.reasoningText,
         userName,
         charName,
+        macroContext || {},
       );
 
       const recapExtracted = !isUser
@@ -552,7 +593,7 @@ export const MessageDecorator = memo(function MessageDecorator({
       });
 
       if (hasHtmlMarkup(cleanedBody)) {
-        const sanitized = sanitizeMessageHtml(cleanedBody, {
+        const sanitized = sanitizeMessageHtml(prepareMessageHtml(cleanedBody), {
           allowExternalMedia: !forbidExternalMedia,
         });
         if (isStreaming) {
@@ -566,6 +607,7 @@ export const MessageDecorator = memo(function MessageDecorator({
               sanitized,
               Boolean(
                 isStreaming &&
+                  !webFetchActions.length &&
                   streamStalled &&
                   !recapExtracted.isRecapStreaming &&
                   streamPhase !== 'waiting' &&
@@ -593,10 +635,11 @@ export const MessageDecorator = memo(function MessageDecorator({
         streamingHtmlNodes: null,
       };
     }, [
-      text,
+      displayText,
       reasoning,
       userName,
       charName,
+      macroContext,
       isUser,
       depth,
       activeDisplayScripts,
@@ -605,6 +648,7 @@ export const MessageDecorator = memo(function MessageDecorator({
       streamPhase,
       reasoningAutoParse,
       forbidExternalMedia,
+      webFetchActions,
     ]);
 
   const hasRichStreamingNodes =
@@ -626,19 +670,13 @@ export const MessageDecorator = memo(function MessageDecorator({
     return extractLatestReasoningHeading(reasoningText) || 'Thinking...';
   }, [isActivelyThinking, reasoningText]);
 
-  const showCollapsedLiveHeading = isActivelyThinking && !effectiveReasoningOpen;
-
   const reasoningMetaLabel = useMemo(() => {
     if (!reasoningText) return '';
-    if (isActivelyThinking) {
-      return effectiveReasoningOpen ? 'Thinking...' : '';
-    }
-    if (typeof reasoningDurationMs === 'number' && reasoningDurationMs > 0) {
+    if (Number.isFinite(reasoningDurationMs) && reasoningDurationMs >= 0) {
       return `${(reasoningDurationMs / 1000).toFixed(1)}s`;
     }
-    const approxTokens = Math.max(4, Math.ceil(reasoningText.length / 3.8));
-    return `~${approxTokens} tok`;
-  }, [reasoningText, reasoningDurationMs, isActivelyThinking, effectiveReasoningOpen]);
+    return '';
+  }, [reasoningText, reasoningDurationMs]);
 
   const handleCopyCode = (codeContent, idx) => {
     if (navigator?.clipboard?.writeText) {
@@ -651,16 +689,35 @@ export const MessageDecorator = memo(function MessageDecorator({
   let paraCounter = 0;
   const hasBodyContent =
     blocks.length > 0 || Boolean(htmlBody) || hasRichStreamingNodes;
+  const serverStatusLabel = formatStreamingStatus(streamStatus);
+  const reading = webFetchActions.findLast((action) => action.status === 'reading');
+  const latestWebAction = reading || webFetchActions.at(-1);
+  const webReadingHeading = useMemo(() => {
+    if (!latestWebAction) return '';
+    let site = '';
+    try {
+      site = new URL(latestWebAction.url).hostname;
+    } catch {
+      // Keep a meaningful status even when a failed action has no valid URL.
+    }
+    if (latestWebAction.status === 'reading') return site ? `Reading information on ${site}…` : 'Reading information…';
+    const source = latestWebAction.title || site;
+    if (latestWebAction.status === 'success') return source ? `Read page: ${source}` : 'Page read.';
+    return source ? `Unable to read page: ${source}` : 'Unable to read page.';
+  }, [latestWebAction]);
+  const finishedReasoningLabel = webFetchActions.length
+    ? 'Reasoning and source reading finished.' : 'Reasoning finished.';
   const showLoadingIndicator = Boolean(
     isStreaming &&
-      (streamPhase === 'waiting' ||
+      !webFetchActions.length &&
+      (serverStatusLabel || streamPhase === 'waiting' ||
         streamPhase === 'generating' ||
         (!streamPhase && !reasoningText && !hasBodyContent)),
   );
-  const loadingStatusLabel =
-    streamPhase === 'generating' ? 'Generating response…' : 'Waiting for response…';
+  const loadingStatusLabel = serverStatusLabel
+    || (streamPhase === 'generating' ? 'Generating response…' : 'Waiting for response…');
   const showStallIndicator = Boolean(
-    isStreaming && streamStalled && !showLoadingIndicator && hasBodyContent,
+    isStreaming && streamStalled && !webFetchActions.length && !showLoadingIndicator && hasBodyContent,
   );
   let lastTextBlockIdx = -1;
   for (let i = blocks.length - 1; i >= 0; i -= 1) {
@@ -670,228 +727,231 @@ export const MessageDecorator = memo(function MessageDecorator({
     }
   }
 
+  const reasoningElement = reasoningText || webFetchActions.length ? (
+    <MessageRecapBox
+      key="reasoning"
+      variant={disclosureVariant}
+      disclosureWidth={resolvedDisclosureWidth}
+      className="bb-message-decorator__reasoning"
+      recapText={reasoningText}
+      editorText={extractThinkingAndCleanBody(text, reasoning).reasoningText}
+      isStreaming={isStreaming}
+      open={effectiveReasoningOpen}
+      onOpenChange={setManualReasoningOpen}
+      onSaveRecap={reasoningText ? onSaveThink : undefined}
+      label={finishedReasoningLabel}
+      icon="lightbulb"
+      editLabel="Quick-edit Think"
+      saveLabel="Save Think"
+      editorPlaceholder="Thinking process…"
+      streamingLabel={webReadingHeading || liveThinkingHeading || 'Thinking…'}
+      animateStreamingLabel={Boolean(reading) || isActivelyThinking}
+      emptyLabel="Thinking…"
+      tokenLabel="Estimated thinking tokens"
+      metaLabel={reasoningMetaLabel}
+      helpTooltip={webFetchActions.length ? 'Model reasoning and temporary web reading actions for this response. Sources are not restored after reload.' : 'Model reasoning for this response. Edit it independently of the message body.'}
+      extraContent={webFetchActions.length ? (
+        <div className="bb-recap-box__body" role="log" aria-label="Web reading actions">
+          {webFetchActions.map((action) => (
+            <div key={action.callId}>
+              <span>{action.status === 'reading' ? 'Reading page… ' : action.status === 'success' ? 'Read page: ' : 'Reading failed: '}</span>
+              {action.url ? <a href={action.url} target="_blank" rel="noopener noreferrer">{action.title || action.url}</a> : null}
+              {action.truncated ? <span> (truncated)</span> : null}
+              {action.message ? <span> — {action.message}</span> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {...(!reasoningText ? { children: <></> } : {})}
+    />
+  ) : null;
   return (
     <div className={`bb-message-decorator ${isStreaming ? 'is-streaming' : ''}`.trim()}>
-      {reasoningText && (
-        <div
-          className={[
-            'bb-reasoning-box',
-            effectiveReasoningOpen ? 'bb-reasoning-box--open' : '',
-            isActivelyThinking ? 'bb-reasoning-box--thinking' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
-          <button
-            type="button"
-            className="bb-reasoning-box__header"
-            onClick={() => setManualReasoningOpen(!effectiveReasoningOpen)}
-            aria-expanded={effectiveReasoningOpen}
-          >
-            <span className="bb-reasoning-box__title">
-              <Icon
-                name="lightbulb"
-                size={18}
-                className="bb-reasoning-box__icon"
-              />
-              {showCollapsedLiveHeading ? (
-                <span
-                  key={liveThinkingHeading}
-                  className="bb-reasoning-box__live-heading"
+      {reasoningElement}
+
+      {(hasBodyContent || showLoadingIndicator) && renderBodySurface(
+        <div className="bb-message-decorator__answer">
+          {hasBodyContent && (
+            <div className="bb-decorator-body">
+              {hasRichStreamingNodes ? (
+                <div
+                  className="bb-decorator-rich"
+                  onErrorCapture={(e) => {
+                    const target = e.target;
+                    if (target && target.tagName === 'IMG' && !target.dataset.bbFallbackApplied) {
+                      target.dataset.bbFallbackApplied = '1';
+                      const label = String(target.getAttribute('alt') || '').trim();
+                      const placeholder = document.createElement('span');
+                      placeholder.className = 'bb-decorator-img-fallback';
+                      placeholder.textContent = label || 'Image unavailable';
+                      target.replaceWith(placeholder);
+                    }
+                  }}
                 >
-                  {liveThinkingHeading}
-                </span>
-              ) : (
-                <span className="bb-reasoning-box__label">Chain of Thought</span>
-              )}
-              {reasoningMetaLabel && (
-                <span className="bb-reasoning-box__badge">{reasoningMetaLabel}</span>
-              )}
-            </span>
-            <Icon
-              name="chevronDown"
-              size={19}
-              className="bb-reasoning-box__chevron"
-            />
-          </button>
-          {effectiveReasoningOpen && (
-            <OverlayScrollArea
-              viewportClassName="bb-reasoning-box__body"
-              variant="compact"
-              watchValue={reasoningText}
-            >
-              {reasoningText}
-            </OverlayScrollArea>
-          )}
-        </div>
-      )}
+                  {streamingHtmlNodes}
+                </div>
+              ) : htmlBody ? (
+                <div
+                  className="bb-decorator-rich"
+                  onErrorCapture={(e) => {
+                    const target = e.target;
+                    if (target && target.tagName === 'IMG' && !target.dataset.bbFallbackApplied) {
+                      target.dataset.bbFallbackApplied = '1';
+                      const label = String(target.getAttribute('alt') || '').trim();
+                      const placeholder = document.createElement('span');
+                      placeholder.className = 'bb-decorator-img-fallback';
+                      placeholder.textContent = label || 'Image unavailable';
+                      target.replaceWith(placeholder);
+                    }
+                  }}
+                  dangerouslySetInnerHTML={{ __html: htmlBody }}
+                />
+              ) : null}
 
-      {hasBodyContent && (
-        <div className="bb-decorator-body">
-          {hasRichStreamingNodes ? (
-            <div
-              className="bb-decorator-rich"
-              onErrorCapture={(e) => {
-                const target = e.target;
-                if (target && target.tagName === 'IMG' && !target.dataset.bbFallbackApplied) {
-                  target.dataset.bbFallbackApplied = '1';
-                  const label = String(target.getAttribute('alt') || '').trim();
-                  const placeholder = document.createElement('span');
-                  placeholder.className = 'bb-decorator-img-fallback';
-                  placeholder.textContent = label || 'Image unavailable';
-                  target.replaceWith(placeholder);
+              {blocks.map((block, idx) => {
+                const showBlockTailDots = showStallIndicator && idx === lastTextBlockIdx;
+                const tailDotsEl = showBlockTailDots ? (
+                  <TypingDots inline className="bb-decorator-stall-dots" />
+                ) : null;
+
+                if (block.type === 'hr') {
+                  return <hr key={`b-${idx}`} className="bb-decorator-hr" />;
                 }
-              }}
-            >
-              {streamingHtmlNodes}
-            </div>
-          ) : htmlBody ? (
-            <div
-              className="bb-decorator-rich"
-              onErrorCapture={(e) => {
-                const target = e.target;
-                if (target && target.tagName === 'IMG' && !target.dataset.bbFallbackApplied) {
-                  target.dataset.bbFallbackApplied = '1';
-                  const label = String(target.getAttribute('alt') || '').trim();
-                  const placeholder = document.createElement('span');
-                  placeholder.className = 'bb-decorator-img-fallback';
-                  placeholder.textContent = label || 'Image unavailable';
-                  target.replaceWith(placeholder);
-                }
-              }}
-              dangerouslySetInnerHTML={{ __html: htmlBody }}
-            />
-          ) : null}
 
-          {blocks.map((block, idx) => {
-            const showBlockTailDots = showStallIndicator && idx === lastTextBlockIdx;
-            const tailDotsEl = showBlockTailDots ? (
-              <TypingDots inline className="bb-decorator-stall-dots" />
-            ) : null;
-
-            if (block.type === 'hr') {
-              return <hr key={`b-${idx}`} className="bb-decorator-hr" />;
-            }
-
-            if (block.type === 'table') {
-              return (
-                <div key={`b-${idx}`} className="bb-decorator-table-scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        {block.headers.map((hCell, hIdx) => (
-                          <th
-                            key={`th-${hIdx}`}
-                            dangerouslySetInnerHTML={{ __html: decorateInlineText(hCell) }}
-                          />
-                        ))}
-                      </tr>
-                    </thead>
-                    {block.rows.length > 0 && (
-                      <tbody>
-                        {block.rows.map((rCells, rIdx) => (
-                          <tr key={`tr-${rIdx}`}>
-                            {rCells.map((cText, cIdx) => (
-                              <td
-                                key={`td-${cIdx}`}
-                                dangerouslySetInnerHTML={{ __html: decorateInlineText(cText) }}
+                if (block.type === 'table') {
+                  return (
+                    <div key={`b-${idx}`} className="bb-decorator-table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            {block.headers.map((hCell, hIdx) => (
+                              <th
+                                key={`th-${hIdx}`}
+                                dangerouslySetInnerHTML={{ __html: decorateInlineText(hCell) }}
                               />
                             ))}
                           </tr>
-                        ))}
-                      </tbody>
-                    )}
-                  </table>
-                </div>
-              );
-            }
+                        </thead>
+                        {block.rows.length > 0 && (
+                          <tbody>
+                            {block.rows.map((rCells, rIdx) => (
+                              <tr key={`tr-${rIdx}`}>
+                                {rCells.map((cText, cIdx) => (
+                                  <td
+                                    key={`td-${cIdx}`}
+                                    dangerouslySetInnerHTML={{ __html: decorateInlineText(cText) }}
+                                  />
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        )}
+                      </table>
+                    </div>
+                  );
+                }
 
-            if (block.type === 'blockquote') {
-              return isStreaming ? (
-                <blockquote key={`b-${idx}`} className="bb-decorator-blockquote">
-                  {renderStreamingInlineContent(
-                    block.content,
-                    `b-${idx}`,
-                    smoothStreaming,
-                    tailDotsEl,
-                  )}
-                </blockquote>
-              ) : (
-                <blockquote
-                  key={`b-${idx}`}
-                  className="bb-decorator-blockquote"
-                  dangerouslySetInnerHTML={{ __html: decorateInlineText(block.content) }}
-                />
-              );
-            }
+                if (block.type === 'blockquote') {
+                  return isStreaming ? (
+                    <blockquote key={`b-${idx}`} className="bb-decorator-blockquote">
+                      {renderStreamingInlineContent(
+                        block.content,
+                        `b-${idx}`,
+                        smoothStreaming,
+                        tailDotsEl,
+                      )}
+                    </blockquote>
+                  ) : (
+                    <blockquote
+                      key={`b-${idx}`}
+                      className="bb-decorator-blockquote"
+                      dangerouslySetInnerHTML={{ __html: decorateInlineText(block.content) }}
+                    />
+                  );
+                }
 
-            if (block.type === 'code') {
-              const codeText = showBlockTailDots
-                ? String(block.content || '').replace(/[ \t\r\n]+$/, '')
-                : block.content;
-              return (
-                <div key={`b-${idx}`} className="bb-decorator-codeblock">
-                  <div className="bb-decorator-codeblock__bar">
-                    <span>{block.lang}</span>
-                    <button
-                      type="button"
-                      className="bb-decorator-codeblock__copy"
-                      onClick={() => handleCopyCode(block.content, idx)}
+                if (block.type === 'code') {
+                  const codeText = showBlockTailDots
+                    ? String(block.content || '').replace(/[ \t\r\n]+$/, '')
+                    : block.content;
+                  return (
+                    <div key={`b-${idx}`} className="bb-decorator-codeblock">
+                      <div className="bb-decorator-codeblock__bar">
+                        <span>{block.lang}</span>
+                        <button
+                          type="button"
+                          className="bb-decorator-codeblock__copy"
+                          onClick={() => handleCopyCode(block.content, idx)}
+                        >
+                          {copiedCodeIdx === idx ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                      <pre className="bb-decorator-codeblock__pre">
+                        <code>
+                          {codeText}
+                          {tailDotsEl}
+                        </code>
+                      </pre>
+                    </div>
+                  );
+                }
+
+                const currentParaIdx = paraCounter++;
+                if (isStreaming) {
+                  const isActiveStreamTailBlock = idx === lastTextBlockIdx;
+                  return (
+                    <p
+                      key={`b-${idx}`}
+                      className="bb-decorator-p bb-decorator-p--streaming"
+                      data-para-index={currentParaIdx}
                     >
-                      {copiedCodeIdx === idx ? 'Copied' : 'Copy'}
-                    </button>
-                  </div>
-                  <pre className="bb-decorator-codeblock__pre">
-                    <code>
-                      {codeText}
-                      {tailDotsEl}
-                    </code>
-                  </pre>
-                </div>
-              );
-            }
+                      {renderStreamingInlineContent(
+                        block.content,
+                        `b-${idx}`,
+                        smoothStreaming,
+                        tailDotsEl,
+                        {
+                          allowOpenTail: isActiveStreamTailBlock,
+                          allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
+                        },
+                      )}
+                    </p>
+                  );
+                }
 
-            const currentParaIdx = paraCounter++;
-            if (isStreaming) {
-              const isActiveStreamTailBlock = idx === lastTextBlockIdx;
-              return (
-                <p
-                  key={`b-${idx}`}
-                  className="bb-decorator-p bb-decorator-p--streaming"
-                  data-para-index={currentParaIdx}
-                >
-                  {renderStreamingInlineContent(
-                    block.content,
-                    `b-${idx}`,
-                    smoothStreaming,
-                    tailDotsEl,
-                    {
-                      allowOpenTail: isActiveStreamTailBlock,
-                      allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
-                    },
-                  )}
-                </p>
-              );
-            }
+                return (
+                  <p
+                    key={`b-${idx}`}
+                    className="bb-decorator-p"
+                    data-para-index={currentParaIdx}
+                    dangerouslySetInnerHTML={{
+                      __html: decorateInlineText(block.content, {
+                        allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
+                      }),
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
 
-            return (
-              <p
-                key={`b-${idx}`}
-                className="bb-decorator-p"
-                data-para-index={currentParaIdx}
-                dangerouslySetInnerHTML={{
-                  __html: decorateInlineText(block.content, {
-                    allowTrailingOpenQuote: Boolean(block.allowTrailingOpenQuote),
-                  }),
-                }}
-              />
-            );
-          })}
-        </div>
+          {showLoadingIndicator && (
+            serverStatusLabel ? (
+              <div className="bb-decorator-server-status">
+                <TypingDots label={loadingStatusLabel} />
+              </div>
+            ) : (
+              <TypingDots className="bb-decorator-waiting" label={loadingStatusLabel} />
+            )
+          )}
+        </div>,
       )}
 
       {!isUser && (recapText || isRecapStreaming) && (
         <MessageRecapBox
+          className="bb-message-decorator__recap"
+          variant={resolvedDisclosureWidth ? disclosureVariant : 'boxed'}
+          disclosureWidth={resolvedDisclosureWidth}
           recapText={recapText}
           isStreaming={isRecapStreaming}
           isCompressed={Boolean(isRecapCompressed)}
@@ -902,13 +962,6 @@ export const MessageDecorator = memo(function MessageDecorator({
           }
           tokenContext={{ charName, userName }}
           onSaveRecap={onSaveRecap}
-        />
-      )}
-
-      {showLoadingIndicator && (
-        <TypingDots
-          className="bb-decorator-waiting"
-          label={loadingStatusLabel}
         />
       )}
     </div>

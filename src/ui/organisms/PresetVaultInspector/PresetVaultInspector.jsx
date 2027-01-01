@@ -3,10 +3,11 @@ import { Icon } from '../../atoms/Icon/Icon.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ProgressIndicator } from '../../atoms/ProgressIndicator/ProgressIndicator.jsx';
-import { ViewTransitionStage } from '../../atoms/ViewTransitionStage/ViewTransitionStage.jsx';
-import { BookmarkRibbons } from '../../molecules/BookmarkRibbons/BookmarkRibbons.jsx';
+import { Divider } from '../../atoms/Divider/Divider.jsx';
 import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
+import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
+import { useViewport } from '@core/hooks/useViewport.js';
 import { AvatarStack } from '../../molecules/AvatarStack/AvatarStack.jsx';
 import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import {
@@ -14,17 +15,8 @@ import {
   CharacterBindingBar,
 } from '../../molecules/CharacterBindingBar/CharacterBindingBar.jsx';
 import { PromptManager } from '../PromptManager/PromptManager.jsx';
-import {
-  PresetSamplersCard,
-  PresetSamplersTab,
-} from './PresetSamplersTab.jsx';
 import { PresetManageModals } from './PresetManageModals.jsx';
 import './PresetVaultInspector.css';
-
-const PRESET_SUB_TABS = [
-  { id: 'prompts', label: 'Prompts' },
-  { id: 'samplers', label: 'Settings' },
-];
 
 function formatPresetTimestamp(item) {
   if (!item) return { label: '', title: '' };
@@ -85,6 +77,9 @@ export function PresetVaultInspector({
   onDeletePresetFolder,
   onAssignPresetFolder,
   onSaveAsPreset,
+  onCreateEmptyPreset,
+  onExportAllPresets,
+  exportingPresets = false,
   onRenamePreset,
   onDuplicatePreset,
   onDeletePreset,
@@ -96,13 +91,10 @@ export function PresetVaultInspector({
   activeOpenaiDoc = null,
   onChangeOpenaiDoc,
   onSaveOpenaiDoc,
-  aiSubTab: controlledAiSubTab,
-  onChangeAiSubTab,
   savingPreset = false,
   loadingPreset = false,
   promptTokenContext = null,
   promptManagerSlot = null,
-  activeModelMeta = null,
   editingPromptSelection = null,
   onChangeEditingPromptSelection,
   cards = [],
@@ -113,17 +105,10 @@ export function PresetVaultInspector({
   onUnbindAllCharactersFromPreset,
   onSelectCharacter,
 }) {
-  const [internalAiSubTab, setInternalAiSubTab] = useState('prompts'); // 'prompts' | 'samplers' (Settings)
-  const rawSubTab = controlledAiSubTab || internalAiSubTab;
-  const aiSubTab =
-    rawSubTab === 'samplers' || rawSubTab === 'settings' ? 'samplers' : 'prompts';
-  const handleSelectAiSubTab = (val) => {
-    setInternalAiSubTab(val);
-    onChangeAiSubTab?.(val);
-  };
-
+  const { isMobile } = useViewport();
   // Preset Management Modals State
   const [saveAsModalOpen, setSaveAsModalOpen] = useState(false);
+  const [createEmptyPresetMode, setCreateEmptyPresetMode] = useState(false);
   const [saveAsDraftName, setSaveAsDraftName] = useState('');
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [renameDraftName, setRenameDraftName] = useState('');
@@ -227,6 +212,7 @@ export function PresetVaultInspector({
         label: 'Save As / New Preset...',
         icon: 'plus',
         onClick: () => {
+          setCreateEmptyPresetMode(false);
           setSaveAsDraftName(`${currentSelectedName || 'Preset'} (Custom)`);
           setSaveAsModalOpen(true);
         },
@@ -284,6 +270,27 @@ export function PresetVaultInspector({
 
     return (
       <div className="bb-aiconfig-root">
+        {!isMobile && <PanelScreenHeader title="Prompt Presets" count={currentList.length}
+          variant="page" fullBleed actions={
+            <>
+              <Button variant="b1" emphasis="outlined" size="sm" icon="fileImport"
+                title="Import JSON preset(s)" onClick={() => fileInputRef.current?.click()}>
+                Import
+              </Button>
+              <Button variant="b1" emphasis="filled" size="sm" icon="plus"
+                title="Create a new prompt preset" onClick={() => {
+                  setCreateEmptyPresetMode(true);
+                  setSaveAsDraftName('');
+                  setSaveAsModalOpen(true);
+                }}>
+                New
+              </Button>
+              <KebabMenu size="sm" title="Preset library actions" items={[
+                { id: 'export-all-presets', label: 'Export All Presets', icon: 'fileExport',
+                  disabled: exportingPresets || currentList.length === 0, onClick: onExportAllPresets },
+              ]} />
+            </>
+          } />}
         {(loadingPreset || savingPreset) && (
           <ProgressIndicator
             variant="linear"
@@ -329,8 +336,6 @@ export function PresetVaultInspector({
           )}
 
           <Dropdown
-              label="Chat Completion Presets"
-              labelMeta={currentList.length}
               options={currentList.map((item) => {
                 const ts = formatPresetTimestamp(item);
                 return {
@@ -459,17 +464,14 @@ export function PresetVaultInspector({
             />
         </section>
 
-        <BookmarkRibbons
-          variant="secondary"
-          tabs={PRESET_SUB_TABS}
-          activeId={aiSubTab}
-          onChange={handleSelectAiSubTab}
-        />
+        <Divider fullBleed />
 
         {currentSelectedName && (
-          <SettingsGroup title="Scope & Samplers" icon="sliders">
+          <SettingsGroup title="Scope" icon="link">
             <CharacterBindingBar
               entityName={currentSelectedName}
+              description=""
+              showAvatarStack
               linkedCharacters={boundCharactersByPreset.get(currentSelectedName) || []}
               availableCharacters={enrichedAvailableCharacters}
               activeCharacter={effectiveActiveCharacter}
@@ -490,29 +492,11 @@ export function PresetVaultInspector({
               }
               onSelectCharacter={onSelectCharacter}
             />
-
-            <PresetSamplersCard
-              oaiData={oaiData}
-              patchOaiField={patchOaiField}
-              activeModelMeta={activeModelMeta}
-            />
           </SettingsGroup>
         )}
 
-        <ViewTransitionStage
-          viewKey={aiSubTab}
-          mode="tab"
-          className="bb-preset-subtab-stage"
-        >
-        {aiSubTab === 'samplers' && (
-          <PresetSamplersTab
-            oaiData={oaiData}
-            patchOaiField={patchOaiField}
-            activeModelMeta={activeModelMeta}
-          />
-        )}
-
-        {activeOpenaiDoc && aiSubTab === 'prompts' &&
+        <div className="bb-preset-prompts-stage">
+        {activeOpenaiDoc &&
           (promptManagerSlot || (
             <PromptManager
               orderedPrompts={orderedPrompts}
@@ -531,7 +515,7 @@ export function PresetVaultInspector({
               }}
             />
           ))}
-        </ViewTransitionStage>
+        </div>
 
         <PresetManageModals
           currentCategory={currentCategory}
@@ -542,6 +526,9 @@ export function PresetVaultInspector({
           saveAsDraftName={saveAsDraftName}
           setSaveAsDraftName={setSaveAsDraftName}
           onSaveAsPreset={onSaveAsPreset}
+          createEmptyPresetMode={createEmptyPresetMode}
+          onCreateEmptyPreset={onCreateEmptyPreset}
+          onCreatedPreset={(preset) => handleRequestSwitchPreset(preset.name)}
           renameModalOpen={renameModalOpen}
           setRenameModalOpen={setRenameModalOpen}
           renameDraftName={renameDraftName}

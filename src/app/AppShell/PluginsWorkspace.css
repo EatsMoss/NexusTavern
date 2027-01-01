@@ -1,0 +1,11 @@
+.bb-plugins-manager-help { display: flex; justify-content: flex-end; margin-bottom: var(--bb-space-2); }
+.bb-plugins-workspace .bb-plugin-manager-modal { width: 100%; max-width: var(--bb-category-content-width); margin-inline: auto; }
+.bb-plugins-workspace .bb-section-heading { font-family: var(--bb-font-body); }
+.bb-plugins-workspace .bb-tome-plugins-stack { gap: var(--bb-category-section-gap); }
+@media (max-width: 767px) {
+  .bb-plugins-workspace__sidebar { flex-direction: row; flex-wrap: wrap; gap: var(--bb-category-items-gap); }
+  .bb-plugins-workspace__sidebar > .bb-category-workspace__title { width: 100%; }
+  .bb-plugins-workspace__sidebar > .bb-category-workspace__items { flex-direction: row; width: 100%; margin-top: 0; }
+  .bb-plugins-workspace__sidebar .bb-category-workspace__items > .bb-category-workspace__item { width: auto; flex: 1; }
+  .bb-plugins-workspace__sidebar > .bb-category-workspace__footer { width: 100%; padding-top: 0; }
+}

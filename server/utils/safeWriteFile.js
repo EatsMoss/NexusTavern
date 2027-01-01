@@ -1,78 +1,53 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import writeFileAtomic from 'write-file-atomic';
+import { withFileMutation } from './fileMutation.js';
+import { assertStoredFileReadable, validateJsonlText, StoredDataError } from './storedJson.js';
+import { backupFileSync } from './fileBackup.js';
 
-const perFileQueues = new Map();
+const isContention = (error) => ['EPERM', 'EACCES', 'EBUSY'].includes(error?.code);
+const isDisposableCache = (filename) => /[\\/](?:thumbnails|lore-index)[\\/]|[\\/]index-cache\.json$/i.test(filename);
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/** Injectable atomic primitive supports deterministic filesystem-failure regressions. */
+export function createSafeFileWriter({ atomicWrite = writeFileAtomic, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
+  return function write(filename, data, options = 'utf8') {
+    return withFileMutation(filename, async () => {
+      if (!isDisposableCache(filename)) {
+        assertStoredFileReadable(filename);
+        backupFileSync(filename);
+      }
+      const delays = [25, 60, 130, 240];
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          await atomicWrite(filename, data, typeof options === 'object' ? { ...options } : options);
+          return;
+        } catch (error) {
+          if (!isContention(error) || attempt === delays.length) throw error;
+          await sleep(delays[attempt]);
+        }
+      }
+    });
+  };
 }
 
-function isWindowsRenameContention(err) {
-  const code = err?.code;
-  return code === 'EPERM' || code === 'EACCES' || code === 'EBUSY';
-}
+/** No direct-write fallback: persistent rename contention must leave the original intact. */
+export const safeWriteFileAtomic = createSafeFileWriter();
 
-/**
- * Windows-hardened atomic file writer:
- * 1. Serializes concurrent writes to the same normalized file path in-process.
- * 2. Retries `writeFileAtomic` with short backoff when Windows Defender / VS Code watcher / readers
- *    momentarily hold a handle and trigger `EPERM` / `EBUSY` on `rename`.
- * 3. Falls back to direct `fs.promises.writeFile` if `rename` remains blocked on Windows.
- */
-export function safeWriteFileAtomic(filePath, data, options = 'utf8') {
-  const key = path.resolve(filePath).toLowerCase();
-  const prev = perFileQueues.get(key) || Promise.resolve();
-
-  const run = prev.then(
-    () => performWriteWithRetry(filePath, data, options),
-    () => performWriteWithRetry(filePath, data, options),
-  );
-
-  const settled = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  perFileQueues.set(key, settled);
-  settled.finally(() => {
-    if (perFileQueues.get(key) === settled) {
-      perFileQueues.delete(key);
+/** Explicit recovery preserves even an invalid original before atomically replacing it. */
+export function restoreStoredFileAtomic(filename, data) {
+  return withFileMutation(filename, async () => {
+    const text = Buffer.isBuffer(data) ? data.toString('utf8') : String(data);
+    if (/\.jsonl$/i.test(filename)) validateJsonlText(text);
+    else if (/\.json$/i.test(filename)) {
+      try { JSON.parse(text); } catch { throw new StoredDataError('recovery JSON'); }
     }
+    const backup = backupFileSync(filename, { force: true });
+    await writeFileAtomic(filename, data, 'utf8');
+    return { backup };
   });
-
-  return run;
 }
 
-async function performWriteWithRetry(filePath, data, options) {
-  const delays = [25, 60, 130, 240];
-  let lastErr = null;
-
-  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
-    try {
-      await writeFileAtomic(filePath, data, options);
-      return;
-    } catch (err) {
-      lastErr = err;
-      if (!isWindowsRenameContention(err)) {
-        throw err;
-      }
-      if (attempt < delays.length) {
-        await sleep(delays[attempt]);
-      }
-    }
-  }
-
-  // Final Windows fallback when an external watcher blocks atomic `rename` indefinitely
-  if (process.platform === 'win32' && isWindowsRenameContention(lastErr)) {
-    const writeOpts =
-      typeof options === 'string'
-        ? { encoding: options }
-        : options && typeof options === 'object'
-          ? options
-          : undefined;
-    await fs.promises.writeFile(filePath, data, writeOpts);
-    return;
-  }
-
-  throw lastErr;
+/** Startup-only synchronous writes retain the same corruption and backup guarantees. */
+export function safeWriteFileAtomicSync(filename, data, options = 'utf8') {
+  assertStoredFileReadable(filename);
+  backupFileSync(filename);
+  writeFileAtomic.sync(filename, data, options);
 }

@@ -1,11 +1,8 @@
 import React, { useMemo, useRef } from 'react';
 import {
   Button,
-  Icon,
-  ToggleGroup,
-  PopoverSheet,
-  IconToggleButton,
-  PrivacyModeButton,
+  Badge,
+  SectionHeading,
   CharacterCardTile,
   CharacterCardRow,
   FolderTile,
@@ -17,7 +14,6 @@ import {
   ViewTransitionStage,
 } from '@ui/index.js';
 import { useVirtualWindow } from '@core/hooks/useVirtualWindow.js';
-import { setPrivacyMode, usePrivacyMode } from '@core/session/privacyStore.js';
 import {
   filterCards,
   sortCards,
@@ -26,193 +22,12 @@ import {
 } from './tagFilters.js';
 import './CharacterGallery.css';
 
-const CHARACTER_SORT_OPTIONS = [
-  {
-    value: 'messages',
-    label: 'Latest Messages',
-    title: 'Sort by latest messages (0-message cards last)',
-  },
-  {
-    value: 'added',
-    label: 'Recently Added',
-    title: 'Sort by date added (newest first)',
-  },
-  {
-    value: 'az',
-    label: 'A–Z',
-    title: 'Sort alphabetically (A–Z)',
-  },
-  {
-    value: 'za',
-    label: 'Z–A',
-    title: 'Sort alphabetically (Z–A)',
-  },
-];
-
-function resolveSortSubtitleLabel(sortMode) {
-  const mode = normalizeCharacterSortMode(sortMode);
-  if (mode === 'added') return 'Recently added';
-  if (mode === 'az') return 'Alphabetical (A–Z)';
-  if (mode === 'za') return 'Alphabetical (Z–A)';
-  return 'Latest messages';
-}
-
-export function CharacterGalleryHeaderActions({
-  gallery,
-  isSplitMode = false,
-  canSplitView = false,
-  multiSelectActive = false,
-  onToggleMultiSelectMode,
-}) {
-  const privacyMode = usePrivacyMode();
-  const {
-    cardSizePreset = 'big',
-    setCardSizePreset,
-    layoutMode = 'grid',
-    setLayoutMode,
-    sortMode,
-    setSortMode,
-    entityFilter,
-  } = gallery || {};
-
-  const isPinnedMode = !isSplitMode && entityFilter === 'pinned';
-  const supportsListMode = entityFilter === 'characters' || entityFilter === 'groups';
-  const isListMode = layoutMode === 'list' && supportsListMode;
-  const resolvedSortMode = normalizeCharacterSortMode(sortMode);
-
-  return (
-    <div className="bb-char-gallery__header-actions">
-      {entityFilter === 'characters' && (
-        <PrivacyModeButton value={privacyMode} onChange={setPrivacyMode} />
-      )}
-      {entityFilter !== 'tags' && onToggleMultiSelectMode && (
-        <IconToggleButton
-          variant="ghost"
-          size="sm"
-          icon="selectAll"
-          active={multiSelectActive}
-          label={multiSelectActive ? 'Exit multi-select' : 'Select multiple'}
-          tooltip={
-            multiSelectActive
-              ? 'Exit multi-select mode'
-              : 'Select multiple cards'
-          }
-          onToggle={() => onToggleMultiSelectMode(!multiSelectActive)}
-        />
-      )}
-
-      <PopoverSheet
-        icon="sliders"
-        size="sm"
-        ghostTrigger
-        align="right"
-        title="View & Sort"
-        width={264}
-        popoverClassName="bb-char-gallery__view-popover"
-        activeIndicator={
-          (!isPinnedMode && resolvedSortMode !== 'messages') ||
-          isListMode ||
-          cardSizePreset !== 'big' ||
-          isSplitMode
-        }
-      >
-        {supportsListMode && (
-          <div className="bb-popover-sheet__section">
-            <div className="bb-popover-sheet__label">
-              <span>Display</span>
-            </div>
-            <ToggleGroup
-              size="sm"
-              value={isListMode ? 'list' : 'grid'}
-              onChange={setLayoutMode}
-              title="Display mode"
-              className="bb-char-gallery__popover-toggle"
-              options={[
-                { value: 'grid', icon: 'gridView', label: 'Cards', title: 'Cards grid' },
-                { value: 'list', icon: 'bars', label: 'List', title: 'Compact list' },
-              ]}
-            />
-          </div>
-        )}
-
-        {!isPinnedMode && (
-          <div className="bb-popover-sheet__section">
-            <div className="bb-popover-sheet__label">
-              <span>Sort By</span>
-            </div>
-            <ToggleGroup
-              size="sm"
-              columns={2}
-              value={resolvedSortMode}
-              onChange={setSortMode}
-              title="Sort order"
-              className="bb-char-gallery__popover-toggle"
-              options={CHARACTER_SORT_OPTIONS}
-            />
-          </div>
-        )}
-
-        <div className="bb-popover-sheet__section">
-          <div className="bb-popover-sheet__label">
-            <span>Card Size</span>
-          </div>
-          <ToggleGroup
-            size="sm"
-            value={cardSizePreset}
-            onChange={(nextPreset) => {
-              setCardSizePreset?.(nextPreset);
-              if (isListMode) {
-                setLayoutMode?.('grid');
-              }
-            }}
-            title="Card size"
-            className="bb-char-gallery__popover-toggle"
-            options={[
-              { value: 'small', label: 'Small', title: 'Small cards' },
-              { value: 'medium', label: 'Medium', title: 'Medium cards' },
-              { value: 'big', label: 'Big', title: 'Big cards' },
-            ]}
-          />
-        </div>
-
-        {canSplitView && gallery?.setSplitView && (
-          <div className="bb-popover-sheet__section">
-            <div className="bb-popover-sheet__label">
-              <span>Layout</span>
-            </div>
-            <ToggleGroup
-              size="sm"
-              value={isSplitMode ? 'split' : 'unified'}
-              onChange={(nextMode) => gallery.setSplitView(nextMode === 'split')}
-              title="Starred section layout"
-              className="bb-char-gallery__popover-toggle"
-              options={[
-                {
-                  value: 'unified',
-                  label: 'Unified',
-                  title: 'Single scroll with Starred tab',
-                },
-                {
-                  value: 'split',
-                  icon: 'splitRows',
-                  label: 'Split Starred',
-                  title: 'Show Starred above All simultaneously',
-                },
-              ]}
-            />
-          </div>
-        )}
-      </PopoverSheet>
-    </div>
-  );
-}
-
 /**
  * NexusTavern — character gallery section (All / Groups / Tags / Pinned).
  *
- * Top workspace search & category chips live at the top of `CharacterTome`.
- * This component renders the section header (with `Cards / List` and `Recent / A–Z`
- * toggles) and the virtualized 2:3 card grid or compact list.
+ * Search, category navigation and view options live in `CharacterTome`.
+ * This component renders split section titles, filtered result counts and the
+ * virtualized 2:3 card grid or compact list.
  */
 export function CharacterGallery({
   cards = [],
@@ -228,7 +43,6 @@ export function CharacterGallery({
   multiSelectActive = false,
   multiSelectedIds = [],
   onToggleMultiSelect,
-  onToggleMultiSelectMode,
   onTriggerImportFiles,
   onOpenCreateModal,
   onOpenCreateGroup,
@@ -247,7 +61,6 @@ export function CharacterGallery({
   userName = 'User',
   pinnedSlot = null,
   isSplitMode = false,
-  canSplitView = false,
   chromeRef,
   scrollRef: externalScrollRef,
   loading = false,
@@ -460,51 +273,23 @@ export function CharacterGallery({
   const countReadout =
     totalShown !== baseCount ? `${totalShown} / ${baseCount}` : `${baseCount}`;
   const isFilteredSubset = totalShown !== baseCount;
-  const unifiedSubtitle = isFilteredSubset
-    ? `Showing ${totalShown} of ${baseCount}`
-    : isPinnedMode
-      ? 'Custom order · drag to arrange'
-      : resolveSortSubtitleLabel(sortMode);
 
   return (
     <div className="bb-char-gallery" data-privacy-snippets={entityFilter === 'characters' ? 'all' : undefined}>
       <div className="bb-char-gallery__chrome" ref={chromeRef}>
-        <div className="bb-char-gallery__section-header">
-          <div className="bb-char-gallery__section-meta">
+        {(isSplitMode || isFilteredSubset) && (
+          <div className="bb-char-gallery__section-header">
             {isSplitMode ? (
-              <span className="bb-char-gallery__section-title">
-                <Icon
-                  name={sectionIcon}
-                  size={13}
-                  className="bb-char-gallery__section-title-icon"
-                />
-                <span>{sectionLabel}</span>
-                <span className="bb-char-gallery__section-count">({countReadout})</span>
-              </span>
+              <SectionHeading title={sectionLabel} icon={sectionIcon}>
+                <Badge counter size="sm" mono>{countReadout}</Badge>
+              </SectionHeading>
             ) : (
-              <span
-                className={[
-                  'bb-char-gallery__section-subtitle',
-                  isFilteredSubset ? 'bb-char-gallery__section-subtitle--filtered' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              >
-                {unifiedSubtitle}
+              <span className="bb-char-gallery__section-subtitle" role="status">
+                Showing {totalShown} of {baseCount}
               </span>
             )}
           </div>
-
-          {!isSplitMode && (
-            <CharacterGalleryHeaderActions
-              gallery={gallery}
-              isSplitMode={isSplitMode}
-              canSplitView={canSplitView}
-              multiSelectActive={multiSelectActive}
-              onToggleMultiSelectMode={onToggleMultiSelectMode}
-            />
-          )}
-        </div>
+        )}
       </div>
 
       <ViewTransitionStage

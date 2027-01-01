@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import writeFileAtomic from 'write-file-atomic';
+import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
+import { readStoredJson, assertStoredFileReadable } from '../utils/storedJson.js';
+import { withFileMutation, withFileMutations } from '../utils/fileMutation.js';
+import { backupFileSync } from '../utils/fileBackup.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 
 export const GROUPS_DIR = path.join(DEFAULT_USER_DIR, 'groups');
@@ -189,107 +192,101 @@ export async function createGroup({ name, members = [], fav = false } = {}) {
  * Updates an existing group's roster, disabled members, name, or reply/generation settings.
  */
 export async function updateGroup(groupId, patch = {}) {
-  const safeId = path.basename(String(groupId || '')).replace(/\.json$/i, '');
-  if (!safeId) {
-    throw new Error('Group ID is required');
-  }
-  const fileName = `${safeId}.json`;
-  const fullPath = path.join(GROUPS_DIR, fileName);
-  if (!fs.existsSync(fullPath)) {
-    throw new Error(`Group not found: ${safeId}`);
-  }
+  return withFileMutation(path.join(GROUPS_DIR, `${path.basename(String(groupId || '')).replace(/\.json$/i, '')}.json`), async () => {
+    const safeId = path.basename(String(groupId || '')).replace(/\.json$/i, '');
+    if (!safeId) {
+      throw new Error('Group ID is required');
+    }
+    const fileName = `${safeId}.json`;
+    const fullPath = path.join(GROUPS_DIR, fileName);
+    if (!fs.existsSync(fullPath)) {
+      throw new Error(`Group not found: ${safeId}`);
+    }
 
-  let raw;
-  try {
-    raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
-  } catch {
-    throw new Error(`Failed to parse group file: ${fileName}`);
-  }
+    const raw = readStoredJson(fullPath);
 
-  if (typeof patch.name === 'string' && patch.name.trim()) {
-    raw.name = patch.name.trim();
-  }
-  if (Array.isArray(patch.members)) {
-    raw.members = Array.from(
-      new Set(
-        patch.members
-          .map((m) => path.basename(String(m || '').trim()))
-          .filter(Boolean),
-      ),
-    );
-  }
-  if (Array.isArray(patch.disabledMembers)) {
-    raw.disabled_members = Array.from(
-      new Set(
-        patch.disabledMembers
-          .map((m) => path.basename(String(m || '').trim()))
-          .filter(Boolean),
-      ),
-    );
-  }
-  if (patch.fav !== undefined) {
-    raw.fav = Boolean(patch.fav);
-  }
-  if (patch.activationStrategy !== undefined) {
-    raw.activation_strategy = Number(patch.activationStrategy);
-  }
-  if (patch.generationMode !== undefined) {
-    raw.generation_mode = Number(patch.generationMode);
-  }
-  if (patch.allowSelfResponses !== undefined) {
-    raw.allow_self_responses = Boolean(patch.allowSelfResponses);
-  }
-  if (patch.joinPrefix !== undefined) {
-    raw.generation_mode_join_prefix = String(patch.joinPrefix);
-  }
-  if (patch.joinSuffix !== undefined) {
-    raw.generation_mode_join_suffix = String(patch.joinSuffix);
-  }
-  if (patch.autoModeDelay !== undefined) {
-    raw.auto_mode_delay = Math.max(1, Number(patch.autoModeDelay) || 5);
-  }
+    if (typeof patch.name === 'string' && patch.name.trim()) {
+      raw.name = patch.name.trim();
+    }
+    if (Array.isArray(patch.members)) {
+      raw.members = Array.from(
+        new Set(
+          patch.members
+            .map((m) => path.basename(String(m || '').trim()))
+            .filter(Boolean),
+        ),
+      );
+    }
+    if (Array.isArray(patch.disabledMembers)) {
+      raw.disabled_members = Array.from(
+        new Set(
+          patch.disabledMembers
+            .map((m) => path.basename(String(m || '').trim()))
+            .filter(Boolean),
+        ),
+      );
+    }
+    if (patch.fav !== undefined) {
+      raw.fav = Boolean(patch.fav);
+    }
+    if (patch.activationStrategy !== undefined) {
+      raw.activation_strategy = Number(patch.activationStrategy);
+    }
+    if (patch.generationMode !== undefined) {
+      raw.generation_mode = Number(patch.generationMode);
+    }
+    if (patch.allowSelfResponses !== undefined) {
+      raw.allow_self_responses = Boolean(patch.allowSelfResponses);
+    }
+    if (patch.joinPrefix !== undefined) {
+      raw.generation_mode_join_prefix = String(patch.joinPrefix);
+    }
+    if (patch.joinSuffix !== undefined) {
+      raw.generation_mode_join_suffix = String(patch.joinSuffix);
+    }
+    if (patch.autoModeDelay !== undefined) {
+      raw.auto_mode_delay = Math.max(1, Number(patch.autoModeDelay) || 5);
+    }
 
-  await writeFileAtomic(fullPath, JSON.stringify(raw, null, 2), 'utf8');
-  return readGroupFile(fileName);
+    await writeFileAtomic(fullPath, JSON.stringify(raw, null, 2), 'utf8');
+    return readGroupFile(fileName);
+  });
 }
 
 /**
  * Deletes group JSON files and optionally their `.jsonl` group chat histories.
  */
-export function deleteGroups(groupIds = [], { deleteChats = true } = {}) {
+export async function deleteGroups(groupIds = [], { deleteChats = true } = {}) {
   const deleted = [];
   for (const rawId of groupIds || []) {
     const safeId = path.basename(String(rawId || '')).replace(/\.json$/i, '');
     if (!safeId) continue;
     const filePath = path.join(GROUPS_DIR, `${safeId}.json`);
-    if (!fs.existsSync(filePath)) continue;
+    await withFileMutation(filePath, async () => {
+      if (!fs.existsSync(filePath)) return;
 
-    let groupData = null;
-    try {
-      groupData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    } catch {
-      // ignore
-    }
+      const groupData = readStoredJson(filePath);
+      backupFileSync(filePath, { force: true });
 
-    fs.rmSync(filePath, { force: true });
-    deleted.push(safeId);
-
-    if (deleteChats && groupData && fs.existsSync(GROUP_CHATS_DIR)) {
-      const chatIds = new Set(
-        [
-          ...(Array.isArray(groupData.chats) ? groupData.chats : []),
-          groupData.chat_id,
-        ]
-          .map((x) => String(x || '').trim())
-          .filter(Boolean),
-      );
-      for (const cid of chatIds) {
-        const chatPath = path.join(GROUP_CHATS_DIR, `${path.basename(cid)}.jsonl`);
-        if (fs.existsSync(chatPath)) {
-          fs.rmSync(chatPath, { force: true });
-        }
+      if (deleteChats && groupData && fs.existsSync(GROUP_CHATS_DIR)) {
+        const chatIds = new Set(
+          [
+            ...(Array.isArray(groupData.chats) ? groupData.chats : []),
+            groupData.chat_id,
+          ]
+            .map((x) => String(x || '').trim())
+            .filter(Boolean),
+        );
+        const chatFiles = [...chatIds].map((cid) => path.join(GROUP_CHATS_DIR, `${path.basename(cid)}.jsonl`));
+        await withFileMutations(chatFiles, async () => {
+          for (const chatPath of chatFiles) assertStoredFileReadable(chatPath);
+          for (const chatPath of chatFiles) backupFileSync(chatPath, { force: true });
+          for (const chatPath of chatFiles) fs.rmSync(chatPath, { force: true });
+        });
       }
-    }
+      fs.rmSync(filePath, { force: true });
+      deleted.push(safeId);
+    });
   }
 
   return { deleted, count: deleted.length };

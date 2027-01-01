@@ -195,6 +195,8 @@ export function StageBackdrop({
         </>
       )}
 
+      {effectiveMode === 'jrpg-pattern' && <div className="bb-stage-backdrop__pattern" />}
+
       {localDimAlpha !== null && localDimAlpha > 0 && (
         <div className="bb-stage-backdrop__dim" style={{ opacity: localDimAlpha }} />
       )}

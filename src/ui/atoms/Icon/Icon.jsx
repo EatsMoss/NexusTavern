@@ -1,6 +1,78 @@
 import React from 'react';
 
 const ICON_PATHS = {
+  proseLines: (
+    <path d="M3 3h18v3H3V3Zm0 5h18v3H3V8Zm0 5h18v3H3v-3Zm0 5h12v3H3v-3Z" />
+  ),
+  swapHoriz: (
+    <path d="m7 3-5 5 5 5V9h14V7H7V3Zm10 8v4H3v2h14v4l5-5-5-5Z" />
+  ),
+  themeSwatches: (
+    <path fillRule="evenodd" d="M5 2h6a2 2 0 0 1 2 2v14a4 4 0 0 1-8 0V2Zm2 3v3h4V5H7Zm0 5v3h4v-3H7Zm1 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm7-11 5 3a2 2 0 0 1 .7 2.7L15 20V6Zm2 10h4v4a2 2 0 0 1-2 2h-6l4-6Z" />
+  ),
+  surfaceLayout: (
+    <path d="M4 3h16a2 2 0 0 1 2 2v3H2V5a2 2 0 0 1 2-2ZM2 10h6v11H4a2 2 0 0 1-2-2v-9Zm8 0h12v9a2 2 0 0 1-2 2H10V10Z" />
+  ),
+  stageGlow: (
+    <path d="m12 2 2.7 6.3L21 11l-6.3 2.7L12 20l-2.7-6.3L3 11l6.3-2.7L12 2ZM20 2l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2ZM4 16l1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" />
+  ),
+  textCleanup: (
+    <path d="M3 3h15v3H3V3Zm0 5h10v3H3V8Zm0 5h7v3H3v-3Zm9 0 5-5 6 6-7 7h-5l-4-4 5-4Zm2 3-3 3h4l3-3-2-2-2 2ZM3 19h4v2H3v-2Z" />
+  ),
+  reasoningFlow: (
+    <path d="M4 3h7v6H4V3Zm10 12h7v6h-7v-6ZM7 11h2v6h3v2H7v-8Zm9-8h5v2h-3v6h-2V3Zm-4 8h4v2h-4v-2Z" />
+  ),
+  loreInspect: (
+    <path fillRule="evenodd" d="M4 2h12a2 2 0 0 1 2 2v4h-2V4H7v7l-2-1V4H4v16h7v2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm12 8a5 5 0 1 0 2.7 9.2L22 23l2-2-3.8-3.3A5 5 0 0 0 16 10Zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z" />
+  ),
+  pairedDevices: (
+    <path fillRule="evenodd" d="M3 3h14a2 2 0 0 1 2 2v3h-2V5H3v10h8v2H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 16h5v2H6v-2Zm9-9h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Zm0 2v6h6v-6h-6Zm2 8h2v-1h-2v1Z" />
+  ),
+  motionGauge: (
+    <path d="M12 3a10 10 0 0 0-8 16h16a10 10 0 0 0-8-16Zm-7 9H3v-2h2v2Zm5-5V5h2v2h-2Zm7 0 1.5 1.5-5 6a2 2 0 1 1-2-2L17 7Zm2 5v-2h2v2h-2Z" />
+  ),
+  backupArchive: (
+    <path fillRule="evenodd" d="M3 2h18v5H3V2Zm1 7h16v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9Zm7 2v5l-2-2-1.5 1.5L12 20l4.5-4.5L15 14l-2 2v-5h-2Z" />
+  ),
+  promptCache: (
+    <path fillRule="evenodd" d="M5 2h11a2 2 0 0 1 2 2v10H7a2 2 0 0 0-2 2V2Zm3 3v2h7V5H8Zm0 4v2h5V9H8ZM3 6v13a3 3 0 0 0 3 3h7v-2H6a1 1 0 0 1-1-1V6H3Zm12 10h7v6h-7v-6Zm2 2v2h3v-2h-3Z" />
+  ),
+  bell: (
+    <path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2Zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2Z" />
+  ),
+  colorDrop: (
+    <path fillRule="evenodd" d="M12 2.5C12 2.5 5 10.1 5 14.5a7 7 0 0 0 14 0C19 10.1 12 2.5 12 2.5Zm-3 12.2a3.2 3.2 0 0 0 3 3.1v-1.8a1.5 1.5 0 0 1-1.3-1.3H9Z" />
+  ),
+  gradientFill: (
+    <path d="M11 9h2v2h-2V9zm-2 2h2v2H9v-2zm4 0h2v2h-2v-2zm2-2h2v2h-2V9zM7 9h2v2H7V9zm12-6H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 18H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2zm2-7h-2v2h2v2h-2v-2h-2v2h-2v-2h-2v2H9v-2H7v2H5v-2h2v-2H5V5h14v6z" />
+  ),
+  cssBraces: (
+    <path d="M9.5 3H8C6.34 3 5 4.34 5 6v3.5c0 .83-.67 1.5-1.5 1.5H3v2h.5c.83 0 1.5.67 1.5 1.5V18c0 1.66 1.34 3 3 3h1.5v-2.2H8c-.44 0-.8-.36-.8-.8v-3.5c0-1.08-.48-2.05-1.24-2.5.76-.45 1.24-1.42 1.24-2.5V6c0-.44.36-.8.8-.8h1.5V3Zm5 0H16c1.66 0 3 1.34 3 3v3.5c0 .83.67 1.5 1.5 1.5h.5v2h-.5c-.83 0-1.5.67-1.5 1.5V18c0 1.66-1.34 3-3 3h-1.5v-2.2H16c.44 0 .8-.36.8-.8v-3.5c0-1.08.48-2.05 1.24-2.5-.76-.45-1.24-1.42-1.24-2.5V6c0-.44-.36-.8-.8-.8h-1.5V3Z" />
+  ),
+  networkLan: (
+    <path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 16 10h-3v2h5a1 1 0 0 1 1 1v2h1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2v-1H7v1h2a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h1v-2a1 1 0 0 1 1-1h6v-2H8A1.5 1.5 0 0 1 6.5 8.5v-4A1.5 1.5 0 0 1 8 3Z" />
+  ),
+  tunnelShield: (
+    <path fillRule="evenodd" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96ZM12 11a3 3 0 0 1 3 3v4H9v-4a3 3 0 0 1 3-3Z" />
+  ),
+  squashStack: (
+    <path fillRule="evenodd" d="M4 3h16v3H4V3Zm7 4h2v2.17l1.59-1.58L16 9l-4 4-4-4 1.41-1.41L11 9.17V7ZM4 14h16v7H4v-7Zm3 2.5v2h10v-2H7Z" />
+  ),
+  roleFlow: (
+    <path d="M3 4h11a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H3V4Zm7 10h11v6H10a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2Zm8-8 3 3-3 3v-2h-1V8h1V6ZM6 12l-3 3 3 3v-2h1v-2H6v-2Z" />
+  ),
+  nameTag: (
+    <path fillRule="evenodd" d="M19 5h-4V3.5A1.5 1.5 0 0 0 13.5 2h-3A1.5 1.5 0 0 0 9 3.5V5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm-8-1.5h2V6h-2V3.5ZM8.5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm-3 7.5c0-1.4 1.5-2.3 3-2.3s3 .9 3 2.3V18h-6v-.5Zm7.5-5.5h5v1.8h-5V12Zm0 3.2h4V17h-4v-1.8Z" />
+  ),
+  continueTail: (
+    <path d="M3 5h18v2.5H3V5Zm0 5h13v2.5H3V10Zm0 5h9v2.5H3V15Zm12 0 5 2.5-5 2.5v-1.6h-2v-1.8h2V15Z" />
+  ),
+  templateBrackets: (
+    <path d="M4 3h5v2.5H6.5v13H9V21H4V3Zm11 0h5v18h-5v-2.5h2.5v-13H15V3Zm-6 6h6v2.2H9V9Zm0 3.8h6V15H9v-2.2Z" />
+  ),
+  nudgeChat: (
+    <path fillRule="evenodd" d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2Zm-9.5 12.2-1.4-1.4 2.8-2.8-2.8-2.8 1.4-1.4L14.7 10l-4.2 4.2Z" />
+  ),
   search: (
     <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
   ),
@@ -24,6 +96,38 @@ const ICON_PATHS = {
   ),
   refresh: (
     <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+  ),
+  seedRotation: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 8a9 9 0 1 0 .5 7M20 3v5h-5M10 8l-1 8M15 8l-1 8M8 11h9M7.5 14h9" />
+    </g>
+  ),
+  frameLock: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 3H3v4M17 3h4v4M3 17v4h4M21 17v4h-4M9 11V8a3 3 0 0 1 6 0v3" />
+      <rect x="7" y="11" width="10" height="8" rx="2" />
+      <path d="M12 14v2" />
+    </g>
+  ),
+  frameUnlock: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M7 3H3v4M17 3h4v4M3 17v4h4M21 17v4h-4M9 11V8a3 3 0 0 1 6 0" />
+      <rect x="7" y="11" width="10" height="8" rx="2" />
+      <path d="M12 14v2" />
+    </g>
+  ),
+  textRotation: (
+    <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 8a9 9 0 1 0 .5 7M20 3v5h-5M8.5 9h7M12 9v7" />
+    </g>
+  ),
+  keyRotation: (
+    <g>
+      <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+        d="M4 6a10 10 0 0 1 15-1l1 1M20 2v4h-4M20 18a10 10 0 0 1-15 1l-1-1M4 22v-4h4" />
+      <path fillRule="evenodd"
+        d="M11.3 11a3.5 3.5 0 1 0 0 2H14v2h2v-2h1v2h2v-4h-7.7ZM8 10.7a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z" />
+    </g>
   ),
   sliders: (
     <path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" />
@@ -230,6 +334,9 @@ const ICON_PATHS = {
   lightbulb: (
     <path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z" />
   ),
+  lightbulbOff: (
+    <path d="M12 2c3.86 0 7 3.14 7 7 0 1.9-.76 3.63-1.99 4.89l-9.9-9.9A6.96 6.96 0 0 1 12 2zM2.81 2.81 1.39 4.22l4.18 4.18C5.21 9.2 5 10.08 5 11c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h5.73l3.05 3.05 1.41-1.41L2.81 2.81zM9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1z" />
+  ),
   timeline: (
     <path d="M6 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 2a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm12-7a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 2a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm0 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 2a1 1 0 1 1 0 2 1 1 0 0 1 0-2zM8.8 11.1c1.8-.2 2.7-1.2 3.6-2.2.8-.9 1.5-1.6 2.8-1.8v2c-.6.1-1 .5-1.6 1.2-.6.7-1.3 1.5-2.4 2 1.1.5 1.8 1.3 2.4 2 .6.7 1 1.1 1.6 1.2v2c-1.3-.2-2-.9-2.8-1.8-.9-1-1.8-2-3.6-2.2v-2.4z" />
   ),
@@ -286,6 +393,12 @@ const ICON_PATHS = {
   ),
   arrowUpDown: (
     <path d="M8 3 4 7l1.41 1.41L7 6.83V21h2V6.83l1.59 1.58L12 7 8 3zm8 18 4-4-1.41-1.41L17 17.17V3h-2v14.17l-1.59-1.58L12 17l4 4z" />
+  ),
+  arrowDown: (
+    <path d="M11 4h2v12.17l4.59-4.58L19 13l-7 7-7-7 1.41-1.41L11 16.17V4z" />
+  ),
+  arrowUp: (
+    <path d="M11 20h2V7.83l4.59 4.58L19 11l-7-7-7 7 1.41 1.41L11 7.83V20z" />
   ),
   selectAll: (
     <path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12zm-7.53-2L9 10.5l1.4-1.41 2.07 2.08L17.6 6 19 7.41 12.47 14zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z" />
@@ -428,6 +541,12 @@ const ICON_PATHS = {
   bolt: (
     <path d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66l.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z" />
   ),
+  tokenStack: (
+    <g fill="currentColor">
+      <path d="M8.67 6.01A7 7 0 1 1 18 15.33A9 9 0 0 0 8.67 6.01Z" />
+      <circle cx="9" cy="15" r="7" />
+    </g>
+  ),
   boltOff: (
     <path d="M2.81 2.81 1.39 4.22l7.01 7.01L7.5 14h3.5l-1 7h1c0 0 1.48-2.61 3.04-5.41l5.74 5.74 1.41-1.41L2.81 2.81zM14 3h-1l-2.34 4.1 2.57 2.57L14 3zm2.97 7h-2.55l2.22 2.22.33-.58c.09-.18.02-.64-.47-.64h.47z" />
   ),
@@ -504,7 +623,18 @@ const ICON_PATHS = {
   bookmark: (
     <path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z" />
   ),
+  flagOutline: (
+    <path d="m12.36 6 .4 2H18v6h-3.36l-.4-2H7V6h5.36M14 4H5v17h2v-7h5.6l.4 2h7V6h-5.6L14 4z" />
+  ),
+  unfoldMore: (
+    <path d="M12 5.83 15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34L8.83 15l-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z" />
+  ),
+  unfoldLess: (
+    <path d="M7.41 18.59 8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z" />
+  ),
 };
+
+export function hasIcon(name) { return Object.hasOwn(ICON_PATHS, name); }
 
 export function Icon({ name, size = 18, className = '', style }) {
   const path = ICON_PATHS[name] || ICON_PATHS.sparkles;

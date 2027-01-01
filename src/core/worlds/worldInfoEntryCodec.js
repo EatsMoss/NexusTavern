@@ -28,7 +28,8 @@ const KNOWN_ENTRY_KEYS = new Set([
   'group', 'groupOverride', 'groupWeight', 'scanDepth', 'caseSensitive', 'matchWholeWords',
   'useGroupScoring', 'automationId', 'role', 'sticky', 'cooldown', 'delay', 'displayIndex',
   'matchPersonaDescription', 'matchCharacterDescription', 'matchCharacterDepthPrompt',
-  'matchScenario', 'matchCreatorNotes', 'triggers', 'characterFilter', 'rawExtra',
+  'matchScenario', 'matchCreatorNotes', 'matchCharacterPersonality', 'outletName',
+  'ignoreBudget', 'retrievalMode', 'keepWhole', 'triggers', 'characterFilter', 'rawExtra',
 ]);
 
 /**
@@ -38,6 +39,8 @@ const KNOWN_ENTRY_KEYS = new Set([
 export function normalizeLoreEntry(raw = {}, fallbackUid = 0) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const ext = src.extensions && typeof src.extensions === 'object' ? src.extensions : {};
+  const bookbound = ext.bookbound || src.rawExtra?.extensions?.bookbound || {};
+  const characterFilter = src.characterFilter ?? ext.character_filter;
 
   const uid = toFiniteInt(src.uid ?? src.id, fallbackUid);
   const key = cleanKeysList(src.key ?? src.keys);
@@ -66,6 +69,10 @@ export function normalizeLoreEntry(raw = {}, fallbackUid = 0) {
     content: String(src.content ?? ''),
     constant: Boolean(src.constant),
     vectorized: Boolean(src.vectorized ?? ext.vectorized),
+    retrievalMode: (src.retrievalMode ?? bookbound.retrievalMode) === 'keywords_only' ? 'keywords_only' : 'auto',
+    keepWhole: Boolean(src.keepWhole ?? bookbound.keepWhole),
+    ignoreBudget: Boolean(src.ignoreBudget ?? ext.ignore_budget),
+    outletName: String(src.outletName ?? ext.outlet_name ?? ext.outletName ?? ''),
     selective: src.selective !== undefined ? Boolean(src.selective) : true,
     selectiveLogic,
     addMemo: src.addMemo !== undefined ? Boolean(src.addMemo) : true,
@@ -101,16 +108,18 @@ export function normalizeLoreEntry(raw = {}, fallbackUid = 0) {
     displayIndex: toFiniteInt(src.displayIndex, fallbackUid),
     matchPersonaDescription: Boolean(src.matchPersonaDescription ?? ext.match_persona_description),
     matchCharacterDescription: Boolean(src.matchCharacterDescription ?? ext.match_character_description),
+    matchCharacterPersonality: Boolean(src.matchCharacterPersonality ?? ext.match_character_personality),
     matchCharacterDepthPrompt: Boolean(src.matchCharacterDepthPrompt ?? ext.match_character_depth_prompt),
     matchScenario: Boolean(src.matchScenario ?? ext.match_scenario),
     matchCreatorNotes: Boolean(src.matchCreatorNotes ?? ext.match_creator_notes),
     triggers: Array.isArray(src.triggers) ? src.triggers.map(String) : [],
     characterFilter:
-      src.characterFilter && typeof src.characterFilter === 'object'
+      Array.isArray(characterFilter) ? characterFilter.map((item) => ({ ...item })) :
+      characterFilter && typeof characterFilter === 'object'
         ? {
-            isExclude: Boolean(src.characterFilter.isExclude),
-            names: cleanKeysList(src.characterFilter.names),
-            tags: cleanKeysList(src.characterFilter.tags),
+            isExclude: Boolean(characterFilter.isExclude),
+            names: cleanKeysList(characterFilter.names),
+            tags: cleanKeysList(characterFilter.tags),
           }
         : { isExclude: false, names: [], tags: [] },
     rawExtra: preserved,

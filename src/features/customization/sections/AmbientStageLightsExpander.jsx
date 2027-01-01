@@ -1,6 +1,7 @@
 import React from 'react';
+import { AMBIENT_RESOLUTION_OPTIONS } from '@ui/atoms/AmbientStageLights/ambientLightsMath.js';
 import {
-  ToggleGroup,
+  Dropdown,
   Slider,
   SettingsExpander,
   SettingsSubRow,
@@ -11,6 +12,9 @@ const AMBIENT_STYLE_OPTIONS = [
   { value: 'aura', label: 'Velvet Aura' },
   { value: 'bokeh', label: 'Soft Bokeh' },
   { value: 'fireflies', label: 'Fireflies' },
+  { value: 'psp', label: 'Waves' },
+  { value: 'dust', label: 'Dust Motes' },
+  { value: 'cosmos', label: 'Milky Way' },
 ];
 
 export function AmbientStageLightsExpander({
@@ -40,10 +44,11 @@ export function AmbientStageLightsExpander({
     >
       <SettingsSubRow
         title="Light Mood"
-        description="Velvet peripheral aura, out-of-focus bokeh orbs, or drifting nocturnal fireflies"
+        description="Aura, bokeh, fireflies, waves, drifting dust, or a star-filled Milky Way"
         control={
-          <ToggleGroup
-            size="sm"
+          <Dropdown
+            searchable={false}
+            allowStars={false}
             value={config.ambientLightsStyle}
             onChange={(ambientLightsStyle) =>
               updateConfig({ ambientLightsEnabled: true, ambientLightsStyle })
@@ -55,6 +60,20 @@ export function AmbientStageLightsExpander({
 
       {config.ambientLightsEnabled && (
         <>
+          <SettingsSubRow
+            title="Render Resolution"
+            description="Higher quality uses more GPU. Native matches display resolution, up to 4096px"
+            control={
+              <Dropdown
+                searchable={false}
+                allowStars={false}
+                value={config.ambientLightsResolution}
+                onChange={(ambientLightsResolution) => updateConfig({ ambientLightsResolution })}
+                options={AMBIENT_RESOLUTION_OPTIONS}
+                disabled={lowGpu}
+              />
+            }
+          />
           <SettingsSubRow>
             <Slider
               variant="flat"
@@ -97,7 +116,7 @@ export function AmbientStageLightsExpander({
 
           <SettingsSubRow
             title="Auto Material You Color Harmony"
-            description="Follow active Material You & Auto Portrait theme or pick dual custom tints"
+            description="Use theme colors or two custom tints"
             checked={isAuto}
             onToggle={(nextAuto) =>
               updateConfig(

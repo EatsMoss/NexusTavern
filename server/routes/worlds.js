@@ -1,6 +1,8 @@
+import { respondHttpError } from '../utils/httpErrorHandler.js';
+import { respondStoredDataError } from '../utils/storedJson.js';
 import { Router } from 'express';
-import { getFullCharacterCard, readUserSettings } from '../services/cardStore.js';
-import { resolveChatFilePath, readParsedJsonlChat } from '../services/chatStore.js';
+import { exportAllWorldBooksZip } from '../services/worldExport.js';
+import { readUserSettings } from '../services/cardStore.js';
 import {
   listWorldsDetailed,
   getWorldBookByName,
@@ -18,12 +20,75 @@ import {
   mutateLibraryFolderInWorlds,
   applyWorldLibraryReorderUpdates,
 } from '../services/worldMutations.js';
-import { collectActiveWorldBooksForContext } from '../services/worldInfoScanner.js';
 import { recordConsoleLog } from '../services/consoleLogger.js';
 import { normalizeWorldScanSettings } from '../../src/core/worlds/worldInfoModel.js';
-import { runWorldInfoEngine } from '../../src/core/worlds/worldInfoEngine.js';
+import { loreEmbeddingRetrieval } from '../services/loreEmbeddingRetrieval.js';
+import { chunkWorldBook } from '../../src/core/lore/chunker.js';
 
 export const worldsRouter = Router();
+
+function embeddingBookConfig(name) {
+  const book = getWorldBookByName(name);
+  const retrieval = normalizeWorldScanSettings(readUserSettings()).retrieval;
+  const chunks = chunkWorldBook(book, { targetTokens: retrieval.chunkTargetTokens,
+    maxTokens: retrieval.chunkMaxTokens, respectStructuralBreaks: retrieval.facets.respectStructuralBreaks });
+  return { name: book.name, chunks, settings: retrieval.embeddings };
+}
+
+worldsRouter.get('/:name/embedding-status', async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, ...await loreEmbeddingRetrieval.inspectBookIndex(embeddingBookConfig(req.params.name)) });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
+  }
+});
+
+worldsRouter.post('/:name/embedding-index', (req, res) => {
+  try {
+    const config = embeddingBookConfig(req.params.name);
+    if (!config.settings.enabled) return res.status(400).json({ ok: false,
+      error: 'Enable Embeddings in Scan & Budget Rules first.' });
+    // No Router/query call, no global activation change, no forced retry through cooldown.
+    res.status(202).json({ ok: true, ...loreEmbeddingRetrieval.startBookIndex(config) });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
+  }
+});
+
+worldsRouter.get('/retrieval-status', (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    const settings = normalizeWorldScanSettings(readUserSettings()).retrieval;
+    // Manual indexing is independent of retrieval weight and activation bindings.
+    const enabled = settings.embeddings.enabled;
+    res.json({ ok: true, ...(enabled ? loreEmbeddingRetrieval.getStatus(typeof req.query.name === 'string' ? req.query.name : '')
+      : { state: 'idle', indexedChunks: 0, totalChunks: 0, lastError: '', books: [] }) });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
+  }
+});
+
+worldsRouter.post('/export-zip', (_req, res) => {
+  try {
+    const archive = exportAllWorldBooksZip();
+    if (archive.count === 0) {
+      return res.status(404).json({ ok: false, error: 'No lorebooks found to export' });
+    }
+    res.json({
+      ok: true,
+      fileName: archive.fileName,
+      count: archive.count,
+      zipBase64: archive.buffer.toString('base64'),
+    });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
+  }
+});
 
 worldsRouter.get('/', (_req, res) => {
   try {
@@ -32,7 +97,8 @@ worldsRouter.get('/', (_req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, worlds, scanSettings });
   } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
 
@@ -48,7 +114,8 @@ worldsRouter.post('/', async (req, res) => {
     });
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -58,7 +125,8 @@ worldsRouter.put('/settings', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, scanSettings, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -77,7 +145,8 @@ worldsRouter.post('/import', async (req, res) => {
     });
     res.json({ ok: true, imported, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -87,7 +156,8 @@ worldsRouter.post('/transfer-entries', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, ...result, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -97,7 +167,8 @@ worldsRouter.post('/library-folders', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, ...result, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -108,88 +179,8 @@ worldsRouter.post('/reorder-library', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, ...result, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
-  }
-});
-
-worldsRouter.post('/scan-preview', (req, res) => {
-  try {
-    const {
-      worldName = '',
-      customText = '',
-      characterAvatar = '',
-      chatFileName = '',
-      personaLorebook = '',
-      useActiveContext = true,
-    } = req.body || {};
-
-    const settings = readUserSettings();
-    const card = characterAvatar ? getFullCharacterCard(characterAvatar) : null;
-    let chatMetadata = {};
-    let chatMessages = [];
-
-    if (characterAvatar && chatFileName) {
-      try {
-        const { filePath } = resolveChatFilePath(characterAvatar, chatFileName, false);
-        const parsed = readParsedJsonlChat(filePath);
-        if (parsed) {
-          chatMetadata = parsed.header?.chat_metadata || {};
-          chatMessages = (parsed.messages || [])
-            .filter((m) => m && !m.is_system)
-            .map((m) => ({
-              speakerName: m.name || '',
-              text: String(m.mes || ''),
-            }));
-        }
-      } catch {
-        // ignore missing chat during preview
-      }
-    }
-
-    let books = [];
-    const scanSettings = normalizeWorldScanSettings(settings);
-    if (worldName && !useActiveContext) {
-      const single = getWorldBookByName(worldName);
-      books = [{ name: single.name, source: 'selected', entries: single.entries }];
-    } else {
-      const active = collectActiveWorldBooksForContext({
-        card,
-        settings,
-        chatMetadata,
-        personaLorebook,
-      });
-      books = active.books;
-      if (
-        worldName &&
-        !books.some((b) => b.name.toLowerCase() === String(worldName).trim().toLowerCase())
-      ) {
-        const single = getWorldBookByName(worldName);
-        books.unshift({ name: single.name, source: 'selected', entries: single.entries });
-      }
-    }
-
-    const messagesToScan = String(customText || '').trim()
-      ? [...chatMessages, { speakerName: '', text: String(customText) }]
-      : chatMessages;
-
-    const result = runWorldInfoEngine({
-      books,
-      scanSettings,
-      messages: messagesToScan,
-      extraContext: {
-        charName: card?.name || '',
-        cardAvatar: card?.avatar || '',
-        cardTags: Array.isArray(card?.tags) ? card.tags : [],
-        charDescription: card?.description || '',
-        scenario: card?.scenario || '',
-        creatorNotes: card?.creator_notes || '',
-      },
-      ignoreProbability: true,
-    });
-
-    res.json({ ok: true, ...result });
-  } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -198,7 +189,8 @@ worldsRouter.get('/:name', (req, res) => {
     const book = getWorldBookByName(req.params.name);
     res.json({ ok: true, book });
   } catch (err) {
-    res.status(404).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 404 });
   }
 });
 
@@ -208,7 +200,8 @@ worldsRouter.put('/:name', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -218,7 +211,8 @@ worldsRouter.patch('/:name/organization', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -228,7 +222,8 @@ worldsRouter.post('/:name/rename', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -238,7 +233,8 @@ worldsRouter.post('/:name/duplicate', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, book, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });
 
@@ -248,6 +244,7 @@ worldsRouter.delete('/:name', async (req, res) => {
     const worlds = listWorldsDetailed();
     res.json({ ok: true, ...out, worlds });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
   }
 });

@@ -52,8 +52,8 @@ export function LanAccessCard({
             </Badge>
           </div>
           <p className="bb-remote-modal__desc">
-            Scan with your phone camera while connected to the same Wi-Fi router. Uses zero-latency
-            local routing protected by a SHA-256 session token.
+            Scan with your phone camera while connected to the same Wi-Fi router to pair with the
+            host PC.
           </p>
         </div>
 

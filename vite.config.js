@@ -21,10 +21,14 @@ export default defineConfig({
     },
   },
   server: {
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: CLIENT_PORT,
     strictPort: true,
-    allowedHosts: true,
+    allowedHosts: [],
+    headers: { 'Referrer-Policy': 'no-referrer' },
+    fs: {
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/data/**'],
+    },
     open: `http://localhost:${CLIENT_PORT}`,
     watch: {
       ignored: ['**/data/**', '**/dist/**'],
@@ -41,6 +45,11 @@ export default defineConfig({
         xfwd: true,
       },
     },
+  },
+  preview: {
+    host: '127.0.0.1',
+    allowedHosts: [],
+    headers: { 'Referrer-Policy': 'no-referrer' },
   },
   build: {
     outDir: 'dist',
@@ -61,31 +70,8 @@ export default defineConfig({
             ) {
               return 'vendor-react';
             }
-            return 'vendor-utils';
           }
-          if (norm.includes('/src/ui/atoms/')) {
-            return 'ui-atoms';
-          }
-          if (norm.includes('/src/ui/molecules/') && !norm.includes('emojiCatalog')) {
-            return 'ui-molecules';
-          }
-          if (
-            (norm.includes('/src/features/characters/CharacterSheet/') &&
-              !norm.includes('IntroEditorSheet') &&
-              !norm.includes('AdvancedDefinitionsPanel')) ||
-            norm.includes('/src/features/characters/CharacterGallery') ||
-            norm.includes('/src/features/characters/CharacterTome') ||
-            norm.includes('/src/features/characters/PinnedSection') ||
-            norm.includes('/src/features/characters/FolderPopover') ||
-            norm.includes('/src/features/characters/MultiSelectPopoverContent') ||
-            norm.includes('/src/features/characters/cardKebabActions') ||
-            norm.includes('/src/features/characters/useCharacterWorkspace')
-          ) {
-            return 'feature-characters';
-          }
-          if (norm.includes('/src/features/chat/')) {
-            return 'feature-chat';
-          }
+          // Keep React reusable; let Rollup preserve actual lazy UI/dependency boundaries.
           return undefined;
         },
       },

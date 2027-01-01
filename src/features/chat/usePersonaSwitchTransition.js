@@ -1,4 +1,4 @@
-import { useState, useReducer, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useReducer, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   createInitialPersonaSwitchState,
   isEntryChoreographyBlocking,
@@ -6,14 +6,12 @@ import {
   resolveComposerPersonaPresentation,
 } from '@core/personas/personaSwitchChoreography.js';
 
-const INLINE_HOLD_MS = 2850;
-const INLINE_COLLAPSE_MS = 320;
+const INLINE_SWITCH_MS = 300;
 
 /**
  * Coordinates the inline composer `PersonaChip` switch choreography with
- * `CharacterEnterStage` and chat window loading so the M3 tonal capsule expansion
- * fires right after the character / chat entry animation finishes, holds cleanly,
- * and smoothly collapses back into the resting chip.
+ * `CharacterEnterStage` and chat window loading so the short M3 crossfade
+ * fires right after the character / chat entry animation finishes.
  */
 export function usePersonaSwitchTransition({
   activePersonaAvatar = '',
@@ -35,7 +33,6 @@ export function usePersonaSwitchTransition({
     undefined,
     createInitialPersonaSwitchState,
   );
-  const [collapsingKey, setCollapsingKey] = useState(0);
 
   const localBootSettledRef = useRef(false);
   const bootSettledRef = personaBootSettledRef || localBootSettledRef;
@@ -113,23 +110,11 @@ export function usePersonaSwitchTransition({
 
   const activeKey = state.active?.key || 0;
   useEffect(() => {
-    if (!activeKey) {
-      setCollapsingKey(0);
-      return undefined;
-    }
-    setCollapsingKey(0);
-    let collapseTimer = null;
-    const holdTimer = setTimeout(() => {
-      setCollapsingKey(activeKey);
-      collapseTimer = setTimeout(() => {
-        dispatch({ type: 'DISMISS', key: activeKey });
-      }, INLINE_COLLAPSE_MS);
-    }, INLINE_HOLD_MS);
-
-    return () => {
-      clearTimeout(holdTimer);
-      if (collapseTimer) clearTimeout(collapseTimer);
-    };
+    if (!activeKey) return undefined;
+    const timer = setTimeout(() => {
+      dispatch({ type: 'DISMISS', key: activeKey });
+    }, INLINE_SWITCH_MS);
+    return () => clearTimeout(timer);
   }, [activeKey]);
 
   const dismissPersonaSwitch = useCallback((key) => {
@@ -145,19 +130,10 @@ export function usePersonaSwitchTransition({
     [activePersonaAvatar, personaName, personaAvatarUrl],
   );
 
-  const presentation = useMemo(() => {
-    const base = resolveComposerPersonaPresentation(state, currentPersona);
-    if (base.chipTransition && collapsingKey === base.chipTransition.key) {
-      return {
-        ...base,
-        chipTransition: {
-          ...base.chipTransition,
-          collapsing: true,
-        },
-      };
-    }
-    return base;
-  }, [state, currentPersona, collapsingKey]);
+  const presentation = useMemo(
+    () => resolveComposerPersonaPresentation(state, currentPersona),
+    [state, currentPersona],
+  );
 
   return {
     displayPersonaName: presentation.displayName,

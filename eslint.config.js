@@ -88,9 +88,13 @@ export default [
   {
     ignores: [
       'node_modules/**',
+      '**/node_modules/**',
       'dist/**',
+      '**/dist/**',
       'build/**',
       'release/**',
+      'test-results/**',
+      'playwright-report/**',
       'data/**',
     ],
   },
@@ -200,9 +204,9 @@ export default [
   // Strict per-feature isolation rules
   ...featureIsolationConfigs,
 
-  // Backend Server (Node.js ESM)
+  // Backend server and local tooling (Node.js ESM)
   {
-    files: ['server/**/*.js'],
+    files: ['server/**/*.js', 'tools/**/*.js'],
     languageOptions: {
       globals: {
         ...globals.node,
@@ -217,6 +221,10 @@ export default [
               group: ['@app/*', '@features/*', '@ui/*', '**/src/app/**', '**/src/features/**', '**/src/ui/**'],
               message: 'Server modules cannot import client UI, feature, or app layers.',
             },
+            {
+              group: ['react', 'react/**', 'react-dom', 'react-dom/**', '**/src/core/api/**', '!**/src/core/api/apiErrors.js'],
+              message: 'Server modules may use pure API error contracts, not browser HTTP adapters or React.',
+            },
           ],
         },
       ],
@@ -225,11 +233,34 @@ export default [
 
   // Tests & Root Tooling (Node.js ESM)
   {
+    files: ['tools/plugin-sdk/ui.jsx', 'tools/plugin-sdk/dev/*.jsx', 'tools/plugin-starter/*/src/**/*.jsx'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } }, globals: { ...globals.browser } },
+    plugins: { 'local-jsx': jsxUsesVarsPlugin, 'react-hooks': reactHooks },
+    rules: { 'local-jsx/jsx-uses-vars': 'error', 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
+  },
+  {
+    files: ['tools/plugin-starter/*/src/**/*.{js,jsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [{
+      group: ['@core/**', '@app/**', '@ui/**', '@features/**', '**/src/core/**', '**/src/app/**', '**/src/ui/**', '**/src/features/**'],
+      message: 'External examples consume public SDK entries, never application internals.',
+    }] }] },
+  },
+  {
+    files: ['tests/browser/**/*.jsx'],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } }, globals: { ...globals.browser } },
+    plugins: { 'local-jsx': jsxUsesVarsPlugin },
+    rules: { 'local-jsx/jsx-uses-vars': 'error' },
+  },
+  {
     files: ['tests/**/*.js', '*.config.js'],
     languageOptions: {
       globals: {
         ...globals.node,
       },
     },
+  },
+  {
+    files: ['tests/browser/pluginDocument.spec.js'],
+    languageOptions: { globals: { ...globals.browser } },
   },
 ];

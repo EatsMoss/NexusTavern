@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { apiFetchJson, initMobileE2EEKeyFromUrl } from '@core/api/apiClient.js';
+import { staleTabRecovery } from '@core/session/staleTabRecovery.js';
+import { startModelIconUpdates } from '@core/models/modelIconRuntime.js';
 import { AppShell } from '@app/AppShell/AppShell.jsx';
 
 const STATUS_POLL_INTERVAL_MS = 5000;
@@ -32,13 +34,17 @@ export function App() {
     setStatus(nextData);
   }, []);
 
-  const fetchServerStatus = useCallback(async () => {
+  const fetchServerStatus = useCallback(async (signal) => {
     try {
       initMobileE2EEKeyFromUrl();
-      const data = await apiFetchJson('/api/system/status');
+      const data = await apiFetchJson('/api/system/status', { signal: signal instanceof AbortSignal ? signal : undefined });
+      if (signal?.aborted) return false;
+      staleTabRecovery.sessionValidated();
+      startModelIconUpdates();
       applyNextStatus(data);
       return true;
-    } catch (_err) {
+    } catch (error) {
+      if (!signal?.aborted) staleTabRecovery.recoverSessionError(error);
       // Keep previous status if polling fails transiently
       return false;
     }
@@ -48,6 +54,8 @@ export function App() {
     let cancelled = false;
     let timer = null;
     let consecutiveFailures = 0;
+    const controller = new AbortController();
+    let polling = false;
 
     const scheduleNext = (delayMs) => {
       if (cancelled) return;
@@ -56,12 +64,15 @@ export function App() {
     };
 
     const pollOnce = async () => {
-      if (cancelled) return;
+      if (cancelled || polling) return;
+      if (timer) { clearTimeout(timer); timer = null; }
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         scheduleNext(STATUS_POLL_INTERVAL_MS);
         return;
       }
-      const ok = await fetchServerStatus();
+      polling = true;
+      const ok = await fetchServerStatus(controller.signal);
+      polling = false;
       if (cancelled) return;
       if (ok) {
         consecutiveFailures = 0;
@@ -91,16 +102,19 @@ export function App() {
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('online', handleWakeUp);
+      window.addEventListener('pageshow', handleWakeUp);
     }
 
     return () => {
       cancelled = true;
+      controller.abort();
       if (timer) clearTimeout(timer);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleWakeUp);
       }
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleWakeUp);
+        window.removeEventListener('pageshow', handleWakeUp);
       }
     };
   }, [fetchServerStatus]);

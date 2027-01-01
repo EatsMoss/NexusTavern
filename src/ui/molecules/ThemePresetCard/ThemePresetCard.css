@@ -55,7 +55,7 @@
 .bb-theme-preset-card__dot {
   width: 22px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
@@ -94,7 +94,7 @@
   align-items: center;
   height: 18px;
   padding: 0 6px;
-  border-radius: 5px;
+  border-radius: var(--bb-shape-radius-7);
   font-family: var(--bb-font-body);
   font-size: 10px;
   font-weight: 700;

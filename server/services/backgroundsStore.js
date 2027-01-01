@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { withFileMutation, withFileMutations } from '../utils/fileMutation.js';
+import { backupFileSync } from '../utils/fileBackup.js';
 import path from 'node:path';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
 import { DEFAULT_USER_DIR, ensureUserDirectories } from '../utils/paths.js';
@@ -152,90 +154,100 @@ function parseImageDataUrl(rawDataUrl, rawFileName) {
 }
 
 export async function saveUploadedBackgrounds(rawItems = []) {
-  ensureUserDirectories();
-  const list = Array.isArray(rawItems) ? rawItems : [rawItems];
-  if (list.length === 0) {
-    throw new Error('No background image files provided.');
-  }
+  return withFileMutation(BACKGROUNDS_DIR, async () => {
+    ensureUserDirectories();
+    const list = Array.isArray(rawItems) ? rawItems : [rawItems];
+    if (list.length === 0) {
+      throw new Error('No background image files provided.');
+    }
 
-  const uploaded = [];
-  for (const item of list.slice(0, 24)) {
-    if (!item || typeof item !== 'object') continue;
-    const { buffer, stem, ext } = parseImageDataUrl(item.dataUrl, item.fileName);
-    const storedFileName = resolveUniqueFileName(BACKGROUNDS_DIR, stem, ext);
-    const fullPath = path.join(BACKGROUNDS_DIR, storedFileName);
-    await writeFileAtomic(fullPath, buffer);
-    const stat = fs.statSync(fullPath);
-    uploaded.push({
-      fileName: storedFileName,
-      title: toDisplayTitle(storedFileName),
-      ext: ext.slice(1),
-      isGif: isGifFileName(storedFileName),
-      size: stat.size,
-      mtimeMs: Math.round(stat.mtimeMs),
-      url: buildBackgroundPublicUrl(storedFileName),
-    });
-  }
+    const uploaded = [];
+    for (const item of list.slice(0, 24)) {
+      if (!item || typeof item !== 'object') continue;
+      const { buffer, stem, ext } = parseImageDataUrl(item.dataUrl, item.fileName);
+      const storedFileName = resolveUniqueFileName(BACKGROUNDS_DIR, stem, ext);
+      const fullPath = path.join(BACKGROUNDS_DIR, storedFileName);
+      await writeFileAtomic(fullPath, buffer);
+      const stat = fs.statSync(fullPath);
+      uploaded.push({
+        fileName: storedFileName,
+        title: toDisplayTitle(storedFileName),
+        ext: ext.slice(1),
+        isGif: isGifFileName(storedFileName),
+        size: stat.size,
+        mtimeMs: Math.round(stat.mtimeMs),
+        url: buildBackgroundPublicUrl(storedFileName),
+      });
+    }
 
-  if (uploaded.length === 0) {
-    throw new Error('No valid background images were uploaded.');
-  }
+    if (uploaded.length === 0) {
+      throw new Error('No valid background images were uploaded.');
+    }
 
-  invalidateBackgroundsCache();
-  return {
-    uploaded,
-    backgrounds: listBackgroundFiles(),
-  };
+    invalidateBackgroundsCache();
+    return {
+      uploaded,
+      backgrounds: listBackgroundFiles(),
+    };
+  });
 }
 
 export async function renameBackgroundFileOnDisk(currentFileName, nextRawTitle) {
-  ensureUserDirectories();
-  const safeCurrent = sanitizeBackgroundFileName(currentFileName);
-  if (!safeCurrent) throw new Error('Invalid background file name.');
+  return withFileMutation(BACKGROUNDS_DIR, async () => {
+    ensureUserDirectories();
+    const safeCurrent = sanitizeBackgroundFileName(currentFileName);
+    if (!safeCurrent) throw new Error('Invalid background file name.');
 
-  const srcPath = path.join(BACKGROUNDS_DIR, safeCurrent);
-  if (!fs.existsSync(srcPath)) {
-    throw new Error('Background image not found.');
-  }
+    const srcPath = path.join(BACKGROUNDS_DIR, safeCurrent);
+    if (!fs.existsSync(srcPath)) {
+      throw new Error('Background image not found.');
+    }
 
-  const ext = path.extname(safeCurrent);
-  const cleanTitleInput = String(nextRawTitle || '')
-    .trim()
-    .replace(new RegExp(`${ext.replace('.', '\\.')}$`, 'i'), '');
-  const nextStem = sanitizeBaseStem(cleanTitleInput, '');
-  if (!nextStem) {
-    throw new Error('Please enter a valid background name.');
-  }
+    const ext = path.extname(safeCurrent);
+    const cleanTitleInput = String(nextRawTitle || '')
+      .trim()
+      .replace(new RegExp(`${ext.replace('.', '\\.')}$`, 'i'), '');
+    const nextStem = sanitizeBaseStem(cleanTitleInput, '');
+    if (!nextStem) {
+      throw new Error('Please enter a valid background name.');
+    }
 
-  const desiredName = `${nextStem}${ext}`;
-  if (desiredName === safeCurrent) {
-    return { oldFileName: safeCurrent, newFileName: safeCurrent };
-  }
+    const desiredName = `${nextStem}${ext}`;
+    if (desiredName === safeCurrent) {
+      return { oldFileName: safeCurrent, newFileName: safeCurrent };
+    }
 
-  const destPath = path.join(BACKGROUNDS_DIR, desiredName);
-  if (
-    fs.existsSync(destPath) &&
-    desiredName.toLowerCase() !== safeCurrent.toLowerCase()
-  ) {
-    throw new Error(`A background named "${desiredName}" already exists.`);
-  }
+    const destPath = path.join(BACKGROUNDS_DIR, desiredName);
+    if (
+      fs.existsSync(destPath) &&
+      desiredName.toLowerCase() !== safeCurrent.toLowerCase()
+    ) {
+      throw new Error(`A background named "${desiredName}" already exists.`);
+    }
 
-  await fs.promises.rename(srcPath, destPath);
-  invalidateBackgroundsCache();
-  return { oldFileName: safeCurrent, newFileName: desiredName };
+    await withFileMutations([srcPath, destPath], async () => {
+      backupFileSync(srcPath, { force: true });
+      await fs.promises.rename(srcPath, destPath);
+    });
+    invalidateBackgroundsCache();
+    return { oldFileName: safeCurrent, newFileName: desiredName };
+  });
 }
 
 export async function deleteBackgroundFileOnDisk(fileName) {
-  ensureUserDirectories();
-  const safeName = sanitizeBackgroundFileName(fileName);
-  if (!safeName) throw new Error('Invalid background file name.');
-  const fullPath = path.join(BACKGROUNDS_DIR, safeName);
-  let removed = false;
-  if (fs.existsSync(fullPath)) {
-    await fs.promises.unlink(fullPath);
-    removed = true;
-  }
-  invalidateBackgroundsCache();
-  return removed;
+  return withFileMutation(BACKGROUNDS_DIR, () => withFileMutation(path.join(BACKGROUNDS_DIR, sanitizeBackgroundFileName(fileName)), async () => {
+    ensureUserDirectories();
+    const safeName = sanitizeBackgroundFileName(fileName);
+    if (!safeName) throw new Error('Invalid background file name.');
+    const fullPath = path.join(BACKGROUNDS_DIR, safeName);
+    let removed = false;
+    if (fs.existsSync(fullPath)) {
+      backupFileSync(fullPath, { force: true });
+      await fs.promises.unlink(fullPath);
+      removed = true;
+    }
+    invalidateBackgroundsCache();
+    return removed;
+  }));
 }
 

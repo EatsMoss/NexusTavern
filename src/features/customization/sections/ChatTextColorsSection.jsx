@@ -108,7 +108,7 @@ export function ChatTextColorsSection({
       forceOpen={forceOpen}
       badge={
         hasManualCard ? (
-          <Badge variant="tonal" size="sm" mono>
+          <Badge counter variant="tonal" size="sm" mono>
             {manualCount} custom
           </Badge>
         ) : null

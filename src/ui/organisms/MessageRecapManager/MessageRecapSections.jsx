@@ -1,7 +1,7 @@
 import React from 'react';
-import { Badge } from '../../atoms/Badge/Badge.jsx';
+import { TokenCountChip } from '../../molecules/TokenCountChip/TokenCountChip.jsx';
 import { Button } from '../../atoms/Button/Button.jsx';
-import { Textarea } from '../../atoms/Input/Input.jsx';
+import { MacroTextarea } from '../../molecules/MacroAutocomplete/MacroTextField.jsx';
 import { ToggleGroup } from '../../molecules/ToggleGroup/ToggleGroup.jsx';
 import { Slider } from '../../molecules/Slider/Slider.jsx';
 import { RegexPatternInput } from '../../molecules/RegexPatternInput/RegexPatternInput.jsx';
@@ -37,7 +37,7 @@ export function RecapCompressionCard({ resolved, onPatchConfig }) {
   const isRegexCustom = resolved.stripFindRegex !== DEFAULT_STRIP_FIND_REGEX;
 
   return (
-    <SettingsGroup title="History Compression">
+      <SettingsGroup title="History Compression" icon="comments">
       <SettingsCard
         title="Strip Full Story Blocks"
         description="Prompt-only AI output compression — chat messages stay untouched on screen"
@@ -128,9 +128,7 @@ export function RecapPromptCard({
       }
       defaultOpen={isOpening}
       badge={
-        <Badge variant="neutral" size="sm" mono>
-          ~{tokens} tok
-        </Badge>
+        <TokenCountChip tokens={tokens} prefix="~" label="Estimated recap prompt tokens" />
       }
       actions={
         isCustom ? (
@@ -208,16 +206,16 @@ export function RecapPromptCard({
       </SettingsSubRow>
 
       <SettingsSubRow disabled={!enabled}>
-        <Textarea
+        <MacroTextarea
           rows={isOpening ? 9 : 5}
           label={isOpening ? 'Prompt Content' : 'Reminder Content'}
           hint="Supports {{user}} and {{char}} macros."
           value={promptText}
-          onChange={(e) =>
+          onValueChange={(value) =>
             onPatchConfig?.(
               isOpening
-                ? { openingPrompt: e.target.value }
-                : { closingPrompt: e.target.value },
+                ? { openingPrompt: value }
+                : { closingPrompt: value },
             )
           }
           placeholder={isOpening ? 'Enter opening recap rules...' : 'Enter closing reminder...'}

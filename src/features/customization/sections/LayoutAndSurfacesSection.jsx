@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  ToggleGroup,
+  Dropdown,
   Slider,
   SettingsGroup,
   SettingsCard,
@@ -10,6 +10,7 @@ import {
 } from '@ui/index.js';
 import { AmbientStageLightsExpander } from './AmbientStageLightsExpander.jsx';
 import { StageBackdropSection } from './StageBackdropSection.jsx';
+import { resolveWorkspaceSurfaceSettings } from '@core/customization/workspaceSurfaces.js';
 
 export function LayoutAndSurfacesSection({
   customization,
@@ -19,6 +20,7 @@ export function LayoutAndSurfacesSection({
   const { config, derivedPalette, effectiveAmbientColors, updateConfig } = customization;
   const lowGpu = Boolean(config.system?.lowGpu);
   const portraitSwatches = config.portraitPalette?.swatches || undefined;
+  const surfaces = resolveWorkspaceSurfaceSettings(config);
   const show = (key) => !visibleKeys || visibleKeys.has(key);
   const showAnyColumn =
     show('stage-column-width') ||
@@ -30,12 +32,12 @@ export function LayoutAndSurfacesSection({
   return (
     <>
       {showAnyColumn && (
-        <SettingsGroup title="Reading Column & Message Glass" icon="layers">
+        <SettingsGroup title="Reading Column & Reply Effect">
           {show('stage-column-width') && (
             <Slider
               variant="row"
               label="Chat Reading Column Width"
-              description="Maximum width of messages, composer & top bar"
+              description="Maximum width of messages, composer & top bar; docked panels can narrow it"
               value={config.chatColumnMaxWidth}
               min={620}
               max={1280}
@@ -49,8 +51,8 @@ export function LayoutAndSurfacesSection({
             <>
               <Slider
                 variant="row"
-                label="Message Card Opacity"
-                description="Applies to all chat messages and the latest reply surface"
+                label="Latest Reply Effect Opacity"
+                description="Opacity of message cards and the pearlescent latest-reply effect"
                 value={config.mesBgOpacity}
                 min={0}
                 max={100}
@@ -61,8 +63,8 @@ export function LayoutAndSurfacesSection({
               {!lowGpu && config.mesBgOpacity < 100 && (
                 <Slider
                   variant="row"
-                  label="Message Backdrop Blur"
-                  description="Frosted glass blur behind translucent message cards & latest reply"
+                  label="Latest Reply Backdrop Blur"
+                  description="Softens the backdrop behind the translucent latest-message card"
                   value={config.mesBackdropBlur}
                   min={0}
                   max={32}
@@ -86,34 +88,60 @@ export function LayoutAndSurfacesSection({
       )}
 
       {show('stage-workspace-frame') && (
-        <SettingsGroup title="Workspace Frame" icon="window">
+        <SettingsGroup title="Workspace Frame">
           <Slider
             variant="row"
             label="Workspace Frame Opacity"
-            description="Theme-colored outer frame and gaps between desktop windows; lower values reveal the stage background"
-            value={config.workspaceFrameOpacity}
+            description={surfaces.imageMode || surfaces.patternMode
+              ? 'Frame opacity saved separately for image, pattern and plain backgrounds'
+              : 'Theme-colored outer frame and gaps between desktop windows'}
+            value={surfaces.frameOpacity}
             min={0}
             max={100}
-            defaultValue={100}
+            defaultValue={surfaces.defaultFrameOpacity}
             unit="%"
-            onChange={(workspaceFrameOpacity) => updateConfig({ workspaceFrameOpacity })}
+            onChange={(value) => updateConfig({ [surfaces.frameKey]: value })}
           />
         </SettingsGroup>
       )}
 
       {show('stage-tomes-glass') && (
-        <SettingsGroup title="Side Tomes & Panels" icon="book">
+        <SettingsGroup title="Workspace Windows & Panels">
           <Slider
             variant="row"
-            label="Side Tome Opacity"
-            description="Active surface opacity for left and right workspace panels"
-            value={config.tomeSurfaceOpacity}
-            min={45}
+            label="Workspace Window Opacity"
+            description={surfaces.imageMode || surfaces.patternMode
+              ? 'Chat and side window fills; image and pattern values are saved separately'
+              : 'Chat and side window fills; chat inherits this unless configured separately'}
+            value={surfaces.windowOpacity}
+            min={0}
             max={100}
-            defaultValue={67}
+            defaultValue={surfaces.defaultWindowOpacity}
             unit="%"
-            onChange={(tomeSurfaceOpacity) => updateConfig({ tomeSurfaceOpacity })}
+            onChange={(value) => updateConfig({ [surfaces.windowKey]: value })}
           />
+          <SettingsExpander
+            title="Separate Chat Window Opacity"
+            description="Stop inheriting workspace window opacity and customize the chat window fill"
+            checked={surfaces.separateChatOpacity}
+            onToggle={(separateChatWindowOpacity) => updateConfig({ separateChatWindowOpacity })}
+            defaultOpen={surfaces.separateChatOpacity}
+            forceOpen={forceOpen}
+          >
+            <SettingsSubRow>
+              <Slider
+                variant="row"
+                label="Chat Window Opacity"
+                description="Only the chat window fill; the latest reply effect keeps its own opacity setting"
+                value={surfaces.chatOpacity}
+                min={0}
+                max={100}
+                defaultValue={67}
+                unit="%"
+                onChange={(chatWindowOpacity) => updateConfig({ chatWindowOpacity })}
+              />
+            </SettingsSubRow>
+          </SettingsExpander>
           <Slider
             variant="row"
             label="Tome Inner Card Opacity"
@@ -125,11 +153,11 @@ export function LayoutAndSurfacesSection({
             unit="%"
             onChange={(tomeCardOpacity) => updateConfig({ tomeCardOpacity })}
           />
-          {!lowGpu && config.tomeSurfaceOpacity < 100 && (
+          {!lowGpu && (surfaces.windowOpacity < 100 || surfaces.chatOpacity < 100) && (
             <Slider
               variant="row"
-              label="Side Tome Backdrop Blur"
-              description="Frosted glass backdrop behind open side panels"
+              label="Workspace Window Backdrop Blur"
+              description="Shared frosted glass blur behind translucent chat and side windows"
               value={config.tomeBackdropBlur}
               min={0}
               max={32}
@@ -169,7 +197,7 @@ export function LayoutAndSurfacesSection({
       />
 
       {showAnyAtmosphere && (
-        <SettingsGroup title="Stage Atmosphere & Shaders" icon="sparkles">
+        <SettingsGroup title="Stage Atmosphere & Shaders">
           {show('stage-ambient-lights') && (
             <AmbientStageLightsExpander
               config={config}
@@ -187,7 +215,7 @@ export function LayoutAndSurfacesSection({
               description={
                 lowGpu
                   ? 'Paused while Low-GPU Mode is active'
-                  : 'Iridescent WebGL glow behind the latest AI reply'
+                  : 'Iridescent WebGL glow across the complete latest-message card'
               }
               checked={config.shaderStyle !== 'off'}
               onToggle={(on) => updateConfig({ shaderStyle: on ? 'caustics' : 'off' })}
@@ -198,8 +226,9 @@ export function LayoutAndSurfacesSection({
                 title="Shader Pattern"
                 description="Choose organic pearl nacre or flowing caustic waves"
                 control={
-                  <ToggleGroup
-                    size="sm"
+                  <Dropdown
+                    searchable={false}
+                    allowStars={false}
                     value={config.shaderStyle === 'off' ? 'caustics' : config.shaderStyle}
                     onChange={(shaderStyle) => updateConfig({ shaderStyle })}
                     options={[

@@ -1,11 +1,31 @@
 import { apiFetchJson } from '@core/api/apiClient.js';
+import { downloadZipResponse } from '@core/utils/downloadZip.js';
+
+export async function downloadAllWorldBooksZip() {
+  const response = await apiFetchJson('/api/worlds/export-zip', { method: 'POST' });
+  return downloadZipResponse(response, 'lorebooks.zip');
+}
 
 export async function fetchWorldsOverview() {
   return apiFetchJson('/api/worlds');
 }
 
+/** Read-only: never starts indexing or requests an embedding from a provider. */
+export async function fetchWorldRetrievalStatus({ name = '', signal } = {}) {
+  const query = name ? `?name=${encodeURIComponent(name)}` : '';
+  return apiFetchJson(`/api/worlds/retrieval-status${query}`, { signal, cache: 'no-store' });
+}
+
 export async function fetchWorldBook(worldName) {
   return apiFetchJson(`/api/worlds/${encodeURIComponent(worldName)}`);
+}
+
+export function fetchWorldEmbeddingStatus(worldName, { signal } = {}) {
+  return apiFetchJson(`/api/worlds/${encodeURIComponent(worldName)}/embedding-status`, { signal, cache: 'no-store' });
+}
+
+export function startWorldEmbeddingIndex(worldName, { signal } = {}) {
+  return apiFetchJson(`/api/worlds/${encodeURIComponent(worldName)}/embedding-index`, { method: 'POST', signal });
 }
 
 export async function createWorldBook({
@@ -95,12 +115,5 @@ export async function transferEntriesBetweenWorlds({
   return apiFetchJson('/api/worlds/transfer-entries', {
     method: 'POST',
     body: { sourceWorld, targetWorld, entryUids, mode },
-  });
-}
-
-export async function testWorldScanOnServer(payload = {}) {
-  return apiFetchJson('/api/worlds/scan-preview', {
-    method: 'POST',
-    body: payload,
   });
 }
