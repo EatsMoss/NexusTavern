@@ -112,6 +112,7 @@ test('DOM application and startup cache follow wallpaper switches and character 
       const snapshot = JSON.parse(storage.get('nexustavern_early_theme_vars_v1'));
       assert.equal(snapshot.vars['--bb-workspace-window-bg'], vars.get('--bb-workspace-window-bg'));
       assert.equal(snapshot.vars['--bb-workspace-frame-opacity'], vars.get('--bb-workspace-frame-opacity'));
+      assert.equal(snapshot.glassStage, backdropMode === 'image' ? 'true' : 'false');
       assert.equal(vars.get('--bb-sheet-bg'), buildDerivedTavernPalette(config).vars['--bb-sheet-bg']);
       if (backdropMode === 'jrpg-pattern') {
         assert.match(vars.get('--bb-stage-pattern-image'), /^url\(/);
@@ -121,6 +122,13 @@ test('DOM application and startup cache follow wallpaper switches and character 
         assert.equal(vars.get('--bb-stage-pattern-image'), 'none');
       }
     }
+    // Ambient stage lights also activate data-glass-stage even on solid/pattern backdrops
+    applyCustomizationToDom({ ...config, backdropMode: 'solid', ambientLightsEnabled: true });
+    assert.equal(JSON.parse(storage.get('nexustavern_early_theme_vars_v1')).ambientLights, 'true');
+    assert.equal(JSON.parse(storage.get('nexustavern_early_theme_vars_v1')).glassStage, 'true');
+    applyCustomizationToDom({ ...config, backdropMode: 'solid', ambientLightsEnabled: true, system: { lowGpu: true } });
+    assert.equal(JSON.parse(storage.get('nexustavern_early_theme_vars_v1')).ambientLights, 'false');
+    assert.equal(JSON.parse(storage.get('nexustavern_early_theme_vars_v1')).glassStage, 'false');
   } finally {
     if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
     else delete globalThis.document;

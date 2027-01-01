@@ -246,6 +246,9 @@ export function resolveAmbientLightsDomVars(cfg, derivedPalette, { lowGpu = fals
 
   return {
     colors,
+    attrs: {
+      'data-ambient-lights': enabled ? 'true' : 'false',
+    },
     vars: {
       '--bb-ambient-enabled': enabled ? '1' : '0',
       '--bb-ambient-style': style,
@@ -317,6 +320,7 @@ export function resolveStageBackdropDomVars(
     gradientCss,
     attrs: {
       'data-backdrop-mode': effectiveBackdrop.mode,
+      'data-backdrop-image': hasActiveImage ? 'true' : 'false',
       'data-bg-src': rawAuthorizedUrl,
       'data-bg-fit': effectiveBackdrop.framing.fit,
       'data-bg-is-gif': hasActiveImage && effectiveBackdrop.isGif ? 'true' : 'false',
@@ -421,7 +425,14 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   Object.entries(backdropDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
   const ambientDom = resolveAmbientLightsDomVars(cfg, derived, { lowGpu });
+  Object.entries(ambientDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
   Object.entries(ambientDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+  const glassStage =
+    backdropDom.attrs['data-backdrop-image'] === 'true' ||
+    ambientDom.attrs['data-ambient-lights'] === 'true'
+      ? 'true'
+      : 'false';
+  root.setAttribute('data-glass-stage', glassStage);
   if (backdropDom.vars['--bb-stage-solid-bg']) {
     root.style.setProperty('--bb-ambient-base', backdropDom.vars['--bb-stage-solid-bg']);
   }
@@ -471,6 +482,9 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
       const earlySnapshot = {
         themeMode: derived.themeMode,
         gpuMode: lowGpu ? 'low' : 'high',
+        backdropImage: backdropDom.attrs['data-backdrop-image'],
+        ambientLights: ambientDom.attrs['data-ambient-lights'],
+        glassStage,
         themeColor: themeBarHex || '#111115',
         vars: {
           ...derived.vars,

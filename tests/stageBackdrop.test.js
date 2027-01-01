@@ -94,6 +94,7 @@ test('stageBackdrop — framing, character bindings, DOM vars & GIF background s
       authorizeUrl: (u) => u,
     });
     assert.equal(solidDomVars.attrs['data-backdrop-mode'], 'solid');
+    assert.equal(solidDomVars.attrs['data-backdrop-image'], 'false');
     assert.equal(solidDomVars.attrs['data-bg-src'], '');
     assert.equal(solidDomVars.attrs['data-bg-is-gif'], 'false');
     assert.equal(solidDomVars.vars['--bb-bg-blur-filter'], 'none');
@@ -116,6 +117,7 @@ test('stageBackdrop — framing, character bindings, DOM vars & GIF background s
       authorizeUrl: (u) => u,
     });
     assert.equal(domVars.attrs['data-backdrop-mode'], 'image');
+    assert.equal(domVars.attrs['data-backdrop-image'], 'true');
     assert.equal(domVars.attrs['data-bg-is-gif'], 'true');
     assert.equal(domVars.attrs['data-bg-gif-animated'], 'false');
     assert.equal(domVars.vars['--bb-bg-pos-x'], '30%');
@@ -186,6 +188,23 @@ test('stageBackdrop — framing, character bindings, DOM vars & GIF background s
     assert.equal(domVars.vars['--bb-bg-gradient-opacity'], '0.76');
     assert.equal(domVars.vars['--bb-bg-gradient-blend'], 'multiply');
     assert.match(domVars.vars['--bb-bg-gradient-image'], /^radial-gradient\(/);
+
+    // data-backdrop-image is strictly true only when an active image URL exists (not pattern or empty image)
+    const patternVars = resolveStageBackdropDomVars(
+      normalizeCustomizationConfig({ backdropMode: 'jrpg-pattern', bgImageFile: 'forest.webp' }),
+      palette,
+      { lowGpu: false, authorizeUrl: (u) => u },
+    );
+    assert.equal(patternVars.attrs['data-backdrop-mode'], 'jrpg-pattern');
+    assert.equal(patternVars.attrs['data-backdrop-image'], 'false');
+
+    const emptyImgVars = resolveStageBackdropDomVars(
+      normalizeCustomizationConfig({ backdropMode: 'image', bgImageFile: '' }),
+      palette,
+      { lowGpu: false, authorizeUrl: (u) => u },
+    );
+    assert.equal(emptyImgVars.attrs['data-backdrop-mode'], 'image');
+    assert.equal(emptyImgVars.attrs['data-backdrop-image'], 'false');
   });
 
   await t.test('uploads, renames, lists and deletes GIF backgrounds cleanly', async () => {

@@ -164,8 +164,18 @@
   box-sizing: border-box;
 }
 
+.bb-char-tome--split-windows .bb-char-tome__top-chrome {
+  isolation: isolate;
+}
+
 .bb-char-tome--split-windows .bb-char-tome__all-wrap {
   overflow: hidden;
+}
+
+.bb-app-shell--compact .bb-char-tome--split-windows .bb-char-tome__top-chrome,
+.bb-app-shell--compact .bb-char-tome--split-windows .bb-char-tome__pinned,
+.bb-app-shell--compact .bb-char-tome--split-windows .bb-char-tome__all-wrap {
+  background-color: transparent;
 }
 
 /* Desktop split sections belong to the shared navigation tome surface. */
