@@ -201,7 +201,7 @@ describe('promptGroupsModel — SillyTavern + BookboundUI XML group round-trip',
     assert.equal(updatedList[1].content, 'Edited legacy copy content');
   });
 
-  it('builds read-only extension inject prompt entries at their configured anchors when Message Recap is enabled', () => {
+  it('builds editable extension inject prompt entries at their configured anchors when Message Recap is enabled', () => {
     const disabledEntries = buildExtensionInjectedPrompts({
       charName: 'Elowen',
       userName: 'Traveler',
@@ -315,6 +315,7 @@ describe('promptGroupsModel — SillyTavern + BookboundUI XML group round-trip',
         openingPosition: 'depth',
         openingDepth: 6,
         openingPrompt: 'Updated opening rules from PromptEditorSheet',
+        openingEnabled: true,
       },
     });
 
@@ -339,6 +340,7 @@ describe('promptGroupsModel — SillyTavern + BookboundUI XML group round-trip',
         closingRole: 'system',
         closingPosition: 'after_all',
         closingPrompt: 'Updated closing reminder from PromptEditorSheet',
+        closingEnabled: true,
       },
     });
   });

@@ -92,6 +92,10 @@ export function PromptManager({
     loadOrderLocked(),
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [showExtensionPrompts, setShowExtensionPrompts] = useState(() => {
+    try { return localStorage.getItem('nexustavern_pm_show_extensions_v1') !== '0'; }
+    catch { return true; }
+  });
   const [filterMode, setFilterMode] = useState('all');
   const [dragState, setDragState] = useState(null);
 
@@ -622,15 +626,14 @@ export function PromptManager({
   };
 
   const renderExtensionInjectRow = (entry, extraStyle = undefined, isSourceDragging = false) => {
-    if (!entry || !entry.prompt) return null;
+    if (!showExtensionPrompts || !entry || !entry.prompt) return null;
     const isFilterActive = Boolean(searchQuery.trim()) || filterMode !== 'all';
     if (isFilterActive && !matchesFilter(entry.prompt)) return null;
 
     const p = entry.prompt;
     const isEditing =
       activeEditorSelection?.mode === 'prompt' && activeEditorSelection?.id === p.identifier;
-    const roleLabel =
-      String(p.role || 'system').toLowerCase() === 'user' ? 'User' : 'System';
+    const roleLabel = p.role === 'user' ? 'User' : p.role === 'assistant' ? 'Assistant' : 'System';
 
     return (
       <div
@@ -639,7 +642,15 @@ export function PromptManager({
         className={`bb-pm-extension-slot ${isSourceDragging ? 'is-dragging-source' : ''}`.trim()}
       >
         <div
-          className={`bb-pm-row is-extension-inject ${isEditing ? 'is-editing' : ''}`.trim()}
+          className={`bb-pm-row is-extension-inject ${!p.enabled ? 'is-disabled' : ''} ${isEditing ? 'is-editing' : ''}`.trim()}
+          role="button"
+          tabIndex={0}
+          aria-label={`Edit ${p.name}`}
+          onKeyDown={(event) => {
+            if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+              event.preventDefault(); handleOpenEditPrompt(p);
+            }
+          }}
           onClick={() => handleOpenEditPrompt(p)}
         >
           <Tooltip content={`Injected automatically by ${entry.extensionName}`}>
@@ -711,7 +722,10 @@ export function PromptManager({
             <Tooltip content={`${entry.tokens || 0} estimated tokens injected by ${entry.extensionName}`}>
               <Badge counter size="sm" mono className="bb-pm-tokens">{formatCompactTokens(entry.tokens)}</Badge>
             </Tooltip>
-            <span className="bb-pm-col-empty" aria-hidden="true" />
+            <span className="bb-pm-switch-cell">
+              <Switch bare size="sm" checked={p.enabled} title={`Enable ${p.name}`}
+                onChange={(enabled) => tokenContext?.onSaveExtensionPrompt?.({ ...p, enabled, extensionToggleOnly: true })} />
+            </span>
           </div>
         </div>
       </div>
@@ -1263,6 +1277,17 @@ export function PromptManager({
         </div>
 
         <div className="bb-pm-header-right">
+          <Tooltip content="Show extension prompts (does not change injection)">
+            <span className="bb-pm-switch-cell">
+              <Icon name="puzzle" size={15} />
+              <Switch bare size="sm" checked={showExtensionPrompts} title="Show extension prompts"
+                onChange={(visible) => {
+                  setShowExtensionPrompts(visible);
+                  try { localStorage.setItem('nexustavern_pm_show_extensions_v1', visible ? '1' : '0'); }
+                  catch { /* Storage may be unavailable. */ }
+                }} />
+            </span>
+          </Tooltip>
           {cacheStatus && (
             <Tooltip content={cacheTooltipNode} rich placement="bottom">
               <span

@@ -706,7 +706,9 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
                       {
                         value: '0',
                         label:
-                          draft.extensionVariant === 'closing'
+                          draft.extensionPosition === 'after-history'
+                            ? 'After Chat History'
+                            : draft.extensionVariant === 'closing'
                             ? 'Last Prompt (End of Context)'
                             : 'Start of Chat (Before History)',
                       },

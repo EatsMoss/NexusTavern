@@ -61,6 +61,25 @@ test('empty PL5 composition preserves synchronous compiler messages, budgets and
   assert.deepEqual(prepared.promptCaching, baseline.promptCaching);
 });
 
+test('preset overrides edit and disable actual extension blocks without losing inspectable entries', async (t) => {
+  const { host, contributions } = setup(t);
+  await add(host, 'example.override', ['prompt.contribute'], (api) => api.prompt.register({ id: 'memory' }, () => ({
+    content: 'Original memory', role: 'system', position: 'before-history', tokenBudget: 100,
+  })));
+  const source = 'plugin:example.override/memory';
+  const run = (override) => prepareChatPrompt({ ...options, presetOverride: { ...preset, data: { ...preset.data,
+    extension_prompt_overrides: { [source]: override },
+  } } }, { contributions });
+  const edited = await run({ content: 'Edited memory', role: 'user', position: 'depth', depth: 0 });
+  assert.ok(edited.messages.some((item) => item.source === source && item.content === 'Edited memory' && item.role === 'user'));
+  const disabled = await run({ enabled: false });
+  assert.ok(!disabled.messages.some((item) => item.source === source));
+  assert.equal(disabled.pluginContributions[0].disabled, true);
+  assert.equal(disabled.stats.pluginPromptTokens, 0);
+  const enabled = await run({ enabled: true });
+  assert.ok(enabled.messages.some((item) => item.content.includes('Original memory')));
+});
+
 test('prompt text transformations retain native vision tokens and cannot bypass the context budget', async (t) => {
   const { host, contributions } = setup(t);
   await add(host, 'example.vision', ['prompt.contribute'], (api) => api.text.register('prompt', { id: 'text' }, ({ text }) => text + ' EXTRA'));

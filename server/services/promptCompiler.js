@@ -977,7 +977,7 @@ export function compileChatPrompt(options = {}) {
   const finishCompilation = (preparedPrompt) => {
   if (finished) throw new Error('Prompt compilation already finished');
   finished = true;
-  const pluginPromptContributions = (preparedPrompt?.contributions || []).map((item) => {
+  const pluginPromptContributions = (preparedPrompt?.contributions || []).filter((item) => !item.disabled).map((item) => {
     const { pluginId, id, priority, tokens: _tokens, source: _source, ...raw } = item;
     return canonicalPromptContribution(raw, pluginId, id, priority, estimateTokens);
   });
@@ -1373,6 +1373,7 @@ export function compileChatPrompt(options = {}) {
       + (applicationToolDefinitions.some((definition) => definition.name === 'generate_image')
         ? estimateTokens(buildImageToolSystemInstruction(imagePromptInstruction)) : 0);
     return { contextTokens: Math.max(0, tokenBudget - fixedTokens),
+      promptOverrides: oaiData.extension_prompt_overrides || {},
       model: { modelId: activeModelContext.modelId, protocol: activeModelContext.protocol }, finish: finishCompilation };
   }
   return finishCompilation(preparedPrompt);

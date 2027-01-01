@@ -5,6 +5,8 @@ import { resolveChatFilePath } from './chatStore.js';
 import { pluginContributions } from './pluginContributions.js';
 import { contributionError } from '../../src/core/plugins/contributionContracts.js';
 import { prepareLoreAsyncRetrieval } from './loreEmbeddingRetrieval.js';
+import { applyExtensionPromptOverride } from '../../src/core/presets/extensionPromptOverrides.js';
+import { canonicalPromptContribution } from '../../src/core/plugins/contributionContracts.js';
 
 /** Admission fingerprint, not a stable message ID or cross-process lock. */
 export function capturePromptTarget(options) {
@@ -38,10 +40,20 @@ export async function prepareChatPrompt(options = {}, { contributions = pluginCo
   const context = { target: { cardId: options.characterAvatar || '', chatFile: options.chatFileName || '' },
     model, mode: options.continueMode ? 'continue' : options.generationType === 'swipe' ? 'swipe' : 'normal',
     contextTokens: plan.contextTokens };
-  const prepared = await contributions.preparePrompt(context, { estimateTokens, signal, assertCurrent, deadline });
+  const prepared = await contributions.preparePrompt(context, { estimateTokens, signal, assertCurrent, deadline,
+    promptOverrides: plan.promptOverrides });
   // This argument is supplied by server admission only; options/HTTP prompt text is never trusted.
-  const conflicts = new Set(prepared.contributions.map((item) => item.conflictKey).filter(Boolean));
-  for (const item of oneShotContributions) {
+  const conflicts = new Set(prepared.contributions.filter((item) => !item.disabled).map((item) => item.conflictKey).filter(Boolean));
+  for (const original of oneShotContributions) {
+    const override = plan.promptOverrides?.[original.source] || {};
+    if (override.enabled === false) {
+      prepared.contributions.push({ ...structuredClone(original), disabled: true });
+      continue;
+    }
+    const { pluginId, id, priority, tokens: _tokens, source: _source, ...raw } = original;
+    const edited = applyExtensionPromptOverride(raw, override);
+    if (edited.position !== 'depth') delete edited.depth;
+    const item = canonicalPromptContribution(edited, pluginId, id, priority, estimateTokens);
     if (item.models && !item.models.includes(context.model.modelId) || item.modes && !item.modes.includes(context.mode)
       || item.conflictKey && conflicts.has(item.conflictKey)) continue;
     if (prepared.tokens + item.tokens > Math.min(4096, context.contextTokens)) throw contributionError('PLUGIN_CONTRIBUTION_BUDGET');

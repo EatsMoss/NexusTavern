@@ -398,7 +398,7 @@
 }
 
 .bb-pm-row.is-extension-inject.is-editing {
-  border-style: solid;
+  border-style: dashed;
   border-color: var(--bb-accent-border, var(--md-sys-color-primary));
   background: color-mix(
     in srgb,

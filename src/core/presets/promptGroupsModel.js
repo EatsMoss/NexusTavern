@@ -1,6 +1,7 @@
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
 import { USER_MESSAGE_PROMPT_ID, buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
 import { formatCompactTokens } from '@core/utils/tokenFormat.js';
+import { applyExtensionPromptOverride, readExtensionPromptOverride } from './extensionPromptOverrides.js';
 import {
   normalizeRecapConfig,
   DEFAULT_OPENING_PROMPT,
@@ -506,12 +507,16 @@ export function computeTotalEnabledTreeTokens(treeNodes = [], tokenContext = nul
       sum += node.tokens || 0;
     }
   }
-  if (tokenContext && Number(tokenContext.pluginExtraPromptTokens) > 0) {
+  if (tokenContext?.extensionPromptContributions) {
+    for (const item of buildExtensionInjectedPrompts(tokenContext)) {
+      if (item.prompt.enabled) sum += item.tokens || 0;
+    }
+  } else if (tokenContext && Number(tokenContext.pluginExtraPromptTokens) > 0) {
     sum += Number(tokenContext.pluginExtraPromptTokens) || 0;
   } else if (tokenContext?.recapConfig) {
     const extEntries = buildExtensionInjectedPrompts(tokenContext);
     for (const item of extEntries) {
-      sum += item.tokens || 0;
+      if (item.prompt.enabled) sum += item.tokens || 0;
     }
   }
   return sum;
@@ -755,18 +760,38 @@ export function buildAssistantPrefillPrompt(oaiData = {}, tokenContext = null) {
 
 /**
  * Resolves active read-only extension prompt injections (e.g. Message Recap Opening Rules
- * and Closing Reminder) to display at their real injection positions inside PromptManager.
+ * and Closing Reminder) and host-prepared plugin contributions at their injection positions.
  */
 export function buildExtensionInjectedPrompts(tokenContext = null) {
+  const entries = (tokenContext?.extensionPromptContributions || []).map((item) => {
+    const override = readExtensionPromptOverride(tokenContext?.extensionPromptData, item.source);
+    const edited = applyExtensionPromptOverride(item, override);
+    const metadata = tokenContext?.extensionPromptMetadata?.[item.pluginId] || {};
+    const name = metadata.name || item.pluginId;
+    const icon = metadata.icon || 'puzzle';
+    const isDepth = edited.position === 'depth';
+    return { id: item.source, extensionId: item.pluginId, extensionName: name, extensionIcon: icon,
+      slotAnchor: edited.position === 'before-history' ? 'before_chat_history' : 'after_chat_history',
+      placementSummary: isDepth ? `In-chat History at @Depth ${edited.depth}` : edited.position,
+      purposeText: 'Prompt contributed by an extension. Edits override its generated text for this preset.',
+      configPath: 'Click row to view or edit; use the switch to enable or disable injection.',
+      tokens: estimateTextTokens(edited.content, tokenContext),
+      prompt: { identifier: item.source, name: typeof override.name === 'string' ? override.name : `${name}: ${item.id}`,
+        content: edited.content, defaultContent: item.content, role: edited.role,
+        enabled: typeof override.enabled === 'boolean' ? override.enabled : !item.disabled, isExtensionInject: true,
+        extensionId: item.pluginId, extensionName: name, extensionIcon: icon,
+        extensionVariant: edited.position === 'before-history' ? 'opening' : 'closing',
+        extensionPosition: edited.position, injection_position: isDepth ? 1 : 0,
+        injection_depth: edited.depth || 0, injection_order: 100 },
+    };
+  });
   const rawRecap = tokenContext?.recapConfig;
-  if (!rawRecap) return [];
+  if (!rawRecap) return entries;
 
   const recap = normalizeRecapConfig(rawRecap);
-  if (!recap.enabled) return [];
+  if (!recap.enabled) return entries;
 
-  const entries = [];
-
-  if (recap.openingEnabled && String(recap.openingPrompt || '').trim()) {
+  if (String(recap.openingPrompt || '').trim()) {
     const isDepth = recap.openingPosition === 'depth';
     const role = recap.openingRole || 'system';
     const depth = isDepth ? recap.openingDepth : null;
@@ -776,7 +801,7 @@ export function buildExtensionInjectedPrompts(tokenContext = null) {
       role,
       content: recap.openingPrompt,
       defaultContent: DEFAULT_OPENING_PROMPT,
-      enabled: true,
+      enabled: recap.openingEnabled,
       marker: false,
       system_prompt: false,
       isExtensionInject: true,
@@ -806,7 +831,7 @@ export function buildExtensionInjectedPrompts(tokenContext = null) {
     });
   }
 
-  if (recap.closingEnabled && String(recap.closingPrompt || '').trim()) {
+  if (String(recap.closingPrompt || '').trim()) {
     const isDepth = recap.closingPosition === 'depth';
     const role = recap.closingRole || 'system';
     const depth = isDepth ? recap.closingDepth : null;
@@ -816,7 +841,7 @@ export function buildExtensionInjectedPrompts(tokenContext = null) {
       role,
       content: recap.closingPrompt,
       defaultContent: DEFAULT_CLOSING_PROMPT,
-      enabled: true,
+      enabled: recap.closingEnabled,
       marker: false,
       system_prompt: false,
       isExtensionInject: true,
@@ -858,6 +883,10 @@ export function buildExtensionPromptConfigPatch(updatedPrompt = null) {
   if (!updatedPrompt || typeof updatedPrompt !== 'object') return null;
 
   const id = updatedPrompt.identifier;
+  if (updatedPrompt.extensionToggleOnly) {
+    if (id === MESSAGE_RECAP_OPENING_PROMPT_ID) return { extensionId: 'recap', patch: { openingEnabled: updatedPrompt.enabled } };
+    if (id === MESSAGE_RECAP_CLOSING_PROMPT_ID) return { extensionId: 'recap', patch: { closingEnabled: updatedPrompt.enabled } };
+  }
   if (id === MESSAGE_RECAP_OPENING_PROMPT_ID) {
     const isDepth = Number(updatedPrompt.injection_position) === 1;
     const rawDepth = Number(updatedPrompt.injection_depth);
@@ -871,6 +900,7 @@ export function buildExtensionPromptConfigPatch(updatedPrompt = null) {
         openingPosition: isDepth ? 'depth' : 'before_history',
         ...(isDepth ? { openingDepth: clampedDepth } : {}),
         openingPrompt: String(updatedPrompt.content ?? ''),
+        ...(typeof updatedPrompt.enabled === 'boolean' ? { openingEnabled: updatedPrompt.enabled } : {}),
       },
     };
   }
@@ -888,6 +918,7 @@ export function buildExtensionPromptConfigPatch(updatedPrompt = null) {
         closingPosition: isDepth ? 'depth' : 'after_all',
         ...(isDepth ? { closingDepth: clampedDepth } : {}),
         closingPrompt: String(updatedPrompt.content ?? ''),
+        ...(typeof updatedPrompt.enabled === 'boolean' ? { closingEnabled: updatedPrompt.enabled } : {}),
       },
     };
   }

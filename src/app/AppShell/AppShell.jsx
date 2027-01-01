@@ -39,6 +39,7 @@ import {
   DEFAULT_CHAT_COLUMN_WIDTH,
 } from './useAdaptivePanes.js';
 import { usePromptTokenTelemetry } from './usePromptTokenTelemetry.js';
+import { useExtensionPromptSnapshot } from './useExtensionPromptSnapshot.js';
 import { buildPromptTokenBreakdown } from '@core/presets/promptTokenBreakdown.js';
 import { usePluginHost } from './usePluginHost.js';
 import { usePluginDisplayTransform } from './usePluginDisplayTransform.js';
@@ -670,7 +671,14 @@ export function AppShell({
     }
   }, [onRotatePairingKey, pushToast]);
 
-  const { chatHistoryTokenBreakdown, promptTokenContext, lorebookTokens } = usePromptTokenTelemetry({
+  const extensionPromptContributions = useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
+    enabled: leftTab === 'aiconfig' || rightTab === 'aiconfig' });
+  const saveExtensionPrompt = useCallback((updatedPrompt) => {
+    const extPatch = buildExtensionPromptConfigPatch(updatedPrompt);
+    if (extPatch?.extensionId === 'recap') messageRecap.handlePatchConfig(extPatch.patch, { immediate: true });
+    else presets.handleSaveEditedPromptInDoc(updatedPrompt);
+  }, [messageRecap, presets]);
+  const { chatHistoryTokenBreakdown, promptTokenContext: basePromptTokenContext, lorebookTokens } = usePromptTokenTelemetry({
     hasActiveCharacter: characterWs.hasActiveCharacter,
     committedChatCardId: chat.committedChatCardId,
     selectedCardId: characterWs.selectedCardId,
@@ -686,6 +694,13 @@ export function AppShell({
     promptCachingConfig: customization.config?.chatAndAi?.promptCaching || null,
     activeModelMeta: apiHub.activeModelMeta,
   });
+  const promptTokenContext = useMemo(() => ({ ...basePromptTokenContext,
+    extensionPromptContributions, extensionPromptData: presets.activeOpenaiDoc?.data,
+    extensionPromptMetadata: Object.fromEntries((pluginManager.snapshot?.entries || []).map((entry) =>
+      [entry.id, { name: entry.manifest?.name || entry.name, icon: entry.icon || 'puzzle' }])),
+    onSaveExtensionPrompt: saveExtensionPrompt,
+  }), [basePromptTokenContext, extensionPromptContributions, presets.activeOpenaiDoc?.data,
+    pluginManager.snapshot?.entries, saveExtensionPrompt]);
 
   const topBarParticipants = [
     ...(characterWs.hasActiveCharacter
