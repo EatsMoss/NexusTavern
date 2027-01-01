@@ -14,7 +14,7 @@ import { reconcileDeletedMessages } from '@core/chats/messageDeletion.js';
  */
 export function useChatMessageMutations({ window, sessionState, generation, syncSessionPersona, selectedCardId, selectedCardIdRef, pushToast, activeCardFull, groups }) {
   const { clearOlderPrefetch } = window;
-  const { mapServerMsgToUi, setMessages, setChatMetaStats, loadingChat, swipeMutationBusyRef, activeChatFile, chatWindowSeqRef, setSwipeIdx, setActiveChatPortraitUrl, messagesRef, syncLocalChatCheckpoints, setTimelineRefreshKey, setActiveCheckpointId } = sessionState;
+  const { mapServerMsgToUi, setMessages, setChatMetaStats, chatMetaStats, loadingChat, swipeMutationBusyRef, activeChatFile, chatWindowSeqRef, setSwipeIdx, setActiveChatPortraitUrl, messagesRef, syncLocalChatCheckpoints, setTimelineRefreshKey, setActiveCheckpointId, setPreviousBranchReturn } = sessionState;
   const { isGenerating, runChatGenerationStream, setGenerationError } = generation;
 
   const applySwipeContinuationWindow = useCallback((res, { preservePrefix = false, anchorIndex = null, movedFromIndex = null, duplicatedIndex = null, deletedIndices = null } = {}) => {
@@ -53,8 +53,11 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
         hasUserMessages: Boolean(res.hasUserMessages),
         cardAvatar: selectedCardId,
       });
+      if (activeChatFile && (Array.isArray(res.checkpoints) || Array.isArray(res.branches))) {
+        syncLocalChatCheckpoints(activeChatFile, res.checkpoints || null, res);
+      }
       return true;
-    }, [clearOlderPrefetch, mapServerMsgToUi, setMessages, setChatMetaStats, syncSessionPersona, selectedCardId]);
+    }, [clearOlderPrefetch, mapServerMsgToUi, setMessages, setChatMetaStats, syncSessionPersona, selectedCardId, activeChatFile, syncLocalChatCheckpoints]);
 
   const handleSwipeMessage = useCallback(async (mes, nextSwipeId, options = {}) => {
       if (isGenerating || loadingChat || swipeMutationBusyRef.current) return;
@@ -74,6 +77,8 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
         const count = mes.swipes.length;
         const clamped = Math.max(0, Math.min(nextSwipeId, count - 1));
         setSwipeIdx(clamped);
+        setMessages((prev) => prev.map((message) => message.index === mes.index
+          ? { ...message, text: mes.swipes[clamped], swipeId: clamped } : message));
         return;
       }
       if (!selectedCardId || !activeChatFile || mes.index === undefined) return;
@@ -98,20 +103,47 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
         if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return;
         if (res?.message) {
           const updatedUi = mapServerMsgToUi(res.message);
-          if (!applySwipeContinuationWindow(res, { preservePrefix: true, anchorIndex: mes.index })) setMessages((prev) =>
+          const prevSwipeId = Number(mes.swipeId ?? 0);
+          const prevTotalMessages = Number(chatMetaStats?.totalMessages || messagesRef.current.length || 0);
+          const hadTrailingBeforeSwipe = prevTotalMessages > mes.index + 1;
+          const continuationApplied = applySwipeContinuationWindow(res, { preservePrefix: true, anchorIndex: mes.index });
+          if (!continuationApplied) setMessages((prev) =>
             prev.map((item) =>
               item.index === mes.index ? { ...updatedUi, id: item.id } : item,
             ),
           );
+          if (continuationApplied && hadTrailingBeforeSwipe && prevSwipeId !== updatedUi.swipeId) {
+            setPreviousBranchReturn({
+              chatFile: activeChatFile,
+              messageIndex: mes.index,
+              previousSwipeId: prevSwipeId,
+              previousMessageCount: prevTotalMessages,
+            });
+          } else if (continuationApplied) {
+            setPreviousBranchReturn(null);
+          }
           if (mes.index === 0 && !mes.isUser) {
-            const introPortrait =
-              activeCardFull?.characterMeta?.introsMeta?.[updatedUi.swipeId]?.portraitUrl || null;
+            const introMeta = activeCardFull?.characterMeta?.introsMeta?.[updatedUi.swipeId];
+            const introPortrait = introMeta?.portraitUrl || null;
+            const introTitle = typeof introMeta?.title === 'string' ? introMeta.title.trim() : '';
             setActiveChatPortraitUrl(
               introPortrait ? getAuthorizedAssetUrl(introPortrait) : null,
             );
-            updateChatMetadata(selectedCardId, activeChatFile, {
+            const metaPatch = {
               character_portrait_url: introPortrait || null,
-            }).catch(() => {});
+              intro_title: introTitle || null,
+            };
+            if (!chatMetaStats?.hasUserMessages && introTitle) {
+              metaPatch.chat_title = introTitle;
+              metaPatch.timeline_title = introTitle;
+            }
+            updateChatMetadata(selectedCardId, activeChatFile, metaPatch)
+              .then(() => {
+                if (metaPatch.chat_title || metaPatch.intro_title !== undefined) {
+                  syncLocalChatCheckpoints(activeChatFile, null, { chatMetadata: metaPatch });
+                }
+              })
+              .catch(() => {});
           }
           setChatMetaStats((prev) => ({
             ...prev,
@@ -125,7 +157,7 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
       } finally {
         swipeMutationBusyRef.current = false;
       }
-    }, [isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, setMessages, mapServerMsgToUi, pushToast, setSwipeIdx, applySwipeContinuationWindow, setChatMetaStats, activeCardFull?.characterMeta?.introsMeta, setActiveChatPortraitUrl]);
+    }, [isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, setMessages, mapServerMsgToUi, pushToast, setSwipeIdx, applySwipeContinuationWindow, setChatMetaStats, chatMetaStats?.totalMessages, chatMetaStats?.hasUserMessages, messagesRef, setPreviousBranchReturn, activeCardFull?.characterMeta?.introsMeta, setActiveChatPortraitUrl, syncLocalChatCheckpoints]);
 
   const handleDuplicateMessage = useCallback(async (mesIndex, options = {}) => {
       if (isGenerating || loadingChat || swipeMutationBusyRef.current || !selectedCardId || !activeChatFile) return false;
@@ -308,11 +340,23 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
         if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return false;
         if (res?.message) {
           const updatedUi = mapServerMsgToUi(res.message);
-          if (!applySwipeContinuationWindow(res, { preservePrefix: true, anchorIndex: mesIndex })) setMessages((prev) =>
+          const prevSwipeId = Number(current.swipeId ?? 0);
+          const prevTotalMessages = Number(chatMetaStats?.totalMessages || messagesRef.current.length || 0);
+          const hadTrailingBeforeFork = prevTotalMessages > mesIndex + 1;
+          const continuationApplied = applySwipeContinuationWindow(res, { preservePrefix: true, anchorIndex: mesIndex });
+          if (!continuationApplied) setMessages((prev) =>
             prev.map((item) =>
               item.index === mesIndex ? { ...updatedUi, id: item.id } : item,
             ),
           );
+          if (asNewSwipe && continuationApplied && hadTrailingBeforeFork) {
+            setPreviousBranchReturn({
+              chatFile: activeChatFile,
+              messageIndex: mesIndex,
+              previousSwipeId: prevSwipeId,
+              previousMessageCount: prevTotalMessages,
+            });
+          }
           setChatMetaStats((prev) => ({
             ...prev,
             elapsedMs: res.elapsedMs || 0,
@@ -336,7 +380,7 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
       } finally {
         swipeMutationBusyRef.current = false;
       }
-    }, [messagesRef, isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, mapServerMsgToUi, applySwipeContinuationWindow, setMessages, setChatMetaStats, runChatGenerationStream, pushToast]);
+    }, [messagesRef, isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, mapServerMsgToUi, applySwipeContinuationWindow, setMessages, setChatMetaStats, chatMetaStats?.totalMessages, setPreviousBranchReturn, runChatGenerationStream, pushToast]);
 
   const handleDeleteSwipe = useCallback(
       async (mesIndex, swipeId) => {

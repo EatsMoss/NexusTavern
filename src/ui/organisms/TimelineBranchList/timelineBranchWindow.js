@@ -16,7 +16,7 @@ export function estimateTimelineLeafRowHeight(row) {
   const rawPreview =
     typeof row.cleanedPreview === 'string' ? row.cleanedPreview : row.lastPreview;
   const hasPreview = Boolean(rawPreview && String(rawPreview).trim().length > 0);
-  if (row.isCheckpointRow) {
+  if (row.isCheckpointRow || row.isBranchRow) {
     return hasPreview ? TL_CHECKPOINT_ROW_HEIGHT : TL_CHECKPOINT_ROW_COMPACT_HEIGHT;
   }
   return hasPreview ? TL_LEAF_ROW_HEIGHT : TL_LEAF_ROW_COMPACT_HEIGHT;

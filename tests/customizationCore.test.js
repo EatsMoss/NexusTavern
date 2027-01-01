@@ -47,6 +47,25 @@ import {
 } from '@core/messages/messageDecorator.js';
 
 test('customizationCore — Indigo Slate default, automatic palette engine & RP apostrophes/formatting', async (t) => {
+  await t.test('persists the optional last-message opacity exception without changing history', () => {
+    assert.equal(normalizeCustomizationConfig({}).keepLastMessageOpaque, false);
+    assert.equal(normalizeCustomizationConfig({ keepLastMessageOpaque: 'true' }).keepLastMessageOpaque, false);
+    for (const themeMode of ['dark', 'light']) {
+      for (const lowGpu of [false, true]) {
+        for (const keepLastMessageOpaque of [false, true]) {
+          const cfg = normalizeCustomizationConfig(JSON.parse(JSON.stringify({
+            themeMode, mesBgOpacity: 35, mesBackdropBlur: 12, keepLastMessageOpaque,
+          })));
+          assert.equal(cfg.keepLastMessageOpaque, keepLastMessageOpaque);
+          const { vars } = resolveMessageSurfaceDomVars(cfg, buildDerivedTavernPalette(cfg), { lowGpu });
+          assert.equal(vars['--bb-mes-bg-opacity'], '0.35');
+          assert.equal(vars['--bb-last-mes-bg-opacity'], keepLastMessageOpaque ? '1' : '0.35');
+          assert.match(vars['--bb-last-mes-card-bg'], keepLastMessageOpaque ? /, 1\)$/ : /, 0\.35\)$/);
+          assert.equal(vars['--bb-last-mes-backdrop-filter'], keepLastMessageOpaque || lowGpu ? 'none' : 'blur(12px)');
+        }
+      }
+    }
+  });
   await t.test('adds streaming timeout defaults to new and older customization configs', () => {
     const defaults = {
       streamingInitialWaitSeconds: 15,

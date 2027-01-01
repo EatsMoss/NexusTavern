@@ -138,6 +138,7 @@ export function resolveMessageSurfaceDomVars(cfg, derivedPalette, { lowGpu = fal
     lowGpu,
   });
   const cardHex = derivedPalette?.slots?.bgCardHex || '#1A1A1F';
+  const lastAlpha = cfg?.keepLastMessageOpaque ? 1 : mesAlpha;
 
   return {
     mesAlpha,
@@ -149,6 +150,9 @@ export function resolveMessageSurfaceDomVars(cfg, derivedPalette, { lowGpu = fal
     vars: {
       '--bb-mes-bg-opacity': String(mesAlpha),
       '--bb-mes-card-bg': hexToRgba(cardHex, mesAlpha),
+      '--bb-last-mes-bg-opacity': String(lastAlpha),
+      '--bb-last-mes-card-bg': hexToRgba(cardHex, lastAlpha),
+      '--bb-last-mes-backdrop-filter': cfg?.keepLastMessageOpaque ? 'none' : mesBackdrop.cssFilter,
       '--bb-mes-backdrop-blur': `${mesBackdrop.blurPx}px`,
       '--bb-mes-backdrop-filter': mesBackdrop.cssFilter,
     },

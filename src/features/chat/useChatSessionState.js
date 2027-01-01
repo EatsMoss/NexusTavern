@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { computeActiveHeadPoint } from '@core/chats/chatCheckpoints.js';
 
@@ -99,6 +99,19 @@ export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
   const [savingChatRename, setSavingChatRename] = useState(false);
 
   const [activeCheckpointId, setActiveCheckpointId] = useState('');
+  const [previousBranchReturn, setPreviousBranchReturn] = useState(null);
+  const [previousChatReturn, setPreviousChatReturn] = useState(null);
+
+  useEffect(() => {
+      if (previousChatReturn && (
+        previousChatReturn.cardId !== selectedCardId ||
+        previousChatReturn.chatFile !== activeChatFile ||
+        chatMetaStats.hasUserMessages ||
+        Number(chatMetaStats.userMessageCount) > 0
+      )) {
+        setPreviousChatReturn(null);
+      }
+    }, [previousChatReturn, selectedCardId, activeChatFile, chatMetaStats.hasUserMessages, chatMetaStats.userMessageCount]);
 
   const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
 
@@ -182,11 +195,34 @@ export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
 
   const syncLocalChatCheckpoints = useCallback(
       (targetFile, nextCheckpoints, windowPatch = null) => {
-        if (!targetFile || !Array.isArray(nextCheckpoints)) return;
+        if (!targetFile) return;
+        const hasCheckpoints = Array.isArray(nextCheckpoints);
+        const hasBranches = Array.isArray(windowPatch?.branches);
+        const patchTitle =
+          typeof windowPatch?.autoChatTitle === 'string' && windowPatch.autoChatTitle.trim()
+            ? windowPatch.autoChatTitle.trim()
+            : typeof windowPatch?.chatMetadata?.chat_title === 'string'
+              ? windowPatch.chatMetadata.chat_title.trim()
+              : null;
+        const patchTimelineTitle =
+          typeof windowPatch?.autoChatTitle === 'string' && windowPatch.autoChatTitle.trim()
+            ? windowPatch.autoChatTitle.trim()
+            : typeof windowPatch?.chatMetadata?.timeline_title === 'string'
+              ? windowPatch.chatMetadata.timeline_title.trim()
+              : null;
+        const patchIntroTitle =
+          typeof windowPatch?.chatMetadata?.intro_title === 'string'
+            ? windowPatch.chatMetadata.intro_title.trim()
+            : null;
+        if (!hasCheckpoints && !hasBranches && patchTitle === null && patchTimelineTitle === null && patchIntroTitle === null) {
+          return;
+        }
         const patchList = (list) => {
           if (!Array.isArray(list)) return list;
           return list.map((item) => {
             if (item.fileName !== targetFile) return item;
+            const resolvedCheckpoints = hasCheckpoints ? nextCheckpoints : item.checkpoints || [];
+            const resolvedBranches = hasBranches ? windowPatch.branches : item.branches || [];
             const nextMessageCount =
               windowPatch && Number.isFinite(windowPatch.totalMessages)
                 ? windowPatch.totalMessages
@@ -211,7 +247,7 @@ export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
                 lastSendDate: nextSendDate,
                 personaName: item.personaName,
               },
-              nextCheckpoints,
+              resolvedCheckpoints,
             );
             return {
               ...item,
@@ -219,7 +255,11 @@ export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
               lastMessage: nextLastMsg,
               lastPreview: nextPreview,
               lastSendDate: nextSendDate,
-              checkpoints: nextCheckpoints,
+              checkpoints: resolvedCheckpoints,
+              branches: resolvedBranches,
+              ...(patchTitle !== null ? { customTitle: patchTitle } : {}),
+              ...(patchTimelineTitle !== null ? { customTimelineTitle: patchTimelineTitle } : {}),
+              ...(patchIntroTitle !== null ? { introTitle: patchIntroTitle } : {}),
               activeHead: nextHead,
             };
           });
@@ -281,6 +321,10 @@ export function useChatSessionState({ hasActiveCharacter, selectedCardId }) {
     setSavingChatRename,
     activeCheckpointId,
     setActiveCheckpointId,
+    previousBranchReturn,
+    setPreviousBranchReturn,
+    previousChatReturn,
+    setPreviousChatReturn,
     timelineRefreshKey,
     setTimelineRefreshKey,
     messages,

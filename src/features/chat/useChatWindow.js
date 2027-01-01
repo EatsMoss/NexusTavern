@@ -406,6 +406,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
       ].filter((g) => g !== undefined && g !== null && g !== '');
 
       setMessages((prev) => {
+        if (chatMetaStats.syncStatus === 'Unsaved new chat') return prev;
         if (allGreetings.length === 0) {
           return prev.length === 0 ? prev : [];
         }
@@ -437,7 +438,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
           },
         ];
       });
-    }, [selectedCardId, committedChatCardId, activeChatFile, chatFiles.length, loadingCardAndChats, loadingChat, activeCardFull, swipeIdx, setMessages]);
+    }, [selectedCardId, committedChatCardId, activeChatFile, chatFiles.length, loadingCardAndChats, loadingChat, activeCardFull, swipeIdx, setMessages, chatMetaStats.syncStatus]);
 
   const handleLoadOlderMessages = useCallback(
       async (options = {}) => {

@@ -1403,11 +1403,11 @@ test('timeline, Regex Preview and loading skeleton do not reintroduce an outer c
 
 test('effect settings keep persisted keys and describe message cards', () => {
   const settings = read('features/customization/sections/LayoutAndSurfacesSection.jsx');
-  assert.match(settings, /label="Latest Reply Effect Opacity"/);
-  assert.match(settings, /label="Latest Reply Backdrop Blur"/);
+  assert.match(settings, /label="Message Card & Border Opacity"/);
+  assert.match(settings, /label="Message Card Backdrop Blur"/);
   assert.match(settings, /value=\{config.mesBgOpacity\}/);
   assert.match(settings, /value=\{config.mesBackdropBlur\}/);
-  assert.match(settings, /message cards and the pearlescent latest-reply effect/);
+  assert.match(settings, /message card backgrounds and borders together/);
   assert.match(settings, /glow across the complete latest-message card/);
-  assert.doesNotMatch(settings, /inside cards|Message Card Opacity|translucent message cards/);
+  assert.match(settings, /text and portraits stay opaque/);
 });

@@ -2,8 +2,10 @@ import { getApiHubState } from './apiHubStore.js';
 import {
   appendChatMessage,
   patchChatMessage,
+  patchChatMetadata,
   formatSillyTavernSendDate,
 } from './chatStore.js';
+import { extractAutoChatTitle } from '../../src/core/chats/chatAutoTitle.js';
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
 import { estimateTokens } from './macroResolver.js';
@@ -175,6 +177,14 @@ export async function finalizeAndPersistStreamResponse({
   const { imageOnly } = imageOutcome;
   finalCleanText = imageOutcome.text;
   finalCleanReasoning = imageOutcome.reasoning;
+
+  let extractedAutoChatTitle = '';
+  if (finalCleanText && normalizedMode === 'reply') {
+    const extracted = extractAutoChatTitle(finalCleanText);
+    extractedAutoChatTitle = extracted.title;
+    finalCleanText = extracted.cleanText;
+  }
+
   if (!stoppedByUser && !streamingTimeout && !finalCleanText.trim() && !imageOnly) {
     const emptyErr = new Error(formatEmptyResponseErrorMessage());
     emptyErr.emptyResponse = true;
@@ -211,6 +221,17 @@ export async function finalizeAndPersistStreamResponse({
     imageMessage: imageMessages.at(-1)?.message,
   });
   if (savedResult) await persistGlobalMacroVariables(compiled?.macroVariableChanges?.global);
+  if (savedResult && extractedAutoChatTitle && persist && characterAvatar && chatFileName) {
+    try {
+      await patchChatMetadata(characterAvatar, chatFileName, {
+        chat_title: extractedAutoChatTitle,
+        timeline_title: extractedAutoChatTitle,
+        auto_title_generated: true,
+      });
+    } catch {
+      // Non-fatal: message is already persisted.
+    }
+  }
   const savedChat = savedResult ? readParsedJsonlChat(resolveChatFilePath(characterAvatar, chatFileName).filePath) : null;
   const savedMacroState = savedChat ? {
     chatMetadata: savedChat.header?.chat_metadata || {},
@@ -342,6 +363,7 @@ export async function finalizeAndPersistStreamResponse({
     imageOnly,
     totalMessages: savedResult?.totalMessages ?? imageMessages.at(-1)?.totalMessages ?? null,
     message: savedResult?.message ?? null,
+    ...(extractedAutoChatTitle ? { autoChatTitle: extractedAutoChatTitle } : {}),
     hub: getApiHubState(),
   };
 }

@@ -101,7 +101,7 @@ export const SETTINGS_SEARCH_INDEX = [
   {
     key: 'stage-message-glass',
     screenId: 'stage-layout-fonts',
-    keywords: 'message card glass latest reply effect pearlescent opacity translucency frosted backdrop blur',
+    keywords: 'message card background border frame glass latest reply effect pearlescent opacity transparency translucency frosted backdrop blur keep last message opaque exclude прозрачность фон рамка карточки сообщений последнее сообщение непрозрачное',
   },
   {
     key: 'stage-edge-fade',

@@ -107,19 +107,29 @@
   padding: 2px 0;
 }
 
-/* Backgroundless Timeline Family Section with Timeline-Colored Outline */
+/* Clean M3 Tonal Story Card (No rainbow colors, no left stripes) */
 .bb-tl-group-card {
   position: relative;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  padding: 3px 4px;
-  border-radius: var(--bb-control-radius, 8px);
-  background: transparent;
-  border: 1px solid
-    color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 42%, transparent);
+  gap: 4px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-low));
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
   box-sizing: border-box;
   contain: layout style;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.bb-tl-group-card.has-active {
+  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-primary-container, var(--bb-accent-surface-top)) 14%,
+    var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-low))
+  );
 }
 
 .bb-tl-group-card__head {
@@ -127,8 +137,8 @@
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  padding: 5px 8px;
-  border-radius: var(--bb-control-radius, 8px);
+  padding: 4px 8px;
+  border-radius: 10px;
   background: transparent;
   border: none;
   box-sizing: border-box;
@@ -141,12 +151,98 @@
   background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
 }
 
-.bb-tl-group-card__swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.bb-tl-group-card__start {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 4px 2px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container));
+  border: 0;
+  width: calc(100% - 8px);
+  box-sizing: border-box;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: background-color 0.14s ease;
+}
+
+.bb-tl-group-card__start:hover {
+  background: var(--bb-sheet-item-hover, var(--bb-page-input-hover));
+}
+
+.bb-tl-group-card__start:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.bb-tl-start-popover.bb-popover-sheet {
+  display: block;
+  min-width: 0;
+}
+
+.bb-tl-start-popover__chevron {
+  margin-left: auto;
   flex-shrink: 0;
-  background: var(--bb-tl-family-color, var(--bb-accent-color));
+  color: var(--bb-ink-muted);
+  transition: transform 0.14s ease;
+}
+
+.bb-tl-start-popover__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.bb-tl-start-popover__surface .bb-popover-sheet__body {
+  padding: 12px 18px 16px;
+}
+
+.bb-tl-start-popover__text {
+  font-family: var(--bb-font-body);
+  font-size: var(--bb-body-size);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bb-tl-group-card__start-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bb-tl-group-card__start-label {
+  font-size: calc(10.5px * var(--bb-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bb-ink-muted);
+  flex-shrink: 0;
+}
+
+.bb-tl-group-card__start-intro {
+  font-size: var(--bb-caption-size);
+  font-weight: 600;
+  color: var(--bb-ink-heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-tl-group-card__start-preview {
+  font-family: var(--bb-font-body);
+  font-size: var(--bb-label-size);
+  line-height: 1.35;
+  color: var(--bb-ink-muted);
+  display: block;
+  max-height: 2.7em;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.bb-tl-group-card__start-preview.is-truncated {
+  mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
 }
 
 .bb-tl-group-card__chevron {
@@ -324,14 +420,11 @@
   word-break: break-word;
 }
 
-/* Nested Checkpoint Point Row inside TimelineGroupCard */
+/* Nested Save / Auto-Branch Row inside Story Card (Clean M3, no left stripe) */
 .bb-tl-leaf-item--checkpoint {
-  padding: 6px 8px 6px 14px;
-  margin-left: 12px;
-  border-left: 1.5px solid
-    color-mix(in srgb, var(--bb-tl-family-color, var(--bb-accent-color)) 38%, transparent);
-  border-top-left-radius: 2px;
-  border-bottom-left-radius: 2px;
+  padding: 7px 10px;
+  margin-left: 8px;
+  border-radius: 10px;
 }
 
 .bb-tl-leaf-item--checkpoint.is-disabled-in-select {
@@ -341,24 +434,25 @@
 
 .bb-tl-checkpoint-marker {
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   margin-top: 1px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(
-    in srgb,
-    var(--md-sys-color-primary-container, var(--bb-accent-surface-top)) 48%,
-    var(--bb-page-input-bg)
-  );
-  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container-high));
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
 }
 
 .bb-tl-leaf-item--checkpoint.is-active .bb-tl-checkpoint-marker {
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
+}
+
+.bb-tl-checkpoint-marker--branch {
+  background: var(--bb-page-card-bg, var(--md-sys-color-surface-container-high));
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
 }
 
 .bb-tl-leaf-item--checkpoint .bb-tl-leaf-item__preview {

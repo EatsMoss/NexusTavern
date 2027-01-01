@@ -32,7 +32,7 @@ export function LayoutAndSurfacesSection({
   return (
     <>
       {showAnyColumn && (
-        <SettingsGroup title="Reading Column & Reply Effect">
+        <SettingsGroup title="Reading Column & Message Cards">
           {show('stage-column-width') && (
             <Slider
               variant="row"
@@ -51,8 +51,8 @@ export function LayoutAndSurfacesSection({
             <>
               <Slider
                 variant="row"
-                label="Latest Reply Effect Opacity"
-                description="Opacity of message cards and the pearlescent latest-reply effect"
+                label="Message Card & Border Opacity"
+                description="Changes message card backgrounds and borders together, including the latest reply effect; text and portraits stay opaque"
                 value={config.mesBgOpacity}
                 min={0}
                 max={100}
@@ -63,8 +63,8 @@ export function LayoutAndSurfacesSection({
               {!lowGpu && config.mesBgOpacity < 100 && (
                 <Slider
                   variant="row"
-                  label="Latest Reply Backdrop Blur"
-                  description="Softens the backdrop behind the translucent latest-message card"
+                  label="Message Card Backdrop Blur"
+                  description="Softens the backdrop behind translucent message cards"
                   value={config.mesBackdropBlur}
                   min={0}
                   max={32}
@@ -73,6 +73,12 @@ export function LayoutAndSurfacesSection({
                   onChange={(mesBackdropBlur) => updateConfig({ mesBackdropBlur })}
                 />
               )}
+              <SettingsCard
+                title="Keep Last Message Opaque"
+                description="Exclude the latest message from card opacity changes; keep its background, border and reply effect at full opacity"
+                checked={Boolean(config.keepLastMessageOpaque)}
+                onToggle={(keepLastMessageOpaque) => updateConfig({ keepLastMessageOpaque })}
+              />
             </>
           )}
 

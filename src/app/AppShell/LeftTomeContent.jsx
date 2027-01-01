@@ -170,6 +170,7 @@ export function LeftTomeContent({
               : null
           }
           activeChatFile={committedChatCardId === selectedCardId ? activeChatFile : ''}
+          chatCardId={selectedCardId}
           activeCheckpointId={committedChatCardId === selectedCardId ? activeCheckpointId : ''}
           focusedTreeFile={focusedTimelineNodeFile}
           characterName={activeCharacter.name}
@@ -184,6 +185,8 @@ export function LeftTomeContent({
           onFocusNodeOnTree={onFocusNodeOnTree}
           onCreateNewChat={onCreateNewChat}
           onSelectChatFile={onSelectChatFromList}
+          onBranchChatFile={chat.handleBranchChatFromList}
+          onSelectBranch={chat.handleSelectBranchFromList}
           onSelectCheckpoint={onSelectCheckpoint}
           onRenameCheckpoint={onRenameCheckpoint}
           onRemoveCheckpoint={onRemoveCheckpoint}

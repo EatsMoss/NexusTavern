@@ -196,6 +196,182 @@ export function messageHasAnySwipeCheckpoint(message) {
   return false;
 }
 
+export function messageHasAnySwipeContinuation(message) {
+  if (!message || !Array.isArray(message.swipe_info)) return false;
+  for (let i = 0; i < message.swipe_info.length; i += 1) {
+    if (message.swipe_info[i]?.extra?.nexustavern?.continuation) return true;
+  }
+  return false;
+}
+
+export function normalizeBranchesIndex(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  const seenIds = new Set();
+  for (const entry of rawList) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const id = typeof entry.id === 'string' ? entry.id.trim() : '';
+    if (!id || seenIds.has(id)) continue;
+    const path = normalizeCheckpointPath(entry.path);
+    if (path.length === 0) continue;
+    const forkMessageIndex = Number(entry.forkMessageIndex);
+    const forkSwipeId = Number(entry.forkSwipeId);
+    const endMessageIndex = Number(entry.endMessageIndex);
+    const totalMessages = Number(entry.totalMessages);
+    if (
+      !Number.isInteger(forkMessageIndex) ||
+      forkMessageIndex < 0 ||
+      !Number.isInteger(endMessageIndex) ||
+      endMessageIndex < 0 ||
+      !Number.isInteger(totalMessages) ||
+      totalMessages <= 0
+    ) {
+      continue;
+    }
+    seenIds.add(id);
+    out.push({
+      id,
+      path,
+      forkMessageIndex,
+      forkSwipeId: Number.isInteger(forkSwipeId) && forkSwipeId >= 0 ? forkSwipeId : 0,
+      endMessageIndex,
+      totalMessages,
+      preview: String(entry.preview || '').slice(0, MAX_CHECKPOINT_PREVIEW_LENGTH),
+      sendDate: String(entry.sendDate || ''),
+      isUser: Boolean(entry.isUser),
+      speakerName: String(entry.speakerName || (entry.isUser ? 'User' : 'Character')),
+    });
+  }
+  return out;
+}
+
+export async function collectChatBranchesIndex(
+  messages,
+  { loadContinuation = async () => [], maxNodes = 100000, maxBranches = 50 } = {},
+) {
+  if (!Array.isArray(messages) || messages.length === 0) return [];
+  if (typeof loadContinuation !== 'function') {
+    throw new Error('Branch continuation loader is required');
+  }
+
+  const results = [];
+  const seenIds = new Set();
+  let visitedCount = 0;
+  const tasks = [
+    {
+      messages,
+      offset: 0,
+      index: 0,
+      active: true,
+      branchSteps: [],
+      forkMessageIndex: -1,
+      forkSwipeId: -1,
+      references: new Set(),
+    },
+  ];
+
+  while (tasks.length > 0) {
+    const task = tasks.pop();
+    if (task.offset >= task.messages.length) continue;
+    const raw = task.messages[task.offset];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+
+    const swipes = resolveSwipeList(raw);
+    const activeSwipeId = resolveMessageActiveSwipeId(raw);
+    const hasMultipleSwipes = swipes.length > 1;
+
+    for (let swipeId = swipes.length - 1; swipeId >= 0; swipeId -= 1) {
+      const isCurrentActiveSwipe = swipeId === activeSwipeId;
+      const isOnActivePath = task.active && isCurrentActiveSwipe;
+      const reference = !isCurrentActiveSwipe
+        ? raw.swipe_info?.[swipeId]?.extra?.nexustavern?.continuation ?? null
+        : null;
+
+      if (!isCurrentActiveSwipe && reference === null) continue;
+
+      visitedCount += 1;
+      if (visitedCount > maxNodes) {
+        throw new Error('Timeline exceeds the message node limit while indexing branches');
+      }
+
+      const stepPath =
+        hasMultipleSwipes || swipeId > 0
+          ? [...task.branchSteps, { index: task.index, swipeId }]
+          : task.branchSteps;
+
+      if (isCurrentActiveSwipe) {
+        if (task.offset + 1 < task.messages.length) {
+          tasks.push({
+            messages: task.messages,
+            offset: task.offset + 1,
+            index: task.index + 1,
+            active: isOnActivePath,
+            branchSteps: stepPath,
+            forkMessageIndex: task.forkMessageIndex,
+            forkSwipeId: task.forkSwipeId,
+            references: task.references,
+          });
+        } else if (!isOnActivePath && stepPath.length > 0) {
+          const id = `br_${stepPath.map((s) => `${s.index}_${s.swipeId}`).join('_')}`;
+          if (!seenIds.has(id)) {
+            seenIds.add(id);
+            const swipeText = String(swipes[swipeId] ?? raw.mes ?? '');
+            const swipeDate = String(
+              raw.swipe_info?.[swipeId]?.send_date ?? raw.send_date ?? '',
+            );
+            results.push({
+              id,
+              path: stepPath,
+              forkMessageIndex: task.forkMessageIndex >= 0 ? task.forkMessageIndex : task.index,
+              forkSwipeId: task.forkSwipeId >= 0 ? task.forkSwipeId : swipeId,
+              endMessageIndex: task.index,
+              totalMessages: task.index + 1,
+              preview: swipeText.slice(0, MAX_CHECKPOINT_PREVIEW_LENGTH),
+              sendDate: swipeDate,
+              isUser: Boolean(raw.is_user),
+              speakerName: String(raw.name || (raw.is_user ? 'User' : 'Character')),
+            });
+          }
+        }
+      } else if (reference !== null) {
+        if (task.references.has(reference)) {
+          throw new Error('Cyclic timeline continuation reference');
+        }
+        let tail;
+        try {
+          tail = await loadContinuation(reference);
+        } catch (err) {
+          if (err?.code === 'ENOENT') continue;
+          throw err;
+        }
+        if (!Array.isArray(tail)) {
+          throw new Error('Timeline continuation must be an array');
+        }
+        if (tail.length > 0) {
+          tasks.push({
+            messages: tail,
+            offset: 0,
+            index: task.index + 1,
+            active: false,
+            branchSteps: stepPath,
+            forkMessageIndex: task.active ? task.index : task.forkMessageIndex,
+            forkSwipeId: task.active ? swipeId : task.forkSwipeId,
+            references: new Set([...task.references, reference]),
+          });
+        }
+      }
+    }
+  }
+
+  results.sort(
+    (a, b) =>
+      b.forkMessageIndex - a.forkMessageIndex ||
+      b.totalMessages - a.totalMessages ||
+      a.id.localeCompare(b.id),
+  );
+  return results.slice(0, maxBranches);
+}
+
 export async function collectChatCheckpointsIndex(
   messages,
   { loadContinuation = async () => [], maxNodes = 100000 } = {},
@@ -287,7 +463,13 @@ export async function collectChatCheckpointsIndex(
         if (task.references.has(reference)) {
           throw new Error('Cyclic timeline continuation reference');
         }
-        const tail = await loadContinuation(reference);
+        let tail;
+        try {
+          tail = await loadContinuation(reference);
+        } catch (err) {
+          if (err?.code === 'ENOENT') continue;
+          throw err;
+        }
         if (!Array.isArray(tail)) {
           throw new Error('Timeline continuation must be an array');
         }

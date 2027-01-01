@@ -58,6 +58,11 @@ import { readCustomizationConfig } from './customizationStore.js';
 import { runWithStreamingRetries } from './streamingWaitController.js';
 import { rpmRetryController } from './rpmRetryController.js';
 import { observePluginChatGeneration } from './pluginGenerationEvents.js';
+import {
+  AUTO_TITLE_PROMPT_INSTRUCTION,
+  shouldRequestAutoChatTitle,
+  createChatTitleStreamFilter,
+} from '../../src/core/chats/chatAutoTitle.js';
 
 export { createInlineThinkSplitter };
 
@@ -113,6 +118,7 @@ async function executeTargetStream({
   toolRuntime,
   wait = null,
   onProviderProgress,
+  autoTitleEnabled = false,
 }) {
   const caps = resolveModelCapabilities({
     modelId: target.upstreamModelId,
@@ -489,7 +495,7 @@ async function executeTargetStream({
     if (bufferedStreamDelta && clientStreamEnabled) {
       const out = bufferedStreamDelta;
       bufferedStreamDelta = '';
-      onEvent({ type: 'delta', textDelta: out });
+      emitClientTextDelta(out);
     }
   };
 
@@ -542,6 +548,19 @@ async function executeTargetStream({
   if (!clientStreamEnabled && !respContentType.includes('text/event-stream')) {
     notifyGeneratingPhaseOnce();
   }
+
+  const titleStreamFilter = autoTitleEnabled ? createChatTitleStreamFilter() : null;
+  const emitClientTextDelta = (delta) => {
+    if (!delta) return;
+    if (!titleStreamFilter) {
+      onEvent({ type: 'delta', textDelta: delta });
+      return;
+    }
+    const filtered = titleStreamFilter.push(delta);
+    if (filtered) {
+      onEvent({ type: 'delta', textDelta: filtered });
+    }
+  };
 
   let prefillEmitted = false;
 
@@ -631,7 +650,7 @@ async function executeTargetStream({
           }
         }
       } else {
-        onEvent({ type: 'delta', textDelta: effectiveDelta });
+        emitClientTextDelta(effectiveDelta);
       }
     } else {
       notifyGeneratingPhaseOnce();
@@ -735,6 +754,12 @@ async function executeTargetStream({
   } finally {
     clearGateTimer();
     inlineSplitter.finish();
+    if (titleStreamFilter && clientStreamEnabled && gateReleased && !caughtRefusal) {
+      const remaining = titleStreamFilter.flush();
+      if (remaining) {
+        onEvent({ type: 'delta', textDelta: remaining });
+      }
+    }
     streamAbortCtrl.signal.removeEventListener('abort', onExternalAbort);
     if (signal) signal.removeEventListener('abort', forwardExternalAbort);
   }
@@ -912,6 +937,34 @@ async function streamChatGenerationInternal({
     imagePromptInstruction: toolRuntime.promptInstruction,
   }, { signal, oneShotContributions, assertOneShotCurrent });
 
+  let autoTitleEnabled = false;
+  if (persist && normalizedMode === 'reply' && characterAvatar && chatFileName) {
+    try {
+      const resolvedForTitle = resolveChatFilePath(characterAvatar, chatFileName, false);
+      const parsedForTitle = readParsedJsonlChat(resolvedForTitle.filePath);
+      if (parsedForTitle) {
+        autoTitleEnabled = shouldRequestAutoChatTitle({
+          persist,
+          mode: normalizedMode,
+          header: parsedForTitle.header,
+          messages: parsedForTitle.messages,
+        });
+      }
+    } catch {
+      autoTitleEnabled = false;
+    }
+  }
+
+  if (autoTitleEnabled && Array.isArray(compiled?.messages)) {
+    compiled = {
+      ...compiled,
+      messages: [
+        ...compiled.messages,
+        { role: 'system', content: AUTO_TITLE_PROMPT_INSTRUCTION },
+      ],
+    };
+  }
+
   await attachWebFetchRuntime(toolRuntime, { requestId, compiled, onEvent });
 
   const refusalConfig = readRefusalCatcherConfig();
@@ -941,6 +994,7 @@ async function streamChatGenerationInternal({
       onEvent,
       toolRuntime,
       streamingSettings,
+      autoTitleEnabled,
     });
   } catch (primaryErr) {
     const canFallback =

@@ -41,6 +41,14 @@ export function MobileChatBranchesSheet({
     [chat, onClose],
   );
 
+  const handleSelectBranchAndClose = useCallback(
+    async (fileName, branchPath) => {
+      await chat.handleSelectBranchFromList?.(fileName, branchPath);
+      onClose?.();
+    },
+    [chat, onClose],
+  );
+
   const handleCreateChatAndClose = useCallback(
     async (introPayload) => {
       await chat.handleCreateNewChat?.(introPayload);
@@ -66,11 +74,11 @@ export function MobileChatBranchesSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Chats & Branches"
+      title="Stories & Saves"
       subtitle={
         hasActiveCharacter
           ? `${activeCharacter.name} · ${chatFilesForSheet.length} ${
-              chatFilesForSheet.length === 1 ? 'chat' : 'chats'
+              chatFilesForSheet.length === 1 ? 'story' : 'stories'
             }`
           : 'Select a character first'
       }
@@ -83,6 +91,7 @@ export function MobileChatBranchesSheet({
         <TimelineBranchList
           isDemoCard={!hasActiveCharacter || isDemoCardId(selectedCardId)}
           chats={chatFilesForSheet}
+          chatCardId={selectedCardId}
           forest={
             chat.committedChatCardId === selectedCardId || !chat.loadingCardAndChats
               ? chat.timelineForest
@@ -107,6 +116,8 @@ export function MobileChatBranchesSheet({
           onFocusNodeOnTree={handleFocusNodeFromSheet}
           onCreateNewChat={handleCreateChatAndClose}
           onSelectChatFile={handleSelectChatAndClose}
+          onBranchChatFile={chat.handleBranchChatFromList}
+          onSelectBranch={handleSelectBranchAndClose}
           onSelectCheckpoint={handleSelectCheckpointAndClose}
           onRenameCheckpoint={chat.handleOpenRenameCheckpointFromList}
           onRemoveCheckpoint={chat.handleRemoveCheckpointFromList}

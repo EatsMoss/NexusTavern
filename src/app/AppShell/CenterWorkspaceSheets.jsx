@@ -489,6 +489,11 @@ export function CenterWorkspaceSheets({
       loadingOlderMessages={chat.loadingOlderMessages}
       onLoadOlderMessages={chat.handleLoadOlderMessages}
       onLoadNewerMessages={chat.handleLoadNewerMessages}
+      previousBranchReturn={chat.previousBranchReturn}
+      previousChatReturn={chat.previousChatReturn}
+      onReturnToPreviousChat={chat.handleReturnToPreviousChat}
+      onReturnToPreviousBranch={chat.handleReturnToPreviousBranch}
+      onDismissPreviousBranchReturn={chat.handleDismissPreviousBranchReturn}
       messages={chat.messages}
       demoSwipeIdx={chat.swipeIdx}
       personas={personasWs.personas}

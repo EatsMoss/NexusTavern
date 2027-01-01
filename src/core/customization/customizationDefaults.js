@@ -380,6 +380,7 @@ export const DEFAULT_CUSTOMIZATION_CONFIG = {
   chatPortraitScale: CHAT_PORTRAIT_SCALE.defaultValue,
   chatColumnMaxWidth: 750, // 620..1240 px
   mesBgOpacity: 100, // 0..100 %
+  keepLastMessageOpaque: false,
   mesBackdropBlur: 0, // 0..32 px
   chatEdgeFade: true,
 
@@ -755,6 +756,7 @@ export function normalizeCustomizationConfig(raw = {}) {
     chatColumnMaxWidth: clampNum(Math.round(toFinite(src.chatColumnMaxWidth, def.chatColumnMaxWidth)), 620, 1280),
     chatPortraitScale: normalizeChatPortraitScale(src.chatPortraitScale),
     mesBgOpacity: clampNum(Math.round(toFinite(src.mesBgOpacity, def.mesBgOpacity)), 0, 100),
+    keepLastMessageOpaque: typeof src.keepLastMessageOpaque === 'boolean' ? src.keepLastMessageOpaque : def.keepLastMessageOpaque,
     mesBackdropBlur: clampNum(Math.round(toFinite(src.mesBackdropBlur, def.mesBackdropBlur)), 0, 32),
     chatEdgeFade: typeof src.chatEdgeFade === 'boolean' ? src.chatEdgeFade : def.chatEdgeFade,
 

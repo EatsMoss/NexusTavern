@@ -196,6 +196,11 @@ export function ChatViewport({
   onMoveMessage,
   onDeleteMessagesBatch,
   onManageCheckpoint,
+  previousBranchReturn = null,
+  previousChatReturn = null,
+  onReturnToPreviousChat,
+  onReturnToPreviousBranch,
+  onDismissPreviousBranchReturn,
   onSendMessage,
   isGenerating = false,
   onStopGeneration,
@@ -2102,7 +2107,7 @@ export function ChatViewport({
           const resolvedIdx = mes.index !== undefined ? mes.index : idx;
           const totalSwipes = isDemoSwipes ? mes.swipes.length : mes.swipeCount || 1;
           const currentSwipeIdx = isDemoSwipes
-            ? demoSwipeIdx % mes.swipes.length
+            ? (mes.swipeId ?? demoSwipeIdx) % mes.swipes.length
             : mes.swipeId || 0;
           const hasActions = Boolean(activeChatFile && mes.index !== undefined);
 
@@ -2209,6 +2214,24 @@ export function ChatViewport({
                 <DateSeparator {...messageDaySeparators[idx]} className="bb-chat-viewport__day-separator" />
               )}
               {cardElement}
+              {normalizedMessage.index === 0 && !normalizedMessage.isUser &&
+                previousChatReturn?.cardId === timelineAvatar &&
+                previousChatReturn?.chatFile === activeChatFile &&
+                !hasUserMessages && !messages.some((message) => message.isUser) &&
+                onReturnToPreviousChat && (
+                  <div className="bb-chat-viewport__previous-chat">
+                    <Button
+                      variant="b1"
+                      size="sm"
+                      emphasis="outlined"
+                      icon="arrowLeft"
+                      disabled={loadingChat || isGenerating || switchingCharacter}
+                      onClick={onReturnToPreviousChat}
+                    >
+                      Return to previous chat
+                    </Button>
+                  </div>
+                )}
             </div>
           );
         })
@@ -2287,6 +2310,40 @@ export function ChatViewport({
       </div>
       <PluginUiSlot slot="composer" />
       <PluginDocumentSurfaces surfaces={['chat.composer.bar']} />
+      {previousBranchReturn &&
+        previousBranchReturn.chatFile === activeChatFile &&
+        !isGenerating &&
+        !timelinesOpen && (
+          <div className="bb-chat-branch-return-bar" role="status" aria-live="polite">
+            <div className="bb-chat-branch-return-bar__info">
+              <Icon name="codeBranch" size={14} />
+              <span>
+                Branched at #{previousBranchReturn.messageIndex + 1} · previous path saved (
+                {previousBranchReturn.previousMessageCount} msgs)
+              </span>
+            </div>
+            <div className="bb-chat-branch-return-bar__actions">
+              <Button
+                variant="b1"
+                size="sm"
+                emphasis="tonal"
+                icon="undo"
+                disabled={loadingChat}
+                onClick={onReturnToPreviousBranch}
+              >
+                Return
+              </Button>
+              <Button
+                variant="b2"
+                size="sm"
+                icon="close"
+                title="Dismiss"
+                aria-label="Dismiss branch return banner"
+                onClick={onDismissPreviousBranchReturn}
+              />
+            </div>
+          </div>
+        )}
       <ChatComposer
         ref={resolvedComposerRef}
         hasActiveCharacter={hasActiveCharacter}
