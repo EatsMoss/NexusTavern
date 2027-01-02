@@ -24,59 +24,65 @@ test('ignoreBudget Pass 0 accounts for overflow without exempting ordinary const
   assert.equal(result.skipped.length, 2);
 });
 
-test('percentage budget never drops below the floor and honours the cap', () => {
-  assert.deepEqual(resolveLoreBudget({ maxContextTokens: 100000, loreBudgetPercent: 4 }), {
-    budgetTokens: 4000,
-    percentBudget: 4000,
-    capTokens: 0,
-    capApplied: false,
-    contextTokens: 100000,
-    budgetPercent: 4,
-    autoBudget: false,
+test('retention budget respects 12k floor, safety ceiling and explicit cap', () => {
+  const halfOfHuge = resolveLoreBudget({
+    maxContextTokens: 200000,
+    activatedTokens: 150000,
+    loreBudgetPercent: 50,
   });
+  assert.equal(halfOfHuge.budgetTokens, 75000);
+  assert.equal(halfOfHuge.budgetPercent, 50);
+  assert.equal(halfOfHuge.autoBudget, false);
+  assert.equal(halfOfHuge.safetyCapApplied, false);
+  assert.equal(halfOfHuge.capApplied, false);
+
+  // Small activated lore under the 12k floor is not aggressively trimmed.
+  const underFloor = resolveLoreBudget({
+    maxContextTokens: 128000,
+    activatedTokens: 6000,
+    loreBudgetPercent: 50,
+  });
+  assert.equal(underFloor.budgetTokens, 12000);
 
   const capped = resolveLoreBudget({
-    maxContextTokens: 100000,
-    loreBudgetPercent: 4,
+    maxContextTokens: 200000,
+    activatedTokens: 150000,
+    loreBudgetPercent: 50,
     loreBudgetCapTokens: 1500,
   });
   assert.equal(capped.budgetTokens, 1500);
   assert.equal(capped.capApplied, true);
 
-  const tiny = resolveLoreBudget({ maxContextTokens: 100, loreBudgetPercent: 1 });
-  assert.equal(tiny.budgetTokens, MIN_LORE_BUDGET_TOKENS);
-  assert.equal(resolveLoreBudget({}).budgetTokens, MIN_LORE_BUDGET_TOKENS);
+  const tiny = resolveLoreBudget({ maxContextTokens: 100, activatedTokens: 500, loreBudgetPercent: 50 });
+  assert.equal(tiny.budgetTokens, 70);
+  assert.equal(resolveLoreBudget({ maxContextTokens: 50, activatedTokens: 500 }).budgetTokens, MIN_LORE_BUDGET_TOKENS);
 });
 
-test('auto budget ladder scales percent with context size and yields to explicit percent', () => {
-  const cases = [
-    [7192, 15, 1078],
-    [8192, 15, 1228],
-    [15384, 12, 1846],
-    [31768, 8, 2541],
-    [64536, 6, 3872],
-    [111616, 4, 4464],
-    [119808, 4, 4792],
-    [226000, 4, 9040],
-    [980000, 4, 39200],
-  ];
-  for (const [maxContextTokens, expectedPercent, expectedBudget] of cases) {
-    const resolved = resolveLoreBudget({ maxContextTokens, loreBudgetPercent: 0 });
+test('auto retention stays consistent across large contexts and yields to context safety ceiling on small contexts', () => {
+  // 150k activated lore at Auto (50%) -> 75,000 tokens identically on 128k, 200k, and 1M contexts.
+  for (const maxContextTokens of [131072, 200000, 1000000]) {
+    const resolved = resolveLoreBudget({ maxContextTokens, activatedTokens: 150000, loreBudgetPercent: 0 });
     assert.equal(resolved.autoBudget, true);
-    assert.equal(resolved.budgetPercent, expectedPercent);
-    assert.equal(resolved.budgetTokens, expectedBudget);
+    assert.equal(resolved.budgetPercent, 50);
+    assert.equal(resolved.budgetTokens, 75000);
+    assert.equal(resolved.safetyCapApplied, false);
   }
 
-  const manual = resolveLoreBudget({
+  // On 32k context, the 70% safety ceiling protects chat history (32768 * 0.70 = 22937).
+  const smallCtx = resolveLoreBudget({ maxContextTokens: 32768, activatedTokens: 150000, loreBudgetPercent: 0 });
+  assert.equal(smallCtx.safetyCapApplied, true);
+  assert.equal(smallCtx.budgetTokens, 22937);
+
+  // Without activatedTokens (settings UI preview), returns the safety ceiling bounded by any hard cap.
+  const preview = resolveLoreBudget({
     maxContextTokens: 15384,
-    loreBudgetPercent: 5,
+    loreBudgetPercent: 50,
     loreBudgetCapTokens: 600,
   });
-  assert.equal(manual.autoBudget, false);
-  assert.equal(manual.budgetPercent, 5);
-  assert.equal(manual.percentBudget, 769);
-  assert.equal(manual.budgetTokens, 600);
-  assert.equal(manual.capApplied, true);
+  assert.equal(preview.autoBudget, false);
+  assert.equal(preview.budgetPercent, 50);
+  assert.equal(preview.budgetTokens, 600);
+  assert.equal(preview.capApplied, true);
 });
 
 test('constant entries no longer bypass the hard budget', () => {

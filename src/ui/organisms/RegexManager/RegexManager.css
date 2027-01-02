@@ -44,6 +44,10 @@
   flex: 1 1 auto;
 }
 
+.bb-rx-sheet__body:has(> .bb-m3-multiselect-bar) {
+  padding-bottom: calc(var(--bb-multiselect-bar-offset, 104px) + 14px);
+}
+
 .bb-rx-folder {
   display: flex;
   flex-direction: column;

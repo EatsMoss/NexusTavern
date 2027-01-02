@@ -17,6 +17,59 @@
   overflow: hidden;
 }
 
+.bb-navigation-rail__brand {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 12px;
+  margin-bottom: 4px;
+}
+
+.bb-navigation-rail__brand-btn {
+  position: relative;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  opacity: 0.72;
+  cursor: pointer;
+  transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.bb-navigation-rail__brand-btn.is-active {
+  opacity: 1;
+}
+
+.bb-navigation-rail__brand-btn.is-active::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 20px;
+  border-radius: 0 3px 3px 0;
+  background: var(--md-sys-color-on-surface);
+}
+
+.bb-navigation-rail__brand-btn:hover {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+.bb-navigation-rail__brand-btn:focus-visible {
+  outline: 2px solid var(--md-sys-color-outline);
+  outline-offset: 2px;
+}
+
 .bb-navigation-rail__bottom {
   flex: 0 0 auto;
   padding-top: 12px;

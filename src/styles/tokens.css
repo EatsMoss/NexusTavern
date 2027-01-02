@@ -513,6 +513,27 @@
   -webkit-backdrop-filter: none !important;
 }
 
+/* Allow explicitly opted-in Low-GPU backdrop blur overrides on messages & workspace windows. */
+[data-gpu-mode='low'][data-mes-blur='true'] .bb-chat-msg-card--classic.bb-chat-msg-card--boxed,
+[data-gpu-mode='low'][data-mes-blur='true'] .bb-pearl-shader--last-message {
+  backdrop-filter: var(--bb-mes-backdrop-filter, none) !important;
+  -webkit-backdrop-filter: var(--bb-mes-backdrop-filter, none) !important;
+}
+
+[data-gpu-mode='low'][data-tome-blur='true'] .bb-chat-window-surface,
+[data-gpu-mode='low'][data-tome-blur='true'] .bb-mobile-chat-window {
+  backdrop-filter: var(--bb-chat-window-backdrop-filter, none) !important;
+  -webkit-backdrop-filter: var(--bb-chat-window-backdrop-filter, none) !important;
+}
+
+[data-gpu-mode='low'][data-tome-blur='true'] .bb-tome,
+[data-gpu-mode='low'][data-tome-blur='true'] .bb-navigation-rail,
+[data-gpu-mode='low'][data-tome-blur='true'] .bb-mobile-topbar,
+[data-gpu-mode='low'][data-tome-blur='true'] .bb-mobile-pane {
+  backdrop-filter: var(--bb-tome-backdrop-filter, none) !important;
+  -webkit-backdrop-filter: var(--bb-tome-backdrop-filter, none) !important;
+}
+
 /* Smartphone M3 Touch Scale — automatically enlarges interactive targets in compact mode */
 @media (max-width: 767px) {
   :root {

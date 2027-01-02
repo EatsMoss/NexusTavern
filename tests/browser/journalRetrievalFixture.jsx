@@ -38,6 +38,8 @@ function WorkspaceActionsFixture() {
 }
 
 export function JournalRetrievalFixture() {
+  const worldsWs = useWorldsWorkspace({});
+  const workspaceMode = new URLSearchParams(window.location.search).has('workspace');
   const { toasts, pushToast, dismissToast } = useToastQueue();
   useLoreEmbeddingNotifications({ pushToast });
   const [showBook, setShowBook] = useState(true);
@@ -47,7 +49,9 @@ export function JournalRetrievalFixture() {
   const [customizationConfig, setCustomizationConfig] = useState(() => normalizeCustomizationConfig());
   const [openedEntry, setOpenedEntry] = useState(null);
   const [savedEntry, setSavedEntry] = useState(null);
-  const [scanSettings, setScanSettings] = useState({ retrieval: normalizeLoreRetrievalSettings() });
+  const [scanSettings, setScanSettings] = useState({ retrieval: normalizeLoreRetrievalSettings(
+    new URLSearchParams(window.location.search).has('connected')
+      ? { embeddings: { connectionId: 'embed', modelId: 'gemini-embedding-001' } } : undefined) });
   const [file, setFile] = useState('first.jsonl');
   const characterWs = useMemo(() => ({ selectedCardId: 'fixture', activeCardFull: { name: 'Fixture' } }), []);
   const presets = useMemo(() => ({ activeOpenaiDoc: { data: {} } }), []);
@@ -62,9 +66,11 @@ export function JournalRetrievalFixture() {
   const promptPreview = usePromptPreview({ characterWs, chat, presets, apiHub, contextKey: JSON.stringify(scanSettings) });
   const settingsMode = new URLSearchParams(window.location.search).get('settings') === '1';
   const modalMode = new URLSearchParams(window.location.search).get('modal') === '1';
-  const loreSettingsContent = <JournalScanSettingsView scanSettings={scanSettings} availableContextTokens={15384}
+  const effectiveScanSettings = workspaceMode ? worldsWs.scanSettings : scanSettings;
+  const loreSettingsContent = <JournalScanSettingsView scanSettings={effectiveScanSettings} availableContextTokens={15384}
+    settingsPending={workspaceMode && Boolean(worldsWs.scanSettingsPending)}
     showHeader={!settingsMode} promptPreview={promptPreview} onOpenEntry={setOpenedEntry} apiHub={apiHub}
-    onPatchScanSettings={(patch) => setScanSettings((previous) => ({
+    onPatchScanSettings={workspaceMode ? worldsWs.handlePatchScanSettings : (patch) => setScanSettings((previous) => ({
       ...previous, ...patch,
       ...(patch.retrieval ? { retrieval: mergeLoreRetrievalSettings(previous.retrieval, patch.retrieval) } : {}),
     }))} onBack={() => {}} />;
@@ -94,7 +100,7 @@ export function JournalRetrievalFixture() {
     <ToastStack toasts={toasts} onDismiss={dismissToast} />
     {settingsMode ? modalMode ? <EditorModal open={settingsOpen} title="Application settings" widthStorageKey="settings"
       onClose={() => setSettingsOpen(false)}>{settingsPanel}</EditorModal> : settingsPanel : loreSettingsContent}
-    <output aria-label="Saved scan settings">{JSON.stringify(scanSettings)}</output>
+    <output aria-label="Saved scan settings">{JSON.stringify(effectiveScanSettings)}</output>
     <section aria-label="Lore tooltip fixture"><ChatMessageCard message={{ id: 'tooltip', role: 'assistant', text: 'Synthetic message',
       worldInfoInfo: { count: 2, tokens: 25, entries: [{ uid: 1, title: 'Modern lore', book: 'Book', mechanism: 'bm25', tokens: 20 },
         { uid: 2, title: 'Legacy lore', book: 'Old book', strategy: 'constant' }] } }} /></section>

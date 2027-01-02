@@ -50,7 +50,7 @@ test('operation matrix matches installed RPC methods, runtime grants and trusted
     'ui.setOverlayInteractive': 'ui.panel',
     'ui.attach': 'ui.panel', 'ui.detach': 'ui.panel', 'ui.dialog': 'ui.panel', 'ui.notify': 'ui.panel',
     'messageActions.register': 'messages.selected.read',
-    'messages.registerRenderer': 'text.display', 'messages.onMessageActionClick': 'ui.panel',
+    'messages.registerRenderer': 'text.display', 'messages.invalidate': 'text.display', 'messages.onMessageActionClick': 'ui.panel',
     'generation.generate': 'generation.request', 'generation.cancel': 'generation.request',
     'generation.listTargets': 'generation.request',
     'integrations.start': 'integrations.external.read', 'integrations.poll': '—', 'integrations.cancel': '—',

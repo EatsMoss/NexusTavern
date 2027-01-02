@@ -4,6 +4,8 @@ import { normalizeLoreRetrievalSettings } from '../src/core/lore/retrievalSettin
 import { normalizeWorldScanSettings } from '../src/core/worlds/worldInfoModel.js';
 import { readFileSync } from 'node:fs';
 import { saveWorldScanSettingsPatch } from '../server/services/worldMutations.js';
+import { migrateLoreRetrievalSettings, CURRENT_LORE_SETTINGS_VERSION } from '../server/services/loreSettingsMigration.js';
+import { readUserSettings, writeUserSettings } from '../server/services/userSettingsStore.js';
 import { FACET_PRESETS } from '../src/core/lore/facets.js';
 
 test('retrieval settings default to enabled with a bounded chunker pair', () => {
@@ -11,11 +13,11 @@ test('retrieval settings default to enabled with a bounded chunker pair', () => 
   assert.equal(cfg.enabled, true);
   assert.equal(cfg.chunkTargetTokens, 300);
   assert.equal(cfg.chunkMaxTokens, 600);
-  assert.equal(cfg.topK, 12);
+  assert.equal(cfg.topK, 20);
   // 0 = auto: the percent is derived from the context size by the budget ladder.
   assert.equal(cfg.loreBudgetPercent, 0);
   assert.equal(cfg.loreBudgetCapTokens, 0);
-  assert.equal(cfg.constantReservePercent, 15);
+  assert.equal(cfg.constantReservePercent, 35);
   assert.equal(cfg.wholeEntryThresholdPercent, 50);
   assert.equal(cfg.legacyConstantUnlimited, false);
   assert.equal(cfg.router.useMainModel, true);
@@ -130,7 +132,7 @@ test('the settings patch route persists a partial retrieval patch without droppi
     'utf8',
   );
   assert.match(source, /\.\.\.cur\.retrieval,/);
-  assert.match(source, /settings\.world_info\.retrieval = next\.retrieval;/);
+  assert.match(source, /settings\.world_info\.retrieval = \{/);
 });
 
 test('facet settings normalize bounds and derive preset labels from actual weights', () => {
@@ -170,4 +172,55 @@ test('persisted partial patches preserve neighboring router, embedding and facet
   assert.equal(next.retrieval.facets.facts, 80);
   assert.equal(next.retrieval.facets.compressKeepPercent, 70);
   assert.equal(next.retrieval.facets.preset, 'facts');
+});
+
+test('one-time lore settings migration resets legacy tuning to recommended defaults while preserving connections', async () => {
+  const before = readUserSettings();
+  try {
+    await writeUserSettings({
+      ...before,
+      world_info_budget_cap: 2048,
+      world_info: {
+        ...(before.world_info || {}),
+        globalSelect: ['MyWorld'],
+        retrieval: {
+          enabled: false,
+          loreBudgetPercent: 10,
+          loreBudgetCapTokens: 1500,
+          constantReservePercent: 5,
+          topK: 4,
+          facets: { facts: 90, detail: 0, compressKeepPercent: 25 },
+          router: { enabled: true, useMainModel: false, connectionId: 'conn-r', modelId: 'fast-model' },
+          embeddings: { enabled: true, connectionId: 'conn-e', modelId: 'emb-model', dimensions: 1024, minScore: 0.8 },
+        },
+      },
+    });
+
+    const first = await migrateLoreRetrievalSettings();
+    assert.deepEqual(first, { migrated: true, version: CURRENT_LORE_SETTINGS_VERSION });
+
+    const migrated = readUserSettings();
+    assert.equal(migrated.world_info_budget_cap, 0);
+    assert.deepEqual(migrated.world_info.globalSelect, ['MyWorld']);
+    assert.equal(migrated.world_info.retrieval.enabled, true);
+    assert.equal(migrated.world_info.retrieval.loreBudgetPercent, 0);
+    assert.equal(migrated.world_info.retrieval.loreBudgetCapTokens, 0);
+    assert.equal(migrated.world_info.retrieval.constantReservePercent, 35);
+    assert.equal(migrated.world_info.retrieval.topK, 20);
+    assert.equal(migrated.world_info.retrieval.facets.preset, 'balanced');
+    assert.equal(migrated.world_info.retrieval.router.connectionId, 'conn-r');
+    assert.equal(migrated.world_info.retrieval.embeddings.connectionId, 'conn-e');
+    assert.equal(migrated.world_info.retrieval.embeddings.minScore, 0.35);
+    assert.equal(migrated.world_info.retrieval.settingsVersion, CURRENT_LORE_SETTINGS_VERSION);
+
+    // Subsequent user edits and restarts do not overwrite the new user preferences.
+    await saveWorldScanSettingsPatch({ retrieval: { loreBudgetPercent: 75, topK: 30 } });
+    const second = await migrateLoreRetrievalSettings();
+    assert.deepEqual(second, { migrated: false, version: CURRENT_LORE_SETTINGS_VERSION });
+    const after = readUserSettings();
+    assert.equal(after.world_info.retrieval.loreBudgetPercent, 75);
+    assert.equal(after.world_info.retrieval.topK, 30);
+  } finally {
+    await writeUserSettings(before);
+  }
 });

@@ -1,6 +1,8 @@
 import {
   DEFAULT_RP_PROXY_ROUTES,
+  LOCAL_LLM_PRESETS,
   OFFICIAL_BY_ID,
+  isLocalEndpointUrl,
   normalizeRpProxyBaseUrl,
   normalizeOaiBaseUrl,
   ensureEndpointProtocol,
@@ -98,11 +100,19 @@ function parseOpenAiCompatibleModels(payload, meta = {}) {
   for (const item of rawList) {
     const id = String(item?.id || item?.name || '').trim();
     if (!id) continue;
-    const rawModelMax = Number(item?.context_length || item?.max_model_len) || null;
+    const rawModelMax =
+      Number(
+        item?.context_length ||
+          item?.max_model_len ||
+          item?.max_context_length ||
+          item?.n_ctx ||
+          item?.meta?.n_ctx_train,
+      ) || null;
     const rawProviderLocked =
       Number(
         item?.top_provider?.context_length ||
           item?.locked_context_length ||
+          item?.loaded_context_length ||
           item?.max_context_tokens ||
           item?.proxy_max_context,
       ) || null;
@@ -175,7 +185,7 @@ function parseAnthropicModels(payload, fallbackSuggested = [], meta = {}) {
     .filter(Boolean);
 }
 
-async function fetchModelsForProtocolUrl({
+export async function fetchModelsForProtocolUrl({
   endpointUrl,
   protocol,
   apiKey,
@@ -183,6 +193,7 @@ async function fetchModelsForProtocolUrl({
   fallbackModels = [],
   timeoutMs = FETCH_TIMEOUT_MS,
   requireCatalogShape = false,
+  isOfficialApi = false,
   fetchFn = fetch,
 }) {
   if (protocol === 'gemini') {
@@ -190,7 +201,13 @@ async function fetchModelsForProtocolUrl({
     const url = apiKey
       ? `${endpointUrl}${sep}key=${encodeURIComponent(apiKey)}&pageSize=200`
       : endpointUrl;
-    const headers = apiKey ? { Authorization: `Bearer ${apiKey}`, 'x-goog-api-key': apiKey } : {};
+    const headers = {};
+    if (apiKey) {
+      headers['x-goog-api-key'] = apiKey;
+      if (!isOfficialApi) {
+        headers.Authorization = `Bearer ${apiKey}`;
+      }
+    }
     const json = await fetchJsonWithTimeout(url, { method: 'GET', headers }, timeoutMs, fetchFn);
     if (requireCatalogShape && !hasModelsCatalogShape(json)) {
       const shapeErr = new Error('Endpoint did not return a JSON models catalog');
@@ -204,7 +221,9 @@ async function fetchModelsForProtocolUrl({
     const headers = { 'anthropic-version': '2023-06-01' };
     if (apiKey) {
       headers['x-api-key'] = apiKey;
-      headers.Authorization = `Bearer ${apiKey}`;
+      if (!isOfficialApi) {
+        headers.Authorization = `Bearer ${apiKey}`;
+      }
     }
     const json = await fetchJsonWithTimeout(
       endpointUrl,
@@ -595,14 +614,37 @@ async function probeDirectCustomEndpoint(cleanBaseUrl, apiKey, fetchFn = fetch) 
 
     if (canTryV1Fallback) {
       const v1Base = `${cleanBase}/v1`;
-      const models = await fetchModelsForProtocolUrl({
-        endpointUrl: `${v1Base}/models`,
-        protocol: 'openai',
-        apiKey,
-        requireCatalogShape: true,
-        fetchFn,
-      });
-      return { endpointMode: 'direct', models, resolvedBaseUrl: v1Base, discoveredRoutes: [] };
+      try {
+        const models = await fetchModelsForProtocolUrl({
+          endpointUrl: `${v1Base}/models`,
+          protocol: 'openai',
+          apiKey,
+          requireCatalogShape: true,
+          fetchFn,
+        });
+        return { endpointMode: 'direct', models, resolvedBaseUrl: v1Base, discoveredRoutes: [] };
+      } catch (v1Err) {
+        if (isLocalEndpointUrl(cleanBase)) {
+          try {
+            const ollamaModels = await fetchModelsForProtocolUrl({
+              endpointUrl: `${cleanBase}/api/tags`,
+              protocol: 'openai',
+              apiKey,
+              requireCatalogShape: true,
+              fetchFn,
+            });
+            return {
+              endpointMode: 'direct',
+              models: ollamaModels,
+              resolvedBaseUrl: v1Base,
+              discoveredRoutes: [],
+            };
+          } catch {
+            // fall through to v1Err
+          }
+        }
+        throw v1Err;
+      }
     }
     throw firstErr;
   }
@@ -618,6 +660,10 @@ export async function detectAndFetchCustomEndpointModels({
   if (!rawBase) throw new Error('Endpoint URL is required');
 
   const explicitProxySuffix = hasExplicitRpProxySuffix(rawBase);
+  const isLocalHost = isLocalEndpointUrl(rawBase);
+  if (isLocalHost && !explicitProxySuffix) {
+    return probeDirectCustomEndpoint(rawBase, apiKey, fetchFn);
+  }
   const rpRoot = ensureEndpointProtocol(
     normalizeRpProxyBaseUrl(rawBase, connection?.customRoutes),
   ).replace(/\/+$/, '');
@@ -722,6 +768,61 @@ export async function detectAndFetchCustomEndpointModels({
   }
 }
 
+export async function scanLocalLlmServers(fetchFn = fetch, timeoutMs = 900) {
+  const results = await Promise.all(
+    LOCAL_LLM_PRESETS.map(async (preset) => {
+      const t0 = performance.now();
+      try {
+        const models = await fetchModelsForProtocolUrl({
+          endpointUrl: `${preset.baseUrl}/models`,
+          protocol: 'openai',
+          apiKey: '',
+          timeoutMs,
+          requireCatalogShape: true,
+          fetchFn,
+        });
+        return {
+          id: preset.id,
+          name: preset.name,
+          baseUrl: preset.baseUrl,
+          iconKey: preset.iconKey,
+          online: true,
+          requiresAuth: false,
+          modelCount: models.length,
+          sampleModels: models.slice(0, 3).map((m) => m.name || m.id),
+          latencyMs: Math.max(1, Math.round(performance.now() - t0)),
+        };
+      } catch (err) {
+        if (err?.httpStatus === 401 || err?.httpStatus === 403) {
+          return {
+            id: preset.id,
+            name: preset.name,
+            baseUrl: preset.baseUrl,
+            iconKey: preset.iconKey,
+            online: true,
+            requiresAuth: true,
+            modelCount: 0,
+            sampleModels: [],
+            latencyMs: Math.max(1, Math.round(performance.now() - t0)),
+          };
+        }
+        return {
+          id: preset.id,
+          name: preset.name,
+          baseUrl: preset.baseUrl,
+          iconKey: preset.iconKey,
+          online: false,
+          requiresAuth: false,
+          modelCount: 0,
+          sampleModels: [],
+          latencyMs: null,
+        };
+      }
+    }),
+  );
+  return results;
+}
+
 export async function testAndFetchProviderModels(connectionId) {
   const t0 = performance.now();
 
@@ -731,13 +832,44 @@ export async function testAndFetchProviderModels(connectionId) {
       if (connection.type === 'official_api') {
         const off = OFFICIAL_BY_ID.get(connection.officialProviderId);
         const base = (off?.defaultBaseUrl || connection.baseUrl || '').replace(/\/+$/, '');
-        const models = await fetchModelsForProtocolUrl({
-          endpointUrl: buildModelsUrl(base, '/models'),
+        const suggested = (off?.suggestedModels || []).map((sm) => ({
+          id: sm.id,
+          name: sm.name || sm.id,
+          lockedContextLength: null,
+          maxContextLength: Number(sm.contextLength) || null,
+          contextLength: null,
+          reasoning: Boolean(sm.reasoning ?? inferReasoningFlag(sm.id)),
+          family: inferModelFamily(sm.id),
+          routeId: '',
           protocol: off?.protocol || 'openai',
-          apiKey,
-          fallbackModels: off?.suggestedModels || [],
-        });
-        return { models, resolvedBaseUrl: null, endpointMode: 'official' };
+        }));
+
+        if (off?.supportsModelsEndpoint === false) {
+          return { models: suggested, resolvedBaseUrl: null, endpointMode: 'official' };
+        }
+
+        try {
+          const models = await fetchModelsForProtocolUrl({
+            endpointUrl: buildModelsUrl(base, '/models'),
+            protocol: off?.protocol || 'openai',
+            apiKey,
+            fallbackModels: off?.suggestedModels || [],
+            isOfficialApi: true,
+          });
+          return {
+            models: models.length > 0 ? models : suggested,
+            resolvedBaseUrl: null,
+            endpointMode: 'official',
+          };
+        } catch (err) {
+          if (
+            suggested.length > 0 &&
+            (err?.httpStatus === 404 || err?.httpStatus === 405)
+          ) {
+            return { models: suggested, resolvedBaseUrl: null, endpointMode: 'official' };
+          }
+          throw err;
+        }
       }
       return detectAndFetchCustomEndpointModels({ connection, apiKey, t0 });
     },

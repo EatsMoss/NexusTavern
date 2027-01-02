@@ -2,6 +2,25 @@ import { test, expect } from '@playwright/test';
 
 const svg = '<svg viewBox="0 0 24 24" fill="currentColor"><defs><clipPath id="clip"><rect width="24" height="24"/></clipPath></defs><path clip-path="url(#clip)" d="M2 2h20v20H2z"/></svg>';
 
+test('large model catalog renders only a window and preserves search, scrolling and selection', async ({ page }) => {
+  await page.goto('/?fixture=model-icons&large=1');
+  await page.getByRole('button', { name: 'Open models', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Model Switcher', exact: true });
+  await expect(menu).toBeVisible();
+  await expect.poll(() => menu.locator('.bb-conn-picker__model-row').count()).toBeLessThan(60);
+  const scroll = menu.locator('.bb-conn-picker__scroll');
+  await scroll.evaluate((node) => { node.scrollTop = 50000; });
+  await expect.poll(() => scroll.evaluate((node) => node.scrollTop)).toBeGreaterThan(49000);
+  await expect.poll(() => menu.getByRole('button', { name: /^Catalog model/ }).first().textContent()).not.toBe('Catalog model 0');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open models', exact: true }).click();
+  await expect.poll(() => scroll.evaluate((node) => node.scrollTop)).toBeGreaterThan(49000);
+  await menu.getByRole('textbox').first().fill('catalog-2999');
+  await menu.getByRole('button', { name: 'Catalog model 2999', exact: true }).click();
+  await expect(page.getByLabel('Selected model')).toHaveText('catalog-2999');
+});
+
 for (const theme of ['light', 'dark']) {
   test(`bundled model icons survive offline startup in ${theme} theme`, async ({ page }) => {
     await page.route('**/api/system/model-icons**', (route) => route.abort());

@@ -29,16 +29,16 @@ export function pluginRichMessageScope(pluginId) {
   return `[data-plugin-scope="${pluginId}"]`;
 }
 
-const properties = new Set(('color background-color opacity display flex flex-direction flex-wrap flex-grow flex-shrink flex-basis '
-  + 'align-items align-content align-self justify-content justify-items justify-self gap row-gap column-gap '
-  + 'grid-template-columns grid-template-rows grid-column grid-row grid-auto-flow '
+const properties = new Set(('color background-color opacity display flex flex-direction flex-wrap flex-grow flex-shrink flex-basis flex-flow '
+  + 'align-items align-content align-self justify-content justify-items justify-self place-items place-content place-self gap row-gap column-gap '
+  + 'grid-template-columns grid-template-rows grid-column grid-row grid-auto-flow grid-area grid-auto-columns grid-auto-rows '
   + 'width min-width max-width height min-height max-height margin margin-top margin-right margin-bottom margin-left '
-  + 'padding padding-top padding-right padding-bottom padding-left border border-width border-style border-color border-radius '
-  + 'font-size font-weight font-style font-family line-height text-align text-decoration white-space overflow-wrap word-break '
-  + 'box-sizing overflow overflow-x overflow-y fill stroke stroke-width '
-  + 'position top right bottom left inset z-index background background-image box-shadow text-shadow outline outline-offset '
+  + 'padding padding-top padding-right padding-bottom padding-left border border-width border-style border-color border-radius border-spacing '
+  + 'font-size font-weight font-style font-family font-variant font-variant-numeric line-height letter-spacing text-align text-decoration text-transform text-overflow vertical-align white-space overflow-wrap word-break hyphens tab-size '
+  + 'box-sizing overflow overflow-x overflow-y fill stroke stroke-width visibility accent-color caret-color '
+  + 'position top right bottom left inset z-index background background-image background-size background-position background-repeat background-clip box-shadow text-shadow outline outline-offset '
   + 'border-top border-right border-bottom border-left border-top-left-radius border-top-right-radius border-bottom-left-radius border-bottom-right-radius '
-  + 'aspect-ratio object-fit object-position filter backdrop-filter cursor user-select pointer-events list-style table-layout border-collapse '
+  + 'aspect-ratio object-fit object-position filter backdrop-filter cursor user-select pointer-events list-style table-layout border-collapse empty-cells caption-side scroll-behavior overscroll-behavior '
   + 'transform transform-origin transition transition-property transition-duration transition-timing-function transition-delay').split(' '));
 
 const selectorPart = '(?:[a-z][a-z0-9-]*|\\.[a-zA-Z_][\\w-]*)(?:\\.[a-zA-Z_][\\w-]*|:(?:hover|focus|focus-visible|disabled|active|first-child|last-child)|:nth-child\\(\\s*(?:odd|even|[+-]?\\d+|[+-]?(?:\\d+)?n(?:\\s*[+-]\\s*\\d+)?)\\s*\\))*';
@@ -73,13 +73,16 @@ export function scopePluginRichCss(raw, pluginId) {
       const colon = declaration.indexOf(':');
       const property = declaration.slice(0, colon).trim().toLowerCase();
       const value = declaration.slice(colon + 1).trim();
-      if (colon < 1 || !(properties.has(property) || /^--[a-z][a-z0-9-]{0,63}$/.test(property))
-        || !value || value.length > 512 || /[!{};:"'\\<>]/.test(value)
+      const isCustom = /^--[a-z][a-z0-9-]{0,63}$/.test(property);
+      const isFont = property === 'font-family';
+      if (colon < 1 || !value || value.length > 512
+        || (isFont ? /[!{};:\\<>]/.test(value) : /[!{};:"'\\<>]/.test(value))
         || /(?:url|image|image-set|expression|attr|env|element|paint)\s*\(|(?:https?:|\/\/)/i.test(value)
-        || !/^[a-zA-Z0-9_#.,%()+*/\s-]+$/.test(value)) invalid();
+        || (isFont ? !/^[a-zA-Z0-9_#.,%()+*/\s"'-]+$/.test(value) : !/^[a-zA-Z0-9_#.,%()+*/\s-]+$/.test(value))) invalid();
       const functions = [...value.matchAll(/([a-z-]+)\s*\(/gi)].map((match) => match[1].toLowerCase());
       if (functions.some((name) => !functionsAllowed.has(name))
         || property === 'position' && !/^(?:static|relative|absolute|sticky)$/i.test(value)) invalid();
+      if (!properties.has(property) && !isCustom) continue;
       declarations.push(`${property}:${value}`);
     }
     if (declarations.length > 64) invalid();

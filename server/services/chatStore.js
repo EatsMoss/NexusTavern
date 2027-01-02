@@ -13,6 +13,7 @@ export {
   selectChatMessageTimelineNode,
   manageChatCheckpoint,
   selectChatCheckpoint,
+  selectChatBranch,
   syncChatCheckpointsHeader,
 } from './chatMessageTimeline.js';
 

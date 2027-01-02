@@ -72,7 +72,8 @@ function buildResolvedAmbientState(p, dom) {
     domHasBackdropPattern: dom.domHasBackdropPattern,
   });
 
-  const effectiveLowGpu = typeof p.lowGpu === 'boolean' ? p.lowGpu : dom.domLowGpu;
+  const effectiveLowGpu =
+    typeof p.lowGpu === 'boolean' ? p.lowGpu : dom.domLowGpu && dom.cssEnabled !== '1';
   const isOff = !runtime.enabled || runtime.intensity <= 0.005 || effectiveLowGpu;
 
   const baseRgb = p.baseColor ? parseCssColorToUnitRgb(p.baseColor, dom.bgRgb) : dom.bgRgb;

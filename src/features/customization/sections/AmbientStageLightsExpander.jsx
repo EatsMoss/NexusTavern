@@ -7,6 +7,7 @@ import {
   SettingsSubRow,
   ColorField,
 } from '@ui/index.js';
+import { LowGpuWarningIcon } from './LowGpuWarningIcon.jsx';
 
 const AMBIENT_STYLE_OPTIONS = [
   { value: 'aura', label: 'Velvet Aura' },
@@ -28,18 +29,42 @@ export function AmbientStageLightsExpander({
   const autoA = effectiveAmbientColors?.autoColorA || config.ambientLightsColorA;
   const autoB = effectiveAmbientColors?.autoColorB || config.ambientLightsColorB;
   const isAuto = Boolean(config.ambientLightsColorAuto);
+  const lowGpuOverrides = config.system?.lowGpuOverrides || {};
+  const isAmbientActive = lowGpu
+    ? Boolean(lowGpuOverrides.ambientLights && config.ambientLightsEnabled)
+    : Boolean(config.ambientLightsEnabled);
+
+  const setAmbientOverride = (enabled, extraPatch = {}) => {
+    if (!lowGpu) {
+      updateConfig(extraPatch);
+      return;
+    }
+    const nextOverrides = { ...lowGpuOverrides };
+    if (enabled) nextOverrides.ambientLights = true;
+    else delete nextOverrides.ambientLights;
+    updateConfig({
+      ...extraPatch,
+      system: { ...config.system, lowGpuOverrides: nextOverrides },
+    });
+  };
 
   return (
     <SettingsExpander
       title="Ambient Stage Lights"
       description={
-        lowGpu
-          ? 'Paused while Low-GPU Mode is active'
+        lowGpu && !lowGpuOverrides.ambientLights
+          ? 'Paused by Low-GPU Mode — toggle on to override'
           : 'Muted, intimate iridescent lights drifting softly across the stage'
       }
-      checked={Boolean(config.ambientLightsEnabled)}
-      onToggle={(ambientLightsEnabled) => updateConfig({ ambientLightsEnabled })}
-      defaultOpen={Boolean(config.ambientLightsEnabled)}
+      actions={<LowGpuWarningIcon visible={lowGpu} />}
+      checked={isAmbientActive}
+      onToggle={(ambientLightsEnabled) =>
+        setAmbientOverride(
+          ambientLightsEnabled,
+          ambientLightsEnabled ? { ambientLightsEnabled: true } : lowGpu ? {} : { ambientLightsEnabled: false },
+        )
+      }
+      defaultOpen={isAmbientActive}
       forceOpen={forceOpen}
     >
       <SettingsSubRow
@@ -51,14 +76,14 @@ export function AmbientStageLightsExpander({
             allowStars={false}
             value={config.ambientLightsStyle}
             onChange={(ambientLightsStyle) =>
-              updateConfig({ ambientLightsEnabled: true, ambientLightsStyle })
+              setAmbientOverride(true, { ambientLightsEnabled: true, ambientLightsStyle })
             }
             options={AMBIENT_STYLE_OPTIONS}
           />
         }
       />
 
-      {config.ambientLightsEnabled && (
+      {isAmbientActive && (
         <>
           <SettingsSubRow
             title="Render Resolution"
@@ -70,7 +95,6 @@ export function AmbientStageLightsExpander({
                 value={config.ambientLightsResolution}
                 onChange={(ambientLightsResolution) => updateConfig({ ambientLightsResolution })}
                 options={AMBIENT_RESOLUTION_OPTIONS}
-                disabled={lowGpu}
               />
             }
           />
@@ -84,7 +108,6 @@ export function AmbientStageLightsExpander({
               max={100}
               defaultValue={15}
               unit="%"
-              disabled={lowGpu}
               onChange={(ambientLightsIntensity) => updateConfig({ ambientLightsIntensity })}
             />
             {!config.reducedMotion && (
@@ -97,7 +120,6 @@ export function AmbientStageLightsExpander({
                 max={100}
                 defaultValue={54}
                 unit="%"
-                disabled={lowGpu}
                 onChange={(ambientLightsSpeed) => updateConfig({ ambientLightsSpeed })}
               />
             )}
@@ -109,7 +131,6 @@ export function AmbientStageLightsExpander({
               max={180}
               defaultValue={77}
               unit="%"
-              disabled={lowGpu}
               onChange={(ambientLightsScale) => updateConfig({ ambientLightsScale })}
             />
           </SettingsSubRow>

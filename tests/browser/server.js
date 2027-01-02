@@ -120,7 +120,23 @@ const server = await createServer({ ...config, configFile: false, root, logLevel
     warmup: { clientFiles: ['tests/browser/harness.jsx', 'tests/browser/reactRuntime.js'] },
   } });
 await server.listen();
+let shuttingDown = false;
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
-  void server.close().then(() => documentFixture.close()).then(() => fs.rm(cacheDirectory, { recursive: true, force: true }))
-    .then(() => fs.rm(packageDirectory, { recursive: true, force: true })).then(() => process.exit());
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const forceExitTimer = setTimeout(() => process.exit(0), 2500);
+  forceExitTimer.unref?.();
+  Promise.resolve()
+    .then(() => server.close())
+    .catch(() => {})
+    .then(() => documentFixture.close())
+    .catch(() => {})
+    .then(() => fs.rm(cacheDirectory, { recursive: true, force: true }))
+    .catch(() => {})
+    .then(() => fs.rm(packageDirectory, { recursive: true, force: true }))
+    .catch(() => {})
+    .finally(() => {
+      clearTimeout(forceExitTimer);
+      process.exit(0);
+    });
 });

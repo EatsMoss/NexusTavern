@@ -20,8 +20,28 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 /** Server-owned tasks; saved owner consent never bypasses runtime or destination checks. */
 export function createPluginConnectionService({ packages, getSafeMode = () => false, connectors = createPluginConnectorStore(),
   readHub = readApiHubStore, readSecrets = readRawSecretsServerOnly, resolve = lookup,
-  transport = createPluginEndpointTransport(), journal = createPluginIntegrationJournal(), lifecycle } = {}) {
+  transport = createPluginEndpointTransport(), journal = createPluginIntegrationJournal(), lifecycle, now = Date.now } = {}) {
   const tasks = new Map(); let closed = false; let retained = 0;
+  const evictTask = (task) => {
+    if (!tasks.delete(task.id)) return;
+    retained = Math.max(0, retained - task.bytes);
+  };
+  const sweep = (incomingBytes = 0) => {
+    const cutoff = now() - 300_000;
+    for (const task of [...tasks.values()]) {
+      if (!task.inFlight && ['completed', 'failed', 'cancelled'].includes(task.status) && (task.finishedAt ?? task.createdAt ?? 0) <= cutoff) {
+        evictTask(task);
+      }
+    }
+    if (tasks.size >= PLUGIN_ENDPOINT_MAX_TASKS || retained + incomingBytes > PLUGIN_ENDPOINT_RETAINED_MAX_BYTES) {
+      for (const task of [...tasks.values()]) {
+        if (!task.inFlight && ['completed', 'failed', 'cancelled'].includes(task.status)) {
+          evictTask(task);
+          if (tasks.size < PLUGIN_ENDPOINT_MAX_TASKS && retained + incomingBytes <= PLUGIN_ENDPOINT_RETAINED_MAX_BYTES) break;
+        }
+      }
+    }
+  };
   const awaitActive = async (task, work) => {
     let abort;
     try { return await Promise.race([work, new Promise((_resolve, reject) => {
@@ -73,7 +93,7 @@ export function createPluginConnectionService({ packages, getSafeMode = () => fa
     assert(task); return task;
   };
   const cancel = (task) => { if (['awaiting-consent', 'approving', 'running'].includes(task.status)) {
-    task.status = 'cancelled'; task.code = 'PLUGIN_INTEGRATION_CANCELLED'; task.controller.abort();
+    task.status = 'cancelled'; task.code = 'PLUGIN_INTEGRATION_CANCELLED'; task.finishedAt = now(); task.controller.abort();
   } };
   const append = (task, text) => {
     assert(task);
@@ -107,11 +127,12 @@ export function createPluginConnectionService({ packages, getSafeMode = () => fa
         assert(duplicate); return { task: snapshot(duplicate), destination: { baseUrl: duplicate.destination.baseUrl, local: duplicate.destination.local } };
       }
       const inputBytes = Buffer.byteLength(JSON.stringify(request));
+      sweep(inputBytes);
       if (tasks.size >= PLUGIN_ENDPOINT_MAX_TASKS || retained + inputBytes > PLUGIN_ENDPOINT_RETAINED_MAX_BYTES) fail('PLUGIN_INTEGRATION_LIMIT');
       const target = destination(id, kind, request);
       if (!target.local) validatePluginIntegrationDestination(target.baseUrl);
       const task = { id: randomUUID(), pluginId: id, token, kind, request, grants, digest: packFor(id).digest,
-        destination: target, status: 'awaiting-consent', controller: new AbortController(), chunks: [], bytes: inputBytes };
+        destination: target, status: 'awaiting-consent', controller: new AbortController(), chunks: [], bytes: inputBytes, createdAt: now() };
       tasks.set(task.id, task); retained += inputBytes;
       const key = kind === 'http' ? 'connectors' : 'connections';
       const targetId = kind === 'http' ? request.connectorId : request.connectionId;
@@ -166,9 +187,9 @@ export function createPluginConnectionService({ packages, getSafeMode = () => fa
           const wire = result.responseType === 'json' ? JSON.stringify(result.data) : result.data;
           if (result.responseType === 'sse') append(task, held); else append(task, wire);
           task.response = { status: result.status, contentType: result.contentType, responseType: result.responseType };
-          task.status = 'completed';
+          task.status = 'completed'; task.finishedAt = now();
         }).catch((error) => {
-          if (task.status !== 'cancelled') { task.status = 'failed'; task.code = error instanceof PluginIntegrationError ? error.code : 'PLUGIN_INTEGRATION_UNAVAILABLE'; }
+          if (task.status !== 'cancelled') { task.status = 'failed'; task.finishedAt = now(); task.code = error instanceof PluginIntegrationError ? error.code : 'PLUGIN_INTEGRATION_UNAVAILABLE'; }
         }).finally(() => { task.inFlight = false; clearInterval(task.guard); clearTimeout(task.timer); });
         return snapshot(task);
       } catch (error) {

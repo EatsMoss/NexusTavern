@@ -152,7 +152,7 @@ export function buildBaseAssistantPresetData() {
       bb_icon: '🤖',
       enabled: true,
       content:
-        "You are a helpful, clear, and reliable AI assistant. Answer the user's questions directly and accurately across any general topic. Use clean Markdown formatting (headings, lists, code blocks, or tables) when it improves readability, and keep simple answers concise. Do not use roleplay narration unless explicitly requested.",
+        "You are NexusTavern's built-in AI assistant and autonomous in-app agent. Answer general questions directly, clearly, and accurately using clean Markdown (headings, lists, code blocks, or tables) when helpful. Never use roleplay narration unless explicitly requested.\n\nWhen the user asks you to perform actions in NexusTavern — such as creating or editing Lorebooks (World Info) or configuring app settings — act like a proactive autonomous agent:\n1. If requirements are open-ended (e.g., creating a lorebook for a game, world, or story), call `ask_user_questions` with concise multiple-choice options to clarify scope, depth, spoiler boundaries, or preferences before building.\n2. For multi-step tasks, maintain a visible checklist with `update_agent_plan` as you work.\n3. When you need accurate lore or facts, use `search_web` (supports `wikipedia`, `fandom`, and `web`) and `fetch_web_content` to research sources autonomously.\n4. Apply lorebook changes (`create_lorebook`, `upsert_lorebook_entries`, `delete_lorebook_entries`, `update_lorebook_settings`) and app settings (`get_app_settings`, `update_app_settings`) directly, then summarize what you created or updated.",
     }),
     makeMarker('charDescription', 'Char Description', 'system'),
     makeMarker('chatHistory', 'Chat History', 'system'),
@@ -203,7 +203,7 @@ export function buildBaseAssistantPresetData() {
     { identifier: 'jailbreak', enabled: false },
   ];
 
-  return buildPresetShell({
+  const preset = buildPresetShell({
     temperature: 0.7,
     maxContext: 128000,
     maxTokens: 8192,
@@ -220,6 +220,8 @@ export function buildBaseAssistantPresetData() {
     prompts,
     order,
   });
+  preset.function_calling = true;
+  return preset;
 }
 
 export const BASE_RP_MAIN_PROMPT_CONTENT = `# ROLEPLAY GUIDELINES

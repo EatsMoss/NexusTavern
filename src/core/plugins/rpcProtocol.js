@@ -28,6 +28,6 @@ export function parsePluginRpcMessage(raw, maxBytes = 16 * 1024 * 1024) {
   if (message.type === 'request' && (typeof message.method !== 'string' || message.method.length > 80
     || !Array.isArray(message.params))) throw new Error('PLUGIN_RPC_MESSAGE_INVALID');
   if (message.type === 'response' && typeof message.ok !== 'boolean') throw new Error('PLUGIN_RPC_MESSAGE_INVALID');
-  if (message.type === 'event' && !['selectedChat', 'theme', 'storageChanged', 'runtimeMessage', 'modalChanged', 'buttonQueued', 'chatMessage'].includes(message.event)) throw new Error('PLUGIN_RPC_MESSAGE_INVALID');
+  if (message.type === 'event' && !['selectedChat', 'theme', 'storageChanged', 'runtimeMessage', 'modalChanged', 'buttonQueued', 'rendererQueued', 'chatMessage'].includes(message.event)) throw new Error('PLUGIN_RPC_MESSAGE_INVALID');
   return message;
 }

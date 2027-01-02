@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { safeWriteFileAtomic as writeFileAtomic } from '../utils/safeWriteFile.js';
-import { DEFAULT_USER_DIR, NEXUSTAVERN_PORTRAITS_DIR } from '../utils/paths.js';
+import { DEFAULT_USER_DIR, NEXUSTAVERN_PORTRAITS_DIR, USER_IMAGES_DIR } from '../utils/paths.js';
 import { isPngBuffer } from './pngCardCodec.js';
 import { generatePngThumbnailBuffer } from '../workers/thumbnailWorker.js';
 
@@ -16,9 +16,11 @@ export const PERSONA_THUMBNAIL_DIR = path.join(THUMBNAILS_ROOT_DIR, 'persona');
 export const AVATAR_CHAT_THUMBNAIL_DIR = path.join(THUMBNAILS_ROOT_DIR, 'avatar-chat');
 export const PERSONA_CHAT_THUMBNAIL_DIR = path.join(THUMBNAILS_ROOT_DIR, 'persona-chat');
 export const PORTRAIT_CHAT_THUMBNAIL_DIR = path.join(THUMBNAILS_ROOT_DIR, 'portrait-chat');
+export const GALLERY_THUMBNAIL_DIR = path.join(THUMBNAILS_ROOT_DIR, 'gallery');
 
 export const TARGET_THUMB_WIDTH = 160;
 export const CHAT_THUMB_WIDTH = 128;
+export const GALLERY_THUMB_WIDTH = 240;
 const THUMB_ENGINE_VERSION = 'v3-area-aa';
 const VERSION_MARKER_PATH = path.join(THUMBNAILS_ROOT_DIR, '.thumb-engine-version');
 
@@ -28,11 +30,13 @@ const THUMBNAIL_DIRS = [
   AVATAR_CHAT_THUMBNAIL_DIR,
   PERSONA_CHAT_THUMBNAIL_DIR,
   PORTRAIT_CHAT_THUMBNAIL_DIR,
+  GALLERY_THUMBNAIL_DIR,
 ];
 
 let dirsInitialized = false;
 let dirsInitPromise = null;
 const portraitSubdirsInitialized = new Set();
+const gallerySubdirsInitialized = new Set();
 
 export function ensureThumbnailDirs() {
   if (dirsInitialized) return;
@@ -517,5 +521,58 @@ export async function ensureCharacterPortraitThumbnailFile(slug, filename) {
       portraitSubdirsInitialized.add(safeSlug);
     },
   });
+}
+
+/**
+ * Ensures a cached 240px thumbnail for a media gallery image stored under
+ * `user/images/<folder>/<filename>`. PNGs are downscaled via the worker pool;
+ * other formats fall back to serving the original file cleanly.
+ */
+export async function ensureGalleryThumbnailFile(folderName, fileName) {
+  const safeFolder = path.basename(String(folderName || '').trim());
+  const safeFile = path.basename(String(fileName || '').trim());
+  if (!safeFolder || !safeFile || safeFolder === '.' || safeFolder === '..' || safeFile === '.' || safeFile === '..') {
+    return null;
+  }
+
+  const rootResolved = path.resolve(USER_IMAGES_DIR);
+  const srcPath = path.resolve(USER_IMAGES_DIR, safeFolder, safeFile);
+  if (!srcPath.startsWith(`${rootResolved}${path.sep}`)) return null;
+
+  const ext = path.extname(safeFile).toLowerCase();
+  if (ext !== '.png') {
+    const stat = await statOrNull(srcPath);
+    return stat && stat.isFile() ? srcPath : null;
+  }
+
+  const safeCacheFolder = safeFolder.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
+  const destDir = path.join(GALLERY_THUMBNAIL_DIR, safeCacheFolder);
+  const thumbPath = path.join(destDir, safeFile);
+
+  return resolveOrGenerateThumbnail({
+    srcPath,
+    thumbPath,
+    isPngCandidate: true,
+    targetWidth: GALLERY_THUMB_WIDTH,
+    ensureDestDir: async () => {
+      if (gallerySubdirsInitialized.has(safeCacheFolder)) return;
+      await fsp.mkdir(destDir, { recursive: true });
+      gallerySubdirsInitialized.add(safeCacheFolder);
+    },
+  });
+}
+
+export async function removeGalleryThumbnailFile(folderName, fileName) {
+  const safeFolder = path.basename(String(folderName || '').trim());
+  const safeFile = path.basename(String(fileName || '').trim());
+  if (!safeFolder || !safeFile) return;
+  const safeCacheFolder = safeFolder.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
+  const thumbPath = path.join(GALLERY_THUMBNAIL_DIR, safeCacheFolder, safeFile);
+  verifiedThumbnailCache.delete(toCacheKey(thumbPath));
+  try {
+    await fsp.unlink(thumbPath);
+  } catch {
+    // ignore missing cached thumbnail
+  }
 }
 

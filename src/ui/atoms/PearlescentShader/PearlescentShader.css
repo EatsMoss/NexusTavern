@@ -37,6 +37,9 @@
 }
 
 .bb-pearl-shader--last-message {
+  --bb-mes-bg-opacity: var(--bb-last-mes-bg-opacity, 1);
+  --bb-mes-card-bg: var(--bb-last-mes-card-bg, var(--bb-page-card-bg));
+  --bb-mes-backdrop-filter: var(--bb-last-mes-backdrop-filter, none);
   flex-shrink: 0;
   width: 100%;
   overflow: visible;
@@ -46,7 +49,7 @@
   -webkit-backdrop-filter: var(--bb-mes-backdrop-filter, none);
   border-radius: var(--bb-control-radius);
   border: 1px solid
-    color-mix(in srgb, var(--bb-accent-border, var(--md-sys-color-primary)) 25%, transparent);
+    color-mix(in srgb, var(--bb-accent-border, var(--md-sys-color-primary)) calc(25% * var(--bb-mes-bg-opacity, 1)), transparent);
   box-shadow: var(--bb-inset-shadow);
 }
 

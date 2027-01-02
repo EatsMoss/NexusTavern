@@ -197,7 +197,13 @@ export { MergeBranchesModal } from './organisms/MergeBranchesModal/MergeBranches
 export { LegacyBranchBackups } from './organisms/LegacyBranchBackups/LegacyBranchBackups.jsx';
 export { DeadEndCleanupModal } from './organisms/DeadEndCleanupModal/DeadEndCleanupModal.jsx';
 export { ChatRenameModal } from './organisms/ChatRenameModal/ChatRenameModal.jsx';
-export { SplashScreen, APP_VERSION } from './organisms/SplashScreen/SplashScreen.jsx';
+export { LoreContextModal } from './organisms/LoreContextModal/LoreContextModal.jsx';
+export {
+  SplashScreen,
+  APP_VERSION,
+  SPLASH_EXIT_STYLE_OPTIONS,
+  SPLASH_RESOLUTION_OPTIONS,
+} from './organisms/SplashScreen/SplashScreen.jsx';
 export {
   CharacterEnterStage,
   computePortraitFlightTransform,

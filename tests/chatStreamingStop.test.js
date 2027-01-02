@@ -96,3 +96,21 @@ test('Stop can still cancel a local stream when no server request remains', () =
   fixture.stop();
   assert.equal(fixture.controller.signal.aborted, true);
 });
+
+test('Stop aborts the local SSE stream when the server reports stoppedCount 0 (restarted, expired, or repeated Stop)', async () => {
+  const fixture = createStop('stale-request', async () => ({ ok: true, stoppedCount: 0 }));
+  fixture.stop();
+  await Promise.resolve();
+  assert.equal(fixture.controller.signal.aborted, true);
+  assert.deepEqual(fixture.notices, []);
+});
+
+test('a late stoppedCount 0 response cannot abort a newer generation', async () => {
+  let resolveStop;
+  const fixture = createStop('old-request', () => new Promise((resolve) => { resolveStop = resolve; }));
+  fixture.stop();
+  fixture.refs.genRequestIdRef.current = 'new-request';
+  resolveStop({ ok: true, stoppedCount: 0 });
+  await Promise.resolve();
+  assert.equal(fixture.controller.signal.aborted, false);
+});

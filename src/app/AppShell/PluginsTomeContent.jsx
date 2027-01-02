@@ -15,6 +15,7 @@ const CATEGORIES = [
 const BUILTIN_EXTENSION_TITLES = {
   regex: 'Regex Studio',
   recap: 'Message Recap',
+  'auto-title': 'Chat Auto-Title',
   refusal: 'Refusal Catcher',
   comfyui: 'ComfyUI',
   'st-importer': 'SillyTavern Importer',
@@ -29,6 +30,9 @@ const LazyStImporterTomePanel = lazy(() =>
 );
 const LazyRecapTomePanel = lazy(() =>
   import('@features/recap/RecapTomePanel.jsx').then((m) => ({ default: m.RecapTomePanel })),
+);
+const LazyAutoTitleTomePanel = lazy(() =>
+  import('@features/auto-title/AutoTitleTomePanel.jsx').then((m) => ({ default: m.AutoTitleTomePanel })),
 );
 const LazyRefusalCatcherManager = lazy(() =>
   import('@ui/organisms/RefusalCatcherManager/RefusalCatcherManager.jsx').then((m) => ({
@@ -52,6 +56,7 @@ export function PluginsTomeContent({
   savedChatTokens,
   stImporter,
   messageRecap,
+  autoTitle,
   comfyWorkspace,
   refusalCatcher,
   regexWorkspace,
@@ -134,6 +139,7 @@ export function PluginsTomeContent({
     return (regexWorkspace.activeScripts || []).filter((script) => !script.disabled).length;
   }, [regexWorkspace?.masterEnabled, regexWorkspace?.activeScripts]);
   const recapEnabled = Boolean(messageRecap?.config?.enabled);
+  const autoTitleEnabled = Boolean(autoTitle?.config?.enabled);
   const savedNum = Math.max(0, Math.round(Number(savedChatTokens) || 0));
   const Root = workspace ? CategoryWorkspace : 'div';
   const Main = workspace ? CategoryWorkspaceMain : 'div';
@@ -214,6 +220,12 @@ export function PluginsTomeContent({
               tokenContext={promptTokenContext}
               savedChatTokens={savedChatTokens}
             />
+          ) : activeExtensionId === 'auto-title' ? (
+            <LazyAutoTitleTomePanel
+              {...detailNavigation}
+              autoTitle={autoTitle}
+              tokenContext={promptTokenContext}
+            />
           ) : activeExtensionId === 'refusal' ? (
             <LazyRefusalCatcherManager
               {...detailNavigation}
@@ -284,6 +296,26 @@ export function PluginsTomeContent({
                   toggleChecked={recapEnabled}
                   onToggleChange={(value) => messageRecap?.handlePatchConfig?.({ enabled: value }, { immediate: true })}
                   onClick={() => setActiveExtensionId('recap')}
+                />
+                <ModuleNavCard
+                  icon="edit"
+                  title="Chat Auto-Title"
+                  badge={
+                    autoTitleEnabled
+                      ? autoTitle?.config?.periodicUpdateEnabled
+                        ? `Every ${autoTitle.config.periodicUpdateInterval} AI`
+                        : `AI #${autoTitle?.config?.initialAiMessageNumber ?? 4}`
+                      : 'Off'
+                  }
+                  badgeTone={autoTitleEnabled ? 'active' : 'neutral'}
+                  subtitle={
+                    autoTitleEnabled
+                      ? 'Auto-names chats, branches & checkpoints with zero extra API calls'
+                      : 'Automatic titles for chats, branches & checkpoints'
+                  }
+                  toggleChecked={autoTitleEnabled}
+                  onToggleChange={(value) => autoTitle?.handlePatchConfig?.({ enabled: value }, { immediate: true })}
+                  onClick={() => setActiveExtensionId('auto-title')}
                 />
                 <ModuleNavCard
                   icon="shieldAlert"

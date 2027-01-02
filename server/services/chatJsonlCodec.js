@@ -25,8 +25,17 @@ import { buildMacroHistory } from '../../src/core/macros/macroHistory.js';
 import {
   readSwipeCheckpoint,
   normalizeCheckpointsIndex,
+  normalizeBranchesIndex,
   computeActiveHeadPoint,
 } from '../../src/core/chats/chatCheckpoints.js';
+import {
+  ASSISTANT_AVATAR_ID,
+  ASSISTANT_DISPLAY_NAME,
+  isAssistantAvatar,
+  normalizeAgentActivity,
+} from '../../src/core/assistant/assistantContracts.js';
+
+export const ASSISTANT_CHATS_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern', 'assistant', 'chats');
 
 export const GROUP_CHATS_DIR = path.join(DEFAULT_USER_DIR, 'group chats');
 
@@ -42,7 +51,7 @@ const parsedChatCache = new Map();
  * Lightweight summary cache for `listCharacterChats` keyed by normalized file path.
  * Value: { schemaVer, mtimeMs, size, summary }
  */
-const CHAT_SUMMARY_CACHE_SCHEMA_VER = 6;
+const CHAT_SUMMARY_CACHE_SCHEMA_VER = 7;
 const chatSummaryCache = new Map();
 
 function normalizeChatCacheKey(filePath) {
@@ -132,6 +141,28 @@ export function resolveCharacterChatDir(avatarOrFolder) {
   const raw = String(avatarOrFolder || '').trim();
   if (!raw) {
     throw new Error('Character avatar or chat folder is required');
+  }
+
+  if (isAssistantAvatar(raw)) {
+    if (!fs.existsSync(ASSISTANT_CHATS_DIR)) {
+      fs.mkdirSync(ASSISTANT_CHATS_DIR, { recursive: true });
+    }
+    return {
+      chatFolder: ASSISTANT_AVATAR_ID,
+      dirPath: ASSISTANT_CHATS_DIR,
+      card: {
+        avatar: ASSISTANT_AVATAR_ID,
+        name: ASSISTANT_DISPLAY_NAME,
+        first_mes: '',
+        alternate_greetings: [],
+        data: {
+          name: ASSISTANT_DISPLAY_NAME,
+          description: '',
+          first_mes: '',
+          alternate_greetings: [],
+        },
+      },
+    };
   }
 
   const card = getFullCharacterCard(raw);
@@ -599,6 +630,9 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
   const attachments = explicitlyClearedImages ? [] : imageVariant?.attachments || extractMessageAttachments(rawMsg, activeSwipeInfo);
   const checkpoint = readSwipeCheckpoint(rawMsg, activeSwipeId);
   const imageReply = activeSwipeInfo?.extra?.nexustavern?.imageReply ?? rawMsg.extra?.nexustavern?.imageReply;
+  const agentActivity = normalizeAgentActivity(
+    activeSwipeInfo?.extra?.agent_activity ?? rawMsg.extra?.agent_activity ?? null,
+  );
 
   return {
     index: messageIndex,
@@ -606,6 +640,7 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
     is_user: Boolean(rawMsg.is_user),
     is_system: Boolean(rawMsg.is_system),
     ...(imageReply ? { imageReply } : {}),
+    ...(agentActivity ? { agentActivity } : {}),
     ...(imagePlugin ? { image: { messageId: imagePlugin.messageId,
       variantId: imageVariant?.variantId || imagePlugin.variantId,
       positivePrompt: imageVariant?.prompts?.positive || imagePlugin.prompts?.positive || '',
@@ -847,6 +882,7 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
       const cached = parsedChatCache.get(fileCacheKey);
       let messageCount = null;
       let hasUserMessages = false;
+      let firstPreview = '';
       let lastPreview = '';
       let lastSendDate = '';
       let personaAvatarFile = '';
@@ -855,8 +891,11 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
       let forkMesId = null;
       let customTitle = '';
       let customTimelineTitle = '';
+      let introTitle = '';
+      let startSummary = '';
       let lastMessage = null;
       let checkpoints = [];
+      let branches = [];
 
       const normalizeParentChatFile = (rawParent) => {
         if (!rawParent || typeof rawParent !== 'string') return null;
@@ -883,9 +922,54 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         if (typeof cached.header?.chat_metadata?.timeline_title === 'string') {
           customTimelineTitle = cached.header.chat_metadata.timeline_title.trim();
         }
+        if (typeof cached.header?.chat_metadata?.intro_title === 'string') {
+          introTitle = cached.header.chat_metadata.intro_title.trim();
+        }
+        if (typeof cached.header?.chat_metadata?.start_summary === 'string') {
+          startSummary = cached.header.chat_metadata.start_summary.trim();
+        }
         checkpoints = normalizeCheckpointsIndex(
           cached.header?.chat_metadata?.nexustavern_checkpoints,
         );
+        branches = normalizeBranchesIndex(
+          cached.header?.chat_metadata?.nexustavern_branches,
+        );
+        const resolveIntroTitleFromFirstMsg = (firstMsgObj) => {
+          if (introTitle || !firstMsgObj || firstMsgObj.is_user || !card) return;
+          const introsMeta = card?.characterMeta?.introsMeta;
+          if (!Array.isArray(introsMeta) || introsMeta.length === 0) return;
+          const rawGreetings = [
+            String(card.first_mes ?? ''),
+            ...(Array.isArray(card.alternate_greetings)
+              ? card.alternate_greetings.map((g) => String(g ?? ''))
+              : []),
+          ];
+          const firstText = String(firstMsgObj.mes || '').trim();
+          if (firstText) {
+            const prefix = firstText.slice(0, 120);
+            const matchedIdx = rawGreetings.findIndex(
+              (g) => g && g.trim().slice(0, 120) === prefix,
+            );
+            if (matchedIdx >= 0 && typeof introsMeta[matchedIdx]?.title === 'string') {
+              const matchedTitle = introsMeta[matchedIdx].title.trim();
+              if (matchedTitle) {
+                introTitle = matchedTitle;
+                return;
+              }
+            }
+          }
+          const sId = Number(firstMsgObj.swipe_id);
+          if (Number.isInteger(sId) && sId >= 0 && typeof introsMeta[sId]?.title === 'string') {
+            const fallbackTitle = introsMeta[sId].title.trim();
+            if (fallbackTitle) introTitle = fallbackTitle;
+          }
+        };
+
+        const firstMsg = cached.messages[0];
+        if (firstMsg) {
+          firstPreview = String(firstMsg.mes || '').slice(0, 180);
+          resolveIntroTitleFromFirstMsg(firstMsg);
+        }
         const lastMsg = cached.messages[cached.messages.length - 1];
         if (lastMsg) {
           lastMessage = toCompactClientMessage(lastMsg, cached.messages.length - 1);
@@ -933,8 +1017,17 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
             if (typeof headerObj?.chat_metadata?.timeline_title === 'string') {
               customTimelineTitle = headerObj.chat_metadata.timeline_title.trim();
             }
+            if (typeof headerObj?.chat_metadata?.intro_title === 'string') {
+              introTitle = headerObj.chat_metadata.intro_title.trim();
+            }
+            if (typeof headerObj?.chat_metadata?.start_summary === 'string') {
+              startSummary = headerObj.chat_metadata.start_summary.trim();
+            }
             checkpoints = normalizeCheckpointsIndex(
               headerObj?.chat_metadata?.nexustavern_checkpoints,
+            );
+            branches = normalizeBranchesIndex(
+              headerObj?.chat_metadata?.nexustavern_branches,
             );
             const metaPersona = headerObj?.chat_metadata?.persona;
             if (metaPersona) {
@@ -948,6 +1041,36 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
           }
         }
         if (nonEmptyLines.length > 1) {
+          try {
+            const firstObj = JSON.parse(nonEmptyLines[1]);
+            firstPreview = String(firstObj?.mes || '').slice(0, 180);
+            if (!introTitle && firstObj && !firstObj.is_user && card) {
+              const introsMeta = card?.characterMeta?.introsMeta;
+              if (Array.isArray(introsMeta) && introsMeta.length > 0) {
+                const rawGreetings = [
+                  String(card.first_mes ?? ''),
+                  ...(Array.isArray(card.alternate_greetings)
+                    ? card.alternate_greetings.map((g) => String(g ?? ''))
+                    : []),
+                ];
+                const firstText = String(firstObj.mes || '').trim();
+                const prefix = firstText.slice(0, 120);
+                const matchedIdx = prefix
+                  ? rawGreetings.findIndex((g) => g && g.trim().slice(0, 120) === prefix)
+                  : -1;
+                if (matchedIdx >= 0 && typeof introsMeta[matchedIdx]?.title === 'string') {
+                  introTitle = introsMeta[matchedIdx].title.trim();
+                } else {
+                  const sId = Number(firstObj.swipe_id);
+                  if (Number.isInteger(sId) && sId >= 0 && typeof introsMeta[sId]?.title === 'string') {
+                    introTitle = introsMeta[sId].title.trim();
+                  }
+                }
+              }
+            }
+          } catch {
+            // ignore
+          }
           try {
             const lastObj = JSON.parse(nonEmptyLines[nonEmptyLines.length - 1]);
             lastMessage = toCompactClientMessage(lastObj, Math.max(0, messageCount - 1));
@@ -1031,7 +1154,10 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         forkMesId,
         customTitle,
         customTimelineTitle,
+        introTitle,
+        startSummary,
         checkpoints,
+        branches,
         activeHead,
         fileSize: st.size,
         lastModifiedMs: st.mtimeMs,
@@ -1040,6 +1166,7 @@ export function listCharacterChats(avatarOrFolder, options = {}) {
         sortTimestampMs,
         messageCount,
         hasUserMessages,
+        firstPreview,
         lastPreview,
         lastMessage,
         personaName,
@@ -1216,6 +1343,9 @@ export function getChatWindow(avatarOrFolder, options = {}) {
   const checkpoints = normalizeCheckpointsIndex(
     parsed.header?.chat_metadata?.nexustavern_checkpoints,
   );
+  const branches = normalizeBranchesIndex(
+    parsed.header?.chat_metadata?.nexustavern_branches,
+  );
 
   return {
     found: true,
@@ -1224,6 +1354,7 @@ export function getChatWindow(avatarOrFolder, options = {}) {
     fileSize: parsed.size,
     chatMetadata: parsed.header?.chat_metadata || {},
     checkpoints,
+    branches,
     globalMacroVariables: readUserSettings().extension_settings?.variables?.global || {},
     macroHistory: buildMacroHistory(parsed.messages),
     userName: parsed.header?.user_name || 'User',

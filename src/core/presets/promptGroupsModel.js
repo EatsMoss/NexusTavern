@@ -1,11 +1,18 @@
 import { estimateTextTokens } from '@core/presets/tokenEstimator.js';
 import { USER_MESSAGE_PROMPT_ID, buildUserMessagePrompt } from '@core/presets/userMessageTemplate.js';
 import { formatCompactTokens } from '@core/utils/tokenFormat.js';
+import { applyExtensionPromptOverride, readExtensionPromptOverride } from './extensionPromptOverrides.js';
 import {
   normalizeRecapConfig,
   DEFAULT_OPENING_PROMPT,
   DEFAULT_CLOSING_PROMPT,
 } from '@core/recap/recapEngine.js';
+import {
+  normalizeAutoTitleConfig,
+  DEFAULT_AUTO_TITLE_INSTRUCTION_PROMPT,
+  DEFAULT_AUTO_TITLE_NUDGE_PROMPT,
+  DEFAULT_AUTO_START_SUMMARY_PROMPT,
+} from '@core/chats/chatAutoTitle.js';
 import {
   normalizePromptModelFilter,
   hasActivePromptModelFilter,
@@ -56,6 +63,9 @@ export function resolvePromptItemId(promptObj, index = 0) {
 export const ASSISTANT_PREFILL_PROMPT_ID = '__nexus_assistant_prefill__';
 export const MESSAGE_RECAP_OPENING_PROMPT_ID = '__nexus_ext_message_recap_opening__';
 export const MESSAGE_RECAP_CLOSING_PROMPT_ID = '__nexus_ext_message_recap_closing__';
+export const AUTO_TITLE_INSTRUCTION_PROMPT_ID = '__nexus_ext_auto_title_instruction__';
+export const AUTO_TITLE_NUDGE_PROMPT_ID = '__nexus_ext_auto_title_nudge__';
+export const AUTO_TITLE_START_SUMMARY_PROMPT_ID = '__nexus_ext_auto_title_start_summary__';
 
 const TRIM_LEADING_WS_AND_BRAILLE_RE = /^[\s\u2800\u200B\uFEFF]+/u;
 const LEADING_PROMPT_EMOJI_RE =
@@ -506,12 +516,16 @@ export function computeTotalEnabledTreeTokens(treeNodes = [], tokenContext = nul
       sum += node.tokens || 0;
     }
   }
-  if (tokenContext && Number(tokenContext.pluginExtraPromptTokens) > 0) {
+  if (tokenContext?.extensionPromptContributions) {
+    for (const item of buildExtensionInjectedPrompts(tokenContext)) {
+      if (item.prompt.enabled) sum += item.tokens || 0;
+    }
+  } else if (tokenContext && Number(tokenContext.pluginExtraPromptTokens) > 0) {
     sum += Number(tokenContext.pluginExtraPromptTokens) || 0;
   } else if (tokenContext?.recapConfig) {
     const extEntries = buildExtensionInjectedPrompts(tokenContext);
     for (const item of extEntries) {
-      sum += item.tokens || 0;
+      if (item.prompt.enabled) sum += item.tokens || 0;
     }
   }
   return sum;
@@ -755,95 +769,252 @@ export function buildAssistantPrefillPrompt(oaiData = {}, tokenContext = null) {
 
 /**
  * Resolves active read-only extension prompt injections (e.g. Message Recap Opening Rules
- * and Closing Reminder) to display at their real injection positions inside PromptManager.
+ * and Closing Reminder) and host-prepared plugin contributions at their injection positions.
  */
 export function buildExtensionInjectedPrompts(tokenContext = null) {
-  const rawRecap = tokenContext?.recapConfig;
-  if (!rawRecap) return [];
-
-  const recap = normalizeRecapConfig(rawRecap);
-  if (!recap.enabled) return [];
-
-  const entries = [];
-
-  if (recap.openingEnabled && String(recap.openingPrompt || '').trim()) {
-    const isDepth = recap.openingPosition === 'depth';
-    const role = recap.openingRole || 'system';
-    const depth = isDepth ? recap.openingDepth : null;
-    const promptObj = {
-      identifier: MESSAGE_RECAP_OPENING_PROMPT_ID,
-      name: 'Recap: Opening Rules',
-      role,
-      content: recap.openingPrompt,
-      defaultContent: DEFAULT_OPENING_PROMPT,
-      enabled: true,
-      marker: false,
-      system_prompt: false,
-      isExtensionInject: true,
-      extensionId: 'recap',
-      extensionVariant: 'opening',
-      extensionName: 'Message Recap',
-      extensionIcon: 'scissors',
-      injection_position: isDepth ? 1 : 0,
-      injection_depth: isDepth ? depth : 0,
-      injection_order: 100,
+  const entries = (tokenContext?.extensionPromptContributions || []).map((item) => {
+    const override = readExtensionPromptOverride(tokenContext?.extensionPromptData, item.source);
+    const edited = applyExtensionPromptOverride(item, override);
+    const metadata = tokenContext?.extensionPromptMetadata?.[item.pluginId] || {};
+    const name = metadata.name || item.pluginId;
+    const icon = metadata.icon || 'puzzle';
+    const isDepth = edited.position === 'depth';
+    return { id: item.source, extensionId: item.pluginId, extensionName: name, extensionIcon: icon,
+      slotAnchor: edited.position === 'before-history' ? 'before_chat_history' : 'after_chat_history',
+      placementSummary: isDepth ? `In-chat History at @Depth ${edited.depth}` : edited.position,
+      purposeText: 'Prompt contributed by an extension. Edits override its generated text for this preset.',
+      configPath: 'Click row to view or edit; use the switch to enable or disable injection.',
+      tokens: estimateTextTokens(edited.content, tokenContext),
+      prompt: { identifier: item.source, name: typeof override.name === 'string' ? override.name : `${name}: ${item.id}`,
+        content: edited.content, defaultContent: item.content, role: edited.role,
+        enabled: typeof override.enabled === 'boolean' ? override.enabled : !item.disabled, isExtensionInject: true,
+        extensionId: item.pluginId, extensionName: name, extensionIcon: icon,
+        extensionVariant: edited.position === 'before-history' ? 'opening' : 'closing',
+        extensionPosition: edited.position, injection_position: isDepth ? 1 : 0,
+        injection_depth: edited.depth || 0, injection_order: 100 },
     };
-    entries.push({
-      id: MESSAGE_RECAP_OPENING_PROMPT_ID,
-      extensionId: 'recap',
-      extensionName: 'Message Recap',
-      extensionIcon: 'scissors',
-      slotAnchor: 'before_chat_history',
-      placementMode: isDepth ? 'depth' : 'before_history',
-      placementSummary: isDepth
-        ? `In-chat History at @Depth ${depth}`
-        : 'Start of Chat (before Chat History)',
-      purposeText:
-        'Instructs the model to format every reply into <story> and concise English <recap> blocks so older <story> blocks can be compressed.',
-      configPath: 'Click row to edit here, or manage in Plugins → Message Recap',
-      prompt: promptObj,
-      tokens: estimateTextTokens(recap.openingPrompt, tokenContext),
-    });
+  });
+  const rawRecap = tokenContext?.recapConfig;
+  if (rawRecap) {
+    const recap = normalizeRecapConfig(rawRecap);
+    if (recap.enabled) {
+      if (String(recap.openingPrompt || '').trim()) {
+        const isDepth = recap.openingPosition === 'depth';
+        const role = recap.openingRole || 'system';
+        const depth = isDepth ? recap.openingDepth : null;
+        const promptObj = {
+          identifier: MESSAGE_RECAP_OPENING_PROMPT_ID,
+          name: 'Recap: Opening Rules',
+          role,
+          content: recap.openingPrompt,
+          defaultContent: DEFAULT_OPENING_PROMPT,
+          enabled: recap.openingEnabled,
+          marker: false,
+          system_prompt: false,
+          isExtensionInject: true,
+          extensionId: 'recap',
+          extensionVariant: 'opening',
+          extensionName: 'Message Recap',
+          extensionIcon: 'scissors',
+          injection_position: isDepth ? 1 : 0,
+          injection_depth: isDepth ? depth : 0,
+          injection_order: 100,
+        };
+        entries.push({
+          id: MESSAGE_RECAP_OPENING_PROMPT_ID,
+          extensionId: 'recap',
+          extensionName: 'Message Recap',
+          extensionIcon: 'scissors',
+          slotAnchor: 'before_chat_history',
+          placementMode: isDepth ? 'depth' : 'before_history',
+          placementSummary: isDepth
+            ? `In-chat History at @Depth ${depth}`
+            : 'Start of Chat (before Chat History)',
+          purposeText:
+            'Instructs the model to format every reply into <story> and concise English <recap> blocks so older <story> blocks can be compressed.',
+          configPath: 'Click row to edit here, or manage in Plugins → Message Recap',
+          prompt: promptObj,
+          tokens: estimateTextTokens(recap.openingPrompt, tokenContext),
+        });
+      }
+
+      if (String(recap.closingPrompt || '').trim()) {
+        const isDepth = recap.closingPosition === 'depth';
+        const role = recap.closingRole || 'system';
+        const depth = isDepth ? recap.closingDepth : null;
+        const promptObj = {
+          identifier: MESSAGE_RECAP_CLOSING_PROMPT_ID,
+          name: 'Recap: Closing Reminder',
+          role,
+          content: recap.closingPrompt,
+          defaultContent: DEFAULT_CLOSING_PROMPT,
+          enabled: recap.closingEnabled,
+          marker: false,
+          system_prompt: false,
+          isExtensionInject: true,
+          extensionId: 'recap',
+          extensionVariant: 'closing',
+          extensionName: 'Message Recap',
+          extensionIcon: 'scissors',
+          injection_position: isDepth ? 1 : 0,
+          injection_depth: isDepth ? depth : 0,
+          injection_order: 100,
+        };
+        entries.push({
+          id: MESSAGE_RECAP_CLOSING_PROMPT_ID,
+          extensionId: 'recap',
+          extensionName: 'Message Recap',
+          extensionIcon: 'scissors',
+          slotAnchor: isDepth ? 'after_chat_history' : 'after_all',
+          placementMode: isDepth ? 'depth' : 'after_all',
+          placementSummary: isDepth
+            ? `In-chat History at @Depth ${depth}`
+            : 'Last Prompt (end of prompt order)',
+          purposeText:
+            'Final low-token reminder enforcing the dual <story> + past-tense English <recap> response structure.',
+          configPath: 'Click row to edit here, or manage in Plugins → Message Recap',
+          prompt: promptObj,
+          tokens: estimateTextTokens(recap.closingPrompt, tokenContext),
+        });
+      }
+    }
   }
 
-  if (recap.closingEnabled && String(recap.closingPrompt || '').trim()) {
-    const isDepth = recap.closingPosition === 'depth';
-    const role = recap.closingRole || 'system';
-    const depth = isDepth ? recap.closingDepth : null;
-    const promptObj = {
-      identifier: MESSAGE_RECAP_CLOSING_PROMPT_ID,
-      name: 'Recap: Closing Reminder',
-      role,
-      content: recap.closingPrompt,
-      defaultContent: DEFAULT_CLOSING_PROMPT,
-      enabled: true,
-      marker: false,
-      system_prompt: false,
-      isExtensionInject: true,
-      extensionId: 'recap',
-      extensionVariant: 'closing',
-      extensionName: 'Message Recap',
-      extensionIcon: 'scissors',
-      injection_position: isDepth ? 1 : 0,
-      injection_depth: isDepth ? depth : 0,
-      injection_order: 100,
-    };
-    entries.push({
-      id: MESSAGE_RECAP_CLOSING_PROMPT_ID,
-      extensionId: 'recap',
-      extensionName: 'Message Recap',
-      extensionIcon: 'scissors',
-      slotAnchor: isDepth ? 'after_chat_history' : 'after_all',
-      placementMode: isDepth ? 'depth' : 'after_all',
-      placementSummary: isDepth
-        ? `In-chat History at @Depth ${depth}`
-        : 'Last Prompt (end of prompt order)',
-      purposeText:
-        'Final low-token reminder enforcing the dual <story> + past-tense English <recap> response structure.',
-      configPath: 'Click row to edit here, or manage in Plugins → Message Recap',
-      prompt: promptObj,
-      tokens: estimateTextTokens(recap.closingPrompt, tokenContext),
-    });
+  const rawAutoTitle = tokenContext?.autoTitleConfig;
+  if (rawAutoTitle) {
+    const autoTitle = normalizeAutoTitleConfig(rawAutoTitle);
+    if (autoTitle.enabled) {
+      if (String(autoTitle.instructionPrompt || '').trim()) {
+        const pos = autoTitle.instructionPosition;
+        const isDepth = pos === 'depth';
+        const isAfterAll = pos === 'after_all';
+        const role = autoTitle.instructionRole || 'system';
+        const depth = isDepth ? autoTitle.instructionDepth : 0;
+        const promptObj = {
+          identifier: AUTO_TITLE_INSTRUCTION_PROMPT_ID,
+          name: 'Chat Title: Rules',
+          role,
+          content: autoTitle.instructionPrompt,
+          defaultContent: DEFAULT_AUTO_TITLE_INSTRUCTION_PROMPT,
+          enabled: autoTitle.enabled,
+          marker: false,
+          system_prompt: false,
+          isExtensionInject: true,
+          extensionId: 'auto-title',
+          extensionVariant: isAfterAll ? 'closing' : 'opening',
+          extensionPosition: pos,
+          extensionName: 'Chat Auto-Title',
+          extensionIcon: 'edit',
+          injection_position: isDepth ? 1 : 0,
+          injection_depth: depth,
+          injection_order: 100,
+        };
+        entries.push({
+          id: AUTO_TITLE_INSTRUCTION_PROMPT_ID,
+          extensionId: 'auto-title',
+          extensionName: 'Chat Auto-Title',
+          extensionIcon: 'edit',
+          slotAnchor: isAfterAll
+            ? 'after_all'
+            : isDepth
+              ? 'after_chat_history'
+              : 'before_chat_history',
+          placementMode: pos,
+          placementSummary: isDepth
+            ? `In-chat History at @Depth ${depth}`
+            : isAfterAll
+              ? 'Last Prompt (on rename turns)'
+              : 'Start of Chat (alongside Recap)',
+          purposeText:
+            'Explains the hidden <chat_title>...</chat_title> format so chats, branches, and checkpoints can be titled with zero extra API calls.',
+          configPath: 'Click row to edit here, or manage in Plugins → Chat Auto-Title',
+          prompt: promptObj,
+          tokens: estimateTextTokens(autoTitle.instructionPrompt, tokenContext),
+        });
+      }
+
+      if (autoTitle.instructionPosition !== 'after_all' && String(autoTitle.nudgePrompt || '').trim()) {
+        const isDepth = autoTitle.nudgePosition === 'depth';
+        const role = autoTitle.nudgeRole || 'system';
+        const depth = isDepth ? autoTitle.nudgeDepth : 0;
+        const promptObj = {
+          identifier: AUTO_TITLE_NUDGE_PROMPT_ID,
+          name: 'Chat Title: Rename Nudge',
+          role,
+          content: autoTitle.nudgePrompt,
+          defaultContent: DEFAULT_AUTO_TITLE_NUDGE_PROMPT,
+          enabled: autoTitle.enabled,
+          marker: false,
+          system_prompt: false,
+          isExtensionInject: true,
+          extensionId: 'auto-title',
+          extensionVariant: 'closing',
+          extensionPosition: autoTitle.nudgePosition,
+          extensionName: 'Chat Auto-Title',
+          extensionIcon: 'edit',
+          injection_position: isDepth ? 1 : 0,
+          injection_depth: depth,
+          injection_order: 100,
+        };
+        entries.push({
+          id: AUTO_TITLE_NUDGE_PROMPT_ID,
+          extensionId: 'auto-title',
+          extensionName: 'Chat Auto-Title',
+          extensionIcon: 'edit',
+          slotAnchor: isDepth ? 'after_chat_history' : 'after_all',
+          placementMode: isDepth ? 'depth' : 'after_all',
+          placementSummary: isDepth
+            ? `In-chat History at @Depth ${depth} (on rename turns)`
+            : 'Last Prompt (only on rename turns)',
+          purposeText:
+            'Short trigger nudge injected only when a chat, branch, or checkpoint is due for initial or periodic naming.',
+          configPath: 'Click row to edit here, or manage in Plugins → Chat Auto-Title',
+          prompt: promptObj,
+          tokens: estimateTextTokens(autoTitle.nudgePrompt, tokenContext),
+        });
+      }
+
+      if (autoTitle.startSummaryEnabled && String(autoTitle.startSummaryPrompt || '').trim()) {
+        const isDepth = autoTitle.nudgePosition === 'depth';
+        const role = autoTitle.nudgeRole || 'system';
+        const depth = isDepth ? autoTitle.nudgeDepth : 0;
+        const promptObj = {
+          identifier: AUTO_TITLE_START_SUMMARY_PROMPT_ID,
+          name: 'Chat Title: Story Start Summary',
+          role,
+          content: autoTitle.startSummaryPrompt,
+          defaultContent: DEFAULT_AUTO_START_SUMMARY_PROMPT,
+          enabled: autoTitle.startSummaryEnabled,
+          marker: false,
+          system_prompt: false,
+          isExtensionInject: true,
+          extensionId: 'auto-title',
+          extensionVariant: 'closing',
+          extensionPosition: autoTitle.nudgePosition,
+          extensionName: 'Chat Auto-Title',
+          extensionIcon: 'edit',
+          injection_position: isDepth ? 1 : 0,
+          injection_depth: depth,
+          injection_order: 101,
+        };
+        entries.push({
+          id: AUTO_TITLE_START_SUMMARY_PROMPT_ID,
+          extensionId: 'auto-title',
+          extensionName: 'Chat Auto-Title',
+          extensionIcon: 'edit',
+          slotAnchor: isDepth ? 'after_chat_history' : 'after_all',
+          placementMode: isDepth ? 'depth' : 'after_all',
+          placementSummary: isDepth
+            ? `In-chat History at @Depth ${depth} (on AI #${autoTitle.startSummaryAiMessageNumber})`
+            : `Last Prompt (once on AI #${autoTitle.startSummaryAiMessageNumber})`,
+          purposeText:
+            'Generates a concise 1-2 sentence opening plot summary stored in the START block on the Chats page.',
+          configPath: 'Click row to edit here, or manage in Plugins → Chat Auto-Title',
+          prompt: promptObj,
+          tokens: estimateTextTokens(autoTitle.startSummaryPrompt, tokenContext),
+        });
+      }
+    }
   }
 
   return entries;
@@ -858,6 +1029,16 @@ export function buildExtensionPromptConfigPatch(updatedPrompt = null) {
   if (!updatedPrompt || typeof updatedPrompt !== 'object') return null;
 
   const id = updatedPrompt.identifier;
+  if (updatedPrompt.extensionToggleOnly) {
+    if (id === MESSAGE_RECAP_OPENING_PROMPT_ID) return { extensionId: 'recap', patch: { openingEnabled: updatedPrompt.enabled } };
+    if (id === MESSAGE_RECAP_CLOSING_PROMPT_ID) return { extensionId: 'recap', patch: { closingEnabled: updatedPrompt.enabled } };
+    if (id === AUTO_TITLE_INSTRUCTION_PROMPT_ID || id === AUTO_TITLE_NUDGE_PROMPT_ID) {
+      return { extensionId: 'auto-title', patch: { enabled: updatedPrompt.enabled } };
+    }
+    if (id === AUTO_TITLE_START_SUMMARY_PROMPT_ID) {
+      return { extensionId: 'auto-title', patch: { startSummaryEnabled: updatedPrompt.enabled } };
+    }
+  }
   if (id === MESSAGE_RECAP_OPENING_PROMPT_ID) {
     const isDepth = Number(updatedPrompt.injection_position) === 1;
     const rawDepth = Number(updatedPrompt.injection_depth);
@@ -871,6 +1052,7 @@ export function buildExtensionPromptConfigPatch(updatedPrompt = null) {
         openingPosition: isDepth ? 'depth' : 'before_history',
         ...(isDepth ? { openingDepth: clampedDepth } : {}),
         openingPrompt: String(updatedPrompt.content ?? ''),
+        ...(typeof updatedPrompt.enabled === 'boolean' ? { openingEnabled: updatedPrompt.enabled } : {}),
       },
     };
   }
@@ -888,6 +1070,68 @@ export function buildExtensionPromptConfigPatch(updatedPrompt = null) {
         closingPosition: isDepth ? 'depth' : 'after_all',
         ...(isDepth ? { closingDepth: clampedDepth } : {}),
         closingPrompt: String(updatedPrompt.content ?? ''),
+        ...(typeof updatedPrompt.enabled === 'boolean' ? { closingEnabled: updatedPrompt.enabled } : {}),
+      },
+    };
+  }
+
+  if (id === AUTO_TITLE_INSTRUCTION_PROMPT_ID) {
+    const isDepth = Number(updatedPrompt.injection_position) === 1;
+    const nextPos = isDepth
+      ? 'depth'
+      : updatedPrompt.extensionPosition === 'after_all'
+        ? 'after_all'
+        : 'before_history';
+    const rawDepth = Number(updatedPrompt.injection_depth);
+    const clampedDepth = Number.isFinite(rawDepth)
+      ? Math.max(0, Math.min(200, Math.round(rawDepth)))
+      : 4;
+    return {
+      extensionId: 'auto-title',
+      patch: {
+        instructionRole: updatedPrompt.role === 'user' ? 'user' : 'system',
+        instructionPosition: nextPos,
+        ...(isDepth ? { instructionDepth: clampedDepth } : {}),
+        instructionPrompt: String(updatedPrompt.content ?? ''),
+        ...(typeof updatedPrompt.enabled === 'boolean' ? { enabled: updatedPrompt.enabled } : {}),
+      },
+    };
+  }
+
+  if (id === AUTO_TITLE_NUDGE_PROMPT_ID) {
+    const isDepth = Number(updatedPrompt.injection_position) === 1;
+    const rawDepth = Number(updatedPrompt.injection_depth);
+    const clampedDepth = Number.isFinite(rawDepth)
+      ? Math.max(0, Math.min(200, Math.round(rawDepth)))
+      : 0;
+    return {
+      extensionId: 'auto-title',
+      patch: {
+        nudgeRole: updatedPrompt.role === 'user' ? 'user' : 'system',
+        nudgePosition: isDepth ? 'depth' : 'after_all',
+        ...(isDepth ? { nudgeDepth: clampedDepth } : {}),
+        nudgePrompt: String(updatedPrompt.content ?? ''),
+        ...(typeof updatedPrompt.enabled === 'boolean' ? { enabled: updatedPrompt.enabled } : {}),
+      },
+    };
+  }
+
+  if (id === AUTO_TITLE_START_SUMMARY_PROMPT_ID) {
+    const isDepth = Number(updatedPrompt.injection_position) === 1;
+    const rawDepth = Number(updatedPrompt.injection_depth);
+    const clampedDepth = Number.isFinite(rawDepth)
+      ? Math.max(0, Math.min(200, Math.round(rawDepth)))
+      : 0;
+    return {
+      extensionId: 'auto-title',
+      patch: {
+        nudgeRole: updatedPrompt.role === 'user' ? 'user' : 'system',
+        nudgePosition: isDepth ? 'depth' : 'after_all',
+        ...(isDepth ? { nudgeDepth: clampedDepth } : {}),
+        startSummaryPrompt: String(updatedPrompt.content ?? ''),
+        ...(typeof updatedPrompt.enabled === 'boolean'
+          ? { startSummaryEnabled: updatedPrompt.enabled }
+          : {}),
       },
     };
   }

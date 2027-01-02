@@ -28,7 +28,7 @@ export function SettingsHubView({
         : `Custom · ${modeSuffix}`;
 
   const ambientLabel =
-    !config.ambientLightsEnabled || sys.lowGpu
+    !config.ambientLightsEnabled || (sys.lowGpu && !sys.lowGpuOverrides?.ambientLights)
       ? 'Lights Off'
       : config.ambientLightsStyle === 'bokeh'
         ? 'Bokeh'

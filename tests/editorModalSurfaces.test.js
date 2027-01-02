@@ -51,3 +51,14 @@ test('standard editor modal headers use the same surface token as the prompt edi
     assert.match(rule, /background: var\(--bb-sheet-header-bg\);/);
   }
 });
+
+test('modals and floating overlays never become translucent in Low-GPU mode', () => {
+  const css = read('src/styles/backdropImage.css');
+  const overlaySection = css.slice(css.indexOf('8. Dropdown Menus, Popovers'));
+  assert.match(overlaySection, /\[data-glass-stage='true'\]\[data-gpu-mode='low'\] body\s*\{[^}]*--bb-glass-surface-overlay:\s*var\(--md-sys-color-background\)/);
+  assert.match(overlaySection, /\[data-glass-stage='true'\]\[data-gpu-mode='low'\]\[data-theme='light'\] body\s*\{[^}]*--bb-glass-surface-overlay:\s*var\(--md-sys-color-surface-bright\)/);
+  for (const selector of ['.bb-modal-frame', '.bb-modal-header', '.bb-modal-footer', '.bb-bottom-sheet', '.bb-nav-drawer', '.bb-popover-sheet__surface']) {
+    assert.ok(overlaySection.includes(`[data-glass-stage='true']:not([data-gpu-mode='low']) body ${selector}`), `expected low-GPU guard for ${selector}`);
+    assert.ok(!overlaySection.includes(`[data-glass-stage='true'] body ${selector}`), `unexpected unguarded glass rule for ${selector}`);
+  }
+});

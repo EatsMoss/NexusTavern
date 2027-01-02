@@ -28,6 +28,7 @@ import {
   Button,
   Tooltip,
   ScrollIndicator,
+  OverlayScrollArea,
   ConnectionModelPicker,
   PersonaPicker,
   AttachmentTray,
@@ -74,6 +75,8 @@ export const ChatComposer = memo(
   forwardRef(function ChatComposer(
     {
       hasActiveCharacter = true,
+      hidePersonaPicker = false,
+      placeholderText = '',
       isGenerating = false,
       switchingCharacter = false,
       loadingChat = false,
@@ -171,8 +174,18 @@ export const ChatComposer = memo(
         event.stopPropagation();
         closeGenerationSettings();
       };
+      const handleOutsidePointerDown = (event) => {
+        if (generationSettingsPanelRef.current?.contains(event.target)
+          || generationSettingsButtonRef.current?.contains(event.target)) return;
+        // Preserve the outside target's normal click and focus behavior.
+        setGenerationSettingsOpen(false);
+      };
       document.addEventListener('keydown', handleEscape, true);
-      return () => document.removeEventListener('keydown', handleEscape, true);
+      document.addEventListener('pointerdown', handleOutsidePointerDown, true);
+      return () => {
+        document.removeEventListener('keydown', handleEscape, true);
+        document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
+      };
     }, [generationSettingsOpen, closeGenerationSettings]);
 
     useEffect(() => {
@@ -595,20 +608,26 @@ export const ChatComposer = memo(
         onDrop={handleComposerDrop}
       >
         {generationSettingsOpen && (
+          <Suspense fallback={null}>
           <section id={generationSettingsId} ref={generationSettingsPanelRef}
             className="bb-chat-viewport__generation-panel" aria-label="Generation settings">
             <div className="bb-chat-viewport__generation-panel-header">
+              <Icon name="sliders" size={16} className="bb-chat-viewport__generation-panel-icon" />
               <strong>Samplers</strong>
-              <Button type="button" variant="b2" borderless icon="close"
+              <Button type="button" variant="b2" size="sm" borderless icon="close"
+                className="bb-chat-viewport__generation-panel-close"
                 aria-label="Close generation settings" onClick={closeGenerationSettings} />
             </div>
-            <div className="bb-chat-viewport__generation-panel-content">
-              <Suspense fallback={<p role="status">Loading generation settings...</p>}>
-                <LazyChatGenerationSettings settings={generationSettings}
-                  onPatch={onPatchGenerationSettings} activeModelMeta={activeModelMeta} />
-              </Suspense>
-            </div>
+            <OverlayScrollArea
+              className="bb-chat-viewport__generation-panel-scroll"
+              viewportClassName="bb-chat-viewport__generation-panel-content"
+              variant="compact"
+            >
+              <LazyChatGenerationSettings settings={generationSettings}
+                onPatch={onPatchGenerationSettings} activeModelMeta={activeModelMeta} />
+            </OverlayScrollArea>
           </section>
+          </Suspense>
         )}
         <input
           ref={attachFileInputRef}
@@ -668,9 +687,11 @@ export const ChatComposer = memo(
                       ? isCompact
                         ? `${characterName} is responding...`
                         : `${characterName} is responding... (Press Esc or Stop to halt)`
-                      : isCompact
-                        ? `Message ${characterName}...`
-                        : `Write a message to ${characterName}...`}
+                      : placeholderText
+                        ? placeholderText
+                        : isCompact
+                          ? `Message ${characterName}...`
+                          : `Write a message to ${characterName}...`}
                 </span>
                 {!isGenerating && hasActiveCharacter && !isCompact && (
                   <Tooltip
@@ -961,7 +982,7 @@ export const ChatComposer = memo(
           </div>
 
           <div className="bb-chat-viewport__composer-chips-right">
-            {!chipsCollapsed && (
+            {!chipsCollapsed && !hidePersonaPicker && (
               <PersonaPicker
                 personas={personas}
                 activePersonaAvatar={activePersonaAvatar}

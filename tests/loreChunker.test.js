@@ -171,12 +171,12 @@ test('inline tags, attributed tags, list items and invalid headings are not stru
   }
 });
 
-test('structural slicing is CRLF-equivalent and preserves consecutive or empty sections', () => {
-  const content = '\n\n### One\n### Two\n<EMPTY>\n</EMPTY>\n---\n***\n\n### Three\nFinal.';
+test('structural slicing is CRLF-equivalent and keeps consecutive headers attached to their body', () => {
+  const content = '\n\n### One\nBody one.\n<EMPTY>\n</EMPTY>\n---\n### Two\nBody two.';
   const passages = chunkLoreEntry({ content });
   assert.deepEqual(chunkLoreEntry({ content: content.replaceAll('\n', '\r\n') }), passages);
   assert.deepEqual(passages.map((passage) => passage.text), [
-    '### One', '### Two', '<EMPTY>\n</EMPTY>', '---', '***', '### Three\nFinal.',
+    '### One\nBody one.', '<EMPTY>\n</EMPTY>', '---\n### Two\nBody two.',
   ]);
   assert.equal(collapse(passages.map((passage) => passage.text).join(' ')), collapse(content));
 });

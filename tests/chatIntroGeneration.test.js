@@ -54,7 +54,7 @@ test('existing swipe controls allow generating the last intro but stay hidden fo
   assert.match(card, /isAtLastSwipe && canGenerateNextSwipe\)\s*\{\s*onGenerateSwipe\(message\)/);
 });
 
-test('intro swipe handler generates index zero and creates a persisted chat for a card preview', async () => {
+test('intro swipe handler generates index zero without persisting a card preview', async () => {
   const handler = workspace.slice(workspace.indexOf('  const handleGenerateSwipe ='), workspace.indexOf('  const handleContinueMessage ='));
   for (const activeFile of ['existing.jsonl', '']) {
     const calls = [];
@@ -69,11 +69,11 @@ test('intro swipe handler generates index zero and creates a persisted chat for 
     };
     const generate = new Function(...Object.keys(dependencies), `${handler}\nreturn handleGenerateSwipe;`)(...Object.values(dependencies));
     await generate({ index: 0, swipeId: 1, text: 'Last intro', isUser: false });
-    if (!activeFile) assert.deepEqual(calls[0], ['create', { index: 1, text: 'Last intro' }]);
+    assert.equal(calls.some(([operation]) => operation === 'create'), false);
     assert.equal(calls.at(-1)[0], 'generate');
     assert.equal(calls.at(-1)[1].mode, 'swipe');
     assert.equal(calls.at(-1)[1].targetMessageIndex, 0);
-    assert.equal(calls.at(-1)[1].targetFile, activeFile || 'new.jsonl');
+    assert.equal(calls.at(-1)[1].targetFile, activeFile);
   }
 });
 

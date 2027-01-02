@@ -88,6 +88,9 @@ const ICON_PATHS = {
   plus: (
     <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
   ),
+  plusSquare: (
+    <path fill="currentColor" fillRule="evenodd" d="M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5Zm3 4v4H7v2h4v4h2v-4h4v-2h-4V7h-2Z" />
+  ),
   trash: (
     <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
   ),

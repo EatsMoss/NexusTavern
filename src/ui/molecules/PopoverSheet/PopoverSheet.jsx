@@ -29,9 +29,11 @@ export function PopoverSheet({
   mobileSheet = true,
   width = 276,
   maxHeight,
+  avoidAnchorOverlap = false,
   triggerClassName = '',
   popoverClassName = '',
   className = '',
+  renderTrigger,
   children,
 }) {
   const { isMobile } = useViewport();
@@ -83,12 +85,22 @@ export function PopoverSheet({
       top = Math.max(8, rect.top - pRect.height - 6);
     }
 
+    let availableHeight;
+    if (avoidAnchorOverlap) {
+      const below = Math.max(0, vh - rect.bottom - 14);
+      const above = Math.max(0, rect.top - 14);
+      const placeBelow = below >= above;
+      availableHeight = placeBelow ? below : above;
+      top = placeBelow ? rect.bottom + 6 : rect.top - Math.min(pRect.height, above) - 6;
+    }
+
     setCoords({
       top: Math.round(top),
       left: Math.round(left),
       ready: true,
+      availableHeight,
     });
-  }, [align]);
+  }, [align, avoidAnchorOverlap]);
 
   useLayoutEffect(() => {
     if (!open || useMobileBottomSheet) {
@@ -150,7 +162,11 @@ export function PopoverSheet({
       ref={rootRef}
       className={`bb-popover-sheet ${open ? 'is-open' : ''} ${className}`.trim()}
     >
-      <Button
+      {renderTrigger ? renderTrigger({
+        open,
+        disabled,
+        toggle: () => { if (!disabled) setOpen((prev) => !prev); },
+      }) : <Button
         variant={variant}
         size={size}
         icon={icon}
@@ -176,7 +192,7 @@ export function PopoverSheet({
         }}
       >
         {label || null}
-      </Button>
+      </Button>}
 
       {useMobileBottomSheet ? (
         <BottomSheet
@@ -206,7 +222,8 @@ export function PopoverSheet({
               left: `${coords.left}px`,
               width: typeof width === 'number' ? `${width}px` : width,
               maxWidth: 'calc(100vw - 16px)',
-              maxHeight,
+              maxHeight: coords.availableHeight !== undefined
+                ? `min(${maxHeight || '100dvh'}, ${coords.availableHeight}px)` : maxHeight,
               visibility: coords.ready ? 'visible' : 'hidden',
             }}
             onPointerDown={(e) => e.stopPropagation()}

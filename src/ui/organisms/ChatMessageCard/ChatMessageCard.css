@@ -333,20 +333,65 @@
   align-items: center;
   gap: 3px;
   height: 20px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
   color: var(--bb-cache-chip-ink, var(--md-sys-color-on-primary-container));
   font-family: var(--bb-font-mono);
   font-size: calc(10.5px * var(--bb-font-scale, 1));
   font-weight: 700;
   line-height: 1;
   opacity: calc(0.92 * var(--bb-counter-chip-opacity));
-  cursor: default;
+  cursor: pointer;
   outline: none;
-  transition: opacity 130ms ease;
+  transition: opacity 130ms ease, background-color 130ms ease;
 }
 
 .bb-chat-msg-card__lore-badge:hover,
 .bb-chat-msg-card__lore-badge:focus-visible {
-  opacity: var(--bb-counter-chip-opacity);
+  opacity: 1;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent);
+}
+
+.bb-chat-msg-card__lore-badge:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 1px;
+}
+
+.bb-lore-tooltip {
+  max-width: 300px;
+}
+
+.bb-lore-tooltip__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bb-lore-tooltip__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.bb-lore-tooltip__meta {
+  flex-shrink: 0;
+  font-family: var(--bb-font-mono);
+  font-size: 10.5px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.bb-lore-tooltip__hint {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  font-size: 10.5px;
+  color: var(--md-sys-color-primary);
 }
 
 .bb-chat-msg-card__header-right {

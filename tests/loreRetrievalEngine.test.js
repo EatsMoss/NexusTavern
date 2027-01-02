@@ -30,7 +30,7 @@ test('retrieved passage replaces a classic keyword hit without charging the enti
   assert.equal(result.totalTokens, estimateLoreTokens(result.activated[0].injectedText));
   assert.equal(result.activated[0].triggerReason, 'keyword');
   assert.equal(result.activated[0].mechanism, 'keyword+bm25');
-  assert.equal(result.budgetTokens, 1966);
+  assert.equal(result.budgetTokens, 11468);
 });
 
 test('whole-entry threshold retains the full source and source fields remain unchanged', () => {
@@ -54,7 +54,7 @@ test('constant matches keep their full content, reserve and hard budget', () => 
   assert.equal(result.activated[0].injectedText, 'Small constant.');
   assert.equal(result.activated[0].triggerReason, 'constant');
   assert.equal(result.activated[0].admittedBy, 'constant-reserve');
-  assert.equal(result.constantReserveTokens, 45);
+  assert.equal(result.constantReserveTokens, 490);
   assert.equal(result.constantDropped, 1);
   assert.ok(result.totalTokens <= result.budgetTokens);
 });
@@ -96,7 +96,7 @@ test('disabled retrieval is identical to direct classic scanning and ignores ret
 });
 
 test('both legacy and retrieval caps remain ceilings on the auto budget', () => {
-  for (const [budgetCapTokens, loreBudgetCapTokens, expected] of [[100, 200, 100], [200, 100, 100], [0, 0, 4464]]) {
+  for (const [budgetCapTokens, loreBudgetCapTokens, expected] of [[100, 200, 100], [200, 100, 100], [0, 0, 12000]]) {
     const result = runWorldInfoEngine({ books: [{ name: 'Book', entries: [{ uid: 1, content: 'Note.', constant: true }] }],
       maxContextTokens: 111616, retrieval: { entries: [] }, scanSettings: { budgetCapTokens, retrieval: { loreBudgetCapTokens } } });
     assert.equal(result.budgetTokens, expected);
@@ -153,4 +153,30 @@ test('hard budget charges compressed text and still drops it when it exceeds the
   const tooSmall = runWorldInfoEngine({ ...options, scanSettings: { retrieval: { loreBudgetCapTokens: compressedTokens - 1 } } });
   assert.equal(tooSmall.activated.length, 0);
   assert.equal(tooSmall.skippedByBudget[0].compressed, true);
+});
+
+test('classic keyword hits take budget priority over pure BM25 hits and oversized constants fall back to excerpts', () => {
+  const hugeConstant = [
+    'Noelle keeps a silver bell in her desk drawer.',
+    ...Array.from({ length: 40 }, (_, i) => `Archive entry ${i}. ${'Unrelated background chronicle. '.repeat(20)}`),
+  ].join('\n\n');
+  const books = [{ name: 'Book', entries: [
+    { uid: 1, comment: 'Noelle Notes', constant: true, content: hugeConstant },
+    { uid: 2, comment: 'Bell Keyword', key: ['bell'], content: 'The silver bell chimes softly in winter.' },
+    { uid: 3, comment: 'BM25 Noise', key: [], content: 'Noelle walked past the plaza. '.repeat(25) },
+  ] }];
+  const retrieval = retrieve(books, 'Noelle silver bell', { topK: 6 });
+  const result = runWorldInfoEngine({
+    books,
+    messages: ['Noelle silver bell'],
+    retrieval,
+    scanSettings: { retrieval: { loreBudgetCapTokens: 120, constantReservePercent: 35 } },
+  });
+  const byUid = new Map(result.activated.map((item) => [item.entry.uid, item]));
+  assert.ok(byUid.has(2), 'exact keyword match beats pure BM25 noise under a tight cap');
+  assert.ok(byUid.has(1), 'oversized constant falls back to its scene-relevant excerpt');
+  assert.equal(byUid.get(1).wholeEntry, false);
+  assert.equal(byUid.get(1).mechanism, 'constant+bm25');
+  assert.match(byUid.get(1).injectedText, /\[Noelle Notes\]/);
+  assert.match(byUid.get(1).injectedText, /silver bell/);
 });

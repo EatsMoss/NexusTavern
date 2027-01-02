@@ -7,9 +7,12 @@ import {
   createCheckpointRecord,
   readSwipeCheckpoint,
   writeSwipeCheckpoint,
+  normalizeCheckpointPath,
   normalizeCheckpointsIndex,
   messageHasAnySwipeCheckpoint,
+  messageHasAnySwipeContinuation,
   collectChatCheckpointsIndex,
+  collectChatBranchesIndex,
 } from '../../src/core/chats/chatCheckpoints.js';
 import { chatSwipeContinuationStore } from './chatSwipeContinuationStore.js';
 import {
@@ -37,25 +40,46 @@ export function hasAnyKnownCheckpoints(header, messages) {
   return false;
 }
 
+export function hasAnySwipeContinuations(header, messages) {
+  const headerBranches = header?.chat_metadata?.nexustavern_branches;
+  if (Array.isArray(headerBranches) && headerBranches.length > 0) return true;
+  if (!Array.isArray(messages)) return false;
+  for (let i = 0; i < messages.length; i += 1) {
+    if (messageHasAnySwipeContinuation(messages[i])) return true;
+  }
+  return false;
+}
+
 export async function syncChatCheckpointsHeader(
   header,
   messages,
   { continuationStore = chatSwipeContinuationStore, force = false } = {},
 ) {
   const safeHeader = header && typeof header === 'object' ? header : {};
-  if (!force && !hasAnyKnownCheckpoints(safeHeader, messages)) {
-    return { header: safeHeader, checkpoints: [] };
+  const needsCheckpoints = force || hasAnyKnownCheckpoints(safeHeader, messages);
+  const needsBranches = force || hasAnySwipeContinuations(safeHeader, messages);
+  if (!needsCheckpoints && !needsBranches) {
+    return { header: safeHeader, checkpoints: [], branches: [] };
   }
 
-  const checkpoints = await collectChatCheckpointsIndex(messages, {
-    loadContinuation: (reference) => continuationStore.load(reference),
-  });
+  const loadContinuation = (reference) => continuationStore.load(reference);
+  const checkpoints = needsCheckpoints
+    ? await collectChatCheckpointsIndex(messages, { loadContinuation })
+    : [];
+  const branches = needsBranches
+    ? await collectChatBranchesIndex(messages, { loadContinuation })
+    : [];
 
   const nextMeta = { ...(safeHeader.chat_metadata || {}) };
   if (checkpoints.length > 0) {
     nextMeta.nexustavern_checkpoints = checkpoints;
   } else {
     delete nextMeta.nexustavern_checkpoints;
+  }
+  if (branches.length > 0) {
+    nextMeta.nexustavern_branches = branches;
+  } else {
+    delete nextMeta.nexustavern_branches;
   }
 
   return {
@@ -64,6 +88,7 @@ export async function syncChatCheckpointsHeader(
       chat_metadata: nextMeta,
     },
     checkpoints,
+    branches,
   };
 }
 
@@ -319,9 +344,11 @@ export async function manageChatCheckpoint(avatarOrFolder, file, options = {}) {
           if (!existing) throw new Error('No checkpoint exists on this message swipe');
           const nextLabel = String(label || '').trim();
           if (!nextLabel) throw new Error('Checkpoint name cannot be empty');
+          const { autoTitle: _dropAutoTitle, autoTitleLastAiCount: _dropCount, ...restExisting } = existing;
           return writeSwipeCheckpoint(targetMsg, targetSwipeId, {
-            ...existing,
+            ...restExisting,
             label: nextLabel,
+            labelSource: 'manual',
           });
         }
         const nextRecord = createCheckpointRecord({
@@ -430,6 +457,140 @@ export async function selectChatCheckpoint(avatarOrFolder, file, checkpointId, o
       ...windowData,
       checkpoint: resolvedCheckpoint,
       checkpoints: synced.checkpoints,
+      branches: synced.branches,
+    };
+  });
+}
+
+export async function selectChatBranch(avatarOrFolder, file, rawPath, options = {}) {
+  return withChatMutation(resolveChatFilePath(avatarOrFolder, file, options.isGroup || false).filePath, async () => {
+    const isGroup = Boolean(options.isGroup);
+    const continuationStore = options.continuationStore || chatSwipeContinuationStore;
+    const cleanPath = normalizeCheckpointPath(rawPath);
+    if (cleanPath.length === 0) {
+      throw new Error('Branch path is required');
+    }
+
+    const { fileName, filePath, chatFolder } = resolveChatFilePath(avatarOrFolder, file, isGroup);
+    const parsed = readParsedJsonlChat(filePath);
+    if (!parsed) throw new Error(`Chat "${fileName}" not found`);
+
+    const messages = structuredClone(parsed.messages);
+    const changedPath = await applyTimelinePathSelection(messages, cleanPath, {
+      continuationStore,
+    });
+
+    const synced = await syncChatCheckpointsHeader(parsed.header, messages, {
+      continuationStore,
+      force: true,
+    });
+
+    if (changedPath) {
+      await ensureChatBackup(filePath, chatFolder, false);
+      await writeParsedJsonlChat(filePath, synced.header, messages);
+      invalidateChatSummaryFileCache(filePath);
+    }
+
+    const windowData = getChatWindow(avatarOrFolder, {
+      fileName,
+      limit: options.limit || 20,
+      isGroup,
+    });
+
+    return {
+      ...windowData,
+      checkpoints: synced.checkpoints,
+      branches: synced.branches,
+    };
+  });
+}
+
+/**
+ * Persists an auto-generated title onto an active branch fork swipe or an active checkpoint,
+ * then resyncs `nexustavern_branches` / `nexustavern_checkpoints` in chat_metadata.
+ */
+export async function applyAutoTitleToBranchOrCheckpoint(
+  avatarOrFolder,
+  file,
+  {
+    target = 'branch',
+    title = '',
+    forkIndex = null,
+    forkSwipeId = null,
+    checkpointIndex = null,
+    checkpointSwipeId = null,
+    nextAiReplyCount = 1,
+    isGroup = false,
+    continuationStore = chatSwipeContinuationStore,
+  } = {},
+) {
+  const cleanTitle = String(title || '').trim();
+  if (!cleanTitle) return null;
+  const resolved = resolveChatFilePath(avatarOrFolder, file, isGroup);
+  return withChatMutation(resolved.filePath, async () => {
+    const parsed = readParsedJsonlChat(resolved.filePath);
+    if (!parsed) return null;
+    const messages = structuredClone(parsed.messages);
+    let mutated = false;
+
+    if (target === 'branch' && Number.isInteger(forkIndex) && forkIndex >= 0 && forkIndex < messages.length) {
+      const msg = messages[forkIndex];
+      const swipes = Array.isArray(msg.swipes) && msg.swipes.length > 0 ? msg.swipes : [String(msg.mes ?? '')];
+      const sId = Number.isInteger(forkSwipeId) && forkSwipeId >= 0 && forkSwipeId < swipes.length
+        ? forkSwipeId
+        : getActiveSwipeId(msg);
+      if (!Array.isArray(msg.swipe_info)) msg.swipe_info = [];
+      const prevInfo = msg.swipe_info[sId] || { send_date: msg.send_date ?? '', extra: {} };
+      const prevExtra = prevInfo.extra && typeof prevInfo.extra === 'object' ? prevInfo.extra : {};
+      const prevNt = prevExtra.nexustavern && typeof prevExtra.nexustavern === 'object' ? prevExtra.nexustavern : {};
+      if (prevNt.branchTitleSource !== 'manual') {
+        msg.swipe_info[sId] = {
+          ...prevInfo,
+          extra: {
+            ...prevExtra,
+            nexustavern: {
+              ...prevNt,
+              branchTitle: cleanTitle,
+              branchTitleSource: 'auto',
+              branchTitleLastAiCount: Math.max(1, Number(nextAiReplyCount) || 1),
+            },
+          },
+        };
+        mutated = true;
+      }
+    } else if (
+      target === 'checkpoint' &&
+      Number.isInteger(checkpointIndex) &&
+      checkpointIndex >= 0 &&
+      checkpointIndex < messages.length
+    ) {
+      const msg = messages[checkpointIndex];
+      const sId = Number.isInteger(checkpointSwipeId) && checkpointSwipeId >= 0
+        ? checkpointSwipeId
+        : getActiveSwipeId(msg);
+      const existing = readSwipeCheckpoint(msg, sId);
+      if (existing && existing.labelSource !== 'manual') {
+        writeSwipeCheckpoint(msg, sId, {
+          ...existing,
+          autoTitle: cleanTitle,
+          autoTitleLastAiCount: Math.max(1, Number(nextAiReplyCount) || 1),
+        });
+        mutated = true;
+      }
+    }
+
+    if (!mutated) return null;
+
+    const synced = await syncChatCheckpointsHeader(parsed.header, messages, {
+      continuationStore,
+      force: true,
+    });
+    await writeParsedJsonlChat(resolved.filePath, synced.header, messages);
+    invalidateChatSummaryFileCache(resolved.filePath);
+    return {
+      header: synced.header,
+      checkpoints: synced.checkpoints,
+      branches: synced.branches,
     };
   });
 }

@@ -264,11 +264,18 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
 
   const upstreamStream = resolveUpstreamStreamEnabled(samplers);
 
+  const endpointLowerForTokens = String(target?.endpointUrl || '').toLowerCase();
+  const useMaxCompletionTokens =
+    (target?.connectionType === 'official_api' || endpointLowerForTokens.includes('api.openai.com')) &&
+    (caps.profileId === 'openai_reasoning' || caps.profileId === 'openai_gpt5');
+
   const body = {
     model: target.upstreamModelId,
     messages,
     stream: upstreamStream,
-    max_tokens: samplers.max_tokens,
+    ...(useMaxCompletionTokens
+      ? { max_completion_tokens: samplers.max_tokens }
+      : { max_tokens: samplers.max_tokens }),
   };
 
   if (caps.samplers.temperature) {
@@ -341,7 +348,12 @@ export function buildOpenAiPayload(target, compiled, caps, continueMode = false)
     endpointLower.includes('api.openai.com') ||
     endpointLower.includes('api.deepseek.com') ||
     endpointLower.includes('api.x.ai') ||
-    endpointLower.includes('api.moonshot');
+    endpointLower.includes('api.moonshot') ||
+    endpointLower.includes('api.groq.com') ||
+    endpointLower.includes('api.mistral.ai') ||
+    endpointLower.includes('api.together.xyz') ||
+    endpointLower.includes('api.fireworks.ai') ||
+    endpointLower.includes('api.z.ai');
 
   if (body.stream !== false && supportsStreamUsageOption) {
     body.stream_options = { include_usage: true };
@@ -1024,7 +1036,7 @@ export function parseProtocolSseDataPayload(protocol, json, emitNativeReasoning,
   const delta = choice.delta || choice.message || {};
 
   const nativeReason =
-    delta.reasoning_content ?? delta.reasoning ?? delta.thought ?? null;
+    delta.reasoning_content ?? delta.reasoning ?? delta.thinking ?? delta.thought ?? null;
   if (typeof nativeReason === 'string' && nativeReason.length > 0) {
     emitNativeReasoning(nativeReason);
   }

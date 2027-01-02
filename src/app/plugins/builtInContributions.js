@@ -1,7 +1,7 @@
 import { APP_VERSION } from '../../core/appVersion.js';
 
 /** Explicit app composition catalog. Editors and their state remain owned by existing features. */
-export function getBuiltInPluginContributions({ regexWorkspace, messageRecap, refusalCatcher, comfyWorkspace, stImporter,
+export function getBuiltInPluginContributions({ regexWorkspace, messageRecap, autoTitle, refusalCatcher, comfyWorkspace, stImporter,
   savedChatTokens = 0 }) {
   const activeRegexCount = regexWorkspace?.masterEnabled
     ? (regexWorkspace.activeScripts ?? []).filter((script) => !script.disabled).length : 0;
@@ -15,6 +15,11 @@ export function getBuiltInPluginContributions({ regexWorkspace, messageRecap, re
       description: 'Automatic context compression for long roleplay chats',
       enabled: Boolean(messageRecap?.config?.enabled), badge: messageRecap?.config?.enabled ? saved ? `-${saved} tok` : 'On' : 'Off',
       toggle: messageRecap?.handlePatchConfig ? (enabled) => messageRecap.handlePatchConfig({ enabled }, { immediate: true }) : null },
+    { id: 'auto-title', name: 'Chat Auto-Title', icon: 'edit', group: 'AI & Prompt Pipeline',
+      description: 'Zero-extra-call automatic titles for chats, branches & checkpoints',
+      enabled: Boolean(autoTitle?.config?.enabled),
+      badge: autoTitle?.config?.enabled ? (autoTitle?.config?.periodicUpdateEnabled ? `Every ${autoTitle.config.periodicUpdateInterval} AI` : 'On') : 'Off',
+      toggle: autoTitle?.handlePatchConfig ? (enabled) => autoTitle.handlePatchConfig({ enabled }, { immediate: true }) : null },
     { id: 'refusal', name: 'Refusal Catcher', icon: 'shieldAlert', group: 'AI & Prompt Pipeline',
       description: 'Detects canned AI refusals and retries or redirects',
       enabled: Boolean(refusalCatcher?.enabled), badge: refusalCatcher?.enabled ? `${refusalCatcher.bannedPhrases?.length ?? 0} phrases` : 'Off',

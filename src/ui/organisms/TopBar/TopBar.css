@@ -228,7 +228,7 @@
   max-height: var(--bb-topbar-toggle-size);
   background: transparent;
   border-color: transparent;
-  box-shadow: var(--md-sys-elevation-1);
+  box-shadow: none;
   color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
   transition: color 0.14s ease, transform 0.14s ease;
 }

@@ -8,7 +8,7 @@ import { PluginIntegrationError } from './integrationContracts.js';
 
 /** One private port, one actual lifecycle-bound API. No caller IDs, namespaces, grants or generic dispatch. */
 export function createPluginRpcBroker({ port, channel, context, onFault = () => {},
-  maxPending = 16, maxRequestsPerSecond = 64, maxRequests = 100_000, allowExtensions = false } = {}) {
+  maxPending = 64, maxRequestsPerSecond = 256, maxRequests = Number.MAX_SAFE_INTEGER, allowExtensions = false } = {}) {
   if (!port || typeof port.postMessage !== 'function' || typeof port.addEventListener !== 'function'
     || typeof port.close !== 'function' || !/^[a-f0-9]{64}$/.test(channel)
     || !context?.signal || typeof context.context?.getSelectedChat !== 'function'
@@ -16,7 +16,7 @@ export function createPluginRpcBroker({ port, channel, context, onFault = () => 
     || typeof context.commands?.stopSelectedChatGeneration !== 'function' || typeof onFault !== 'function') {
     throw new TypeError('Invalid plugin RPC broker adapters.');
   }
-  for (const [limit, maximum] of [[maxPending, 32], [maxRequestsPerSecond, 256], [maxRequests, 1_000_000]]) {
+  for (const [limit, maximum] of [[maxPending, 128], [maxRequestsPerSecond, 1024], [maxRequests, Number.MAX_SAFE_INTEGER]]) {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > maximum) throw new TypeError('Invalid plugin RPC limits.');
   }
   let closed = false;
@@ -90,8 +90,17 @@ export function createPluginRpcBroker({ port, channel, context, onFault = () => 
     }
     if (context.messageRenderers) {
       const methods = { 'messageRenderers.register': 1, 'messageRenderers.unregister': 1,
-        'messageRenderers.next': 0, 'messageRenderers.status': 1, 'messageRenderers.result': 2, 'messageRenderers.fail': 1 };
+        'messageRenderers.next': 0, 'messageRenderers.status': 1, 'messageRenderers.result': 2, 'messageRenderers.fail': 1,
+        'messageRenderers.invalidate': 0 };
       if (Object.hasOwn(methods, method) && params.length === methods[method]) return context.messageRenderers[method.split('.')[1]](...params);
+      if (method === 'messageRenderers.subscribe' && params.length === 0) {
+        if (!syncSubscriptions.has('rendererQueued')) syncSubscriptions.set('rendererQueued',
+          context.messageRenderers.subscribe(() => send({ type: 'event', event: 'rendererQueued' })));
+        return null;
+      }
+      if (method === 'messageRenderers.unsubscribe' && params.length === 0) {
+        syncSubscriptions.get('rendererQueued')?.(); syncSubscriptions.delete('rendererQueued'); return null;
+      }
     }
     if (context.documentSurfaces) {
       if (method === 'ui.setOverlayInteractive' && params.length === 1) return context.documentSurfaces.setOverlayInteractive(params[0]);

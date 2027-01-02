@@ -156,6 +156,7 @@
 
 .bb-settings-card__row,
 .bb-settings-expander__header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -166,7 +167,6 @@
 }
 
 .bb-settings-card__lead {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -176,9 +176,8 @@
 
 .bb-settings-card__icon {
   position: absolute;
-  inset-inline-start: -43px;
-  top: 50%;
-  transform: translateY(-50%);
+  inset-inline-start: calc(var(--bb-settings-card-content-start, 57px) - 43px);
+  top: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -189,6 +188,10 @@
   color: var(--bb-settings-row-icon-color);
   flex-shrink: 0;
   transition: background-color var(--bb-settings-row-icon-duration) ease, color var(--bb-settings-row-icon-duration) ease;
+}
+
+.bb-settings-expander__header .bb-settings-card__icon {
+  inset-inline-start: calc(var(--bb-expander-header-start, 57px) - 43px);
 }
 
 /* Reserve the original 32px icon + 11px gap even when the icon is absent. */
@@ -360,7 +363,6 @@
 }
 
 .bb-settings-subrow__lead {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -370,9 +372,8 @@
 
 .bb-settings-subrow__icon {
   position: absolute;
-  inset-inline-start: -43px;
-  top: 50%;
-  transform: translateY(-50%);
+  inset-inline-start: calc(var(--bb-settings-card-content-start, 57px) - 43px);
+  top: 14px;
 }
 
 .bb-settings-subrow__body {

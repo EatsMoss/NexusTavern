@@ -30,14 +30,14 @@ describe('lorebook page layout', () => {
     const toolbarStart = page.indexOf('className="bb-journal-book__toolbar"');
     const fixed = page.slice(fixedStart, toolbarStart);
     assert.match(fixed, /<PanelScreenHeader/);
-    assert.match(fixed, /icon="plus"/);
+    assert.doesNotMatch(fixed, /aria-label="New entry"/);
     assert.match(fixed, /<KebabMenu/);
     assert.match(fixed, /inlineLabel="Global"/);
-    assert.equal((page.match(/title="Enable this lorebook globally across all chats"/g) || []).length, 1);
+    assert.equal((page.match(/content="Enable this lorebook globally across all chats"/g) || []).length, 1);
     assert.match(fixed, /globally across all chats/);
     assert.match(fixed, /checked=\{isGlobal\}/);
     assert.match(fixed, /<CharacterBindingBar/);
-    assert.equal((fixed.match(/<Divider fullBleed \/>/g) || []).length, 2);
+    assert.equal((fixed.match(/<Divider fullBleed \/>/g) || []).length, 3);
     assert.doesNotMatch(fixed, /<SearchInput/);
     const css = read('src/features/worlds/JournalTomePanel.css');
     assert.match(css, /\.bb-journal-book__fixed-header\s*\{[^}]*flex-shrink: 0;/);
@@ -45,7 +45,7 @@ describe('lorebook page layout', () => {
     assert.match(fixed, /className="bb-journal-book__bindings"/);
     assert.match(fixed, /<JournalBookEmbeddingStatus/);
     assert.doesNotMatch(fixed, /<SettingsCard|<SettingsGroup/);
-    assert.match(page, /<CharacterBindingBar\s+entityName=\{[^\n]+\}\s+description=""\s+showAvatarStack/);
+    assert.match(page, /<CharacterBindingBar\s+inline\s+entityLabel="lorebook"\s+entityName=\{[^\n]+\}\s+description=""\s+showAvatarStack/);
     assert.match(page, /<OverlayScrollArea\s+className="bb-journal-book__entries-scroll-wrap"/);
     assert.match(css, /\.bb-journal-book__search\s*\{\s*width: 100%;/);
   });
@@ -53,7 +53,11 @@ describe('lorebook page layout', () => {
   it('shows bound avatars immediately before the link action in prompts and lorebooks without header descriptions', () => {
     const binding = read('src/ui/molecules/CharacterBindingBar/CharacterBindingBar.jsx');
     const presets = read('src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx');
-    assert.match(presets, /<CharacterBindingBar\s+entityName=\{currentSelectedName\}\s+description=""\s+showAvatarStack/);
+    assert.match(presets, /<CharacterBindingBar\s+inline\s+entityName=\{currentSelectedName\}\s+description=""\s+showAvatarStack/);
+    const inline = binding.slice(binding.indexOf('if (inline) {'), binding.indexOf('<SettingsExpander'));
+    assert.match(inline, /<AvatarStack size=\{28\} maxVisible=\{4\}/);
+    assert.match(inline, /avatarUrl: ch.thumbnailUrl \|\| ch.avatarUrl \|\| null/);
+    assert.ok(inline.indexOf('<AvatarStack') < inline.indexOf('className="bb-char-bind-inline__current"'));
     assert.match(binding, /showAvatarStack = false/);
     assert.match(binding, /showAvatarStack && linkedCharacters.length > 0/);
     assert.match(binding, /<AvatarStack\s+size=\{24\}\s+maxVisible=\{3\}/);
@@ -86,22 +90,25 @@ describe('lorebook page layout', () => {
     assert.match(page, /onToggle=\{\(next\) => \{\s+setMultiSelect\(next\);\s+setSelectedUids\(\[\]\);/);
   });
 
-  it('moves section and folder creation out of the kebab and immediately before multi-select', () => {
+  it('keeps selection by the entries heading and creation actions in the footer dock', () => {
     const header = page.slice(page.indexOf('<PanelScreenHeader'), page.indexOf('className="bb-journal-book__toolbar"'));
     assert.doesNotMatch(header, /id: 'new-section'|id: 'new-entry-folder'/);
     const actions = page.slice(page.indexOf('className="bb-journal-book__entries-actions"'), page.indexOf('<OverlayScrollArea'));
-    assert.equal((actions.match(/<IconToggleButton/g) || []).length, 3);
-    assert.ok(actions.indexOf('icon="bookmark"') < actions.indexOf('icon="folderPlus"'));
-    assert.ok(actions.indexOf('icon="folderPlus"') < actions.indexOf('icon="selectAll"'));
-    assert.match(actions, /label="New section"\s+tooltip="New section"\s+onToggle=\{\(\) => onOpenCreateSection\?\.\(\)\}/);
-    assert.match(actions, /label="New entry folder"\s+tooltip="New entry folder"\s+onToggle=\{\(\) => onOpenCreateFolder\?\.\(\)\}/);
+    assert.equal((actions.match(/<IconToggleButton/g) || []).length, 1);
+    assert.match(actions, /icon="selectAll"/);
+    const footer = page.slice(page.indexOf('className="bb-journal-book__footer"'), page.indexOf('{multiSelect && ('));
+    assert.equal((footer.match(/<Button/g) || []).length, 3);
+    assert.ok(footer.indexOf('icon="bookmark"') < footer.indexOf('icon="folderPlus"'));
+    assert.ok(footer.indexOf('icon="folderPlus"') < footer.indexOf('icon="plusSquare"'));
+    assert.match(footer, /aria-label="New section"\s+onClick=\{\(\) => onOpenCreateSection\?\.\(\)\}/);
+    assert.match(footer, /aria-label="New entry folder"\s+onClick=\{\(\) => onOpenCreateFolder\?\.\(\)\}/);
   });
 
   it('keeps open-book dividers within an edge-to-edge viewport instead of clipping a shifted viewport', () => {
     const css = read('src/features/worlds/JournalTomePanel.css');
     assert.match(css, /\.bb-app-shell \.bb-journal-tome__scroll\.is-scroll-disabled\s*\{\s*width: 100%;\s*margin-inline: 0;/);
     assert.match(css, /\.bb-app-shell--compact \.bb-mobile-pane:has\(\.bb-journal-book\)\s*\{\s*padding-inline: 0;/);
-    assert.equal((page.match(/<Divider fullBleed \/>/g) || []).length, 3);
+    assert.equal((page.match(/<Divider fullBleed \/>/g) || []).length, 4);
     assert.doesNotMatch(page, /<Divider \/>/);
   });
 
@@ -113,12 +120,15 @@ describe('lorebook page layout', () => {
     assert.doesNotMatch(header, /\sfullBleed/);
   });
 
-  it('keeps Global, bindings and index in a wrapping compact strip', () => {
+  it('keeps Global in the header and stacks bindings and index with their divider', () => {
     assert.match(page, /className="bb-journal-book__bindings"/);
     assert.doesNotMatch(page, /bb-journal-book__enable-row/);
     const css = read('src/features/worlds/JournalTomePanel.css');
-    assert.match(css, /\.bb-journal-book__bindings\s*\{[^}]*flex-wrap: wrap;/);
-    assert.match(css, /\.bb-journal-book__bindings > \.bb-journal-index\s*\{[^}]*flex: 1 1 200px;/);
+    assert.match(css, /\.bb-journal-book__bindings\s*\{[^}]*flex-direction: column;/);
+    assert.match(css, /\.bb-journal-book__bindings > \.bb-journal-index\s*\{[^}]*padding-block: 4px;/);
+    const bindings = page.slice(page.indexOf('className="bb-journal-book__bindings"'), page.indexOf('className="bb-journal-book__toolbar"'));
+    assert.doesNotMatch(bindings, /<Switch/);
+    assert.match(bindings, /<\/CharacterBindingBar>|\/>\s*<Divider fullBleed \/>\s*<JournalBookEmbeddingStatus/);
   });
 
   it('scrolls only entries while search, filters and the entries heading remain outside the viewport', () => {

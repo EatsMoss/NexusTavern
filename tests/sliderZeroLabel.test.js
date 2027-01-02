@@ -27,12 +27,23 @@ const render = (props) => renderToStaticMarkup(React.createElement(Slider, {
   label: 'Lore budget', min: 0, max: 100, unit: '%', ...props,
 }));
 
+for (const variant of ['card', 'row', 'flat']) {
+  test(`${variant} places reset before the numeric textbox`, () => {
+    const markup = render({ variant, value: 25, defaultValue: 0 });
+    const resetIndex = markup.indexOf('Reset to default');
+    const inputIndex = markup.indexOf('type="text"');
+    assert.ok(resetIndex >= 0 && resetIndex < inputIndex);
+    assert.doesNotMatch(render({ variant, value: 0, defaultValue: 0 }), /Reset to default/);
+  });
+}
+
 for (const variant of ['card', 'row', 'flat', 'inline']) {
   test(`${variant} displays and announces the zero label without a unit`, () => {
     for (const zeroLabel of ['Auto', 'Off']) {
       const markup = render({ variant, value: 0, zeroLabel });
       assert.match(markup, new RegExp(`aria-valuetext="${zeroLabel}"`));
-      assert.doesNotMatch(markup, /bb-m3-slider__unit|Auto%|Off%|aria-valuetext="0%"/);
+      assert.doesNotMatch(markup, /Auto%|Off%|aria-valuetext="0%"/);
+      if (variant !== 'inline') assert.match(markup, /visibility:hidden[^>]*aria-hidden="true"/);
       if (variant === 'inline') {
         assert.match(markup, new RegExp(`bb-m3-slider__inline-readout">${zeroLabel}</span>`));
       } else {

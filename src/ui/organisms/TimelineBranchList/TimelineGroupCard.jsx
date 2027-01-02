@@ -4,10 +4,12 @@ import { Button } from '../../atoms/Button/Button.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { TimelineLeafRow } from './TimelineLeafRow.jsx';
+import { TimelineStartPreview } from './TimelineStartPreview.jsx';
 import { TL_BRANCH_WINDOW_THRESHOLD } from './timelineBranchWindow.js';
 
 function TimelineGroupCardInner({
   group,
+  chatCardId,
   isCollapsed = false,
   startIndex = 0,
   endIndex = 0,
@@ -34,7 +36,6 @@ function TimelineGroupCardInner({
   onToggleCollapse,
   onRenameTimeline,
   onFocusGroupOnTree,
-  onSelectGroupLeaves,
   onRemoveGroupDuplicates,
   onCleanGroupDeadEnds,
   onMergeLegacyBranches,
@@ -43,6 +44,7 @@ function TimelineGroupCardInner({
   onRowDoubleClick,
   onRowEnterKey,
   onRowBranch,
+  onSelectBranch,
   onRowRename,
   onRowStartSelect,
   onRowRequestDelete,
@@ -54,6 +56,7 @@ function TimelineGroupCardInner({
   const sectionRef = useRef(null);
   const rowsCount = group.visibleRows.length;
   const totalCheckpoints = group.totalCheckpoints || 0;
+  const totalBranches = group.totalBranches || 0;
   const canMeasureWholeCard = isCollapsed || rowsCount <= TL_BRANCH_WINDOW_THRESHOLD;
 
   useLayoutEffect(() => {
@@ -64,27 +67,28 @@ function TimelineGroupCardInner({
     if (h > 0) {
       onMeasureHeight(group.rootFile, isCollapsed, h);
     }
-  }, [canMeasureWholeCard, group.rootFile, isCollapsed, rowsCount, totalCheckpoints, onMeasureHeight]);
+  }, [canMeasureWholeCard, group.rootFile, isCollapsed, rowsCount, totalCheckpoints, totalBranches, group.startPreview, group.introTitle, onMeasureHeight]);
 
   const statsLabel = useMemo(() => {
-    const cpSuffix =
-      totalCheckpoints > 0
-        ? `${totalCheckpoints} ${totalCheckpoints === 1 ? 'checkpoint' : 'checkpoints'}`
-        : '';
-    if (group.totalChats <= 1) {
-      return cpSuffix ? `Active head · ${cpSuffix}` : 'Single thread';
+    const parts = [];
+    if (group.startedDateLabel) {
+      parts.push(`Started ${group.startedDateLabel}`);
     }
-    const hiddenIntermediateCount = Math.max(0, group.totalChats - group.totalLeafBranches);
-    return `${group.totalLeafBranches} ${
-      group.totalLeafBranches === 1 ? 'endpoint' : 'endpoints'
-    }${
-      hiddenIntermediateCount > 0
-        ? ` · ${hiddenIntermediateCount} ${
-            hiddenIntermediateCount === 1 ? 'fork' : 'forks'
-          } in tree`
-        : ''
-    }${cpSuffix ? ` · ${cpSuffix}` : ''}`;
-  }, [group.totalChats, group.totalLeafBranches, totalCheckpoints]);
+    const totalSaves = totalCheckpoints + totalBranches + Math.max(0, group.totalLeafBranches - 1);
+    if (totalSaves > 0) {
+      parts.push(`${totalSaves} ${totalSaves === 1 ? 'save' : 'saves'}`);
+    }
+    return parts.join(' · ') || 'Active story';
+  }, [group.startedDateLabel, group.totalLeafBranches, totalCheckpoints, totalBranches]);
+
+  const showStartBlock = useMemo(() => {
+    if (isCollapsed) return false;
+    const hasDistinctIntro = Boolean(group.introTitle && group.introTitle !== group.title);
+    const hasStartExcerpt =
+      Boolean(group.startPreview) &&
+      (Number(group.rootNode?.messageCount || 0) > 1 || hasDistinctIntro);
+    return hasDistinctIntro || hasStartExcerpt;
+  }, [isCollapsed, group.introTitle, group.title, group.startPreview, group.rootNode?.messageCount]);
 
   const slicedBranches = useMemo(() => {
     if (isCollapsed) return [];
@@ -97,44 +101,47 @@ function TimelineGroupCardInner({
   const getGroupKebabItems = useCallback(
     () => [
       {
-        id: 'merge-legacy', label: 'Merge Legacy Branches', icon: 'codeBranch',
-        hidden: !onMergeLegacyBranches || group.totalChats < 2,
-        disabled: busyBulkAction || loadingChat,
-        onClick: () => onMergeLegacyBranches?.({ rootFile: group.rootFile }),
-      },
-      {
         id: 'rename-timeline',
-        label: 'Rename Timeline',
+        label: 'Rename Story',
         icon: 'edit',
         hidden: !hasRenameTimeline,
         onClick: () => onRenameTimeline?.(group.rootFile),
       },
       {
+        id: 'duplicate-story',
+        label: 'Duplicate Story',
+        icon: 'copy',
+        hidden: !onRowBranch,
+        onClick: () => onRowBranch?.(activeChatFileInGroup || group.leafNodes?.[0]?.fileName || group.rootFile),
+      },
+      {
         id: 'focus-tree',
-        label: 'Show in Timelines',
+        label: 'Open Timeline Graph',
         icon: 'timeline',
         onClick: () => onFocusGroupOnTree?.(group),
       },
       {
-        id: 'select-leaves',
-        label: 'Select Endpoints',
-        icon: 'selectAll',
-        onClick: () => onSelectGroupLeaves?.(group),
+        id: 'merge-legacy',
+        label: 'Merge Legacy Files',
+        icon: 'codeBranch',
+        hidden: !onMergeLegacyBranches || group.totalChats < 2,
+        disabled: busyBulkAction || loadingChat,
+        onClick: () => onMergeLegacyBranches?.({ rootFile: group.rootFile }),
       },
       {
         id: 'remove-group-duplicates',
-        label: 'Remove Duplicate Branches',
+        label: 'Remove Duplicate Files',
         icon: 'deduplicate',
         disabled: Boolean(group.totalChats < 2 || busyBulkAction || loadingChat),
-        hidden: !hasRemoveDuplicateBranches,
+        hidden: !hasRemoveDuplicateBranches || group.totalChats < 2,
         onClick: () => onRemoveGroupDuplicates?.(group),
       },
       {
         id: 'clean-group-dead-ends',
-        label: 'Clean Dead-End Branches',
+        label: 'Clean Dead-End Files',
         icon: 'cleanBranches',
         disabled: Boolean(group.totalChats < 2 || busyBulkAction || loadingChat),
-        hidden: !hasCleanDeadEndBranches,
+        hidden: !hasCleanDeadEndBranches || group.totalChats < 2,
         onClick: () => onCleanGroupDeadEnds?.(group),
       },
       { id: 'div-group-danger', divider: true },
@@ -142,8 +149,8 @@ function TimelineGroupCardInner({
         id: 'delete-timeline',
         label:
           group.totalChats > 1
-            ? `Delete Timeline (${group.totalChats} files)`
-            : 'Delete Timeline',
+            ? `Delete Story (${group.totalChats} files)`
+            : 'Delete Story',
         icon: 'trash',
         danger: true,
         onClick: () => onRequestDeleteTimeline?.(group),
@@ -151,14 +158,15 @@ function TimelineGroupCardInner({
     ],
     [
       group,
+      activeChatFileInGroup,
       busyBulkAction,
       loadingChat,
       hasRenameTimeline,
       hasRemoveDuplicateBranches,
       hasCleanDeadEndBranches,
       onRenameTimeline,
+      onRowBranch,
       onFocusGroupOnTree,
-      onSelectGroupLeaves,
       onRemoveGroupDuplicates,
       onCleanGroupDeadEnds,
       onMergeLegacyBranches,
@@ -193,10 +201,8 @@ function TimelineGroupCardInner({
       ]
         .filter(Boolean)
         .join(' ')}
-      style={{ '--bb-tl-family-color': group.familyColor }}
     >
       <div className="bb-tl-group-card__head" onClick={handleHeadClick}>
-        <span className="bb-tl-group-card__swatch" />
         <div className="bb-tl-group-card__title-wrap">
           <Tooltip content={group.rootFile} mono>
             <span className="bb-tl-group-card__title">{group.title}</span>
@@ -210,14 +216,18 @@ function TimelineGroupCardInner({
               variant="b2"
               size="sm"
               icon="edit"
-              title="Rename timeline"
-              aria-label={`Rename timeline ${group.title}`}
+              title="Rename story"
+              aria-label={`Rename story ${group.title}`}
               onClick={handleRenameClick}
             />
           )}
-          <KebabMenu size="sm" title="Timeline actions" getItems={getGroupKebabItems} />
+          <KebabMenu size="sm" title="Story actions" getItems={getGroupKebabItems} />
         </div>
       </div>
+
+      {showStartBlock && (
+        <TimelineStartPreview key={`${chatCardId}:${group.rootFile}`} group={group} chatCardId={chatCardId} />
+      )}
 
       {!isCollapsed && (
         <div
@@ -229,8 +239,10 @@ function TimelineGroupCardInner({
         >
           {slicedBranches.map((branch) => {
             const isCheckpoint = Boolean(branch.isCheckpointRow);
-            const rowKey = isCheckpoint ? branch.rowKey : branch.fileName;
-            const ownerFile = isCheckpoint ? branch.parentFileName : branch.fileName;
+            const isAutoBranch = Boolean(branch.isBranchRow);
+            const isNested = isCheckpoint || isAutoBranch;
+            const rowKey = isNested ? branch.rowKey : branch.fileName;
+            const ownerFile = isNested ? branch.parentFileName : branch.fileName;
             const isOwnerActive = ownerFile === activeChatFileInGroup;
             const isCurrentCheckpoint = Boolean(
               isCheckpoint &&
@@ -245,18 +257,18 @@ function TimelineGroupCardInner({
                 branch={branch}
                 totalChatsInGroup={group.totalChats}
                 isActive={
-                  isCheckpoint
+                  isNested
                     ? isOwnerActive
                     : ownerFile === activeChatFileInGroup && !activeCheckpointIdInGroup
                 }
                 isCurrentCheckpoint={isCurrentCheckpoint}
                 isFocusedOnTree={
-                  !isCheckpoint && timelinesOpen && branch.fileName === focusedTreeFileInGroup
+                  !isNested && timelinesOpen && branch.fileName === focusedTreeFileInGroup
                 }
                 multiSelectActive={multiSelectActive}
                 isSelected={
                   Boolean(
-                    !isCheckpoint && multiSelectActive && selectedFilesSet?.has(branch.fileName),
+                    !isNested && multiSelectActive && selectedFilesSet?.has(branch.fileName),
                   )
                 }
                 timelinesOpen={timelinesOpen}
@@ -269,6 +281,7 @@ function TimelineGroupCardInner({
                 onRowDoubleClick={onRowDoubleClick}
                 onRowEnterKey={onRowEnterKey}
                 onBranchChat={onRowBranch}
+                onSelectBranch={onSelectBranch}
                 onRenameBranch={hasRenameBranch ? onRowRename : null}
                 onStartSelectBranch={onRowStartSelect}
                 onRequestDeleteBranch={onRowRequestDelete}
@@ -287,6 +300,7 @@ function TimelineGroupCardInner({
 function areGroupCardPropsEqual(prev, next) {
   if (
     prev.group !== next.group ||
+    prev.chatCardId !== next.chatCardId ||
     prev.isCollapsed !== next.isCollapsed ||
     prev.startIndex !== next.startIndex ||
     prev.endIndex !== next.endIndex ||
@@ -309,7 +323,8 @@ function areGroupCardPropsEqual(prev, next) {
     prev.hasRenameBranch !== next.hasRenameBranch ||
     prev.hasRemoveDuplicateBranches !== next.hasRemoveDuplicateBranches ||
     prev.hasCleanDeadEndBranches !== next.hasCleanDeadEndBranches ||
-    prev.onMergeLegacyBranches !== next.onMergeLegacyBranches
+    prev.onMergeLegacyBranches !== next.onMergeLegacyBranches ||
+    prev.onSelectBranch !== next.onSelectBranch
   ) {
     return false;
   }
@@ -318,7 +333,7 @@ function areGroupCardPropsEqual(prev, next) {
     const rows = next.group.visibleRows;
     const end = Math.min(rows.length, next.endIndex);
     for (let i = next.startIndex; i < end; i += 1) {
-      if (rows[i]?.isCheckpointRow) continue;
+      if (rows[i]?.isCheckpointRow || rows[i]?.isBranchRow) continue;
       const f = rows[i].fileName;
       if (Boolean(prev.selectedFilesSet?.has(f)) !== Boolean(next.selectedFilesSet?.has(f))) {
         return false;

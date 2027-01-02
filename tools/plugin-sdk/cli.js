@@ -14,7 +14,7 @@ const project = process.cwd();
 const [command, ...args] = process.argv.slice(2);
 const report = (value) => { console.log(JSON.stringify(value)); if (!value.ok) process.exitCode = 1; };
 let authorManifest;
-async function createProject(target, template = 'scene-notes') {
+async function createProject(target, template = 'full') {
   const sdk = JSON.parse(await fs.readFile(path.join(directory, 'package.json'), 'utf8'));
   const { version } = sdk;
   await fs.mkdir(target);
@@ -55,7 +55,9 @@ function diagnostic(error) {
   if (error.code === 'EEXIST') return failure('PLUGIN_ZIP_EXISTS', 'plugin.zip', 'Release already exists. Move it before packaging again.');
   if (error.code === 'ENOENT') return failure('PLUGIN_FILE_MISSING', error.path?.endsWith('manifest.json') ? 'manifest.json' : 'dist/plugin.js',
     'Missing file. Restore the manifest, check entry.client and run npm run build.');
-  return failure('PLUGIN_DEV_FAILED', 'src/index.jsx', 'Build failed. Run npm install, check JSX and imported modules, then rebuild.');
+  const detail = typeof error?.message === 'string' && error.message.trim()
+    ? ` ${error.message.replace(/\s+/g, ' ').trim().slice(0, 300)}` : '';
+  return failure('PLUGIN_DEV_FAILED', 'src/index.jsx', `Build failed.${detail}`);
 }
 
 async function buildPlugin(watch = false) {
@@ -69,10 +71,12 @@ async function buildPlugin(watch = false) {
   const descriptor = resolvePluginPackageDescriptor(manifest, legacy);
   const outputs = [manifest.entry.client, ...(descriptor.handler ? [descriptor.handler] : [])];
   if (outputs.some((file) => !file.startsWith('dist/') || path.posix.dirname(file) !== 'dist')) throw new PluginPackageError('PLUGIN_PACKAGE_INVALID');
-  const sourceEntry = async (base) => {
-    for (const extension of ['jsx', 'tsx', 'js', 'ts', 'mjs']) {
-      const file = path.join(project, 'src', `${base}.${extension}`);
-      try { if ((await fs.lstat(file)).isFile()) return file; } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const sourceEntry = async (base, fallback) => {
+    for (const candidate of fallback ? [base, fallback] : [base]) {
+      for (const extension of ['jsx', 'tsx', 'js', 'ts', 'mjs']) {
+        const file = path.join(project, 'src', `${candidate}.${extension}`);
+        try { if ((await fs.lstat(file)).isFile()) return file; } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      }
     }
     throw Object.assign(new Error('Missing entry'), { code: 'ENOENT', path: `src/${base}` });
   };
@@ -89,7 +93,7 @@ async function buildPlugin(watch = false) {
     define: { 'process.env.NODE_ENV': '"production"' },
     build: { outDir: path.join(project, 'dist'), emptyOutDir: !watch && index === 0, sourcemap: false, minify: true,
       watch: watch ? {} : null,
-      lib: { entry: await sourceEntry(index === 0 ? 'index' : 'handler'), formats: ['es'], fileName: () => path.posix.basename(outputs[index]), cssFileName: index === 0 ? 'plugin' : 'handler' },
+      lib: { entry: await sourceEntry(index === 0 ? 'index' : 'handler', index === 1 ? 'index' : null), formats: ['es'], fileName: () => path.posix.basename(outputs[index]), cssFileName: index === 0 ? 'plugin' : 'handler' },
       rollupOptions: { output: { inlineDynamicImports: true } } } });
     if (watch) {
       watchers.push(result);

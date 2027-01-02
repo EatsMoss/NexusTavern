@@ -1,4 +1,10 @@
 /* Boxed presentation matches the committed Classic design with shared message behavior. */
+.bb-chat-msg-card--last {
+  --bb-mes-bg-opacity: var(--bb-last-mes-bg-opacity, 1);
+  --bb-mes-card-bg: var(--bb-last-mes-card-bg, var(--bb-page-card-bg));
+  --bb-mes-backdrop-filter: var(--bb-last-mes-backdrop-filter, none);
+}
+
 .bb-chat-msg-card--classic.bb-chat-msg-card--boxed {
   --bb-msg-block-gap: var(--bb-space-1);
   --bb-msg-paragraph-gap: 9px;
@@ -8,7 +14,7 @@
   padding: 13px var(--bb-space-6);
   gap: var(--bb-space-3);
   border-radius: var(--md-sys-shape-corner-xs);
-  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  border: 1px solid color-mix(in srgb, var(--bb-page-border-subtle, var(--md-sys-color-outline-variant)) calc(var(--bb-mes-bg-opacity, 1) * 100%), transparent);
   background: var(--bb-mes-card-bg, var(--bb-page-card-bg));
   backdrop-filter: var(--bb-mes-backdrop-filter, none);
   -webkit-backdrop-filter: var(--bb-mes-backdrop-filter, none);
@@ -30,18 +36,18 @@
 }
 
 .bb-chat-msg-card--boxed.bb-chat-msg-card--selectable:hover {
-  border-color: var(--bb-page-border-strong, var(--md-sys-color-outline));
+  border-color: color-mix(in srgb, var(--bb-page-border-strong, var(--md-sys-color-outline)) calc(var(--bb-mes-bg-opacity, 1) * 100%), transparent);
 }
 
 .bb-chat-msg-card--boxed.bb-chat-msg-card--selected,
 .bb-chat-msg-card--boxed.bb-chat-msg-card--selected:hover {
-  border-color: var(--bb-accent-border, var(--md-sys-color-primary));
-  background: color-mix(in srgb, var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 28%, var(--bb-page-card-bg));
-  box-shadow: 0 0 0 1px var(--bb-accent-border, var(--md-sys-color-primary)), var(--md-sys-elevation-2);
+  border-color: color-mix(in srgb, var(--bb-accent-border, var(--md-sys-color-primary)) calc(var(--bb-mes-bg-opacity, 1) * 100%), transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 28%, var(--bb-page-card-bg)) calc(var(--bb-mes-bg-opacity, 1) * 100%), transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bb-accent-border, var(--md-sys-color-primary)) calc(var(--bb-mes-bg-opacity, 1) * 100%), transparent), var(--md-sys-elevation-2);
 }
 
 .bb-pearl-shader--last-message .bb-chat-msg-card--boxed.bb-chat-msg-card--last.bb-chat-msg-card--selected {
-  background: color-mix(in srgb, var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) 18%, transparent);
+  background: color-mix(in srgb, var(--bb-accent-surface-top, var(--md-sys-color-primary-container)) calc(18% * var(--bb-mes-bg-opacity, 1)), transparent);
 }
 
 /* The author and metadata share a text row independent of portrait height. */

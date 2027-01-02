@@ -69,7 +69,7 @@ export function createPluginHistoryBridge({ tokens, chatContext, transport = acc
           lifecycle.onDispose(close);
           unsubscribe = chatContext.subscribe?.(() => { void poll(); }, close);
           if (closed) { unsubscribe?.(); return close; }
-          timer = setInterval(() => { void poll(); }, 250); timer.unref?.();
+          timer = setInterval(() => { void poll(); }, unsubscribe ? 2000 : 250); timer.unref?.();
           void poll(); return close;
         } catch (error) { close(); throw error; }
       },
@@ -94,7 +94,7 @@ export function createPluginHistoryBridge({ tokens, chatContext, transport = acc
       sceneClear: (revision) => run('scenes', 'storage.write', { operation: 'delete-scene', revision }, sceneTransport),
       sceneMigrate: (operations, revision) => run('scenes', 'storage.write', { operation: 'migrate-scene', value: operations, revision }, sceneTransport),
       countTokens(text) {
-        if (typeof text !== 'string' || new TextEncoder().encode(text).length > 12 * 1024) throw new PluginHistoryError('PLUGIN_HISTORY_INVALID');
+        if (typeof text !== 'string' || new TextEncoder().encode(text).length > 1024 * 1024) throw new PluginHistoryError('PLUGIN_HISTORY_INVALID');
         return { tokens: estimateTextTokens(text), estimated: true };
       },
     });

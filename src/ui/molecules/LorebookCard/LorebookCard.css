@@ -158,6 +158,8 @@
 }
 
 .bb-lorebook-row__title {
+  flex: 1 1 auto;
+  min-width: 0;
   font-family: var(--bb-font-heading);
   font-size: calc(13px * var(--bb-font-scale, 1));
   font-weight: 700;
@@ -171,11 +173,14 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 3px 6px;
   font-size: calc(11.5px * var(--bb-font-scale, 1));
   color: var(--bb-ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.bb-lorebook-row__count {
+  white-space: nowrap;
 }
 
 .bb-lorebook-row__controls {

@@ -11,8 +11,14 @@ async function launch(t, filename, { failure = false, args = '' } = {}) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'nt-launcher-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   await fs.copyFile(new URL(`../${filename}`, import.meta.url), path.join(directory, filename));
+  await fs.mkdir(path.join(directory, 'tools', 'windows'), { recursive: true });
+  for (const helper of ['select-node.cmd', 'select-node.ps1']) {
+    await fs.copyFile(new URL(`../tools/windows/${helper}`, import.meta.url), path.join(directory, 'tools', 'windows', helper));
+  }
+  await fs.writeFile(path.join(directory, '.nvmrc'), process.versions.node);
   const bin = path.join(directory, 'bin');
   await fs.mkdir(bin);
+  await fs.copyFile(process.execPath, path.join(bin, 'node.exe'));
   await fs.mkdir(path.join(directory, 'node_modules'));
   await fs.writeFile(path.join(bin, 'netstat.cmd'), '@echo off\r\nexit /b 0\r\n');
   await fs.writeFile(path.join(bin, 'npm.cmd'), [
@@ -24,7 +30,7 @@ async function launch(t, filename, { failure = false, args = '' } = {}) {
   const log = path.join(directory, 'calls.txt');
   const result = spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', `.\\${filename} ${args}`], {
     cwd: directory, encoding: 'utf8', input: '\n\n', timeout: 10_000,
-    env: { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'path')), PATH: `${bin};${process.env.PATH}`, LAUNCHER_TEST_LOG: log },
+    env: { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'path')), PATH: `${bin};${process.env.PATH}`, NEXUSTAVERN_NODE_PATH: bin, LAUNCHER_TEST_LOG: log },
   });
   assert.equal(result.error, undefined, result.error?.message);
   assert.equal(await fs.stat(log).then(() => true, () => false), true, result.stdout + result.stderr);

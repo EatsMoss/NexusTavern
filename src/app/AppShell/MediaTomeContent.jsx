@@ -1,12 +1,34 @@
-import React from 'react';
-import { FolderCard } from '@ui/index.js';
+import React, { lazy, Suspense } from 'react';
+import { ProgressIndicator } from '@ui/index.js';
 
-export function MediaTomeContent() {
+const LazyMediaGalleryStudio = lazy(() =>
+  import('@features/media/MediaGalleryStudio.jsx').then((m) => ({
+    default: m.MediaGalleryStudio,
+  })),
+);
+
+export function MediaTomeContent({
+  scenarioFolder = '',
+  onAttachFiles,
+  onNotifyToast,
+}) {
   return (
-    <FolderCard title="Media & Backgrounds" subtitle="Character backgrounds & gallery" icon="images">
-      <div className="bb-caption-text">
-        Backgrounds &amp; Gallery module will be connected in Stage 4.
-      </div>
-    </FolderCard>
+    <Suspense
+      fallback={
+        <ProgressIndicator
+          variant="linear"
+          size="sm"
+          overlay="top"
+          ariaLabel="Loading media gallery"
+        />
+      }
+    >
+      <LazyMediaGalleryStudio
+        active
+        scenarioFolder={scenarioFolder}
+        onAttachFiles={onAttachFiles}
+        onNotifyToast={onNotifyToast}
+      />
+    </Suspense>
   );
 }

@@ -14,8 +14,8 @@ export function createPluginRpcClient({ port, channel, parseMessage, timeoutMs =
   const chatMessageListeners = new Set(); let chatMessageQueue = Promise.resolve();
   let beforeSendHandler; let beforeSendTimer; let beforeSendPolling = false; const beforeSendControllers = new Map();
   const actionHandlers = new Map();
-  const rendererHandlers = new Map(); const rendererControllers = new Set();
-  const messageActionListeners = new Set(); let rendererTimer; let rendererPolling = false;
+  const rendererHandlers = new Map(); const rendererControllers = new Set(); const rendererListeners = new Set();
+  const messageActionListeners = new Set(); let rendererDraining = false; let rendererWake = false; let renderersSubscribed = false;
   const actionControllers = new Set();
   const uiHandlers = new Map(); const uiControllers = new Set(); let uiTimer; let uiPolling = false;
   const buttonHandlers = new Map(); const buttonListeners = new Set(); const buttonTasks = new Map();
@@ -34,7 +34,7 @@ export function createPluginRpcClient({ port, channel, parseMessage, timeoutMs =
     for (const task of beforeSendControllers.values()) { clearInterval(task.timer); task.controller.abort(); }
     beforeSendControllers.clear();
     clearInterval(actionTimer); actionHandlers.clear();
-    clearInterval(rendererTimer); rendererHandlers.clear(); messageActionListeners.clear();
+    rendererHandlers.clear(); rendererListeners.clear(); messageActionListeners.clear();
     for (const task of rendererControllers) { clearInterval(task.timer); task.controller.abort(); } rendererControllers.clear();
     clearInterval(uiTimer); uiHandlers.clear();
     buttonHandlers.clear(); buttonListeners.clear();
@@ -59,7 +59,7 @@ export function createPluginRpcClient({ port, channel, parseMessage, timeoutMs =
     if (message.channel !== channel) { close(); return; }
     if (message.type === 'event') {
       if (message.event === 'modalChanged') modal = message.value;
-      const targets = { theme: themeListeners, selectedChat: listeners, storageChanged: storageListeners, runtimeMessage: messageListeners, modalChanged: modalListeners, buttonQueued: buttonListeners, chatMessage: chatMessageListeners };
+      const targets = { theme: themeListeners, selectedChat: listeners, storageChanged: storageListeners, runtimeMessage: messageListeners, modalChanged: modalListeners, buttonQueued: buttonListeners, rendererQueued: rendererListeners, chatMessage: chatMessageListeners };
       for (const listener of targets[message.event]) {
         try { Promise.resolve(Object.hasOwn(message, 'value') ? listener(JSON.parse(JSON.stringify(message.value))) : listener()).catch(() => {}); } catch { /* Isolate each plugin listener. */ }
       }
@@ -73,7 +73,7 @@ export function createPluginRpcClient({ port, channel, parseMessage, timeoutMs =
   }
   const request = (method, params) => {
     if (closed) return Promise.reject(failure('PLUGIN_RPC_CLOSED'));
-    if (pending.size >= 16) return Promise.reject(failure('PLUGIN_RPC_LIMIT'));
+    if (pending.size >= 64) return Promise.reject(failure('PLUGIN_RPC_LIMIT'));
     return new Promise((resolve, reject) => {
       const id = ++sequence;
       const timer = setTimeout(close, method === 'history.propose' ? 300_000 : timeoutMs);
@@ -214,35 +214,43 @@ export function createPluginRpcClient({ port, channel, parseMessage, timeoutMs =
     } catch { /* Stale invocation or revoked registration: no source data is logged. */ }
     finally { actionPolling = false; }
   };
-  const pollRenderers = async () => {
-    if (closed || rendererPolling || !rendererHandlers.size || rendererControllers.size >= 128) return;
-    rendererPolling = true;
+  const drainRenderers = async () => {
+    rendererWake = true;
+    if (closed || rendererDraining || !rendererHandlers.size) return;
+    rendererDraining = true;
     try {
-      const task = await request('messageRenderers.next', []); if (!task) return;
-      const controller = new AbortController(); let checking = false;
-      const timer = setInterval(async () => {
-        if (checking) return; checking = true;
-        try { if ((await request('messageRenderers.status', [task.id])).cancelled) controller.abort(); }
-        catch { controller.abort(); } finally { checking = false; }
-      }, 150);
-      const active = { controller, timer }; rendererControllers.add(active);
-      Promise.resolve().then(async () => {
-        controller.signal.throwIfAborted();
-        if (task.kind === 'action') {
-          for (const listener of [...messageActionListeners]) {
-            controller.signal.throwIfAborted(); await listener(task.event, { signal: controller.signal });
-          }
-          return null;
+      while (!closed && rendererWake && rendererHandlers.size) {
+        rendererWake = false;
+        let task;
+        while (!closed && rendererControllers.size < 128 && (task = await request('messageRenderers.next', []))) {
+          const current = task;
+          const controller = new AbortController(); let checking = false;
+          const timer = setInterval(async () => {
+            if (checking || closed) return; checking = true;
+            try { if ((await request('messageRenderers.status', [current.id])).cancelled) controller.abort(); }
+            catch { controller.abort(); } finally { checking = false; }
+          }, 150);
+          const active = { controller, timer }; rendererControllers.add(active);
+          Promise.resolve().then(async () => {
+            controller.signal.throwIfAborted();
+            if (current.kind === 'action') {
+              for (const listener of [...messageActionListeners]) {
+                controller.signal.throwIfAborted(); await listener(current.event, { signal: controller.signal });
+              }
+              return null;
+            }
+            const handler = rendererHandlers.get(current.rendererId);
+            if (!handler) throw failure('PLUGIN_RPC_METHOD_INVALID');
+            return (await handler(current.message, { signal: controller.signal })) ?? null;
+          }).then((value) => request('messageRenderers.result', [current.id, value]),
+            () => request('messageRenderers.fail', [current.id])).catch(() => {})
+            .finally(() => { clearInterval(timer); rendererControllers.delete(active); });
         }
-        const handler = rendererHandlers.get(task.rendererId);
-        if (!handler) throw failure('PLUGIN_RPC_METHOD_INVALID');
-        return (await handler(task.message, { signal: controller.signal })) ?? null;
-      }).then((value) => request('messageRenderers.result', [task.id, value]),
-        () => request('messageRenderers.fail', [task.id])).catch(() => {})
-        .finally(() => { clearInterval(timer); rendererControllers.delete(active); });
+      }
     } catch { /* Revocation and stale results are local to this projection. */ }
-    finally { rendererPolling = false; }
+    finally { rendererDraining = false; }
   };
+  rendererListeners.add(drainRenderers);
   const updateStorage = async (readMethod, writeMethod, key, updater) => {
     if (typeof updater !== 'function') throw failure('PLUGIN_RPC_METHOD_INVALID');
     for (let attempt = 0; ; attempt += 1) {
@@ -358,12 +366,17 @@ export function createPluginRpcClient({ port, channel, parseMessage, timeoutMs =
     messages: Object.freeze({
       async registerRenderer(options, handler) {
         if (typeof handler !== 'function' || rendererHandlers.has(options?.id)) throw failure('PLUGIN_RPC_METHOD_INVALID');
-        await request('messageRenderers.register', [options]); rendererHandlers.set(options.id, handler);
-        rendererTimer ??= setInterval(pollRenderers, 150);
+        rendererHandlers.set(options.id, handler);
+        try {
+          if (!renderersSubscribed) { await request('messageRenderers.subscribe', []); renderersSubscribed = true; }
+          await request('messageRenderers.register', [options]);
+        } catch (error) { rendererHandlers.delete(options.id); throw error; }
+        void drainRenderers();
         let disposed = false;
         return async () => { if (disposed) return; disposed = true; rendererHandlers.delete(options.id);
           await request('messageRenderers.unregister', [options.id]); };
       },
+      invalidate: () => request('messageRenderers.invalidate', []),
       onMessageActionClick(listener) {
         if (typeof listener !== 'function') throw failure('PLUGIN_RPC_METHOD_INVALID');
         messageActionListeners.add(listener); return () => messageActionListeners.delete(listener);

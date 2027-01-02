@@ -26,6 +26,42 @@ export function MultiSelectBar({
   popover = null,
   className = '',
 }) {
+  const barRef = React.useRef(null);
+
+  React.useLayoutEffect(() => {
+    if (!open) return undefined;
+    const el = barRef.current;
+    const parent = el?.parentElement;
+    if (!el || !parent) return undefined;
+
+    const updateOffset = () => {
+      const style = window.getComputedStyle(el);
+      const bottomOffset = parseFloat(style.bottom) || 0;
+      const barHeight = el.offsetHeight || 0;
+      const totalOffset = Math.ceil(barHeight + bottomOffset);
+      parent.style.setProperty('--bb-multiselect-bar-height', `${Math.ceil(barHeight)}px`);
+      parent.style.setProperty('--bb-multiselect-bar-offset', `${totalOffset}px`);
+    };
+
+    updateOffset();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return () => {
+        parent.style.removeProperty('--bb-multiselect-bar-height');
+        parent.style.removeProperty('--bb-multiselect-bar-offset');
+      };
+    }
+
+    const observer = new ResizeObserver(updateOffset);
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      parent.style.removeProperty('--bb-multiselect-bar-height');
+      parent.style.removeProperty('--bb-multiselect-bar-offset');
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const useSingleRow = Boolean(inlineActions || (actions.length <= 1 && !popover));
@@ -33,6 +69,7 @@ export function MultiSelectBar({
 
   return (
     <div
+      ref={barRef}
       className={[
         'bb-m3-multiselect-bar',
         useSingleRow ? 'bb-m3-multiselect-bar--inline' : '',

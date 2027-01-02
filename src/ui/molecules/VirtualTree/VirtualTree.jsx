@@ -8,7 +8,7 @@ const signature = (table) => table.parts.map((part) => part.node ? `${part.node.
 
 /** Windowed nested list that preserves existing group containers and measured row heights. */
 export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKey = '', pinnedKeys = EMPTY_KEYS, overscan = 400,
-  listRef = null, metricsRef = null, slotProps = null, children = null, revealRequest = null }) {
+  listRef = null, metricsRef = null, slotProps = null, children = null, revealRequest = null, resetScroll = true }) {
   const rootRef = useRef(null);
   const elements = useRef(new Map());
   const callbacks = useRef(new Map());
@@ -42,7 +42,10 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
     const root = rootRef.current;
     if (!scroll || !root) return;
     const style = getComputedStyle(root);
-    const token = (name, fallback) => parseFloat(style.getPropertyValue(name)) || fallback;
+    const token = (name, fallback) => {
+      const value = parseFloat(style.getPropertyValue(name));
+      return Number.isFinite(value) ? value : fallback;
+    };
     const widthSignature = `${scroll.clientWidth}:${token('--bb-font-scale', 1)}:${token('--bb-list-row-height', 42)}`;
     const invalidate = measuredWidth.current !== widthSignature;
     measuredWidth.current = widthSignature;
@@ -94,13 +97,13 @@ export function VirtualTree({ nodes, scrollRef, renderItem, renderGroup, resetKe
   }, [schedule]);
 
   useLayoutEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    if (resetScroll && scrollRef.current) scrollRef.current.scrollTop = 0;
     signatureRef.current = '';
     measuredWidth.current = null;
     needsMeasurement.current = true;
     setFocusedKey(null);
     schedule();
-  }, [resetKey, scrollRef, schedule]);
+  }, [resetKey, scrollRef, schedule, resetScroll]);
   useLayoutEffect(() => {
     if (!revealRequest || revealedRequest.current === revealRequest) return;
     const scroll = scrollRef.current;
