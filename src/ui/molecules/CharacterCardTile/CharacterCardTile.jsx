@@ -140,7 +140,10 @@ function CharacterCardTileInner({
             strict 1:1 / 2:3 ratio instead of being stretched by a footer. */}
         <Tooltip content={item.name}>
           <span className="bb-char-tile__name">
-            {item.name}
+            {item.isGroup && (
+              <Icon name="users" size={11} className="bb-char-tile__group-icon" />
+            )}
+            <span className="bb-char-tile__label">{item.name}</span>
           </span>
         </Tooltip>
       </div>

@@ -1478,3 +1478,27 @@
   }
 }
 
+
+.bb-pm-ext-folder {
+  border-style: dashed;
+}
+
+.bb-pm-ext-folder__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.bb-pm-ext-folder__header:hover {
+  background: var(--bb-sheet-item-hover, rgba(255, 255, 255, 0.04));
+}
+
+.bb-pm-ext-folder__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px 8px;
+}

@@ -196,6 +196,9 @@
   right: 0;
   bottom: 0;
   z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   padding: 10px 7px 6px;
   font-family: var(--bb-font-body);
   font-size: calc(11.5px * var(--bb-font-scale, 1));
@@ -204,10 +207,21 @@
   letter-spacing: 0.01em;
   color: var(--bb-portrait-overlay-ink);
   text-shadow: var(--bb-portrait-text-shadow);
+  min-width: 0;
+  pointer-events: none;
+}
+
+.bb-char-tile__group-icon {
+  flex-shrink: 0;
+  opacity: 0.9;
+  filter: drop-shadow(var(--bb-portrait-text-shadow));
+}
+
+.bb-char-tile__label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  pointer-events: none;
 }
 
 .bb-char-tile.is-selected::after {

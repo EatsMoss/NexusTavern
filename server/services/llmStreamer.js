@@ -880,6 +880,8 @@ async function streamChatGenerationInternal({
   requestId = '',
   ephemeralPluginContributions = [],
   characterAvatar = '',
+  isGroup = false,
+  groupId = '',
   cardOverride = null,
   chatFileName = '',
   messagesOverride = null,
@@ -910,12 +912,14 @@ async function streamChatGenerationInternal({
 
   let baseContinueText = '';
   let textSwipeImages = [];
+  const isGroupChat = Boolean(isGroup || groupId);
+  const resolvedTargetId = isGroupChat ? String(groupId || characterAvatar || '').trim() : characterAvatar;
   if (
-    characterAvatar &&
+    resolvedTargetId &&
     chatFileName &&
     (normalizedMode === 'swipe' || normalizedMode === 'continue')
   ) {
-    const resolved = resolveChatFilePath(characterAvatar, chatFileName, false);
+    const resolved = resolveChatFilePath(resolvedTargetId, chatFileName, isGroupChat);
     const parsed = readParsedJsonlChat(resolved.filePath);
     if (parsed && Array.isArray(parsed.messages) && parsed.messages.length > 0) {
       if (resolvedIdx === null || resolvedIdx < 0 || resolvedIdx >= parsed.messages.length) {
@@ -950,12 +954,12 @@ async function streamChatGenerationInternal({
     }
   };
   let autoTitlePlan = null;
-  if (persist && normalizedMode === 'reply' && characterAvatar && chatFileName) {
+  if (persist && normalizedMode === 'reply' && resolvedTargetId && chatFileName) {
     try {
-      const resolvedForTitle = resolveChatFilePath(characterAvatar, chatFileName, false);
+      const resolvedForTitle = resolveChatFilePath(resolvedTargetId, chatFileName, isGroupChat);
       const parsedForTitle = readParsedJsonlChat(resolvedForTitle.filePath);
       if (parsedForTitle) {
-        const cardForTitle = cardOverride || getFullCharacterCard(characterAvatar) || null;
+        const cardForTitle = !isGroupChat ? (cardOverride || getFullCharacterCard(characterAvatar) || null) : null;
         const resolvedCharName = String(
           cardForTitle?.name ||
             cardForTitle?.data?.name ||
@@ -983,7 +987,9 @@ async function streamChatGenerationInternal({
   });
 
   let compiled = await prepareChatPrompt({
-    characterAvatar,
+    characterAvatar: resolvedTargetId,
+    isGroup: isGroupChat,
+    groupId: isGroupChat ? resolvedTargetId : '',
     cardOverride,
     chatFileName,
     messagesOverride,
@@ -1109,7 +1115,9 @@ async function streamChatGenerationInternal({
 
     try {
       const fallbackCompiled = await prepareChatPrompt({
-        characterAvatar,
+        characterAvatar: resolvedTargetId,
+        isGroup: isGroupChat,
+        groupId: isGroupChat ? resolvedTargetId : '',
         cardOverride,
         chatFileName,
         messagesOverride,
@@ -1188,7 +1196,8 @@ async function streamChatGenerationInternal({
 
   const donePayload = await finalizeAndPersistStreamResponse({
     attemptResult,
-    characterAvatar,
+    characterAvatar: resolvedTargetId,
+    isGroup: isGroupChat,
     cardOverride,
     chatFileName,
     presetOverride,

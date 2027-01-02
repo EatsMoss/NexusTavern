@@ -5,15 +5,24 @@ import { toChatPortraitUrl, deriveCardChatSummaryPatch } from '@core/cards/cards
  * Derives committed character, portrait, and user-message presentation without navigation.
  * Dependencies and returned commands are explicit; no global workspace store.
  */
-export function useChatPresentation({ sessionState, hasActiveCharacter, selectedCardId, cards, activeCharacter, patchCardChatSummary, activeCardFull, matchedActiveCardFull }) {
+export function useChatPresentation({ sessionState, hasActiveCharacter, selectedCardId, cards, groups = [], activeCharacter, patchCardChatSummary, activeCardFull, matchedActiveCardFull }) {
   const { loadingCardAndChats, committedChatCardId, loadingChat, loadedSessionRef, activeChatFile, chatFiles, chatListMeta, messages, chatMetaStats, activeChatPortraitUrl } = sessionState;
 
   const isSwitchingCharacter = Boolean(
       hasActiveCharacter && (loadingCardAndChats || committedChatCardId !== selectedCardId),
     );
 
-  const committedCharacterObj =
-      (committedChatCardId && cards.find((c) => c.id === committedChatCardId)) || null;
+  const committedGroupObj =
+      (committedChatCardId && Array.isArray(groups) && groups.find((g) => g.id === committedChatCardId)) || null;
+
+  const committedCharacterObj = committedGroupObj
+      ? {
+          ...committedGroupObj,
+          isGroup: true,
+          avatar: committedGroupObj.id,
+          initials: String(committedGroupObj.name || 'GR').trim().slice(0, 2).toUpperCase() || 'GR',
+        }
+      : (committedChatCardId && cards.find((c) => c.id === committedChatCardId)) || null;
 
   const chatDisplayCharacter = isSwitchingCharacter
       ? activeCharacter

@@ -119,7 +119,10 @@ function CharacterCardRowInner({
           <div className="bb-char-row__identity">
             <Tooltip content={item.name}>
               <span className="bb-char-row__name">
-                {item.name}
+                {item.isGroup && (
+                  <Icon name="users" size={12} className="bb-char-row__group-icon" />
+                )}
+                <span className="bb-char-row__name-text">{item.name}</span>
               </span>
             </Tooltip>
             {subtitle && (

@@ -29,6 +29,7 @@ import {
   CharacterEnterStage,
 } from '@ui/index.js';
 import { toFullResPortraitUrl } from '@core/cards/cardsApi.js';
+import { extractGroupCharacterMentions, matchGroupSpeakerMember } from '@core/groups/groupReplyParser.js';
 import { buildMacroContext } from '@core/macros/macroContext.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useLocalDay } from '@core/hooks/useLocalDay.js';
@@ -110,6 +111,7 @@ export function ChatViewport({
   timelinesOpen = false,
   timelineAvatar = '',
   isGroupChat = false,
+  groupRoster = null,
   timelineRefreshKey = 0,
   timelineJumpRequest = null,
   onSelectTimelineMessage,
@@ -231,6 +233,7 @@ export function ChatViewport({
   switchingCharacter = false,
   onOpenCreateCharacter,
   onOpenImportCharacter,
+  onOpenIntros,
 }) {
   const { isMobile } = useViewport();
   const localDay = useLocalDay();
@@ -1949,6 +1952,7 @@ export function ChatViewport({
   return (
     <section
       id="sheld"
+      data-chat-drop-remove="true"
       className={`bb-chat-viewport ${timelinesOpen ? 'is-timelines-active' : ''} ${
         enterStageOpen ? 'is-enter-stage-open' : ''
       } ${
@@ -2099,6 +2103,29 @@ export function ChatViewport({
               </div>
             )}
           </div>
+        ) : messages.length === 0 && !loadingChat && hasActiveCharacter ? (
+          <div className="bb-chat-viewport__empty-stage">
+            <Icon name={isGroupChat ? 'scroll' : 'sparkles'} size={36} />
+            <div className="bb-chat-viewport__empty-title">No Intro Set</div>
+            <p className="bb-chat-viewport__empty-sub">
+              {isGroupChat
+                ? 'No opening intro is set for this group chat. Attach a Scenario card with an intro or write the first message yourself.'
+                : 'No opening intro is set for this character. Set an intro or write the first message yourself.'}
+            </p>
+            {onOpenIntros && (
+              <div className="bb-chat-viewport__empty-actions">
+                <Button
+                  variant="b1"
+                  size="sm"
+                  emphasis="filled"
+                  icon={isGroupChat ? 'scroll' : 'sparkles'}
+                  onClick={onOpenIntros}
+                >
+                  {isGroupChat ? 'Open Group Scenario' : 'Open Intros'}
+                </Button>
+              </div>
+            )}
+          </div>
         ) : (
         messages.map((mes, idx) => {
           const isLast = idx === messages.length - 1;
@@ -2125,6 +2152,36 @@ export function ChatViewport({
                 };
 
           const messageDepth = Math.max(0, messages.length - 1 - idx);
+          const groupMentions =
+            groupRoster && !normalizedMessage.isUser && !normalizedMessage.isSystem && !normalizedMessage.plugin
+              ? extractGroupCharacterMentions(normalizedMessage.text, groupRoster.members)
+              : null;
+          const matchedSenderMember =
+            !groupMentions?.firstMention &&
+            groupRoster &&
+            !normalizedMessage.isUser &&
+            !normalizedMessage.isSystem &&
+            !normalizedMessage.plugin &&
+            !normalizedMessage.charAvatarUrl
+              ? matchGroupSpeakerMember(normalizedMessage.sender, groupRoster.members)
+              : null;
+          const resolvedMessageForCard =
+            groupMentions?.firstMention
+              ? {
+                  ...normalizedMessage,
+                  sender: groupMentions.firstMention.name,
+                  charAvatarUrl: groupMentions.firstMention.avatarUrl || normalizedMessage.charAvatarUrl,
+                }
+              : groupRoster && !normalizedMessage.isUser && !normalizedMessage.isSystem && !normalizedMessage.plugin
+                ? {
+                    ...normalizedMessage,
+                    charAvatarUrl:
+                      normalizedMessage.charAvatarUrl ||
+                      matchedSenderMember?.avatarUrl ||
+                      groupRoster.scenarioPortraitUrl ||
+                      characterAvatarUrl,
+                  }
+                : normalizedMessage;
           const cardElement = (
             <ChatMessageCard
               renderImageGenerationSettings={renderImageGenerationSettings}
@@ -2132,7 +2189,12 @@ export function ChatViewport({
               imageSwipeOptionsDisabled={imageSwipeOptionsDisabled}
               imageSwipeOptionsBusy={imageSwipeOptionsBusy}
               onToggleImageSwipeOption={onToggleImageSwipeOption}
-              message={normalizedMessage}
+              message={resolvedMessageForCard}
+              groupSpeakerStack={
+                groupMentions && groupMentions.additionalMentions.length > 0
+                  ? groupMentions.additionalMentions
+                  : null
+              }
               displayTransform={displayTransform}
               pluginMessageActions={pluginMessageActions}
               macroContext={/\{\{|<(?:USER|BOT|CHAR|GROUP)>/i.test(`${normalizedMessage.text || ''}${normalizedMessage.reasoning || ''}`)

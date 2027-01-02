@@ -1,13 +1,13 @@
 import React, { lazy, Suspense, useState } from 'react';
 import {
   Badge,
+  BookmarkRibbons,
   Icon,
   SafeImage,
   Button,
+  Dropdown,
   Tooltip,
   Input,
-  SearchInput,
-  Checkbox,
   SettingsGroup,
   SettingsCard,
   Modal,
@@ -15,6 +15,8 @@ import {
   SplashScreen,
   OverlayScrollArea,
 } from '@ui/index.js';
+import { GroupCardCatalogGrid } from '@features/groups/GroupCardCatalogModal.jsx';
+import { formatGroupName } from '@core/groups/groupPromptModel.js';
 
 const LazyDuplicateBranchesModal = lazy(() =>
   import('@ui/organisms/DuplicateBranchesModal/DuplicateBranchesModal.jsx').then((m) => ({
@@ -354,7 +356,7 @@ export function AppShellOverlays({
           ) : null
         }
         icon="users"
-        width={460}
+        width={640}
         footer={
           <>
             <Button
@@ -414,16 +416,93 @@ export function AppShellOverlays({
                     : null,
                 )
               }
-              placeholder="Enter group name..."
+              placeholder="Auto-generated from scenario & characters..."
             />
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div className="bb-caption-text" style={{ fontWeight: 600 }}>
-                Members ({(createGroupDialog.members || []).length})
+            <div className="bb-m3-field">
+              <div className="bb-m3-field__label-row">
+                <label className="bb-m3-field__label">Lorebook (optional)</label>
               </div>
+              <Dropdown
+                options={[
+                  { value: '', label: '— None —' },
+                  ...(Array.isArray(characterWs.worlds) ? characterWs.worlds : [])
+                    .map((w) => {
+                      const name = typeof w === 'string' ? w.trim() : String(w?.name || '').trim();
+                      if (!name) return null;
+                      const count =
+                        typeof w === 'object' && w?.entriesCount !== undefined
+                          ? `${w.entriesCount}`
+                          : undefined;
+                      return {
+                        value: name,
+                        label: name,
+                        ...(count !== undefined ? { meta: count } : {}),
+                      };
+                    })
+                    .filter(Boolean),
+                ]}
+                value={String(createGroupDialog.lorebook || '').trim()}
+                onChange={(nextLorebook) =>
+                  setCreateGroupDialog((prev) =>
+                    prev ? { ...prev, lorebook: String(nextLorebook || '').trim() } : null,
+                  )
+                }
+                allowStars={false}
+                placeholder="— None —"
+                searchPlaceholder="Search lorebooks…"
+              />
+            </div>
 
-              {(createGroupDialog.members || []).length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {(createGroupDialog.scenarioCard || (createGroupDialog.members || []).length > 0) && (
                 <OverlayScrollArea viewportClassName="bb-m3-ms-modal-members" variant="compact">
+                  {createGroupDialog.scenarioCard && (
+                    <span className="bb-m3-ms-modal-member-pill">
+                      <Icon name="bookOpen" size={12} />
+                      <SafeImage
+                        portrait
+                        src={
+                          createGroupDialog.scenarioCard.thumbnailUrl ||
+                          createGroupDialog.scenarioCard.avatarUrl ||
+                          null
+                        }
+                        alt={createGroupDialog.scenarioCard.name}
+                        className="bb-m3-ms-modal-member-avatar"
+                        fallback={
+                          <span className="bb-m3-ms-modal-member-avatar">
+                            {createGroupDialog.scenarioCard.initials ||
+                              createGroupDialog.scenarioCard.name?.[0] ||
+                              'SC'}
+                          </span>
+                        }
+                      />
+                      <span className="bb-m3-ms-modal-member-name">
+                        {createGroupDialog.scenarioCard.name}
+                      </span>
+                      <Tooltip content="Remove scenario card">
+                        <button
+                          type="button"
+                          className="bb-m3-ms-modal-member-remove"
+                          aria-label="Remove scenario card"
+                          onClick={() =>
+                            setCreateGroupDialog((prev) => {
+                              if (!prev) return null;
+                              const nextName = prev.customNameEdited
+                                ? prev.name
+                                : formatGroupName({
+                                    scenarioName: '',
+                                    memberNames: (prev.members || []).map((m) => m.name),
+                                  });
+                              return { ...prev, scenarioCard: null, name: nextName };
+                            })
+                          }
+                        >
+                          <Icon name="close" size={11} />
+                        </button>
+                      </Tooltip>
+                    </span>
+                  )}
                   {(createGroupDialog.members || []).map((member) => {
                     const avatarSrc = member.thumbnailUrl || member.avatarUrl || null;
                     return (
@@ -445,14 +524,21 @@ export function AppShellOverlays({
                             className="bb-m3-ms-modal-member-remove"
                             aria-label={`Remove ${member.name}`}
                             onClick={() =>
-                              setCreateGroupDialog((prev) =>
-                                prev
-                                  ? {
-                                      ...prev,
-                                      members: (prev.members || []).filter((m) => m.id !== member.id),
-                                    }
-                                  : null,
-                              )
+                              setCreateGroupDialog((prev) => {
+                                if (!prev) return null;
+                                const nextMembers = (prev.members || []).filter(
+                                  (m) => m.id !== member.id,
+                                );
+                                const nextName = prev.customNameEdited
+                                  ? prev.name
+                                  : nextMembers.length > 0 || prev.scenarioCard
+                                    ? formatGroupName({
+                                        scenarioName: prev.scenarioCard?.name || '',
+                                        memberNames: nextMembers.map((m) => m.name),
+                                      })
+                                    : '';
+                                return { ...prev, members: nextMembers, name: nextName };
+                              })
                             }
                           >
                             <Icon name="close" size={11} />
@@ -464,66 +550,97 @@ export function AppShellOverlays({
                 </OverlayScrollArea>
               )}
 
-              <SearchInput
-                size="sm"
-                value={createGroupDialog.query || ''}
-                onChange={(nextQ) =>
-                  setCreateGroupDialog((prev) => (prev ? { ...prev, query: nextQ } : null))
+              <BookmarkRibbons
+                variant="secondary"
+                activeId={createGroupDialog.pickerTab || 'members'}
+                onChange={(nextTab) =>
+                  setCreateGroupDialog((prev) => (prev ? { ...prev, pickerTab: nextTab, query: '' } : null))
                 }
-                placeholder="Search characters to add..."
+                tabs={[
+                  {
+                    id: 'members',
+                    label: 'Characters',
+                    icon: 'users',
+                    count: (createGroupDialog.members || []).length,
+                  },
+                  {
+                    id: 'scenario',
+                    label: 'Scenario (optional)',
+                    icon: 'bookOpen',
+                    count: createGroupDialog.scenarioCard ? 1 : 0,
+                  },
+                ]}
               />
 
-              <OverlayScrollArea viewportClassName="bb-m3-ms-modal-picker" variant="compact">
-                {(characterWs.cards || [])
-                  .filter((c) => {
-                    const q = String(createGroupDialog.query || '').trim().toLowerCase();
-                    return !q || String(c.name || '').toLowerCase().includes(q);
-                  })
-                  .map((card) => {
-                    const isPicked = (createGroupDialog.members || []).some((m) => m.id === card.id);
-                    const avatarSrc = card.thumbnailUrl || card.avatarUrl || null;
-                    return (
-                      <button
-                        key={card.id}
-                        type="button"
-                        className={`bb-m3-ms-modal-pick-row ${isPicked ? 'is-picked' : ''}`.trim()}
-                        onClick={() =>
-                          setCreateGroupDialog((prev) => {
-                            if (!prev) return null;
-                            const exists = (prev.members || []).some((m) => m.id === card.id);
-                            const nextMembers = exists
-                              ? (prev.members || []).filter((m) => m.id !== card.id)
-                              : [...(prev.members || []), card];
-                            let nextName = prev.name;
-                            if (!prev.customNameEdited && !prev.initialName) {
-                              const preview = nextMembers
-                                .slice(0, 3)
-                                .map((m) => m.name)
-                                .join(', ');
-                              nextName = preview
-                                ? `Group: ${preview}${nextMembers.length > 3 ? '...' : ''}`
-                                : '';
-                            }
-                            return { ...prev, members: nextMembers, name: nextName };
-                          })
-                        }
-                      >
-                        <Checkbox checked={isPicked} interactive={false} />
-                        <SafeImage portrait
-                          src={avatarSrc}
-                          alt={card.name}
-                          className="bb-m3-ms-modal-member-avatar"
-                          fallback={
-                            <span className="bb-m3-ms-modal-member-avatar">
-                              {card.initials || card.name?.[0] || 'CH'}
-                            </span>
-                          }
-                        />
-                        <span className="bb-m3-ms-modal-pick-label">{card.name}</span>
-                      </button>
-                    );
-                  })}
-              </OverlayScrollArea>
+              {(createGroupDialog.pickerTab || 'members') === 'scenario' ? (
+                <GroupCardCatalogGrid
+                  cards={characterWs.cards || []}
+                  mode="single"
+                  selectedIds={createGroupDialog.scenarioCard ? [createGroupDialog.scenarioCard.id] : []}
+                  query={createGroupDialog.query || ''}
+                  onQueryChange={(nextQ) =>
+                    setCreateGroupDialog((prev) => (prev ? { ...prev, query: nextQ } : null))
+                  }
+                  searchPlaceholder="Search scenario cards…"
+                  emptyTitle="No scenario cards found"
+                  onSelectCard={(picked) => {
+                    if (!picked) return;
+                    setCreateGroupDialog((prev) => {
+                      if (!prev) return null;
+                      const isSame = prev.scenarioCard?.id === picked.id;
+                      const nextScenario = isSame ? null : picked;
+                      const nextMembers = nextScenario
+                        ? (prev.members || []).filter((m) => m.id !== nextScenario.id)
+                        : prev.members || [];
+                      const nextName = prev.customNameEdited
+                        ? prev.name
+                        : nextMembers.length > 0 || nextScenario
+                          ? formatGroupName({
+                              scenarioName: nextScenario?.name || '',
+                              memberNames: nextMembers.map((m) => m.name),
+                            })
+                          : '';
+                      return {
+                        ...prev,
+                        scenarioCard: nextScenario,
+                        members: nextMembers,
+                        name: nextName,
+                      };
+                    });
+                  }}
+                />
+              ) : (
+                <GroupCardCatalogGrid
+                  cards={characterWs.cards || []}
+                  mode="multi"
+                  selectedIds={(createGroupDialog.members || []).map((m) => m.id)}
+                  excludeIds={createGroupDialog.scenarioCard ? [createGroupDialog.scenarioCard.id] : []}
+                  query={createGroupDialog.query || ''}
+                  onQueryChange={(nextQ) =>
+                    setCreateGroupDialog((prev) => (prev ? { ...prev, query: nextQ } : null))
+                  }
+                  searchPlaceholder="Search characters to add…"
+                  emptyTitle="No characters found"
+                  onToggleCard={(card) => {
+                    setCreateGroupDialog((prev) => {
+                      if (!prev) return null;
+                      const exists = (prev.members || []).some((m) => m.id === card.id);
+                      const nextMembers = exists
+                        ? (prev.members || []).filter((m) => m.id !== card.id)
+                        : [...(prev.members || []), card];
+                      const nextName = prev.customNameEdited
+                        ? prev.name
+                        : nextMembers.length > 0 || prev.scenarioCard
+                          ? formatGroupName({
+                              scenarioName: prev.scenarioCard?.name || '',
+                              memberNames: nextMembers.map((m) => m.name),
+                            })
+                          : '';
+                      return { ...prev, members: nextMembers, name: nextName };
+                    });
+                  }}
+                />
+              )}
             </div>
           </div>
         )}

@@ -122,15 +122,16 @@ export function CharacterGallery({
     if (Array.isArray(externalVisibleCards)) {
       return externalVisibleCards;
     }
+    const combined = [...cards, ...groups];
     const nonHidden =
       hiddenTagSet.size === 0
-        ? cards
-        : cards.filter(
+        ? combined
+        : combined.filter(
             (c) => !(c.tagIds || c.tags || []).some((tid) => hiddenTagSet.has(String(tid))),
           );
     const filtered = filterCards(nonHidden, { query, chipState, tagNameById });
     return sortCards(filtered, sortMode);
-  }, [externalVisibleCards, cards, hiddenTagSet, query, chipState, tagNameById, sortMode]);
+  }, [externalVisibleCards, cards, groups, hiddenTagSet, query, chipState, tagNameById, sortMode]);
 
   const visibleGroups = useMemo(() => {
     if (Array.isArray(externalVisibleGroups)) {
@@ -255,7 +256,7 @@ export function CharacterGallery({
       ? tags.length
       : entityFilter === 'groups'
         ? groups.length
-        : cards.length;
+        : cards.length + groups.length;
   const sectionLabel = isPinnedMode
     ? 'Starred'
     : entityFilter === 'tags'

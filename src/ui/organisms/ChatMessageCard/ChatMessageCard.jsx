@@ -17,7 +17,6 @@ import { Button } from '../../atoms/Button/Button.jsx';
 import { Checkbox } from '../../atoms/Checkbox/Checkbox.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { ModelIcon } from '../../atoms/ModelIcon/ModelIcon.jsx';
-import { SafeImage } from '../../atoms/SafeImage/SafeImage.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { IconToggleButton } from '../../molecules/IconToggleGroup/IconToggleGroup.jsx';
 import { ImagePromptBox } from '../../molecules/ImagePromptBox/ImagePromptBox.jsx';
@@ -26,6 +25,8 @@ import { ImageVariantControls } from '../../molecules/ImageVariantControls/Image
 import { ImageAspectRatioControl } from '../../molecules/ImageAspectRatioControl/ImageAspectRatioControl.jsx';
 import { ImageGenerationSettingsControl } from '../../molecules/ImageGenerationSettingsControl/ImageGenerationSettingsControl.jsx';
 import { MessageDecorator } from '../../molecules/MessageDecorator/MessageDecorator.jsx';
+import { AvatarStack } from '../../molecules/AvatarStack/AvatarStack.jsx';
+import { GroupPortraitTransition } from './GroupPortraitTransition.jsx';
 import { PluginRichMessage } from '../../molecules/PluginRichMessage/PluginRichMessage.jsx';
 import { MessageMetadataButton } from '../../molecules/MessageMetadataButton/MessageMetadataButton.jsx';
 import { shouldSubmitMessageEditOnKeyDown } from '@core/chats/messageMultiSelectMath.js';
@@ -105,6 +106,7 @@ function ChatMessageCardInner({
   pluginMessageActions = null,
   charAvatarUrl = null,
   charInitials = 'CH',
+  groupSpeakerStack = null,
   onSwipe,
   onGenerateSwipe,
   onContinue,
@@ -513,7 +515,33 @@ function ChatMessageCardInner({
   if (!message) return null;
 
   const isUser = Boolean(message.isUser);
+  const isSystem = Boolean(message.isSystem);
   const isPlugin = message.plugin?.id === 'comfyui';
+
+  if (isSystem && !isPlugin && !isUser) {
+    const sysText = String(message.text || '').trim();
+    if (!sysText) return null;
+    return (
+      <div className="bb-chat-msg-system" role="status" data-message-index={message.index}>
+        <div className="bb-chat-msg-system__pill">
+          <Icon name="info" size={14} className="bb-chat-msg-system__icon" />
+          <span className="bb-chat-msg-system__text">{sysText}</span>
+          {onDelete && !actionsDisabled && (
+            <Tooltip content="Remove system notice">
+              <button
+                type="button"
+                className="bb-chat-msg-system__delete"
+                aria-label="Remove system notice"
+                onClick={() => onDelete(message.index)}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </Tooltip>
+          )}
+        </div>
+      </div>
+    );
+  }
   const resolvedPortraitScale = normalizeChatPortraitScale(portraitScale);
   const isStreaming = Boolean(message.isStreaming);
   const controlsDisabled = isStreaming || Boolean(actionsDisabled);
@@ -523,10 +551,13 @@ function ChatMessageCardInner({
   const resolvedUserAvatarSrc = message.userAvatarMissing
     ? null
     : message.userAvatarUrl || userAvatarUrl;
-  const avatarSrc = isPlugin ? null : isUser ? resolvedUserAvatarSrc : charAvatarUrl;
+  const resolvedCharAvatarSrc = message.charAvatarUrl || charAvatarUrl;
+  const avatarSrc = isPlugin ? null : isUser ? resolvedUserAvatarSrc : resolvedCharAvatarSrc;
   const avatarFallback = isUser
     ? String(senderLabel || userName || 'ME').trim().slice(0, 2).toUpperCase() || 'ME'
-    : charInitials || (charName || 'CH').slice(0, 2).toUpperCase();
+    : message.sender && message.sender !== charName
+      ? String(message.sender).trim().slice(0, 2).toUpperCase() || 'CH'
+      : charInitials || (charName || 'CH').slice(0, 2).toUpperCase();
   const canInspectPortrait = Boolean(
     avatarSrc && onInspectPortrait && !multiSelectActive,
   );
@@ -1066,7 +1097,7 @@ function ChatMessageCardInner({
       onClick={canInspectPortrait ? handleAvatarClick : undefined}
       onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
     >
-      {isPlugin ? <Icon name="images" size={20} /> : <SafeImage portrait
+      {isPlugin ? <Icon name="images" size={20} /> : <GroupPortraitTransition
         src={avatarSrc}
         alt=""
         loading={isLast ? 'eager' : 'lazy'}
@@ -1114,7 +1145,7 @@ function ChatMessageCardInner({
           onClick={canInspectPortrait ? handleAvatarClick : undefined}
           onKeyDown={canInspectPortrait ? handleAvatarKeyDown : undefined}
         >
-          {isPlugin ? <Icon name="images" size={28} /> : <SafeImage portrait
+          {isPlugin ? <Icon name="images" size={28} /> : <GroupPortraitTransition
             src={avatarSrc}
             alt={senderLabel}
             loading={isLast ? 'eager' : 'lazy'}
@@ -1123,6 +1154,11 @@ function ChatMessageCardInner({
           />}
           {!isLast && (
             <span className="bb-chat-msg-card__avatar-num">#{msgNum}</span>
+          )}
+          {!isUser && !isPlugin && Array.isArray(groupSpeakerStack) && groupSpeakerStack.length > 0 && (
+            <div className="bb-chat-msg-card__speaker-stack" aria-label="Additional speaking characters">
+              <AvatarStack items={groupSpeakerStack} size={24} maxVisible={4} />
+            </div>
           )}
         </div>
       </div>
@@ -1839,6 +1875,8 @@ function areMessagesEquivalent(a, b) {
     Boolean(a.isUser) === Boolean(b.isUser) &&
     a.userAvatarUrl === b.userAvatarUrl &&
     Boolean(a.userAvatarMissing) === Boolean(b.userAvatarMissing) &&
+    a.charAvatarUrl === b.charAvatarUrl &&
+    a.characterAvatar === b.characterAvatar &&
     a.attachments === b.attachments &&
     a.plugin === b.plugin &&
     a.imageReply === b.imageReply &&
@@ -1879,6 +1917,13 @@ function areChatMessageCardPropsEqual(prev, next) {
     prev.pluginMessageActions === next.pluginMessageActions &&
     prev.charAvatarUrl === next.charAvatarUrl &&
     prev.charInitials === next.charInitials &&
+    (prev.groupSpeakerStack?.length || 0) === (next.groupSpeakerStack?.length || 0) &&
+    (!prev.groupSpeakerStack ||
+      prev.groupSpeakerStack.every(
+        (item, idx) =>
+          item?.id === next.groupSpeakerStack?.[idx]?.id &&
+          item?.avatarUrl === next.groupSpeakerStack?.[idx]?.avatarUrl,
+      )) &&
     prev.parentChatLabel === next.parentChatLabel &&
     prev.multiSelectActive === next.multiSelectActive &&
     prev.multiSelected === next.multiSelected &&

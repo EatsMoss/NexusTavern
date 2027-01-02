@@ -47,6 +47,8 @@ function loadParsedWorldBook(worldName, sourceTag = 'world') {
 
 export function collectActiveWorldBooksForContext({
   card = null,
+  extraCards = [],
+  extraWorldNames = [],
   settings = {},
   chatMetadata = {},
   personaLorebook = '',
@@ -64,21 +66,43 @@ export function collectActiveWorldBooksForContext({
     }
   };
 
-  const primaryWorld = String(card?.extensions?.world || '').trim();
-  if (card?.character_book && !primaryWorld) {
-    const parsedEmbedded = parseWorldBookDocument(card.character_book);
-    if (parsedEmbedded.entries.length > 0) {
-      books.push({
-        name: String(card.character_book?.name || `${card.name || 'Character'} Book`).trim(),
-        source: 'embedded',
-        entries: parsedEmbedded.entries,
-      });
+  const pushCardWorlds = (targetCard, sourcePrefix = 'character') => {
+    if (!targetCard || typeof targetCard !== 'object') return;
+    const primaryWorld = String(targetCard?.extensions?.world || '').trim();
+    if (targetCard?.character_book && !primaryWorld) {
+      const parsedEmbedded = parseWorldBookDocument(targetCard.character_book);
+      if (parsedEmbedded.entries.length > 0) {
+        const embeddedName = String(
+          targetCard.character_book?.name || `${targetCard.name || 'Character'} Book`,
+        ).trim();
+        if (!loadedWorldNames.has(`embedded:${embeddedName.toLowerCase()}`)) {
+          loadedWorldNames.add(`embedded:${embeddedName.toLowerCase()}`);
+          books.push({
+            name: embeddedName,
+            source: 'embedded',
+            entries: parsedEmbedded.entries,
+          });
+        }
+      }
+    }
+
+    if (primaryWorld) pushNamedWorld(primaryWorld, `${sourcePrefix}-primary`);
+    for (const aux of resolveCharacterAuxWorlds(targetCard?.avatar, settings)) {
+      pushNamedWorld(aux, `${sourcePrefix}-aux`);
+    }
+  };
+
+  pushCardWorlds(card, 'character');
+  if (Array.isArray(extraCards)) {
+    for (const extraCard of extraCards) {
+      pushCardWorlds(extraCard, 'group-member');
     }
   }
 
-  if (primaryWorld) pushNamedWorld(primaryWorld, 'character-primary');
-  for (const aux of resolveCharacterAuxWorlds(card?.avatar, settings)) {
-    pushNamedWorld(aux, 'character-aux');
+  if (Array.isArray(extraWorldNames)) {
+    for (const extraWorld of extraWorldNames) {
+      pushNamedWorld(extraWorld, 'group');
+    }
   }
 
   const chatWorld = String(chatMetadata?.world_info || chatMetadata?.world || '').trim();
@@ -95,10 +119,10 @@ export function collectActiveWorldBooksForContext({
 
 
 export function prepareLoreRetrievalContext({
-  card, settings, chatMetadata = {}, personaLorebook = '', messages = [], recentMessagesText = '',
+  card, extraCards = [], extraWorldNames = [], settings, chatMetadata = {}, personaLorebook = '', messages = [], recentMessagesText = '',
   macroCtx = {}, generationType = 'normal',
 }) {
-  const { books, scanSettings } = collectActiveWorldBooksForContext({ card, settings, chatMetadata, personaLorebook });
+  const { books, scanSettings } = collectActiveWorldBooksForContext({ card, extraCards, extraWorldNames, settings, chatMetadata, personaLorebook });
   const effectiveMessages = messages.length ? messages : recentMessagesText ? [String(recentMessagesText)] : [];
   const extraContext = {
     charName: macroCtx.charName || card?.name || '', cardAvatar: card?.avatar || '',
@@ -126,6 +150,8 @@ export function prepareLoreRetrievalContext({
 
 export function scanWorldInfoForPrompt({
   card,
+  extraCards = [],
+  extraWorldNames = [],
   settings,
   chatMetadata = {},
   personaLorebook = '',
@@ -141,6 +167,8 @@ export function scanWorldInfoForPrompt({
 }) {
   const { books, scanSettings } = collectActiveWorldBooksForContext({
     card,
+    extraCards,
+    extraWorldNames,
     settings,
     chatMetadata,
     personaLorebook,

@@ -121,11 +121,24 @@
 }
 
 .bb-char-row__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   font-family: var(--bb-font-body);
   font-size: calc(14px * var(--bb-font-scale, 1));
   font-weight: 600;
   line-height: 1.25;
   color: var(--bb-ink-heading, var(--md-sys-color-on-surface));
+}
+
+.bb-char-row__group-icon {
+  flex-shrink: 0;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.bb-char-row__name-text {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

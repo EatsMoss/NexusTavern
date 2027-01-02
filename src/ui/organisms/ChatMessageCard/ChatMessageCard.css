@@ -1,3 +1,59 @@
+.bb-chat-msg-system {
+  display: flex;
+  justify-content: center;
+  padding: 6px 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.bb-chat-msg-system__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(100%, 620px);
+  padding: 6px 14px;
+  border-radius: var(--md-sys-shape-corner-full, 999px);
+  background: var(--md-sys-color-surface-container-low, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.08));
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.bb-chat-msg-system__icon {
+  flex-shrink: 0;
+  opacity: 0.72;
+}
+
+.bb-chat-msg-system__text {
+  word-break: break-word;
+}
+
+.bb-chat-msg-system__delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+.bb-chat-msg-system__pill:hover .bb-chat-msg-system__delete,
+.bb-chat-msg-system__delete:focus-visible {
+  opacity: 0.75;
+}
+
+.bb-chat-msg-system__delete:hover {
+  opacity: 1;
+  background: var(--md-sys-color-surface-container-high, rgba(255, 255, 255, 0.1));
+}
+
 .bb-chat-msg-card__generated-image {
   position: relative;
   margin-top: var(--bb-space-3);

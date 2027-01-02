@@ -18,9 +18,12 @@ export function useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
       if (pending) return;
       pending = true;
       try {
+        const isGroup = Boolean(characterWs.isGroupSelected);
         const preview = await compilePromptDryRun({
           characterAvatar: isDemoCardId(cardId) ? '' : cardId,
-          cardOverride: characterWs.activeCardFull || null, chatFileName: chatFile,
+          isGroup,
+          groupId: isGroup ? cardId : '',
+          cardOverride: isGroup ? null : characterWs.activeCardFull || null, chatFileName: chatFile,
           presetOverride: presets.activeOpenaiDoc || null, generationType: 'normal',
           targetModel: { modelId: apiHub.apiHubState?.activeModelId || '',
             upstreamModelId: apiHub.activeModelMeta?.upstreamModelId || apiHub.apiHubState?.activeModelId || '',
@@ -33,7 +36,7 @@ export function useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
     const timer = setTimeout(refresh, 250);
     const interval = setInterval(refresh, 5000);
     return () => { clearTimeout(timer); clearInterval(interval); controller.abort(); };
-  }, [enabled, key, cardId, chatFile, characterWs.activeCardFull, presets.activeOpenaiDoc,
+  }, [enabled, key, cardId, chatFile, characterWs.isGroupSelected, characterWs.activeCardFull, presets.activeOpenaiDoc,
     apiHub.apiHubState?.activeModelId, apiHub.activeModelMeta?.upstreamModelId, apiHub.activeModelMeta?.protocol]);
   return snapshot?.key === key ? snapshot.items : EMPTY_CONTRIBUTIONS;
 }

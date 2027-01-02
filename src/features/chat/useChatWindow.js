@@ -9,7 +9,7 @@ import { getCustomizationRuntimeSnapshot } from '@core/customization/customizati
  * Loads chat windows and older/newer pages; commits only the current session.
  * Dependencies and returned commands are explicit; no global workspace store.
  */
-export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selectedCardIdRef, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, scrollToChatBottom, selectedCardId, commitLoadedActiveCard, consumeRestoredChatFile, finishBootSplash, pushToast, activeCardFull }) {
+export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selectedCardIdRef, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, scrollToChatBottom, selectedCardId, isGroup = false, isGroupRef = null, groups = [], commitLoadedActiveCard, consumeRestoredChatFile, finishBootSplash, pushToast, activeCardFull }) {
   const { olderPrefetchEpochRef, olderPrefetchRef, loadingOlderRef, setLoadingOlderMessages, mapServerMsgToUi, loadedSessionRef, setCommittedChatCardId, setActiveChatFile, setChatFiles, setTimelineChats, setMessages, chatWindowSeqRef, setLoadingChat, setActiveChatWorld, setActiveChatPortraitUrl, setChatMetaStats, setLoadingCardAndChats, cardLoadSeqRef, setChatListMeta, setSwipeIdx, committedChatCardId, activeChatFile, chatFiles, loadingCardAndChats, loadingChat, swipeIdx, paginationStateRef, loadingNewerRef, chatMetaStats } = sessionState;
   const { refreshTimelineChats } = catalog;
 
@@ -54,6 +54,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
           file: chatFile,
           beforeIndex,
           limit: resolvedLimit,
+          isGroup: isGroupRef ? Boolean(isGroupRef.current) : Boolean(isGroup),
         })
           .then((win) => {
             if (
@@ -96,7 +97,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
         olderPrefetchRef.current = entry;
         return entry;
       },
-      [mapServerMsgToUi, olderPrefetchEpochRef, olderPrefetchRef],
+      [isGroup, isGroupRef, mapServerMsgToUi, olderPrefetchEpochRef, olderPrefetchRef],
     );
 
   const resetActiveCardChatSession = useCallback(() => {
@@ -134,6 +135,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
           const win = await fetchChatWindow(avatarId, {
             file: targetFile,
             limit: tailLimit,
+            isGroup: isGroupRef ? Boolean(isGroupRef.current) : Boolean(isGroup),
           });
           // Ignore late resolution if the user has already switched to another character or chat
           if (selectedCardIdRef.current !== avatarId || chatWindowSeqRef.current !== reqSeq) {
@@ -204,7 +206,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
           }
         }
       },
-      [loadedSessionRef, chatWindowSeqRef, clearOlderPrefetch, setLoadingChat, selectedCardIdRef, setActiveChatFile, setActiveChatWorld, setActiveChatPortraitUrl, setCommittedChatCardId, setMessages, mapServerMsgToUi, setChatMetaStats, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, scrollToChatBottom, olderPrefetchEpochRef, primeOlderMessagesPrefetch],
+      [isGroup, isGroupRef, loadedSessionRef, chatWindowSeqRef, clearOlderPrefetch, setLoadingChat, selectedCardIdRef, setActiveChatFile, setActiveChatWorld, setActiveChatPortraitUrl, setCommittedChatCardId, setMessages, mapServerMsgToUi, setChatMetaStats, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, scrollToChatBottom, olderPrefetchEpochRef, primeOlderMessagesPrefetch],
     );
 
   useEffect(() => {
@@ -224,9 +226,13 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
       clearOlderPrefetch();
       setLoadingCardAndChats(true);
 
+      const groupMatch = isGroup
+        ? (Array.isArray(groups) ? groups.find((g) => g.id === selectedCardId) || null : null)
+        : null;
+
       Promise.all([
-        fetchCharacterCard(selectedCardId),
-        fetchCharacterChats(selectedCardId, { offset: 0, limit: null }),
+        isGroup ? Promise.resolve(groupMatch ? { ...groupMatch, isGroup: true, avatar: groupMatch.id } : null) : fetchCharacterCard(selectedCardId),
+        fetchCharacterChats(selectedCardId, { offset: 0, limit: null, isGroup }),
       ])
         .then(async ([full, chatListRes]) => {
           if (cancelled || cardLoadSeqRef.current !== loadSeq || !full) return;
@@ -236,11 +242,13 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
           const commitCardAndChatList = () => {
             if (didCommitCardAndChatList) return;
             didCommitCardAndChatList = true;
-            commitLoadedActiveCard(full, { resetIntroState: true });
+            if (!isGroup) {
+              commitLoadedActiveCard(full, { resetIntroState: true });
+            }
             setChatFiles(files);
             setTimelineChats(files);
             if ((chatListRes?.totalChats ?? files.length) > files.length) {
-              refreshTimelineChats(selectedCardId);
+              refreshTimelineChats(selectedCardId, { isGroup });
             }
             setChatListMeta({
               totalChats: chatListRes?.totalChats ?? files.length,
@@ -385,7 +393,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
       return () => {
         cancelled = true;
       };
-    }, [selectedCardId, clearOlderPrefetch, commitLoadedActiveCard, consumeRestoredChatFile, openChatFileWindow, refreshTimelineChats, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, finishBootSplash, pushToast, loadedSessionRef, cardLoadSeqRef, setLoadingCardAndChats, setCommittedChatCardId, setChatFiles, setTimelineChats, setChatListMeta, setActiveChatFile, setActiveChatWorld, setActiveChatPortraitUrl, setSwipeIdx, setChatMetaStats, setMessages]);
+    }, [selectedCardId, isGroup, groups, clearOlderPrefetch, commitLoadedActiveCard, consumeRestoredChatFile, openChatFileWindow, refreshTimelineChats, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, finishBootSplash, pushToast, loadedSessionRef, cardLoadSeqRef, setLoadingCardAndChats, setCommittedChatCardId, setChatFiles, setTimelineChats, setChatListMeta, setActiveChatFile, setActiveChatWorld, setActiveChatPortraitUrl, setSwipeIdx, setChatMetaStats, setMessages]);
 
   useEffect(() => {
       if (

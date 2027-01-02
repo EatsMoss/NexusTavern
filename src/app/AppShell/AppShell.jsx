@@ -791,6 +791,7 @@ export function AppShell({
 
   const { handlePatchConfig: handlePatchRecapConfig } = messageRecap;
   const { handlePatchConfig: handlePatchAutoTitleConfig } = autoTitle;
+  const { handleUpdateActiveGroup } = characterWs;
   const { handleSaveEditedPromptInDoc } = presets;
   const extensionPromptContributions = useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
     enabled: leftTab === 'aiconfig' || rightTab === 'aiconfig' });
@@ -804,8 +805,12 @@ export function AppShell({
       handlePatchAutoTitleConfig(extPatch.patch, { immediate: true });
       return;
     }
+    if (extPatch?.extensionId === 'group-chat') {
+      handleUpdateActiveGroup?.(extPatch.patch);
+      return;
+    }
     handleSaveEditedPromptInDoc(updatedPrompt);
-  }, [handlePatchRecapConfig, handlePatchAutoTitleConfig, handleSaveEditedPromptInDoc]);
+  }, [handlePatchRecapConfig, handlePatchAutoTitleConfig, handleUpdateActiveGroup, handleSaveEditedPromptInDoc]);
   const { chatHistoryTokenBreakdown, promptTokenContext: basePromptTokenContext, lorebookTokens } = usePromptTokenTelemetry({
     hasActiveCharacter: characterWs.hasActiveCharacter,
     committedChatCardId: chat.committedChatCardId,
@@ -824,11 +829,12 @@ export function AppShell({
     activeModelMeta: apiHub.activeModelMeta,
   });
   const promptTokenContext = useMemo(() => ({ ...basePromptTokenContext,
+    activeGroup: characterWs.activeGroup || null,
     extensionPromptContributions, extensionPromptData: presets.activeOpenaiDoc?.data,
     extensionPromptMetadata: Object.fromEntries((pluginManager.snapshot?.entries || []).map((entry) =>
       [entry.id, { name: entry.manifest?.name || entry.name, icon: entry.icon || 'puzzle' }])),
     onSaveExtensionPrompt: handleSavePromptWithContext,
-  }), [basePromptTokenContext, extensionPromptContributions, presets.activeOpenaiDoc?.data,
+  }), [basePromptTokenContext, characterWs.activeGroup, extensionPromptContributions, presets.activeOpenaiDoc?.data,
     pluginManager.snapshot?.entries, handleSavePromptWithContext]);
 
   const topBarParticipants = [
@@ -1187,6 +1193,30 @@ export function AppShell({
     onContinueLastRp: () => handleExitAssistantMode({ openRight: true }),
     onOpenLorebookFromAssistant: handleOpenLorebookFromAssistant,
     onOpenSettingsFromAssistant: handleOpenSettingsFromAssistant,
+    onOpenIntros: () => {
+      setActiveSheetScreen('definitions');
+      if (characterWs.isGroupSelected) {
+        const scenarioId = String(characterWs.activeGroup?.scenarioCard || '').trim();
+        if (scenarioId) {
+          setInspectedGroupMemberId(scenarioId);
+          setActiveSheetTab('intros');
+          setRightTab('selected');
+          setRightOpen(true);
+          if (layoutMode === 'compact') {
+            mobileNav.navigateMobileTab('card');
+          }
+          return;
+        }
+        setTopBarPopoverOpen(true);
+        return;
+      }
+      setActiveSheetTab('intros');
+      setRightTab('selected');
+      setRightOpen(true);
+      if (layoutMode === 'compact') {
+        mobileNav.navigateMobileTab('card');
+      }
+    },
     displayTransform,
     pluginMessageActions,
     viewMode,

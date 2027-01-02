@@ -122,7 +122,7 @@ export function SettingsTomePanel({ customization, loreSettingsContent = null, p
                   <TypographyAndCssSection customization={customization} forceOpen visibleKeys={visibleKeys} onNotify={onNotify} />
                 </>}
             </>}
-            {(categoryId === 'chat' || categoryId === 'ai') && <ChatAndAiSection customization={customization} forceOpen visibleKeys={visibleKeys} />}
+            {(categoryId === 'chat' || categoryId === 'ai' || categoryId === 'groups') && <ChatAndAiSection customization={customization} forceOpen visibleKeys={visibleKeys} />}
             {categoryId === 'prompts' && promptsSettingsContent}
             {categoryId === 'lorebooks' && (isValidElement(loreSettingsContent) ? cloneElement(loreSettingsContent, { settingsSection: subsection.id }) : loreSettingsContent)}
             {(categoryId === 'network' || categoryId === 'system') && <SystemSection customization={customization} forceOpen visibleKeys={visibleKeys}

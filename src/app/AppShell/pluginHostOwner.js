@@ -64,6 +64,10 @@ export function createPluginHostOwner({ createHost = createPluginHost, packages 
     async interceptSend(input, options) {
       const mount = current;
       if (state !== 'ready' || !host || host.closed || !mount?.beforeSend) throw new Error('Plugin send owner unavailable.');
+      const selection = mount.chatContext?.getSelection?.();
+      if (!selection?.cardId || !selection?.chatFile) {
+        return { cancel: false, clearComposer: false, text: String(input?.text ?? ''), injectionTurn: null };
+      }
       const result = await mount.beforeSend.intercept(input, options);
       if (current !== mount || host !== mount.host || host.closed) {
         await result.injectionTurn?.release(); throw new Error('Plugin send owner changed.');

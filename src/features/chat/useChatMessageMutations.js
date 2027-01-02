@@ -12,7 +12,7 @@ import { reconcileDeletedMessages } from '@core/chats/messageDeletion.js';
  * Dependencies and returned commands are explicit; no global workspace store.
  * @param {import('./chatWorkspaceContracts.js').ChatMutationContext} context Shared session and current generation.
  */
-export function useChatMessageMutations({ window, sessionState, generation, syncSessionPersona, selectedCardId, selectedCardIdRef, pushToast, activeCardFull, groups }) {
+export function useChatMessageMutations({ window, sessionState, generation, syncSessionPersona, selectedCardId, selectedCardIdRef, isGroup = false, pushToast, activeCardFull, groups }) {
   const { clearOlderPrefetch } = window;
   const { mapServerMsgToUi, setMessages, setChatMetaStats, chatMetaStats, loadingChat, swipeMutationBusyRef, activeChatFile, chatWindowSeqRef, setSwipeIdx, setActiveChatPortraitUrl, messagesRef, syncLocalChatCheckpoints, setTimelineRefreshKey, setActiveCheckpointId, setPreviousBranchReturn } = sessionState;
   const { isGenerating, runChatGenerationStream, setGenerationError } = generation;
@@ -95,6 +95,7 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
             clampedTarget,
             true,
             getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20,
+            Boolean(isGroup),
           ),
           options.onStart?.(),
         ]);
@@ -157,7 +158,7 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
       } finally {
         swipeMutationBusyRef.current = false;
       }
-    }, [isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, setMessages, mapServerMsgToUi, pushToast, setSwipeIdx, applySwipeContinuationWindow, setChatMetaStats, chatMetaStats?.totalMessages, chatMetaStats?.hasUserMessages, messagesRef, setPreviousBranchReturn, activeCardFull?.characterMeta?.introsMeta, setActiveChatPortraitUrl, syncLocalChatCheckpoints]);
+    }, [isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, isGroup, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, setMessages, mapServerMsgToUi, pushToast, setSwipeIdx, applySwipeContinuationWindow, setChatMetaStats, chatMetaStats?.totalMessages, chatMetaStats?.hasUserMessages, messagesRef, setPreviousBranchReturn, activeCardFull?.characterMeta?.introsMeta, setActiveChatPortraitUrl, syncLocalChatCheckpoints]);
 
   const handleDuplicateMessage = useCallback(async (mesIndex, options = {}) => {
       if (isGenerating || loadingChat || swipeMutationBusyRef.current || !selectedCardId || !activeChatFile) return false;
@@ -331,7 +332,7 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
             selectedCardId,
             activeChatFile,
             mesIndex,
-            patch,
+            { ...patch, isGroup: Boolean(isGroup) },
           ),
           options.onStart?.(),
         ]);
@@ -380,7 +381,7 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
       } finally {
         swipeMutationBusyRef.current = false;
       }
-    }, [messagesRef, isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, mapServerMsgToUi, applySwipeContinuationWindow, setMessages, setChatMetaStats, chatMetaStats?.totalMessages, setPreviousBranchReturn, runChatGenerationStream, pushToast]);
+    }, [messagesRef, isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, isGroup, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, mapServerMsgToUi, applySwipeContinuationWindow, setMessages, setChatMetaStats, chatMetaStats?.totalMessages, setPreviousBranchReturn, runChatGenerationStream, pushToast]);
 
   const handleDeleteSwipe = useCallback(
       async (mesIndex, swipeId) => {
@@ -394,6 +395,7 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
             activeChatFile,
             mesIndex,
             swipeId,
+            Boolean(isGroup),
           );
           if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) return;
           if (res?.message) {
@@ -419,7 +421,7 @@ export function useChatMessageMutations({ window, sessionState, generation, sync
           swipeMutationBusyRef.current = false;
         }
       },
-      [isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, setActiveCheckpointId, mapServerMsgToUi, applySwipeContinuationWindow, setMessages, setChatMetaStats, syncLocalChatCheckpoints, setGenerationError],
+      [isGenerating, loadingChat, swipeMutationBusyRef, selectedCardId, isGroup, activeChatFile, chatWindowSeqRef, clearOlderPrefetch, selectedCardIdRef, setActiveCheckpointId, mapServerMsgToUi, applySwipeContinuationWindow, setMessages, setChatMetaStats, syncLocalChatCheckpoints, setGenerationError],
     );
 
   return {

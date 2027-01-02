@@ -10,7 +10,7 @@ import { revokeAttachmentDraft } from '@ui/index.js';
  * Sends messages and requests reply/swipe/continue generation for explicit chat targets.
  * Dependencies and returned commands are explicit; no global workspace store.
  */
-export function useChatComposerActions({ generation, presentation, sessionState, selectedCardId, selectedCardIdRef, beforeSend, activeIntroIdx, recordSessionPointer, personaName, activePersonaAvatar, sessionPersonaHintRef, patchCardChatSummary, scrollToChatBottom }) {
+export function useChatComposerActions({ generation, presentation, sessionState, selectedCardId, selectedCardIdRef, isGroup = false, beforeSend, activeIntroIdx, recordSessionPointer, personaName, activePersonaAvatar, sessionPersonaHintRef, patchCardChatSummary, scrollToChatBottom }) {
   const sendingRef = useRef(false);
   const { isGenerating, runChatGenerationStream, setGenerationError } = generation;
   const { isSwitchingCharacter } = presentation;
@@ -111,6 +111,7 @@ export function useChatComposerActions({ generation, presentation, sessionState,
             const created = await createNewChat(selectedCardId, intro?.swipeId ?? activeIntroIdx, {
               greetingText: intro?.text ?? null,
               introPortraitUrl: sessionState.activeChatPortraitUrl || null,
+              ...(typeof isGroup !== 'undefined' && isGroup ? { isGroup: true } : {}),
             });
             assertOwner();
             targetFile = created?.fileName || '';
@@ -182,6 +183,7 @@ export function useChatComposerActions({ generation, presentation, sessionState,
                 mes: clean,
                 force_avatar: activePersonaAvatar ? `User Avatars/${activePersonaAvatar}` : null,
                 attachments: savedAttachments,
+                ...(typeof isGroup !== 'undefined' && isGroup ? { isGroup: true } : {}),
               });
               messageSaved = true;
               attachmentsSnapshot.forEach((item) => revokeAttachmentDraft(item));

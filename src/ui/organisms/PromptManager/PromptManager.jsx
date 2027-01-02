@@ -732,6 +732,72 @@ export function PromptManager({
     );
   };
 
+  const renderExtensionInjectFolder = (
+    anchorKey,
+    title,
+    entries = [],
+    displacement = undefined,
+    isSource = false,
+  ) => {
+    if (!showExtensionPrompts || !Array.isArray(entries) || entries.length === 0) {
+      return null;
+    }
+    const isFilterActiveLocal = Boolean(searchQuery.trim()) || filterMode !== 'all';
+    const visibleEntries = isFilterActiveLocal
+      ? entries.filter((entry) => entry?.prompt && matchesFilter(entry.prompt))
+      : entries.filter((entry) => Boolean(entry?.prompt));
+    if (visibleEntries.length === 0) return null;
+
+    const folderId = `__ext_folder_${anchorKey}__`;
+    const isCollapsed = collapsedGroupIds.has(folderId) && !isFilterActiveLocal;
+    const enabledEntries = visibleEntries.filter((entry) => entry.prompt.enabled);
+    const totalTokens = enabledEntries.reduce((sum, entry) => sum + (entry.tokens || 0), 0);
+
+    return (
+      <div
+        key={folderId}
+        style={displacement}
+        className={`bb-pm-slot bb-sortable-tree-slot ${isSource ? 'is-dragging-source' : ''}`.trim()}
+      >
+        <div className={`bb-pm-group bb-pm-ext-folder ${isCollapsed ? 'is-collapsed' : ''}`}>
+          <div
+            className="bb-pm-group-header bb-pm-ext-folder__header"
+            role="button"
+            tabIndex={0}
+            aria-expanded={!isCollapsed}
+            onClick={() => handleToggleCollapseGroup(folderId)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleToggleCollapseGroup(folderId);
+              }
+            }}
+          >
+            <span className="bb-pm-grip is-locked" aria-hidden="true">
+              <Icon name="lock" size={13} />
+            </span>
+            <span className="bb-pm-collapse-chevron" aria-hidden="true">
+              <Icon name={isCollapsed ? 'chevronRight' : 'chevronDown'} size={15} />
+            </span>
+            <span className="bb-pm-emoji-slot" aria-hidden="true">
+              <Icon name="puzzle" size={15} />
+            </span>
+            <span className="bb-pm-name">{title}</span>
+            <Badge size="xs" variant="subtle">
+              {enabledEntries.length}/{visibleEntries.length}
+            </Badge>
+            <TokenCountChip tokens={totalTokens} size="xs" />
+          </div>
+          {!isCollapsed && (
+            <div className="bb-pm-group-body bb-pm-ext-folder__body">
+              {visibleEntries.map((entry) => renderExtensionInjectRow(entry))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const renderPromptRow = (node, scopeId, idx) => {
     const p = node.prompt;
     const isChatHistory = p.identifier === 'chatHistory';
@@ -764,15 +830,23 @@ export function PromptManager({
     if (!isChatHistory && !selfVisible) return null;
 
     const beforeInjectNodes = isChatHistory
-      ? beforeChatHistoryInjects
-          .map((entry) => renderExtensionInjectRow(entry, displacement, isSource))
-          .filter(Boolean)
-      : [];
+      ? renderExtensionInjectFolder(
+          'before_chat_history',
+          'App & Plugin Injects',
+          beforeChatHistoryInjects,
+          displacement,
+          isSource,
+        )
+      : null;
     const afterInjectNodes = isChatHistory
-      ? afterChatHistoryInjects
-          .map((entry) => renderExtensionInjectRow(entry, displacement, isSource))
-          .filter(Boolean)
-      : [];
+      ? renderExtensionInjectFolder(
+          'after_chat_history',
+          'App & Plugin Injects',
+          afterChatHistoryInjects,
+          displacement,
+          isSource,
+        )
+      : null;
 
     if (
       isChatHistory &&
@@ -1381,7 +1455,7 @@ export function PromptManager({
           return renderPromptRow(node, 'root', idx);
         })}
 
-        {tailExtensionInjects.map((entry) => renderExtensionInjectRow(entry))}
+        {renderExtensionInjectFolder('after_all', 'App & Plugin Injects', tailExtensionInjects)}
 
         {prefillEntry && (!isFilterActive || matchesFilter(prefillEntry.prompt)) && (
           <div className="bb-pm-pinned-tail">
