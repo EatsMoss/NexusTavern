@@ -1,15 +1,23 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
-import {
-  TimelineBranchList,
-  ViewTransitionStage,
-} from '@ui/index.js';
-import { CharacterTome } from '@features/characters/CharacterTome.jsx';
+import { ViewTransitionStage } from '@ui/index.js';
 import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { JournalTomeContent } from './JournalTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
 import { SettingsWorkspace } from './SettingsWorkspace.jsx';
+
+const LazyCharacterTome = lazy(() =>
+  import('@features/characters/CharacterTome.jsx').then((m) => ({
+    default: m.CharacterTome,
+  })),
+);
+
+const LazyTimelineBranchList = lazy(() =>
+  import('@ui/organisms/TimelineBranchList/TimelineBranchList.jsx').then((m) => ({
+    default: m.TimelineBranchList,
+  })),
+);
 /**
  * Left Tome page router for workspace navigation destinations.
  */
@@ -114,97 +122,101 @@ export function LeftTomeContent({
       {leftTab === 'aiconfig' && <PromptsTomeContent {...promptsProps} />}
       {leftTab === 'extensions' && <PluginsTomeContent {...pluginsProps} workspace />}
       {leftTab === 'characters' && (
-        <CharacterTome
-          pinnedLayout={pinnedLayout}
-          cards={cards}
-          groups={groups}
-          visibleCards={visibleCards}
-          visibleGroups={visibleGroups}
-          tags={tags}
-          gallery={gallery}
-          selectedCardId={selectedCardId}
-          hiddenTagIds={hiddenTagIds}
-          multiSelectActive={multiSelectActive}
-          multiSelectedIds={multiSelectedIds}
-          onToggleMultiSelect={onToggleMultiSelect}
-          onToggleMultiSelectMode={onToggleMultiSelectMode}
-          onSelectAllResults={onSelectAllResults}
-          onClearMultiSelect={onClearMultiSelect}
-          onExitMultiSelect={onExitMultiSelect}
-          totalSelectableCount={totalSelectableCount}
-          allResultsSelected={allResultsSelected}
-          multiSelectActions={multiSelectActions}
-          multiSelectActiveActionId={multiSelectSubpopover}
-          multiSelectPopover={multiSelectPopover}
-          onSelect={onSelectCard}
-          onOpen={onOpenCard}
-          onTogglePin={onTogglePinCard}
-          onCreateTag={onCreateTag}
-          onOpenCreateModal={onOpenCreateCharacterModal}
-          onOpenCreateGroup={onOpenCreateGroupModal}
-          onDropImportFiles={onDropImportGalleryFiles}
-          onExportAllCharacters={characterWs.handleExportAllCharacters}
-          exportingCharacters={characterWs.exportingCharacters}
-          kebabItemsFor={kebabItemsForCard}
-          kebabItemsForFolder={kebabItemsForPinnedFolder}
-          kebabItemsForTagFolder={kebabItemsForTagFolder}
-          userName={personaName}
-          loading={loadingCardsOrCreating}
-          splitRatio={charSplitRatio}
-          onSplitRatioChange={setCharSplitRatio}
-        />
+        <Suspense fallback={null}>
+          <LazyCharacterTome
+            pinnedLayout={pinnedLayout}
+            cards={cards}
+            groups={groups}
+            visibleCards={visibleCards}
+            visibleGroups={visibleGroups}
+            tags={tags}
+            gallery={gallery}
+            selectedCardId={selectedCardId}
+            hiddenTagIds={hiddenTagIds}
+            multiSelectActive={multiSelectActive}
+            multiSelectedIds={multiSelectedIds}
+            onToggleMultiSelect={onToggleMultiSelect}
+            onToggleMultiSelectMode={onToggleMultiSelectMode}
+            onSelectAllResults={onSelectAllResults}
+            onClearMultiSelect={onClearMultiSelect}
+            onExitMultiSelect={onExitMultiSelect}
+            totalSelectableCount={totalSelectableCount}
+            allResultsSelected={allResultsSelected}
+            multiSelectActions={multiSelectActions}
+            multiSelectActiveActionId={multiSelectSubpopover}
+            multiSelectPopover={multiSelectPopover}
+            onSelect={onSelectCard}
+            onOpen={onOpenCard}
+            onTogglePin={onTogglePinCard}
+            onCreateTag={onCreateTag}
+            onOpenCreateModal={onOpenCreateCharacterModal}
+            onOpenCreateGroup={onOpenCreateGroupModal}
+            onDropImportFiles={onDropImportGalleryFiles}
+            onExportAllCharacters={characterWs.handleExportAllCharacters}
+            exportingCharacters={characterWs.exportingCharacters}
+            kebabItemsFor={kebabItemsForCard}
+            kebabItemsForFolder={kebabItemsForPinnedFolder}
+            kebabItemsForTagFolder={kebabItemsForTagFolder}
+            userName={personaName}
+            loading={loadingCardsOrCreating}
+            splitRatio={charSplitRatio}
+            onSplitRatioChange={setCharSplitRatio}
+          />
+        </Suspense>
       )}
 
       {leftTab === 'chats' && (
-        <TimelineBranchList
-          isDemoCard={!hasActiveCharacter || isDemoCardId(selectedCardId)}
-          chats={
-            committedChatCardId === selectedCardId || !loadingCardAndChats
-              ? timelineChats.length > 0
-                ? timelineChats
-                : chatFiles
-              : []
-          }
-          forest={
-            committedChatCardId === selectedCardId || !loadingCardAndChats
-              ? timelineForest
-              : null
-          }
-          activeChatFile={committedChatCardId === selectedCardId ? activeChatFile : ''}
-          chatCardId={selectedCardId}
-          activeCheckpointId={committedChatCardId === selectedCardId ? activeCheckpointId : ''}
-          focusedTreeFile={focusedTimelineNodeFile}
-          characterName={activeCharacter.name}
-          characterAvatarUrl={activeCharacterAvatarUrl}
-          characterInitials={activeCharacter.initials || 'CH'}
-          personaName={resolvedPersonaName}
-          personaAvatarUrl={activePersonaAvatarUrl}
-          loadingChat={loadingChat}
-          loadingList={loadingCardAndChats}
-          timelinesOpen={timelinesOpen}
-          onToggleTimelines={onToggleTimelines}
-          onFocusNodeOnTree={onFocusNodeOnTree}
-          onCreateNewChat={onCreateNewChat}
-          onSelectChatFile={onSelectChatFromList}
-          onBranchChatFile={chat.handleBranchChatFromList}
-          onSelectBranch={chat.handleSelectBranchFromList}
-          onSelectCheckpoint={onSelectCheckpoint}
-          onRenameCheckpoint={onRenameCheckpoint}
-          onRemoveCheckpoint={onRemoveCheckpoint}
-          onDeleteChatFiles={onDeleteChatsFromList}
-          onImportChats={onImportCharacterChats}
-          onExportAllChats={onExportAllCharacterChats}
-          onDeleteAllChats={onDeleteAllCharacterChats}
-          onRemoveDuplicateBranches={onRemoveDuplicateBranches}
-          onCleanDeadEndBranches={onCleanDeadEndBranches}
-          onRenameBranch={onRenameBranch}
-          onRenameTimeline={onRenameTimeline}
-          busyBulkAction={chatBulkBusy}
-          onMergeLegacyBranches={chat.handleInspectLegacyBranches}
-          legacyBackups={chat.legacyBackups}
-          onRestoreLegacyBackup={chat.handleRestoreLegacyBackup}
-          onDeleteLegacyBackup={chat.handleDeleteLegacyBackup}
-        />
+        <Suspense fallback={null}>
+          <LazyTimelineBranchList
+            isDemoCard={!hasActiveCharacter || isDemoCardId(selectedCardId)}
+            chats={
+              committedChatCardId === selectedCardId || !loadingCardAndChats
+                ? timelineChats.length > 0
+                  ? timelineChats
+                  : chatFiles
+                : []
+            }
+            forest={
+              committedChatCardId === selectedCardId || !loadingCardAndChats
+                ? timelineForest
+                : null
+            }
+            activeChatFile={committedChatCardId === selectedCardId ? activeChatFile : ''}
+            chatCardId={selectedCardId}
+            activeCheckpointId={committedChatCardId === selectedCardId ? activeCheckpointId : ''}
+            focusedTreeFile={focusedTimelineNodeFile}
+            characterName={activeCharacter.name}
+            characterAvatarUrl={activeCharacterAvatarUrl}
+            characterInitials={activeCharacter.initials || 'CH'}
+            personaName={resolvedPersonaName}
+            personaAvatarUrl={activePersonaAvatarUrl}
+            loadingChat={loadingChat}
+            loadingList={loadingCardAndChats}
+            timelinesOpen={timelinesOpen}
+            onToggleTimelines={onToggleTimelines}
+            onFocusNodeOnTree={onFocusNodeOnTree}
+            onCreateNewChat={onCreateNewChat}
+            onSelectChatFile={onSelectChatFromList}
+            onBranchChatFile={chat.handleBranchChatFromList}
+            onSelectBranch={chat.handleSelectBranchFromList}
+            onSelectCheckpoint={onSelectCheckpoint}
+            onRenameCheckpoint={onRenameCheckpoint}
+            onRemoveCheckpoint={onRemoveCheckpoint}
+            onDeleteChatFiles={onDeleteChatsFromList}
+            onImportChats={onImportCharacterChats}
+            onExportAllChats={onExportAllCharacterChats}
+            onDeleteAllChats={onDeleteAllCharacterChats}
+            onRemoveDuplicateBranches={onRemoveDuplicateBranches}
+            onCleanDeadEndBranches={onCleanDeadEndBranches}
+            onRenameBranch={onRenameBranch}
+            onRenameTimeline={onRenameTimeline}
+            busyBulkAction={chatBulkBusy}
+            onMergeLegacyBranches={chat.handleInspectLegacyBranches}
+            legacyBackups={chat.legacyBackups}
+            onRestoreLegacyBackup={chat.handleRestoreLegacyBackup}
+            onDeleteLegacyBackup={chat.handleDeleteLegacyBackup}
+          />
+        </Suspense>
       )}
 
       {leftTab === 'worldinfo' && worldsWs && (

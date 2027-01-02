@@ -1,9 +1,14 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { ViewTransitionStage } from '@ui/index.js';
-import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterSheet.jsx';
 import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
+
+const LazyCharacterSheet = lazy(() =>
+  import('@features/characters/CharacterSheet/CharacterSheet.jsx').then((m) => ({
+    default: m.CharacterSheet,
+  })),
+);
 
 /**
  * Character and prompts router; shared mobile routes retain their existing destinations.
@@ -35,7 +40,9 @@ export function RightTomeContent({
   return (
     <ViewTransitionStage viewKey={rightTab} mode="tab" fill={rightTab === 'selected'}>
       {rightTab === 'selected' && (
-        <CharacterSheet {...characterSheetSharedProps} isExpanded={false} />
+        <Suspense fallback={null}>
+          <LazyCharacterSheet {...characterSheetSharedProps} isExpanded={false} />
+        </Suspense>
       )}
 
       {rightTab === 'aiconfig' && (

@@ -1,6 +1,12 @@
-import React, { useCallback } from 'react';
+import React, { lazy, Suspense, useCallback } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
-import { BottomSheet, TimelineBranchList } from '@ui/index.js';
+import { BottomSheet } from '@ui/index.js';
+
+const LazyTimelineBranchList = lazy(() =>
+  import('@ui/organisms/TimelineBranchList/TimelineBranchList.jsx').then((m) => ({
+    default: m.TimelineBranchList,
+  })),
+);
 
 /**
  * MobileChatBranchesSheet — Quick M3 Modal Bottom Sheet triggered by tapping
@@ -88,53 +94,57 @@ export function MobileChatBranchesSheet({
       bodyClassName="bb-mobile-branches-sheet__body"
     >
       <div className="bb-mobile-branches-sheet__stage">
-        <TimelineBranchList
-          isDemoCard={!hasActiveCharacter || isDemoCardId(selectedCardId)}
-          chats={chatFilesForSheet}
-          chatCardId={selectedCardId}
-          forest={
-            chat.committedChatCardId === selectedCardId || !chat.loadingCardAndChats
-              ? chat.timelineForest
-              : null
-          }
-          activeChatFile={
-            chat.committedChatCardId === selectedCardId ? chat.activeChatFile : ''
-          }
-          activeCheckpointId={
-            chat.committedChatCardId === selectedCardId ? chat.activeCheckpointId : ''
-          }
-          focusedTreeFile={chat.focusedTimelineNodeFile}
-          characterName={activeCharacter.name}
-          characterAvatarUrl={chat.activeCharacterAvatarUrl}
-          characterInitials={activeCharacter.initials || 'CH'}
-          personaName={resolvedPersonaName}
-          personaAvatarUrl={personasWs.activePersonaAvatarUrl}
-          loadingChat={chat.loadingChat}
-          loadingList={chat.loadingCardAndChats}
-          timelinesOpen={timelinesOpen}
-          onToggleTimelines={handleToggleTimelinesFromSheet}
-          onFocusNodeOnTree={handleFocusNodeFromSheet}
-          onCreateNewChat={handleCreateChatAndClose}
-          onSelectChatFile={handleSelectChatAndClose}
-          onBranchChatFile={chat.handleBranchChatFromList}
-          onSelectBranch={handleSelectBranchAndClose}
-          onSelectCheckpoint={handleSelectCheckpointAndClose}
-          onRenameCheckpoint={chat.handleOpenRenameCheckpointFromList}
-          onRemoveCheckpoint={chat.handleRemoveCheckpointFromList}
-          onDeleteChatFiles={chat.handleDeleteChatsFromList}
-          onImportChats={chat.handleImportCharacterChats}
-          onExportAllChats={chat.handleExportAllCharacterChats}
-          onDeleteAllChats={chat.handleDeleteAllCharacterChats}
-          onRemoveDuplicateBranches={chat.handleInspectDuplicateChats}
-          onCleanDeadEndBranches={chat.handleInspectDeadEndChats}
-          onRenameBranch={chat.handleOpenRenameChatBranch}
-          onRenameTimeline={chat.handleOpenRenameTimeline}
-          busyBulkAction={chat.chatBulkBusy}
-          onMergeLegacyBranches={chat.handleInspectLegacyBranches}
-          legacyBackups={chat.legacyBackups}
-          onRestoreLegacyBackup={chat.handleRestoreLegacyBackup}
-          onDeleteLegacyBackup={chat.handleDeleteLegacyBackup}
-        />
+        {open && (
+          <Suspense fallback={null}>
+            <LazyTimelineBranchList
+              isDemoCard={!hasActiveCharacter || isDemoCardId(selectedCardId)}
+              chats={chatFilesForSheet}
+              chatCardId={selectedCardId}
+              forest={
+                chat.committedChatCardId === selectedCardId || !chat.loadingCardAndChats
+                  ? chat.timelineForest
+                  : null
+              }
+              activeChatFile={
+                chat.committedChatCardId === selectedCardId ? chat.activeChatFile : ''
+              }
+              activeCheckpointId={
+                chat.committedChatCardId === selectedCardId ? chat.activeCheckpointId : ''
+              }
+              focusedTreeFile={chat.focusedTimelineNodeFile}
+              characterName={activeCharacter.name}
+              characterAvatarUrl={chat.activeCharacterAvatarUrl}
+              characterInitials={activeCharacter.initials || 'CH'}
+              personaName={resolvedPersonaName}
+              personaAvatarUrl={personasWs.activePersonaAvatarUrl}
+              loadingChat={chat.loadingChat}
+              loadingList={chat.loadingCardAndChats}
+              timelinesOpen={timelinesOpen}
+              onToggleTimelines={handleToggleTimelinesFromSheet}
+              onFocusNodeOnTree={handleFocusNodeFromSheet}
+              onCreateNewChat={handleCreateChatAndClose}
+              onSelectChatFile={handleSelectChatAndClose}
+              onBranchChatFile={chat.handleBranchChatFromList}
+              onSelectBranch={handleSelectBranchAndClose}
+              onSelectCheckpoint={handleSelectCheckpointAndClose}
+              onRenameCheckpoint={chat.handleOpenRenameCheckpointFromList}
+              onRemoveCheckpoint={chat.handleRemoveCheckpointFromList}
+              onDeleteChatFiles={chat.handleDeleteChatsFromList}
+              onImportChats={chat.handleImportCharacterChats}
+              onExportAllChats={chat.handleExportAllCharacterChats}
+              onDeleteAllChats={chat.handleDeleteAllCharacterChats}
+              onRemoveDuplicateBranches={chat.handleInspectDuplicateChats}
+              onCleanDeadEndBranches={chat.handleInspectDeadEndChats}
+              onRenameBranch={chat.handleOpenRenameChatBranch}
+              onRenameTimeline={chat.handleOpenRenameTimeline}
+              busyBulkAction={chat.chatBulkBusy}
+              onMergeLegacyBranches={chat.handleInspectLegacyBranches}
+              legacyBackups={chat.legacyBackups}
+              onRestoreLegacyBackup={chat.handleRestoreLegacyBackup}
+              onDeleteLegacyBackup={chat.handleDeleteLegacyBackup}
+            />
+          </Suspense>
+        )}
       </div>
     </BottomSheet>
   );

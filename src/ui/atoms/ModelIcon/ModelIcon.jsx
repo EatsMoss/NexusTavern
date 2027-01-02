@@ -1,22 +1,56 @@
-import React, { useId, useMemo, useSyncExternalStore } from 'react';
+import React, { useEffect, useId, useMemo, useSyncExternalStore } from 'react';
 import DOMPurify from 'dompurify';
-import bundled from '../../../core/models/modelIconsBundled.json';
 import { getModelIconSnapshot, getModelIconServerSnapshot, subscribeModelIcons } from '../../../core/models/modelIconRuntime.js';
 import './ModelIcon.css';
 
-const RAW_ICON_MODULES = import.meta.glob('./icons/*.svg', {
+const GENERIC_ICON_MODULES = import.meta.glob('./icons/generic.svg', {
   query: '?raw',
   import: 'default',
   eager: true,
 });
+const genericSvg = Object.values(GENERIC_ICON_MODULES)[0] || '';
 
-const RAW_ICONS_BY_KEY = Object.entries(RAW_ICON_MODULES).reduce((acc, [filePath, rawSvg]) => {
+const RAW_ICON_LOADERS = import.meta.glob(['./icons/*.svg', '!./icons/generic.svg'], {
+  query: '?raw',
+  import: 'default',
+});
+
+const RAW_ICON_LOADER_BY_KEY = Object.entries(RAW_ICON_LOADERS).reduce((acc, [filePath, loader]) => {
   const match = filePath.match(/\/([^/]+)\.svg$/i);
-  if (match && typeof rawSvg === 'string') {
-    acc[match[1].toLowerCase()] = rawSvg;
+  if (match && typeof loader === 'function') {
+    acc[match[1].toLowerCase()] = loader;
   }
   return acc;
 }, {});
+
+let localIconsSnapshot = { generic: genericSvg };
+const RAW_ICON_PENDING = new Set();
+const localIconListeners = new Set();
+
+function subscribeLocalIcons(listener) {
+  localIconListeners.add(listener);
+  return () => localIconListeners.delete(listener);
+}
+function getLocalIconsSnapshot() {
+  return localIconsSnapshot;
+}
+function requestLocalIcon(iconKey) {
+  if (!iconKey || localIconsSnapshot[iconKey] || RAW_ICON_PENDING.has(iconKey)) return;
+  const loader = RAW_ICON_LOADER_BY_KEY[iconKey];
+  if (!loader) return;
+  RAW_ICON_PENDING.add(iconKey);
+  void loader()
+    .then((rawSvg) => {
+      if (typeof rawSvg === 'string') {
+        localIconsSnapshot = { ...localIconsSnapshot, [iconKey]: rawSvg };
+        for (const listener of localIconListeners) listener();
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      RAW_ICON_PENDING.delete(iconKey);
+    });
+}
 
 const NORMALIZED_SVG_CACHE = new Map();
 
@@ -25,14 +59,14 @@ const LOBE_ICON_ALIASES = {
   azure_openai: 'azure', togetherai: 'together', fireworks: 'fireworks', kimi: 'kimi',
 };
 
-function getRawIcon(iconKey, catalog, color) {
+function getRawIcon(iconKey, catalog, color, localIcons = localIconsSnapshot) {
   const key = LOBE_ICON_ALIASES[iconKey] || iconKey;
-  return (color && catalog[`${key}-color`]) || catalog[key] || RAW_ICONS_BY_KEY[iconKey] || RAW_ICONS_BY_KEY.generic;
+  return (color && catalog[`${key}-color`]) || catalog[key] || localIcons[iconKey] || localIcons.generic;
 }
 
-function getNormalizedSvgTemplate(iconKey, catalog, color) {
+function getNormalizedSvgTemplate(iconKey, catalog, color, localIcons = localIconsSnapshot) {
   const resolvedKey = iconKey;
-  const raw = getRawIcon(iconKey, catalog, color);
+  const raw = getRawIcon(iconKey, catalog, color, localIcons);
   const cacheKey = `${resolvedKey}:${color ? 'color' : 'mono'}`;
   const cached = NORMALIZED_SVG_CACHE.get(cacheKey);
   if (cached?.raw === raw) {
@@ -136,7 +170,7 @@ const API_ICON_ALIASES = {
   kimi: 'moonshot',
 };
 
-export function inferModelFamily(modelId = '', api = '', catalog = bundled.icons) {
+export function inferModelFamily(modelId = '', api = '', catalog = getModelIconSnapshot()) {
   const s = String(modelId || '').trim().toLowerCase();
   const a = String(api || '').trim().toLowerCase();
 
@@ -192,14 +226,14 @@ export function inferModelFamily(modelId = '', api = '', catalog = bundled.icons
 
   if (a) {
     const aliased = API_ICON_ALIASES[a];
-    if (aliased && RAW_ICONS_BY_KEY[aliased]) return aliased;
-    if (catalog[a] || RAW_ICONS_BY_KEY[a]) return a;
+    if (aliased && RAW_ICON_LOADER_BY_KEY[aliased]) return aliased;
+    if (catalog[a] || RAW_ICON_LOADER_BY_KEY[a]) return a;
   }
 
   return 'generic';
 }
 
-export const AVAILABLE_MODEL_ICONS = [...new Set([...Object.keys(RAW_ICONS_BY_KEY), ...Object.keys(bundled.icons)])].sort();
+export const AVAILABLE_MODEL_ICONS = ['generic', ...Object.keys(RAW_ICON_LOADER_BY_KEY)].sort();
 
 export function ModelIcon({
   model = '',
@@ -212,17 +246,30 @@ export function ModelIcon({
 }) {
   const rawUid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const catalog = useSyncExternalStore(subscribeModelIcons, getModelIconSnapshot, getModelIconServerSnapshot);
+  const localIcons = useSyncExternalStore(subscribeLocalIcons, getLocalIconsSnapshot, getLocalIconsSnapshot);
   const resolvedKey = useMemo(() => {
     const explicit = String(icon || '').trim().toLowerCase();
-    if (explicit && (catalog[explicit] || RAW_ICONS_BY_KEY[explicit])) return explicit;
+    if (explicit && (catalog[explicit] || RAW_ICON_LOADER_BY_KEY[explicit] || localIcons[explicit])) return explicit;
     if (explicit && API_ICON_ALIASES[explicit]) return API_ICON_ALIASES[explicit];
     return inferModelFamily(model, api, catalog);
-  }, [icon, model, api, catalog]);
+  }, [icon, model, api, catalog, localIcons]);
+
+  const needsLocalIcon = useMemo(() => {
+    const key = LOBE_ICON_ALIASES[resolvedKey] || resolvedKey;
+    const hasCatalog = Boolean((color && catalog[`${key}-color`]) || catalog[key]);
+    return !hasCatalog && Boolean(RAW_ICON_LOADER_BY_KEY[resolvedKey]) && !localIcons[resolvedKey];
+  }, [resolvedKey, catalog, color, localIcons]);
+
+  useEffect(() => {
+    if (needsLocalIcon) {
+      requestLocalIcon(resolvedKey);
+    }
+  }, [needsLocalIcon, resolvedKey]);
 
   const svgHtml = useMemo(() => {
-    const base = getNormalizedSvgTemplate(resolvedKey, catalog, color);
+    const base = getNormalizedSvgTemplate(resolvedKey, catalog, color, localIcons);
     return scopeSvgIds(base, rawUid);
-  }, [resolvedKey, rawUid, catalog, color]);
+  }, [resolvedKey, rawUid, catalog, color, localIcons]);
 
   return (
     <span

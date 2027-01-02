@@ -13,7 +13,6 @@ import {
   useToastQueue,
   WorkspaceLayout,
   NavigationRail,
-  PromptReviewModal,
 } from '@ui/index.js';
 import { useChatWorkspace } from '@features/chat/useChatWorkspace.js';
 import { useConsoleStream } from '@features/chat/useConsoleStream.js';
@@ -65,6 +64,12 @@ import { WorkspaceErrorBoundary } from '@ui/organisms/WorkspaceErrorBoundary/Wor
 const LazyMediaGalleryModal = lazy(() =>
   import('@features/media/MediaGalleryModal.jsx').then((m) => ({
     default: m.MediaGalleryModal,
+  })),
+);
+
+const LazyPromptReviewModal = lazy(() =>
+  import('@ui/organisms/PromptReviewModal/PromptReviewModal.jsx').then((m) => ({
+    default: m.PromptReviewModal,
   })),
 );
 
@@ -1157,11 +1162,15 @@ export function AppShell({
         onRotatePairingKeyWithToast={handleRotatePairingKeyWithToast}
         onNotifyToast={(message, tone = 'info') => pushToast({ message, tone })}
       />
-      {chat.imageReview && <PromptReviewModal key={chat.imageReview.reviewId} open
-        prompts={chat.imageReview.prompts} negativeAvailable={chat.imageReview.negativeAvailable}
-        busy={chat.imageReviewBusy}
-        onConfirm={(prompts) => chat.respondImageReview('confirm', prompts)}
-        onCancel={() => chat.respondImageReview('cancel')} />}
+      {chat.imageReview && (
+        <Suspense fallback={null}>
+          <LazyPromptReviewModal key={chat.imageReview.reviewId} open
+            prompts={chat.imageReview.prompts} negativeAvailable={chat.imageReview.negativeAvailable}
+            busy={chat.imageReviewBusy}
+            onConfirm={(prompts) => chat.respondImageReview('confirm', prompts)}
+            onCancel={() => chat.respondImageReview('cancel')} />
+        </Suspense>
+      )}
       {layoutMode !== 'compact' && <SettingsWorkspace modal open={settingsOpen}
         onClose={() => setSettingsOpen(false)} {...leftTomeSharedProps} />}
       {layoutMode !== 'compact' && <PluginsWorkspace open={pluginsOpen}

@@ -1,6 +1,8 @@
 import { PluginButtons } from '../../molecules/PluginButtons/PluginButtons.jsx';
 import { loreMechanismLabel } from '../../../core/lore/retrievalDiagnostics.js';
 import React, {
+  lazy,
+  Suspense,
   useState,
   useEffect,
   useLayoutEffect,
@@ -42,8 +44,13 @@ import {
   inferAttachmentKind,
   resolveAttachmentIcon,
 } from '../../molecules/AttachmentPreview/attachmentModel.js';
-import { MarkdownEditor } from '../MarkdownEditor/MarkdownEditor.jsx';
 import './ChatMessageCard.css';
+
+const LazyMarkdownEditor = lazy(() =>
+  import('../MarkdownEditor/MarkdownEditor.jsx').then((m) => ({
+    default: m.MarkdownEditor,
+  })),
+);
 import { PluginMessageResults } from '../../molecules/PluginMessageResults/PluginMessageResults.jsx';
 import { PluginUiSlot } from '../../molecules/PluginUiAttachments/PluginUiAttachments.jsx';
 import './ChatMessageCardClassic.css';
@@ -1276,13 +1283,15 @@ function ChatMessageCardInner({
             className="bb-chat-msg-card__editor"
             onKeyDown={handleEditKeyDown}
           >
-            <MarkdownEditor
-              label={isNewSwipeDraft ? `New Swipe · Message #${msgNum}` : `Delta Edit Message #${msgNum}`}
-              value={draftText}
-              onChange={setDraftText}
-              onKeyDown={handleEditKeyDown}
-              autoFocusEnd
-            />
+            <Suspense fallback={null}>
+              <LazyMarkdownEditor
+                label={isNewSwipeDraft ? `New Swipe · Message #${msgNum}` : `Delta Edit Message #${msgNum}`}
+                value={draftText}
+                onChange={setDraftText}
+                onKeyDown={handleEditKeyDown}
+                autoFocusEnd
+              />
+            </Suspense>
             <div className="bb-chat-msg-card__editor-actions">
               <Button
                 variant="b1"

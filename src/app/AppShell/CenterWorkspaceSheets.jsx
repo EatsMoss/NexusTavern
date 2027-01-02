@@ -6,10 +6,15 @@ import { Button, ProgressIndicator, OverlayScrollArea, EditorModal } from '@ui/i
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useEditorModalPresence } from '@ui/organisms/EditorModal/useEditorModalPresence.js';
 import { ChatViewport } from '@features/chat/ChatViewport.jsx';
-import { CharacterSheet } from '@features/characters/CharacterSheet/CharacterSheet.jsx';
 import { ComfyWorkflowFields } from '@features/comfyui/ComfyWorkflowFields.jsx';
 
 const EMPTY_ARRAY = Object.freeze([]);
+
+const LazyCharacterSheet = lazy(() =>
+  import('@features/characters/CharacterSheet/CharacterSheet.jsx').then((m) => ({
+    default: m.CharacterSheet,
+  })),
+);
 
 const LazyTokenSandbox = lazy(() =>
   import('@ui/tokens/TokenSandbox.jsx').then((m) => ({ default: m.TokenSandbox })),
@@ -422,12 +427,14 @@ export function CenterWorkspaceSheets({
           : { open: Boolean(sheetExpanded), title: 'Character definitions', onClose: requestCloseActiveWorkspaceSheet, widthStorageKey: 'definitions' })}
       >
         <div ref={centerSheetSurfaceRef} className={isMobile ? 'bb-center-column__sheet-surface' : 'bb-definitions-modal-surface'}>
-          <CharacterSheet
-            {...characterSheetSharedProps}
-            isExpanded
-            editorLayout={!isMobile}
-            onToggleExpand={requestCloseActiveWorkspaceSheet}
-          />
+          <Suspense fallback={null}>
+            <LazyCharacterSheet
+              {...characterSheetSharedProps}
+              isExpanded
+              editorLayout={!isMobile}
+              onToggleExpand={requestCloseActiveWorkspaceSheet}
+            />
+          </Suspense>
         </div>
       </DefinitionsSurface>
     );
