@@ -46,7 +46,7 @@ Expand the composer's generation toggles and click **Web** to cycle **Off → Na
 
 ### Quick Start
 
-Requires **[Node.js 24 LTS](https://nodejs.org/)**, **24.24.0 or newer within 24.x** (`.nvmrc`). This is the supported runtime for both development and production; other release lines, including the previously observed Node.js 25, are not declared supported. **Git is not required.**
+Requires **[Node.js 24 LTS](https://nodejs.org/)**, **24.24.0 or newer within 24.x** (`.nvmrc`), with npm 11.19.1 or newer. This is the supported runtime for both development and production; other release lines, including the previously observed Node.js 25, are not declared supported. **Git is not required.**
 
 **One-Line Install & Launch — Windows (PowerShell, no Git needed):**
 ```powershell
@@ -192,7 +192,7 @@ Classic macro parsing and history models live in `src/core/macros/`; their behav
 
 ### Быстрый запуск
 
-Требуется **[Node.js 24 LTS](https://nodejs.org/)**, **24.24.0 или новее в ветке 24.x** (`.nvmrc`). Эта ветка поддерживается для разработки и обычного запуска; другие ветки, включая ранее использованную Node.js 25, не заявлены поддерживаемыми. **Установленный Git не нужен.**
+Требуется **[Node.js 24 LTS](https://nodejs.org/)**, **24.24.0 или новее в ветке 24.x** (`.nvmrc`), с npm 11.19.1 или новее. Эта ветка поддерживается для разработки и обычного запуска; другие ветки, включая ранее использованную Node.js 25, не заявлены поддерживаемыми. **Установленный Git не нужен.**
 
 **Установка и запуск одной командой — Windows (PowerShell, без Git):**
 ```powershell
