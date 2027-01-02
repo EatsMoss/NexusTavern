@@ -28,12 +28,11 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 58vh;
-  overflow-y: auto;
-  padding-right: 2px;
+  min-width: 0;
 }
 
 .bb-lore-modal__entry {
+  flex-shrink: 0;
   border-radius: 12px;
   border: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-surface-container-low);
@@ -130,7 +129,8 @@
 }
 
 .bb-lore-modal__code--full {
-  max-height: 58vh;
+  max-height: none;
+  overflow-y: visible;
 }
 
 .bb-lore-modal__missing {

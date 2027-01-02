@@ -39,6 +39,8 @@ export function LoreContextModal({
   const [view, setView] = useState('entries');
   const [query, setQuery] = useState('');
   const [copiedId, setCopiedId] = useState('');
+  const [expandedMap, setExpandedMap] = useState({});
+  const [scrollTick, setScrollTick] = useState(0);
 
   const list = useMemo(() => (Array.isArray(entries) ? entries : []), [entries]);
   const hasAnyContent = useMemo(
@@ -97,6 +99,7 @@ export function LoreContextModal({
       icon="bookAtlas"
       width={780}
       onClose={onClose}
+      scrollWatchValue={`${view}:${query}:${filtered.length}:${scrollTick}`}
       footer={
         <div className="bb-lore-modal__footer">
           {hasAnyContent && (
@@ -166,8 +169,20 @@ export function LoreContextModal({
               {filtered.map((item, idx) => {
                 const entryKey = `${item.book || 'lore'}-${item.uid ?? idx}-${idx}`;
                 const hasText = typeof item.content === 'string' && item.content.trim().length > 0;
+                const isOpen = expandedMap[entryKey] ?? (filtered.length <= 3);
                 return (
-                  <details key={entryKey} className="bb-lore-modal__entry" open={filtered.length <= 3}>
+                  <details
+                    key={entryKey}
+                    className="bb-lore-modal__entry"
+                    open={isOpen}
+                    onToggle={(event) => {
+                      const nextOpen = event.currentTarget.open;
+                      setExpandedMap((prev) =>
+                        prev[entryKey] === nextOpen ? prev : { ...prev, [entryKey]: nextOpen },
+                      );
+                      setScrollTick((tick) => tick + 1);
+                    }}
+                  >
                     <summary className="bb-lore-modal__entry-summary">
                       <span className="bb-lore-modal__entry-main">
                         <span className="bb-lore-modal__entry-title">

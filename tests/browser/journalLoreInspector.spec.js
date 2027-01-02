@@ -85,3 +85,55 @@ test('zero activation keeps budget rejections visible while retrieval is disable
   await page.getByText('Skipped by budget (1)', { exact: true }).click();
   await expect(page.getByText('Rejected · Book · budget · ~80 tok')).toBeVisible();
 });
+
+test('full context modal expands entries without collapsing siblings and scrolls modal body', async ({ page }) => {
+  const manyEntries = Array.from({ length: 10 }, (_, idx) => ({
+    uid: idx + 1,
+    title: `Lore Entry #${idx + 1}`,
+    book: 'Atlas',
+    mechanism: 'keyword',
+    matchedKey: `key-${idx + 1}`,
+    tokens: 45,
+    content: Array.from({ length: 8 }, (__, line) => `Entry ${idx + 1} line ${line + 1} lore details.`).join('\n'),
+  }));
+  await page.route('**/api/hub/dry-run', (route) => route.fulfill({
+    json: {
+      ok: true,
+      loreRetrievalDiagnostics: {
+        activatedEntries: manyEntries,
+        skippedEntries: [],
+        totalTokens: 450,
+        budgetTokens: 1000,
+        constantTokens: 0,
+        mode: 'classic',
+      },
+    },
+  }));
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await page.getByRole('button', { name: 'View Full Context', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Current Lorebook Context' });
+  await expect(dialog).toBeVisible();
+
+  const entries = dialog.locator('.bb-lore-modal__entry');
+  await expect(entries).toHaveCount(10);
+  const firstBefore = await entries.nth(0).boundingBox();
+  const secondBefore = await entries.nth(1).boundingBox();
+  expect(firstBefore.height).toBeGreaterThan(28);
+  expect(secondBefore.height).toBeGreaterThan(28);
+
+  await entries.nth(0).locator('summary').click();
+  await expect(entries.nth(0)).toHaveAttribute('open', '');
+
+  const firstAfter = await entries.nth(0).boundingBox();
+  const secondAfter = await entries.nth(1).boundingBox();
+  expect(firstAfter.height).toBeGreaterThan(firstBefore.height + 40);
+  expect(secondAfter.height).toBeGreaterThanOrEqual(secondBefore.height - 2);
+
+  const viewport = dialog.locator('.bb-overlay-scroll-area__viewport.bb-modal-body');
+  const scrollInfo = await viewport.evaluate((el) => {
+    el.scrollTop = 120;
+    return { scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, scrollTop: el.scrollTop };
+  });
+  expect(scrollInfo.scrollHeight).toBeGreaterThan(scrollInfo.clientHeight);
+  expect(scrollInfo.scrollTop).toBeGreaterThan(0);
+});
