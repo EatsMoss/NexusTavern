@@ -637,6 +637,53 @@ export function CharacterTome({
         pendingRawHover = null;
       };
 
+      let topBarHoverOpenTimer = null;
+      let lastGroupHoverKey = null;
+      const isDraggableGroupMember = Boolean(
+        meta.card &&
+          !meta.card.isGroup &&
+          meta.sourceType !== 'folder' &&
+          meta.sourceType !== 'tag-folder',
+      );
+
+      const clearTopBarHoverTimer = () => {
+        if (topBarHoverOpenTimer !== null) {
+          clearTimeout(topBarHoverOpenTimer);
+          topBarHoverOpenTimer = null;
+        }
+      };
+
+      const emitGroupDragHover = (detail) => {
+        const nextKey = detail ? `${detail.target}:${detail.insertIndex ?? 'none'}` : null;
+        if (nextKey === lastGroupHoverKey) return;
+        lastGroupHoverKey = nextKey;
+        window.dispatchEvent(new CustomEvent('nexustavern:group-drag-hover', { detail }));
+      };
+
+      const computeGroupDropTarget = (clientX, clientY) => {
+        const hitEl = document.elementFromPoint(clientX, clientY);
+        if (!hitEl) return null;
+        const scenarioDropEl = hitEl.closest?.('[data-group-scenario-dropzone="true"]');
+        if (scenarioDropEl) {
+          return { cardId: meta.card.id, target: 'scenario', insertIndex: null };
+        }
+        const dropZoneEl = hitEl.closest?.('[data-group-dropzone="true"]');
+        if (!dropZoneEl) return null;
+        const rosterListEl = dropZoneEl.querySelector?.('[data-group-roster-list="true"]');
+        const rows = rosterListEl
+          ? Array.from(rosterListEl.querySelectorAll('[data-group-member-index]'))
+          : [];
+        let insertIndex = rows.length;
+        for (let i = 0; i < rows.length; i += 1) {
+          const rect = rows[i].getBoundingClientRect();
+          if (clientY < rect.top + rect.height / 2) {
+            insertIndex = i;
+            break;
+          }
+        }
+        return { cardId: meta.card.id, target: 'member', insertIndex };
+      };
+
       const clearPinTabTimer = () => {
         if (pinTabSwitchTimer !== null) {
           clearTimeout(pinTabSwitchTimer);
@@ -769,6 +816,8 @@ export function CharacterTome({
         clearLongPressTimer();
         clearReorderTimer();
         clearPinTabTimer();
+        clearTopBarHoverTimer();
+        emitGroupDragHover(null);
         disposeTouchGuard();
         if (autoScrollRaf !== null) {
           cancelAnimationFrame(autoScrollRaf);
@@ -833,6 +882,31 @@ export function CharacterTome({
         const pinTabEl = tomeRef.current?.querySelector('[data-bb-pin-drop-tab="true"]');
         const pinTabBox = pinTabEl?.getBoundingClientRect() || null;
         const pinTabViewportBox = pinTabEl?.closest('[role="tablist"]')?.getBoundingClientRect() || pinTabBox;
+
+        if (isDraggableGroupMember) {
+          const topBarTriggerEl = document.querySelector('[data-topbar-chat-trigger="true"]');
+          const topBarRect = topBarTriggerEl?.getBoundingClientRect() || null;
+          const overTopBarTrigger =
+            topBarRect &&
+            ev.clientX >= topBarRect.left - 8 &&
+            ev.clientX <= topBarRect.right + 8 &&
+            ev.clientY >= topBarRect.top - 8 &&
+            ev.clientY <= topBarRect.bottom + 8;
+
+          if (overTopBarTrigger && !document.querySelector('[data-topbar-chat-popover="true"]')) {
+            if (topBarHoverOpenTimer === null) {
+              topBarHoverOpenTimer = setTimeout(() => {
+                topBarHoverOpenTimer = null;
+                window.dispatchEvent(new CustomEvent('nexustavern:topbar-group-hover-open'));
+              }, 300);
+            }
+          } else {
+            clearTopBarHoverTimer();
+          }
+
+          const groupTarget = computeGroupDropTarget(ev.clientX, ev.clientY);
+          emitGroupDragHover(groupTarget);
+        }
 
         // 1. Dragging from inside an open folder popover:
         //    As soon as the pointer leaves the folder bounds, close the folder immediately
@@ -1023,6 +1097,18 @@ export function CharacterTome({
         }
         swallowNextSyntheticClick();
         setDragState(null);
+
+        if (isDraggableGroupMember) {
+          const dropTarget = computeGroupDropTarget(ev.clientX, ev.clientY);
+          if (dropTarget) {
+            window.dispatchEvent(
+              new CustomEvent('nexustavern:card-drop-to-group', {
+                detail: dropTarget,
+              }),
+            );
+            return;
+          }
+        }
 
         const ctrl = latestPinnedRef.current;
         if (!ctrl) return;
@@ -1370,7 +1456,9 @@ export function CharacterTome({
                   id: 'characters',
                   label: 'All',
                   icon: 'gridView',
-                  count: Array.isArray(visibleCards) ? visibleCards.length : cards?.length || 0,
+                  count: Array.isArray(visibleCards)
+                    ? visibleCards.length
+                    : (cards?.length || 0) + (groups?.length || 0),
                 },
                 !isSplitMode && {
                   id: 'pinned',

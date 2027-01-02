@@ -74,7 +74,12 @@ export function PopoverSheet({
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
-    let left = align === 'left' ? rect.left : rect.right - pRect.width;
+    let left =
+      align === 'left'
+        ? rect.left
+        : align === 'center'
+          ? rect.left + rect.width / 2 - pRect.width / 2
+          : rect.right - pRect.width;
     let top = rect.bottom + 6;
 
     if (left < 8) left = 8;
@@ -120,12 +125,18 @@ export function PopoverSheet({
         !rootRef.current.contains(e.target) &&
         (!popoverRef.current || !popoverRef.current.contains(e.target))
       ) {
+        // Commit inline edits before removing the field on outside pointerdown.
+        const activeElement = document.activeElement;
+        if (popoverRef.current?.contains(activeElement) && activeElement.matches?.('.bb-inline-title__input')) {
+          activeElement.blur();
+        }
         setOpen(false);
       }
     };
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        if (e.target.matches?.('.bb-inline-title__input')) return;
         if (document.querySelector(`[data-popover-owner="${CSS.escape(layerId)}"]`)) return;
         setOpen(false);
       }

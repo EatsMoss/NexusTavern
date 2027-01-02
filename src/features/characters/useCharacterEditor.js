@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useMemo } from 'react';
 import { getAuthorizedAssetUrl } from '@core/api/apiClient.js';
-import { updateCharacterCard, replaceCharacterCardFromFile, updateCharacterMeta, isDemoCardId } from '@core/cards/cardsApi.js';
+import { updateCharacterCard, replaceCharacterCardFromFile, updateCharacterMeta, updateGroupChat, isDemoCardId } from '@core/cards/cardsApi.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
 import { serializeCardEditableSnapshot } from '@core/cards/cardEditorModel.js';
 import { resolveIntroEditorTargetData, padIntroMetaArray, toServerIntroMetaPayload } from '@core/cards/cardIntroModel.js';
@@ -19,7 +19,7 @@ const EMPTY_CHARACTER_FALLBACK = {
  * Dependencies and returned commands are explicit; no global workspace store.
  */
 export function useCharacterEditor({ sessionState, library, workspaceGuardBridgeRef, sheetExpanded, runWithWorkspaceUnsavedGuard, setTimelinesOpen, setEditingPromptSelection, setPersonaModalOpen, isMobile, setRightOpen, scrollToChatBottom }) {
-  const { activeCardFull, cardSaving, setCardSaving, setCardSaveStatus, commitLoadedActiveCard, setActiveCardFull, cleanCardObjRef, setCleanCardSnapshot, setCards, selectedCardId, cards, cleanCardSnapshot, editingIntroTarget, setEditingIntroTarget, setCreateCharacterModalOpen } = sessionState;
+  const { activeCardFull, cardSaving, setCardSaving, setCardSaveStatus, commitLoadedActiveCard, setActiveCardFull, cleanCardObjRef, setCleanCardSnapshot, setCards, selectedCardId, cards, groups, setGroups, cleanCardSnapshot, editingIntroTarget, setEditingIntroTarget, setCreateCharacterModalOpen } = sessionState;
   const { loadCardsAndPersonas } = library;
 
   const handleSaveCardToPng = useCallback(async () => {
@@ -231,15 +231,61 @@ export function useCharacterEditor({ sessionState, library, workspaceGuardBridge
       [activeCardFull?.avatar, cleanCardObjRef, setActiveCardFull, setCardSaveStatus, setCards],
     );
 
-  const selectedCharacterObj =
-      (selectedCardId && cards.find((c) => c.id === selectedCardId)) || cards[0] || null;
+  const activeGroup = useMemo(
+      () => (selectedCardId && Array.isArray(groups) ? groups.find((g) => g.id === selectedCardId) || null : null),
+      [selectedCardId, groups],
+    );
+
+  const isGroupSelected = Boolean(activeGroup);
+
+  const handleUpdateActiveGroup = useCallback(
+      async (patch = {}, targetGroupId = null) => {
+        const gid = targetGroupId || activeGroup?.id;
+        if (!gid || !patch) return null;
+        setGroups((prev) =>
+          prev.map((g) => (g.id === gid ? { ...g, ...patch } : g)),
+        );
+        if (String(gid).startsWith('group_')) return null;
+        try {
+          const res = await updateGroupChat(gid, patch);
+          if (Array.isArray(res?.groups)) {
+            setGroups(res.groups);
+          } else if (res?.group) {
+            setGroups((prev) => prev.map((g) => (g.id === gid ? res.group : g)));
+          }
+          return res?.group || null;
+        } catch (err) {
+          setCardSaveStatus(`Group error: ${err.message}`);
+          return null;
+        }
+      },
+      [activeGroup?.id, setGroups, setCardSaveStatus],
+    );
+
+  const selectedCharacterObj = activeGroup
+      ? {
+          ...activeGroup,
+          isGroup: true,
+          avatar: activeGroup.id,
+          initials: String(activeGroup.name || 'GR').trim().slice(0, 2).toUpperCase() || 'GR',
+        }
+      : (selectedCardId && cards.find((c) => c.id === selectedCardId)) || cards[0] || null;
 
   const hasActiveCharacter = Boolean(selectedCharacterObj && selectedCardId);
 
   const activeCharacter = selectedCharacterObj || EMPTY_CHARACTER_FALLBACK;
 
+  const isActiveCardInGroup = Boolean(
+      activeGroup &&
+        activeCardFull?.avatar &&
+        (activeCardFull.avatar === activeGroup.scenarioCard ||
+          (Array.isArray(activeGroup.members) && activeGroup.members.includes(activeCardFull.avatar))),
+    );
+
   const matchedActiveCardFull =
-      activeCardFull && activeCardFull.avatar === selectedCardId ? activeCardFull : null;
+      activeCardFull && (activeCardFull.avatar === selectedCardId || isActiveCardInGroup)
+        ? activeCardFull
+        : null;
 
   const isActiveCardDirty = Boolean(
       activeCardFull &&
@@ -357,6 +403,9 @@ export function useCharacterEditor({ sessionState, library, workspaceGuardBridge
     handlePickReplaceCardFile,
     handleUpdateActiveCharacterMeta,
     selectedCharacterObj,
+    activeGroup,
+    isGroupSelected,
+    handleUpdateActiveGroup,
     hasActiveCharacter,
     activeCharacter,
     matchedActiveCardFull,

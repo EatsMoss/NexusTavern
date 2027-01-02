@@ -18,6 +18,54 @@ export function LorebookCoverPlaceholder({ compact = false }) {
   );
 }
 
+/** Shared, non-interactive cover and metadata for library rows and selectors. */
+export function LorebookCardContent({ book, activeRoles = [] }) {
+  if (!book) return null;
+
+  const entriesCount = Number(book.entriesCount ?? 0);
+  const totalTokens = Number(book.totalTokens ?? 0);
+  const coverSrc = book.coverImage || book.thumbnailUrl || book.avatarUrl || '';
+
+  return (
+    <span className="bb-lorebook-row__content">
+      <span className="bb-lorebook-row__cover">
+        <SafeImage
+          src={coverSrc}
+          alt={book.name}
+          loading="lazy"
+          draggable={false}
+          className="bb-lorebook-row__img"
+          fallback={<LorebookCoverPlaceholder />}
+        />
+      </span>
+      <span className="bb-lorebook-row__copy">
+        <span className="bb-lorebook-row__title-row">
+          <span className="bb-lorebook-row__title" title={book.name}>{book.name}</span>
+        </span>
+        <span className="bb-lorebook-row__meta">
+          <span className="bb-lorebook-row__count">
+            {entriesCount} {entriesCount === 1 ? 'entry' : 'entries'}
+            {book.isPersonaBound ? ' · Persona' : ''}
+          </span>
+          {totalTokens > 0 && <TokenCountChip tokens={totalTokens} prefix="~" label="Estimated lorebook tokens" />}
+          {activeRoles.length > 0 && (
+            <Tooltip content={`Active in current chat · ${activeRoles.join(', ')}`}>
+              <Badge size="xs" variant="tonal" className="bb-lorebook-row__active-badge">
+                Active
+              </Badge>
+            </Tooltip>
+          )}
+          {book.isGlobal && (
+            <Badge size="xs" variant="tonal">
+              Global
+            </Badge>
+          )}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 /**
  * LorebookRow — Reusable M3 Square-Cover List Card Molecule for Lorebooks.
  * Displays 1:1 cover thumbnail, title & token count on the left, and
@@ -42,11 +90,6 @@ function LorebookRowInner({
   className = '',
 }) {
   if (!book) return null;
-
-  const entriesCount = Number(book.entriesCount ?? 0);
-  const totalTokens = Number(book.totalTokens ?? 0);
-  const coverSrc = book.coverImage || book.thumbnailUrl || book.avatarUrl || '';
-  const isActive = activeRoles.length > 0;
 
   const activeAvatar = activeCharacter?.avatar || activeCharacter?.id || '';
   const hasRealActive = Boolean(activeAvatar);
@@ -90,41 +133,7 @@ function LorebookRowInner({
           if (!isGhost) onOpen?.(book.name);
         }}
       >
-        <span className="bb-lorebook-row__cover">
-          <SafeImage
-            src={coverSrc}
-            alt={book.name}
-            loading="lazy"
-            draggable={false}
-            className="bb-lorebook-row__img"
-            fallback={<LorebookCoverPlaceholder />}
-          />
-        </span>
-
-        <span className="bb-lorebook-row__copy">
-          <span className="bb-lorebook-row__title-row">
-            <span className="bb-lorebook-row__title" title={book.name}>{book.name}</span>
-          </span>
-          <span className="bb-lorebook-row__meta">
-            <span className="bb-lorebook-row__count">
-              {entriesCount} {entriesCount === 1 ? 'entry' : 'entries'}
-              {book.isPersonaBound ? ' · Persona' : ''}
-            </span>
-            {totalTokens > 0 && <TokenCountChip tokens={totalTokens} prefix="~" label="Estimated lorebook tokens" />}
-            {isActive && (
-              <Tooltip content={`Active in current chat · ${activeRoles.join(', ')}`}>
-                <Badge size="xs" variant="tonal" className="bb-lorebook-row__active-badge">
-                  Active
-                </Badge>
-              </Tooltip>
-            )}
-            {book.isGlobal && (
-              <Badge size="xs" variant="tonal">
-                Global
-              </Badge>
-            )}
-          </span>
-        </span>
+        <LorebookCardContent book={book} activeRoles={activeRoles} />
       </button>
 
       {!isGhost && (

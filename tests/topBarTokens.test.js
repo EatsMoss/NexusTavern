@@ -49,10 +49,13 @@ it('preserves Prompt Manager totals including history, extensions and enabled pr
   assert.equal(computeTotalPromptTokens(tree, context, { prompt: { enabled: true }, isModelFilteredOut: true, tokens: 100 }), computeTotalEnabledTreeTokens(tree, context));
 });
 
-it('places rename before the shared icon token chip using the Chats badge geometry', () => {
+it('embeds the shared icon token chip inside the centered chat title pill without a topbar rename button', () => {
   const topbar = read('src/ui/organisms/TopBar/TopBar.jsx');
-  assert.ok(topbar.indexOf('className="bb-top-rename-btn"') < topbar.indexOf('<TokenCountChip tokens={promptTokens}'));
-  assert.match(topbar, /<TokenCountChip tokens=\{promptTokens\} variant="tonal"/);
+  const topbarCss = read('src/ui/organisms/TopBar/TopBar.css');
+  assert.doesNotMatch(topbar, /bb-top-rename-btn|Rename current chat/);
+  assert.match(topbar, /<TokenCountChip[\s\S]*tokens=\{promptTokens\}[\s\S]*variant="tonal"/);
+  assert.match(topbar, /data-topbar-chat-trigger="true"[\s\S]*\{pillContent\}/);
+  assert.match(topbarCss, /\.bb-topbar__back-slot\s*\{[\s\S]*position: absolute;[\s\S]*left: 50%;[\s\S]*transform: translate\(-50%, -50%\);/);
   const css = read('src/ui/atoms/Badge/Badge.css');
   assert.match(read('src/ui/molecules/TokenCountChip/TokenCountChip.jsx'), /<Badge size="sm" mono counter icon=\{icon\}/);
   assert.match(css, /height: 22px;/);

@@ -121,6 +121,15 @@
   cursor: pointer;
 }
 
+.bb-lorebook-row__content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+}
+
 .bb-lorebook-row__cover {
   width: 42px;
   height: 42px;

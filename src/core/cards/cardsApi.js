@@ -873,14 +873,18 @@ function normalizeGroupItem(g) {
   if (!g) return null;
   const lastMessageTimestampMs = computeLastMessageTimestampMs(g);
   const addedTimestampMs = computeAddedTimestampMs(g);
+  const authorizedAvatar = getAuthorizedAssetUrl(g.avatarUrl);
+  const authorizedThumb = getAuthorizedAssetUrl(g.thumbnailUrl || g.avatarUrl);
   return {
     ...g,
     id: g.id,
+    isGroup: true,
     pinned: Boolean(g.fav),
     lastMessageTimestampMs,
     addedTimestampMs,
     sortTimestampMs: lastMessageTimestampMs,
-    avatarUrl: getAuthorizedAssetUrl(g.avatarUrl),
+    avatarUrl: authorizedAvatar,
+    thumbnailUrl: authorizedThumb,
   };
 }
 
@@ -896,10 +900,10 @@ export async function fetchGroups() {
 /**
  * Creates a new group chat definition (`POST /api/characters/groups`).
  */
-export async function createGroupChat({ name, members = [], fav = false } = {}) {
+export async function createGroupChat({ name, members = [], scenarioCard = '', lorebook = '', fav = false } = {}) {
   const res = await apiFetchJson('/api/characters/groups', {
     method: 'POST',
-    body: { name, members, fav },
+    body: { name, members, scenarioCard, lorebook, fav },
   });
   const groups = (res?.groups || []).map(normalizeGroupItem).filter(Boolean);
   return {

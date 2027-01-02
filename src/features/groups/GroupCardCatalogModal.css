@@ -1,0 +1,35 @@
+/* ==========================================================================
+   NEXUSTAVERN — GROUP CARD CATALOG PICKER (2:3 Portrait Grid)
+   ========================================================================== */
+
+.bb-group-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.bb-group-catalog__scroll {
+  height: min(46vh, 380px);
+  min-height: 200px;
+  border-radius: var(--md-sys-shape-corner-sm, 12px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-sheet-well-bg, var(--md-sys-color-surface-container-low));
+}
+
+.bb-group-catalog__viewport {
+  padding: 10px;
+}
+
+.bb-group-catalog__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .bb-group-catalog__grid {
+    grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+    gap: 6px;
+  }
+}

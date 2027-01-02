@@ -1,0 +1,120 @@
+/* ==========================================================================
+   NEXUSTAVERN — GROUP MEMBER SWITCHER BAR (Right Tome above CharacterSheet)
+   ========================================================================== */
+
+/* The tome already supplies the top inset, matching the TopBar's 10px margin. */
+.bb-app-shell:not(.bb-app-shell--compact) .bb-tome--right .bb-tome__body:has(.bb-group-switcher) {
+  padding-top: 0;
+}
+
+.bb-group-switcher-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.bb-group-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  flex: 0 0 auto;
+}
+
+.bb-group-switcher__arrow.bb-m3-btn--b2.bb-m3-btn--icon-only {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  max-height: 28px;
+  flex-shrink: 0;
+}
+
+.bb-group-switcher__strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 3px 4px;
+}
+
+.bb-group-switcher__avatar {
+  position: relative;
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 150ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+.bb-group-switcher__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.bb-group-switcher__initials {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.bb-group-switcher__avatar:hover {
+  transform: scale(1.08);
+  border-color: var(--md-sys-color-outline);
+}
+
+.bb-group-switcher__avatar.is-active {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 26%, transparent);
+  transform: scale(1.08);
+}
+
+.bb-group-switcher__avatar.is-muted {
+  opacity: 0.52;
+  border-style: dashed;
+}
+
+.bb-group-switcher__avatar.is-muted.is-active {
+  opacity: 0.88;
+}
+
+.bb-group-switcher__badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  border: 1.5px solid var(--bb-list-card-bg, var(--md-sys-color-surface-container-low));
+  pointer-events: none;
+}

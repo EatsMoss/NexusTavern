@@ -21,24 +21,25 @@ export function useCharacterLibrary({ sessionState, consumeRestoredCardAvatar, p
         ]);
         setWorlds(Array.isArray(worldsList) ? worldsList : []);
         const loadedChars = Array.isArray(charRes?.characters) ? charRes.characters : [];
+        const loadedGroups = Array.isArray(groupRes?.groups) ? groupRes.groups : [];
         setCards(loadedChars);
+        setGroups(loadedGroups);
         setTags(Array.isArray(tagRes?.tags) ? tagRes.tags : []);
 
+        const allSelectable = [...loadedChars, ...loadedGroups];
         let chosenBootCardId = '';
-        if (loadedChars.length > 0) {
-          const validRestoredAvatar = consumeRestoredCardAvatar(loadedChars);
-          chosenBootCardId = validRestoredAvatar || loadedChars[0].id;
+        if (allSelectable.length > 0) {
+          const validRestoredAvatar = consumeRestoredCardAvatar(allSelectable);
+          chosenBootCardId = validRestoredAvatar || allSelectable[0].id;
           setSelectedCardId((prev) => {
             if (validRestoredAvatar) {
               return validRestoredAvatar;
             }
-            return loadedChars.some((c) => c.id === prev) ? prev : loadedChars[0].id;
+            return allSelectable.some((c) => c.id === prev) ? prev : allSelectable[0].id;
           });
         } else {
           setSelectedCardId('');
         }
-
-        setGroups(groupRes?.groups || []);
 
         const loadedPersonas = Array.isArray(personaRes?.personas) ? personaRes.personas : [];
         onPersonasLoadedRef.current?.(personaRes);
@@ -71,6 +72,7 @@ export function useCharacterLibrary({ sessionState, consumeRestoredCardAvatar, p
   const patchCardChatSummary = useCallback((cardId, patch) => {
       if (!cardId || !patch || isDemoCardId(cardId)) return;
       setCards((prev) => applyCardChatSummaryPatch(prev, cardId, patch));
+      setGroups((prev) => applyCardChatSummaryPatch(prev, cardId, patch));
       setActiveCardFull((prev) => {
         if (!prev || prev.avatar !== cardId) return prev;
         const prevStats = prev.chatStats || {};
@@ -117,7 +119,7 @@ export function useCharacterLibrary({ sessionState, consumeRestoredCardAvatar, p
           },
         };
       });
-    }, [setActiveCardFull, setCards]);
+    }, [setActiveCardFull, setCards, setGroups]);
 
   return {
     loadCardsAndPersonas,

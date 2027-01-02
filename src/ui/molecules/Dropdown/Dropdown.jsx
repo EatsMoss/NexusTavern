@@ -93,13 +93,16 @@ export function Dropdown({
   onBulkDelete,
   triggerSuffix = null,
   triggerAction = null,
+  renderTriggerContent,
   renderTriggerTail,
+  renderOptionContent,
   renderOptionLead,
   renderOptionTail,
   placeholder = 'Select an option...',
   searchPlaceholder = 'Filter options...',
   disabled = false,
   className = '',
+  popoverClassName = '',
 }) {
   const popoverOwner = useContext(PopoverLayerContext);
   const { isMobile } = useViewport();
@@ -409,7 +412,11 @@ export function Dropdown({
         )}
 
         {renderOptionLead && renderOptionLead(opt, { isSelected, isStarred })}
-        {opt.timestamp || opt.sublabel ? (
+        {renderOptionContent ? (
+          <span className="bb-dropdown-option-content">
+            {renderOptionContent(opt, { isSelected, isStarred })}
+          </span>
+        ) : opt.timestamp || opt.sublabel ? (
           <span className="bb-starred-dropdown-item-text">
             <span className="bb-starred-dropdown-item-label">{opt.label}</span>
             <Tooltip content={opt.timestampTitle}>
@@ -421,7 +428,7 @@ export function Dropdown({
         ) : (
           <span className="bb-starred-dropdown-item-label">{opt.label}</span>
         )}
-        {opt.meta && <span className="bb-starred-dropdown-item-meta">{opt.meta}</span>}
+        {!renderOptionContent && opt.meta && <span className="bb-starred-dropdown-item-meta">{opt.meta}</span>}
 
         {enableFolders && !bulkMode && folders.length > 0 && (
           <div className="bb-dropdown-item-folder-wrap" onClick={(e) => e.stopPropagation()}>
@@ -629,7 +636,11 @@ export function Dropdown({
             {!multiple && allowStars && selectedOption && starSet.has(selectedOption.value) && (
               <Icon name="star" size={14} className="bb-custom-select-trigger-star" />
             )}
-            <span className="bb-custom-select-trigger-label">{triggerDisplayText}</span>
+            {renderTriggerContent ? (
+              renderTriggerContent(multiple ? selectedOptions : selectedOption)
+            ) : (
+              <span className="bb-custom-select-trigger-label">{triggerDisplayText}</span>
+            )}
             {triggerSuffix && (
               <span className="bb-custom-select-trigger-suffix">{triggerSuffix}</span>
             )}
@@ -676,7 +687,7 @@ export function Dropdown({
               ref={popoverRef}
               className={`bb-starred-dropdown-popover ${ddClosing ? 'is-closing' : ''} ${
                 ddDragging ? 'is-dragging' : ''
-              }`.trim()}
+              } ${popoverClassName}`.trim()}
               role="listbox"
               aria-multiselectable={multiple || undefined}
               style={{

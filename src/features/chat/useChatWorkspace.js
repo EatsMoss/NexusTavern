@@ -163,6 +163,7 @@ export function useChatWorkspace({
     setChatRenameDialog: sessionState.setChatRenameDialog,
     savingChatRename: sessionState.savingChatRename,
     handleOpenRenameChatBranch: timelines.handleOpenRenameChatBranch,
+    handleRenameChatBranch: timelines.handleRenameChatBranch,
     handleOpenRenameTimeline: timelines.handleOpenRenameTimeline,
     handleSaveChatRename: timelines.handleSaveChatRename,
     handleRemoveCheckpointFromRenameDialog: timelines.handleRemoveCheckpointFromRenameDialog,

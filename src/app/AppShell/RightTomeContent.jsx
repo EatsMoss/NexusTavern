@@ -1,5 +1,6 @@
 import React, { lazy, Suspense } from 'react';
-import { ViewTransitionStage } from '@ui/index.js';
+import { EmptyState, ViewTransitionStage } from '@ui/index.js';
+import { GroupMemberSwitcherBar } from '@features/groups/GroupMemberSwitcherBar.jsx';
 import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
@@ -36,12 +37,41 @@ export function RightTomeContent({
   onChangeExtensionId,
   pluginManager,
   mediaProps,
+  inspectedGroupMemberId = '',
+  onSelectInspectedGroupMember = null,
 }) {
+  const isGroup = Boolean(characterWs?.isGroupSelected && characterWs?.activeGroup);
+  const hasGroupParticipants = Boolean(
+    isGroup &&
+      (characterWs.activeGroup.scenarioCard ||
+        (Array.isArray(characterWs.activeGroup.members) && characterWs.activeGroup.members.length > 0)),
+  );
+
   return (
     <ViewTransitionStage viewKey={rightTab} mode="tab" fill={rightTab === 'selected'}>
       {rightTab === 'selected' && (
         <Suspense fallback={null}>
-          <LazyCharacterSheet {...characterSheetSharedProps} isExpanded={false} />
+          {isGroup ? (
+            <div className="bb-group-switcher-wrap">
+              <GroupMemberSwitcherBar
+                group={characterWs.activeGroup}
+                cards={characterWs.cards}
+                activeMemberId={inspectedGroupMemberId}
+                onSelectMember={onSelectInspectedGroupMember}
+              />
+              {hasGroupParticipants ? (
+                <LazyCharacterSheet {...characterSheetSharedProps} isExpanded={false} />
+              ) : (
+                <EmptyState
+                  icon="users"
+                  title="No Participants Yet"
+                  description="Open the group menu in the top bar or drag character cards onto the top bar title to add members."
+                />
+              )}
+            </div>
+          ) : (
+            <LazyCharacterSheet {...characterSheetSharedProps} isExpanded={false} />
+          )}
         </Suspense>
       )}
 
