@@ -15,6 +15,7 @@ import { IconToggleButton } from '@ui/molecules/IconToggleGroup/IconToggleGroup.
 import { KebabMenu } from '@ui/molecules/KebabMenu/KebabMenu.jsx';
 import { ModelGroupAssign } from '@ui/molecules/ModelGroupAssign/ModelGroupAssign.jsx';
 import { ModelGroupFolder } from '@ui/molecules/ModelGroupFolder/ModelGroupFolder.jsx';
+import { VirtualTree } from '@ui/molecules/VirtualTree/VirtualTree.jsx';
 import { Modal } from '@ui/organisms/Modal/Modal.jsx';
 import { useBottomSheetDrag } from '@ui/organisms/BottomSheet/useBottomSheetDrag.js';
 import { formatContextBadge, normalizePickerRouteId, formatPickerRouteLabel, formatConnTypeLabel, getConnDotState, KNOWN_ROUTE_LABELS, buildConnectionModelSections } from '@core/api-hub/connectionPickerModel.js';
@@ -238,6 +239,9 @@ export function ConnectionModelPicker({
   const [newBackupKeyDraft, setNewBackupKeyDraft] = useState('');
   const [replacingKeyId, setReplacingKeyId] = useState(null);
   const [replaceKeyDraft, setReplaceKeyDraft] = useState('');
+  const [editBaseUrlDraft, setEditBaseUrlDraft] = useState('');
+  const [editThinkOpenDraft, setEditThinkOpenDraft] = useState('');
+  const [editThinkCloseDraft, setEditThinkCloseDraft] = useState('');
   const [confirmDeleteConnId, setConfirmDeleteConnId] = useState(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState(null);
   const [connectionMenuOpen, setConnectionMenuOpen] = useState(false);
@@ -298,6 +302,8 @@ export function ConnectionModelPicker({
   };
 
   const wrapRef = useRef(null);
+  const providerTriggerRef = useRef(null);
+  const modelTriggerRef = useRef(null);
   const sheetRef = useRef(null);
   const searchRef = useRef(null);
   const closePane = useCallback(() => setOpenPane(null), [setOpenPane]);
@@ -332,7 +338,8 @@ export function ConnectionModelPicker({
   const updatePosition = useCallback(() => {
     if (!wrapRef.current || typeof window === 'undefined') return;
     if (window.innerWidth <= 767) return;
-    const rect = wrapRef.current.getBoundingClientRect();
+    const trigger = openPane === 'model' ? modelTriggerRef.current : providerTriggerRef.current;
+    const rect = (trigger || wrapRef.current).getBoundingClientRect();
     const width = Math.min(420, window.innerWidth - 24);
     let left = rect.left;
     if (left + width > window.innerWidth - 12) {
@@ -340,18 +347,20 @@ export function ConnectionModelPicker({
     }
     if (left < 12) left = 12;
 
-    if (placement === 'bottom') {
-      const spaceBelow = window.innerHeight - rect.bottom - 16;
-      if (spaceBelow >= 240) {
-        setPopoverPos({
-          left: Math.round(left),
-          top: Math.round(rect.bottom + 8),
-          bottom: null,
-          maxHeight: Math.min(500, Math.round(spaceBelow)),
-          width,
-        });
-        return;
-      }
+    const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 20);
+    const spaceAbove = Math.max(0, rect.top - 22);
+    const openBelow = placement === 'bottom'
+      ? spaceBelow >= 240 || spaceBelow >= spaceAbove
+      : spaceAbove < 240 && spaceBelow > spaceAbove;
+    if (openBelow) {
+      setPopoverPos({
+        left: Math.round(left),
+        top: Math.round(rect.bottom + 8),
+        bottom: null,
+        maxHeight: Math.min(500, Math.round(spaceBelow)),
+        width,
+      });
+      return;
     }
 
     const bottom = Math.max(12, window.innerHeight - rect.top + 10);
@@ -359,10 +368,10 @@ export function ConnectionModelPicker({
       left: Math.round(left),
       bottom: Math.round(bottom),
       top: null,
-      maxHeight: null,
+      maxHeight: Math.min(500, spaceAbove),
       width,
     });
-  }, [placement]);
+  }, [placement, openPane]);
 
   useLayoutEffect(() => {
     if (openPane && !isMobile) updatePosition();
@@ -382,6 +391,15 @@ export function ConnectionModelPicker({
     setNewBackupKeyDraft('');
     setConfirmDeleteKey(null);
   }, [pickerConnectionId, expandedKeysConnId]);
+
+  useEffect(() => {
+    if (!expandedKeysConnId) return;
+    const expandedConn = connections.find((c) => c.id === expandedKeysConnId);
+    if (!expandedConn) return;
+    setEditBaseUrlDraft(expandedConn.baseUrl || '');
+    setEditThinkOpenDraft(expandedConn.customThinkingTags?.open || '');
+    setEditThinkCloseDraft(expandedConn.customThinkingTags?.close || '');
+  }, [expandedKeysConnId, connections]);
 
   const familyFilter = filtersByConnection[pickerConnectionId] || 'all';
   const setFamilyFilter = useCallback((next) => {
@@ -470,6 +488,7 @@ export function ConnectionModelPicker({
       }
     };
     window.addEventListener('resize', updatePosition);
+    document.addEventListener('scroll', updatePosition, true);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
 
@@ -483,10 +502,11 @@ export function ConnectionModelPicker({
         Promise.resolve(onFetchTelemetry(pickerConnectionId)).catch(() => null);
       }
     } else if (openPane === 'model' && typeof window !== 'undefined' && window.innerWidth > 640) {
-      requestAnimationFrame(() => searchRef.current?.focus());
+      requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }));
     }
     return () => {
       window.removeEventListener('resize', updatePosition);
+      document.removeEventListener('scroll', updatePosition, true);
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
@@ -617,6 +637,10 @@ export function ConnectionModelPicker({
     isRpProxyConn && m.routeId && !activeSelectedRoute
       ? routeLabelById.get(String(m.routeId).toLowerCase()) || formatPickerRouteLabel(m.routeId)
       : '';
+
+  const regularModelNodes = useMemo(() => regularActiveModels.map((model) => ({
+    key: model.id, model,
+  })), [regularActiveModels]);
 
   // Sections render in a fixed order (groups → starred → models → other providers), so a divider
   // only appears where the previous section actually rendered something.
@@ -828,11 +852,11 @@ export function ConnectionModelPicker({
   const popoverVars = {
     '--bb-cp-left': `${popoverPos.left}px`,
     '--bb-cp-width': `${popoverPos.width}px`,
+    '--bb-cp-max-h': `${popoverPos.maxHeight ?? 480}px`,
     '--bb-sheet-close-from-y': `${paneCloseStartY}px`,
     ...(popoverPos.top !== null
       ? {
           '--bb-cp-top': `${popoverPos.top}px`,
-          '--bb-cp-max-h': `${popoverPos.maxHeight || 480}px`,
         }
       : {
           '--bb-cp-bottom': `${popoverPos.bottom ?? 64}px`,
@@ -845,14 +869,21 @@ export function ConnectionModelPicker({
   const overlayClassName = `bb-conn-picker__overlay ${paneClosing ? 'is-closing' : ''} ${
     paneDragging ? 'is-dragging' : ''
   }`.trim();
-  const overlayStyle = isMobile
-    ? {
+  // The picker is portaled to body, so it cannot inherit its containing modal's
+  // stacking context. Keep it immediately above that modal, not above all dialogs.
+  const parentModal = wrapRef.current?.closest('.bb-modal-overlay');
+  const parentModalZIndex = parentModal ? Number(window.getComputedStyle(parentModal).zIndex) : 0;
+  const overlayStyle = {
+    ...(Number.isFinite(parentModalZIndex) && parentModalZIndex > 0
+      ? { zIndex: parentModalZIndex + 1 }
+      : null),
+    ...(isMobile ? {
         '--bb-scrim-close-from': paneScrimProgress.toFixed(3),
         ...(paneDragging
           ? { backgroundColor: `rgba(8, 8, 12, ${(0.56 * paneScrimProgress).toFixed(3)})` }
           : null),
-      }
-    : undefined;
+      } : null),
+  };
   const popoverSheetClassName = [
     'bb-conn-picker__popover',
     popoverPos.top !== null ? 'is-bottom' : '',
@@ -881,6 +912,7 @@ export function ConnectionModelPicker({
               .filter(Boolean)
               .join(' ')}
             aria-label="Switch provider or manage keys"
+            ref={providerTriggerRef}
             aria-expanded={openPane === 'provider'}
             onClick={() => setOpenPane((prev) => (prev === 'provider' ? null : 'provider'))}
           >
@@ -908,6 +940,7 @@ export function ConnectionModelPicker({
 
           <Tooltip content="Switch model or pin favorites" disabled={openPane === 'model'}>
             <button
+              ref={modelTriggerRef}
               type="button"
               className={`bb-conn-picker__seg bb-conn-picker__seg--model ${
                 openPane === 'model' ? 'is-active' : ''
@@ -1322,6 +1355,131 @@ export function ConnectionModelPicker({
                           />
                         }
                       />
+
+                      <div className="bb-conn-picker__conn-opts">
+                        {conn.type !== 'official_api' && (
+                          <div className="bb-conn-picker__conn-opt-block">
+                            <span className="bb-conn-picker__keys-title">Server URL</span>
+                            <Input
+                              type="url"
+                              mono
+                              size="sm"
+                              placeholder="http://localhost:11434/v1"
+                              value={editBaseUrlDraft}
+                              onChange={(e) => setEditBaseUrlDraft(e.target.value)}
+                              trailing={
+                                <Button
+                                  iconSize={16}
+                                  variant="b2"
+                                  size="sm"
+                                  icon="check"
+                                  title="Save server URL"
+                                  disabled={
+                                    isBusy ||
+                                    !editBaseUrlDraft.trim() ||
+                                    editBaseUrlDraft.trim() === (conn.baseUrl || '').trim()
+                                  }
+                                  onClick={() =>
+                                    runConnAction(conn.id, () =>
+                                      onUpdateConnection?.(conn.id, {
+                                        baseUrl: editBaseUrlDraft.trim(),
+                                      }),
+                                    )
+                                  }
+                                />
+                              }
+                            />
+                          </div>
+                        )}
+
+                        <div className="bb-conn-picker__conn-opt-toggle">
+                          <IconToggleButton
+                            variant="ghost"
+                            icon={<Icon name="sliders" size={16} />}
+                            label="Unlock All Samplers"
+                            tooltip="Bypass automatic model rules and unlock all local samplers & reasoning for new or custom models"
+                            active={conn.capabilityMode === 'universal_local'}
+                            disabled={isBusy}
+                            onToggle={(checked) =>
+                              runConnAction(conn.id, () =>
+                                onUpdateConnection?.(conn.id, {
+                                  capabilityMode: checked ? 'universal_local' : 'auto',
+                                }),
+                              )
+                            }
+                          />
+                        </div>
+
+                        <div className="bb-conn-picker__conn-opt-block">
+                          <span className="bb-conn-picker__keys-title">
+                            Custom Thinking Tags (Optional)
+                          </span>
+                          <div className="bb-conn-picker__think-tags-row">
+                            <Input
+                              size="sm"
+                              mono
+                              placeholder="Open (e.g. <thought>)"
+                              value={editThinkOpenDraft}
+                              onChange={(e) => setEditThinkOpenDraft(e.target.value)}
+                            />
+                            <Input
+                              size="sm"
+                              mono
+                              placeholder="Close (e.g. </thought>)"
+                              value={editThinkCloseDraft}
+                              onChange={(e) => setEditThinkCloseDraft(e.target.value)}
+                            />
+                            <Button
+                              iconSize={16}
+                              variant="b2"
+                              size="sm"
+                              icon="check"
+                              title="Save custom thinking tags"
+                              disabled={
+                                isBusy ||
+                                (Boolean(editThinkOpenDraft.trim()) !==
+                                  Boolean(editThinkCloseDraft.trim())) ||
+                                (editThinkOpenDraft.trim() ===
+                                  (conn.customThinkingTags?.open || '') &&
+                                  editThinkCloseDraft.trim() ===
+                                    (conn.customThinkingTags?.close || ''))
+                              }
+                              onClick={() =>
+                                runConnAction(conn.id, () =>
+                                  onUpdateConnection?.(conn.id, {
+                                    customThinkingTags:
+                                      editThinkOpenDraft.trim() && editThinkCloseDraft.trim()
+                                        ? {
+                                            open: editThinkOpenDraft.trim(),
+                                            close: editThinkCloseDraft.trim(),
+                                          }
+                                        : null,
+                                  }),
+                                )
+                              }
+                            />
+                            {conn.customThinkingTags?.open && (
+                              <Button
+                                iconSize={16}
+                                variant="b2"
+                                size="sm"
+                                icon="close"
+                                title="Clear custom thinking tags"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  runConnAction(conn.id, async () => {
+                                    await onUpdateConnection?.(conn.id, {
+                                      customThinkingTags: null,
+                                    });
+                                    setEditThinkOpenDraft('');
+                                    setEditThinkCloseDraft('');
+                                  })
+                                }
+                              />
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1718,7 +1876,10 @@ export function ConnectionModelPicker({
                   <Divider className="bb-conn-picker__divider" />
                 )}
 
-                {regularActiveModels.map((m) => (
+                <div className="bb-conn-picker__virtual-models">
+                <VirtualTree nodes={regularModelNodes} scrollRef={modelScrollRef}
+                  resetKey={modelScrollKey} resetScroll={false} overscan={300}
+                  renderItem={({ model: m }) => (
                   <ModelRow
                     key={m.id}
                     model={m}
@@ -1738,7 +1899,8 @@ export function ConnectionModelPicker({
                     }
                     onAssignToGroup={() => openAssignPane(m.id)}
                   />
-                ))}
+                )} />
+                </div>
 
                 {otherProviderMatches.map(({ conn, models }, index) => (
                   <React.Fragment key={`other:${conn.id}`}>

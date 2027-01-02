@@ -260,6 +260,8 @@ export function useApiHubWorkspace({ onModelError } = {}) {
       protocol: activeHubModelObj?.protocol || 'openai',
       routeId: activeHubModelObj?.routeId || activeHubConnObj.activeRouteId || '',
       connectionType: activeHubConnObj.type || '',
+      capabilityMode: activeHubConnObj.capabilityMode || 'auto',
+      customThinkingTags: activeHubConnObj.customThinkingTags || null,
       customFamilies: Array.isArray(apiHubState?.customFamilies)
         ? apiHubState.customFamilies
         : [],

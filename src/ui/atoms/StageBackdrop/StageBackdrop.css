@@ -24,11 +24,6 @@
   overflow: hidden;
 }
 
-[data-gpu-mode='low'] .bb-stage-backdrop__media {
-  inset: 0;
-  filter: none;
-}
-
 .bb-stage-backdrop__img {
   width: 100%;
   height: 100%;

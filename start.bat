@@ -8,27 +8,12 @@ echo   NexusTavern Launcher
 echo ==================================================
 echo.
 
-:: 1. Verify Node.js & npm are installed
-node -e "process.exit(parseInt(process.versions.node) < 24 ? 1 : 0)" 2>nul
+:: 1. Select an installed supported Node.js and its matching npm for this launch.
+call "%~dp0tools\windows\select-node.cmd"
 if errorlevel 1 (
-  echo [ERROR] NexusTavern requires Node.js 24 or newer in PATH.
-  echo Please install Node.js 24 LTS ^(v24.24.0 or newer in the 24.x line^) from:
-  echo   https://nodejs.org/
-  echo.
   pause
   exit /b 1
 )
-
-where npm.cmd >nul 2>&1
-if errorlevel 1 (
-  echo [ERROR] npm was not found in PATH.
-  echo Please reinstall Node.js LTS from https://nodejs.org/
-  echo.
-  pause
-  exit /b 1
-)
-
-node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major !== 24 || minor < 24) console.warn('[WARNING] Supported runtime: Node.js 24 LTS, v24.24.0 or newer. Other versions are not validated.')"
 
 :: 2. Detect git revision so `git pull` automatically rebuilds the frontend
 set "CURRENT_REV="

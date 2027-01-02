@@ -39,21 +39,21 @@ function TimelineCheckpointRow({
     () => [
       {
         id: 'jump-checkpoint',
-        label: 'Jump to Checkpoint',
+        label: 'Load Save',
         icon: 'flag',
         hidden: !onSelectCheckpoint,
         onClick: () => onSelectCheckpoint?.(parentFileName, cp.id),
       },
       {
         id: 'rename-checkpoint',
-        label: 'Rename Checkpoint',
+        label: 'Rename Save',
         icon: 'edit',
         hidden: !onRenameCheckpoint,
         onClick: () => onRenameCheckpoint?.(parentFileName, cp),
       },
       {
         id: 'remove-checkpoint',
-        label: 'Remove Checkpoint',
+        label: 'Remove Save',
         icon: 'trash',
         danger: true,
         hidden: !onRemoveCheckpoint,
@@ -84,9 +84,13 @@ function TimelineCheckpointRow({
   );
 
   const isForkCheckpoint = cp?.kind === 'merged-fork';
+  const checkpointDisplayName =
+    cp?.autoTitle && cp?.labelSource !== 'manual'
+      ? `${cp.autoTitle} (${cp.label})`
+      : cp.label;
 
   return (
-    <Tooltip content={`Checkpoint "${cp.label}" · Message #${cp.messageIndex + 1}\nClick to jump here`}>
+    <Tooltip content={`Save "${checkpointDisplayName}" · Message #${cp.messageIndex + 1}\nClick to jump here`}>
       <div
         role="button"
         tabIndex={multiSelectActive ? -1 : 0}
@@ -110,12 +114,12 @@ function TimelineCheckpointRow({
         <div className="bb-tl-leaf-item__body">
           <div className="bb-tl-leaf-item__top">
             <div className="bb-tl-leaf-item__name-row">
-              <span className="bb-tl-leaf-item__name">{cp.label}</span>
+              <span className="bb-tl-leaf-item__name">{checkpointDisplayName}</span>
             </div>
 
             {!multiSelectActive && (
               <div className="bb-tl-leaf-item__actions">
-                <KebabMenu size="sm" title="Checkpoint actions" getItems={getKebabItems} />
+                <KebabMenu size="sm" title="Save actions" getItems={getKebabItems} />
               </div>
             )}
           </div>
@@ -124,23 +128,108 @@ function TimelineCheckpointRow({
             <Badge size="xs" mono variant="neutral">
               #{cp.messageIndex + 1}
             </Badge>
-            {isForkCheckpoint && (
-              <Badge size="xs" variant="outlined">
-                Fork
-              </Badge>
-            )}
             {isCurrentCheckpoint ? (
               <Badge size="xs" variant="tonal">
                 Current
               </Badge>
             ) : isChatActive && cp.isActivePath ? (
               <Badge size="xs" variant="outlined">
-                On Path
+                In History
               </Badge>
             ) : null}
             {cp.speakerName && (
               <span className="bb-tl-leaf-item__meta">{cp.speakerName}</span>
             )}
+            {dateLabel && <span className="bb-tl-leaf-item__meta">{dateLabel}</span>}
+          </div>
+
+          {preview && <div className="bb-tl-leaf-item__preview">{preview}</div>}
+        </div>
+      </div>
+    </Tooltip>
+  );
+}
+
+function TimelineAutoBranchRow({
+  row,
+  multiSelectActive = false,
+  onSelectBranch,
+}) {
+  const br = row.autoBranch;
+  const parentFileName = row.parentFileName;
+  const dateLabel = useMemo(
+    () => row.shortDateLabel || formatShortChatDate({ lastSendDate: br?.sendDate || '' }),
+    [row.shortDateLabel, br?.sendDate],
+  );
+  const preview = useMemo(
+    () =>
+      typeof row.cleanedPreview === 'string'
+        ? row.cleanedPreview
+        : cleanChatPreview(br?.preview || ''),
+    [row.cleanedPreview, br?.preview],
+  );
+
+  const handleActivate = useCallback(
+    (e) => {
+      if (multiSelectActive) return;
+      if (e?.target?.closest?.('.bb-tl-leaf-item__actions, .bb-kebab-menu')) return;
+      onSelectBranch?.(parentFileName, br.path);
+    },
+    [multiSelectActive, onSelectBranch, parentFileName, br.path],
+  );
+
+  const handleKeyDown = useCallback(
+    (e) => {
+      if (multiSelectActive) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onSelectBranch?.(parentFileName, br.path);
+      }
+    },
+    [multiSelectActive, onSelectBranch, parentFileName, br.path],
+  );
+
+  const branchBaseLabel = `Branch from #${br.forkMessageIndex + 1}`;
+  const branchDisplayName = br.title ? `${br.title} (${branchBaseLabel})` : branchBaseLabel;
+
+  return (
+    <Tooltip
+      content={`${branchDisplayName} (${br.totalMessages} messages)\nClick to return to this branch`}
+    >
+      <div
+        role="button"
+        tabIndex={multiSelectActive ? -1 : 0}
+        className={[
+          'bb-tl-leaf-item',
+          'bb-tl-leaf-item--checkpoint',
+          'bb-tl-leaf-item--auto-branch',
+          multiSelectActive ? 'is-disabled-in-select' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onClick={handleActivate}
+        onKeyDown={handleKeyDown}
+      >
+        <div className="bb-tl-checkpoint-marker bb-tl-checkpoint-marker--branch" aria-hidden="true">
+          <span className="bb-tl-checkpoint-marker__icon">
+            <Icon name="codeBranch" size={13} />
+          </span>
+        </div>
+
+        <div className="bb-tl-leaf-item__body">
+          <div className="bb-tl-leaf-item__top">
+            <div className="bb-tl-leaf-item__name-row">
+              <span className="bb-tl-leaf-item__name">
+                {branchDisplayName}
+              </span>
+            </div>
+          </div>
+
+          <div className="bb-tl-leaf-item__badges">
+            <Badge size="xs" variant="outlined">
+              Auto-Save
+            </Badge>
+            <span className="bb-tl-leaf-item__meta">{br.totalMessages} msgs</span>
             {dateLabel && <span className="bb-tl-leaf-item__meta">{dateLabel}</span>}
           </div>
 
@@ -165,6 +254,15 @@ function TimelineLeafRowInner(props) {
       />
     );
   }
+  if (props.branch?.isBranchRow) {
+    return (
+      <TimelineAutoBranchRow
+        row={props.branch}
+        multiSelectActive={props.multiSelectActive}
+        onSelectBranch={props.onSelectBranch}
+      />
+    );
+  }
   return <TimelineChatLeafRow {...props} />;
 }
 
@@ -184,7 +282,6 @@ function TimelineChatLeafRow({
   onPrimaryClick,
   onRowDoubleClick,
   onRowEnterKey,
-  onBranchChat,
   onRenameBranch,
   onStartSelectBranch,
   onRequestDeleteBranch,
@@ -235,36 +332,29 @@ function TimelineChatLeafRow({
     ],
   );
 
-  const hasSavedCheckpoints =
-    Array.isArray(branch.checkpoints) && branch.checkpoints.length > 0;
+  const hasSavedPoints =
+    (Array.isArray(branch.checkpoints) && branch.checkpoints.length > 0) ||
+    (Array.isArray(branch.branches) && branch.branches.length > 0);
   const hasCustomBranchTitle = Boolean(branch.customTitle);
-  const displayBranchTitle = hasCustomBranchTitle
-    ? branch.customTitle
-    : !branch.isLeaf
-      ? `${branch.branchLabel || 'Root'} (Current Fork)`
-      : branch.branchLabel
-        ? branch.branchLabel
-        : hasSavedCheckpoints && totalChatsInGroup === 1
-          ? 'Current Chat (Latest)'
-          : totalChatsInGroup === 1
-            ? 'Main Storyline'
-            : 'Main Line (Root)';
+  const displayBranchTitle =
+    totalChatsInGroup === 1
+      ? isActive
+        ? 'Playing Now'
+        : 'Continue Story'
+      : hasCustomBranchTitle
+        ? branch.customTitle
+        : branch.branchLabel
+          ? `Saved ${branch.branchLabel}`
+          : 'Main Story';
 
   const getRowKebabItems = useCallback(
     () => [
       {
         id: 'rename',
-        label: 'Rename Chat',
+        label: 'Rename Story',
         icon: 'edit',
         hidden: !onRenameBranch,
         onClick: () => onRenameBranch?.(branch.fileName),
-      },
-      {
-        id: 'branch',
-        label: 'Create Branch',
-        icon: 'codeBranch',
-        hidden: !onBranchChat,
-        onClick: () => onBranchChat?.(branch.fileName),
       },
       {
         id: 'select',
@@ -283,7 +373,6 @@ function TimelineChatLeafRow({
     [
       branch.fileName,
       onRenameBranch,
-      onBranchChat,
       onStartSelectBranch,
       onRequestDeleteBranch,
     ],
@@ -370,32 +459,13 @@ function TimelineChatLeafRow({
         </div>
 
         <div className="bb-tl-leaf-item__badges">
-          {hasCustomBranchTitle && branch.branchLabel && (
-            <Badge size="xs" variant="neutral">
-              {branch.branchLabel}
-            </Badge>
-          )}
-          {!branch.isLeaf && (
-            <Badge size="xs" variant="outlined">
-              Fork Node
-            </Badge>
-          )}
-          {branch.depth > 1 && (
-            <Badge
-              size="xs"
-              variant="neutral"
-              title={`Fork depth ${branch.depth} from timeline root`}
-            >
-              Step {branch.depth + 1}
-            </Badge>
-          )}
           {isActive ? (
             <Badge size="xs" variant="tonal">
-              {hasSavedCheckpoints ? 'Active Head' : 'Active'}
+              Active
             </Badge>
-          ) : hasSavedCheckpoints ? (
+          ) : hasSavedPoints ? (
             <Badge size="xs" variant="outlined">
-              Active Head
+              Latest
             </Badge>
           ) : null}
           {branch.messageCount != null && (

@@ -7,7 +7,33 @@ export function resolveModelCapabilities({
   protocol = 'openai',
   routeId = '',
   connectionType = '',
+  capabilityMode = 'auto',
 } = {}) {
+  const capMode = String(capabilityMode || 'auto').trim().toLowerCase();
+  if (capMode === 'universal_local') {
+    return {
+      profileId: 'universal_local',
+      familyLabel: 'Universal Local (Unlocked)',
+      maxTemperature: 2.0,
+      samplers: {
+        temperature: true,
+        top_p: true,
+        top_k: true,
+        min_p: true,
+        top_a: true,
+        frequency_penalty: true,
+        presence_penalty: true,
+        repetition_penalty: true,
+        seed: true,
+        reasoning_effort: true,
+        verbosity: true,
+        web_search: false,
+      },
+      strictAlternation: false,
+      allowTrailingAssistant: true,
+    };
+  }
+
   const id = String(modelId || '').toLowerCase();
   const route = String(routeId || '').toLowerCase();
   const proto = String(protocol || 'openai').toLowerCase();
@@ -38,14 +64,16 @@ export function resolveModelCapabilities({
       id,
     );
 
+  const isGemma = id.includes('gemma');
+
   const isGemini =
-    proto === 'gemini' ||
-    route.includes('google') ||
-    route.includes('gemini') ||
-    route.includes('vertex') ||
-    id.includes('gemini') ||
-    id.includes('gemma') ||
-    id.includes('learnlm');
+    !isGemma &&
+    (proto === 'gemini' ||
+      route.includes('google') ||
+      route.includes('gemini') ||
+      route.includes('vertex') ||
+      id.includes('gemini') ||
+      id.includes('learnlm'));
 
   const isOpenAiReasoning =
     /^(?:o1|o3|o4)(?:[-_]|$)/i.test(id) ||
@@ -64,7 +92,10 @@ export function resolveModelCapabilities({
   const isMistral =
     route.includes('mistral') ||
     id.includes('mistral') ||
+    id.includes('mixtral') ||
     id.includes('ministral') ||
+    id.includes('magistral') ||
+    id.includes('devstral') ||
     id.includes('pixtral') ||
     id.includes('codestral');
 
@@ -121,6 +152,33 @@ export function resolveModelCapabilities({
         web_search: isClaudeThinkingCapable || id.includes('3-5') || id.includes('3.5'),
       },
       strictAlternation: true,
+      allowTrailingAssistant: true,
+    };
+  }
+
+  if (isGemma) {
+    const isLocalOrOai = proto !== 'gemini' && connectionType !== 'official_api';
+    const isGemma4OrThinking =
+      /gemma[-_]?(?:[4-9]|\d{2,})/i.test(id) || id.includes('thinking') || id.includes('reason');
+    return {
+      profileId: 'gemma',
+      familyLabel: 'Google Gemma',
+      maxTemperature: 2.0,
+      samplers: {
+        temperature: true,
+        top_p: true,
+        top_k: proto === 'gemini' || isLocalOrOai,
+        min_p: isLocalOrOai,
+        top_a: isLocalOrOai,
+        frequency_penalty: false,
+        presence_penalty: false,
+        repetition_penalty: isLocalOrOai,
+        seed: true,
+        reasoning_effort: isGemma4OrThinking,
+        verbosity: false,
+        web_search: route.includes('openrouter'),
+      },
+      strictAlternation: proto === 'gemini',
       allowTrailingAssistant: true,
     };
   }
@@ -187,27 +245,27 @@ export function resolveModelCapabilities({
   }
 
   if (isDeepSeekReasoner) {
-    const allowProxyReasoning =
-      connectionType !== 'official_api' || route.includes('openrouter');
+    const isLocalOrCustom = connectionType !== 'official_api';
+    const allowProxyReasoning = isLocalOrCustom || route.includes('openrouter');
     return {
       profileId: 'deepseek_reasoner',
       familyLabel: 'DeepSeek Reasoner (R1)',
       maxTemperature: 2.0,
       samplers: {
-        temperature: false,
-        top_p: false,
-        top_k: false,
-        min_p: false,
+        temperature: isLocalOrCustom,
+        top_p: isLocalOrCustom,
+        top_k: isLocalOrCustom,
+        min_p: isLocalOrCustom,
         top_a: false,
         frequency_penalty: false,
         presence_penalty: false,
-        repetition_penalty: false,
-        seed: false,
+        repetition_penalty: isLocalOrCustom,
+        seed: isLocalOrCustom,
         reasoning_effort: allowProxyReasoning,
         verbosity: false,
         web_search: route.includes('openrouter'),
       },
-      strictAlternation: true,
+      strictAlternation: !isLocalOrCustom,
       allowTrailingAssistant: true,
     };
   }
@@ -237,33 +295,35 @@ export function resolveModelCapabilities({
   }
 
   if (isMistral) {
+    const isLocalOrCustom = connectionType !== 'official_api';
     return {
       profileId: 'mistral',
-      familyLabel: 'Mistral AI',
+      familyLabel: id.includes('magistral') ? 'Mistral Magistral' : 'Mistral AI',
       maxTemperature: 1.5,
       samplers: {
         temperature: true,
         top_p: true,
-        top_k: false,
-        min_p: false,
+        top_k: isLocalOrCustom,
+        min_p: isLocalOrCustom,
         top_a: false,
         frequency_penalty: true,
         presence_penalty: true,
-        repetition_penalty: false,
+        repetition_penalty: isLocalOrCustom,
         seed: true,
         reasoning_effort: id.includes('magistral') || route.includes('openrouter'),
         verbosity: false,
         web_search: route.includes('openrouter'),
       },
-      strictAlternation: true,
+      strictAlternation: !isLocalOrCustom,
       allowTrailingAssistant: true,
     };
   }
 
   const isOpenRouter = route.includes('openrouter');
+  const isOfficialGptFamily = id.startsWith('gpt-') && !id.startsWith('gpt-oss');
   const allowExtendedSamplers =
     isOpenRouter ||
-    (connectionType !== 'official_api' && !route.includes('azure') && !id.startsWith('gpt-'));
+    (connectionType !== 'official_api' && !route.includes('azure') && !isOfficialGptFamily);
 
   return {
     profileId: isGpt5 ? 'openai_gpt5' : 'openai_standard',

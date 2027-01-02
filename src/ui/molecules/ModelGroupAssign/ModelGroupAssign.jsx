@@ -4,6 +4,7 @@ import { Badge } from '@ui/atoms/Badge/Badge.jsx';
 import { Button } from '@ui/atoms/Button/Button.jsx';
 import { Divider } from '@ui/atoms/Divider/Divider.jsx';
 import { Input } from '@ui/atoms/Input/Input.jsx';
+import { Tooltip } from '@ui/atoms/Tooltip/Tooltip.jsx';
 import { MODEL_GROUP_LIMITS, validateModelGroupMembers } from '@core/api-hub/modelGroups.js';
 import './ModelGroupAssign.css';
 
@@ -128,23 +129,23 @@ export function ModelGroupAssign({
           ) : (
             <div className="bb-model-assign__groups">
               {groups.map((group) => (
-                <button
-                  key={group.id}
-                  type="button"
-                  className="bb-model-assign__group"
-                  disabled={busy}
-                  title={`Send ${modelLabel} to ${group.label}`}
-                  onClick={() => assignTo(group)}
-                >
-                  <span className="bb-model-assign__group-lead">
-                    <Icon name="layers" size={15} />
-                    <span className="bb-model-assign__group-name">{group.label}</span>
-                  </span>
-                  <Badge counter size="xs" mono>
-                    {(group.members || []).length}
-                  </Badge>
-                  <Icon name="plus" size={15} />
-                </button>
+                <Tooltip key={group.id} content={`Send ${modelLabel} to ${group.label}`}>
+                  <button
+                    type="button"
+                    className="bb-model-assign__group"
+                    disabled={busy}
+                    onClick={() => assignTo(group)}
+                  >
+                    <span className="bb-model-assign__group-lead">
+                      <Icon name="layers" size={15} />
+                      <span className="bb-model-assign__group-name">{group.label}</span>
+                    </span>
+                    <Badge counter size="xs" mono>
+                      {(group.members || []).length}
+                    </Badge>
+                    <Icon name="plus" size={15} />
+                  </button>
+                </Tooltip>
               ))}
             </div>
           )}

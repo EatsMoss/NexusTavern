@@ -21,7 +21,7 @@ let SettingsSubRow;
 let LoreRetrievalPreview;
 let ToggleGroup;
 let LoreEntryAdvancedExpander;
-let Switch;
+let SettingsCard;
 let Input;
 let Dropdown;
 
@@ -42,7 +42,7 @@ before(async () => {
   ({ Slider, SettingsExpander, SettingsSubRow, ToggleGroup } = await server.ssrLoadModule('/src/ui/index.js'));
   ({ LoreRetrievalPreview } = await server.ssrLoadModule('/src/ui/index.js'));
   ({ LoreEntryAdvancedExpander } = await server.ssrLoadModule('/src/features/worlds/LoreEntryAdvancedExpander.jsx'));
-  ({ Switch, Input, Dropdown } = await server.ssrLoadModule('/src/ui/index.js'));
+  ({ SettingsCard, Input, Dropdown } = await server.ssrLoadModule('/src/ui/index.js'));
 });
 after(async () => { await server?.close(); });
 
@@ -160,14 +160,14 @@ test('shared prompt token limits preserve compiler defaults, caps and response r
   assert.equal(resolvePromptTokenBudget({ openai_max_context: 512, openai_max_tokens: 1000 }).tokenBudget, 256);
 });
 
-test('budget hints use the shared ladder and both hard ceilings without pretending to be usage', () => {
+test('budget hints use the shared retention model and both hard ceilings without pretending to be usage', () => {
   const context = resolvePromptTokenBudget().tokenBudget;
   const auto = resolveJournalLoreBudget({}, context);
-  assert.equal(auto.budgetTokens, 1846);
-  assert.match(describeJournalLoreBudget(auto), /Auto → 12% · 1,846 tok of 15,384 available/);
+  assert.equal(auto.budgetTokens, 10768);
+  assert.match(describeJournalLoreBudget(auto), /Auto → 50% of activated lore · 12,000 tok floor · max 10,768 tok of 15,384 available/);
   const manual = resolveJournalLoreBudget({ budgetCapTokens: 700, retrieval: { loreBudgetPercent: 20, loreBudgetCapTokens: 500 } }, context);
   assert.equal(manual.budgetTokens, 500);
-  assert.match(describeJournalLoreBudget(manual), /^20%.*Hard cap applied$/);
+  assert.match(describeJournalLoreBudget(manual), /^20% of activated lore .*Hard cap 500 tok applied$/);
   for (const missing of [null, undefined, 0, NaN]) assert.equal(resolveJournalLoreBudget({}, missing), null);
   assert.match(describeJournalLoreBudget(null), /Open a prompt preset/);
 });
@@ -311,10 +311,10 @@ test('author controls preserve neighboring rules and array-filter extension meta
     { type: 'tag', name: 'hero', state: 'required', custom: 'retained' },
   ] };
   const tree = LoreEntryAdvancedExpander({ draft, onPatchDraft: (patch) => patches.push(patch) });
-  const switches = collect(tree, Switch);
-  switches.find((node) => node.props.inlineLabel === 'Keep Whole Entry').props.onChange(false);
+  const cards = collect(tree, SettingsCard);
+  cards.find((node) => node.props.title === 'Keep Whole Entry').props.onToggle(false);
   assert.deepEqual(patches.pop(), { keepWhole: false });
-  switches.find((node) => node.props.inlineLabel === 'Ignore Lore Budget').props.onChange(true);
+  cards.find((node) => node.props.title === 'Ignore Lore Budget').props.onToggle(true);
   assert.deepEqual(patches.pop(), { ignoreBudget: true });
   collect(tree, Dropdown).find((node) => node.props.label === 'Filter 1 Rule').props.onChange('excluded');
   assert.deepEqual(patches.pop(), { characterFilter: [{ type: 'tag', name: 'hero', state: 'excluded', custom: 'retained' }] });

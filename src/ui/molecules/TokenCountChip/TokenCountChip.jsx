@@ -3,9 +3,9 @@ import { Badge } from '../../atoms/Badge/Badge.jsx';
 import { formatCompactTokens } from './tokenCountMath.js';
 import './TokenCountChip.css';
 
-export function TokenCountChip({ tokens = 0, variant = 'neutral', label = 'Estimated tokens', prefix = '', icon = 'tokenStack', className = '' }) {
+export function TokenCountChip({ tokens = 0, variant = 'neutral', label = 'Estimated tokens', tooltip: tooltipOverride, prefix = '', icon = 'tokenStack', className = '' }) {
   const count = Math.max(0, Number(tokens) || 0);
-  const tooltip = `${label}: ${count.toLocaleString('en-US')}`;
+  const tooltip = tooltipOverride ?? `${label}: ${count.toLocaleString('en-US')}`;
   return (
     <Badge size="sm" mono counter icon={icon} iconSize={11 * 1.15} variant={variant === 'text' || variant === 'tonal' ? 'neutral' : variant}
       title={tooltip} aria-label={tooltip} className={`bb-token-count-chip ${className}`.trim()}>

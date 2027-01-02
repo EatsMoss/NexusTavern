@@ -5,6 +5,7 @@ import { withFileMutation, withFileMutations } from '../utils/fileMutation.js';
 import { backupFileSync } from '../utils/fileBackup.js';
 import { DEFAULT_USER_DIR } from '../utils/paths.js';
 import { loreIndexStore } from './loreIndexStore.js';
+import { CURRENT_LORE_SETTINGS_VERSION } from './loreSettingsMigration.js';
 import { WORLDS_DIR } from './worldBindingsStore.js';
 import {
   readUserSettings,
@@ -292,7 +293,13 @@ export async function saveWorldScanSettingsPatch(patch = {}) {
     settings.world_info_match_whole_words = next.matchWholeWords;
     settings.world_info_use_group_scoring = next.useGroupScoring;
     settings.world_info_overflow_alert = next.overflowAlert;
-    settings.world_info.retrieval = next.retrieval;
+    settings.world_info.retrieval = {
+      ...next.retrieval,
+      settingsVersion: Math.max(
+        CURRENT_LORE_SETTINGS_VERSION,
+        Number(settings.world_info?.retrieval?.settingsVersion || 0),
+      ),
+    };
 
     await writeUserSettings(settings);
     return next;

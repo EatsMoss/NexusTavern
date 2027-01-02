@@ -10,12 +10,11 @@ import { revokeAttachmentDraft } from '@ui/index.js';
  * Sends messages and requests reply/swipe/continue generation for explicit chat targets.
  * Dependencies and returned commands are explicit; no global workspace store.
  */
-export function useChatComposerActions({ generation, presentation, sessionState, libraryActions, selectedCardId, selectedCardIdRef, beforeSend, activeIntroIdx, recordSessionPointer, personaName, activePersonaAvatar, sessionPersonaHintRef, patchCardChatSummary, scrollToChatBottom }) {
+export function useChatComposerActions({ generation, presentation, sessionState, selectedCardId, selectedCardIdRef, beforeSend, activeIntroIdx, recordSessionPointer, personaName, activePersonaAvatar, sessionPersonaHintRef, patchCardChatSummary, scrollToChatBottom }) {
   const sendingRef = useRef(false);
   const { isGenerating, runChatGenerationStream, setGenerationError } = generation;
   const { isSwitchingCharacter } = presentation;
   const { loadingChat, activeChatFile, loadedSessionRef, setActiveChatFile, setCommittedChatCardId, setMessages, mapServerMsgToUi, setActiveCheckpointId, setChatMetaStats, messages } = sessionState;
-  const { handleCreateNewChat } = libraryActions;
 
   const handleGenerateSwipe = useCallback(
       async (mes) => {
@@ -30,21 +29,8 @@ export function useChatComposerActions({ generation, presentation, sessionState,
           return;
         }
 
-        let targetFile = activeChatFile;
-        if (isRealCard && !targetFile) {
-          if (mes.index !== 0) return;
-          try {
-            const created = await handleCreateNewChat({
-              index: mes.swipeId ?? activeIntroIdx,
-              text: mes.text,
-            });
-            targetFile = created?.fileName;
-            if (!targetFile) return;
-          } catch (err) {
-            setGenerationError(err?.message || 'Failed to create chat for intro generation');
-            return;
-          }
-        }
+        const targetFile = activeChatFile;
+        if (isRealCard && !targetFile && mes.index !== 0) return;
 
         await runChatGenerationStream({
           mode: mes.imageSwipe || mes.plugin?.id === 'comfyui' ? 'image_swipe' : 'swipe',
@@ -59,9 +45,6 @@ export function useChatComposerActions({ generation, presentation, sessionState,
         loadingChat,
         selectedCardId,
         activeChatFile,
-        activeIntroIdx,
-        handleCreateNewChat,
-        setGenerationError,
         runChatGenerationStream,
       ],
     );
@@ -69,27 +52,7 @@ export function useChatComposerActions({ generation, presentation, sessionState,
   const handleContinueMessage = useCallback(
       async (mes) => {
         if (isGenerating || isSwitchingCharacter || loadingChat || !mes || mes.isUser) return;
-        const isRealCard = Boolean(selectedCardId && !isDemoCardId(selectedCardId));
-
-        let targetFile = activeChatFile;
-        if (isRealCard && !targetFile) {
-          try {
-            const created = await createNewChat(selectedCardId, activeIntroIdx);
-            targetFile = created?.fileName || '';
-            if (targetFile) {
-              loadedSessionRef.current = { cardId: selectedCardId, chatFile: targetFile };
-              setActiveChatFile(targetFile);
-              setCommittedChatCardId(selectedCardId);
-              recordSessionPointer(selectedCardId, targetFile);
-            }
-            if (created?.messages) {
-              setMessages(created.messages.map(mapServerMsgToUi));
-            }
-          } catch (err) {
-            setGenerationError(err?.message || 'Failed to create chat for continuation');
-            return;
-          }
-        }
+        const targetFile = activeChatFile;
 
         await runChatGenerationStream({
           mode: 'continue',
@@ -97,7 +60,7 @@ export function useChatComposerActions({ generation, presentation, sessionState,
           targetMessageIndex: mes.index ?? 0,
         });
       },
-      [isGenerating, isSwitchingCharacter, loadingChat, selectedCardId, activeChatFile, runChatGenerationStream, activeIntroIdx, loadedSessionRef, setActiveChatFile, setCommittedChatCardId, recordSessionPointer, setMessages, mapServerMsgToUi, setGenerationError],
+      [isGenerating, isSwitchingCharacter, loadingChat, activeChatFile, runChatGenerationStream],
     );
 
   const send = async (payloadOrEvent) => {
@@ -132,7 +95,23 @@ export function useChatComposerActions({ generation, presentation, sessionState,
           let targetFile = activeChatFile;
           let createdFreshChat = false;
           if (!targetFile) {
-            const created = await createNewChat(selectedCardId, activeIntroIdx);
+            if (!hasPayload) return { ok: false, restoreDraft: true };
+            if (beforeSend) {
+              const result = await beforeSend({ text: clean, mode: 'reply', attachments: attachmentsSnapshot.map((att) => ({
+                name: String(att.name || ''), type: String(att.mimeType || att.file?.type || ''), size: att.size ?? att.file?.size ?? 0,
+              })) });
+              injectionTurn = result.injectionTurn;
+              assertOwner();
+              if (result.cancel) return { ok: false, cancelled: true, restoreDraft: result.clearComposer !== true };
+              clean = result.text;
+              hasPayload = Boolean(clean || attachmentsSnapshot.length > 0);
+              if (!hasPayload) return { ok: false, restoreDraft: true };
+            }
+            const intro = messages[0];
+            const created = await createNewChat(selectedCardId, intro?.swipeId ?? activeIntroIdx, {
+              greetingText: intro?.text ?? null,
+              introPortraitUrl: sessionState.activeChatPortraitUrl || null,
+            });
             assertOwner();
             targetFile = created?.fileName || '';
             createdFreshChat = Boolean(targetFile);
@@ -163,7 +142,7 @@ export function useChatComposerActions({ generation, presentation, sessionState,
             const tailMsg = messages.length > 0 ? messages[messages.length - 1] : null;
             const continues = (payload) => !payload && !createdFreshChat && sendEmptyContinues
               && Boolean(tailMsg && !tailMsg.isUser && messages.length > 1);
-            if (beforeSend) {
+            if (beforeSend && !createdFreshChat) {
               const result = await beforeSend({ text: clean, mode: continues(hasPayload) ? 'continue' : 'reply',
                 attachments: attachmentsSnapshot.map((att) => ({ name: String(att.name || ''),
                   type: String(att.mimeType || att.file?.type || ''), size: att.size ?? att.file?.size ?? 0 })) });

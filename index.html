@@ -39,6 +39,15 @@
               if (snap.gpuMode) {
                 root.setAttribute('data-gpu-mode', snap.gpuMode);
               }
+              if (snap.backdropImage) {
+                root.setAttribute('data-backdrop-image', snap.backdropImage);
+              }
+              if (snap.ambientLights) {
+                root.setAttribute('data-ambient-lights', snap.ambientLights);
+              }
+              if (snap.glassStage) {
+                root.setAttribute('data-glass-stage', snap.glassStage);
+              }
               if (snap.themeColor) {
                 var meta = document.querySelector('meta[name="theme-color"]');
                 if (meta) meta.setAttribute('content', snap.themeColor);

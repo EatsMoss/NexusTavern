@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { getAuthorizedAssetUrl } from '@core/api/apiClient.js';
 import { isDemoCardId, deriveCardChatSummaryPatch } from '@core/cards/cardsApi.js';
-import { fetchCharacterChats, createNewChat, branchCharacterChat, selectChatMessageTimelineNode, manageChatCheckpoint, selectChatCheckpoint, updateChatMetadata } from '@core/chats/chatsApi.js';
+import { fetchCharacterChats, createNewChat, branchCharacterChat, selectChatMessageTimelineNode, manageChatCheckpoint, selectChatCheckpoint, selectChatBranch, updateChatMetadata } from '@core/chats/chatsApi.js';
 import { buildTimelineForest, parseChatTitleAndBranch, resolveChatDisplayTitle } from '@core/chats/timelineForest.js';
 import { getCustomizationRuntimeSnapshot } from '@core/customization/customizationRuntimeStore.js';
 
@@ -10,7 +10,7 @@ import { getCustomizationRuntimeSnapshot } from '@core/customization/customizati
  * Dependencies and returned commands are explicit; no global workspace store.
  */
 export function useChatTimelines({ sessionState, generation, window, selectedCardId, setCardSaveStatus, groups, selectedCardIdRef, sessionPersonaHintRef, syncSessionPersona, setTimelinesOpen, pushToast, recordSessionPointer, isMobile, setLeftOpen, activeIntroIdx, patchCardChatSummary }) {
-  const { activeChatFile, setActiveChatWorld, loadingChat, swipeMutationBusyRef, chatWindowSeqRef, setActiveCheckpointId, syncLocalChatCheckpoints, loadedSessionRef, setActiveChatFile, setActiveChatPortraitUrl, setCommittedChatCardId, setMessages, mapServerMsgToUi, setChatMetaStats, olderPrefetchEpochRef, setTimelineJumpRequest, timelineJumpSeqRef, setChatRenameDialog, activeCheckpointId, setTimelineRefreshKey, setChatFiles, setTimelineChats, setChatListMeta, timelineChats, chatFiles, chatRenameDialog, savingChatRename, setSavingChatRename } = sessionState;
+  const { activeChatFile, setActiveChatWorld, loadingChat, swipeMutationBusyRef, chatWindowSeqRef, setActiveCheckpointId, previousBranchReturn, setPreviousBranchReturn, syncLocalChatCheckpoints, loadedSessionRef, setActiveChatFile, setActiveChatPortraitUrl, setCommittedChatCardId, setMessages, mapServerMsgToUi, setChatMetaStats, olderPrefetchEpochRef, setTimelineJumpRequest, timelineJumpSeqRef, setChatRenameDialog, activeCheckpointId, setTimelineRefreshKey, setChatFiles, setTimelineChats, setChatListMeta, timelineChats, chatFiles, chatRenameDialog, savingChatRename, setSavingChatRename } = sessionState;
   const { isGenerating } = generation;
   const { clearOlderPrefetch, primeOlderMessagesPrefetch } = window;
 
@@ -385,6 +385,126 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
       [activeChatFile, selectedCardId, isGenerating, loadingChat, swipeMutationBusyRef, chatWindowSeqRef, clearOlderPrefetch, groups, selectedCardIdRef, setTimelinesOpen, isMobile, setLeftOpen, loadedSessionRef, setActiveChatFile, setActiveCheckpointId, recordSessionPointer, setActiveChatWorld, setActiveChatPortraitUrl, setCommittedChatCardId, setMessages, mapServerMsgToUi, setChatMetaStats, sessionPersonaHintRef, syncSessionPersona, setTimelineJumpRequest, timelineJumpSeqRef, setTimelineRefreshKey, syncLocalChatCheckpoints, olderPrefetchEpochRef, primeOlderMessagesPrefetch, pushToast],
     );
 
+  const handleSelectBranchFromList = useCallback(
+      async (fileName, branchPath) => {
+        const targetFile = fileName || activeChatFile;
+        if (
+          !selectedCardId ||
+          isDemoCardId(selectedCardId) ||
+          !targetFile ||
+          !Array.isArray(branchPath) ||
+          branchPath.length === 0 ||
+          isGenerating ||
+          loadingChat ||
+          swipeMutationBusyRef.current
+        ) {
+          return false;
+        }
+
+        swipeMutationBusyRef.current = true;
+        const reqSeq = ++chatWindowSeqRef.current;
+        clearOlderPrefetch();
+        try {
+          const tailLimit = getCustomizationRuntimeSnapshot()?.chatAndAi?.tailLoadCount || 20;
+          const isGroup = groups.some((g) => g.id === selectedCardId);
+          const win = await selectChatBranch(selectedCardId, {
+            file: targetFile,
+            path: branchPath,
+            limit: tailLimit,
+            isGroup,
+          });
+          if (selectedCardIdRef.current !== selectedCardId || chatWindowSeqRef.current !== reqSeq) {
+            return false;
+          }
+          if (win?.found && Array.isArray(win.messages)) {
+            const resolvedName = win.fileName || targetFile;
+            loadedSessionRef.current = {
+              cardId: selectedCardId,
+              chatFile: resolvedName,
+            };
+            setActiveChatFile(resolvedName);
+            setActiveCheckpointId('');
+            setPreviousBranchReturn(null);
+            recordSessionPointer(selectedCardId, resolvedName);
+            setActiveChatWorld(String(win.chatMetadata?.world_info || ''));
+            const storedPortraitUrl =
+              win.chatMetadata?.character_portrait_url ||
+              win.chatMetadata?.scenario_portrait_url ||
+              null;
+            setActiveChatPortraitUrl(
+              storedPortraitUrl ? getAuthorizedAssetUrl(storedPortraitUrl) : null,
+            );
+            setCommittedChatCardId(selectedCardId);
+            setMessages(win.messages.map(mapServerMsgToUi));
+            syncLocalChatCheckpoints(resolvedName, win.checkpoints || [], win);
+            setChatMetaStats({
+              chatMetadata: win.chatMetadata || {},
+              macroHistory: win.macroHistory || null,
+              globalMacroVariables: win.globalMacroVariables || {},
+              totalMessages: win.totalMessages || 0,
+              startIndex: win.startIndex || 0,
+              endIndex: win.endIndex || 0,
+              hasMoreOlder: Boolean(win.hasMoreOlder),
+              hasMoreNewer: Boolean(win.hasMoreNewer),
+              olderCount: win.olderCount || 0,
+              olderHistoryTokens: Number(win.olderHistoryTokens || 0),
+              olderHistoryRawTokens: Number(
+                win.olderHistoryRawTokens ?? win.olderHistoryTokens ?? 0,
+              ),
+              hasUserMessages: Boolean(win.hasUserMessages),
+              userMessageCount: Number(win.userMessageCount || 0),
+              fileSize: win.fileSize || 0,
+              elapsedMs: win.elapsedMs || 0,
+              syncStatus: `Switched branch (${win.totalMessages || 0} msgs)`,
+            });
+            if (win.hasMoreOlder && (win.startIndex || 0) > 0) {
+              const warmEpoch = olderPrefetchEpochRef.current;
+              setTimeout(() => {
+                if (olderPrefetchEpochRef.current === warmEpoch) {
+                  primeOlderMessagesPrefetch(selectedCardId, resolvedName, win.startIndex, tailLimit);
+                }
+              }, 0);
+            }
+            const nextHint = {
+              chatPersonaAvatar: win.chatPersonaAvatar || null,
+              hasUserMessages: Boolean(win.hasUserMessages),
+              cardAvatar: selectedCardId,
+            };
+            sessionPersonaHintRef.current = nextHint;
+            syncSessionPersona(nextHint);
+            setTimelineRefreshKey((k) => k + 1);
+          }
+          setTimelinesOpen(false);
+          if (isMobile) setLeftOpen(false);
+          return true;
+        } catch (err) {
+          pushToast({
+            variant: 'error',
+            message: err?.message || 'Failed to switch branch',
+          });
+          return false;
+        } finally {
+          swipeMutationBusyRef.current = false;
+        }
+      },
+      [activeChatFile, selectedCardId, isGenerating, loadingChat, swipeMutationBusyRef, chatWindowSeqRef, clearOlderPrefetch, groups, selectedCardIdRef, setTimelinesOpen, isMobile, setLeftOpen, loadedSessionRef, setActiveChatFile, setActiveCheckpointId, setPreviousBranchReturn, recordSessionPointer, setActiveChatWorld, setActiveChatPortraitUrl, setCommittedChatCardId, setMessages, mapServerMsgToUi, setChatMetaStats, sessionPersonaHintRef, syncSessionPersona, setTimelineRefreshKey, syncLocalChatCheckpoints, olderPrefetchEpochRef, primeOlderMessagesPrefetch, pushToast],
+    );
+
+  const handleReturnToPreviousBranch = useCallback(async () => {
+      if (!previousBranchReturn || previousBranchReturn.chatFile !== activeChatFile) return false;
+      const targetPath = [
+        {
+          index: previousBranchReturn.messageIndex,
+          swipeId: previousBranchReturn.previousSwipeId,
+        },
+      ];
+      return handleSelectBranchFromList(activeChatFile, targetPath);
+    }, [previousBranchReturn, activeChatFile, handleSelectBranchFromList]);
+
+  const handleDismissPreviousBranchReturn = useCallback(() => {
+      setPreviousBranchReturn(null);
+    }, [setPreviousBranchReturn]);
+
   const handleCreateBranchAtMessage = useCallback(
       async (mesIndex, options = {}) => {
         const { deferApply = false } = options || {};
@@ -665,10 +785,17 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
 
         setSavingChatRename(true);
         try {
+          const metaPatch =
+            metaKey === 'chat_title'
+              ? {
+                  [metaKey]: valueToPersist,
+                  chat_title_source: valueToPersist ? 'manual' : null,
+                }
+              : { [metaKey]: valueToPersist };
           await updateChatMetadata(
             selectedCardId,
             chatRenameDialog.targetFile,
-            { [metaKey]: valueToPersist },
+            metaPatch,
             isGroup,
           );
 
@@ -717,6 +844,9 @@ export function useChatTimelines({ sessionState, generation, window, selectedCar
     handleOpenRenameCheckpointFromList,
     handleRemoveCheckpointFromList,
     handleSelectCheckpointFromList,
+    handleSelectBranchFromList,
+    handleReturnToPreviousBranch,
+    handleDismissPreviousBranchReturn,
     handleCreateBranchAtMessage,
     timelineForest,
     activeChatDisplayTitle,

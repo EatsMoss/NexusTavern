@@ -12,6 +12,35 @@ test.afterEach(async ({ page }, testInfo) => { await attachFixtureFailure(page, 
 const saved = (page) => page.getByLabel('Saved scan settings');
 const input = (page, label) => page.getByRole('textbox', { name: label, exact: true });
 
+for (const width of [1440, 360]) test(`embedding picker is clickable above settings modal at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1000 });
+  await page.goto('/?fixture=journal-retrieval&settings=1&modal=1');
+  const nav = page.getByRole('navigation', { name: 'Settings categories' });
+  await nav.getByRole('button', { name: /^Lorebooks/ }).click();
+  await page.getByRole('region', { name: 'Settings content', exact: true })
+    .getByRole('button', { name: /^Retrieval & Budget/ }).click();
+  await page.getByRole('switch', { name: 'Toggle Embeddings', exact: true }).click();
+  const row = page.locator('.bb-settings-subrow').filter({ has: page.getByText('Embedding Model', { exact: true }) });
+  await row.getByRole('button', { name: 'Switch provider or manage keys', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Connections & Keychains' });
+  const connection = picker.getByText('Embedding API', { exact: true }).first();
+  await expect(connection).toBeVisible();
+  await expect.poll(() => connection.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return node.closest('button').contains(top);
+  })).toBe(true);
+  await connection.click();
+  await expect(saved(page)).toContainText('"connectionId":"embed"');
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Application settings', exact: true })).toBeVisible();
+  await row.locator('.bb-conn-picker__seg--model').click();
+  const models = page.locator('.bb-conn-picker__popover');
+  await models.getByText('gemini-embedding-001', { exact: true }).last().click();
+  await expect(saved(page)).toContainText('"modelId":"gemini-embedding-001"');
+});
+
 test('nested provider rows use an empty icon slot and stable switch columns', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/?fixture=journal-retrieval&settings=1&modal=1');

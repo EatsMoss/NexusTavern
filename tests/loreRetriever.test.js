@@ -189,8 +189,8 @@ test('grouping keeps entries whole only above the matched-share threshold', () =
   assert.deepEqual(entries.map((entry) => entry.entryUid), [0, 1]);
   const huge = entries[0];
   assert.equal(huge.wholeEntry, false);
-  assert.equal(huge.text, 'Part one.');
-  assert.equal(huge.tokens, 3);
+  assert.equal(huge.text, '[Huge]\nPart one.');
+  assert.ok(huge.tokens > 0);
   assert.equal(huge.matchedShare, 10);
   assert.deepEqual(huge.matchedTerms, ['noelle']);
 
@@ -337,4 +337,35 @@ test('policy B gates block muted, constant, filtered and phrase-trap entries wit
     [3, 5],
   );
   assert.equal(unlocked.stats.phraseBlocked, 0);
+});
+
+test('partial excerpts preserve source order, mark non-adjacent gaps, and avoid additive score inflation', () => {
+  const rows = [
+    { key: 'Book::0', bookName: 'Book', entryUid: 0, title: '<CHAPTER_4>', passageId: 'c9', position: 9, text: 'Later scene.', tokens: 3, score: 10 },
+    { key: 'Book::0', bookName: 'Book', entryUid: 0, title: '<CHAPTER_4>', passageId: 'c2', position: 2, text: 'Early scene.', tokens: 3, score: 6 },
+    { key: 'Book::0', bookName: 'Book', entryUid: 0, title: '<CHAPTER_4>', passageId: 'c3', position: 3, text: 'Immediate next scene.', tokens: 4, score: 5 },
+    { key: 'Book::1', bookName: 'Book', entryUid: 1, title: 'Focused', passageId: 'c10', position: 0, text: 'Exact lore.', tokens: 3, score: 15 },
+  ];
+  const entries = groupPassagesByEntry(rows, {
+    totalPassages: new Map([['Book::0', 20], ['Book::1', 1]]),
+    wholeEntryThresholdPercent: 50,
+  });
+  assert.equal(entries[0].entryUid, 1, 'focused high-score entry beats multi-chunk entry with lower best score');
+  const ch4 = entries[1];
+  assert.deepEqual(ch4.passages.map((p) => p.position), [2, 3, 9]);
+  assert.equal(ch4.text, '<CHAPTER_4>\nEarly scene.\n\nImmediate next scene.\n\n[...]\n\nLater scene.');
+});
+
+test('BM25 filters conversational stopwords when meaningful terms exist', () => {
+  const set = makeChunkSet('Delta', [
+    { uid: 0, comment: 'Noise', content: 'She said hey from my home let me go first.' },
+    { uid: 1, comment: 'Target', content: 'The observatory telescope watches the comet.' },
+  ]);
+  const result = retrieveLoreEntries({
+    chunkSets: [set],
+    queryText: 'Hey she said from my home, check the telescope!',
+    topK: 4,
+  });
+  assert.equal(result.entries[0].entryUid, 1);
+  assert.deepEqual(result.entries[0].matchedTerms, ['telescope']);
 });

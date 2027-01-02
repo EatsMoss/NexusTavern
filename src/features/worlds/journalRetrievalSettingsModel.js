@@ -29,7 +29,14 @@ export function resolveJournalLoreCap(scanSettings = {}) {
 }
 
 export function describeJournalLoreBudget(budget) {
-  if (!budget) return 'Auto follows the context budget ladder. Open a prompt preset to see the resolved token budget.';
+  if (!budget) return 'Auto retains 50% of activated lore (12,000 tok floor). Open a prompt preset to see the context safety ceiling.';
   const count = (value) => value.toLocaleString('en-US');
+  if (budget.retentionFloorTokens) {
+    const prefix = `${budget.autoBudget ? 'Auto → ' : ''}${budget.budgetPercent}% of activated lore · ${count(budget.retentionFloorTokens)} tok floor`;
+    const ceiling = budget.capApplied
+      ? `Hard cap ${count(budget.budgetTokens)} tok applied`
+      : `max ${count(budget.budgetTokens)} tok of ${count(budget.contextTokens)} available`;
+    return `${prefix} · ${ceiling}`;
+  }
   return `${budget.autoBudget ? 'Auto → ' : ''}${budget.budgetPercent}% · ${count(budget.budgetTokens)} tok of ${count(budget.contextTokens)} available${budget.capApplied ? ' · Hard cap applied' : ''}`;
 }

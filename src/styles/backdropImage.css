@@ -1,0 +1,587 @@
+/* ==========================================================================
+   NEXUSTAVERN — IMAGE BACKDROP & AMBIENT LIGHTS ADAPTIVE GLASS LAYER
+   Activates when an active wallpaper image OR Ambient Stage Lights are on
+   (`data-glass-stage="true"`). Plain solid and JRPG pattern backdrops without
+   ambient lights remain completely untouched.
+
+   Note: `customizationDom.js` writes theme variables inline on `:root`, so
+   token overrides are scoped to `body` (descendant of `:root`). This lets
+   both `.bb-app-shell` and portaled modals, popovers, and dropdown menus
+   share the exact same glass tokens and boosted contrast.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Glassmorphic & High-Contrast Semantic Tokens (Dark & Light)
+   -------------------------------------------------------------------------- */
+[data-glass-stage='true'] body {
+  --bb-glass-blur: blur(16px) saturate(135%);
+  --bb-glass-blur-subtle: blur(10px) saturate(120%);
+  --bb-glass-blur-overlay: blur(22px) saturate(145%);
+  --bb-glass-surface: color-mix(in srgb, var(--md-sys-color-surface-container) 50%, transparent);
+  --bb-glass-surface-strong: color-mix(in srgb, var(--md-sys-color-surface-container) 66%, transparent);
+  --bb-glass-surface-overlay: color-mix(in srgb, var(--md-sys-color-surface-container) 74%, transparent);
+  --bb-glass-surface-overlay-header: color-mix(in srgb, var(--md-sys-color-surface-container-low) 56%, transparent);
+  --bb-glass-surface-subtle: color-mix(in srgb, var(--md-sys-color-surface-container-high) 36%, transparent);
+  --bb-glass-surface-hover: color-mix(in srgb, var(--md-sys-color-surface-container-highest) 54%, transparent);
+  --bb-glass-surface-focus: color-mix(in srgb, var(--md-sys-color-surface-container) 74%, transparent);
+  --bb-glass-surface-active: color-mix(in srgb, var(--md-sys-color-primary-container) 74%, transparent);
+  --bb-glass-overlay-scrim: rgba(8, 7, 12, 0.46);
+  --bb-glass-border: rgba(255, 255, 255, 0.14);
+  --bb-glass-border-subtle: rgba(255, 255, 255, 0.08);
+  --bb-glass-border-hover: rgba(255, 255, 255, 0.24);
+  --bb-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --bb-glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+
+  /* Boost muted ink & icon legibility over detailed imagery and ambient glow */
+  --bb-ink-muted: color-mix(in srgb, var(--md-sys-color-on-surface) 76%, var(--md-sys-color-on-surface-muted));
+  --md-sys-color-on-surface-muted: color-mix(in srgb, var(--md-sys-color-on-surface) 76%, transparent);
+  --bb-workspace-nav-utility-color: color-mix(in srgb, var(--md-sys-color-on-surface) 80%, transparent);
+  --bb-workspace-nav-utility-active-bg: var(--bb-glass-surface-hover);
+  --bb-workspace-nav-utility-hover-bg: var(--bb-glass-surface-subtle);
+
+  /* Soften structural borders so lines never hang harshly over artwork */
+  --md-sys-color-outline-variant: var(--bb-glass-border-subtle);
+  --bb-control-border-hairline: var(--bb-glass-border-subtle);
+  --bb-page-border-subtle: var(--bb-glass-border-subtle);
+  --bb-page-border-soft: var(--bb-glass-border-subtle);
+  --bb-field-border-idle: var(--bb-glass-border);
+  --bb-page-border: var(--bb-glass-border);
+  --bb-page-border-mid: var(--bb-glass-border-hover);
+  --bb-category-sidebar-bg: transparent;
+}
+
+[data-glass-stage='true'][data-theme='light'] body {
+  --bb-glass-surface: color-mix(in srgb, var(--md-sys-color-surface-bright) 58%, transparent);
+  --bb-glass-surface-strong: color-mix(in srgb, var(--md-sys-color-surface-bright) 74%, transparent);
+  --bb-glass-surface-overlay: color-mix(in srgb, var(--md-sys-color-surface-bright) 78%, transparent);
+  --bb-glass-surface-overlay-header: color-mix(in srgb, var(--md-sys-color-surface-container-high) 54%, transparent);
+  --bb-glass-surface-subtle: color-mix(in srgb, var(--md-sys-color-surface-bright) 44%, transparent);
+  --bb-glass-surface-hover: color-mix(in srgb, var(--md-sys-color-surface-bright) 72%, transparent);
+  --bb-glass-surface-focus: color-mix(in srgb, var(--md-sys-color-surface-bright) 86%, transparent);
+  --bb-glass-surface-active: color-mix(in srgb, var(--md-sys-color-primary-container) 82%, transparent);
+  --bb-glass-overlay-scrim: rgba(24, 22, 34, 0.28);
+  --bb-glass-border: rgba(255, 255, 255, 0.56);
+  --bb-glass-border-subtle: rgba(28, 30, 52, 0.10);
+  --bb-glass-border-hover: rgba(255, 255, 255, 0.82);
+  --bb-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.68);
+  --bb-glass-shadow: 0 8px 24px rgba(24, 26, 44, 0.12);
+
+  --bb-ink-muted: color-mix(in srgb, var(--md-sys-color-on-surface) 78%, var(--md-sys-color-on-surface-muted));
+  --md-sys-color-on-surface-muted: color-mix(in srgb, var(--md-sys-color-on-surface) 74%, transparent);
+  --bb-workspace-nav-utility-color: color-mix(in srgb, var(--md-sys-color-on-surface) 80%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   2. Side Tome & Compact Pane Surface Harmonization
+   Mixes with `--bb-tome-*` so user's Inner Card Opacity slider still works
+   (0% stays transparent, 100% becomes sleek translucent glass instead of an
+   opaque black/white blotch).
+   -------------------------------------------------------------------------- */
+[data-glass-stage='true'] .bb-tome__body,
+[data-glass-stage='true'] .bb-app-shell--compact .bb-mobile-pane,
+[data-glass-stage='true'] .bb-app-shell--compact .bb-mobile-scroll {
+  --bb-sheet-well-bg: color-mix(in srgb, var(--bb-tome-well-bg, var(--md-sys-color-surface-container-lowest)) 42%, transparent);
+  --bb-list-card-bg: color-mix(in srgb, var(--bb-tome-card-bg, var(--md-sys-color-surface-container-low)) 54%, transparent);
+  --bb-list-surface-bg: color-mix(in srgb, var(--bb-tome-surface-card-bg, var(--md-sys-color-surface-container)) 54%, transparent);
+  --bb-sheet-bg: color-mix(in srgb, var(--bb-tome-surface-card-bg, var(--md-sys-color-surface-container)) 62%, transparent);
+  --bb-sheet-header-bg: color-mix(in srgb, var(--bb-tome-header-card-bg, var(--md-sys-color-surface)) 48%, transparent);
+  --bb-sheet-item-hover: color-mix(in srgb, var(--bb-tome-card-hover-bg, var(--md-sys-color-surface-container-high)) 64%, transparent);
+  --bb-list-card-hover-bg: color-mix(in srgb, var(--bb-tome-card-hover-bg, var(--md-sys-color-surface-container-high)) 64%, transparent);
+  --bb-sheet-item-selected: var(--bb-glass-surface-active);
+  --bb-list-card-selected-bg: var(--bb-glass-surface-active);
+  --bb-page-card-bg: color-mix(in srgb, var(--bb-tome-inner-card-bg, var(--md-sys-color-surface-container)) 54%, transparent);
+  --bb-page-input-bg: color-mix(in srgb, var(--bb-tome-inner-input-bg, var(--md-sys-color-surface-container-lowest)) 42%, transparent);
+  --bb-page-input-hover: var(--bb-glass-surface-hover);
+  --bb-page-input-focus: var(--bb-glass-surface-focus);
+  --bb-group-tonal-bg: color-mix(in srgb, var(--md-sys-color-primary-container) 22%, var(--bb-glass-surface-subtle));
+}
+
+/* --------------------------------------------------------------------------
+   3. Search Bars, Inputs, Textareas & Dropdown Triggers (Glassmorphic)
+   Eliminates opaque dark blotches in workspace tomes, modals & popovers.
+   -------------------------------------------------------------------------- */
+[data-glass-stage='true'] body .bb-m3-input,
+[data-glass-stage='true'] body .bb-m3-textarea,
+[data-glass-stage='true'] body .bb-m3-search .bb-m3-input,
+[data-glass-stage='true'] body .bb-custom-select-trigger {
+  background-color: var(--bb-glass-surface-subtle);
+  backdrop-filter: var(--bb-glass-blur-subtle);
+  -webkit-backdrop-filter: var(--bb-glass-blur-subtle);
+  border-color: var(--bb-glass-border);
+  box-shadow: var(--bb-glass-highlight);
+}
+
+[data-glass-stage='true'][data-theme='light'] body .bb-m3-input,
+[data-glass-stage='true'][data-theme='light'] body .bb-m3-textarea,
+[data-glass-stage='true'][data-theme='light'] body .bb-m3-search .bb-m3-input,
+[data-glass-stage='true'][data-theme='light'] body .bb-custom-select-trigger {
+  border-color: var(--bb-glass-border);
+  box-shadow: var(--bb-glass-highlight);
+}
+
+[data-glass-stage='true'] body .bb-m3-input:hover:not(:disabled):not(:focus),
+[data-glass-stage='true'] body .bb-m3-textarea:hover:not(:disabled):not(:focus),
+[data-glass-stage='true'] body .bb-custom-select-trigger:hover:not(:disabled),
+[data-glass-stage='true'] body .bb-custom-select-trigger.is-open {
+  background-color: var(--bb-glass-surface-hover);
+  border-color: var(--bb-glass-border-hover);
+}
+
+[data-glass-stage='true'] body .bb-m3-input:focus,
+[data-glass-stage='true'] body .bb-m3-textarea:focus {
+  background-color: var(--bb-glass-surface-focus);
+  border-color: var(--bb-accent-border);
+}
+
+[data-glass-stage='true'] body .bb-m3-input::placeholder,
+[data-glass-stage='true'] body .bb-m3-textarea::placeholder {
+  opacity: 0.88;
+}
+
+/* --------------------------------------------------------------------------
+   4. Buttons, Filter Chips, Toggle Groups, Segmented Controls, Badges & Tags
+   Removes solid blotches and muddy drop-shadows on translucent controls.
+   -------------------------------------------------------------------------- */
+[data-glass-stage='true'] body .bb-m3-btn:not(.bb-m3-btn--b2):not(.bb-m3-btn--b3):not(.bb-m3-btn--b4):not(.bb-m3-btn--b1-outlined):not(.bb-m3-btn--b1-filled):not(.bb-chat-viewport__jump-bottom) {
+  background: var(--bb-glass-surface-subtle);
+  border-color: var(--bb-glass-border);
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] body .bb-m3-btn:not(.bb-m3-btn--b2):not(.bb-m3-btn--b3):not(.bb-m3-btn--b4):not(.bb-m3-btn--b1-outlined):not(.bb-m3-btn--b1-filled):not(.bb-chat-viewport__jump-bottom):hover:not(:disabled):not(.is-disabled) {
+  background: var(--bb-glass-surface-hover);
+  border-color: var(--bb-glass-border-hover);
+}
+
+[data-glass-stage='true'] body .bb-m3-btn--b1-filled:not(:disabled):not(.is-disabled) {
+  background: color-mix(in srgb, var(--bb-btn-soft-bg, var(--md-sys-color-primary-container)) 74%, transparent);
+  backdrop-filter: var(--bb-glass-blur-subtle);
+  -webkit-backdrop-filter: var(--bb-glass-blur-subtle);
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 34%, var(--bb-glass-border));
+  box-shadow: var(--bb-glass-highlight);
+}
+
+[data-glass-stage='true'] body .bb-m3-btn--b1-filled:hover:not(:disabled):not(.is-disabled) {
+  background: color-mix(in srgb, var(--bb-btn-soft-hover-bg, var(--md-sys-color-primary-container)) 86%, transparent);
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 48%, var(--bb-glass-border-hover));
+}
+
+[data-glass-stage='true'] body .bb-m3-btn--b1-outlined {
+  background: transparent;
+  border-color: var(--bb-glass-border-hover);
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] body .bb-m3-btn--b1-outlined:hover:not(:disabled) {
+  background: var(--bb-glass-surface-subtle);
+}
+
+[data-glass-stage='true'] body .bb-m3-btn--b2:not(.bb-chat-viewport__send-btn):not(.bb-chat-viewport__stop-btn) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] body .bb-m3-btn--b2:not(.bb-chat-viewport__send-btn):not(.bb-chat-viewport__stop-btn):hover:not(:disabled) {
+  background: var(--bb-glass-surface-subtle);
+  border-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-m3-btn--b2-active {
+  background: var(--bb-glass-surface-active);
+  border-color: var(--bb-glass-border);
+}
+
+[data-glass-stage='true'] body .bb-m3-btn--borderless,
+[data-glass-stage='true'] body .bb-m3-btn--borderless:hover:not(:disabled),
+[data-glass-stage='true'] body .bb-m3-btn--borderless:focus-visible {
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] body .bb-m3-segmented,
+[data-glass-stage='true'] body .bb-toggle-group,
+[data-glass-stage='true'] body .bb-m3-tabs {
+  background-color: var(--bb-glass-surface-subtle);
+  backdrop-filter: var(--bb-glass-blur-subtle);
+  -webkit-backdrop-filter: var(--bb-glass-blur-subtle);
+  border-color: var(--bb-glass-border);
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] body .bb-m3-btn--b3-active,
+[data-glass-stage='true'] body .bb-toggle-group__item.is-active {
+  background: var(--bb-glass-surface-active);
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 34%, var(--bb-glass-border));
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] body .bb-filter-chip-strip__pill {
+  background: var(--bb-glass-surface-subtle);
+  border-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-filter-chip-strip__pill:hover:not(:disabled):not(.is-active) {
+  background: var(--bb-glass-surface-hover);
+  border-color: var(--bb-glass-border);
+}
+
+[data-glass-stage='true'] body .bb-filter-chip-strip__pill.is-active {
+  background: var(--bb-glass-surface-active);
+  border-color: color-mix(in srgb, var(--md-sys-color-primary) 34%, var(--bb-glass-border));
+}
+
+[data-glass-stage='true'] body .bb-tag-chip,
+[data-glass-stage='true'] body .bb-m3-badge:not(.bb-m3-badge--counter):not(.bb-m3-badge--tonal):not(.bb-m3-badge--saved):not(.bb-m3-badge--warning):not(.bb-m3-badge--danger):not(.bb-m3-badge--outlined) {
+  background-color: var(--bb-glass-surface-subtle);
+  border-color: var(--bb-glass-border-subtle);
+}
+
+/* --------------------------------------------------------------------------
+   5. TopBar, Navigation Rail & Mobile Top App Bar
+   -------------------------------------------------------------------------- */
+[data-glass-stage='true'] .bb-topbar__book-toggle.bb-m3-btn--b2.bb-m3-btn--icon-only {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 84%, transparent);
+}
+
+[data-glass-stage='true'] .bb-topbar__book-toggle.bb-m3-btn--b2:hover:not(:disabled) {
+  background: var(--bb-glass-surface-subtle);
+  border-color: var(--bb-glass-border-subtle);
+  color: var(--md-sys-color-on-surface);
+}
+
+[data-glass-stage='true'] .bb-top-back-btn {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 88%, transparent);
+}
+
+[data-glass-stage='true'] .bb-top-back-btn:hover,
+[data-glass-stage='true'] .bb-top-back-btn.is-open {
+  background: var(--bb-glass-surface-subtle);
+  backdrop-filter: var(--bb-glass-blur-subtle);
+  -webkit-backdrop-filter: var(--bb-glass-blur-subtle);
+}
+
+[data-glass-stage='true'] .bb-topbar.is-timelines-open .bb-topbar__center {
+  background-color: var(--bb-glass-surface-strong);
+  backdrop-filter: var(--bb-glass-blur);
+  -webkit-backdrop-filter: var(--bb-glass-blur);
+  border-color: var(--bb-glass-border);
+  box-shadow: var(--bb-glass-highlight), var(--bb-glass-shadow);
+}
+
+[data-glass-stage='true'] .bb-topbar__action-btn.bb-m3-btn,
+[data-glass-stage='true'] .bb-topbar__qr-btn.bb-m3-btn {
+  backdrop-filter: var(--bb-glass-blur-subtle);
+  -webkit-backdrop-filter: var(--bb-glass-blur-subtle);
+}
+
+[data-glass-stage='true'] .bb-navigation-rail__item {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 82%, transparent);
+}
+
+[data-glass-stage='true'] .bb-navigation-rail__item.is-active .bb-navigation-rail__indicator {
+  background: var(--bb-glass-surface-active);
+  box-shadow: inset 0 0 0 1px var(--bb-glass-border);
+}
+
+[data-glass-stage='true'] .bb-navigation-rail__item:hover:not(:disabled) .bb-navigation-rail__indicator {
+  background: var(--bb-glass-surface-subtle);
+}
+
+[data-glass-stage='true'] .bb-navigation-rail__item.is-active:hover .bb-navigation-rail__indicator {
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 84%, transparent);
+}
+
+[data-glass-stage='true'] .bb-mobile-topbar {
+  background: var(--bb-tome-surface-bg, var(--bb-glass-surface-strong));
+  backdrop-filter: var(--bb-glass-blur);
+  -webkit-backdrop-filter: var(--bb-glass-blur);
+  border-bottom-color: var(--bb-glass-border-subtle);
+}
+
+/* --------------------------------------------------------------------------
+   6. Chat Stage, Composer, Message Cards, Separators & Floating Overlays
+   -------------------------------------------------------------------------- */
+[data-glass-stage='true'] .bb-chat-viewport__composer {
+  background: var(--bb-glass-surface-strong);
+  backdrop-filter: var(--bb-glass-blur);
+  -webkit-backdrop-filter: var(--bb-glass-blur);
+  border: 1px solid var(--bb-glass-border);
+  box-shadow: var(--bb-glass-highlight), var(--bb-glass-shadow);
+}
+
+[data-glass-stage='true'] .bb-chat-viewport__composer:focus-within {
+  background: var(--bb-glass-surface-focus);
+  border-color: var(--bb-glass-border-hover);
+}
+
+[data-glass-stage='true'] .bb-chat-viewport__composer-icon-btn.bb-m3-btn--b2.bb-m3-btn--icon-only.bb-m3-btn--lg:not(.bb-m3-btn--b2-active):not(:hover) {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 80%, transparent);
+}
+
+[data-glass-stage='true'] .bb-composer-effort-dropdown .bb-custom-select-trigger {
+  background: var(--bb-glass-surface-subtle);
+  border-color: var(--bb-glass-border-subtle);
+  box-shadow: none;
+}
+
+/* Transparent/translucent message cards must never leave muddy drop shadows */
+[data-glass-stage='true'] .bb-chat-msg-card--classic.bb-chat-msg-card--boxed {
+  border-color: color-mix(in srgb, var(--bb-glass-border) calc(var(--bb-mes-bg-opacity, 1) * 100%), transparent);
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] .bb-pearl-shader--last-message {
+  box-shadow: none;
+}
+
+/* Timelines layer sits inside `.bb-chat-window-surface`, so keep it transparent */
+[data-glass-stage='true'] .bb-chat-viewport__timelines-layer {
+  background: transparent;
+}
+
+/* Floating chat pills, banners, HUD, empty stage, console & multiselect bar */
+[data-glass-stage='true'] .bb-app-shell .bb-chat-viewport__scroll-date time,
+[data-glass-stage='true'] .bb-app-shell .bb-chat-viewport__jump-bottom.bb-m3-btn,
+[data-glass-stage='true'] .bb-app-shell .bb-chat-viewport__empty-stage,
+[data-glass-stage='true'] .bb-app-shell .bb-chat-branch-return-bar,
+[data-glass-stage='true'] .bb-app-shell .bb-chat-hud,
+[data-glass-stage='true'] .bb-app-shell .bb-console-drawer {
+  background: var(--bb-glass-surface-strong);
+  backdrop-filter: var(--bb-glass-blur);
+  -webkit-backdrop-filter: var(--bb-glass-blur);
+  border-color: var(--bb-glass-border);
+  box-shadow: var(--bb-glass-highlight), var(--bb-glass-shadow);
+}
+
+[data-glass-stage='true'] .bb-chat-viewport__scroll-date time {
+  color: var(--md-sys-color-on-surface);
+}
+
+[data-glass-stage='true'] .bb-chat-viewport__tail-banner {
+  background: var(--bb-glass-surface-subtle);
+  backdrop-filter: var(--bb-glass-blur-subtle);
+  -webkit-backdrop-filter: var(--bb-glass-blur-subtle);
+  border: 1px solid var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] .bb-console-drawer__resizer,
+[data-glass-stage='true'] .bb-console-drawer__header {
+  background: var(--bb-glass-surface-subtle);
+}
+
+[data-glass-stage='true'] .bb-m3-multiselect-bar {
+  background: transparent;
+}
+
+[data-glass-stage='true'] .bb-m3-multiselect-bar__surface,
+[data-glass-stage='true'] .bb-m3-multiselect-bar__popover-wrap {
+  background: var(--bb-glass-surface-strong);
+  backdrop-filter: var(--bb-glass-blur);
+  -webkit-backdrop-filter: var(--bb-glass-blur);
+  border-color: var(--bb-glass-border);
+  box-shadow: var(--bb-glass-highlight), var(--bb-glass-shadow);
+}
+
+/* Date separators fade softly at edges instead of cutting across wallpaper */
+[data-glass-stage='true'] .bb-date-separator {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 86%, transparent);
+}
+
+[data-glass-stage='true'][data-theme='dark'] .bb-date-separator time {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+[data-glass-stage='true'] .bb-date-separator::before,
+[data-glass-stage='true'] .bb-date-separator::after {
+  border-top: none;
+  height: 1px;
+}
+
+[data-glass-stage='true'] .bb-date-separator::before {
+  background: linear-gradient(90deg, transparent 0%, var(--bb-glass-border-hover) 100%);
+}
+
+[data-glass-stage='true'] .bb-date-separator::after {
+  background: linear-gradient(90deg, var(--bb-glass-border-hover) 0%, transparent 100%);
+}
+
+/* --------------------------------------------------------------------------
+   7. Dividers, Tome Edges, Split Lines, Tree Groups & Settings Containers
+   Removes hanging borders and residual shadows on translucent panels.
+   -------------------------------------------------------------------------- */
+[data-glass-stage='true'] .bb-app-shell .bb-tome--left,
+[data-glass-stage='true'] .bb-app-shell .bb-tome--right {
+  border-color: var(--bb-glass-border-subtle);
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] .bb-app-shell--medium .bb-tome.bb-workspace-panel,
+[data-glass-stage='true'] .bb-app-shell--medium.has-unified-left-panel .bb-tome--left.bb-tome--frameless {
+  background-color: var(--bb-tome-surface-bg, var(--bb-glass-surface-strong));
+  backdrop-filter: var(--bb-tome-backdrop-filter, var(--bb-glass-blur));
+  -webkit-backdrop-filter: var(--bb-tome-backdrop-filter, var(--bb-glass-blur));
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] .bb-app-shell:not(.bb-app-shell--compact).has-unified-left-panel .bb-tome--left.bb-workspace-panel {
+  border-left-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] .bb-app-shell:not(.bb-app-shell--compact) .bb-char-tome--split-windows .bb-tome-curtain--horizontal::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--bb-glass-border-subtle) 12%,
+    var(--bb-glass-border-subtle) 88%,
+    transparent 100%
+  );
+}
+
+[data-glass-stage='true'] body .bb-divider {
+  border-top-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-panel-screen-header {
+  border-bottom-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-settings-group--container > .bb-settings-group__stack {
+  background: var(--bb-glass-surface);
+  border-color: var(--bb-glass-border-subtle);
+  box-shadow: none;
+}
+
+[data-glass-stage='true'] body .bb-settings-card,
+[data-glass-stage='true'] body .bb-settings-expander {
+  border-bottom-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-category-workspace__sidebar {
+  background: transparent;
+  border-right-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-category-workspace__path {
+  border-bottom-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-category-workspace__destinations {
+  background: var(--bb-glass-surface);
+  border-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-category-workspace__destination + .bb-category-workspace__destination {
+  border-top-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-tree-group {
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 16%, var(--bb-glass-surface-subtle));
+  border-color: var(--bb-glass-border);
+}
+
+[data-glass-stage='true'] body .bb-tree-group.is-level-2 {
+  background: color-mix(in srgb, var(--md-sys-color-tertiary-container, var(--md-sys-color-primary-container)) 18%, var(--bb-glass-surface-subtle));
+  border-color: var(--bb-glass-border);
+}
+
+[data-glass-stage='true'] body .bb-tl-group-card {
+  border-color: var(--bb-glass-border-subtle);
+}
+
+/* --------------------------------------------------------------------------
+   8. Dropdown Menus, Popovers, Drawers, Bottom Sheets, Tooltips & Modals
+   Frosted glass overlays with crisp luminous borders and legible contrast.
+   In Low-GPU Mode (`data-gpu-mode="low"`), backdrop blur is disabled globally,
+   so modals, sheets, drawers, and floating overlays stay 100% opaque to avoid
+   unblurred background text overlapping behind them.
+   -------------------------------------------------------------------------- */
+[data-glass-stage='true'][data-gpu-mode='low'] body {
+  --bb-glass-surface-overlay: var(--md-sys-color-background);
+  --bb-glass-surface-overlay-header: var(--md-sys-color-surface-container-low);
+}
+
+[data-glass-stage='true'][data-gpu-mode='low'][data-theme='light'] body {
+  --bb-glass-surface-overlay: var(--md-sys-color-surface-bright);
+  --bb-glass-surface-overlay-header: var(--md-sys-color-surface-container-low);
+}
+
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-modal-overlay,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-bottom-sheet__scrim,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-nav-drawer__scrim {
+  background-color: var(--bb-glass-overlay-scrim);
+}
+
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-modal-frame,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-bottom-sheet,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-bottom-sheet.bb-popover-sheet--picker,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-nav-drawer,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-popover-sheet__surface,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-popover-sheet__surface.bb-popover-sheet--picker,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-kebab-menu__popover,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-starred-dropdown-popover,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-dropdown-mini-folder-menu,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-dropdown-bulk-folder-popover,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-conn-picker__popover,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-persona-picker__sheet,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-emoji-picker,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-color-picker__sheet,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-macro-autocomplete,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-chat-viewport__generation-panel,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-character-sheet--expanded,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-panel-resize-tooltip,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-panel-resize-editor,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-m3-tooltip,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-toast {
+  background: var(--bb-glass-surface-overlay);
+  background-color: var(--bb-glass-surface-overlay);
+  backdrop-filter: var(--bb-glass-blur-overlay);
+  -webkit-backdrop-filter: var(--bb-glass-blur-overlay);
+  border-color: var(--bb-glass-border);
+  box-shadow: var(--bb-glass-highlight), var(--md-sys-elevation-5);
+}
+
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-modal-header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-modal-footer,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-bottom-sheet__drag-zone,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-popover-sheet--picker .bb-bottom-sheet__drag-zone,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-popover-sheet__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-starred-dropdown-search,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-dropdown-toolbar,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-dropdown-bulk-bar,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-conn-picker__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-persona-picker__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-color-picker__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-macro-autocomplete__header,
+[data-glass-stage='true']:not([data-gpu-mode='low']) body .bb-chat-viewport__generation-panel-header {
+  background: var(--bb-glass-surface-overlay-header);
+  border-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-dropdown-folder-section,
+[data-glass-stage='true'] body .bb-dropdown-folder-header {
+  background: var(--bb-glass-surface-subtle);
+  border-color: var(--bb-glass-border-subtle);
+}
+
+[data-glass-stage='true'] body .bb-kebab-menu__item:hover:not(:disabled),
+[data-glass-stage='true'] body .bb-starred-dropdown-item:hover,
+[data-glass-stage='true'] body .bb-dropdown-mini-folder-opt:hover,
+[data-glass-stage='true'] body .bb-conn-picker__prov-card:hover,
+[data-glass-stage='true'] body .bb-conn-picker__model-row:hover,
+[data-glass-stage='true'] body .bb-conn-picker__model-row.is-focused {
+  background: var(--bb-glass-surface-hover);
+}
+
+[data-glass-stage='true'] body .bb-starred-dropdown-item.is-selected,
+[data-glass-stage='true'] body .bb-conn-picker__prov-card.is-selected,
+[data-glass-stage='true'] body .bb-conn-picker__model-row.is-selected {
+  background: var(--bb-glass-surface-active);
+}
+
+[data-glass-stage='true'] body .bb-kebab-menu__divider,
+[data-glass-stage='true'] body .bb-starred-dropdown-divider {
+  background-color: var(--bb-glass-border-subtle);
+}

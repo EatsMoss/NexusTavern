@@ -29,6 +29,7 @@ import {
   Divider,
   KebabMenu,
 } from '@ui/index.js';
+import { AmbientSurfaceLight } from '../../ui/atoms/AmbientStageLights/AmbientSurfaceLight.jsx';
 import { PinnedSection } from './PinnedSection.jsx';
 import { FolderPopover } from './FolderPopover.jsx';
 import { CharacterGallery } from './CharacterGallery.jsx';
@@ -1283,6 +1284,7 @@ export function CharacterTome({
       }}
     >
       <div className="bb-char-tome__top-chrome" ref={topChromeRef}>
+        {isSplitMode && <AmbientSurfaceLight />}
         {!isMobile && (
           <PanelScreenHeader title="Characters" count={cards?.length || 0} variant="page" fullBleed actions={primaryActions} />
         )}

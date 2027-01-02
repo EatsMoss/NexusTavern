@@ -188,7 +188,8 @@ function applyStreamDonePayload({
         streamStalled: false,
         streamStatus: null,
         text: finalBody,
-        ...(nextSwipes ? { swipes: nextSwipes, swipeCount: nextSwipes.length } : {}),
+        ...(nextSwipes ? { swipes: nextSwipes, swipeCount: nextSwipes.length,
+          ...(mode === 'swipe' ? { swipeId: nextSwipes.length - 1 } : {}) } : {}),
         reasoning: evt.reasoning || streamReasoning,
         durationMs: evt.durationMs || null,
         reasoningDurationMs: evt.reasoningDurationMs ?? null,
@@ -471,12 +472,26 @@ export function useChatStreaming({
     const activeReqId = genRequestIdRef.current;
     if (activeReqId) {
       // Stop the upstream request, but keep SSE open until the server saves
-      // the partial response and delivers its terminal done payload.
-      stopApiHubGeneration(activeReqId).catch((error) => {
-        if (genRequestIdRef.current === activeReqId) {
-          setGenerationNotice(`Could not stop generation: ${error.message}. Please try again.`);
-        }
-      });
+      // the partial response and delivers its terminal done payload. If the
+      // server no longer tracks this request (already aborted, expired, or
+      // restarted), abort the local SSE stream immediately so Stop never stalls.
+      stopApiHubGeneration(activeReqId).then(
+        (res) => {
+          if (
+            genRequestIdRef.current === activeReqId &&
+            res &&
+            Number(res.stoppedCount) === 0 &&
+            genAbortRef.current
+          ) {
+            genAbortRef.current.abort();
+          }
+        },
+        (error) => {
+          if (genRequestIdRef.current === activeReqId) {
+            setGenerationNotice(`Could not stop generation: ${error.message}. Please try again.`);
+          }
+        },
+      );
     } else if (genAbortRef.current) {
       genAbortRef.current.abort();
     }

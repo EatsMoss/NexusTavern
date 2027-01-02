@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { applyGenerationSettings, normalizeGenerationSettings, pickGenerationSettings, stripGenerationSettings, stripGlobalPresetSettings } from '@core/presets/generationSettings.js';
 import { USER_MESSAGE_PROMPT_ID, writeUserMessageTemplate } from '@core/presets/userMessageTemplate.js';
+import { writeExtensionPromptOverride } from '@core/presets/extensionPromptOverrides.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { fetchApiHubState } from '@core/api/apiHubApi.js';
 import {
@@ -47,6 +48,20 @@ import {
 
 function computeDocWithEditedPrompt(prev, updatedPrompt) {
   if (!prev || !updatedPrompt) return prev;
+  if (updatedPrompt.isExtensionInject && updatedPrompt.identifier?.startsWith('plugin:')) {
+    const position = Number(updatedPrompt.injection_position) === 1 ? 'depth'
+      : updatedPrompt.extensionPosition === 'before-history' ? 'before-history' : 'after-history';
+    return { ...prev, data: { ...prev.data,
+      extension_prompt_overrides: writeExtensionPromptOverride(prev.data, updatedPrompt.identifier, {
+        ...(updatedPrompt.extensionToggleOnly ? {} : {
+          content: String(updatedPrompt.content ?? ''), role: updatedPrompt.role,
+          name: updatedPrompt.name, position,
+          depth: Math.max(0, Math.min(100, Math.round(Number(updatedPrompt.injection_depth) || 0))),
+        }),
+        enabled: updatedPrompt.enabled !== false,
+      }),
+    } };
+  }
   if (updatedPrompt.identifier === USER_MESSAGE_PROMPT_ID) {
     return { ...prev, data: writeUserMessageTemplate(prev.data || {}, updatedPrompt) };
   }

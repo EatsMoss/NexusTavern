@@ -79,7 +79,7 @@ test('generation consent persists across service and runtime recreation and reje
   const second = createPluginGenerationService({ ...options, packages: restarted, authorizeRuntime: restarted.authorizeRuntime }); t.after(() => second.shutdown());
   assert.equal(second.review(item.id, nextRuntime.token, request('second'), true).task.status, 'running');
   await restarted.updateConsents(item.id, { generationTarget: { connectionId: 'hub', modelId: 'other' } });
-  assert.throws(() => second.review(item.id, nextRuntime.token, request('third'), true), { code: 'PLUGIN_GENERATION_DENIED' });
+  assert.equal(second.review(item.id, nextRuntime.token, request('third'), true).task.status, 'awaiting-consent');
 });
 
 test('message push cursor skips existing history and includes final saved user/assistant messages with source metadata', async (t) => {
@@ -154,4 +154,21 @@ test('real private RPC pushes chat messages and synchronous unsubscribe removes 
   dispose(); dispose();
   for (let index = 0; index < 30 && !removed; index += 1) await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(removed, 1); assert.equal(listener, undefined);
+});
+
+test('connection service evicts completed tasks so long-running plugins exceed 128 requests', async (t) => {
+  const { packages, item, runtime } = await fixture(t);
+  await packages.updateConsents(item.id, { connections: ['hub'] });
+  const service = createPluginConnectionService({ packages,
+    readHub: () => ({ connections: [{ id: 'hub', type: 'custom', baseUrl: 'https://provider.test/v1', keys: [] }] }),
+    readSecrets: () => ({}), journal: { reserve: async () => {} },
+    transport: { requestEndpoint: async () => ({ status: 200, contentType: 'text/plain', responseType: 'text', data: 'ok' }) } });
+  t.after(() => service.shutdown());
+  for (let i = 0; i < 135; i += 1) {
+    const res = await service.review(item.id, runtime.token, 'connections', {
+      requestId: `req-${i}`, connectionId: 'hub', method: 'GET', path: '/ok', responseType: 'text',
+    });
+    assert.equal(res.task.status, 'running');
+    await tick(); await tick();
+  }
 });

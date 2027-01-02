@@ -8,8 +8,6 @@ import { Dropdown } from '../../molecules/Dropdown/Dropdown.jsx';
 import { KebabMenu } from '../../molecules/KebabMenu/KebabMenu.jsx';
 import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreenHeader.jsx';
 import { useViewport } from '@core/hooks/useViewport.js';
-import { AvatarStack } from '../../molecules/AvatarStack/AvatarStack.jsx';
-import { SettingsGroup } from '../../molecules/SettingsCard/SettingsCard.jsx';
 import {
   CharacterLinkActionButton,
   CharacterBindingBar,
@@ -311,6 +309,7 @@ export function PresetVaultInspector({
           }}
         />
 
+        <div className="bb-preset-content">
         <section
           className={`bb-preset-dropzone bb-preset-header-bar ${isDraggingFiles ? 'is-dragging-file' : ''}`}
           onDragOver={(e) => {
@@ -413,25 +412,6 @@ export function PresetVaultInspector({
                   <KebabMenu size="md" items={manageMenuItems} title="More preset actions" />
                 </div>
               }
-              renderTriggerTail={() => {
-                const selectedBound =
-                  boundCharactersByPreset.get(currentSelectedName) || [];
-                if (selectedBound.length === 0) return null;
-                return (
-                  <AvatarStack
-                    size={20}
-                    maxVisible={3}
-                    overlap={0.35}
-                    items={selectedBound.map((ch) => ({
-                      id: ch.avatar || ch.id,
-                      name: ch.name || ch.avatar,
-                      initials: ch.initials,
-                      avatarUrl: ch.thumbnailUrl || ch.avatarUrl || null,
-                      title: `Bound to ${ch.name || ch.avatar}`,
-                    }))}
-                  />
-                );
-              }}
               renderOptionTail={(opt) => {
                 const rowBound = boundCharactersByPreset.get(opt.value) || [];
                 const activeAv =
@@ -462,13 +442,9 @@ export function PresetVaultInspector({
                 );
               }}
             />
-        </section>
-
-        <Divider fullBleed />
-
         {currentSelectedName && (
-          <SettingsGroup title="Scope" icon="link">
             <CharacterBindingBar
+              inline
               entityName={currentSelectedName}
               description=""
               showAvatarStack
@@ -492,8 +468,10 @@ export function PresetVaultInspector({
               }
               onSelectCharacter={onSelectCharacter}
             />
-          </SettingsGroup>
         )}
+        </section>
+
+        <Divider fullBleed />
 
         <div className="bb-preset-prompts-stage">
         {activeOpenaiDoc &&
@@ -515,6 +493,8 @@ export function PresetVaultInspector({
               }}
             />
           ))}
+        </div>
+
         </div>
 
         <PresetManageModals

@@ -44,7 +44,13 @@ export function createPluginHistoryWritesBridge({ tokens, chatContext, transport
       const token = tokens.get(lifecycle.pluginId);
       let task;
       try {
-        lease.assertCurrent(); if (tasks.size >= 16) throw new PluginHistoryError('PLUGIN_HISTORY_LIMIT');
+        lease.assertCurrent();
+        if (tasks.size >= 32) {
+          for (const existing of tasks.values()) {
+            if (existing.status === 'saved') { close(existing); if (tasks.size < 32) break; }
+          }
+        }
+        if (tasks.size >= 32) throw new PluginHistoryError('PLUGIN_HISTORY_LIMIT');
         const review = await transport(lifecycle.pluginId, 'review', { token, target: { cardId: selection.cardId, chatFile: selection.chatFile }, request }, lease.signal);
         if (signature !== JSON.stringify(chatContext.getSelection())) throw new PluginHistoryError('PLUGIN_HISTORY_STALE');
         lease.assertCurrent();

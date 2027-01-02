@@ -1,6 +1,7 @@
 import { CONTRIBUTION_CAPABILITIES, TEXT_STAGES, canonicalPromptContribution,
   contributionBytes, contributionError, contributionId, pluginToolName, projectContributionContext } from './contributionContracts.js';
 import { createToolRegistry } from '../tools/registry.js';
+import { applyExtensionPromptOverride } from '../presets/extensionPromptOverrides.js';
 import { validateToolSchema, validateToolArguments } from '../tools/schema.js';
 
 /** Host-only lifecycle registry. Bindings come from the existing access controller, never HTTP. */
@@ -137,7 +138,7 @@ export function createPluginContributionHost({ timeoutMs = 250, totalTimeoutMs =
       if (epoch !== initialEpoch) throw contributionError('PLUGIN_CONTRIBUTION_STALE');
       return { text, trace };
     },
-    async preparePrompt(context, { estimateTokens, ...request } = {}) {
+    async preparePrompt(context, { estimateTokens, promptOverrides = {}, ...request } = {}) {
       if (typeof estimateTokens !== 'function') throw new TypeError('Supply the canonical token estimator.');
       context = projectContributionContext(context);
       const contributions = []; const trace = []; const conflicts = new Set();
@@ -145,11 +146,20 @@ export function createPluginContributionHost({ timeoutMs = 250, totalTimeoutMs =
       const initialEpoch = epoch;
       for (const entry of ordered('prompt')) {
         check(request);
+        const override = promptOverrides?.[`plugin:${entry.pluginId}/${entry.id}`] || {};
         try {
           if (Date.now() >= deadline) throw contributionError('PLUGIN_CONTRIBUTION_BUDGET');
           const raw = await run(entry, context, request, deadline);
           if (raw === null) { trace.push(diagnostic(entry, 'empty')); continue; }
-          const item = canonicalPromptContribution(raw, entry.pluginId, entry.id, entry.priority, estimateTokens);
+          const original = canonicalPromptContribution(raw, entry.pluginId, entry.id, entry.priority, estimateTokens);
+          if (override.enabled === false) {
+            contributions.push({ ...original, disabled: true });
+            trace.push(diagnostic(entry, 'disabled'));
+            continue;
+          }
+          const edited = applyExtensionPromptOverride(raw, override);
+          if (edited.position !== 'depth') delete edited.depth;
+          const item = canonicalPromptContribution(edited, entry.pluginId, entry.id, entry.priority, estimateTokens);
           if (item.models && !item.models.includes(context.model.modelId) || item.modes && !item.modes.includes(context.mode)) {
             trace.push(diagnostic(entry, 'out-of-scope')); continue;
           }

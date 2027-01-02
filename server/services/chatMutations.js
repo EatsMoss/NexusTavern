@@ -227,6 +227,9 @@ async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGr
       ...(payload.world_info_activated
         ? { world_info_activated: payload.world_info_activated }
         : {}),
+      ...(payload.agent_activity
+        ? { agent_activity: payload.agent_activity }
+        : {}),
       ...attachmentExtra,
       ...(payload.extra || {}),
     },
@@ -262,6 +265,9 @@ async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGr
               ...(payload.fallback_info ? { fallback_info: payload.fallback_info } : {}),
               ...(payload.world_info_activated
                 ? { world_info_activated: payload.world_info_activated }
+                : {}),
+              ...(payload.agent_activity
+                ? { agent_activity: payload.agent_activity }
                 : {}),
             }
           : {}),
@@ -419,7 +425,32 @@ async function patchChatMessageUnlocked(
         delete sInfo.extra.world_info_activated;
       }
     }
+    if (patch.agent_activity !== undefined) {
+      if (patch.agent_activity) {
+        sInfo.extra.agent_activity = structuredClone(patch.agent_activity);
+      } else {
+        delete sInfo.extra.agent_activity;
+      }
+    }
   };
+
+  if (patch.agent_activity !== undefined) {
+    msg.extra ||= {};
+    if (patch.agent_activity) {
+      msg.extra.agent_activity = structuredClone(patch.agent_activity);
+    } else {
+      delete msg.extra.agent_activity;
+    }
+    if (typeof patch.addSwipeText !== 'string' && msg.swipe_info?.[msg.swipe_id || 0]) {
+      const info = msg.swipe_info[msg.swipe_id || 0];
+      info.extra ||= {};
+      if (patch.agent_activity) {
+        info.extra.agent_activity = structuredClone(patch.agent_activity);
+      } else {
+        delete info.extra.agent_activity;
+      }
+    }
+  }
 
   if (patch.extra?.nexustavern?.plugin) {
     msg.extra ||= {};
@@ -733,6 +764,7 @@ export async function deleteMessageSwipe(
       backupFile,
       totalMessages: parsed.messages.length,
       checkpoints: syncedSwipeDelete.checkpoints,
+      branches: syncedSwipeDelete.branches,
       message: toCompactClientMessage(msg, idx),
       ...(deletesActiveUserSwipe ? {
         continuationChanged: true,
@@ -846,6 +878,7 @@ export async function createNewCharacterChat(avatarOrFolder, options = {}) {
       greetingIndex = 0,
       greetingText = null,
       introPortraitUrl = null,
+      introTitle = null,
       customFileName = null,
     } = options;
     const { chatFolder, dirPath, card } = resolveCharacterChatDir(avatarOrFolder);
@@ -868,6 +901,10 @@ export async function createNewCharacterChat(avatarOrFolder, options = {}) {
       (typeof introPortraitUrl === 'string' && introPortraitUrl.trim()) ||
       card?.characterMeta?.introsMeta?.[rawIdx]?.portraitUrl ||
       null;
+    const resolvedIntroTitle =
+      (typeof introTitle === 'string' && introTitle.trim()) ||
+      String(card?.characterMeta?.introsMeta?.[rawIdx]?.title || '').trim() ||
+      '';
 
     const header = {
       chat_metadata: {
@@ -880,6 +917,13 @@ export async function createNewCharacterChat(avatarOrFolder, options = {}) {
         timedWorldInfo: { sticky: {}, cooldown: {} },
         integrity: crypto.randomUUID(),
         ...(resolvedPortraitUrl ? { character_portrait_url: resolvedPortraitUrl } : {}),
+        ...(resolvedIntroTitle
+          ? {
+              intro_title: resolvedIntroTitle,
+              chat_title: resolvedIntroTitle,
+              timeline_title: resolvedIntroTitle,
+            }
+          : {}),
       },
       user_name: userName,
       character_name: characterName,

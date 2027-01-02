@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { LowGpuWarningIcon } from './LowGpuWarningIcon.jsx';
 import { getAuthorizedAssetUrl } from '@core/api/apiClient.js';
 import {
   JRPG_BACKDROP_PATTERNS,
@@ -594,17 +595,30 @@ export function StageBackdropSection({
           />
         )}
 
-        {showImageControls && !lowGpu && show('stage-bg-blur') && (
+        {showImageControls && show('stage-bg-blur') && (
           <Slider
             variant="row"
             label="Backdrop Blur"
             description="Soften background artwork behind chat cards & side tomes"
-            value={config.bgBlur}
+            value={lowGpu && !config.system?.lowGpuOverrides?.bgBlur ? 0 : config.bgBlur}
             min={0}
             max={40}
             defaultValue={1}
             unit="px"
-            onChange={(bgBlur) => updateConfig({ bgBlur })}
+            controlsPrefix={<LowGpuWarningIcon visible={lowGpu} />}
+            onChange={(bgBlur) => {
+              if (!lowGpu) {
+                updateConfig({ bgBlur });
+                return;
+              }
+              const nextOverrides = { ...(config.system?.lowGpuOverrides || {}) };
+              if (bgBlur > 0) nextOverrides.bgBlur = true;
+              else delete nextOverrides.bgBlur;
+              updateConfig({
+                bgBlur,
+                system: { ...config.system, lowGpuOverrides: nextOverrides },
+              });
+            }}
           />
         )}
 

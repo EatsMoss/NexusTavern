@@ -26,8 +26,10 @@ import './TimelineBranchList.css';
 function nodeMatchesQuery(node, q) {
   if (!q) return true;
   const hay = `${node.fileName || ''} ${node.customTitle || ''} ${node.timelineTitle || ''} ${
-    node.baseTitle || ''
-  } ${node.branchLabel || ''} ${node.lastPreview || ''} ${node.personaName || ''}`.toLowerCase();
+    node.introTitle || ''
+  } ${node.cleanedFirstPreview || ''} ${node.baseTitle || ''} ${node.branchLabel || ''} ${
+    node.lastPreview || ''
+  } ${node.personaName || ''}`.toLowerCase();
   return hay.includes(q);
 }
 
@@ -39,12 +41,21 @@ function checkpointMatchesQuery(cp, q) {
   return hay.includes(q);
 }
 
+function branchMatchesQuery(br, q) {
+  if (!q) return true;
+  const hay = `branch #${Number(br.forkMessageIndex || 0) + 1} ${br.preview || ''} ${
+    br.speakerName || ''
+  }`.toLowerCase();
+  return hay.includes(q);
+}
+
 /**
  * TimelineBranchList — Reusable M3 Organism for navigating a character's chats
  * grouped by Timeline families and displaying only active leaf branches
  * (plus the currently open fork node when the user stepped into an interior fork).
  */
 export function TimelineBranchList({
+  chatCardId = '',
   isDemoCard = false,
   chats = [],
   forest: externalForest = null,
@@ -64,6 +75,7 @@ export function TimelineBranchList({
   onCreateNewChat,
   onSelectChatFile,
   onBranchChatFile,
+  onSelectBranch,
   onSelectCheckpoint,
   onRenameCheckpoint,
   onRemoveCheckpoint,
@@ -162,6 +174,7 @@ export function TimelineBranchList({
 
       const expandedRows = [];
       let totalCheckpoints = 0;
+      let totalBranches = 0;
 
       for (const node of baseRows) {
         const rawCheckpoints = Array.isArray(node.checkpoints) ? node.checkpoints : [];
@@ -177,12 +190,30 @@ export function TimelineBranchList({
             : rawCheckpoints;
         totalCheckpoints += sortedCheckpoints.length;
 
+        const rawBranches = Array.isArray(node.branches) ? node.branches : [];
+        // Hide an auto-branch if a pinned manual save already sits on its exact endpoint.
+        const cpPathKeys = new Set(
+          sortedCheckpoints.map((cp) =>
+            `${cp.messageIndex}:${(cp.path || []).map((s) => `${s.index}_${s.swipeId}`).join('|')}`,
+          ),
+        );
+        const visibleAutoBranches = rawBranches.filter((br) => {
+          const key = `${br.endMessageIndex}:${(br.path || []).map((s) => `${s.index}_${s.swipeId}`).join('|')}`;
+          return !cpPathKeys.has(key);
+        });
+        totalBranches += visibleAutoBranches.length;
+
         const nodeDirectMatch = !q || nodeMatchesQuery(node, q) || nodeMatchesQuery(grp.rootNode, q);
         const matchingCheckpoints = q
           ? sortedCheckpoints.filter((cp) => nodeDirectMatch || checkpointMatchesQuery(cp, q))
           : sortedCheckpoints;
+        const matchingBranches = q
+          ? visibleAutoBranches.filter((br) => nodeDirectMatch || branchMatchesQuery(br, q))
+          : visibleAutoBranches;
 
-        if (!nodeDirectMatch && matchingCheckpoints.length === 0) continue;
+        if (!nodeDirectMatch && matchingCheckpoints.length === 0 && matchingBranches.length === 0) {
+          continue;
+        }
 
         expandedRows.push(node);
         for (const cp of matchingCheckpoints) {
@@ -201,6 +232,20 @@ export function TimelineBranchList({
             }),
           });
         }
+        for (const br of matchingBranches) {
+          expandedRows.push({
+            rowKey: `br:${node.fileName}:${br.id}`,
+            isBranchRow: true,
+            parentFileName: node.fileName,
+            autoBranch: br,
+            cleanedPreview: cleanChatPreview(br.preview || ''),
+            lastPreview: br.preview || '',
+            lastSendDate: br.sendDate || '',
+            shortDateLabel: formatShortChatDate({
+              lastSendDate: br.sendDate || '',
+            }),
+          });
+        }
       }
 
       if (expandedRows.length === 0) continue;
@@ -209,6 +254,7 @@ export function TimelineBranchList({
         ...grp,
         containsActiveChat: Boolean(activeNodeInGroup),
         totalCheckpoints,
+        totalBranches,
         visibleRows: expandedRows,
       });
     }
@@ -218,7 +264,7 @@ export function TimelineBranchList({
   const allVisibleRowFiles = useMemo(
     () =>
       visibleGroups.flatMap((g) =>
-        g.visibleRows.filter((r) => !r.isCheckpointRow).map((r) => r.fileName),
+        g.visibleRows.filter((r) => !r.isCheckpointRow && !r.isBranchRow).map((r) => r.fileName),
       ),
     [visibleGroups],
   );
@@ -383,7 +429,7 @@ export function TimelineBranchList({
 
   const handleGroupSelectLeavesStable = useCallback((grp) => {
     const leafNames = grp.visibleRows
-      .filter((r) => !r.isCheckpointRow)
+      .filter((r) => !r.isCheckpointRow && !r.isBranchRow)
       .map((r) => r.fileName);
     setMultiSelectActive(true);
     setSelectedFiles((prev) => Array.from(new Set([...prev, ...leafNames])));
@@ -711,10 +757,7 @@ export function TimelineBranchList({
           actions={pageActions}
           badge={
             <span className="bb-tl-branch-list__counts">
-              <Badge counter size="sm" mono icon="comments" title={`Chats: ${totalChatFilesCount}`} aria-label={`Chats: ${totalChatFilesCount}`}>
-                {totalChatFilesCount}
-              </Badge>
-              <Badge counter size="sm" mono icon="timeline" title={`Timelines: ${totalTimelines}`} aria-label={`Timelines: ${totalTimelines}`}>
+              <Badge counter size="sm" mono icon="comments" title={`Stories: ${totalTimelines}`} aria-label={`Stories: ${totalTimelines}`}>
                 {totalTimelines}
               </Badge>
             </span>
@@ -727,7 +770,7 @@ export function TimelineBranchList({
           <SearchInput
             value={searchQuery}
             onChange={(val) => setSearchQuery(val)}
-            placeholder="Search timelines & branches..."
+            placeholder="Search stories, saves & branches..."
             size="md"
           />
         </div>
@@ -830,6 +873,7 @@ export function TimelineBranchList({
                 <TimelineGroupCard
                   key={grp.rootFile}
                   group={grp}
+                  chatCardId={chatCardId}
                   isCollapsed={isCollapsed}
                   startIndex={branchRange.startIndex}
                   endIndex={branchRange.endIndex}
@@ -871,6 +915,7 @@ export function TimelineBranchList({
                   onRowDoubleClick={handleRowDoubleClickStable}
                   onRowEnterKey={handleRowEnterKeyStable}
                   onRowBranch={onBranchChatFile ? handleRowBranchStable : null}
+                  onSelectBranch={onSelectBranch}
                   onRowRename={handleRowRenameStable}
                   onRowStartSelect={handleRowStartSelectStable}
                   onRowRequestDelete={handleRowRequestDeleteStable}

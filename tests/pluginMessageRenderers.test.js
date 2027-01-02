@@ -150,6 +150,27 @@ test('render output preserves owner identity and actions route only to the produ
   assert.throws(() => f.renderers.invoke(result.token, 'roll'), { code: 'PLUGIN_MESSAGE_RENDER_INVALID' });
 });
 
+test('renderAll composes multiple append/prepend widgets and invalidate notifies subscribers', async (t) => {
+  const f = fixture(t);
+  const first = await f.add('fixture.first');
+  const second = await f.add('fixture.second');
+  first.register({ id: 'translator', priority: 10 });
+  second.register({ id: 'card', priority: 5 });
+  const pending = f.renderers.renderAll('message', 'Source');
+  const task1 = first.next();
+  first.result(task1.id, { mode: 'append', html: '<p>Translated</p>' });
+  await tick();
+  const task2 = second.next();
+  second.result(task2.id, { mode: 'append', html: '<div>Item</div>' });
+  const items = await pending;
+  assert.equal(items.length, 2);
+  assert.deepEqual(items.map((item) => item.html), ['<p>Translated</p>', '<div>Item</div>']);
+  const revBefore = f.renderers.getRevision();
+  first.invalidate();
+  assert.equal(f.renderers.getRevision(), revBefore + 1);
+  for (const item of items) f.renderers.release(item.token);
+});
+
 test('actions require ui.panel separately from text.display', async (t) => {
   const f = fixture(t); const api = await f.add('fixture.rich', ['text.display']); api.register({ id: 'rich' });
   const pending = f.renderers.render('message', 'Source'); const task = api.next(); api.result(task.id, { html: 'Rich' });

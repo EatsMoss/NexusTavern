@@ -135,6 +135,8 @@ export interface PluginApi {
     registerRenderer(options: { id: string; priority?: number },
       handler: (message: PluginSelectedMessage, invocation: { signal: AbortSignal }) =>
         PluginRichMessage | null | void | Promise<PluginRichMessage | null | void>): Promise<() => Promise<void>>;
+    /** Re-project visible messages after async data (such as translations) becomes ready. */
+    invalidate(): Promise<null>;
     onMessageActionClick(listener: (event: { messageId: string; rendererId: string; action: string; payload: Json },
       invocation: { signal: AbortSignal }) => void | Promise<void>): () => void;
   };

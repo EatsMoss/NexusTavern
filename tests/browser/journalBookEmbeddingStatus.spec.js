@@ -1,5 +1,23 @@
 import { test, expect } from './test.js';
 
+for (const width of [1440, 360]) test(`embedding summary is vertically centered at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.route('**/api/worlds/Synthetic%20book/embedding-status', (route) => route.fulfill({ json: {
+    ok: true, state: 'ready', indexedChunks: 2438, totalChunks: 2438,
+  } }));
+  await page.goto('/?fixture=journal-retrieval');
+  const status = page.getByRole('status', { name: 'Lorebook embedding status' });
+  await expect(status).toContainText('2438 / 2438');
+  const centers = await status.evaluate((node) => {
+    const center = (selector) => {
+      const rect = node.querySelector(selector).getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    };
+    return ['.bb-journal-index__summary', '.bb-journal-index__label', '.bb-journal-index__progress', '.bb-journal-index__btn'].map(center);
+  });
+  for (const center of centers.slice(1)) expect(Math.abs(center - centers[0])).toBeLessThan(1);
+});
+
 test('opened book reads status and only explicit click starts indexing, then shows Ready', async ({ page }) => {
   let state = 'idle'; let posts = 0;
   await page.route('**/api/worlds/retrieval-status', (route) => route.fulfill({ json: {
@@ -100,4 +118,36 @@ test('disabled and cooldown statuses prevent provider starts and show guidance',
   await expect(status).toContainText('Rate limited', { timeout: 6500 });
   await expect(status.getByRole('button', { name: 'Index lorebook' })).toBeDisabled();
   expect(posts).toBe(0);
+});
+
+test('idle status failures and zero-batch cache hits do not emit spurious toasts', async ({ page }) => {
+  let calls = 0;
+  await page.route('**/api/worlds/retrieval-status', (route) => {
+    calls += 1;
+    if (calls <= 4) return route.fulfill({ status: 500, json: { error: 'dev server restarting' } });
+    return route.fulfill({ json: {
+      ok: true, state: 'ready',
+      books: [{ name: 'Cached book', state: 'ready', runId: 'cache-hit', startedAt: Date.now(),
+        indexedChunks: 10, totalChunks: 10, indexedBatches: 0, totalBatches: 0 }],
+    } });
+  });
+  await page.goto('/?fixture=journal-retrieval');
+  await expect.poll(() => calls, { timeout: 7000 }).toBeGreaterThanOrEqual(6);
+  await expect(page.locator('.bb-toast')).toHaveCount(0);
+});
+
+test('persistent status failures while indexing is active emit unavailable toast after threshold', async ({ page }) => {
+  let calls = 0;
+  await page.route('**/api/worlds/retrieval-status', (route) => {
+    calls += 1;
+    if (calls === 1) return route.fulfill({ json: {
+      ok: true, state: 'indexing',
+      books: [{ name: 'Synthetic book', state: 'indexing', indexedChunks: 2, totalChunks: 10, totalBatches: 2 }],
+    } });
+    return route.fulfill({ status: 500, json: { error: 'server down' } });
+  });
+  await page.goto('/?fixture=journal-retrieval');
+  await expect.poll(() => calls, { timeout: 7000 }).toBeGreaterThanOrEqual(3);
+  await expect(page.locator('.bb-toast--error')).toHaveCount(0);
+  await expect(page.locator('.bb-toast--error')).toContainText('Embedding status unavailable', { timeout: 5000 });
 });

@@ -5,6 +5,7 @@ import { ViewTransitionStage } from '../../src/ui/atoms/ViewTransitionStage/View
 import { SettingsWorkspace } from '../../src/app/AppShell/SettingsWorkspace.jsx';
 import { normalizeCustomizationConfig } from '../../src/core/customization/customizationDefaults.js';
 import { normalizeGenerationSettings } from '../../src/core/presets/generationSettings.js';
+import { writeExtensionPromptOverride } from '../../src/core/presets/extensionPromptOverrides.js';
 import '../../src/ui/layouts/WorkspaceLayout/WorkspaceLayout.css';
 
 export function PromptsPageFixture() {
@@ -29,6 +30,14 @@ export function PromptsPageFixture() {
           generationSettings={generationSettings} onPatchGenerationSettings={patchGenerationSettings}
           isPresetDirty={JSON.stringify(doc) !== JSON.stringify(savedDoc)}
           activeModelMeta={{ modelId: 'gpt-4o', protocol: 'openai' }}
+          promptTokenContext={new URLSearchParams(location.search).has('extensions') ? {
+            extensionPromptContributions: [{ pluginId: 'example.memory', id: 'rules', source: 'plugin:example.memory/rules',
+              content: 'Generated extension instructions', role: 'system', position: 'before-history' }],
+            extensionPromptData: doc.data, extensionPromptMetadata: { 'example.memory': { name: 'Memory', icon: 'bookOpen' } },
+            onSaveExtensionPrompt: (prompt) => setDoc((previous) => ({ ...previous, data: { ...previous.data,
+              extension_prompt_overrides: writeExtensionPromptOverride(previous.data, prompt.identifier, { enabled: prompt.enabled }),
+            } })),
+          } : null}
           editingPromptSelection={selection} onChangeEditingPromptSelection={setSelection} />
       </ViewTransitionStage>
     </OverlayScrollArea>

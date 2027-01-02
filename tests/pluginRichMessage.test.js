@@ -105,3 +105,12 @@ test('rich HTML does not use a regex sanitizer or expose unsanitized output in h
   assert.throws(() => sanitizePluginRichMessage({ html: '<script>alert(1)</script>' }, 'fixture.rich'),
     { code: 'PLUGIN_EXTENSION_UNAVAILABLE' });
 });
+
+test('rich CSS supports typography, quoted font-family, and ignores harmless unknown properties', () => {
+  const scoped = scopePluginRichCss('.badge { font-family: "Inter", sans-serif; text-transform: uppercase; letter-spacing: 0.05em; -webkit-font-smoothing: antialiased; color: #fff; }', 'fixture.rich');
+  assert.match(scoped, /font-family:"Inter", sans-serif/);
+  assert.match(scoped, /text-transform:uppercase/);
+  assert.match(scoped, /letter-spacing:0\.05em/);
+  assert.match(scoped, /color:#fff/);
+  assert.doesNotMatch(scoped, /-webkit-font-smoothing/);
+});

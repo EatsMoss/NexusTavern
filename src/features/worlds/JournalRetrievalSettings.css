@@ -1,3 +1,95 @@
+.bb-lore-budget-overview {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
+  text-align: left;
+}
+
+.bb-lore-budget-overview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bb-lore-budget-overview__title-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bb-lore-budget-overview__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.bb-lore-budget-overview__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.bb-lore-budget-overview__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--md-sys-color-surface-container);
+}
+
+.bb-lore-budget-overview__metric-label {
+  font-size: 11px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.bb-lore-budget-overview__metric-value {
+  font-family: var(--bb-font-mono);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+}
+
+.bb-lore-budget-overview__metric-hint {
+  font-size: 10.5px;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.3;
+}
+
+.bb-lore-budget-overview__examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  font-size: 11.5px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.bb-lore-budget-overview__examples-label {
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.bb-lore-budget-overview__example {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--md-sys-color-surface-container);
+  font-family: var(--bb-font-mono);
+  font-size: 11px;
+  color: var(--md-sys-color-on-surface);
+}
+
 .bb-journal-retrieval__facet .bb-settings-subrow__top {
   flex-wrap: wrap;
 }

@@ -79,6 +79,28 @@ test('bulk strategies preserve disabled state, metadata and unrelated fields', a
   }
 });
 
+test('lore entry drag handle stays visible while searching and returns to active when cleared', async ({ page }) => {
+  const { section, writes } = await workspaceFixture(page);
+  await section.getByRole('button', { name: 'Open other book' }).click();
+  const handle = section.locator('.bb-lore-row__grip');
+  await expect(handle).toBeVisible();
+  await expect(handle).not.toHaveClass(/is-disabled/);
+  const search = section.getByPlaceholder('Search titles, keys, or lore text...');
+  await search.fill('Other lore');
+  await expect(handle).toBeVisible();
+  await expect(handle).toHaveClass(/is-disabled/);
+  const box = await handle.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('.bb-sortable-tree-drag-ghost')).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+  await search.fill('');
+  await expect(handle).toBeVisible();
+  await expect(handle).not.toHaveClass(/is-disabled/);
+});
+
 test('author strategy, Outlet and preservation controls save through the real editor', async ({ page }) => {
   await page.goto('/?fixture=journal-retrieval');
   await page.getByRole('button', { name: 'Toggle lore editor' }).click();

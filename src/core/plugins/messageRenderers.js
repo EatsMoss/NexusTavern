@@ -5,9 +5,9 @@ import { validatePluginRichMessage, parsePluginRichAction } from './richMessageC
 const invalid = () => { throw new PluginExtensionError('PLUGIN_MESSAGE_RENDER_INVALID'); };
 
 /** Host-owned visible-message projection and private runtime queue. Never writes history. */
-export function createPluginMessageRendererHost({ chatContext, timeoutMs = 1500 } = {}) {
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2000) invalid();
-  const entries = new Map(); const tasks = new Map(); const listeners = new Set();
+export function createPluginMessageRendererHost({ chatContext, timeoutMs = 2500 } = {}) {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10_000) invalid();
+  const entries = new Map(); const tasks = new Map(); const listeners = new Set(); const wakes = new Set();
   let revision = 0;
   const selection = () => JSON.stringify(chatContext.getSelection());
   const notify = () => { revision += 1; for (const fn of [...listeners]) { try { fn(); } catch { /* Observer isolation. */ } } };
@@ -26,7 +26,7 @@ export function createPluginMessageRendererHost({ chatContext, timeoutMs = 1500 
     task.resolve?.(null); task.resolve = null;
   };
   const enqueue = (entry, ownerId, message, kind, signal, event, parentId) => {
-    if (tasks.size >= 128) invalid();
+    if (tasks.size >= 1024) invalid();
     const task = { id: globalThis.crypto.randomUUID(), entry, ownerId, message, kind, signal, event, parentId,
       selection: selection(), running: false, completed: false };
     task.remove = () => removeTask(task);
@@ -39,6 +39,7 @@ export function createPluginMessageRendererHost({ chatContext, timeoutMs = 1500 
     signal?.addEventListener('abort', task.remove, { once: true });
     task.actionLease?.signal.addEventListener('abort', task.remove, { once: true });
     try { check(task); } catch (error) { task.remove(); throw error; }
+    for (const wake of [...wakes]) { try { wake(entry); } catch { /* Transport isolation. */ } }
     return { task, promise };
   };
   return Object.freeze({
@@ -67,6 +68,38 @@ export function createPluginMessageRendererHost({ chatContext, timeoutMs = 1500 
         } catch { queued?.task.remove(); /* Failed renderer falls back without source logging. */ }
       }
       return null;
+    },
+    async renderAll(ownerId, text, { signal } = {}) {
+      signal?.throwIfAborted();
+      const target = chatContext.getSelection();
+      if (!target?.cardId || !target.chatFile) return [];
+      const message = validatePluginSelectedMessage(chatContext.readMessage(ownerId));
+      if (message.text !== text) return [];
+      const epoch = revision; const selected = selection();
+      const ordered = [...entries.values()].sort((a, b) => b.priority - a.priority || a.key.localeCompare(b.key));
+      const results = [];
+      let hasReplace = false;
+      for (const entry of ordered) {
+        if (signal?.aborted || epoch !== revision || selected !== selection()) {
+          for (const item of results) removeTask(tasks.get(item.token));
+          return [];
+        }
+        let queued;
+        try {
+          queued = enqueue(entry, ownerId, message, 'render', signal);
+          const value = await queued.promise;
+          if (value !== null) {
+            check(queued.task);
+            if (epoch !== revision) { queued.task.remove(); continue; }
+            if (value.mode === 'replace') {
+              if (hasReplace) { queued.task.remove(); continue; }
+              hasReplace = true;
+            }
+            results.push({ ...value, pluginId: entry.pluginId, rendererId: entry.id, token: queued.task.id });
+          }
+        } catch { queued?.task.remove(); /* Failed renderer falls back without source logging. */ }
+      }
+      return results;
     },
     release(token) {
       const task = tasks.get(token); if (!task) return;
@@ -110,6 +143,7 @@ export function createPluginMessageRendererHost({ chatContext, timeoutMs = 1500 
     },
     bind(lifecycle, access) {
       const ownedEntries = new Set();
+      const wakeSubscriptions = new Set();
       const invalidate = () => {
         let stale = false;
         for (const task of [...tasks.values()]) {
@@ -140,8 +174,12 @@ export function createPluginMessageRendererHost({ chatContext, timeoutMs = 1500 
       };
       lifecycle.onDispose(() => {
         for (const entry of [...ownedEntries]) entry.remove();
+        for (const off of [...wakeSubscriptions]) off();
       });
-      const closeEntries = () => { for (const entry of [...ownedEntries]) entry.remove(); };
+      const closeEntries = () => {
+        for (const entry of [...ownedEntries]) entry.remove();
+        for (const off of [...wakeSubscriptions]) off();
+      };
       lifecycle.signal.addEventListener('abort', closeEntries, { once: true });
       lifecycle.onDispose(() => lifecycle.signal.removeEventListener('abort', closeEntries));
       return Object.freeze({
@@ -165,6 +203,19 @@ export function createPluginMessageRendererHost({ chatContext, timeoutMs = 1500 
         unregister(id) {
           const entry = entries.get(`${lifecycle.pluginId}:${id}`);
           if (ownedEntries.has(entry)) entry.remove(); return null;
+        },
+        subscribe(listener) {
+          if (typeof listener !== 'function' || lifecycle.signal.aborted) invalid();
+          const wake = (entry) => { if (ownedEntries.has(entry)) listener(); };
+          const off = () => { wakes.delete(wake); wakeSubscriptions.delete(off); };
+          wakes.add(wake); wakeSubscriptions.add(off); return off;
+        },
+        invalidate() {
+          lifecycle.signal.throwIfAborted();
+          const lease = access.createCapabilityLease('text.display');
+          try { lease.assertCurrent(); } finally { lease.close(); }
+          for (const task of [...tasks.values()]) if (ownedEntries.has(task.entry)) task.remove();
+          notify(); return null;
         },
         next() {
           for (const task of [...tasks.values()]) {

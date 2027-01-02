@@ -502,6 +502,7 @@ also supplies `signal` and `onDispose` for local cleanup (no grant or host data)
 | `integrations.cancel` | yes | yes | ZIP | — | Own task cancellation; no rollback |
 | `messageActions.register` | yes | yes | ZIP | `messages.selected.read` | User-selected message only; separate adjacent text result |
 | `messages.registerRenderer` | yes | yes | ZIP | `text.display` | Visible native message presentation only; bounded sanitized HTML/CSS, no history mutation |
+| `messages.invalidate` | yes | yes | ZIP | `text.display` | Re-project visible messages after async cache or state updates |
 | `messages.onMessageActionClick` | no | yes | ZIP | `ui.panel` | Only own current rich view; also requires its renderer text.display lease |
 | `generation.generate` | yes | yes | ZIP | `generation.request` | Independent approved model request; stream, status and usage |
 | `generation.listTargets` | yes | yes | ZIP | `generation.request` | Read-only safe connection/model catalog; no provider dispatch or global selection changes |

@@ -30,3 +30,7 @@ export const accessPluginPackageIntegrations = (id, operation, body, signal) => 
 export const accessPluginPackageConnections = (id, kind, operation, body, signal) => post(`packages/${id}/${kind}/${operation}`, body, signal);
 export const readPluginConnectors = (id, signal) => apiFetchJson(`/api/plugins/packages/${id}/connectors`, { signal });
 export const configurePluginConnector = (id, body, signal) => post(`packages/${id}/connectors`, body, signal);
+export const readPluginConsents = (id, signal) => apiFetchJson(`/api/plugins/packages/${id}/consents`, { signal });
+export const updatePluginConsents = (id, body, signal) => apiFetchJson(`/api/plugins/packages/${id}/consents`, {
+  method: 'PATCH', body, signal,
+});

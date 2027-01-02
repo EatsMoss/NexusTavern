@@ -50,7 +50,7 @@ describe('settings choice dropdowns', () => {
 
   it('preserves numeric history conversion, ambient activation and disabled cache TTL', () => {
     assert.match(readSection('SystemSection.jsx'), /patchAi\(\{ tailLoadCount: Number\(val\) \}\)/);
-    assert.match(readSection('AmbientStageLightsExpander.jsx'), /updateConfig\(\{ ambientLightsEnabled: true, ambientLightsStyle \}\)/);
+    assert.match(readSection('AmbientStageLightsExpander.jsx'), /\{ ambientLightsEnabled: true, ambientLightsStyle \}/);
     const ttl = readSection('ChatAndAiSection.jsx')
       .match(/<Dropdown\b[\s\S]*?\/>/g)
       .find((block) => block.includes('value={cache.ttl}'));

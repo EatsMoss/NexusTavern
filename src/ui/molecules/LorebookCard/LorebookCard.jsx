@@ -103,7 +103,13 @@ function LorebookRowInner({
 
         <span className="bb-lorebook-row__copy">
           <span className="bb-lorebook-row__title-row">
-            <span className="bb-lorebook-row__title">{book.name}</span>
+            <span className="bb-lorebook-row__title" title={book.name}>{book.name}</span>
+          </span>
+          <span className="bb-lorebook-row__meta">
+            <span className="bb-lorebook-row__count">
+              {entriesCount} {entriesCount === 1 ? 'entry' : 'entries'}
+              {book.isPersonaBound ? ' · Persona' : ''}
+            </span>
             {totalTokens > 0 && <TokenCountChip tokens={totalTokens} prefix="~" label="Estimated lorebook tokens" />}
             {isActive && (
               <Tooltip content={`Active in current chat · ${activeRoles.join(', ')}`}>
@@ -117,10 +123,6 @@ function LorebookRowInner({
                 Global
               </Badge>
             )}
-          </span>
-          <span className="bb-lorebook-row__meta">
-            {entriesCount} {entriesCount === 1 ? 'entry' : 'entries'}
-            {book.isPersonaBound ? ' · Persona' : ''}
           </span>
         </span>
       </button>

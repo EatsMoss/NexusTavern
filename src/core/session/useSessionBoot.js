@@ -211,6 +211,22 @@ export function useSessionBoot({
     if (bootCompletedRef.current) return;
     bootCompletedRef.current = true;
 
+    const cachedCfg = readCachedCustomization();
+    const splashLowGpuOverride = Boolean(cachedCfg?.system?.lowGpuOverrides?.splashTransition);
+    const isReducedOrLowGpu =
+      typeof document !== 'undefined' &&
+      ((document.documentElement.getAttribute('data-gpu-mode') === 'low' && !splashLowGpuOverride) ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+    const cachedSplashStyle = cachedCfg?.splashExitStyle || 'mist';
+    // Matches SPLASH_*_UNMOUNT_DELAY_MS in splashMistShader.js (fade: 340, mist: 860, oil: 1120).
+    const exitUnmountDelayMs =
+      isReducedOrLowGpu || cachedSplashStyle === 'fade'
+        ? 340
+        : cachedSplashStyle === 'oil'
+          ? 1120
+          : 860;
+
     // Ensure the vessel visibly fills through Stage 1 -> 2 -> 3 -> 100% even on
     // sub-50ms localhost SSD boots, while adding 0ms overhead on slower loads.
     scheduleBootVisualStep(960, () => {
@@ -220,7 +236,7 @@ export function useSessionBoot({
         const exitTimer = setTimeout(() => {
           setBootSplashOpen(false);
           setBootSplashExiting(false);
-        }, 340);
+        }, exitUnmountDelayMs);
         bootTimersRef.current.push(exitTimer);
       });
     });

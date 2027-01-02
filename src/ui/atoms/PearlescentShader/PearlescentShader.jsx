@@ -179,10 +179,11 @@ export function PearlescentShader({
   const canvasRef = useRef(null);
   const wakeLoopRef = useRef(null);
   const isShaderOff =
+    Boolean(lowGpu) ||
     shaderStyle === 'off' ||
     shaderStyle === 'none' ||
     !(Number(intensity) > 0);
-  const disableWebgl = Boolean(lowGpu || isShaderOff);
+  const disableWebgl = isShaderOff;
 
   const paramsRef = useRef({
     variant,

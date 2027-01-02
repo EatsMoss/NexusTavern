@@ -2,8 +2,13 @@ import { getApiHubState } from './apiHubStore.js';
 import {
   appendChatMessage,
   patchChatMessage,
+  patchChatMetadata,
   formatSillyTavernSendDate,
 } from './chatStore.js';
+import {
+  extractAutoChatTitle,
+  extractAutoStartSummary,
+} from '../../src/core/chats/chatAutoTitle.js';
 import { resolveActiveRegexScriptsServer } from './regexStore.js';
 import { readCustomizationConfig } from './customizationStore.js';
 import { estimateTokens } from './macroResolver.js';
@@ -17,6 +22,7 @@ import { formatEmptyResponseErrorMessage } from '../../src/core/refusal/refusalE
 import { persistGlobalMacroVariables } from './macroVariablePersistence.js';
 import { readUserSettings } from './cardStore.js';
 import { resolveChatFilePath, readParsedJsonlChat } from './chatStore.js';
+import { applyAutoTitleToBranchOrCheckpoint } from './chatMessageTimeline.js';
 import { buildMacroHistory } from '../../src/core/macros/macroHistory.js';
 import { resolveComfyReplyOutcome } from '../../src/core/comfyui/chatMessages.js';
 
@@ -40,8 +46,13 @@ export async function persistGeneratedOutput({
   macroVariableChanges = null,
   imageReply = null,
   imageMessage = null,
+  agentActivity = null,
 }) {
-  const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0 || Boolean(imageMessage);
+  const hasAnyOutput =
+    finalCleanText.length > 0 ||
+    finalCleanReasoning.length > 0 ||
+    Boolean(imageMessage) ||
+    Boolean(agentActivity);
   if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
     return null;
   }
@@ -49,6 +60,7 @@ export async function persistGeneratedOutput({
   const metaFields = {
     macroVariableChanges: macroVariableChanges?.local,
     ...(imageReply ? { extra: { nexustavern: { imageReply } } } : {}),
+    ...(agentActivity ? { agent_activity: agentActivity } : {}),
     api: target.connectionName,
     model: target.modelName,
     reasoning: finalCleanReasoning,
@@ -104,6 +116,7 @@ export async function finalizeAndPersistStreamResponse({
   persist,
   activeTarget,
   fallbackInfo,
+  autoTitlePlan = null,
 }) {
   const {
     stoppedByUser,
@@ -123,6 +136,7 @@ export async function finalizeAndPersistStreamResponse({
     wireSamplers = null,
     compiledSamplers = null,
     imageMessages = [],
+    agentActivity = null,
   } = attemptResult;
 
   const showThoughts =
@@ -175,7 +189,20 @@ export async function finalizeAndPersistStreamResponse({
   const { imageOnly } = imageOutcome;
   finalCleanText = imageOutcome.text;
   finalCleanReasoning = imageOutcome.reasoning;
-  if (!stoppedByUser && !streamingTimeout && !finalCleanText.trim() && !imageOnly) {
+
+  let extractedAutoChatTitle = '';
+  let extractedStartSummary = '';
+  if (finalCleanText && normalizedMode === 'reply') {
+    const extractedSummary = extractAutoStartSummary(finalCleanText);
+    extractedStartSummary = extractedSummary.summary;
+    finalCleanText = extractedSummary.cleanText;
+
+    const extracted = extractAutoChatTitle(finalCleanText);
+    extractedAutoChatTitle = extracted.title;
+    finalCleanText = extracted.cleanText;
+  }
+
+  if (!stoppedByUser && !streamingTimeout && !finalCleanText.trim() && !imageOnly && !agentActivity) {
     const emptyErr = new Error(formatEmptyResponseErrorMessage());
     emptyErr.emptyResponse = true;
     recordConsoleLog({
@@ -209,8 +236,60 @@ export async function finalizeAndPersistStreamResponse({
     macroVariableChanges: compiled?.macroVariableChanges,
     imageReply: imageOutcome.imageReply || attemptResult.imageReply,
     imageMessage: imageMessages.at(-1)?.message,
+    agentActivity,
   });
   if (savedResult) await persistGlobalMacroVariables(compiled?.macroVariableChanges?.global);
+  let persistedAutoChatTitle = '';
+  if (savedResult && extractedAutoChatTitle && persist && characterAvatar && chatFileName) {
+    const canPersistTitle =
+      !autoTitlePlan?.isManualLocked &&
+      (!autoTitlePlan || autoTitlePlan.shouldTriggerRename);
+    if (canPersistTitle) {
+      try {
+        if (autoTitlePlan?.target === 'branch' || autoTitlePlan?.target === 'checkpoint') {
+          await applyAutoTitleToBranchOrCheckpoint(characterAvatar, chatFileName, {
+            target: autoTitlePlan.target,
+            title: extractedAutoChatTitle,
+            forkIndex: autoTitlePlan.forkIndex,
+            forkSwipeId: autoTitlePlan.forkSwipeId,
+            checkpointIndex: autoTitlePlan.checkpointIndex,
+            checkpointSwipeId: autoTitlePlan.checkpointSwipeId,
+            nextAiReplyCount: autoTitlePlan.nextAiReplyCount || 1,
+          });
+        } else {
+          await patchChatMetadata(characterAvatar, chatFileName, {
+            chat_title: extractedAutoChatTitle,
+            timeline_title: extractedAutoChatTitle,
+            auto_title_generated: true,
+            chat_title_source: 'auto',
+            auto_title_last_ai_count: autoTitlePlan?.nextAiReplyCount || 1,
+          });
+          persistedAutoChatTitle = extractedAutoChatTitle;
+        }
+      } catch {
+        // Non-fatal: message is already persisted.
+      }
+    }
+  }
+  let persistedAutoStartSummary = '';
+  if (
+    savedResult &&
+    extractedStartSummary &&
+    persist &&
+    characterAvatar &&
+    chatFileName &&
+    (!autoTitlePlan || autoTitlePlan.shouldTriggerStartSummary)
+  ) {
+    try {
+      await patchChatMetadata(characterAvatar, chatFileName, {
+        start_summary: extractedStartSummary,
+        start_summary_generated: true,
+      });
+      persistedAutoStartSummary = extractedStartSummary;
+    } catch {
+      // Non-fatal: message is already persisted.
+    }
+  }
   const savedChat = savedResult ? readParsedJsonlChat(resolveChatFilePath(characterAvatar, chatFileName).filePath) : null;
   const savedMacroState = savedChat ? {
     chatMetadata: savedChat.header?.chat_metadata || {},
@@ -340,8 +419,11 @@ export async function finalizeAndPersistStreamResponse({
     tokenUsage: tokenUsage || null,
     worldInfoInfo: compiled?.worldInfoInfo || null,
     imageOnly,
+    ...(agentActivity ? { agentActivity } : {}),
     totalMessages: savedResult?.totalMessages ?? imageMessages.at(-1)?.totalMessages ?? null,
     message: savedResult?.message ?? null,
+    ...(persistedAutoChatTitle ? { autoChatTitle: persistedAutoChatTitle } : {}),
+    ...(persistedAutoStartSummary ? { autoStartSummary: persistedAutoStartSummary } : {}),
     hub: getApiHubState(),
   };
 }

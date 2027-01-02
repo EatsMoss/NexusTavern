@@ -8,7 +8,7 @@ export function PluginConnectionTasks({ owner }) {
   const [oneShot, setOneShot] = useState(null);
   const tasks = bridge?.list() ?? []; const task = tasks.find((item) => item.status === 'awaiting-consent');
   return <>
-    {tasks.length > 0 && <aside aria-label="Plugin endpoint tasks">{tasks.map((item) => <div key={item.id}>
+    {tasks.length > 0 && <aside aria-label="Plugin endpoint tasks" style={{ position: 'fixed', bottom: 16, left: 16, zIndex: 100, maxWidth: '90vw' }}>{tasks.map((item) => <div key={item.id}>
       {item.pluginId} · {item.request.method} {item.request.path} · {item.status}
       <Button size="sm" variant="b2" onClick={() => bridge.cancel(item.id)}>Cancel endpoint request</Button>
     </div>)}</aside>}

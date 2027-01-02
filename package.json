@@ -14,11 +14,11 @@
     "fsevents": false
   },
   "scripts": {
-    "dev": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node --watch-path=server server/index.js\" \"vite\"",
-    "dev:tunnel": "concurrently -k -n SERVER,CLIENT,BUILD -c yellow,cyan,green \"node --watch-path=server server/index.js\" \"vite\" \"vite build --watch\"",
-    "dev:server": "node --watch-path=server server/index.js",
+    "dev": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node tools/dev-server.js\" \"vite\"",
+    "dev:tunnel": "concurrently -k -n SERVER,CLIENT,BUILD -c yellow,cyan,green \"node tools/dev-server.js\" \"vite\" \"vite build --watch\"",
+    "dev:server": "node tools/dev-server.js",
     "dev:client": "vite",
-    "dev:lan": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node --watch-path=server server/index.js\" \"vite --host 0.0.0.0\"",
+    "dev:lan": "concurrently -k -n SERVER,CLIENT -c yellow,cyan \"node tools/dev-server.js\" \"vite --host 0.0.0.0\"",
     "build": "vite build",
     "lint": "eslint .",
     "icons:sync": "node tools/sync-model-icons.js",
