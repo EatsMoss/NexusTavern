@@ -21,14 +21,10 @@ export default defineConfig({
     },
   },
   server: {
-    host: process.env.NEXUSTAVERN_HOST || '127.0.0.1',
+    host: '0.0.0.0',
     port: CLIENT_PORT,
     strictPort: true,
-    allowedHosts: [],
-    headers: { 'Referrer-Policy': 'no-referrer' },
-    fs: {
-      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/data/**'],
-    },
+    allowedHosts: true,
     open: `http://localhost:${CLIENT_PORT}`,
     watch: {
       ignored: ['**/data/**', '**/dist/**'],
@@ -46,17 +42,10 @@ export default defineConfig({
       },
     },
   },
-  preview: {
-    host: '127.0.0.1',
-    allowedHosts: [],
-    headers: { 'Referrer-Policy': 'no-referrer' },
-  },
   build: {
     outDir: 'dist',
     target: 'es2020',
     sourcemap: false,
-    // Local/self-hosted SPA core shell (~1.4 MB raw / ~425 kB gzip) after splitting icons, tabs, sheets & modals.
-    chunkSizeWarningLimit: 1500,
     rollupOptions: {
       treeshake: {
         moduleSideEffects: (id) => id.endsWith('.css'),
@@ -72,14 +61,31 @@ export default defineConfig({
             ) {
               return 'vendor-react';
             }
-            if (norm.includes('/node_modules/dompurify/')) {
-              return 'vendor-dompurify';
-            }
+            return 'vendor-utils';
           }
-          if (norm.includes('/src/ui/atoms/ModelIcon/icons/') && !norm.includes('/generic.svg')) {
-            return 'model-icons-local';
+          if (norm.includes('/src/ui/atoms/')) {
+            return 'ui-atoms';
           }
-          // Keep vendor & fallback icon chunks isolated; let Rollup preserve actual lazy UI/dependency boundaries without circular chunks.
+          if (norm.includes('/src/ui/molecules/') && !norm.includes('emojiCatalog')) {
+            return 'ui-molecules';
+          }
+          if (
+            (norm.includes('/src/features/characters/CharacterSheet/') &&
+              !norm.includes('IntroEditorSheet') &&
+              !norm.includes('AdvancedDefinitionsPanel')) ||
+            norm.includes('/src/features/characters/CharacterGallery') ||
+            norm.includes('/src/features/characters/CharacterTome') ||
+            norm.includes('/src/features/characters/PinnedSection') ||
+            norm.includes('/src/features/characters/FolderPopover') ||
+            norm.includes('/src/features/characters/MultiSelectPopoverContent') ||
+            norm.includes('/src/features/characters/cardKebabActions') ||
+            norm.includes('/src/features/characters/useCharacterWorkspace')
+          ) {
+            return 'feature-characters';
+          }
+          if (norm.includes('/src/features/chat/')) {
+            return 'feature-chat';
+          }
           return undefined;
         },
       },
