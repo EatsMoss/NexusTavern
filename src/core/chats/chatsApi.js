@@ -113,6 +113,19 @@ export async function selectChatCheckpoint(
   );
 }
 
+/** Switch to an auto-discovered swipe branch (`POST /api/chats/:avatar/branches/select`). */
+export async function selectChatBranch(
+  avatarOrFolder,
+  { file, path, limit = 20, isGroup = false } = {},
+) {
+  return normalizeChatWindowResponse(
+    await apiFetchJson(
+      `/api/chats/${encodeURIComponent(avatarOrFolder)}/branches/select`,
+      { method: 'POST', body: { file, path, limit, isGroup } },
+    ),
+  );
+}
+
 /**
  * Tail-first paginated messages for the active chat path.
  * @param {string} avatarOrFolder Native card or group storage identity.

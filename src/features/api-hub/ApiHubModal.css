@@ -1,6 +1,5 @@
 /* ==========================================================================
-   API Hub — Responsive M3 "Add Connection" Modal (Desktop + Mobile Sheet)
-   Unified with SettingsGroup & SettingsCard M3 Tonal Hierarchy
+   API Hub — Clean Flat M3 "Add Connection" Modal (No Nested Cards)
    ========================================================================== */
 
 .bb-api-modal__tabs {
@@ -21,15 +20,203 @@
 .bb-api-modal__form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
-.bb-api-modal__desc {
+.bb-api-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bb-api-modal__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bb-api-modal__label {
+  font-family: var(--bb-font-body);
   font-size: calc(12px * var(--bb-font-scale, 1));
-  line-height: 1.45;
-  color: var(--bb-ink-muted);
+  font-weight: 600;
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-variant));
+  letter-spacing: 0.01em;
 }
 
+.bb-api-modal__label-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bb-api-modal__inline-toggle {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+  font-family: var(--bb-font-body);
+  font-size: calc(11.5px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.bb-api-modal__inline-toggle:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent);
+}
+
+.bb-api-modal__inline-toggle:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+@keyframes bb-api-modal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bb-api-modal__inline-toggle.is-spinning svg {
+  animation: bb-api-modal-spin 900ms linear infinite;
+}
+
+.bb-api-modal__eye-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bb-ink-muted);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.bb-api-modal__eye-btn:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+  color: var(--bb-ink-heading);
+}
+
+/* Local LLM compact server selector grid */
+.bb-api-modal__local-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bb-api-modal__local-tile {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: var(--bb-shape-radius-12, 12px);
+  border: 1px solid var(--bb-page-border-subtle, var(--md-sys-color-outline-variant));
+  background: var(--bb-btn-flat-bg, var(--md-sys-color-surface-container-low));
+  color: var(--bb-ink-main);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.bb-api-modal__local-tile:hover {
+  background: var(--bb-btn-flat-hover-bg, var(--md-sys-color-surface-container-high));
+  border-color: var(--bb-page-border, var(--md-sys-color-outline));
+}
+
+.bb-api-modal__local-tile.is-active {
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 55%, transparent);
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.bb-api-modal__local-tile-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+}
+
+.bb-api-modal__online-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--md-sys-color-success, #4ade80);
+  box-shadow: 0 0 0 2px var(--md-sys-color-background);
+}
+
+.bb-api-modal__local-tile-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.bb-api-modal__local-tile-name {
+  font-family: var(--bb-font-body);
+  font-size: calc(12.5px * var(--bb-font-scale, 1));
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-api-modal__local-tile-meta {
+  font-family: var(--bb-font-mono, monospace);
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--bb-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bb-api-modal__local-tile.is-online .bb-api-modal__local-tile-meta {
+  color: var(--md-sys-color-success, #4ade80);
+  font-family: var(--bb-font-body);
+  font-weight: 600;
+}
+
+.bb-api-modal__optional-reveal {
+  appearance: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  border: none;
+  background: transparent;
+  color: var(--bb-ink-muted);
+  font-family: var(--bb-font-body);
+  font-size: calc(12px * var(--bb-font-scale, 1));
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.bb-api-modal__optional-reveal:hover {
+  color: var(--bb-ink-accent, var(--md-sys-color-primary));
+}
+
+/* Custom / Proxy quick preset chips */
 .bb-api-modal__presets {
   display: flex;
   align-items: center;
@@ -89,7 +276,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: var(--bb-shape-radius-14);
+  border-radius: var(--bb-shape-radius-12, 12px);
   font-size: calc(12.5px * var(--bb-font-scale, 1));
   line-height: 1.4;
   border: 1px solid var(--bb-page-border-subtle, transparent);
@@ -127,6 +314,10 @@
     padding: 6px 3px;
   }
 
+  .bb-api-modal__local-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .bb-api-modal__preset-chip {
     min-height: 34px;
     padding: 0 13px;
@@ -146,5 +337,5 @@
 
 [data-short-viewport='true'] .bb-api-modal__form,
 [data-keyboard-open='true'] .bb-api-modal__form {
-  gap: 10px;
+  gap: 12px;
 }

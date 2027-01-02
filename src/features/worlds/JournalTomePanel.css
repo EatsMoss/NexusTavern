@@ -112,19 +112,18 @@
 
 .bb-journal-book__bindings {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
   min-width: 0;
 }
 
-.bb-journal-book__bindings > .bb-settings-expander {
-  flex: 1 1 180px;
-  min-width: 0;
+.bb-journal-book__bindings > .bb-char-bind-inline {
+  padding-block: 4px;
 }
 
 .bb-journal-book__bindings > .bb-journal-index {
-  flex: 1 1 200px;
+  padding-block: 4px;
 }
 
 .bb-journal-book__cover-btn:hover {
@@ -347,6 +346,16 @@
   flex-shrink: 0;
 }
 
+.bb-journal-book__sort-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bb-journal-book__sort-dropdown {
+  min-width: 112px;
+}
+
 .bb-journal-active-row {
   appearance: none;
   display: flex;
@@ -396,11 +405,58 @@
   display: flex;
   flex-direction: column;
   gap: var(--bb-space-2, 8px);
-  padding: 0 var(--bb-divider-inset, 2px) 18px;
+  padding: 0 var(--bb-divider-inset, 2px) 68px;
 }
 
 .bb-journal-book:has(> .bb-m3-multiselect-bar) .bb-journal-book__entries-scroll {
-  padding-bottom: 120px;
+  padding-bottom: calc(var(--bb-multiselect-bar-offset, 120px) + 12px);
+}
+
+.bb-journal-book__footer {
+  position: absolute;
+  left: calc(-1 * var(--bb-divider-inset, 2px));
+  right: calc(-1 * var(--bb-divider-inset, 2px));
+  bottom: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 26px var(--bb-divider-inset, 2px) 2px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--bb-tome-surface-bg, var(--md-sys-color-background)) 78%, transparent) 42%,
+    color-mix(in srgb, var(--bb-tome-surface-bg, var(--md-sys-color-background)) 96%, transparent) 100%
+  );
+}
+
+.bb-journal-book__footer-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.bb-journal-book__new-btn.bb-m3-btn--icon-only {
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  background: var(--md-sys-color-primary);
+  border-color: transparent;
+  color: var(--md-sys-color-on-primary);
+}
+
+.bb-journal-book__new-btn.bb-m3-btn--icon-only .bb-m3-btn__icon {
+  color: currentColor;
+}
+
+.bb-journal-book__new-btn.bb-m3-btn--icon-only:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 88%, var(--md-sys-color-on-primary));
+  border-color: transparent;
+  color: var(--md-sys-color-on-primary);
+}
+
+.bb-journal-book__new-btn.bb-m3-btn--icon-only:hover:not(:disabled) .bb-m3-btn__icon {
+  color: currentColor;
 }
 
 .bb-journal-tome__scroll {

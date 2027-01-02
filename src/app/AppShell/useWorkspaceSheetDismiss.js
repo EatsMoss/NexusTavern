@@ -179,40 +179,44 @@ export function useWorkspaceSheetDismiss({
   const [workspaceUnsavedGuard, setWorkspaceUnsavedGuard] = useState(null);
   const workspaceGuardActionRef = useRef(null);
 
-  const handleCreateCharacterDirtyChange = useCallback((meta) => {
-    setSheetDirtyMeta((prev) => ({
-      ...prev,
-      createCharacter: { ...prev.createCharacter, ...meta },
-    }));
+  const patchDirtyMeta = useCallback((kind, meta) => {
+    if (!meta || typeof meta !== 'object') return;
+    setSheetDirtyMeta((prev) => {
+      const current = prev[kind];
+      let changed = false;
+      for (const [k, v] of Object.entries(meta)) {
+        if (!Object.is(current[k], v)) {
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) return prev;
+      return {
+        ...prev,
+        [kind]: { ...current, ...meta },
+      };
+    });
   }, []);
+
+  const handleCreateCharacterDirtyChange = useCallback((meta) => {
+    patchDirtyMeta('createCharacter', meta);
+  }, [patchDirtyMeta]);
 
   const handlePersonaDirtyChange = useCallback((meta) => {
-    setSheetDirtyMeta((prev) => ({
-      ...prev,
-      persona: { ...prev.persona, ...meta },
-    }));
-  }, []);
+    patchDirtyMeta('persona', meta);
+  }, [patchDirtyMeta]);
 
   const handlePromptDirtyChange = useCallback((meta) => {
-    setSheetDirtyMeta((prev) => ({
-      ...prev,
-      prompt: { ...prev.prompt, ...meta },
-    }));
-  }, []);
+    patchDirtyMeta('prompt', meta);
+  }, [patchDirtyMeta]);
 
   const handleIntroDirtyChange = useCallback((meta) => {
-    setSheetDirtyMeta((prev) => ({
-      ...prev,
-      intro: { ...prev.intro, ...meta },
-    }));
-  }, []);
+    patchDirtyMeta('intro', meta);
+  }, [patchDirtyMeta]);
 
   const handleLoreEntryDirtyChange = useCallback((meta) => {
-    setSheetDirtyMeta((prev) => ({
-      ...prev,
-      loreEntry: { ...prev.loreEntry, ...meta },
-    }));
-  }, []);
+    patchDirtyMeta('loreEntry', meta);
+  }, [patchDirtyMeta]);
 
   const activeWorkspaceSheetKind = useMemo(() => {
     if (viewMode === 'sandbox') return null;

@@ -494,6 +494,23 @@ export function useCustomizationWorkspace({
     }
   }, []);
 
+  const reloadCustomization = useCallback(async () => {
+    try {
+      const res = await fetchCustomizationBundle();
+      if (!res?.ok || !res.config) return null;
+      const normalized = normalizeCustomizationConfig(res.config);
+      setConfig(normalized);
+      writeCachedCustomization(normalized);
+      if (Array.isArray(res.customPresets)) {
+        setCustomPresets(res.customPresets);
+        writeCachedCustomPresets(res.customPresets);
+      }
+      return normalized;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const handleUploadBackgrounds = useCallback(
     async (fileList) => {
       const files = Array.from(fileList || []).filter(Boolean);
@@ -684,6 +701,7 @@ export function useCustomizationWorkspace({
     handleRemoveGoogleFont,
     handleUploadBackgrounds,
     refreshBackgrounds,
+    reloadCustomization,
     handleRenameBackground,
     handleDeleteBackground,
     handleSetBackgroundFraming,

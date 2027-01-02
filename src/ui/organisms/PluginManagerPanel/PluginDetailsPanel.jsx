@@ -7,18 +7,30 @@ import { PanelScreenHeader } from '../../molecules/PanelScreenHeader/PanelScreen
 import { PluginHelp } from './PluginHelp.jsx';
 import { pluginManagerDiagnostic } from '../../../core/plugins/managerContracts.js';
 import { pluginPackageDiagnostic } from '../../../core/plugins/packageContracts.js';
+import { readPluginConsents, updatePluginConsents } from '../../../core/api/pluginsApi.js';
 import './PluginManagerPanel.css';
 import { PluginUiSlot } from '../../molecules/PluginUiAttachments/PluginUiAttachments.jsx';
 
 export function PluginDetailsPanel({ item, canManage, executionBlocked, onAction, onNotifyToast,
   busy = false, setPackageSlot, onBack, hideBackButton = false, enableOnOpen = false }) {
   const [pending, setPending] = useState(false);
+  const [consents, setConsents] = useState(null);
+  const [revokingConsents, setRevokingConsents] = useState(false);
   const started = useRef(false);
   useEffect(() => {
     if (!enableOnOpen || started.current || !canManage || executionBlocked || item.blocked || item.recoveryRequired) return;
     started.current = true;
     if (item.state !== 'active') void execute('enable');
   });
+  const isPackage = typeof item.origin === 'object';
+  useEffect(() => {
+    if (!isPackage || !canManage) { setConsents(null); return undefined; }
+    const controller = new AbortController();
+    readPluginConsents(item.id, controller.signal)
+      .then((res) => { if (!controller.signal.aborted) setConsents(res?.consents ?? null); })
+      .catch(() => { if (!controller.signal.aborted) setConsents(null); });
+    return () => controller.abort();
+  }, [isPackage, canManage, item.id, item.revision]);
   const execute = async (operation) => {
     if (pending) return; setPending(true);
     try { await onAction(operation, item);
@@ -26,6 +38,21 @@ export function PluginDetailsPanel({ item, canManage, executionBlocked, onAction
       onNotifyToast?.(`${diagnostic.code}: ${diagnostic.error}`, 'error'); }
     finally { setPending(false); }
   };
+  const revokeAllConsents = async () => {
+    if (revokingConsents || !isPackage || !canManage) return;
+    setRevokingConsents(true);
+    try {
+      const res = await updatePluginConsents(item.id, {
+        connectors: [], connections: [], generationTarget: null, autoHistoryWrite: false,
+      });
+      setConsents(res?.consents ?? { connectors: [], connections: [], generationTarget: null, autoHistoryWrite: false });
+      onNotifyToast?.('Saved background approvals revoked.', 'info');
+    } catch {
+      onNotifyToast?.('Could not revoke saved approvals.', 'error');
+    } finally { setRevokingConsents(false); }
+  };
+  const hasSavedConsents = Boolean(consents && (consents.connectors?.length || consents.connections?.length
+    || consents.generationTarget || consents.autoHistoryWrite));
   const slot = useCallback((element) => setPackageSlot?.(item.id, element), [item.id, setPackageSlot]);
   const disabled = !canManage || Boolean(item.operation) || item.blocked || pending || busy;
   const origin = typeof item.origin === 'object' ? item.origin.type === 'github' ? item.origin.repository : 'Local ZIP' : item.origin;
@@ -39,6 +66,14 @@ export function PluginDetailsPanel({ item, canManage, executionBlocked, onAction
       {item.diagnostic ? `${item.diagnostic.code}: ${item.diagnostic.error}` : 'Errors affect this extension, not the application.'}
       {item.recoveryRequired && ' Cleanup could not be verified. Restart the host before retrying.'}</PluginHelp>}>
       <SettingsCard title="Source" description={origin} badge={<Badge size="xs">v{item.version}</Badge>} />
+      {hasSavedConsents && <SettingsCard title="Saved background approvals"
+        description={[
+          consents.connections?.length ? `API Hub connections: ${consents.connections.join(', ')}` : null,
+          consents.connectors?.length ? `HTTP connectors: ${consents.connectors.join(', ')}` : null,
+          consents.generationTarget ? `Auto generation: ${consents.generationTarget.connectionId} / ${consents.generationTarget.modelId}` : null,
+          consents.autoHistoryWrite ? 'Background message edits' : null,
+        ].filter(Boolean).join(' · ')}
+        actions={<Button size="sm" variant="b2" disabled={disabled || revokingConsents} onClick={revokeAllConsents}>Revoke all</Button>} />}
       {(item.state === 'failed' || item.diagnostic) && <div className="bb-plugin-manager__actions">
         <Button size="sm" variant="b2" disabled={disabled || executionBlocked || item.recoveryRequired}
           onClick={() => execute('retry')}>Retry plugin locally</Button>

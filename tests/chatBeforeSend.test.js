@@ -49,11 +49,26 @@ for (const clearComposer of [false, true]) test(`composer cancellation preserves
   assert.deepEqual(fixture.calls.map(([operation]) => operation), clearComposer ? ['intercept', 'revoke'] : ['intercept']);
 });
 
-test('composer new-chat cancellation creates a concrete target but never saves or generates', async () => {
+test('composer new-chat cancellation never creates a file, saves or generates', async () => {
   const fixture = setup({ activeFile: '', intercept: async () => ({ cancel: true }) });
   assert.equal((await fixture.send({ text: '/local' })).restoreDraft, true);
-  assert.deepEqual(fixture.calls.map(([operation]) => operation), ['create', 'intercept']);
-  assert.equal(fixture.loadedSessionRef.current.chatFile, 'new.jsonl');
+  assert.deepEqual(fixture.calls.map(([operation]) => operation), ['intercept']);
+  assert.equal(fixture.loadedSessionRef.current.chatFile, '');
+});
+
+test('an empty send in an unsaved chat never creates a file or starts generation', async () => {
+  const fixture = setup({ activeFile: '' });
+  assert.deepEqual(await fixture.send({ text: '  ' }), { ok: false, restoreDraft: true });
+  assert.deepEqual(fixture.calls, []);
+});
+
+test('first send in an unsaved chat runs the interceptor once before creating and saving', async () => {
+  const fixture = setup({ activeFile: '' });
+  assert.deepEqual(await fixture.send({ text: 'Hello' }), { ok: true });
+  const operations = fixture.calls.map(([operation]) => operation);
+  assert.equal(operations.filter((operation) => operation === 'intercept').length, 1);
+  assert.ok(operations.indexOf('intercept') < operations.indexOf('create'));
+  assert.ok(operations.indexOf('create') < operations.indexOf('append'));
 });
 
 test('composer empty continuation can be transformed into a reply message', async () => {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useChatWorkspace } from '../../src/features/chat/useChatWorkspace.js';
+import { ChatViewport } from '../../src/features/chat/ChatViewport.jsx';
 import { useCharacterWorkspace } from '../../src/features/characters/useCharacterWorkspace.js';
 import { createPluginHost } from '../../src/core/plugins/host.js';
 import { PluginStatusProbe } from './pluginStatusFixture.jsx';
@@ -89,7 +90,7 @@ function PluginContextProbe({ port }) {
   </section>;
 }
 
-export function ChatWorkspaceFixture({ withPlugin = false, withStatusExample = false, withCommandExample = false, withSandbox = false }) {
+export function ChatWorkspaceFixture({ withPlugin = false, withStatusExample = false, withCommandExample = false, withSandbox = false, withPreviousChat = false }) {
   const [statusMounted, setStatusMounted] = useState(withStatusExample);
   const [selected, setSelected] = useState('Fixture.json');
   const selectedRef = useRef(selected);
@@ -119,6 +120,28 @@ export function ChatWorkspaceFixture({ withPlugin = false, withStatusExample = f
   });
   const last = chat.messages.at(-1);
   return <section aria-label="Chat workspace">
+    {withPreviousChat && <>
+      <button onClick={() => chat.handleCreateNewChat()}>New Chat</button>
+      <button onClick={() => chat.stableHandleGenerateSwipe(chat.messages[0])}>Generate unsaved intro</button>
+      <div style={{ height: 650, display: 'flex' }}>
+        <ChatViewport
+          timelineAvatar={selected}
+          characterName="Fixture"
+          lowGpu
+          messages={chat.messages}
+          activeChatFile={chat.activeChatFile}
+          chatMetaStats={chat.chatMetaStats}
+          loadingChat={chat.loadingChat}
+          hasUserMessages={chat.effectiveHasUserMessages}
+          previousChatReturn={chat.previousChatReturn}
+          onReturnToPreviousChat={chat.handleReturnToPreviousChat}
+          onSendMessage={chat.stableHandleSend}
+          onSwipeMessage={chat.stableHandleSwipeMessage}
+          onGenerateSwipe={chat.stableHandleGenerateSwipe}
+          isGenerating={chat.isGenerating}
+        />
+      </div>
+    </>}
     {withPlugin && <PluginContextProbe port={chat.pluginContext} />}
     {withCommandExample && <PluginCommandProbe port={chat.pluginContext} />}
     {withSandbox && <PluginSandboxOwnerProbe port={chat.pluginContext} />}

@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { fetchWorldRetrievalStatus } from '@core/worlds/worldsApi.js';
 
+const POLL_INTERVAL_MS = 1000;
+const UNAVAILABLE_FAILURE_THRESHOLD = 3;
+
 /** App-owned observer: navigation must not lose completion/error notifications. */
 export function useLoreEmbeddingNotifications({ pushToast, paused = false }) {
   const notify = useRef(pushToast);
@@ -9,7 +12,10 @@ export function useLoreEmbeddingNotifications({ pushToast, paused = false }) {
     if (paused) return undefined;
     const books = new Map();
     const observingSince = Date.now();
-    let globalError = ''; let unavailable = false;
+    let globalError = '';
+    let unavailable = false;
+    let consecutiveFailures = 0;
+    let activeIndexing = false;
     let disposed = false; let timer; let controller;
     const poll = async () => {
       if (document.visibilityState !== 'hidden') {
@@ -19,16 +25,19 @@ export function useLoreEmbeddingNotifications({ pushToast, paused = false }) {
           const status = await fetchWorldRetrievalStatus({ signal: controller.signal });
           if (disposed) return;
           unavailable = false;
+          consecutiveFailures = 0;
           const present = new Set();
+          let anyIndexing = status.state === 'indexing';
           for (const book of status.books || []) {
             present.add(book.name);
+            if (book.state === 'indexing') anyIndexing = true;
             const previous = books.get(book.name);
             const error = book.state === 'degraded' ? book.lastError || 'Embedding indexing failed; progress is retained for retry.' : '';
             if (error && (error !== previous?.error || book.runId !== previous?.runId)) notify.current?.({
               variant: 'error', title: 'Lorebook embedding error',
               message: `${book.name}: ${error}`, dedupeKey: `lore-embedding-error:${book.name}`,
             });
-            if (book.state === 'ready' && (previous && ['indexing', 'degraded'].includes(previous.state)
+            if (book.state === 'ready' && book.totalBatches !== 0 && (previous && ['indexing', 'degraded'].includes(previous.state)
               || book.runId && book.runId !== previous?.runId && book.startedAt >= observingSince)) {
               notify.current?.({ variant: 'success', title: 'Lorebook indexed',
                 message: `${book.name}: ${book.indexedChunks} / ${book.totalChunks} passages indexed.`,
@@ -36,6 +45,7 @@ export function useLoreEmbeddingNotifications({ pushToast, paused = false }) {
             }
             books.set(book.name, { state: book.state, error, runId: book.runId });
           }
+          activeIndexing = anyIndexing;
           for (const name of books.keys()) if (!present.has(name)) books.delete(name);
           // Book errors already have a named notification. Connection/query errors
           // are safe backend summaries, never raw provider response bodies.
@@ -45,15 +55,18 @@ export function useLoreEmbeddingNotifications({ pushToast, paused = false }) {
             message: error, dedupeKey: 'lore-embedding-provider-error' });
           globalError = error;
         } catch {
-          if (!disposed && !unavailable) {
-            unavailable = true;
-            notify.current?.({ variant: 'error', title: 'Embedding status unavailable',
-              message: 'Could not read embedding progress. Status checks will retry; this does not mean indexing has stopped.',
-              dedupeKey: 'lore-embedding-status-error' });
+          if (!disposed) {
+            consecutiveFailures += 1;
+            if (activeIndexing && !unavailable && consecutiveFailures >= UNAVAILABLE_FAILURE_THRESHOLD) {
+              unavailable = true;
+              notify.current?.({ variant: 'error', title: 'Embedding status unavailable',
+                message: 'Could not read embedding progress. Status checks will retry; this does not mean indexing has stopped.',
+                dedupeKey: 'lore-embedding-status-error' });
+            }
           }
         } finally { clearTimeout(timeout); }
       }
-      if (!disposed) timer = setTimeout(poll, 1000);
+      if (!disposed) timer = setTimeout(poll, POLL_INTERVAL_MS);
     };
     poll();
     return () => { disposed = true; clearTimeout(timer); controller?.abort(); };

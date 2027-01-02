@@ -83,6 +83,7 @@ export function JournalTomePanel({
     openEntryEditor,
     handleStartNewEntry,
     handleToggleEntryEnabled,
+    handleUpdateEntryOrder,
     handleMoveTreeNode,
     handleDuplicateEntry,
     handleDeleteEntries,
@@ -464,6 +465,7 @@ export function JournalTomePanel({
                 openEntryEditor(selectedBookName, entry, false, onOpenBeforeEditor)
               }
               onToggleEntryEnabled={handleToggleEntryEnabled}
+              onUpdateEntryOrder={handleUpdateEntryOrder}
               onMoveTreeNode={handleMoveTreeNode}
               onDuplicateEntry={handleDuplicateEntry}
               onDeleteEntries={handleDeleteEntries}

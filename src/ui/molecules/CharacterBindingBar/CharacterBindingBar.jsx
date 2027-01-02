@@ -124,8 +124,10 @@ export function CharacterLinkActionButton({
  */
 export function CharacterBindingBar({
   entityName = '',
+  entityLabel = 'preset',
   description = 'Auto-load preset when a bound character opens',
   showAvatarStack = false,
+  inline = false,
   linkedCharacters = [],
   availableCharacters = [],
   activeCharacter = null,
@@ -151,14 +153,17 @@ export function CharacterBindingBar({
     return availableCharacters
       .filter((c) => {
         const av = c.avatar || c.id;
-        return av && !linkedSet.has(av);
+        return av && (inline || !linkedSet.has(av));
       })
       .map((c) => ({
         value: c.avatar || c.id,
         label: c.name || c.avatar || c.id,
-        meta: c.boundPresetName ? `→ ${c.boundPresetName}` : '',
-      }));
-  }, [availableCharacters, linkedCharacters]);
+        meta: !inline && c.boundPresetName ? `→ ${c.boundPresetName}` : '',
+        character: c,
+        bound: linkedSet.has(c.avatar || c.id),
+      }))
+      .sort((a, b) => Number(b.bound) - Number(a.bound));
+  }, [availableCharacters, linkedCharacters, inline]);
 
   const activeName = activeCharacter?.name || 'Current Character';
   const canClearAll = linkedCharacters.length > 1 && Boolean(onUnbindAll);
@@ -168,6 +173,70 @@ export function CharacterBindingBar({
     : `Bind "${entityName}" to ${activeName}${
         activeCharacterBoundOther ? ` (replaces "${activeCharacterBoundOther}")` : ''
       }`;
+
+  if (inline) {
+    return (
+      <div className={`bb-char-bind-inline ${className}`.trim()} role="group" aria-label="Bound characters">
+        <Dropdown options={pickerOptions} value="" allowStars={false}
+          disabled={disabled || pickerOptions.length === 0}
+          placeholder="Add character" searchPlaceholder="Search characters..."
+          className="bb-char-bind-inline__picker"
+          onChange={(avatar) => {
+            if (!avatar) return;
+            if (pickerOptions.find((opt) => opt.value === avatar)?.bound) onUnbindCharacter?.(avatar);
+            else onBindCharacter?.(avatar);
+          }}
+          renderOptionLead={(opt) => (
+            <span className="bb-char-bind-option__portrait">
+              <SafeImage portrait src={opt.character.thumbnailUrl || opt.character.avatarUrl || null}
+                alt="" draggable={false} className="bb-char-bind-option__img"
+                fallback={<span>{opt.character.initials || toInitials(opt.label)}</span>} />
+            </span>
+          )}
+          renderOptionTail={(opt) => (
+            <Button variant="b2" size="sm" icon={opt.bound ? 'unlink' : 'link'}
+              active={opt.bound} disabled={disabled} aria-pressed={opt.bound}
+              title={`${opt.bound ? 'Unbind' : 'Bind'} ${opt.label}`}
+              aria-label={`${opt.bound ? 'Unbind' : 'Bind'} ${opt.label}`}
+              onClick={() => {
+                if (opt.bound) onUnbindCharacter?.(opt.value);
+                else onBindCharacter?.(opt.value);
+              }} />
+          )} />
+        <div className="bb-char-bind-inline__characters">
+          {linkedCharacters.length > 0 ? (
+            <span className="bb-char-bind-inline__bound" aria-label={`Bound characters: ${linkedCharacters.map((ch) => ch.name || ch.avatar || ch.id).join(', ')}`}>
+              <span className="bb-char-bind-bar__empty">{linkedCharacters.length} bound characters</span>
+              <AvatarStack size={28} maxVisible={4} items={linkedCharacters.map((ch) => ({
+                id: ch.avatar || ch.id,
+                name: ch.name || ch.avatar || ch.id,
+                initials: ch.initials,
+                avatarUrl: ch.thumbnailUrl || ch.avatarUrl || null,
+                title: `Bound to ${ch.name || ch.avatar || ch.id}`,
+              }))} />
+            </span>
+          ) : (
+            <span className="bb-char-bind-inline__empty">
+              <span className="bb-char-bind-bar__empty">No characters bound yet</span>
+              <span className="bb-char-bind-inline__empty-stack" aria-hidden="true">
+                <span /><span />
+              </span>
+            </span>
+          )}
+        </div>
+        <Button variant="b2" size="sm" icon={isActiveLinkedHere ? 'unlink' : 'link'}
+          className="bb-char-bind-inline__current" active={isActiveLinkedHere}
+          disabled={disabled || !hasRealActive}
+          aria-pressed={isActiveLinkedHere}
+          title={hasRealActive ? quickBindTooltip : `Open a character to bind this ${entityLabel}`}
+          aria-label={hasRealActive ? quickBindTooltip : `Open a character to bind this ${entityLabel}`}
+          onClick={() => {
+            if (isActiveLinkedHere) onUnbindCharacter?.(activeAvatar);
+            else if (hasRealActive) onBindCharacter?.(activeAvatar);
+          }} />
+      </div>
+    );
+  }
 
   return (
     <SettingsExpander

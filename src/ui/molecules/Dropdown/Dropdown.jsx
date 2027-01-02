@@ -94,6 +94,7 @@ export function Dropdown({
   triggerSuffix = null,
   triggerAction = null,
   renderTriggerTail,
+  renderOptionLead,
   renderOptionTail,
   placeholder = 'Select an option...',
   searchPlaceholder = 'Filter options...',
@@ -407,6 +408,7 @@ export function Dropdown({
           )
         )}
 
+        {renderOptionLead && renderOptionLead(opt, { isSelected, isStarred })}
         {opt.timestamp || opt.sublabel ? (
           <span className="bb-starred-dropdown-item-text">
             <span className="bb-starred-dropdown-item-label">{opt.label}</span>

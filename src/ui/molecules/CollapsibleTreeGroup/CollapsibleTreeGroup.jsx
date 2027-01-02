@@ -114,18 +114,18 @@ export function CollapsibleTreeGroup({
         .filter(Boolean)
         .join(' ')}
     >
-      <div
-        ref={headerRef}
-        role={forceOpen || isGhost ? undefined : 'button'}
-        tabIndex={forceOpen || isGhost ? undefined : 0}
-        aria-expanded={forceOpen || isGhost ? undefined : effectiveOpen}
-        aria-pressed={canSelect ? selected : undefined}
-        title={canSelect ? selectTooltip : undefined}
-        className="bb-tree-group__header"
-        onPointerDown={onHeaderPointerDown}
-        onClick={handleHeaderClick}
-        onKeyDown={handleKeyDown}
-      >
+      <Tooltip content={canSelect ? selectTooltip : undefined}>
+        <div
+          ref={headerRef}
+          role={forceOpen || isGhost ? undefined : 'button'}
+          tabIndex={forceOpen || isGhost ? undefined : 0}
+          aria-expanded={forceOpen || isGhost ? undefined : effectiveOpen}
+          aria-pressed={canSelect ? selected : undefined}
+          className="bb-tree-group__header"
+          onPointerDown={onHeaderPointerDown}
+          onClick={handleHeaderClick}
+          onKeyDown={handleKeyDown}
+        >
         {draggable && (
           <Tooltip content={dragTooltip}>
             <span
@@ -208,7 +208,8 @@ export function CollapsibleTreeGroup({
             )}
           </div>
         )}
-      </div>
+        </div>
+      </Tooltip>
 
       {effectiveOpen && (
         <div ref={bodyRef} className="bb-tree-group__body">

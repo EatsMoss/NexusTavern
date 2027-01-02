@@ -1,7 +1,8 @@
 import { buildPromptTree, buildAssistantPrefillPrompt, computeTotalPromptTokens, resolvePromptEditorTarget, buildExtensionPromptConfigPatch } from '@core/presets/promptGroupsModel.js';
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
+import { resolveScenarioFolderName } from '@core/media/mediaModel.js';
 import { readCachedUiState } from '@core/session/sessionApi.js';
 import { resolveLeftPageOpen } from '@core/session/workspaceNavigation.js';
 import { readCachedCustomization } from '@core/customization/customizationApi.js';
@@ -12,7 +13,7 @@ import {
   useToastQueue,
   WorkspaceLayout,
   NavigationRail,
-  PromptReviewModal,
+  ViewTransitionStage,
 } from '@ui/index.js';
 import { useChatWorkspace } from '@features/chat/useChatWorkspace.js';
 import { useConsoleStream } from '@features/chat/useConsoleStream.js';
@@ -23,12 +24,15 @@ import { usePresetsWorkspace } from '@features/settings-tome/usePresetsWorkspace
 import { useRegexWorkspace } from '@features/regex/useRegexWorkspace.js';
 import { useRefusalCatcher } from '@features/refusal/useRefusalCatcher.js';
 import { useMessageRecap } from '@features/recap/useMessageRecap.js';
+import { useAutoTitle } from '@features/auto-title/useAutoTitle.js';
 import { useComfyWorkspace } from '@features/comfyui/useComfyWorkspace.js';
 import { useToolsWorkspace } from '@features/tools/useToolsWorkspace.js';
 import { describeComfyToolAvailability } from '@core/comfyui/toolAvailability.js';
 import { useStImporter } from '@features/st-importer/useStImporter.js';
 import { useCustomizationWorkspace } from '@features/customization/useCustomizationWorkspace.js';
 import { useWorldsWorkspace } from '@features/worlds/useWorldsWorkspace.js';
+import { useAssistantWorkspace } from '@features/assistant/useAssistantWorkspace.js';
+import { ASSISTANT_PRESET_NAME } from '@core/assistant/assistantContracts.js';
 import { useLoreEmbeddingNotifications } from '@features/worlds/useLoreEmbeddingNotifications.js';
 import { useWorkspaceSheetDismiss } from './useWorkspaceSheetDismiss.js';
 import {
@@ -39,6 +43,8 @@ import {
   DEFAULT_CHAT_COLUMN_WIDTH,
 } from './useAdaptivePanes.js';
 import { usePromptTokenTelemetry } from './usePromptTokenTelemetry.js';
+import { useExtensionPromptSnapshot } from './useExtensionPromptSnapshot.js';
+import { buildPromptTokenBreakdown } from '@core/presets/promptTokenBreakdown.js';
 import { usePluginHost } from './usePluginHost.js';
 import { usePluginDisplayTransform } from './usePluginDisplayTransform.js';
 import { usePluginMessageActions } from './usePluginMessageActions.js';
@@ -57,6 +63,18 @@ import { PluginsWorkspace } from './PluginsWorkspace.jsx';
 import { useMobileNavigation } from './useMobileNavigation.js';
 import { useMobileCompactChrome } from './MobileCompactStage.jsx';
 import { WorkspaceErrorBoundary } from '@ui/organisms/WorkspaceErrorBoundary/WorkspaceErrorBoundary.jsx';
+
+const LazyMediaGalleryModal = lazy(() =>
+  import('@features/media/MediaGalleryModal.jsx').then((m) => ({
+    default: m.MediaGalleryModal,
+  })),
+);
+
+const LazyPromptReviewModal = lazy(() =>
+  import('@ui/organisms/PromptReviewModal/PromptReviewModal.jsx').then((m) => ({
+    default: m.PromptReviewModal,
+  })),
+);
 
 const LEFT_TABS = [
   { id: 'characters', label: 'Chars', icon: 'addressCard' },
@@ -117,6 +135,10 @@ export function AppShell({
   const [rightWidth, setRightWidth] = useState(() => loadInitialTomeWidths().right);
   const [linkedPaneWidths, setLinkedPaneWidths] = useState(() => loadInitialTomeWidths().linked);
 
+  const [assistantMode, setAssistantMode] = useState(false);
+  const prevRpPresetRef = useRef('');
+  const prevSelectedCardForAssistantRef = useRef(null);
+
   const {
     layoutMode,
     leftOpen,
@@ -147,17 +169,35 @@ export function AppShell({
   const [viewMode, setViewMode] = useState('tavern'); // 'tavern' | 'sandbox'
   const { toasts, pushToast, dismissToast } = useToastQueue();
   useLoreEmbeddingNotifications({ pushToast, paused: viewMode === 'sandbox' });
-  const [leftTab, setLeftTab] = useState(() => ['usersettings', 'extensions'].includes(initialUi.leftTab) ? 'chats' : initialUi.leftTab || 'chats');
+  const [leftTab, setLeftTab] = useState(() =>
+    ['assistant', 'usersettings', 'extensions', 'media'].includes(initialUi.leftTab)
+      ? 'chats'
+      : initialUi.leftTab || 'chats',
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [mediaModalLoaded, setMediaModalLoaded] = useState(false);
   const [rightTab, setRightTab] = useState(() => initialUi.rightTab || 'selected');
+  const exitAssistantModeRef = useRef(null);
   const handleSelectLeftPage = useCallback((id) => {
+    if (id === 'media' && layoutMode !== 'compact') {
+      setMediaModalLoaded(true);
+      setMediaOpen(true);
+      return;
+    }
     if (id === 'extensions' && layoutMode !== 'compact') {
       setPluginsOpen(true);
       return;
     }
     if (id === 'usersettings' && layoutMode !== 'compact') {
       setSettingsOpen(true);
+      return;
+    }
+    if (assistantModeRef.current && (id === 'characters' || id === 'chats')) {
+      exitAssistantModeRef.current?.({ openRight: true, targetLeftTab: id });
+      setLeftOpen(true);
+      setLeftTab(id);
       return;
     }
     setLeftOpen((isOpen) => resolveLeftPageOpen(leftTab, id, isOpen));
@@ -233,10 +273,18 @@ export function AppShell({
     resetSession: () => {},
   });
 
+  const assistantModeRef = useRef(assistantMode);
+  assistantModeRef.current = assistantMode;
+
   const handleHydrateServerUiState = useCallback(
     (srvUi) => {
-      hydrateDesktopPanes(srvUi.leftOpen, srvUi.rightOpen);
-      setLeftTab(['usersettings', 'extensions'].includes(srvUi.leftTab) ? 'chats' : srvUi.leftTab);
+      if (assistantModeRef.current) {
+        hydrateDesktopPanes(true, false);
+        setLeftTab('assistant');
+      } else {
+        hydrateDesktopPanes(srvUi.leftOpen, srvUi.rightOpen);
+        setLeftTab(['assistant', 'usersettings', 'extensions', 'media'].includes(srvUi.leftTab) ? 'chats' : srvUi.leftTab || 'chats');
+      }
       setRightTab(srvUi.rightTab);
       setActiveSheetTab(srvUi.activeSheetTab);
       setAiSubTab(srvUi.aiSubTab);
@@ -256,7 +304,7 @@ export function AppShell({
       desktopRightOpen: desktopPanesRef.current.rightOpen,
       leftOpen,
       rightOpen,
-      leftTab,
+      leftTab: leftTab === 'assistant' ? 'chats' : leftTab,
       rightTab,
       activeSheetTab,
       aiSubTab,
@@ -509,6 +557,9 @@ export function AppShell({
   });
 
   const lowGpu = Boolean(customization.config.system?.lowGpu);
+  const lowGpuOverrides = customization.config.system?.lowGpuOverrides || {};
+  const replyShaderLowGpu = lowGpu && !lowGpuOverrides.replyShader;
+  const splashTransitionLowGpu = lowGpu && !lowGpuOverrides.splashTransition;
   const idleFade = Boolean(customization.config.idleFade);
   const shaderStyle =
     customization.config.shaderStyle === 'off' ? 'none' : customization.config.shaderStyle;
@@ -578,6 +629,10 @@ export function AppShell({
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });
   const messageRecap = useMessageRecap({
+    enabled: backgroundReady,
+    onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
+  });
+  const autoTitle = useAutoTitle({
     enabled: backgroundReady,
     onNotify: (message, tone = 'info') => pushToast({ variant: tone, message }),
   });
@@ -670,7 +725,24 @@ export function AppShell({
     }
   }, [onRotatePairingKey, pushToast]);
 
-  const { chatHistoryTokenBreakdown, promptTokenContext } = usePromptTokenTelemetry({
+  const { handlePatchConfig: handlePatchRecapConfig } = messageRecap;
+  const { handlePatchConfig: handlePatchAutoTitleConfig } = autoTitle;
+  const { handleSaveEditedPromptInDoc } = presets;
+  const extensionPromptContributions = useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
+    enabled: leftTab === 'aiconfig' || rightTab === 'aiconfig' });
+  const handleSavePromptWithContext = useCallback((updatedPrompt) => {
+    const extPatch = buildExtensionPromptConfigPatch(updatedPrompt);
+    if (extPatch?.extensionId === 'recap') {
+      handlePatchRecapConfig(extPatch.patch, { immediate: true });
+      return;
+    }
+    if (extPatch?.extensionId === 'auto-title') {
+      handlePatchAutoTitleConfig(extPatch.patch, { immediate: true });
+      return;
+    }
+    handleSaveEditedPromptInDoc(updatedPrompt);
+  }, [handlePatchRecapConfig, handlePatchAutoTitleConfig, handleSaveEditedPromptInDoc]);
+  const { chatHistoryTokenBreakdown, promptTokenContext: basePromptTokenContext, lorebookTokens } = usePromptTokenTelemetry({
     hasActiveCharacter: characterWs.hasActiveCharacter,
     committedChatCardId: chat.committedChatCardId,
     selectedCardId: characterWs.selectedCardId,
@@ -683,9 +755,17 @@ export function AppShell({
     activePersonaObj: personasWs.activePersonaObj,
     regexWorkspace,
     recapConfig: messageRecap.config,
+    autoTitleConfig: autoTitle.config,
     promptCachingConfig: customization.config?.chatAndAi?.promptCaching || null,
     activeModelMeta: apiHub.activeModelMeta,
   });
+  const promptTokenContext = useMemo(() => ({ ...basePromptTokenContext,
+    extensionPromptContributions, extensionPromptData: presets.activeOpenaiDoc?.data,
+    extensionPromptMetadata: Object.fromEntries((pluginManager.snapshot?.entries || []).map((entry) =>
+      [entry.id, { name: entry.manifest?.name || entry.name, icon: entry.icon || 'puzzle' }])),
+    onSaveExtensionPrompt: handleSavePromptWithContext,
+  }), [basePromptTokenContext, extensionPromptContributions, presets.activeOpenaiDoc?.data,
+    pluginManager.snapshot?.entries, handleSavePromptWithContext]);
 
   const topBarParticipants = [
     ...(characterWs.hasActiveCharacter
@@ -707,14 +787,16 @@ export function AppShell({
     },
   ];
 
-  const totalPromptTokens = useMemo(() => {
+  const topBarTokenBreakdown = useMemo(() => {
     const doc = presets.activeOpenaiDoc;
-    return computeTotalPromptTokens(
+    const promptTokens = computeTotalPromptTokens(
       buildPromptTree(doc?.orderedPrompts || [], promptTokenContext),
       promptTokenContext,
       buildAssistantPrefillPrompt(doc?.data || {}, promptTokenContext),
     );
-  }, [presets.activeOpenaiDoc, promptTokenContext]);
+    return buildPromptTokenBreakdown(promptTokens, chatHistoryTokenBreakdown.activeTokens, lorebookTokens);
+  }, [presets.activeOpenaiDoc, promptTokenContext, chatHistoryTokenBreakdown.activeTokens, lorebookTokens]);
+  const totalPromptTokens = topBarTokenBreakdown.totalTokens;
 
   const resolvedEditingPrompt = useMemo(
     () =>
@@ -750,18 +832,6 @@ export function AppShell({
     resolvedEditingPrompt,
     setEditingPromptSelection,
   ]);
-
-  const handleSavePromptWithContext = useCallback(
-    (updatedPrompt) => {
-      const extPatch = buildExtensionPromptConfigPatch(updatedPrompt);
-      if (extPatch && extPatch.extensionId === 'recap') {
-        messageRecap.handlePatchConfig(extPatch.patch, { immediate: true });
-        return;
-      }
-      presets.handleSaveEditedPromptInDoc(updatedPrompt);
-    },
-    [messageRecap, presets],
-  );
 
   const handleSaveGroupWithContext = useCallback(
     (updatedGroup) => handleSaveEditedGroupInDoc(updatedGroup, promptTokenContext),
@@ -845,13 +915,151 @@ export function AppShell({
     scrollToChatBottom,
   });
 
+  const activeScenarioMediaFolder = useMemo(
+    () => resolveScenarioFolderName(characterWs.activeCharacter, characterWs.activeCardFull),
+    [characterWs.activeCharacter, characterWs.activeCardFull],
+  );
+
+  const handleAttachGalleryFiles = useCallback(async (files) => {
+    await chatComposerRef.current?.addAttachments?.(files);
+  }, []);
+
+  const mediaSharedProps = useMemo(
+    () => ({
+      scenarioFolder: activeScenarioMediaFolder,
+      onAttachFiles: handleAttachGalleryFiles,
+      onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
+    }),
+    [activeScenarioMediaFolder, handleAttachGalleryFiles, pushToast],
+  );
+
+  const assistantWs = useAssistantWorkspace({
+    enabled: assistantMode,
+    activeProviderId:
+      apiHub.apiHubState?.activeConnectionId ||
+      apiHub.apiHubState?.activeProviderId ||
+      '',
+    activeModelId: apiHub.apiHubState?.activeModelId || '',
+    activeModelName: apiHub.apiHubState?.activeModelName || '',
+    onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
+    onRefreshWorlds: () => worldsWs.refreshWorlds?.(),
+    onRefreshSettings: () => customization.reloadCustomization?.(),
+  });
+
+  const {
+    openaiPresets: assistantOpenaiPresets,
+    activePresets: assistantActivePresets,
+    handleSelectPreset: handleSelectAssistantPreset,
+  } = presets;
+
+  // Auto-select "NexusTavern - Base Assistant" when in Assistant Mode
+  useEffect(() => {
+    if (!assistantMode) return;
+    const list = assistantOpenaiPresets || [];
+    if (!list.includes(ASSISTANT_PRESET_NAME)) return;
+    const current = assistantActivePresets?.openai || '';
+    if (current && current !== ASSISTANT_PRESET_NAME) {
+      prevRpPresetRef.current = current;
+    }
+    if (current !== ASSISTANT_PRESET_NAME) {
+      handleSelectAssistantPreset?.('openai', ASSISTANT_PRESET_NAME);
+    }
+  }, [assistantMode, assistantOpenaiPresets, assistantActivePresets?.openai, handleSelectAssistantPreset]);
+
+  const handleEnterAssistantMode = useCallback(() => {
+    setAssistantMode(true);
+    setRightOpen(false);
+    setLeftTab('assistant');
+    setLeftOpen(true);
+  }, [setRightOpen, setLeftTab, setLeftOpen]);
+
+  const handleExitAssistantMode = useCallback(
+    ({ openRight = true, targetLeftTab = null } = {}) => {
+      setAssistantMode(false);
+      setLeftTab((prev) => targetLeftTab || (prev === 'assistant' ? 'chats' : prev));
+      if (openRight && layoutMode !== 'compact') {
+        setRightOpen(true);
+      }
+      const prevPreset = prevRpPresetRef.current;
+      if (
+        prevPreset &&
+        prevPreset !== ASSISTANT_PRESET_NAME &&
+        assistantActivePresets?.openai === ASSISTANT_PRESET_NAME
+      ) {
+        handleSelectAssistantPreset?.('openai', prevPreset);
+      }
+    },
+    [layoutMode, setRightOpen, setLeftTab, assistantActivePresets?.openai, handleSelectAssistantPreset],
+  );
+  exitAssistantModeRef.current = handleExitAssistantMode;
+
+  const handleEditAssistantPreset = useCallback(() => {
+    setLeftTab('aiconfig');
+    setAiSubTab('prompts');
+    setLeftOpen(true);
+  }, [setLeftTab, setAiSubTab, setLeftOpen]);
+
+  // If the user explicitly clicks a different character card while in Assistant Mode, switch back to RP
+  useEffect(() => {
+    if (characterWs.loadingCards) return;
+    const currentId = characterWs.selectedCardId || '';
+    if (prevSelectedCardForAssistantRef.current === null) {
+      prevSelectedCardForAssistantRef.current = currentId;
+      return;
+    }
+    if (currentId && currentId !== prevSelectedCardForAssistantRef.current) {
+      prevSelectedCardForAssistantRef.current = currentId;
+      if (assistantMode) {
+        handleExitAssistantMode({ openRight: true });
+      }
+    }
+  }, [characterWs.loadingCards, characterWs.selectedCardId, assistantMode, handleExitAssistantMode]);
+
+  const lastRpCharacter = useMemo(() => {
+    const active = characterWs.hasActiveCharacter && !isDemoCardId(characterWs.selectedCardId)
+      ? characterWs.activeCharacter
+      : (characterWs.cards || []).find((c) => c && !isDemoCardId(c.id || c.avatar));
+    if (!active) return null;
+    const avatar = active.avatar || active.id || '';
+    return {
+      id: avatar,
+      name: active.name || 'Last RP',
+      avatarUrl: avatar
+        ? `/api/thumbnails/avatar/${encodeURIComponent(avatar)}?size=chat`
+        : null,
+    };
+  }, [characterWs.hasActiveCharacter, characterWs.selectedCardId, characterWs.activeCharacter, characterWs.cards]);
+
+  const handleOpenLorebookFromAssistant = useCallback(
+    (worldName) => {
+      setLeftTab('worldinfo');
+      setLeftOpen(true);
+      if (worldName) {
+        worldsWs.refreshWorlds?.().then(() => worldsWs.openBook?.(worldName));
+      }
+    },
+    [setLeftTab, setLeftOpen, worldsWs],
+  );
+
+  const handleOpenSettingsFromAssistant = useCallback(() => {
+    if (layoutMode !== 'compact') {
+      setSettingsOpen(true);
+    } else {
+      setLeftTab('usersettings');
+      setLeftOpen(true);
+    }
+  }, [layoutMode, setSettingsOpen, setLeftTab, setLeftOpen]);
+
   const leftTomeSharedProps = {
+    assistantWs,
+    onEditAssistantPreset: handleEditAssistantPreset,
+    mediaProps: mediaSharedProps,
     promptsProps: { characterWs, apiHub, presets, promptTokenContext },
     pluginsProps: {
       pluginManager,
       characterWs, personasWs, apiHub, presets, chat, promptTokenContext,
       savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
-      stImporter, messageRecap, refusalCatcher, regexWorkspace, comfyWorkspace,
+      stImporter, messageRecap, autoTitle, refusalCatcher, regexWorkspace, comfyWorkspace,
       onNotifyToast: (message, tone = 'info') => pushToast({ message, tone }),
     },
     characterWs,
@@ -875,6 +1083,12 @@ export function AppShell({
   const leftTomeContent = <LeftTomeContent leftTab={leftTab} {...leftTomeSharedProps} />;
 
   const centerSheetsSharedProps = {
+    assistantMode,
+    assistantWs,
+    lastRpCharacter,
+    onContinueLastRp: () => handleExitAssistantMode({ openRight: true }),
+    onOpenLorebookFromAssistant: handleOpenLorebookFromAssistant,
+    onOpenSettingsFromAssistant: handleOpenSettingsFromAssistant,
     displayTransform,
     pluginMessageActions,
     viewMode,
@@ -901,7 +1115,7 @@ export function AppShell({
     characterSheetSharedProps,
     shaderStyle,
     shaderIntensity,
-    lowGpu,
+    lowGpu: replyShaderLowGpu,
     consoleStream,
     consoleOpen,
     onChangeConsoleOpen: setConsoleOpen,
@@ -912,64 +1126,72 @@ export function AppShell({
   };
 
   const centerContent = (
-    <>
-      <TopBar
-        promptTokens={totalPromptTokens}
-        rightOpen={rightOpen}
-        onToggleRight={() => setRightOpen((v) => !v)}
-        rightTomeInset={rightTomeInset}
-        chatTitle={
-          isDemoCardId(characterWs.selectedCardId)
-            ? characterWs.hasActiveCharacter
-              ? characterWs.activeCharacter.name
-              : 'NexusTavern'
-            : chat.committedChatCardId === characterWs.selectedCardId
-              ? chat.activeChatDisplayTitle ||
-                chat.activeChatFile ||
-                (characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : 'NexusTavern')
-              : chat.committedChatCardId
+    <ViewTransitionStage
+      viewKey={assistantMode ? 'assistant' : 'rp'}
+      mode="tab"
+      fill
+    >
+      {!assistantMode && (
+        <TopBar
+          promptTokens={totalPromptTokens}
+          promptTokenBreakdown={topBarTokenBreakdown}
+          rightOpen={rightOpen}
+          onToggleRight={() => setRightOpen((v) => !v)}
+          rightTomeInset={rightTomeInset}
+          chatTitle={
+            isDemoCardId(characterWs.selectedCardId)
+              ? characterWs.hasActiveCharacter
+                ? characterWs.activeCharacter.name
+                : 'NexusTavern'
+              : chat.committedChatCardId === characterWs.selectedCardId
                 ? chat.activeChatDisplayTitle ||
                   chat.activeChatFile ||
-                  chat.committedCharacterObj?.name ||
-                  'NexusTavern'
-                : characterWs.hasActiveCharacter
-                  ? characterWs.activeCharacter.name
-                  : 'NexusTavern'
-        }
-        canRenameChat={Boolean(
-          characterWs.hasActiveCharacter &&
-            !isDemoCardId(characterWs.selectedCardId) &&
-            (chat.committedChatCardId === characterWs.selectedCardId ||
-              Boolean(chat.committedChatCardId)) &&
-            chat.activeChatFile,
-        )}
-        onRenameChat={() => chat.handleOpenRenameChatBranch(chat.activeChatFile)}
-        participants={topBarParticipants}
-        onToggleChatList={chat.handleToggleChatList}
-        timelinesOpen={timelinesOpen}
-        onToggleTimelines={chat.handleToggleTimelines}
-        sheetExpanded={sheetExpanded}
-        workspaceSheetOpen={Boolean(
-          characterWs.resolvedEditingIntro ||
-            worldsWs.editingLoreTarget ||
-            characterWs.createCharacterModalOpen ||
-            personasWs.personaModalOpen,
-        )}
-        onBackToChat={chat.handleBackToChat}
-        qrModalOpen={qrModalOpen}
-        tunnelActive={Boolean(serverStatus?.tunnel?.active)}
-        onClickQrButton={() => setQrModalOpen(true)}
-        showQrButton={true}
-        isDemoCard={!characterWs.hasActiveCharacter || isDemoCardId(characterWs.selectedCardId)}
-        loadingChat={chat.loadingChat}
-        onCreateNewChat={chat.handleCreateNewChat}
-      />
+                  (characterWs.hasActiveCharacter ? characterWs.activeCharacter.name : 'NexusTavern')
+                : chat.committedChatCardId
+                  ? chat.activeChatDisplayTitle ||
+                    chat.activeChatFile ||
+                    chat.committedCharacterObj?.name ||
+                    'NexusTavern'
+                  : characterWs.hasActiveCharacter
+                    ? characterWs.activeCharacter.name
+                    : 'NexusTavern'
+          }
+          canRenameChat={Boolean(
+            characterWs.hasActiveCharacter &&
+              !isDemoCardId(characterWs.selectedCardId) &&
+              (chat.committedChatCardId === characterWs.selectedCardId ||
+                Boolean(chat.committedChatCardId)) &&
+              chat.activeChatFile,
+          )}
+          onRenameChat={() => chat.handleOpenRenameChatBranch(chat.activeChatFile)}
+          participants={topBarParticipants}
+          onToggleChatList={chat.handleToggleChatList}
+          timelinesOpen={timelinesOpen}
+          onToggleTimelines={chat.handleToggleTimelines}
+          sheetExpanded={sheetExpanded}
+          workspaceSheetOpen={Boolean(
+            characterWs.resolvedEditingIntro ||
+              worldsWs.editingLoreTarget ||
+              characterWs.createCharacterModalOpen ||
+              personasWs.personaModalOpen,
+          )}
+          onBackToChat={chat.handleBackToChat}
+          qrModalOpen={qrModalOpen}
+          tunnelActive={Boolean(serverStatus?.tunnel?.active)}
+          onClickQrButton={() => setQrModalOpen(true)}
+          showQrButton={true}
+          isDemoCard={!characterWs.hasActiveCharacter || isDemoCardId(characterWs.selectedCardId)}
+          loadingChat={chat.loadingChat}
+          onCreateNewChat={chat.handleCreateNewChat}
+        />
+      )}
 
       <WorkspaceErrorBoundary label="Chat and editors" resetKey={`${characterWs.selectedCardId}:${chat.activeChatFile}`}><CenterWorkspaceSheets {...centerSheetsSharedProps} /></WorkspaceErrorBoundary>
-    </>
+    </ViewTransitionStage>
   );
 
   const rightTomeSharedProps = {
+    mediaProps: mediaSharedProps,
     pluginManager,
     sheetExpanded,
     characterWs,
@@ -984,6 +1206,7 @@ export function AppShell({
     savedChatTokens: chatHistoryTokenBreakdown.savedTokens,
     stImporter,
     messageRecap,
+    autoTitle,
     comfyWorkspace,
     refusalCatcher,
     regexWorkspace,
@@ -1083,7 +1306,9 @@ export function AppShell({
         personasWs={personasWs}
         apiHub={apiHub}
         sheetDismiss={sheetDismiss}
-        lowGpu={lowGpu}
+        lowGpu={splashTransitionLowGpu}
+        splashExitStyle={customization.config.splashExitStyle}
+        splashExitResolution={customization.config.splashExitResolution}
         stImporter={stImporter}
         qrModalOpen={qrModalOpen}
         onCloseQrModal={() => setQrModalOpen(false)}
@@ -1095,15 +1320,28 @@ export function AppShell({
         onRotatePairingKeyWithToast={handleRotatePairingKeyWithToast}
         onNotifyToast={(message, tone = 'info') => pushToast({ message, tone })}
       />
-      {chat.imageReview && <PromptReviewModal key={chat.imageReview.reviewId} open
-        prompts={chat.imageReview.prompts} negativeAvailable={chat.imageReview.negativeAvailable}
-        busy={chat.imageReviewBusy}
-        onConfirm={(prompts) => chat.respondImageReview('confirm', prompts)}
-        onCancel={() => chat.respondImageReview('cancel')} />}
+      {chat.imageReview && (
+        <Suspense fallback={null}>
+          <LazyPromptReviewModal key={chat.imageReview.reviewId} open
+            prompts={chat.imageReview.prompts} negativeAvailable={chat.imageReview.negativeAvailable}
+            busy={chat.imageReviewBusy}
+            onConfirm={(prompts) => chat.respondImageReview('confirm', prompts)}
+            onCancel={() => chat.respondImageReview('cancel')} />
+        </Suspense>
+      )}
       {layoutMode !== 'compact' && <SettingsWorkspace modal open={settingsOpen}
         onClose={() => setSettingsOpen(false)} {...leftTomeSharedProps} />}
       {layoutMode !== 'compact' && <PluginsWorkspace open={pluginsOpen}
         onClose={() => setPluginsOpen(false)} {...leftTomeSharedProps.pluginsProps} />}
+      {layoutMode !== 'compact' && mediaModalLoaded && (
+        <Suspense fallback={null}>
+          <LazyMediaGalleryModal
+            open={mediaOpen}
+            onClose={() => setMediaOpen(false)}
+            {...mediaSharedProps}
+          />
+        </Suspense>
+      )}
     </>
   );
 
@@ -1119,14 +1357,16 @@ export function AppShell({
       linkedPaneWidths={linkedPaneWidths}
       onToggleLinkedPaneWidths={setLinkedPaneWidths}
       leftOpen={leftOpen}
-      leftWidth={effectiveLeftWidth}
+      leftWidth={leftTab === 'assistant' ? minTomeWidth : effectiveLeftWidth}
       onChangeLeftWidth={setLeftWidth}
       leftTabs={LEFT_TABS}
       navigationRail={
         <NavigationRail
+          brandActive={assistantMode}
+          onSelectBrand={handleEnterAssistantMode}
           items={LEFT_TABS.filter((item) => item.id !== 'extensions' && item.id !== 'usersettings')}
           bottomItems={LEFT_TABS.filter((item) => item.id === 'extensions' || item.id === 'usersettings')}
-          activeId={settingsOpen ? 'usersettings' : leftOpen ? leftTab : ''}
+          activeId={settingsOpen ? 'usersettings' : leftOpen && leftTab !== 'assistant' ? leftTab : ''}
           onSelect={handleSelectLeftPage}
         />
       }
@@ -1134,13 +1374,14 @@ export function AppShell({
       leftPanelFrameless={leftTab === 'characters' && Boolean(characterWs.gallery?.splitView) && layoutMode !== 'compact'}
       onChangeLeftTab={handleSelectLeftPage}
       leftScrollDisabled={
+        leftTab === 'assistant' ||
         leftTab === 'characters' ||
         leftTab === 'chats' ||
         leftTab === 'worldinfo' ||
         leftTab === 'usersettings'
       }
       leftContent={<WorkspaceErrorBoundary label="Library and settings" resetKey={leftTab}>{leftTomeContent}</WorkspaceErrorBoundary>}
-      rightOpen={rightOpen}
+      rightOpen={assistantMode ? false : rightOpen}
       rightWidth={effectiveRightWidth}
       onChangeRightWidth={setRightWidth}
       rightTab={rightTab}

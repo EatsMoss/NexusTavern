@@ -23,10 +23,50 @@
     visibility 320ms var(--md-sys-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
+/* Settings previews must cover modal, popover, tooltip and media overlays. */
+.bb-splash-screen--preview {
+  z-index: 50000;
+}
+
 .bb-splash-screen--exiting {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+}
+
+.bb-splash-screen__mist-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+}
+
+.bb-splash-screen--mist-webgl-exiting {
+  background: transparent;
+  transition: none;
+  pointer-events: none;
+}
+
+.bb-splash-screen--mist-webgl-exiting .bb-splash-screen__mist-canvas {
+  opacity: 1;
+}
+
+.bb-splash-screen--mist-css-exiting {
+  transition: none;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(
+    45deg,
+    transparent calc(var(--bb-splash-css-wipe, -28%) - 24%),
+    #000 calc(var(--bb-splash-css-wipe, -28%) + 24%)
+  );
+  mask-image: linear-gradient(
+    45deg,
+    transparent calc(var(--bb-splash-css-wipe, -28%) - 24%),
+    #000 calc(var(--bb-splash-css-wipe, -28%) + 24%)
+  );
 }
 
 .bb-splash-screen--inline {
@@ -39,6 +79,8 @@
 }
 
 .bb-splash-screen__center {
+  position: relative;
+  z-index: 1;
   width: min(475px, 100%);
   display: flex;
   flex-direction: column;
@@ -46,6 +88,28 @@
   justify-content: center;
   text-align: center;
   gap: 20px;
+}
+
+.bb-splash-screen--mist-webgl-exiting .bb-splash-screen__center,
+.bb-splash-screen--mist-css-exiting .bb-splash-screen__center {
+  will-change: transform, opacity, filter;
+  transform: translate3d(
+    calc(var(--bb-splash-drift, 0) * 16px),
+    calc(var(--bb-splash-drift, 0) * -16px),
+    0
+  );
+  filter: blur(calc(var(--bb-splash-drift, 0) * 3px));
+  opacity: calc(1 - var(--bb-splash-fade, 0));
+  -webkit-mask-image: linear-gradient(
+    45deg,
+    transparent calc(var(--bb-splash-wipe, -28%) - 26%),
+    #000 calc(var(--bb-splash-wipe, -28%) + 26%)
+  );
+  mask-image: linear-gradient(
+    45deg,
+    transparent calc(var(--bb-splash-wipe, -28%) - 26%),
+    #000 calc(var(--bb-splash-wipe, -28%) + 26%)
+  );
 }
 
 .bb-splash-screen__brand {

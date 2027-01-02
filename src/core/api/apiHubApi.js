@@ -4,6 +4,14 @@ export async function fetchApiHubState() {
   return apiFetchJson('/api/hub/state');
 }
 
+export async function scanLocalLlmServers({ signal } = {}) {
+  return apiFetchJson('/api/hub/local/scan', {
+    method: 'GET',
+    cache: 'no-store',
+    signal,
+  });
+}
+
 export async function patchApiHubSettings(patch) {
   return apiFetchJson('/api/hub/settings', { method: 'PATCH', body: patch });
 }

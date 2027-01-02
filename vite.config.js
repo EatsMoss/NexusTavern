@@ -55,6 +55,8 @@ export default defineConfig({
     outDir: 'dist',
     target: 'es2020',
     sourcemap: false,
+    // Local/self-hosted SPA core shell (~1.4 MB raw / ~425 kB gzip) after splitting icons, tabs, sheets & modals.
+    chunkSizeWarningLimit: 1500,
     rollupOptions: {
       treeshake: {
         moduleSideEffects: (id) => id.endsWith('.css'),
@@ -70,8 +72,14 @@ export default defineConfig({
             ) {
               return 'vendor-react';
             }
+            if (norm.includes('/node_modules/dompurify/')) {
+              return 'vendor-dompurify';
+            }
           }
-          // Keep React reusable; let Rollup preserve actual lazy UI/dependency boundaries.
+          if (norm.includes('/src/ui/atoms/ModelIcon/icons/') && !norm.includes('/generic.svg')) {
+            return 'model-icons-local';
+          }
+          // Keep vendor & fallback icon chunks isolated; let Rollup preserve actual lazy UI/dependency boundaries without circular chunks.
           return undefined;
         },
       },

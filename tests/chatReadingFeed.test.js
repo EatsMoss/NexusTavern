@@ -285,14 +285,16 @@ test('Classic pearlescence keeps the message background and frame when decorativ
   assert.doesNotMatch(decoration, /mask-image:|mask-composite:/);
   assert.match(surface, /--bb-mes-backdrop-filter/);
   assert.match(rule(css, '.bb-pearl-shader--last-message.bb-pearl-shader--off'), /background-color: var\(--bb-mes-card-bg, var\(--bb-page-card-bg\)\)/);
-  for (const props of [{ shaderStyle: 'off' }, { intensity: 0 }]) {
+  for (const props of [{ shaderStyle: 'off' }, { intensity: 0 }, { lowGpu: true }]) {
     const markup = render(PearlescentShader, { ...props, children: 'Answer' });
     assert.match(markup, /bb-pearl-shader--off/);
     assert.doesNotMatch(markup, /<canvas|bb-pearl-shader__fallback/);
     assert.match(markup, /Answer/);
   }
-  assert.match(render(PearlescentShader, { lowGpu: true, children: 'Answer' }), /bb-pearl-shader__fallback/);
   assert.match(render(PearlescentShader, { lowGpu: true, intensity: 0.15 }), /--bb-pearl-intensity:0.15/);
+  assert.doesNotMatch(read('features/customization/sections/LayoutAndSurfacesSection.jsx'), /showAnyAtmosphere\s*=\s*!lowGpu|disabled=\{lowGpu\}/);
+  assert.doesNotMatch(read('features/customization/sections/AmbientStageLightsExpander.jsx'), /disabled=\{lowGpu\}/);
+  assert.doesNotMatch(read('features/customization/sections/SplashTransitionExpander.jsx'), /disabled=\{lowGpu\}/);
   const fallback = css.slice(css.lastIndexOf('.bb-pearl-shader--last-message > .bb-pearl-shader__fallback {'));
   assert.match(fallback, /--bb-pearl-intensity/);
   assert.doesNotMatch(fallback.slice(0, fallback.indexOf('}') + 1), /--bb-page-card-bg|--bb-shader-base/);
@@ -1403,11 +1405,11 @@ test('timeline, Regex Preview and loading skeleton do not reintroduce an outer c
 
 test('effect settings keep persisted keys and describe message cards', () => {
   const settings = read('features/customization/sections/LayoutAndSurfacesSection.jsx');
-  assert.match(settings, /label="Latest Reply Effect Opacity"/);
-  assert.match(settings, /label="Latest Reply Backdrop Blur"/);
+  assert.match(settings, /label="Message Card & Border Opacity"/);
+  assert.match(settings, /label="Message Card Backdrop Blur"/);
   assert.match(settings, /value=\{config.mesBgOpacity\}/);
-  assert.match(settings, /value=\{config.mesBackdropBlur\}/);
-  assert.match(settings, /message cards and the pearlescent latest-reply effect/);
+  assert.match(settings, /config\.mesBackdropBlur/);
+  assert.match(settings, /message card backgrounds and borders together/);
   assert.match(settings, /glow across the complete latest-message card/);
-  assert.doesNotMatch(settings, /inside cards|Message Card Opacity|translucent message cards/);
+  assert.match(settings, /text and portraits stay opaque/);
 });

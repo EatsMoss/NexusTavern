@@ -1,6 +1,7 @@
 import React from 'react';
-import { SettingsGroup, SettingsExpander, SettingsSubRow, Slider, ToggleGroup, TokenCountChip } from '@ui/index.js';
+import { Badge, SettingsGroup, SettingsExpander, SettingsSubRow, Slider, ToggleGroup, TokenCountChip } from '@ui/index.js';
 import { normalizeLoreRetrievalSettings, DEFAULT_LORE_RETRIEVAL_SETTINGS } from '@core/lore/retrievalSettings.js';
+import { resolveLoreBudget } from '@core/lore/packer.js';
 import { FACET_KEYS, FACET_PRESETS } from '@core/lore/facetPresets.js';
 import { detectFacetConflict } from '@core/lore/facetCompress.js';
 import { resolveJournalLoreBudget, resolveJournalLoreCap, describeJournalLoreBudget } from './journalRetrievalSettingsModel.js';
@@ -18,6 +19,113 @@ const PRESET_OPTIONS = [
   ['psychology', 'Psychology'], ['author', 'Author'], ['custom', 'Custom'],
 ].map(([value, label]) => ({ value, label }));
 
+const SAMPLE_ACTIVATED_TOKENS = [10000, 50000, 150000];
+
+function formatCompactK(tokens) {
+  if (tokens >= 1000) {
+    const k = tokens / 1000;
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+  }
+  return String(tokens);
+}
+
+function LoreBudgetOverview({ budget, cfg, scanSettings }) {
+  if (!budget) return null;
+  const fmt = (value) => Number(value || 0).toLocaleString('en-US');
+  const cap = resolveJournalLoreCap(scanSettings);
+  const examples = cfg.enabled
+    ? SAMPLE_ACTIVATED_TOKENS.map((rawTokens) => {
+        const res = resolveLoreBudget({
+          maxContextTokens: budget.contextTokens,
+          activatedTokens: rawTokens,
+          loreBudgetPercent: cfg.loreBudgetPercent,
+          loreBudgetCapTokens: cap,
+        });
+        const sent = Math.min(rawTokens, res.budgetTokens);
+        const trimmedByCap = (res.capApplied || res.safetyCapApplied) && sent < Math.max(res.retentionFloorTokens, Math.floor((rawTokens * res.budgetPercent) / 100));
+        return { rawTokens, sent, trimmedByCap };
+      })
+    : [];
+
+  return (
+    <div className="bb-lore-budget-overview">
+      <div className="bb-lore-budget-overview__head">
+        <div className="bb-lore-budget-overview__title-group">
+          <span className="bb-lore-budget-overview__title">
+            {cfg.enabled ? 'Smart Lore Retention' : 'Classic Context Budget'}
+          </span>
+          <Badge size="xs" variant="tonal">
+            {cfg.enabled
+              ? (budget.autoBudget ? `Auto · ${budget.budgetPercent}%` : `${budget.budgetPercent}%`)
+              : `${budget.budgetPercent}% of context`}
+          </Badge>
+        </div>
+        <TokenCountChip
+          tokens={budget.budgetTokens}
+          label="Resolved lore budget limit (not usage)"
+          prefix={cfg.enabled ? 'Max ' : 'Limit '}
+        />
+      </div>
+
+      {cfg.enabled ? (
+        <>
+          <div className="bb-lore-budget-overview__metrics">
+            <div className="bb-lore-budget-overview__metric">
+              <span className="bb-lore-budget-overview__metric-label">Retention</span>
+              <span className="bb-lore-budget-overview__metric-value">{budget.budgetPercent}%</span>
+              <span className="bb-lore-budget-overview__metric-hint">Of activated lore</span>
+            </div>
+            <div className="bb-lore-budget-overview__metric">
+              <span className="bb-lore-budget-overview__metric-label">No-trim Floor</span>
+              <span className="bb-lore-budget-overview__metric-value">{fmt(budget.retentionFloorTokens)} tok</span>
+              <span className="bb-lore-budget-overview__metric-hint">Small books stay whole</span>
+            </div>
+            <div className="bb-lore-budget-overview__metric">
+              <span className="bb-lore-budget-overview__metric-label">Constant Reserve</span>
+              <span className="bb-lore-budget-overview__metric-value">{cfg.constantReservePercent}%</span>
+              <span className="bb-lore-budget-overview__metric-hint">Guaranteed for Always</span>
+            </div>
+            <div className="bb-lore-budget-overview__metric">
+              <span className="bb-lore-budget-overview__metric-label">
+                {budget.capApplied ? 'Hard Cap' : 'Context Ceiling'}
+              </span>
+              <span className="bb-lore-budget-overview__metric-value">{fmt(budget.budgetTokens)} tok</span>
+              <span className="bb-lore-budget-overview__metric-hint">
+                {budget.capApplied ? 'Manual ceiling active' : `70% of ${fmt(budget.contextTokens)}`}
+              </span>
+            </div>
+          </div>
+
+          <div className="bb-lore-budget-overview__examples" aria-label="Example lore output sizes">
+            <span className="bb-lore-budget-overview__examples-label">Examples:</span>
+            {examples.map(({ rawTokens, sent, trimmedByCap }) => (
+              <span key={rawTokens} className="bb-lore-budget-overview__example">
+                {formatCompactK(rawTokens)} → <strong>{formatCompactK(sent)}</strong>
+                {trimmedByCap ? ' (cap)' : ''}
+              </span>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="bb-lore-budget-overview__metrics">
+          <div className="bb-lore-budget-overview__metric">
+            <span className="bb-lore-budget-overview__metric-label">Context Share</span>
+            <span className="bb-lore-budget-overview__metric-value">{budget.budgetPercent}%</span>
+            <span className="bb-lore-budget-overview__metric-hint">Of {fmt(budget.contextTokens)} tok</span>
+          </div>
+          <div className="bb-lore-budget-overview__metric">
+            <span className="bb-lore-budget-overview__metric-label">Effective Limit</span>
+            <span className="bb-lore-budget-overview__metric-value">{fmt(budget.budgetTokens)} tok</span>
+            <span className="bb-lore-budget-overview__metric-hint">
+              {budget.capApplied ? 'Hard cap applied' : 'Percentage limit'}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function JournalRetrievalSettings({ scanSettings = {}, availableContextTokens = null, apiHub, settingsPending = false, onPatchScanSettings }) {
   const cfg = normalizeLoreRetrievalSettings(scanSettings.retrieval);
   const defaults = DEFAULT_LORE_RETRIEVAL_SETTINGS;
@@ -34,7 +142,7 @@ export function JournalRetrievalSettings({ scanSettings = {}, availableContextTo
   );
 
   return <SettingsGroup title="Lore Mode & Budget" description="Shared lore budget. Smart Hybrid ranks passages; Classic matches keywords.">
-    {budget && <TokenCountChip tokens={budget.budgetTokens} label="Resolved lore budget limit (not usage)" />}
+    <LoreBudgetOverview budget={budget} cfg={cfg} scanSettings={scanSettings} />
     {cfg.enabled ? slider('loreBudgetPercent', 'Lore Budget', describeJournalLoreBudget(budget), 0, 100, 1, '%', undefined, 'Auto')
       : <Slider variant="row" label="Context Budget (%)" description={describeJournalLoreBudget(budget)}
         value={Number(scanSettings.contextBudgetPercent ?? 25)} min={5} max={80} step={5} defaultValue={25} unit="%"

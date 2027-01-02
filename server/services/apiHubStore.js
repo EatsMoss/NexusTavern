@@ -18,9 +18,11 @@ import { getConnectionAndPresetSettings } from './presetStore.js';
 import {
   DEFAULT_RP_PROXY_ROUTES,
   RP_ROUTE_BY_ID,
+  LOCAL_LLM_PRESETS,
   OAI_COMPATIBLE_PRESETS,
   OFFICIAL_API_PROVIDERS,
   OFFICIAL_BY_ID,
+  isLocalEndpointUrl,
   normalizeRpProxyBaseUrl,
   normalizeOaiBaseUrl,
   ensureEndpointProtocol,
@@ -43,6 +45,7 @@ import {
   probeSingleConnectionTelemetry,
 } from './proxyTelemetry.js';
 import { recordConsoleLog } from './consoleLogger.js';
+import { normalizeCustomThinkingTags } from './llmReasoningParser.js';
 import {
   normalizeModelFailover,
   normalizeModelGroups,
@@ -333,14 +336,24 @@ function buildInitialOrMigratedV2Store(legacyV1 = null) {
   };
 }
 
+export function normalizeCapabilityMode(raw) {
+  return String(raw || '').trim().toLowerCase() === 'universal_local'
+    ? 'universal_local'
+    : 'auto';
+}
+
 export function normalizeStoredConnection(rawConn) {
   if (!rawConn || typeof rawConn !== 'object') return null;
   const modelGroups = normalizeModelGroups(rawConn.modelGroups);
   const activeModelGroupId = resolveActiveModelGroupId(modelGroups, rawConn.activeModelGroupId);
+  const capabilityMode = normalizeCapabilityMode(rawConn.capabilityMode);
+  const customThinkingTags = normalizeCustomThinkingTags(rawConn.customThinkingTags);
   if (rawConn.type === 'official_api') {
     return {
       ...rawConn,
       type: 'official_api',
+      capabilityMode,
+      customThinkingTags,
       modelGroups,
       activeModelGroupId,
     };
@@ -350,6 +363,8 @@ export function normalizeStoredConnection(rawConn) {
     ...rawConn,
     type: 'custom_endpoint',
     endpointMode,
+    capabilityMode,
+    customThinkingTags,
     modelGroups,
     activeModelGroupId,
   };
@@ -872,10 +887,7 @@ export function getApiHubState() {
     const endpointMode = resolveConnectionEndpointMode(conn);
     const isRpMode = conn.type !== 'official_api' && endpointMode === 'rp_proxy';
     const isKeylessLocal =
-      conn.type !== 'official_api' &&
-      /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?/i.test(
-        conn.baseUrl || '',
-      );
+      conn.type !== 'official_api' && isLocalEndpointUrl(conn.baseUrl || '');
     const isConfigured = (store.autoSwitchKeys === false ? Boolean(activeKeyObj) : aliveKeysCount > 0) || isKeylessLocal;
 
     const eqModel = activeModelId ? findEquivalentModelInCatalog(activeModelId, models) : null;
@@ -891,6 +903,8 @@ export function getApiHubState() {
       name: conn.name,
       baseUrl: conn.baseUrl || '',
       officialProviderId: conn.officialProviderId || '',
+      capabilityMode: normalizeCapabilityMode(conn.capabilityMode),
+      customThinkingTags: normalizeCustomThinkingTags(conn.customThinkingTags),
       activeRouteId: conn.activeRouteId || '',
       discoveredRoutes: Array.isArray(conn.discoveredRoutes) ? conn.discoveredRoutes : [],
       customRoutes: Array.isArray(conn.customRoutes) ? conn.customRoutes : [],
@@ -960,6 +974,7 @@ export function getApiHubState() {
     customFamilies: Array.isArray(store.customFamilies) ? store.customFamilies : [],
     presetsCatalog: {
       rpRoutes: DEFAULT_RP_PROXY_ROUTES,
+      localPresets: LOCAL_LLM_PRESETS,
       oaiPresets: OAI_COMPATIBLE_PRESETS,
       officialProviders: OFFICIAL_API_PROVIDERS,
     },
@@ -1044,6 +1059,8 @@ export async function createHubConnection(payload = {}) {
       name: cleanName,
       baseUrl,
       officialProviderId,
+      capabilityMode: normalizeCapabilityMode(payload.capabilityMode),
+      customThinkingTags: normalizeCustomThinkingTags(payload.customThinkingTags),
       activeRouteId: endpointMode === 'rp_proxy' ? initialRouteId || 'anthropic' : '',
       customRoutes: Array.isArray(payload.customRoutes) ? payload.customRoutes : [],
       keys,
@@ -1200,6 +1217,14 @@ export async function updateHubConnection(connectionId, patch = {}) {
     if (patch.name !== undefined) {
       const cleanName = String(patch.name || '').trim();
       if (cleanName) conn.name = cleanName;
+    }
+
+    if (patch.capabilityMode !== undefined) {
+      conn.capabilityMode = normalizeCapabilityMode(patch.capabilityMode);
+    }
+
+    if (patch.customThinkingTags !== undefined) {
+      conn.customThinkingTags = normalizeCustomThinkingTags(patch.customThinkingTags);
     }
 
     if (patch.baseUrl !== undefined && conn.type !== 'official_api') {
@@ -1918,6 +1943,8 @@ export function resolveGenerationTargetFromConnection(
     connectionId: conn.id,
     connectionName: conn.name,
     connectionType: conn.type,
+    capabilityMode: normalizeCapabilityMode(conn.capabilityMode),
+    customThinkingTags: normalizeCustomThinkingTags(conn.customThinkingTags),
     endpointMode,
     routeId,
     protocol,

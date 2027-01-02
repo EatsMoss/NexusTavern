@@ -186,6 +186,13 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       : `prompt:${target?.identifier || ''}`;
   const prevIdentityRef = useRef(targetIdentityKey);
 
+  const currentSnapshot = useMemo(
+    () => serializePromptDraftSnapshot(mode, draft),
+    [mode, draft],
+  );
+  const draftCleanRef = useRef(true);
+  draftCleanRef.current = !draft || currentSnapshot === baselineSnapshot;
+
   useEffect(() => {
     if (!target) {
       setDraft(null);
@@ -205,20 +212,15 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
       return;
     }
 
-    setDraft((prevDraft) => {
-      const prevSnap = serializePromptDraftSnapshot(mode, prevDraft);
-      if (!prevDraft || prevSnap === baselineSnapshot) {
-        setBaselineSnapshot(nextSnap);
-        return normalized;
-      }
-      return prevDraft;
-    });
-  }, [mode, target, targetIdentityKey, baselineSnapshot]);
+    if (nextSnap === baselineSnapshot) {
+      return;
+    }
 
-  const currentSnapshot = useMemo(
-    () => serializePromptDraftSnapshot(mode, draft),
-    [mode, draft],
-  );
+    if (draftCleanRef.current) {
+      setDraft(normalized);
+      setBaselineSnapshot(nextSnap);
+    }
+  }, [mode, target, targetIdentityKey, baselineSnapshot]);
 
   const isDirty = Boolean(
     draft && baselineSnapshot && currentSnapshot && currentSnapshot !== baselineSnapshot,
@@ -695,18 +697,43 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               disabled={isInherited}
               searchable={false}
               allowStars={false}
-              value={String(draft.injection_position ?? 0)}
-              onChange={(val) =>
-                !isInherited &&
-                setDraft((prev) => ({ ...prev, injection_position: Number(val) }))
+              value={
+                isExtensionInject && draft.identifier === '__nexus_ext_auto_title_instruction__'
+                  ? (Number(draft.injection_position) === 1
+                      ? 'depth'
+                      : draft.extensionPosition === 'after_all'
+                        ? 'after_all'
+                        : 'before_history')
+                  : String(draft.injection_position ?? 0)
               }
+              onChange={(val) => {
+                if (isInherited) return;
+                if (isExtensionInject && draft.identifier === '__nexus_ext_auto_title_instruction__') {
+                  setDraft((prev) => ({
+                    ...prev,
+                    extensionPosition: val,
+                    extensionVariant: val === 'after_all' ? 'closing' : 'opening',
+                    injection_position: val === 'depth' ? 1 : 0,
+                  }));
+                  return;
+                }
+                setDraft((prev) => ({ ...prev, injection_position: Number(val) }));
+              }}
               options={
-                isExtensionInject
+                isExtensionInject && draft.identifier === '__nexus_ext_auto_title_instruction__'
+                  ? [
+                      { value: 'before_history', label: 'Start of Chat (Alongside Recap)' },
+                      { value: 'depth', label: 'In-Chat @ Depth' },
+                      { value: 'after_all', label: 'Last Prompt (End of Context)' },
+                    ]
+                  : isExtensionInject
                   ? [
                       {
                         value: '0',
                         label:
-                          draft.extensionVariant === 'closing'
+                          draft.extensionPosition === 'after-history'
+                            ? 'After Chat History'
+                            : draft.extensionVariant === 'closing'
                             ? 'Last Prompt (End of Context)'
                             : 'Start of Chat (Before History)',
                       },

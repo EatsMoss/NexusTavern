@@ -15,12 +15,12 @@ export const DEFAULT_LORE_RETRIEVAL_SETTINGS = Object.freeze({
   enabled: true,
   chunkTargetTokens: 300,
   chunkMaxTokens: 600,
-  topK: 12,
-  // 0 = auto: the share of the context comes from the budget ladder in `packer.js`
-  // (15/12/8/6/4%), so a small context is not starved by a flat 4%.
+  topK: 20,
+  // 0 = auto: retain 50% of activated lore (with a 12,000 token floor and a 70% context
+  // safety ceiling), independent of how large the model's context window is.
   loreBudgetPercent: 0,
   loreBudgetCapTokens: 0,
-  constantReservePercent: 15,
+  constantReservePercent: 35,
   // Share of an entry's passages that must be relevant before the whole entry is
   // injected instead of only the matching passages (hybrid granularity).
   wholeEntryThresholdPercent: 50,

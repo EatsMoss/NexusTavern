@@ -1,0 +1,20 @@
+.bb-low-gpu-warning-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  color: var(--bb-ink-muted, var(--md-sys-color-on-surface-muted));
+  opacity: 0.82;
+  cursor: help;
+  flex-shrink: 0;
+  transition: color 120ms ease, opacity 120ms ease;
+}
+
+.bb-low-gpu-warning-icon:hover,
+.bb-low-gpu-warning-icon:focus-visible {
+  color: var(--bb-ink-main, var(--md-sys-color-on-surface));
+  opacity: 1;
+  outline: none;
+}

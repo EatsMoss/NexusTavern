@@ -358,13 +358,12 @@ export function useMobileCompactChrome({
     );
   } else if (mobileTab === 'media') {
     activeScreenNode = (
-      <OverlayScrollArea
-        className="bb-mobile-scroll-wrap"
-        backgroundLayer={<AmbientSurfaceLight />}
-        viewportClassName="bb-mobile-scroll"
-      >
-        <RightTomeContent {...rightTomeSharedProps} rightTab="media" sheetExpanded={false} />
-      </OverlayScrollArea>
+      <div className="bb-mobile-pane bb-mobile-pane--settings">
+        <AmbientSurfaceLight />
+        <div className="bb-mobile-pane__fill">
+          <RightTomeContent {...rightTomeSharedProps} rightTab="media" sheetExpanded={false} />
+        </div>
+      </div>
     );
   } else if (mobileTab === 'plugins') {
     activeScreenNode = (

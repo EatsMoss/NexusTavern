@@ -1,0 +1,191 @@
+.bb-assistant-prism-logo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  user-select: none;
+  isolation: isolate;
+}
+
+.bb-assistant-prism-logo.is-volumetric {
+  perspective: 520px;
+}
+
+.bb-assistant-prism-logo__stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.bb-assistant-prism-logo__extrusion {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--md-sys-color-primary) 55%, #0e1022) 0%,
+    color-mix(in srgb, var(--md-sys-color-tertiary) 45%, #16142a) 55%,
+    color-mix(in srgb, var(--md-sys-color-primary) 35%, #090a16) 100%
+  );
+}
+
+.bb-assistant-prism-logo__shadow {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: -14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.36) 0%,
+    color-mix(in srgb, var(--md-sys-color-primary) 18%, transparent) 48%,
+    transparent 74%
+  );
+  filter: blur(6px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.bb-assistant-prism-logo__aura {
+  position: absolute;
+  inset: -18%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 52%,
+    color-mix(in srgb, var(--md-sys-color-primary) 34%, transparent) 0%,
+    color-mix(in srgb, var(--md-sys-color-tertiary) 18%, transparent) 42%,
+    transparent 72%
+  );
+  filter: blur(18px);
+  pointer-events: none;
+  animation: bb-prism-aura-breathe 5.2s ease-in-out infinite;
+}
+
+.bb-assistant-prism-logo__masked {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: translateZ(0.5px);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  filter:
+    drop-shadow(0 8px 20px rgba(0, 0, 0, 0.28))
+    drop-shadow(0 0 22px color-mix(in srgb, var(--md-sys-color-primary) 35%, transparent));
+}
+
+.bb-assistant-prism-logo__fallback {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    var(--md-sys-color-primary) 0%,
+    var(--md-sys-color-tertiary) 50%,
+    color-mix(in srgb, var(--md-sys-color-primary-container) 82%, #ffffff) 100%
+  );
+  background-size: 220% 220%;
+  animation: bb-prism-fallback-flow 6s ease-in-out infinite;
+  transition: opacity 280ms ease;
+}
+
+.bb-assistant-prism-logo__fallback.is-hidden {
+  opacity: 0;
+}
+
+.bb-assistant-prism-logo__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.bb-assistant-prism-logo__canvas.is-ready {
+  opacity: 1;
+}
+
+.bb-assistant-prism-logo__rim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: translateZ(1.5px);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.78;
+}
+
+.bb-assistant-prism-logo__sparkle {
+  position: absolute;
+  transform: translate(-50%, -50%) scale(0.4);
+  color: color-mix(in srgb, #ffffff 80%, var(--md-sys-color-primary));
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--md-sys-color-primary) 75%, #ffffff));
+  animation: bb-prism-sparkle-twinkle 3.8s ease-in-out infinite;
+}
+
+@keyframes bb-prism-aura-breathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes bb-prism-fallback-flow {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes bb-prism-sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35) rotate(0deg);
+  }
+  45% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(1.05) rotate(18deg);
+  }
+  70% {
+    opacity: 0.25;
+    transform: translate(-50%, -50%) scale(0.6) rotate(32deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-assistant-prism-logo__aura,
+  .bb-assistant-prism-logo__fallback,
+  .bb-assistant-prism-logo__sparkle {
+    animation: none;
+  }
+  .bb-assistant-prism-logo__sparkle {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+}

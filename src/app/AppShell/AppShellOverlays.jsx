@@ -12,13 +12,33 @@ import {
   SettingsCard,
   Modal,
   UnsavedChangesModal,
-  DuplicateBranchesModal,
-  MergeBranchesModal,
-  DeadEndCleanupModal,
-  ChatRenameModal,
   SplashScreen,
   OverlayScrollArea,
 } from '@ui/index.js';
+
+const LazyDuplicateBranchesModal = lazy(() =>
+  import('@ui/organisms/DuplicateBranchesModal/DuplicateBranchesModal.jsx').then((m) => ({
+    default: m.DuplicateBranchesModal,
+  })),
+);
+
+const LazyMergeBranchesModal = lazy(() =>
+  import('@ui/organisms/MergeBranchesModal/MergeBranchesModal.jsx').then((m) => ({
+    default: m.MergeBranchesModal,
+  })),
+);
+
+const LazyDeadEndCleanupModal = lazy(() =>
+  import('@ui/organisms/DeadEndCleanupModal/DeadEndCleanupModal.jsx').then((m) => ({
+    default: m.DeadEndCleanupModal,
+  })),
+);
+
+const LazyChatRenameModal = lazy(() =>
+  import('@ui/organisms/ChatRenameModal/ChatRenameModal.jsx').then((m) => ({
+    default: m.ChatRenameModal,
+  })),
+);
 
 const LazyWelcomeModal = lazy(() =>
   import('@ui/organisms/WelcomeModal/WelcomeModal.jsx').then((m) => ({
@@ -50,6 +70,8 @@ export function AppShellOverlays({
   apiHub,
   sheetDismiss,
   lowGpu,
+  splashExitStyle = 'mist',
+  splashExitResolution = 'medium',
   stImporter,
   qrModalOpen,
   onCloseQrModal,
@@ -638,38 +660,54 @@ export function AppShellOverlays({
         <LazyImageCropModal {...(characterWs.portraitCropModalProps || {})} />
       </Suspense>}
 
-      <DuplicateBranchesModal
-        open={Boolean(chat?.duplicatePlanDialog)}
-        plan={chat?.duplicatePlanDialog || null}
-        busy={Boolean(chat?.deduplicating)}
-        onClose={() => !chat?.deduplicating && chat?.setDuplicatePlanDialog?.(null)}
-        onConfirm={() => chat?.handleConfirmRemoveDuplicates?.()}
-      />
+      {chat?.duplicatePlanDialog && (
+        <Suspense fallback={null}>
+          <LazyDuplicateBranchesModal
+            open
+            plan={chat.duplicatePlanDialog}
+            busy={Boolean(chat?.deduplicating)}
+            onClose={() => !chat?.deduplicating && chat?.setDuplicatePlanDialog?.(null)}
+            onConfirm={() => chat?.handleConfirmRemoveDuplicates?.()}
+          />
+        </Suspense>
+      )}
 
-      {chat?.mergePlanDialog && <MergeBranchesModal
-        open
-        plan={chat.mergePlanDialog}
-        busy={chat.migrationBusy}
-        onClose={() => !chat.migrationBusy && chat.setMergePlanDialog(null)}
-        onConfirm={chat.handleConfirmLegacyMerge}
-      />}
+      {chat?.mergePlanDialog && (
+        <Suspense fallback={null}>
+          <LazyMergeBranchesModal
+            open
+            plan={chat.mergePlanDialog}
+            busy={chat.migrationBusy}
+            onClose={() => !chat.migrationBusy && chat.setMergePlanDialog(null)}
+            onConfirm={chat.handleConfirmLegacyMerge}
+          />
+        </Suspense>
+      )}
 
-      <DeadEndCleanupModal
-        open={Boolean(chat?.deadEndPlanDialog)}
-        plan={chat?.deadEndPlanDialog || null}
-        busy={Boolean(chat?.cleaningDeadEnds)}
-        onClose={() => !chat?.cleaningDeadEnds && chat?.setDeadEndPlanDialog?.(null)}
-        onConfirm={(selectedFiles) => chat?.handleConfirmCleanDeadEnds?.(selectedFiles)}
-      />
+      {chat?.deadEndPlanDialog && (
+        <Suspense fallback={null}>
+          <LazyDeadEndCleanupModal
+            open
+            plan={chat.deadEndPlanDialog}
+            busy={Boolean(chat?.cleaningDeadEnds)}
+            onClose={() => !chat?.cleaningDeadEnds && chat?.setDeadEndPlanDialog?.(null)}
+            onConfirm={(selectedFiles) => chat?.handleConfirmCleanDeadEnds?.(selectedFiles)}
+          />
+        </Suspense>
+      )}
 
-      <ChatRenameModal
-        open={Boolean(chat?.chatRenameDialog)}
-        target={chat?.chatRenameDialog || null}
-        saving={Boolean(chat?.savingChatRename)}
-        onSave={(nextTitle) => chat?.handleSaveChatRename?.(nextTitle)}
-        onRemove={(target) => chat?.handleRemoveCheckpointFromRenameDialog?.(target)}
-        onClose={() => !chat?.savingChatRename && chat?.setChatRenameDialog?.(null)}
-      />
+      {chat?.chatRenameDialog && (
+        <Suspense fallback={null}>
+          <LazyChatRenameModal
+            open
+            target={chat.chatRenameDialog}
+            saving={Boolean(chat?.savingChatRename)}
+            onSave={(nextTitle) => chat?.handleSaveChatRename?.(nextTitle)}
+            onRemove={(target) => chat?.handleRemoveCheckpointFromRenameDialog?.(target)}
+            onClose={() => !chat?.savingChatRename && chat?.setChatRenameDialog?.(null)}
+          />
+        </Suspense>
+      )}
 
       <SplashScreen
         open={bootSplashOpen}
@@ -677,6 +715,8 @@ export function AppShellOverlays({
         stepLabel={bootStageStepLabel}
         progress={bootStageProgress}
         lowGpu={lowGpu}
+        exitStyle={splashExitStyle}
+        exitResolution={splashExitResolution}
       />
     </>
   );

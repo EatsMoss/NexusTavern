@@ -2,6 +2,74 @@
 import { test, expect } from './test.js';
 
 for (const width of [1440, 360]) {
+  test(`inline bound characters show avatars and bind actions at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/?fixture=composer-layout&bindings=1');
+    const bar = page.getByRole('group', { name: 'Bound characters', exact: true });
+    await expect(bar).toContainText('No characters bound yet');
+    const emptyStack = bar.locator('.bb-char-bind-inline__empty-stack');
+    await expect(emptyStack).toHaveAttribute('aria-hidden', 'true');
+    await expect(emptyStack.locator(':scope > span')).toHaveCount(2);
+    await expect(emptyStack).toHaveCSS('opacity', '0.4');
+    await expect(emptyStack.locator(':scope > span').first()).toHaveCSS('width', '14px');
+    await expect(emptyStack.locator(':scope > span').first()).toHaveCSS('height', '14px');
+    const stackBox = await emptyStack.boundingBox();
+    const emptyTextBox = await bar.locator('.bb-char-bind-bar__empty').boundingBox();
+    expect(emptyTextBox.x + emptyTextBox.width).toBeLessThanOrEqual(stackBox.x);
+    await expect(emptyStack.locator(':scope > span').first()).toHaveCSS('border-radius', '50%');
+    await expect(bar.locator('.bb-settings-expander')).toHaveCount(0);
+    const add = bar.getByRole('button', { name: /Add character/ });
+    const current = bar.getByRole('button', { name: 'Bind "Fixture preset" to Alice', exact: true });
+    const addBox = await add.boundingBox();
+    const currentBox = await current.boundingBox();
+    expect(addBox.x + addBox.width).toBeLessThanOrEqual(emptyTextBox.x);
+    expect(stackBox.x + stackBox.width).toBeLessThanOrEqual(currentBox.x);
+    expect(currentBox.x).toBeGreaterThan(addBox.x);
+    expect(currentBox.x + currentBox.width).toBeLessThanOrEqual(width);
+    expect(Math.abs(currentBox.width - currentBox.height)).toBeLessThan(1);
+    await current.click();
+    await expect(bar.locator('[aria-label="Bound characters: Alice"]')).toBeVisible();
+    await expect(bar).toContainText('1 bound characters');
+    const boundStackBox = await bar.locator('.bb-avatar-stack').boundingBox();
+    const boundCountBox = await bar.locator('.bb-char-bind-inline__bound .bb-char-bind-bar__empty').boundingBox();
+    expect(boundCountBox.x + boundCountBox.width).toBeLessThanOrEqual(boundStackBox.x);
+    expect(addBox.x + addBox.width).toBeLessThanOrEqual(boundCountBox.x);
+    expect(boundStackBox.x + boundStackBox.width).toBeLessThanOrEqual(currentBox.x);
+    await expect(bar).not.toContainText('No characters bound yet');
+    await expect(emptyStack).toHaveCount(0);
+    await bar.getByRole('button', { name: /Bound to Alice — click to unbind/ }).click();
+    await expect(bar).toContainText('No characters bound yet');
+    await expect(emptyStack.locator(':scope > span')).toHaveCount(2);
+    await add.click();
+    await expect(page.getByRole('option').first()).toContainText('Alice');
+    const bob = page.getByRole('option').filter({ has: page.getByRole('button', { name: 'Bind Bob', exact: true }) });
+    await expect(bob.locator('.bb-char-bind-option__portrait')).toBeVisible();
+    await expect(bob.locator('.bb-char-bind-option__img')).toBeVisible();
+    await expect(bob.locator('.bb-char-bind-option__portrait')).toHaveCSS('border-radius', '50%');
+    const portraitBox = await bob.locator('.bb-char-bind-option__portrait').boundingBox();
+    expect(portraitBox.width).toBe(portraitBox.height);
+    await expect(bob).not.toContainText('Other preset');
+    await expect(bob.locator('.bb-starred-dropdown-item-meta')).toHaveCount(0);
+    await bob.getByRole('button', { name: 'Bind Bob', exact: true }).click();
+    await expect(bar.locator('[aria-label="Bound characters: Bob"]')).toBeVisible();
+    const unbindBob = page.getByRole('button', { name: 'Unbind Bob', exact: true });
+    await expect(unbindBob).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('option').first()).toContainText('Bob');
+    await unbindBob.click();
+    await expect(bar).toContainText('No characters bound yet');
+    await expect(page.getByRole('option').first()).toContainText('Alice');
+    await page.getByRole('button', { name: 'Bind Bob', exact: true }).click();
+    await page.getByRole('option').filter({ has: page.getByRole('button', { name: 'Unbind Bob', exact: true }) }).click();
+    await expect(bar).toContainText('No characters bound yet');
+    await add.click();
+    await page.getByRole('option').filter({ has: page.getByRole('button', { name: 'Bind Bob', exact: true }) }).click();
+    await bar.getByRole('button', { name: 'Bind "Fixture preset" to Alice', exact: true }).click();
+    await expect(bar.locator('.bb-avatar-stack__item')).toHaveCount(2);
+    await expect(bar).toContainText('2 bound characters');
+  });
+}
+
+for (const width of [1440, 360]) {
   test(`composer keeps attachment and send controls in the bottom row at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/?fixture=composer-layout');
@@ -121,10 +189,26 @@ for (const width of [1440, 360]) {
     expect(panelBox.y + panelBox.height).toBeLessThan(composerBox.y);
     expect(panelBox.x).toBeGreaterThanOrEqual(0);
     expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(width);
+    expect(panelBox.width).toBeLessThanOrEqual(360);
+    if (width === 1440) expect(panelBox.width).toBeLessThan(composerBox.width);
+    const sliderBox = await panel.getByRole('slider', { name: 'Temperature', exact: true }).boundingBox();
+    expect(sliderBox.width).toBeLessThanOrEqual(330);
     const temperature = panel.getByRole('textbox', { name: 'Temperature', exact: true });
+    const valueOffset = () => temperature.evaluate((node) => node.offsetLeft);
+    const initialValueOffset = await valueOffset();
+    const initialValueBox = await temperature.boundingBox();
+    const reset = panel.locator('.bb-m3-slider').filter({ has: page.getByRole('textbox', { name: 'Temperature', exact: true }) }).getByRole('button', { name: /Reset to default/ });
+    const resetBox = await reset.boundingBox();
+    expect(resetBox.x + resetBox.width).toBeLessThanOrEqual(initialValueBox.x);
+    await reset.click();
+    await expect(temperature).toHaveValue('1');
+    await expect(reset).toHaveCount(0);
+    expect(Math.abs(await valueOffset() - initialValueOffset)).toBeLessThan(1);
     await temperature.fill('0.42');
     await temperature.press('Enter');
     await expect(page.getByLabel('Saved generation settings')).toContainText('"temperature":0.42');
+    await expect(reset).toBeVisible();
+    expect(Math.abs(await valueOffset() - initialValueOffset)).toBeLessThan(1);
     await expect(page.getByLabel('Sent messages')).toHaveText('[]');
     await expect(composer.locator('textarea')).toHaveValue('Unsent draft');
     await expect(panel.locator('.bb-settings-group, .bb-settings-expander, .bb-settings-card')).toHaveCount(0);
@@ -150,6 +234,15 @@ for (const width of [1440, 360]) {
     await expect(panel).toBeVisible();
     await button.click();
     await expect(panel).toHaveCount(0);
+    await button.click();
+    await expect(panel).toBeVisible();
+    await composer.locator('textarea').click();
+    await expect(panel).toHaveCount(0);
+    await expect(composer.locator('textarea')).toBeFocused();
+    await button.click();
+    await expect(panel.getByRole('textbox', { name: 'Temperature', exact: true })).toHaveValue('0.42');
+    await page.mouse.click(2, 2);
+    await expect(panel).toHaveCount(0);
   });
 }
 
@@ -167,6 +260,39 @@ test('application settings retain context, output, preset loading and prompt pro
   await context.fill('32768');
   await context.press('Enter');
   await expect(page.getByLabel('Saved generation settings')).toContainText('"openai_max_context":32768');
+});
+
+test('first samplers opening waits for the complete panel without flashing a loading placeholder', async ({ page }) => {
+  let releaseModule;
+  const moduleReady = new Promise((resolve) => { releaseModule = resolve; });
+  let moduleRequested;
+  const requested = new Promise((resolve) => { moduleRequested = resolve; });
+  await page.route('**/src/features/chat/ChatGenerationSettings.jsx*', async (route) => {
+    moduleRequested();
+    await moduleReady;
+    await route.continue();
+  });
+  await page.goto('/?fixture=composer-layout');
+  await page.evaluate(() => {
+    globalThis.samplersLoadingFlashed = false;
+    const observer = new globalThis.MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.textContent?.includes('Loading generation settings')) globalThis.samplersLoadingFlashed = true;
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  const button = page.getByRole('button', { name: 'Generation settings', exact: true });
+  const panel = page.getByRole('region', { name: 'Generation settings', exact: true });
+  await button.click();
+  await requested;
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel).toHaveCount(0);
+  releaseModule();
+  await expect(panel.getByRole('slider', { name: 'Temperature', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => globalThis.samplersLoadingFlashed)).toBe(false);
 });
 
 for (const theme of ['light', 'dark']) {

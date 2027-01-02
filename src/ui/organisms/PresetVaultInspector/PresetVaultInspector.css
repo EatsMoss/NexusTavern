@@ -18,7 +18,16 @@
   width: calc(100% + 2 * var(--bb-divider-inset));
   margin-inline: calc(-1 * var(--bb-divider-inset));
   padding-inline: var(--bb-divider-inset);
+  padding-bottom: 0;
   box-sizing: border-box;
+}
+
+.bb-preset-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  flex: 1 0 auto;
+  min-width: 0;
 }
 
 .bb-preset-prompts-stage {

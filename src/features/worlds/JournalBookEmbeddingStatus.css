@@ -2,18 +2,70 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 4px 8px;
   min-width: 0;
-  font-size: var(--bb-font-size-xs, 12px);
+  min-height: 28px;
+  padding: 4px 0;
+  font-size: var(--bb-caption-size, 11.5px);
+}
+
+.bb-journal-index__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: default;
+  line-height: 1.4;
+}
+
+.bb-journal-index__label {
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .bb-journal-index__progress {
-  flex: 1 1 120px;
-  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--bb-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: calc(11px * var(--bb-font-scale, 1));
+  color: var(--bb-ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bb-journal-index__notice {
+  font-weight: 600;
+  color: var(--bb-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.bb-journal-index__notice.is-idle,
+.bb-journal-index__notice.is-degraded {
+  color: var(--md-sys-color-warning, var(--md-sys-color-tertiary));
+}
+
+.bb-journal-index__notice.is-indexing {
+  color: var(--md-sys-color-primary);
+}
+
+.bb-journal-index__notice.is-error {
+  color: var(--md-sys-color-error);
+}
+
+.bb-journal-index__btn {
+  flex-shrink: 0;
 }
 
 .bb-journal-index__error {
   flex-basis: 100%;
+  font-size: calc(11px * var(--bb-font-scale, 1));
+  line-height: 1.35;
   overflow-wrap: anywhere;
   color: var(--md-sys-color-error);
 }

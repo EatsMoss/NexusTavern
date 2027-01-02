@@ -99,6 +99,7 @@ export function Slider({
   description,
   icon,
   showValue = true,
+  controlsPrefix = null,
   ariaLabel,
   title,
   onChange,
@@ -299,6 +300,21 @@ export function Slider({
           {subText && <span className="bb-m3-slider__hint">{subText}</span>}
         </div>
         <div className="bb-m3-slider__controls">
+          {controlsPrefix}
+          {defaultValue !== undefined && (
+            <span className="bb-m3-slider__reset-slot">
+              {numVal !== defaultValue && (
+                <Button
+                  variant="b2"
+                  size="sm"
+                  icon="refresh"
+                  disabled={disabled}
+                  title={`Reset to default (${formattedDefault}${unit ? ` ${unit}` : ''})`}
+                  onClick={() => onChange?.(defaultValue)}
+                />
+              )}
+            </span>
+          )}
           <input
             ref={numInputRef}
             type="text"
@@ -325,16 +341,9 @@ export function Slider({
             }}
             className="bb-m3-slider__num"
           />
-          {unit && !(hasZeroLabel && !isFocused) && <span className="bb-m3-slider__unit">{unit}</span>}
-          {defaultValue !== undefined && numVal !== defaultValue && (
-            <Button
-              variant="b2"
-              size="sm"
-              icon="refresh"
-              title={`Reset to default (${formattedDefault}${unit ? ` ${unit}` : ''})`}
-              onClick={() => onChange?.(defaultValue)}
-            />
-          )}
+          {unit && <span className="bb-m3-slider__unit"
+            style={hasZeroLabel && !isFocused ? { visibility: 'hidden' } : undefined}
+            aria-hidden={hasZeroLabel && !isFocused ? true : undefined}>{unit}</span>}
         </div>
       </div>
 

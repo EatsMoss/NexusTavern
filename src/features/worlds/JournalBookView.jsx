@@ -23,6 +23,11 @@ import {
   TokenCountChip,
 } from '@ui/index.js';
 import { buildWorldEntryHierarchy, filterWorldEntryHierarchy } from '@core/worlds/worldBookOrganization.js';
+import {
+  WORLD_ENTRY_SORT_OPTIONS,
+  getDefaultSortDirection,
+  sortWorldEntries,
+} from '@core/worlds/worldEntrySort.js';
 import { JournalEntryTree } from './JournalEntryTree.jsx';
 import { estimateLoreTokens } from '@core/worlds/worldInfoModel.js';
 import { JournalBookEmbeddingStatus } from './JournalBookEmbeddingStatus.jsx';
@@ -58,6 +63,7 @@ export function JournalBookView({
   onStartNewEntry,
   onSelectEntry,
   onToggleEntryEnabled,
+  onUpdateEntryOrder,
   onMoveTreeNode,
   onDuplicateEntry,
   onDeleteEntries,
@@ -82,6 +88,8 @@ export function JournalBookView({
 }) {
   const [query, setQuery] = useState('');
   const [filterId, setFilterId] = useState('all');
+  const [sortId, setSortId] = useState('manual');
+  const [sortDir, setSortDir] = useState('asc');
   const [multiSelect, setMultiSelect] = useState(false);
   const [selectedUids, setSelectedUids] = useState([]);
   const [transferModal, setTransferModal] = useState(null);
@@ -90,6 +98,8 @@ export function JournalBookView({
     if (!revealGroup) return;
     setQuery('');
     setFilterId('all');
+    setSortId('manual');
+    setSortDir('asc');
   }, [revealGroup]);
 
   const entries = Array.isArray(bookDoc?.entries) ? bookDoc.entries : EMPTY_ARRAY;
@@ -126,12 +136,29 @@ export function JournalBookView({
     });
   }, [entries, filterId, qLower]);
 
-  const visibleHierarchy = useMemo(
-    () => isFiltered
+  const isSorted = sortId !== 'manual';
+
+  const visibleHierarchy = useMemo(() => {
+    if (isSorted) {
+      return {
+        sections: [],
+        rootFolders: [],
+        rootEntries: sortWorldEntries(filteredEntries, sortId, sortDir),
+      };
+    }
+    return isFiltered
       ? filterWorldEntryHierarchy(hierarchy, new Set(filteredEntries.map((entry) => Number(entry.uid))))
-      : hierarchy,
-    [hierarchy, filteredEntries, isFiltered],
-  );
+      : hierarchy;
+  }, [hierarchy, filteredEntries, isFiltered, isSorted, sortId, sortDir]);
+
+  const handleChangeSortId = useCallback((nextSortId) => {
+    setSortId(nextSortId);
+    setSortDir(getDefaultSortDirection(nextSortId));
+  }, []);
+
+  const handleToggleSortDir = useCallback(() => {
+    setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+  }, []);
 
   const handleToggleSelectUid = useCallback((uid, nextChecked) => {
     setSelectedUids((prev) => {
@@ -168,16 +195,17 @@ export function JournalBookView({
         }
         actions={
           <div className="bb-journal-book__head-actions">
-            <Button
-              variant="b1"
-              emphasis="filled"
-              size="sm"
-              pill
-              icon="plus"
-              onClick={() => onStartNewEntry?.()}
-            >
-              Entry
-            </Button>
+            <Tooltip content="Enable this lorebook globally across all chats">
+              <span>
+                <Switch
+                  bare
+                  size="sm"
+                  inlineLabel="Global"
+                  checked={isGlobal}
+                  onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
+                />
+              </span>
+            </Tooltip>
             <KebabMenu
               size="sm"
               title={bookDoc?.name || 'Lorebook actions'}
@@ -223,27 +251,22 @@ export function JournalBookView({
       />
       <Divider fullBleed />
       <div className="bb-journal-book__bindings">
-          <Switch
-            bare
-            size="sm"
-            inlineLabel="Global"
-            title="Enable this lorebook globally across all chats"
-            checked={isGlobal}
-            onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
-          />
-      <CharacterBindingBar
-        entityName={bookDoc?.name || 'Lorebook'}
-        description=""
-        showAvatarStack
-        linkedCharacters={linkedCharacters}
-        availableCharacters={availableCharacters}
-        activeCharacter={activeCharacter}
-        disabled={bindingBusy}
-        onBindCharacter={onBindCharacter}
-        onUnbindCharacter={onUnbindCharacter}
-        onSelectCharacter={onSelectCharacter}
-      />
-      <JournalBookEmbeddingStatus key={bookDoc?.name} bookDoc={bookDoc} loading={loading} onNotifyToast={onNotifyToast} />
+        <CharacterBindingBar
+          inline
+          entityLabel="lorebook"
+          entityName={bookDoc?.name || 'Lorebook'}
+          description=""
+          showAvatarStack
+          linkedCharacters={linkedCharacters}
+          availableCharacters={availableCharacters}
+          activeCharacter={activeCharacter}
+          disabled={bindingBusy}
+          onBindCharacter={onBindCharacter}
+          onUnbindCharacter={onUnbindCharacter}
+          onSelectCharacter={onSelectCharacter}
+        />
+        <Divider fullBleed />
+        <JournalBookEmbeddingStatus key={bookDoc?.name} bookDoc={bookDoc} loading={loading} onNotifyToast={onNotifyToast} />
       </div>
       <Divider fullBleed />
       </div>
@@ -271,22 +294,33 @@ export function JournalBookView({
             <TokenCountChip tokens={enabledTokens} variant="tonal" label="Total enabled lorebook tokens (estimated)" />
           </SectionHeading>
           <div className="bb-journal-book__entries-actions">
-            <IconToggleButton
-              variant="ghost"
-              icon="bookmark"
-              size="sm"
-              label="New section"
-              tooltip="New section"
-              onToggle={() => onOpenCreateSection?.()}
-            />
-            <IconToggleButton
-              variant="ghost"
-              icon="folderPlus"
-              size="sm"
-              label="New entry folder"
-              tooltip="New entry folder"
-              onToggle={() => onOpenCreateFolder?.()}
-            />
+            <div className="bb-journal-book__sort-controls">
+              <Dropdown
+                size="sm"
+                searchable={false}
+                allowStars={false}
+                ariaLabel="Sort lorebook entries"
+                className="bb-journal-book__sort-dropdown"
+                value={sortId}
+                onChange={handleChangeSortId}
+                options={WORLD_ENTRY_SORT_OPTIONS.map((opt) => ({
+                  value: opt.id,
+                  label: opt.label,
+                  description: opt.description,
+                }))}
+              />
+              {isSorted && (
+                <Tooltip content={sortDir === 'asc' ? 'Ascending — click to reverse' : 'Descending — click to reverse'}>
+                  <Button
+                    variant="b2"
+                    size="sm"
+                    icon={sortDir === 'asc' ? 'arrowUp' : 'arrowDown'}
+                    aria-label={sortDir === 'asc' ? 'Sort ascending' : 'Sort descending'}
+                    onClick={handleToggleSortDir}
+                  />
+                </Tooltip>
+              )}
+            </div>
             <IconToggleButton
               variant="ghost"
               icon="selectAll"
@@ -306,7 +340,7 @@ export function JournalBookView({
       <OverlayScrollArea
         className="bb-journal-book__entries-scroll-wrap"
         viewportClassName="bb-journal-book__entries-scroll"
-        watchValue={`${query}:${filterId}:${entries.length}`}
+        watchValue={`${query}:${filterId}:${sortId}:${sortDir}:${entries.length}`}
         ref={entriesScrollRef}
       >
       {loading ? (
@@ -331,7 +365,7 @@ export function JournalBookView({
           hierarchy={visibleHierarchy}
           revealRequest={revealGroup}
           scrollRef={entriesScrollRef}
-          resetKey={`${bookDoc?.name}:${query}:${filterId}`}
+          resetKey={`${bookDoc?.name}:${query}:${filterId}:${sortId}:${sortDir}`}
           treeOrder={bookDoc?.organization?.treeOrder}
           onMoveTreeNode={onMoveTreeNode}
           loading={loading}
@@ -340,8 +374,10 @@ export function JournalBookView({
           selectedUids={selectedUids}
           otherWorlds={otherWorlds}
           isFiltered={isFiltered}
+          isSorted={isSorted}
           onSelectEntry={onSelectEntry}
           onToggleEntryEnabled={onToggleEntryEnabled}
+          onUpdateEntryOrder={onUpdateEntryOrder}
           onToggleSelectUid={handleToggleSelectUid}
           onDuplicateEntry={onDuplicateEntry}
           onDeleteEntries={onDeleteEntries}
@@ -356,6 +392,42 @@ export function JournalBookView({
         />
       )}
       </OverlayScrollArea>
+
+      {!multiSelect && (
+        <div className="bb-journal-book__footer" role="toolbar" aria-label="Create lorebook items">
+          <div className="bb-journal-book__footer-dock">
+            <Tooltip content="New section">
+              <Button
+                variant="b1"
+                size="md"
+                icon="bookmark"
+                aria-label="New section"
+                onClick={() => onOpenCreateSection?.()}
+              />
+            </Tooltip>
+            <Tooltip content="New entry folder">
+              <Button
+                variant="b1"
+                size="md"
+                icon="folderPlus"
+                aria-label="New entry folder"
+                onClick={() => onOpenCreateFolder?.()}
+              />
+            </Tooltip>
+            <Tooltip content="New entry">
+              <Button
+                variant="b1"
+                emphasis="filled"
+                size="md"
+                icon="plusSquare"
+                aria-label="New entry"
+                className="bb-journal-book__new-btn"
+                onClick={() => onStartNewEntry?.()}
+              />
+            </Tooltip>
+          </div>
+        </div>
+      )}
 
       {multiSelect && (
         <MultiSelectBar
@@ -380,7 +452,8 @@ export function JournalBookView({
           actions={[
             ...['auto', 'keywords_only', 'constant'].map((strategy) => ({
               id: strategy,
-              label: strategy === 'auto' ? 'Auto' : strategy === 'constant' ? 'Always' : 'Keywords Only',
+              label: strategy === 'auto' ? 'Auto' : strategy === 'constant' ? 'Always' : 'Keys',
+              title: strategy === 'auto' ? 'Set Auto (Keys + Smart)' : strategy === 'constant' ? 'Set Always Active' : 'Set Keywords Only',
               icon: strategy === 'constant' ? 'pin' : 'key',
               disabled: loading || !onBulkSetEntriesStrategy,
               onClick: () => onBulkSetEntriesStrategy?.(selectedUids, strategy),
@@ -403,7 +476,8 @@ export function JournalBookView({
               ? [
                   {
                     id: 'transfer',
-                    label: 'Move / Copy',
+                    label: 'Transfer',
+                    title: 'Move or copy to another lorebook',
                     icon: 'folder',
                     disabled: selectedUids.length === 0,
                     onClick: () =>

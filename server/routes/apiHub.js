@@ -21,7 +21,7 @@ import {
   updateHubModelGroup,
   deleteHubModelGroup,
 } from '../services/apiHubStore.js';
-import { testAndFetchProviderModels } from '../services/modelFetcher.js';
+import { testAndFetchProviderModels, scanLocalLlmServers } from '../services/modelFetcher.js';
 import { prepareChatPrompt } from '../services/promptPreparation.js';
 import { streamChatGeneration } from '../services/llmStreamer.js';
 import { settleGenerationReview } from '../services/generationReview.js';
@@ -47,6 +47,20 @@ apiHubRouter.get('/state', (_req, res) => {
     res.json({ ok: true, ...state });
   } catch (err) {
     if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 500 });
+  }
+});
+
+/**
+ * GET /api/hub/local/scan
+ * Fast parallel localhost probe for modern local LLM servers (Ollama, LM Studio, llama.cpp, vLLM, KoboldCpp, TabbyAPI).
+ */
+apiHubRouter.get('/local/scan', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const servers = await scanLocalLlmServers();
+    res.json({ ok: true, servers });
+  } catch (err) {
     respondHttpError(err, res, { fallbackStatus: 500 });
   }
 });
@@ -431,7 +445,31 @@ apiHubRouter.post('/generate', async (req, res) => {
     });
     await session.work;
   } catch (err) {
-    if (!session.abortCtrl.signal.aborted && err?.name !== 'AbortError') {
+    if (session.abortCtrl.signal.aborted || err?.name === 'AbortError') {
+      if (!session.events.some((evt) => evt?.type === 'done' || evt?.type === 'error')) {
+        let hub;
+        try {
+          hub = getApiHubState();
+        } catch {
+          hub = undefined;
+        }
+        pushGenerationEvent(session, {
+          type: 'done',
+          mode: ['reply', 'swipe', 'continue', 'image_swipe'].includes(req.body?.mode)
+            ? req.body.mode
+            : 'reply',
+          stopped: true,
+          text: '',
+          appendedText: '',
+          reasoning: '',
+          durationMs: 1,
+          reasoningDurationMs: null,
+          totalMessages: null,
+          message: null,
+          ...(hub ? { hub } : {}),
+        });
+      }
+    } else {
       if (err?.code === 'STORED_DATA_INVALID') {
         pushGenerationEvent(session, { type: 'error', ...errorPayload(409, { code: err.code, error: err.message, line: err.line }) });
         return;

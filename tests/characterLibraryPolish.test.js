@@ -6,9 +6,8 @@ const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 
 
 test('multi-select floating surfaces do not inherit translucent tome sheet backgrounds', () => {
   const css = read('ui/organisms/MultiSelectBar/MultiSelectBar.css');
-  for (const name of ['popover-wrap', 'surface']) {
-    assert.match(css, new RegExp(`\\.bb-m3-multiselect-bar__${name}\\s*\\{[^}]*background: var\\(--md-sys-color-surface-container-high\\);`));
-  }
+  assert.match(css, /\.bb-m3-multiselect-bar__popover-wrap\s*\{[^}]*background: var\(--md-sys-color-surface-container-high\);/);
+  assert.match(css, /\.bb-m3-multiselect-bar__surface\s*\{[^}]*background: color-mix\(in srgb, var\(--md-sys-color-surface-container-high\) 100%, var\(--md-sys-color-background\)\);/);
 });
 
 test('folder cards have no removal button while pointer drag extraction remains available', () => {
@@ -22,7 +21,7 @@ test('folder cards have no removal button while pointer drag extraction remains 
 test('library view options use the canonical settings controls and retain mobile toolbar targets', () => {
   const toolbar = read('ui/molecules/LibraryViewToolbar/LibraryViewToolbar.jsx');
   assert.equal((toolbar.match(/<ToggleGroup\s+size="sm"/g) || []).length, 3);
-  assert.match(toolbar, /<SettingsGroup surface="plain">/);
+  assert.match(toolbar, /<SettingsGroup surface="plain" spacing="compact">/);
   assert.match(toolbar, /checked=\{splitView\}\s+onToggle=\{onSplitViewChange\}/);
   const css = read('ui/molecules/LibraryViewToolbar/LibraryViewToolbar.css');
   assert.doesNotMatch(css.slice(css.indexOf('.bb-library-view-options {')), /min-height:|font-size:/);

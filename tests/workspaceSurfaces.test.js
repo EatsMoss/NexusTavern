@@ -112,6 +112,7 @@ test('DOM application and startup cache follow wallpaper switches and character 
       const snapshot = JSON.parse(storage.get('nexustavern_early_theme_vars_v1'));
       assert.equal(snapshot.vars['--bb-workspace-window-bg'], vars.get('--bb-workspace-window-bg'));
       assert.equal(snapshot.vars['--bb-workspace-frame-opacity'], vars.get('--bb-workspace-frame-opacity'));
+      assert.equal(snapshot.glassStage, backdropMode === 'image' ? 'true' : 'false');
       assert.equal(vars.get('--bb-sheet-bg'), buildDerivedTavernPalette(config).vars['--bb-sheet-bg']);
       if (backdropMode === 'jrpg-pattern') {
         assert.match(vars.get('--bb-stage-pattern-image'), /^url\(/);
@@ -121,6 +122,13 @@ test('DOM application and startup cache follow wallpaper switches and character 
         assert.equal(vars.get('--bb-stage-pattern-image'), 'none');
       }
     }
+    // Ambient stage lights also activate data-glass-stage even on solid/pattern backdrops
+    applyCustomizationToDom({ ...config, backdropMode: 'solid', ambientLightsEnabled: true });
+    assert.equal(JSON.parse(storage.get('nexustavern_early_theme_vars_v1')).ambientLights, 'true');
+    assert.equal(JSON.parse(storage.get('nexustavern_early_theme_vars_v1')).glassStage, 'true');
+    applyCustomizationToDom({ ...config, backdropMode: 'solid', ambientLightsEnabled: true, system: { lowGpu: true } });
+    assert.equal(JSON.parse(storage.get('nexustavern_early_theme_vars_v1')).ambientLights, 'false');
+    assert.equal(JSON.parse(storage.get('nexustavern_early_theme_vars_v1')).glassStage, 'false');
   } finally {
     if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
     else delete globalThis.document;
@@ -287,4 +295,82 @@ test('shared blur reaches desktop and mobile windows and the separate chat contr
   assert.match(settings, /<SettingsExpander\s+title="Separate Chat Window Opacity"/);
   assert.match(settings, /onToggle=\{\(separateChatWindowOpacity\) => updateConfig\(\{ separateChatWindowOpacity \}\)\}/);
   assert.match(settings, /label="Workspace Window Backdrop Blur"/);
+});
+
+test('Low-GPU mode suppresses heavy effects by default but honors per-setting overrides', () => {
+  const normalized = normalizeCustomizationConfig({
+    system: {
+      lowGpu: true,
+      lowGpuOverrides: { ambientLights: true, bgBlur: true, unknownKey: true, chatEdgeFade: false },
+    },
+  });
+  assert.deepEqual(normalized.system.lowGpuOverrides, { ambientLights: true, bgBlur: true });
+
+  const attrs = new Map();
+  const vars = new Map();
+  const storage = new Map();
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      documentElement: {
+        setAttribute: (k, v) => attrs.set(k, v),
+        removeAttribute: (k) => attrs.delete(k),
+        style: { setProperty: (k, v) => vars.set(k, v), removeProperty: (k) => vars.delete(k) },
+      },
+      head: { querySelectorAll: () => [], appendChild: () => {} },
+      querySelector: () => null,
+      getElementById: () => null,
+      createElement: () => ({ setAttribute: () => {}, remove: () => {} }),
+    },
+  });
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) },
+  });
+  try {
+    const base = {
+      backdropMode: 'image',
+      bgImageFile: 'night.png',
+      bgBlur: 10,
+      mesBgOpacity: 60,
+      mesBackdropBlur: 8,
+      chatEdgeFade: true,
+      imageWindowOpacity: 60,
+      tomeBackdropBlur: 12,
+      ambientLightsEnabled: true,
+      system: { lowGpu: true, lowGpuOverrides: {} },
+    };
+    applyCustomizationToDom(base);
+    assert.equal(attrs.get('data-ambient-lights'), 'false');
+    assert.equal(attrs.get('data-hide-edge-fade'), 'true');
+    assert.equal(attrs.get('data-mes-blur'), 'false');
+    assert.equal(attrs.get('data-tome-blur'), 'false');
+    assert.equal(vars.get('--bb-bg-blur'), '0px');
+
+    applyCustomizationToDom({
+      ...base,
+      system: {
+        lowGpu: true,
+        lowGpuOverrides: {
+          ambientLights: true,
+          chatEdgeFade: true,
+          mesBackdropBlur: true,
+          tomeBackdropBlur: true,
+          bgBlur: true,
+        },
+      },
+    });
+    assert.equal(attrs.get('data-ambient-lights'), 'true');
+    assert.equal(attrs.get('data-hide-edge-fade'), 'false');
+    assert.equal(attrs.get('data-mes-blur'), 'true');
+    assert.equal(attrs.get('data-tome-blur'), 'true');
+    assert.equal(vars.get('--bb-bg-blur'), '10px');
+  } finally {
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
+  }
 });

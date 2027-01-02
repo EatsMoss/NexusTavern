@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { getAuthorizedAssetUrl } from '@core/api/apiClient.js';
 import { isDemoCardId, deriveCardChatSummaryPatch } from '@core/cards/cardsApi.js';
-import { fetchCharacterChats, createNewChat, branchCharacterChat, deleteCharacterChats, deleteAllCharacterChats, deduplicateCharacterChats, cleanDeadEndCharacterChats, downloadCharacterChatsZip, importCharacterChats } from '@core/chats/chatsApi.js';
+import { fetchCharacterChats, branchCharacterChat, deleteCharacterChats, deleteAllCharacterChats, deduplicateCharacterChats, cleanDeadEndCharacterChats, downloadCharacterChatsZip, importCharacterChats } from '@core/chats/chatsApi.js';
 import { resolvePreferredCharacterChatFile } from '@core/chats/timelineForest.js';
 import { readFileAsBase64 } from '@core/utils/imageCodec.js';
 import { useLegacyBranchMigration } from './useLegacyBranchMigration.js';
@@ -11,10 +11,26 @@ import { useLegacyBranchMigration } from './useLegacyBranchMigration.js';
  * Dependencies and returned commands are explicit; no global workspace store.
  */
 export function useChatLibraryActions({ sessionState, window, catalog, generation, selectedCardId, sessionPersonaHintRef, syncSessionPersona, recordSessionPointer, patchCardChatSummary, pushToast, forgetDeletedCharacterChats, activeCardFull, groups, handleDeleteCard, setTimelinesOpen, activeIntroIdx, setActiveIntroIdx, scrollToChatBottom, selectedCardIdRef }) {
-  const { loadingChat, setLoadingChat, setChatFiles, setTimelineChats, setChatListMeta, loadedSessionRef, setActiveChatFile, setActiveChatWorld, setActiveChatPortraitUrl, setCommittedChatCardId, mapServerMsgToUi, setMessages, setChatMetaStats, activeChatFile, chatBulkBusy, setChatBulkBusy, deduplicating, setDuplicatePlanDialog, duplicatePlanDialog, setDeduplicating, cleaningDeadEnds, setDeadEndPlanDialog, deadEndPlanDialog, setCleaningDeadEnds, creatingNewChatRef, chatWindowSeqRef, setActiveCheckpointId, setTimelineRefreshKey } = sessionState;
+  const { loadingChat, setLoadingChat, setChatFiles, setTimelineChats, setChatListMeta, loadedSessionRef, setActiveChatFile, setActiveChatWorld, setActiveChatPortraitUrl, setCommittedChatCardId, mapServerMsgToUi, setMessages, setChatMetaStats, activeChatFile, chatBulkBusy, setChatBulkBusy, deduplicating, setDuplicatePlanDialog, duplicatePlanDialog, setDeduplicating, cleaningDeadEnds, setDeadEndPlanDialog, deadEndPlanDialog, setCleaningDeadEnds, chatWindowSeqRef, setActiveCheckpointId, setTimelineRefreshKey } = sessionState;
   const { openChatFileWindow } = window;
   const { reloadActiveCharacterChatList } = catalog;
   const { isGenerating } = generation;
+  const { previousChatReturn, setPreviousChatReturn } = sessionState;
+
+  const handleReturnToPreviousChat = useCallback(async () => {
+      if (!previousChatReturn || previousChatReturn.cardId !== selectedCardId ||
+        previousChatReturn.chatFile !== activeChatFile || loadingChat || isGenerating ||
+        sessionState.chatMetaStats.hasUserMessages || Number(sessionState.chatMetaStats.userMessageCount) > 0) return false;
+      const win = await openChatFileWindow(selectedCardId, previousChatReturn.previousChatFile, { force: true });
+      if (!win?.found) {
+        pushToast({ variant: 'error', message: 'Could not open the previous chat' });
+        return false;
+      }
+      setPreviousChatReturn(null);
+      setTimelinesOpen(false);
+      setActiveCheckpointId('');
+      return true;
+    }, [previousChatReturn, selectedCardId, activeChatFile, loadingChat, isGenerating, sessionState.chatMetaStats, openChatFileWindow, pushToast, setPreviousChatReturn, setTimelinesOpen, setActiveCheckpointId]);
 
   const handleBranchChatFromList = useCallback(
       async (fileName) => {
@@ -537,119 +553,45 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
 
   const handleCreateNewChat = useCallback(
       async (introOverride = null) => {
-        if (!selectedCardId || isDemoCardId(selectedCardId) || creatingNewChatRef.current) return;
-        creatingNewChatRef.current = true;
-        const reqSeq = ++chatWindowSeqRef.current;
-        const hasExplicitIntro =
-          introOverride && typeof introOverride === 'object' && Number.isInteger(introOverride.index);
-        const chosenIdx = hasExplicitIntro ? introOverride.index : activeIntroIdx;
-        if (hasExplicitIntro) {
-          setActiveIntroIdx(chosenIdx);
-        }
-
-        const allCardGreetings = activeCardFull
-          ? [
-              String(activeCardFull.first_mes ?? ''),
-              ...(Array.isArray(activeCardFull.alternate_greetings)
-                ? activeCardFull.alternate_greetings.map((g) => String(g ?? ''))
-                : []),
-            ]
-          : [];
-        const chosenText = hasExplicitIntro
-          ? introOverride.text
-          : allCardGreetings[chosenIdx] ?? null;
-        const chosenMeta = activeCardFull?.characterMeta?.introsMeta?.[chosenIdx] || null;
-        const chosenRawPortrait = hasExplicitIntro
-          ? introOverride.rawPortraitUrl || chosenMeta?.rawPortraitUrl || null
-          : chosenMeta?.rawPortraitUrl || null;
-
-        setLoadingChat(true);
-        try {
-          const created = await createNewChat(selectedCardId, chosenIdx, {
-            greetingText: chosenText,
-            introPortraitUrl: chosenRawPortrait,
-          });
-          const chatListRes = await fetchCharacterChats(selectedCardId, {
-            offset: 0,
-            limit: null,
-          });
-          const files = chatListRes?.chats || [];
-          setChatFiles(files);
-          setTimelineChats(files);
-          setChatListMeta({
-            totalChats: chatListRes?.totalChats ?? files.length,
-            hasMore: Boolean(chatListRes?.hasMore),
-            nextOffset: chatListRes?.nextOffset ?? files.length,
-            loadingMore: false,
-          });
-          if (created?.fileName) {
-            loadedSessionRef.current = {
-              cardId: selectedCardId,
-              chatFile: created.fileName,
-            };
-            setActiveChatFile(created.fileName);
-            const createdPortraitUrl =
-              created.chatMetadata?.character_portrait_url ||
-              created.chatMetadata?.scenario_portrait_url ||
-              null;
-            setActiveChatPortraitUrl(
-              createdPortraitUrl
-                ? getAuthorizedAssetUrl(createdPortraitUrl)
-                : chosenRawPortrait
-                  ? getAuthorizedAssetUrl(chosenRawPortrait)
-                  : null,
-            );
-            setCommittedChatCardId(selectedCardId);
-            const createdUiMessages = (created.messages || []).map(mapServerMsgToUi);
-            setMessages(createdUiMessages);
-            sessionPersonaHintRef.current = {
-              chatPersonaAvatar: null,
-              hasUserMessages: false,
-              cardAvatar: selectedCardId,
-              keepCurrentOnNewChat: true,
-            };
-            setChatMetaStats({
-              totalMessages: created.totalMessages || 0,
-              chatMetadata: created.chatMetadata || {},
-              macroHistory: created.macroHistory || null,
-              globalMacroVariables: created.globalMacroVariables || {},
-              startIndex: created.startIndex || 0,
-              endIndex: created.endIndex || 0,
-              hasMoreOlder: false,
-              olderCount: 0,
-              olderHistoryTokens: 0,
-              hasUserMessages: false,
-              userMessageCount: 0,
-              fileSize: created.fileSize || 0,
-              elapsedMs: created.elapsedMs || 0,
-              syncStatus: `Created new chat with Intro #${chosenIdx + 1} (${created.elapsedMs || 0} ms)`,
-            });
-            setTimelinesOpen(false);
-            recordSessionPointer(selectedCardId, created.fileName);
-            patchCardChatSummary(
-              selectedCardId,
-              deriveCardChatSummaryPatch({
-                chatsCount: chatListRes?.totalChats ?? files.length,
-                chats: files,
-                activeChatFile: created.fileName,
-                activeMessages: createdUiMessages,
-                activeTotalMessages: created.totalMessages ?? createdUiMessages.length,
-                fallbackMtimeIso: new Date().toISOString(),
-              }),
-            );
-            scrollToChatBottom();
-          }
-          return created;
-        } finally {
-          creatingNewChatRef.current = false;
-          if (chatWindowSeqRef.current === reqSeq) {
-            setLoadingChat(false);
-          }
-        }
+        if (!selectedCardId || isDemoCardId(selectedCardId) || loadingChat || isGenerating) return;
+        ++chatWindowSeqRef.current;
+        window.clearOlderPrefetch();
+        const explicit = introOverride && Number.isInteger(introOverride.index);
+        const chosenIdx = explicit ? introOverride.index : activeIntroIdx;
+        const greetings = [String(activeCardFull?.first_mes ?? ''),
+          ...(activeCardFull?.alternate_greetings || []).map((greeting) => String(greeting ?? ''))];
+        if (explicit) greetings[chosenIdx] = String(introOverride.text ?? greetings[chosenIdx] ?? '');
+        const meta = activeCardFull?.characterMeta?.introsMeta?.[chosenIdx];
+        const portrait = (explicit ? introOverride.rawPortraitUrl : null) || meta?.rawPortraitUrl || meta?.portraitUrl || null;
+        const previousFile = activeChatFile || (previousChatReturn?.cardId === selectedCardId ? previousChatReturn.previousChatFile : '');
+        setPreviousChatReturn(previousFile ? { cardId: selectedCardId, chatFile: '', previousChatFile: previousFile } : null);
+        loadedSessionRef.current = { cardId: selectedCardId, chatFile: '' };
+        setActiveChatFile('');
+        setActiveChatWorld('');
+        setActiveCheckpointId('');
+        setActiveChatPortraitUrl(portrait ? getAuthorizedAssetUrl(portrait) : null);
+        setCommittedChatCardId(selectedCardId);
+        setActiveIntroIdx(chosenIdx);
+        sessionState.setSwipeIdx(chosenIdx);
+        const intro = { id: `intro-${selectedCardId}`, index: 0, sender: activeCardFull?.name || 'Character',
+          isUser: false, time: 'Intro', text: greetings[chosenIdx] || '', swipes: greetings,
+          swipeId: chosenIdx, swipeCount: greetings.length };
+        setMessages([intro]);
+        setChatMetaStats({ totalMessages: 1, startIndex: 0, endIndex: 1, hasMoreOlder: false,
+          hasMoreNewer: false, olderCount: 0, olderHistoryTokens: 0, olderHistoryRawTokens: 0,
+          hasUserMessages: false, userMessageCount: 0, fileSize: 0, elapsedMs: 0,
+          chatMetadata: {}, syncStatus: 'Unsaved new chat' });
+        sessionPersonaHintRef.current = { chatPersonaAvatar: null, hasUserMessages: false,
+          cardAvatar: selectedCardId, keepCurrentOnNewChat: true };
+        setTimelinesOpen(false);
+        scrollToChatBottom();
+        return { messages: [intro], fileName: '' };
       },
-      [selectedCardId, creatingNewChatRef, chatWindowSeqRef, activeIntroIdx, activeCardFull, setLoadingChat, setActiveIntroIdx, setChatFiles, setTimelineChats, setChatListMeta, loadedSessionRef, setActiveChatFile, setActiveChatPortraitUrl, setCommittedChatCardId, mapServerMsgToUi, setMessages, sessionPersonaHintRef, setChatMetaStats, setTimelinesOpen, recordSessionPointer, patchCardChatSummary, scrollToChatBottom],
+      [selectedCardId, loadingChat, isGenerating, chatWindowSeqRef, window, activeIntroIdx, activeCardFull,
+        activeChatFile, previousChatReturn, setPreviousChatReturn, loadedSessionRef, setActiveChatFile,
+        setActiveChatWorld, setActiveCheckpointId, setActiveChatPortraitUrl, setCommittedChatCardId,
+        setActiveIntroIdx, sessionState, setMessages, setChatMetaStats, sessionPersonaHintRef, setTimelinesOpen, scrollToChatBottom],
     );
-
   const refreshAfterLegacyMigration = useCallback(async (avatar, file) => {
       if (selectedCardIdRef.current !== avatar) return;
       const list = await reloadActiveCharacterChatList();
@@ -685,6 +627,7 @@ export function useChatLibraryActions({ sessionState, window, catalog, generatio
     handleInspectDeadEndChats,
     handleConfirmCleanDeadEnds,
     handleCreateNewChat,
+    handleReturnToPreviousChat,
     legacyMigration,
   };
 }

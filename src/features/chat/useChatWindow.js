@@ -221,6 +221,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
 
       let cancelled = false;
       const loadSeq = ++cardLoadSeqRef.current;
+      clearOlderPrefetch();
       setLoadingCardAndChats(true);
 
       Promise.all([
@@ -290,6 +291,26 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
             }
             if (!didCommitCardAndChatList) {
               commitCardAndChatList();
+              clearOlderPrefetch();
+              loadedSessionRef.current = { cardId: selectedCardId, chatFile: '' };
+              setActiveChatFile('');
+              setActiveChatWorld('');
+              setActiveChatPortraitUrl(null);
+              setMessages([]);
+              setChatMetaStats({
+                totalMessages: 0,
+                startIndex: 0,
+                endIndex: 0,
+                hasMoreOlder: false,
+                olderCount: 0,
+                olderHistoryTokens: 0,
+                olderHistoryRawTokens: 0,
+                hasUserMessages: false,
+                userMessageCount: 0,
+                fileSize: 0,
+                elapsedMs: 0,
+                syncStatus: '',
+              });
               setCommittedChatCardId(selectedCardId);
             }
           } else {
@@ -385,6 +406,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
       ].filter((g) => g !== undefined && g !== null && g !== '');
 
       setMessages((prev) => {
+        if (chatMetaStats.syncStatus === 'Unsaved new chat') return prev;
         if (allGreetings.length === 0) {
           return prev.length === 0 ? prev : [];
         }
@@ -416,7 +438,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
           },
         ];
       });
-    }, [selectedCardId, committedChatCardId, activeChatFile, chatFiles.length, loadingCardAndChats, loadingChat, activeCardFull, swipeIdx, setMessages]);
+    }, [selectedCardId, committedChatCardId, activeChatFile, chatFiles.length, loadingCardAndChats, loadingChat, activeCardFull, swipeIdx, setMessages, chatMetaStats.syncStatus]);
 
   const handleLoadOlderMessages = useCallback(
       async (options = {}) => {
@@ -427,7 +449,9 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
           !snap.activeChatFile ||
           !snap.hasMoreOlder ||
           snap.loadingChat ||
-          loadingOlderRef.current
+          loadingOlderRef.current ||
+          loadedSessionRef.current.cardId !== snap.selectedCardId ||
+          loadedSessionRef.current.chatFile !== snap.activeChatFile
         ) {
           return false;
         }
@@ -450,6 +474,8 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
           }
           if (
             olderPrefetchEpochRef.current !== epoch ||
+            loadedSessionRef.current.cardId !== cardId ||
+            loadedSessionRef.current.chatFile !== chatFile ||
             paginationStateRef.current.selectedCardId !== cardId ||
             paginationStateRef.current.activeChatFile !== chatFile ||
             paginationStateRef.current.startIndex !== beforeIndex
@@ -528,7 +554,7 @@ export function useChatWindow({ sessionState, catalog, setTimelinesOpen, selecte
           setLoadingOlderMessages(false);
         }
       },
-      [loadingOlderRef, olderPrefetchEpochRef, olderPrefetchRef, paginationStateRef, primeOlderMessagesPrefetch, setChatMetaStats, setLoadingOlderMessages, setMessages],
+      [loadedSessionRef, loadingOlderRef, olderPrefetchEpochRef, olderPrefetchRef, paginationStateRef, primeOlderMessagesPrefetch, setChatMetaStats, setLoadingOlderMessages, setMessages],
     );
 
   const handleLoadNewerMessages = useCallback(async ({ onBeforeCommit } = {}) => {

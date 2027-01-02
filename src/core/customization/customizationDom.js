@@ -129,26 +129,38 @@ export function resolveSurfaceBackdropFilter({
   };
 }
 
-export function resolveMessageSurfaceDomVars(cfg, derivedPalette, { lowGpu = false } = {}) {
+export function resolveMessageSurfaceDomVars(
+  cfg,
+  derivedPalette,
+  {
+    lowGpu = false,
+    mesBackdropBlurLowGpu = lowGpu,
+    chatEdgeFadeLowGpu = lowGpu,
+  } = {},
+) {
   const clampedOpacity = Math.max(0, Math.min(100, Number(cfg?.mesBgOpacity ?? 84)));
   const mesAlpha = Number((clampedOpacity / 100).toFixed(3));
   const mesBackdrop = resolveSurfaceBackdropFilter({
     blurPx: cfg?.mesBackdropBlur ?? 0,
     opacityPct: clampedOpacity,
-    lowGpu,
+    lowGpu: mesBackdropBlurLowGpu,
   });
   const cardHex = derivedPalette?.slots?.bgCardHex || '#1A1A1F';
+  const lastAlpha = cfg?.keepLastMessageOpaque ? 1 : mesAlpha;
 
   return {
     mesAlpha,
     mesBackdrop,
     attrs: {
       'data-mes-blur': mesBackdrop.blurPx > 0 ? 'true' : 'false',
-      'data-hide-edge-fade': !lowGpu && cfg?.chatEdgeFade ? 'false' : 'true',
+      'data-hide-edge-fade': !chatEdgeFadeLowGpu && cfg?.chatEdgeFade ? 'false' : 'true',
     },
     vars: {
       '--bb-mes-bg-opacity': String(mesAlpha),
       '--bb-mes-card-bg': hexToRgba(cardHex, mesAlpha),
+      '--bb-last-mes-bg-opacity': String(lastAlpha),
+      '--bb-last-mes-card-bg': hexToRgba(cardHex, lastAlpha),
+      '--bb-last-mes-backdrop-filter': cfg?.keepLastMessageOpaque ? 'none' : mesBackdrop.cssFilter,
       '--bb-mes-backdrop-blur': `${mesBackdrop.blurPx}px`,
       '--bb-mes-backdrop-filter': mesBackdrop.cssFilter,
     },
@@ -242,6 +254,9 @@ export function resolveAmbientLightsDomVars(cfg, derivedPalette, { lowGpu = fals
 
   return {
     colors,
+    attrs: {
+      'data-ambient-lights': enabled ? 'true' : 'false',
+    },
     vars: {
       '--bb-ambient-enabled': enabled ? '1' : '0',
       '--bb-ambient-style': style,
@@ -313,6 +328,7 @@ export function resolveStageBackdropDomVars(
     gradientCss,
     attrs: {
       'data-backdrop-mode': effectiveBackdrop.mode,
+      'data-backdrop-image': hasActiveImage ? 'true' : 'false',
       'data-bg-src': rawAuthorizedUrl,
       'data-bg-fit': effectiveBackdrop.framing.fit,
       'data-bg-is-gif': hasActiveImage && effectiveBackdrop.isGif ? 'true' : 'false',
@@ -395,14 +411,19 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   root.style.setProperty('--bb-chat-column-max', `${cfg.chatColumnMaxWidth}px`);
 
   // 3. Message Card & Side Tome Surface Opacity / Blur
+  const lowGpuOverrides = cfg.system?.lowGpuOverrides || {};
   const backdropDom = resolveStageBackdropDomVars(cfg, derived, {
     activeCharacterAvatar,
     availableFileSet: availableBackgroundFiles,
-    lowGpu,
+    lowGpu: lowGpu && !lowGpuOverrides.bgBlur,
   });
-  const mesSurfaceDom = resolveMessageSurfaceDomVars(cfg, derived, { lowGpu });
-  const tomeSurfaceDom = resolveTomeSurfaceDomVars(cfg, derived, {
+  const mesSurfaceDom = resolveMessageSurfaceDomVars(cfg, derived, {
     lowGpu,
+    mesBackdropBlurLowGpu: lowGpu && !lowGpuOverrides.mesBackdropBlur,
+    chatEdgeFadeLowGpu: lowGpu && !lowGpuOverrides.chatEdgeFade,
+  });
+  const tomeSurfaceDom = resolveTomeSurfaceDomVars(cfg, derived, {
+    lowGpu: lowGpu && !lowGpuOverrides.tomeBackdropBlur,
     backdropMode: backdropDom.effectiveBackdrop.mode,
     imageMode: Boolean(backdropDom.attrs['data-bg-src']),
   });
@@ -416,8 +437,17 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
   Object.entries(backdropDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
   Object.entries(backdropDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
-  const ambientDom = resolveAmbientLightsDomVars(cfg, derived, { lowGpu });
+  const ambientDom = resolveAmbientLightsDomVars(cfg, derived, {
+    lowGpu: lowGpu && !lowGpuOverrides.ambientLights,
+  });
+  Object.entries(ambientDom.attrs).forEach(([attr, val]) => root.setAttribute(attr, val));
   Object.entries(ambientDom.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+  const glassStage =
+    backdropDom.attrs['data-backdrop-image'] === 'true' ||
+    ambientDom.attrs['data-ambient-lights'] === 'true'
+      ? 'true'
+      : 'false';
+  root.setAttribute('data-glass-stage', glassStage);
   if (backdropDom.vars['--bb-stage-solid-bg']) {
     root.style.setProperty('--bb-ambient-base', backdropDom.vars['--bb-stage-solid-bg']);
   }
@@ -467,6 +497,9 @@ export function applyCustomizationToDom(rawConfig, options = {}) {
       const earlySnapshot = {
         themeMode: derived.themeMode,
         gpuMode: lowGpu ? 'low' : 'high',
+        backdropImage: backdropDom.attrs['data-backdrop-image'],
+        ambientLights: ambientDom.attrs['data-ambient-lights'],
+        glassStage,
         themeColor: themeBarHex || '#111115',
         vars: {
           ...derived.vars,

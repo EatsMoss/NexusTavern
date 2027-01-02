@@ -21,15 +21,16 @@ Register `api.messages.registerRenderer({ id }, handler)` with `text.display`.
 Return `{ html, css, mode: 'append' }` or `mode: 'prepend'` to keep native Markdown
 and add a widget below or above it; omitted mode means `replace`. Shorthands
 `{ appendHtml, css }` / `{ prependHtml, css }` normalize to those modes. Do not
-combine aliases with html, each other or a conflicting mode. Message text and
-HTML support 256 KiB UTF-8, CSS 64 KiB; saved history and native copy/edit stay intact.
+combine aliases with html, each other or a conflicting mode. Message text and HTML support 256 KiB UTF-8, CSS 64 KiB; saved history and native copy/edit stay intact.
+Multiple `append` / `prepend` renderers from different plugins compose together cleanly.
+Call `await api.messages.invalidate()` when async data (such as a background translation)
+finishes so visible messages refresh immediately.
 Use scoped classes, child selectors, first/last/nth-child, gradients, shadows,
-grid, transforms and transitions. Position supports literal static/relative/absolute/sticky,
+grid, transforms, transitions, typography (`letter-spacing`, `text-transform`,
+quoted `font-family`). Position supports literal static/relative/absolute/sticky,
 not fixed or variables. External CSS resources, at-rules and executable HTML are denied.
 Actions use `data-plugin-action` with JSON `data-plugin-payload` and require `ui.panel`.
 Return `island: true` only with a document client, independent handler and risk opt-in.
-
-## Package and lifecycle
 
 ## Background translation and message subscriptions
 
@@ -54,7 +55,7 @@ can be inspected/revoked via owner-only GET/PATCH `/api/plugins/packages/:id/con
 
 ## Package construction
 
-Use `nexustavern-plugin create <directory> --template full` (also `init`) from any
+Use `nexustavern-plugin create <directory>` (defaults to `--template full`; also `init`) from any
 directory. The installed CLI copies its SDK into `sdk/` with a `file:./sdk`
 dependency; no archive is required in the working directory. Install dependencies
 in the created project and keep `sdk/` with it for portability.
@@ -181,6 +182,7 @@ export async function activate(api) {
       body: { text: message.text, target: 'ru' },
     }, { signal: api.signal }).then(result => {
       if (typeof result.data?.translation !== 'string') return null;
+      void api.messages.invalidate().catch(() => {});
       return result.data.translation;
     }).catch(() => null));
     return cache.get(key);
@@ -198,10 +200,9 @@ export async function activate(api) {
 }
 ```
 
-Renderer callbacks have a short host deadline: a slow endpoint may initially show
-native fallback. The cached result appears on the next native message projection;
-there is no public renderer-invalidation method. Do not invent one or mutate
-persisted history merely to refresh a badge.
+When a slow endpoint exceeds the renderer timeout, calling `api.messages.invalidate()`
+once the translation resolves refreshes the visible message projection from cache
+without mutating persisted history.
 
 ### 3. Gradient message card with a native message action
 

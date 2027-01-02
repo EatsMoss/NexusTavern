@@ -9,7 +9,7 @@ import { resolveEntryStrategy, formatEntryPlacementLabel, formatSecondaryLogicSh
 import '@ui/molecules/SortableTree/SortableTree.css';
 
 const JournalEntryItem = memo(function JournalEntryItem({ entry, editing, multiSelect, selected,
-  otherWorlds, onPointerDown, onSelectEntry, onToggleEntryEnabled, onToggleSelectUid,
+  otherWorlds, onPointerDown, onSelectEntry, onToggleEntryEnabled, onUpdateEntryOrder, onToggleSelectUid,
   onDuplicateEntry, onDeleteEntries, onSetTransferModal }) {
   const adv = useMemo(() => summarizeEntryAdvancedRules(entry), [entry]);
   const tokens = useMemo(() => estimateLoreTokens(entry.content), [entry.content]);
@@ -18,10 +18,11 @@ const JournalEntryItem = memo(function JournalEntryItem({ entry, editing, multiS
     strategy={resolveEntryStrategy(entry)} enabled={!entry.disable} keys={entry.key}
     secondaryCount={entry.selective ? (entry.keysecondary || []).length : 0}
     secondaryLogicLabel={formatSecondaryLogicShort(entry.selectiveLogic)}
-    placementLabel={formatEntryPlacementLabel(entry)} tokens={tokens} advancedBadge={adv.badge}
-    editing={editing} multiSelect={multiSelect} selected={selected} onPointerDown={onPointerDown}
+    placementLabel={formatEntryPlacementLabel(entry)} order={entry.order ?? 100} tokens={tokens} advancedBadge={adv.badge}
+    editing={editing} multiSelect={multiSelect} selected={selected} onPointerDown={onPointerDown} showDragHandle
     onClick={() => onSelectEntry?.(entry)}
     onToggleEnabled={(val) => onToggleEntryEnabled?.(uid, val)}
+    onChangeOrder={(val) => onUpdateEntryOrder?.(uid, val)}
     onToggleSelect={(val) => onToggleSelectUid?.(uid, val)}
     kebabItems={[
       { id: 'dup', label: 'Duplicate Entry', icon: 'copy', onSelect: () => onDuplicateEntry?.(uid) },
@@ -34,8 +35,8 @@ const JournalEntryItem = memo(function JournalEntryItem({ entry, editing, multiS
 
 /** Virtualized lorebook hierarchy using the shared Prompt Manager pointer physics. */
 export function JournalEntryTree({ hierarchy, treeOrder, scrollRef, resetKey, onMoveTreeNode, revealRequest,
-  loading = false, editingEntryUid, multiSelect, selectedUids, otherWorlds, isFiltered,
-  onSelectEntry, onToggleEntryEnabled, onToggleSelectUid, onDuplicateEntry, onDeleteEntries,
+  loading = false, editingEntryUid, multiSelect, selectedUids, otherWorlds, isFiltered, isSorted = false,
+  onSelectEntry, onToggleEntryEnabled, onUpdateEntryOrder, onToggleSelectUid, onDuplicateEntry, onDeleteEntries,
   onOpenRenameSection, onOpenCreateFolder, onDeleteSection, onOpenRenameFolder, onDeleteFolder,
   onToggleGroupCollapsed, onToggleGroupEnabled, onSetTransferModal }) {
   const [dragState, setDragState] = useState(null);
@@ -44,6 +45,13 @@ export function JournalEntryTree({ hierarchy, treeOrder, scrollRef, resetKey, on
   const metricsRef = useRef(null);
   const suppressNextClickRef = useRef(false);
   const nodes = useMemo(() => {
+    if (isSorted) {
+      return (hierarchy.rootEntries || []).map((entry) => ({
+        key: `entry:${entry.uid}`,
+        kind: 'entry',
+        entry,
+      }));
+    }
     const tree = buildWorldEntryTree(hierarchy, treeOrder);
     const expand = (list) => list.forEach((node) => {
       if (node.children) {
@@ -54,7 +62,7 @@ export function JournalEntryTree({ hierarchy, treeOrder, scrollRef, resetKey, on
     });
     expand(tree);
     return tree;
-  }, [hierarchy, treeOrder, isFiltered]);
+  }, [hierarchy, treeOrder, isFiltered, isSorted]);
   const positions = useMemo(() => {
     const result = new Map();
     const visit = (list, scopeId = 'root') => list.forEach((node, index) => {
@@ -64,7 +72,7 @@ export function JournalEntryTree({ hierarchy, treeOrder, scrollRef, resetKey, on
     visit(nodes);
     return result;
   }, [nodes]);
-  const disabled = isFiltered || multiSelect || loading;
+  const disabled = isFiltered || multiSelect || loading || isSorted;
   const startDrag = useSortableTreeDrag({ rootListRef, groupBodyRefs, suppressNextClickRef, setDragState,
     onMove: onMoveTreeNode, disabled, canDrop: canMoveWorldTreeNode,
     measureSlots: () => metricsRef.current?.() || new Map(),
@@ -80,7 +88,7 @@ export function JournalEntryTree({ hierarchy, treeOrder, scrollRef, resetKey, on
     multiSelect={multiSelect} selected={selectedUidSet.has(Number(node.entry.uid))}
     otherWorlds={otherWorlds} onPointerDown={pointerDown(node)}
     onSelectEntry={(entry) => { if (!suppressNextClickRef.current) onSelectEntry?.(entry); }}
-    onToggleEntryEnabled={onToggleEntryEnabled} onToggleSelectUid={onToggleSelectUid}
+    onToggleEntryEnabled={onToggleEntryEnabled} onUpdateEntryOrder={onUpdateEntryOrder} onToggleSelectUid={onToggleSelectUid}
     onDuplicateEntry={onDuplicateEntry} onDeleteEntries={onDeleteEntries} onSetTransferModal={onSetTransferModal} />;
   const renderGroup = (node, children, headerRef) => {
     const group = node.group;

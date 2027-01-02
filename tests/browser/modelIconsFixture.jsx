@@ -4,6 +4,7 @@ import { ConnectionModelPicker } from '../../src/ui/molecules/ConnectionModelPic
 import { startModelIconUpdates } from '../../src/core/models/modelIconRuntime.js';
 
 export function ModelIconsFixture() {
+  const largeCatalog = new URLSearchParams(window.location.search).has('large');
   const [pane, setPane] = useState(null);
   const [selected, setSelected] = useState('');
   useEffect(() => { startModelIconUpdates(); }, []);
@@ -21,6 +22,7 @@ export function ModelIconsFixture() {
         { id: 'gemini-3-pro', name: 'Gemini', starred: true },
         { id: 'claude-sonnet-4', name: 'Claude' }, { id: 'qwen3-235b', name: 'Qwen' },
         { id: 'unknown-model', name: 'Unknown' },
+        ...(largeCatalog ? Array.from({ length: 3000 }, (_, index) => ({ id: `catalog-${index}`, name: `Catalog model ${index}` })) : []),
       ], modelGroups: [{ id: 'group', name: 'Grouped', members: ['qwen3-235b'] }] },
       { id: 'other', name: 'Other', type: 'custom', models: [{ id: 'gemini-2.5-flash', name: 'Other Gemini' }] }]} />
   </main>;

@@ -85,6 +85,8 @@ export function useWorldsWorkspace({
   const [scanSettings, setScanSettings] = useState(DEFAULT_WORLD_SCAN_SETTINGS);
   const [scanSettingsPending, setScanSettingsPending] = useState(0);
   const [scanSettingsSaveError, setScanSettingsSaveError] = useState(false);
+  const scanSettingsRevisionRef = useRef(0);
+  const scanSettingsSaveQueueRef = useRef(Promise.resolve());
   const [loadingWorlds, setLoadingWorlds] = useState(false);
   const [exportingWorlds, setExportingWorlds] = useState(false);
 
@@ -143,11 +145,12 @@ export function useWorldsWorkspace({
   );
 
   const refreshWorlds = useCallback(async () => {
+    const revision = scanSettingsRevisionRef.current;
     setLoadingWorlds(true);
     try {
       const res = await fetchWorldsOverview();
       if (res?.worlds) syncList(res.worlds);
-      if (res?.scanSettings) setScanSettings(res.scanSettings);
+      if (res?.scanSettings && revision === scanSettingsRevisionRef.current) setScanSettings(res.scanSettings);
       return res;
     } catch {
       return null;
@@ -216,15 +219,20 @@ export function useWorldsWorkspace({
 
   const handlePatchScanSettings = useCallback(
     async (patch) => {
+      const revision = ++scanSettingsRevisionRef.current;
       setScanSettingsPending((count) => count + 1);
       setScanSettingsSaveError(false);
       setScanSettings((prev) => ({
         ...prev, ...patch,
         ...(patch.retrieval ? { retrieval: mergeLoreRetrievalSettings(prev.retrieval, patch.retrieval) } : {}),
       }));
+      // Keep server writes ordered, and never replace newer optimistic edits
+      // with a response to an earlier position in an active slider drag.
+      const save = scanSettingsSaveQueueRef.current.then(() => updateWorldScanSettings(patch));
+      scanSettingsSaveQueueRef.current = save.catch(() => {});
       try {
-        const res = await updateWorldScanSettings(patch);
-        if (res?.scanSettings) setScanSettings(res.scanSettings);
+        const res = await save;
+        if (res?.scanSettings && revision === scanSettingsRevisionRef.current) setScanSettings(res.scanSettings);
         if (res?.worlds) syncList(res.worlds);
       } catch (err) {
         setScanSettingsSaveError(true);
@@ -653,6 +661,27 @@ export function useWorldsWorkspace({
     [activeBookDoc, persistBookEntries],
   );
 
+  const handleUpdateEntryOrder = useCallback(
+    async (uid, nextOrder) => {
+      if (!activeBookDoc) return;
+      const parsed = Math.trunc(Number(nextOrder));
+      if (!Number.isFinite(parsed)) return;
+      const targetEntry = activeBookDoc.entries.find((e) => Number(e.uid) === Number(uid));
+      if (!targetEntry || Number(targetEntry.order) === parsed) return;
+      const nextEntries = activeBookDoc.entries.map((e) =>
+        Number(e.uid) === Number(uid) ? { ...e, order: parsed } : e,
+      );
+      setActiveBookDoc((prev) => (prev ? { ...prev, entries: nextEntries } : prev));
+      setEditingLoreTarget((prev) =>
+        prev && prev.bookName === activeBookDoc.name && Number(prev.entry?.uid) === Number(uid)
+          ? { ...prev, entry: { ...prev.entry, order: parsed } }
+          : prev,
+      );
+      await persistBookEntries(activeBookDoc.name, nextEntries, activeBookDoc.rawBookExtra);
+    },
+    [activeBookDoc, persistBookEntries],
+  );
+
   const handleMoveTreeNode = useCallback(
     async (sourceScopeId, sourceIndex, targetScopeId, targetIndex) => {
       if (!activeBookDoc || loadingBook) return;
@@ -830,6 +859,7 @@ export function useWorldsWorkspace({
     handleStartNewEntry,
     handleSaveEditedLoreEntry,
     handleToggleEntryEnabled,
+    handleUpdateEntryOrder,
     handleMoveTreeNode,
     handleDuplicateEntry,
     handleDeleteEntries,

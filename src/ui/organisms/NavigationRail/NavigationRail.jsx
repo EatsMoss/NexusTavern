@@ -1,12 +1,22 @@
 import React from 'react';
 import { PluginButtons } from '../../molecules/PluginButtons/PluginButtons.jsx';
 import { Icon } from '../../atoms/Icon/Icon.jsx';
+import { BrandLogo } from '../../atoms/BrandLogo/BrandLogo.jsx';
 import { OverlayScrollArea } from '../../atoms/OverlayScrollArea/OverlayScrollArea.jsx';
 import { Tooltip } from '../../atoms/Tooltip/Tooltip.jsx';
 import { AmbientSurfaceLight } from '../../atoms/AmbientStageLights/AmbientSurfaceLight.jsx';
 import './NavigationRail.css';
 
-export function NavigationRail({ items = [], bottomItems = [], activeId = '', onSelect, ariaLabel = 'Workspace navigation' }) {
+export function NavigationRail({
+  items = [],
+  bottomItems = [],
+  activeId = '',
+  onSelect,
+  brandActive = false,
+  onSelectBrand,
+  brandLabel = 'NexusTavern Assistant',
+  ariaLabel = 'Workspace navigation',
+}) {
   const renderItem = (item, compact = false) => (
     <Tooltip key={item.id} content={compact ? item.label : null}>
       <button
@@ -25,6 +35,21 @@ export function NavigationRail({ items = [], bottomItems = [], activeId = '', on
   return (
     <nav className="bb-navigation-rail" aria-label={ariaLabel}>
       <AmbientSurfaceLight />
+      {onSelectBrand && (
+        <div className="bb-navigation-rail__brand">
+          <Tooltip content={brandLabel}>
+            <button
+              type="button"
+              className={`bb-navigation-rail__brand-btn${brandActive ? ' is-active' : ''}`}
+              aria-label={brandLabel}
+              aria-current={brandActive ? 'page' : undefined}
+              onClick={onSelectBrand}
+            >
+              <BrandLogo size={26} tone="on-surface" />
+            </button>
+          </Tooltip>
+        </div>
+      )}
       <OverlayScrollArea className="bb-navigation-rail__scroll" viewportClassName="bb-navigation-rail__items">
         {items.map((item) => renderItem(item))}
         <PluginButtons location="navigation.rail" presentation="rail" />

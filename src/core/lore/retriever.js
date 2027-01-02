@@ -140,6 +140,7 @@ export function collectLorePassageMatches({
   minScore = 0,
   activationIndex = null,
   gatedEntries = null,
+  constantMatches = null,
   facets = null,
 } = {}) {
   const queryTerms = (Array.isArray(terms) ? terms : []).filter(Boolean);
@@ -148,6 +149,7 @@ export function collectLorePassageMatches({
   const pool = Math.max(1, toBoundedInt(topK, 12, 1, 1000) * PASSAGE_POOL_FACTOR);
   const gates = activationIndex instanceof Map ? activationIndex : null;
   const rejected = gatedEntries instanceof Map ? gatedEntries : null;
+  const constantsOut = Array.isArray(constantMatches) ? constantMatches : null;
   const matches = [];
   const weighted = FACET_KEYS.some((key) => (facets?.[key] ?? 0) > 0);
 
@@ -157,21 +159,28 @@ export function collectLorePassageMatches({
     const bookName = String(set.name || 'World').trim() || 'World';
     const bm25Hits = searchBm25(set.bm25, queryTerms, { topK: gates || weighted ? 0 : pool, minScore });
     let keptForBook = 0;
+    let keptConstantsForBook = 0;
     const bookMatches = [];
+    const bookConstantMatches = [];
 
     for (const hit of bm25Hits) {
       const chunk = chunks[hit.index];
       if (!chunk) continue;
       const key = entryKeyOf(bookName, chunk.entryUid);
+      let isConstantHit = false;
       if (gates) {
         const decision = gates.get(key);
         if (decision && !decision.allowed) {
           if (rejected && !rejected.has(key)) rejected.set(key, decision.reason);
-          continue;
+          if (constantsOut && decision.reason === LORE_ACTIVATION_REASON.CONSTANT) {
+            isConstantHit = true;
+          } else {
+            continue;
+          }
         }
       }
       const facetMultiplier = computeFacetMultiplier(chunk.facets, facets);
-      bookMatches.push({
+      const row = {
         key,
         bookName,
         entryUid: chunk.entryUid,
@@ -185,12 +194,24 @@ export function collectLorePassageMatches({
         facets: chunk.facets,
         score: hit.score * facetMultiplier,
         matchedTerms: hit.matchedTerms,
-      });
+      };
+      if (isConstantHit) {
+        if (weighted || keptConstantsForBook < pool) {
+          bookConstantMatches.push(row);
+          keptConstantsForBook += 1;
+        }
+        continue;
+      }
+      bookMatches.push(row);
       keptForBook += 1;
-      if (!weighted && keptForBook >= pool) break;
+      if (!weighted && keptForBook >= pool && (!constantsOut || keptConstantsForBook >= pool)) break;
     }
-    if (weighted) bookMatches.sort((a, b) => b.score - a.score || a.position - b.position);
+    if (weighted) {
+      bookMatches.sort((a, b) => b.score - a.score || a.position - b.position);
+      bookConstantMatches.sort((a, b) => b.score - a.score || a.position - b.position);
+    }
     matches.push(...bookMatches.slice(0, pool));
+    if (constantsOut) constantsOut.push(...bookConstantMatches.slice(0, pool));
   }
 
   return matches;
@@ -243,10 +264,57 @@ export function dedupeLorePassages(matches = []) {
   );
 }
 
+function assembleExcerptText(passages, compressedPassages, title) {
+  let body = '';
+  for (let i = 0; i < passages.length; i += 1) {
+    const chunkText = String(compressedPassages[i]?.text ?? '').trim();
+    if (!chunkText) continue;
+    if (!body) {
+      body = chunkText;
+      continue;
+    }
+    const prevPos = passages[i - 1].position;
+    const currPos = passages[i].position;
+    const separator = currPos > prevPos + 1 ? '\n\n[...]\n\n' : '\n\n';
+    body += `${separator}${chunkText}`;
+  }
+  const cleanTitle = String(title ?? '').trim();
+  if (!cleanTitle || !body) return body;
+  if (body.startsWith(cleanTitle) || body.startsWith(`[${cleanTitle}]`)) return body;
+  const header = /^<[^>\n]+>$/.test(cleanTitle) ? cleanTitle : `[${cleanTitle}]`;
+  return `${header}\n${body}`;
+}
+
+function selectDiversePassages(ranked = [], limit = 12) {
+  if (ranked.length <= limit) return ranked.slice();
+  const maxPerEntry = Math.max(3, Math.ceil(limit / 4));
+  const counts = new Map();
+  const selected = [];
+  const deferred = [];
+  for (const row of ranked) {
+    const count = counts.get(row.key) || 0;
+    if (count < maxPerEntry) {
+      selected.push(row);
+      counts.set(row.key, count + 1);
+      if (selected.length >= limit) break;
+    } else {
+      deferred.push(row);
+    }
+  }
+  if (selected.length < limit) {
+    for (const row of deferred) {
+      selected.push(row);
+      if (selected.length >= limit) break;
+    }
+  }
+  return selected;
+}
+
 /**
  * Groups ranked passages back into entries and applies hybrid granularity:
  * an entry is injected whole when at least `wholeEntryThresholdPercent` of its passages
- * matched, otherwise only the matched passages are injected (`text` + `tokens`).
+ * matched, otherwise only the matched passages are injected in document order (`position`)
+ * with gap markers (`[...]`) and a title anchor.
  */
 export function groupPassagesByEntry(
   matches = [],
@@ -265,21 +333,24 @@ export function groupPassagesByEntry(
         bookName: String(match.bookName || 'World'),
         entryUid: match.entryUid,
         title: String(match.title ?? ''),
-        score: 0,
+        bestScore: 0,
         passages: [],
       };
       buckets.set(key, bucket);
     }
-    bucket.score += Number(match.score) || 0;
+    const matchScore = Number(match.score) || 0;
+    if (matchScore > bucket.bestScore) bucket.bestScore = matchScore;
     if (!bucket.title && match.title) bucket.title = String(match.title);
     bucket.passages.push(match);
   }
 
   const entries = [];
   for (const bucket of buckets.values()) {
+    // Keep passages in source document order so excerpts read coherently instead of
+    // jumping back and forth across scenes by raw BM25 score.
     const passages = bucket.passages
       .slice()
-      .sort((a, b) => b.score - a.score || a.position - b.position);
+      .sort((a, b) => a.position - b.position || b.score - a.score);
     const total = Math.max(
       passages.length,
       toBoundedInt(totalPassages.get(bucket.key), 0, 0, 1000000),
@@ -288,17 +359,25 @@ export function groupPassagesByEntry(
     const wholeEntry = keepWholeEntries.has(bucket.key) || matchedShare >= threshold;
     const compressedPassages = wholeEntry ? [] : passages.map((passage) =>
       compressPassage(passage.text, { facetsCfg: facets }));
-    const text = wholeEntry ? '' : compressedPassages.map((passage) => passage.text).join('\n\n');
+    const text = wholeEntry ? '' : assembleExcerptText(passages, compressedPassages, bucket.title);
     const compressed = compressedPassages.some((passage) => passage.compressed);
     const facetConflict = compressedPassages.some((passage) => passage.facetConflict === 'no-trim') ? 'no-trim' : '';
+
+    // MaxP + diminishing coverage bonus: prevents 200-chunk monoliths from drowning out
+    // focused 1-chunk entries purely by summing passage counts.
+    const extraPassages = Math.max(0, passages.length - 1);
+    const coverageBonus = extraPassages > 0
+      ? bucket.bestScore * Math.min(0.35, Math.log2(1 + extraPassages) * 0.15)
+      : 0;
+    const entryScore = roundScore(bucket.bestScore + coverageBonus);
 
     entries.push({
       key: bucket.key,
       bookName: bucket.bookName,
       entryUid: bucket.entryUid,
       title: bucket.title,
-      score: roundScore(bucket.score),
-      bestScore: roundScore(passages[0]?.score ?? 0),
+      score: entryScore,
+      bestScore: roundScore(bucket.bestScore),
       matchedPassages: passages.length,
       totalPassages: total,
       matchedShare: Math.round(matchedShare * 10) / 10,
@@ -391,9 +470,11 @@ export function retrieveLoreEntries({
         ...(activationContext && typeof activationContext === 'object' ? activationContext : {}),
         defaultBookName,
         queryTerms: terms,
+        queryText,
       })
     : null;
   const gatedEntries = activationIndex ? new Map() : null;
+  const constantMatches = activationIndex ? [] : null;
 
   const matches = collectLorePassageMatches({
     chunkSets: sets,
@@ -402,6 +483,7 @@ export function retrieveLoreEntries({
     minScore,
     activationIndex,
     gatedEntries,
+    constantMatches,
     facets,
   });
   stats.matches = matches.length;
@@ -465,7 +547,7 @@ export function retrieveLoreEntries({
         embeddingWeight > 0 && embeddingIds.has(id) && 'embedding'].filter(Boolean).join('+') }))
       .sort((a, b) => b.score - a.score);
   }
-  const wide = ranked.slice(0, twoPass ? limit * 2 : limit);
+  const wide = selectDiversePassages(ranked, twoPass ? limit * 2 : limit);
   let selected = wide;
   if (twoPass) {
     const selection = selectTwoPassPassages(wide, { topK: limit, facets });
@@ -477,12 +559,22 @@ export function retrieveLoreEntries({
   }
   stats.keptPassages = selected.length;
 
+  const totalPassages = countEntryPassages(sets);
+  const keepWholeEntries = collectKeepWholeEntries(entrySource, defaultBookName);
   const entries = groupPassagesByEntry(selected, {
-    totalPassages: countEntryPassages(sets),
+    totalPassages,
     wholeEntryThresholdPercent,
     facets,
-    keepWholeEntries: collectKeepWholeEntries(entrySource, defaultBookName),
+    keepWholeEntries,
   });
+  const constantExcerpts = constantMatches && constantMatches.length > 0
+    ? groupPassagesByEntry(selectDiversePassages(dedupeLorePassages(constantMatches), limit), {
+        totalPassages,
+        wholeEntryThresholdPercent: 100,
+        facets,
+        keepWholeEntries: new Set(),
+      })
+    : [];
   stats.entries = entries.length;
   for (const entry of entries) {
     const mechanisms = selected.filter((row) => row.key === entry.key).map((row) => row.mechanism).filter(Boolean);
@@ -494,7 +586,7 @@ export function retrieveLoreEntries({
   stats.compressed = entries.filter((entry) => entry.compressed).length;
   stats.facetConflict = entries.some((entry) => entry.facetConflict === 'no-trim') ? 'no-trim' : '';
 
-  return { entries, terms, expansions, stats };
+  return { entries, constantExcerpts, terms, expansions, stats };
 }
 
 function collectKeepWholeEntries(source, defaultBookName) {

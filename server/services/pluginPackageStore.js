@@ -104,7 +104,8 @@ export function createPluginPackageStore({ directory = path.join(NEXUSTAVERN_DIR
     const pack = await validatePluginPackage(buffer, signal); const id = pack.manifest.id;
     if (expectedId && id !== expectedId) fail('PLUGIN_PACKAGE_IDENTITY');
     const previous = read(id);
-    if (previous?.package && (comparePluginVersions(pack.manifest.version, previous.package.manifest.version) <= 0
+    const versionDelta = previous?.package ? comparePluginVersions(pack.manifest.version, previous.package.manifest.version) : 1;
+    if (previous?.package && ((origin.type === 'local' ? versionDelta < 0 : versionDelta <= 0)
       || previous.package.origin.type !== origin.type
       || origin.type === 'github' && previous.package.origin.repository !== origin.repository)) fail('PLUGIN_PACKAGE_IDENTITY');
     const data = migratePluginPackageData(previous?.data ?? emptyData(), previous?.dataVersion ?? 1, pack.descriptor);

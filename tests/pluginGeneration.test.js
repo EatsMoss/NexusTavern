@@ -152,8 +152,9 @@ test('retained generation memory is bounded and expiry releases memory without e
 
 test('automatic generation needs separate grant and exact package destination consent', async () => {
   const host = service();
-  assert.throws(() => host.review('one', 'token-one', request(), true), { code: 'PLUGIN_GENERATION_DENIED' });
-  const r = host.review('one', 'token-one', request()); host.approve('one', 'token-one', r.task.id, target, true); await tick();
+  const initial = host.review('one', 'token-one', request(), true);
+  assert.equal(initial.task.status, 'awaiting-consent');
+  host.approve('one', 'token-one', initial.task.id, target, true); await tick();
   const automatic = host.review('one', 'token-one', request('automatic'), true); await tick();
   assert.equal(host.poll('one', 'token-one', automatic.task.id).status, 'completed');
   host.closeRuntime('one', 'token-one');

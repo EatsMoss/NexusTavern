@@ -176,13 +176,32 @@ export function parseChatTitleAndBranch(fileName = '') {
   };
 }
 
+export function isTimestampOnlyChatBaseTitle(baseTitle = '') {
+  return parseEmbeddedChatTimestamp(baseTitle) > 0;
+}
+
+export function formatFriendlyChatBaseTitle(baseTitle = '', fileName = '', timestampMs = 0) {
+  const cleanBase = String(baseTitle || '').trim();
+  const embeddedTs = parseEmbeddedChatTimestamp(cleanBase || fileName);
+  if (embeddedTs > 0) {
+    const label = formatShortChatDate({ sortTimestampMs: embeddedTs });
+    return `Story · ${label}`;
+  }
+  if (cleanBase) return cleanBase;
+  if (timestampMs > 0) {
+    return `Story · ${formatShortChatDate({ sortTimestampMs: timestampMs })}`;
+  }
+  return String(fileName || 'Story').replace(/\.jsonl$/i, '').trim() || 'Story';
+}
+
 /**
  * Resolves the human-readable title for an open chat/branch node (used in TopBar,
  * mobile headers, and rename placeholders), honoring custom branch & timeline names.
  */
 export function resolveChatDisplayTitle(nodeOrSummary, fallbackFileName = '') {
   if (!nodeOrSummary || typeof nodeOrSummary !== 'object') {
-    return String(fallbackFileName || '').replace(/\.jsonl$/i, '').trim();
+    const stem = String(fallbackFileName || '').replace(/\.jsonl$/i, '').trim();
+    return formatFriendlyChatBaseTitle(stem, fallbackFileName);
   }
   const customBranch = String(nodeOrSummary.customTitle || '').trim();
   if (customBranch) return customBranch;
@@ -190,6 +209,7 @@ export function resolveChatDisplayTitle(nodeOrSummary, fallbackFileName = '') {
   const customTl = String(
     nodeOrSummary.timelineTitle || nodeOrSummary.customTimelineTitle || '',
   ).trim();
+  const introTitle = String(nodeOrSummary.introTitle || '').trim();
   const parsed = parseChatTitleAndBranch(nodeOrSummary.fileName || fallbackFileName);
   const branchLabel = nodeOrSummary.branchLabel ?? parsed.branchLabel;
   const baseTitle = parsed.baseTitle;
@@ -197,10 +217,15 @@ export function resolveChatDisplayTitle(nodeOrSummary, fallbackFileName = '') {
   if (customTl && customTl !== baseTitle) {
     return branchLabel ? `${customTl} — ${branchLabel}` : customTl;
   }
+  if (introTitle) {
+    return branchLabel ? `${introTitle} — ${branchLabel}` : introTitle;
+  }
 
-  return String(nodeOrSummary.fileName || fallbackFileName || '')
-    .replace(/\.jsonl$/i, '')
-    .trim();
+  return formatFriendlyChatBaseTitle(
+    baseTitle,
+    nodeOrSummary.fileName || fallbackFileName,
+    resolveChatTimestampMs(nodeOrSummary),
+  );
 }
 /**
  * Builds the complete forest of timelines from a character's chat summaries.
@@ -218,18 +243,32 @@ export function buildTimelineForest(chats = []) {
     const customTitle = typeof c.customTitle === 'string' ? c.customTitle.trim() : '';
     const customTimelineTitle =
       typeof c.customTimelineTitle === 'string' ? c.customTimelineTitle.trim() : '';
+    const introTitle = typeof c.introTitle === 'string' ? c.introTitle.trim() : '';
+    const startSummary = typeof c.startSummary === 'string' ? c.startSummary.trim() : '';
+    const branches = Array.isArray(c.branches) ? c.branches : [];
     const timestampMs = resolveChatTimestampMs(c);
+    const embeddedStartMs = parseEmbeddedChatTimestamp(c.fileName);
+    const startedDateLabel = embeddedStartMs > 0
+      ? formatShortChatDate({ sortTimestampMs: embeddedStartMs })
+      : '';
     const cleanedPreview = cleanChatPreview(c.lastPreview);
+    const cleanedFirstPreview = cleanChatPreview(c.firstPreview);
     const shortDateLabel = formatShortChatDate({
       sortTimestampMs: timestampMs,
       lastSendDate: c.lastSendDate,
     });
+    const friendlyBase = formatFriendlyChatBaseTitle(parsed.baseTitle, c.fileName, timestampMs);
     const rec = {
       ...c,
       customTitle,
       customTimelineTitle,
+      introTitle,
+      startSummary,
+      branches,
+      startedDateLabel,
+      cleanedFirstPreview,
       baseTitle: parsed.baseTitle,
-      timelineTitle: customTimelineTitle || parsed.baseTitle,
+      timelineTitle: customTimelineTitle || customTitle || introTitle || friendlyBase,
       branchNumber: parsed.branchNumber,
       branchLabel: parsed.branchLabel,
       timestampMs,
@@ -353,10 +392,16 @@ export function buildTimelineForest(chats = []) {
       return diff !== 0 ? diff : (b.fileSize || 0) - (a.fileSize || 0);
     });
 
+    const friendlyRootTitle = formatFriendlyChatBaseTitle(
+      root.baseTitle,
+      root.fileName,
+      root.timestampMs,
+    );
     const resolvedTimelineTitle =
       root.customTimelineTitle ||
-      root.baseTitle ||
-      root.fileName.replace(/\.jsonl$/i, '');
+      root.customTitle ||
+      root.introTitle ||
+      friendlyRootTitle;
 
     for (const n of allNodes) {
       n.timelineTitle = resolvedTimelineTitle;
@@ -366,8 +411,12 @@ export function buildTimelineForest(chats = []) {
       rootFile: root.fileName,
       rootNode: root,
       title: resolvedTimelineTitle,
-      defaultTitle: root.baseTitle || root.fileName.replace(/\.jsonl$/i, ''),
+      defaultTitle: friendlyRootTitle,
       customTimelineTitle: root.customTimelineTitle || '',
+      introTitle: root.introTitle || '',
+      startSummary: root.startSummary || '',
+      startPreview: root.startSummary || root.cleanedFirstPreview || '',
+      startedDateLabel: root.startedDateLabel || root.shortDateLabel || '',
       allNodes,
       leafNodes: sortedLeaves,
       latestTimestampMs,

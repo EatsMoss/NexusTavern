@@ -10,6 +10,7 @@ import {
   selectChatMessageTimelineNode,
   manageChatCheckpoint,
   selectChatCheckpoint,
+  selectChatBranch,
   getChatOlderTokenSummary,
   getOrSelectMessageSwipe,
   saveChatAttachments,
@@ -187,6 +188,25 @@ chatsRouter.post('/:avatar/checkpoints/select', async (req, res) => {
   }
 });
 
+chatsRouter.post('/:avatar/branches/select', async (req, res) => {
+  try {
+    const { file, path: branchPath, limit = 20, isGroup = false } = req.body || {};
+    if (!file || !Array.isArray(branchPath) || branchPath.length === 0) {
+      return res
+        .status(400)
+        .json({ ok: false, error: 'Both chat file and branch path are required' });
+    }
+    const result = await selectChatBranch(req.params.avatar, file, branchPath, {
+      limit,
+      isGroup: Boolean(isGroup),
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    if (respondStoredDataError(err, res)) return;
+    respondHttpError(err, res, { fallbackStatus: 400 });
+  }
+});
+
 chatsRouter.get('/:avatar/token-summary', (req, res) => {
   try {
     const { file, beforeIndex, group } = req.query;
@@ -205,11 +225,12 @@ chatsRouter.get('/:avatar/token-summary', (req, res) => {
 chatsRouter.post('/:avatar/new', async (req, res) => {
   try {
     const startMs = performance.now();
-    const { greetingIndex = 0, greetingText = null, introPortraitUrl = null } = req.body || {};
+    const { greetingIndex = 0, greetingText = null, introPortraitUrl = null, introTitle = null } = req.body || {};
     const windowData = await createNewCharacterChat(req.params.avatar, {
       greetingIndex,
       greetingText,
       introPortraitUrl,
+      introTitle,
     });
     const elapsedMs = Number((performance.now() - startMs).toFixed(2));
     recordConsoleLog({

@@ -82,7 +82,7 @@ test('Compile temporary prompts literally at their chat depth', async (t) => {
   ]);
   const compiled = compileChatPrompt({
     ...key, cardOverride: { name: 'Guide' }, presetOverride,
-    recapOverride: { enabled: false },
+    recapOverride: { enabled: false }, autoTitleOverride: { enabled: false },
   });
   assert.deepEqual(compiled.messages.map(({ role, content }) => [role, content]), [
     ['system', 'At the top {{char}}'], ['system', 'Depth zero'],

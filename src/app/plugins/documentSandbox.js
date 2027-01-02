@@ -34,11 +34,11 @@ function documentBootstrap(createClient, parseMessage, loadModule) {
       for (const dispose of disposers.reverse()) { try { Promise.resolve(dispose()).catch(() => {}); } catch { /* Best effort only. */ } }
     });
     control.start();
-    globalThis.addEventListener('error', () => control.postMessage('failed'));
+    globalThis.addEventListener('error', (err) => { console.error('[Bookbound Plugin Document]', err?.error ?? err); control.postMessage('failed'); });
     const url = URL.createObjectURL(new Blob([event.data.source], { type: 'text/javascript' }));
     try {
       const module = await loadModule(url);
-      if (typeof module.activate !== 'function') throw new Error();
+      if (typeof module.activate !== 'function') throw new Error('Plugin entry must export activate(api, element).');
       if (event.data.surface === 'chat.modal') disposers.push(await client.api.ui.subscribeModal(() => {}));
       const api = Object.freeze({ ...client.api, ui: Object.freeze({ ...client.api.ui, surface: event.data.surface,
         get modalId() { return client.api.ui.modalId; },
@@ -49,7 +49,7 @@ function documentBootstrap(createClient, parseMessage, loadModule) {
         } });
       await module.activate(api, document.getElementById('plugin-root'));
       control.postMessage('active');
-    } catch { control.postMessage('failed'); }
+    } catch (error) { console.error('[Bookbound Plugin Document]', error); control.postMessage('failed'); }
     finally { URL.revokeObjectURL(url); }
   });
 }

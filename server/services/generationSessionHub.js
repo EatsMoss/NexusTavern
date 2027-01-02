@@ -138,11 +138,15 @@ export function attachResponseToGenerationSession(req, res, session, afterSeq = 
   }
 
   const writeSseObj = (eventObj) => {
-    if (res.writableEnded) return;
-    const wireObj = useE2EE
-      ? encryptJsonPayload(eventObj, { allowCompression: allowE2eeComp })
-      : eventObj;
-    res.write(`data: ${JSON.stringify(wireObj)}\n\n`);
+    if (res.writableEnded || res.destroyed) return;
+    try {
+      const wireObj = useE2EE
+        ? encryptJsonPayload(eventObj, { allowCompression: allowE2eeComp })
+        : eventObj;
+      res.write(`data: ${JSON.stringify(wireObj)}\n\n`);
+    } catch {
+      // socket closed mid-write; cleanup runs on close/error
+    }
   };
 
   const minSeq = Number(afterSeq) || 0;
@@ -154,9 +158,13 @@ export function attachResponseToGenerationSession(req, res, session, afterSeq = 
   }
 
   if (session.finished) {
-    if (!res.writableEnded) {
-      res.write('data: [DONE]\n\n');
-      res.end();
+    if (!res.writableEnded && !res.destroyed) {
+      try {
+        res.write('data: [DONE]\n\n');
+        res.end();
+      } catch {
+        // ignore closed socket
+      }
     }
     return;
   }
@@ -168,9 +176,13 @@ export function attachResponseToGenerationSession(req, res, session, afterSeq = 
 
   const subscriber = (evt) => {
     if (evt === null) {
-      if (!res.writableEnded) {
-        res.write('data: [DONE]\n\n');
-        res.end();
+      if (!res.writableEnded && !res.destroyed) {
+        try {
+          res.write('data: [DONE]\n\n');
+          res.end();
+        } catch {
+          // ignore closed socket
+        }
       }
       return;
     }
@@ -179,20 +191,28 @@ export function attachResponseToGenerationSession(req, res, session, afterSeq = 
 
   session.subscribers.add(subscriber);
 
-  const heartbeat = setInterval(() => {
-    if (!res.writableEnded) {
-      res.write(': ping\n\n');
-    }
-  }, 4000);
-
   const detach = () => {
     clearInterval(heartbeat);
     session.subscribers.delete(subscriber);
     req.off('aborted', detach);
     res.off('close', detach);
+    res.off('error', detach);
     scheduleOrphanCheck(session);
   };
 
+  const heartbeat = setInterval(() => {
+    if (res.writableEnded || res.destroyed) {
+      detach();
+      return;
+    }
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      detach();
+    }
+  }, 4000);
+
   req.on('aborted', detach);
   res.on('close', detach);
+  res.on('error', detach);
 }

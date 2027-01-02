@@ -5,6 +5,10 @@
 
 Application version: **0.7.0-beta**. Supported runtime: **Node.js 24.24.0+ within 24.x**.
 
+Windows launchers (`start.bat`, `start-dev.bat`) automatically prefer an installed supported Node.js with its matching npm, checking PATH, nvm-windows, fnm, Volta and standard Windows installation locations. This changes PATH only for the launcher and its child processes; it does not switch your system-wide runtime or download Node.js. For a custom location, set `NEXUSTAVERN_NODE_PATH` to the installation directory or its `node.exe`. If no supported version is found, the launcher warns and falls back to an available Node.js/npm installation.
+
+Windows-лаунчеры автоматически выбирают установленный Node.js **24.24.0+ в ветке 24.x** вместе с его npm, не меняя глобальную версию Node.js. Проверяются PATH, nvm-windows, fnm, Volta и стандартные каталоги установки. Для нестандартного пути задайте `NEXUSTAVERN_NODE_PATH` — каталог установки или путь к `node.exe`. Если подходящей версии нет, запуск продолжится на доступной версии с предупреждением; ничего автоматически не скачивается.
+
 [Написать плагин](./tools/plugin-sdk/README.md)
 
 **Modern Material You (M3) AI Roleplay Workspace — 100% Compatible with SillyTavern User Data**
@@ -71,6 +75,7 @@ git clone https://github.com/EatsMoss/NexusTavern.git && cd NexusTavern
 ### Local Development & Phone Access
 
 - **PC development:** `npm run dev` or `start-dev.bat`. Vite listens only on `127.0.0.1:5173`; preview is also loopback-only. API and media proxies remain available.
+- Development checks server source contents once per second and restarts only when file contents change (including additions/deletions), not on timestamp-only filesystem notifications. Real server edits still briefly interrupt API requests; for uninterrupted normal use, prefer `npm run build` followed by `npm start`. If unexpected restarts persist, the `[dev-server] Source content changed:` log identifies the files actually changed.
 - **Trusted LAN development (explicit opt-in):** `npm run dev:lan` or `start-dev.bat --lan`. Vite listens on all IPv4 interfaces, with host checking enabled. Use the PC's private IP address. For a hostname you control, set `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` to that exact hostname; never use `allowedHosts: true` or expose Vite through an internet tunnel. Private files under `data/` cannot be downloaded directly through Vite.
 - **Phone / normal use:** run `npm run build` followed by `npm start` (or use `start.bat`), then open **QR & Pairing** on the host PC. The standalone server serves `dist/` on port 8088 and requires pairing for LAN clients. Internet access is separately enabled using the tunnel controls and targets the standalone server, not Vite. HTTP LAN is for a trusted network and does not guarantee encrypted payloads.
 - Default development no longer advertises LAN Vite links. To use the standalone phone client alongside local development, build `dist/` first. Real phone connectivity still depends on the router and Windows firewall and must be checked on the device.

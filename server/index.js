@@ -9,6 +9,7 @@ import { DEFAULT_USER_DIR, ensureUserDirectories } from './utils/paths.js';
 import { initializePairingKey } from './utils/auth.js';
 import { ensureCleanLaunchDefaults } from './services/defaultWorkspaceSeeder.js';
 import { migrateLegacyRegexRules } from './services/regexMigration.js';
+import { migrateLoreRetrievalSettings } from './services/loreSettingsMigration.js';
 import { recoverComfyJobs } from './services/comfyJobRecovery.js';
 import { shutdownGenerationSessions } from './services/generationSessionHub.js';
 import { shutdownThumbnailWorkers } from './services/thumbnails.js';
@@ -37,6 +38,7 @@ export async function startServer({ port = Number(process.env.NEXUSTAVERN_SERVER
   initializePairingKey();
   ensureCleanLaunchDefaults();
   await migrateLegacyRegexRules();
+  await migrateLoreRetrievalSettings();
   const lifecycle = createLifecycle({ timeoutMs: shutdownTimeoutMs, onError: (error) => recordConsoleLog({
     category: 'error', level: 'error', scope: 'Shutdown', title: 'Shutdown cleanup failed', details: { error } }) });
   // Let importer/generation finish their current atomic writes before retiring workers.
@@ -79,6 +81,17 @@ export async function startServer({ port = Number(process.env.NEXUSTAVERN_SERVER
 
 const entry = process.argv[1] && path.resolve(process.argv[1]);
 if (entry && fs.realpathSync(entry) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  process.on('unhandledRejection', (reason) => {
+    const msg = reason instanceof Error ? reason.message : String(reason || 'Unhandled promise rejection');
+    recordConsoleLog({
+      category: 'error',
+      level: 'error',
+      scope: 'Server',
+      title: 'Unhandled promise rejection',
+      summary: redactSecretsForLog(msg),
+      details: { error: reason },
+    });
+  });
   startServer({ open: process.argv.includes('--open') }).catch((error) => {
     console.error(redactSecretsForLog(error.message));
     process.exitCode = 1;

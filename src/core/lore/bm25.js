@@ -7,9 +7,50 @@
  * a second and a serialized postings map would be far larger than the passages.
  */
 
-import { tokenizeLoreText } from './tokenizer.js';
+import { normalizeLoreTerm, tokenizeLoreText } from './tokenizer.js';
 
 export const DEFAULT_BM25_PARAMS = Object.freeze({ k1: 1.2, b: 0.75 });
+
+// High-frequency EN/RU function words that add BM25 noise in conversational RP queries.
+// Filtered at query time whenever non-stopword terms are present.
+const RAW_LORE_STOPWORDS = [
+  // English
+  'a', 'an', 'the', 'and', 'or', 'but', 'if', 'then', 'else', 'when', 'while', 'as', 'at', 'by',
+  'for', 'from', 'in', 'into', 'of', 'off', 'on', 'onto', 'out', 'over', 'to', 'up', 'with',
+  'is', 'am', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does',
+  'did', 'will', 'would', 'shall', 'should', 'can', 'could', 'may', 'might', 'must', 'let',
+  'i', 'me', 'my', 'mine', 'myself', 'you', 'your', 'yours', 'yourself', 'he', 'him', 'his',
+  'himself', 'she', 'her', 'hers', 'herself', 'it', 'its', 'itself', 'we', 'us', 'our', 'ours',
+  'they', 'them', 'their', 'theirs', 'this', 'that', 'these', 'those', 'here', 'there', 'where',
+  'who', 'whom', 'whose', 'what', 'which', 'why', 'how', 'all', 'any', 'both', 'each', 'more',
+  'most', 'other', 'some', 'such', 'no', 'nor', 'not', 'only', 'own', 'same', 'so', 'than',
+  'too', 'very', 'just', 'now', 'also', 'about', 'just', 'like', 'well', 'oh', 'hey', 'uh',
+  'um', 'hmm', 'yeah', 'yes', 'okay', 'ok', 'sure', 'get', 'got', 'go', 'going', 'went',
+  'said', 'say', 'says', 'first', 'still', 'back', 'even', 'much', 'want', 'know', 'think',
+  // Russian
+  'и', 'в', 'во', 'не', 'что', 'он', 'на', 'я', 'с', 'со', 'как', 'а', 'то', 'все', 'она',
+  'так', 'его', 'но', 'да', 'ты', 'к', 'у', 'же', 'вы', 'за', 'бы', 'по', 'только', 'ее',
+  'мне', 'было', 'вот', 'от', 'меня', 'еще', 'нет', 'о', 'из', 'ему', 'теперь', 'когда',
+  'даже', 'ну', 'вдруг', 'ли', 'если', 'уже', 'или', 'ни', 'быть', 'был', 'него', 'до', 'вас',
+  'опять', 'уж', 'вам', 'ведь', 'там', 'потом', 'себя', 'ничего', 'ей', 'может', 'они', 'тут',
+  'где', 'есть', 'надо', 'ней', 'для', 'мы', 'тебя', 'их', 'чем', 'была', 'сам', 'чтоб',
+  'без', 'будто', 'чего', 'раз', 'тоже', 'себе', 'под', 'будет', 'тогда', 'кто', 'этот',
+  'того', 'потому', 'этого', 'какой', 'совсем', 'ним', 'здесь', 'этом', 'один', 'почти', 'мой',
+  'тем', 'чтобы', 'нее', 'сейчас', 'были', 'куда', 'зачем', 'сказать', 'всех', 'никогда',
+  'можно', 'при', 'наконец', 'два', 'об', 'другой', 'хоть', 'после', 'над', 'больше', 'тот',
+  'через', 'эти', 'нас', 'про', 'всего', 'них', 'какая', 'много', 'разве', 'три', 'эту', 'моя',
+  'хорошо', 'свою', 'этой', 'перед', 'иногда', 'лучше', 'чуть', 'том', 'нельзя', 'такой', 'им',
+  'более', 'всегда', 'конечно', 'всю', 'между', 'ой', 'эй', 'давай', 'просто', 'очень', 'это',
+];
+
+export const LORE_STOPWORDS = new Set(RAW_LORE_STOPWORDS.map(normalizeLoreTerm).filter(Boolean));
+
+export function filterBm25QueryTerms(terms = []) {
+  const list = Array.isArray(terms) ? terms.filter(Boolean) : [];
+  if (list.length === 0) return [];
+  const meaningful = list.filter((term) => !LORE_STOPWORDS.has(term));
+  return meaningful.length > 0 ? meaningful : list;
+}
 
 function normalizeParams(raw = {}) {
   const k1 = Number(raw?.k1);
@@ -71,7 +112,7 @@ export function buildBm25Index(documents = [], { params } = {}) {
  */
 export function searchBm25(index, queryTerms = [], { topK = 12, minScore = 0 } = {}) {
   if (!index || !index.docCount) return [];
-  const terms = Array.isArray(queryTerms) ? queryTerms.filter(Boolean) : [];
+  const terms = filterBm25QueryTerms(queryTerms);
   if (terms.length === 0) return [];
 
   const queryFrequency = new Map();

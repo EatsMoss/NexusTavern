@@ -29,7 +29,8 @@ describe('Prompt preset settings migration', () => {
     assert.match(content, /<PresetSamplersTab/);
     assert.match(content, /title="Load sampler values when switching presets"/);
     const page = read('src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx');
-    assert.match(page, /<SettingsGroup title="Scope" icon="link">/);
+    assert.match(page, /<CharacterBindingBar\s+inline/);
+    assert.doesNotMatch(page, /<SettingsGroup title="Scope"/);
     assert.doesNotMatch(page, /PresetSamplersCard/);
     const generation = read('src/features/chat/ChatGenerationSettings.jsx');
     assert.match(generation, /<PresetSamplersCard[\s\S]*activeModelMeta=\{activeModelMeta\} flat showScope=\{false\}/);
@@ -57,5 +58,15 @@ describe('Prompt preset settings migration', () => {
     assert.match(page, /<CharacterBindingBar/);
     assert.match(page, /<PromptManager/);
     assert.match(read('src/features/chat/ChatComposer.jsx'), /label: 'Use System Prompt'/);
+  });
+
+  it('joins the preset header and prompt manager with one divider and no layout gap', () => {
+    const page = read('src/ui/organisms/PresetVaultInspector/PresetVaultInspector.jsx');
+    const content = page.split('<div className="bb-preset-content">')[1].split('<PresetManageModals')[0];
+    assert.equal((content.match(/<Divider fullBleed/g) || []).length, 1);
+    assert.match(content, /<\/section>\s*<Divider fullBleed \/>\s*<div className="bb-preset-prompts-stage">/);
+    assert.match(read('src/ui/organisms/PresetVaultInspector/PresetVaultInspector.css'), /\.bb-preset-content\s*\{[^}]*gap: 0;/);
+    const manager = read('src/ui/organisms/PromptManager/PromptManager.jsx');
+    assert.doesNotMatch(manager, /<Divider/);
   });
 });

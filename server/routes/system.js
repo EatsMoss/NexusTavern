@@ -338,11 +338,15 @@ function handleLogsSseStream(req, res) {
   }
 
   const writeSse = (payload) => {
-    if (res.writableEnded) return;
-    const wire = useE2EE
-      ? encryptJsonPayload(payload, { allowCompression: allowE2eeComp })
-      : payload;
-    res.write(`data: ${JSON.stringify(wire)}\n\n`);
+    if (res.writableEnded || res.destroyed) return;
+    try {
+      const wire = useE2EE
+        ? encryptJsonPayload(payload, { allowCompression: allowE2eeComp })
+        : payload;
+      res.write(`data: ${JSON.stringify(wire)}\n\n`);
+    } catch {
+      // socket closed mid-write; cleanup runs on close/error
+    }
   };
 
   const initial = getConsoleLogsSnapshot({ afterSeq, bootId: clientBootId });
@@ -357,21 +361,29 @@ function handleLogsSseStream(req, res) {
     writeSse(evt);
   });
 
-  const heartbeat = setInterval(() => {
-    if (!res.writableEnded) {
-      res.write(': ping\n\n');
-    }
-  }, 20000);
-
   const cleanup = () => {
     clearInterval(heartbeat);
     unsubscribe();
     req.off('aborted', cleanup);
     res.off('close', cleanup);
+    res.off('error', cleanup);
   };
+
+  const heartbeat = setInterval(() => {
+    if (res.writableEnded || res.destroyed) {
+      cleanup();
+      return;
+    }
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      cleanup();
+    }
+  }, 20000);
 
   req.on('aborted', cleanup);
   res.on('close', cleanup);
+  res.on('error', cleanup);
 }
 
 systemRouter.post('/logs/stream', handleLogsSseStream);
