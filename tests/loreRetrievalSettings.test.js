@@ -11,11 +11,11 @@ test('retrieval settings default to enabled with a bounded chunker pair', () => 
   assert.equal(cfg.enabled, true);
   assert.equal(cfg.chunkTargetTokens, 300);
   assert.equal(cfg.chunkMaxTokens, 600);
-  assert.equal(cfg.topK, 12);
+  assert.equal(cfg.topK, 20);
   // 0 = auto: the percent is derived from the context size by the budget ladder.
   assert.equal(cfg.loreBudgetPercent, 0);
   assert.equal(cfg.loreBudgetCapTokens, 0);
-  assert.equal(cfg.constantReservePercent, 15);
+  assert.equal(cfg.constantReservePercent, 35);
   assert.equal(cfg.wholeEntryThresholdPercent, 50);
   assert.equal(cfg.legacyConstantUnlimited, false);
   assert.equal(cfg.router.useMainModel, true);

@@ -160,3 +160,19 @@ test('activation index supports books, wrapped rows, bare entries and Maps', () 
   );
   assert.equal(fromMap.get('Custom::7')?.allowed, true);
 });
+
+test('selective secondary key logic blocks mismatched queries in activation gates', () => {
+  const notAnySnowgrave = baseEntry({
+    selective: true,
+    selectiveLogic: 1, // NOT_ANY
+    keysecondary: ['snowgrave'],
+  });
+  assert.deepEqual(
+    evaluateLoreActivation(notAnySnowgrave, { queryTerms: ['piano'], queryText: 'normal piano scene' }),
+    { allowed: true, reason: '' },
+  );
+  assert.deepEqual(
+    evaluateLoreActivation(notAnySnowgrave, { queryTerms: ['piano', 'snowgrave'], queryText: 'snowgrave piano scene' }),
+    { allowed: false, reason: LORE_ACTIVATION_REASON.SELECTIVE },
+  );
+});

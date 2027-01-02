@@ -271,6 +271,10 @@ export function runWorldInfoEngine({
   }
 
   const ordered = Array.from(activatedMap.values()).sort(compareActivatedWorldEntries);
+  const activatedRawTokens = ordered.reduce(
+    (sum, item) => sum + estimateLoreTokens(item.injectedText ?? item.entry.content),
+    0,
+  );
 
   const pctBudget = Math.max(
     64,
@@ -279,32 +283,89 @@ export function runWorldInfoEngine({
   const classicBudgetTokens =
     cfg.budgetCapTokens > 0 ? Math.min(pctBudget, cfg.budgetCapTokens) : pctBudget;
   const caps = [cfg.budgetCapTokens, cfg.retrieval.loreBudgetCapTokens].filter((cap) => cap > 0);
-  const budgetTokens = retrievalActive
+  const resolvedBudget = retrievalActive
     ? resolveLoreBudget({
         maxContextTokens,
+        activatedTokens: activatedRawTokens,
         loreBudgetPercent: cfg.retrieval.loreBudgetPercent,
         loreBudgetCapTokens: caps.length > 0 ? Math.min(...caps) : 0,
-      }).budgetTokens
-    : classicBudgetTokens;
+      })
+    : null;
+  const budgetTokens = resolvedBudget ? resolvedBudget.budgetTokens : classicBudgetTokens;
 
   // Hard budget: every entry is checked, `constant` included. Constant entries get a
   // guaranteed reserve slice instead of an unlimited pass, and the rest is ranked by
-  // relevance score (keyword/sticky/recursion hits keep their entry order).
-  const packed = packLoreBudget({
-    items: ordered.map((item) => ({
+  // priority (author keyword/sticky/recursion > pure retrieval) then relevance score.
+  // Scene-relevant constants carry their relevance score into Pass 3 (leftover) so they
+  // win whole before irrelevant constants, and oversized constants that exceed the reserve
+  // fall back to their scene-relevant excerpt instead of disappearing completely.
+  const reservePercent = cfg.retrieval?.constantReservePercent ?? 35;
+  const legacyUnlimited = Boolean(cfg.retrieval?.legacyConstantUnlimited);
+  const constantReserveTokens = Math.floor((budgetTokens * reservePercent) / 100);
+  const constantExcerptById = new Map(
+    retrievalActive && Array.isArray(retrieval.constantExcerpts)
+      ? retrieval.constantExcerpts.map((hit) => [hit.key, hit])
+      : [],
+  );
+
+  const packItems = ordered.map((item) => {
+    const baseText = item.injectedText ?? item.entry.content;
+    const baseTokens = estimateLoreTokens(baseText);
+    const isClassicMatch = ['keyword', 'sticky', 'recursion'].includes(item.triggerReason);
+    if (retrievalActive && item.entry.constant && !legacyUnlimited && !item.entry.ignoreBudget) {
+      const excerpt = constantExcerptById.get(item.compositeId);
+      if (excerpt) {
+        if (!item.entry.keepWhole && baseTokens > constantReserveTokens && excerpt.text && excerpt.tokens < baseTokens) {
+          return {
+            ...item,
+            injectedText: excerpt.text,
+            mechanism: `constant+${excerpt.mechanism || 'bm25'}`,
+            retrievalScore: excerpt.score,
+            retrievalPassages: excerpt.passages || [],
+            matchedTerms: excerpt.matchedTerms || [],
+            wholeEntry: false,
+            compressed: Boolean(excerpt.compressed),
+            facetConflict: excerpt.facetConflict || '',
+            tokens: estimateLoreTokens(excerpt.text),
+            order: item.entry.order,
+            isConstant: false,
+            priority: 0,
+            score: excerpt.score * 1.15,
+          };
+        }
+        return {
+          ...item,
+          injectedText: baseText,
+          mechanism: item.mechanism || item.triggerReason,
+          retrievalScore: excerpt.score,
+          matchedTerms: excerpt.matchedTerms || item.matchedTerms || [],
+          tokens: baseTokens,
+          order: item.entry.order,
+          isConstant: true,
+          priority: 0,
+          score: excerpt.score,
+        };
+      }
+    }
+    return {
       ...item,
       ...(retrievalActive ? {
-        injectedText: item.injectedText ?? item.entry.content,
+        injectedText: baseText,
         mechanism: item.mechanism || item.triggerReason,
       } : {}),
-      tokens: estimateLoreTokens(item.injectedText ?? item.entry.content),
+      tokens: baseTokens,
       order: item.entry.order,
       isConstant: Boolean(item.entry.constant),
+      priority: isClassicMatch ? 1 : 0,
       score: item.retrievalScore ?? 0,
-    })),
+    };
+  });
+
+  const packed = packLoreBudget({
+    items: packItems,
     budgetTokens,
-    constantReservePercent: cfg.retrieval?.constantReservePercent ?? 15,
-    legacyConstantUnlimited: Boolean(cfg.retrieval?.legacyConstantUnlimited),
+    constantReservePercent: reservePercent,
+    legacyConstantUnlimited: legacyUnlimited,
   });
 
   const finalActivated = packed.included
@@ -321,7 +382,9 @@ export function runWorldInfoEngine({
     activated: finalActivated,
     skippedByBudget,
     totalTokens: usedTokens,
+    activatedRawTokens,
     budgetTokens,
+    retentionPercent: resolvedBudget ? resolvedBudget.budgetPercent : null,
     constantReserveTokens: packed.constantReserveTokens,
     constantTokens: packed.constantTokens,
     constantDropped: packed.constantDropped,

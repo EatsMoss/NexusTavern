@@ -8,12 +8,13 @@ const numeric = (value) => typeof value === 'number' && Number.isFinite(value);
 
 /** Presentation only: all counts and passages belong to a detached scanner snapshot. */
 export function LoreRetrievalPreview({ activatedEntries = [], skippedEntries = [], budgetTokens = null,
-  totalTokens = null, constantTokens = null, facetConflict = '', loading = false, retrievalStats = null, mode = '', onOpenEntry }) {
+  totalTokens = null, activatedRawTokens = null, retentionPercent = null, constantTokens = null, facetConflict = '', loading = false, retrievalStats = null, mode = '', onOpenEntry }) {
   return <div className="bb-lore-preview" aria-label="Lore retrieval preview" aria-busy={loading}>
     {loading ? <p role="status">Preparing lore snapshot…</p> : <>
       <div className="bb-lore-preview__counts">
         {numeric(totalTokens) && <TokenCountChip tokens={totalTokens} label="Estimated scanner lore usage" prefix="Usage " />}
         {numeric(budgetTokens) ? <TokenCountChip tokens={budgetTokens} label="Scanner lore budget limit" prefix="Limit " /> : <span>Budget diagnostics unavailable</span>}
+        {numeric(activatedRawTokens) && activatedRawTokens > 0 && <TokenCountChip tokens={activatedRawTokens} label="Activated lore before retention budget" prefix={numeric(retentionPercent) ? `Raw (${retentionPercent}%) ` : 'Raw '} />}
         {numeric(constantTokens) && <TokenCountChip tokens={constantTokens} label="Constant packing usage (before macro formatting)" prefix="Constant " />}
       </div>
       <p>{mode === 'classic' ? 'Classic scanner snapshot.' : 'Retrieval snapshot.'} Estimates are before prompt regex and final compilation; selected lore is not proof of final prompt inclusion. Refresh after scene changes.</p>

@@ -3,7 +3,11 @@
  */
 
 import { normalizeLoreEntry } from '../worlds/worldInfoEntryCodec.js';
-import { passesCharacterAndTriggerFilters } from '../worlds/worldInfoMatchers.js';
+import {
+  evaluateSecondaryLogic,
+  matchWorldInfoKey,
+  passesCharacterAndTriggerFilters,
+} from '../worlds/worldInfoMatchers.js';
 import { tokenizeLoreText } from './tokenizer.js';
 
 export const LORE_ACTIVATION_REASON = Object.freeze({
@@ -15,6 +19,7 @@ export const LORE_ACTIVATION_REASON = Object.freeze({
   DELAY: 'delay-until-recursion',
   FILTERED: 'filtered',
   PHRASE: 'phrase-required',
+  SELECTIVE: 'selective-gate',
 });
 
 const REGEX_KEY_RE = /^\/.+\/[dgimsuvy]*$/;
@@ -68,6 +73,7 @@ export function evaluateLoreActivation(
   rawEntry,
   {
     queryTerms = [],
+    queryText = '',
     charName = '',
     cardAvatar = '',
     cardTags = [],
@@ -104,6 +110,18 @@ export function evaluateLoreActivation(
   }
   if (!passesCharacterAndTriggerFilters(entry, { charName, cardAvatar, cardTags, generationType })) {
     return { allowed: false, reason: LORE_ACTIVATION_REASON.FILTERED };
+  }
+  if (entry.selective && entry.keysecondary.length > 0 && queryText) {
+    const opts = {
+      caseSensitive: entry.caseSensitive === true,
+      matchWholeWords: entry.matchWholeWords === true,
+    };
+    const secOk = evaluateSecondaryLogic(entry.keysecondary, entry.selectiveLogic, (sk) =>
+      matchWorldInfoKey(queryText, sk, opts),
+    );
+    if (!secOk) {
+      return { allowed: false, reason: LORE_ACTIVATION_REASON.SELECTIVE };
+    }
   }
   if (checkLorePhraseRequirement(entry, queryTerms).blocked) {
     return { allowed: false, reason: LORE_ACTIVATION_REASON.PHRASE };

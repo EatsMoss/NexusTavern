@@ -301,6 +301,8 @@ export function scanWorldInfoForPrompt({
     activatedEntries,
     outlets,
     budgetTokens: scanResult.budgetTokens,
+    activatedRawTokens: scanResult.activatedRawTokens ?? null,
+    retentionPercent: scanResult.retentionPercent ?? null,
     constantReserveTokens: scanResult.constantReserveTokens,
     constantTokens: scanResult.constantTokens,
     skippedEntries: scanResult.skippedByBudget.map((item) => ({

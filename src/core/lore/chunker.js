@@ -19,7 +19,10 @@ export const DEFAULT_CHUNKER_CONFIG = Object.freeze({
 
 const PARAGRAPH_BREAK_RE = /\n[ \t]*\n[ \t\n]*/g;
 const STRUCTURAL_BREAK_RE = /^\s*(?:<\/?[A-Za-z][A-Za-z0-9_+:-]*>|#{1,6}\s+\S.*|={3,}|-{3,}|\*{3,})\s*$/u;
+const OPENING_TAG_RE = /^\s*<[A-Za-z][A-Za-z0-9_+:-]*>\s*$/u;
 const CLOSING_TAG_RE = /^\s*<\/[A-Za-z][A-Za-z0-9_+:-]*>\s*$/u;
+const RULE_LINE_RE = /^\s*(?:={3,}|-{3,}|\*{3,}|#-(?:#-)+#?|```[^\n]*)\s*$/u;
+const HEADING_LINE_RE = /^\s*#{1,6}\s+\S.*\s*$/u;
 export { SENTENCE_BREAK_RE };
 
 // Windows-authored lorebooks use CRLF; passages are stored with LF so paragraph
@@ -142,9 +145,17 @@ function packPassages(text, config) {
   return passages;
 }
 
+function isStructuralHeaderOnly(text) {
+  const lines = String(text ?? '').split('\n').filter((line) => line.trim().length > 0);
+  if (lines.length === 0) return true;
+  return lines.every((line) => OPENING_TAG_RE.test(line) || HEADING_LINE_RE.test(line) || RULE_LINE_RE.test(line));
+}
+
 // Keep every separator in its source section. Closing tags end the current
 // section; headings, opening tags and rules begin the next one. Packing each
-// section independently prevents an underfilled tail from absorbing its neighbor.
+// section independently prevents an underfilled tail from absorbing its neighbor,
+// while keeping consecutive wrapper tags/headings/rules attached to their body
+// prevents junk micro-chunks (`---`, `<TAG>`, bare headings).
 function splitStructuralSections(text) {
   const sections = [];
   let buffer = '';
@@ -154,14 +165,30 @@ function splitStructuralSections(text) {
   };
   for (const line of text.match(/[^\n]*\n|[^\n]+$/gu) || []) {
     if (CLOSING_TAG_RE.test(line)) {
+      if (isStructuralHeaderOnly(buffer) && sections.length > 0 && !OPENING_TAG_RE.test(buffer.trim().split('\n')[0] || '')) {
+        sections[sections.length - 1] += buffer + line;
+        buffer = '';
+      } else {
+        buffer += line;
+        flush();
+      }
+    } else if (STRUCTURAL_BREAK_RE.test(line)) {
+      // Only start a new section if the current buffer already has body content.
+      // This keeps `<TAG>\n### Heading\nBody` together instead of creating empty
+      // 1-line `<TAG>` or `---` chunks.
+      if (buffer && !isStructuralHeaderOnly(buffer)) flush();
       buffer += line;
-      flush();
     } else {
-      if (STRUCTURAL_BREAK_RE.test(line)) flush();
       buffer += line;
     }
   }
-  flush();
+  if (buffer) {
+    if (isStructuralHeaderOnly(buffer) && sections.length > 0 && buffer.trim().split('\n').every((l) => RULE_LINE_RE.test(l))) {
+      sections[sections.length - 1] += buffer;
+    } else {
+      flush();
+    }
+  }
   return sections;
 }
 

@@ -14,21 +14,22 @@
 export const MIN_LORE_BUDGET_TOKENS = 64;
 
 /**
- * Auto budget ladder from LORE_RETRIEVAL.md §2.7. A flat 4% is too thin on small
- * contexts (615 tokens at 16 384, which cannot hold even a fraction of the 41 constant
- * entries of DeltaRune), so the share of the context grows as the context shrinks.
- * The curve is monotonic: the bigger the context, the larger the absolute budget and the
- * smaller its share.
+ * Default retention share when `loreBudgetPercent` is 0 (Auto): keep ~50% of the
+ * activated lore volume on large lorebooks instead of scaling wildly with model context.
  */
-export const LORE_BUDGET_LADDER = Object.freeze([
-  Object.freeze({ maxContextTokens: 8192, percent: 15 }),
-  Object.freeze({ maxContextTokens: 16384, percent: 12 }),
-  Object.freeze({ maxContextTokens: 32768, percent: 8 }),
-  Object.freeze({ maxContextTokens: 65536, percent: 6 }),
-]);
+export const DEFAULT_LORE_RETENTION_PERCENT = 50;
 
-/** Share used above the largest ladder step. */
-export const FALLBACK_LORE_BUDGET_PERCENT = 4;
+/**
+ * Floor below which Smart Lore Retrieval will not aggressively trim a turn's lore.
+ * Normal/medium lorebooks under 12k tokens pass through intact (subject to context safety).
+ */
+export const DEFAULT_LORE_RETENTION_FLOOR_TOKENS = 12000;
+
+/**
+ * Safety ceiling as a share of `maxContextTokens` so even a 150k lorebook at 100%
+ * retention cannot wipe out the chat history on smaller context windows.
+ */
+export const MAX_LORE_CONTEXT_SHARE = 0.7;
 
 function toInt(value, fallback = 0) {
   const parsed = Math.trunc(Number(value));
@@ -36,47 +37,62 @@ function toInt(value, fallback = 0) {
 }
 
 /**
- * Percent for `loreBudgetPercent: 0` (auto mode). Never returns 0: a zero budget would
- * silently disable lore injection, which is never what a user asks for.
- */
-export function resolveAutoLoreBudgetPercent(maxContextTokens = 0) {
-  const contextTokens = Math.max(0, toInt(maxContextTokens));
-  for (const step of LORE_BUDGET_LADDER) {
-    if (contextTokens <= step.maxContextTokens) return step.percent;
-  }
-  return FALLBACK_LORE_BUDGET_PERCENT;
-}
-
-/**
- * Resolves the hard token budget for lore injection.
+ * Resolves the token budget for lore injection using the Lore Retention model:
  *
- * `loreBudgetPercent = 0` means auto: the percent comes from the context-size ladder and
- * an explicit `1..100` always wins, so manual control is never lost.
- * `loreBudgetCapTokens = 0` means "percentage budget only"; any positive value is a
- * second ceiling on top of the percentage.
+ * - `loreBudgetPercent` (1..100, or 0 = Auto -> 50%) controls what share of the
+ *   *activated* lore volume to retain, independent of how huge the model context is.
+ * - `retentionFloorTokens` (default 12,000) prevents needlessly trimming small/normal
+ *   lorebooks while still honoring the context safety ceiling and any explicit cap.
+ * - `maxContextTokens` only acts as a safety guardrail (70% ceiling) so lore never
+ *   suffocates chat history on smaller context windows.
+ * - `loreBudgetCapTokens` (> 0) applies an explicit user-defined hard ceiling on top.
  */
 export function resolveLoreBudget({
   maxContextTokens = 0,
+  activatedTokens = null,
   loreBudgetPercent = 0,
   loreBudgetCapTokens = 0,
+  retentionFloorTokens = DEFAULT_LORE_RETENTION_FLOOR_TOKENS,
 } = {}) {
   const contextTokens = Math.max(0, toInt(maxContextTokens));
   const requested = toInt(loreBudgetPercent, 0);
   const autoBudget = requested <= 0;
   const percent = autoBudget
-    ? resolveAutoLoreBudgetPercent(contextTokens)
+    ? DEFAULT_LORE_RETENTION_PERCENT
     : Math.min(100, requested);
-  const percentBudget = Math.max(
-    MIN_LORE_BUDGET_TOKENS,
-    Math.floor((contextTokens * percent) / 100),
-  );
+  const floor = Math.max(MIN_LORE_BUDGET_TOKENS, toInt(retentionFloorTokens, DEFAULT_LORE_RETENTION_FLOOR_TOKENS));
+  const safetyCeiling = contextTokens > 0
+    ? Math.max(MIN_LORE_BUDGET_TOKENS, Math.floor(contextTokens * MAX_LORE_CONTEXT_SHARE))
+    : 0;
+
+  const hasActivated = activatedTokens !== null && activatedTokens !== undefined && Number.isFinite(Number(activatedTokens));
+  const rawActivated = hasActivated ? Math.max(0, toInt(activatedTokens)) : 0;
+
+  let targetTokens;
+  if (hasActivated) {
+    const scaled = Math.floor((rawActivated * percent) / 100);
+    targetTokens = Math.max(floor, scaled);
+  } else {
+    targetTokens = safetyCeiling > 0 ? safetyCeiling : floor;
+  }
+
+  const safetyCapApplied = safetyCeiling > 0 && targetTokens > safetyCeiling;
+  const boundedByContext = safetyCapApplied ? safetyCeiling : targetTokens;
   const cap = Math.max(0, toInt(loreBudgetCapTokens));
-  const budgetTokens = cap > 0 ? Math.min(percentBudget, cap) : percentBudget;
+  const capApplied = cap > 0 && cap < boundedByContext;
+  const budgetTokens = capApplied
+    ? cap
+    : Math.max(MIN_LORE_BUDGET_TOKENS, boundedByContext);
+
   return {
     budgetTokens,
-    percentBudget,
+    targetTokens,
+    activatedTokens: hasActivated ? rawActivated : null,
+    retentionFloorTokens: floor,
+    safetyCeilingTokens: safetyCeiling,
+    safetyCapApplied,
     capTokens: cap,
-    capApplied: cap > 0 && cap < percentBudget,
+    capApplied,
     contextTokens,
     budgetPercent: percent,
     autoBudget,
@@ -89,6 +105,7 @@ function byOrderThenRank(a, b) {
 }
 
 function byScoreThenOrder(a, b) {
+  if (b.priority !== a.priority) return b.priority - a.priority;
   if (b.score !== a.score) return b.score - a.score;
   if (a.order !== b.order) return a.order - b.order;
   return a.index - b.index;
@@ -120,6 +137,7 @@ export function packLoreBudget({
     index,
     tokens: Math.max(0, toInt(item?.tokens)),
     order: toInt(item?.order, 100),
+    priority: Number.isFinite(Number(item?.priority)) ? Number(item.priority) : 0,
     score: Number.isFinite(Number(item?.score)) ? Number(item.score) : 0,
     isConstant: Boolean(item?.isConstant),
   }));
@@ -169,7 +187,9 @@ export function packLoreBudget({
     skipped.push({ ...item, reason: 'budget' });
   }
 
-  // Pass 3 — leftover budget is never wasted: remaining constant entries may use it.
+  // Pass 3 — leftover budget is never wasted: remaining constant entries may use it,
+  // preferring scene-relevant constants first before falling back to entry order.
+  pendingConstants.sort(byScoreThenOrder);
   for (const item of pendingConstants) {
     if (usedTokens + item.tokens <= budget) {
       admit(item, 'leftover');
