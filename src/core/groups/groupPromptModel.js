@@ -4,8 +4,8 @@
  */
 import {
   DEFAULT_GROUP_LIQUID_TEMPLATES,
-  renderLiquidTemplateSafe,
-} from '../macros/liquidEngine.js';
+  renderLiquidTemplateIfLoaded,
+} from '../macros/liquidDefaults.js';
 
 export const DEFAULT_GROUP_SYSTEM_PROMPT = [
   'You are roleplaying a group scene with multiple characters in a single cohesive narrative response.',
@@ -232,7 +232,7 @@ export function buildGroupCharacterCards(
     const tpls = liquidTemplates.groupTemplates || DEFAULT_GROUP_LIQUID_TEMPLATES;
     const renderSlot = (key, fallback) => {
       const tpl = tpls[key] || DEFAULT_GROUP_LIQUID_TEMPLATES[key];
-      const res = renderLiquidTemplateSafe(tpl, liquidCtx);
+      const res = renderLiquidTemplateIfLoaded(tpl, liquidCtx);
       return res.ok ? res.output.trim() : fallback;
     };
 

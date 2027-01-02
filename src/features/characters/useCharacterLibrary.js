@@ -9,7 +9,7 @@ import { isStarterOnlyLibrary } from '@core/session/useSessionBoot.js';
 export function useCharacterLibrary({ sessionState, consumeRestoredCardAvatar, pushToast }) {
   const { setLoadingCards, setWorlds, setCards, setTags, setSelectedCardId, setGroups, onPersonasLoadedRef, setActiveCardFull } = sessionState;
 
-  const loadCardsAndPersonas = useCallback(async () => {
+  const loadCardsAndPersonas = useCallback(async ({ beforeSelect = null, skipWorlds = false } = {}) => {
       setLoadingCards(true);
       try {
         const [charRes, personaRes, tagRes, groupRes, worldsList] = await Promise.all([
@@ -17,9 +17,14 @@ export function useCharacterLibrary({ sessionState, consumeRestoredCardAvatar, p
           fetchPersonas(),
           fetchTags().catch(() => ({ tags: [], tagMap: {} })),
           fetchGroups().catch(() => ({ count: 0, groups: [] })),
-          fetchAvailableWorlds().catch(() => []),
+          skipWorlds ? Promise.resolve(null) : fetchAvailableWorlds().catch(() => []),
         ]);
-        setWorlds(Array.isArray(worldsList) ? worldsList : []);
+        if (beforeSelect) {
+          await beforeSelect;
+        }
+        if (worldsList !== null) {
+          setWorlds(Array.isArray(worldsList) ? worldsList : []);
+        }
         const loadedChars = Array.isArray(charRes?.characters) ? charRes.characters : [];
         const loadedGroups = Array.isArray(groupRes?.groups) ? groupRes.groups : [];
         setCards(loadedChars);

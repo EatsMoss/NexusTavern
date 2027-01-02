@@ -56,14 +56,29 @@ import { usePluginManager } from './usePluginManager.js';
 import { buildCharacterSheetSharedProps } from './buildCharacterSheetSharedProps.js';
 import { LeftTomeContent } from './LeftTomeContent.jsx';
 import { RightTomeContent } from './RightTomeContent.jsx';
-import { TopBarChatPopover } from '@features/groups/TopBarChatPopover.jsx';
 import { CenterWorkspaceSheets } from './CenterWorkspaceSheets.jsx';
 import { AppShellOverlays } from './AppShellOverlays.jsx';
-import { SettingsWorkspace } from './SettingsWorkspace.jsx';
-import { PluginsWorkspace } from './PluginsWorkspace.jsx';
 import { useMobileNavigation } from './useMobileNavigation.js';
 import { useMobileCompactChrome } from './MobileCompactStage.jsx';
 import { WorkspaceErrorBoundary } from '@ui/organisms/WorkspaceErrorBoundary/WorkspaceErrorBoundary.jsx';
+
+const LazySettingsWorkspace = lazy(() =>
+  import('./SettingsWorkspace.jsx').then((m) => ({
+    default: m.SettingsWorkspace,
+  })),
+);
+
+const LazyTopBarChatPopover = lazy(() =>
+  import('@features/groups/TopBarChatPopover.jsx').then((m) => ({
+    default: m.TopBarChatPopover,
+  })),
+);
+
+const LazyPluginsWorkspace = lazy(() =>
+  import('./PluginsWorkspace.jsx').then((m) => ({
+    default: m.PluginsWorkspace,
+  })),
+);
 
 const LazyMediaGalleryModal = lazy(() =>
   import('@features/media/MediaGalleryModal.jsx').then((m) => ({
@@ -509,12 +524,17 @@ export function AppShell({
     pushToast,
   });
 
+  const handleWorldsPushToast = useCallback(
+    ({ message, tone = 'info' }) => pushToast({ variant: tone, message }),
+    [pushToast],
+  );
+
   const worldsWs = useWorldsWorkspace({
     onSyncAvailableWorlds: characterWs.setWorlds,
     ensureSessionPromise: boot.ensureSessionPromise,
     queueSessionPatch: boot.queueSessionPatch,
     runWithWorkspaceUnsavedGuard,
-    pushToast: ({ message, tone = 'info' }) => pushToast({ variant: tone, message }),
+    pushToast: handleWorldsPushToast,
   });
 
   const handleOpenBeforeLoreEditor = useCallback(() => {
@@ -607,10 +627,20 @@ export function AppShell({
     ? characterWs.activeCharacter?.avatar || characterWs.selectedCardId || ''
     : '';
 
+  const { handleUpdateActiveCharacterMeta } = characterWs;
+  const handleClearCharacterTheme = useCallback(
+    () => handleUpdateActiveCharacterMeta?.({ themePresetId: null }),
+    [handleUpdateActiveCharacterMeta],
+  );
+
+  const handleCustomizationNotify = useCallback(
+    (message, tone = 'info') => pushToast({ message, tone }),
+    [pushToast],
+  );
+
   const customization = useCustomizationWorkspace({
     characterThemePresetId: characterWs.activeCardFull?.characterMeta?.themePresetId || null,
-    onClearCharacterTheme: () =>
-      characterWs.handleUpdateActiveCharacterMeta?.({ themePresetId: null }),
+    onClearCharacterTheme: handleClearCharacterTheme,
     activePortraitUrl:
       chat.activeCharacterAvatarUrl || characterWs.activeCharacter?.avatarUrl || null,
     activeCharacterAvatar,
@@ -619,7 +649,7 @@ export function AppShell({
       : null,
     availableCharacters: characterWs.cards,
     onSelectCharacter: characterWs.stableHandleSelectCard,
-    onNotify: (message, tone = 'info') => pushToast({ message, tone }),
+    onNotify: handleCustomizationNotify,
   });
 
   const lowGpu = Boolean(customization.config.system?.lowGpu);
@@ -1321,36 +1351,38 @@ export function AppShell({
           chatPopoverTitle={characterWs.isGroupSelected ? 'Group Chat & Info' : 'Chat Info'}
           chatPopoverWidth={characterWs.isGroupSelected ? 432 : 368}
           chatPopoverContent={({ close }) => (
-            <TopBarChatPopover
-              isGroup={Boolean(characterWs.isGroupSelected && characterWs.activeGroup)}
-              chatTitle={resolvedTopBarChatTitle}
-              chatFile={chat.activeChatFile}
-              messageCount={chat.chatMetaStats?.totalMessages ?? chat.messages.length}
-              promptTokens={totalPromptTokens}
-              personaName={personasWs.personaName}
-              personaAvatarUrl={personasWs.activePersonaAvatarUrl}
-              onOpenPersona={() =>
-                personasWs.handleOpenManagePersonaModal(personasWs.activePersonaAvatar)
-              }
-              activeChatWorld={chat.activeChatWorld}
-              characterLorebook={topBarChatCharacter?.extensions?.world ?? topBarChatCharacter?.primaryWorld ?? ''}
-              canRenameChat={canRenameTopBarChat}
-              savingChatRename={chat.savingChatRename}
-              onRenameChat={chat.handleRenameChatBranch}
-              onOpenChatsList={chat.handleToggleChatList}
-              group={characterWs.activeGroup}
-              cards={characterWs.cards}
-              worlds={worldsWs.worlds.length ? worldsWs.worlds : characterWs.worlds || []}
-              onUpdateGroup={characterWs.handleUpdateActiveGroup}
-              onOpenSoloChat={characterWs.handleSelectCard}
-              onInspectMember={handleInspectGroupMemberFromPopover}
-              onNotifyToast={(payload) =>
-                typeof payload === 'string'
-                  ? pushToast({ message: payload, variant: 'info' })
-                  : pushToast(payload)
-              }
-              onClose={close}
-            />
+            <Suspense fallback={null}>
+              <LazyTopBarChatPopover
+                isGroup={Boolean(characterWs.isGroupSelected && characterWs.activeGroup)}
+                chatTitle={resolvedTopBarChatTitle}
+                chatFile={chat.activeChatFile}
+                messageCount={chat.chatMetaStats?.totalMessages ?? chat.messages.length}
+                promptTokens={totalPromptTokens}
+                personaName={personasWs.personaName}
+                personaAvatarUrl={personasWs.activePersonaAvatarUrl}
+                onOpenPersona={() =>
+                  personasWs.handleOpenManagePersonaModal(personasWs.activePersonaAvatar)
+                }
+                activeChatWorld={chat.activeChatWorld}
+                characterLorebook={topBarChatCharacter?.extensions?.world ?? topBarChatCharacter?.primaryWorld ?? ''}
+                canRenameChat={canRenameTopBarChat}
+                savingChatRename={chat.savingChatRename}
+                onRenameChat={chat.handleRenameChatBranch}
+                onOpenChatsList={chat.handleToggleChatList}
+                group={characterWs.activeGroup}
+                cards={characterWs.cards}
+                worlds={worldsWs.worlds.length ? worldsWs.worlds : characterWs.worlds || []}
+                onUpdateGroup={characterWs.handleUpdateActiveGroup}
+                onOpenSoloChat={characterWs.handleSelectCard}
+                onInspectMember={handleInspectGroupMemberFromPopover}
+                onNotifyToast={(payload) =>
+                  typeof payload === 'string'
+                    ? pushToast({ message: payload, variant: 'info' })
+                    : pushToast(payload)
+                }
+                onClose={close}
+              />
+            </Suspense>
           )}
           timelinesOpen={timelinesOpen}
           onToggleTimelines={chat.handleToggleTimelines}
@@ -1517,10 +1549,18 @@ export function AppShell({
             onCancel={() => chat.respondImageReview('cancel')} />
         </Suspense>
       )}
-      {layoutMode !== 'compact' && <SettingsWorkspace modal open={settingsOpen}
-        onClose={() => setSettingsOpen(false)} {...leftTomeSharedProps} />}
-      {layoutMode !== 'compact' && <PluginsWorkspace open={pluginsOpen}
-        onClose={() => setPluginsOpen(false)} {...leftTomeSharedProps.pluginsProps} />}
+      {layoutMode !== 'compact' && settingsOpen && (
+        <Suspense fallback={null}>
+          <LazySettingsWorkspace modal open={settingsOpen}
+            onClose={() => setSettingsOpen(false)} {...leftTomeSharedProps} />
+        </Suspense>
+      )}
+      {layoutMode !== 'compact' && pluginsOpen && (
+        <Suspense fallback={null}>
+          <LazyPluginsWorkspace open={pluginsOpen}
+            onClose={() => setPluginsOpen(false)} {...leftTomeSharedProps.pluginsProps} />
+        </Suspense>
+      )}
       {layoutMode !== 'compact' && mediaModalLoaded && (
         <Suspense fallback={null}>
           <LazyMediaGalleryModal

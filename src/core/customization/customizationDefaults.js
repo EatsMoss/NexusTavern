@@ -20,7 +20,7 @@ import {
 import {
   DEFAULT_LIQUID_TEMPLATE_SETTINGS,
   normalizeLiquidTemplateSettings,
-} from '../macros/liquidEngine.js';
+} from '../macros/liquidDefaults.js';
 
 export const DEFAULT_THEME_PRESET_ID = 'indigo-slate';
 

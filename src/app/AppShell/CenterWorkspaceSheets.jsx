@@ -7,8 +7,13 @@ import { useViewport } from '@core/hooks/useViewport.js';
 import { useEditorModalPresence } from '@ui/organisms/EditorModal/useEditorModalPresence.js';
 import { ChatViewport } from '@features/chat/ChatViewport.jsx';
 import { ChatComposer } from '@features/chat/ChatComposer.jsx';
-import { AssistantViewport } from '@features/assistant/AssistantViewport.jsx';
 import { ComfyWorkflowFields } from '@features/comfyui/ComfyWorkflowFields.jsx';
+
+const LazyAssistantViewport = lazy(() =>
+  import('@features/assistant/AssistantViewport.jsx').then((m) => ({
+    default: m.AssistantViewport,
+  })),
+);
 
 const EMPTY_ARRAY = Object.freeze([]);
 
@@ -536,25 +541,27 @@ export function CenterWorkspaceSheets({
 
     return (
       <>
-        <AssistantViewport
-          messages={assistantWs.messages}
-          isGenerating={assistantWs.isGenerating}
-          lowGpu={lowGpu}
-          lastRpCharacter={lastRpCharacter}
-          onContinueLastRp={onContinueLastRp}
-          onPrefillPrompt={(promptText) => {
-            chatComposerRef?.current?.setDraftText?.(promptText);
-            chatComposerRef?.current?.focus?.();
-          }}
-          onRegenerateMessage={assistantWs.handleRegenerateMessage}
-          onDeleteMessage={assistantWs.handleDeleteMessage}
-          onSubmitAgentAnswers={assistantWs.handleSubmitAgentAnswers}
-          onOpenLorebook={onOpenLorebookFromAssistant}
-          onOpenSettings={onOpenSettingsFromAssistant}
-          onUndoAgentAction={assistantWs.handleUndoAgentAction}
-          undoBusyId={assistantWs.undoBusyId}
-          composerNode={assistantComposerNode}
-        />
+        <Suspense fallback={null}>
+          <LazyAssistantViewport
+            messages={assistantWs.messages}
+            isGenerating={assistantWs.isGenerating}
+            lowGpu={lowGpu}
+            lastRpCharacter={lastRpCharacter}
+            onContinueLastRp={onContinueLastRp}
+            onPrefillPrompt={(promptText) => {
+              chatComposerRef?.current?.setDraftText?.(promptText);
+              chatComposerRef?.current?.focus?.();
+            }}
+            onRegenerateMessage={assistantWs.handleRegenerateMessage}
+            onDeleteMessage={assistantWs.handleDeleteMessage}
+            onSubmitAgentAnswers={assistantWs.handleSubmitAgentAnswers}
+            onOpenLorebook={onOpenLorebookFromAssistant}
+            onOpenSettings={onOpenSettingsFromAssistant}
+            onUndoAgentAction={assistantWs.handleUndoAgentAction}
+            undoBusyId={assistantWs.undoBusyId}
+            composerNode={assistantComposerNode}
+          />
+        </Suspense>
         {promptOverlay}
         {loreOverlay}
         {createCharacterOverlay}

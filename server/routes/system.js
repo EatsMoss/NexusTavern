@@ -36,16 +36,27 @@ import {
 
 export const systemRouter = Router();
 
-systemRouter.get('/model-icons', async (_req, res, next) => {
+systemRouter.get('/model-icons', async (req, res, next) => {
   try {
     const { version, icons } = await modelIconStore.getSnapshot();
+    const clientVersion = typeof req.query?.version === 'string' ? req.query.version.trim() : '';
+    if (clientVersion && version && clientVersion === version) {
+      res.json({ ok: true, version, unchanged: true });
+      return;
+    }
     res.json({ ok: true, version, icons });
   } catch (error) { next(error); }
 });
 
-systemRouter.post('/model-icons/refresh', async (_req, res, next) => {
+systemRouter.post('/model-icons/refresh', async (req, res, next) => {
   try {
     const { version, icons } = await modelIconStore.refresh();
+    const rawVersion = req.body?.version ?? req.query?.version;
+    const clientVersion = typeof rawVersion === 'string' ? rawVersion.trim() : '';
+    if (clientVersion && version && clientVersion === version) {
+      res.json({ ok: true, version, unchanged: true });
+      return;
+    }
     res.json({ ok: true, version, icons });
   } catch (error) { next(error); }
 });

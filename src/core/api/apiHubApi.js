@@ -1,7 +1,14 @@
 import { apiFetchJson, apiFetchSse } from '@core/api/apiClient.js';
 
+let inFlightHubStatePromise = null;
+
 export async function fetchApiHubState() {
-  return apiFetchJson('/api/hub/state');
+  if (!inFlightHubStatePromise) {
+    inFlightHubStatePromise = apiFetchJson('/api/hub/state').finally(() => {
+      inFlightHubStatePromise = null;
+    });
+  }
+  return inFlightHubStatePromise;
 }
 
 export async function scanLocalLlmServers({ signal } = {}) {

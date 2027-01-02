@@ -31,6 +31,7 @@ import {
   resolveCharacterChatDir,
   resolveChatFilePath,
   readParsedJsonlChat,
+  updateParsedChatCache,
   writeParsedJsonlChat,
   formatSillyTavernSendDate,
   formatSillyTavernChatFilename,
@@ -317,6 +318,12 @@ async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGr
     const st = fs.statSync(filePath);
     parsed.mtimeMs = st.mtimeMs;
     parsed.size = st.size;
+    updateParsedChatCache(filePath, {
+      mtimeMs: st.mtimeMs,
+      size: st.size,
+      header: parsed.header,
+      messages: parsed.messages,
+    });
   }
   invalidateChatSummaryFileCache(filePath);
 

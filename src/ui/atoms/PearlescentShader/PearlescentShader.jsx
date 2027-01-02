@@ -409,11 +409,17 @@ export function PearlescentShader({
       attributeFilter: ['style', 'class', 'data-theme'],
     });
 
-    const resize = () => {
+    let resizeTimer = null;
+    const applyResize = () => {
+      resizeTimer = null;
       const { changed } = syncCanvasDimensions();
       if (changed && isVisible && !document.hidden && !paramsRef.current.paused) {
         drawFrame(performance.now());
       }
+    };
+    const resize = () => {
+      if (resizeTimer !== null) return;
+      resizeTimer = setTimeout(applyResize, 120);
     };
 
     syncCanvasDimensions();
@@ -438,6 +444,10 @@ export function PearlescentShader({
     syncLoopState();
 
     return () => {
+      if (resizeTimer !== null) {
+        clearTimeout(resizeTimer);
+        resizeTimer = null;
+      }
       wakeLoopRef.current = null;
       stopLoop();
       document.removeEventListener('visibilitychange', onVisibilityChange);

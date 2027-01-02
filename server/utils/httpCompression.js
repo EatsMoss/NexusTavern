@@ -35,7 +35,12 @@ export function httpCompressionMiddleware(req, res, next) {
   }
 
   const acceptEncoding = String(req.headers['accept-encoding'] || '');
-  if (!/\bgzip\b/i.test(acceptEncoding)) {
+  const encoding = /\bbr\b/i.test(acceptEncoding)
+    ? 'br'
+    : /\bgzip\b/i.test(acceptEncoding)
+      ? 'gzip'
+      : '';
+  if (!encoding) {
     return next();
   }
 
@@ -113,17 +118,22 @@ export function httpCompressionMiddleware(req, res, next) {
     }
 
     res.removeHeader('Content-Length');
-    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Encoding', encoding);
     if (pendingHeaders && typeof pendingHeaders === 'object' && !Array.isArray(pendingHeaders)) {
       delete pendingHeaders['content-length'];
       delete pendingHeaders['Content-Length'];
-      pendingHeaders['Content-Encoding'] = 'gzip';
+      pendingHeaders['Content-Encoding'] = encoding;
     }
 
     commitHeadIfPending();
 
     let forwardingDrain = false;
-    gzipStream = zlib.createGzip({ level: zlib.constants.Z_DEFAULT_COMPRESSION });
+    gzipStream =
+      encoding === 'br'
+        ? zlib.createBrotliCompress({
+            params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 },
+          })
+        : zlib.createGzip({ level: zlib.constants.Z_DEFAULT_COMPRESSION });
     gzipStream.on('data', (chunk) => {
       if (rawWrite(chunk) === false && gzipStream) {
         gzipStream.pause();

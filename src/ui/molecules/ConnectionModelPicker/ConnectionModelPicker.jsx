@@ -171,7 +171,7 @@ function ModelRow({
   );
 }
 
-export function ConnectionModelPicker({
+export const ConnectionModelPicker = React.memo(function ConnectionModelPicker({
   connections = [],
   customFamilies = [],
   activeConnectionId = '',
@@ -2061,5 +2061,5 @@ export function ConnectionModelPicker({
       </Modal>
     </div>
   );
-}
+});
 

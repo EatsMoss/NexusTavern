@@ -7,6 +7,8 @@ import {
   estimateRecapInjectedPromptTokens,
 } from '@core/presets/tokenEstimator.js';
 
+const STREAMING_TELEMETRY_THROTTLE_MS = 450;
+
 /**
  * Computes live prompt token telemetry (`chatHistoryTokenBreakdown` +
  * `promptTokenContext`) across the active character card, persona, visible/older
@@ -29,6 +31,34 @@ export function usePromptTokenTelemetry({
   promptCachingConfig = null,
   activeModelMeta = null,
 }) {
+  // During 60fps LLM streaming, throttle telemetry recalculation so AppShell
+  // does not run tokenEstimator + regex + buildPromptTree 60 times per second.
+  const isStreaming = Array.isArray(messages) && messages.some((m) => m?.isStreaming);
+  const [throttledMessages, setThrottledMessages] = useState(messages);
+  const lastTelemetrySyncRef = useRef(0);
+  const latestMessagesRef = useRef(messages);
+  latestMessagesRef.current = messages;
+
+  useEffect(() => {
+    if (!isStreaming) {
+      lastTelemetrySyncRef.current = Date.now();
+      setThrottledMessages(messages);
+      return undefined;
+    }
+    const elapsed = Date.now() - lastTelemetrySyncRef.current;
+    if (elapsed >= STREAMING_TELEMETRY_THROTTLE_MS) {
+      lastTelemetrySyncRef.current = Date.now();
+      setThrottledMessages(messages);
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      lastTelemetrySyncRef.current = Date.now();
+      setThrottledMessages(latestMessagesRef.current);
+    }, STREAMING_TELEMETRY_THROTTLE_MS - elapsed);
+    return () => clearTimeout(timer);
+  }, [messages, isStreaming]);
+
+  const telemetryMessages = isStreaming ? throttledMessages : messages;
   const activePromptRegexScripts = useMemo(() => {
     if (!regexWorkspace.masterEnabled) return [];
     return regexWorkspace.activeScripts || [];
@@ -132,7 +162,7 @@ export function usePromptTokenTelemetry({
               : (chatMetaStats.olderHistoryRawTokens ?? olderActive),
           )
         : 0;
-      const visible = estimateHistorySliceTokenBreakdown(messages, nameCtx, {
+      const visible = estimateHistorySliceTokenBreakdown(telemetryMessages, nameCtx, {
         regexScripts: activePromptRegexScripts,
         recapConfig,
       });
@@ -164,7 +194,7 @@ export function usePromptTokenTelemetry({
     chatMetaStats.olderHistoryRawTokens,
     olderOverride,
     windowScopeKey,
-    messages,
+    telemetryMessages,
     activeCardFull?.name,
     activeCardFull?.first_mes,
     activeCharacter?.name,
@@ -182,22 +212,30 @@ export function usePromptTokenTelemetry({
     [recapConfig, activeCardFull?.name, activeCharacter?.name, personaName],
   );
 
+  const latestReplyCacheMetaRef = useRef(null);
   const latestReplyCacheMeta = useMemo(() => {
-    if (!hasActiveCharacter || committedChatCardId !== selectedCardId || !Array.isArray(messages)) {
+    if (!hasActiveCharacter || committedChatCardId !== selectedCardId || !Array.isArray(telemetryMessages)) {
+      latestReplyCacheMetaRef.current = null;
       return null;
     }
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      const m = messages[i];
+    for (let i = telemetryMessages.length - 1; i >= 0; i -= 1) {
+      const m = telemetryMessages[i];
       if (m && !m.isUser && !m.isStreaming) {
-        return {
-          api: m.api || null,
-          model: m.model || null,
-          tokenUsage: m.tokenUsage || null,
-        };
+        const nextApi = m.api || null;
+        const nextModel = m.model || null;
+        const nextUsage = m.tokenUsage || null;
+        const prev = latestReplyCacheMetaRef.current;
+        if (prev && prev.api === nextApi && prev.model === nextModel && prev.tokenUsage === nextUsage) {
+          return prev;
+        }
+        const next = { api: nextApi, model: nextModel, tokenUsage: nextUsage };
+        latestReplyCacheMetaRef.current = next;
+        return next;
       }
     }
+    latestReplyCacheMetaRef.current = null;
     return null;
-  }, [hasActiveCharacter, committedChatCardId, selectedCardId, messages]);
+  }, [hasActiveCharacter, committedChatCardId, selectedCardId, telemetryMessages]);
 
   const promptCacheInfo = useMemo(
     () => ({
@@ -246,8 +284,8 @@ export function usePromptTokenTelemetry({
 
   const lorebookTokens = useMemo(() => (
     hasActiveCharacter && committedChatCardId === selectedCardId
-      ? latestLorebookTokens(messages) : 0
-  ), [hasActiveCharacter, committedChatCardId, selectedCardId, messages]);
+      ? latestLorebookTokens(telemetryMessages) : 0
+  ), [hasActiveCharacter, committedChatCardId, selectedCardId, telemetryMessages]);
 
   return {
     chatHistoryTokenBreakdown,

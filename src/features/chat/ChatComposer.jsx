@@ -241,15 +241,22 @@ export const ChatComposer = memo(
     }, [draftMsg]);
 
     useEffect(() => {
-      try {
-        if (restoreUnsavedDraft && draftMsg) {
-          localStorage.setItem(COMPOSER_DRAFT_STORAGE_KEY, draftMsg);
-        } else {
+      if (!restoreUnsavedDraft || !draftMsg) {
+        try {
           localStorage.removeItem(COMPOSER_DRAFT_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
         }
-      } catch {
-        // Ignore storage errors
+        return undefined;
       }
+      const timer = setTimeout(() => {
+        try {
+          localStorage.setItem(COMPOSER_DRAFT_STORAGE_KEY, draftMsg);
+        } catch {
+          // Ignore storage errors
+        }
+      }, 300);
+      return () => clearTimeout(timer);
     }, [draftMsg, restoreUnsavedDraft]);
 
     useEffect(() => {

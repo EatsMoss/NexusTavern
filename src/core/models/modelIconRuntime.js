@@ -1,4 +1,3 @@
-import DOMPurify from 'dompurify';
 import { apiFetchJson } from '../api/apiClient.js';
 
 const BUNDLED_ICON_URLS = import.meta.glob('./modelIconsBundled.json', {
@@ -11,7 +10,9 @@ const bundledIconsUrl = Object.values(BUNDLED_ICON_URLS)[0] || '';
 let bundledIcons = {};
 let remoteIcons = {};
 let bundledLoaded = false;
+let bundledLoadSettled = false;
 let bundledPromise = null;
+let currentVersion = '';
 let snapshot = bundledIcons;
 let started = false;
 const listeners = new Set();
@@ -35,10 +36,16 @@ if (import.meta.env.SSR && typeof process?.getBuiltinModule === 'function') {
     const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     if (parsed?.icons && typeof parsed.icons === 'object') {
       bundledIcons = parsed.icons;
+      if (typeof parsed.version === 'string') currentVersion = parsed.version;
       bundledLoaded = true;
+      bundledLoadSettled = true;
       snapshot = bundledIcons;
     }
   } catch { /* Fallback to empty catalog in SSR if unreadable. */ }
+}
+
+export function isBundledModelIconsSettled() {
+  return bundledLoadSettled;
 }
 
 export function loadBundledModelIcons() {
@@ -48,15 +55,26 @@ export function loadBundledModelIcons() {
       .then((res) => (res.ok ? res.json() : null))
       .then((parsed) => {
         const icons = parsed?.icons;
+        if (typeof parsed?.version === 'string' && !currentVersion) {
+          currentVersion = parsed.version;
+        }
         if (icons && typeof icons === 'object') {
           bundledIcons = icons;
           bundledLoaded = true;
+          bundledLoadSettled = true;
           rebuildSnapshot();
+          emit();
+        } else {
+          bundledLoadSettled = true;
           emit();
         }
         return snapshot;
       })
-      .catch(() => snapshot);
+      .catch(() => {
+        bundledLoadSettled = true;
+        emit();
+        return snapshot;
+      });
   }
   return bundledPromise;
 }
@@ -72,12 +90,17 @@ export const subscribeModelIcons = (listener) => {
 };
 
 function applyCatalog(result) {
-  if (!result?.icons || typeof result.icons !== 'object' || Array.isArray(result.icons)) return;
+  if (typeof result?.version === 'string' && result.version) {
+    currentVersion = result.version;
+  }
+  if (result?.unchanged || !result?.icons || typeof result.icons !== 'object' || Array.isArray(result.icons)) return;
   const icons = {};
   for (const [key, raw] of Object.entries(result.icons).slice(0, 2000)) {
     if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(key) || typeof raw !== 'string' || raw.length > 128 * 1024) continue;
-    const svg = DOMPurify.sanitize(raw, { USE_PROFILES: { svg: true, svgFilters: true }, FORBID_TAGS: ['style', 'image', 'a', 'foreignObject'] });
-    if (/<svg\b/.test(svg) && /<(?:path|rect|circle|ellipse|polygon|polyline|line|use)\b/.test(svg)) icons[key] = svg;
+    // Individual SVGs are sanitized lazily on render by ModelIcon's NORMALIZED_SVG_CACHE.
+    if (/<svg\b/.test(raw) && /<(?:path|rect|circle|ellipse|polygon|polyline|line|use)\b/.test(raw)) {
+      icons[key] = raw;
+    }
   }
   remoteIcons = { ...remoteIcons, ...icons };
   rebuildSnapshot();
@@ -88,13 +111,20 @@ function applyCatalog(result) {
 export function startModelIconUpdates() {
   if (started || typeof window === 'undefined') return;
   started = true;
-  void loadBundledModelIcons();
   const request = async (refresh = false) => {
     try {
-      applyCatalog(await apiFetchJson(`/api/system/model-icons${refresh ? '/refresh' : ''}`, {
-        method: refresh ? 'POST' : 'GET', signal: AbortSignal.timeout(35_000),
-      }));
+      const versionParam = currentVersion ? `?version=${encodeURIComponent(currentVersion)}` : '';
+      applyCatalog(await apiFetchJson(
+        refresh ? '/api/system/model-icons/refresh' : `/api/system/model-icons${versionParam}`,
+        {
+          method: refresh ? 'POST' : 'GET',
+          ...(refresh && currentVersion ? { body: { version: currentVersion } } : {}),
+          signal: AbortSignal.timeout(35_000),
+        },
+      ));
     } catch { /* Bundled icons and the last accepted response remain available. */ }
   };
-  void request().then(() => request(true));
+  void loadBundledModelIcons()
+    .then(() => request(false))
+    .then(() => request(true));
 }

@@ -51,6 +51,7 @@ export function buildRegexMigrationPlan(scripts, meta, sources) {
 }
 
 export async function migrateLegacyRegexRules() {
+  if (readRegexMeta()?.legacyMigrationCompleted === true) return;
   const resources = ['settings.json', '.nexustavern/regex-meta.json', '.nexustavern/session.json']
     .map((name) => path.join(DEFAULT_USER_DIR, name));
   for (const subdirectory of ['characters', 'OpenAI Settings']) {
@@ -61,6 +62,8 @@ export async function migrateLegacyRegexRules() {
     }
   }
   return withFileMutations(resources, async () => {
+  const currentMeta = readRegexMeta();
+  if (currentMeta?.legacyMigrationCompleted === true) return;
   const sources = [];
   for (const summary of await listCharacterCards()) {
     const card = getFullCharacterCard(summary.avatar);
@@ -88,15 +91,19 @@ export async function migrateLegacyRegexRules() {
       clean: () => saveSession({ presetDraft: { ...draft, data: { ...draft.data,
         extensions: { ...draft.data.extensions, regex_scripts: [] } } } }) });
   }
-  if (!sources.length) return;
+  if (!sources.length) {
+    await writeRegexMeta({ ...currentMeta, legacyMigrationCompleted: true });
+    return;
+  }
   // Verify all mandatory backups before the first migration write.
   for (const resource of new Set([...resources.slice(0, 3), ...sources.map((source) => source.resource)])) {
     backupFileSync(resource, { force: true });
   }
-  const plan = buildRegexMigrationPlan(readGlobalRegexFromSettings().globalScripts, readRegexMeta(), sources);
+  const plan = buildRegexMigrationPlan(readGlobalRegexFromSettings().globalScripts, currentMeta, sources);
   // Persist binding metadata first: a failed list write cannot accidentally make migrated rules global.
   await writeRegexMeta(plan.meta);
   await saveGlobalRegexScripts(plan.scripts);
   for (const source of sources) await source.clean();
+  await writeRegexMeta({ ...plan.meta, legacyMigrationCompleted: true });
   });
 }

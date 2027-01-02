@@ -282,11 +282,27 @@ function inferTimestampFromName(name) {
   return 0;
 }
 
+const folderSummaryCache = new Map();
+const MAX_FOLDER_SUMMARY_CACHE = 256;
+
 function scanFolderSummary(folderName, dirPath) {
+  let dirMtimeMs;
+  try {
+    dirMtimeMs = fs.statSync(dirPath).mtimeMs;
+    const cached = folderSummaryCache.get(dirPath);
+    if (cached && cached.dirMtimeMs === dirMtimeMs && cached.folderName === folderName) {
+      return cached.summary;
+    }
+  } catch {
+    folderSummaryCache.delete(dirPath);
+    return { name: folderName, count: 0, latestMtime: 0, cover: null };
+  }
+
   let entries;
   try {
     entries = fs.readdirSync(dirPath, { withFileTypes: true });
   } catch {
+    folderSummaryCache.delete(dirPath);
     return { name: folderName, count: 0, latestMtime: 0, cover: null };
   }
 
@@ -332,7 +348,7 @@ function scanFolderSummary(folderName, dirPath) {
   }
 
   const chosen = bestImage || bestAny;
-  return {
+  const summary = {
     name: folderName,
     count,
     latestMtime,
@@ -346,6 +362,12 @@ function scanFolderSummary(folderName, dirPath) {
         }
       : null,
   };
+  if (folderSummaryCache.size >= MAX_FOLDER_SUMMARY_CACHE) {
+    const oldestKey = folderSummaryCache.keys().next().value;
+    folderSummaryCache.delete(oldestKey);
+  }
+  folderSummaryCache.set(dirPath, { dirMtimeMs, folderName, summary });
+  return summary;
 }
 
 export function listMediaFolders({ scenarioFolder = '' } = {}) {

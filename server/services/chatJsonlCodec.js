@@ -13,7 +13,7 @@ import { invalidRequest } from '../utils/httpErrors.js';
 import {
   CHATS_DIR,
   USER_AVATARS_DIR,
-  getFullCharacterCard,
+  loadCharacterCardByFilename,
   readUserSettings,
   invalidateChatFolderCacheByChatFile,
 } from './cardStore.js';
@@ -166,27 +166,20 @@ export function resolveCharacterChatDir(avatarOrFolder) {
     };
   }
 
-  const card = getFullCharacterCard(raw);
-  if (card?.chatStats?.chatFolder) {
-    const resolvedDir = path.join(CHATS_DIR, card.chatStats.chatFolder);
-    if (!fs.existsSync(resolvedDir)) {
-      fs.mkdirSync(resolvedDir, { recursive: true });
-    }
-    return {
-      chatFolder: card.chatStats.chatFolder,
-      dirPath: resolvedDir,
-      card,
-    };
-  }
-
-  const sanitizedFolder = path.basename(raw).replace(/\.(png|json)$/i, '').trim();
-  const candidateDir = path.join(CHATS_DIR, sanitizedFolder);
-  if (!fs.existsSync(candidateDir)) {
-    fs.mkdirSync(candidateDir, { recursive: true });
+  const safeBase = path.basename(raw);
+  const card = /\.(png|json)$/i.test(safeBase)
+    ? loadCharacterCardByFilename(safeBase)
+    : loadCharacterCardByFilename(`${safeBase}.png`) || loadCharacterCardByFilename(`${safeBase}.json`);
+  const resolvedFolder = String(card?.avatar || safeBase)
+    .replace(/\.(png|json)$/i, '')
+    .trim();
+  const resolvedDir = path.join(CHATS_DIR, resolvedFolder);
+  if (!fs.existsSync(resolvedDir)) {
+    fs.mkdirSync(resolvedDir, { recursive: true });
   }
   return {
-    chatFolder: sanitizedFolder,
-    dirPath: candidateDir,
+    chatFolder: resolvedFolder,
+    dirPath: resolvedDir,
     card: card || null,
   };
 }
@@ -218,14 +211,14 @@ export function resolveChatFilePath(avatarOrFolder, fileName, isGroup = false) {
   };
 }
 
-export function readParsedJsonlChat(filePath) {
+function readParsedJsonlChatEntry(filePath) {
   if (!fs.existsSync(filePath)) return null;
 
   const stat = fs.statSync(filePath);
   const cacheKey = normalizeChatCacheKey(filePath);
   const cached = getLruEntry(parsedChatCache, cacheKey);
   if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-    return structuredClone(cached);
+    return cached;
   }
 
   let rawText;
@@ -260,20 +253,72 @@ export function readParsedJsonlChat(filePath) {
     messages,
   };
   setLruEntry(parsedChatCache, cacheKey, entry, MAX_PARSED_CHAT_CACHE_ENTRIES);
-  return structuredClone(entry);
+  return entry;
+}
+
+export function readParsedJsonlChat(filePath) {
+  const entry = readParsedJsonlChatEntry(filePath);
+  return entry ? structuredClone(entry) : null;
+}
+
+export function updateParsedChatCache(filePath, entry) {
+  if (!filePath || !entry) return;
+  setLruEntry(
+    parsedChatCache,
+    normalizeChatCacheKey(filePath),
+    entry,
+    MAX_PARSED_CHAT_CACHE_ENTRIES,
+  );
+}
+
+function stripPluginIdentityShallow(message) {
+  const meta = message?.extra?.nexustavern;
+  if (!meta || (meta.messageId === undefined && meta.pluginVariantIds === undefined)) {
+    return message;
+  }
+  const nextMeta = { ...meta };
+  delete nextMeta.messageId;
+  delete nextMeta.pluginVariantIds;
+  const nextExtra = { ...message.extra };
+  if (Object.keys(nextMeta).length === 0) {
+    delete nextExtra.nexustavern;
+  } else {
+    nextExtra.nexustavern = nextMeta;
+  }
+  const copy = { ...message };
+  if (Object.keys(nextExtra).length === 0) {
+    delete copy.extra;
+  } else {
+    copy.extra = nextExtra;
+  }
+  return copy;
+}
+
+function hasSemanticMessageChanges(prevMessages, nextMessages) {
+  if (prevMessages.length !== nextMessages.length) return true;
+  for (let i = 0; i < nextMessages.length; i += 1) {
+    const prev = prevMessages[i];
+    const next = nextMessages[i];
+    if (prev === next) continue;
+    if (
+      JSON.stringify(stripPluginIdentityShallow(prev)) !==
+      JSON.stringify(stripPluginIdentityShallow(next))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export async function writeParsedJsonlChat(filePath, header, messages, { pluginIdentity = false, eventSource = { type: 'app' }, authorize } = {}) {
-  const previous = readParsedJsonlChat(filePath);
+  const previous = readParsedJsonlChatEntry(filePath);
   if (pluginIdentity || previous?.header?.chat_metadata?.pluginHistoryIdentity === 1) {
     messages = assignPluginHistoryIdentity(messages, randomUUID);
     header = { ...header, chat_metadata: { ...header?.chat_metadata, pluginHistoryIdentity: 1 } };
   }
-  const serializedLines = [
-    JSON.stringify(header || { chat_metadata: {}, user_name: 'User', character_name: 'Character' }),
-    ...messages.map((m) => JSON.stringify(m)),
-  ];
-  const payload = `${serializedLines.join('\n')}\n`;
+  const serializedHeader = JSON.stringify(header || { chat_metadata: {}, user_name: 'User', character_name: 'Character' });
+  const serializedMessages = messages.map((m) => JSON.stringify(m));
+  const payload = `${[serializedHeader, ...serializedMessages].join('\n')}\n`;
   if (authorize) {
     const writer = createSafeFileWriter({ atomicWrite(target, data, options) {
       authorize(); return atomicWrite(target, data, options);
@@ -295,23 +340,13 @@ export async function writeParsedJsonlChat(filePath, header, messages, { pluginI
     MAX_PARSED_CHAT_CACHE_ENTRIES,
   );
   invalidateChatFolderCacheByChatFile(filePath);
-  const revision = createHash('sha256').update(JSON.stringify(messages)).digest('hex');
+  const revision = createHash('sha256').update(`[${serializedMessages.join(',')}]`).digest('hex');
   const type = !previous && header?.chat_metadata?.bbFork ? 'branch.created'
     : !previous || messages.length > previous.messages.length ? 'message.saved'
     : messages.length < previous.messages.length ? 'message.deleted'
       : messages.some((message, index) => message.swipe_id !== previous.messages[index]?.swipe_id) ? 'variant.changed' : 'message.edited';
   // Identity-only migration and metadata saves do not impersonate a semantic text edit.
-  const semanticMessages = (items) => items.map((message) => {
-    const copy = structuredClone(message);
-    const meta = copy.extra?.nexustavern;
-    if (meta) {
-      delete meta.messageId; delete meta.pluginVariantIds;
-      if (!Object.keys(meta).length) delete copy.extra.nexustavern;
-    }
-    if (copy.extra && !Object.keys(copy.extra).length) delete copy.extra;
-    return copy;
-  });
-  if (!previous || JSON.stringify(semanticMessages(previous.messages)) !== JSON.stringify(semanticMessages(messages))) {
+  if (!previous || hasSemanticMessageChanges(previous.messages, messages)) {
     const messageIds = messages.filter((message, index) => {
       const old = previous?.messages[index];
       return message.extra?.nexustavern?.messageId && (!old || message.mes !== old.mes

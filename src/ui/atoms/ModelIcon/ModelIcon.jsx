@@ -1,6 +1,11 @@
 import React, { useEffect, useId, useMemo, useSyncExternalStore } from 'react';
 import DOMPurify from 'dompurify';
-import { getModelIconSnapshot, getModelIconServerSnapshot, subscribeModelIcons } from '../../../core/models/modelIconRuntime.js';
+import {
+  getModelIconSnapshot,
+  getModelIconServerSnapshot,
+  isBundledModelIconsSettled,
+  subscribeModelIcons,
+} from '../../../core/models/modelIconRuntime.js';
 import './ModelIcon.css';
 
 const GENERIC_ICON_MODULES = import.meta.glob('./icons/generic.svg', {
@@ -257,6 +262,7 @@ export function ModelIcon({
   }, [icon, model, api, catalog, localIcons]);
 
   const needsLocalIcon = useMemo(() => {
+    if (!isBundledModelIconsSettled()) return false;
     const key = LOBE_ICON_ALIASES[resolvedKey] || resolvedKey;
     const hasCatalog = Boolean((color && catalog[`${key}-color`]) || catalog[key]);
     return !hasCatalog && Boolean(RAW_ICON_LOADER_BY_KEY[resolvedKey]) && !localIcons[resolvedKey];

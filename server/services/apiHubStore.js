@@ -13,7 +13,7 @@ import {
   setSecretValue,
   deleteSecretValue,
 } from './secretsStore.js';
-import { getConnectionAndPresetSettings } from './presetStore.js';
+import { getConnectionSettingsSnapshot } from './presetStore.js';
 import {
   DEFAULT_RP_PROXY_ROUTES,
   RP_ROUTE_BY_ID,
@@ -907,7 +907,6 @@ export function getApiHubState() {
           }
         : null,
       models,
-      catalogModels: models,
       modelGroups: Array.isArray(conn.modelGroups) ? conn.modelGroups : [],
       activeModelGroupId: conn.activeModelGroupId || '',
       starredModels: models.filter((m) => m.starred).map((m) => m.id),
@@ -929,14 +928,7 @@ export function getApiHubState() {
       (group) => group.id === activeConnection?.activeModelGroupId,
     ) || null;
 
-  const quickGroups = connections.map((c) => ({
-    providerId: c.id,
-    providerName: c.name,
-    isConfigured: c.isConfigured,
-    models: c.models,
-  }));
-
-  const settingsSync = getConnectionAndPresetSettings();
+  const connectionSettings = getConnectionSettingsSnapshot();
 
   return {
     autoSwitchKeys: store.autoSwitchKeys !== false,
@@ -950,8 +942,6 @@ export function getApiHubState() {
     activeModelGroupId: activeConnection?.activeModelGroupId || '',
     activeModelGroup,
     connections,
-    providers: connections,
-    quickGroups,
     customFamilies: Array.isArray(store.customFamilies) ? store.customFamilies : [],
     presetsCatalog: {
       rpRoutes: DEFAULT_RP_PROXY_ROUTES,
@@ -959,7 +949,7 @@ export function getApiHubState() {
       oaiPresets: OAI_COMPATIBLE_PRESETS,
       officialProviders: OFFICIAL_API_PROVIDERS,
     },
-    connection: settingsSync.connection,
+    connection: connectionSettings,
   };
 }
 

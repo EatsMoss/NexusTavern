@@ -1,11 +1,21 @@
 import React, { lazy, Suspense } from 'react';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { ViewTransitionStage } from '@ui/index.js';
-import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { JournalTomeContent } from './JournalTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
-import { SettingsWorkspace } from './SettingsWorkspace.jsx';
+
+const LazySettingsWorkspace = lazy(() =>
+  import('./SettingsWorkspace.jsx').then((m) => ({
+    default: m.SettingsWorkspace,
+  })),
+);
+
+const LazyPluginsTomeContent = lazy(() =>
+  import('./PluginsTomeContent.jsx').then((m) => ({
+    default: m.PluginsTomeContent,
+  })),
+);
 
 const LazyCharacterTome = lazy(() =>
   import('@features/characters/CharacterTome.jsx').then((m) => ({
@@ -128,7 +138,11 @@ export function LeftTomeContent({
     >
       {leftTab === 'media' && <MediaTomeContent {...mediaProps} />}
       {leftTab === 'aiconfig' && <PromptsTomeContent {...promptsProps} />}
-      {leftTab === 'extensions' && <PluginsTomeContent {...pluginsProps} workspace />}
+      {leftTab === 'extensions' && (
+        <Suspense fallback={null}>
+          <LazyPluginsTomeContent {...pluginsProps} workspace />
+        </Suspense>
+      )}
       {leftTab === 'characters' && (
         <Suspense fallback={null}>
           <LazyCharacterTome
@@ -249,11 +263,13 @@ export function LeftTomeContent({
       )}
 
       {leftTab === 'usersettings' && customization && (
-        <SettingsWorkspace customization={customization} characterWs={characterWs} personasWs={personasWs}
-          worldsWs={worldsWs} chat={chat} promptsProps={promptsProps} onOpenBeforeLoreEditor={onOpenBeforeLoreEditor}
-          onNotifyToast={onNotifyToast} serverStatus={serverStatus} tunnelBusy={tunnelBusy}
-          onToggleTunnelWithToast={onToggleTunnelWithToast} onRefreshStatus={onRefreshStatus}
-          onOpenQrModal={onOpenQrModal} onOpenWelcomeGuide={onOpenWelcomeGuide} />
+        <Suspense fallback={null}>
+          <LazySettingsWorkspace customization={customization} characterWs={characterWs} personasWs={personasWs}
+            worldsWs={worldsWs} chat={chat} promptsProps={promptsProps} onOpenBeforeLoreEditor={onOpenBeforeLoreEditor}
+            onNotifyToast={onNotifyToast} serverStatus={serverStatus} tunnelBusy={tunnelBusy}
+            onToggleTunnelWithToast={onToggleTunnelWithToast} onRefreshStatus={onRefreshStatus}
+            onOpenQrModal={onOpenQrModal} onOpenWelcomeGuide={onOpenWelcomeGuide} />
+        </Suspense>
       )}
     </ViewTransitionStage>
   );

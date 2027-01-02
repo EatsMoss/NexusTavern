@@ -24,10 +24,15 @@ import {
   ChatMessageCard,
   DateSeparator,
   ScrollIndicator,
-  EmojiPicker,
   FloatingPortraitCard,
   CharacterEnterStage,
 } from '@ui/index.js';
+
+const LazyEmojiPicker = lazy(() =>
+  import('@ui/molecules/EmojiPicker/EmojiPicker.jsx').then((m) => ({
+    default: m.EmojiPicker,
+  })),
+);
 import { toFullResPortraitUrl } from '@core/cards/cardsApi.js';
 import { extractGroupCharacterMentions, matchGroupSpeakerMember } from '@core/groups/groupReplyParser.js';
 import { buildMacroContext } from '@core/macros/macroContext.js';
@@ -255,9 +260,22 @@ export function ChatViewport({
     },
     [onSelectTimelineMessage, messageTimelineState.graph.revision],
   );
+  // Keep displayMacroContext stable across 60fps streaming chunks so React.memo
+  // on non-streaming ChatMessageCard instances is not invalidated every frame.
+  const isAnyMessageStreaming = Array.isArray(messages) && messages.some((m) => m?.isStreaming);
+  const stableMacroMessagesRef = useRef(messages);
+  if (
+    !isAnyMessageStreaming ||
+    !Array.isArray(stableMacroMessagesRef.current) ||
+    stableMacroMessagesRef.current.length !== messages.length
+  ) {
+    stableMacroMessagesRef.current = messages;
+  }
+  const macroMessages = stableMacroMessagesRef.current;
+
   const displayMacroContext = useMemo(() => {
     const context = buildMacroContext({
-      card: macroCharacter || activeCharacter || {}, messages, userName: personaName,
+      card: macroCharacter || activeCharacter || {}, messages: macroMessages, userName: personaName,
       metadata: chatMetaStats.chatMetadata || {},
       settings: { extension_settings: { variables: { global: chatMetaStats.globalMacroVariables || {} } } },
       modelId: activeModelId, chatId: activeChatFile,
@@ -269,12 +287,47 @@ export function ChatViewport({
       ...context, isMobile,
       ...(chatMetaStats.hasMoreNewer ? chatMetaStats.macroHistory : {}),
       personaDescription: personas.find((persona) => persona.avatar === activePersonaAvatar)?.description || '',
-      firstDisplayedMessageId: messages[0]?.index ?? 0,
+      firstDisplayedMessageId: macroMessages[0]?.index ?? 0,
       lastMessageId: Math.max(context.lastMessageId, Number(chatMetaStats.totalMessages || 0) - 1),
     };
-  }, [macroCharacter, activeCharacter, messages, personaName, chatMetaStats.chatMetadata, chatMetaStats.globalMacroVariables,
+  }, [macroCharacter, activeCharacter, macroMessages, personaName, chatMetaStats.chatMetadata, chatMetaStats.globalMacroVariables,
     chatMetaStats.totalMessages, chatMetaStats.hasMoreNewer, chatMetaStats.macroHistory,
     activeModelId, activeChatFile, isMobile, personas, activePersonaAvatar]);
+
+  const groupMentionsCacheRef = useRef({ members: null, map: new Map() });
+  if (groupMentionsCacheRef.current.members !== (groupRoster?.members || null)) {
+    groupMentionsCacheRef.current = { members: groupRoster?.members || null, map: new Map() };
+  }
+  const getCachedGroupMentions = (text) => {
+    if (!groupRoster?.members) return null;
+    const cache = groupMentionsCacheRef.current.map;
+    const key = String(text || '');
+    if (cache.has(key)) return cache.get(key);
+    if (cache.size > 400) cache.clear();
+    const res = extractGroupCharacterMentions(key, groupRoster.members);
+    cache.set(key, res);
+    return res;
+  };
+
+  const cardMacroContextCacheRef = useRef({ base: null, map: new Map() });
+  if (cardMacroContextCacheRef.current.base !== displayMacroContext) {
+    cardMacroContextCacheRef.current = { base: displayMacroContext, map: new Map() };
+  }
+  const getCardMacroContext = (resolvedIdx, currentSwipeIdx, totalSwipes) => {
+    const key = `${resolvedIdx}:${currentSwipeIdx}:${totalSwipes}`;
+    const cache = cardMacroContextCacheRef.current.map;
+    let entry = cache.get(key);
+    if (!entry) {
+      entry = {
+        ...displayMacroContext,
+        sourceId: `message:${resolvedIdx}`,
+        currentSwipeId: currentSwipeIdx + 1,
+        lastSwipeId: totalSwipes,
+      };
+      cache.set(key, entry);
+    }
+    return entry;
+  };
   const enterPrefsRaw = useSyncExternalStore(
     subscribeCustomizationRuntime,
     getCharacterEnterPrefsSnapshot,
@@ -497,6 +550,8 @@ export function ChatViewport({
         }
       }
 
+      // Pass 1: batch all DOM geometry reads before mutating styles (avoids layout thrashing).
+      const pendingMasks = [];
       const nextMasked = new Set();
       for (const idx of candidateIndices) {
         const slotEl = children[idx];
@@ -514,11 +569,17 @@ export function ChatViewport({
           fadeBottom,
         });
         if (maskCss) {
-          if (targetEl.style.maskImage !== maskCss) {
-            targetEl.style.webkitMaskImage = maskCss;
-            targetEl.style.maskImage = maskCss;
-          }
+          pendingMasks.push({ targetEl, maskCss });
           nextMasked.add(targetEl);
+        }
+      }
+
+      // Pass 2: apply all style writes.
+      for (let i = 0; i < pendingMasks.length; i += 1) {
+        const { targetEl, maskCss } = pendingMasks[i];
+        if (targetEl.style.maskImage !== maskCss) {
+          targetEl.style.webkitMaskImage = maskCss;
+          targetEl.style.maskImage = maskCss;
         }
       }
 
@@ -2154,7 +2215,7 @@ export function ChatViewport({
           const messageDepth = Math.max(0, messages.length - 1 - idx);
           const groupMentions =
             groupRoster && !normalizedMessage.isUser && !normalizedMessage.isSystem && !normalizedMessage.plugin
-              ? extractGroupCharacterMentions(normalizedMessage.text, groupRoster.members)
+              ? getCachedGroupMentions(normalizedMessage.text)
               : null;
           const matchedSenderMember =
             !groupMentions?.firstMention &&
@@ -2198,7 +2259,7 @@ export function ChatViewport({
               displayTransform={displayTransform}
               pluginMessageActions={pluginMessageActions}
               macroContext={/\{\{|<(?:USER|BOT|CHAR|GROUP)>/i.test(`${normalizedMessage.text || ''}${normalizedMessage.reasoning || ''}`)
-                ? { ...displayMacroContext, sourceId: `message:${resolvedIdx}`, currentSwipeId: currentSwipeIdx + 1, lastSwipeId: totalSwipes }
+                ? getCardMacroContext(resolvedIdx, currentSwipeIdx, totalSwipes)
                 : null}
               chatScopeKey={activeChatFile || characterName || 'demo'}
               depth={messageDepth}
@@ -2496,15 +2557,19 @@ export function ChatViewport({
         </Suspense>
       )}
 
-      <EmojiPicker
-        open={composerEmojiOpen}
-        onOpenChange={setComposerEmojiOpen}
-        anchorRef={composerEmojiBtnRef}
-        placement="top-end"
-        mobileInlineDock
-        onRequestKeyboard={handleFocusComposerKeyboard}
-        onSelect={handleInsertComposerEmoji}
-      />
+      {composerEmojiOpen && (
+        <Suspense fallback={null}>
+          <LazyEmojiPicker
+            open={composerEmojiOpen}
+            onOpenChange={setComposerEmojiOpen}
+            anchorRef={composerEmojiBtnRef}
+            placement="top-end"
+            mobileInlineDock
+            onRequestKeyboard={handleFocusComposerKeyboard}
+            onSelect={handleInsertComposerEmoji}
+          />
+        </Suspense>
+      )}
 
       <FloatingPortraitCard
         open={Boolean(floatingPortrait)}

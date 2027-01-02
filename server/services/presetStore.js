@@ -346,13 +346,35 @@ function backupPresetFileIfExists(filePath) {
   return backup ? path.basename(backup) : null;
 }
 
+let presetsMetaCache = null;
+
 /**
  * Reads NexusTavern-specific preset organization metadata (folders, folder assignments, starred presets)
  * stored outside SillyTavern preset files in `data/default-user/.nexustavern/presets-meta.json`.
  */
 function readPresetsMetaStore() {
+  let stat;
+  try {
+    stat = fs.statSync(PRESETS_META_FILE);
+  } catch {
+    presetsMetaCache = null;
+    return { categories: {} };
+  }
+  if (
+    presetsMetaCache &&
+    presetsMetaCache.mtimeMs === stat.mtimeMs &&
+    presetsMetaCache.size === stat.size
+  ) {
+    return structuredClone(presetsMetaCache.data);
+  }
   const parsed = readStoredJson(PRESETS_META_FILE, { categories: {} });
-  return { ...parsed, categories: parsed.categories || {} };
+  const normalized = { ...parsed, categories: parsed.categories || {} };
+  presetsMetaCache = {
+    mtimeMs: stat.mtimeMs,
+    size: stat.size,
+    data: normalized,
+  };
+  return structuredClone(normalized);
 }
 
 async function writePresetsMetaStore(store) {
@@ -360,6 +382,7 @@ async function writePresetsMetaStore(store) {
     fs.mkdirSync(NEXUSTAVERN_META_DIR, { recursive: true });
   }
   await writeFileAtomic(PRESETS_META_FILE, JSON.stringify(store, null, 2), 'utf8');
+  presetsMetaCache = null;
 }
 
 function normalizeCharacterBindingsMap(raw) {
@@ -1601,6 +1624,35 @@ export function resolveActivePresetFromList(savedName, list, preferredDefault = 
 }
 
 /**
+ * Reads only the sanitized connection settings from `settings.json` without scanning preset directories.
+ */
+export function getConnectionSettingsSnapshot(settingsInput = null) {
+  const settings = settingsInput || readUserSettings();
+  const oai = settings.oai_settings || {};
+  return {
+    chatCompletionSource: oai.chat_completion_source || 'openai',
+    openaiModel: oai.openai_model || 'gpt-4o',
+    claudeModel: oai.claude_model || 'claude-3-7-sonnet-20250219',
+    googleModel: oai.google_model || 'gemini-2.5-pro',
+    openrouterModel: oai.openrouter_model || 'anthropic/claude-3.7-sonnet',
+    deepseekModel: oai.deepseek_model || 'deepseek-chat',
+    groqModel: oai.groq_model || 'llama-3.3-70b-versatile',
+    mistralaiModel: oai.mistralai_model || 'mistral-large-latest',
+    xaiModel: oai.xai_model || 'grok-2-latest',
+    customModel: oai.custom_model || '',
+    customUrl: oai.custom_url || '',
+    reverseProxy: oai.reverse_proxy || '',
+    hasProxyPassword: Boolean(oai.proxy_password && String(oai.proxy_password).trim()),
+    selectedProxy: settings.selected_proxy || '',
+    proxies: sanitizeProxyProfilesForClient(settings.proxies || []),
+    connectionProfiles:
+      settings.extension_settings?.connectionManager?.profiles || [],
+    selectedConnectionProfile:
+      settings.extension_settings?.connectionManager?.selectedProfile || '',
+  };
+}
+
+/**
  * Reads active preset bindings and connection settings from `settings.json` with Zero-Trust sanitization.
  */
 export function getConnectionAndPresetSettings() {
@@ -1649,27 +1701,7 @@ export function getConnectionAndPresetSettings() {
     generationSettings: settings.nexustavern_generation_settings
       ? normalizeGenerationSettings(settings.nexustavern_generation_settings) : undefined,
     activePresets,
-    connection: {
-      chatCompletionSource: oai.chat_completion_source || 'openai',
-      openaiModel: oai.openai_model || 'gpt-4o',
-      claudeModel: oai.claude_model || 'claude-3-7-sonnet-20250219',
-      googleModel: oai.google_model || 'gemini-2.5-pro',
-      openrouterModel: oai.openrouter_model || 'anthropic/claude-3.7-sonnet',
-      deepseekModel: oai.deepseek_model || 'deepseek-chat',
-      groqModel: oai.groq_model || 'llama-3.3-70b-versatile',
-      mistralaiModel: oai.mistralai_model || 'mistral-large-latest',
-      xaiModel: oai.xai_model || 'grok-2-latest',
-      customModel: oai.custom_model || '',
-      customUrl: oai.custom_url || '',
-      reverseProxy: oai.reverse_proxy || '',
-      hasProxyPassword: Boolean(oai.proxy_password && String(oai.proxy_password).trim()),
-      selectedProxy: settings.selected_proxy || '',
-      proxies: sanitizeProxyProfilesForClient(settings.proxies || []),
-      connectionProfiles:
-        settings.extension_settings?.connectionManager?.profiles || [],
-      selectedConnectionProfile:
-        settings.extension_settings?.connectionManager?.selectedProfile || '',
-    },
+    connection: getConnectionSettingsSnapshot(settings),
     counts: {
       openai: openaiList.length,
       textgen: textgenList.length,

@@ -328,18 +328,20 @@ export function useSessionBoot({
     [queueSessionPatch],
   );
 
-  // Boot sequence: read the persisted session pointer FIRST, then load cards and
-  // personas so `loadCardsAndPersonas` can select the restored character on first boot.
+  // Boot sequence: fetch persisted session pointer and library data in parallel,
+  // waiting for session hydration right before selecting the restored character.
   useEffect(() => {
     if (sessionBootCompletedRef.current) return undefined;
     const sessionPromise = ensureSessionPromise();
 
     let cancelled = false;
-    sessionPromise.then((res) => {
+    let serverOnboardingDismissed = false;
+
+    const sessionHydratedPromise = sessionPromise.then((res) => {
       if (cancelled || sessionBootCompletedRef.current) return undefined;
       sessionBootCompletedRef.current = true;
 
-      const serverOnboardingDismissed = Boolean(res?.onboardingDismissed);
+      serverOnboardingDismissed = Boolean(res?.onboardingDismissed);
       if (serverOnboardingDismissed) {
         onboardingDismissedRef.current = true;
         writeCachedOnboardingDismissed(true);
@@ -403,14 +405,16 @@ export function useSessionBoot({
               },
         );
       });
+      return res;
+    });
 
-      const loader = loadCardsAndPersonasRef?.current;
-      if (typeof loader !== 'function') {
-        finishBootSplash();
-        return undefined;
-      }
-
-      return loader().then((bootCardsInfo) => {
+    const loader = loadCardsAndPersonasRef?.current;
+    if (typeof loader !== 'function') {
+      sessionHydratedPromise.then(() => {
+        if (!cancelled) finishBootSplash();
+      });
+    } else {
+      loader({ beforeSelect: sessionHydratedPromise, skipWorlds: true }).then((bootCardsInfo) => {
         if (cancelled) return undefined;
         if (bootCardsInfo?.isStarterLibrary) {
           if (!serverOnboardingDismissed) {
@@ -438,7 +442,7 @@ export function useSessionBoot({
         }
         return bootCardsInfo;
       });
-    });
+    }
 
     return () => {
       cancelled = true;

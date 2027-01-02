@@ -15,8 +15,13 @@ import {
   SplashScreen,
   OverlayScrollArea,
 } from '@ui/index.js';
-import { GroupCardCatalogGrid } from '@features/groups/GroupCardCatalogModal.jsx';
 import { formatGroupName } from '@core/groups/groupPromptModel.js';
+
+const LazyGroupCardCatalogGrid = lazy(() =>
+  import('@features/groups/GroupCardCatalogModal.jsx').then((m) => ({
+    default: m.GroupCardCatalogGrid,
+  })),
+);
 
 const LazyDuplicateBranchesModal = lazy(() =>
   import('@ui/organisms/DuplicateBranchesModal/DuplicateBranchesModal.jsx').then((m) => ({
@@ -573,7 +578,8 @@ export function AppShellOverlays({
               />
 
               {(createGroupDialog.pickerTab || 'members') === 'scenario' ? (
-                <GroupCardCatalogGrid
+                <Suspense fallback={null}>
+                  <LazyGroupCardCatalogGrid
                   cards={characterWs.cards || []}
                   mode="single"
                   selectedIds={createGroupDialog.scenarioCard ? [createGroupDialog.scenarioCard.id] : []}
@@ -609,8 +615,10 @@ export function AppShellOverlays({
                     });
                   }}
                 />
+                </Suspense>
               ) : (
-                <GroupCardCatalogGrid
+                <Suspense fallback={null}>
+                  <LazyGroupCardCatalogGrid
                   cards={characterWs.cards || []}
                   mode="multi"
                   selectedIds={(createGroupDialog.members || []).map((m) => m.id)}
@@ -640,6 +648,7 @@ export function AppShellOverlays({
                     });
                   }}
                 />
+                </Suspense>
               )}
             </div>
           </div>

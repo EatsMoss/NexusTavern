@@ -61,16 +61,30 @@ export function AmbientSurfaceProvider({ children }) {
       geometryDirtyRef.current = true;
       requestFrameRef.current?.();
     };
+    const handleScroll = (event) => {
+      const scrollTarget = event?.target;
+      if (scrollTarget && scrollTarget !== window && scrollTarget !== document) {
+        let affectsRegisteredSurface = false;
+        for (const canvas of targetsRef.current.keys()) {
+          if (scrollTarget.contains?.(canvas)) {
+            affectsRegisteredSurface = true;
+            break;
+          }
+        }
+        if (!affectsRegisteredSurface) return;
+      }
+      markGeometryDirty();
+    };
     const observer = new ResizeObserver(markGeometryDirty);
     observerRef.current = observer;
     for (const canvas of targetsRef.current.keys()) observer.observe(canvas);
     window.addEventListener('resize', markGeometryDirty);
-    window.addEventListener('scroll', markGeometryDirty, true);
+    window.addEventListener('scroll', handleScroll, { capture: true, passive: true });
     return () => {
       observer.disconnect();
       observerRef.current = null;
       window.removeEventListener('resize', markGeometryDirty);
-      window.removeEventListener('scroll', markGeometryDirty, true);
+      window.removeEventListener('scroll', handleScroll, { capture: true });
     };
   }, []);
 

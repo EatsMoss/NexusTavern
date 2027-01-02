@@ -1,9 +1,14 @@
 import React, { lazy, Suspense } from 'react';
 import { EmptyState, ViewTransitionStage } from '@ui/index.js';
 import { GroupMemberSwitcherBar } from '@features/groups/GroupMemberSwitcherBar.jsx';
-import { PluginsTomeContent } from './PluginsTomeContent.jsx';
 import { MediaTomeContent } from './MediaTomeContent.jsx';
 import { PromptsTomeContent } from './PromptsTomeContent.jsx';
+
+const LazyPluginsTomeContent = lazy(() =>
+  import('./PluginsTomeContent.jsx').then((m) => ({
+    default: m.PluginsTomeContent,
+  })),
+);
 
 const LazyCharacterSheet = lazy(() =>
   import('@features/characters/CharacterSheet/CharacterSheet.jsx').then((m) => ({
@@ -80,14 +85,16 @@ export function RightTomeContent({
       )}
       {rightTab === 'media' && <MediaTomeContent {...mediaProps} />}
       {rightTab === 'extensions' && (
-        <PluginsTomeContent
-          pluginManager={pluginManager}
-          characterWs={characterWs} personasWs={personasWs} apiHub={apiHub} presets={presets}
-          chat={chat} promptTokenContext={promptTokenContext} savedChatTokens={savedChatTokens}
-          stImporter={stImporter} messageRecap={messageRecap} autoTitle={autoTitle} refusalCatcher={refusalCatcher}
-          regexWorkspace={regexWorkspace} comfyWorkspace={comfyWorkspace} onNotifyToast={onNotifyToast}
-          activeExtensionId={controlledExtensionId} onChangeExtensionId={onChangeExtensionId}
-        />
+        <Suspense fallback={null}>
+          <LazyPluginsTomeContent
+            pluginManager={pluginManager}
+            characterWs={characterWs} personasWs={personasWs} apiHub={apiHub} presets={presets}
+            chat={chat} promptTokenContext={promptTokenContext} savedChatTokens={savedChatTokens}
+            stImporter={stImporter} messageRecap={messageRecap} autoTitle={autoTitle} refusalCatcher={refusalCatcher}
+            regexWorkspace={regexWorkspace} comfyWorkspace={comfyWorkspace} onNotifyToast={onNotifyToast}
+            activeExtensionId={controlledExtensionId} onChangeExtensionId={onChangeExtensionId}
+          />
+        </Suspense>
       )}
     </ViewTransitionStage>
   );
