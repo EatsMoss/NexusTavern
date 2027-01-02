@@ -13,9 +13,16 @@ export function useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
   useEffect(() => {
     if (!enabled || !presets.activeOpenaiDoc) return;
     const controller = new AbortController();
+    let disposed = false;
+    let timer;
     let pending = false;
+    const schedule = (delayMs) => {
+      if (disposed || document.visibilityState === 'hidden') return;
+      clearTimeout(timer);
+      timer = setTimeout(refresh, delayMs);
+    };
     const refresh = async () => {
-      if (pending) return;
+      if (disposed || document.visibilityState === 'hidden' || pending) return;
       pending = true;
       try {
         const isGroup = Boolean(characterWs.isGroupSelected);
@@ -31,11 +38,23 @@ export function useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
         }, { signal: controller.signal });
         if (!controller.signal.aborted) setSnapshot({ key, items: preview.pluginContributions || [] });
       } catch { /* Retain a successful snapshot; a later refresh can recover. */ }
-      finally { pending = false; }
+      finally {
+        pending = false;
+        schedule(30000);
+      }
     };
-    const timer = setTimeout(refresh, 250);
-    const interval = setInterval(refresh, 5000);
-    return () => { clearTimeout(timer); clearInterval(interval); controller.abort(); };
+    const onVisibilityChange = () => {
+      clearTimeout(timer);
+      if (document.visibilityState !== 'hidden') schedule(250);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    schedule(250);
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      controller.abort();
+    };
   }, [enabled, key, cardId, chatFile, characterWs.isGroupSelected, characterWs.activeCardFull, presets.activeOpenaiDoc,
     apiHub.apiHubState?.activeModelId, apiHub.activeModelMeta?.upstreamModelId, apiHub.activeModelMeta?.protocol]);
   return snapshot?.key === key ? snapshot.items : EMPTY_CONTRIBUTIONS;

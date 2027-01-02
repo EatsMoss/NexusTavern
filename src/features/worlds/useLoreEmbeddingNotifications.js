@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { fetchWorldRetrievalStatus } from '@core/worlds/worldsApi.js';
 
-const POLL_INTERVAL_MS = 1000;
+const ACTIVE_POLL_INTERVAL_MS = 1500;
+const IDLE_POLL_INTERVAL_MS = 15000;
 const UNAVAILABLE_FAILURE_THRESHOLD = 3;
 
 /** App-owned observer: navigation must not lose completion/error notifications. */
@@ -66,9 +67,25 @@ export function useLoreEmbeddingNotifications({ pushToast, paused = false }) {
           }
         } finally { clearTimeout(timeout); }
       }
-      if (!disposed) timer = setTimeout(poll, POLL_INTERVAL_MS);
+      if (!disposed && document.visibilityState !== 'hidden') {
+        timer = setTimeout(poll, activeIndexing ? ACTIVE_POLL_INTERVAL_MS : IDLE_POLL_INTERVAL_MS);
+      }
     };
+    const onVisibilityChange = () => {
+      if (disposed) return;
+      clearTimeout(timer);
+      if (document.visibilityState !== 'hidden') {
+        controller?.abort();
+        poll();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     poll();
-    return () => { disposed = true; clearTimeout(timer); controller?.abort(); };
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      controller?.abort();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [paused]);
 }

@@ -3,6 +3,11 @@ import { Button, Tooltip } from '@ui/index.js';
 import './JournalBookEmbeddingStatus.css';
 import { fetchWorldEmbeddingStatus, startWorldEmbeddingIndex } from '@core/worlds/worldsApi.js';
 
+const ACTIVE_POLL_MS = 1500;
+const IDLE_POLL_MS = 15000;
+const SETTLED_POLL_MS = 30000;
+const ENTRY_CHANGE_DEBOUNCE_MS = 400;
+
 const LABELS = {
   idle: 'Not indexed',
   indexing: 'Indexing…',
@@ -21,24 +26,52 @@ export function JournalBookEmbeddingStatus({ bookDoc, loading = false, onNotifyT
     setBusy(false);
     return () => { action.current?.abort(); action.current = null; };
   }, [name]);
+  const lastNameRef = useRef(name);
+  const lastRevisionRef = useRef(revision);
   useEffect(() => {
     if (!name || loading) return undefined;
-    let disposed = false; let timer; let controller;
+    const immediate = lastNameRef.current !== name || lastRevisionRef.current !== revision;
+    lastNameRef.current = name;
+    lastRevisionRef.current = revision;
+    let disposed = false; let timer; let controller; let nextDelay = IDLE_POLL_MS;
     const poll = async () => {
       if (document.visibilityState !== 'hidden') {
         controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 10000);
         try {
           const value = await fetchWorldEmbeddingStatus(name, { signal: controller.signal });
-          if (!disposed) setSnapshot({ name, value });
+          if (!disposed) {
+            setSnapshot({ name, value });
+            nextDelay = value?.state === 'indexing'
+              ? ACTIVE_POLL_MS
+              : (value?.state === 'ready' || value?.state === 'disabled') ? SETTLED_POLL_MS : IDLE_POLL_MS;
+          }
         } catch {
-          if (!disposed) setSnapshot({ name, failed: true });
+          if (!disposed) {
+            setSnapshot({ name, failed: true });
+            nextDelay = IDLE_POLL_MS;
+          }
         } finally { clearTimeout(timeout); }
       }
-      if (!disposed) timer = setTimeout(poll, 1000);
+      if (!disposed && document.visibilityState !== 'hidden') timer = setTimeout(poll, nextDelay);
     };
-    poll();
-    return () => { disposed = true; clearTimeout(timer); controller?.abort(); };
+    const onVisibilityChange = () => {
+      if (disposed) return;
+      clearTimeout(timer);
+      if (document.visibilityState !== 'hidden') {
+        controller?.abort();
+        poll();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (immediate) poll();
+    else timer = setTimeout(poll, ENTRY_CHANGE_DEBOUNCE_MS);
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      controller?.abort();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [name, bookDoc?.entries, loading, revision]);
   const current = snapshot?.name === name ? snapshot : null;
   const status = current?.value;

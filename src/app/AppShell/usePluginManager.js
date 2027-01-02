@@ -59,17 +59,36 @@ export function usePluginManager(owner) {
     const offView = manager.view.subscribe(update);
     const offOwner = owner.subscribe(updateHost);
     updateHost(); update(); void refresh();
-    let ticks = 0;
-    const timer = setInterval(() => { ticks += 1;
-      if (owner.getHost()?.list().length || ticks % 7 === 0) void refresh();
-    }, 2000);
+    let disposed = false;
+    let timer;
+    const schedule = () => {
+      if (disposed || document.visibilityState === 'hidden') return;
+      clearTimeout(timer);
+      const hasPlugins = Boolean(owner.getHost()?.list().length);
+      timer = setTimeout(async () => {
+        if (disposed || document.visibilityState === 'hidden') return;
+        await refresh();
+        schedule();
+      }, hasPlugins ? 15000 : 60000);
+    };
+    schedule();
+    const onVisibilityChange = () => {
+      clearTimeout(timer);
+      if (document.visibilityState !== 'hidden') {
+        void refresh();
+        schedule();
+      }
+    };
     const focus = () => { void refresh(); };
     const offline = () => { session.epoch += 1; void manager.configure({ connected: false, safeMode: true }); };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('focus', focus);
     window.addEventListener('online', focus);
     window.addEventListener('offline', offline);
     return () => {
-      sessionRef.current = null; session.controller.abort(); clearInterval(timer);
+      disposed = true;
+      sessionRef.current = null; session.controller.abort(); clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focus', focus); window.removeEventListener('online', focus);
       window.removeEventListener('offline', offline);
       offView(); offOwner(); manager.dispose();

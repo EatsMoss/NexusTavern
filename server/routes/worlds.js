@@ -6,6 +6,7 @@ import { readUserSettings } from '../services/cardStore.js';
 import {
   listWorldsDetailed,
   getWorldBookByName,
+  resolveWorldFilePath,
   createWorldBookFile,
   saveWorldBookFile,
   patchWorldBookOrganizationFile,
@@ -23,16 +24,23 @@ import {
 import { recordConsoleLog } from '../services/consoleLogger.js';
 import { normalizeWorldScanSettings } from '../../src/core/worlds/worldInfoModel.js';
 import { loreEmbeddingRetrieval } from '../services/loreEmbeddingRetrieval.js';
-import { chunkWorldBook } from '../../src/core/lore/chunker.js';
+import { loreIndexStore } from '../services/loreIndexStore.js';
 
 export const worldsRouter = Router();
 
 function embeddingBookConfig(name) {
-  const book = getWorldBookByName(name);
+  const { name: resolvedName, filePath } = resolveWorldFilePath(name);
   const retrieval = normalizeWorldScanSettings(readUserSettings()).retrieval;
-  const chunks = chunkWorldBook(book, { targetTokens: retrieval.chunkTargetTokens,
-    maxTokens: retrieval.chunkMaxTokens, respectStructuralBreaks: retrieval.facets.respectStructuralBreaks });
-  return { name: book.name, chunks, settings: retrieval.embeddings };
+  const index = loreIndexStore.ensureIndex({
+    name: resolvedName,
+    filePath,
+    chunker: {
+      targetTokens: retrieval.chunkTargetTokens,
+      maxTokens: retrieval.chunkMaxTokens,
+      respectStructuralBreaks: retrieval.facets.respectStructuralBreaks,
+    },
+  });
+  return { name: resolvedName, chunks: index.chunks, settings: retrieval.embeddings };
 }
 
 worldsRouter.get('/:name/embedding-status', async (req, res) => {

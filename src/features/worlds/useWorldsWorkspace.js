@@ -123,6 +123,10 @@ export function useWorldsWorkspace({
   const lastSavedWorldDraftSigRef = useRef(null);
   const authoritativeDraftRef = useRef(null);
   const worldDraftBootReadyRef = useRef(false);
+  const pushToastRef = useRef(pushToast);
+  pushToastRef.current = pushToast;
+  const onSyncAvailableWorldsRef = useRef(onSyncAvailableWorlds);
+  onSyncAvailableWorldsRef.current = onSyncAvailableWorlds;
 
   const [draftLibraryFolders, setDraftLibraryFolders] = useState(readStoredDraftFolders);
   const [libraryFolderOrders, setLibraryFolderOrders] = useState(readStoredFolderOrders);
@@ -162,14 +166,11 @@ export function useWorldsWorkspace({
     });
   }, []);
 
-  const syncList = useCallback(
-    (nextWorlds) => {
-      if (!Array.isArray(nextWorlds)) return;
-      setWorlds(nextWorlds);
-      onSyncAvailableWorlds?.(nextWorlds);
-    },
-    [onSyncAvailableWorlds],
-  );
+  const syncList = useCallback((nextWorlds) => {
+    if (!Array.isArray(nextWorlds)) return;
+    setWorlds(nextWorlds);
+    onSyncAvailableWorldsRef.current?.(nextWorlds);
+  }, []);
 
   const refreshWorlds = useCallback(async () => {
     const revision = scanSettingsRevisionRef.current;
@@ -198,9 +199,9 @@ export function useWorldsWorkspace({
   );
 
   const syncWorldDraftPersistence = useCallback(
-    (doc, cleanSnap, { immediate = false } = {}) => {
+    (doc, cleanSnap, { immediate = false, comparableSig = null } = {}) => {
       if (!doc?.name || !cleanSnap) return;
-      const currentSig = serializeWorldBookComparable(doc);
+      const currentSig = comparableSig ?? serializeWorldBookComparable(doc);
       if (currentSig !== cleanSnap) {
         if (!immediate && lastSavedWorldDraftSigRef.current === currentSig) return;
         lastSavedWorldDraftSigRef.current = currentSig;
@@ -218,10 +219,15 @@ export function useWorldsWorkspace({
     [queueSessionPatch, clearWorldDraftPersistence],
   );
 
+  const activeBookComparable = useMemo(() => {
+    if (!activeBookDoc) return '';
+    return serializeWorldBookComparable(activeBookDoc);
+  }, [activeBookDoc]);
+
   const isCurrentBookDirty = useMemo(() => {
     if (!activeBookDoc || !cleanBookSnapshot) return false;
-    return serializeWorldBookComparable(activeBookDoc) !== cleanBookSnapshot;
-  }, [activeBookDoc, cleanBookSnapshot]);
+    return activeBookComparable !== cleanBookSnapshot;
+  }, [activeBookDoc, activeBookComparable, cleanBookSnapshot]);
 
   const applyDraftBookDoc = useCallback(
     (nextDoc, { immediate = true } = {}) => {
@@ -271,7 +277,7 @@ export function useWorldsWorkspace({
           }
         }
       } catch (err) {
-        pushToast?.({ message: err?.message || 'Failed to open lorebook', tone: 'error' });
+        pushToastRef.current?.({ message: err?.message || 'Failed to open lorebook', tone: 'error' });
         setSelectedBookName('');
         activeBookDocRef.current = null;
         setActiveBookDoc(null);
@@ -281,10 +287,13 @@ export function useWorldsWorkspace({
         setLoadingBook(false);
       }
     },
-    [pushToast, clearWorldDraftPersistence],
+    [clearWorldDraftPersistence],
   );
 
+  const bootRunRef = useRef(false);
   useEffect(() => {
+    if (bootRunRef.current) return undefined;
+    bootRunRef.current = true;
     let cancelled = false;
     (async () => {
       const [overviewRes, sessionRes] = await Promise.all([
@@ -324,15 +333,19 @@ export function useWorldsWorkspace({
     })();
     return () => {
       cancelled = true;
+      bootRunRef.current = false;
     };
   }, [refreshWorlds, ensureSessionPromise, queueSessionPatch, openBook, clearWorldDraftPersistence]);
 
   useEffect(() => {
     if (!worldDraftBootReadyRef.current) return;
     if (activeBookDoc?.name && cleanBookSnapshot) {
-      syncWorldDraftPersistence(activeBookDoc, cleanBookSnapshot, { immediate: false });
+      syncWorldDraftPersistence(activeBookDoc, cleanBookSnapshot, {
+        immediate: false,
+        comparableSig: activeBookComparable,
+      });
     }
-  }, [activeBookDoc, cleanBookSnapshot, syncWorldDraftPersistence]);
+  }, [activeBookDoc, activeBookComparable, cleanBookSnapshot, syncWorldDraftPersistence]);
 
   const handleSaveActiveBook = useCallback(async () => {
     if (savingBook) return null;

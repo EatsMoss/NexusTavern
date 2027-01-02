@@ -39,15 +39,35 @@ function decodeVector(value, dimensions) {
 /** Explicitly accessed, asynchronous cache; BM25 never reads these documents. */
 export function createLoreVectorStore({ directory, resolvePath, writeFile, maxEntries, appendFile = fs.appendFile }) {
   const cache = new Map();
+  const inspectCache = new Map();
   const queues = new Map();
   const plans = new Map();
   const revisions = new Map();
   const stats = { diskReads: 0, writes: 0, writeErrors: 0 };
   const journalPath = (name) => `${resolvePath(name)}.journal`;
   const revision = (name) => revisions.get(name) || 0;
+  async function statFile(filePath) {
+    try {
+      const info = await fs.stat(filePath);
+      return { mtimeMs: info.mtimeMs, size: info.size };
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+  function sameStat(a, b) {
+    if (!a && !b) return true;
+    if (!a || !b) return false;
+    return a.mtimeMs === b.mtimeMs && a.size === b.size;
+  }
+  function rememberInspect(name, entry) {
+    inspectCache.delete(name); inspectCache.set(name, entry);
+    while (inspectCache.size > maxEntries) inspectCache.delete(inspectCache.keys().next().value);
+  }
   function invalidate(name) {
     revisions.set(name, revision(name) + 1);
     plans.delete(name);
+    inspectCache.delete(name);
   }
   function enqueue(name, operation) {
     const run = (queues.get(name) || Promise.resolve()).catch(() => {}).then(operation);
@@ -81,7 +101,7 @@ export function createLoreVectorStore({ directory, resolvePath, writeFile, maxEn
           : decodeVector(vector, config.dimensions);
         if (!normalized) continue;
         vectors[hash] = normalized;
-        encoded[hash] = encodeVector(normalized);
+        if (!readOnly) encoded[hash] = encodeVector(normalized);
       }
     }
     const generation = doc?.version === LORE_VECTOR_INDEX_VERSION && doc.model === config.model
@@ -104,7 +124,10 @@ export function createLoreVectorStore({ directory, resolvePath, writeFile, maxEn
         for (const [hash, value] of Object.entries(record.vectors)) {
           if (!/^[a-f0-9]{40}$/.test(hash)) continue;
           const vector = decodeVector(value, config.dimensions);
-          if (vector) { vectors[hash] = vector; encoded[hash] = encodeVector(vector); }
+          if (vector) {
+            vectors[hash] = vector;
+            if (!readOnly) encoded[hash] = encodeVector(vector);
+          }
         }
       }
     }
@@ -115,9 +138,29 @@ export function createLoreVectorStore({ directory, resolvePath, writeFile, maxEn
   return {
     inspect({ name, chunks = [], model, dimensions, scope = '' }) {
       return enqueue(name, async () => {
+        const cachedDoc = cache.get(name);
+        if (cachedDoc && cachedDoc.model === model && cachedDoc.dimensions === dimensions && cachedDoc.scope === scope) {
+          remember(name, cachedDoc);
+          return { totalChunks: chunks.length,
+            indexedChunks: chunks.filter((chunk) => cachedDoc.vectors[hashLoreEmbeddingChunk(chunk)]).length };
+        }
+        const [mainStat, journalStat] = await Promise.all([
+          statFile(resolvePath(name)),
+          statFile(journalPath(name)),
+        ]);
+        const cachedInspect = inspectCache.get(name);
+        if (cachedInspect && cachedInspect.model === model && cachedInspect.dimensions === dimensions
+          && cachedInspect.scope === scope && sameStat(cachedInspect.mainStat, mainStat)
+          && sameStat(cachedInspect.journalStat, journalStat)) {
+          rememberInspect(name, cachedInspect);
+          return { totalChunks: chunks.length,
+            indexedChunks: chunks.filter((chunk) => cachedInspect.hashes.has(hashLoreEmbeddingChunk(chunk))).length };
+        }
         const doc = await read(name, { model, dimensions, scope }, true);
+        const hashes = new Set(Object.keys(doc.vectors));
+        rememberInspect(name, { model, dimensions, scope, mainStat, journalStat, hashes });
         return { totalChunks: chunks.length,
-          indexedChunks: chunks.filter((chunk) => doc.vectors[hashLoreEmbeddingChunk(chunk)]).length };
+          indexedChunks: chunks.filter((chunk) => hashes.has(hashLoreEmbeddingChunk(chunk))).length };
       });
     },
     prepare({ name, chunks = [], model, dimensions, scope = '' } = {}) {
@@ -201,7 +244,8 @@ export function createLoreVectorStore({ directory, resolvePath, writeFile, maxEn
           stats.writeErrors += 1; throw error;
         }
         // Invalidation during the atomic writer still forbids publishing stale memory.
-        if (token.revision !== revision(name)) { cache.delete(name); return false; }
+        if (token.revision !== revision(name)) { cache.delete(name); inspectCache.delete(name); return false; }
+        inspectCache.delete(name);
         remember(name, document);
         return true;
       });
@@ -212,13 +256,14 @@ export function createLoreVectorStore({ directory, resolvePath, writeFile, maxEn
       return Boolean(plan && token.revision === revision(token.name) && token.signature === plan.signature);
     },
     remove(name) {
-      invalidate(name); cache.delete(name);
+      invalidate(name); cache.delete(name); inspectCache.delete(name);
       return enqueue(name, async () => {
         await Promise.all([fs.rm(resolvePath(name), { force: true }), fs.rm(journalPath(name), { force: true })]);
         cache.delete(name);
+        inspectCache.delete(name);
       });
     },
-    clearMemoryCache() { cache.clear(); },
+    clearMemoryCache() { cache.clear(); inspectCache.clear(); },
     async flush() { await Promise.all([...queues.values()].map((run) => run.catch(() => {}))); },
     getStats() { return { ...stats, entries: cache.size, pendingOperations: queues.size }; },
   };

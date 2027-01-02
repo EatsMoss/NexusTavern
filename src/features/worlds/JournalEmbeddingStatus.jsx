@@ -16,21 +16,42 @@ export function JournalEmbeddingStatus({ settingsKey, paused = false }) {
     let disposed = false;
     let timer;
     let controller;
+    let nextDelay = 15000;
     const poll = async () => {
       if (document.visibilityState !== 'hidden') {
         controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 10000);
         try {
           const value = await fetchWorldRetrievalStatus({ signal: controller.signal });
-          if (!disposed) setSnapshot({ key: settingsKey, value });
+          if (!disposed) {
+            setSnapshot({ key: settingsKey, value });
+            nextDelay = value?.state === 'indexing' ? 2000 : 15000;
+          }
         } catch {
-          if (!disposed) setSnapshot({ key: settingsKey, failed: true });
+          if (!disposed) {
+            setSnapshot({ key: settingsKey, failed: true });
+            nextDelay = 15000;
+          }
         } finally { clearTimeout(timeout); }
       }
-      if (!disposed) timer = setTimeout(poll, 3000);
+      if (!disposed && document.visibilityState !== 'hidden') timer = setTimeout(poll, nextDelay);
     };
+    const onVisibilityChange = () => {
+      if (disposed) return;
+      clearTimeout(timer);
+      if (document.visibilityState !== 'hidden') {
+        controller?.abort();
+        poll();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     poll();
-    return () => { disposed = true; clearTimeout(timer); controller?.abort(); };
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      controller?.abort();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [settingsKey, paused]);
 
   const current = !paused && snapshot?.key === settingsKey ? snapshot : null;

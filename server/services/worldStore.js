@@ -37,6 +37,8 @@ export function resolveWorldFilePath(rawName = '') {
   };
 }
 
+const worldSummaryCache = new Map();
+
 export function listWorldsDetailed() {
   if (!fs.existsSync(WORLDS_DIR)) return [];
   const settings = readUserSettings();
@@ -96,36 +98,26 @@ export function listWorldsDetailed() {
     .readdirSync(WORLDS_DIR, { withFileTypes: true })
     .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.json'));
 
+  const seenPaths = new Set();
   const out = [];
   for (const entry of files) {
     const fullPath = path.join(WORLDS_DIR, entry.name);
-    let entriesCount;
-    let activeCount = 0;
-    let constantCount = 0;
-    let totalTokens = 0;
-    let libraryFolder;
-    let libraryOrder;
-    let libraryFolderOrder;
-    let coverImage;
-    let sectionsCount;
-    let foldersCount;
-    let mtimeMs;
-    {
-      const stat = fs.statSync(fullPath);
-      mtimeMs = stat.mtimeMs;
+    seenPaths.add(fullPath);
+    const stat = fs.statSync(fullPath);
+    const mtimeMs = stat.mtimeMs;
+    const size = stat.size;
+    let cached = worldSummaryCache.get(fullPath);
+    if (!cached || cached.mtimeMs !== mtimeMs || cached.size !== size) {
       const raw = readStoredJson(fullPath);
       const parsed = parseWorldBookDocument(raw);
-      entriesCount = parsed.entries.length;
+      const entriesCount = parsed.entries.length;
       const org = extractWorldBookOrganization(
         parsed.rawBookExtra,
         parsed.entries.map((e) => e.uid),
       );
-      libraryFolder = org.libraryFolder || '';
-      libraryOrder = org.libraryOrder;
-      libraryFolderOrder = org.libraryFolderOrder;
-      coverImage = org.coverImage || '';
-      sectionsCount = org.sections.length;
-      foldersCount = org.folders.length;
+      let activeCount = 0;
+      let constantCount = 0;
+      let totalTokens = 0;
       for (const it of parsed.entries) {
         if (!it.disable) {
           activeCount += 1;
@@ -133,7 +125,36 @@ export function listWorldsDetailed() {
           totalTokens += estimateLoreTokens(it.content);
         }
       }
+      cached = {
+        mtimeMs,
+        size,
+        summary: {
+          entriesCount,
+          activeCount,
+          constantCount,
+          totalTokens,
+          libraryFolder: org.libraryFolder || '',
+          libraryOrder: org.libraryOrder,
+          libraryFolderOrder: org.libraryFolderOrder,
+          coverImage: org.coverImage || '',
+          sectionsCount: org.sections.length,
+          foldersCount: org.folders.length,
+        },
+      };
+      worldSummaryCache.set(fullPath, cached);
     }
+    const {
+      entriesCount,
+      activeCount,
+      constantCount,
+      totalTokens,
+      libraryFolder,
+      libraryOrder,
+      libraryFolderOrder,
+      coverImage,
+      sectionsCount,
+      foldersCount,
+    } = cached.summary;
     const name = entry.name.replace(/\.json$/i, '');
     const boundSet = boundAvatarsByWorldLower.get(name.toLowerCase());
     const boundCharacterAvatars = boundSet ? Array.from(boundSet) : [];
@@ -156,6 +177,10 @@ export function listWorldsDetailed() {
       isPersonaBound: personaBoundSet.has(name),
       lastModified: mtimeMs ? new Date(mtimeMs).toISOString() : null,
     });
+  }
+
+  for (const key of worldSummaryCache.keys()) {
+    if (!seenPaths.has(key)) worldSummaryCache.delete(key);
   }
 
   out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
