@@ -46,8 +46,13 @@ export async function persistGeneratedOutput({
   macroVariableChanges = null,
   imageReply = null,
   imageMessage = null,
+  agentActivity = null,
 }) {
-  const hasAnyOutput = finalCleanText.length > 0 || finalCleanReasoning.length > 0 || Boolean(imageMessage);
+  const hasAnyOutput =
+    finalCleanText.length > 0 ||
+    finalCleanReasoning.length > 0 ||
+    Boolean(imageMessage) ||
+    Boolean(agentActivity);
   if (!persist || !characterAvatar || !chatFileName || !hasAnyOutput) {
     return null;
   }
@@ -55,6 +60,7 @@ export async function persistGeneratedOutput({
   const metaFields = {
     macroVariableChanges: macroVariableChanges?.local,
     ...(imageReply ? { extra: { nexustavern: { imageReply } } } : {}),
+    ...(agentActivity ? { agent_activity: agentActivity } : {}),
     api: target.connectionName,
     model: target.modelName,
     reasoning: finalCleanReasoning,
@@ -130,6 +136,7 @@ export async function finalizeAndPersistStreamResponse({
     wireSamplers = null,
     compiledSamplers = null,
     imageMessages = [],
+    agentActivity = null,
   } = attemptResult;
 
   const showThoughts =
@@ -195,7 +202,7 @@ export async function finalizeAndPersistStreamResponse({
     finalCleanText = extracted.cleanText;
   }
 
-  if (!stoppedByUser && !streamingTimeout && !finalCleanText.trim() && !imageOnly) {
+  if (!stoppedByUser && !streamingTimeout && !finalCleanText.trim() && !imageOnly && !agentActivity) {
     const emptyErr = new Error(formatEmptyResponseErrorMessage());
     emptyErr.emptyResponse = true;
     recordConsoleLog({
@@ -229,6 +236,7 @@ export async function finalizeAndPersistStreamResponse({
     macroVariableChanges: compiled?.macroVariableChanges,
     imageReply: imageOutcome.imageReply || attemptResult.imageReply,
     imageMessage: imageMessages.at(-1)?.message,
+    agentActivity,
   });
   if (savedResult) await persistGlobalMacroVariables(compiled?.macroVariableChanges?.global);
   let persistedAutoChatTitle = '';
@@ -411,6 +419,7 @@ export async function finalizeAndPersistStreamResponse({
     tokenUsage: tokenUsage || null,
     worldInfoInfo: compiled?.worldInfoInfo || null,
     imageOnly,
+    ...(agentActivity ? { agentActivity } : {}),
     totalMessages: savedResult?.totalMessages ?? imageMessages.at(-1)?.totalMessages ?? null,
     message: savedResult?.message ?? null,
     ...(persistedAutoChatTitle ? { autoChatTitle: persistedAutoChatTitle } : {}),

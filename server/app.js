@@ -18,6 +18,7 @@ import { stImportRouter } from './routes/stImport.js';
 import { customizationRouter } from './routes/customization.js';
 import { worldsRouter } from './routes/worlds.js';
 import { mediaRouter } from './routes/media.js';
+import { assistantRouter } from './routes/assistant.js';
 import { createPluginsRouter } from './routes/plugins.js';
 import { PLUGIN_HTTP_BODY_MAX_BYTES } from '../src/core/plugins/resourceLimits.js';
 import { createPluginPolicyStore } from './services/pluginPolicyStore.js';
@@ -151,6 +152,7 @@ export function createApp({ serverPort = 8088, clientPort = 5173, jsonLimit = '5
   app.use('/api/customization', customizationRouter);
   app.use('/api/worlds', worldsRouter);
   app.use('/api/media', mediaRouter);
+  app.use('/api/assistant', assistantRouter);
   app.use('/api/plugins', createPluginsRouter({ store: pluginPolicyStore, integrations, lifecycle }));
   app.use('/api/thumbnails', thumbnailsRouter);
 

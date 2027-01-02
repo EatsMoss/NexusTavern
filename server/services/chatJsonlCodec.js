@@ -28,6 +28,14 @@ import {
   normalizeBranchesIndex,
   computeActiveHeadPoint,
 } from '../../src/core/chats/chatCheckpoints.js';
+import {
+  ASSISTANT_AVATAR_ID,
+  ASSISTANT_DISPLAY_NAME,
+  isAssistantAvatar,
+  normalizeAgentActivity,
+} from '../../src/core/assistant/assistantContracts.js';
+
+export const ASSISTANT_CHATS_DIR = path.join(DEFAULT_USER_DIR, '.nexustavern', 'assistant', 'chats');
 
 export const GROUP_CHATS_DIR = path.join(DEFAULT_USER_DIR, 'group chats');
 
@@ -133,6 +141,28 @@ export function resolveCharacterChatDir(avatarOrFolder) {
   const raw = String(avatarOrFolder || '').trim();
   if (!raw) {
     throw new Error('Character avatar or chat folder is required');
+  }
+
+  if (isAssistantAvatar(raw)) {
+    if (!fs.existsSync(ASSISTANT_CHATS_DIR)) {
+      fs.mkdirSync(ASSISTANT_CHATS_DIR, { recursive: true });
+    }
+    return {
+      chatFolder: ASSISTANT_AVATAR_ID,
+      dirPath: ASSISTANT_CHATS_DIR,
+      card: {
+        avatar: ASSISTANT_AVATAR_ID,
+        name: ASSISTANT_DISPLAY_NAME,
+        first_mes: '',
+        alternate_greetings: [],
+        data: {
+          name: ASSISTANT_DISPLAY_NAME,
+          description: '',
+          first_mes: '',
+          alternate_greetings: [],
+        },
+      },
+    };
   }
 
   const card = getFullCharacterCard(raw);
@@ -600,6 +630,9 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
   const attachments = explicitlyClearedImages ? [] : imageVariant?.attachments || extractMessageAttachments(rawMsg, activeSwipeInfo);
   const checkpoint = readSwipeCheckpoint(rawMsg, activeSwipeId);
   const imageReply = activeSwipeInfo?.extra?.nexustavern?.imageReply ?? rawMsg.extra?.nexustavern?.imageReply;
+  const agentActivity = normalizeAgentActivity(
+    activeSwipeInfo?.extra?.agent_activity ?? rawMsg.extra?.agent_activity ?? null,
+  );
 
   return {
     index: messageIndex,
@@ -607,6 +640,7 @@ export function toCompactClientMessage(rawMsg, messageIndex) {
     is_user: Boolean(rawMsg.is_user),
     is_system: Boolean(rawMsg.is_system),
     ...(imageReply ? { imageReply } : {}),
+    ...(agentActivity ? { agentActivity } : {}),
     ...(imagePlugin ? { image: { messageId: imagePlugin.messageId,
       variantId: imageVariant?.variantId || imagePlugin.variantId,
       positivePrompt: imageVariant?.prompts?.positive || imagePlugin.prompts?.positive || '',

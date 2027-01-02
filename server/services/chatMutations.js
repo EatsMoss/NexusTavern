@@ -227,6 +227,9 @@ async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGr
       ...(payload.world_info_activated
         ? { world_info_activated: payload.world_info_activated }
         : {}),
+      ...(payload.agent_activity
+        ? { agent_activity: payload.agent_activity }
+        : {}),
       ...attachmentExtra,
       ...(payload.extra || {}),
     },
@@ -262,6 +265,9 @@ async function appendChatMessageUnlocked(avatarOrFolder, fileName, payload, isGr
               ...(payload.fallback_info ? { fallback_info: payload.fallback_info } : {}),
               ...(payload.world_info_activated
                 ? { world_info_activated: payload.world_info_activated }
+                : {}),
+              ...(payload.agent_activity
+                ? { agent_activity: payload.agent_activity }
                 : {}),
             }
           : {}),
@@ -419,7 +425,32 @@ async function patchChatMessageUnlocked(
         delete sInfo.extra.world_info_activated;
       }
     }
+    if (patch.agent_activity !== undefined) {
+      if (patch.agent_activity) {
+        sInfo.extra.agent_activity = structuredClone(patch.agent_activity);
+      } else {
+        delete sInfo.extra.agent_activity;
+      }
+    }
   };
+
+  if (patch.agent_activity !== undefined) {
+    msg.extra ||= {};
+    if (patch.agent_activity) {
+      msg.extra.agent_activity = structuredClone(patch.agent_activity);
+    } else {
+      delete msg.extra.agent_activity;
+    }
+    if (typeof patch.addSwipeText !== 'string' && msg.swipe_info?.[msg.swipe_id || 0]) {
+      const info = msg.swipe_info[msg.swipe_id || 0];
+      info.extra ||= {};
+      if (patch.agent_activity) {
+        info.extra.agent_activity = structuredClone(patch.agent_activity);
+      } else {
+        delete info.extra.agent_activity;
+      }
+    }
+  }
 
   if (patch.extra?.nexustavern?.plugin) {
     msg.extra ||= {};

@@ -51,6 +51,12 @@ import { finalizeAndPersistStreamResponse } from './llmResponsePersistence.js';
 import { applyApplicationToolPolicy } from '../../src/core/tools/settings.js';
 import { createComfyToolRuntime } from './comfyToolRuntime.js';
 import { attachWebFetchRuntime } from './webFetchRuntime.js';
+import { attachAssistantAgentRuntime } from './assistantAgentRuntime.js';
+import {
+  ASSISTANT_DISPLAY_NAME,
+  isAssistantAvatar,
+  normalizeAgentActivity,
+} from '../../src/core/assistant/assistantContracts.js';
 import { createToolExecution, sumToolTurnUsage } from './toolExecution.js';
 import { createToolCallCollector } from '../../src/core/tools/stream.js';
 import { createToolTurnTransport } from './toolTurnTransport.js';
@@ -698,9 +704,21 @@ async function executeTargetStream({
         wait,
         onModelDetected: (model) => { detectedRespondedModel = model || detectedRespondedModel; } });
       let first = true;
-      const execution = createToolExecution({ registry: toolRuntime.registry, handlers: toolRuntime.handlers,
-        authorize: toolRuntime.authorize, getDefinitions: toolRuntime.getDefinitions, timeoutMs: 900000 });
-      const result = await execution.run({ protocol: target.protocol, payload, enabled: true, signal: streamAbortCtrl.signal,
+      const execution = createToolExecution({
+        registry: toolRuntime.registry,
+        handlers: toolRuntime.handlers,
+        authorize: toolRuntime.authorize,
+        getDefinitions: toolRuntime.getDefinitions,
+        maxCalls: toolRuntime.isAssistantAgent ? 24 : 8,
+        maxRounds: toolRuntime.isAssistantAgent ? 12 : 4,
+        timeoutMs: 900000,
+      });
+      const result = await execution.run({
+        protocol: target.protocol,
+        payload,
+        enabled: true,
+        signal: streamAbortCtrl.signal,
+        stopAfterTools: toolRuntime.stopAfterTools || (() => false),
         requestTurn: async (options) => {
           if (first) { first = false; return firstTurn; }
           inlineSplitter.finish();
@@ -824,6 +842,7 @@ async function executeTargetStream({
     stoppedByUser,
     generatedText,
     generatedReasoning,
+    agentActivity: toolRuntime.isAssistantAgent ? normalizeAgentActivity(toolRuntime.agentState) : null,
     imageMessages: toolRuntime.imageMessages || [],
     imageReply: toolRuntime.textSwipeImages?.length ? {
       version: 1, messageIds: toolRuntime.textSwipeImages.map((image) => image.messageId),
@@ -930,7 +949,11 @@ async function streamChatGenerationInternal({
       const parsedForTitle = readParsedJsonlChat(resolvedForTitle.filePath);
       if (parsedForTitle) {
         const cardForTitle = cardOverride || getFullCharacterCard(characterAvatar) || null;
-        const resolvedCharName = String(cardForTitle?.name || cardForTitle?.data?.name || '').trim();
+        const resolvedCharName = String(
+          cardForTitle?.name ||
+            cardForTitle?.data?.name ||
+            (isAssistantAvatar(characterAvatar) ? ASSISTANT_DISPLAY_NAME : ''),
+        ).trim();
         autoTitlePlan = evaluateAutoChatTitlePlan({
           persist,
           mode: normalizedMode,
@@ -945,6 +968,12 @@ async function streamChatGenerationInternal({
     }
   }
   const autoTitleEnabled = Boolean(autoTitlePlan?.shouldFilterStream);
+
+  const assistantAgent = attachAssistantAgentRuntime(toolRuntime, {
+    requestId,
+    characterAvatar,
+    onEvent,
+  });
 
   let compiled = await prepareChatPrompt({
     characterAvatar,
@@ -962,7 +991,9 @@ async function streamChatGenerationInternal({
     autoTitlePlan,
   }, { signal, oneShotContributions, assertOneShotCurrent });
 
-  await attachWebFetchRuntime(toolRuntime, { requestId, compiled, onEvent });
+  if (!assistantAgent) {
+    await attachWebFetchRuntime(toolRuntime, { requestId, compiled, onEvent });
+  }
 
   const refusalConfig = readRefusalCatcherConfig();
   const streamingSettings = readCustomizationConfig().chatAndAi;
