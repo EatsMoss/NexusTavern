@@ -16,6 +16,7 @@ export function UnsavedChangesBar({
   saveLabel = 'Save',
   shortcut = 'Ctrl+S',
   saving = false,
+  saveDisabled = false,
   ariaLabel = 'Unsaved changes',
   onDiscard,
   onSave,
@@ -48,7 +49,7 @@ export function UnsavedChangesBar({
           size="sm"
           emphasis="filled"
           icon="check"
-          disabled={saving}
+          disabled={saving || saveDisabled}
           onClick={onSave}
         >
           {saving ? savingLabel : saveLabel}

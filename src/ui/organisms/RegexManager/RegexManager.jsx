@@ -53,7 +53,10 @@ function formatRuleSummary(script) {
     .map((pl) => PLACEMENT_SHORT_LABELS[pl])
     .filter(Boolean)
     .join('+');
-  return targets ? `${mode} · ${targets}` : mode;
+  const parts = [mode];
+  if (targets) parts.push(targets);
+  if (script.runOnBackend) parts.push('Backend');
+  return parts.join(' · ');
 }
 
 /**

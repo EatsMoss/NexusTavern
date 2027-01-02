@@ -30,7 +30,7 @@ export function EditorModal({ open = false, title, onClose, children, widthStora
     const measure = () => {
       const styles = getComputedStyle(frame);
       const spacing = parseFloat(styles.getPropertyValue('--bb-space-4')) || 16;
-      const options = frame.querySelector('.bb-pm-sheet.has-collapsed-options, .bb-lore-sheet.has-collapsed-options')
+      const options = frame.querySelector('.bb-pm-sheet.has-collapsed-options, .bb-lore-sheet.has-collapsed-options, .bb-rx-editor-sheet.has-collapsed-options')
         ? parseFloat(styles.getPropertyValue('--bb-editor-options-width')) || 320
         : 0;
       const max = Math.max(0, window.innerWidth - 2 * spacing - options);
