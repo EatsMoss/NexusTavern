@@ -167,14 +167,15 @@ describe('workspace navigation', () => {
     assert.doesNotMatch(shell, /PromptsWorkspace|promptsOpen|setPromptsOpen/);
     assert.doesNotMatch(handler, /id === 'aiconfig'/);
     assert.match(handler, /setLeftTab\(id\)/);
-    assert.match(shell, /\['usersettings', 'extensions', 'media'\]\.includes\(initialUi.leftTab\)/);
+    assert.match(shell, /\['assistant', 'usersettings', 'extensions', 'media'\]\.includes\(initialUi.leftTab\)/);
     assert.match(shell, /\n\s*resolvedEditingPrompt,/);
   });
 
   it('marks Settings active while its modal is open, otherwise only an open left destination', () => {
     const shell = readFileSync(new URL('../src/app/AppShell/AppShell.jsx', import.meta.url), 'utf8');
     const rail = readFileSync(new URL('../src/ui/organisms/NavigationRail/NavigationRail.jsx', import.meta.url), 'utf8');
-    assert.match(shell, /activeId=\{settingsOpen \? 'usersettings' : leftOpen \? leftTab : ''\}/);
+    assert.match(shell, /activeId=\{settingsOpen \? 'usersettings' : leftOpen && leftTab !== 'assistant' \? leftTab : ''\}/);
+    assert.match(shell, /brandActive=\{assistantMode\}/);
     assert.match(rail, /item\.id === activeId \? ' is-active' : ''/);
     assert.match(rail, /aria-current=\{item\.id === activeId \? 'page' : undefined\}/);
     assert.match(shell, /onSelect=\{handleSelectLeftPage\}/);

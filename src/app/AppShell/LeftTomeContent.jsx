@@ -18,11 +18,19 @@ const LazyTimelineBranchList = lazy(() =>
     default: m.TimelineBranchList,
   })),
 );
+
+const LazyAssistantChatsPanel = lazy(() =>
+  import('@features/assistant/AssistantChatsPanel.jsx').then((m) => ({
+    default: m.AssistantChatsPanel,
+  })),
+);
 /**
  * Left Tome page router for workspace navigation destinations.
  */
 export function LeftTomeContent({
   leftTab,
+  assistantWs = null,
+  onEditAssistantPreset,
   characterWs,
   personasWs,
   worldsWs,
@@ -161,6 +169,23 @@ export function LeftTomeContent({
             loading={loadingCardsOrCreating}
             splitRatio={charSplitRatio}
             onSplitRatioChange={setCharSplitRatio}
+          />
+        </Suspense>
+      )}
+
+      {leftTab === 'assistant' && assistantWs && (
+        <Suspense fallback={null}>
+          <LazyAssistantChatsPanel
+            chats={assistantWs.chats}
+            activeChatFile={assistantWs.activeChatFile}
+            loadingList={assistantWs.loadingList}
+            loadingChat={assistantWs.loadingChat}
+            onCreateNewChat={assistantWs.handleCreateNewChat}
+            onSelectChatFile={assistantWs.handleSelectChatFile}
+            onRenameChatFile={assistantWs.handleRenameChatFile}
+            onDeleteChatFile={assistantWs.handleDeleteChatFile}
+            onDeleteChatFilesBatch={assistantWs.handleDeleteChatFilesBatch}
+            onEditAssistantPreset={onEditAssistantPreset}
           />
         </Suspense>
       )}

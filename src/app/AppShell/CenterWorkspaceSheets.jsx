@@ -6,6 +6,8 @@ import { Button, ProgressIndicator, OverlayScrollArea, EditorModal } from '@ui/i
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useEditorModalPresence } from '@ui/organisms/EditorModal/useEditorModalPresence.js';
 import { ChatViewport } from '@features/chat/ChatViewport.jsx';
+import { ChatComposer } from '@features/chat/ChatComposer.jsx';
+import { AssistantViewport } from '@features/assistant/AssistantViewport.jsx';
 import { ComfyWorkflowFields } from '@features/comfyui/ComfyWorkflowFields.jsx';
 
 const EMPTY_ARRAY = Object.freeze([]);
@@ -50,6 +52,12 @@ const LazyLoreEntryEditorSheet = lazy(() =>
  */
 export function CenterWorkspaceSheets({
   viewMode,
+  assistantMode = false,
+  assistantWs = null,
+  lastRpCharacter = null,
+  onContinueLastRp,
+  onOpenLorebookFromAssistant,
+  onOpenSettingsFromAssistant,
   onExitSandbox,
   leftTomeInset = 0,
   rightTomeInset = 0,
@@ -440,6 +448,119 @@ export function CenterWorkspaceSheets({
     );
     if (isMobile) return definitionsWorkspace;
     definitionsOverlay = definitionsWorkspace;
+  }
+
+  if (assistantMode && assistantWs) {
+    const assistantComposerNode = (
+      <ChatComposer
+        ref={chatComposerRef}
+        hasActiveCharacter={true}
+        hidePersonaPicker={true}
+        placeholderText="Message NexusTavern Assistant..."
+        isGenerating={assistantWs.isGenerating}
+        loadingChat={assistantWs.loadingChat}
+        characterName="Assistant"
+        isMobile={isMobile}
+        consoleOpen={consoleOpen}
+        onToggleConsole={() => onChangeConsoleOpen?.((v) => !v)}
+        webSearchMode={resolveWebSearchMode(presets.activeOpenaiDoc?.data || {})}
+        toolsEnabled={true}
+        toolsDisabled={false}
+        toolsBusy={false}
+        availableToolCount={12}
+        requestReasoningEnabled={Boolean(presets.activeOpenaiDoc?.data?.show_thoughts ?? true)}
+        reasoningHidden={Boolean(presets.activeOpenaiDoc?.data?.reasoning_hidden ?? false)}
+        reasoningEffort={(() => {
+          const raw = String(
+            presets.activeOpenaiDoc?.data?.reasoning_effort ||
+              presets.activeOpenaiDoc?.data?.openai_reasoning_effort ||
+              'auto',
+          )
+            .trim()
+            .toLowerCase();
+          if (raw === 'minimum') return 'min';
+          if (raw === 'maximum') return 'max';
+          return raw || 'auto';
+        })()}
+        sendInlineMediaEnabled={Boolean(
+          presets.activeOpenaiDoc?.data?.media_inlining ??
+            presets.activeOpenaiDoc?.data?.image_inlining ??
+            true,
+        )}
+        streamingEnabled={Boolean(presets.activeOpenaiDoc?.data?.stream_openai ?? true)}
+        upstreamNonStreaming={Boolean(
+          presets.activeOpenaiDoc?.data?.upstream_non_streaming ?? false,
+        )}
+        systemPromptEnabled={resolveEffectiveUseSysprompt(
+          presets.activeOpenaiDoc?.data,
+          apiHub.activeModelMeta,
+        )}
+        presetTogglesDisabled={!presets.activeOpenaiDoc}
+        onPatchOpenaiData={presets.handlePatchOpenaiData}
+        generationSettings={presets.generationSettings}
+        onPatchGenerationSettings={presets.handlePatchGenerationSettings}
+        activeModelMeta={apiHub.activeModelMeta}
+        onSendMessage={assistantWs.handleSendMessage}
+        onStopGeneration={assistantWs.handleStopGeneration}
+        modelLabel={apiHub.selectedModelLabel}
+        activeModelGroupId={apiHub.apiHubState?.activeModelGroupId || ''}
+        hubConnections={apiHub.apiHubState?.connections || EMPTY_ARRAY}
+        hubCustomFamilies={apiHub.apiHubState?.customFamilies || EMPTY_ARRAY}
+        activeProviderId={
+          apiHub.apiHubState?.activeConnectionId ||
+          apiHub.apiHubState?.activeProviderId ||
+          ''
+        }
+        activeModelId={apiHub.apiHubState?.activeModelId || ''}
+        activeModelName={apiHub.apiHubState?.activeModelName || ''}
+        onSelectHubModel={apiHub.handleSelectHubModel}
+        onUpdateHubConnection={apiHub.handleUpdateHubProvider}
+        hubAutoSwitchKeys={apiHub.apiHubState?.autoSwitchKeys !== false}
+        hubModelFailover={apiHub.apiHubState?.modelFailover || null}
+        onUpdateHubSettings={apiHub.handleUpdateHubSettings}
+        onFetchHubModels={apiHub.handleFetchHubModels}
+        onDeleteHubConnection={apiHub.handleDeleteCustomHubConn}
+        onRevealHubKey={apiHub.handleRevealHubKey}
+        onPingHubConnections={apiHub.handlePingHubConnections}
+        onFetchHubTelemetry={apiHub.handleFetchHubTelemetry}
+        onAddHubCustomFamily={apiHub.handleAddHubCustomFamily}
+        onDeleteHubCustomFamily={apiHub.handleDeleteHubCustomFamily}
+        onCreateHubModelGroup={apiHub.handleCreateHubModelGroup}
+        onSelectHubModelGroup={apiHub.handleSelectHubModelGroup}
+        onUpdateHubModelGroup={apiHub.handleUpdateHubModelGroup}
+        onDeleteHubModelGroup={apiHub.handleDeleteHubModelGroup}
+        onClickModelBadge={apiHub.handleClickModelBadge}
+      />
+    );
+
+    return (
+      <>
+        <AssistantViewport
+          messages={assistantWs.messages}
+          isGenerating={assistantWs.isGenerating}
+          lowGpu={lowGpu}
+          lastRpCharacter={lastRpCharacter}
+          onContinueLastRp={onContinueLastRp}
+          onPrefillPrompt={(promptText) => {
+            chatComposerRef?.current?.setDraftText?.(promptText);
+            chatComposerRef?.current?.focus?.();
+          }}
+          onRegenerateMessage={assistantWs.handleRegenerateMessage}
+          onDeleteMessage={assistantWs.handleDeleteMessage}
+          onSubmitAgentAnswers={assistantWs.handleSubmitAgentAnswers}
+          onOpenLorebook={onOpenLorebookFromAssistant}
+          onOpenSettings={onOpenSettingsFromAssistant}
+          onUndoAgentAction={assistantWs.handleUndoAgentAction}
+          undoBusyId={assistantWs.undoBusyId}
+          composerNode={assistantComposerNode}
+        />
+        {promptOverlay}
+        {loreOverlay}
+        {createCharacterOverlay}
+        {personaOverlay}
+        {definitionsOverlay}
+      </>
+    );
   }
 
   return (

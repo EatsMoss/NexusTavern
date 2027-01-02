@@ -75,6 +75,8 @@ export const ChatComposer = memo(
   forwardRef(function ChatComposer(
     {
       hasActiveCharacter = true,
+      hidePersonaPicker = false,
+      placeholderText = '',
       isGenerating = false,
       switchingCharacter = false,
       loadingChat = false,
@@ -685,9 +687,11 @@ export const ChatComposer = memo(
                       ? isCompact
                         ? `${characterName} is responding...`
                         : `${characterName} is responding... (Press Esc or Stop to halt)`
-                      : isCompact
-                        ? `Message ${characterName}...`
-                        : `Write a message to ${characterName}...`}
+                      : placeholderText
+                        ? placeholderText
+                        : isCompact
+                          ? `Message ${characterName}...`
+                          : `Write a message to ${characterName}...`}
                 </span>
                 {!isGenerating && hasActiveCharacter && !isCompact && (
                   <Tooltip
@@ -978,7 +982,7 @@ export const ChatComposer = memo(
           </div>
 
           <div className="bb-chat-viewport__composer-chips-right">
-            {!chipsCollapsed && (
+            {!chipsCollapsed && !hidePersonaPicker && (
               <PersonaPicker
                 personas={personas}
                 activePersonaAvatar={activePersonaAvatar}
