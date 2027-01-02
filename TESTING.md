@@ -38,3 +38,20 @@ npm run test:browser
 ```
 
 Browser-тесты Playwright запускаются отдельно: проходы Node-тестов выше их не включают.
+
+## Браузерные тесты: памятка для агентов
+
+Если другому агенту нужно запускать браузерные тесты в этом репозитории, вызывайте их именно через `npm run test:browser` или `node ./node_modules/@playwright/test/cli.js test <файл>` **из корня проекта**.
+
+```powershell
+# Полный набор браузерных тестов
+npm run test:browser
+
+# Один файл через npm-скрипт
+npm run test:browser -- tests/browser/journalLoreInspector.spec.js
+
+# Один файл напрямую через локальный CLI Playwright
+node ./node_modules/@playwright/test/cli.js test tests/browser/journalLoreInspector.spec.js
+```
+
+Если PowerShell блокирует `npm.ps1` из-за политики выполнения сценариев, используйте `npm.cmd` вместо `npm`, не меняя политику безопасности системы.
