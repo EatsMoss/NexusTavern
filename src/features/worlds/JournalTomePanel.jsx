@@ -8,6 +8,7 @@ import {
   Modal,
   OverlayScrollArea,
   SafeImage,
+  UnsavedChangesModal,
   ViewTransitionStage,
   useImageCropQueue,
 } from '@ui/index.js';
@@ -49,6 +50,7 @@ export function JournalTomePanel({
   const [savingOrganization, setSavingOrganization] = useState(false);
   const [revealGroup, setRevealGroup] = useState(null);
   const [revealLibraryFolder, setRevealLibraryFolder] = useState(null);
+  const [unsavedNavTarget, setUnsavedNavTarget] = useState(null);
 
   const { requestCropFile, cropModalProps } = useImageCropQueue({
     defaultTitle: 'Crop Lorebook Cover (1:1)',
@@ -60,6 +62,10 @@ export function JournalTomePanel({
     selectedBookName,
     activeBookDoc,
     loadingBook,
+    savingBook,
+    isCurrentBookDirty,
+    handleSaveActiveBook,
+    handleRevertActiveBook,
     editingLoreTarget,
     draftLibraryFolders,
     libraryFolderOrders,
@@ -399,6 +405,15 @@ export function JournalTomePanel({
     [availableFolderNames],
   );
 
+  const handleRequestOpenBook = (nextBookName) => {
+    const cleanNext = String(nextBookName || '').trim();
+    if (selectedBookName && isCurrentBookDirty && cleanNext !== selectedBookName) {
+      setUnsavedNavTarget({ targetBook: cleanNext });
+      return;
+    }
+    openBook(cleanNext);
+  };
+
   return (
     <div className="bb-journal-tome">
       <input
@@ -449,13 +464,17 @@ export function JournalTomePanel({
               availableCharacters={cards}
               bindingBusy={busyCharacterAction}
               loading={loadingBook}
+              saving={savingBook}
+              isDirty={isCurrentBookDirty}
               isGlobal={Boolean((scanSettings?.globalSelect || []).includes(selectedBookName))}
               editingEntryUid={
                 editingLoreTarget?.bookName === selectedBookName
                   ? editingLoreTarget.entry?.uid
                   : null
               }
-              onBack={() => openBook('')}
+              onBack={() => handleRequestOpenBook('')}
+              onSaveBook={handleSaveActiveBook}
+              onRevertBook={handleRevertActiveBook}
               onBindCharacter={(avatar) => onToggleBindCharacter?.(avatar, selectedBookName, true)}
               onUnbindCharacter={(avatar) => onToggleBindCharacter?.(avatar, selectedBookName, false)}
               onSelectCharacter={onSelectCharacter}
@@ -768,6 +787,37 @@ export function JournalTomePanel({
               ? { ...prev, draft: event.target.value } : null)} />
         </form>
       </Modal>
+      <UnsavedChangesModal
+        open={Boolean(unsavedNavTarget)}
+        title="Unsaved Lorebook Changes"
+        subtitle={`You have unsaved edits in "${selectedBookName}"`}
+        saveLabel={unsavedNavTarget?.targetBook ? 'Save & Switch' : 'Save & Leave'}
+        discardLabel={unsavedNavTarget?.targetBook ? 'Discard & Switch' : 'Discard & Leave'}
+        onCancel={() => setUnsavedNavTarget(null)}
+        onDiscard={() => {
+          const target = unsavedNavTarget;
+          setUnsavedNavTarget(null);
+          if (target) openBook(target.targetBook, { discardDraft: true });
+        }}
+        onSave={async () => {
+          const target = unsavedNavTarget;
+          setUnsavedNavTarget(null);
+          const saved = await handleSaveActiveBook();
+          if (saved && target) openBook(target.targetBook);
+        }}
+        message={
+          unsavedNavTarget?.targetBook ? (
+            <>
+              Would you like to save your changes to <strong>{selectedBookName}</strong> before switching to{' '}
+              <strong>{unsavedNavTarget.targetBook}</strong>?
+            </>
+          ) : (
+            <>
+              Would you like to save your changes to <strong>{selectedBookName}</strong> before leaving?
+            </>
+          )
+        }
+      />
       <ImageCropModal {...cropModalProps} />
     </div>
   );

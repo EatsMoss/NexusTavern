@@ -173,9 +173,13 @@ function LorebookRowInner({
             </Tooltip>
           )}
 
+          {Array.isArray(kebabItems) && kebabItems.length > 0 && (
+            <KebabMenu size="sm" title={book.name} items={kebabItems} />
+          )}
+
           {onToggleGlobal && (
             <Tooltip content="Toggle Global Lorebook (active in all chats)">
-              <span>
+              <span className="bb-lorebook-row__switch-cell">
                 <Switch
                   bare
                   size="sm"
@@ -184,10 +188,6 @@ function LorebookRowInner({
                 />
               </span>
             </Tooltip>
-          )}
-
-          {Array.isArray(kebabItems) && kebabItems.length > 0 && (
-            <KebabMenu size="sm" title={book.name} items={kebabItems} />
           )}
         </div>
       )}

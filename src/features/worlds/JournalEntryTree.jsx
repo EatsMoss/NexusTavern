@@ -56,7 +56,7 @@ export function JournalEntryTree({ hierarchy, treeOrder, scrollRef, resetKey, on
     const expand = (list) => list.forEach((node) => {
       if (node.children) {
         node.open = isFiltered || node.open;
-        node.emptyBodyHeight = 42;
+        node.emptyBodyHeight = 38;
         expand(node.children);
       }
     });
@@ -111,7 +111,7 @@ export function JournalEntryTree({ hierarchy, treeOrder, scrollRef, resetKey, on
         { id: 'ungroup', label: section ? 'Ungroup Section' : 'Ungroup Folder', icon: 'folder-open',
           onSelect: () => section ? onDeleteSection?.(group.id) : onDeleteFolder?.(group.id) },
       ]}>
-      {node.children.length ? children : <CollapsibleTreeEmptySlot plain style={{ boxSizing: 'border-box', minHeight: 42 }}>
+      {node.children.length ? children : <CollapsibleTreeEmptySlot plain style={{ boxSizing: 'border-box', minHeight: 38 }}>
         {section ? 'Empty section — drag entries or folders here' : 'Empty folder — drag entries here'}
       </CollapsibleTreeEmptySlot>}
     </CollapsibleTreeGroup>;

@@ -261,6 +261,7 @@ systemRouter.put('/session', async (req, res) => {
     if ('lastChats' in body) patch.lastChats = body.lastChats;
     if ('uiState' in body) patch.uiState = body.uiState;
     if ('presetDraft' in body) patch.presetDraft = body.presetDraft;
+    if ('worldDraft' in body) patch.worldDraft = body.worldDraft;
     if ('preAutoSwitchPresets' in body) patch.preAutoSwitchPresets = body.preAutoSwitchPresets;
     if ('onboardingDismissed' in body) patch.onboardingDismissed = body.onboardingDismissed;
     const session = await saveSession(patch);

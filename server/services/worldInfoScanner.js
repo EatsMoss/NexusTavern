@@ -17,6 +17,7 @@ import { chunkWorldBook, buildChunkIndexText } from '../../src/core/lore/chunker
 import { buildBm25Index } from '../../src/core/lore/bm25.js';
 import { buildLoreRetrievalQuery, retrieveLoreEntries } from '../../src/core/lore/retriever.js';
 import { loreIndexStore } from './loreIndexStore.js';
+import { readSession } from './sessionStore.js';
 import { recordConsoleLog } from './consoleLogger.js';
 
 const embeddedIndexes = new Map();
@@ -42,7 +43,12 @@ function loadParsedWorldBook(worldName, sourceTag = 'world') {
   if (!fs.existsSync(filePath)) return null;
   const raw = readStoredJson(filePath);
   const parsed = parseWorldBookDocument(raw);
-  return { name: clean, source: sourceTag, filePath, entries: parsed.entries };
+  const draft = readSession()?.worldDraft;
+  const entries =
+    draft && draft.bookName === clean && Array.isArray(draft.entries)
+      ? draft.entries
+      : parsed.entries;
+  return { name: clean, source: sourceTag, filePath, entries };
 }
 
 export function collectActiveWorldBooksForContext({

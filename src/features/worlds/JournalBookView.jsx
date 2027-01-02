@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useRef, useLayoutEffect } from 'react';
+import React, { useState, useMemo, useCallback, useRef, useLayoutEffect, useEffect } from 'react';
 import {
   Badge,
   BookmarkRibbons,
@@ -7,6 +7,7 @@ import {
   Divider,
   Dropdown,
   EmptyState,
+  Icon,
   IconToggleButton,
   KebabMenu,
   LorebookCoverPlaceholder,
@@ -53,9 +54,13 @@ export function JournalBookView({
   activeCharacter = null,
   bindingBusy = false,
   loading = false,
+  saving = false,
+  isDirty = false,
   isGlobal = false,
   editingEntryUid = null,
   onBack,
+  onSaveBook,
+  onRevertBook,
   onBindCharacter,
   onUnbindCharacter,
   onSelectCharacter,
@@ -93,7 +98,23 @@ export function JournalBookView({
   const [multiSelect, setMultiSelect] = useState(false);
   const [selectedUids, setSelectedUids] = useState([]);
   const [transferModal, setTransferModal] = useState(null);
+  const [isStickyBarDetached, setIsStickyBarDetached] = useState(false);
   const entriesScrollRef = useRef(null);
+  const stickySentinelRef = useRef(null);
+
+  useEffect(() => {
+    const sentinel = stickySentinelRef.current;
+    const scrollRoot = entriesScrollRef.current;
+    if (!sentinel || !scrollRoot || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsStickyBarDetached(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) + 12);
+      },
+      { root: scrollRoot, threshold: 0 },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [bookDoc?.name]);
   useLayoutEffect(() => {
     if (!revealGroup) return;
     setQuery('');
@@ -171,9 +192,25 @@ export function JournalBookView({
   const coverImage = bookDoc?.organization?.coverImage || '';
   return (
     <div className="bb-journal-book">
-      <div className="bb-journal-book__fixed-header">
+      {saving && (
+        <ProgressIndicator
+          variant="linear"
+          size="sm"
+          overlay="top"
+          ariaLabel="Saving lorebook"
+        />
+      )}
+      <OverlayScrollArea
+        className="bb-journal-book__entries-scroll-wrap"
+        viewportClassName="bb-journal-book__entries-scroll"
+        watchValue={`${query}:${filterId}:${sortId}:${sortDir}:${entries.length}`}
+        ref={entriesScrollRef}
+      >
+      <div ref={stickySentinelRef} className="bb-journal-book__sticky-sentinel" aria-hidden="true" />
+      <div className={`bb-journal-book__sticky-bar ${isStickyBarDetached ? 'is-stuck' : ''}`.trim()}>
       <PanelScreenHeader
         title={bookDoc?.name || 'Lorebook'}
+        subtitle={isDirty ? 'Unsaved edits' : ''}
         backLabel="Back to Journal"
         onBack={onBack}
         leadingVisual={
@@ -195,16 +232,46 @@ export function JournalBookView({
         }
         actions={
           <div className="bb-journal-book__head-actions">
-            <Tooltip content="Enable this lorebook globally across all chats">
-              <span>
-                <Switch
-                  bare
+            <Switch
+              bare
+              size="sm"
+              inlineLabel={<Icon name="globe" size={16} />}
+              title="Enable this lorebook globally across all chats"
+              checked={isGlobal}
+              onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
+            />
+            {isDirty && (
+              <Tooltip content="Revert unsaved edits">
+                <Button
+                  variant="b2"
                   size="sm"
-                  inlineLabel="Global"
-                  checked={isGlobal}
-                  onChange={(val) => onToggleGlobal?.(bookDoc?.name, val)}
+                  icon="undo"
+                  disabled={saving || loading}
+                  aria-label="Revert unsaved edits"
+                  onClick={onRevertBook}
                 />
-              </span>
+              </Tooltip>
+            )}
+            <Tooltip
+              content={
+                saving
+                  ? 'Saving lorebook...'
+                  : 'Save changes to lorebook file'
+              }
+            >
+              <Button
+                variant="b1"
+                emphasis="filled"
+                size="sm"
+                icon="save"
+                disabled={saving || loading}
+                aria-label={
+                  saving
+                    ? 'Saving lorebook'
+                    : 'Save changes to lorebook file'
+                }
+                onClick={onSaveBook}
+              />
             </Tooltip>
             <KebabMenu
               size="sm"
@@ -236,6 +303,16 @@ export function JournalBookView({
                 { id: 'rename', label: 'Rename Book', icon: 'edit', onSelect: onOpenRenameBook },
                 { id: 'dup', label: 'Duplicate Book', icon: 'copy', onSelect: onDuplicateBook },
                 { id: 'export', label: 'Export .json', icon: 'download', onSelect: onExportBook },
+                ...(isDirty
+                  ? [
+                      {
+                        id: 'revert',
+                        label: 'Revert Unsaved Edits',
+                        icon: 'undo',
+                        onSelect: onRevertBook,
+                      },
+                    ]
+                  : []),
                 { type: 'divider', id: 'd1' },
                 {
                   id: 'delete',
@@ -249,6 +326,7 @@ export function JournalBookView({
           </div>
         }
       />
+      </div>
       <Divider fullBleed />
       <div className="bb-journal-book__bindings">
         <CharacterBindingBar
@@ -269,7 +347,6 @@ export function JournalBookView({
         <JournalBookEmbeddingStatus key={bookDoc?.name} bookDoc={bookDoc} loading={loading} onNotifyToast={onNotifyToast} />
       </div>
       <Divider fullBleed />
-      </div>
 
       <div className="bb-journal-book__toolbar">
         <SearchInput
@@ -337,12 +414,7 @@ export function JournalBookView({
         </div>
       </div>
 
-      <OverlayScrollArea
-        className="bb-journal-book__entries-scroll-wrap"
-        viewportClassName="bb-journal-book__entries-scroll"
-        watchValue={`${query}:${filterId}:${sortId}:${sortDir}:${entries.length}`}
-        ref={entriesScrollRef}
-      >
+      <div className="bb-journal-book__entries-list">
       {loading ? (
         <ProgressIndicator variant="linear" size="sm" ariaLabel="Loading entries" />
       ) : filteredEntries.length === 0 && (isFiltered ||
@@ -391,7 +463,7 @@ export function JournalBookView({
           onSetTransferModal={setTransferModal}
         />
       )}
-      </OverlayScrollArea>
+      </div>
 
       {!multiSelect && (
         <div className="bb-journal-book__footer" role="toolbar" aria-label="Create lorebook items">
@@ -428,6 +500,7 @@ export function JournalBookView({
           </div>
         </div>
       )}
+      </OverlayScrollArea>
 
       {multiSelect && (
         <MultiSelectBar

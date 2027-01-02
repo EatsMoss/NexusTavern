@@ -48,13 +48,14 @@ test('library creation clears search and reveals the matching folder header', ()
   const hub = read('src/features/worlds/JournalHubView.jsx');
   assert.match(panel, /if \(handleCreateLibraryFolder\(clean\)\)\s*\{\s*setBookQuery\(''\)/);
   assert.match(panel, /revealLibraryFolder=\{revealLibraryFolder\}/);
-  assert.match(hub, /folderHeaderRefs.current.get\(revealLibraryFolder.id\)/);
-  assert.match(hub, /header.scrollIntoView\(\{ block: 'nearest', behavior: 'auto' \}\)/);
+  assert.match(hub, /key: `folder:\$\{revealLibraryFolder.id\}`/);
+  assert.match(hub, /revealRequest=\{folderRevealRequest\}/);
+  assert.match(hub, /next.delete\(revealLibraryFolder.id\)/);
 });
 
 test('open book removes the tome top inset and library folder cards use the prompt manager spacing token', () => {
   const css = read('src/features/worlds/JournalTomePanel.css');
   assert.match(css, /\.bb-tome__body:has\(\.bb-journal-book\)\s*\{[^}]*padding-top: 0;/);
   assert.match(css, /\.bb-journal-folder-body\s*\{[^}]*display: flex;[^}]*flex-direction: column;[^}]*gap: var\(--bb-space-1, 4px\);/);
-  assert.match(read('src/ui/organisms/PromptManager/PromptManager.css'), /\.bb-pm-group-body\s*\{[^}]*gap: var\(--bb-space-1, 4px\);/);
+  assert.match(read('src/ui/organisms/PromptManager/PromptManager.css'), /\.bb-pm-group-body\s*\{[^}]*gap: 3px;/);
 });

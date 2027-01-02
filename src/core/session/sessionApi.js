@@ -5,6 +5,7 @@ const LAST_CHAT_STORAGE_KEY = 'nexustavern_last_chat_v1';
 const LAST_CHATS_MAP_STORAGE_KEY = 'nexustavern_last_chats_map_v1';
 const UI_STATE_STORAGE_KEY = 'nexustavern_ui_session_v1';
 const PRESET_DRAFT_STORAGE_KEY = 'nexustavern_preset_draft_v1';
+const WORLD_DRAFT_STORAGE_KEY = 'nexustavern_world_draft_v1';
 const PRE_AUTO_PRESETS_STORAGE_KEY = 'nexustavern_pre_auto_presets_v1';
 const ONBOARDING_DISMISSED_KEY = 'nexustavern_onboarding_dismissed_v1';
 
@@ -112,6 +113,59 @@ export function writeCachedPresetDraft(draft, options = {}) {
       updatedAtMs: draft.updatedAtMs || Date.now(),
     };
     localStorage.setItem(PRESET_DRAFT_STORAGE_KEY, JSON.stringify(payload));
+    return payload;
+  } catch {
+    return draft;
+  }
+}
+
+export function readCachedWorldDraftRecord() {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(WORLD_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.cleared) {
+      return {
+        cleared: true,
+        updatedAtMs: Number(parsed.updatedAtMs) || 0,
+      };
+    }
+    if (!parsed.bookName) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function readCachedWorldDraft() {
+  const record = readCachedWorldDraftRecord();
+  return record && !record.cleared ? record : null;
+}
+
+export function writeCachedWorldDraft(draft, options = {}) {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    if (!draft) {
+      if (options.removeCompletely) {
+        localStorage.removeItem(WORLD_DRAFT_STORAGE_KEY);
+      } else {
+        localStorage.setItem(
+          WORLD_DRAFT_STORAGE_KEY,
+          JSON.stringify({
+            cleared: true,
+            updatedAtMs: Number(options.updatedAtMs) || Date.now(),
+          }),
+        );
+      }
+      return null;
+    }
+    const payload = {
+      ...draft,
+      updatedAtMs: draft.updatedAtMs || Date.now(),
+    };
+    localStorage.setItem(WORLD_DRAFT_STORAGE_KEY, JSON.stringify(payload));
     return payload;
   } catch {
     return draft;
@@ -334,6 +388,8 @@ export async function fetchSession() {
     uiState: sanitizeUiState(session?.uiState),
     presetDraft: session?.presetDraft || null,
     presetDraftUpdatedAtMs: Number(session?.presetDraftUpdatedAtMs) || 0,
+    worldDraft: session?.worldDraft || null,
+    worldDraftUpdatedAtMs: Number(session?.worldDraftUpdatedAtMs) || 0,
     preAutoSwitchPresets: sanitizePreAutoSwitchPresets(session?.preAutoSwitchPresets),
     onboardingDismissed: Boolean(session?.onboardingDismissed),
   };

@@ -1,5 +1,51 @@
 import { test, expect } from './test.js';
 
+for (const width of [1440, 360]) {
+  for (const state of ['idle', 'ready']) {
+    test(`embedding status has equal divider spacing when ${state} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.route('**/api/worlds/Book/embedding-status', (route) => route.fulfill({
+        json: { ok: true, state, indexedChunks: state === 'ready' ? 10 : 0, totalChunks: 10 },
+      }));
+      await page.goto('/?fixture=compact-cards');
+      await page.evaluate(async () => {
+        const { React, createRoot } = await import('/tests/browser/reactRuntime.js');
+        const { JournalBookView } = await import('/src/features/worlds/JournalBookView.jsx');
+        await import('/src/features/worlds/JournalTomePanel.css');
+        const container = globalThis.document.createElement('section');
+        container.setAttribute('aria-label', 'Embedding spacing fixture');
+        container.style.height = '800px';
+        globalThis.document.body.append(container);
+        createRoot(container).render(React.createElement(JournalBookView, {
+          bookDoc: { name: 'Book', entries: [] },
+        }));
+      });
+      const status = page.getByRole('region', { name: 'Embedding spacing fixture' })
+        .getByRole('status', { name: 'Lorebook embedding status' });
+      await expect(status).toHaveClass(`bb-journal-index is-${state}`);
+      const spacing = await status.evaluate((node) => {
+        const above = node.previousElementSibling.getBoundingClientRect();
+        const below = node.parentElement.nextElementSibling.getBoundingClientRect();
+        const rect = node.getBoundingClientRect();
+        const button = node.querySelector('.bb-journal-index__btn').getBoundingClientRect();
+        const style = globalThis.getComputedStyle(node);
+        return {
+          above: rect.top - above.bottom,
+          below: below.top - rect.bottom,
+          contentAbove: button.top - above.bottom,
+          contentBelow: below.top - button.bottom,
+          paddingTop: style.paddingTop,
+          paddingBottom: style.paddingBottom,
+        };
+      });
+      expect(spacing.above).toBeGreaterThan(0);
+      expect(Math.abs(spacing.above - spacing.below)).toBeLessThan(1);
+      expect(Math.abs(spacing.contentAbove - spacing.contentBelow)).toBeLessThan(1);
+      expect(spacing.paddingTop).toBe(spacing.paddingBottom);
+    });
+  }
+}
+
 for (const width of [1440, 360]) test(`embedding summary is vertically centered at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.route('**/api/worlds/Synthetic%20book/embedding-status', (route) => route.fulfill({ json: {
