@@ -171,22 +171,17 @@ export function RegexEditorModal({
     );
   }, [open, script, sampleSeedText]);
 
-  const debugResult = useMemo(
-    () =>
-      open
-        ? debugRegexScript(
-            {
-              ...draft,
-              trimStrings: trimDraftText
-                .split(/\r?\n/)
-                .filter((line) => line.length > 0),
-            },
-            testInput,
-            { charName, userName },
-          )
-        : null,
-    [open, draft, trimDraftText, testInput, charName, userName],
-  );
+  const debugResult = useMemo(() => {
+    if (!open) return null;
+    try {
+      return debugRegexScript({
+        ...draft,
+        trimStrings: trimDraftText.split(/\r?\n/).filter(Boolean),
+      }, testInput, { charName, userName });
+    } catch (error) {
+      return { valid: false, error: `Template error: ${error.message}` };
+    }
+  }, [open, draft, trimDraftText, testInput, charName, userName]);
 
   const currentSnapshot = useMemo(
     () => (open && script ? serializeRegexDraftSnapshot(draft, trimDraftText) : ''),
@@ -403,6 +398,7 @@ export function RegexEditorModal({
               ) : null
             }
           >
+            {debugResult?.error && <p role="alert">{debugResult.error}</p>}
             <SettingsSubRow
               title="Sample Input"
               control={

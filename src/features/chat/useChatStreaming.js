@@ -407,6 +407,7 @@ async function recoverPostStreamState({
 
 export function useChatStreaming({
   selectedCardId,
+  groupId = '',
   activeChatFile,
   activeCharacterName,
   activeCardFull,
@@ -807,6 +808,7 @@ export function useChatStreaming({
             requestId,
             ...(injectionTurn ? { ephemeralPluginContributions: injectionTurn.ids } : {}),
             characterAvatar: isRealCard ? selectedCardId : '',
+            groupId,
             cardOverride:
               activeCardFull || (activeCharacterName ? { name: activeCharacterName } : null),
             chatFileName: isRealCard ? targetFile : '',
@@ -1119,6 +1121,7 @@ export function useChatStreaming({
     [
       activeChatFile,
       selectedCardId,
+      groupId,
       activeCharacterName,
       activeCardFull,
       activePersonaAvatar,

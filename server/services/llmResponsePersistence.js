@@ -29,6 +29,7 @@ import { resolveComfyReplyOutcome } from '../../src/core/comfyui/chatMessages.js
 export async function persistGeneratedOutput({
   persist,
   characterAvatar,
+  isGroup = false,
   chatFileName,
   normalizedMode,
   resolvedIdx,
@@ -81,32 +82,33 @@ export async function persistGeneratedOutput({
   if (imageMessage && !imageMessage.is_system) {
     return patchChatMessage(characterAvatar, chatFileName, imageMessage.index, {
       mes: finalCleanText, ...metaFields,
-    });
+    }, isGroup);
   }
 
   if (normalizedMode === 'swipe' && resolvedIdx !== null) {
     return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
       addSwipeText: finalCleanText,
       ...metaFields,
-    });
+    }, isGroup);
   }
   if (normalizedMode === 'continue' && resolvedIdx !== null) {
     return patchChatMessage(characterAvatar, chatFileName, resolvedIdx, {
       appendToActiveSwipe: finalCleanText,
       ...metaFields,
-    });
+    }, isGroup);
   }
   return appendChatMessage(characterAvatar, chatFileName, {
     name: charName,
     is_user: false,
     mes: finalCleanText,
     ...metaFields,
-  });
+  }, isGroup);
 }
 
 export async function finalizeAndPersistStreamResponse({
   attemptResult,
   characterAvatar,
+  groupId = '',
   cardOverride,
   chatFileName,
   compiled,
@@ -216,9 +218,12 @@ export async function finalizeAndPersistStreamResponse({
     throw emptyErr;
   }
 
+  const isGroup = Boolean(groupId);
+  const chatTarget = groupId || characterAvatar;
   const savedResult = await persistGeneratedOutput({
     persist,
-    characterAvatar,
+    characterAvatar: chatTarget,
+    isGroup,
     chatFileName,
     normalizedMode,
     resolvedIdx,
@@ -247,7 +252,8 @@ export async function finalizeAndPersistStreamResponse({
     if (canPersistTitle) {
       try {
         if (autoTitlePlan?.target === 'branch' || autoTitlePlan?.target === 'checkpoint') {
-          await applyAutoTitleToBranchOrCheckpoint(characterAvatar, chatFileName, {
+          await applyAutoTitleToBranchOrCheckpoint(chatTarget, chatFileName, {
+            isGroup,
             target: autoTitlePlan.target,
             title: extractedAutoChatTitle,
             forkIndex: autoTitlePlan.forkIndex,
@@ -257,13 +263,13 @@ export async function finalizeAndPersistStreamResponse({
             nextAiReplyCount: autoTitlePlan.nextAiReplyCount || 1,
           });
         } else {
-          await patchChatMetadata(characterAvatar, chatFileName, {
+          await patchChatMetadata(chatTarget, chatFileName, {
             chat_title: extractedAutoChatTitle,
             timeline_title: extractedAutoChatTitle,
             auto_title_generated: true,
             chat_title_source: 'auto',
             auto_title_last_ai_count: autoTitlePlan?.nextAiReplyCount || 1,
-          });
+          }, isGroup);
           persistedAutoChatTitle = extractedAutoChatTitle;
         }
       } catch {
@@ -281,16 +287,18 @@ export async function finalizeAndPersistStreamResponse({
     (!autoTitlePlan || autoTitlePlan.shouldTriggerStartSummary)
   ) {
     try {
-      await patchChatMetadata(characterAvatar, chatFileName, {
+      await patchChatMetadata(chatTarget, chatFileName, {
         start_summary: extractedStartSummary,
         start_summary_generated: true,
-      });
+      }, isGroup);
       persistedAutoStartSummary = extractedStartSummary;
     } catch {
       // Non-fatal: message is already persisted.
     }
   }
-  const savedChat = savedResult ? readParsedJsonlChat(resolveChatFilePath(characterAvatar, chatFileName).filePath) : null;
+  const savedChat = savedResult ? readParsedJsonlChat(
+    resolveChatFilePath(chatTarget, chatFileName, isGroup).filePath,
+  ) : null;
   const savedMacroState = savedChat ? {
     chatMetadata: savedChat.header?.chat_metadata || {},
     macroHistory: buildMacroHistory(savedChat.messages),

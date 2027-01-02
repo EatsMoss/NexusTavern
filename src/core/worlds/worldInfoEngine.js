@@ -5,6 +5,7 @@ import {
   estimateLoreTokens,
 } from './worldInfoModel.js';
 import { normalizeLoreEntry } from './worldInfoEntryCodec.js';
+import { renderTemplate } from '../templates/engine.js';
 import { compareActivatedWorldEntries } from './worldEntrySort.js';
 import { packLoreBudget, resolveLoreBudget } from '../lore/packer.js';
 import {
@@ -86,6 +87,10 @@ export function runWorldInfoEngine({
   scanSettings = {},
   messages = [],
   extraContext = {},
+  macroCtx = extraContext,
+  renderMessage = (m) => renderTemplate(
+    typeof m === 'string' ? m : m.rawContent ?? m.text, macroCtx,
+  ),
   generationType = 'normal',
   maxContextTokens = 16384,
   ignoreProbability = false,
@@ -94,9 +99,9 @@ export function runWorldInfoEngine({
 } = {}) {
   const cfg = normalizeWorldScanSettings({ world_info: scanSettings });
   const messageStrings = (Array.isArray(messages) ? messages : []).map((m) => {
-    if (typeof m === 'string') return m;
+    if (typeof m === 'string') return renderMessage(m);
     if (!m || typeof m !== 'object') return '';
-    const txt = String(m.rawContent ?? m.text ?? '');
+    const txt = renderMessage(m);
     if (cfg.includeNames && m.speakerName && !txt.startsWith(`${m.speakerName}:`)) {
       return `${m.speakerName}: ${txt}`;
     }
@@ -123,6 +128,15 @@ export function runWorldInfoEngine({
     };
   }
 
+  // Reuse a rendered entry for recursion and packing, not its template source.
+  const rendered = new Map();
+  const entryText = (item, source = item.injectedText ?? item.entry.content) => {
+    const cached = rendered.get(item.compositeId);
+    if (cached?.source === source) return cached.text;
+    const text = renderTemplate(source, macroCtx);
+    rendered.set(item.compositeId, { source, text });
+    return text;
+  };
   const activatedMap = new Map();
   let recursionBuffer = '';
   let step = 0;
@@ -189,8 +203,9 @@ export function runWorldInfoEngine({
     const nextRecursionTexts = [];
     for (const winner of groupWinners) {
       activatedMap.set(winner.compositeId, winner);
-      if (!winner.entry.preventRecursion && winner.entry.content) {
-        nextRecursionTexts.push(winner.entry.content);
+      if (step < maxSteps && !winner.entry.preventRecursion) {
+        const text = entryText(winner);
+        if (text) nextRecursionTexts.push(text);
       }
     }
 
@@ -270,7 +285,14 @@ export function runWorldInfoEngine({
     }
   }
 
-  const ordered = Array.from(activatedMap.values()).sort(compareActivatedWorldEntries);
+  const ordered = Array.from(activatedMap.values())
+    .sort(compareActivatedWorldEntries)
+    .map((item) => {
+      const text = entryText(item);
+      if (retrievalActive) return { ...item, injectedText: text };
+      return { ...item, entry: { ...item.entry, content: text } };
+    })
+    .filter((item) => (item.injectedText ?? item.entry.content).trim());
   const activatedRawTokens = ordered.reduce(
     (sum, item) => sum + estimateLoreTokens(item.injectedText ?? item.entry.content),
     0,
@@ -316,9 +338,10 @@ export function runWorldInfoEngine({
       const excerpt = constantExcerptById.get(item.compositeId);
       if (excerpt) {
         if (!item.entry.keepWhole && baseTokens > constantReserveTokens && excerpt.text && excerpt.tokens < baseTokens) {
+          const injectedText = entryText(item, excerpt.text);
           return {
             ...item,
-            injectedText: excerpt.text,
+            injectedText,
             mechanism: `constant+${excerpt.mechanism || 'bm25'}`,
             retrievalScore: excerpt.score,
             retrievalPassages: excerpt.passages || [],
@@ -326,7 +349,7 @@ export function runWorldInfoEngine({
             wholeEntry: false,
             compressed: Boolean(excerpt.compressed),
             facetConflict: excerpt.facetConflict || '',
-            tokens: estimateLoreTokens(excerpt.text),
+            tokens: estimateLoreTokens(injectedText),
             order: item.entry.order,
             isConstant: false,
             priority: 0,

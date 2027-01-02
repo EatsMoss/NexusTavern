@@ -12,6 +12,7 @@ import {
   normalizeRecapConfig,
   buildRecapSyntheticRegexScript,
 } from '../recap/recapEngine.js';
+import { templateResult } from '../templates/engine.js';
 import { createTokenEstimateCache } from './tokenEstimateCache.js';
 
 const textEstimateCache = createTokenEstimateCache();
@@ -34,28 +35,23 @@ export function stripReasoningBlocksForTokens(rawText = '') {
   return String(rawText).replace(REASONING_TAGS_RE, '').trim();
 }
 
+function renderTokenText(rawText, context) {
+  const { text, error } = templateResult(rawText, context ?? {});
+  // Never charge for a diagnostic or interrupt an unfinished editor draft.
+  if (error) console.warn('Token estimate unavailable:', error);
+  return text;
+}
+
 export function estimateTextTokens(rawText = '', tokenContext = null, { useCache = true } = {}) {
-  if (!rawText) return 0;
-  const cacheKey = useCache ? JSON.stringify([
-    tokenContext ? [tokenContext.charName || 'Character', tokenContext.userName || 'User'] : null,
-    String(rawText),
-  ]) : null;
+  return countRenderedTokens(renderTokenText(rawText, tokenContext), useCache);
+}
+
+function countRenderedTokens(text, useCache) {
+  if (!text) return 0;
+  const cacheKey = useCache ? text : null;
   if (useCache) {
     const cached = textEstimateCache.get(cacheKey);
     if (cached !== undefined) return cached;
-  }
-  let text = String(rawText)
-    .replace(/\{\{\/\/[\s\S]*?\}\}/g, '')
-    .replace(/\{\{(?:trim|noop)\}\}/gi, '')
-    .replace(/\{\{setvar::[^:}]*::[\s\S]*?\}\}/gi, '');
-
-  if (tokenContext) {
-    const charName = tokenContext.charName || 'Character';
-    const userName = tokenContext.userName || 'User';
-    text = text
-      .replace(/\{\{char\}\}/gi, charName)
-      .replace(/\{\{charIfNotGroup\}\}/gi, charName)
-      .replace(/\{\{user\}\}/gi, userName);
   }
 
   const trimmed = text.trim();
@@ -133,10 +129,9 @@ export function estimateHistorySliceTokens(messages = [], tokenContext = null) {
   for (const msg of messages) {
     if (!msg || msg.is_system) continue;
     const isUser = Boolean(msg.isUser ?? msg.is_user);
-    const rawText = extractRawHistoryMessageText(msg);
-    const cleanText = isUser ? rawText : stripReasoningBlocksForTokens(rawText);
-    if (!cleanText || !cleanText.trim()) continue;
-    sum += estimateTextTokens(cleanText, tokenContext);
+    const rendered = renderTokenText(extractRawHistoryMessageText(msg), tokenContext);
+    const cleanText = isUser ? rendered : stripReasoningBlocksForTokens(rendered);
+    sum += countRenderedTokens(cleanText, true);
   }
   return sum;
 }
@@ -178,11 +173,11 @@ export function estimateHistorySliceTokenBreakdown(
     const msg = messages[i];
     if (!msg || msg.is_system) continue;
     const isUser = Boolean(msg.isUser ?? msg.is_user);
-    const rawText = extractRawHistoryMessageText(msg);
-    const cleanText = isUser ? rawText : stripReasoningBlocksForTokens(rawText);
+    const rendered = renderTokenText(extractRawHistoryMessageText(msg), tokenContext);
+    const cleanText = isUser ? rendered : stripReasoningBlocksForTokens(rendered);
     if (!cleanText || !cleanText.trim()) continue;
 
-    const rawTok = estimateTextTokens(cleanText, tokenContext, { useCache });
+    const rawTok = countRenderedTokens(cleanText, useCache);
     rawTokens += rawTok;
 
     if (effectiveScripts.length === 0) {
@@ -203,24 +198,30 @@ export function estimateHistorySliceTokenBreakdown(
     // depth within an unchanged rule range, determines the transformation.
     const applicableSignature = useCache ? scriptSignatures.filter((_, index) =>
       shouldRunRegexScript(effectiveScripts[index], { placement, isPrompt: true, depth: msgDepth })) : null;
-    const processedKey = useCache ? JSON.stringify([
-      applicableSignature, charName, userName, Boolean(tokenContext), cleanText,
+    // Templates can read context fields outside the cache key.
+    const cacheResult = useCache && !applicableSignature.some((signature) =>
+      signature.includes('{{') || signature.includes('{%'));
+    const processedKey = cacheResult ? JSON.stringify([
+      applicableSignature, charName, userName, cleanText,
     ]) : null;
-    const cachedProcessed = useCache ? processedEstimateCache.get(processedKey) : undefined;
+    const cachedProcessed = cacheResult ? processedEstimateCache.get(processedKey) : undefined;
     if (cachedProcessed !== undefined) {
       activeTokens += cachedProcessed;
       continue;
     }
-    const transformed = applyRegexPipeline(cleanText, applicableScripts, {
-      placement,
-      isPrompt: true,
-      depth: msgDepth,
-      charName,
-      userName,
-    }).trim();
+    let transformed;
+    try {
+      transformed = applyRegexPipeline(cleanText, applicableScripts, {
+        placement, isPrompt: true, depth: msgDepth, charName, userName,
+        macroContext: tokenContext,
+      }).trim();
+    } catch (error) {
+      console.warn('Regex token estimate unavailable:', error.message);
+      continue;
+    }
 
-    const activeTok = transformed ? estimateTextTokens(transformed, tokenContext, { useCache }) : 0;
-    if (useCache) processedEstimateCache.set(processedKey, activeTok);
+    const activeTok = countRenderedTokens(transformed, useCache);
+    if (cacheResult) processedEstimateCache.set(processedKey, activeTok);
     activeTokens += activeTok;
   }
 

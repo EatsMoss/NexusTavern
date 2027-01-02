@@ -13,7 +13,7 @@ export function buildMacroContext({ card = {}, messages = [], metadata = {}, set
     charName: card.nickname || card.name || 'Character', userName, modelId, chatId, input, now,
     variables: new Map(Object.entries(metadata.variables || {})),
     globalVariables: new Map(Object.entries(settings.extension_settings?.variables?.global || {})),
-    pickSeed: metadata.pickSeed || '', lastGenerationType: generationType,
+    lastGenerationType: generationType,
     lastMessage: textOf(last), lastUserMessage: textOf(lastUser), lastCharMessage: textOf(lastChar),
     lastMessageId: messages.length - 1, lastUserMessageDate: lastUser?.send_date ?? lastUser?.sendDate,
     currentSwipeId: Number(last?.swipe_id ?? last?.swipeId ?? 0) + 1,

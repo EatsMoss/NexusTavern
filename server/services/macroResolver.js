@@ -1,6 +1,3 @@
-import { resolveMacros } from '../../src/core/macros/macroEngine.js';
-
-export { resolveMacros };
 
 export function estimateTokens(text) {
   const s = String(text || '');
@@ -15,8 +12,9 @@ export function stripReasoningFromHistoryText(rawText = '') {
     .trim();
 }
 
-export function parseMesExampleBlocks(rawExamples = '', ctx = {}) {
-  const expanded = resolveMacros(rawExamples, ctx).trim();
+// The card context already rendered the dialogue. Inserted values stay literal.
+export function parseMesExampleBlocks(examples = '', ctx = {}) {
+  const expanded = examples.trim();
   if (!expanded) return [];
 
   const blocks = expanded

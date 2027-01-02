@@ -2,7 +2,7 @@ import { patchGlobalGenerationSettings } from '../server/services/generationSett
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildMacroTemplateContext } from '../src/core/macros/macroTemplates.js';
-import { resolveMacros } from '../src/core/macros/macroEngine.js';
+import { renderTemplate as resolveMacros } from '../src/core/templates/engine.js';
 import { scanWorldInfoForPrompt } from '../server/services/worldInfoScanner.js';
 import { compileChatPrompt } from '../server/services/promptCompiler.js';
 
@@ -23,9 +23,9 @@ test('outlet entries are collected by key instead of being injected as ordinary 
   ] } }, settings: {}, macroCtx: { userName: 'Bob' } });
   assert.equal(result.beforeText, '');
   assert.equal(result.afterText, '');
-  assert.match(resolveMacros('{{outlet::greeting}}', { outlets: result.outlets }), /Hello Bob/);
+  assert.match(resolveMacros("{{'greeting' | outlet}}", { outlets: result.outlets }), /Hello Bob/);
   assert.match(result.outlets.greeting, /Second/);
-  assert.equal(resolveMacros('{{outlet::__proto__}}', { outlets: {} }), '');
+  assert.equal(resolveMacros("{{'__proto__' | outlet}}", { outlets: {} }), '');
 });
 
 test('firstIncludedMessageId resolves after history budgeting, including in pre-history prompts', async () => {

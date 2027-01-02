@@ -880,6 +880,7 @@ async function streamChatGenerationInternal({
   requestId = '',
   ephemeralPluginContributions = [],
   characterAvatar = '',
+  groupId = '',
   cardOverride = null,
   chatFileName = '',
   messagesOverride = null,
@@ -915,7 +916,9 @@ async function streamChatGenerationInternal({
     chatFileName &&
     (normalizedMode === 'swipe' || normalizedMode === 'continue')
   ) {
-    const resolved = resolveChatFilePath(characterAvatar, chatFileName, false);
+    const resolved = resolveChatFilePath(
+      groupId || characterAvatar, chatFileName, Boolean(groupId),
+    );
     const parsed = readParsedJsonlChat(resolved.filePath);
     if (parsed && Array.isArray(parsed.messages) && parsed.messages.length > 0) {
       if (resolvedIdx === null || resolvedIdx < 0 || resolvedIdx >= parsed.messages.length) {
@@ -935,7 +938,7 @@ async function streamChatGenerationInternal({
   const toolRuntime = await createComfyToolRuntime({ requestId, characterAvatar, chatFileName, mode: normalizedMode, persist, onEvent, textSwipeImages });
   const additionalTools = pluginContributions.createToolRuntime({ enabled: (await toolsStore.read()).enabled,
     executionId: requestId, target: { cardId: characterAvatar, chatFile: chatFileName },
-    signal, assertCurrent: capturePromptTarget({ characterAvatar, chatFileName, messagesOverride }),
+    signal, assertCurrent: capturePromptTarget({ characterAvatar, groupId, chatFileName, messagesOverride }),
     markSideEffect: () => { toolRuntime.sideEffectsStarted = true; } });
   const existingRegistry = toolRuntime.registry;
   const definitions = [...existingRegistry.list(), ...additionalTools.registry.list()];
@@ -952,7 +955,9 @@ async function streamChatGenerationInternal({
   let autoTitlePlan = null;
   if (persist && normalizedMode === 'reply' && characterAvatar && chatFileName) {
     try {
-      const resolvedForTitle = resolveChatFilePath(characterAvatar, chatFileName, false);
+      const resolvedForTitle = resolveChatFilePath(
+        groupId || characterAvatar, chatFileName, Boolean(groupId),
+      );
       const parsedForTitle = readParsedJsonlChat(resolvedForTitle.filePath);
       if (parsedForTitle) {
         const cardForTitle = cardOverride || getFullCharacterCard(characterAvatar) || null;
@@ -984,6 +989,7 @@ async function streamChatGenerationInternal({
 
   let compiled = await prepareChatPrompt({
     characterAvatar,
+    groupId,
     cardOverride,
     chatFileName,
     messagesOverride,
@@ -1110,6 +1116,7 @@ async function streamChatGenerationInternal({
     try {
       const fallbackCompiled = await prepareChatPrompt({
         characterAvatar,
+        groupId,
         cardOverride,
         chatFileName,
         messagesOverride,
@@ -1189,6 +1196,7 @@ async function streamChatGenerationInternal({
   const donePayload = await finalizeAndPersistStreamResponse({
     attemptResult,
     characterAvatar,
+    groupId,
     cardOverride,
     chatFileName,
     presetOverride,

@@ -148,7 +148,7 @@ export function detectImplicitOpenGroupPrompt(prompt) {
   if (CLOSE_GROUP_NAME_RE.test(String(prompt.name || ''))) return null;
 
   const raw = String(prompt.content || '');
-  const strippedTail = raw.replace(/(?:\s|\{\{(?:trim|noop)\}\}|\{\{\/\/[\s\S]*?\}\})+$/gi, '');
+  const strippedTail = raw.trimEnd();
   const m = strippedTail.match(/<([a-zA-Z{][a-zA-Z0-9_.:{}-]*)>$/);
   if (!m) return null;
 
@@ -172,7 +172,7 @@ export function detectImplicitCloseGroupPrompt(prompt) {
   if (CLOSE_GROUP_NAME_RE.test(String(prompt.name || ''))) return null;
 
   const raw = String(prompt.content || '');
-  const strippedLead = raw.replace(/^(?:\s|\{\{(?:trim|noop)\}\}|\{\{\/\/[\s\S]*?\}\})+/gi, '');
+  const strippedLead = raw.trimStart();
   const m = strippedLead.match(/^<\/([a-zA-Z{][a-zA-Z0-9_.:{}-]*)>/);
   if (!m) return null;
 
@@ -271,11 +271,11 @@ export function estimatePromptTokens(prompt, tokenContext = null) {
       case 'charPersonality':
         return estimateTextTokens(tokenContext.charPersonality, tokenContext);
       case 'scenario':
-        return estimateTextTokens(tokenContext.scenario, tokenContext);
+        return estimateTextTokens(tokenContext.charScenario, tokenContext);
       case 'personaDescription':
         return estimateTextTokens(tokenContext.personaDescription, tokenContext);
       case 'dialogueExamples':
-        return estimateTextTokens(tokenContext.mesExample, tokenContext);
+        return estimateTextTokens(tokenContext.mesExamplesRaw, tokenContext);
       default:
         return 0;
     }

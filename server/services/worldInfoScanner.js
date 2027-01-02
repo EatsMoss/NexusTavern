@@ -3,7 +3,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { readStoredJson } from '../utils/storedJson.js';
 import { WORLDS_DIR, resolveCharacterAuxWorlds } from './worldBindingsStore.js';
-import { resolveMacros, estimateTokens } from './macroResolver.js';
+import { estimateTokens } from './macroResolver.js';
+import { renderTemplate } from '../../src/core/templates/engine.js';
 import {
   WI_POSITION,
   normalizeWorldScanSettings,
@@ -96,7 +97,7 @@ export function collectActiveWorldBooksForContext({
 
 export function prepareLoreRetrievalContext({
   card, settings, chatMetadata = {}, personaLorebook = '', messages = [], recentMessagesText = '',
-  macroCtx = {}, generationType = 'normal',
+  macroCtx = {}, generationType = 'normal', renderMessage,
 }) {
   const { books, scanSettings } = collectActiveWorldBooksForContext({ card, settings, chatMetadata, personaLorebook });
   const effectiveMessages = messages.length ? messages : recentMessagesText ? [String(recentMessagesText)] : [];
@@ -112,7 +113,13 @@ export function prepareLoreRetrievalContext({
     scenario: 'matchScenario', creatorNotes: 'matchCreatorNotes', depthPrompt: 'matchCharacterDepthPrompt' };
   const entries = books.flatMap((book) => book.entries).filter((entry) => !entry.disable);
   const include = Object.fromEntries(Object.entries(flags).map(([field, flag]) => [field, entries.some((entry) => entry[flag] === true)]));
-  const query = buildLoreRetrievalQuery({ messages: effectiveMessages, scanDepth: scanSettings.scanDepth,
+  const queryMessages = effectiveMessages.map((m) => {
+    const text = renderMessage ? renderMessage(m) : renderTemplate(
+      typeof m === 'string' ? m : m?.rawContent ?? m?.text, macroCtx,
+    );
+    return typeof m === 'string' ? text : { ...m, rawContent: text, text };
+  });
+  const query = buildLoreRetrievalQuery({ messages: queryMessages, scanDepth: scanSettings.scanDepth,
     includeNames: scanSettings.includeNames, extraContext, include });
   const chunker = { targetTokens: scanSettings.retrieval.chunkTargetTokens, maxTokens: scanSettings.retrieval.chunkMaxTokens,
     respectStructuralBreaks: scanSettings.retrieval.facets.respectStructuralBreaks };
@@ -133,6 +140,7 @@ export function scanWorldInfoForPrompt({
   recentMessagesText = '',
   wiFormat = '{0}',
   macroCtx = {},
+  renderMessage,
   generationType = 'normal',
   maxContextTokens = 16384,
   ignoreProbability = false,
@@ -183,7 +191,8 @@ export function scanWorldInfoForPrompt({
   if (scanSettings.retrieval.enabled !== false) {
     try {
       retrievalResult = precomputedLoreRetrieval || retrieveLoreEntries(prepareLoreRetrievalContext({
-        card, settings, chatMetadata, personaLorebook, messages: effectiveMessages, macroCtx, generationType,
+        card, settings, chatMetadata, personaLorebook, messages: effectiveMessages,
+        macroCtx, generationType, renderMessage,
       }));
     } catch (err) {
       recordConsoleLog({
@@ -197,6 +206,8 @@ export function scanWorldInfoForPrompt({
     books,
     scanSettings,
     messages: effectiveMessages,
+    macroCtx,
+    renderMessage,
     extraContext,
     retrieval: retrievalResult,
     generationType,
@@ -216,12 +227,11 @@ export function scanWorldInfoForPrompt({
   let totalResolvedTokens = 0;
 
   for (const item of scanResult.activated) {
-    const entryMacroCtx = { ...macroCtx, sourceId: `world:${item.bookName}:${item.entry.uid}` };
-    const resolvedContent = resolveMacros(item.injectedText ?? item.entry.content, entryMacroCtx).trim();
+    const resolvedContent = (item.injectedText ?? item.entry.content).trim();
     if (!resolvedContent) continue;
     const formatted =
       wiFormat && wiFormat.includes('{0}')
-        ? resolveMacros(wiFormat.replace(/\{0\}/g, resolvedContent), macroCtx)
+        ? wiFormat.replaceAll('{0}', () => resolvedContent)
         : resolvedContent;
 
     const tok = estimateTokens(formatted);

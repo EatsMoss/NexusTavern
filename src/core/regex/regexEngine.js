@@ -13,6 +13,8 @@
  *   - Built-in `debugRegexScript` inspector returning match spans, capture groups, and microsecond timing
  */
 
+import { renderTemplate } from '../templates/engine.js';
+
 export const REGEX_PLACEMENT = Object.freeze({
   MD_DISPLAY: 0, // Legacy ST placement -> migrated to [USER_INPUT, AI_OUTPUT] + markdownOnly
   USER_INPUT: 1,
@@ -166,15 +168,12 @@ export function createDefaultRegexScript(overrides = {}) {
   });
 }
 
-function substituteMacrosInText(
-  input = '',
-  { charName = 'Character', userName = 'User', escapeValues = false } = {},
-) {
-  const str = String(input ?? '');
-  if (!str || !str.includes('{{')) return str;
-  const safeChar = escapeValues ? escapeRegexLiteral(charName) : String(charName || 'Character');
-  const safeUser = escapeValues ? escapeRegexLiteral(userName) : String(userName || 'User');
-  return str.replace(/\{\{char\}\}/gi, safeChar).replace(/\{\{user\}\}/gi, safeUser);
+function escapeFindOutput(value) {
+  return escapeRegexLiteral(String(value ?? ''));
+}
+
+function escapeReplacementOutput(value) {
+  return String(value ?? '').replace(/\$/g, () => '$$');
 }
 
 /**
@@ -252,16 +251,26 @@ export function analyzeRegexSafety(rawFindRegex = '') {
 /**
  * Compiles and caches a `RegExp` instance in a bounded 512-slot LRU map.
  */
-export function compileCachedRegex(script, { charName = 'Character', userName = 'User' } = {}) {
+export function compileCachedRegex(script, context = {}) {
   const rawFind = String(script?.findRegex ?? '');
   if (!rawFind) return null;
 
   const subMode = Number(script?.substituteRegex) || 0;
-  const cacheKey =
-    subMode === SUBSTITUTE_FIND_REGEX.NONE
-      ? `0::${rawFind}`
-      : `${subMode}::${charName}::${userName}::${rawFind}`;
 
+  const parsed = parseFindRegexString(rawFind);
+  if (!parsed.pattern) return null;
+
+  let effectivePattern = parsed.pattern;
+  if (subMode === SUBSTITUTE_FIND_REGEX.RAW) {
+    effectivePattern = renderTemplate(parsed.pattern, context);
+  } else if (subMode === SUBSTITUTE_FIND_REGEX.ESCAPED) {
+    effectivePattern = renderTemplate(parsed.pattern, context, {
+      outputEscape: escapeFindOutput,
+    });
+  }
+
+  // The same template can produce different patterns as the context changes.
+  const cacheKey = JSON.stringify([effectivePattern, parsed.flags]);
   if (compiledRegexCache.has(cacheKey)) {
     const entry = compiledRegexCache.get(cacheKey);
     compiledRegexCache.delete(cacheKey);
@@ -269,31 +278,13 @@ export function compileCachedRegex(script, { charName = 'Character', userName = 
     return entry;
   }
 
-  const parsed = parseFindRegexString(rawFind);
-  if (!parsed.pattern) return null;
-
-  let effectivePattern = parsed.pattern;
-  if (subMode === SUBSTITUTE_FIND_REGEX.RAW) {
-    effectivePattern = substituteMacrosInText(effectivePattern, {
-      charName,
-      userName,
-      escapeValues: false,
-    });
-  } else if (subMode === SUBSTITUTE_FIND_REGEX.ESCAPED) {
-    effectivePattern = substituteMacrosInText(effectivePattern, {
-      charName,
-      userName,
-      escapeValues: true,
-    });
-  }
-
+  const safety = analyzeRegexSafety(formatFindRegexWithFlags(effectivePattern, parsed.flags));
   let entry;
   try {
-    const safety = analyzeRegexSafety(formatFindRegexWithFlags(effectivePattern, parsed.flags));
     const regex = new RegExp(effectivePattern, parsed.flags);
-    entry = { regex, error: null, risk: safety.risk };
+    entry = { regex, error: null, risk: safety.risk, safety };
   } catch (err) {
-    entry = { regex: null, error: err?.message || 'Invalid RegExp', risk: 'invalid' };
+    entry = { regex: null, error: err?.message || 'Invalid RegExp', risk: 'invalid', safety };
   }
 
   if (compiledRegexCache.size >= COMPILED_REGEX_CACHE_LIMIT) {
@@ -316,15 +307,12 @@ function applyTrimStrings(value = '', trimList = []) {
   return result;
 }
 
-function expandReplacementTemplate(template, fullMatch, captureArgs, namedGroups, resolvedTrims) {
-  const trimmedFull = applyTrimStrings(fullMatch, resolvedTrims);
+function expandCaptureTokens(template, trimmedFull, captureArgs, namedGroups, resolvedTrims) {
   const trimmedCaptures = captureArgs.map((g) =>
     g === undefined || g === null ? '' : applyTrimStrings(String(g), resolvedTrims),
   );
 
-  const withMatchMacro = template.replace(/\{\{match\}\}/gi, () => trimmedFull);
-
-  return withMatchMacro.replace(
+  return template.replace(
     /\$(?:\$|&|0|<([^>]+)>|(\d{1,2}))/g,
     (token, groupName, groupIndexStr) => {
       if (token === '$$') return '$';
@@ -357,54 +345,42 @@ function expandReplacementTemplate(template, fullMatch, captureArgs, namedGroups
 export function runRegexScript(
   script,
   rawString,
-  { charName = 'Character', userName = 'User', maxInputCharsForDanger = 100000 } = {},
+  { macroContext, charName, userName, maxInputCharsForDanger = 100000 } = {},
 ) {
   const input = String(rawString ?? '');
   if (!input || !script || script.disabled) return input;
 
-  const compiled = compileCachedRegex(script, { charName, userName });
+  const context = {
+    ...macroContext,
+    charName: charName ?? macroContext?.charName,
+    userName: userName ?? macroContext?.userName,
+  };
+  const compiled = compileCachedRegex(script, context);
   if (!compiled || !compiled.regex) return input;
 
   if (compiled.risk === 'danger' && input.length > maxInputCharsForDanger) {
     return input;
   }
 
-  const rawReplace = substituteMacrosInText(String(script.replaceString ?? ''), {
-    charName,
-    userName,
-    escapeValues: false,
-  });
-
+  const rawReplace = String(script.replaceString ?? '');
   const rawTrims = Array.isArray(script.trimStrings) ? script.trimStrings : [];
-  const resolvedTrims =
-    rawTrims.length > 0
-      ? rawTrims
-          .map((t) => substituteMacrosInText(t, { charName, userName, escapeValues: false }))
-          .filter(Boolean)
-      : [];
+  const resolvedTrims = rawTrims
+    .map((trim) => renderTemplate(String(trim ?? ''), context))
+    .filter(Boolean);
 
-  try {
-    compiled.regex.lastIndex = 0;
-    return input.replace(compiled.regex, (...args) => {
-      const fullMatch = args[0];
-      const hasNamedGroups =
-        args.length >= 3 &&
-        args[args.length - 1] !== null &&
-        typeof args[args.length - 1] === 'object';
-      const namedGroups = hasNamedGroups ? args[args.length - 1] : null;
-      const captureEnd = hasNamedGroups ? args.length - 3 : args.length - 2;
-      const captures = captureEnd > 1 ? args.slice(1, captureEnd) : [];
-      return expandReplacementTemplate(
-        rawReplace,
-        fullMatch,
-        captures,
-        namedGroups,
-        resolvedTrims,
-      );
-    });
-  } catch {
-    return input;
-  }
+  compiled.regex.lastIndex = 0;
+  return input.replace(compiled.regex, (...args) => {
+    const match = applyTrimStrings(args[0], resolvedTrims);
+    const hasNamedGroups = typeof args.at(-1) === 'object';
+    const namedGroups = hasNamedGroups ? args.at(-1) : null;
+    const captures = args.slice(1, hasNamedGroups ? -3 : -2);
+    const rendered = renderTemplate(
+      rawReplace,
+      { ...context, scope: { ...context.scope, match } },
+      { outputEscape: escapeReplacementOutput },
+    );
+    return expandCaptureTokens(rendered, match, captures, namedGroups, resolvedTrims);
+  });
 }
 
 export function shouldRunRegexScript(
@@ -466,8 +442,9 @@ export function applyRegexPipeline(
     isStreaming = false,
     isEdit = false,
     depth = null,
-    charName = 'Character',
-    userName = 'User',
+    charName,
+    userName,
+    macroContext,
   } = {},
 ) {
   const input = String(rawString ?? '');
@@ -489,7 +466,7 @@ export function applyRegexPipeline(
     ) {
       continue;
     }
-    current = runRegexScript(script, current, { charName, userName });
+    current = runRegexScript(script, current, { charName, userName, macroContext });
   }
   return current;
 }
@@ -500,8 +477,8 @@ export function debugRegexScript(
   { charName = 'Character', userName = 'User', maxMatches = 200 } = {},
 ) {
   const normalized = normalizeRegexScript(script);
-  const rawFind = String(normalized.findRegex ?? '');
-  const safety = analyzeRegexSafety(rawFind);
+  const compiled = compileCachedRegex(normalized, { charName, userName });
+  const safety = compiled?.safety ?? analyzeRegexSafety('');
 
   if (!safety.valid) {
     return {
@@ -530,7 +507,7 @@ export function debugRegexScript(
   }
 
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const compiled = compileCachedRegex({ ...normalized, disabled: false }, { charName, userName });
+
   if (!compiled || !compiled.regex) {
     return {
       valid: false,

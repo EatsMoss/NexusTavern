@@ -6,6 +6,21 @@ import { chunkWorldBook, buildChunkIndexText } from '../src/core/lore/chunker.js
 import { buildBm25Index } from '../src/core/lore/bm25.js';
 import { retrieveLoreEntries, groupPassagesByEntry } from '../src/core/lore/retriever.js';
 
+test('recursive lore scans match rendered text and skip comments', () => {
+  const source = '{% # hidden %}{{2 | plus: 3}} {{user}}';
+  const result = runWorldInfoEngine({
+    macroCtx: { userName: '{{char}}', charName: 'absent' },
+    messages: ['{% comment %}secret{% endcomment %}{{char}}'],
+    books: [{ name: 'Book', entries: [
+      { uid: 1, key: ['absent'], content: source },
+      { uid: 2, key: ['secret', 'hidden'], content: 'wrong' },
+      { uid: 3, key: ['5'], content: 'visible' },
+    ] }],
+  });
+  assert.deepEqual(result.activated.map((e) => e.entry.content).sort(),
+    ['5 {{char}}', 'visible']);
+});
+
 function retrieve(books, queryText, options = {}) {
   const chunkSets = books.map((book) => {
     const chunks = chunkWorldBook(book, { targetTokens: 32, maxTokens: 64 });

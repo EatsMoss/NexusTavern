@@ -535,7 +535,7 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               <>
                 <Badge variant="tonal" size="xs">User</Badge>
                 <span className="bb-pm-sheet__telemetry-item">
-                  Wraps the last user message in place, including Continue. Supports macros.
+                  Wraps the last user message in place, including Continue. Supports Liquid templates.
                 </span>
               </>
             ) : mode === 'group' ? (
@@ -929,7 +929,13 @@ export const PromptEditorSheet = forwardRef(function PromptEditorSheet(
               label={isAssistantPrefill ? 'Assistant Prefill Content' : 'Prompt Content'}
               headerActions={
                 <span className="bb-caption-text">
-                  Supports <code>{'{{char}}'}</code>, <code>{'{{user}}'}</code> &amp; Markdown
+                  Variables: <code>card</code>, <code>characters</code>,{' '}
+                  <code>profile</code>, <code>messages</code> ·{' '}
+                  <code>{'{{char}}'}</code>, <code>{'{{user}}'}</code>,{' '}
+                  <code>{'{{greetings[0]}}'}</code>, <code>{"{{variables['key']}}"}</code>,{' '}
+                  <code>{"{{globalVariables['key']}}"}</code>,{' '}
+                  <code>{'{{description | upcase}}'}</code>,{' '}
+                  <code>{'{% # note %}'}</code>
                 </span>
               }
               fillHeight

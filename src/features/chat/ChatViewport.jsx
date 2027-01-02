@@ -29,7 +29,7 @@ import {
   CharacterEnterStage,
 } from '@ui/index.js';
 import { toFullResPortraitUrl } from '@core/cards/cardsApi.js';
-import { buildMacroContext } from '@core/macros/macroContext.js';
+import { createDisplayContext } from '@core/templates/context.js';
 import { useViewport } from '@core/hooks/useViewport.js';
 import { useLocalDay } from '@core/hooks/useLocalDay.js';
 import { buildMessageDaySeparators } from '@core/messages/messageTimestamp.js';
@@ -253,10 +253,13 @@ export function ChatViewport({
     [onSelectTimelineMessage, messageTimelineState.graph.revision],
   );
   const displayMacroContext = useMemo(() => {
-    const context = buildMacroContext({
-      card: macroCharacter || activeCharacter || {}, messages, userName: personaName,
+    const card = macroCharacter || activeCharacter || {};
+    const group = isGroupChat ? groups.find((g) => g.id === activeCharacter?.id) : null;
+    const persona = personas.find((p) => p.avatar === activePersonaAvatar);
+    const context = createDisplayContext({
+      card, group, cards, messages, persona, userName: personaName,
       metadata: chatMetaStats.chatMetadata || {},
-      settings: { extension_settings: { variables: { global: chatMetaStats.globalMacroVariables || {} } } },
+      globalVariables: chatMetaStats.globalMacroVariables,
       modelId: activeModelId, chatId: activeChatFile,
     });
     delete context.maxPrompt;
@@ -265,13 +268,13 @@ export function ChatViewport({
     return {
       ...context, isMobile,
       ...(chatMetaStats.hasMoreNewer ? chatMetaStats.macroHistory : {}),
-      personaDescription: personas.find((persona) => persona.avatar === activePersonaAvatar)?.description || '',
       firstDisplayedMessageId: messages[0]?.index ?? 0,
       lastMessageId: Math.max(context.lastMessageId, Number(chatMetaStats.totalMessages || 0) - 1),
     };
   }, [macroCharacter, activeCharacter, messages, personaName, chatMetaStats.chatMetadata, chatMetaStats.globalMacroVariables,
     chatMetaStats.totalMessages, chatMetaStats.hasMoreNewer, chatMetaStats.macroHistory,
-    activeModelId, activeChatFile, isMobile, personas, activePersonaAvatar]);
+    activeModelId, activeChatFile, isMobile, personas, activePersonaAvatar,
+    isGroupChat, groups, cards]);
   const enterPrefsRaw = useSyncExternalStore(
     subscribeCustomizationRuntime,
     getCharacterEnterPrefsSnapshot,
@@ -2135,9 +2138,14 @@ export function ChatViewport({
               message={normalizedMessage}
               displayTransform={displayTransform}
               pluginMessageActions={pluginMessageActions}
-              macroContext={/\{\{|<(?:USER|BOT|CHAR|GROUP)>/i.test(`${normalizedMessage.text || ''}${normalizedMessage.reasoning || ''}`)
-                ? { ...displayMacroContext, sourceId: `message:${resolvedIdx}`, currentSwipeId: currentSwipeIdx + 1, lastSwipeId: totalSwipes }
-                : null}
+              macroContext={[normalizedMessage.text, normalizedMessage.reasoning].some(
+                (source) => /\{[{%]/.test(source ?? ''),
+              ) ? {
+                  ...displayMacroContext,
+
+                  currentSwipeId: currentSwipeIdx + 1,
+                  lastSwipeId: totalSwipes,
+                } : null}
               chatScopeKey={activeChatFile || characterName || 'demo'}
               depth={messageDepth}
               isLast={isLast}

@@ -12,7 +12,8 @@ export function useMacroAutocomplete({ value, onApply, enabled = true }) {
   const completion = useMemo(() => enabled && selection
     ? findMacroCompletion(value, selection.start, selection.end) : null, [enabled, value, selection]);
   const signature = completion ? JSON.stringify([value, completion.from, completion.to, selection.start]) : null;
-  const suggestions = useMemo(() => completion ? getMacroSuggestions(completion.query) : [], [completion]);
+  const suggestions = useMemo(() => completion
+    ? getMacroSuggestions(completion.query, completion.filter) : [], [completion]);
   const open = Boolean(!composing && completion && suggestions.length && signature !== dismissed);
   const index = Math.min(activeIndex, Math.max(0, suggestions.length - 1));
 

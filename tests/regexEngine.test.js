@@ -73,6 +73,74 @@ describe('regexEngine — SillyTavern RegexScriptData compatibility & safety', (
     );
   });
 
+  it('keeps Liquid output and capture values literal in replacements', () => {
+    const script = {
+      findRegex: '/(?<value>.+)/',
+      replaceString: '{% if match %}{{ char | upcase }}:{{ match }}:$1:$<value>:$$&{% endif %}',
+      trimStrings: ['{{ user | downcase }}'],
+    };
+    const value = '$1 $& $$ $<value> {{ user }}';
+    assert.equal(
+      runRegexScript(script, `cut${value}cut`, {
+        charName: '$1 {{ user }}',
+        userName: 'CUT',
+      }),
+      `$1 {{ USER }}:${value}:${value}:${value}:$&`,
+    );
+  });
+
+  it('refreshes Liquid patterns and retains structured replacement data', () => {
+    const script = {
+      findRegex: '{{variables.needle}}',
+      substituteRegex: SUBSTITUTE_FIND_REGEX.ESCAPED,
+      replaceString: '{{card.name}}:{{match}}',
+    };
+    const macroContext = {
+      variables: { needle: 'a' }, scope: { card: { name: 'Ray' } },
+    };
+    assert.equal(runRegexScript(script, 'ab', { macroContext }), 'Ray:ab');
+    macroContext.variables.needle = 'b';
+    assert.equal(runRegexScript(script, 'ab', { macroContext }), 'aRay:b');
+  });
+
+  it('renders each match with its own scope', () => {
+    const script = { findRegex: '/[a-z]+/g', replaceString: '{{ match | upcase }}' };
+    assert.equal(runRegexScript(script, 'one two'), 'ONE TWO');
+  });
+
+  it('escapes evaluated find output without escaping authored regex syntax', () => {
+    const script = {
+      findRegex: '/^({{ char | upcase | append: "[" }})$/u',
+      replaceString: '[$1]',
+      substituteRegex: SUBSTITUTE_FIND_REGEX.ESCAPED,
+    };
+    const names = { charName: 'a.$1{{ user }}' };
+    assert.equal(runRegexScript(script, 'A.$1{{ USER }}[', names), '[A.$1{{ USER }}[]');
+    assert.equal(debugRegexScript(script, 'A.$1{{ USER }}[', names).matchCount, 1);
+    assert.equal(runRegexScript(script, 'AX$1{{ USER }}[', names), 'AX$1{{ USER }}[');
+  });
+
+  it('leaves Liquid syntax literal in NONE find mode', () => {
+    const script = {
+      findRegex: '/{{ missing }}/g',
+      replaceString: '{{ user }}',
+      substituteRegex: SUBSTITUTE_FIND_REGEX.NONE,
+    };
+    assert.equal(runRegexScript(script, '{{ missing }}'), 'User');
+  });
+
+  it('surfaces strict errors from find, trim, and replacement templates', () => {
+    const invalid = '{{ missing }}';
+    const findScript = {
+      findRegex: `/^${invalid}$/u`,
+      substituteRegex: SUBSTITUTE_FIND_REGEX.RAW,
+    };
+    assert.throws(() => runRegexScript(findScript, 'x'), /missing/i);
+    assert.throws(() => debugRegexScript(findScript, 'x'), /missing/i);
+    assert.throws(() => runRegexScript({ findRegex: 'x', trimStrings: [invalid] }, 'x'), /missing/i);
+    assert.throws(() => runRegexScript({ findRegex: 'x', replaceString: invalid }, 'x'), /missing/i);
+  });
+
   it('enforces minDepth, maxDepth, markdownOnly, promptOnly, streaming, and runOnEdit', () => {
     const scripts = [
       normalizeRegexScript({

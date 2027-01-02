@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createDisplayContext } from '@core/templates/context.js';
 import { fetchChatOlderTokenSummary } from '@core/chats/chatsApi.js';
 import { isDemoCardId } from '@core/cards/cardsApi.js';
 import { latestLorebookTokens } from '@core/presets/promptTokenBreakdown.js';
@@ -111,10 +112,17 @@ export function usePromptTokenTelemetry({
     windowScopeKey,
   ]);
 
+  const templateContext = useMemo(() => createDisplayContext({
+    card: activeCardFull || activeCharacter || {},
+    persona: activePersonaObj, userName: personaName || 'User',
+    messages, chatId: activeChatFile, modelId: activeModelMeta?.modelId,
+    metadata: chatMetaStats.chatMetadata || {},
+    globalVariables: chatMetaStats.globalMacroVariables,
+  }), [activeCardFull, activeCharacter, activePersonaObj, personaName,
+    messages, activeChatFile, activeModelMeta?.modelId,
+    chatMetaStats.chatMetadata, chatMetaStats.globalMacroVariables]);
+
   const chatHistoryTokenBreakdown = useMemo(() => {
-    const resolvedCharName = activeCardFull?.name || activeCharacter?.name || 'Character';
-    const resolvedUserName = personaName || 'User';
-    const nameCtx = { charName: resolvedCharName, userName: resolvedUserName };
     if (hasActiveCharacter && committedChatCardId === selectedCardId) {
       const matchedOverride =
         olderOverride && olderOverride.scopeKey === windowScopeKey ? olderOverride : null;
@@ -132,7 +140,7 @@ export function usePromptTokenTelemetry({
               : (chatMetaStats.olderHistoryRawTokens ?? olderActive),
           )
         : 0;
-      const visible = estimateHistorySliceTokenBreakdown(messages, nameCtx, {
+      const visible = estimateHistorySliceTokenBreakdown(messages, templateContext, {
         regexScripts: activePromptRegexScripts,
         recapConfig,
       });
@@ -147,7 +155,7 @@ export function usePromptTokenTelemetry({
     if (hasActiveCharacter && activeCardFull?.first_mes) {
       return estimateHistorySliceTokenBreakdown(
         [{ isUser: false, text: activeCardFull.first_mes }],
-        nameCtx,
+        templateContext,
         {
           regexScripts: activePromptRegexScripts,
           recapConfig,
@@ -165,10 +173,8 @@ export function usePromptTokenTelemetry({
     olderOverride,
     windowScopeKey,
     messages,
-    activeCardFull?.name,
+    templateContext,
     activeCardFull?.first_mes,
-    activeCharacter?.name,
-    personaName,
     activePromptRegexScripts,
     recapConfig,
   ]);
@@ -210,13 +216,7 @@ export function usePromptTokenTelemetry({
 
   const promptTokenContext = useMemo(
     () => ({
-      charName: activeCardFull?.name || activeCharacter?.name || 'Character',
-      userName: personaName || 'User',
-      charDescription: activeCardFull?.description || '',
-      charPersonality: activeCardFull?.personality || '',
-      scenario: activeCardFull?.scenario || '',
-      mesExample: activeCardFull?.mes_example || '',
-      personaDescription: activePersonaObj?.description || '',
+      ...templateContext,
       chatHistoryTokens: chatHistoryTokenBreakdown.activeTokens,
       chatHistoryRawTokens: chatHistoryTokenBreakdown.rawTokens,
       chatHistorySavedTokens: chatHistoryTokenBreakdown.savedTokens,
@@ -227,14 +227,7 @@ export function usePromptTokenTelemetry({
       activeModelMeta: activeModelMeta || null,
     }),
     [
-      activeCardFull?.name,
-      activeCardFull?.description,
-      activeCardFull?.personality,
-      activeCardFull?.scenario,
-      activeCardFull?.mes_example,
-      activeCharacter?.name,
-      personaName,
-      activePersonaObj?.description,
+      templateContext,
       chatHistoryTokenBreakdown,
       recapPluginPromptTokens,
       recapConfig,

@@ -1,60 +1,94 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MACRO_CATALOG } from '../src/core/macros/macroCatalog.js';
-import { findMacroCompletion, getMacroSuggestions, applyMacroCompletion } from '../src/core/macros/macroCompletion.js';
+import {
+  applyMacroCompletion, findMacroCompletion, formatMacroSuggestion, getMacroSuggestions,
+} from '../src/core/macros/macroCompletion.js';
 
-test('macro catalogue has unique supported names and excludes unsupported extension macros', () => {
-  assert.equal(new Set(MACRO_CATALOG.map((entry) => entry.name.toLowerCase())).size, MACRO_CATALOG.length);
-  for (const name of ['user', 'char', 'setglobalvar', 'instructUserPrefix', 'outlet']) {
-    assert.ok(MACRO_CATALOG.some((entry) => entry.name === name));
+const entryFor = (name) => MACRO_CATALOG.find((entry) => entry.name === name);
+
+function complete(source, name) {
+  const caret = source.indexOf('^');
+  const text = source.replace('^', '');
+  return applyMacroCompletion(text, findMacroCompletion(text, caret), entryFor(name));
+}
+
+test('catalog distinguishes Liquid filters from variables and omits legacy names', () => {
+  const filters = [
+    'time', 'datetimeformat', 'timeDiff', 'space', 'newline',
+    'reverse_text', 'hasExtension', 'outlet', 'addvar', 'incvar', 'decvar', 'deletevar',
+    'hasvar', 'addglobalvar', 'incglobalvar', 'decglobalvar', 'deleteglobalvar', 'hasglobalvar',
+  ];
+  assert.equal(new Set(MACRO_CATALOG.map(({ name }) => name)).size, MACRO_CATALOG.length);
+  assert.deepEqual(new Set(getMacroSuggestions('', true).map(({ name }) => name)), new Set(filters));
+  for (const name of ['time', 'space', 'newline']) {
+    assert.equal(complete('{{^}}', name).text, `{{${name}}}`);
+    assert.equal(complete('{{2 | ^}}', name).text, `{{2 | ${name}}}`);
   }
-  for (const name of ['banned', 'hasExtension', 'charPrefix', 'charNegativePrefix']) {
-    assert.ok(!MACRO_CATALOG.some((entry) => entry.name === name));
+  for (const name of ['description', 'char', 'lastUserMessage', 'charFirstMessage', 'noop']) {
+    assert.equal(entryFor(name).requiresArgument, false);
+    assert.equal(formatMacroSuggestion(entryFor(name)), `{{${name}}}`);
+  }
+  for (const name of [
+    '//', 'trim', 'reverse', 'roll', 'pick', 'random',
+    'setvar', 'getvar', 'setglobalvar', 'getglobalvar',
+  ]) {
+    assert.equal(entryFor(name), undefined);
   }
 });
 
-test('completion detects names at the caret, not arguments, comments or selected text', () => {
+test('completion matches case-sensitive names and supports underscores', () => {
   assert.deepEqual(findMacroCompletion('{{', 2), { from: 0, to: 2, query: '' });
-  assert.deepEqual(findMacroCompletion('Hi {{ CH', 8), { from: 3, to: 8, query: 'ch' });
-  for (const text of ['plain', '{{user}}', '{{getvar::name', '{{// {{ch', '{{ch\nar']) {
+  assert.equal(getMacroSuggestions('lastU')[0].name, 'lastUserMessage');
+  assert.equal(getMacroSuggestions('reverse_')[0].name, 'reverse_text');
+  for (const wrongCase of ['USER', 'lastu', 'timediff', 'hasextension']) {
+    assert.deepEqual(getMacroSuggestions(wrongCase), []);
+  }
+});
+
+test('completion stays outside Liquid comments, raw blocks, strings and arguments', () => {
+  for (const text of [
+    'plain', '{{user}}', '<char', '{{getvar::name', '{{// {{ch', '{{ch\nar',
+    '{% # {{ch', '{% comment %}{{ch', '{% raw %}{{ch',
+    "{{'x | up", "{{x | append: 'x",
+  ]) {
     assert.equal(findMacroCompletion(text, text.length), null, text);
   }
   assert.equal(findMacroCompletion('{{ch', 2, 4), null);
   assert.equal(findMacroCompletion('{{ch', -1), null);
-});
-
-test('completion supports nested names and resumes outside a closed comment', () => {
-  const text = '{{getvar::{{ch';
-  assert.deepEqual(findMacroCompletion(text, text.length), { from: 10, to: 14, query: 'ch' });
-  const afterComment = '{{// {{ignored}} {{us';
-  assert.equal(findMacroCompletion(afterComment, afterComment.length).query, 'us');
-});
-
-test('filtering is case insensitive and prefix-based', () => {
-  assert.equal(getMacroSuggestions('USER')[0].name, 'user');
-  assert.ok(getMacroSuggestions('ch').every((entry) => entry.name.toLowerCase().startsWith('ch')));
-  assert.deepEqual(getMacroSuggestions('unknown'), []);
-});
-
-test('insertion replaces only the current expression and avoids duplicate closing braces', () => {
-  const entry = getMacroSuggestions('user')[0];
-  for (const text of ['Hi {{us}}!', 'Hi {{us}!', 'Hi {{us!']) {
-    const result = applyMacroCompletion(text, findMacroCompletion(text, 7), entry);
-    assert.equal(result.text, 'Hi {{user}}!');
-    assert.equal(result.start, 11);
+  for (const tag of ['{% # {{ignored}} %}', '{% comment %}{{ignored{% endcomment %}']) {
+    const text = `${tag} {{us`;
+    assert.equal(findMacroCompletion(text, text.length).query, 'us');
   }
-  const text = '{{character}}';
-  assert.equal(applyMacroCompletion(text, findMacroCompletion(text, 4), entry).text, '{{user}}');
 });
 
-test('argument templates place the caret inside and preserve existing arguments', () => {
-  const entry = getMacroSuggestions('setvar')[0];
-  const result = applyMacroCompletion('{{set', findMacroCompletion('{{set', 5), entry);
-  assert.equal(result.text, '{{setvar::}}');
-  assert.equal(result.start, 10);
-  const existing = '{{set::mood::happy}}';
-  assert.equal(applyMacroCompletion(existing, findMacroCompletion(existing, 5), entry).text, '{{setvar::mood::happy}}');
-  const nested = '{{getvar::{{ch}}_mood}}';
-  assert.equal(applyMacroCompletion(nested, findMacroCompletion(nested, 14), getMacroSuggestions('char')[0]).text,
-    '{{getvar::{{char}}_mood}}');
+test('output insertion replaces the whole name and preserves adjacent source', () => {
+  for (const source of ['Hi {{us^}}!', 'Hi {{us^}!', 'Hi {{us^!', 'Hi {{ us^ }}!']) {
+    assert.deepEqual(complete(source, 'user'), { text: 'Hi {{user}}!', start: 11, end: 11 });
+  }
+  assert.equal(complete('{{ch^aracter}}', 'char').text, '{{char}}');
+  assert.equal(complete('{{cha^ | upcase}}', 'char').text, '{{char | upcase}}');
+});
+
+test('standalone suggestions insert Liquid examples and native index syntax', () => {
+  for (const [name, expected] of [
+
+    ['addvar', "{{'key' | addvar: 2}}"], ['greetings', '{{greetings[0]}}'],
+    ['variables', "{{variables['key']}}"], ['globalVariables', "{{globalVariables['key']}}"],
+  ]) {
+    assert.deepEqual(complete(`{{${name[0]}^}}`, name), {
+      text: expected, start: expected.length, end: expected.length,
+    });
+  }
+  assert.equal(complete('{{greet^[2]}}', 'greetings').text, '{{greetings[2]}}');
+});
+
+test('filter completion preserves the input, existing arguments and later filters', () => {
+  assert.equal(complete("{{'x|}}' | reverse_^text}}", 'reverse_text').text,
+    "{{'x|}}' | reverse_text}}");
+  assert.equal(complete("{{'key' | add^: 4 | escape}}", 'addvar').text,
+    "{{'key' | addvar: 4 | escape}}");
+  for (const source of ["{{'key' | add^}}", "{{'key' | add^ }", "{{'key' | add^"]) {
+    assert.equal(complete(source, 'addvar').text, "{{'key' | addvar: 2}}");
+  }
 });

@@ -40,7 +40,7 @@ function detectImplicitOpenTag(prompt) {
   if (OPEN_GROUP_NAME_RE.test(nameStr) || CLOSE_GROUP_NAME_RE.test(nameStr)) return null;
 
   const raw = String(prompt.content || '');
-  const strippedTail = raw.replace(/(?:\s|\{\{(?:trim|noop)\}\}|\{\{\/\/[\s\S]*?\}\})+$/gi, '');
+  const strippedTail = raw.trimEnd();
   const m = strippedTail.match(/<([a-zA-Z{][a-zA-Z0-9_.:{}-]*)>$/);
   if (!m) return null;
 
@@ -58,7 +58,7 @@ function detectImplicitCloseTag(prompt) {
   if (OPEN_GROUP_NAME_RE.test(nameStr) || CLOSE_GROUP_NAME_RE.test(nameStr)) return null;
 
   const raw = String(prompt.content || '');
-  const strippedLead = raw.replace(/^(?:\s|\{\{(?:trim|noop)\}\}|\{\{\/\/[\s\S]*?\}\})+/gi, '');
+  const strippedLead = raw.trimStart();
   const m = strippedLead.match(/^<\/([a-zA-Z{][a-zA-Z0-9_.:{}-]*)>/);
   if (!m) return null;
 

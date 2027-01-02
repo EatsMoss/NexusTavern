@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { formatMacroSuggestion } from '@core/macros/macroCompletion.js';
 import { ScrollIndicator } from '@ui/atoms/ScrollIndicator/ScrollIndicator.jsx';
 import './MacroAutocomplete.css';
 
@@ -83,7 +84,7 @@ export function MacroAutocomplete({ controller, anchorRef, getAnchorRect }) {
               onPointerDown={(event) => { if (event.pointerType === 'mouse') event.preventDefault(); }}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => select(entry)}>
-              <code>{`{{${entry.name}${entry.requiresArgument ? (entry.name === '//' ? ' …' : '::…') : ''}}}`}</code>
+              <code>{formatMacroSuggestion(entry)}</code>
               <span>{entry.description}</span>
             </div>
           ))}

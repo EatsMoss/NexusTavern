@@ -30,6 +30,7 @@ export function useChatGeneration({ sessionState, window, selectedCardId, active
       respondImageReview,
     } = useChatStreaming({
       selectedCardId,
+      groupId: activeCharacter?.isGroup ? selectedCardId : '',
       activeChatFile,
       activeCharacterName: activeCharacter?.name || 'Character',
       activeCardFull,

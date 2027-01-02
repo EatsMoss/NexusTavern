@@ -49,7 +49,7 @@ export function resolveDateMacro(name, args, ctx) {
     if (!Number.isFinite(left.getTime()) || !Number.isFinite(right.getTime())) return '';
     return humanizeDuration(left.getTime() - right.getTime());
   }
-  if (name === 'datetimeformat') return formatMacroDate(now, args.join('::'));
+  if (name === 'datetimeformat') return formatMacroDate(now, args[0]);
   if (name === 'time' && args.length) {
     const offset = String(args[0]).trim().match(/^UTC([+-]\d{1,2})(?::(\d{2}))?$/i);
     if (!offset || Math.abs(Number(offset[1])) > 23 || Number(offset[2] || 0) > 59) return undefined;

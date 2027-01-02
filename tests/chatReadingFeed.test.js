@@ -167,6 +167,24 @@ test('default decorator remains cardless for Regex Preview and retains macro and
   assert.doesNotMatch(markup, /bb-pearl-shader|data-answer-surface|\{\{user\}\}|\{\{char\}\}/);
 });
 
+test('renders inline reasoning once and shows errors outside closed reasoning', () => {
+  const markup = render(MessageDecorator, {
+    text: '{% if user %}<think>{{description}}</think>Answer{% endif %}',
+    reasoning: '{{user}}', userName: 'Alden', defaultReasoningOpen: true,
+    macroContext: { charDescription: 'Literal {{user}}' },
+    overrideRegexScripts: [],
+  });
+  assert.match(markup, /Literal \{\{user\}\}/);
+  assert.match(markup, /Alden/);
+  for (const field of ['text', 'reasoning']) {
+    const invalid = render(MessageDecorator, {
+      [field]: '{% if user %}', defaultReasoningOpen: false,
+      overrideRegexScripts: [],
+    });
+    assert.match(invalid, /Template error:/);
+  }
+});
+
 test('reasoning-only and recap-only messages do not create an empty answer effect', () => {
   for (const text of ['<think>Thinking only</think>', '<recap>Summary only</recap>']) {
     const markup = render(MessageDecorator, { text, renderBodySurface: renderAnswer });

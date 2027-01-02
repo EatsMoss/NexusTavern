@@ -5,7 +5,6 @@ import {
   extractThinkingAndCleanBody,
   extractRecapAndCleanBody,
   extractLatestReasoningHeading,
-  replaceDisplayMacros,
   decorateInlineText,
   decorateTextNodesInHtml,
   markMessageDetailsEdges,
@@ -15,6 +14,7 @@ import {
   stripNonHtmlXmlTags,
   hasHtmlMarkup,
 } from '@core/messages/messageDecorator.js';
+import { templateResult } from '@core/templates/engine.js';
 import { sanitizeMessageHtml } from '@core/messages/messageHtml.js';
 import { prepareMessageHtml } from '@core/messages/messageMarkup.js';
 import {
@@ -517,7 +517,14 @@ export const MessageDecorator = memo(function MessageDecorator({
   disclosureWidth = null,
   displayTransform = null,
 }) {
-  const displayText = usePluginDisplayText(text, displayTransform, isUser, depth, isStreaming);
+  const { text: renderedText, error: bodyError } = useMemo(
+    () => templateResult(text, { ...macroContext, userName, charName }),
+    [text, userName, charName, macroContext],
+  );
+
+  const displayText = usePluginDisplayText(
+    renderedText, bodyError ? null : displayTransform, isUser, depth, isStreaming,
+  );
   const flagsKey = useSyncExternalStore(
     subscribeCustomizationRuntime,
     getDecoratorFlagsSnapshot,
@@ -536,21 +543,19 @@ export const MessageDecorator = memo(function MessageDecorator({
   const activeDisplayScripts =
     overrideRegexScripts !== null ? overrideRegexScripts : regexDisplayState.combinedScripts;
 
-  const { reasoningText, recapText, isRecapStreaming, blocks, htmlBody, streamingHtmlNodes } =
+  const {
+    reasoningError, reasoningText, recapText, isRecapStreaming, blocks, htmlBody,
+    streamingHtmlNodes,
+  } =
     useMemo(() => {
-      const macroResolved = replaceDisplayMacros(displayText, userName, charName, macroContext || {});
+      const { text: explicitReasoning, error: templateError } =
+        templateResult(reasoning, { ...macroContext, userName, charName });
+      let reasoningError = templateError;
+      const body = bodyError ? '' : displayText;
       const extracted = reasoningAutoParse
-        ? extractThinkingAndCleanBody(macroResolved, reasoning, { isStreaming })
-        : {
-            reasoningText: String(reasoning || '').trim(),
-            cleanBody: String(macroResolved || '').trim(),
-          };
-      let resolvedReasoning = replaceDisplayMacros(
-        extracted.reasoningText,
-        userName,
-        charName,
-        macroContext || {},
-      );
+        ? extractThinkingAndCleanBody(body, explicitReasoning, { isStreaming })
+        : { reasoningText: explicitReasoning.trim(), cleanBody: body.trim() };
+      let resolvedReasoning = extracted.reasoningText;
 
       const recapExtracted = !isUser
         ? extractRecapAndCleanBody(extracted.cleanBody, { isStreaming })
@@ -559,27 +564,17 @@ export const MessageDecorator = memo(function MessageDecorator({
       let bodyBeforeSanitize = recapExtracted.cleanBody;
       let resolvedRecap = recapExtracted.recapText;
 
-      if (Array.isArray(activeDisplayScripts) && activeDisplayScripts.length > 0) {
-        if (bodyBeforeSanitize) {
-          bodyBeforeSanitize = applyRegexPipeline(bodyBeforeSanitize, activeDisplayScripts, {
-            placement: isUser ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT,
-            isMarkdown: true,
-            isStreaming,
-            depth,
-            charName,
-            userName,
-          });
-        }
-        if (resolvedReasoning) {
-          resolvedReasoning = applyRegexPipeline(resolvedReasoning, activeDisplayScripts, {
-            placement: REGEX_PLACEMENT.REASONING,
-            isMarkdown: true,
-            isStreaming,
-            depth,
-            charName,
-            userName,
-          });
-        }
+      const applyRules = (value, placement) => applyRegexPipeline(
+        value, activeDisplayScripts,
+        { placement, isMarkdown: true, isStreaming, depth, charName, userName, macroContext },
+      );
+      try {
+        bodyBeforeSanitize = applyRules(bodyBeforeSanitize,
+          isUser ? REGEX_PLACEMENT.USER_INPUT : REGEX_PLACEMENT.AI_OUTPUT);
+        resolvedReasoning = applyRules(resolvedReasoning, REGEX_PLACEMENT.REASONING);
+      } catch (error) {
+        reasoningError = [templateError, `Regex error: ${error.message}`]
+          .filter(Boolean).join('\n');
       }
 
       if (resolvedRecap) {
@@ -598,6 +593,7 @@ export const MessageDecorator = memo(function MessageDecorator({
         });
         if (isStreaming) {
           return {
+            reasoningError,
             reasoningText: resolvedReasoning,
             recapText: resolvedRecap,
             isRecapStreaming: recapExtracted.isRecapStreaming,
@@ -617,6 +613,7 @@ export const MessageDecorator = memo(function MessageDecorator({
           };
         }
         return {
+          reasoningError,
           reasoningText: resolvedReasoning,
           recapText: resolvedRecap,
           isRecapStreaming: false,
@@ -627,6 +624,7 @@ export const MessageDecorator = memo(function MessageDecorator({
       }
 
       return {
+        reasoningError,
         reasoningText: resolvedReasoning,
         recapText: resolvedRecap,
         isRecapStreaming: recapExtracted.isRecapStreaming,
@@ -636,6 +634,7 @@ export const MessageDecorator = memo(function MessageDecorator({
       };
     }, [
       displayText,
+      bodyError,
       reasoning,
       userName,
       charName,
@@ -688,7 +687,7 @@ export const MessageDecorator = memo(function MessageDecorator({
 
   let paraCounter = 0;
   const hasBodyContent =
-    blocks.length > 0 || Boolean(htmlBody) || hasRichStreamingNodes;
+    blocks.length > 0 || Boolean(bodyError || reasoningError || htmlBody) || hasRichStreamingNodes;
   const serverStatusLabel = formatStreamingStatus(streamStatus);
   const reading = webFetchActions.findLast((action) => action.status === 'reading');
   const latestWebAction = reading || webFetchActions.at(-1);
@@ -773,6 +772,8 @@ export const MessageDecorator = memo(function MessageDecorator({
         <div className="bb-message-decorator__answer">
           {hasBodyContent && (
             <div className="bb-decorator-body">
+              {bodyError && <p>{bodyError}</p>}
+              {reasoningError && <p>{reasoningError}</p>}
               {hasRichStreamingNodes ? (
                 <div
                   className="bb-decorator-rich"

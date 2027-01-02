@@ -10,8 +10,11 @@ import { canonicalPromptContribution } from '../../src/core/plugins/contribution
 
 /** Admission fingerprint, not a stable message ID or cross-process lock. */
 export function capturePromptTarget(options) {
-  if (!options.characterAvatar || !options.chatFileName || options.messagesOverride) return () => {};
-  const { filePath } = resolveChatFilePath(options.characterAvatar, options.chatFileName, false);
+  const target = options.groupId || options.characterAvatar;
+  if (!target || !options.chatFileName || options.messagesOverride) return () => {};
+  const { filePath } = resolveChatFilePath(
+    target, options.chatFileName, Boolean(options.groupId),
+  );
   const fingerprint = () => {
     try { const stat = fs.statSync(filePath); return `${stat.mtimeMs}/${stat.ctimeMs}/${stat.size}`; }
     catch (error) { if (error.code === 'ENOENT') return 'missing'; throw error; }

@@ -11,6 +11,7 @@ export function usePromptPreview({ characterWs, chat, presets, apiHub, contextKe
     void contextKey;
     return {
       characterAvatar: !isDemoCardId(characterWs.selectedCardId) ? characterWs.selectedCardId || '' : '',
+      groupId: characterWs.activeCharacter?.isGroup ? characterWs.selectedCardId : '',
       cardOverride: characterWs.activeCardFull || null,
       chatFileName: chat?.committedChatCardId === characterWs.selectedCardId ? chat.activeChatFile || '' : '',
       presetOverride: presets.activeOpenaiDoc || null, generationType: 'normal',
@@ -18,7 +19,8 @@ export function usePromptPreview({ characterWs, chat, presets, apiHub, contextKe
         upstreamModelId: apiHub.activeModelMeta?.upstreamModelId || apiHub.apiHubState?.activeModelId || '',
         protocol: apiHub.activeModelMeta?.protocol || 'openai' },
     };
-  }, [characterWs.selectedCardId, characterWs.activeCardFull, chat?.committedChatCardId, chat?.activeChatFile,
+  }, [characterWs.selectedCardId, characterWs.activeCharacter?.isGroup,
+    characterWs.activeCardFull, chat?.committedChatCardId, chat?.activeChatFile,
     presets.activeOpenaiDoc, apiHub.apiHubState?.activeConnectionId, apiHub.apiHubState?.activeModelId,
     apiHub.activeModelMeta?.upstreamModelId, apiHub.activeModelMeta?.protocol, contextKey]);
   useEffect(() => () => { request.current?.abort(); request.current = null; }, [payload]);
@@ -34,9 +36,10 @@ export function usePromptPreview({ characterWs, chat, presets, apiHub, contextKe
       if (selection && (selection.revision !== current?.revision || selection.cardId !== current?.cardId
         || selection.chatFile !== current?.chatFile)) throw new Error('Stale preview');
       setState({ payload, preview, loading: false });
-    } catch (_error) {
-      if (!controller.signal.aborted && request.current === controller) setState({ payload, loading: false,
-        error: 'Preview unavailable or chat changed. Refresh to inspect the current prompt.' });
+    } catch (error) {
+      if (!controller.signal.aborted && request.current === controller) setState({
+        payload, loading: false, error: error.message || 'Preview unavailable.',
+      });
     } finally { if (request.current === controller) request.current = null; }
   }, [payload, chat?.pluginContext]);
   const cancel = useCallback(() => {

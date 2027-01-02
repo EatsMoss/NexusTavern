@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { buildMacroContext } from '../src/core/macros/macroContext.js';
-import { resolveMacros } from '../src/core/macros/macroEngine.js';
+import { renderTemplate as resolveMacros } from '../src/core/templates/engine.js';
 import { applyMacroVariableChanges, diffMacroVariables } from '../src/core/macros/macroState.js';
 
 test('macro context reads active swipe, history IDs, card fields and isolated variable maps', () => {
@@ -17,9 +17,11 @@ test('macro context reads active swipe, history IDs, card fields and isolated va
     extensions: { depth_prompt: { prompt: 'Depth' } },
   }, messages: [{ is_user: true, mes: 'Hi' }, { mes: 'stale', swipes: ['One', 'Two', 'Three'], swipe_id: 1 }],
   modelId: 'fallback-model', maxContextTokens: 4000, maxResponseTokens: 1000 });
-  assert.equal(resolveMacros('{{lastchatmessage}}|{{lastMessageId}}|{{currentSwipeId}}|{{lastSwipeId}}', ctx), 'Two|1|2|3');
-  assert.equal(resolveMacros('{{charCreatorNotes}}|{{charVersion}}|{{charDepthPrompt}}|{{charFirstMessage}}', ctx), 'Notes|v2|Depth|Hello Bob');
-  assert.equal(resolveMacros('{{model}}|{{maxPrompt}}|{{getglobalvar::shared}}{{incvar::score}}', ctx), 'fallback-model|3000|value3');
+  assert.equal(resolveMacros('{{lastChatMessage}}|{{lastMessageId}}|{{currentSwipeId}}|{{lastSwipeId}}', ctx), 'Two|1|2|3');
+  const card = '{{charCreatorNotes}}|{{charVersion}}|{{charDepthPrompt}}|{{charFirstMessage}}';
+  assert.equal(resolveMacros(card, ctx), 'Notes|v2|Depth|Hello {{user}}');
+  const info = '{{model}}|{{maxPrompt}}|{{globalVariables.shared}}{{variables.score | plus: 1}}';
+  assert.equal(resolveMacros(info, ctx), 'fallback-model|3000|value3');
   assert.equal(metadata.variables.score, 2);
   assert.equal(settings.extension_settings.variables.global.shared, 'value');
 });
@@ -29,14 +31,16 @@ test('variable changes preserve unrelated edits and delete only specified keys',
   assert.deepEqual(applyMacroVariableChanges({ old: 1, same: 2, external: 4 }, changes), { new: 3, same: 2, external: 4 });
 });
 
-test('classic date macros support formats, UTC offsets and human-readable differences', () => {
+test('date filters support formats, UTC offsets and differences', () => {
   const now = new Date('2026-12-07T12:05:09.123Z');
-  assert.equal(resolveMacros('{{time::UTC+3}}', { now }), '3:05 PM');
-  assert.equal(resolveMacros('{{time::UTC-03:30}}', { now }), '8:35 AM');
-  assert.equal(resolveMacros('{{datetimeformat::[Year:] YYYY [unix:] X}}', { now }), 'Year: 2026 unix: 1796645109');
-  assert.equal(resolveMacros('{{timeDiff::2026-12-07T12:00:00Z::2026-12-07T10:00:00Z}}', { now }), '2 hours');
+  assert.equal(resolveMacros("{{'UTC+3' | time}}", { now }), '3:05 PM');
+  assert.equal(resolveMacros("{{'UTC-03:30' | time}}", { now }), '8:35 AM');
+  const format = "{{'[Year:] YYYY [unix:] X' | datetimeformat}}";
+  assert.equal(resolveMacros(format, { now }), 'Year: 2026 unix: 1796645109');
+  const diff = "{{'2026-12-07T12:00:00Z' | timeDiff: '2026-12-07T10:00:00Z'}}";
+  assert.equal(resolveMacros(diff, { now }), '2 hours');
   assert.equal(resolveMacros('{{idleDuration}}', { now, lastUserMessageDate: '2026-12-07T12:03:09.123Z' }), '2 minutes');
-  assert.equal(resolveMacros('{{time::UTC+999}}', { now }), '{{time::UTC+999}}');
+  assert.throws(() => resolveMacros("{{'UTC+999' | time}}", { now }), /Invalid time/);
 });
 
 test('compiler preview and successful reply/swipe persistence use isolated ST-compatible state', () => {
@@ -70,7 +74,9 @@ test('compiler preview and successful reply/swipe persistence use isolated ST-co
       const input = { characterAvatar, chatFileName, cardOverride: { name: 'Alice', creator_notes: 'Notes' },
         targetModel: { modelId: 'fallback-model' }, presetOverride: { data: { openai_max_context: 4000, openai_max_tokens: 1000, squash_system_messages: false, new_chat_prompt: '' },
           orderedPrompts: [{ identifier: 'main', role: 'system', enabled: true,
-            content: '{{lastchatmessage}}|{{lastMessageId}}|{{currentSwipeId}}|{{lastSwipeId}}|{{charCreatorNotes}}|{{model}}|{{maxPrompt}}|{{incvar::count}}{{setglobalvar::shared::changed}}' },
+            content: '{{lastChatMessage}}|{{lastMessageId}}|{{currentSwipeId}}|{{lastSwipeId}}|' +
+              '{{charCreatorNotes}}|{{model}}|{{maxPrompt}}|' +
+              "{{'count' | incvar}}{{'shared' | addglobalvar: '-changed'}}" },
             { identifier: 'chatHistory', marker: true, enabled: true }] } };
       const compiled = compileChatPrompt(input);
       assert.equal(compiled.messages.find(m => m.source === 'main').content, 'Second|1|2|2|Notes|fallback-model|3000|1');
@@ -86,7 +92,8 @@ test('compiler preview and successful reply/swipe persistence use isolated ST-co
       assert.equal(parsed.header.chat_metadata.variables.count, '1');
       assert.equal(parsed.header.chat_metadata.untouched, 'keep');
       assert.equal(parsed.messages.at(-1).macroVariableChanges, undefined);
-      assert.equal(JSON.parse(fs.readFileSync(SETTINGS_FILE_PATH)).extension_settings.variables.global.shared, 'changed');
+      const saved = JSON.parse(fs.readFileSync(SETTINGS_FILE_PATH));
+      assert.equal(saved.extension_settings.variables.global.shared, 'saved-changed');
       await persistGeneratedOutput({ ...base, normalizedMode: 'swipe', resolvedIdx: 2,
         macroVariableChanges: { local: { set: { count: '2' }, remove: [] } } });
       parsed = readParsedJsonlChat(filePath);

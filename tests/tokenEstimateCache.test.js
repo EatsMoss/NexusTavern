@@ -3,11 +3,22 @@ import assert from 'node:assert/strict';
 import { createTokenEstimateCache } from '../src/core/presets/tokenEstimateCache.js';
 import {
   estimateTextTokens, estimateHistorySliceTokenBreakdown,
-  clearTokenEstimateCaches, getTokenEstimateCacheStats,
+  clearTokenEstimateCaches, getTokenEstimateCacheStats, stripReasoningBlocksForTokens,
 } from '../src/core/presets/tokenEstimator.js';
 import { applyRegexPipeline } from '../src/core/regex/regexEngine.js';
 import { buildRecapSyntheticRegexScript } from '../src/core/recap/recapEngine.js';
-import { stripReasoningBlocksForTokens } from '../src/core/presets/tokenEstimator.js';
+
+import { renderTemplate } from '../src/core/templates/engine.js';
+
+const countLiteral = (text) => estimateTextTokens('{{variables.value}}', {
+  variables: new Map([['value', text]]),
+}, { useCache: false });
+
+it('reports invalid templates without charging for source or errors', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  assert.equal(estimateTextTokens('{{missing}}'), 0);
+  assert.match(warn.mock.calls[0].arguments.join(' '), /missing/);
+});
 
 // Independent pre-cache history algorithm: compare against all rules at exact depth.
 function referenceBreakdown(messages, context, options) {
@@ -21,9 +32,10 @@ function referenceBreakdown(messages, context, options) {
     const raw = typeof message.text === 'string' ? message.text :
       Array.isArray(message.swipes) && typeof message.swipe_id === 'number' && message.swipes[message.swipe_id] !== undefined
         ? String(message.swipes[message.swipe_id]) : String(message.mes ?? '');
-    const clean = isUser ? raw : stripReasoningBlocksForTokens(raw);
+    const rendered = renderTemplate(raw, context ?? {});
+    const clean = isUser ? rendered : stripReasoningBlocksForTokens(rendered);
     if (!clean.trim()) continue;
-    const rawCount = estimateTextTokens(clean, context, { useCache: false });
+    const rawCount = countLiteral(clean);
     rawTokens += rawCount;
     if (scripts.length === 0) { activeTokens += rawCount; continue; }
     const transformed = applyRegexPipeline(clean, scripts, {
@@ -31,7 +43,7 @@ function referenceBreakdown(messages, context, options) {
       depth: messages.length - 1 - index + Math.max(0, Math.floor(Number(options.tailCountAfterSlice) || 0)),
       charName: context?.charName || 'Character', userName: context?.userName || 'User',
     }).trim();
-    activeTokens += transformed ? estimateTextTokens(transformed, context, { useCache: false }) : 0;
+    activeTokens += countLiteral(transformed);
   }
   return { rawTokens, activeTokens, savedTokens: Math.max(0, rawTokens - activeTokens) };
 }
@@ -52,9 +64,12 @@ it('bounds token cache entries and key storage, refreshes LRU and caches zero', 
   assert.throws(() => createTokenEstimateCache({ maxBytes: -1 }));
 });
 
-it('matches uncached multilingual estimates, distinguishes null context and reuses numeric results', () => {
+it('matches uncached multilingual estimates and reuses numeric results', () => {
   clearTokenEstimateCaches();
-  for (const text of ['', '   ', '{{char}} {{user}}', '{{noop}}', 'Привет мир! 你好 ✨', '{{//note}}hello {{setvar::x::value}}']) {
+  for (const text of [
+    '', '   ', '{{char}} {{user}}', 'Привет мир! 你好 ✨',
+    '{% comment %}hidden{% endcomment %}hello',
+  ]) {
     for (const context of [null, {}, { charName: 'A very long character name', userName: 'Persona' }]) {
       const expected = estimateTextTokens(text, context, { useCache: false });
       assert.equal(estimateTextTokens(text, context), expected);
@@ -62,6 +77,28 @@ it('matches uncached multilingual estimates, distinguishes null context and reus
     }
   }
   assert.ok(getTokenEstimateCacheStats().text.hits > 0);
+});
+
+it('counts rendered history once and refreshes both caches when Liquid values change', () => {
+  clearTokenEstimateCaches();
+  const variables = new Map([['count', 'short']]);
+  const globalVariables = { shared: 'shared' };
+  const context = { variables, globalVariables };
+  const source = '{% if variables.count %}<think>hidden</think>{{variables.count}}{% endif %}'
+    + '{% comment %}hidden{% endcomment %} {{globalVariables.shared}}';
+  const messages = [{ text: source }];
+  const options = { regexScripts: [{
+    findRegex: '/shared/g', replaceString: '', placement: [2], promptOnly: true,
+  }] };
+  for (const value of ['short', 'Longer text with literal {{user}} delimiters']) {
+    variables.set('count', value);
+    const rawTokens = countLiteral(`${value} shared`);
+    const activeTokens = countLiteral(value);
+    assert.deepEqual(estimateHistorySliceTokenBreakdown(messages, context, options), {
+      rawTokens, activeTokens, savedTokens: rawTokens - activeTokens,
+    });
+  }
+  assert.doesNotThrow(() => estimateTextTokens('{% if user %}', context));
 });
 
 it('keeps cached histories equivalent through swipe, role, names, depth, regex and recap mutations', () => {

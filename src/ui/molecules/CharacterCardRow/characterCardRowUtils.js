@@ -1,11 +1,14 @@
-function cleanSnippetText(rawText, charName = 'Character', userName = 'User') {
+import { templateResult } from '../../../core/templates/engine.js';
+
+function cleanSnippetText(rawText, context) {
   if (!rawText) return '';
-  return String(rawText)
+  const { text, error } = templateResult(rawText, context);
+  if (error) return error;
+
+  return text
     .replace(/<(?:think|thinking|reasoning|thinking_block|thought)>[\s\S]*?<\/(?:think|thinking|reasoning|thinking_block|thought)>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/\{\{\s*char\s*\}\}/gi, charName || 'Character')
-    .replace(/\{\{\s*user\s*\}\}/gi, userName || 'User')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
@@ -17,18 +20,21 @@ function cleanSnippetText(rawText, charName = 'Character', userName = 'User') {
 
 export function resolveCharacterRowSnippet(item, { userName = 'User' } = {}) {
   if (!item) return { text: '', isIntro: false };
-  const charName = item.name || 'Character';
+  const context = {
+    charName: item.name || 'Character',
+    userName: userName || 'User',
+    charDescription: item.description || item.descriptionPreview || '',
+  };
   const chatsCount = Number(item.chatsCount ?? item.chatStats?.chatsCount ?? 0);
 
   if (chatsCount > 0 && item.latestChatPreview) {
-    const text = cleanSnippetText(item.latestChatPreview, charName, userName);
+    const text = cleanSnippetText(item.latestChatPreview, context);
     if (text) return { text, isIntro: false };
   }
 
   const introText = cleanSnippetText(
     item.firstMesPreview || item.first_mes || '',
-    charName,
-    userName,
+    context,
   );
   if (introText) return { text: introText, isIntro: true };
 
@@ -41,7 +47,7 @@ export function resolveCharacterRowSnippet(item, { userName = 'User' } = {}) {
   }
 
   return {
-    text: cleanSnippetText(item.descriptionPreview || '', charName, userName),
+    text: cleanSnippetText(item.descriptionPreview || '', context),
     isIntro: false,
   };
 }

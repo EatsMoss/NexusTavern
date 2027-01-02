@@ -20,6 +20,7 @@ export function useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
       try {
         const preview = await compilePromptDryRun({
           characterAvatar: isDemoCardId(cardId) ? '' : cardId,
+          groupId: characterWs.activeCharacter?.isGroup ? cardId : '',
           cardOverride: characterWs.activeCardFull || null, chatFileName: chatFile,
           presetOverride: presets.activeOpenaiDoc || null, generationType: 'normal',
           targetModel: { modelId: apiHub.apiHubState?.activeModelId || '',
@@ -33,7 +34,8 @@ export function useExtensionPromptSnapshot({ characterWs, chat, presets, apiHub,
     const timer = setTimeout(refresh, 250);
     const interval = setInterval(refresh, 5000);
     return () => { clearTimeout(timer); clearInterval(interval); controller.abort(); };
-  }, [enabled, key, cardId, chatFile, characterWs.activeCardFull, presets.activeOpenaiDoc,
+  }, [enabled, key, cardId, chatFile, characterWs.activeCharacter?.isGroup,
+    characterWs.activeCardFull, presets.activeOpenaiDoc,
     apiHub.apiHubState?.activeModelId, apiHub.activeModelMeta?.upstreamModelId, apiHub.activeModelMeta?.protocol]);
   return snapshot?.key === key ? snapshot.items : EMPTY_CONTRIBUTIONS;
 }

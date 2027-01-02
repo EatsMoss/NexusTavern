@@ -9,9 +9,16 @@ const FAMILIES = {
     ['scenario', 'Character scenario'], ['persona', 'Active persona description'],
     ['charPrompt', 'Character system prompt'], ['charInstruction', 'Character post-history instructions'],
     ['charDepthPrompt', 'Character depth prompt'], ['charCreatorNotes', 'Character creator notes'],
-    ['charVersion', 'Character version'], ['charFirstMessage', 'Character greeting; optional ::index'],
+    ['charVersion', 'Character version'], ['charFirstMessage', 'First character greeting'],
+    ['greetings', 'Character greetings by index', false, 'greetings[0]'],
     ['mesExamples', 'Example dialogues'], ['mesExamplesRaw', 'Raw example dialogues'],
     ['original', 'Original text supplied by the caller'],
+  ],
+  Structured: [
+    ['card', 'Active character card', false, 'card.name'],
+    ['characters', 'Active participants', false, 'characters[0].name'],
+    ['profile', 'Active persona', false, 'profile.name'],
+    ['messages', 'Chat history', false, 'messages.last.text'],
   ],
   History: [
     ['lastMessage', 'Last chat message'], ['lastChatMessage', 'Alias for lastMessage'],
@@ -21,15 +28,14 @@ const FAMILIES = {
     ['firstIncludedMessageId', 'First message included in the compiled prompt'],
     ['firstDisplayedMessageId', 'First displayed message; display context only'],
   ],
-  Random: [
-    ['random', 'Random choice: ::option::option', true],
-    ['pick', 'Stable choice: ::option::option', true], ['roll', 'Roll dice: ::d20 or ::2d6+1', true],
-  ],
+
   Dates: [
-    ['time', 'Current time; optional ::UTC+3'], ['date', 'Current date'], ['weekday', 'Current weekday'],
+    ['time', 'Local time; as a filter, time at a UTC offset', false, 'time', true],
+    ['date', 'Current date'], ['weekday', 'Current weekday'],
     ['isodate', 'Current date as YYYY-MM-DD'], ['isotime', 'Current time as HH:mm'],
-    ['datetimeformat', 'Format the current date: ::YYYY-MM-DD', true],
-    ['timeDiff', 'Duration between ::date::date', true], ['idleDuration', 'Time since the last user message'],
+    ['datetimeformat', 'Format the current date', true, "'YYYY-MM-DD' | datetimeformat"],
+    ['timeDiff', 'Duration between dates', true, "'2026-01-02' | timeDiff: '2026-01-01'"],
+    ['idleDuration', 'Time since the last user message'],
   ],
   Runtime: [
     ['model', 'Selected model ID'], ['maxPrompt', 'Available prompt token budget'],
@@ -45,23 +51,31 @@ const FAMILIES = {
     ['reasoningSuffix', 'Reasoning suffix template'], ['reasoningSeparator', 'Reasoning separator template'],
   ],
   Utilities: [
-    ['newline', 'Line break; optional ::count'], ['space', 'Space; optional ::count'],
-    ['noop', 'Empty text'], ['trim', 'Remove adjacent line breaks'],
-    ['reverse', 'Reverse ::text', true], ['outlet', 'Activated World Info outlet: ::key', true],
-    ['//', 'Comment removed during expansion', true],
+    ['newline', 'Insert line breaks', false, 'newline', true],
+    ['space', 'Insert spaces', false, 'space', true],
+    ['noop', 'Empty text'],
+    ['reverse_text', 'Reverse text', true, "'text' | reverse_text"],
+    ['hasExtension', 'Check for an extension', true, "'extension' | hasExtension"],
+    ['outlet', 'Read a World Info outlet', true, "'key' | outlet"],
+  ],
+  Variables: [
+    ['variables', 'Read a chat variable', false, "variables['key']"],
+    ['globalVariables', 'Read a global variable', false, "globalVariables['key']"],
   ],
 };
 
 const VARIABLE_OPERATIONS = {
-  get: 'Read', set: 'Set ::name::value in', add: 'Add ::name::value to',
-  inc: 'Increment', dec: 'Decrement', has: 'Check whether ::name exists in', delete: 'Delete ::name from',
+  add: 'Add to', inc: 'Increment', dec: 'Decrement', has: 'Check for', delete: 'Delete',
 };
-FAMILIES.Variables = Object.entries(VARIABLE_OPERATIONS).flatMap(([operation, description]) =>
-  ['', 'global'].map((scope) => [
-    `${operation}${scope}var`,
-    `${description} ${scope ? 'global' : 'chat'} variables${['get', 'inc', 'dec'].includes(operation) ? ': ::name' : ''}`,
-    true,
-  ]));
+for (const [operation, description] of Object.entries(VARIABLE_OPERATIONS)) {
+  for (const scope of ['', 'global']) {
+    const name = `${operation}${scope}var`;
+    FAMILIES.Variables.push([
+      name, `${description} a ${scope || 'chat'} variable`, true,
+      `'key' | ${name}${operation === 'add' ? ': 2' : ''}`,
+    ]);
+  }
+}
 
 const INSTRUCT_SUFFIXES = [
   'StoryStringPrefix', 'StoryStringSuffix', 'UserPrefix', 'UserSuffix', 'AssistantPrefix',
@@ -74,6 +88,9 @@ FAMILIES.Templates.push(...INSTRUCT_SUFFIXES.map((suffix) => [
 
 /** Discovery metadata only: listing macros never evaluates them or mutates variables. */
 export const MACRO_CATALOG = Object.freeze(Object.entries(FAMILIES).flatMap(([category, entries]) =>
-  entries.map(([name, description, requiresArgument = false]) => Object.freeze({
-    name, description, category, requiresArgument,
+  entries.map(([name, description, requiresArgument = false, , filter = requiresArgument]) => Object.freeze({
+    name, description, category, requiresArgument, filter,
   }))));
+
+export const MACRO_EXAMPLES = Object.freeze(Object.fromEntries(Object.values(FAMILIES)
+  .flatMap((entries) => entries.map(([name, , , example = name]) => [name, example]))));
